@@ -20,8 +20,7 @@ void main() {
     menus.clear();
   });
 
-  Future<void> pumpPlot(WidgetTester tester) async {
-    await tester.pumpWidget(
+  Widget plot({List<String> labels = const ['January', 'February', 'March']}) =>
       MaterialApp(
         theme: buildInTheme(InTheme.light),
         home: Scaffold(
@@ -29,13 +28,13 @@ void main() {
             child: SizedBox(
               width: 600,
               child: ReportSeriesPlot(
-                labels: const ['January', 'February', 'March'],
+                labels: labels,
                 // Equal and tall, so the middle bar fills the plot's centre.
-                series: const [
+                series: [
                   ReportPlotSeries(
                     name: 'Amount',
                     color: Colors.blue,
-                    values: [100, 100, 100],
+                    values: [for (final _ in labels) 100],
                   ),
                 ],
                 style: ReportTimeChartStyle.columns,
@@ -48,8 +47,10 @@ void main() {
             ),
           ),
         ),
-      ),
-    );
+      );
+
+  Future<void> pumpPlot(WidgetTester tester) async {
+    await tester.pumpWidget(plot());
     // Past the chart's entry tween.
     await tester.pumpAndSettle();
   }
@@ -100,4 +101,30 @@ void main() {
     expect(taps, isEmpty);
     expect(menus, isEmpty);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  // Sentry FLUTTER-ADMIN-1H. The first frame of fl_chart's tween paints the
+  // old data (a Tween at t = 0 is its begin), and a touch is hit-tested
+  // against those bar positions while indexing the new data — so a touch
+  // right after a re-run that dropped a period threw a RangeError.
+  testWidgets('a touch right after a period drops out does not throw', (
+    tester,
+  ) async {
+    await pumpPlot(tester);
+    // Same series, one period fewer: a transition that animates.
+    await tester.pumpWidget(plot(labels: const ['January', 'February']));
+    // Where the third bar was: the lookup walks the painted bars in order
+    // and returns at the first one under the pointer, so only a touch past
+    // the surviving bars reaches the index the new data no longer has.
+    final chart = tester.getRect(find.byType(BarChart).first);
+    await tester.tapAt(
+      Offset(
+        chart.left + (chart.width - 52) * 5 / 6,
+        chart.top + (chart.height - 20) * 0.6,
+      ),
+    );
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    await tester.pumpAndSettle();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 }

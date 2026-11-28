@@ -371,6 +371,15 @@ class _ReportSeriesPlotState extends State<ReportSeriesPlot> {
         ? 24.0
         : (plotWidth / n * share).clamp(3.0, 32.0).toDouble();
     return BarChart(
+      // A new chart for a new shape (docs/upstream-workarounds.md § 32):
+      // fl_chart hit-tests a touch against the bar positions it painted from
+      // the *animated* data while indexing the *new* data, and the first
+      // frame of a transition paints the old data unchanged (a `Tween` at
+      // t = 0 is its `begin`). So a touch on a bar the re-run removed — fewer
+      // periods, or fewer comparison rods — threw a RangeError (Sentry
+      // FLUTTER-ADMIN-1H). Keyed, a shape change starts a chart that has
+      // nothing to animate from; a change of values alone still animates.
+      key: ValueKey(('bars', n, comparisons.length)),
       BarChartData(
         minY: minY,
         maxY: maxY,
