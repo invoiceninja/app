@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:decimal/decimal.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -15,6 +17,7 @@ import 'package:admin/ui/features/billing_shared/line_item_editor/line_item_card
 import 'package:admin/ui/features/billing_shared/line_item_editor/line_item_column_config.dart';
 import 'package:admin/ui/features/billing_shared/line_item_editor/line_item_table_desktop.dart';
 import 'package:admin/ui/features/billing_shared/seed_billing_create_defaults.dart';
+import 'package:admin/utils/relistenable_stream.dart';
 
 /// Content width at or above which [LineItemEditor] renders the desktop
 /// inline table instead of the mobile card list.
@@ -183,16 +186,39 @@ class _LineItemEditorState extends State<LineItemEditor> {
 
   /// Whether the client or vendor is tax exempt, for a picked product's
   /// default item tax. Cached like [_companyStream], keyed on the party.
+  ///
+  /// Re-listenable over one lookup: the `StreamBuilder` reading it sits under
+  /// [PartyCurrencyBuilder], whose tree changes shape, and a bare
+  /// `Stream.fromFuture` remounted there threw "Stream has already been
+  /// listened to" (Sentry FLUTTER-ADMIN-1M).
   late Stream<bool> _partyTaxExempt = _watchPartyTaxExempt();
 
-  Stream<bool> _watchPartyTaxExempt() => Stream.fromFuture(
-    billingPartyTaxExempt(
+  /// The answer [_partyTaxExempt] has already given, as the `initialData` of a
+  /// `StreamBuilder` mounted over it again — otherwise that builder's waiting
+  /// frame would read an exempt party as taxable. Null until it resolves.
+  bool? _partyTaxExemptKnown;
+
+  Stream<bool> _watchPartyTaxExempt() {
+    _partyTaxExemptKnown = null;
+    final exempt = billingPartyTaxExempt(
       context.read<Services>(),
       companyId: widget.companyId,
       clientId: widget.clientId ?? '',
       vendorId: widget.vendorId ?? '',
-    ),
-  );
+    );
+    // Started now but listened to only once a `StreamBuilder` mounts: a read
+    // that fails first must not surface as an uncaught error. A listener
+    // still receives it.
+    exempt.ignore();
+    final stream = relistenable(() => Stream.fromFuture(exempt));
+    unawaited(
+      exempt.then<void>((value) {
+        // A stale lookup (the party changed since) must not seed the new one.
+        if (identical(stream, _partyTaxExempt)) _partyTaxExemptKnown = value;
+      }, onError: (Object _) {}),
+    );
+    return stream;
+  }
 
   @override
   void didUpdateWidget(LineItemEditor oldWidget) {
@@ -276,6 +302,7 @@ class _LineItemEditorState extends State<LineItemEditor> {
               clientId: widget.clientId,
               vendorId: widget.vendorId,
               builder: (context, currencyId) => StreamBuilder<bool>(
+                initialData: _partyTaxExemptKnown,
                 stream: _partyTaxExempt,
                 builder: (context, exemptSnap) => _buildLayout(
                   effectiveConfig,

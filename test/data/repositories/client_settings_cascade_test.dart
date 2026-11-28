@@ -147,6 +147,33 @@ void main() {
     },
   );
 
+  // Sentry FLUTTER-ADMIN-1M: screens hold this stream in State, and a
+  // StreamBuilder remounted over it listened a second time — which a bare
+  // `async*` generator refuses.
+  test('the same stream can be listened to again', () async {
+    await seedGroup(id: 'g1', currencyId: '3');
+    await seedClient(id: 'c1', groupId: 'g1');
+    final held = watchEffectiveClientCurrency(
+      clients: clients,
+      groups: groups,
+      companyId: 'co',
+      clientId: 'c1',
+    );
+    expect(await held.first, '3');
+    expect(await held.first, '3', reason: 'a second listen must not throw');
+    final a = <String>[];
+    final b = <String>[];
+    final subA = held.listen(a.add);
+    final subB = held.listen(b.add);
+    await settle();
+    expect(a, ['3']);
+    expect(b, ['3'], reason: 'two listeners at once each get the value');
+    // Not awaited, like the test above: a generator suspended in `await for`
+    // finishes its cancel only at its next event.
+    unawaited(subA.cancel());
+    unawaited(subB.cancel());
+  });
+
   test('empty for a missing client id', () async {
     expect(await resolve(''), '');
     expect(await resolve('nope'), '');

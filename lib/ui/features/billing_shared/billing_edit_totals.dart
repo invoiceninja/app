@@ -11,6 +11,7 @@ import 'package:admin/domain/billing/totals_calculator.dart';
 import 'package:admin/ui/core/widgets/formatter_scope.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/ui/features/billing_shared/totals_widget.dart';
+import 'package:admin/utils/relistenable_stream.dart';
 
 /// Reactive totals block for billing-doc edit screens.
 ///
@@ -137,7 +138,10 @@ class _BillingEditTotalsState extends State<BillingEditTotals> {
     _sourceKey = key;
     if (vendorId.isEmpty && clientId.isEmpty) {
       // No party selected yet → company default currency / precision.
-      _currencyId = Stream<String?>.value(null);
+      // Re-listenable: a bare `Stream.value` is single-subscription (Sentry
+      // FLUTTER-ADMIN-1M). The client branch below is too; the vendor one is
+      // a Drift watch, which is multi-listen except for a `tmp_` id.
+      _currencyId = relistenable(() => Stream<String?>.value(null));
     } else if (vendorId.isNotEmpty) {
       _currencyId = services.vendors
           .watch(companyId: companyId, id: vendorId)

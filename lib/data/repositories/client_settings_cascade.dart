@@ -16,6 +16,7 @@ library;
 
 import 'package:admin/data/repositories/client_repository.dart';
 import 'package:admin/data/repositories/group_setting_repository.dart';
+import 'package:admin/utils/relistenable_stream.dart';
 
 /// Currency the client actually bills in: its own override, else its group's,
 /// else empty (meaning "fall through to the company", which every
@@ -25,7 +26,25 @@ import 'package:admin/data/repositories/group_setting_repository.dart';
 /// `group_settings_id` (reassigning a client to a different group re-resolves
 /// without a screen rebuild). See the note in the body for why a group's *own*
 /// currency edit is picked up on remount rather than pushed live.
+///
+/// Re-listenable: screens hold this stream across rebuilds, and a generator
+/// alone is single-subscription — a `StreamBuilder` mounted over it a second
+/// time threw (Sentry FLUTTER-ADMIN-1M). Each listener runs its own resolve.
 Stream<String> watchEffectiveClientCurrency({
+  required ClientRepository clients,
+  required GroupSettingRepository groups,
+  required String companyId,
+  required String clientId,
+}) => relistenable(
+  () => _effectiveClientCurrency(
+    clients: clients,
+    groups: groups,
+    companyId: companyId,
+    clientId: clientId,
+  ),
+);
+
+Stream<String> _effectiveClientCurrency({
   required ClientRepository clients,
   required GroupSettingRepository groups,
   required String companyId,
