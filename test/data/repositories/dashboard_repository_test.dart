@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/db/dao/dashboard_cache_dao.dart';
@@ -1124,6 +1126,67 @@ void main() {
       await repo.refreshPastDue('co_a');
       await repo.refreshPastDue('co_a');
       expect(api.calls['past_due'], 2);
+    });
+
+    // Sentry FLUTTER-ADMIN-1P / 1Q / 1R. In a release build the binding is
+    // initialized in the root zone (by Sentry) and `_bootstrap` runs inside
+    // `runZonedGuarded`, so two refresh passes can come from different error
+    // zones. Dart never delivers an error across error zones: a joiner of a
+    // request another zone started never heard of its failure (it hung), and
+    // the error went to the starting zone as uncaught.
+    group('callers from different error zones', () {
+      /// Starts [call] in an error zone of its own. Returns what it threw (or
+      /// null) as a value — a future *erroring* in that zone could not be
+      /// awaited from the test's, for the very reason under test.
+      Future<Object?> startIn(
+        List<Object> leaked,
+        Future<void> Function() call,
+      ) {
+        late Future<Object?> outcome;
+        runZonedGuarded(() {
+          outcome = call().then<Object?>((_) => null, onError: (Object e) => e);
+        }, (e, _) => leaked.add(e));
+        return outcome;
+      }
+
+      test(
+        'a background joiner hears the failure, nothing is uncaught',
+        () async {
+          api.failures['past_due'] = Exception('boom');
+          final leaked = <Object>[];
+          final first = startIn(leaked, () => repo.refreshPastDue('co_a'));
+          final joiner = repo.refreshPastDue(
+            'co_a',
+            maxAge: const Duration(minutes: 1),
+          );
+          await expectLater(
+            joiner.timeout(const Duration(seconds: 2)),
+            throwsA(
+              isA<Exception>().having((e) => '$e', 'text', contains('boom')),
+            ),
+          );
+          expect(await first, isException, reason: 'the starter hears it too');
+          expect(leaked, isEmpty);
+        },
+      );
+
+      test('a queued "fetch now" still runs, and its slot clears', () async {
+        api.failures['past_due'] = Exception('boom');
+        final leaked = <Object>[];
+        final first = startIn(leaked, () => repo.refreshPastDue('co_a'));
+        final queued = repo.refreshPastDue('co_a');
+        await expectLater(
+          queued.timeout(const Duration(seconds: 2)),
+          throwsException,
+        );
+        expect(await first, isException);
+        expect(leaked, isEmpty);
+        expect(api.calls['past_due'], 2, reason: 'the queued re-fetch ran');
+        api.failures.clear();
+        api.pastDue = <dynamic>[];
+        await repo.refreshPastDue('co_a').timeout(const Duration(seconds: 2));
+        expect(api.calls['past_due'], 3, reason: 'nothing left wedged');
+      });
     });
 
     test('a failed request clears its slot', () async {

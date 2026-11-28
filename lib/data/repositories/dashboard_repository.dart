@@ -973,10 +973,13 @@ class DashboardRepository {
   );
 
   /// Requests in flight, by `company|kind|hash`.
-  final Map<String, Future<void>> _inFlight = {};
+  ///
+  /// Each completes with the run's [_RunOutcome] as a **value**, never as an
+  /// error — see [_coalesced] for why.
+  final Map<String, Future<_RunOutcome>> _inFlight = {};
 
   /// A "fetch now" queued behind the request in flight, by the same key.
-  final Map<String, Future<void>> _queued = {};
+  final Map<String, Future<_RunOutcome>> _queued = {};
 
   /// Fetches the `company|kind|hash` row — once, however many callers ask at
   /// the same moment — and, given [maxAge], not at all while the cached row is
@@ -997,7 +1000,29 @@ class DashboardRepository {
   ///
   /// Skipping a fresh row is opt-in for the same reason: the Refresh button
   /// means "fetch now".
+  ///
+  /// **The shared futures never complete with an error.** Callers come from
+  /// different error zones: in a release build Sentry initializes the binding
+  /// in the root zone, so frame, gesture and lifecycle callbacks run there,
+  /// while everything `_bootstrap` subscribed runs inside its
+  /// `runZonedGuarded`. Dart never delivers an error across an error-zone
+  /// boundary — a joiner from the other zone was simply never completed (its
+  /// refresh pass hung, and a queued "fetch now" wedged its key for the
+  /// session) while the error surfaced as uncaught in the zone that started
+  /// the request (Sentry FLUTTER-ADMIN-1P / 1Q / 1R: request timeouts after a
+  /// resume). So the request completes with its [_RunOutcome] as a value,
+  /// which crosses zones freely, and each caller rethrows it in its own zone
+  /// ([_rethrowOutcome]).
   Future<void> _coalesced(
+    String key, {
+    required Duration? maxAge,
+    required Future<bool> Function(Duration age) isFresh,
+    required Future<void> Function() run,
+  }) => _rethrowOutcome(
+    _coalescedOutcome(key, maxAge: maxAge, isFresh: isFresh, run: run),
+  );
+
+  Future<_RunOutcome> _coalescedOutcome(
     String key, {
     required Duration? maxAge,
     required Future<bool> Function(Duration age) isFresh,
@@ -1006,32 +1031,34 @@ class DashboardRepository {
     final pending = _inFlight[key];
     if (pending != null) {
       if (maxAge != null) return pending;
-      return _queued[key] ??= pending.catchError((Object _) {}).then((_) {
+      return _queued[key] ??= pending.then((_) {
         _queued.remove(key);
-        return _coalesced(key, maxAge: null, isFresh: isFresh, run: run);
+        return _coalescedOutcome(key, maxAge: null, isFresh: isFresh, run: run);
       });
     }
-    final done = Completer<void>();
+    final done = Completer<_RunOutcome>();
     _inFlight[key] = done.future;
     unawaited(() async {
-      Object? error;
-      StackTrace? stack;
+      var outcome = _kRunOk;
       try {
         if (maxAge == null || !await isFresh(maxAge)) await run();
       } catch (e, st) {
-        error = e;
-        stack = st;
+        outcome = (error: e, stack: st);
       }
       // Off the map before anyone waiting on it resumes, so a queued re-fetch
       // starts a request of its own rather than finding this one.
       _inFlight.removeWhere((k, _) => k == key);
-      if (error == null) {
-        done.complete();
-      } else {
-        done.completeError(error, stack);
-      }
+      done.complete(outcome);
     }());
     return done.future;
+  }
+
+  /// Turns a shared [_RunOutcome] back into this caller's own future — an
+  /// `async` body, so the error is raised in the zone of whoever called.
+  static Future<void> _rethrowOutcome(Future<_RunOutcome> shared) async {
+    final outcome = await shared;
+    final error = outcome.error;
+    if (error != null) Error.throwWithStackTrace(error, outcome.stack!);
   }
 
   /// Whether the cached `(company, kind, hash)` row was fetched within [age].
@@ -1158,6 +1185,11 @@ DashboardRows<T> _soonestFirst<T>(List<T> rows, Date? Function(T) dateOf) {
     for (final e in indexed) e.$2,
   ], total: rows.serverTotal);
 }
+
+/// How a coalesced request ended: an error and its stack, or neither.
+typedef _RunOutcome = ({Object? error, StackTrace? stack});
+
+const _RunOutcome _kRunOk = (error: null, stack: null);
 
 /// Counting semaphore used to cap concurrent HTTP calls during `refreshAll`.
 class _Semaphore {
