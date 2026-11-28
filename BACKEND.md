@@ -49,6 +49,7 @@ the Flutter app) so they are explicitly **out of scope** here.
 - **`last_login`** (§ F5), **PEPPOL Singapore `government`**, and **`documents_public_by_default`** — all three landed server-side by 2026-09-08; see each section for the one client-visible caveat (`last_login` emits `0`, not `null`, for "never").
 - **Found shipped 2026-09-28** (all released by v5.13.37, 2026-09-02): the PO PDF's vendor currency (`47fa071e6d`), `/refresh` minting the `is_system` token per (company, user) (`878b080b60`), bank-rule `is_empty` validation (§ U2) and five of the six reserved-date-keyword defects (§ Reserved date keywords), both in `fd8cd8ad6c`. The optional CORS `Access-Control-Expose-Headers: X-MINIMUM-CLIENT-VERSION` is also live (`app/Http/Middleware/Cors.php`).
 - **Optional quote lines** (§ Optional quote lines) — `is_optional` modelled, left out of every total, and picked in the portal, in v5.14.0 (2026-11-25). It brought a new open item, § Optional quote lines: a confirmed selection locks the quote, and the app cannot see it.
+- **`company_user.flutter_settings`** (§ H5) — the Flutter-only settings column and its dotted-path patch route, in v5.14.1 (2026-11-27). Client side not yet done.
 
 **Provenance**
 - **2026-05-15** — empirical curl probe vs `demo.invoiceninja.com`.
@@ -847,6 +848,8 @@ Found 2026-11-19 fixing [app#198](https://github.com/invoiceninja/app/issues/198
 **Ask:** merge top-level keys (`array_merge($cu->settings, $request settings)`, null removing a key) on both routes, or add a `PATCH` that does; and leave `settings` untouched when the request does not carry it.
 
 **Proposed instead (2026-11-19):** a column only the Flutter apps write. [invoiceninja#13472](https://github.com/invoiceninja/invoiceninja/pull/13472) adds `company_user.flutter_settings` and `PUT /company_users/{user}/flutter_settings`, which patches by dotted path (null removes a path). The column is not fillable, so React's whole-user save cannot reach it. The app moves onto it once a release carries it.
+
+**STATUS 2026-11-28: SHIPPED in v5.14.1** (2026-11-27): `03b3d5ec2f` plus `a26d5745a8` ("keep objects as objects, and an empty string as a value": the patch is read from the raw JSON body, so `{"x":""}` stores `""` and only a JSON `null` removes a path). `CompanyUserTransformer` now emits `flutter_settings` (an empty object when unset) beside `settings` / `react_settings`, so `/login` and `/refresh` carry it. The route authorizes only the user themselves (`auth()->user()->id == $this->user->id`) and answers with the `UserTransformer` user. The app has not moved yet. Gate on the field being present in `company_user`, not on a version: on 2026-11-28 `invoicing.co`'s `X-APP-VERSION` still read 5.13.49.
 
 ### R. Reports — what the client works around — **O**
 
