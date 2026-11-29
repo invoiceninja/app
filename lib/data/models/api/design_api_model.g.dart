@@ -151,6 +151,8 @@ _DesignApi _$DesignApiFromJson(Map<String, dynamic> json) => _DesignApi(
   updatedAt: (json['updated_at'] as num?)?.toInt() ?? 0,
   archivedAt: (json['archived_at'] as num?)?.toInt() ?? 0,
   isDeleted: json['is_deleted'] as bool? ?? false,
+  sentEmptyBlocks:
+      _readSentEmptyBlocks(json, 'sent_empty_blocks') as bool? ?? false,
 );
 
 Map<String, dynamic> _$DesignApiToJson(_DesignApi instance) =>

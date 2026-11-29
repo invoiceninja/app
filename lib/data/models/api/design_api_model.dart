@@ -128,6 +128,13 @@ Object? _readBlockExtra(Map<dynamic, dynamic> json, String _) =>
 Object? _readDocumentSettingsExtra(Map<dynamic, dynamic> json, String _) =>
     _unknownFields(json, _kDocumentSettingsKeys);
 
+Object? _readSentEmptyBlocks(Map<dynamic, dynamic> json, String _) {
+  final design = json['design'];
+  if (design is! Map) return false;
+  final blocks = design['blocks'];
+  return blocks is List && blocks.isEmpty;
+}
+
 Map<String, dynamic> _spreadExtra(Map<String, dynamic> json) {
   final extra = json.remove(kDesignExtraKey);
   if (extra is Map) {
@@ -288,6 +295,23 @@ abstract class DesignApi with _$DesignApi {
     @JsonKey(name: 'updated_at') @Default(0) int updatedAt,
     @JsonKey(name: 'archived_at') @Default(0) int archivedAt,
     @JsonKey(name: 'is_deleted') @Default(false) bool isDeleted,
+
+    /// Whether the server's `design` object carries a `blocks` key holding an
+    /// empty list. The server takes any design with the key for a block design
+    /// (`isset`) and prints its HTML as a blank page; this app sent the key
+    /// with every design until 2026-10-08, so a design it saved before then
+    /// prints blank until it is saved again ([DesignRepository] does that).
+    ///
+    /// Only meaningful on a model parsed from a server response: the local
+    /// payload always writes `blocks`, so a row re-read from Drift reports
+    /// true. Never written back (`includeToJson: false`).
+    @JsonKey(
+      name: 'sent_empty_blocks',
+      readValue: _readSentEmptyBlocks,
+      includeToJson: false,
+    )
+    @Default(false)
+    bool sentEmptyBlocks,
   }) = _DesignApi;
 
   factory DesignApi.fromJson(Map<String, dynamic> json) =>

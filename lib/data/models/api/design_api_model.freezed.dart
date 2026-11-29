@@ -1290,7 +1290,16 @@ as Map<String, dynamic>?,
 /// @nodoc
 mixin _$DesignApi {
 
- String get id; String get name;@JsonKey(name: 'is_custom') bool get isCustom;@JsonKey(name: 'is_active') bool get isActive;@JsonKey(name: 'is_template') bool get isTemplate;@JsonKey(name: 'is_free') bool get isFree; String get entities; DesignTemplateApi get design;@JsonKey(name: 'created_at') int get createdAt;@JsonKey(name: 'updated_at') int get updatedAt;@JsonKey(name: 'archived_at') int get archivedAt;@JsonKey(name: 'is_deleted') bool get isDeleted;
+ String get id; String get name;@JsonKey(name: 'is_custom') bool get isCustom;@JsonKey(name: 'is_active') bool get isActive;@JsonKey(name: 'is_template') bool get isTemplate;@JsonKey(name: 'is_free') bool get isFree; String get entities; DesignTemplateApi get design;@JsonKey(name: 'created_at') int get createdAt;@JsonKey(name: 'updated_at') int get updatedAt;@JsonKey(name: 'archived_at') int get archivedAt;@JsonKey(name: 'is_deleted') bool get isDeleted;/// Whether the server's `design` object carries a `blocks` key holding an
+/// empty list. The server takes any design with the key for a block design
+/// (`isset`) and prints its HTML as a blank page; this app sent the key
+/// with every design until 2026-10-08, so a design it saved before then
+/// prints blank until it is saved again ([DesignRepository] does that).
+///
+/// Only meaningful on a model parsed from a server response: the local
+/// payload always writes `blocks`, so a row re-read from Drift reports
+/// true. Never written back (`includeToJson: false`).
+@JsonKey(name: 'sent_empty_blocks', readValue: _readSentEmptyBlocks, includeToJson: false) bool get sentEmptyBlocks;
 /// Create a copy of DesignApi
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1304,20 +1313,20 @@ $DesignApiCopyWith<DesignApi> get copyWith => _$DesignApiCopyWithImpl<DesignApi>
 @override
 bool operator ==(Object other) {
   final _this = this as DesignApi;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is DesignApi&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.isCustom, _this.isCustom) || other.isCustom == _this.isCustom)&&(identical(other.isActive, _this.isActive) || other.isActive == _this.isActive)&&(identical(other.isTemplate, _this.isTemplate) || other.isTemplate == _this.isTemplate)&&(identical(other.isFree, _this.isFree) || other.isFree == _this.isFree)&&(identical(other.entities, _this.entities) || other.entities == _this.entities)&&(identical(other.design, _this.design) || other.design == _this.design)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.archivedAt, _this.archivedAt) || other.archivedAt == _this.archivedAt)&&(identical(other.isDeleted, _this.isDeleted) || other.isDeleted == _this.isDeleted));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is DesignApi&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.isCustom, _this.isCustom) || other.isCustom == _this.isCustom)&&(identical(other.isActive, _this.isActive) || other.isActive == _this.isActive)&&(identical(other.isTemplate, _this.isTemplate) || other.isTemplate == _this.isTemplate)&&(identical(other.isFree, _this.isFree) || other.isFree == _this.isFree)&&(identical(other.entities, _this.entities) || other.entities == _this.entities)&&(identical(other.design, _this.design) || other.design == _this.design)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.archivedAt, _this.archivedAt) || other.archivedAt == _this.archivedAt)&&(identical(other.isDeleted, _this.isDeleted) || other.isDeleted == _this.isDeleted)&&(identical(other.sentEmptyBlocks, _this.sentEmptyBlocks) || other.sentEmptyBlocks == _this.sentEmptyBlocks));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as DesignApi;
-  return Object.hash(runtimeType,_this.id,_this.name,_this.isCustom,_this.isActive,_this.isTemplate,_this.isFree,_this.entities,_this.design,_this.createdAt,_this.updatedAt,_this.archivedAt,_this.isDeleted);
+  return Object.hash(runtimeType,_this.id,_this.name,_this.isCustom,_this.isActive,_this.isTemplate,_this.isFree,_this.entities,_this.design,_this.createdAt,_this.updatedAt,_this.archivedAt,_this.isDeleted,_this.sentEmptyBlocks);
 }
 
 @override
 String toString() {
   final _this = this as DesignApi;
-  return 'DesignApi(id: ${_this.id}, name: ${_this.name}, isCustom: ${_this.isCustom}, isActive: ${_this.isActive}, isTemplate: ${_this.isTemplate}, isFree: ${_this.isFree}, entities: ${_this.entities}, design: ${_this.design}, createdAt: ${_this.createdAt}, updatedAt: ${_this.updatedAt}, archivedAt: ${_this.archivedAt}, isDeleted: ${_this.isDeleted})';
+  return 'DesignApi(id: ${_this.id}, name: ${_this.name}, isCustom: ${_this.isCustom}, isActive: ${_this.isActive}, isTemplate: ${_this.isTemplate}, isFree: ${_this.isFree}, entities: ${_this.entities}, design: ${_this.design}, createdAt: ${_this.createdAt}, updatedAt: ${_this.updatedAt}, archivedAt: ${_this.archivedAt}, isDeleted: ${_this.isDeleted}, sentEmptyBlocks: ${_this.sentEmptyBlocks})';
 }
 
 
@@ -1328,7 +1337,7 @@ abstract mixin class $DesignApiCopyWith<$Res>  {
   factory $DesignApiCopyWith(DesignApi value, $Res Function(DesignApi) _then) = _$DesignApiCopyWithImpl;
 @useResult
 $Res call({
- String id, String name,@JsonKey(name: 'is_custom') bool isCustom,@JsonKey(name: 'is_active') bool isActive,@JsonKey(name: 'is_template') bool isTemplate,@JsonKey(name: 'is_free') bool isFree, String entities, DesignTemplateApi design,@JsonKey(name: 'created_at') int createdAt,@JsonKey(name: 'updated_at') int updatedAt,@JsonKey(name: 'archived_at') int archivedAt,@JsonKey(name: 'is_deleted') bool isDeleted
+ String id, String name,@JsonKey(name: 'is_custom') bool isCustom,@JsonKey(name: 'is_active') bool isActive,@JsonKey(name: 'is_template') bool isTemplate,@JsonKey(name: 'is_free') bool isFree, String entities, DesignTemplateApi design,@JsonKey(name: 'created_at') int createdAt,@JsonKey(name: 'updated_at') int updatedAt,@JsonKey(name: 'archived_at') int archivedAt,@JsonKey(name: 'is_deleted') bool isDeleted,@JsonKey(name: 'sent_empty_blocks', readValue: _readSentEmptyBlocks, includeToJson: false) bool sentEmptyBlocks
 });
 
 
@@ -1345,7 +1354,7 @@ class _$DesignApiCopyWithImpl<$Res>
 
 /// Create a copy of DesignApi
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? isCustom = null,Object? isActive = null,Object? isTemplate = null,Object? isFree = null,Object? entities = null,Object? design = null,Object? createdAt = null,Object? updatedAt = null,Object? archivedAt = null,Object? isDeleted = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? isCustom = null,Object? isActive = null,Object? isTemplate = null,Object? isFree = null,Object? entities = null,Object? design = null,Object? createdAt = null,Object? updatedAt = null,Object? archivedAt = null,Object? isDeleted = null,Object? sentEmptyBlocks = null,}) {
   return _then(DesignApi(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -1359,6 +1368,7 @@ as DesignTemplateApi,createdAt: null == createdAt ? _self.createdAt : createdAt 
 as int,updatedAt: null == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as int,archivedAt: null == archivedAt ? _self.archivedAt : archivedAt // ignore: cast_nullable_to_non_nullable
 as int,isDeleted: null == isDeleted ? _self.isDeleted : isDeleted // ignore: cast_nullable_to_non_nullable
+as bool,sentEmptyBlocks: null == sentEmptyBlocks ? _self.sentEmptyBlocks : sentEmptyBlocks // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -1453,10 +1463,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name, @JsonKey(name: 'is_custom')  bool isCustom, @JsonKey(name: 'is_active')  bool isActive, @JsonKey(name: 'is_template')  bool isTemplate, @JsonKey(name: 'is_free')  bool isFree,  String entities,  DesignTemplateApi design, @JsonKey(name: 'created_at')  int createdAt, @JsonKey(name: 'updated_at')  int updatedAt, @JsonKey(name: 'archived_at')  int archivedAt, @JsonKey(name: 'is_deleted')  bool isDeleted)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name, @JsonKey(name: 'is_custom')  bool isCustom, @JsonKey(name: 'is_active')  bool isActive, @JsonKey(name: 'is_template')  bool isTemplate, @JsonKey(name: 'is_free')  bool isFree,  String entities,  DesignTemplateApi design, @JsonKey(name: 'created_at')  int createdAt, @JsonKey(name: 'updated_at')  int updatedAt, @JsonKey(name: 'archived_at')  int archivedAt, @JsonKey(name: 'is_deleted')  bool isDeleted, @JsonKey(name: 'sent_empty_blocks', readValue: _readSentEmptyBlocks, includeToJson: false)  bool sentEmptyBlocks)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _DesignApi() when $default != null:
-return $default(_that.id,_that.name,_that.isCustom,_that.isActive,_that.isTemplate,_that.isFree,_that.entities,_that.design,_that.createdAt,_that.updatedAt,_that.archivedAt,_that.isDeleted);case _:
+return $default(_that.id,_that.name,_that.isCustom,_that.isActive,_that.isTemplate,_that.isFree,_that.entities,_that.design,_that.createdAt,_that.updatedAt,_that.archivedAt,_that.isDeleted,_that.sentEmptyBlocks);case _:
   return orElse();
 
 }
@@ -1474,10 +1484,10 @@ return $default(_that.id,_that.name,_that.isCustom,_that.isActive,_that.isTempla
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name, @JsonKey(name: 'is_custom')  bool isCustom, @JsonKey(name: 'is_active')  bool isActive, @JsonKey(name: 'is_template')  bool isTemplate, @JsonKey(name: 'is_free')  bool isFree,  String entities,  DesignTemplateApi design, @JsonKey(name: 'created_at')  int createdAt, @JsonKey(name: 'updated_at')  int updatedAt, @JsonKey(name: 'archived_at')  int archivedAt, @JsonKey(name: 'is_deleted')  bool isDeleted)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name, @JsonKey(name: 'is_custom')  bool isCustom, @JsonKey(name: 'is_active')  bool isActive, @JsonKey(name: 'is_template')  bool isTemplate, @JsonKey(name: 'is_free')  bool isFree,  String entities,  DesignTemplateApi design, @JsonKey(name: 'created_at')  int createdAt, @JsonKey(name: 'updated_at')  int updatedAt, @JsonKey(name: 'archived_at')  int archivedAt, @JsonKey(name: 'is_deleted')  bool isDeleted, @JsonKey(name: 'sent_empty_blocks', readValue: _readSentEmptyBlocks, includeToJson: false)  bool sentEmptyBlocks)  $default,) {final _that = this;
 switch (_that) {
 case _DesignApi():
-return $default(_that.id,_that.name,_that.isCustom,_that.isActive,_that.isTemplate,_that.isFree,_that.entities,_that.design,_that.createdAt,_that.updatedAt,_that.archivedAt,_that.isDeleted);case _:
+return $default(_that.id,_that.name,_that.isCustom,_that.isActive,_that.isTemplate,_that.isFree,_that.entities,_that.design,_that.createdAt,_that.updatedAt,_that.archivedAt,_that.isDeleted,_that.sentEmptyBlocks);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1494,10 +1504,10 @@ return $default(_that.id,_that.name,_that.isCustom,_that.isActive,_that.isTempla
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name, @JsonKey(name: 'is_custom')  bool isCustom, @JsonKey(name: 'is_active')  bool isActive, @JsonKey(name: 'is_template')  bool isTemplate, @JsonKey(name: 'is_free')  bool isFree,  String entities,  DesignTemplateApi design, @JsonKey(name: 'created_at')  int createdAt, @JsonKey(name: 'updated_at')  int updatedAt, @JsonKey(name: 'archived_at')  int archivedAt, @JsonKey(name: 'is_deleted')  bool isDeleted)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name, @JsonKey(name: 'is_custom')  bool isCustom, @JsonKey(name: 'is_active')  bool isActive, @JsonKey(name: 'is_template')  bool isTemplate, @JsonKey(name: 'is_free')  bool isFree,  String entities,  DesignTemplateApi design, @JsonKey(name: 'created_at')  int createdAt, @JsonKey(name: 'updated_at')  int updatedAt, @JsonKey(name: 'archived_at')  int archivedAt, @JsonKey(name: 'is_deleted')  bool isDeleted, @JsonKey(name: 'sent_empty_blocks', readValue: _readSentEmptyBlocks, includeToJson: false)  bool sentEmptyBlocks)?  $default,) {final _that = this;
 switch (_that) {
 case _DesignApi() when $default != null:
-return $default(_that.id,_that.name,_that.isCustom,_that.isActive,_that.isTemplate,_that.isFree,_that.entities,_that.design,_that.createdAt,_that.updatedAt,_that.archivedAt,_that.isDeleted);case _:
+return $default(_that.id,_that.name,_that.isCustom,_that.isActive,_that.isTemplate,_that.isFree,_that.entities,_that.design,_that.createdAt,_that.updatedAt,_that.archivedAt,_that.isDeleted,_that.sentEmptyBlocks);case _:
   return null;
 
 }
@@ -1509,7 +1519,7 @@ return $default(_that.id,_that.name,_that.isCustom,_that.isActive,_that.isTempla
 @JsonSerializable()
 
 class _DesignApi implements DesignApi {
-  const _DesignApi({this.id = '', this.name = '', @JsonKey(name: 'is_custom') this.isCustom = false, @JsonKey(name: 'is_active') this.isActive = true, @JsonKey(name: 'is_template') this.isTemplate = false, @JsonKey(name: 'is_free') this.isFree = true, this.entities = '', this.design = const DesignTemplateApi(), @JsonKey(name: 'created_at') this.createdAt = 0, @JsonKey(name: 'updated_at') this.updatedAt = 0, @JsonKey(name: 'archived_at') this.archivedAt = 0, @JsonKey(name: 'is_deleted') this.isDeleted = false});
+  const _DesignApi({this.id = '', this.name = '', @JsonKey(name: 'is_custom') this.isCustom = false, @JsonKey(name: 'is_active') this.isActive = true, @JsonKey(name: 'is_template') this.isTemplate = false, @JsonKey(name: 'is_free') this.isFree = true, this.entities = '', this.design = const DesignTemplateApi(), @JsonKey(name: 'created_at') this.createdAt = 0, @JsonKey(name: 'updated_at') this.updatedAt = 0, @JsonKey(name: 'archived_at') this.archivedAt = 0, @JsonKey(name: 'is_deleted') this.isDeleted = false, @JsonKey(name: 'sent_empty_blocks', readValue: _readSentEmptyBlocks, includeToJson: false) this.sentEmptyBlocks = false});
   factory _DesignApi.fromJson(Map<String, dynamic> json) => _$DesignApiFromJson(json);
 
 @override@JsonKey() final  String id;
@@ -1524,6 +1534,16 @@ class _DesignApi implements DesignApi {
 @override@JsonKey(name: 'updated_at') final  int updatedAt;
 @override@JsonKey(name: 'archived_at') final  int archivedAt;
 @override@JsonKey(name: 'is_deleted') final  bool isDeleted;
+/// Whether the server's `design` object carries a `blocks` key holding an
+/// empty list. The server takes any design with the key for a block design
+/// (`isset`) and prints its HTML as a blank page; this app sent the key
+/// with every design until 2026-10-08, so a design it saved before then
+/// prints blank until it is saved again ([DesignRepository] does that).
+///
+/// Only meaningful on a model parsed from a server response: the local
+/// payload always writes `blocks`, so a row re-read from Drift reports
+/// true. Never written back (`includeToJson: false`).
+@override@JsonKey(name: 'sent_empty_blocks', readValue: _readSentEmptyBlocks, includeToJson: false) final  bool sentEmptyBlocks;
 
 /// Create a copy of DesignApi
 /// with the given fields replaced by the non-null parameter values.
@@ -1538,18 +1558,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _DesignApi&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.isCustom, isCustom) || other.isCustom == isCustom)&&(identical(other.isActive, isActive) || other.isActive == isActive)&&(identical(other.isTemplate, isTemplate) || other.isTemplate == isTemplate)&&(identical(other.isFree, isFree) || other.isFree == isFree)&&(identical(other.entities, entities) || other.entities == entities)&&(identical(other.design, design) || other.design == design)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.archivedAt, archivedAt) || other.archivedAt == archivedAt)&&(identical(other.isDeleted, isDeleted) || other.isDeleted == isDeleted));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _DesignApi&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.isCustom, isCustom) || other.isCustom == isCustom)&&(identical(other.isActive, isActive) || other.isActive == isActive)&&(identical(other.isTemplate, isTemplate) || other.isTemplate == isTemplate)&&(identical(other.isFree, isFree) || other.isFree == isFree)&&(identical(other.entities, entities) || other.entities == entities)&&(identical(other.design, design) || other.design == design)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.archivedAt, archivedAt) || other.archivedAt == archivedAt)&&(identical(other.isDeleted, isDeleted) || other.isDeleted == isDeleted)&&(identical(other.sentEmptyBlocks, sentEmptyBlocks) || other.sentEmptyBlocks == sentEmptyBlocks));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,name,isCustom,isActive,isTemplate,isFree,entities,design,createdAt,updatedAt,archivedAt,isDeleted);
+    return Object.hash(runtimeType,id,name,isCustom,isActive,isTemplate,isFree,entities,design,createdAt,updatedAt,archivedAt,isDeleted,sentEmptyBlocks);
 }
 
 @override
 String toString() {
-    return 'DesignApi(id: $id, name: $name, isCustom: $isCustom, isActive: $isActive, isTemplate: $isTemplate, isFree: $isFree, entities: $entities, design: $design, createdAt: $createdAt, updatedAt: $updatedAt, archivedAt: $archivedAt, isDeleted: $isDeleted)';
+    return 'DesignApi(id: $id, name: $name, isCustom: $isCustom, isActive: $isActive, isTemplate: $isTemplate, isFree: $isFree, entities: $entities, design: $design, createdAt: $createdAt, updatedAt: $updatedAt, archivedAt: $archivedAt, isDeleted: $isDeleted, sentEmptyBlocks: $sentEmptyBlocks)';
 }
 
 
@@ -1560,7 +1580,7 @@ abstract mixin class _$DesignApiCopyWith<$Res> implements $DesignApiCopyWith<$Re
   factory _$DesignApiCopyWith(_DesignApi value, $Res Function(_DesignApi) _then) = __$DesignApiCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String name,@JsonKey(name: 'is_custom') bool isCustom,@JsonKey(name: 'is_active') bool isActive,@JsonKey(name: 'is_template') bool isTemplate,@JsonKey(name: 'is_free') bool isFree, String entities, DesignTemplateApi design,@JsonKey(name: 'created_at') int createdAt,@JsonKey(name: 'updated_at') int updatedAt,@JsonKey(name: 'archived_at') int archivedAt,@JsonKey(name: 'is_deleted') bool isDeleted
+ String id, String name,@JsonKey(name: 'is_custom') bool isCustom,@JsonKey(name: 'is_active') bool isActive,@JsonKey(name: 'is_template') bool isTemplate,@JsonKey(name: 'is_free') bool isFree, String entities, DesignTemplateApi design,@JsonKey(name: 'created_at') int createdAt,@JsonKey(name: 'updated_at') int updatedAt,@JsonKey(name: 'archived_at') int archivedAt,@JsonKey(name: 'is_deleted') bool isDeleted,@JsonKey(name: 'sent_empty_blocks', readValue: _readSentEmptyBlocks, includeToJson: false) bool sentEmptyBlocks
 });
 
 
@@ -1577,7 +1597,7 @@ class __$DesignApiCopyWithImpl<$Res>
 
 /// Create a copy of DesignApi
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? isCustom = null,Object? isActive = null,Object? isTemplate = null,Object? isFree = null,Object? entities = null,Object? design = null,Object? createdAt = null,Object? updatedAt = null,Object? archivedAt = null,Object? isDeleted = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? isCustom = null,Object? isActive = null,Object? isTemplate = null,Object? isFree = null,Object? entities = null,Object? design = null,Object? createdAt = null,Object? updatedAt = null,Object? archivedAt = null,Object? isDeleted = null,Object? sentEmptyBlocks = null,}) {
   return _then(_DesignApi(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -1591,6 +1611,7 @@ as DesignTemplateApi,createdAt: null == createdAt ? _self.createdAt : createdAt 
 as int,updatedAt: null == updatedAt ? _self.updatedAt : updatedAt // ignore: cast_nullable_to_non_nullable
 as int,archivedAt: null == archivedAt ? _self.archivedAt : archivedAt // ignore: cast_nullable_to_non_nullable
 as int,isDeleted: null == isDeleted ? _self.isDeleted : isDeleted // ignore: cast_nullable_to_non_nullable
+as bool,sentEmptyBlocks: null == sentEmptyBlocks ? _self.sentEmptyBlocks : sentEmptyBlocks // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }

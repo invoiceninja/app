@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/drift.dart' show Value;
+import 'package:logging/logging.dart';
 
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/db/dao/design_dao.dart';
@@ -14,6 +15,8 @@ import 'package:admin/domain/entity_state.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/sync/mutation.dart';
 import 'package:admin/data/models/value/parsing.dart';
+
+final _log = Logger('DesignRepository');
 
 class DesignRepository extends BaseEntityRepository<Design, DesignApi> {
   DesignRepository({
@@ -30,6 +33,17 @@ class DesignRepository extends BaseEntityRepository<Design, DesignApi> {
 
   final DesignsApi api;
   final int pageSize;
+
+  /// Whether the signed-in user may re-save [companyId]'s designs: the
+  /// server's own gate for `PUT /designs/{id}` (`can('edit', $design)` and the
+  /// API feature, i.e. a paid or trialing plan). Null, or false, and a design
+  /// the server sent with an empty `blocks` list is left as it is. Set by
+  /// `Services` after construction, like `activeCompanyId`.
+  bool Function(String companyId)? mayHealDesigns;
+
+  /// Designs already queued for a heal this session, so a failed save is not
+  /// queued again on every refresh.
+  final _healQueued = <String>{};
 
   @override
   String get entityTypeName => 'design';
@@ -88,17 +102,19 @@ class DesignRepository extends BaseEntityRepository<Design, DesignApi> {
     required String companyId,
     required Iterable<String> ids,
   }) async {
+    final blank = <String>{};
     await refreshByIdsTemplate<DesignApi, DesignsCompanion>(
       companyId: companyId,
       ids: ids,
       fetch: (id) async => (await api.get(id)).data,
       idOf: (a) => a.id,
-      toCompanion: (a) => _apiToCompanion(a, companyId),
+      toCompanion: (a) => _ingest(a, companyId, blank),
       upsert: (byId) => db.designDao.upsertAllPreservingDirty(
         companyId: companyId,
         byId: byId,
       ),
     );
+    await _healEmptyBlocks(companyId, blank);
   }
 
   @override
@@ -119,16 +135,22 @@ class DesignRepository extends BaseEntityRepository<Design, DesignApi> {
     required String companyId,
     required List<DesignApi> bundle,
     bool fullSync = true,
-  }) => applyBundleUpsertOnly(
-    companyId: companyId,
-    bundle: bundle,
-    wasFullSync: fullSync,
-    idOf: (a) => a.id,
-    updatedAtOf: (a) => a.updatedAt,
-    toCompanion: (a) => _apiToCompanion(a, companyId),
-    upsert: (byId) =>
-        db.designDao.upsertAllPreservingDirty(companyId: companyId, byId: byId),
-  );
+  }) async {
+    final blank = <String>{};
+    await applyBundleUpsertOnly(
+      companyId: companyId,
+      bundle: bundle,
+      wasFullSync: fullSync,
+      idOf: (a) => a.id,
+      updatedAtOf: (a) => a.updatedAt,
+      toCompanion: (a) => _ingest(a, companyId, blank),
+      upsert: (byId) => db.designDao.upsertAllPreservingDirty(
+        companyId: companyId,
+        byId: byId,
+      ),
+    );
+    await _healEmptyBlocks(companyId, blank);
+  }
 
   Future<bool> ensurePageLoaded({
     required String companyId,
@@ -137,21 +159,28 @@ class DesignRepository extends BaseEntityRepository<Design, DesignApi> {
     Set<EntityState> states = const {EntityState.active},
     Map<String, Set<String>> extraFilters = const {},
     bool ignoreCursor = false,
-  }) => ensurePageLoadedTemplate(
-    companyId: companyId,
-    page: page,
-    pageSize: pageSize,
-    search: search,
-    states: states,
-    extraFilters: extraFilters,
-    ignoreCursor: ignoreCursor,
-    listCall: api.list,
-    itemsOf: (l) => l.data,
-    idOf: (a) => a.id,
-    toCompanion: (a) => _apiToCompanion(a, companyId),
-    upsert: (byId) =>
-        db.designDao.upsertAllPreservingDirty(companyId: companyId, byId: byId),
-  );
+  }) async {
+    final blank = <String>{};
+    final more = await ensurePageLoadedTemplate(
+      companyId: companyId,
+      page: page,
+      pageSize: pageSize,
+      search: search,
+      states: states,
+      extraFilters: extraFilters,
+      ignoreCursor: ignoreCursor,
+      listCall: api.list,
+      itemsOf: (l) => l.data,
+      idOf: (a) => a.id,
+      toCompanion: (a) => _ingest(a, companyId, blank),
+      upsert: (byId) => db.designDao.upsertAllPreservingDirty(
+        companyId: companyId,
+        byId: byId,
+      ),
+    );
+    await _healEmptyBlocks(companyId, blank);
+    return more;
+  }
 
   Future<void> refreshAll({required String companyId, bool full = false}) =>
       refreshAllTemplate(
@@ -277,6 +306,38 @@ class DesignRepository extends BaseEntityRepository<Design, DesignApi> {
           .toCompanion(true)
           .copyWith(isDeleted: const Value(true), isDirty: const Value(false)),
     );
+  }
+
+  /// [_apiToCompanion], noting in [blank] a custom design the server sent
+  /// with an empty `blocks` list ([DesignApi.sentEmptyBlocks]).
+  DesignsCompanion _ingest(DesignApi a, String companyId, Set<String> blank) {
+    if (a.sentEmptyBlocks && a.isCustom && !a.isDeleted) blank.add(a.id);
+    return _apiToCompanion(a, companyId);
+  }
+
+  /// Re-save each of [ids] through the outbox, which sends it without the
+  /// empty `blocks` key ([DesignTemplateWire.toWireJson]), so the server
+  /// prints its HTML again. A row with unsynced edits is skipped: its queued
+  /// save already omits the key. Never throws — a heal must not fail the
+  /// refresh that found the design.
+  Future<void> _healEmptyBlocks(String companyId, Set<String> ids) async {
+    if (ids.isEmpty) return;
+    if (!(mayHealDesigns?.call(companyId) ?? false)) return;
+    for (final id in ids) {
+      try {
+        final row = await db.designDao
+            .watchById(companyId: companyId, id: id)
+            .first;
+        if (row == null || row.isDirty || row.isDeleted) continue;
+        final design = _fromRow(row);
+        if (design.template.blocks.isNotEmpty) continue;
+        if (!_healQueued.add('$companyId/$id')) continue;
+        _log.info('design $id: re-saving without its empty blocks list');
+        await save(companyId: companyId, design: design);
+      } catch (e, st) {
+        _log.warning('design $id: heal failed', e, st);
+      }
+    }
   }
 
   // -------------------- conversions --------------------

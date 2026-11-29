@@ -50,6 +50,8 @@ the Flutter app) so they are explicitly **out of scope** here.
 - **Found shipped 2026-09-28** (all released by v5.13.37, 2026-09-02): the PO PDF's vendor currency (`47fa071e6d`), `/refresh` minting the `is_system` token per (company, user) (`878b080b60`), bank-rule `is_empty` validation (§ U2) and five of the six reserved-date-keyword defects (§ Reserved date keywords), both in `fd8cd8ad6c`. The optional CORS `Access-Control-Expose-Headers: X-MINIMUM-CLIENT-VERSION` is also live (`app/Http/Middleware/Cors.php`).
 - **Optional quote lines** (§ Optional quote lines) — `is_optional` modelled, left out of every total, and picked in the portal, in v5.14.0 (2026-11-25). It brought a new open item, § Optional quote lines: a confirmed selection locks the quote, and the app cannot see it.
 - **`company_user.flutter_settings`** (§ H5) — the Flutter-only settings column and its dotted-path patch route, in v5.14.1 (2026-11-27). Client side not yet done.
+- **Found shipped 2026-11-29** (batch review against v5-develop `7891e63677`; each section's heading still reads O): the restored-quote activity (§ F3g, `43396edefd`), precheck `secret_required` in hosted mode (§ H2, `b3d9995322`), Apple token revoke (#13481), the endless-reminder template (§ Scheduled and bulk endless reminders), the activity-note `bank_transactions` filing (§ Activity notes (3), `c80e0fb4c8`), the previous period of a `custom` dashboard range and the B/JIS page sizes (§ Dashboard #4, § Visual designer #5), the Documents-list filters and `type=` OR, the `ClientExport` `' clients'` key, vendor contacts' `send_email` (`391244ce37`), the aging buckets' `CURDATE()` (now `companyToday()`), the unbraced `counter` repeat (`b0149a677b`), and the product bulk `set_tax_id` edit check (`ProductController::bulk` now filters by `can('edit')`). Reserved-keyword defect 4 is half done: `57b9422e0f` casts to `(int)`, so `:MONTH/n` no longer 500s, but `:MONTH/2026` still prints December.
+- **In [invoiceninja#13524](https://github.com/invoiceninja/invoiceninja/pull/13524) (opened 2026-11-29)** — branch `fix/batch-2026-11-29` of the fork: the vendor payment email's doubled name, plus payment type and an escaped reference (§ The vendor payment email); `default_task_description`; report `custom` / `this_year` / `last_year` ranges dropping their last day on a datetime `date_key` (§ R, R18). Left out on purpose: the expense's public notes in the vendor email (they are client-facing, the notes of the invoice line the expense becomes, `ProjectRepository.php:165`), and the `blocks: []` fix (only designs our own client saved before 2026-10-08 carry it, so the app heals them instead).
 
 **Provenance**
 - **2026-05-15** — empirical curl probe vs `demo.invoiceninja.com`.
@@ -3513,6 +3515,12 @@ due date before its date saves, and the next edit of it 422s. **Fix:** the same 
 requests (and decide credits/POs). **Client:** the billing-doc editor validates date order inline for
 invoices and quotes (`billingDocDateOrderErrors`), including `partial_due_date` strictly
 `before:due_date`.
+
+**2026-11-29 — not the one-line fix it looks like.** The Store requests also validate every row of the
+CSV, Freshbooks, Invoice2Go, Zoho, Invoicely and Wave importers (`BaseImport` runs
+`$this->request_name::runFormRequest`, ~624 / ~764), and a v4 export often has due < date (215 of 400
+invoices in `tests/Feature/Import/invoice.csv`). The rule on Store would silently drop those rows, so
+it needs David's call: the HTTP create only, or relax Update instead.
 
 ### Linking an expense to a bank transaction from the expense side is one-sided
 

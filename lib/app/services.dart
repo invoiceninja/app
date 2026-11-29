@@ -2087,6 +2087,15 @@ class Services implements SidebarBadgeContext {
     for (final repo in entities.repos.values) {
       repo.activeCompanyId = liveCompanyId;
     }
+    // A design this app saved before 2026-10-08 carries `blocks: []`, which
+    // the server prints as a blank page. The repository re-saves one it sees,
+    // behind the server's own gate for the PUT: edit permission and a paid or
+    // trialing plan, in the active company only.
+    entities.designs.mayHealDesigns = (companyId) {
+      final s = auth.session.value;
+      if (s == null || s.currentCompanyId != companyId) return false;
+      return s.hasProAccess && (s.currentCompany?.can('edit_design') ?? false);
+    };
     // Same binding for the drain: a pass that outlives a company switch would
     // otherwise dispatch the old company's mutations under the new token.
     sync.activeCompanyId = liveCompanyId;

@@ -70,7 +70,20 @@ preview request — goes through it. The local Drift payload still uses the
 generated `toJson`, where the empty list is harmless.
 
 A design saved before the fix keeps its stored `blocks: []` until it is saved
-again. The builder also refuses to save an emptied canvas: that is the same
+again, so `DesignRepository` saves it again itself: a server copy whose
+`design` carries the empty key (`DesignApi.sentEmptyBlocks`, read from the raw
+JSON — the local payload always writes `blocks`, so only an ingest can tell)
+is re-saved through the outbox, once per session. It runs on every ingest
+(the bundle, a design page, opening a design) behind `mayHealDesigns`, the
+server's own gate for the PUT: `edit_design` and a paid or trialing plan, in
+the active company. A row with unsynced edits is skipped, because its queued
+save already drops the key. A signed-in user's delta bundle re-sends only
+changed designs, so an untouched old design is healed at the next login,
+Sync pass, or visit to the designs; the server-side `!empty` was declined as
+a fix for our own client's data (`BACKEND.md` § Visual designer).
+`design_empty_blocks_heal_test.dart` pins it.
+
+The builder also refuses to save an emptied canvas: that is the same
 blank page reached from the other side.
 
 ### A block's `properties` are normalised on the way out
