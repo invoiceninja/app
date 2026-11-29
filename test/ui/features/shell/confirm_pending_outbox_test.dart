@@ -386,7 +386,7 @@ void main() {
     expect(results, [OutboxConfirmResult.cancelled]);
     expect(
       find.text(
-        'Some changes are waiting on an earlier one — check it in '
+        'Some changes are waiting on an earlier one. Check it in '
         'the Outbox',
       ),
       findsOneWidget,

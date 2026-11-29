@@ -311,7 +311,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.textContaining('this email will use the saved template'),
+        find.textContaining('This email will use the saved template'),
         findsOneWidget,
       );
     });

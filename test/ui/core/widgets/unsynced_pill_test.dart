@@ -33,7 +33,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final pill = tester.widget<StatusPill>(find.byType(StatusPill));
-    expect(pill.tooltip, 'Unsynced — pending outbox');
+    expect(pill.tooltip, 'Unsynced: pending outbox');
   });
 
   testWidgets('uses the sent/sentSoft token pair so every call site matches', (

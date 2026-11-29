@@ -1599,7 +1599,7 @@
   "receipt_filled": "已從收據填寫",
   "receipt_not_readable": "無法讀取此收據",
   "from_receipt": "來自收據",
-  "from_receipt_check": "來自收據 — 請核對",
+  "from_receipt_check": "來自收據：請核對",
   "on_receipt": "收據上：:name",
   "receipt_number_note": "收據號碼 :number",
   "add_text": "新增文字",

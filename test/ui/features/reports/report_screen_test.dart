@@ -668,7 +668,7 @@ void main() {
       expect(find.byType(BarChart), findsNothing);
       expect(find.byType(BarList), findsNothing);
       expect(
-        find.text('No numeric values to chart — pick a different column.'),
+        find.text('No numeric values to chart. Pick a different column.'),
         findsOneWidget,
       );
     }, variant: kDesktop);

@@ -114,7 +114,7 @@ void main() {
     expect(enabled(tester), isFalse);
     expect(
       find.text(
-        "This record hasn't synced to the server yet — sync before continuing.",
+        "This record hasn't synced to the server yet. Sync before continuing.",
       ),
       findsOneWidget,
     );

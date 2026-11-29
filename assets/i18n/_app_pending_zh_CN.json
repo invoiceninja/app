@@ -1651,7 +1651,7 @@
   "receipt_filled": "已从收据填写",
   "receipt_not_readable": "无法读取此收据",
   "from_receipt": "来自收据",
-  "from_receipt_check": "来自收据 — 请核对",
+  "from_receipt_check": "来自收据：请核对",
   "on_receipt": "收据上：:name",
   "receipt_number_note": "收据号 :number",
   "add_text": "添加文本",

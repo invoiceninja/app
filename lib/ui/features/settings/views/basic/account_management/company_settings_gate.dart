@@ -53,7 +53,10 @@ class CompanySettingsLockedBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.inTheme;
+    // Every `FormSection` below pays its own bottom gap; the banner sits in
+    // the same column, so it pays the same one or butts against the card.
     return Container(
+      margin: EdgeInsets.only(bottom: InSpacing.lg(context)),
       padding: EdgeInsets.all(InSpacing.lg(context)),
       decoration: BoxDecoration(
         color: tokens.sentSoft,
