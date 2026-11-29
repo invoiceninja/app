@@ -1,0 +1,6 @@
+- Enter Payment from a payment: the next one, prefilled
+- Choose the private notes colour
+- Rounded task timers continue instead of overlapping
+- Dashboard shows the chart first on a wide screen
+- Ctrl+F focuses the search field
+- Fixes for report charts, the dashboard and the editors

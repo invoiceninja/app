@@ -294,6 +294,66 @@ List<ReleaseNotes> releasesToShow({
 
 const List<ReleaseNotes> kReleaseNotes = [
   ReleaseNotes(
+    version: '5.1.36',
+    highlights: [
+      ReleaseHighlight(
+        icon: Icons.payments_outlined,
+        title: 'The next payment, prefilled',
+        body:
+            "Enter Payment from a payment opens a new one for the same client, "
+            'with the invoices that still owe filled in.',
+        target: ReleaseHighlightRoute('/payments', module: EntityType.payment),
+      ),
+      ReleaseHighlight(
+        icon: Icons.palette_outlined,
+        title: 'Private notes colour',
+        body: 'Show private notes in amber, blue, green or red.',
+        target: ReleaseHighlightRoute('/settings/device_settings'),
+      ),
+      ReleaseHighlight(
+        icon: Icons.timer_outlined,
+        title: 'Rounded timers continue',
+        body:
+            'With task rounding on, starting again just after a stop '
+            'continues the entry instead of overlapping it.',
+        target: ReleaseHighlightRoute('/tasks', module: EntityType.task),
+      ),
+    ],
+    items: [
+      ReleaseNoteItem(
+        "Added: Enter Payment from a payment's record, menu or editor opens "
+        'the next payment for the same client, with each invoice it paid that '
+        'still owes something filled in',
+      ),
+      ReleaseNoteItem(
+        'Added: Choose the private notes colour (amber, blue, green or red) '
+        'in Device Settings > Appearance',
+      ),
+      ReleaseNoteItem(
+        'Updated: With task rounding on, Start or Resume just after stopping '
+        'a timer continues that entry instead of being refused for an overlap '
+        '[#220](https://github.com/invoiceninja/flutter/issues/220)',
+      ),
+      ReleaseNoteItem(
+        "Updated: On a wide screen the dashboard shows the period's figures "
+        'and chart first, with Needs Attention below, the splash screen shows '
+        'the envelope mark alone, and the Welcome card has Basics and '
+        "What's changed tabs",
+      ),
+      ReleaseNoteItem(
+        'Added: Ctrl+F / Cmd+F focuses the search field on lists and other '
+        'screens without a find',
+        hiddenOn: {ReleaseNoteSurface.nativePhone},
+      ),
+      ReleaseNoteItem(
+        'Fixed: A crash clicking a report chart right after a re-run, errors '
+        'on the dashboard after returning to the app and in the invoice '
+        'editors, and the session-ended notice no longer shows the request '
+        'behind it',
+      ),
+    ],
+  ),
+  ReleaseNotes(
     version: '5.1.35',
     highlights: [
       ReleaseHighlight(
