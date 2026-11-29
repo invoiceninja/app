@@ -65,7 +65,7 @@ void main() {
     expect(_key('login_sign_out_notice'), findsNothing);
   });
 
-  testWidgets('a rejected session says so and names the request', (
+  testWidgets('a rejected session says so, without the request', (
     tester,
   ) async {
     await pumpLogin(tester);
@@ -77,7 +77,7 @@ void main() {
 
     expect(_key('login_sign_out_notice'), findsOneWidget);
     expect(find.text('Your session has expired.'), findsOneWidget);
-    expect(find.text('PUT invoicing.co/api/v1/tasks/abc'), findsOneWidget);
+    expect(find.textContaining('invoicing.co/api'), findsNothing);
   });
 
   // A 403 "Invalid token": the server rotated this device's token after the
@@ -102,7 +102,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Your session has expired.'), findsNothing);
-    expect(find.text('GET invoicing.co/api/v1/clients'), findsOneWidget);
+    expect(find.textContaining('invoicing.co/api'), findsNothing);
   });
 
   testWidgets('inactivity says so, and ✕ dismisses it', (tester) async {

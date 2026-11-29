@@ -1194,7 +1194,6 @@ class _SignOutNoticeCard extends StatelessWidget {
           SignOutReason.sessionRejected => 'session_expired',
           SignOutReason.tokenRejected => 'session_ended_sign_in_again',
         });
-        final detail = pending.detail;
         return Padding(
           padding: EdgeInsets.only(bottom: InSpacing.md(context)),
           child: Container(
@@ -1213,22 +1212,14 @@ class _SignOutNoticeCard extends StatelessWidget {
               children: [
                 Icon(Icons.info_outline, size: 18, color: tokens.partial),
                 const SizedBox(width: InSpacing.sm),
+                // The message only. The request the server refused
+                // (`pending.detail`, "GET invoicing.co/api/v1/…") is not shown:
+                // it read as an error to act on, and the forced logout's
+                // WARNING log already names it.
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        message,
-                        style: TextStyle(color: tokens.ink, fontSize: 13),
-                      ),
-                      // The request the server refused — for whoever the
-                      // user reports this to.
-                      if (detail != null && detail.isNotEmpty)
-                        Text(
-                          detail,
-                          style: TextStyle(color: tokens.ink3, fontSize: 12),
-                        ),
-                    ],
+                  child: Text(
+                    message,
+                    style: TextStyle(color: tokens.ink, fontSize: 13),
                   ),
                 ),
                 IconButton(
