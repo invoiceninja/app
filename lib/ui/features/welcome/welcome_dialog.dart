@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -278,15 +279,13 @@ class _WelcomeCardState extends State<WelcomeCard> {
     Navigator.of(context).pop(WelcomeResult(action));
   }
 
-  void _switchList() {
+  void _selectList(WelcomeList list) {
+    if (list == _list) return;
     unawaited(InHaptics.selection());
     setState(() {
-      _list = _list == WelcomeList.getStarted
-          ? WelcomeList.whatsChanged
-          : WelcomeList.getStarted;
+      _list = list;
       _cantFindOpen = false;
     });
-    if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
   bool get _touch => Env.isTouchPrimary;
@@ -354,7 +353,16 @@ class _WelcomeCardState extends State<WelcomeCard> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _header(context),
-          const SizedBox(height: InSpacing.xl),
+          SizedBox(height: InSpacing.lg(context)),
+          // The two lists as tabs, at the top and of equal weight: which one
+          // a user needs is a guess (docs/first-run-welcome.md), and as a grey
+          // footer link the other read as a caption — a previous-app user
+          // tapped Let's go to see what had changed and was simply let in.
+          _WelcomeListTabs(
+            selected: _list,
+            onSelect: (list) => _guard(() => _selectList(list))(),
+          ),
+          SizedBox(height: InSpacing.lg(context)),
           AnimatedSize(
             duration: motion(const Duration(milliseconds: 200)),
             curve: InMotion.out,
@@ -393,25 +401,28 @@ class _WelcomeCardState extends State<WelcomeCard> {
       ),
     );
 
-    final switchLink = TextButton(
-      key: const ValueKey('welcome_switch_list'),
-      onPressed: _guard(_switchList),
-      child: Text(
-        context.tr(
-          _list == WelcomeList.getStarted
-              ? 'welcome_see_whats_changed'
-              : 'welcome_see_basics',
-        ),
-        textAlign: TextAlign.center,
-      ),
+    // How to get back here — closing it, or any row, ends the Welcome for
+    // good, and the way back (About → Getting started, or the palette) is
+    // not one anyone would guess. Named by the app's own labels.
+    final reopenHint = Text(
+      context.tr('welcome_reopen_hint', {
+        'about': context.tr('about'),
+        'getting_started': context.tr('getting_started'),
+      }),
+      key: const ValueKey('welcome_reopen_hint'),
+      textAlign: narrow ? TextAlign.center : TextAlign.start,
+      style: TextStyle(fontSize: 12, height: 1.4, color: tokens.ink3),
     );
     // Autofocused on every device: a touch tablet with a keyboard must still
     // reach the card's Esc and Enter (the route's own Esc is off while the
     // barrier isn't dismissible). The half-second guard keeps a key already
     // in flight from closing it unread, and on touch no focus ring shows.
     final letsGo = PrimaryDialogAction(
+      // The key keeps its old name: the tests and the CI smoke test find it.
       buttonKey: const ValueKey('welcome_lets_go'),
-      label: context.tr('welcome_lets_go'),
+      // "Got it", not "Let's go": it closes the card, and "Let's go" read as
+      // the way into whatever the card had just offered.
+      label: context.tr('welcome_got_it'),
       onPressed: _guard(_pop),
       // The ↵ hint is for a keyboard; on touch it would name a key nobody has.
       showEnterHint: !_touch,
@@ -425,23 +436,23 @@ class _WelcomeCardState extends State<WelcomeCard> {
         hPad,
         InSpacing.md(context),
       ),
-      // A phone: the link above, a full-width Let's go below — the primary
-      // never ends up bottom-start under a text link. Wider: the link at the
-      // start, Let's go at the end, wrapping only at a large text size.
+      // One button. A phone: the hint above a full-width Got it. Wider: the
+      // hint at the start, Got it at the end.
       child: narrow
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                switchLink,
-                const SizedBox(height: InSpacing.xs),
+                reopenHint,
+                const SizedBox(height: InSpacing.sm),
                 letsGo,
               ],
             )
-          : OverflowBar(
-              alignment: MainAxisAlignment.spaceBetween,
-              overflowAlignment: OverflowBarAlignment.end,
-              overflowSpacing: InSpacing.sm,
-              children: [switchLink, letsGo],
+          : Row(
+              children: [
+                Expanded(child: reopenHint),
+                SizedBox(width: InSpacing.lg(context)),
+                letsGo,
+              ],
             ),
     );
 
@@ -770,31 +781,23 @@ class _DataCallout extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 4),
+                // One line, not two: on a phone the callout, the density
+                // choice and the rows filled the sheet. Only an app can sit
+                // beside the previous one, so the web keeps the sentence that
+                // says nothing about keeping it.
                 Text(
-                  context.tr(
-                    selfHosted
-                        ? 'welcome_data_body_self_hosted'
-                        : 'welcome_data_body',
-                  ),
+                  context.tr(switch ((selfHosted, kIsWeb)) {
+                    (true, true) => 'welcome_data_body_self_hosted',
+                    (false, true) => 'welcome_data_body',
+                    (true, false) => 'welcome_data_body_self_hosted_short',
+                    (false, false) => 'welcome_data_body_short',
+                  }),
                   style: TextStyle(
                     fontSize: 13,
                     height: 1.4,
                     color: tokens.ink2,
                   ),
                 ),
-                // Only an app can sit beside the previous one; the web has
-                // nothing installed to keep.
-                if (!kIsWeb) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    context.tr('welcome_keep_old_app'),
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 1.4,
-                      color: tokens.ink2,
-                    ),
-                  ),
-                ],
                 if (resync != null) ...[
                   const SizedBox(height: 6),
                   ValueListenableBuilder<ResyncProgress>(
@@ -1106,6 +1109,94 @@ class _WelcomeRow extends StatelessWidget {
               child: row,
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The Welcome's two lists as an underlined tab pair — deliberately not a
+/// segmented control, which is what the density choice below it is: that is a
+/// setting, this is where to look.
+class _WelcomeListTabs extends StatelessWidget {
+  const _WelcomeListTabs({required this.selected, required this.onSelect});
+
+  final WelcomeList selected;
+  final ValueChanged<WelcomeList> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    Widget tab(WelcomeList list, String key, String labelKey) {
+      final active = list == selected;
+      // `MergeSemantics` outside, so the tab role and the `InkWell`'s tap
+      // land on one node.
+      return MergeSemantics(
+        child: Semantics(
+          role: SemanticsRole.tab,
+          selected: active,
+          child: InkWell(
+            key: ValueKey(key),
+            onTap: () => onSelect(list),
+            borderRadius: BorderRadius.circular(InRadii.r1),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: Env.isTouchPrimary ? InSizes.touchTarget : 36,
+              ),
+              child: Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: InSpacing.md(context),
+                ),
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(
+                      color: active ? tokens.accent : Colors.transparent,
+                      width: 2,
+                    ),
+                  ),
+                ),
+                // Centred without stretching: a `Container` with an
+                // alignment fills the width it is offered, one tab a line.
+                child: Align(
+                  widthFactor: 1,
+                  heightFactor: 1,
+                  child: Text(
+                    context.tr(labelKey),
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                      color: active ? tokens.ink : tokens.ink2,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Semantics(
+      role: SemanticsRole.tabBar,
+      explicitChildNodes: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: tokens.border)),
+        ),
+        // Wraps rather than overflows in a long locale or at a large size.
+        child: Wrap(
+          children: [
+            tab(
+              WelcomeList.getStarted,
+              'welcome_tab_basics',
+              'welcome_tab_basics',
+            ),
+            tab(
+              WelcomeList.whatsChanged,
+              'welcome_tab_whats_changed',
+              'welcome_tab_whats_changed',
+            ),
+          ],
         ),
       ),
     );

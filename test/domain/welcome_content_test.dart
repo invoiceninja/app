@@ -175,7 +175,7 @@ void main() {
       surfaces: const {},
       reachable: (a) => a is! WelcomeRoute || !a.adminOnly,
     );
-    expect(shown.map((i) => i.id), ['offline', 'reports', 'tasks']);
+    expect(shown.map((i) => i.id), ['reports', 'offline', 'tasks']);
   });
 
   group('the density choice', () {
@@ -204,7 +204,8 @@ void main() {
         reachable: (_) => true,
         limit: welcomeRowLimit(offersDensity: true),
       );
-      expect(rows.map((i) => i.id), ['offline', 'reports']);
+      // The two things a previous-app user looks for; offline gives way.
+      expect(rows.map((i) => i.id), ['reports', 'designer']);
     });
 
     test('its copy resolves to English, with no em dash', () {

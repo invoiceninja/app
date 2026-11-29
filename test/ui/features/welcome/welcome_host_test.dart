@@ -161,10 +161,34 @@ void main() {
     await arrive(tester);
     expect(find.text('All your data is already here'), findsOneWidget);
     expect(find.text('Reports, rebuilt'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('welcome_switch_list')));
+    // The lists are two tabs at the top, not a footer link.
+    await tester.tap(find.byKey(const ValueKey('welcome_tab_basics')));
     await tester.pumpAndSettle();
     expect(find.text('Find anything fast'), findsOneWidget);
     expect(find.text('All your data is already here'), findsNothing);
+    expect(find.text(_title), findsOneWidget, reason: 'a tab is not a close');
+    await tester.tap(find.byKey(const ValueKey('welcome_tab_whats_changed')));
+    await tester.pumpAndSettle();
+    expect(find.text('All your data is already here'), findsOneWidget);
+  });
+
+  testWidgets('one button, Got it, and it says how to get back here', (
+    tester,
+  ) async {
+    await pump(tester, signIn: existing);
+    await arrive(tester);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('welcome_lets_go')),
+        matching: find.text('Got it'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text('To see this again, open About, then Getting Started.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('See what\'s changed'), findsNothing);
   });
 
   testWidgets('"Can\'t find something?" folds out where things went', (

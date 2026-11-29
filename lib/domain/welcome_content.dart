@@ -153,12 +153,6 @@ const List<WelcomeItem> kWelcomeGetStarted = [
 /// "All your data is already here" callout the dialog draws above it.
 const List<WelcomeItem> kWelcomeWhatsChanged = [
   WelcomeItem(
-    id: 'offline',
-    icon: Icons.cloud_off_outlined,
-    titleKey: 'welcome_offline_title',
-    bodyKey: 'welcome_hl_offline_body',
-  ),
-  WelcomeItem(
     id: 'reports',
     icon: Icons.bar_chart_outlined,
     titleKey: 'welcome_hl_reports_title',
@@ -171,6 +165,15 @@ const List<WelcomeItem> kWelcomeWhatsChanged = [
     titleKey: 'welcome_hl_designer_title',
     bodyKey: 'welcome_hl_designer_body',
     action: WelcomeRoute('/settings/invoice_design', adminOnly: true),
+  ),
+  // Third, after the two things a previous-app user goes looking for: true of
+  // the whole app, so The basics says it too, and where the density choice
+  // takes a row it is the one that gives way.
+  WelcomeItem(
+    id: 'offline',
+    icon: Icons.cloud_off_outlined,
+    titleKey: 'welcome_offline_title',
+    bodyKey: 'welcome_hl_offline_body',
   ),
   // Fallbacks, for a user the three above are gated away from.
   WelcomeItem(
