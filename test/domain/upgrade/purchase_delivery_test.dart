@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
 import 'package:store_services/store_services.dart';
 
+import 'package:admin/data/services/api_credentials.dart';
 import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/domain/upgrade/purchase_delivery.dart';
 
@@ -1448,6 +1449,45 @@ void main() {
       await pumpEventQueue();
       expect(delivery.offer.offered, isTrue);
       expect(api.gets, ['/api/admin/iap/config']);
+    });
+
+    // The auth layer publishes a session before it installs that session's
+    // credentials. Asked from the session's notification, the config threw
+    // `Not authenticated` inside the client, nothing was sent, and the offer
+    // stayed closed until a resume five minutes later: TestFlight 5.1.35
+    // showed no Change Plan card to an allowlisted account.
+    test('asks only once the session\'s credentials are installed', () async {
+      auth.credentials.value = null;
+      final delivery = build(TargetPlatform.iOS)..start();
+      await pumpEventQueue();
+      expect(api.gets, isEmpty);
+      expect(delivery.offer.offered, isFalse);
+
+      auth.credentials.value = const ApiCredentials(
+        baseUrl: 'https://invoicing.co',
+        token: 'token',
+        isHosted: true,
+        companyId: 'co',
+      );
+      await pumpEventQueue();
+      expect(api.gets, ['/api/admin/iap/config']);
+      expect(delivery.offer.offered, isTrue);
+
+      // A company switch: the session moves first, the old company's token
+      // is still installed, so nothing is asked under it.
+      auth.session.value = testSession(companyId: 'co2');
+      await pumpEventQueue();
+      expect(api.gets, hasLength(1));
+
+      auth.credentials.value = const ApiCredentials(
+        baseUrl: 'https://invoicing.co',
+        token: 'token2',
+        isHosted: true,
+        companyId: 'co2',
+      );
+      await pumpEventQueue();
+      expect(api.gets, hasLength(2));
+      expect(delivery.offer.offered, isTrue);
     });
 
     final noes = <String, Object?>{

@@ -406,11 +406,30 @@ class PurchaseDelivery {
     if (_started || _disposed) return;
     _started = true;
     _auth.session.addListener(_onSession);
+    _auth.credentials.addListener(_onSession);
     _onSession();
+  }
+
+  /// Whether the API client already holds [session]'s token. The auth layer
+  /// publishes a new session (a sign-in, a launch's restore, a company
+  /// switch) a moment before it installs that session's credentials, so an
+  /// ask made from the session's own notification threw `Not authenticated`
+  /// inside the client, before anything was sent, and was kept as a failed
+  /// ask: no offer until a resume at least `kPurchaseOfferRetryAfter` later.
+  /// Credentials with no company (built outside the auth layer) count as
+  /// ready.
+  bool _credentialsReadyFor(AuthSession session) {
+    final creds = _auth.credentials.value;
+    if (creds == null || !creds.isAuthenticated) return false;
+    return creds.companyId.isEmpty ||
+        creds.companyId == session.currentCompanyId;
   }
 
   void _onSession() {
     final session = _auth.session.value;
+    // Not yet: the credentials' own notification, right after, runs this
+    // again.
+    if (session != null && !_credentialsReadyFor(session)) return;
     if (!_canDeliverTo(session)) {
       // Signed out (or self-hosted): the next hosted session, even the same
       // user's, sweeps and asks for the config afresh.
@@ -961,7 +980,10 @@ class PurchaseDelivery {
     _disposed = true;
     _retry?.cancel();
     _retry = null;
-    if (_started) _auth.session.removeListener(_onSession);
+    if (_started) {
+      _auth.session.removeListener(_onSession);
+      _auth.credentials.removeListener(_onSession);
+    }
     offer.dispose();
     await _sub?.cancel();
     await _activity.close();

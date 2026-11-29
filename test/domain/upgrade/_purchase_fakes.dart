@@ -9,6 +9,7 @@ import 'package:store_services/store_services.dart';
 
 import 'package:admin/data/repositories/auth_repository.dart';
 import 'package:admin/data/services/api_client.dart';
+import 'package:admin/data/services/api_credentials.dart';
 
 /// A UUID the hosted config hands out as `app_account_token`.
 const kTestAccountToken = '6f1c2a54-9d0e-5b7f-8a3c-1e2d3f4a5b6c';
@@ -269,6 +270,18 @@ class FakeAuth implements AuthRepository {
 
   @override
   final ValueNotifier<AuthSession?> session;
+
+  /// Installed and company-less, so ready for every session; a test of the
+  /// session-before-credentials order sets its own.
+  @override
+  final ValueNotifier<ApiCredentials?> credentials =
+      ValueNotifier<ApiCredentials?>(
+        const ApiCredentials(
+          baseUrl: 'https://invoicing.co',
+          token: 'token',
+          isHosted: true,
+        ),
+      );
 
   @override
   Future<void> refresh({bool fullSync = false}) async {
