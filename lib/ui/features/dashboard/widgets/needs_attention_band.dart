@@ -463,60 +463,10 @@ class _NeedsAttentionBandState extends State<NeedsAttentionBand> {
     );
   }
 
-  /// "2 changes could not be saved · Review".
-  Widget _alertLine(BuildContext context) {
-    final tokens = context.inTheme;
-    final count = widget.failedSaves;
-    final onTap = widget.onReviewFailedSaves;
-    return Material(
-      color: tokens.warningSoft,
-      child: InkWell(
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minHeight: Env.isTouchPrimary
-                ? InSizes.touchTarget
-                : (dashboardDense(context) ? 32 : 40),
-          ),
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: InSpacing.lg(context)),
-            child: Row(
-              children: [
-                Icon(Icons.warning_amber_rounded, size: 18, color: tokens.ink),
-                const SizedBox(width: InSpacing.sm),
-                Expanded(
-                  child: Text(
-                    context.tr(
-                      count == 1
-                          ? 'failed_saves_count_singular'
-                          : 'failed_saves_count_plural',
-                      {'count': '$count'},
-                    ),
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: tokens.ink,
-                    ),
-                  ),
-                ),
-                if (onTap != null) ...[
-                  Text(
-                    context.tr('review'),
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: tokens.ink,
-                    ),
-                  ),
-                  Icon(Icons.chevron_right, size: 16, color: tokens.ink),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget _alertLine(BuildContext context) => FailedSavesLine(
+    count: widget.failedSaves,
+    onTap: widget.onReviewFailedSaves,
+  );
 
   Widget _retryLine(BuildContext context) {
     final tokens = context.inTheme;
@@ -1092,6 +1042,69 @@ class _ColumnsFrame extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// "2 changes could not be saved · Review" — the first line of the band's
+/// card on a phone, and its own card at the head of the wide body
+/// (`FailedSavesAlertSlot`).
+class FailedSavesLine extends StatelessWidget {
+  const FailedSavesLine({super.key, required this.count, this.onTap});
+
+  final int count;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    return Material(
+      color: tokens.warningSoft,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: Env.isTouchPrimary
+                ? InSizes.touchTarget
+                : (dashboardDense(context) ? 32 : 40),
+          ),
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: InSpacing.lg(context)),
+            child: Row(
+              children: [
+                Icon(Icons.warning_amber_rounded, size: 18, color: tokens.ink),
+                const SizedBox(width: InSpacing.sm),
+                Expanded(
+                  child: Text(
+                    context.tr(
+                      count == 1
+                          ? 'failed_saves_count_singular'
+                          : 'failed_saves_count_plural',
+                      {'count': '$count'},
+                    ),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: tokens.ink,
+                    ),
+                  ),
+                ),
+                if (onTap != null) ...[
+                  Text(
+                    context.tr('review'),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: tokens.ink,
+                    ),
+                  ),
+                  Icon(Icons.chevron_right, size: 16, color: tokens.ink),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

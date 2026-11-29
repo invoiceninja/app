@@ -978,6 +978,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
       // The setup checklist leads a new company; one child whether or not it
       // draws, like the band.
       _checklistSlot(),
+      // A change that failed to save keeps the top of the page; the band it
+      // rides in on a phone sits under the chart here.
+      FailedSavesAlertSlot(
+        failedSaves: _failedSaves,
+        gap: zoneSpace,
+        onReview: () => _safeNavigate('/sync/outbox'),
+      ),
       if (showFigures) ...[
         // The controls that govern the figures and the chart, directly above
         // them. Reads the totals too (whether a second currency exists).
@@ -1046,8 +1053,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             rowLimit: kAttentionRows,
             gap: zoneSpace,
             actions: _attentionActions(),
-            failedSaves: _failedSaves,
-            onReviewFailedSaves: () => _safeNavigate('/sync/outbox'),
+            // Drawn by `FailedSavesAlertSlot` at the top instead.
             onInvoiceTap: _navInvoice,
             onQuoteTap: _navQuote,
             onViewAll: _viewAllAttention,

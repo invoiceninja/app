@@ -5,6 +5,7 @@ import 'package:admin/data/repositories/dashboard_repository.dart';
 import 'package:admin/ui/features/dashboard/helpers/needs_attention.dart';
 import 'package:admin/ui/features/dashboard/view_models/async_section.dart';
 import 'package:admin/ui/features/dashboard/view_models/dashboard_view_model.dart';
+import 'package:admin/ui/features/dashboard/widgets/card_shell.dart';
 import 'package:admin/ui/features/dashboard/widgets/dashboard_panel_menu_host.dart';
 import 'package:admin/ui/features/dashboard/widgets/needs_attention_band.dart';
 import 'package:admin/ui/features/dashboard/widgets/section_listenable.dart';
@@ -105,6 +106,50 @@ class DashboardAttentionSlot extends StatelessWidget {
               SizedBox(height: gap),
             ],
           ),
+        );
+      },
+    );
+  }
+}
+
+/// The failed-saves alert on its own, at the head of the wide body — where the
+/// band, now under the chart, no longer is. Unsaved work outranks everything
+/// the dashboard says about a period, so it keeps the top of the page.
+///
+/// One child either way, like [DashboardAttentionSlot]: the alert card and the
+/// gap beneath it, or a zero-size box. The host passes the band `failedSaves:
+/// null` on the same body, or the line would draw twice.
+class FailedSavesAlertSlot extends StatelessWidget {
+  const FailedSavesAlertSlot({
+    super.key,
+    required this.failedSaves,
+    required this.gap,
+    this.onReview,
+  });
+
+  /// Must be a stream the host built once — see
+  /// [DashboardAttentionSlot.failedSaves].
+  final Stream<int> failedSaves;
+  final double gap;
+  final VoidCallback? onReview;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<int>(
+      stream: failedSaves,
+      builder: (context, snap) {
+        final failed = snap.data ?? 0;
+        if (failed == 0) return const SizedBox.shrink();
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DashboardCardShell(
+              padding: EdgeInsets.zero,
+              child: FailedSavesLine(count: failed, onTap: onReview),
+            ),
+            SizedBox(height: gap),
+          ],
         );
       },
     );
