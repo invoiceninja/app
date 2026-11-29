@@ -89,6 +89,18 @@
     <control>touch</control>
   </supports>
   <releases>
+    <release version="5.1.36" date="2026-11-29">
+      <description>
+        <ul>
+          <li>Enter Payment from a payment: the next one, prefilled</li>
+          <li>Choose the private notes colour</li>
+          <li>Rounded task timers continue instead of overlapping</li>
+          <li>Dashboard shows the chart first on a wide screen</li>
+          <li>Ctrl+F focuses the search field</li>
+          <li>Fixes for report charts, the dashboard and the editors</li>
+        </ul>
+      </description>
+    </release>
     <release version="5.1.35" date="2026-11-27">
       <description>
         <ul>
