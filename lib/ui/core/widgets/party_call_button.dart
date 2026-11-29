@@ -554,6 +554,7 @@ Future<PhoneCandidate?> showPhoneCandidatePicker(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: EdgeInsets.fromLTRB(

@@ -15,9 +15,7 @@ import 'package:admin/ui/features/settings/state/settings_level_controller.dart'
 /// updateCompany` outbox path. Mirrors the legacy `company_gateway_list_vm.dart`
 /// reorder logic at lines 96-110.
 ///
-/// Show with `showModalBottomSheet`, e.g.:
-///   `await showModalBottomSheet(context: context, isScrollControlled: true,
-///       builder: (_) => ReorderGatewaysSheet(gateways: vm.items));`
+/// Show with [openReorderGatewaysSheet].
 class ReorderGatewaysSheet extends StatefulWidget {
   const ReorderGatewaysSheet({super.key, required this.gateways});
 
@@ -191,6 +189,7 @@ Future<void> openReorderGatewaysSheet(
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     builder: (_) => ReorderGatewaysSheet(gateways: gateways),
   );
 }

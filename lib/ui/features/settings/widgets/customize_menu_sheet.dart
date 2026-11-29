@@ -45,6 +45,7 @@ Future<void> openCustomizeMenu(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     // `showModalBottomSheet` lifts nothing by itself, and padding first makes
     // the 0.92 fraction measure against the reduced box rather than the whole
     // screen. No text field here today, but the next one added would otherwise

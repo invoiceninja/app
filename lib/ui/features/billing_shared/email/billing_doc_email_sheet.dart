@@ -116,6 +116,7 @@ Future<BillingEmailResult?> showBillingDocEmailSheet(
   return showModalBottomSheet<BillingEmailResult>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     backgroundColor: Colors.transparent,
     builder: (_) => _EmailSheet(
       entity: entity,

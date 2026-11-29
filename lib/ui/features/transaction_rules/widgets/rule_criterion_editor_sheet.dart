@@ -46,6 +46,7 @@ Future<RuleCriterion?> showRuleCriterionSheet({
   return showModalBottomSheet<RuleCriterion>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     showDragHandle: true,
     builder: (sheetCtx) =>
         _RuleCriterionSheet(initial: initial, isCredit: isCredit),

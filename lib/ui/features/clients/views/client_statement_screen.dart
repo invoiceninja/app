@@ -71,6 +71,7 @@ class _ClientStatementScreenState extends State<ClientStatementScreen>
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (_) => SafeArea(
         child: Padding(
           padding: EdgeInsets.all(InSpacing.lg(context)),

@@ -57,6 +57,7 @@ Future<void> showConvertEventSheet({
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     showDragHandle: true,
     builder: (sheetContext) => _ConvertEventSheet(
       event: event,

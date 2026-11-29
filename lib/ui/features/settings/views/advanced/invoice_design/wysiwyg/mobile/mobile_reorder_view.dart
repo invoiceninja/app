@@ -322,6 +322,7 @@ void showDesignerBlockSheet(
   showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     showDragHandle: true,
     // The property panel is mostly text fields, and `showModalBottomSheet`
     // lifts nothing by itself — pad by the keyboard inset. The height also
@@ -373,6 +374,7 @@ void showDesignerPaletteSheet(BuildContext context, WysiwygDesignViewModel vm) {
   showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     showDragHandle: true,
     // A list of names: on a wide pane it does not want the pane's width.
     constraints: const BoxConstraints(maxWidth: 480),

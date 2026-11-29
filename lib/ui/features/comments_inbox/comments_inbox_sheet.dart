@@ -79,6 +79,7 @@ Future<void> showCommentsInbox(
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     showDragHandle: true,
     builder: (ctx) => ConstrainedBox(
       constraints: BoxConstraints(

@@ -57,6 +57,7 @@ Future<void> openManageDashboardCards(
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     // The field pickers are real text fields, and `showModalBottomSheet` lifts
     // nothing by itself. Padding first also makes the 0.92 fraction measure
     // against the keyboard-reduced box rather than the whole screen — otherwise

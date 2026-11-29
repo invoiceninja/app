@@ -171,6 +171,7 @@ Future<void> showClientContactsSheet(
     useRootNavigator: true,
     showDragHandle: true,
     isScrollControlled: true,
+    useSafeArea: true,
     constraints: const BoxConstraints(maxWidth: 560),
     builder: (sheetContext) {
       final tokens = sheetContext.inTheme;

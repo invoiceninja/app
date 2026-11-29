@@ -40,6 +40,7 @@ class SavedViewsButton<T> extends StatelessWidget {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       // `showModalBottomSheet` applies no `viewInsets` padding of its own, and
       // the sheet's name field autofocuses — so without this the keyboard rose
       // straight over the input the sheet exists to collect. Padding here also

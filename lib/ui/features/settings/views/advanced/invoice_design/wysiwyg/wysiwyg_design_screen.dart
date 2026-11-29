@@ -871,6 +871,7 @@ void showDesignerPageSettingsSheet(
   showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     showDragHandle: true,
     builder: (ctx) {
       final insets = MediaQuery.viewInsetsOf(ctx).bottom;

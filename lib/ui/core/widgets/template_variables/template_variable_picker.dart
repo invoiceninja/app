@@ -72,6 +72,7 @@ Future<TemplateVariablePick?> showTemplateVariablePicker(
   return showModalBottomSheet<TemplateVariablePick>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     showDragHandle: true,
     builder: (ctx) {
       // Keyboard-aware both ways (`line_item_picker_sheet.dart`, flutter#86):

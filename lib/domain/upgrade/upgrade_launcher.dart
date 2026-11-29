@@ -309,6 +309,7 @@ Future<void> showUpgradeSheet(BuildContext context) async {
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     builder: (sheetContext) => UpgradeSheet(
       service: svc,
       store: delivery!.store,

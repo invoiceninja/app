@@ -118,6 +118,7 @@ Future<EmailCandidate?> _showEmailCandidatePicker(
       useRootNavigator: true,
       showDragHandle: true,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: EdgeInsets.fromLTRB(

@@ -193,13 +193,14 @@ Token-based visual language.
 - **Settings and Outbox are chrome, not destinations — they are pinned below the nav list, and their selected state drops the accent.** → `docs/sidebar-and-shell.md`
 
 - **On a narrow viewport nothing above a screen owns a `Scaffold`, so every full-page host must bring its own — and a missing one costs keyboard avoidance, silently.** → `docs/sidebar-and-shell.md`
-- **A scroll view under a `RefreshIndicator` that is handed a `controller:` must ask for `physics: const AlwaysScrollableScrollPhysics()` — the controller switches that default off, and a list shorter than its viewport can then never be pulled (`test/lint/refresh_indicator_physics_test.dart`).** → `docs/pull-to-refresh.md`
+- **A scroll-controlled bottom sheet passes `useSafeArea: true`.** → `docs/bottom-sheet-safe-area.md`
+- **A scroll view under a `RefreshIndicator` that is handed a `controller:` must ask for `physics: const AlwaysScrollableScrollPhysics()`, or a list shorter than its viewport can never be pulled.** → `docs/pull-to-refresh.md`
 - **Every lazy list sets `addAutomaticKeepAlives: false`, a fixed `itemExtent`, or `// lint: allow-keep-alives <reason>`.** → `docs/lazy-list-keep-alives.md`
 
 **Buttons and spacing** (evidence: `docs/buttons-and-spacing.md`):
 
 - **Pair related action buttons side-by-side** — Cancel next to the primary, never above it: a `Row` with `SizedBox(width: InSpacing.md(context))` between.
-- **In a `Row` or `AlertDialog.actions`, a `FilledButton` / `.tonal` needs `minimumSize: const Size(64, 44)` (`OutlinedButton`: `Size(64, 40)`).** The theme's `Size.fromHeight(44)` is infinite width — it crashes a `Row` and silently stacks dialog actions. A centred single button (an `EmptyState` action) needs the same override or renders edge to edge.
+- **In a `Row` or `AlertDialog.actions`, a `FilledButton` / `.tonal` needs `minimumSize: const Size(64, 44)` (`OutlinedButton`: `Size(64, 40)`).** The theme's `Size.fromHeight(44)` is infinite width — it crashes a `Row` and silently stacks dialog actions. A centred single button (`EmptyState`) needs it too, or spans the width.
 - **Dialog primaries use `PrimaryDialogAction`** (the override, `autofocus`, the dimmed `↵` Enter hint; `variant:` plain / `.tonal` / `.destructive`). Pass `showEnterHint: false` for a dropdown-only dialog and for a primary that starts disabled — Enter can't reach either.
 - **`InSpacing.md` / `InSpacing.lg` are responsive and take a context** (`md` 8 / 12 px, `lg` 12 / 16 px, split at 600): `EdgeInsets.all(InSpacing.lg(context))`, so drop `const` from the wrapping `EdgeInsets` / `SizedBox` / `Padding`. `sm` (8), `xs`, `xl`, `xxl` stay const.
 - **Bordered-card form sections pad with `InSpacing.lg(context)`** (`FormSection`, `DashboardCardShell`); column-aligned interiors use it horizontally so cells line up with the section title.

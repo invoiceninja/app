@@ -353,6 +353,7 @@ class EntityListAppBar<T> extends StatelessWidget
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (_) => EntitySortFilterSheet(
         initialField: vm.sortField,
         initialAscending: vm.sortAscending,

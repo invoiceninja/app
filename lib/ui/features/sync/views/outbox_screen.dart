@@ -546,6 +546,7 @@ class _OutboxTile extends StatelessWidget {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (_) => _OutboxRowInspectorSheet(row: row),
     );

@@ -90,6 +90,7 @@ Future<String?> showLogCallSheet(
   return showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     showDragHandle: true,
     // `showModalBottomSheet` lifts nothing by itself, and this sheet ends in an
     // autofocused multi-line field — without the inset the keyboard covers the

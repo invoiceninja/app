@@ -21,6 +21,7 @@ Future<BillingDocType?> showCloneOptionsSheet(
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
+    useSafeArea: true,
     builder: (_) => _CloneOptionsSheet(source: source),
   );
 }

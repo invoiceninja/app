@@ -288,6 +288,7 @@ class _FilterEntrySheetState extends State<FilterEntrySheet> {
       // `min(360, 9/16 × height)`, so a long field list grows on viewports
       // under ~640 px tall. Nothing changes on a portrait phone.
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (sheetContext) => Padding(
         padding: EdgeInsets.only(
           bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,

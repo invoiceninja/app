@@ -1081,6 +1081,7 @@ class _AllTabsButton extends StatelessWidget {
       useRootNavigator: true,
       showDragHandle: true,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (sheetContext) {
         final tokens = sheetContext.inTheme;
         return SafeArea(

@@ -61,6 +61,7 @@ Future<void> openTaskFilters(
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     showDragHandle: true,
     builder: (ctx) {
       // Keyboard-aware in both directions, the arithmetic

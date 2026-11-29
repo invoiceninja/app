@@ -70,6 +70,7 @@ Future<VariablePick?> showVariablePicker(
   return showModalBottomSheet<VariablePick>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     showDragHandle: true,
     builder: (ctx) {
       final insets = MediaQuery.viewInsetsOf(ctx).bottom;

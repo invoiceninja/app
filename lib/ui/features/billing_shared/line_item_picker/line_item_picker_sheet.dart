@@ -89,6 +89,7 @@ Future<LineItemPickerResult?> showLineItemPickerSheet(
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
+    useSafeArea: true,
     showDragHandle: true,
     builder: (ctx) {
       final tokens = ctx.inTheme;

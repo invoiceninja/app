@@ -70,6 +70,7 @@ Future<void> openCustomizeQuickActions(
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     builder: (ctx) => Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
       child: FractionallySizedBox(heightFactor: 0.92, child: body(ctx)),

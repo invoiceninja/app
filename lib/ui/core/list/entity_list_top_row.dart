@@ -183,6 +183,7 @@ class EntityListTopRow<T> extends StatelessWidget {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (_) => EntityColumnPickerSheet<T>(
         initial: vm.columnIds,
         // The decorated registry: custom-field slots under the company's own

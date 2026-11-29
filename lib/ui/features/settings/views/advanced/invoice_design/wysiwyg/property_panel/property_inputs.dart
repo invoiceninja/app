@@ -551,6 +551,7 @@ Future<String?> showDesignerColorPicker(
   return showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     showDragHandle: true,
     builder: (_) => SafeArea(child: body),
   );
