@@ -492,7 +492,7 @@ class MainFlutterWindow: NSWindow {
 
     // Clean centered zoom-in — plain ease-out, no spring/overshoot — matching
     // the iOS Flutter overlay exactly. Scales about the layer's (0.5, 0.5)
-    // anchor, so the wordmark grows in place with no apparent movement.
+    // anchor, so the logo grows in place with no apparent movement.
     let scale = CABasicAnimation(keyPath: "transform.scale")
     scale.fromValue = 0.90
     scale.toValue = 1.0

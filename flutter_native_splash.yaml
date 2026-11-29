@@ -1,8 +1,10 @@
 flutter_native_splash:
   color: "#F6F4EF"
   color_dark: "#15140F"
-  image: assets/images/logo_dark.png
-  image_dark: assets/images/logo_light.png
+  # The envelope mark alone — no wordmark. 384 px is 96 pt at the 4x the
+  # generator assumes; the same file is the iOS overlay's (`SplashOverlay`),
+  # and it reads on both backgrounds, so there is no `image_dark`.
+  image: assets/images/splash_logo.png
 
   ios: true
   android: false

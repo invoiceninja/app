@@ -15,10 +15,10 @@ import 'package:admin/app/native_splash.dart';
 /// and other platforms don't have a custom splash to coordinate with.
 ///
 /// Animation phases (iOS only), mirroring the macOS native implementation:
-///   1. **idle / entry** — the wordmark zooms in (scale 0.90 → 1.0) while
+///   1. **idle / entry** — the logo zooms in (scale 0.90 → 1.0) while
 ///      fading in (α 0 → 1), 350 ms ease-out. Runs once on mount, in parallel
 ///      with the storyboard → Flutter handoff.
-///   2. **dismissing** — the wordmark fades away (α 1 → 0) while it expands
+///   2. **dismissing** — the logo fades away (α 1 → 0) while it expands
 ///      from center (scale → 1.30), 0.35 s ease-out. Reduces to a 0.20 s
 ///      alpha-only fade under reduced motion (no zoom/expand in either phase).
 ///
@@ -68,7 +68,7 @@ class _SplashOverlayState extends State<SplashOverlay>
     if (NativeSplash.dismissed.value) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _runExit());
     } else {
-      // Zoom + fade the wordmark in once the first frame is up.
+      // Zoom + fade the logo in once the first frame is up.
       // Reduced-motion users get a static logo (no zoom, no fade-in).
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || _phase != _Phase.idle) return;
@@ -122,13 +122,11 @@ class _SplashOverlayState extends State<SplashOverlay>
 
     final tokens = Theme.of(context).extension<InTheme>();
     final bg = tokens?.bg ?? const Color(0xFFF6F4EF);
-    final isDark = tokens?.brightness == Brightness.dark;
-    // Storyboard `LaunchImage` was generated from these source PNGs by
-    // `flutter_native_splash` — render the same files at the same logical
-    // size (109×25) so the storyboard → Flutter handoff is invisible.
-    final logoAsset = isDark
-        ? 'assets/images/logo_light.png'
-        : 'assets/images/logo_dark.png';
+    // Storyboard `LaunchImage` was generated from this same file by
+    // `flutter_native_splash` — render it at the same logical size (96×96) so
+    // the storyboard → Flutter handoff is invisible. The envelope mark alone:
+    // its black disc reads on both backgrounds, so one asset serves both.
+    const logoAsset = 'assets/images/splash_logo.png';
 
     return Stack(
       fit: StackFit.expand,
@@ -159,8 +157,8 @@ class _SplashOverlayState extends State<SplashOverlay>
                     scale: scale,
                     child: Image.asset(
                       logoAsset,
-                      width: 109,
-                      height: 25,
+                      width: 96,
+                      height: 96,
                       fit: BoxFit.contain,
                     ),
                   ),
