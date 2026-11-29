@@ -955,8 +955,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _safeNavigate(target);
   }
 
-  /// The wide body, top to bottom: what needs attention now, then how the
-  /// selected period went, then the panels.
+  /// The wide body, top to bottom: how the selected period went (figures,
+  /// chart, activity), then what needs attention now, then the panels.
   ///
   /// Two gaps, and they mean something: [InSpacing.lg] between things that
   /// belong together (the period controls and the figures they change), and
@@ -976,35 +976,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final zoneGap = SizedBox(height: zoneSpace);
     final children = <Widget>[
       // The setup checklist leads a new company; one child whether or not it
-      // draws, like the band under it.
+      // draws, like the band.
       _checklistSlot(),
-      // One child whether or not it draws — see `DashboardAttentionSlot`.
-      HiddenEmptyPanelsBuilder(
-        vm: _vm,
-        pref: _services.hideEmptyPanels,
-        force: _checklistOverEmpty,
-        builder: (context, hidden) => ListenableBuilder(
-          // Tap-to-call decides whether rows carry a call button.
-          listenable: _services.phoneActions,
-          builder: (context, _) => DashboardAttentionSlot(
-            vm: _vm,
-            formatter: formatter,
-            show:
-                enabled.contains(DashboardKind.pastDue) &&
-                _panelVisible(DashboardKind.pastDue) &&
-                !hidden.contains(DashboardKind.pastDue),
-            compact: false,
-            rowLimit: kAttentionRows,
-            gap: zoneSpace,
-            actions: _attentionActions(),
-            failedSaves: _failedSaves,
-            onReviewFailedSaves: () => _safeNavigate('/sync/outbox'),
-            onInvoiceTap: _navInvoice,
-            onQuoteTap: _navQuote,
-            onViewAll: _viewAllAttention,
-          ),
-        ),
-      ),
       if (showFigures) ...[
         // The controls that govern the figures and the chart, directly above
         // them. Reads the totals too (whether a second currency exists).
@@ -1019,7 +992,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             vm: _vm,
             formatter: formatter,
             // The band's own buckets, so what Outstanding calls past due and
-            // what the band above it says can never disagree.
+            // what the band below says can never disagree.
             attention:
                 enabled.contains(DashboardKind.pastDue) &&
                     _vm.pastDue.data != null
@@ -1051,6 +1024,36 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ],
       _chartAndActivity(context, width, formatter, showChart: showFigures),
       zoneGap,
+      // Under the chart on a wide screen: the period's summary reads first,
+      // then what needs acting on. The slot carries the gap below itself, so
+      // a hidden band leaves exactly one zone gap here.
+      // One child whether or not it draws — see `DashboardAttentionSlot`.
+      HiddenEmptyPanelsBuilder(
+        vm: _vm,
+        pref: _services.hideEmptyPanels,
+        force: _checklistOverEmpty,
+        builder: (context, hidden) => ListenableBuilder(
+          // Tap-to-call decides whether rows carry a call button.
+          listenable: _services.phoneActions,
+          builder: (context, _) => DashboardAttentionSlot(
+            vm: _vm,
+            formatter: formatter,
+            show:
+                enabled.contains(DashboardKind.pastDue) &&
+                _panelVisible(DashboardKind.pastDue) &&
+                !hidden.contains(DashboardKind.pastDue),
+            compact: false,
+            rowLimit: kAttentionRows,
+            gap: zoneSpace,
+            actions: _attentionActions(),
+            failedSaves: _failedSaves,
+            onReviewFailedSaves: () => _safeNavigate('/sync/outbox'),
+            onInvoiceTap: _navInvoice,
+            onQuoteTap: _navQuote,
+            onViewAll: _viewAllAttention,
+          ),
+        ),
+      ),
       _bottomGrid(context, width, formatter),
       // The freshness stamp + Refresh used to live here, at the very bottom of
       // the scroll; both now sit in the always-visible top bar (issue #26).

@@ -551,7 +551,7 @@ Five layouts (list / daily / weekly / calendar / kanban). **`?view=` on the URL 
 Panels are ordered and hidden per user — `DashboardKind.panelKinds` is the registry, `DashboardPanelPref` the stored `"<kind>|<1|0>"` entry — and a kind missing from a saved arrangement goes at its canonical rank, visible (no migration). **The module gate lives only in `enabledPanelKinds`.** → `docs/dashboard-panels.md`
 
 - **The cards, the chart's legend and grouping, and the panel arrangement sync under `flutter_dashboard` in `company_user.settings`.** → `docs/dashboard-panels.md`
-- **The needs-attention band leads both layouts, and its slot is always one list child.** → `docs/dashboard-panels.md`
+- **The needs-attention band leads a phone, trails the chart when wide; one list child.** → `docs/dashboard-panels.md`
 - **A row's action runs on a re-read record, never on the cached row.** → `docs/dashboard-panels.md`
 - **Unknown is not zero (`ValueSectionState`): placeholder, dash + Retry, or the value.** → `docs/dashboard-panels.md`
 - **Outstanding is as of today (a `custom` window; `all_time` ends today); trends compare like with like.** → `docs/dashboard-panels.md`

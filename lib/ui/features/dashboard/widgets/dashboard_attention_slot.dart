@@ -10,7 +10,8 @@ import 'package:admin/ui/features/dashboard/widgets/needs_attention_band.dart';
 import 'package:admin/ui/features/dashboard/widgets/section_listenable.dart';
 import 'package:admin/utils/formatting.dart';
 
-/// The needs-attention band's place at the head of a dashboard body — the band
+/// The needs-attention band's place in a dashboard body (the head of the phone
+/// body, under the chart on the wide one) — the band
 /// and the gap beneath it, or nothing at all.
 ///
 /// **It is always exactly one child of the list it sits in.** Both bodies are

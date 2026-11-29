@@ -55,7 +55,8 @@ void main() {
       for (final kind in kinds) {
         if (kind == 'pastDue') {
           // The one documented exception, on both bodies: past-due is the
-          // needs-attention band, pinned to the head of the page. Its order
+          // needs-attention band, pinned in place (the head of the phone body,
+          // under the chart on the wide one). Its order
           // slot is ignored and only its show / hide switch counts, so it is
           // rendered directly rather than through a `builders` map. Assert the
           // pin instead of exempting the kind outright — dropping it would
@@ -63,7 +64,7 @@ void main() {
           expect(
             src.contains('DashboardAttentionSlot('),
             isTrue,
-            reason: 'the band must lead the ${entry.key}',
+            reason: 'the band must be pinned in the ${entry.key}',
           );
           expect(
             src.contains('_panelVisible(DashboardKind.pastDue)'),
