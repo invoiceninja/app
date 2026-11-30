@@ -52,6 +52,7 @@ class ClientPickerField extends StatefulWidget {
     this.errorText,
     this.enabled = true,
     this.onCreateRequested,
+    this.autofocus = false,
   });
 
   final String companyId;
@@ -76,6 +77,13 @@ class ClientPickerField extends StatefulWidget {
   /// permission check.
   final Future<Client?> Function(BuildContext context, String initialName)?
   onCreateRequested;
+
+  /// Take focus once mounted — with a client selected, once its name is in
+  /// the field (a focused field is never re-synced, so focusing first would
+  /// leave it blank). For a host that remounts the field to back out of a
+  /// pick (the payment form's declined "change client?"): the old field had
+  /// focus, and a keyboard user would otherwise start again from the top.
+  final bool autofocus;
 
   @override
   State<ClientPickerField> createState() => _ClientPickerFieldState();
@@ -140,6 +148,9 @@ class _ClientPickerFieldState extends State<ClientPickerField> {
   bool _suppressBlurSnap = false;
   bool _canCreateClients = false;
   bool _wired = false;
+
+  /// [ClientPickerField.autofocus] not yet acted on.
+  late bool _pendingFocus = widget.autofocus;
 
   /// The live highlight from the options overlay. Captured as the *notifier*
   /// rather than its value: `AutocompleteHighlightedOption` is an
@@ -215,6 +226,7 @@ class _ClientPickerFieldState extends State<ClientPickerField> {
     if (id.isEmpty) {
       _committed = null;
       _syncTextIfIdle();
+      _takePendingFocus();
       return;
     }
     if (_committed != null && _committed!.id != id) {
@@ -230,7 +242,18 @@ class _ClientPickerFieldState extends State<ClientPickerField> {
           if (!mounted || client == null) return;
           setState(() => _committed = client);
           _syncTextIfIdle();
+          _takePendingFocus();
         });
+  }
+
+  /// Acts on [ClientPickerField.autofocus] once, after the frame that shows
+  /// the field's text.
+  void _takePendingFocus() {
+    if (!_pendingFocus) return;
+    _pendingFocus = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.enabled) _focusNode.requestFocus();
+    });
   }
 
   @override

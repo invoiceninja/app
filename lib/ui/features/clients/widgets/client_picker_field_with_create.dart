@@ -20,6 +20,7 @@ class ClientPickerFieldWithCreate extends StatelessWidget {
     this.label,
     this.errorText,
     this.enabled = true,
+    this.autofocus = false,
   });
 
   final String companyId;
@@ -28,6 +29,9 @@ class ClientPickerFieldWithCreate extends StatelessWidget {
   final String? label;
   final String? errorText;
   final bool enabled;
+
+  /// See [ClientPickerField.autofocus].
+  final bool autofocus;
 
   @override
   Widget build(BuildContext context) {
@@ -38,6 +42,7 @@ class ClientPickerFieldWithCreate extends StatelessWidget {
       label: label,
       errorText: errorText,
       enabled: enabled,
+      autofocus: autofocus,
       onCreateRequested: (ctx, initialName) => showClientCreateDialog(
         ctx,
         companyId: companyId,

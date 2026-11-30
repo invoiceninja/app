@@ -138,4 +138,28 @@ void main() {
       expect(_clientText(tester).controller!.text, 'Globex');
     },
   );
+
+  // Backing out remounts the field on the client the payment still holds; the
+  // dialog's return could only restore focus to the field it replaced, so a
+  // keyboard user was left starting again from the top of the form.
+  recordScreenTest(
+    'backing out of a client switch gives the field its focus back',
+    seed: (services) => _seed(services, allocated: true),
+    screen: () => const PaymentEditScreen(),
+    ready: _clientField,
+    body: (tester, screen) async {
+      await screen.untilFound(
+        find.widgetWithText(TextField, 'Acme Corporation'),
+        'the staged client by name',
+      );
+      await _pick(tester, screen, 'Globex');
+      await tester.tap(find.text('Cancel'));
+      await screen.quiet();
+
+      final field = _clientText(tester);
+      expect(field.focusNode!.hasFocus, isTrue);
+      // Focused only once its name was in: a focused field is never synced.
+      expect(field.controller!.text, 'Acme Corporation');
+    },
+  );
 }

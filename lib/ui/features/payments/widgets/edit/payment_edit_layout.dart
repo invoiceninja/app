@@ -441,7 +441,9 @@ class _ClientPicker extends StatefulWidget {
 class _ClientPickerState extends State<_ClientPicker> {
   /// Bumped when the user backs out of a change: the field commits its pick
   /// before telling us, so a declined switch remounts it, which re-reads the
-  /// client the payment still holds.
+  /// client the payment still holds. The remounted field takes focus back —
+  /// the old one had it, and the dialog's return can't restore it to a
+  /// disposed node.
   int _generation = 0;
 
   PaymentEditViewModel get vm => widget.vm;
@@ -462,6 +464,7 @@ class _ClientPickerState extends State<_ClientPicker> {
       label: context.tr('client'),
       errorText: vm.fieldErrorFor('client_id'),
       onSelected: (c) => _onClientChanged(context, c),
+      autofocus: _generation > 0,
     );
   }
 
