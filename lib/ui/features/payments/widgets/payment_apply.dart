@@ -1,4 +1,5 @@
 import 'package:decimal/decimal.dart';
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
@@ -32,7 +33,8 @@ import 'package:admin/ui/core/fold_geometry.dart';
 /// on a large account over a slow link. It now opens on the oldest candidate
 /// the device has cached, saying it is checking the balance, while those run
 /// behind it; Apply stays off until they confirm an invoice (and the dialog
-/// moves to another if the cached one was paid since). When they fail —
+/// moves to another if the cached one was paid since, or an older unpaid one
+/// turns up). When they fail —
 /// offline — the cached invoice may be applied: the outbox holds the change
 /// and the server validates it (docs/entering-a-payment.md § The Apply dialog
 /// opens at once).
@@ -59,10 +61,11 @@ Future<void> applyPaymentToOldestInvoice(
       anchorPoint: foldAnchorPoint(context),
       builder: (_) => ApplyPaymentDialog(
         cached: cached,
-        check: () => oldestUnpaidInvoice(
+        check: () => checkApplyTarget(
           services.invoices,
           companyId: companyId,
           clientId: payment.clientId,
+          cached: cached,
         ),
         unapplied: payment.unapplied,
         currencyId: payment.currencyId,
@@ -189,6 +192,63 @@ Future<Invoice?> oldestUnpaidInvoice(
   return null;
 }
 
+/// What the Apply dialog's check found: the invoice to apply to (null when
+/// there is none) and whether the invoice the dialog opened on is now known
+/// to be paid.
+@visibleForTesting
+class ApplyTargetCheck {
+  const ApplyTargetCheck(this.invoice, {this.cachedPaid = false});
+
+  final Invoice? invoice;
+
+  /// Whether the cached invoice the dialog opened on reads as paid after the
+  /// check — only then may the dialog say it "was paid since". A different
+  /// [invoice] alone does not prove it: the check's page fetch can turn up an
+  /// older unpaid invoice the device had never cached, leaving the cached one
+  /// unpaid and simply no longer the oldest.
+  final bool cachedPaid;
+}
+
+/// [oldestUnpaidInvoice], then — when that is not [cached] — a re-read of
+/// [cached], so the dialog says why it moved only as far as it knows. The
+/// check re-fetches each candidate it passes over, so a cached invoice it
+/// found paid reads as paid here; one it never reached keeps its cached,
+/// unpaid row.
+@visibleForTesting
+Future<ApplyTargetCheck> checkApplyTarget(
+  InvoiceRepository invoices, {
+  required String companyId,
+  required String clientId,
+  required Invoice? cached,
+}) async {
+  final confirmed = await oldestUnpaidInvoice(
+    invoices,
+    companyId: companyId,
+    clientId: clientId,
+  );
+  if (cached == null || confirmed == null || confirmed.id == cached.id) {
+    return ApplyTargetCheck(confirmed);
+  }
+  final current = await invoices
+      .watchByRealId(companyId: companyId, id: cached.id)
+      .first;
+  return ApplyTargetCheck(
+    confirmed,
+    cachedPaid: current != null && _readsAsPaid(current),
+  );
+}
+
+/// Paid in full: the paid status, or nothing left owing on an invoice that
+/// was not cancelled, reversed or deleted (each of those zeroes the balance
+/// too, and none of them is a payment).
+bool _readsAsPaid(Invoice i) =>
+    i.isPaid ||
+    (i.balance <= Decimal.zero &&
+        !i.isDraft &&
+        !i.isCancelled &&
+        !i.isReversed &&
+        !i.isDeleted);
+
 /// The oldest apply target the device has cached for [clientId], with no
 /// network: what the dialog shows while [oldestUnpaidInvoice] checks it.
 @visibleForTesting
@@ -237,8 +297,11 @@ bool _isApplyTarget(Invoice i) =>
 /// check confirms an invoice, or — when it fails for any reason but a stale
 /// pick or a company switch — on [cached], with a note that the server will
 /// check the balance. A check that leaves nothing to apply offers Retry,
-/// which runs it again. What the check changes is said in words, and the
-/// status line is a live region, so a screen reader hears it too.
+/// which runs it again. What the check changes is said in words — "paid
+/// since" only when [ApplyTargetCheck.cachedPaid] says so — and the status
+/// line is a live region, so a screen reader hears it too; a check that
+/// confirms the cached invoice, which changes nothing on screen, is
+/// announced.
 @visibleForTesting
 class ApplyPaymentDialog extends StatefulWidget {
   const ApplyPaymentDialog({
@@ -252,9 +315,9 @@ class ApplyPaymentDialog extends StatefulWidget {
 
   final Invoice? cached;
 
-  /// Looks the invoice up on the server ([oldestUnpaidInvoice]); run once
-  /// when the dialog opens, and again on Retry.
-  final Future<Invoice?> Function() check;
+  /// Looks the invoice up on the server ([checkApplyTarget]); run once when
+  /// the dialog opens, and again on Retry.
+  final Future<ApplyTargetCheck> Function() check;
   final Decimal unapplied;
   final String currencyId;
   final Formatter formatter;
@@ -307,9 +370,11 @@ class _ApplyPaymentDialogState extends State<ApplyPaymentDialog> {
     _runCheck();
   }
 
-  void _onChecked(int attempt, Invoice? confirmed) {
+  void _onChecked(int attempt, ApplyTargetCheck result) {
     if (!mounted || attempt != _attempt) return;
     final cached = widget.cached;
+    final confirmed = result.invoice;
+    final sameAsCached = cached != null && confirmed?.id == cached.id;
     setState(() {
       _checking = false;
       _invoice = confirmed;
@@ -318,14 +383,27 @@ class _ApplyPaymentDialogState extends State<ApplyPaymentDialog> {
       _messageParams = null;
       if (confirmed == null) {
         _messageKey = 'no_unpaid_invoices';
-      } else if (cached != null && cached.id != confirmed.id) {
-        // The figures above just changed: say why, or it reads as a glitch.
-        _messageKey = 'invoice_paid_since';
+      } else if (cached != null && !sameAsCached) {
+        // The figures above just changed: say why, or it reads as a glitch —
+        // but "paid" only when the re-read says so. The check can instead
+        // have found an older unpaid invoice the device never cached.
+        _messageKey = result.cachedPaid
+            ? 'invoice_paid_since'
+            : 'invoice_no_longer_oldest';
         _messageParams = {'number': _numberOf(cached)};
       } else {
         _messageKey = null;
       }
     });
+    if (sameAsCached) {
+      // Nothing on screen changes but Apply coming on, and the live region
+      // only empties — so a screen reader is told the check is done.
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        context.tr('balance_checked'),
+        Directionality.of(context),
+      );
+    }
   }
 
   void _onCheckFailed(int attempt, Object error) {
@@ -436,6 +514,9 @@ class _ApplyPaymentDialogState extends State<ApplyPaymentDialog> {
             // Announced as it changes: the check finishing is what enables
             // Apply, and nothing else on screen says so.
             Semantics(
+              // Its own node, so the region is the status line alone and a
+              // change to it is not merged into a neighbour's.
+              container: true,
               liveRegion: true,
               child: status == null
                   ? const SizedBox.shrink()

@@ -208,4 +208,58 @@ void main() {
     expect(await pick(repo), isNull);
     expect(api.fetched, ['stale1', 'stale2', 'stale3']);
   });
+
+  group('checkApplyTarget: whether the cached invoice is known to be paid', () {
+    Future<ApplyTargetCheck> check(InvoiceRepository repo) async =>
+        checkApplyTarget(
+          repo,
+          companyId: 'co',
+          clientId: 'c1',
+          cached: await cachedOldestUnpaidInvoice(
+            repo,
+            companyId: 'co',
+            clientId: 'c1',
+          ),
+        );
+
+    test('the check passed over it as paid → paid', () async {
+      final api = _FakeInvoicesApi([
+        _invoice('stale', '2019-01-01'),
+        _invoice('next', '2021-01-01'),
+      ]);
+      final repo = repoFor(api);
+      await repo.ensurePageLoaded(companyId: 'co', page: 1);
+      api.server['stale'] = _paid(api.server['stale']!);
+
+      final result = await check(repo);
+      expect(result.invoice?.id, 'next');
+      expect(result.cachedPaid, isTrue);
+    });
+
+    test(
+      'an older unpaid invoice the device never cached → not paid',
+      () async {
+        final api = _FakeInvoicesApi([_invoice('cached', '2022-01-01')]);
+        final repo = repoFor(api);
+        await repo.ensurePageLoaded(companyId: 'co', page: 1);
+        // On the server all along, but never fetched until the check's page.
+        api.server['older'] = _invoice('older', '2020-01-01');
+
+        final result = await check(repo);
+        expect(result.invoice?.id, 'older');
+        // `cached` is still unpaid: it is only no longer the oldest.
+        expect(result.cachedPaid, isFalse);
+      },
+    );
+
+    test('the same invoice confirmed → nothing to claim', () async {
+      final api = _FakeInvoicesApi([_invoice('only', '2022-01-01')]);
+      final repo = repoFor(api);
+      await repo.ensurePageLoaded(companyId: 'co', page: 1);
+
+      final result = await check(repo);
+      expect(result.invoice?.id, 'only');
+      expect(result.cachedPaid, isFalse);
+    });
+  });
 }

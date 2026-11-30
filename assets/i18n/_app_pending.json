@@ -2444,6 +2444,8 @@
   "looking_for_unpaid_invoice": "Looking for an unpaid invoice…",
   "no_unpaid_invoice_on_device": "No unpaid invoice is saved on this device. Connect and try again.",
   "invoice_paid_since": ":number was paid since. This is the next oldest.",
+  "invoice_no_longer_oldest": ":number is no longer the oldest unpaid invoice.",
+  "balance_checked": "Balance checked",
   "payment_not_saved": "Payment not saved",
   "payment_not_saved_reverted": "Its invoices and client show their balances from before it."
 }

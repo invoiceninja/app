@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:decimal/decimal.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -46,12 +47,14 @@ void main() {
     ),
   );
 
-  /// Opens the dialog over a check that answers with [checks], one per run;
+  /// Opens the dialog over a check that answers with [checks], one per run
+  /// ([cachedPaid]: whether its re-read found the cached invoice paid);
   /// returns what the dialog popped once it closes.
   Future<Completer<Invoice?>> open(
     WidgetTester tester, {
     required Invoice? cached,
     required List<Completer<Invoice?>> checks,
+    bool cachedPaid = false,
   }) async {
     var runs = 0;
     final popped = Completer<Invoice?>();
@@ -68,7 +71,9 @@ void main() {
                   context: context,
                   builder: (_) => ApplyPaymentDialog(
                     cached: cached,
-                    check: () => checks[runs++].future,
+                    check: () => checks[runs++].future.then(
+                      (i) => ApplyTargetCheck(i, cachedPaid: cachedPaid),
+                    ),
                     unapplied: Decimal.parse('40'),
                     currencyId: '1',
                     formatter: formatter,
@@ -88,6 +93,26 @@ void main() {
     return popped;
   }
 
+  /// Captures what is announced to a screen reader from here on.
+  List<String> announcements(WidgetTester tester) {
+    final out = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler(
+      SystemChannels.accessibility,
+      (message) async {
+        final data = (message as Map)['data'] as Map;
+        if (data['message'] case final String m) out.add(m);
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler(
+        SystemChannels.accessibility,
+        null,
+      ),
+    );
+    return out;
+  }
+
   FilledButton primary(WidgetTester tester, String label) =>
       tester.widget<FilledButton>(find.widgetWithText(FilledButton, label));
 
@@ -104,9 +129,12 @@ void main() {
       expect(find.text('Checking the balance…'), findsOneWidget);
       expect(primary(tester, 'Apply').onPressed, isNull);
 
+      final announced = announcements(tester);
       check.complete(invoice('INV-1', '100'));
       await tester.pump();
       expect(find.text('Checking the balance…'), findsNothing);
+      // Nothing visible changes but Apply, so the check finishing is said.
+      expect(announced, ['Balance checked']);
       expect(primary(tester, 'Apply').onPressed, isNotNull);
 
       await tester.tap(find.widgetWithText(FilledButton, 'Apply'));
@@ -121,7 +149,11 @@ void main() {
     final check = Completer<Invoice?>();
     await open(tester, cached: invoice('INV-1', '100'), checks: [check]);
     final live = find.byWidgetPredicate(
-      (w) => w is Semantics && (w.properties.liveRegion ?? false),
+      (w) =>
+          w is Semantics &&
+          (w.properties.liveRegion ?? false) &&
+          // Its own node, so the region is the status line alone.
+          w.container,
     );
     expect(
       find.descendant(of: live, matching: find.text('Checking the balance…')),
@@ -138,11 +170,16 @@ void main() {
     );
   });
 
-  testWidgets('moves to the invoice the check confirms, and says why', (
-    tester,
-  ) async {
+  testWidgets('moves to the invoice the check confirms, and says the cached '
+      'one was paid once the re-read shows it', (tester) async {
     final check = Completer<Invoice?>();
-    await open(tester, cached: invoice('0042', '100'), checks: [check]);
+    await open(
+      tester,
+      cached: invoice('0042', '100'),
+      checks: [check],
+      cachedPaid: true,
+    );
+    final announced = announcements(tester);
     // #0042 was paid since it was cached; INV-2 is the oldest unpaid now.
     check.complete(invoice('INV-2', '25'));
     await tester.pump();
@@ -150,6 +187,26 @@ void main() {
     expect(find.text('#INV-2'), findsOneWidget);
     expect(
       find.text('#0042 was paid since. This is the next oldest.'),
+      findsOneWidget,
+    );
+    expect(primary(tester, 'Apply').onPressed, isNotNull);
+    // The live region carries this change; no second announcement.
+    expect(announced, isEmpty);
+  });
+
+  testWidgets('a different invoice not proven paid: no "paid since" claim', (
+    tester,
+  ) async {
+    final check = Completer<Invoice?>();
+    await open(tester, cached: invoice('0042', '100'), checks: [check]);
+    // The check found an older unpaid invoice the device never cached; #0042
+    // may well still be unpaid.
+    check.complete(invoice('INV-0', '25'));
+    await tester.pump();
+    expect(find.text('#INV-0'), findsOneWidget);
+    expect(find.textContaining('was paid since'), findsNothing);
+    expect(
+      find.text('#0042 is no longer the oldest unpaid invoice.'),
       findsOneWidget,
     );
     expect(primary(tester, 'Apply').onPressed, isNotNull);
