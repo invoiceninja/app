@@ -418,7 +418,9 @@ class _ToastEntryState extends State<_ToastEntry>
     Widget card = _NotifyCard(
       data: widget.data,
       showClose: widget.isWide || held,
-      touchClose: !widget.isWide,
+      // Gated on the platform, never the viewport: a tablet's wide card is
+      // still closed by a finger (docs/touch-targets.md).
+      touchClose: Env.isTouchPrimary,
       // The chord runs the newest Undo only, so only that toast shows it,
       // and only where a keyboard is the norm.
       undoChord:

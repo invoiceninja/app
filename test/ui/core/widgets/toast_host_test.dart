@@ -178,6 +178,31 @@ void main() {
     c.dispose();
   });
 
+  // docs/touch-targets.md: the target is gated on the platform, never the
+  // viewport — a tablet is wide and still a finger.
+  testWidgets('the close button is a finger\'s target on a wide tablet, '
+      'and compact on desktop', (tester) async {
+    final c = ToastController();
+    await _pumpHost(tester, c);
+    c.show(variant: NotifyVariant.error, message: 'Boom');
+    await tester.pumpAndSettle();
+    final tablet = tester.getSize(find.byType(IconButton));
+    expect(tablet.width, greaterThanOrEqualTo(44));
+    expect(tablet.height, greaterThanOrEqualTo(44));
+    c.clearAll();
+    await tester.pumpAndSettle();
+
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    await _pumpHost(tester, c);
+    c.show(variant: NotifyVariant.error, message: 'Boom');
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(IconButton)).width, lessThan(44));
+    c.clearAll();
+    await tester.pumpAndSettle();
+    debugDefaultTargetPlatformOverride = null;
+    c.dispose();
+  });
+
   group('ToastHost — desktop (wide)', () {
     testWidgets('stacks multiple toasts with a close button', (tester) async {
       final c = ToastController();
