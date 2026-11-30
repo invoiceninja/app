@@ -34,6 +34,7 @@ import 'package:admin/ui/core/detail/detail_refresh_scope.dart';
 import 'package:admin/ui/core/detail/detail_scroll_scope.dart';
 import 'package:admin/ui/core/widgets/focus_owner_keeper.dart';
 import 'package:admin/ui/core/detail/entity_detail_actions_row.dart';
+import 'package:admin/ui/core/list/bulk_undo.dart';
 import 'package:admin/ui/core/list/entity_bulk_message.dart';
 import 'package:admin/ui/core/list/embedded_list_scope.dart';
 import 'package:admin/ui/core/list/entity_list_selection_row.dart';
@@ -1057,21 +1058,27 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
 
     // Offer Undo for reversible bulk verbs (archive / delete) when the entity
     // exposes a `restore` bulk action — restore nets the archive/delete out in
-    // the FIFO outbox. Best-effort: a failed restore is swallowed (the watch
-    // stream is the source of truth); the rows reappearing is the feedback.
+    // the FIFO outbox. A restore that fails does not stop the rest, and the
+    // rows it left are named in an error toast: Undo is the only guard on an
+    // archive, so its failing must never be silent.
     NotifyAction? undo;
     if (result.ok > 0 &&
         (bulk.id == 'archive' || bulk.id == 'delete') &&
         affectedIds.isNotEmpty) {
       final restoreApply = _vm.bulkActionById('restore')?.apply;
       if (restoreApply != null) {
-        undo = NotifyAction(context.tr('undo'), () async {
-          for (final id in affectedIds) {
-            try {
-              await restoreApply(id);
-            } catch (_) {
-              // Best-effort — keep restoring the rest.
-            }
+        // Resolved now: the toast's button can outlive this screen.
+        final toasts = Notify.capture(context);
+        final l10n = Localization.of(context);
+        undo = NotifyAction(context.tr('undo'), undo: true, () async {
+          final failed = await restoreAll(affectedIds, restoreApply);
+          if (failed > 0) {
+            toasts?.error(
+              l10n?.lookup('count_could_not_be_restored', {
+                    'count': '$failed',
+                  }) ??
+                  'count_could_not_be_restored',
+            );
           }
         });
       }

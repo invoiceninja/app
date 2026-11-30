@@ -328,6 +328,7 @@
   "could_not_save_with_error": "Could not save: :error",
   "couldnt_load_products": "Couldn't load products",
   "couldnt_load_tap_to_retry": "Couldn't load :section. Tap to retry.",
+  "count_could_not_be_restored": ":count could not be restored",
   "count_failed": ":count failed",
   "count_skipped": ":count skipped",
   "count_unsent_in_totals": "Count unsent invoices in totals.",

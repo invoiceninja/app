@@ -26,5 +26,6 @@ The phone's running-timer dock (`RunningTimerDock`) wraps only its 48-px row, ne
 
 - **⌘Z / Ctrl+Z runs the newest showing Undo** (`ToastController.runNewestUndo`, bound by `ScaffoldWithNav` through `undo_chord.dart`), and closes its toast as a tap on the button does. An action counts only when it says so — `NotifyAction(…, undo: true)`, set by `StandardEntityActions` (a record's Archive / Delete) and the list's bulk Undo; another Undo toast opts in the same way. Never from inside a text field, where the chord is the field's own undo; the details are in docs/keyboard.md § ⌘Z runs the newest toast's Undo outside a text field.
 - **Under `MediaQuery.accessibleNavigation` an actionable toast is not timed out** (`ToastController.holdActionable`, set by `ToastHost`): TalkBack, VoiceOver or switch access walk to the button long after a timer would have taken it. A plain toast still times out, and the toast's close button or swipe dismisses a held one. Turning the setting off re-arms the timers.
+- **A bulk Undo that cannot restore every row says so** — ":count could not be restored" (`restoreAll`, `lib/ui/core/list/bulk_undo.dart`). It used to swallow the error, which left the user believing the archive had been taken back.
 
-Pinned by `toast_controller_test` (runNewestUndo, holdActionable), `toast_host_test` › accessible navigation holds actionable toasts and `undo_chord_test`.
+Pinned by `toast_controller_test` (runNewestUndo, holdActionable), `toast_host_test` › accessible navigation holds actionable toasts, `undo_chord_test` and `bulk_undo_test`.
