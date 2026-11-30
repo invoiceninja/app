@@ -509,16 +509,14 @@ class _ClientPickerState extends State<_ClientPicker> {
         if (mounted) setState(() => _generation++);
         return;
       }
-      vm.replaceClientAndClearPaymentables(nextId);
+      vm.switchClient(
+        nextId,
+        clientCurrencyId: next?.currencyId ?? '',
+        clearAllocations: true,
+      );
     } else {
-      vm.setClientId(nextId);
-    }
-    // Seed the payment currency from the client when the form hasn't
-    // picked one yet — mirrors admin-portal's behavior.
-    if (next != null &&
-        next.currencyId.isNotEmpty &&
-        vm.draft.currencyId.isEmpty) {
-      vm.setCurrencyId(next.currencyId);
+      // The currency follows the client (`switchClient`).
+      vm.switchClient(nextId, clientCurrencyId: next?.currencyId ?? '');
     }
   }
 }

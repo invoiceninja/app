@@ -313,6 +313,40 @@ class PaymentEditViewModel extends GenericEditViewModel<Payment> {
     );
   }
 
+  /// Switch to client [clientId], whose own currency is [clientCurrencyId]
+  /// (`''` when it has none, leaving the client → group → company cascade to
+  /// decide), dropping the allocations when [clearAllocations] (the layout
+  /// asks first). The payment's currency follows the client, as React's
+  /// does: it used to be seeded only while empty, so a payment begun for a
+  /// EUR client and moved to a USD one was saved in EUR.
+  void switchClient(
+    String clientId, {
+    required String clientCurrencyId,
+    bool clearAllocations = false,
+  }) {
+    if (draft.clientId == clientId &&
+        (!clearAllocations || draft.paymentables.isEmpty)) {
+      return;
+    }
+    updateDraft(
+      draft.copyWith(
+        clientId: clientId,
+        currencyId: _currencyOnClientSwitch(clientCurrencyId),
+        paymentables: clearAllocations
+            ? const <Paymentable>[]
+            : draft.paymentables,
+      ),
+    );
+  }
+
+  /// The currency a switch to a client of [clientCurrencyId] leaves: that
+  /// client's — except on a first pick, from no client, where a currency the
+  /// user already chose is kept.
+  String _currencyOnClientSwitch(String clientCurrencyId) =>
+      draft.clientId.isEmpty && draft.currencyId.isNotEmpty
+      ? draft.currencyId
+      : clientCurrencyId;
+
   void setClientContactId(String v) =>
       updateDraft(draft.copyWith(clientContactId: v));
   void setVendorId(String v) => updateDraft(draft.copyWith(vendorId: v));
@@ -551,9 +585,7 @@ class PaymentEditViewModel extends GenericEditViewModel<Payment> {
       updateDraft(
         draft.copyWith(
           clientId: clientId,
-          currencyId: draft.currencyId.isEmpty
-              ? clientCurrencyId
-              : draft.currencyId,
+          currencyId: _currencyOnClientSwitch(clientCurrencyId),
           paymentables: const <Paymentable>[],
         ),
       );

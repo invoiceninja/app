@@ -150,6 +150,36 @@ void main() {
     });
   });
 
+  // A payment begun for one client and moved to another used to keep the
+  // first one's currency, and was saved in it.
+  group('PaymentEditViewModel — switchClient', () {
+    test('the currency follows the client', () {
+      final vm = vmFor();
+      vm.switchClient('c_eur', clientCurrencyId: '3');
+      expect(vm.draft.currencyId, '3');
+      vm.switchClient('c_usd', clientCurrencyId: '1');
+      expect(vm.draft.currencyId, '1');
+      // A client with no currency of its own: the cascade decides.
+      vm.switchClient('c_none', clientCurrencyId: '');
+      expect(vm.draft.currencyId, '');
+    });
+
+    test('a first pick keeps a currency already chosen', () {
+      final vm = vmFor()..setCurrencyId('2');
+      vm.switchClient('c_eur', clientCurrencyId: '3');
+      expect(vm.draft.currencyId, '2');
+    });
+
+    test('clearAllocations drops the allocations', () {
+      final vm = vmFor()..switchClient('c_1', clientCurrencyId: '3');
+      vm.replacePaymentables([inv('i1', 100)]);
+      vm.switchClient('c_2', clientCurrencyId: '1', clearAllocations: true);
+      expect(vm.draft.clientId, 'c_2');
+      expect(vm.draft.paymentables, isEmpty);
+      expect(vm.draft.currencyId, '1');
+    });
+  });
+
   group('PaymentEditViewModel — startFromInvoice', () {
     test('fills the client, its currency and the amount from no client', () {
       final vm = vmFor();
@@ -209,6 +239,21 @@ void main() {
       expect(vm.draft.clientId, 'c_2');
       expect(vm.draft.paymentables.single.invoiceId, 'i9');
       expect(vm.draft.amount, Decimal.parse('40'));
+    });
+
+    test('a different client brings its own currency', () {
+      final vm = vmFor();
+      vm.startFromInvoice(
+        clientId: 'c_eur',
+        clientCurrencyId: '3',
+        allocation: inv('i1', 120),
+      );
+      vm.startFromInvoice(
+        clientId: 'c_usd',
+        clientCurrencyId: '1',
+        allocation: inv('i9', 40),
+      );
+      expect(vm.draft.currencyId, '1');
     });
 
     test('clearInvoiceAllocations keeps credits', () {
