@@ -27,6 +27,7 @@ import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/features/tasks/view_models/task_edit_view_model.dart'
     show emptyTask;
 import 'package:admin/ui/features/projects/widgets/project_picker_field.dart';
+import 'package:admin/ui/features/tasks/task_create_defaults.dart';
 import 'package:admin/ui/features/tasks/widgets/time_log_problem_message.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/utils/notes_html.dart';
@@ -135,6 +136,13 @@ class _QuickLogTimeSheetState extends State<_QuickLogTimeSheet> {
   /// buttons until the user changes something.
   String? _error;
 
+  /// What `default_task_description` last put in the description: what an
+  /// untouched description holds. `''` before a default lands.
+  String _seededDescription = '';
+
+  /// Drops a late default for a client the user has since moved away from.
+  int _defaultRequest = 0;
+
   /// Seeded once from the company's first status, as the line-item sheet does
   /// (`create_task_from_line_item_sheet.dart` explains why: a blank status
   /// leaves a new task in no kanban column until the server round trip).
@@ -149,6 +157,7 @@ class _QuickLogTimeSheetState extends State<_QuickLogTimeSheet> {
   @override
   void initState() {
     super.initState();
+    _seedDefaultDescription();
     _statusSeed = _services.taskStatuses
         .watchAll(companyId: widget.companyId)
         .listen((statuses) {
@@ -168,6 +177,40 @@ class _QuickLogTimeSheetState extends State<_QuickLogTimeSheet> {
   }
 
   bool get _useComma => _formatter?.settings.useCommaAsDecimalPlace ?? false;
+
+  /// A new task's description starts as the settings cascade's
+  /// `default_task_description`, the picked client's or else the company's —
+  /// as on the full New Task form (`seedTaskCreateDefaults`), since the
+  /// server applies no default itself. Only while the description is still
+  /// the one the default gave it: never over what the user typed.
+  void _seedDefaultDescription() {
+    final clientId = _clientId.isEmpty ? null : _clientId;
+    final request = ++_defaultRequest;
+    void apply(Map<String, dynamic> settings) {
+      if (!mounted || request != _defaultRequest) return;
+      if (_description.text != _seededDescription) return;
+      final text = plainTextFromHtml(defaultTaskDescriptionSetting(settings));
+      _seededDescription = text;
+      _description.text = text;
+    }
+
+    // The awaited cascade, not the `resolvedIfReady` seed
+    // (test/lint/peek_is_seed_only_test.dart): a dialog can take the default
+    // a moment after it opens.
+    unawaited(
+      _services.settings
+          .resolved(companyId: widget.companyId, clientId: clientId)
+          .then(apply)
+          .catchError((Object _) {}),
+    );
+  }
+
+  /// [_clientId], re-seeding the default description for the new client.
+  void _setClient(String next) {
+    if (next == _clientId) return;
+    _clientId = next;
+    _seedDefaultDescription();
+  }
 
   bool _canEdit(Task t) =>
       _services.auth.session.value?.canEditRecord(
@@ -396,7 +439,7 @@ class _QuickLogTimeSheetState extends State<_QuickLogTimeSheet> {
                     final next = c?.id ?? '';
                     // A project belongs to one client; a new client drops it.
                     if (next != _clientId) _projectId = '';
-                    _clientId = next;
+                    _setClient(next);
                   }),
                 ),
                 gap,
@@ -517,7 +560,7 @@ class _QuickLogTimeSheetState extends State<_QuickLogTimeSheet> {
       selectedId: _projectId,
       onChanged: (p) => setState(() {
         _projectId = p?.id ?? '';
-        if (p != null && p.clientId.isNotEmpty) _clientId = p.clientId;
+        if (p != null && p.clientId.isNotEmpty) _setClient(p.clientId);
       }),
     );
   }
