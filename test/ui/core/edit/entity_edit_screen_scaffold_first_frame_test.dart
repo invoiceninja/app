@@ -89,12 +89,17 @@ void main() {
   late AppDatabase db;
   late Completer<String?> stored;
   late List<String?> built;
+  late FocusNode field;
 
   setUp(() {
     db = AppDatabase(NativeDatabase.memory());
     built = [];
+    field = FocusNode();
   });
-  tearDown(() => db.close());
+  tearDown(() {
+    field.dispose();
+    return db.close();
+  });
 
   Future<void> mount(
     WidgetTester tester, {
@@ -133,7 +138,12 @@ void main() {
               },
               titleBuilder: (_, vm) => 'Edit',
               titleWhileLoading: (_) => 'Loading',
-              bodyBuilder: (_, vm) => Text('form:${vm.draft}'),
+              bodyBuilder: (_, vm) => Column(
+                children: [
+                  Text('form:${vm.draft}'),
+                  TextField(focusNode: field),
+                ],
+              ),
               resetToEmpty: (vm) {},
               entityIdOf: (d) => 'r1',
               onSaved: (_, _, _) {},
@@ -214,6 +224,46 @@ void main() {
     await tester.pump();
     expect(find.text('form:acme + 2 lines'), findsOneWidget);
     expect(built, ['acme ltd']);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('while provisional the header stays live, the form takes no '
+      'focus and shows the busy cursor', (tester) async {
+    await mount(tester, listRow: 'acme');
+    expect(inert(tester, 'form:acme'), isTrue);
+    expect(inert(tester, 'Edit'), isFalse, reason: 'Cancel / close stay live');
+
+    final form = tester.element(find.text('form:acme'));
+    MouseCursor cursor() => tester
+        .widgetList<MouseRegion>(
+          find.ancestor(
+            of: find.text('form:acme'),
+            matching: find.byType(MouseRegion),
+          ),
+        )
+        .map((r) => r.cursor)
+        .firstWhere(
+          (c) => c != MouseCursor.defer,
+          orElse: () => MouseCursor.defer,
+        );
+    expect(cursor(), SystemMouseCursors.progress);
+
+    field.requestFocus();
+    await tester.pump();
+    expect(field.hasFocus, isFalse, reason: 'Tab and clicks cannot reach it');
+
+    stored.complete('acme');
+    await tester.pump();
+    await tester.pump();
+    expect(
+      tester.element(find.text('form:acme')),
+      same(form),
+      reason: 'the wrappers flip; the form is not remounted',
+    );
+    expect(cursor(), isNot(SystemMouseCursors.progress));
+    field.requestFocus();
+    await tester.pump();
+    expect(field.hasFocus, isTrue);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

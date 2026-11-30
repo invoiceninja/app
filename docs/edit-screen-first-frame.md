@@ -8,7 +8,7 @@ Companion to CLAUDE.md § Forms. The code is `_seedFor`, `_provisional` and `_lo
 
 **What it does now.** When the editor opens beside a master-detail list (`MasterDetailNavScope`), the list has already rendered the record: `itemById(id)` is the same decoded row the record screen seeds itself from (`EntityDetailScaffold`). The scaffold builds the view model from it in `didChangeDependencies`, so the form is on screen in the first frame, and then runs `fetchExisting` as before. Until that answers the form is *provisional*:
 
-- an `IgnorePointer` (always in the tree, its value flipped, so a focused field keeps its element) lets no pointer reach the form or its header;
+- the form body (not the header: Cancel and the close button stay live) sits under an `IgnorePointer` and an `ExcludeFocus`, so no pointer reaches a field and Tab cannot reach one, and nothing typed can be lost if the form is rebuilt from the stored row; the pointer shows the busy cursor over it. The wrappers are always in the tree with their values flipped, never added or dropped, so a field keeps its element (docs/form-fields.md);
 - `canSave` is false, which also turns off Enter-to-save and ⌘S.
 
 When the stored read answers:

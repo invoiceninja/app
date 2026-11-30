@@ -335,6 +335,22 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
     }
   }
 
+  /// The form while [_provisional]: no pointer, no focus (Tab cannot reach a
+  /// field, so nothing typed can be lost if the form is rebuilt from the
+  /// stored row) and the busy cursor over it. The header around it — Cancel,
+  /// the close button — stays live; Save is off through `canSave`.
+  ///
+  /// Fixed wrappers whose values change, never ones added or dropped: a
+  /// remount would cost a focused field its input connection
+  /// (docs/form-fields.md).
+  Widget _provisionalGuard(Widget form) => MouseRegion(
+    cursor: _provisional ? SystemMouseCursors.progress : MouseCursor.defer,
+    child: ExcludeFocus(
+      excluding: _provisional,
+      child: IgnorePointer(ignoring: _provisional, child: form),
+    ),
+  );
+
   /// The record the master-detail list beside this editor already rendered,
   /// as the form's first-frame seed — the same seed the record screen opens
   /// on (`EntityDetailScaffold`). Null where there is none (a deep link, a
@@ -705,15 +721,9 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
       key: ValueKey(_generation),
       child: KeyedSubtree(
         key: _formKey,
-        // Inert while provisional — see [_provisional]. A fixed wrapper whose
-        // value changes, never one added or dropped: a field focused on the
-        // first frame keeps its place in the tree (docs/form-fields.md).
-        child: IgnorePointer(
-          ignoring: _provisional,
-          child: ListenableBuilder(
-            listenable: vm,
-            builder: (context, _) => _scaffold(context, vm),
-          ),
+        child: ListenableBuilder(
+          listenable: vm,
+          builder: (context, _) => _scaffold(context, vm),
         ),
       ),
     );
@@ -1050,7 +1060,7 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
           : (ctx) =>
                 widget.titleTrailingBuilder!(ctx, vm) ??
                 const SizedBox.shrink(),
-      bodyBuilder: (ctx) => widget.bodyBuilder(ctx, vm),
+      bodyBuilder: (ctx) => _provisionalGuard(widget.bodyBuilder(ctx, vm)),
       topBanner: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
