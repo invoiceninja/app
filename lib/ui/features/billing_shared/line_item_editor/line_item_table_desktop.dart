@@ -75,27 +75,63 @@ const int _kDescriptionMaxLines = 6;
 // The staged mount (docs/line-item-table-staged-mount.md). A row is a dozen
 // editable cells, the dearest thing on the editor to build: a fifty-line
 // invoice built every row on its first frame. Now a document of more than
-// [_kStageFrom] lines draws its first [_kFirstRows] (about a screenful) and
-// the trailing blank row at once, and the rest as fixed-height placeholders
-// that become rows [_kRowsPerFrame] a frame — or all at once, the moment
-// anything could reach one (`_mountDeferredRows`).
-const int _kFirstRows = 15;
+// [_stageFrom] lines draws its first [_firstRows] (a screenful) and the
+// trailing blank row at once, and the rest as fixed-height placeholders that
+// become rows [_kRowsPerFrame] a frame — or all at once, the moment anything
+// could reach one (`_mountDeferredRows`).
+
+/// The shortest a drawn row can be — its cells, its padding and its divider —
+/// what the window is divided by for the first frame's rows (see
+/// [_firstRows]).
+const double _kShortestRowHeight =
+    _kRowContentHeight + 2 * _kRowVerticalPad + 1;
+
+/// Rows drawn on the first frame past the ones the window holds.
+const int _kFirstRowsMargin = 2;
+
+/// The first frame's rows when the window is unknown (no `MediaQuery`), and
+/// the floor and cap on a window's count: a short window still gets a useful
+/// batch, and a very tall one does not undo what staging saves.
+const int _kFirstRowsDefault = 15;
+const int _kMinFirstRows = 10;
+const int _kMaxFirstRows = 40;
 
 /// What a description line adds to a row past its floor — 13 px text's line
 /// — for a placeholder's height before a row with that many lines is drawn.
 const double _kDescriptionLineHeight = 17;
 const int _kRowsPerFrame = 5;
-const int _kStageFrom = _kFirstRows + _kRowsPerFrame;
+
+/// How many rows the first frame draws in a window [viewportHeight] tall:
+/// as many of the shortest rows as the whole window holds, plus
+/// [_kFirstRowsMargin]. The table starts below the editor's header cards, so
+/// the window is already more than its share — the first screenful is
+/// always drawn, with rows to spare.
+int _firstRows(double? viewportHeight) {
+  if (viewportHeight == null || !viewportHeight.isFinite) {
+    return _kFirstRowsDefault;
+  }
+  return ((viewportHeight / _kShortestRowHeight).ceil() + _kFirstRowsMargin)
+      .clamp(_kMinFirstRows, _kMaxFirstRows);
+}
+
+/// A document staged with [firstRows] has more lines than this: more than
+/// one step past the first frame's, or staging saves next to nothing.
+int _stageFrom(int firstRows) => firstRows + _kRowsPerFrame;
 
 /// How many lines a document needs before the table draws them in stages,
-/// and how many it draws on its first frame — for tests.
+/// and how many it draws on its first frame, in a window [viewportHeight]
+/// tall — for tests.
 @visibleForTesting
-const ({int stageFrom, int firstRows, int rowsPerFrame}) debugLineItemStaging =
-    (
-      stageFrom: _kStageFrom,
-      firstRows: _kFirstRows,
-      rowsPerFrame: _kRowsPerFrame,
-    );
+({int stageFrom, int firstRows, int rowsPerFrame}) debugLineItemStaging(
+  double viewportHeight,
+) {
+  final first = _firstRows(viewportHeight);
+  return (
+    stageFrom: _stageFrom(first),
+    firstRows: first,
+    rowsPerFrame: _kRowsPerFrame,
+  );
+}
 
 /// Width of a custom-field column, by the field's type.
 ///
@@ -502,12 +538,17 @@ class _LineItemTableDesktopState extends State<LineItemTableDesktop> {
     final items = override ?? widget.items;
     final desired = items.length + 1;
     // A document arriving whole — the table mounting on it, or the draft
-    // landing on an empty table — is drawn in stages: see [_kFirstRows].
+    // landing on an empty table — is drawn in stages: see [_firstRows].
     // Never while the user is in the table: a row they are about to Tab into
-    // must exist.
+    // must exist. The window is read once, here, with no dependency: this
+    // can run in `initState`, and a resize later changes nothing staging
+    // decided.
+    final firstRows = _firstRows(
+      context.getInheritedWidgetOfExactType<MediaQuery>()?.data.size.height,
+    );
     final staged =
         _rows.length <= 1 &&
-        items.length > _kStageFrom &&
+        items.length > _stageFrom(firstRows) &&
         !_tableFocus.hasFocus;
     while (_rows.length < desired) {
       _rows.add(_RowState());
@@ -515,7 +556,7 @@ class _LineItemTableDesktopState extends State<LineItemTableDesktop> {
     if (staged) {
       // Every row but the first screenful and the trailing blank row, which
       // is where the user starts typing a new line.
-      for (var i = _kFirstRows; i < _rows.length - 1; i++) {
+      for (var i = firstRows; i < _rows.length - 1; i++) {
         _rows[i].deferred = true;
       }
     }
@@ -644,6 +685,35 @@ class _LineItemTableDesktopState extends State<LineItemTableDesktop> {
       }
       return floor + (lines - 1) * _kDescriptionLineHeight;
     };
+  }
+
+  /// The table's columns as a placeholder row lays them out — the drawn
+  /// row's flexes and widths, so its bars sit under the column headers.
+  List<_PlaceholderSlot> _placeholderSlots() {
+    final config = _config;
+    return [
+      for (final column in config.desktopColumns)
+        if (column.kind != LineItemTableColumnKind.custom)
+          (
+            flex: _columnFlex(config, column),
+            width: null,
+            end: switch (column.kind) {
+              LineItemTableColumnKind.item ||
+              LineItemTableColumnKind.description ||
+              LineItemTableColumnKind.custom ||
+              LineItemTableColumnKind.tax => false,
+              _ => true,
+            },
+            description: column.kind == LineItemTableColumnKind.description,
+          )
+        else if (_customFieldOf(config, column) case final custom?)
+          (
+            flex: 0,
+            width: _customColumnWidth(custom.field),
+            end: false,
+            description: false,
+          ),
+    ];
   }
 
   /// A press landed on [row] while it was still a placeholder. The table's
@@ -1222,6 +1292,9 @@ class _LineItemTableDesktopState extends State<LineItemTableDesktop> {
         final placeholderHeight = _hasDeferredRows
             ? _placeholderHeights(context)
             : null;
+        final placeholderSlots = placeholderHeight == null
+            ? null
+            : _placeholderSlots();
         if (placeholderHeight != null) _queueStage();
         // Flat, title-less card matching the React / old-Flutter
         // references: hairline border, no header, no shadow.
@@ -1322,6 +1395,9 @@ class _LineItemTableDesktopState extends State<LineItemTableDesktop> {
                                   placeholderHeight!(items[index]) -
                                   (index == itemCount - 1 ? 1 : 0),
                               isLast: index == itemCount - 1,
+                              slots: placeholderSlots!,
+                              index: index,
+                              lines: _noteLines(items[index].notes),
                               onPressed: (at) => _pressedPlaceholder(row, at),
                             ),
                           );
@@ -1592,37 +1668,134 @@ LineItem _mergeProductInto(
   vendorDoc: vendorDoc,
 );
 
-/// A row the staged mount has not reached yet (see [_kFirstRows]): the
-/// row's height (`_LineItemTableDesktopState._placeholderHeights`) and its
-/// divider, and nothing in it.
+/// A column's slot in a placeholder row, laid out as the drawn row lays it
+/// out: [flex] for a flex column (`_columnFlex`), [width] for a custom
+/// field's fixed one (`_customColumnWidth`). [end] puts the bar at the
+/// cell's end, as a number sits; [description] gives it a bar per line.
+typedef _PlaceholderSlot = ({
+  int flex,
+  double? width,
+  bool end,
+  bool description,
+});
+
+/// A row the staged mount has not reached yet (see [_firstRows]): the
+/// row's height (`_LineItemTableDesktopState._placeholderHeights`), its
+/// divider, and a faint bar in each cell, where the row's values will be —
+/// the list skeleton's bars (`EntityListSkeleton`): `surfaceAlt`, 12 px,
+/// static. Nothing animates, so there is nothing for reduced motion to stop,
+/// and no frame is asked for while it waits.
+///
+/// Out of the semantics tree: it is gone a few frames after it is drawn, and
+/// a "loading" label on each of up to forty rows would be read out as many
+/// times.
 class _DeferredRow extends StatelessWidget {
   const _DeferredRow({
     super.key,
     required this.height,
     required this.isLast,
+    required this.slots,
+    required this.index,
+    required this.lines,
     required this.onPressed,
   });
 
   final double height;
   final bool isLast;
 
+  /// The table's columns, in its order (`_placeholderSlots`).
+  final List<_PlaceholderSlot> slots;
+
+  /// The row's position, which varies its bars' widths as real values vary.
+  final int index;
+
+  /// The description's lines (`_noteLines`): a bar for each that fits.
+  final int lines;
+
   /// A press on the placeholder, where it landed — so the row drawn in its
   /// place can take the press's focus rather than drop it.
   final ValueChanged<Offset> onPressed;
 
+  /// The bars' widths, as fractions of the cell, so neighbouring rows differ
+  /// the way real names and numbers do.
+  static const List<double> _widths = [0.72, 0.6, 0.66, 0.54, 0.68, 0.58];
+
+  /// A bar's height and the gap between a description's bars: one 17 px
+  /// description line each ([_kDescriptionLineHeight]).
+  static const double _barHeight = 12;
+  static const double _barGap = _kDescriptionLineHeight - _barHeight;
+
   @override
-  Widget build(BuildContext context) => Listener(
-    behavior: HitTestBehavior.opaque,
-    onPointerDown: (event) => onPressed(event.position),
-    child: Container(
-      height: height,
-      decoration: BoxDecoration(
-        border: isLast
-            ? null
-            : Border(bottom: BorderSide(color: context.inTheme.border)),
+  Widget build(BuildContext context) {
+    final t = context.inTheme;
+    Widget bar(double widthFactor) => FractionallySizedBox(
+      widthFactor: widthFactor,
+      child: Container(
+        height: _barHeight,
+        decoration: BoxDecoration(
+          color: t.surfaceAlt,
+          borderRadius: BorderRadius.circular(InRadii.r1),
+        ),
       ),
-    ),
-  );
+    );
+    // As many of the description's lines as the row's content box holds — a
+    // placeholder's height is foreseen, and a bar too many would overflow it.
+    final fit =
+        ((height - 1 - 2 * _kRowVerticalPad + _barGap) /
+                _kDescriptionLineHeight)
+            .floor()
+            .clamp(1, lines);
+    Widget cell(int n, _PlaceholderSlot slot) {
+      final w = _widths[(index + n) % _widths.length];
+      final content = Padding(
+        padding: const EdgeInsetsDirectional.only(end: _kCellPadH),
+        child: Align(
+          alignment: slot.end
+              ? AlignmentDirectional.centerEnd
+              : AlignmentDirectional.centerStart,
+          child: slot.description && fit > 1
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (var line = 0; line < fit; line++) ...[
+                      if (line > 0) const SizedBox(height: _barGap),
+                      bar(_widths[(index + n + line) % _widths.length]),
+                    ],
+                  ],
+                )
+              : bar(w),
+        ),
+      );
+      final width = slot.width;
+      return width == null
+          ? Expanded(flex: slot.flex, child: content)
+          : SizedBox(width: width, child: content);
+    }
+
+    return Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: (event) => onPressed(event.position),
+      child: ExcludeSemantics(
+        // The height is the whole row's; the border's pixel and the padding
+        // are inside it.
+        child: Container(
+          height: height,
+          padding: EdgeInsets.symmetric(horizontal: InSpacing.lg(context)),
+          decoration: BoxDecoration(
+            border: isLast ? null : Border(bottom: BorderSide(color: t.border)),
+          ),
+          child: Row(
+            children: [
+              const SizedBox(width: _kDragColWidth),
+              for (final (n, slot) in slots.indexed) cell(n, slot),
+              const SizedBox(width: _kTrailingColWidth),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// The lines a description holds by its breaks — what the cell grows to,
@@ -2129,7 +2302,7 @@ class _RowState {
   _BuiltRow? built;
 
   /// Drawn as a placeholder until the staged mount reaches it — see
-  /// [_kFirstRows]. The row's controllers exist and are seeded either way, so
+  /// [_firstRows]. The row's controllers exist and are seeded either way, so
   /// a flush or a save reads a placeholder's line exactly as it stands.
   bool deferred = false;
 

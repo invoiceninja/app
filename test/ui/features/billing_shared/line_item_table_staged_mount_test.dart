@@ -4,9 +4,11 @@
 // rest, which become rows a few a frame — or all at once the moment anything
 // could reach one.
 //
-// What is pinned: the first frame builds at most a screenful; settling builds
-// every row; the placeholders hold the rows' height, so nothing under the
-// table moves as they arrive; a Tab from the last row drawn reaches the next,
+// What is pinned: the first frame builds the window's worth of rows (a
+// screenful and a margin, more in a taller window); settling builds every
+// row; a placeholder is a faint bar in each cell, kept out of the semantics
+// tree; the placeholders hold the rows' height, so nothing under the table
+// moves as they arrive; a Tab from the last row drawn reaches the next,
 // whether it is pressed after focus arrived or in the same frame; typing while
 // rows are still arriving keeps the field and its input connection; a drag
 // started while rows are placeholders reorders; opening find draws them all;
@@ -17,6 +19,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:admin/app/design_tokens.dart';
 import 'package:admin/data/models/domain/billing/line_item.dart';
 import 'package:admin/ui/features/billing_shared/line_item_editor/line_item_column_config.dart';
 import 'package:admin/ui/features/billing_shared/line_item_editor/line_item_table_desktop.dart';
@@ -25,6 +28,12 @@ import 'package:admin/ui/features/billing_shared/line_item_find.dart';
 import '../shell/_shell_test_helpers.dart';
 
 const _count = 50;
+
+/// The test window's height, unless a test says otherwise.
+const _height = 1000.0;
+
+/// The staging a window [height] tall gets.
+final _staging = debugLineItemStaging(_height);
 
 LineItem _line(int i) => emptyLineItem().copyWith(
   productKey: 'P$i',
@@ -91,7 +100,7 @@ void main() {
     WidgetTester tester, {
     LineItemFindController? findController,
     bool empty = false,
-    double height = 1400,
+    double height = _height,
   }) async {
     emitted = [];
     controller = LineItemTableDesktopController();
@@ -144,10 +153,15 @@ void main() {
       if (_field('P$i').evaluate().isNotEmpty) i,
   ].length;
 
+  /// The placeholder rows, in the table's order.
+  final placeholders = find.byWidgetPredicate(
+    (w) => w.runtimeType.toString() == '_DeferredRow',
+  );
+
   testWidgets(
     'the first frame draws a screenful, and settling draws the rest',
     (tester) async {
-      final staging = debugLineItemStaging;
+      final staging = _staging;
       expect(_count, greaterThan(staging.stageFrom));
       final before = debugLineItemRowBuilds;
       await mountFirstFrame(tester);
@@ -172,6 +186,80 @@ void main() {
     },
   );
 
+  testWidgets('the first frame draws the window\'s worth of rows', (
+    tester,
+  ) async {
+    for (final height in [700.0, 1600.0]) {
+      final staging = debugLineItemStaging(height);
+      await mountFirstFrame(tester, height: height);
+      expect(builtRows(), staging.firstRows, reason: 'a window $height tall');
+      // The table starts at the window's top here, the most rows it can show:
+      // the rows drawn still reach past the window's bottom.
+      expect(
+        tester.getBottomRight(_field('P${staging.firstRows - 1}')).dy,
+        greaterThan(height),
+        reason: 'a window $height tall is filled on the first frame',
+      );
+      await unmount(tester);
+    }
+    expect(
+      debugLineItemStaging(1600).firstRows,
+      greaterThan(debugLineItemStaging(700).firstRows),
+    );
+    // A short window still gets a useful batch, and a very tall one does not
+    // undo what staging saves.
+    expect(debugLineItemStaging(100).firstRows, 10);
+    expect(debugLineItemStaging(10000).firstRows, 40);
+  });
+
+  testWidgets('a placeholder is a faint bar in each cell, and is not read', (
+    tester,
+  ) async {
+    await mountFirstFrame(tester);
+    expect(placeholders, findsWidgets);
+    final columns = const LineItemColumnConfig().desktopColumns.length;
+    Finder barsOf(Finder row) =>
+        find.descendant(of: row, matching: find.byType(FractionallySizedBox));
+    // The first placeholder is a one-line row; every fifth line's description
+    // breaks once, and its placeholder draws a bar per line.
+    final first = _staging.firstRows;
+    expect(first % 5, isNot(0));
+    expect(barsOf(placeholders.first), findsNWidgets(columns));
+    final twoLines = placeholders.at(5 - first % 5);
+    expect(barsOf(twoLines), findsNWidgets(columns + 1));
+
+    // Painted with the list skeleton's fill, and nothing moves.
+    final surfaceAlt = tester.element(placeholders.first).inTheme.surfaceAlt;
+    final fills = tester
+        .widgetList<Container>(
+          find.descendant(
+            of: barsOf(placeholders.first),
+            matching: find.byType(Container),
+          ),
+        )
+        .map((c) => (c.decoration! as BoxDecoration).color)
+        .toSet();
+    expect(fills, {surfaceAlt});
+    expect(
+      find.descendant(
+        of: placeholders.first,
+        matching: find.byWidgetPredicate(
+          (w) => w is ImplicitlyAnimatedWidget || w is AnimatedWidget,
+        ),
+      ),
+      findsNothing,
+    );
+    // Out of the semantics tree: it is gone a few frames after it is drawn.
+    expect(
+      find.descendant(
+        of: placeholders.first,
+        matching: find.byType(ExcludeSemantics),
+      ),
+      findsOneWidget,
+    );
+    await unmount(tester);
+  });
+
   testWidgets('a placeholder holds its row\'s height: nothing below moves', (
     tester,
   ) async {
@@ -187,7 +275,7 @@ void main() {
     }
     host.currentState!.update([for (var i = 0; i < _count; i++) _line(i)]);
     await tester.pump();
-    expect(builtRows(), debugLineItemStaging.firstRows);
+    expect(builtRows(), _staging.firstRows);
     // Where the totals sit, frame by frame, until every row is drawn and its
     // cells have filled in. The first frame's placeholders are the row's floor
     // plus a text line per break; from the second on they are measured from
@@ -214,9 +302,14 @@ void main() {
   testWidgets('a Tab from the last row drawn reaches the next row', (
     tester,
   ) async {
-    final last = debugLineItemStaging.firstRows - 1;
+    final last = _staging.firstRows - 1;
     await mountFirstFrame(tester);
-    // A click into the last drawn row: the placeholders become rows.
+    // A click into the last drawn row: the placeholders become rows. It is
+    // below the window — the first frame draws a margin past it — and a
+    // scroll draws nothing.
+    await tester.ensureVisible(_field('P$last'));
+    await tester.pump();
+    expect(builtRows(), lessThan(_count));
     await tester.tap(_field('P$last'));
     await tester.pump();
     expect(builtRows(), _count);
@@ -233,7 +326,7 @@ void main() {
   testWidgets(
     'a Tab pressed before the placeholders are drawn waits for them',
     (tester) async {
-      final last = debugLineItemStaging.firstRows - 1;
+      final last = _staging.firstRows - 1;
       await mountFirstFrame(tester);
       // Focus given with no frame in between: the Tab lands while the rows
       // below are still placeholders.
@@ -312,18 +405,17 @@ void main() {
   testWidgets('a click on a row not drawn yet lands in the cell under it', (
     tester,
   ) async {
-    // Tall enough that the first placeholders are on screen.
-    await mountFirstFrame(tester, height: 2400);
+    await mountFirstFrame(tester);
+    // The first frame draws past the window's bottom, so the window grows
+    // until the first placeholders are on screen.
+    tester.view.physicalSize = const Size(1600, 2400);
     await tester.pump(); // one step: the placeholders are measured rows now
-    final placeholders = find.byWidgetPredicate(
-      (w) => w.runtimeType.toString() == '_DeferredRow',
-    );
     expect(placeholders, findsWidgets);
-    final first =
-        debugLineItemStaging.firstRows + debugLineItemStaging.rowsPerFrame;
+    final first = _staging.firstRows + _staging.rowsPerFrame;
+    expect(tester.getTopLeft(placeholders.first).dy, lessThan(2400));
     // The Description column, on the first row still a placeholder.
     final at = Offset(
-      tester.getCenter(_field('Line 14')).dx,
+      tester.getCenter(_field('Line 1')).dx,
       tester.getCenter(placeholders.first).dy,
     );
     await tester.tapAt(at);
@@ -341,7 +433,7 @@ void main() {
     final findController = LineItemFindController(oneHitPerLine: true);
     addTearDown(findController.dispose);
     await mountFirstFrame(tester, findController: findController);
-    expect(builtRows(), debugLineItemStaging.firstRows);
+    expect(builtRows(), _staging.firstRows);
     findController.open();
     await tester.pump();
     expect(builtRows(), _count);
