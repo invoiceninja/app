@@ -103,8 +103,13 @@ class BaseEntitySyncDispatcher<TItem, TInner>
       } else if (kLocallyProjectedKinds.contains(kind)) {
         // A status verb wrote its result locally, dirty; with no record to
         // apply, release the flag as archive does below, or every refresh
-        // would skip the record for good.
-        await repo.clearLocalDirty(companyId: row.companyId, id: row.entityId);
+        // would skip the record for good — unless another change still
+        // claims it.
+        await repo.releaseLocalDirty(
+          companyId: row.companyId,
+          id: row.entityId,
+          exceptRowId: row.id,
+        );
       }
       return;
     }
@@ -165,10 +170,12 @@ class BaseEntitySyncDispatcher<TItem, TInner>
           // server's re-query found zero rows for the id — e.g. it was purged
           // elsewhere). The optimistic flip left the local row is_dirty=true;
           // without reconciliation it stays dirty forever and every /refresh
-          // skips it (stale "unsynced" badge). Clear the flag. (L8)
-          await repo.clearLocalDirty(
+          // skips it (stale "unsynced" badge). Release the flag (L8) — not
+          // while another queued change of the record still claims it.
+          await repo.releaseLocalDirty(
             companyId: row.companyId,
             id: row.entityId,
+            exceptRowId: row.id,
           );
         }
       case MutationKind.restore:
@@ -183,11 +190,13 @@ class BaseEntitySyncDispatcher<TItem, TInner>
             serverResponse: dataOf(response),
           );
         } else {
-          // See archive: clear the optimistic dirty flag when the bulk action
-          // returns no entity, so the row isn't refresh-skipped forever. (L8)
-          await repo.clearLocalDirty(
+          // See archive: release the optimistic dirty flag when the bulk
+          // action returns no entity, so the row isn't refresh-skipped
+          // forever. (L8)
+          await repo.releaseLocalDirty(
             companyId: row.companyId,
             id: row.entityId,
+            exceptRowId: row.id,
           );
         }
       case MutationKind.purge:

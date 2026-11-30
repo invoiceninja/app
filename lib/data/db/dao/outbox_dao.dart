@@ -829,10 +829,12 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
   /// ([writesNoRecordField]): it writes nothing locally and sets no flag, so
   /// it has none to protect — and an unconfirmed one waits on the user, which
   /// kept a discarded edit's flag, and its stale value, indefinitely.
+  /// [exceptRowId] leaves out the row being dispatched, itself `in_flight`.
   Future<bool> hasActiveRowsForEntity({
     required String companyId,
     required String entityType,
     required String entityId,
+    int? exceptRowId,
   }) async {
     final q = select(outbox)
       ..where(
@@ -841,7 +843,10 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
             o.entityType.equals(entityType) &
             o.entityId.equals(entityId) &
             o.state.isIn(const ['pending', 'in_flight', 'unconfirmed']) &
-            _writesNoRecordField(o).not(),
+            _writesNoRecordField(o).not() &
+            (exceptRowId == null
+                ? const Constant(true)
+                : o.id.equals(exceptRowId).not()),
       )
       ..limit(1);
     return (await q.getSingleOrNull()) != null;

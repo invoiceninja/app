@@ -77,6 +77,113 @@ void main() {
     });
   }
 
+  // A verb that lands with no record to apply releases the flag it set — but
+  // only as the engine releases one when a verb dies or is discarded: not
+  // while another change of the record still claims it. Released under a
+  // queued edit, the next /refresh delta (which reads `is_dirty` and nothing
+  // else) wrote the server's copy over the edit the user had not sent yet.
+  group('a null response under another queued change of the record', () {
+    for (final kind in const [
+      MutationKind.archive,
+      MutationKind.restore,
+      MutationKind.markSent,
+    ]) {
+      test('${kind.wireName} keeps the flag while an edit is queued', () async {
+        final api = _NullBulkClientsApi();
+        final repo = ClientRepository(db: db, api: api);
+        final dispatcher = BaseEntitySyncDispatcher<ClientItemApi, ClientApi>(
+          api: api,
+          repo: repo,
+          dataOf: (item) => item.data,
+          customActions: {
+            MutationKind.markSent: ({required row, required payload}) async =>
+                null,
+          },
+        );
+        await repo.applyUpdateResponse(
+          companyId: 'co',
+          serverResponse: const ClientApi(id: 'c1', name: 'Acme'),
+        );
+        await db.clientDao.setArchived(
+          companyId: 'co',
+          id: 'c1',
+          atEpochSeconds: 1700000000,
+        );
+        Future<int> enqueue(MutationKind k, String key) => db.outboxDao.enqueue(
+          OutboxCompanion.insert(
+            companyId: 'co',
+            entityType: 'client',
+            entityId: 'c1',
+            mutationKind: k.wireName,
+            payload: jsonEncode({'id': 'c1', 'name': 'Acme Ltd'}),
+            idempotencyKey: key,
+            nextAttemptAt: 0,
+            createdAt: 0,
+          ),
+        );
+        final verbId = await enqueue(kind, 'k1');
+        await enqueue(MutationKind.update, 'k2'); // Not sent yet.
+        expect(await db.outboxDao.markInFlight(verbId), isTrue);
+
+        await dispatcher.dispatch(
+          row: (await db.outboxDao.byId(verbId))!,
+          kind: kind,
+        );
+
+        final after = await repo.watchByRealId(companyId: 'co', id: 'c1').first;
+        expect(after!.isDirty, isTrue, reason: 'the queued edit claims it');
+      });
+    }
+
+    test('with nothing else queued the flag is released', () async {
+      final api = _NullBulkClientsApi();
+      final repo = ClientRepository(db: db, api: api);
+      final dispatcher = BaseEntitySyncDispatcher<ClientItemApi, ClientApi>(
+        api: api,
+        repo: repo,
+        dataOf: (item) => item.data,
+        customActions: {
+          MutationKind.markSent: ({required row, required payload}) async =>
+              null,
+        },
+      );
+      await repo.applyUpdateResponse(
+        companyId: 'co',
+        serverResponse: const ClientApi(id: 'c1', name: 'Acme'),
+      );
+      await db.clientDao.setArchived(
+        companyId: 'co',
+        id: 'c1',
+        atEpochSeconds: 1700000000,
+      );
+      final verbId = await db.outboxDao.enqueue(
+        OutboxCompanion.insert(
+          companyId: 'co',
+          entityType: 'client',
+          entityId: 'c1',
+          mutationKind: MutationKind.markSent.wireName,
+          payload: jsonEncode({'id': 'c1'}),
+          idempotencyKey: 'k1',
+          nextAttemptAt: 0,
+          createdAt: 0,
+        ),
+      );
+      expect(await db.outboxDao.markInFlight(verbId), isTrue);
+
+      await dispatcher.dispatch(
+        row: (await db.outboxDao.byId(verbId))!,
+        kind: MutationKind.markSent,
+      );
+
+      final after = await repo.watchByRealId(companyId: 'co', id: 'c1').first;
+      expect(
+        after!.isDirty,
+        isFalse,
+        reason: 'its own in-flight row does not count',
+      );
+    });
+  });
+
   _defineBulkUpdateTest();
 }
 

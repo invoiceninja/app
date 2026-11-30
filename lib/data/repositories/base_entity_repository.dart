@@ -12,6 +12,7 @@ import 'package:admin/domain/entity_state.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/sync/mutation.dart';
 import 'package:admin/data/repositories/ensure_loaded_outcome.dart';
+import 'package:admin/data/repositories/dirty_flag_claims.dart';
 import 'package:admin/data/repositories/payment_projection_store.dart';
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/db/dao/billing_extra_filters.dart'
@@ -1279,6 +1280,30 @@ abstract class BaseEntityRepository<TDomain, TApi> {
     required String companyId,
     required String id,
   }) async => localDao?.clearDirtyById(companyId: companyId, id: id);
+
+  /// Release record [id]'s flag for row [exceptRowId], which is landing with
+  /// no record in its reply to write over it (a verb or archive the server
+  /// answered with nothing) — unless something else still claims the flag
+  /// ([isDirtyFlagClaimed], the rule the sync engine releases by when a row
+  /// dies or is discarded). Released under a queued edit, the next `/refresh`
+  /// delta, which reads the flag and nothing else, wrote the server's copy
+  /// over the edit before it was sent.
+  Future<void> releaseLocalDirty({
+    required String companyId,
+    required String id,
+    required int exceptRowId,
+  }) async {
+    if (await isDirtyFlagClaimed(
+      db,
+      companyId: companyId,
+      entityType: entityTypeName,
+      entityId: id,
+      exceptRowId: exceptRowId,
+    )) {
+      return;
+    }
+    await clearLocalDirty(companyId: companyId, id: id);
+  }
 
   /// Translate the requested UI [EntityState]s into server query params for
   /// the list endpoint, e.g. `{'status': 'archived,deleted'}`.

@@ -14,7 +14,7 @@ import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/data/services/company_switched_exception.dart';
 import 'package:admin/data/services/request_scope.dart';
-import 'package:admin/data/repositories/payment_projection_store.dart';
+import 'package:admin/data/repositories/dirty_flag_claims.dart';
 import 'package:admin/data/db/dao/outbox_dao.dart' show kParentFailedError;
 
 final _log = Logger('SyncRepository');
@@ -2496,12 +2496,6 @@ class SyncRepository {
       await _clearReorderDirty(row);
       return false;
     }
-    final stillActive = await db.outboxDao.hasActiveRowsForEntity(
-      companyId: row.companyId,
-      entityType: row.entityType,
-      entityId: row.entityId,
-    );
-    if (stillActive) return false;
     // "The user abandoned it" holds when the discarded row IS this entity's
     // edit. It does not when the row is some *other* mutation keyed to the same
     // entity — and `add_comment` is exactly that: `ClientRepository.addComment`
@@ -2511,22 +2505,14 @@ class SyncRepository {
     // `in_flight`), `upsertAllPreservingDirty` would stop skipping the id, and
     // the next refresh would overwrite the edit the `SaveFailedBanner` is still
     // asking the user to retry. Same guard, same reason, as
-    // [_releaseDeadLifecycleDirty] — see its doc.
+    // [_releaseDeadLifecycleDirty] — see its doc; the rule is
+    // [isDirtyFlagClaimed].
     //
-    // Unconditional because the caller **deletes the row before calling this**,
-    // so the probe can never match the row being discarded: discarding an
-    // entity's only (dead) edit still clears, as it always did.
-    final hasPendingEdit = await db.outboxDao.hasEditRowForEntity(
-      companyId: row.companyId,
-      entityType: row.entityType,
-      entityId: row.entityId,
-    );
-    if (hasPendingEdit) return false;
-    // A queued payment's projection onto this invoice or client is the other
-    // thing a flag can mean; releasing it would let a fetch show the record
-    // without the payment the user just entered (docs/entering-a-payment.md
-    // § A payment shows its effect at once).
-    if (await PaymentProjectionStore(db).holds(
+    // The caller **deletes the row before calling this**, so the probe can
+    // never match the row being discarded: discarding an entity's only (dead)
+    // edit still clears, as it always did.
+    if (await isDirtyFlagClaimed(
+      db,
       companyId: row.companyId,
       entityType: row.entityType,
       entityId: row.entityId,
@@ -2715,31 +2701,17 @@ class SyncRepository {
     // clearing a record that does not exist. [_reconcileDiscardedDirty] hands
     // reorder off the same way.
     if (kind == MutationKind.reorder) return false;
-    final stillActive = await db.outboxDao.hasActiveRowsForEntity(
-      companyId: row.companyId,
-      entityType: row.entityType,
-      entityId: row.entityId,
-    );
-    if (stillActive) return false;
-    // `hasActiveRowsForEntity` matches only `pending` / `in_flight`, so a
-    // **dead** edit is invisible to it — and a dead edit is exactly what the
+    // Not while anything else claims the flag ([isDirtyFlagClaimed]): another
+    // queued change, a payment's projection — or a **dead** edit, which
+    // `hasActiveRowsForEntity` alone cannot see and which is exactly what the
     // doc above says must keep its flag. Reachable: an edit 422s (row dead,
     // local row dirty, `SaveFailedBanner` + Retry on the form), the user then
-    // archives the same record, and that archive dies too. Without this check
+    // archives the same record, and that archive dies too. Without the check
     // the archive's death would clear the flag, `upsertAllPreservingDirty`
     // would stop skipping the id, and the next refresh would overwrite the
     // edit the user is being asked to retry.
-    final hasPendingEdit = await db.outboxDao.hasEditRowForEntity(
-      companyId: row.companyId,
-      entityType: row.entityType,
-      entityId: row.entityId,
-    );
-    if (hasPendingEdit) return false;
-    // A queued payment's projection onto this invoice or client is the other
-    // thing a flag can mean; releasing it would let a fetch show the record
-    // without the payment the user just entered (docs/entering-a-payment.md
-    // § A payment shows its effect at once).
-    if (await PaymentProjectionStore(db).holds(
+    if (await isDirtyFlagClaimed(
+      db,
       companyId: row.companyId,
       entityType: row.entityType,
       entityId: row.entityId,
