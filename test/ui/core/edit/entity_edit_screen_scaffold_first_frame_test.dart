@@ -1,0 +1,182 @@
+import 'dart:async';
+
+import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import 'package:admin/app/confirm_actions_controller.dart';
+import 'package:admin/app/design_tokens.dart';
+import 'package:admin/app/services.dart';
+import 'package:admin/app/theme.dart';
+import 'package:admin/data/db/app_database.dart';
+import 'package:admin/data/prefs/device_pref_keys.dart';
+import 'package:admin/data/repositories/_repository_helpers.dart';
+import 'package:admin/data/repositories/auth_repository.dart';
+import 'package:admin/ui/core/edit/entity_edit_screen_scaffold.dart';
+import 'package:admin/ui/core/edit/generic_edit_view_model.dart';
+import 'package:admin/ui/core/list/master_detail_layout.dart';
+import 'package:admin/ui/core/unsaved_changes/unsaved_changes_guard.dart';
+
+import '../../../_localization_helper.dart';
+import '../../../_support/device_prefs_test_support.dart';
+
+/// An editor opened from a list shows its form on the first frame, built from
+/// the row the list already renders, instead of a spinner in front of the
+/// stored read (and an invoice's lock check). The form takes no input until
+/// that read answers, and a stored row that differs replaces it
+/// (docs/edit-screen-first-frame.md).
+class _FakeAuth implements AuthRepository {
+  @override
+  final ValueListenable<AuthSession?> session = ValueNotifier<AuthSession?>(
+    const AuthSession(
+      baseUrl: 'https://example.test',
+      isHosted: false,
+      accountId: 'acct',
+      companies: [],
+      currentCompanyId: 'co',
+    ),
+  );
+
+  @override
+  Object? noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError(invocation.memberName.toString());
+}
+
+class _FakeServices implements Services {
+  _FakeServices(this.db)
+    : confirmActions = ConfirmActionsController(
+        prefs: prefsWith({DevicePrefKeys.confirmActions: false}),
+      );
+
+  @override
+  final AppDatabase db;
+  @override
+  final ConfirmActionsController confirmActions;
+  @override
+  final AuthRepository auth = _FakeAuth();
+  @override
+  final UnsavedChangesGuard unsavedChangesGuard = UnsavedChangesGuard();
+
+  @override
+  Object? noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError(invocation.memberName.toString());
+}
+
+class _Vm extends GenericEditViewModel<String> {
+  _Vm(String draft) : super(initialDraft: draft);
+
+  @override
+  Future<SaveResult<String>> performSave() async =>
+      SaveResult(entity: draft, outboxRowId: 1);
+}
+
+void main() {
+  late AppDatabase db;
+  late Completer<String?> stored;
+  late List<String?> built;
+
+  setUp(() {
+    db = AppDatabase(NativeDatabase.memory());
+    built = [];
+  });
+  tearDown(() => db.close());
+
+  Future<void> mount(WidgetTester tester, {String? listRow}) {
+    // Made in the test's own zone: one made in `setUp` completes on the real
+    // event loop, which the test's fake clock never runs.
+    stored = Completer<String?>();
+    final nav = MasterDetailNavController()
+      ..update(
+        selectedId: 'r1',
+        itemIds: listRow == null ? const [] : const ['r1'],
+        items: listRow == null ? const [] : [listRow],
+      );
+    return tester.pumpWidget(
+      Provider<Services>.value(
+        value: _FakeServices(db),
+        child: MaterialApp(
+          theme: buildInTheme(InTheme.light),
+          localizationsDelegates: kTestLocalizationsDelegates,
+          supportedLocales: kTestSupportedLocales,
+          home: MasterDetailNavScope(
+            controller: nav,
+            child: EntityEditScreenScaffold<String, _Vm>(
+              existingId: 'r1',
+              entityTypeName: 'client',
+              basePath: '/clients',
+              fetchExisting: (_, _, _, _) => stored.future,
+              buildVm: (_, _, _, existing) {
+                built.add(existing);
+                return _Vm(existing ?? '');
+              },
+              titleBuilder: (_, vm) => 'Edit',
+              titleWhileLoading: (_) => 'Loading',
+              bodyBuilder: (_, vm) => Text('form:${vm.draft}'),
+              resetToEmpty: (vm) {},
+              entityIdOf: (d) => 'r1',
+              onSaved: (_, _, _) {},
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  bool inert(WidgetTester tester, String text) => tester
+      .widgetList<IgnorePointer>(
+        find.ancestor(
+          of: find.text(text),
+          matching: find.byType(IgnorePointer),
+        ),
+      )
+      .any((w) => w.ignoring);
+
+  testWidgets('the form is on the first frame, inert until the stored read', (
+    tester,
+  ) async {
+    await mount(tester, listRow: 'acme');
+    expect(find.text('form:acme'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(inert(tester, 'form:acme'), isTrue);
+
+    stored.complete('acme');
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('form:acme'), findsOneWidget);
+    expect(inert(tester, 'form:acme'), isFalse);
+    expect(built, ['acme'], reason: 'the seeded view model stands');
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a stored row that differs replaces the seeded form', (
+    tester,
+  ) async {
+    await mount(tester, listRow: 'acme');
+    expect(find.text('form:acme'), findsOneWidget);
+
+    stored.complete('acme ltd');
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('form:acme'), findsNothing);
+    expect(find.text('form:acme ltd'), findsOneWidget);
+    expect(inert(tester, 'form:acme ltd'), isFalse);
+    expect(built, ['acme', 'acme ltd']);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('with no row to seed from, the spinner as before', (
+    tester,
+  ) async {
+    await mount(tester);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(built, isEmpty);
+
+    stored.complete('acme');
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('form:acme'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+}

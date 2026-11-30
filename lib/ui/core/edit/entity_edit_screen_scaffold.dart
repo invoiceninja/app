@@ -277,6 +277,17 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
   bool _ready = false;
   bool _bootstrapped = false;
   bool _notFound = false;
+
+  /// The form is built from the record the list beside it already shows,
+  /// and [EntityEditScreenScaffold.fetchExisting] — the stored row and, for
+  /// an invoice, the lock check — has not answered yet. The form is on screen
+  /// but inert: no pointer reaches it and Save is off, so nothing can be
+  /// edited or saved on the strength of the seed alone
+  /// (docs/edit-screen-first-frame.md).
+  bool _provisional = false;
+
+  /// What the provisional form was built from.
+  T? _seed;
   late final String _companyId;
 
   // Bootstrap runs in didChangeDependencies (not initState) so the
@@ -309,8 +320,38 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
         _ready = true;
       });
     } else {
-      _load(services, _companyId, widget.existingId!);
+      final id = widget.existingId!;
+      final seed = _seedFor(id);
+      if (seed != null) {
+        // The form on the first frame, not a spinner: the record the list
+        // already shows. The stored read below decides; until it answers the
+        // form takes no input.
+        _seed = seed;
+        _vm = widget.buildVm(context, services, _companyId, seed);
+        _provisional = true;
+        _ready = true;
+      }
+      _load(services, _companyId, id);
     }
+  }
+
+  /// The record the master-detail list beside this editor already rendered,
+  /// as the form's first-frame seed — the same seed the record screen opens
+  /// on (`EntityDetailScaffold`). Null where there is none (a deep link, a
+  /// cold start, a narrow window with no list) and where a create's edits
+  /// are being carried here, which only the stored read can merge.
+  ///
+  /// Not a repository `peek`: the seed only ever builds a form that cannot
+  /// be touched, and [_load] replaces it with one built from the stored row
+  /// whenever the two differ (`test/lint/peek_is_seed_only_test.dart`).
+  T? _seedFor(String id) {
+    if (EntityEditScreenScaffold._carriedEdits.containsKey(
+      '$_companyId|${widget.basePath}/$id',
+    )) {
+      return null;
+    }
+    final item = MasterDetailNavScope.maybeOf(context)?.itemById(id);
+    return item is T ? item : null;
   }
 
   Future<void> _load(
@@ -329,6 +370,7 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
       '$companyId|${widget.basePath}/$existingId',
     );
     if (existing == null) {
+      _provisional = false;
       // The URL names a row that isn't in local Drift (restored deep link
       // after a DB reset, stale link, row deleted elsewhere). Building the
       // VM with null would silently open CREATE mode — a blank "New …" form
@@ -341,7 +383,25 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
       });
       return;
     }
-    final vm = widget.buildVm(context, services, companyId, existing);
+    final provisional = _provisional ? _vm : null;
+    // The seeded form stands when it was built from what is stored — the
+    // common case: the list's row is the stored row. Otherwise the stored row
+    // wins, and the form is built again from it.
+    final keep = provisional != null && _seed == existing;
+    final vm = keep
+        ? provisional
+        : widget.buildVm(context, services, companyId, existing);
+    if (provisional != null && !keep) {
+      // Built and dropped unseen; its listeners go with it.
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => provisional.dispose(),
+      );
+      // A fresh element for the new view model, as a reload gets.
+      _generation++;
+      _formKey = GlobalKey();
+    }
+    _provisional = false;
+    _seed = null;
     final carry = widget.carryEdit;
     if (carried != null &&
         carry != null &&
@@ -637,9 +697,15 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
       key: ValueKey(_generation),
       child: KeyedSubtree(
         key: _formKey,
-        child: ListenableBuilder(
-          listenable: vm,
-          builder: (context, _) => _scaffold(context, vm),
+        // Inert while provisional — see [_provisional]. A fixed wrapper whose
+        // value changes, never one added or dropped: a field focused on the
+        // first frame keeps its place in the tree (docs/form-fields.md).
+        child: IgnorePointer(
+          ignoring: _provisional,
+          child: ListenableBuilder(
+            listenable: vm,
+            builder: (context, _) => _scaffold(context, vm),
+          ),
         ),
       ),
     );
@@ -953,7 +1019,7 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
   }
 
   Widget _scaffold(BuildContext context, VM vm) {
-    final canSave = widget.canSave?.call(vm) ?? !vm.isSaving;
+    final canSave = !_provisional && (widget.canSave?.call(vm) ?? !vm.isSaving);
     return EntityEditScaffold<T>(
       vm: vm,
       canSave: canSave,
