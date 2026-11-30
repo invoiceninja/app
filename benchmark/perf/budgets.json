@@ -150,6 +150,14 @@
       "budgetMs": 20,
       "regression": 0.3
     },
+    "screens.payment_edit_typing": {
+      "budgetMs": 170,
+      "regression": 0.3
+    },
+    "screens.payment_edit_typing_client": {
+      "budgetMs": 170,
+      "regression": 0.3
+    },
     "startup.restore_session": {
       "budgetMs": 16
     },

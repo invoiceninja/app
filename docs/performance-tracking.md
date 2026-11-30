@@ -42,6 +42,7 @@ Four files, by layer. Every id is `<area>.<what>`; the title is what a person re
 | | `screens.invoice_list_scroll_phone`, `screens.invoice_edit_items_tab_phone` | The same list at 390 × 844 (touch, narrow rows), and the phone editor's Items tab opening on a 50-line invoice — its lines are cards, built when the tab opens |
 | | `screens.invoice_edit_open` / `_typing` | The invoice editor on a 50-line invoice: mounting it, and one keystroke in a line cell through the 250 ms debounce and the totals recompute |
 | | `screens.client_record_open` | The client record screen until its standing card draws |
+| | `screens.payment_edit_typing` / `_typing_client` | A new payment over 5,000 clients and 10,000 invoices: one keystroke in Amount — no client chosen (Client + invoice pickers mounted), and with one (the Apply table) — with a few event-loop turns inside the timing, so a Drift stream the rebuild re-made is paid for (§ A payment keystroke re-read every client) |
 | Database | `invoices.list_first_page` / `_deep_scroll` / `_search` / `_status_tab` | The invoice list's Drift query over 5,000 rows, its rows already decoded (see the note below): page 1, ten loaded pages, a search, the Overdue tab. Fixture dates are all in the past, so "overdue" is the same rows every run |
 | | `invoices.list_first_page_cold` | Page 1 with nothing decoded yet — the query plus fifty payload decodes (`jsonDecode` → `fromJson` → `fromApi`), what a first look at a page costs |
 | | `invoices.list_client_tab` | A client record's Invoices tab: the list narrowed to one client's three invoices among 5,000, on the default sort — served by `idx_invoices_company_client_id` |
@@ -414,6 +415,15 @@ connection, no covering index.
 - **Cache size.** 8 MiB per connection (`kStoreCacheKib`) against SQLite's 2 MB: within noise for
   these benchmarks once the counts read an index, kept for the list's working set; 16 MiB measured
   the same. `temp_store = MEMORY` is for the sorts no index serves.
+
+## A payment keystroke re-read every client
+
+**A new payment's form re-read and re-decoded up to 5,000 clients on every keystroke, because its Client field built `watchPage(loadedPages: 100)` inside `build` under the form's `ListenableBuilder`.** A Windows user on a slow laptop (Ryzen 3 3250U) with 5,000+ clients and 10,000+ invoices reported applying payments slower than in v1. The decoded-row cache holds 1,000 records, so most of the 5,000 were decoded again each time. The invoice picker beside it held the newest 1,000 unpaid invoices and 1,000 drafts plus every client, re-sorted per build. Fixed by using the shared `ClientPickerFieldWithCreate`, a 50-row invoice window that searches for the rest (docs/pickers.md § A picker over a window searches through `searchItems`), and `EntityCustomFieldsSection(companyId:)` for the company watch that ten edit forms also made per build. Measured on an Intel Mac (calibration 13.5 ms, so ×0.7 for the reference scale), two passes, raw medians:
+
+| Benchmark | Before | After |
+|---|--:|--:|
+| `screens.payment_edit_typing` | 311 / 366 ms | 77 / 78 ms |
+| `screens.payment_edit_typing_client` | 392 / 344 ms | 43 / 81 ms |
 
 ## First numbers — 15 October 2026
 
