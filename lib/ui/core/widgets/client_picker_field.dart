@@ -152,6 +152,14 @@ class _ClientPickerFieldState extends State<ClientPickerField> {
   /// [ClientPickerField.autofocus] not yet acted on.
   late bool _pendingFocus = widget.autofocus;
 
+  /// The field took focus on its own ([ClientPickerField.autofocus]), not
+  /// from the user: its options stay closed — the list opening over the
+  /// form would answer a gesture nobody made — until the user types or taps
+  /// the field. `RawAutocomplete` opens whatever options it last computed as
+  /// soon as the field gains focus, so this empties them rather than hiding
+  /// the overlay.
+  late bool _quietFocus = widget.autofocus;
+
   /// The live highlight from the options overlay. Captured as the *notifier*
   /// rather than its value: `AutocompleteHighlightedOption` is an
   /// `InheritedNotifier`, so a build-captured index lags a frame behind the
@@ -346,6 +354,7 @@ class _ClientPickerFieldState extends State<ClientPickerField> {
   /// [_isPristine] so it can't clobber a half-typed query or an in-flight
   /// create.
   void _reopenOptions() {
+    _quietFocus = false;
     if (_creating || !widget.enabled) return;
     if (!_isPristine(_controller.text.trim())) return;
     if (_controller.value.isComposingRangeValid) return;
@@ -382,6 +391,10 @@ class _ClientPickerFieldState extends State<ClientPickerField> {
     // field would look broken (invoiceninja/flutter#34, same defect as
     // `SearchableDropdownField`). An untouched field means "show me the list".
     final query = _isPristine(rawQuery) ? '' : rawQuery;
+    if (_quietFocus) {
+      if (query.isEmpty) return const <_ClientOption>[];
+      _quietFocus = false;
+    }
     final seq = ++_searchSeq;
     try {
       var rows = await _localClients(query);

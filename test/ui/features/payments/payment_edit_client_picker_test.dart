@@ -160,6 +160,9 @@ void main() {
       expect(field.focusNode!.hasFocus, isTrue);
       // Focused only once its name was in: a focused field is never synced.
       expect(field.controller!.text, 'Acme Corporation');
+      // Focus only: the client list does not open over the form, as it would
+      // for a tap — the user is going on with the payment.
+      expect(find.text('Globex'), findsNothing);
     },
   );
 }
