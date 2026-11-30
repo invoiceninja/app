@@ -1372,6 +1372,12 @@ class Services implements SidebarBadgeContext {
   int editSeedGenFor(String basePath, String id) =>
       _seedGen['$basePath/$id'] ?? 0;
 
+  /// Whether a draft [stageEditDraft] left for [id] at [basePath] is still
+  /// waiting, without taking it — so an editor can decline to build a
+  /// throwaway first-frame form that would consume it.
+  bool hasEditDraft(String basePath, String id) =>
+      _stagedEditDraft != null && _stagedEditKey == '$basePath/$id';
+
   /// One-shot read of the draft [stageEditDraft] left for [id] at
   /// [basePath], clearing it. Null when nothing is staged for that record.
   T? takeEditDraft<T>(String basePath, String id) {

@@ -59,6 +59,19 @@ class _FakeServices implements Services {
   @override
   final UnsavedChangesGuard unsavedChangesGuard = UnsavedChangesGuard();
 
+  /// The one-shot "Add to invoice" hand-off, as `Services` keeps it.
+  String? stagedDraft;
+
+  @override
+  bool hasEditDraft(String basePath, String id) => stagedDraft != null;
+
+  @override
+  T? takeEditDraft<T>(String basePath, String id) {
+    final draft = stagedDraft;
+    stagedDraft = null;
+    return draft as T?;
+  }
+
   @override
   Object? noSuchMethod(Invocation invocation) =>
       throw UnimplementedError(invocation.memberName.toString());
@@ -83,7 +96,11 @@ void main() {
   });
   tearDown(() => db.close());
 
-  Future<void> mount(WidgetTester tester, {String? listRow}) {
+  Future<void> mount(
+    WidgetTester tester, {
+    String? listRow,
+    String? stagedDraft,
+  }) {
     // Made in the test's own zone: one made in `setUp` completes on the real
     // event loop, which the test's fake clock never runs.
     stored = Completer<String?>();
@@ -95,7 +112,7 @@ void main() {
       );
     return tester.pumpWidget(
       Provider<Services>.value(
-        value: _FakeServices(db),
+        value: _FakeServices(db)..stagedDraft = stagedDraft,
         child: MaterialApp(
           theme: buildInTheme(InTheme.light),
           localizationsDelegates: kTestLocalizationsDelegates,
@@ -107,9 +124,12 @@ void main() {
               entityTypeName: 'client',
               basePath: '/clients',
               fetchExisting: (_, _, _, _) => stored.future,
-              buildVm: (_, _, _, existing) {
+              // As the invoice editor does: a staged hand-off wins over the
+              // row, and is taken by the build that reads it.
+              buildVm: (_, services, _, existing) {
                 built.add(existing);
-                return _Vm(existing ?? '');
+                final draft = services.takeEditDraft<String>('/clients', 'r1');
+                return _Vm(draft ?? existing ?? '');
               },
               titleBuilder: (_, vm) => 'Edit',
               titleWhileLoading: (_) => 'Loading',
@@ -177,6 +197,23 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text('form:acme'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a staged hand-off is not taken by a seeded build', (
+    tester,
+  ) async {
+    // The list's row is older than the stored one, so a seeded form would
+    // be rebuilt — and the build that stands would find the draft gone.
+    await mount(tester, listRow: 'acme', stagedDraft: 'acme + 2 lines');
+    expect(built, isEmpty, reason: 'no seeded build while a draft waits');
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    stored.complete('acme ltd');
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('form:acme + 2 lines'), findsOneWidget);
+    expect(built, ['acme ltd']);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

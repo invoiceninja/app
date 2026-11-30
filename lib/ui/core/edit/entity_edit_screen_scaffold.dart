@@ -321,7 +321,7 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
       });
     } else {
       final id = widget.existingId!;
-      final seed = _seedFor(id);
+      final seed = _seedFor(services, id);
       if (seed != null) {
         // The form on the first frame, not a spinner: the record the list
         // already shows. The stored read below decides; until it answers the
@@ -341,17 +341,25 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
   /// cold start, a narrow window with no list) and where a create's edits
   /// are being carried here, which only the stored read can merge.
   ///
+  /// Null, too, while a one-shot hand-off is staged for this record (an "Add
+  /// to invoice" draft, `Services.stageEditDraft`): `buildVm` takes it, and a
+  /// seeded build that the stored row then replaced would have taken it from
+  /// the build that stands. One build, from the stored row, as before.
+  ///
   /// Not a repository `peek`: the seed only ever builds a form that cannot
   /// be touched, and [_load] replaces it with one built from the stored row
   /// whenever the two differ (`test/lint/peek_is_seed_only_test.dart`).
-  T? _seedFor(String id) {
+  T? _seedFor(Services services, String id) {
     if (EntityEditScreenScaffold._carriedEdits.containsKey(
       '$_companyId|${widget.basePath}/$id',
     )) {
       return null;
     }
     final item = MasterDetailNavScope.maybeOf(context)?.itemById(id);
-    return item is T ? item : null;
+    if (item is! T) return null;
+    final basePath = widget.basePath;
+    if (basePath != null && services.hasEditDraft(basePath, id)) return null;
+    return item;
   }
 
   Future<void> _load(
