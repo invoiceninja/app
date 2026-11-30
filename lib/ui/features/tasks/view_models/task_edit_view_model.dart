@@ -90,10 +90,46 @@ class TaskEditViewModel extends GenericEditViewModel<Task> {
   final String companyId;
   final DateTime Function() now;
 
+  /// The description [seedDefaultDescription] last put in the draft: what an
+  /// untouched description holds. `''` until a default lands.
+  String _seededDescription = '';
+
+  /// Whether the description may still follow the settings cascade's
+  /// `default_task_description`: a create form whose description is still the
+  /// one the cascade gave it (blank before any default). A staged draft that
+  /// arrives with its own description (a task from a line item or a calendar
+  /// event) never seeds, and nor does one the user has typed in. A clone never
+  /// seeds at all, blank or not: the screen leaves out the seeder.
+  bool get canSeedDescription =>
+      isCreate && draft.description == _seededDescription;
+
+  /// Seed the description from the settings cascade (client → group →
+  /// company) under [canSeedDescription], through [seedCreateDefault] so an
+  /// untouched form stays clean. A new client's default replaces the previous
+  /// one's while the user has not edited it. [companyLevel]: the value came
+  /// from the company layer alone (no client), so a Discard re-applies it.
+  void seedDefaultDescription(String text, {required bool companyLevel}) {
+    if (!canSeedDescription || text == draft.description) return;
+    if (seedCreateDefault(
+      (d) => d.copyWith(description: text),
+      rememberForReset: companyLevel,
+    )) {
+      _seededDescription = text;
+    }
+  }
+
+  @override
+  void reset({required Task emptyDraft}) {
+    super.reset(emptyDraft: emptyDraft);
+    // What the re-applied company default left in the blank draft.
+    _seededDescription = draft.description;
+  }
+
   @override
   bool draftIsNonEmpty() {
     final d = draft;
-    return d.description.isNotEmpty ||
+    // A seeded default is not the user's content.
+    return (d.description.isNotEmpty && d.description != _seededDescription) ||
         d.rate != Decimal.zero ||
         d.clientId.isNotEmpty ||
         d.timeLog.isNotEmpty;

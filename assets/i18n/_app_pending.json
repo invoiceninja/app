@@ -2462,5 +2462,7 @@
   "cancellation_reason_tool_prompt": "Which one?",
   "cancellation_reason_other_prompt": "Tell us more",
   "cancellation_reason_other": "Other",
-  "cancellation_reasons_optional": "(Optional)"
+  "cancellation_reasons_optional": "(Optional)",
+  "default_task_description": "Default Task Description",
+  "default_task_description_help": "New tasks start with this description"
 }

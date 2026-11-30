@@ -387,6 +387,10 @@ abstract class CompanySettingsApi with _$CompanySettingsApi {
     @JsonKey(name: 'show_task_item_description') bool? showTaskItemDescription,
     @JsonKey(name: 'allow_billable_task_items') bool? allowBillableTaskItems,
     @JsonKey(name: 'default_task_rate') double? defaultTaskRate,
+    // The description a new task starts with (server 5.14.2). Lenient like
+    // the payment-type list: another client may write it as a number.
+    @JsonKey(name: 'default_task_description', fromJson: jsonScalarToString)
+    String? defaultTaskDescription,
     @JsonKey(name: 'task_round_up') bool? taskRoundUp,
     @JsonKey(name: 'task_round_to_nearest') double? taskRoundToNearest,
 

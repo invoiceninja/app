@@ -1118,6 +1118,7 @@ Field-level breakdown of every option under each settings panel. Source of truth
 | Feature | React | Flutter v1 | Flutter v2 | AI review | Live E2E |
 |---|---|---|---|---|---|
 | Default Task Rate | ✅ | ✅ | ✅ | ✅ | |
+| Default Task Description (overridable per group / client from server 5.14.2; a new task's description starts with the client → group → company value and follows the client until edited) | — | — | ✅ | | |
 | Auto Start Tasks | ✅ | ✅ | ✅ | ✅ | |
 | Show Task End Date | ✅ | ✅ | ✅ | ✅ | |
 | Show Task Item Description | ✅ | ✅ | ✅ | ✅ | |

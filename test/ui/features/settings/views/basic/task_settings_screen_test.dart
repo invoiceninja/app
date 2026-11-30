@@ -86,7 +86,8 @@ class _FakeServices implements Services {
     required this.db,
     required this.settingsLevel,
     required this.unsavedChangesGuard,
-  });
+    String? serverVersion,
+  }) : serverVersion = ValueNotifier<String?>(serverVersion);
   @override
   final AuthRepository auth;
   @override
@@ -99,6 +100,8 @@ class _FakeServices implements Services {
   final SettingsLevelController settingsLevel;
   @override
   final UnsavedChangesGuard unsavedChangesGuard;
+  @override
+  final ValueNotifier<String?> serverVersion;
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>
@@ -125,13 +128,14 @@ AuthSession _sessionWithTasks(String companyId) => AuthSession(
   currentCompanyId: companyId,
 );
 
-AuthSession _sessionWith(String companyId) => AuthSession(
-  baseUrl: 'https://example.test',
-  isHosted: false,
-  accountId: 'acct',
-  companies: const [],
-  currentCompanyId: companyId,
-);
+AuthSession _sessionWith(String companyId, {bool isHosted = false}) =>
+    AuthSession(
+      baseUrl: 'https://example.test',
+      isHosted: isHosted,
+      accountId: 'acct',
+      companies: const [],
+      currentCompanyId: companyId,
+    );
 
 void main() {
   late AppDatabase db;
@@ -382,6 +386,120 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
+  });
+
+  // `default_task_description`: an older self-hosted server keeps the
+  // company's value but drops a client's or a group's, so the field is
+  // offered at those scopes only where the server keeps it.
+  group('Default Task Description', () {
+    Finder field() =>
+        find.text(bundledLocalization().lookup('default_task_description'));
+
+    Future<void> pumpAt(
+      WidgetTester tester, {
+      required bool client,
+      String? serverVersion,
+      bool isHosted = false,
+    }) async {
+      await db.companiesDao.upsertAll([
+        CompaniesCompanion.insert(
+          id: 'co-A',
+          name: 'Acme',
+          settings: '{}',
+          permissions: '',
+          accountId: 'acct',
+          token: 'tok',
+          updatedAt: 1700000000,
+          enabledModules: const Value(32767),
+        ),
+      ]);
+      final level = SettingsLevelController();
+      if (client) {
+        level.setLevel(
+          SettingsLevel.client,
+          targetId: 'client-1',
+          targetName: 'Client One',
+        );
+      }
+      final services = _FakeServices(
+        auth: _FakeAuth(
+          ValueNotifier(_sessionWith('co-A', isHosted: isHosted)),
+        ),
+        company: companyRepo,
+        clients: clientRepo,
+        db: db,
+        settingsLevel: level,
+        unsavedChangesGuard: UnsavedChangesGuard(),
+        serverVersion: serverVersion,
+      );
+      await tester.pumpWidget(host(services));
+      await tester.pump();
+      if (!client) {
+        companyRepo.emit('co-A', const Company(id: 'co-A', name: 'Acme'));
+      }
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> unmount(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('at company scope on any server', (tester) async {
+      await pumpAt(tester, client: false, serverVersion: '5.14.1');
+      expect(field(), findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('not at client scope on an older self-hosted server', (
+      tester,
+    ) async {
+      await pumpAt(tester, client: true, serverVersion: '5.14.1');
+      expect(field(), findsNothing);
+      await unmount(tester);
+    });
+
+    testWidgets('at client scope from 5.14.2', (tester) async {
+      await pumpAt(tester, client: true, serverVersion: '5.14.2');
+      expect(field(), findsOneWidget);
+      await unmount(tester);
+    });
+
+    // Hosted is not exempt: the server change may not be deployed there yet.
+    testWidgets('at client scope on hosted only once it reports 5.14.2', (
+      tester,
+    ) async {
+      await pumpAt(
+        tester,
+        client: true,
+        isHosted: true,
+        serverVersion: '5.14.1',
+      );
+      expect(field(), findsNothing);
+      await unmount(tester);
+      await pumpAt(
+        tester,
+        client: true,
+        isHosted: true,
+        serverVersion: '5.14.2',
+      );
+      expect(field(), findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('appears when the server version lands after the first build', (
+      tester,
+    ) async {
+      await pumpAt(tester, client: true);
+      expect(field(), findsNothing);
+      final services =
+          tester.element(find.byType(SettingsScreenScaffold)).read<Services>()
+              as _FakeServices;
+      services.serverVersion.value = '5.14.2';
+      await tester.pumpAndSettle();
+      expect(field(), findsOneWidget);
+      await unmount(tester);
+    });
   });
 
   // docs/companion-apps.md: a link to the Chrome extension, at company scope,

@@ -320,6 +320,10 @@ const Map<String, SettingOverrideSpec> kSettingOverrideSpecs = {
     'default_task_rate',
     'task_settings',
   ),
+  'default_task_description': SettingOverrideSpec(
+    'default_task_description',
+    'task_settings',
+  ),
   'allow_billable_task_items': SettingOverrideSpec(
     'show_task_billable',
     'task_settings',

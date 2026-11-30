@@ -119,6 +119,9 @@ void main() {
         // The first-frame guess of a new payment's Default Payment Type, with
         // the same correction: the `resolved()` it always runs next.
         'lib/ui/features/payments/seed_payment_create_defaults.dart',
+        // The first-frame guess of a new task's Default Task Description, with
+        // the same correction: the `resolved()` it always runs next.
+        'lib/ui/features/tasks/task_create_defaults.dart',
       },
       'peekInvoiceLockReason': {
         'lib/domain/billing/invoice_lock.dart',

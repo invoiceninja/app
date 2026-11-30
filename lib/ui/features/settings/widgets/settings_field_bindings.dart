@@ -328,6 +328,10 @@ final Map<String, SettingsBinding> _bindings = <String, SettingsBinding>{
     read: (s) => s.defaultTaskRate?.toString(),
     write: (s, v) => s.copyWith(defaultTaskRate: _parseDouble(v)),
   ),
+  'default_task_description': (
+    read: (s) => s.defaultTaskDescription,
+    write: (s, v) => s.copyWith(defaultTaskDescription: v),
+  ),
   'show_task_item_description': (
     read: (s) => s.showTaskItemDescription?.toString(),
     write: (s, v) => s.copyWith(showTaskItemDescription: _parseBool(v)),

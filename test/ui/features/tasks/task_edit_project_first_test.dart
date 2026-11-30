@@ -14,9 +14,11 @@ import 'package:admin/app/services.dart';
 import 'package:admin/data/models/api/client_api_model.dart';
 import 'package:admin/data/models/api/project_api_model.dart';
 import 'package:admin/ui/core/widgets/locked_entity_field_row.dart';
+import 'package:admin/ui/features/tasks/view_models/task_edit_view_model.dart';
 import 'package:admin/ui/features/tasks/views/task_edit_screen.dart';
 
 import '../../../_support/record_screen_harness.dart';
+import '../shell/_shell_test_helpers.dart';
 
 Future<void> _seed(Services services) async {
   for (final c in const [
@@ -109,6 +111,72 @@ void main() {
       await tester.tap(_projectField());
       await screen.untilFound(find.text('Roof Repair'), 'Globex\'s project');
       expect(find.text('Window Replacement'), findsNothing);
+    },
+  );
+
+  // The settings cascade's `default_task_description` fills a new task's
+  // description, and a picked client's own default replaces the company's in
+  // the box — a value the view model sets after the first frame, which a
+  // field built from `initialValue` never showed.
+  recordScreenTest(
+    'a new task starts with the default description, and follows the client',
+    seed: (services) async {
+      await _seed(services);
+      await services.clients.applyUpdateResponse(
+        companyId: 'co1',
+        serverResponse: const ClientApi(
+          id: 'c2',
+          name: 'Globex',
+          displayName: 'Globex',
+          updatedAt: 1710000001,
+          createdAt: 1700000000,
+          settings: {'default_task_description': 'Roof checklist:'},
+        ),
+      );
+    },
+    company: const FakeCompany(
+      id: 'co1',
+      name: 'Co',
+      settings: {'default_task_description': 'Steps taken:'},
+    ),
+    screen: () => const TaskEditScreen(),
+    ready: _projectField,
+    body: (tester, screen) async {
+      await screen.quiet();
+      String description() => tester
+          .widget<TextField>(find.widgetWithText(TextField, 'Description'))
+          .controller!
+          .text;
+      expect(description(), 'Steps taken:');
+
+      await tester.tap(find.widgetWithText(TextField, 'Client'));
+      await screen.untilFound(find.text('Globex'), 'the client options');
+      await tester.tap(find.text('Globex'));
+      await screen.quiet();
+      expect(description(), 'Roof checklist:');
+    },
+  );
+
+  // A copy of a task keeps its description, even a blank one.
+  recordScreenTest(
+    'a cloned task keeps its blank description',
+    seed: (services) async {
+      await _seed(services);
+      services.stageCreateDraft('/tasks', emptyTask(), isClone: true);
+    },
+    company: const FakeCompany(
+      id: 'co1',
+      name: 'Co',
+      settings: {'default_task_description': 'Steps taken:'},
+    ),
+    screen: () => const TaskEditScreen(),
+    ready: _projectField,
+    body: (tester, screen) async {
+      await screen.quiet();
+      final field = tester.widget<TextField>(
+        find.widgetWithText(TextField, 'Description'),
+      );
+      expect(field.controller!.text, '');
     },
   );
 }

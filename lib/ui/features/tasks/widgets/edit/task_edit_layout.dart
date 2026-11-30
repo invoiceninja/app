@@ -184,6 +184,63 @@ class _CustomFieldsSection extends StatelessWidget {
   }
 }
 
+/// The task's description. Controller-backed rather than `initialValue`, so
+/// a value the view model sets after the first frame reaches the box: the
+/// cascade's `default_task_description` arrives once Drift answers, and again
+/// when the client changes (`seedTaskCreateDefaults`). The user's own typing
+/// round-trips through [onChanged] and so never reads as such a change.
+class _DescriptionField extends StatefulWidget {
+  const _DescriptionField({
+    required this.value,
+    required this.enabled,
+    required this.onChanged,
+  });
+
+  final String value;
+  final bool enabled;
+  final ValueChanged<String> onChanged;
+
+  @override
+  State<_DescriptionField> createState() => _DescriptionFieldState();
+}
+
+class _DescriptionFieldState extends State<_DescriptionField> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.value,
+  );
+
+  @override
+  void didUpdateWidget(_DescriptionField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.value != _controller.text) {
+      _controller.value = TextEditingValue(
+        text: widget.value,
+        selection: TextSelection.collapsed(offset: widget.value.length),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LabeledField(
+    label: context.tr('description'),
+    child: TextFormField(
+      controller: _controller,
+      enabled: widget.enabled,
+      maxLines: 3,
+      minLines: 1,
+      textInputAction: TextInputAction.newline,
+      decoration: InputDecoration(labelText: context.tr('description')),
+      onChanged: widget.onChanged,
+    ),
+  );
+}
+
 class _LockoutBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -237,17 +294,10 @@ class _IdentitySection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          LabeledField(
-            label: context.tr('description'),
-            child: TextFormField(
-              initialValue: vm.draft.description,
-              enabled: !locked,
-              maxLines: 3,
-              minLines: 1,
-              textInputAction: TextInputAction.newline,
-              decoration: InputDecoration(labelText: context.tr('description')),
-              onChanged: vm.setDescription,
-            ),
+          _DescriptionField(
+            value: vm.draft.description,
+            enabled: !locked,
+            onChanged: vm.setDescription,
           ),
           SizedBox(height: InSpacing.md(context)),
           // The task's state beside its id where the card is wide enough
