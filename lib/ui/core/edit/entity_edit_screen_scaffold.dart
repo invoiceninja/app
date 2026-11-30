@@ -323,6 +323,13 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
       widget.onSaved != null || widget.basePath != null,
       'EntityEditScreenScaffold needs a basePath to navigate after a save',
     );
+    // Read on every call, so a branch switch or a route over this one calls
+    // again: a landed create's move waits for the editor to be on screen.
+    if (_onStage() && _landedSwapWaiting) {
+      _landedSwapWaiting = false;
+      final check = _checkLanded;
+      if (check != null) unawaited(check());
+    }
     if (_bootstrapped) return;
     _bootstrapped = true;
     final services = context.read<Services>();
@@ -895,6 +902,22 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
 
   StreamSubscription<Object?>? _landedSub;
 
+  /// [_followLandedCreate]'s check, kept so a move it could not make while
+  /// the editor was out of sight is made when it comes back.
+  Future<void> Function()? _checkLanded;
+
+  /// A create landed while this editor was out of sight.
+  bool _landedSwapWaiting = false;
+
+  /// Whether this editor is the screen the user is on: its route the top one
+  /// in its navigator, and its branch the shown one — `StatefulShellRoute.
+  /// indexedStack` keeps every visited branch mounted behind `TickerMode`.
+  /// Registers both as dependencies, so [didChangeDependencies] runs again
+  /// when either changes.
+  bool _onStage() =>
+      TickerMode.valuesOf(context).enabled &&
+      (ModalRoute.isCurrentOf(context) ?? true);
+
   /// Has focus while anything in the form does — a field, or a picker whose
   /// popover is open (the popover keeps its field focused).
   final FocusNode _formFocus = FocusNode(
@@ -930,6 +953,11 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
   /// again whenever a row of this entity lands ([SyncRepository.landed], an
   /// in-memory stream), each time a one-shot `id_remap` read — not a Drift
   /// watch, whose timers a widget test cannot settle.
+  ///
+  /// Only while the editor is on screen ([_onStage]): `go` from a branch the
+  /// user has left switched back to it, so a create landing minutes later
+  /// pulled the user out of Clients into the invoice they had saved. Out of
+  /// sight, the move waits until the editor is shown again.
   void _followLandedCreate(Services services, String existingId) {
     if (!isUnsynced(existingId) ||
         widget.basePath == null ||
@@ -946,6 +974,10 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
       final vm = _vm;
       if (realId == null || !mounted || vm == null) return;
       if (vm.isDirty || vm.isSaving) return;
+      if (!_onStage()) {
+        _landedSwapWaiting = true;
+        return;
+      }
       // Not under the user's hands: a field being typed in, or a picker's
       // popover open over it (which keeps its field focused), would be torn
       // down mid-gesture. Asked again once focus leaves the form.
@@ -955,6 +987,7 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
       }
       unawaited(_landedSub?.cancel());
       _landedSub = null;
+      _checkLanded = null;
       context.go(
         editorPathAfterCreate(
           basePath: widget.basePath!,
@@ -968,6 +1001,7 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
       );
     }
 
+    _checkLanded = check;
     try {
       _landedSub = services.sync.landed
           .where((m) => m.entityType == widget.entityTypeName)

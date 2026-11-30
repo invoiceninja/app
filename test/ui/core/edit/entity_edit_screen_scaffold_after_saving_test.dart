@@ -187,6 +187,7 @@ void main() {
     Widget Function(_Vm vm)? body,
     void Function(_Vm vm)? onBuilt,
     bool printAfterSaving = false,
+    ValueListenable<bool>? onStage,
   }) async {
     built = [];
     fetches = 0;
@@ -311,6 +312,14 @@ void main() {
           localizationsDelegates: kTestLocalizationsDelegates,
           supportedLocales: kTestSupportedLocales,
           routerConfig: router,
+          // Stands in for the shell's indexedStack, which keeps a branch the
+          // user left mounted behind `TickerMode(enabled: false)`.
+          builder: onStage == null
+              ? null
+              : (_, child) => ValueListenableBuilder<bool>(
+                  valueListenable: onStage,
+                  builder: (_, on, _) => TickerMode(enabled: on, child: child!),
+                ),
         ),
       ),
     );
@@ -432,6 +441,48 @@ void main() {
       await tester.pumpAndSettle();
       expect(pathOf(router), '/clients/$_tmpId/edit');
 
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      expect(pathOf(router), '/clients/c9/edit');
+    });
+
+    // A create landing while the user is in another section must not pull
+    // them back to its editor: the move waits until the editor is shown.
+    testWidgets('an editor whose create landed while it was out of sight '
+        'moves only once it is shown again', (tester) async {
+      final onStage = ValueNotifier(true);
+      addTearDown(onStage.dispose);
+      final router = await pump(
+        tester,
+        stay: true,
+        initial: '/clients/$_tmpId/edit',
+        stored: const _Rec(_tmpId, 'Globex'),
+        onStage: onStage,
+      );
+      // The user goes to another section, and the focus goes with them.
+      onStage.value = false;
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await db.idRemapDao.remember(
+        entityType: 'client',
+        tempId: _tmpId,
+        realId: 'c9',
+        now: 0,
+      );
+      _landed.add(
+        LandedMutation(
+          entityType: 'client',
+          mutationKind: 'create',
+          rowCreatedAt: DateTime.utc(2026),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(pathOf(router), '/clients/$_tmpId/edit');
+
+      onStage.value = true;
+      await tester.pumpAndSettle();
+      // Shown again, it moves as an editor on screen does: once nothing in
+      // the form holds the focus.
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
       expect(pathOf(router), '/clients/c9/edit');

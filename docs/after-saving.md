@@ -306,6 +306,18 @@ record and the draft lacks (the next section). Leaving `/x/new` replaces its his
 Back and ✕ land on the record. A new record's Documents tab goes with the
 create form: a saved record's files are on its record screen.
 
+**The move waits until the editor is on screen.** `go` from a branch the
+user has left switches back to it (`StatefulShellRoute.indexedStack` keeps
+every visited branch mounted), so a create that landed while the user was in
+Clients pulled them back into the invoice editor — and since focus leaving the
+form is what released a held move, the sidebar click itself could fire it.
+`_followLandedCreate` moves only while `_onStage()` — `TickerMode` on and the
+route current in its navigator — and otherwise marks the move waiting, made
+from `didChangeDependencies` when the editor is shown again (still subject to
+the no-edit, focus-at-rest rule). Pinned by
+`entity_edit_screen_scaffold_after_saving_test` › an editor whose create
+landed while it was out of sight moves only once it is shown again.
+
 ## A save rebound from a tmp_ id keeps the number the create got, and the ids of its contacts and invitations
 
 `toApiJson` always sends `number`. A form opened on a record before its create
