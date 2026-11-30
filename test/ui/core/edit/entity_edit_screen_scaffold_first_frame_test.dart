@@ -78,7 +78,8 @@ class _FakeServices implements Services {
 }
 
 class _Vm extends GenericEditViewModel<String> {
-  _Vm(String draft) : super(initialDraft: draft);
+  /// An edit form: [draft] is the record as opened.
+  _Vm(String draft) : super(initialDraft: draft, original: draft);
 
   @override
   Future<SaveResult<String>> performSave() async =>
@@ -101,11 +102,16 @@ void main() {
     return db.close();
   });
 
+  /// What the record's actions dispatched (`onAfterSaveAction`).
+  late List<String> dispatched;
+
   Future<void> mount(
     WidgetTester tester, {
     String? listRow,
     String? stagedDraft,
+    bool autofocus = false,
   }) {
+    dispatched = [];
     // Made in the test's own zone: one made in `setUp` completes on the real
     // event loop, which the test's fake clock never runs.
     stored = Completer<String?>();
@@ -141,12 +147,24 @@ void main() {
               bodyBuilder: (_, vm) => Column(
                 children: [
                   Text('form:${vm.draft}'),
-                  TextField(focusNode: field),
+                  TextField(focusNode: field, autofocus: autofocus),
                 ],
               ),
               resetToEmpty: (vm) {},
               entityIdOf: (d) => 'r1',
               onSaved: (_, _, _) {},
+              actionsBuilder: (_, _, onTap, saveButton) => Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  saveButton,
+                  TextButton(
+                    onPressed: () => onTap('email'),
+                    child: const Text('Email'),
+                  ),
+                ],
+              ),
+              onAfterSaveAction: (_, saved, action) async =>
+                  dispatched.add('$action:$saved'),
             ),
           ),
         ),
@@ -254,6 +272,43 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
   }
+
+  // The list's row may be older than the stored one: an action run on it
+  // would email, or save, a copy the stored read is about to replace.
+  testWidgets('while provisional the record\'s actions do nothing', (
+    tester,
+  ) async {
+    await mount(tester, listRow: 'acme');
+    await tester.tap(find.text('Email'));
+    await tester.pump();
+    expect(dispatched, isEmpty);
+
+    stored.complete('acme ltd');
+    await tester.pump();
+    await tester.pump();
+    await tester.tap(find.text('Email'));
+    await tester.pump();
+    expect(dispatched, ['email:acme ltd']);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  // A field's autofocus is applied once, as it mounts — under the
+  // provisional `ExcludeFocus`, where it cannot take focus.
+  testWidgets('the autofocus field has the focus once the form is live', (
+    tester,
+  ) async {
+    await mount(tester, listRow: 'acme', autofocus: true);
+    await tester.pump();
+    expect(field.hasFocus, isFalse);
+
+    stored.complete('acme');
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+    expect(built, ['acme'], reason: 'the seeded form stands');
+    expect(field.hasFocus, isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('while provisional the header stays live, the form takes no '
       'focus and shows the busy cursor', (tester) async {

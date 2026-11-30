@@ -57,6 +57,8 @@ class CreditEditScreen extends StatelessWidget {
   Widget _scaffold(BuildContext context, {required bool narrow}) {
     return EntityEditScreenScaffold<Credit, CreditEditViewModel>(
       existingId: existingId,
+      // A line to open is served as the form mounts: once, on the stored row.
+      seedFromList: openLineItem == null,
       entityTypeName: 'credit',
       fetchExisting: (ctx, services, companyId, id) =>
           services.credits.watch(companyId: companyId, id: id).first,

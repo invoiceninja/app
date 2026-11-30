@@ -87,10 +87,19 @@ class EntityEditScreenScaffold<T, VM extends GenericEditViewModel<T>>
     this.onAfterSaveActionOnCreate,
     this.titleTrailingBuilder,
     this.printAction,
+    this.seedFromList = true,
   });
 
   /// Existing entity id when editing; null for create.
   final String? existingId;
+
+  /// Whether the form may open on the row the list beside it shows, before
+  /// the stored read answers (docs/edit-screen-first-frame.md). False while
+  /// the route carries a one-shot request the body serves as it mounts — the
+  /// record screen's "open this line" (`OpenLineItemRequest`): a seeded form
+  /// the stored row then replaced would serve it twice, two line dialogs, and
+  /// what was typed in the first went to a form already gone.
+  final bool seedFromList;
 
   /// Outbox wire name for this entity (e.g. `'client'`, `'product'`).
   /// Used to scope the dead-row lookup.
@@ -365,6 +374,43 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
     ),
   );
 
+  /// Give the form's autofocus field the focus once a provisional form comes
+  /// to life. Autofocus is applied once, as a field mounts, and the field
+  /// mounted under the provisional [ExcludeFocus], so it never took it (a
+  /// document's Name). A form rebuilt from the stored row mounts afresh and
+  /// needs none of this. Only where the focus is still at rest above the
+  /// form, never taken from a dialog or a field the user moved to.
+  void _autofocusAfterProvisional() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final root = _formKey.currentContext as Element?;
+      if (root == null) return;
+      FocusNode? target;
+      void visit(Element element) {
+        if (target != null) return;
+        // A text field asks through its `EditableText`, any other control
+        // through its `Focus`.
+        final widget = element.widget;
+        if (widget is EditableText && widget.autofocus) {
+          target = widget.focusNode;
+          return;
+        }
+        if (widget is Focus && widget.autofocus && widget.focusNode != null) {
+          target = widget.focusNode;
+          return;
+        }
+        element.visitChildren(visit);
+      }
+
+      root.visitChildren(visit);
+      final node = target;
+      if (node == null || !node.canRequestFocus || node.hasFocus) return;
+      final primary = FocusManager.instance.primaryFocus;
+      if (primary != null && !node.ancestors.contains(primary)) return;
+      node.requestFocus();
+    });
+  }
+
   /// The record the master-detail list beside this editor already rendered,
   /// as the form's first-frame seed — the same seed the record screen opens
   /// on (`EntityDetailScaffold`). Null where there is none (a deep link, a
@@ -380,6 +426,7 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
   /// be touched, and [_load] replaces it with one built from the stored row
   /// whenever the two differ (`test/lint/peek_is_seed_only_test.dart`).
   T? _seedFor(Services services, String id) {
+    if (!widget.seedFromList) return null;
     if (EntityEditScreenScaffold._carriedEdits.containsKey(
       '$_companyId|${widget.basePath}/$id',
     )) {
@@ -491,6 +538,7 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
       _vm = vm;
       _ready = true;
     });
+    if (keep) _autofocusAfterProvisional();
     _followLandedCreate(services, existingId);
     await _hydrateFailedSync(services, companyId, existingId);
     if (!mounted || _vm == null) return;
@@ -1372,6 +1420,9 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
     return EntityEditScaffold<T>(
       vm: vm,
       canSave: canSave,
+      // A provisional form's actions (Mark Sent, Email, Clone, ⌘P) would run
+      // on the list's copy, which may be older than the stored one.
+      actionsEnabled: !_provisional,
       embedded: widget.embedded,
       savesInBackground: true,
       actionsBuilder: widget.actionsBuilder == null

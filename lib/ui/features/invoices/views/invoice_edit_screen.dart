@@ -177,6 +177,8 @@ class InvoiceEditScreen extends StatelessWidget {
   Widget _scaffold(BuildContext context, {required bool narrow}) {
     return EntityEditScreenScaffold<Invoice, InvoiceEditViewModel>(
       existingId: existingId,
+      // A line to open is served as the form mounts: once, on the stored row.
+      seedFromList: openLineItem == null,
       entityTypeName: 'invoice',
       fetchExisting: (ctx, services, companyId, id) async {
         final invoice = await services.invoices

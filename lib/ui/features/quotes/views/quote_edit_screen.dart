@@ -61,6 +61,8 @@ class QuoteEditScreen extends StatelessWidget {
   Widget _scaffold(BuildContext context, {required bool narrow}) {
     return EntityEditScreenScaffold<Quote, QuoteEditViewModel>(
       existingId: existingId,
+      // A line to open is served as the form mounts: once, on the stored row.
+      seedFromList: openLineItem == null,
       entityTypeName: 'quote',
       fetchExisting: (ctx, services, companyId, id) =>
           services.quotes.watch(companyId: companyId, id: id).first,

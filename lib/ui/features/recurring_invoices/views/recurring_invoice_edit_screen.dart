@@ -60,6 +60,8 @@ class RecurringInvoiceEditScreen extends StatelessWidget {
       RecurringInvoiceEditViewModel
     >(
       existingId: existingId,
+      // A line to open is served as the form mounts: once, on the stored row.
+      seedFromList: openLineItem == null,
       entityTypeName: 'recurring_invoice',
       fetchExisting: (ctx, services, companyId, id) =>
           services.recurringInvoices.watch(companyId: companyId, id: id).first,

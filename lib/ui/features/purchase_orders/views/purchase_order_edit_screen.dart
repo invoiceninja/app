@@ -56,6 +56,8 @@ class PurchaseOrderEditScreen extends StatelessWidget {
   Widget _scaffold(BuildContext context, {required bool narrow}) {
     return EntityEditScreenScaffold<PurchaseOrder, PurchaseOrderEditViewModel>(
       existingId: existingId,
+      // A line to open is served as the form mounts: once, on the stored row.
+      seedFromList: openLineItem == null,
       entityTypeName: 'purchase_order',
       fetchExisting: (ctx, services, companyId, id) =>
           services.purchaseOrders.watch(companyId: companyId, id: id).first,

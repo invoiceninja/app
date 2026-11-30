@@ -83,6 +83,7 @@ class EntityEditScaffold<T> extends StatelessWidget {
     this.onSaveCleanup,
     this.titleTrailing,
     this.printAction,
+    this.actionsEnabled = true,
     this.savesInBackground = false,
   });
 
@@ -210,6 +211,12 @@ class EntityEditScaffold<T> extends StatelessWidget {
   /// Saving is on, adds it to a plain Save once the save succeeded — the
   /// plain Save otherwise unchanged (docs/after-saving.md).
   final Object? printAction;
+
+  /// False while the form is provisional — built from a list's row before
+  /// the stored read answers (docs/edit-screen-first-frame.md): the action
+  /// bar and ⌘P do nothing, as Save is off, so no action runs on a copy the
+  /// stored row may be about to replace.
+  final bool actionsEnabled;
 
   /// Whether a plain Save — and a SAVE-PARAM action's — completes once the
   /// local write has, without waiting for the server
@@ -400,7 +407,7 @@ class EntityEditScaffold<T> extends StatelessWidget {
   ///   * skip-save   — unchanged existing record + after-save action:
   ///                   dispatch directly, no redundant outbox row.
   Future<void> _onAction(BuildContext context, Object action) async {
-    if (vm.isSaving) return;
+    if (vm.isSaving || !actionsEnabled) return;
     final query = saveParamFor?.call(action);
 
     if (query != null) {
