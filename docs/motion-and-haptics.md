@@ -48,3 +48,17 @@ The fix is in the app, not the packaging: the Flathub manifest is not ours to ch
 | A tick on return | scale 0.6 → 1, easeOutBack; bar 400 ms | light |
 | All done | title crossfade; colour to `paid` | success |
 | Welcome in | dialog fade + scale from 0.96, 220 ms; the sheet slides up | — |
+
+## A pane's record and editor appear in a 90 ms fade with a pointer
+
+**What was slow.** The entity routes' record (`/:id`) and editor (`/:id/edit`) used the platform page transition. On Windows that is Flutter's zoom, 300 ms, played over the editor's heavy first build on the machines least able to afford both. Closing the pane then awaited a 220 ms slide before the URL changed.
+
+**Now** (`paneRoutePage` and `kPaneRouteFade` in `lib/app/router.dart`, `kPaneCloseSlide` in `master_detail_layout.dart`):
+
+| | Touch (`Env.isTouchPrimary`) | Pointer |
+|---|---|---|
+| record / editor appear | the platform push, unchanged | a 90 ms fade (`InMotion.out`) |
+| pane slides away on close | 220 ms | 120 ms |
+| reduced motion | as before | no fade; the close snaps |
+
+A route transition builds outside the page's own context, so the fade reads `InMotion.of` in its `transitionsBuilder`, as the `/setup` page does. Pinned by `test/app/pane_route_transitions_test.dart`.

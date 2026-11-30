@@ -28,6 +28,15 @@ import 'package:admin/ui/core/widgets/empty_state.dart';
 export 'package:admin/ui/core/list/master_detail_nav_scope.dart'
     show MasterDetailNavController, MasterDetailNavScope;
 
+/// How long the pane takes to slide away when closed to the list: the
+/// opening slide's 220 ms on touch, 120 ms with a pointer, where the close
+/// is a key press the user is waiting on (docs/motion-and-haptics.md § A
+/// pane's record and editor appear in a 90 ms fade with a pointer). Reduced
+/// motion skips it altogether.
+Duration get kPaneCloseSlide => Env.isTouchPrimary
+    ? const Duration(milliseconds: 220)
+    : const Duration(milliseconds: 120);
+
 /// Slide-over master-detail used by every entity route block on wide
 /// desktop windows. The list **always** renders at full width; the
 /// detail / edit / create floats above it as a pane pinned to the
@@ -302,6 +311,9 @@ class _MasterDetailLayoutState extends State<MasterDetailLayout>
     _slide = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 220),
+      // The close is awaited before the URL changes (`_closePaneAnimated`),
+      // so with a pointer it is kept short: Esc, then the list, at once.
+      reverseDuration: kPaneCloseSlide,
     );
     // Mirrored under a right-to-left `textDirection` by the SlideTransition
     // that plays it, so the pane always enters from the end edge.

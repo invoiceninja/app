@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/entity_links.dart';
+import 'package:admin/app/env.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/enabled_modules.dart';
 import 'package:admin/data/repositories/auth_repository.dart';
@@ -486,9 +487,12 @@ ShellRoute buildEntityRouteBlock({
         // `widget.id` at `initState` to build their VM — without a
         // fresh State the pane visually sticks on the previous row
         // when the user clicks a different row or presses J / K.
-        builder: (context, state) => KeyedSubtree(
-          key: ValueKey('detail:$basePath:${state.pathParameters['id']}'),
-          child: detail(context, state),
+        pageBuilder: (context, state) => paneRoutePage(
+          state,
+          KeyedSubtree(
+            key: ValueKey('detail:$basePath:${state.pathParameters['id']}'),
+            child: detail(context, state),
+          ),
         ),
         routes: [
           GoRoute(
@@ -507,22 +511,28 @@ ShellRoute buildEntityRouteBlock({
             // read (invoiceninja/app#207).
             // (`Services?`: a route test that mounts the block bare has no
             // hand-offs to key on.)
-            builder: (context, state) {
+            //
+            // Pushed as [paneRoutePage]: a quick fade with a pointer, so the
+            // editor's heavy first build is not also carrying a 300 ms zoom.
+            pageBuilder: (context, state) {
               final services = context.read<Services?>();
               final id = state.pathParameters['id']!;
               Widget keyed(int gen) => KeyedSubtree(
                 key: ValueKey('edit:$basePath:$id:$gen'),
                 child: edit(context, state),
               );
-              return Material(
-                color: context.inTheme.bg,
-                child: services == null
-                    ? keyed(0)
-                    : ValueListenableBuilder<int>(
-                        valueListenable: services.seedGenTick,
-                        builder: (context, _, _) =>
-                            keyed(services.editSeedGenFor(basePath, id)),
-                      ),
+              return paneRoutePage(
+                state,
+                Material(
+                  color: context.inTheme.bg,
+                  child: services == null
+                      ? keyed(0)
+                      : ValueListenableBuilder<int>(
+                          valueListenable: services.seedGenTick,
+                          builder: (context, _, _) =>
+                              keyed(services.editSeedGenFor(basePath, id)),
+                        ),
+                ),
               );
             },
             onExit: _confirmExitIfDirty,
@@ -531,6 +541,51 @@ ShellRoute buildEntityRouteBlock({
         ],
       ),
     ],
+  );
+}
+
+/// How long a record or its editor takes to appear in an entity pane with a
+/// pointer: a fade short enough to read as instant (docs/motion-and-haptics.md
+/// § A pane's record and editor appear in a 90 ms fade with a pointer).
+const Duration kPaneRouteFade = Duration(milliseconds: 90);
+
+/// The page an entity pane's record (`/:id`) or editor (`/:id/edit`) is
+/// shown as.
+///
+/// On touch, the platform's own push, as before: a phone's record and editor
+/// are pages a finger swipes back from. With a pointer, a [kPaneRouteFade]
+/// fade instead of the platform's — on Windows that is Flutter's 300 ms zoom,
+/// played over the editor's heavy first build on exactly the machines that
+/// can least afford both — and none at all when the user asked for less
+/// motion ([InMotion]; a route transition reads it in its own builder).
+Page<void> paneRoutePage(GoRouterState state, Widget child) {
+  if (Env.isTouchPrimary) {
+    // What go_router builds for a `builder:` route.
+    return MaterialPage<void>(
+      key: state.pageKey,
+      name: state.name ?? state.path,
+      arguments: <String, String>{
+        ...state.pathParameters,
+        ...state.uri.queryParameters,
+      },
+      restorationId: state.pageKey.value,
+      child: child,
+    );
+  }
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    name: state.name ?? state.path,
+    restorationId: state.pageKey.value,
+    transitionDuration: kPaneRouteFade,
+    reverseTransitionDuration: kPaneRouteFade,
+    child: child,
+    transitionsBuilder: (context, animation, _, child) =>
+        InMotion.of(context).enabled
+        ? FadeTransition(
+            opacity: CurvedAnimation(parent: animation, curve: InMotion.out),
+            child: child,
+          )
+        : child,
   );
 }
 
