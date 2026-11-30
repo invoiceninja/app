@@ -168,6 +168,9 @@
     "sync.refresh_delta_parse": {
       "budgetMs": 4
     },
+    "sync.save_to_accepted": {
+      "budgetMs": 25
+    },
     "transactions.list_first_page": {
       "budgetMs": 3.9
     }

@@ -51,6 +51,7 @@ Four files, by layer. Every id is `<area>.<what>`; the title is what a person re
 | | `expenses.` / `payments.` / `products.` / `transactions.list_first_page` | Each list's first page of 5,000, on the sort the app opens it with (see § Every list's default sort, measured) |
 | | `sync.refresh_delta_apply` | Storing a `/refresh` delta of 200 changed invoices, upsert-only |
 | | `sync.outbox_drain` | Back online with 25 offline edits: the real sync engine sends them to a server that answers each, and applies the replies. Each batch is checked landed — no edit dead, no invoice left dirty — before the next |
+| | `sync.save_to_accepted` | One online invoice save from the local write to `awaitRow` answering — what the edit form waits on — against a server that answers the PUT at once and the client refresh behind it after 80 ms, which the save must not wait on (docs/sync.md § A save is done when the server accepts it; its follow-up reads run after). Each refresh is checked landed before the next sample |
 | Store on disk | `db.commit_small`, `db.invoice_save` | `store_perf_test`: the encrypted file a device opens, through the production opener, seeded with 10,000 invoices and 2,000 clients. One outbox row committed on its own; an offline invoice save |
 | | `invoices.badge_counts_10k`, `invoices.status_tab_count_10k`, `invoices.status_tab_page_10k` | Every invoice count; the Paid count; the Paid tab's first page |
 | | `db.read_during_write` | A list page read sent while a 200-invoice write transaction is open: what a list opened mid-sync waits for |

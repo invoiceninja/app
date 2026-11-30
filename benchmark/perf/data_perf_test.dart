@@ -33,6 +33,8 @@ import 'package:admin/data/repositories/invoice_repository.dart';
 import 'package:admin/data/repositories/payment_repository.dart';
 import 'package:admin/data/repositories/product_repository.dart';
 import 'package:admin/data/repositories/settings_repository.dart';
+import 'package:admin/data/repositories/sync_repository.dart'
+    show SyncRowOutcome;
 import 'package:admin/data/services/bank_transactions_api.dart';
 import 'package:admin/data/services/clients_api.dart';
 import 'package:admin/data/services/expenses_api.dart';
@@ -661,6 +663,113 @@ void main() {
     tearDown: () async {
       final fixture = online;
       online = null;
+      fixture?.services.refreshScheduler.dispose();
+      await fixture?.dispose();
+    },
+    warmup: 2,
+    samples: 10,
+  );
+
+  // An online Save, from the tap to "Saved": the edit stored and queued,
+  // sent, accepted and its echo applied — what the edit form waits on
+  // (`awaitRow`). The server answers the PUT at once, and the client refresh
+  // the save sets off for the invoice's client after 80 ms: a round trip that
+  // is not the save, and that it must not wait on (docs/sync.md § A save is
+  // done when the server accepts it; its follow-up reads run after).
+  const acceptCompany = 'co2';
+  const relatedDelay = Duration(milliseconds: 80);
+  ShellFixture? accepting;
+  late List<Invoice> acceptable;
+  var acceptRound = 0;
+  var slowRelated = false;
+  var relatedDone = 0;
+  benchmark(
+    'sync.save_to_accepted',
+    title:
+        'Save an invoice online — until the server accepted it, with an '
+        '80 ms client refresh behind it',
+    setUp: () async {
+      var stamp = 1800000000;
+      accepting = await buildFixture(
+        companies: const [FakeCompany(id: acceptCompany, name: 'Acme Ltd')],
+        currentCompanyId: acceptCompany,
+        httpClient: MockClient((request) async {
+          final path = request.url.path;
+          final headers = {'content-type': 'application/json'};
+          final invoice = RegExp(
+            r'^/api/v1/invoices/([^/?]+)$',
+          ).firstMatch(path);
+          if (request.method == 'PUT' && invoice != null) {
+            final sent = jsonDecode(request.body) as Map<String, dynamic>;
+            return http.Response(
+              jsonEncode({
+                'data': {
+                  ...sent,
+                  'id': invoice.group(1),
+                  'updated_at': ++stamp,
+                },
+              }),
+              200,
+              headers: headers,
+            );
+          }
+          final client = RegExp(r'^/api/v1/clients/cl_(\d+)$').firstMatch(path);
+          if (request.method == 'GET' && client != null) {
+            if (slowRelated) await Future<void>.delayed(relatedDelay);
+            relatedDone++;
+            return http.Response(
+              jsonEncode({'data': clientJson(int.parse(client.group(1)!))}),
+              200,
+              headers: headers,
+            );
+          }
+          throw http.ClientException('offline (benchmark)');
+        }),
+      );
+      final services = accepting!.services;
+      for (var i = 0; i < 20; i++) {
+        await services.invoices.applyUpdateResponse(
+          companyId: acceptCompany,
+          serverResponse: InvoiceApi.fromJson(invoiceJson(i)),
+        );
+      }
+      acceptable = await services.invoices
+          .watchPage(companyId: acceptCompany)
+          .first;
+      expect(acceptable, hasLength(20));
+      slowRelated = true;
+      relatedDone = 0;
+    },
+    run: () async {
+      final services = accepting!.services;
+      final invoice = acceptable[acceptRound % acceptable.length];
+      acceptRound++;
+      final saved = await services.invoices.save(
+        companyId: acceptCompany,
+        invoice: invoice.copyWith(privateNotes: 'online edit $acceptRound'),
+      );
+      final result = await services.sync.awaitRow(
+        rowId: saved.outboxRowId,
+        companyId: acceptCompany,
+      );
+      if (result.outcome != SyncRowOutcome.success) {
+        throw StateError('the save was not accepted: ${result.outcome}');
+      }
+      return acceptRound;
+    },
+    // Untimed: the refresh behind the save lands, and its pass ends, before
+    // the next one — and every save really landed.
+    reset: () async {
+      final services = accepting!.services;
+      while (relatedDone < acceptRound) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(await services.sync.pendingCountFor(acceptCompany), 0);
+    },
+    tearDown: () async {
+      final fixture = accepting;
+      accepting = null;
       fixture?.services.refreshScheduler.dispose();
       await fixture?.dispose();
     },
