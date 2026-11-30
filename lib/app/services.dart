@@ -99,6 +99,7 @@ import 'package:admin/data/repositories/company_sync_dispatcher.dart';
 import 'package:admin/data/repositories/credit_repository.dart';
 import 'package:admin/data/repositories/dashboard_repository.dart';
 import 'package:admin/data/repositories/list_totals_repository.dart';
+import 'package:admin/data/repositories/number_availability_repository.dart';
 import 'package:admin/data/repositories/design_repository.dart';
 import 'package:admin/data/repositories/document_repository.dart';
 import 'package:admin/data/repositories/embedded_documents_owner.dart';
@@ -1148,6 +1149,19 @@ class Services implements SidebarBadgeContext {
     api: EntityTotalsApi(apiClient),
     dashboard: dashboard,
   )..activeCompanyId = () => auth.credentials.value?.companyId;
+
+  /// Whether a number an edit form holds is already another record's —
+  /// Drift first, then the server — so a save the server would refuse with
+  /// "already taken" is caught on the form (docs/form-fields.md § A number
+  /// the server holds unique is checked before the save). `late` so it
+  /// shares [db], [apiClient] and [connectivity] without a constructor
+  /// parameter.
+  late final NumberAvailabilityRepository numberAvailability =
+      NumberAvailabilityRepository(
+        db: db,
+        api: apiClient,
+        connectivity: connectivity,
+      );
 
   /// A hosted Free plan account's client count against its cap, for the
   /// clients list's usage line, the Plan screen and the New-client gate

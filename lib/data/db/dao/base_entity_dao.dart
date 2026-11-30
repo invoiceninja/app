@@ -302,6 +302,33 @@ abstract class BaseEntityDao<TableT extends Table, RowT>
     ];
   }
 
+  /// Whether a record of [companyId] other than those in [excludeIds] holds
+  /// exactly [value] in [column] (`number`, `id_number`) — in any state,
+  /// archived and deleted included, as the server's
+  /// `Rule::unique(...)->where('company_id', …)` counts them. False when the
+  /// table has no such column. The local half of the number check
+  /// (`NumberAvailabilityRepository`, docs/form-fields.md).
+  Future<bool> anotherRecordHolds({
+    required String companyId,
+    required String column,
+    required String value,
+    Set<String> excludeIds = const {},
+  }) async {
+    final col = table.columnsByName[column];
+    if (col is! GeneratedColumn<String>) return false;
+    final q = selectOnly(table)
+      ..addColumns([idColumn])
+      ..where(
+        companyIdColumn.equals(companyId) &
+            col.equals(value) &
+            (excludeIds.isEmpty
+                ? const Constant(true)
+                : idColumn.isNotIn(excludeIds)),
+      )
+      ..limit(1);
+    return await q.getSingleOrNull() != null;
+  }
+
   /// Single-row watch. Used by detail screens and edit screens that survive
   /// the tmp→real id swap (`id_remap` resolves the watched id under the
   /// hood, so callers don't have to track the swap themselves).
