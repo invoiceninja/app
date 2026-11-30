@@ -3,7 +3,7 @@
   "amount_exceeds_invoice_balance": "More than the invoice balance",
   "amount_too_large": "This amount is too large",
   "duplicate_contact_email": "Another contact has this email",
-  "next_send_date_too_early": "Can't be before yesterday",
+  "next_send_date_too_early": "Must be today or later",
   "project_client_mismatch": "This project belongs to another client",
   "tax_worked_example": "Example: :amount at :rate tax → :net + :tax tax",
   "applies_when_on": "Applies when :setting is on",

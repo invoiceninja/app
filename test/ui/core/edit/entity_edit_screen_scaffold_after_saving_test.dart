@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,6 +17,7 @@ import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/data/repositories/_repository_helpers.dart';
 import 'package:admin/data/repositories/auth_repository.dart';
 import 'package:admin/data/repositories/sync_repository.dart';
+import 'package:admin/domain/sync/landed_mutation.dart';
 import 'package:admin/data/services/connectivity_watcher.dart';
 import 'package:admin/ui/core/edit/carry_edit.dart';
 import 'package:admin/ui/core/edit/entity_edit_screen_scaffold.dart';
@@ -51,7 +54,13 @@ class _FakeAuth implements AuthRepository {
       throw UnimplementedError(invocation.memberName.toString());
 }
 
+/// What the sync engine says landed — a test adds to it.
+final _landed = StreamController<LandedMutation>.broadcast();
+
 class _FakeSync implements SyncRepository {
+  @override
+  Stream<LandedMutation> get landed => _landed.stream;
+
   @override
   Object? noSuchMethod(Invocation invocation) =>
       throw UnimplementedError(invocation.memberName.toString());
@@ -391,6 +400,40 @@ void main() {
       await tester.pump();
       await tapSave(tester);
 
+      expect(pathOf(router), '/clients/c9/edit');
+    });
+
+    // docs/after-saving.md § Save never waits for the server: the move to
+    // the real id never tears the form from under the user's hands.
+    testWidgets('an editor whose create landed moves only once focus leaves '
+        'the form', (tester) async {
+      final router = await pump(
+        tester,
+        stay: true,
+        initial: '/clients/$_tmpId/edit',
+        stored: const _Rec(_tmpId, 'Globex'),
+        body: (_) => const TextField(key: ValueKey('field')),
+      );
+      await tester.tap(find.byKey(const ValueKey('field')));
+      await tester.pump();
+      await db.idRemapDao.remember(
+        entityType: 'client',
+        tempId: _tmpId,
+        realId: 'c9',
+        now: 0,
+      );
+      _landed.add(
+        LandedMutation(
+          entityType: 'client',
+          mutationKind: 'create',
+          rowCreatedAt: DateTime.utc(2026),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(pathOf(router), '/clients/$_tmpId/edit');
+
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
       expect(pathOf(router), '/clients/c9/edit');
     });
 

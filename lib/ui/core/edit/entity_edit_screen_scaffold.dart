@@ -17,6 +17,7 @@ import 'package:admin/ui/core/edit/carry_edit.dart';
 import 'package:admin/ui/core/edit/entity_edit_scaffold.dart';
 import 'package:admin/ui/core/edit/generic_edit_view_model.dart';
 import 'package:admin/ui/core/list/master_detail_layout.dart';
+import 'package:admin/ui/core/sync/failed_record_label.dart';
 import 'package:admin/ui/core/sync/require_synced.dart';
 import 'package:admin/ui/core/utils/router_state.dart';
 import 'package:admin/ui/core/widgets/empty_state.dart';
@@ -689,6 +690,7 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
   @override
   void dispose() {
     unawaited(_landedSub?.cancel());
+    _formFocus.dispose();
     _vm?.dispose();
     super.dispose();
   }
@@ -760,24 +762,39 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
         if (!_afterSaveRan.contains(vm)) return;
         await _reloadInTurn(services, existingId, noteFocus: true);
       case SyncRowOutcome.serverError:
-        // Named, with a way to the row, like the shell's late-failure toast:
-        // the answer may come well after the Save, while the user is busy
-        // elsewhere on the form.
+        // Named, like the shell's late-failure toast (docs/sync.md § A
+        // failure names its record, once): the answer may come well after
+        // the Save, while the user is busy elsewhere on the form. No action:
+        // the form is right here, its banner and Save are the way on — never
+        // the Outbox.
         final rowId = vm.failedAttemptRowId;
         final row = rowId == null
             ? null
             : await services.db.outboxDao.byId(rowId);
+        final type = row == null
+            ? null
+            : services.entityRegistry.byWireName(row.entityType)?.type;
+        String? record;
+        if (row != null && type != null && mounted) {
+          record = await failedRecordLabel(
+            db: services.db,
+            registry: services.entityRegistry,
+            tr: (key, [params]) => mounted ? context.tr(key, params) : key,
+            type: type,
+            companyId: row.companyId,
+            entityId: row.entityId,
+            payloadLabel: SyncRepository.recordLabelOf(row),
+          );
+        }
         if (!mounted) return;
-        final label = row == null ? null : SyncRepository.recordLabelOf(row);
         Notify.error(
           context,
-          label == null
-              ? context.tr('could_not_save')
-              : context.tr('could_not_save_record', {'record': label}),
+          failedChangeTitle(
+            (key, [params]) => context.tr(key, params),
+            kind: null,
+            record: record,
+          ),
           detail: vm.submitError,
-          action: NotifyAction(context.tr('view'), () {
-            if (mounted) context.go('/sync/outbox');
-          }),
         );
         final existingId = widget.existingId;
         if (existingId != null && !vm.savesAsCreate) {
@@ -793,6 +810,29 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
   }
 
   StreamSubscription<Object?>? _landedSub;
+
+  /// Has focus while anything in the form does — a field, or a picker whose
+  /// popover is open (the popover keeps its field focused).
+  final FocusNode _formFocus = FocusNode(
+    debugLabel: 'entity-edit-form',
+    skipTraversal: true,
+    canRequestFocus: false,
+  );
+  VoidCallback? _onFormBlur;
+
+  /// Runs [then] once, the next time focus leaves the form.
+  void _awaitFormBlur(Future<void> Function() then) {
+    if (_onFormBlur != null) return;
+    void listener() {
+      if (_formFocus.hasFocus) return;
+      _formFocus.removeListener(listener);
+      _onFormBlur = null;
+      if (mounted) unawaited(then());
+    }
+
+    _onFormBlur = listener;
+    _formFocus.addListener(listener);
+  }
 
   /// An editor opened on a `tmp_` id — a new record saved a moment ago,
   /// whose create the outbox is still sending — moves to the record's real
@@ -822,6 +862,13 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
       final vm = _vm;
       if (realId == null || !mounted || vm == null) return;
       if (vm.isDirty || vm.isSaving) return;
+      // Not under the user's hands: a field being typed in, or a picker's
+      // popover open over it (which keeps its field focused), would be torn
+      // down mid-gesture. Asked again once focus leaves the form.
+      if (_formFocus.hasFocus) {
+        _awaitFormBlur(check);
+        return;
+      }
       unawaited(_landedSub?.cancel());
       _landedSub = null;
       context.go(
@@ -831,6 +878,9 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
           isFullView:
               routerStateOf(context).uri.queryParameters['view'] == 'full',
         ),
+        // The same form on the same record, now under its real id: no
+        // transition (`paneRoutePage`).
+        extra: kLandedCreateSwap,
       );
     }
 
@@ -878,13 +928,16 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
     // (Expense Category and Payment Link could not be created OR edited at
     // all), and made the back-swipe / predictive-back discard guard dead code.
     // The sibling settings scaffolds already do exactly this.
-    return KeyedSubtree(
-      key: ValueKey(_generation),
+    return Focus(
+      focusNode: _formFocus,
       child: KeyedSubtree(
-        key: _formKey,
-        child: ListenableBuilder(
-          listenable: vm,
-          builder: (context, _) => _scaffold(context, vm),
+        key: ValueKey(_generation),
+        child: KeyedSubtree(
+          key: _formKey,
+          child: ListenableBuilder(
+            listenable: vm,
+            builder: (context, _) => _scaffold(context, vm),
+          ),
         ),
       ),
     );

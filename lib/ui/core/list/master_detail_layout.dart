@@ -1245,6 +1245,12 @@ void goToCreateRoute(BuildContext context, String route) {
   GoRouter.of(context).go(route);
 }
 
+/// The `extra` of a `go` that moves an open editor from a record's `tmp_`
+/// id to its real one once its create landed (`isLandedCreateSwap`): the
+/// same form on the same record, so `paneRoutePage` shows it without a
+/// transition.
+const Object kLandedCreateSwap = 'landed-create-swap';
+
 /// Where a new record's editor goes when "After Saving" keeps it open
 /// (docs/after-saving.md): the record's own edit route, in the pane mode the
 /// create form was in. Pure for unit testing.

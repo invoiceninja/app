@@ -559,6 +559,17 @@ const Duration kPaneRouteFade = Duration(milliseconds: 90);
 /// can least afford both — and none at all when the user asked for less
 /// motion ([InMotion]; a route transition reads it in its own builder).
 Page<void> paneRoutePage(GoRouterState state, Widget child) {
+  // An editor moving to its record's real id once the create landed: the
+  // same form, so nothing should move (docs/after-saving.md § Save never
+  // waits for the server).
+  if (identical(state.extra, kLandedCreateSwap)) {
+    return NoTransitionPage<void>(
+      key: state.pageKey,
+      name: state.name ?? state.path,
+      restorationId: state.pageKey.value,
+      child: child,
+    );
+  }
   if (Env.isTouchPrimary) {
     // What go_router builds for a `builder:` route.
     return MaterialPage<void>(

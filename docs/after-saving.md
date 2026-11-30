@@ -67,8 +67,9 @@ save is mounted (`_watchInBackground`, the same `awaitRow`):
 - **A rejection while the form is still on screen** (the user stayed in the
   editor) lands on it as an awaited one did. A 422 fills `fieldErrors` and
   links the dead row for the banner's Retry / Discard. A 5xx fills
-  `submitError` and adds a toast naming the record ("Could not save
-  INV-0042", from the row's payload) with View to the Outbox. No late
+  `submitError` and adds a toast naming the record ("Could not save Invoice
+  0042", docs/sync.md § A failure names its record, once) with no action:
+  the form, its banner and its Save are right there. No late
   failure changes the form silently: each one is inline and announced. An `unconfirmed` row
   shows the banner's Check / Resend / Discard. A discard from the Outbox marks
   the form dirty again with `save_discarded_before_sent`. Every rejection also
@@ -91,19 +92,24 @@ save is mounted (`_watchInBackground`, the same `awaitRow`):
 - **Once the user has left**, the form's `dispose` calls
   `SyncRepository.stopAwaiting`. The watch ends, the row is no longer the
   caller's to show, and a failure is the shell's. `SyncEventListener` toasts
-  "Could not save INV-0042" (`could_not_save_record`, the record's number or
-  name from the row's payload), and View opens the editor, where
-  `_hydrateFailedSync` replays the errors. A non-422 death still escalates to
-  the modal while online. The pieces of § A rejected save must never be a
-  dead end (docs/sync.md) are unchanged.
+  "Could not save Invoice 0042" (docs/sync.md § A failure names its record,
+  once), a toast that stays until dismissed (`untilDismissed`), and View opens
+  the editor, where `_hydrateFailedSync` replays the errors. A save's late
+  death never opens the modal: it arrives unasked, over whatever the user
+  moved on to. The pieces of § A rejected save must never be a dead end
+  (docs/sync.md) are unchanged.
 - **A new record** leaves `/x/new` for `/x/<tmp_id>/edit` (Edit Record) or
   the record (View Record), as an offline save always did. An editor opened on
   a `tmp_` id watches `id_remap` (`_followLandedCreate`). When the create
   lands and the form holds no edit, it moves to the real id's editor, where it
   reads the server's copy (the assigned number) and drops the "not synced
   yet" strip. Navigation history replaces the `tmp_` entry
-  (`isLandedCreateSwap`). A form with an edit stays, and its next Save is
-  rebound by the repository.
+  (`isLandedCreateSwap`), and the page comes in with no transition
+  (`kLandedCreateSwap` as the `go`'s `extra`, read by `paneRoutePage`): it is
+  the same form. It never moves under the user's hands: while anything in
+  the form has focus (a field, or a picker whose popover is open, which keeps
+  its field focused) it waits for focus to leave (`_awaitFormBlur`). A form
+  with an edit stays, and its next Save is rebound by the repository.
 
 The wait is kept where moving on needs the server's answer. Each case is named
 where it is decided:
