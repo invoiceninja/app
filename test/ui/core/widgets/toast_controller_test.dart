@@ -259,6 +259,71 @@ void main() {
       c.dispose();
     });
 
+    // Archive's toast reads `archived_<entity>` for every record, so two
+    // archives used to merge into one "×2" toast whose Undo restored only the
+    // first: the second archive had no Undo at all.
+    testWidgets('identical Undo toasts never merge; each undoes its own', (
+      tester,
+    ) async {
+      await tester.pumpWidget(const SizedBox());
+      final c = ToastController();
+      final ran = <String>[];
+
+      c.show(
+        variant: NotifyVariant.success,
+        message: 'Archived invoice',
+        action: NotifyAction('Undo', () => ran.add('A'), undo: true),
+      );
+      c.show(
+        variant: NotifyVariant.success,
+        message: 'Archived invoice',
+        action: NotifyAction('Undo', () => ran.add('B'), undo: true),
+      );
+      expect(c.toasts, hasLength(2));
+      expect(c.toasts.every((t) => t.count == 1), isTrue);
+
+      // A plain toast identical to an Undo one stacks too, rather than
+      // turning it into "×2" over a single record's Undo.
+      c.show(variant: NotifyVariant.success, message: 'Archived invoice');
+      expect(c.toasts, hasLength(3));
+
+      expect(c.runNewestUndo(), isTrue);
+      expect(c.runNewestUndo(), isTrue);
+      expect(ran, ['B', 'A'], reason: 'Cmd+Z walks back newest first');
+      c.dispose();
+    });
+
+    testWidgets('a merge takes the newest action and keeps untilDismissed', (
+      tester,
+    ) async {
+      await tester.pumpWidget(const SizedBox());
+      final c = ToastController();
+      final ran = <String>[];
+
+      c.show(
+        variant: NotifyVariant.error,
+        message: 'Could not save',
+        action: NotifyAction('View', () => ran.add('first')),
+      );
+      c.show(
+        variant: NotifyVariant.error,
+        message: 'Could not save',
+        action: NotifyAction('View', () => ran.add('second')),
+        untilDismissed: true,
+      );
+      expect(c.toasts.single.count, 2);
+      c.toasts.single.action!.onPressed();
+      expect(ran, ['second'], reason: 'the toast stands for the newest');
+
+      await tester.pump(const Duration(minutes: 10));
+      expect(
+        c.toasts,
+        hasLength(1),
+        reason: 'the newer one asked for no timer',
+      );
+      c.dispose();
+    });
+
     testWidgets('holdActionable keeps an actionable toast up until dismissed, '
         'and times it out again once released', (tester) async {
       await tester.pumpWidget(const SizedBox());

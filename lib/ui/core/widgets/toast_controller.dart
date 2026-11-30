@@ -80,15 +80,25 @@ class ToastData {
   /// died once its form had closed).
   final bool untilDismissed;
 
-  ToastData bump() => ToastData(
+  /// One more identical toast coalesced into this one. The toast stands for
+  /// the newest occurrence, so it takes that one's [action] when it has one,
+  /// and keeps whichever asks for longer: the longer [duration], and no timer
+  /// if either asked for none.
+  ToastData bump({
+    NotifyAction? action,
+    Duration? duration,
+    bool untilDismissed = false,
+  }) => ToastData(
     id: id,
     variant: variant,
     message: message,
-    duration: duration,
+    duration: duration != null && duration > this.duration
+        ? duration
+        : this.duration,
     detail: detail,
-    action: action,
+    action: action ?? this.action,
     count: count + 1,
-    untilDismissed: untilDismissed,
+    untilDismissed: untilDismissed || this.untilDismissed,
   );
 }
 
@@ -102,7 +112,8 @@ class ToastData {
 ///   stacks them in the corner) instead of the old replace-latest model.
 /// * **Dedup** — a toast identical to the newest still-visible one bumps its
 ///   `×N` count and restarts its timer rather than stacking a duplicate, so a
-///   sync-failure flurry doesn't flood the corner.
+///   sync-failure flurry doesn't flood the corner. Never an Undo toast: each
+///   undoes one record, so each stays its own.
 /// * **Cap** — at most [maxVisible]; the oldest is auto-dropped past the cap.
 /// * **Pause/resume** — the host pauses a toast's auto-dismiss timer while the
 ///   pointer hovers it (desktop), so an error can't vanish mid-read.
@@ -250,12 +261,23 @@ class ToastController extends ChangeNotifier {
 
     // Dedup against the newest still-visible toast: an identical message
     // bumps its count + restarts its timer instead of stacking a duplicate.
+    // Never an Undo, on either side: an Undo takes back ONE record's change
+    // while the message is the same for every record (`archived_invoice`),
+    // so a merge left the later archive with no Undo at all — and Undo is an
+    // archive's only guard. Each stays its own toast, and Cmd/Ctrl+Z walks
+    // them back newest first.
     if (_toasts.isNotEmpty) {
       final last = _toasts.last;
       if (last.variant == variant &&
           last.message == text &&
-          last.detail == sub) {
-        final bumped = last.bump();
+          last.detail == sub &&
+          !(last.action?.undo ?? false) &&
+          !(act?.undo ?? false)) {
+        final bumped = last.bump(
+          action: act,
+          duration: _atLeast(_durationFor(variant, act), atLeast),
+          untilDismissed: untilDismissed,
+        );
         _toasts[_toasts.length - 1] = bumped;
         _armTimer(bumped.id, bumped.duration);
         notifyListeners();
