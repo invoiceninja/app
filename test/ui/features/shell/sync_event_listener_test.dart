@@ -6,6 +6,7 @@
 // the listener, not a stub.
 
 import 'package:admin/data/db/app_database.dart';
+import 'package:admin/data/models/api/invoice_api_model.dart';
 import 'package:admin/ui/features/shell/widgets/sync_event_listener.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -320,5 +321,45 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('View'), findsOneWidget);
+  });
+
+  // A status verb writes its result locally first (docs/sync.md § A status
+  // verb writes its result locally first), so a refused one reverts the
+  // record — which must never happen silently.
+  testWidgets('a refused Mark Sent names the record in a toast with View', (
+    tester,
+  ) async {
+    final fixture = await buildFixture(
+      companies: const [FakeCompany(id: 'co', name: 'Co')],
+      currentCompanyId: 'co',
+      online: true,
+      httpClient: MockClient(
+        (_) async => http.Response('{"message":"Not allowed"}', 400),
+      ),
+    );
+    addTearDown(fixture.dispose);
+    await fixture.services.invoices.applyUpdateResponse(
+      companyId: 'co',
+      serverResponse: const InvoiceApi(id: 'i1', number: '0042'),
+    );
+
+    await tester.pumpWidget(
+      wrapWithShell(
+        fixture.services,
+        const SyncEventListener(child: SizedBox.shrink()),
+      ),
+    );
+    await tester.pump();
+
+    await fixture.services.invoices.markSent(companyId: 'co', id: 'i1');
+    await fixture.services.sync.drainOnce(companyId: 'co');
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    final toast = fixture.services.toasts.toasts.single;
+    expect(toast.message, contains('Invoice 0042'));
+    expect(toast.detail, 'Not allowed');
+    expect(toast.action?.label, 'View');
+    fixture.services.toasts.clearAll();
   });
 }

@@ -9,7 +9,7 @@ import 'package:admin/app/services.dart';
 import 'package:admin/app/welcome_controller.dart';
 import 'package:admin/data/repositories/token_repository.dart';
 import 'package:admin/data/services/realtime/realtime_service.dart';
-import 'package:admin/domain/entity_type.dart';
+import 'package:admin/domain/sync/entity_type.dart';
 import 'package:admin/domain/sync/mutation.dart';
 import 'package:admin/domain/sync/sync_event.dart';
 import 'package:admin/l10n/localization.dart';
@@ -239,6 +239,17 @@ class _SyncEventListenerState extends State<SyncEventListener> {
   Future<void> _onEvent(SyncEvent event) async {
     if (!mounted) return;
 
+    // A refused status verb or lifecycle change wrote its result locally, and
+    // its death reverts the record — a Sent pill going back to Draft. That
+    // must never happen silently, so the toast names the record and View
+    // opens it (docs/sync.md § A status verb writes its result locally
+    // first). Before the `_dialogOpen` guard, like the 422 toast.
+    final reverted = _revertedResult(event);
+    if (reverted != null) {
+      await _showRevertedToast(event, reverted);
+      return;
+    }
+
     // 422 always surfaces as a toast that routes to the edit form ("shown in
     // the form"). Surfaced *before* the `_dialogOpen` guard so an open
     // password/conflict sheet can't silently swallow the rejection.
@@ -341,8 +352,87 @@ class _SyncEventListenerState extends State<SyncEventListener> {
       _ => null,
     };
     return event.entityType == EntityType.payment &&
-        (kind == MutationKind.create.wireName ||
-            kind == MutationKind.applyPayment.wireName);
+        (kind == MutationKind.create || kind == MutationKind.applyPayment);
+  }
+
+  /// The server's message when [event] is the death of a row whose result was
+  /// written locally first ([kLocallyProjectedKinds]), else null.
+  static String? _revertedResult(SyncEvent event) => switch (event) {
+    DeadEvent(:final mutationKind?, :final message)
+        when kLocallyProjectedKinds.contains(mutationKind) =>
+      message,
+    ValidationFailedEvent(:final mutationKind?, :final message)
+        when kLocallyProjectedKinds.contains(mutationKind) =>
+      message,
+    _ => null,
+  };
+
+  /// "Could not save · Invoice 0042", the server's reason, and View opening
+  /// the record — whose status has just gone back to what the server holds.
+  Future<void> _showRevertedToast(SyncEvent event, String message) async {
+    final services = context.read<Services>();
+    final handlers = services.entityRegistry[event.entityType];
+    final number = await _recordNumber(services, event);
+    if (!mounted) return;
+    // The singular noun: `wireName` is its key (`invoice`); `labelKey` is the
+    // menu's plural.
+    final labelKey = handlers?.wireName;
+    final noun = labelKey == null ? '' : context.tr(labelKey);
+    final record = [noun, ?number].where((s) => s.isNotEmpty).join(' ');
+    Notify.error(
+      context,
+      record.isEmpty
+          ? context.tr('could_not_save')
+          : '${context.tr('could_not_save')} · $record',
+      detail: message,
+      action: NotifyAction(context.tr('view'), () {
+        if (!mounted) return;
+        if (handlers == null) {
+          context.go('/sync/outbox');
+          return;
+        }
+        context.go(
+          entityDestination(handlers: handlers, entityId: event.entityId),
+        );
+      }),
+    );
+  }
+
+  /// The document number of the record [event] names, for the four billing
+  /// documents whose verbs project — null when it has none yet or is not one.
+  static Future<String?> _recordNumber(
+    Services services,
+    SyncEvent event,
+  ) async {
+    final companyId = services.auth.session.value?.currentCompanyId;
+    if (companyId == null) return null;
+    final id = event.entityId;
+    try {
+      // The stored row's column, not a watch: one read, nothing to cancel.
+      final db = services.db;
+      final number = switch (event.entityType) {
+        EntityType.invoice => (await db.invoiceDao.getByIds(
+          companyId: companyId,
+          ids: [id],
+        )).firstOrNull?.number,
+        EntityType.quote => (await db.quoteDao.getByIds(
+          companyId: companyId,
+          ids: [id],
+        )).firstOrNull?.number,
+        EntityType.credit => (await db.creditDao.getByIds(
+          companyId: companyId,
+          ids: [id],
+        )).firstOrNull?.number,
+        EntityType.purchaseOrder => (await db.purchaseOrderDao.getByIds(
+          companyId: companyId,
+          ids: [id],
+        )).firstOrNull?.number,
+        _ => null,
+      };
+      return number == null || number.isEmpty ? null : number;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Non-blocking toast for a permanently-rejected (422) or dead outbox

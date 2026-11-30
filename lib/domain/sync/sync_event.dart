@@ -1,4 +1,5 @@
 import 'package:admin/domain/sync/entity_type.dart' show EntityType;
+import 'package:admin/domain/sync/mutation.dart' show MutationKind;
 
 /// Events the sync engine emits for the UI to react to. The shell subscribes
 /// and routes each to the appropriate sheet/badge.
@@ -21,9 +22,11 @@ class ValidationFailedEvent extends SyncEvent {
   final Map<String, List<String>> fieldErrors;
   final String message;
 
-  /// The failed row's `MutationKind.wireName`, when the engine knows it: a
-  /// payment create or apply also reverts what it showed on its invoices.
-  final String? mutationKind;
+  /// What the refused row was. A status verb or lifecycle change wrote its
+  /// result locally, and a payment create or apply projected onto its
+  /// invoices and client; either death reverts what was shown, so the shell
+  /// names the record (`SyncEventListener`). Null where unknown.
+  final MutationKind? mutationKind;
 }
 
 /// Server rejected a queued mutation as a conflict — `ConflictResolutionSheet`
@@ -114,8 +117,8 @@ class DeadEvent extends SyncEvent {
   final int? statusCode;
   final bool handledByCaller;
 
-  /// As on [ValidationFailedEvent].
-  final String? mutationKind;
+  /// What the dead row was — see [ValidationFailedEvent.mutationKind].
+  final MutationKind? mutationKind;
 }
 
 /// A non-idempotent change whose attempt may have reached the server — the
