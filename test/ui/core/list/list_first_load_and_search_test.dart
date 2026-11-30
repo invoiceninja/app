@@ -291,6 +291,59 @@ void main() {
     );
   });
 
+  testWidgets('on a wide table the placeholder rows take the table\'s slots', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final columns = <ColumnDefinition<_Row>>[
+      ColumnDefinition(
+        id: 'name',
+        labelKey: 'name',
+        cellBuilder: (r, _) => Text(r.id),
+      ),
+      ColumnDefinition(
+        id: 'amount',
+        labelKey: 'amount',
+        width: 137,
+        align: ColumnAlign.end,
+        cellBuilder: (r, _) => Text(r.id),
+      ),
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildInTheme(InTheme.light),
+        localizationsDelegates: kTestLocalizationsDelegates,
+        supportedLocales: kTestSupportedLocales,
+        home: Scaffold(
+          body: EntityListSkeleton(rows: 2, wideTable: true, columns: columns),
+        ),
+      ),
+    );
+    final row = find.byKey(const ValueKey('entity_list_skeleton_row_0'));
+    // The fixed column at its width, its bar at its end.
+    final cell = find.descendant(
+      of: row,
+      matching: find.byWidgetPredicate((w) => w is SizedBox && w.width == 137),
+    );
+    expect(cell, findsOneWidget);
+    final align = tester.widget<Align>(
+      find.descendant(of: cell, matching: find.byType(Align)).first,
+    );
+    expect(align.alignment, AlignmentDirectional.centerEnd);
+    // The status pill's slot closes the row, as on a real one.
+    expect(
+      find.descendant(
+        of: row,
+        matching: find.byWidgetPredicate(
+          (w) => w is SizedBox && w.width == kColWPillSlot,
+        ),
+      ),
+      findsWidgets,
+    );
+  });
+
   testWidgets('the search bar waits 300 ms, and is named for a screen reader', (
     tester,
   ) async {

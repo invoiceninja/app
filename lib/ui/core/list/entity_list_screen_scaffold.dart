@@ -2085,6 +2085,8 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
         wideTable: wide && !widget.embedded,
         rows: widget.embedded ? 3 : 12,
         shrinkWrap: widget.embedded,
+        // Under the wide table's headers: the table row's own slots.
+        columns: wide ? _vm.columns : null,
       );
       if (!wide) {
         return widget.embedded

@@ -353,6 +353,7 @@ A list opened for the first time on a device used to show an empty panel with a 
 
 - **Never over cached rows**: a single row from Drift ends it.
 - **Never before the cache has answered**: until the first Drift emission the cache may hold rows, and placeholders would flash over them. `_onItems` notifies on an empty first answer for this reason, although it changes no row.
+- **On a wide table, the table's slots**: the actions, the avatar, a bar per column at its resolved width and alignment (`ListColumnLayout`), the status pill, under the real column headers.
 - **Static**: no shimmer, so nothing to stop under reduced motion and no frame scheduled while it waits.
 
 Pinned by `test/ui/core/list/list_first_load_and_search_test.dart`.

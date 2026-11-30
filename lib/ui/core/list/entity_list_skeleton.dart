@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/domain/columns/column_definition.dart';
 import 'package:admin/ui/core/list/entity_list_constants.dart';
+import 'package:admin/ui/core/list/list_column_widths.dart';
 
 /// Placeholder rows for a list's first load with nothing cached: the shape of
 /// the rows that are coming, at the list's own row height and density, so the
@@ -19,7 +21,15 @@ class EntityListSkeleton extends StatelessWidget {
     this.wideTable = false,
     this.rows = 12,
     this.shrinkWrap = false,
+    this.columns,
   });
+
+  /// The wide table's columns: each placeholder row then takes the table
+  /// row's slots — the actions, the avatar, one bar per column at its
+  /// resolved width (`ListColumnLayout`) and alignment, the status pill — so
+  /// the rows land under bars already in their places. Null: the narrow
+  /// row's avatar and two bars.
+  final List<ColumnDefinition<dynamic>>? columns;
 
   /// A standalone wide table's taller Comfortable floor, as
   /// [EntityListRowFloor.wideTable].
@@ -49,6 +59,40 @@ class EntityListSkeleton extends StatelessWidget {
         ),
       ),
     );
+    Widget avatar() => Container(
+      width: 32,
+      height: 32,
+      decoration: BoxDecoration(
+        color: t.surfaceAlt,
+        borderRadius: BorderRadius.circular(InRadii.r2),
+      ),
+    );
+    Widget tableRow(int i, List<ColumnDefinition<dynamic>> columns) => Row(
+      children: [
+        SizedBox(width: colWMoreMenu() + kColActionsLeadingGap),
+        SizedBox(
+          width: kColLeadingWidth,
+          child: Center(child: avatar()),
+        ),
+        const SizedBox(width: kColCellGap),
+        for (final (n, column) in columns.indexed) ...[
+          () {
+            final cell = Align(
+              alignment: column.align == ColumnAlign.end
+                  ? AlignmentDirectional.centerEnd
+                  : AlignmentDirectional.centerStart,
+              child: bar(_widths[(i + n) % _widths.length] + 0.3, 12),
+            );
+            final width = ListColumnLayout.widthOf(context, column);
+            return width == null
+                ? Expanded(child: cell)
+                : SizedBox(width: width, child: cell);
+          }(),
+          const SizedBox(width: kColCellGap),
+        ],
+        const SizedBox(width: kColWPillSlot),
+      ],
+    );
     Widget row(int i) => DecoratedBox(
       key: ValueKey('entity_list_skeleton_row_$i'),
       decoration: BoxDecoration(
@@ -59,22 +103,18 @@ class EntityListSkeleton extends StatelessWidget {
         constraints: BoxConstraints(minHeight: height),
         child: Padding(
           padding: const EdgeInsetsDirectional.symmetric(horizontal: 16),
-          child: Row(
-            children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: t.surfaceAlt,
-                  borderRadius: BorderRadius.circular(InRadii.r2),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(child: bar(_widths[i % _widths.length], 12)),
-              const SizedBox(width: 12),
-              SizedBox(width: 72, child: bar(1, 12)),
-            ],
-          ),
+          child: switch (columns) {
+            final columns? => tableRow(i, columns),
+            null => Row(
+              children: [
+                avatar(),
+                const SizedBox(width: 12),
+                Expanded(child: bar(_widths[i % _widths.length], 12)),
+                const SizedBox(width: 12),
+                SizedBox(width: 72, child: bar(1, 12)),
+              ],
+            ),
+          },
         ),
       ),
     );
