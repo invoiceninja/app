@@ -2236,7 +2236,9 @@ abstract class BaseEntityRepository<TDomain, TApi> {
 
   /// How long a batch's write waits for its slowest request. What has arrived
   /// by then is stored and the rest follows as it lands: a hung request used
-  /// to delay only its own name, and must not start delaying the others'.
+  /// to delay only its own name, and must not start delaying the others' in
+  /// its slice. A later slice of the batch does wait for it — slices are
+  /// taken in turn ([_flushEnsureBatch]), which caps the requests in flight.
   @visibleForTesting
   static const Duration ensureLoadedWriteDeadline = Duration(milliseconds: 400);
 
