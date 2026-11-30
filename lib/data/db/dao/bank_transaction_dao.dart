@@ -188,35 +188,55 @@ class BankTransactionDao extends DatabaseAccessor<AppDatabase>
     required Map<String, BankTransactionsCompanion> byId,
   }) async {
     if (byId.isEmpty) return;
-    // Same rules as `BaseEntityDao.upsertAllPreservingDirty`: skip dirty rows
-    // and rows strictly older than the stored copy, in one transaction.
+    // Same rules as `BaseEntityDao.upsertAllPreservingDirty`: skip dirty rows,
+    // rows strictly older than the stored copy, and rows identical to it, in
+    // one transaction.
     await transaction(() async {
-      final candidateIds = byId.keys.toList(growable: false);
-      final dirty = <String>{};
-      // Chunked: a `/refresh` delta can hand this far more ids than the <= 50
-      // a page used to. See `chunkIdsForSqlIn`.
-      for (final chunk in chunkIdsForSqlIn(candidateIds)) {
-        final dirtyQ = selectOnly(bankTransactions)
-          ..addColumns([bankTransactions.id])
-          ..where(
-            bankTransactions.companyId.equals(companyId) &
-                bankTransactions.id.isIn(chunk) &
-                bankTransactions.isDirty.equals(true),
-          );
-        for (final r in await dirtyQ.get()) {
-          dirty.add(r.read(bankTransactions.id)!);
+      final t = bankTransactions;
+      final flags = await storedColumnsAmong(
+        this,
+        t,
+        companyIdColumn: t.companyId,
+        idColumn: t.id,
+        companyId: companyId,
+        ids: byId.keys.toList(growable: false),
+        columns: [t.id, t.isDirty, t.updatedAt],
+      );
+      final filtered = <BankTransactionsCompanion>[];
+      final compare = <String>[];
+      for (final MapEntry(key: id, value: row) in byId.entries) {
+        final current = flags[id];
+        if (current == null) {
+          filtered.add(row);
+          continue;
+        }
+        if (current[t.isDirty.name] == true) continue;
+        final storedAt = current[t.updatedAt.name] as int?;
+        if (_isOlderThanStored(row, storedAt)) continue;
+        // Only a row stamped no newer than its stored copy can be identical.
+        if (row.updatedAt.present &&
+            storedAt != null &&
+            row.updatedAt.value > storedAt) {
+          filtered.add(row);
+        } else {
+          compare.add(id);
         }
       }
-      final stored = await updatedAtAmong(
+      final stored = await storedColumnsAmong(
+        this,
+        t,
+        companyIdColumn: t.companyId,
+        idColumn: t.id,
         companyId: companyId,
-        ids: candidateIds,
+        ids: compare,
       );
-      final filtered = [
-        for (final entry in byId.entries)
-          if (!dirty.contains(entry.key) &&
-              !_isOlderThanStored(entry.value, stored[entry.key]))
-            entry.value,
-      ];
+      for (final id in compare) {
+        final current = stored[id];
+        final row = byId[id]!;
+        if (current == null || rowChangesStored(row, current)) {
+          filtered.add(row);
+        }
+      }
       await upsertAll(filtered);
     });
   }

@@ -8,6 +8,7 @@ import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/db/company_scoped_dao.dart';
 import 'package:admin/data/db/dao/entity_query_helpers.dart';
 import 'package:admin/data/db/tables/webhooks_table.dart';
+import 'package:admin/data/db/dao/base_entity_dao.dart';
 
 part 'webhook_dao.g.dart';
 
@@ -112,9 +113,23 @@ class WebhookDao extends DatabaseAccessor<AppDatabase>
             webhooks.isDirty.equals(true),
       );
     final dirty = {for (final r in await dirtyQ.get()) r.read(webhooks.id)!};
+    // A row identical to the stored one is skipped too: written anyway, it
+    // re-ran every query watching the table (see
+    // `BaseEntityDao.upsertAllPreservingDirty`).
+    final stored = await storedColumnsAmong(
+      this,
+      webhooks,
+      companyIdColumn: webhooks.companyId,
+      idColumn: webhooks.id,
+      companyId: companyId,
+      ids: candidateIds,
+    );
     final filtered = [
       for (final entry in byId.entries)
-        if (!dirty.contains(entry.key)) entry.value,
+        if (!dirty.contains(entry.key) &&
+            (stored[entry.key] == null ||
+                rowChangesStored(entry.value, stored[entry.key]!)))
+          entry.value,
     ];
     await upsertAll(filtered);
   }

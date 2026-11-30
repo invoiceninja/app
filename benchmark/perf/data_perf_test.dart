@@ -7,6 +7,7 @@
 
 import 'package:drift/drift.dart'
     show ApplyInterceptor, DatabaseConnection, QueryExecutor, QueryInterceptor;
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/native.dart';
@@ -278,6 +279,53 @@ void main() {
     // Page 7 re-delivers rows already stored, which is what a refresh is.
     run: () =>
         invoices.ensurePageLoaded(companyId: _co, page: 7, ignoreCursor: true),
+  );
+
+  // The same refresh with the Invoices list on screen: its first page and
+  // every status-tab / sidebar count watch the table, and Drift re-runs each
+  // of them after any write to it — so a page that changed nothing but was
+  // written anyway cost the whole fan-out too. Timed to the point the
+  // connection is idle again, re-runs included.
+  final watching = <StreamSubscription<Object?>>[];
+  benchmark(
+    'invoices.page_write_watched',
+    title: 'Invoices — store a re-delivered page of 50 while the list watches',
+    setUp: () async {
+      final ready = <Future<void>>[];
+      void watch(Stream<Object?> stream) {
+        final first = Completer<void>();
+        watching.add(
+          stream.listen((_) {
+            if (!first.isCompleted) first.complete();
+          }),
+        );
+        ready.add(first.future);
+      }
+
+      watch(invoices.watchPage(companyId: _co));
+      for (final mode in kInvoiceBadgeModes) {
+        if (mode.id == kBadgeModeNone) continue;
+        watch(db.invoiceDao.watchBadgeCount(companyId: _co, modeId: mode.id));
+      }
+      await Future.wait(ready);
+      expect(watching.length, greaterThan(5), reason: 'nothing is watching');
+    },
+    run: () async {
+      await invoices.ensurePageLoaded(
+        companyId: _co,
+        page: 7,
+        ignoreCursor: true,
+      );
+      // Re-runs a write set off queue on the same connection, ahead of this.
+      await Future<void>.delayed(Duration.zero);
+      return db.customSelect('SELECT 1').get();
+    },
+    tearDown: () async {
+      for (final s in watching) {
+        await s.cancel();
+      }
+      watching.clear();
+    },
   );
 
   benchmark(

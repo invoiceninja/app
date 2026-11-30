@@ -8,6 +8,7 @@ import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/db/company_scoped_dao.dart';
 import 'package:admin/data/db/dao/entity_query_helpers.dart';
 import 'package:admin/data/db/tables/schedules_table.dart';
+import 'package:admin/data/db/dao/base_entity_dao.dart';
 
 part 'schedule_dao.g.dart';
 
@@ -144,9 +145,23 @@ class ScheduleDao extends DatabaseAccessor<AppDatabase>
             schedules.isDirty.equals(true),
       );
     final dirty = {for (final r in await dirtyQ.get()) r.read(schedules.id)!};
+    // A row identical to the stored one is skipped too: written anyway, it
+    // re-ran every query watching the table (see
+    // `BaseEntityDao.upsertAllPreservingDirty`).
+    final stored = await storedColumnsAmong(
+      this,
+      schedules,
+      companyIdColumn: schedules.companyId,
+      idColumn: schedules.id,
+      companyId: companyId,
+      ids: candidateIds,
+    );
     final filtered = [
       for (final entry in byId.entries)
-        if (!dirty.contains(entry.key)) entry.value,
+        if (!dirty.contains(entry.key) &&
+            (stored[entry.key] == null ||
+                rowChangesStored(entry.value, stored[entry.key]!)))
+          entry.value,
     ];
     await upsertAll(filtered);
   }

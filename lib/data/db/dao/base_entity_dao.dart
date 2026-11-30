@@ -507,6 +507,15 @@ abstract class BaseEntityDao<TableT extends Table, RowT>
   /// equal timestamp still applies, and a local save never touches
   /// `updated_at`, so a refetch of an unchanged record always lands.
   ///
+  /// And it drops a row that would write exactly what is stored already
+  /// ([rowChangesStored]) — compared column by column, never by `updated_at`
+  /// alone: the server stamps whole seconds, so two edits in one second share
+  /// one. Every page fetch, search reply, detail recheck and delta re-delivers
+  /// rows the device holds, and Drift notifies per table, not per row: each
+  /// such write re-ran every query watching the table (the list, its status
+  /// counts, the sidebar badge, every name label) for nothing. When nothing is
+  /// left, nothing is written, and no stream hears of it.
+  ///
   /// One transaction, so a save committing between the reads and the write
   /// cannot be overwritten while it is still dirty.
   Future<void> upsertAllPreservingDirty({
@@ -515,18 +524,59 @@ abstract class BaseEntityDao<TableT extends Table, RowT>
   }) async {
     if (byId.isEmpty) return;
     await transaction(() async {
-      final candidateIds = byId.keys.toList(growable: false);
-      final dirty = await _dirtyIdsAmong(companyId, candidateIds);
-      final stored = await updatedAtAmong(
+      final ids = byId.keys.toList(growable: false);
+      final stamp = updatedAtColumn;
+      // The flags first: only a row stamped no newer than its stored copy can
+      // be identical to it, so only those pay for a whole-row read. A delta's
+      // rows are all newer and skip it.
+      final flags = await storedColumnsAmong(
+        this,
+        table,
+        companyIdColumn: companyIdColumn,
+        idColumn: idColumn,
         companyId: companyId,
-        ids: candidateIds,
+        ids: ids,
+        columns: [idColumn, isDirtyColumn, ?stamp],
       );
-      final filtered = [
-        for (final entry in byId.entries)
-          if (!dirty.contains(entry.key) &&
-              !_isOlderThanStored(entry.value, stored[entry.key]))
-            entry.value,
-      ];
+      final filtered = <Insertable<RowT>>[];
+      final compare = <String>[];
+      for (final MapEntry(key: id, value: row) in byId.entries) {
+        final current = flags[id];
+        if (current == null) {
+          filtered.add(row);
+          continue;
+        }
+        if (current[isDirtyColumn.name] == true) continue;
+        if (stamp == null) {
+          compare.add(id);
+          continue;
+        }
+        final storedAt = current[stamp.name] as int?;
+        if (_isOlderThanStored(row, storedAt)) continue;
+        final incomingAt = updatedAtOf(row);
+        if (incomingAt != null && storedAt != null && incomingAt > storedAt) {
+          filtered.add(row);
+        } else {
+          compare.add(id);
+        }
+      }
+      if (compare.isNotEmpty) {
+        final stored = await storedColumnsAmong(
+          this,
+          table,
+          companyIdColumn: companyIdColumn,
+          idColumn: idColumn,
+          companyId: companyId,
+          ids: compare,
+        );
+        for (final id in compare) {
+          final row = byId[id]!;
+          final current = stored[id];
+          if (current == null || rowChangesStored(row, current)) {
+            filtered.add(row);
+          }
+        }
+      }
       await upsertAll(filtered);
     });
   }
@@ -547,24 +597,6 @@ abstract class BaseEntityDao<TableT extends Table, RowT>
     if (column == null) return null;
     final value = row.toColumns(false)[column.name];
     return value is Variable<int> ? value.value : null;
-  }
-
-  Future<Set<String>> _dirtyIdsAmong(String companyId, List<String> ids) async {
-    if (ids.isEmpty) return const {};
-    final out = <String>{};
-    for (final chunk in chunkIdsForSqlIn(ids)) {
-      final q = selectOnly(table)
-        ..addColumns([idColumn])
-        ..where(
-          companyIdColumn.equals(companyId) &
-              idColumn.isIn(chunk) &
-              isDirtyColumn.equals(true),
-        );
-      for (final r in await q.get()) {
-        out.add(r.read(idColumn)!);
-      }
-    }
-    return out;
   }
 
   /// Move the local row [fromId] to [toId], keeping its content and its
@@ -702,6 +734,73 @@ abstract class BaseEntityDao<TableT extends Table, RowT>
           }),
         );
   }
+}
+
+/// Every stored column (or just [columns]) of whichever of [ids] exist in
+/// [companyId], by id and then by column name. The values are the SQL-side ones (before any type
+/// converter), which is what an `Insertable`'s `toColumns` holds too, so
+/// [rowChangesStored] can compare the two directly. Ids with no local row are
+/// absent. Chunked like every id list ([chunkIdsForSqlIn]).
+///
+/// A whole-row read is far cheaper than the write it can save: writing a page
+/// re-runs every query watching the table.
+Future<Map<String, Map<String, Object?>>>
+storedColumnsAmong<T extends Table, R>(
+  DatabaseConnectionUser db,
+  TableInfo<T, R> table, {
+  required GeneratedColumn<String> companyIdColumn,
+  required GeneratedColumn<String> idColumn,
+  required String companyId,
+  required List<String> ids,
+  List<GeneratedColumn<Object>>? columns,
+}) async {
+  if (ids.isEmpty) return const {};
+  final read = columns ?? table.$columns;
+  final out = <String, Map<String, Object?>>{};
+  for (final chunk in chunkIdsForSqlIn(ids)) {
+    final q = db.selectOnly(table)
+      ..addColumns(read)
+      ..where(companyIdColumn.equals(companyId) & idColumn.isIn(chunk));
+    for (final r in await q.get()) {
+      final id = r.read(idColumn);
+      if (id == null) continue;
+      out[id] = {for (final c in read) c.name: r.read(c)};
+    }
+  }
+  return out;
+}
+
+/// Whether upserting [row] over [stored] (one entry of [storedColumnsAmong])
+/// would change anything: some column [row] sets holds a different value. A
+/// column [row] leaves absent is not written by an upsert, so it is not
+/// compared. Anything but a plain value (a SQL expression) counts as a change,
+/// since only running it can tell.
+bool rowChangesStored(Insertable<Object?> row, Map<String, Object?> stored) {
+  for (final MapEntry(key: name, value: expression)
+      in row.toColumns(false).entries) {
+    final Object? incoming;
+    if (expression is Variable) {
+      incoming = expression.value;
+    } else if (expression is Constant) {
+      incoming = expression.value;
+    } else {
+      return true;
+    }
+    if (!stored.containsKey(name)) return true;
+    if (!_sqlValueEquals(incoming, stored[name])) return true;
+  }
+  return false;
+}
+
+bool _sqlValueEquals(Object? a, Object? b) {
+  if (a is Uint8List && b is Uint8List) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+  return a == b;
 }
 
 /// Split [ids] into slices small enough for a single `WHERE id IN (...)`.

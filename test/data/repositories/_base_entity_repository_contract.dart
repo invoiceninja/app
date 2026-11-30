@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show TableUpdate;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -1072,6 +1073,86 @@ void runEntityRepositoryContract<TDomain, TApi>(
               'silently stops guarding',
         );
         expect(updatedAt!(row as TDomain).millisecondsSinceEpoch ~/ 1000, 200);
+      });
+
+      group('a server copy identical to the stored row', () {
+        // Every page fetch, search reply, detail recheck and delta re-delivers
+        // rows the device already holds. Written anyway, each was a commit and
+        // a re-run of every query watching the table — the visible list, its
+        // status-tab counts, the sidebar badge, every name label.
+        bool shows(TDomain item, String value) =>
+            fixture.editCopy(item, displayValue: value) == item;
+
+        Future<List<TableUpdate>> updatesDuring(
+          Future<void> Function() body,
+        ) async {
+          final updates = <TableUpdate>[];
+          final sub = db.tableUpdates().listen(updates.addAll);
+          await body();
+          await Future<void>.delayed(Duration.zero);
+          await sub.cancel();
+          return updates;
+        }
+
+        test('writes nothing and notifies no stream', () async {
+          await applyDelta(
+            repo,
+            companyId: 'co',
+            bundle: [
+              fixture.buildApiModel(
+                id: 'u1',
+                displayValue: 'Same',
+                updatedAt: 100,
+              ),
+            ],
+          );
+          final updates = await updatesDuring(
+            () => applyDelta(
+              repo,
+              companyId: 'co',
+              bundle: [
+                fixture.buildApiModel(
+                  id: 'u1',
+                  displayValue: 'Same',
+                  updatedAt: 100,
+                ),
+              ],
+            ),
+          );
+          expect(updates, isEmpty);
+        });
+
+        test('is still written when its content changed at the same '
+            'updated_at', () async {
+          // The server's timestamps are whole seconds: two edits in one second
+          // share one, so an equal stamp is no proof the row is unchanged.
+          await applyDelta(
+            repo,
+            companyId: 'co',
+            bundle: [
+              fixture.buildApiModel(
+                id: 'u2',
+                displayValue: 'First',
+                updatedAt: 100,
+              ),
+            ],
+          );
+          await applyDelta(
+            repo,
+            companyId: 'co',
+            bundle: [
+              fixture.buildApiModel(
+                id: 'u2',
+                displayValue: 'Second',
+                updatedAt: 100,
+              ),
+            ],
+          );
+          final row = await fixture
+              .watch(repo, companyId: 'co', id: 'u2')
+              .first;
+          expect(shows(row as TDomain, 'Second'), isTrue);
+        });
       });
 
       test(

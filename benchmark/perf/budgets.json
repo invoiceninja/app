@@ -78,6 +78,9 @@
     "invoices.page_write": {
       "budgetMs": 16
     },
+    "invoices.page_write_watched": {
+      "budgetMs": 20
+    },
     "invoices.save_edit": {
       "budgetMs": 2.8
     },

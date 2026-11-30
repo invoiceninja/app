@@ -16,6 +16,7 @@ import 'package:admin/data/services/request_scope.dart';
 import 'package:admin/domain/entity_state.dart';
 import 'package:admin/domain/sync/mutation.dart';
 import 'package:decimal/decimal.dart';
+import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
@@ -1573,6 +1574,54 @@ void main() {
       await store('Old', 100);
       await store('New', 200);
       expect(await storedName(), 'New');
+    });
+  });
+
+  group('a page identical to the stored row', () {
+    // A list refresh, a search reply and a detail screen's recheck re-deliver
+    // rows the device already holds. Written anyway, each was a commit and a
+    // re-run of every query on the table — and, through their client-name
+    // subqueries, of every invoice list too.
+    Future<int> clientWritesDuring(Future<void> Function() body) async {
+      var writes = 0;
+      final sub = db
+          .tableUpdates(TableUpdateQuery.onTable(db.clients))
+          .listen((_) => writes++);
+      await body();
+      await Future<void>.delayed(Duration.zero);
+      await sub.cancel();
+      return writes;
+    }
+
+    Future<void> store(List<ClientApi> rows) async {
+      final (:repo, :api) = makeRepo(pages: {1: rows});
+      await repo.ensurePageLoaded(companyId: 'co', page: 1, ignoreCursor: true);
+    }
+
+    test('writes nothing', () async {
+      await store([apiClient('c1'), apiClient('c2')]);
+      expect(
+        await clientWritesDuring(
+          () => store([apiClient('c1'), apiClient('c2')]),
+        ),
+        0,
+      );
+    });
+
+    test('writes only the rows that changed', () async {
+      await store([apiClient('c1'), apiClient('c2')]);
+      final before = await db.select(db.clients).get();
+      expect(
+        await clientWritesDuring(
+          () => store([apiClient('c1'), apiClient('c2', name: 'Renamed')]),
+        ),
+        1,
+      );
+      final after = {
+        for (final r in await db.select(db.clients).get()) r.id: r,
+      };
+      expect(after['c1'], before.firstWhere((r) => r.id == 'c1'));
+      expect(after['c2']!.name, 'Renamed');
     });
   });
 
