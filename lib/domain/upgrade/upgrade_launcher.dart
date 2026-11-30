@@ -385,7 +385,12 @@ class _UpgradeSheetState extends State<UpgradeSheet> {
         if (_closed) return;
         _closed = true;
         Notify.success(context, context.tr('thank_you_for_your_purchase'));
-        Navigator.of(context).pop();
+        // Only a sheet still on screen: one the user closed (its own close
+        // button, a swipe) stays mounted while it animates out, and a pop
+        // then would close the page under it (Plan, Account Management).
+        if (ModalRoute.of(context)?.isCurrent ?? false) {
+          Navigator.of(context).pop();
+        }
       case PurchaseActivityKind.rejected:
         Notify.error(
           context,

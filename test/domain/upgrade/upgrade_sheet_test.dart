@@ -42,6 +42,7 @@ void main() {
     TargetPlatform platform, {
     bool alreadySubscribed = false,
     bool replacesLegacyPlay = false,
+    bool overPlanPage = false,
   }) async {
     billing = FakeBilling();
     api = FakeApi();
@@ -75,8 +76,8 @@ void main() {
           localizationsDelegates: kTestLocalizationsDelegates,
           supportedLocales: kTestSupportedLocales,
           home: Builder(
-            builder: (context) => Scaffold(
-              body: TextButton(
+            builder: (context) {
+              Widget opener(BuildContext context) => TextButton(
                 onPressed: () => showModalBottomSheet<void>(
                   context: context,
                   isScrollControlled: true,
@@ -88,12 +89,32 @@ void main() {
                   ),
                 ),
                 child: const Text('open'),
-              ),
-            ),
+              );
+              if (!overPlanPage) return Scaffold(body: opener(context));
+              // The sheet over a page of its own, as Plan opens it.
+              return Scaffold(
+                body: TextButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (context) => Scaffold(
+                        body: Column(
+                          children: [const Text('Plan'), opener(context)],
+                        ),
+                      ),
+                    ),
+                  ),
+                  child: const Text('plan'),
+                ),
+              );
+            },
           ),
         ),
       ),
     );
+    if (overPlanPage) {
+      await tester.tap(find.text('plan'));
+      await tester.pumpAndSettle();
+    }
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
   }
@@ -212,6 +233,28 @@ void main() {
 
     expect(find.byType(UpgradeSheet), findsNothing);
     expect(api.posts, isEmpty);
+  });
+
+  // A purchase applied while the closed sheet is still animating out used to
+  // pop the page under it.
+  testWidgets('a purchase applied as it closes leaves the page under it', (
+    tester,
+  ) async {
+    await openSheet(tester, TargetPlatform.iOS, overPlanPage: true);
+
+    await tester.tap(find.byKey(const ValueKey('upgrade_sheet_close')));
+    await tester.pump();
+    billing.purchases.add([applePurchase()]);
+    await tester.pump();
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(UpgradeSheet), findsNothing);
+    expect(find.text('Plan'), findsOneWidget);
+    expect(
+      toasts.toasts.map((t) => t.message),
+      contains('Thank you for your purchase!'),
+    );
   });
 
   testWidgets('stays open on a refusal, and says why', (tester) async {
