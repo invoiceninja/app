@@ -18,6 +18,7 @@ class ValidationFailedEvent extends SyncEvent {
     required this.fieldErrors,
     required this.message,
     this.mutationKind,
+    this.recordLabel,
   });
   final Map<String, List<String>> fieldErrors;
   final String message;
@@ -27,6 +28,10 @@ class ValidationFailedEvent extends SyncEvent {
   /// invoices and client; either death reverts what was shown, so the shell
   /// names the record (`SyncEventListener`). Null where unknown.
   final MutationKind? mutationKind;
+
+  /// The record's number or name, when the payload carried one — the failure
+  /// toast names it ("Could not save INV-0042").
+  final String? recordLabel;
 }
 
 /// Server rejected a queued mutation as a conflict — `ConflictResolutionSheet`
@@ -112,6 +117,7 @@ class DeadEvent extends SyncEvent {
     required this.statusCode,
     this.handledByCaller = false,
     this.mutationKind,
+    this.recordLabel,
   });
   final String message;
   final int? statusCode;
@@ -119,6 +125,9 @@ class DeadEvent extends SyncEvent {
 
   /// What the dead row was — see [ValidationFailedEvent.mutationKind].
   final MutationKind? mutationKind;
+
+  /// As [ValidationFailedEvent.recordLabel].
+  final String? recordLabel;
 }
 
 /// A non-idempotent change whose attempt may have reached the server — the

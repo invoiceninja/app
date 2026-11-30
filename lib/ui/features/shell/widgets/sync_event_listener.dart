@@ -451,9 +451,16 @@ class _SyncEventListenerState extends State<SyncEventListener> {
     final hasFieldErrors =
         event is ValidationFailedEvent && event.fieldErrors.isNotEmpty;
     final reverted = _revertsPaymentProjection(event);
+    final label = switch (event) {
+      ValidationFailedEvent(:final recordLabel) => recordLabel,
+      DeadEvent(:final recordLabel) => recordLabel,
+      _ => null,
+    };
     Notify.error(
       context,
-      context.tr(reverted ? 'payment_not_saved' : 'could_not_save'),
+      reverted
+          ? context.tr('payment_not_saved')
+          : _couldNotSave(context, label),
       // No local emptiness guard: `ToastController` normalizes the detail —
       // which matters here because this message can be a raw 5xx body preview
       // (`ApiClient._raiseFromResponse`), newlines and all.
@@ -490,6 +497,15 @@ class _SyncEventListenerState extends State<SyncEventListener> {
     );
   }
 
+  /// "Could not save INV-0042" when the failed change named its record (an
+  /// edit form no longer waits for the server, so this is often the first
+  /// the user hears of it, on another screen — docs/after-saving.md § Save
+  /// never waits for the server), else "Could not save".
+  static String _couldNotSave(BuildContext context, String? label) =>
+      label == null || label.isEmpty
+      ? context.tr('could_not_save')
+      : context.tr('could_not_save_record', {'record': label});
+
   /// Modal escalation for a silent background failure — a dead outbox row the
   /// user isn't otherwise watching (e.g. a reactivate-email that 400'd, or a
   /// save that failed after the form popped on its online-save timeout), while
@@ -504,11 +520,9 @@ class _SyncEventListenerState extends State<SyncEventListener> {
         anchorPoint: foldAnchorPoint(context),
         builder: (ctx) => AlertDialog(
           title: Text(
-            ctx.tr(
-              _revertsPaymentProjection(event)
-                  ? 'payment_not_saved'
-                  : 'could_not_save',
-            ),
+            _revertsPaymentProjection(event)
+                ? ctx.tr('payment_not_saved')
+                : _couldNotSave(ctx, event.recordLabel),
           ),
           content: _revertsPaymentProjection(event)
               ? Text(

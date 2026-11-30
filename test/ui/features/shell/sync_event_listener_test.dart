@@ -71,6 +71,44 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
   });
 
+  // docs/after-saving.md § Save never waits for the server: the failure
+  // often reaches the user on another screen, so it says which record.
+  testWidgets('a failure names the record its payload carries', (tester) async {
+    final fixture = await buildFixture(
+      companies: const [FakeCompany(id: 'co', name: 'Co')],
+      currentCompanyId: 'co',
+      online: true,
+    );
+    addTearDown(fixture.dispose);
+
+    await tester.pumpWidget(
+      wrapWithShell(
+        fixture.services,
+        const SyncEventListener(child: SizedBox.shrink()),
+      ),
+    );
+    await tester.pump();
+
+    await fixture.services.db.outboxDao.enqueue(
+      OutboxCompanion.insert(
+        companyId: 'co',
+        entityType: 'client',
+        entityId: 'c1',
+        mutationKind: 'action:bogus',
+        payload: '{"number":"CL-0042","name":"Acme"}',
+        idempotencyKey: 'k1',
+        nextAttemptAt: 0,
+        createdAt: 0,
+      ),
+    );
+    await fixture.services.sync.drainOnce(companyId: 'co');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Could not save CL-0042'), findsOneWidget);
+    await tester.tap(find.text('Dismiss'));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('offline → no modal (stays a toast, never blocks the user)', (
     tester,
   ) async {

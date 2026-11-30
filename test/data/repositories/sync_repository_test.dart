@@ -3615,6 +3615,34 @@ void main() {
       expect(result.fieldErrors['email'], ['Must be unique']);
     });
 
+    // docs/after-saving.md § Save never waits for the server: a form that let
+    // the user move on watches its row, and lets go of it when it closes.
+    test('stopAwaiting ends the wait at once, with the row still on the '
+        'wire', () async {
+      // The request is on the wire and stays there.
+      final onWire = Completer<void>();
+      final release = Completer<void>();
+      final engine = makeEngine(
+        _CallbackDispatcher((row) async {
+          onWire.complete();
+          await release.future;
+        }),
+      );
+      final rowId = await enqueueClient(entityId: 'c1');
+
+      final watch = engine.awaitRow(
+        rowId: rowId,
+        companyId: 'co',
+        pollInterval: const Duration(milliseconds: 5),
+      );
+      await onWire.future;
+      engine.stopAwaiting(rowId);
+
+      final result = await watch.timeout(const Duration(seconds: 2));
+      expect(result.outcome, SyncRowOutcome.timeout);
+      release.complete();
+    });
+
     test('returns serverError when a transient failure parks the row with a '
         'future nextAttemptAt (backoff scheduled)', () async {
       final disp = _ProgrammableDispatcher()

@@ -269,6 +269,22 @@ class SyncRepository {
   final Set<int> _landedAwaitedRows = {};
   final Set<int> _discardedAwaitedRows = {};
 
+  /// Rows whose [awaitRow] caller has stopped listening ([stopAwaiting]):
+  /// the next poll returns [SyncRowOutcome.timeout] at once.
+  final Set<int> _abandonedAwaits = {};
+
+  /// Stop the [awaitRow] polling [rowId], if one is: it returns
+  /// [SyncRowOutcome.timeout] on its next tick, and from now on a failure of
+  /// the row is no longer the caller's to show — the shell surfaces it as
+  /// any background failure. An edit form that let the user move on while
+  /// its save was still out calls this when it is disposed
+  /// (docs/after-saving.md § Save never waits for the server).
+  void stopAwaiting(int rowId) {
+    if (!_awaitedRows.containsKey(rowId)) return;
+    _abandonedAwaits.add(rowId);
+    _callerDisplayedRows.remove(rowId);
+  }
+
   /// Rows claimed and on the wire. One discarded mid-attempt is already gone
   /// from the outbox, and whether it landed is the attempt's to say.
   final Set<int> _dispatchingRows = {};
@@ -1166,6 +1182,9 @@ class SyncRepository {
     try {
       while (true) {
         changed = false;
+        if (_abandonedAwaits.contains(rowId)) {
+          return const SyncRowResult(outcome: SyncRowOutcome.timeout);
+        }
         final row = await db.outboxDao.byId(rowId);
         if (row == null) {
           if (_landedAwaitedRows.contains(rowId)) {
@@ -1285,6 +1304,7 @@ class SyncRepository {
       _awaitedRows.remove(rowId);
       _landedAwaitedRows.remove(rowId);
       _discardedAwaitedRows.remove(rowId);
+      _abandonedAwaits.remove(rowId);
     }
   }
 
@@ -2115,6 +2135,7 @@ class SyncRepository {
           fieldErrors: e.fieldErrors,
           message: e.message,
           mutationKind: MutationKind.tryParse(row.mutationKind),
+          recordLabel: recordLabelOf(row),
         ),
       );
       await _settleDependentsOfDeadCreate(row);
@@ -2780,9 +2801,29 @@ class SyncRepository {
           statusCode: code,
           handledByCaller: _callerDisplayedRows.contains(row.id),
           mutationKind: MutationKind.tryParse(row.mutationKind),
+          recordLabel: recordLabelOf(row),
         ),
       );
     }
+  }
+
+  /// What the user calls the record [row] saves — its number, else its name —
+  /// read from the payload, for a failure toast that says which record it
+  /// was ("Could not save INV-0042"). Null when the payload names neither: a
+  /// new record whose number the server assigns, or a non-record mutation.
+  static String? recordLabelOf(OutboxRow row) {
+    Object? payload;
+    try {
+      payload = jsonDecode(row.payload);
+    } catch (_) {
+      return null;
+    }
+    if (payload is! Map) return null;
+    for (final key in const ['number', 'name']) {
+      final value = payload[key];
+      if (value is String && value.trim().isNotEmpty) return value.trim();
+    }
+    return null;
   }
 
   EntityType _entityTypeFrom(EntityType t) => t;
