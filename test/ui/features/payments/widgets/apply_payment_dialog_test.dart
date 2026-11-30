@@ -46,12 +46,14 @@ void main() {
     ),
   );
 
-  /// Opens the dialog; returns what it popped once it closes.
+  /// Opens the dialog over a check that answers with [checks], one per run;
+  /// returns what the dialog popped once it closes.
   Future<Completer<Invoice?>> open(
     WidgetTester tester, {
     required Invoice? cached,
-    required Future<Invoice?> check,
+    required List<Completer<Invoice?>> checks,
   }) async {
+    var runs = 0;
     final popped = Completer<Invoice?>();
     await tester.pumpWidget(
       MaterialApp(
@@ -66,7 +68,7 @@ void main() {
                   context: context,
                   builder: (_) => ApplyPaymentDialog(
                     cached: cached,
-                    check: check,
+                    check: () => checks[runs++].future,
                     unapplied: Decimal.parse('40'),
                     currencyId: '1',
                     formatter: formatter,
@@ -80,14 +82,14 @@ void main() {
       ),
     );
     await tester.tap(find.text('open'));
-    // One frame: the dialog must be there before the check answers.
+    // The dialog must be there before the check answers.
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     return popped;
   }
 
-  FilledButton applyButton(WidgetTester tester) =>
-      tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Apply'));
+  FilledButton primary(WidgetTester tester, String label) =>
+      tester.widget<FilledButton>(find.widgetWithText(FilledButton, label));
 
   testWidgets(
     'opens at once on the cached invoice, Apply off while it checks',
@@ -96,16 +98,16 @@ void main() {
       final popped = await open(
         tester,
         cached: invoice('INV-1', '100'),
-        check: check.future,
+        checks: [check],
       );
       expect(find.text('#INV-1'), findsOneWidget);
       expect(find.text('Checking the balance…'), findsOneWidget);
-      expect(applyButton(tester).onPressed, isNull);
+      expect(primary(tester, 'Apply').onPressed, isNull);
 
       check.complete(invoice('INV-1', '100'));
       await tester.pump();
       expect(find.text('Checking the balance…'), findsNothing);
-      expect(applyButton(tester).onPressed, isNotNull);
+      expect(primary(tester, 'Apply').onPressed, isNotNull);
 
       await tester.tap(find.widgetWithText(FilledButton, 'Apply'));
       await tester.pump(const Duration(milliseconds: 300));
@@ -113,61 +115,112 @@ void main() {
     },
   );
 
-  testWidgets('moves to the invoice the check confirms', (tester) async {
+  testWidgets('the status line is a live region, so the result is announced', (
+    tester,
+  ) async {
     final check = Completer<Invoice?>();
-    await open(tester, cached: invoice('INV-1', '100'), check: check.future);
-    // INV-1 was paid since it was cached; INV-2 is the oldest unpaid now.
+    await open(tester, cached: invoice('INV-1', '100'), checks: [check]);
+    final live = find.byWidgetPredicate(
+      (w) => w is Semantics && (w.properties.liveRegion ?? false),
+    );
+    expect(
+      find.descendant(of: live, matching: find.text('Checking the balance…')),
+      findsOneWidget,
+    );
+    check.completeError(Exception('offline'));
+    await tester.pump();
+    expect(
+      find.descendant(
+        of: live,
+        matching: find.textContaining('The balance could not be checked'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('moves to the invoice the check confirms, and says why', (
+    tester,
+  ) async {
+    final check = Completer<Invoice?>();
+    await open(tester, cached: invoice('0042', '100'), checks: [check]);
+    // #0042 was paid since it was cached; INV-2 is the oldest unpaid now.
     check.complete(invoice('INV-2', '25'));
     await tester.pump();
-    expect(find.text('#INV-1'), findsNothing);
+    expect(find.text('#0042'), findsNothing);
     expect(find.text('#INV-2'), findsOneWidget);
-    expect(applyButton(tester).onPressed, isNotNull);
+    expect(
+      find.text('#0042 was paid since. This is the next oldest.'),
+      findsOneWidget,
+    );
+    expect(primary(tester, 'Apply').onPressed, isNotNull);
   });
 
   testWidgets('a check that cannot run (offline) allows the cached invoice', (
     tester,
   ) async {
     final check = Completer<Invoice?>();
-    await open(tester, cached: invoice('INV-1', '100'), check: check.future);
+    await open(tester, cached: invoice('INV-1', '100'), checks: [check]);
     check.completeError(Exception('offline'));
     await tester.pump();
     expect(find.text('#INV-1'), findsOneWidget);
     expect(
-      find.textContaining('The balance could not be checked'),
+      find.text(
+        'The balance could not be checked. The server will check it when '
+        'this change syncs.',
+      ),
       findsOneWidget,
     );
-    expect(applyButton(tester).onPressed, isNotNull);
+    expect(primary(tester, 'Apply').onPressed, isNotNull);
   });
 
   testWidgets('nothing unpaid after the check: says so, Apply stays off', (
     tester,
   ) async {
     final check = Completer<Invoice?>();
-    await open(tester, cached: invoice('INV-1', '100'), check: check.future);
+    await open(tester, cached: invoice('INV-1', '100'), checks: [check]);
     check.complete(null);
     await tester.pump();
     expect(find.text('#INV-1'), findsNothing);
     expect(find.text('No unpaid invoices'), findsOneWidget);
-    expect(applyButton(tester).onPressed, isNull);
+    expect(primary(tester, 'Apply').onPressed, isNull);
   });
 
-  testWidgets('no cached invoice: opens checking, and an offline failure '
-      'leaves nothing to apply', (tester) async {
-    final check = Completer<Invoice?>();
-    await open(tester, cached: null, check: check.future);
-    expect(find.text('Checking the balance…'), findsOneWidget);
-    expect(applyButton(tester).onPressed, isNull);
-    check.completeError(Exception('offline'));
+  testWidgets('nothing cached and offline: says so, and Retry checks again', (
+    tester,
+  ) async {
+    final first = Completer<Invoice?>();
+    final second = Completer<Invoice?>();
+    await open(tester, cached: null, checks: [first, second]);
+    // No balance on screen yet, so not "checking the balance".
+    expect(find.text('Looking for an unpaid invoice…'), findsOneWidget);
+    expect(primary(tester, 'Apply').onPressed, isNull);
+
+    first.completeError(Exception('offline'));
     await tester.pump();
-    expect(applyButton(tester).onPressed, isNull);
+    expect(
+      find.text(
+        'No unpaid invoice is saved on this device. Connect and try again.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.widgetWithText(FilledButton, 'Apply'), findsNothing);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Retry'));
+    await tester.pump();
+    expect(find.text('Looking for an unpaid invoice…'), findsOneWidget);
+
+    second.complete(invoice('INV-7', '60'));
+    await tester.pump();
+    expect(find.text('#INV-7'), findsOneWidget);
+    expect(primary(tester, 'Apply').onPressed, isNotNull);
   });
 
-  testWidgets('a stale pick asks to try again', (tester) async {
+  testWidgets('a stale pick asks to try again, with Retry', (tester) async {
     final check = Completer<Invoice?>();
-    await open(tester, cached: invoice('INV-1', '100'), check: check.future);
+    await open(tester, cached: invoice('INV-1', '100'), checks: [check]);
     check.completeError(const StaleApplyTargetsException());
     await tester.pump();
     expect(find.text('#INV-1'), findsNothing);
-    expect(applyButton(tester).onPressed, isNull);
+    expect(primary(tester, 'Retry').onPressed, isNotNull);
   });
 }

@@ -2431,5 +2431,10 @@
   "color_red": "Red",
   "continued_time_entry": "Continuing the time entry from :time",
   "checking_balance": "Checking the balance…",
-  "balance_not_checked": "The balance could not be checked. The server checks it when the payment is applied."
+  "balance_not_checked": "The balance could not be checked. The server will check it when this change syncs.",
+  "looking_for_unpaid_invoice": "Looking for an unpaid invoice…",
+  "no_unpaid_invoice_on_device": "No unpaid invoice is saved on this device. Connect and try again.",
+  "invoice_paid_since": ":number was paid since. This is the next oldest.",
+  "payment_not_saved": "Payment not saved",
+  "payment_not_saved_reverted": "Its invoices and client show their balances from before it."
 }

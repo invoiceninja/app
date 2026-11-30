@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:decimal/decimal.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
@@ -56,19 +54,16 @@ Future<void> applyPaymentToOldestInvoice(
       clientId: payment.clientId,
     );
     if (!context.mounted) return;
-    final check = oldestUnpaidInvoice(
-      services.invoices,
-      companyId: companyId,
-      clientId: payment.clientId,
-    );
-    // The dialog reports the check's failure; one that outlives it is moot.
-    unawaited(check.then<void>((_) {}, onError: (Object _) {}));
     final target = await showDialog<Invoice>(
       context: context,
       anchorPoint: foldAnchorPoint(context),
       builder: (_) => ApplyPaymentDialog(
         cached: cached,
-        check: check,
+        check: () => oldestUnpaidInvoice(
+          services.invoices,
+          companyId: companyId,
+          clientId: payment.clientId,
+        ),
         unapplied: payment.unapplied,
         currencyId: payment.currencyId,
         formatter: formatter,
@@ -238,10 +233,12 @@ bool _isApplyTarget(Invoice i) =>
 /// value pairs rather than a sentence, so there is no word order for a
 /// translation to get wrong. Pops the invoice to apply to, or null.
 ///
-/// Opens on [cached] and follows [check]: Apply is enabled once [check]
-/// confirms an invoice, or — when [check] fails for any reason but a stale
+/// Opens on [cached] and runs [check] at once: Apply is enabled once the
+/// check confirms an invoice, or — when it fails for any reason but a stale
 /// pick or a company switch — on [cached], with a note that the server will
-/// check the balance.
+/// check the balance. A check that leaves nothing to apply offers Retry,
+/// which runs it again. What the check changes is said in words, and the
+/// status line is a live region, so a screen reader hears it too.
 @visibleForTesting
 class ApplyPaymentDialog extends StatefulWidget {
   const ApplyPaymentDialog({
@@ -254,7 +251,10 @@ class ApplyPaymentDialog extends StatefulWidget {
   });
 
   final Invoice? cached;
-  final Future<Invoice?> check;
+
+  /// Looks the invoice up on the server ([oldestUnpaidInvoice]); run once
+  /// when the dialog opens, and again on Retry.
+  final Future<Invoice?> Function() check;
   final Decimal unapplied;
   final String currencyId;
   final Formatter formatter;
@@ -271,53 +271,101 @@ class _ApplyPaymentDialogState extends State<ApplyPaymentDialog> {
   /// cached one after a check that could not run.
   bool _ready = false;
 
-  /// A translation key: why there is nothing to apply, or the note beside a
-  /// cached invoice the check could not confirm.
+  /// Whether the check left nothing to apply in a way another try may fix.
+  bool _canRetry = false;
+
+  /// The status line once the check is over, as a translation key and its
+  /// params: why there is nothing to apply, the note beside a cached invoice
+  /// the check could not confirm, or that the cached one gave way to another.
   String? _messageKey;
+  Map<String, String>? _messageParams;
+
+  /// Counts checks, so the answer to one a Retry superseded cannot land.
+  int _attempt = 0;
 
   @override
   void initState() {
     super.initState();
-    widget.check.then(_onChecked, onError: _onCheckFailed);
+    _runCheck();
   }
 
-  void _onChecked(Invoice? confirmed) {
-    if (!mounted) return;
+  void _runCheck() {
+    final attempt = ++_attempt;
+    widget.check().then(
+      (confirmed) => _onChecked(attempt, confirmed),
+      onError: (Object error) => _onCheckFailed(attempt, error),
+    );
+  }
+
+  void _retry() {
+    setState(() {
+      _checking = true;
+      _canRetry = false;
+      _messageKey = null;
+      _messageParams = null;
+    });
+    _runCheck();
+  }
+
+  void _onChecked(int attempt, Invoice? confirmed) {
+    if (!mounted || attempt != _attempt) return;
+    final cached = widget.cached;
     setState(() {
       _checking = false;
       _invoice = confirmed;
       _ready = confirmed != null;
-      _messageKey = confirmed == null ? 'no_unpaid_invoices' : null;
+      _canRetry = false;
+      _messageParams = null;
+      if (confirmed == null) {
+        _messageKey = 'no_unpaid_invoices';
+      } else if (cached != null && cached.id != confirmed.id) {
+        // The figures above just changed: say why, or it reads as a glitch.
+        _messageKey = 'invoice_paid_since';
+        _messageParams = {'number': _numberOf(cached)};
+      } else {
+        _messageKey = null;
+      }
     });
   }
 
-  void _onCheckFailed(Object error) {
-    if (!mounted) return;
+  void _onCheckFailed(int attempt, Object error) {
+    if (!mounted || attempt != _attempt) return;
     if (error is CompanySwitchedException) {
       // The payment belongs to the workspace the user just left.
       Navigator.of(context).pop();
       return;
     }
+    final cached = widget.cached;
     setState(() {
       _checking = false;
-      final cached = widget.cached;
-      if (error is StaleApplyTargetsException || cached == null) {
+      _messageParams = null;
+      if (error is StaleApplyTargetsException) {
         // Not "no unpaid invoices": an unchecked one may well be unpaid, and
         // the re-fetches corrected the cache, so trying again gets past them.
         _invoice = null;
         _ready = false;
-        _messageKey = error is StaleApplyTargetsException
-            ? 'an_error_occurred_try_again'
-            : 'an_error_occurred';
+        _canRetry = true;
+        _messageKey = 'an_error_occurred_try_again';
+      } else if (cached == null) {
+        // Offline, most likely, with nothing on the device to fall back on.
+        _invoice = null;
+        _ready = false;
+        _canRetry = true;
+        _messageKey = 'no_unpaid_invoice_on_device';
       } else {
         // Offline, most likely: the outbox holds the change until it can go,
         // and the server checks the balance then.
         _invoice = cached;
         _ready = true;
+        _canRetry = false;
         _messageKey = 'balance_not_checked';
       }
     });
   }
+
+  String _numberOf(Invoice invoice) => invoice.number.isEmpty
+      ? context.tr('no_name_fallback')
+      : '#${invoice.number}';
 
   @override
   Widget build(BuildContext context) {
@@ -333,6 +381,33 @@ class _ApplyPaymentDialogState extends State<ApplyPaymentDialog> {
     final date = invoice?.date;
     final note = theme.textTheme.bodySmall?.copyWith(color: tokens.ink2);
     final messageKey = _messageKey;
+    final Widget? status = _checking
+        ? Row(
+            children: [
+              const SizedBox.square(
+                dimension: 14,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              const SizedBox(width: InSpacing.sm),
+              Expanded(
+                child: Text(
+                  // With nothing cached there is no balance on screen yet.
+                  context.tr(
+                    invoice == null
+                        ? 'looking_for_unpaid_invoice'
+                        : 'checking_balance',
+                  ),
+                  style: note,
+                ),
+              ),
+            ],
+          )
+        : messageKey == null
+        ? null
+        : Text(
+            context.tr(messageKey, _messageParams),
+            style: invoice == null ? theme.textTheme.bodyMedium : note,
+          );
     return AlertDialog(
       title: Text(context.tr('apply_payment')),
       content: ConstrainedBox(
@@ -342,12 +417,7 @@ class _ApplyPaymentDialogState extends State<ApplyPaymentDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (invoice != null) ...[
-              _Line(
-                label: context.tr('invoice'),
-                value: invoice.number.isEmpty
-                    ? context.tr('no_name_fallback')
-                    : '#${invoice.number}',
-              ),
+              _Line(label: context.tr('invoice'), value: _numberOf(invoice)),
               if (date != null)
                 _Line(
                   label: context.tr('date'),
@@ -363,34 +433,19 @@ class _ApplyPaymentDialogState extends State<ApplyPaymentDialog> {
                 strong: true,
               ),
             ],
-            if (_checking)
-              Padding(
-                padding: EdgeInsetsDirectional.only(
-                  top: invoice == null ? 0 : InSpacing.sm,
-                ),
-                child: Row(
-                  children: [
-                    const SizedBox.square(
-                      dimension: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+            // Announced as it changes: the check finishing is what enables
+            // Apply, and nothing else on screen says so.
+            Semantics(
+              liveRegion: true,
+              child: status == null
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: EdgeInsetsDirectional.only(
+                        top: invoice == null ? 0 : InSpacing.sm,
+                      ),
+                      child: status,
                     ),
-                    const SizedBox(width: InSpacing.sm),
-                    Expanded(
-                      child: Text(context.tr('checking_balance'), style: note),
-                    ),
-                  ],
-                ),
-              )
-            else if (messageKey != null)
-              Padding(
-                padding: EdgeInsetsDirectional.only(
-                  top: invoice == null ? 0 : InSpacing.sm,
-                ),
-                child: Text(
-                  context.tr(messageKey),
-                  style: invoice == null ? theme.textTheme.bodyMedium : note,
-                ),
-              ),
+            ),
           ],
         ),
       ),
@@ -403,13 +458,21 @@ class _ApplyPaymentDialogState extends State<ApplyPaymentDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: Text(context.tr('cancel')),
         ),
-        PrimaryDialogAction(
-          label: context.tr('apply'),
-          autofocus: false,
-          showEnterHint: false,
-          enabled: _ready && invoice != null,
-          onPressed: () => Navigator.of(context).pop(invoice),
-        ),
+        if (_canRetry)
+          PrimaryDialogAction(
+            label: context.tr('retry'),
+            autofocus: false,
+            showEnterHint: false,
+            onPressed: _retry,
+          )
+        else
+          PrimaryDialogAction(
+            label: context.tr('apply'),
+            autofocus: false,
+            showEnterHint: false,
+            enabled: _ready && invoice != null,
+            onPressed: () => Navigator.of(context).pop(invoice),
+          ),
       ],
     );
   }
