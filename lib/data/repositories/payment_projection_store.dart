@@ -57,6 +57,9 @@ class PaymentProjectionStore {
     required Decimal amount,
     required Decimal exchangeRate,
     required String currencyId,
+    // False re-projects the invoices alone ([reprojectOnto]): the client was
+    // not overwritten, and its share is already on it.
+    bool includeClient = true,
   }) async {
     const none = (invoiceIds: <String>{}, clientIds: <String>{});
     if (exchangeRate != Decimal.zero && exchangeRate != Decimal.one) {
@@ -115,7 +118,11 @@ class PaymentProjectionStore {
     // The client's balance is the sum of what came off each invoice: with
     // one left to the server, the sum here would be wrong.
     final everyInvoice = invoiceIds.length == allocations.length;
-    if (client != null && everyInvoice && !hasCredits && !client.isDeleted) {
+    if (includeClient &&
+        client != null &&
+        everyInvoice &&
+        !hasCredits &&
+        !client.isDeleted) {
       final paidDelta = newPayment
           ? clientPaidToDateDelta(
               amount: amount,
@@ -198,6 +205,102 @@ class PaymentProjectionStore {
         entityType: type,
         entityId: id,
       );
+
+  /// The payment rows that allocate to invoice [invoiceId] and have not been
+  /// sent — `pending`, newer than [afterRowId] — oldest first. A server copy
+  /// of the invoice written under them (an earlier status verb's echo, a
+  /// create response) does not include them, so each is projected onto it
+  /// again ([reprojectOnto]), in queue order with the invoice's own queued
+  /// verbs (`BaseEntityRepository.reapplyQueuedProjections`). Not one in
+  /// flight or unconfirmed: it may already be in that copy, and a payment,
+  /// unlike a verb, would be counted twice.
+  Future<List<OutboxRow>> pendingRowsAllocatingTo({
+    required String companyId,
+    required String invoiceId,
+    int? afterRowId,
+  }) async {
+    final rows =
+        await (db.select(db.outbox)
+              ..where(
+                (o) =>
+                    o.companyId.equals(companyId) &
+                    o.entityType.equals('payment') &
+                    o.state.equals('pending') &
+                    o.mutationKind.isIn([
+                      MutationKind.create.wireName,
+                      MutationKind.applyPayment.wireName,
+                    ]) &
+                    (afterRowId == null
+                        ? const Constant(true)
+                        : o.id.isBiggerThanValue(afterRowId)),
+              )
+              ..orderBy([(o) => OrderingTerm.asc(o.id)]))
+            .get();
+    return [
+      for (final row in rows)
+        if (_allocationsTo(row.payload, invoiceId).isNotEmpty) row,
+    ];
+  }
+
+  /// Projects payment [row]'s allocation to invoice [invoiceId] onto it
+  /// again — the invoice alone, with the checks [project] made when the
+  /// payment was queued (its rate, its currency against the client's, the
+  /// invoice's client).
+  Future<void> reprojectOnto({
+    required OutboxRow row,
+    required String invoiceId,
+  }) async {
+    final payload = _decodeObject(row.payload);
+    if (payload == null) return;
+    final allocations = _allocationsTo(row.payload, invoiceId);
+    if (allocations.isEmpty) return;
+    String clientId;
+    Decimal exchangeRate;
+    String currencyId;
+    if (row.mutationKind == MutationKind.create.wireName) {
+      clientId = (payload['client_id'] ?? '').toString();
+      exchangeRate = parseMoney(payload['exchange_rate']);
+      currencyId = (payload['currency_id'] ?? '').toString();
+    } else {
+      final payment = (await db.paymentDao.getByIds(
+        companyId: row.companyId,
+        ids: [row.entityId],
+      )).firstOrNull;
+      if (payment == null) return;
+      clientId = payment.clientId;
+      exchangeRate = parseMoney(payment.exchangeRate);
+      currencyId = payment.currencyId;
+    }
+    await project(
+      companyId: row.companyId,
+      clientId: clientId,
+      invoices: allocations,
+      hasCredits: false,
+      newPayment: false,
+      amount: Decimal.zero,
+      exchangeRate: exchangeRate,
+      currencyId: currencyId,
+      includeClient: false,
+    );
+  }
+
+  /// [payload]'s `invoices[]` rows for [invoiceId].
+  static List<Object?> _allocationsTo(String payload, String invoiceId) {
+    Object? decoded;
+    try {
+      decoded = jsonDecode(payload);
+    } catch (_) {
+      return const [];
+    }
+    if (decoded is! Map) return const [];
+    final invoices = decoded['invoices'];
+    if (invoices is! List) return const [];
+    return [
+      for (final raw in invoices)
+        if (raw is Map && (raw['invoice_id'] ?? '').toString() == invoiceId)
+          raw,
+    ];
+  }
 
   /// Whether a payment row still waiting to land has projected onto the
   /// [entityType] record [entityId] — an invoice it allocates to, or its

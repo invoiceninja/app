@@ -428,6 +428,65 @@ void main() {
     });
   });
 
+  // A server copy of the invoice written under a queued payment — an earlier
+  // status verb's echo — is older than the payment, so the payment goes back
+  // on top, in queue order with the invoice's own verbs.
+  group('a server copy under a queued payment', () {
+    Future<OutboxRow> rowOf(String kind) async =>
+        (await db.outboxDao.watchAll(co).first).firstWhere(
+          (r) => r.mutationKind == kind,
+        );
+
+    Future<void> echoUnder(OutboxRow row, InvoiceApi copy) =>
+        RequestScope(
+          co,
+          sourceRowId: row.id,
+          sourceEntityType: row.entityType,
+          sourceEntityId: row.entityId,
+        ).run(
+          () =>
+              invoices.applyUpdateResponse(companyId: co, serverResponse: copy),
+        );
+
+    test('keeps the payment over an earlier Mark Sent\'s echo', () async {
+      await invoices.markSent(companyId: co, id: 'd1');
+      await pay({'d1': '40'});
+      expect(
+        Decimal.parse((await invoiceRow('d1')).balance),
+        Decimal.parse('60'),
+      );
+
+      // Mark Sent lands first; its echo is the server's copy before the
+      // payment: sent, owing the whole 100.
+      await echoUnder(
+        await rowOf(MutationKind.markSent.wireName),
+        _invoice('d1', status: '2', balance: '100', updatedAt: 1700000100),
+      );
+
+      final d1 = await invoiceRow('d1');
+      expect(d1.statusId, '3');
+      expect(Decimal.parse(d1.balance), Decimal.parse('60'));
+      expect(Decimal.parse(d1.paidToDate), Decimal.parse('40'));
+      expect(d1.isDirty, isTrue, reason: 'the payment still holds it');
+    });
+
+    test('a verb queued after the payment still has the last word', () async {
+      await invoices.markSent(companyId: co, id: 'd1');
+      await pay({'d1': '40'});
+      await invoices.markPaid(companyId: co, id: 'd1');
+
+      await echoUnder(
+        await rowOf(MutationKind.markSent.wireName),
+        _invoice('d1', status: '2', balance: '100', updatedAt: 1700000100),
+      );
+
+      final d1 = await invoiceRow('d1');
+      expect(d1.statusId, '4');
+      expect(Decimal.parse(d1.balance), Decimal.zero);
+      expect(Decimal.parse(d1.paidToDate), Decimal.parse('100'));
+    });
+  });
+
   // An invoice's flag can mean two things at once: a status verb or archive
   // of its own, and a queued payment's projection. Releasing it for the first
   // must not drop the second, or a fetch shows the invoice without the

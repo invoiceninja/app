@@ -1071,15 +1071,30 @@ abstract class BaseEntityRepository<TDomain, TApi> {
     final dao = localDao;
     if (dao == null) return;
     final scope = RequestScope.current;
-    final rows = await _outbox.activeProjectedRowsForEntity(
-      companyId: companyId,
-      entityType: entityTypeName,
-      entityId: id,
-      afterRowId: scope != null && scope.isFor(entityTypeName, id)
-          ? scope.sourceRowId
-          : null,
-    );
+    final afterRowId = scope != null && scope.isFor(entityTypeName, id)
+        ? scope.sourceRowId
+        : null;
+    final rows = [
+      ...await _outbox.activeProjectedRowsForEntity(
+        companyId: companyId,
+        entityType: entityTypeName,
+        entityId: id,
+        afterRowId: afterRowId,
+      ),
+      ...await queuedRowsProjectingOnto(
+        companyId: companyId,
+        id: id,
+        afterRowId: afterRowId,
+      ),
+    ]..sort((a, b) => a.id.compareTo(b.id));
     for (final row in rows) {
+      // Another record's row (a payment allocating to this invoice): in
+      // queue order with this record's own, so a verb queued after the
+      // payment still has the last word.
+      if (row.entityType != entityTypeName || row.entityId != id) {
+        await reprojectQueuedRow(companyId: companyId, id: id, row: row);
+        continue;
+      }
       switch (MutationKind.tryParse(row.mutationKind)) {
         case MutationKind.archive:
           await dao.setArchived(
@@ -1098,6 +1113,26 @@ abstract class BaseEntityRepository<TDomain, TApi> {
       }
     }
   }
+
+  /// Rows of OTHER records still waiting to land that projected onto record
+  /// [id] — a payment's allocations onto an invoice — newer than
+  /// [afterRowId], for [reapplyQueuedProjections] to put back with
+  /// [reprojectQueuedRow]. None for an entity nothing projects onto.
+  @protected
+  Future<List<OutboxRow>> queuedRowsProjectingOnto({
+    required String companyId,
+    required String id,
+    int? afterRowId,
+  }) async => const [];
+
+  /// Writes another record's queued [row]'s projection onto record [id]
+  /// again — see [queuedRowsProjectingOnto].
+  @protected
+  Future<void> reprojectQueuedRow({
+    required String companyId,
+    required String id,
+    required OutboxRow row,
+  }) async {}
 
   /// Writes [kind]'s local result over the stored record [id] again — the
   /// projection the repository's own status-verb method wrote when the row

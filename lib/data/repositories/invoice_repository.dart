@@ -20,6 +20,7 @@ import 'package:admin/data/models/domain/schedule_item.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/repositories/_repository_helpers.dart';
 import 'package:admin/data/repositories/ensure_loaded_outcome.dart';
+import 'package:admin/data/repositories/payment_projection_store.dart';
 import 'package:admin/data/repositories/tag_denormalization.dart';
 import 'package:admin/data/repositories/base_entity_repository.dart';
 import 'package:admin/data/repositories/embedded_documents_owner.dart';
@@ -808,6 +809,38 @@ class InvoiceRepository extends BaseEntityRepository<Invoice, InvoiceApi>
     } catch (e) {
       _log.fine('No settings cascade for invoice $id; not projecting: $e');
       return true;
+    }
+  }
+
+  /// A payment queued after the row whose server copy was just written —
+  /// and not yet sent — still shows on the invoice (docs/entering-a-payment.md
+  /// § A payment shows its effect at once).
+  @override
+  Future<List<OutboxRow>> queuedRowsProjectingOnto({
+    required String companyId,
+    required String id,
+    int? afterRowId,
+  }) => PaymentProjectionStore(db).pendingRowsAllocatingTo(
+    companyId: companyId,
+    invoiceId: id,
+    afterRowId: afterRowId,
+  );
+
+  @override
+  Future<void> reprojectQueuedRow({
+    required String companyId,
+    required String id,
+    required OutboxRow row,
+  }) async {
+    try {
+      await PaymentProjectionStore(db).reprojectOnto(row: row, invoiceId: id);
+    } catch (e, st) {
+      // A projection is a convenience: the server copy stands.
+      _log.warning(
+        'Re-projecting payment row ${row.id} onto $id failed',
+        e,
+        st,
+      );
     }
   }
 
