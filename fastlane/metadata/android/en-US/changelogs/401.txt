@@ -1,0 +1,6 @@
+- Faster on large accounts: lists, search, screens and saving
+- Payments and status changes show their result at once, offline too
+- Archive offers Undo instead of asking first
+- A number already in use is caught as you type
+- A default description for new tasks
+- Fixes for sheets, the upgrade sheet and failed saves

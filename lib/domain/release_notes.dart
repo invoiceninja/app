@@ -294,13 +294,67 @@ List<ReleaseNotes> releasesToShow({
 
 const List<ReleaseNotes> kReleaseNotes = [
   ReleaseNotes(
+    version: '5.1.37',
+    highlights: [
+      ReleaseHighlight(
+        icon: Icons.speed_outlined,
+        title: 'Faster on large accounts',
+        body:
+            'Lists, counts, search and switching screens respond sooner, and '
+            'saving no longer waits for the server.',
+      ),
+      ReleaseHighlight(
+        icon: Icons.bolt_outlined,
+        title: 'Changes show at once',
+        body:
+            'A payment, Mark Sent, Mark Paid or Cancel shows its result right '
+            'away, offline too.',
+        target: ReleaseHighlightRoute('/invoices', module: EntityType.invoice),
+      ),
+      ReleaseHighlight(
+        icon: Icons.undo,
+        title: 'Undo instead of a prompt',
+        body: 'Archive no longer asks first. Its notice offers Undo instead.',
+      ),
+    ],
+    items: [
+      ReleaseNoteItem(
+        'Updated: Faster on large accounts. Lists, counts, search and '
+        'switching screens respond sooner, editors open at once, and saving '
+        'no longer waits for the server',
+      ),
+      ReleaseNoteItem(
+        'Updated: A payment, Mark Sent, Mark Paid, Cancel and Approve show '
+        'their result at once, offline too, and a payment updates its '
+        "invoices and the client's balance right away",
+      ),
+      ReleaseNoteItem(
+        'Updated: Archive no longer asks first. Its notice offers Undo, and '
+        'Ctrl+Z / Cmd+Z undoes the latest one',
+      ),
+      ReleaseNoteItem(
+        'Added: A number already in use is caught while you type it, and '
+        'more of the server\'s save rules are checked before you save',
+      ),
+      ReleaseNoteItem(
+        'Added: A default description for new tasks in Task Settings, and '
+        "creating a project from a task's project picker",
+      ),
+      ReleaseNoteItem(
+        'Fixed: A tall sheet no longer runs under the status bar, the upgrade '
+        'sheet closes from its header, and a failed save always names its '
+        'record and opens it',
+      ),
+    ],
+  ),
+  ReleaseNotes(
     version: '5.1.36',
     highlights: [
       ReleaseHighlight(
         icon: Icons.payments_outlined,
         title: 'The next payment, prefilled',
         body:
-            "Enter Payment from a payment opens a new one for the same client, "
+            'Enter Payment from a payment opens a new one for the same client, '
             'with the invoices that still owe filled in.',
         target: ReleaseHighlightRoute('/payments', module: EntityType.payment),
       ),
