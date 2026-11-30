@@ -1,8 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 
 import 'package:admin/app/debug_capture_store.dart';
+import 'package:admin/data/prefs/device_prefs_store.dart';
+import 'package:admin/app/review_prompt_controller.dart';
+import 'package:admin/domain/review_prompt.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/screenshot_window_controller.dart';
 import 'package:admin/app/theme.dart';
@@ -134,6 +138,62 @@ void main() {
     final wideCopy = tester.getCenter(find.byIcon(Icons.copy_outlined));
     expect(wideClose.dy, wideCopy.dy, reason: 'single toolbar row when wide');
   }, variant: onMacOS);
+
+  testWidgets('every toolbar button stays on screen on a phone', (
+    tester,
+  ) async {
+    // A phone build carries the RTL, fold and review-prompt buttons too:
+    // seven 48-px touch targets, wider than a 320-px phone, and the single
+    // Row they used to sit in pushed the last ones (Copy) off the edge.
+    final review = ReviewPromptController(
+      prefs: DevicePrefsStore(null),
+      autoAsk: false,
+      isBeta: false,
+      channel: ReviewChannel.capterra,
+      version: '5.2.0',
+    );
+    addTearDown(review.dispose);
+    final rtl = ValueNotifier(false);
+    final fold = ValueNotifier(false);
+    addTearDown(rtl.dispose);
+    addTearDown(fold.dispose);
+
+    await pumpAt(
+      tester,
+      320,
+      ChangeNotifierProvider<ReviewPromptController?>.value(
+        value: review,
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            height: 480,
+            child: DebugPanelSection(
+              store: DebugCaptureStore(),
+              windowController: ScreenshotWindowController(),
+              onHide: () {},
+              forceRtl: rtl,
+              simulateFold: fold,
+            ),
+          ),
+        ),
+      ),
+      scroll: false,
+    );
+
+    expectNoOverflow(tester);
+    for (final icon in [
+      Icons.format_textdirection_r_to_l,
+      Icons.vertical_split_outlined,
+      Icons.star_outline,
+      Icons.restart_alt,
+      Icons.photo_camera,
+      Icons.clear_all,
+      Icons.copy_outlined,
+    ]) {
+      final box = tester.getRect(find.byIcon(icon));
+      expect(box.right, lessThanOrEqualTo(320), reason: '$icon is off screen');
+    }
+  }, variant: onAndroid);
 
   testWidgets('preset tap sends px ÷ devicePixelRatio to the channel', (
     tester,

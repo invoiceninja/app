@@ -357,8 +357,11 @@ class _Toolbar extends StatelessWidget {
                   closeButton,
                 ],
               ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+              // A Wrap, not a Row: a phone build carries up to eight 48-px
+              // buttons (the RTL, fold, card-reader and review ones), wider
+              // than a 390-px screen, and a Row pushed the last ones off it.
+              Wrap(
+                alignment: WrapAlignment.end,
                 children: [
                   ...screenshotControls,
                   ?rtlButton,
