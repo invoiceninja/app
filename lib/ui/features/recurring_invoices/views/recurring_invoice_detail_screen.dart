@@ -39,6 +39,9 @@ import 'package:admin/ui/features/billing_shared/detail/billing_doc_record_heade
 import 'package:admin/ui/features/billing_shared/detail/billing_doc_standing.dart';
 import 'package:admin/ui/features/billing_shared/history/build_document_history_tab.dart';
 import 'package:admin/ui/features/billing_shared/history/versioned_pdf_pane.dart';
+import 'package:admin/ui/features/billing_shared/pdf/billing_doc_draft_preview.dart'
+    show BillingDocPdfFetcher;
+import 'package:admin/ui/features/billing_shared/pdf/pdf_render_cache.dart';
 import 'package:admin/ui/features/billing_shared/sends/billing_doc_sends_tab.dart';
 import 'package:admin/ui/features/projects/widgets/project_name_label.dart';
 import 'package:admin/ui/features/recurring_invoices/view_models/recurring_invoice_detail_view_model.dart';
@@ -616,15 +619,50 @@ class _PdfPane extends StatelessWidget {
       liveRevision: recurringInvoice,
       hasUnsyncedChanges: recurringInvoice.isDirty,
       formatter: formatter,
-      liveFetcher: ({String? designId, required bool deliveryNote}) =>
-          services.recurringInvoices.api.downloadPdf(
-            entityJson: recurringInvoice.toApiJson(),
-            designId:
-                designId ??
-                (recurringInvoice.designId.isEmpty
-                    ? null
-                    : recurringInvoice.designId),
-          ),
+      liveFetcher: _pdfFetcherFor(services, recurringInvoice),
+      renderCache: services.pdfRenders,
+      renderKey: switch (services.auth.session.value?.currentCompanyId) {
+        final companyId? => PdfRenderKey(
+          companyId: companyId,
+          type: BillingDocType.recurringInvoice,
+          id: recurringInvoice.id,
+        ),
+        null => null,
+      },
+      neighbourRender: (record) => _neighbourRender(services, record),
     );
   }
+}
+
+/// The record screen's render of [record]'s live PDF: the server's stored
+/// copy when there is one, else a `live_preview` of the local row.
+BillingDocPdfFetcher _pdfFetcherFor(
+  Services services,
+  RecurringInvoice record,
+) =>
+    ({String? designId, required bool deliveryNote}) =>
+        services.recurringInvoices.api.downloadPdf(
+          entityJson: record.toApiJson(),
+          designId:
+              designId ?? (record.designId.isEmpty ? null : record.designId),
+        );
+
+/// A neighbouring list row's render, for the pane to fetch ahead
+/// (`VersionedPdfPane.neighbourRender`). Not a row with an unsynced edit:
+/// that render is a `live_preview` POST of a document about to change again.
+PdfNeighbourRender? _neighbourRender(Services services, Object record) {
+  final companyId = services.auth.session.value?.currentCompanyId;
+  if (record is! RecurringInvoice || record.isDirty || companyId == null) {
+    return null;
+  }
+  final fetch = _pdfFetcherFor(services, record);
+  return (
+    key: PdfRenderKey(
+      companyId: companyId,
+      type: BillingDocType.recurringInvoice,
+      id: record.id,
+    ),
+    revision: record,
+    fetch: () => fetch(deliveryNote: false),
+  );
 }

@@ -193,6 +193,7 @@ import 'package:admin/domain/upgrade/client_usage.dart';
 import 'package:admin/domain/upgrade/purchase_delivery.dart';
 import 'package:admin/ui/features/docuninja/widgets/docuninja_embed_surface.dart';
 import 'package:admin/ui/core/detail/related_tab_counts.dart';
+import 'package:admin/ui/features/billing_shared/pdf/pdf_render_cache.dart';
 import 'package:admin/ui/core/unsaved_changes/unsaved_changes_guard.dart';
 import 'package:admin/ui/core/widgets/toast_controller.dart';
 import 'package:admin/ui/features/expenses/view_models/expense_edit_view_model.dart';
@@ -913,6 +914,11 @@ class Services implements SidebarBadgeContext {
   /// Related-record counts learned this session, for the tab badges on a
   /// record screen. Cleared when the session ends — see `onSessionReset`.
   final RelatedTabCountsCache relatedTabCounts = RelatedTabCountsCache();
+
+  /// The last few billing-document PDF renders, so a record opened again
+  /// shows its PDF at once (docs/pdf-preview-refresh.md). Cleared when the
+  /// session ends and when the company changes.
+  final PdfRenderCache pdfRenders = PdfRenderCache();
 
   /// Fires when the device comes back online — see [BackOnlineSignal].
   final BackOnlineSignal backOnline = BackOnlineSignal();
@@ -2335,6 +2341,8 @@ class Services implements SidebarBadgeContext {
     final priorOnActiveCompanyChangedForCalendar = auth.onActiveCompanyChanged;
     auth.onActiveCompanyChanged = (companyId) {
       calendarConnectionRepo.resetSessionState();
+      // Another company's documents: nothing to reopen, and bytes to free.
+      services.pdfRenders.clear();
       // Each Invoice Ninja company pairs with its own DocuNinja company and
       // token, picked by company_key.
       docuNinjaSession.reset();
@@ -2617,6 +2625,8 @@ class Services implements SidebarBadgeContext {
       // Here as well as in `onSessionReset`: this hook is the one every
       // session end passes through, the identity-change wipe included.
       services.relatedTabCounts.clear();
+      // And the documents themselves, as rendered PDFs.
+      services.pdfRenders.clear();
       // Same argument for a call parked mid-dial: it names a record in the
       // outgoing user's company, and offering to log it after a different user
       // signs in would file a note against ids they never saw.

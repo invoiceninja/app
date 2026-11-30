@@ -74,3 +74,27 @@ The view used to pass `(_) => bytes` from `build()`, so a new callback was creat
 `_build` is now created only where `_bytes` is assigned. The page images are replaced in place (`raster.dart`), so the scroll position survives a refresh, and an unrelated rebuild no longer resets the zoom.
 
 **Nothing that comes and goes may resize the preview.** The toolbar sits above it and is there whenever a PDF is: the Invoice / Delivery Note choice, the stale notice (one line, its icon alone below 200 px with the sentence in its tooltip), and Print, Share, Download and Maximize — `PdfPreview(useActions: false)`, the package's bottom bar off, and no zoom control. A notice in a slot of its own above the preview would have resized it and forced every page to render again; inside the toolbar it changes nothing ("the stale notice never resizes the preview" in `billing_doc_pdf_view_test.dart`). The progress bar and the scrim come and go *after* the preview in its `Stack`, and cover only the preview: the toolbar's choice stays usable while the other document loads, and its Print, Share and Download are disabled until it has.
+
+## A reopened document shows its last render at once
+
+**What was slow.** Every open of a billing document's record screen, `J` / `K` back and forth included, was a full server render (`/download` or `live_preview`) behind a spinner. `BillingDocPdfMemo` kept a render across a remount, but only the editor had one.
+
+**The cache.** `PdfRenderCache` (`lib/ui/features/billing_shared/pdf/pdf_render_cache.dart`, `Services.pdfRenders`) keeps the last renders by company, type, id and variant (the delivery note is its own render). Each entry remembers the record it was rendered from and its *source*: `record` (the record screens' `/download`, with the signature, embedded documents and e-invoice) or `draft` (the editor's `live_preview`).
+
+| On mount, or on a version / variant switch | |
+|---|---|
+| no entry | the blank page (below), then the fetch, as before |
+| an entry of the same source, rendered from a record `==` the one on screen, under 5 minutes old | shown, and **no fetch** |
+| any other entry (the record changed, the other source, older) | shown at once, and refreshed quietly, as for a `contentRevision` change |
+
+A render is written on every good fetch, filed under the record captured when the fetch went out. A saved version is never read from or written to it (`VersionedPdfPane` passes no key while one is selected).
+
+**Bounds.** 10 renders and 32 MB in all, least recently used first; a render over 32 MB on its own is not kept. In memory only.
+
+**Cleared** on every session end (the `onBeforeLogout` hook, beside the activity and version caches: a PDF is the document itself) and on every company switch (`onActiveCompanyChanged`). A generation bump stops a prefetch still on the wire from writing back. Pinned by `test/app/pdf_render_cache_wiring_test.dart`.
+
+**The neighbours.** Once the record's own render is in and the pane has stayed 600 ms, `VersionedPdfPane` renders the rows before and after it in the list beside it (`MasterDetailNavController.nextId` / `prevId`, the rows `J` / `K` land on) into the cache. A row already cached or on its way costs nothing, so walking a list costs one server render per step, the same as opening each row did; holding `J` steps faster than the dwell and renders nothing ahead. A row with an unsynced edit is not rendered ahead (its render would be a `live_preview` of a document about to change). Hovering a list row does not prefetch: each would be a server render the user may never look at.
+
+**The blank page.** `BillingDocPdfPlaceholder` replaces the first-load spinner: the toolbar's band, empty, a 2 px progress bar, and a white A4-shaped page at the preview's width, so the render lands in place.
+
+Tests: `test/ui/features/billing_shared/pdf_render_cache_test.dart`.

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -8,7 +9,9 @@ import 'package:admin/data/services/document_versions_api.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/billing_shared/detail/billing_doc_record_body.dart';
 import 'package:admin/ui/features/billing_shared/billing_doc_type.dart';
+import 'package:admin/ui/core/list/master_detail_nav_scope.dart';
 import 'package:admin/ui/features/billing_shared/pdf/billing_doc_pdf_view.dart';
+import 'package:admin/ui/features/billing_shared/pdf/pdf_render_cache.dart';
 import 'package:admin/utils/formatting.dart';
 
 /// The wide detail layout's right-hand PDF pane, able to show either the live
@@ -33,7 +36,33 @@ class VersionedPdfPane extends StatefulWidget {
     required this.liveRevision,
     required this.hasUnsyncedChanges,
     this.formatter,
+    this.renderCache,
+    this.renderKey,
+    this.neighbourRender,
+    this.prefetchDwell = const Duration(milliseconds: 600),
   });
+
+  /// The session's recent renders: the live document is shown from it at
+  /// once and written to it (`BillingDocPdfView.renderCache`). Null caches
+  /// nothing.
+  final PdfRenderCache? renderCache;
+
+  /// The live document's key in [renderCache]. A saved version is never
+  /// cached.
+  final PdfRenderKey? renderKey;
+
+  /// How to render a neighbouring row of the list beside the pane - the one
+  /// `J` / `K` lands on next - or null for a record not worth rendering
+  /// ahead. With it, once this record's own render is in and the user has
+  /// stayed [prefetchDwell], the pane renders the rows before and after it
+  /// into [renderCache], so stepping to one shows its PDF at once. A row
+  /// already cached costs nothing, so walking a list costs one server render
+  /// per step, as opening it does.
+  final PdfNeighbourRender? Function(Object record)? neighbourRender;
+
+  /// How long the pane stays on one record before it renders a neighbour:
+  /// holding `J` steps through rows faster, and must not render each.
+  final Duration prefetchDwell;
 
   final BillingDocType entity;
   final String entityNumber;
@@ -72,11 +101,14 @@ class VersionedPdfPane extends StatefulWidget {
 class _VersionedPdfPaneState extends State<VersionedPdfPane> {
   List<DocumentVersion> _versions = const [];
   bool _fetched = false;
+  Timer? _prefetchTimer;
+  int _prefetchTries = 0;
 
   @override
   void initState() {
     super.initState();
     widget.selection.addListener(_onSelectionChanged);
+    _schedulePrefetch();
     // Seed synchronously if the History tab already fetched — the common case,
     // since selection only becomes non-null by tapping a row in that tab.
     _versions =
@@ -88,8 +120,51 @@ class _VersionedPdfPaneState extends State<VersionedPdfPane> {
 
   @override
   void dispose() {
+    _prefetchTimer?.cancel();
     widget.selection.removeListener(_onSelectionChanged);
     super.dispose();
+  }
+
+  void _schedulePrefetch() {
+    if (widget.neighbourRender == null ||
+        widget.renderCache == null ||
+        widget.renderKey == null) {
+      return;
+    }
+    _prefetchTimer?.cancel();
+    _prefetchTimer = Timer(widget.prefetchDwell, _prefetchNeighbours);
+  }
+
+  /// Renders the rows either side of this one into the cache, after this
+  /// record's own render: never ahead of it, and never more than the two.
+  void _prefetchNeighbours() {
+    if (!mounted) return;
+    final cache = widget.renderCache;
+    final key = widget.renderKey;
+    final describe = widget.neighbourRender;
+    if (cache == null || key == null || describe == null) return;
+    if (!cache.contains(key, deliveryNote: false)) {
+      // Still waiting for this record's own render (or it failed): look
+      // again a little later, a bounded number of times.
+      if (++_prefetchTries < 10) _schedulePrefetch();
+      return;
+    }
+    final nav = MasterDetailNavScope.maybeOf(context);
+    if (nav == null) return;
+    for (final id in {nav.nextId(), nav.prevId()}) {
+      if (id == null || id == widget.entityId) continue;
+      final record = nav.itemById(id);
+      if (record == null) continue;
+      final request = describe(record);
+      if (request == null) continue;
+      unawaited(
+        cache.prefetch(
+          request.key,
+          revision: request.revision,
+          fetch: request.fetch,
+        ),
+      );
+    }
   }
 
   /// Resolves the list only when a version is actually selected, so an
@@ -161,6 +236,10 @@ class _VersionedPdfPaneState extends State<VersionedPdfPane> {
                     ? widget.liveRevision
                     : null,
                 hasUnsyncedChanges: widget.hasUnsyncedChanges,
+                // Only the live document is cached; a version is a frozen
+                // render the History tab fetches on purpose.
+                renderCache: widget.renderCache,
+                renderKey: activityId == null ? widget.renderKey : null,
                 // The pane is part of the window; the `/pdf` route is all of
                 // it, on the version the pane is showing.
                 onOpenFullSize: (deliveryNote) => openBillingDocPdf(

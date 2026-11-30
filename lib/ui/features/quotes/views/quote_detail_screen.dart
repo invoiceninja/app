@@ -40,6 +40,9 @@ import 'package:admin/ui/features/billing_shared/detail/signed_document_pill.dar
 import 'package:admin/ui/features/billing_shared/detail/billing_doc_standing.dart';
 import 'package:admin/ui/features/billing_shared/history/build_document_history_tab.dart';
 import 'package:admin/ui/features/billing_shared/history/versioned_pdf_pane.dart';
+import 'package:admin/ui/features/billing_shared/pdf/billing_doc_draft_preview.dart'
+    show BillingDocPdfFetcher;
+import 'package:admin/ui/features/billing_shared/pdf/pdf_render_cache.dart';
 import 'package:admin/ui/features/billing_shared/sends/billing_doc_sends_tab.dart';
 import 'package:admin/ui/features/billing_shared/viewed_status_pill_link.dart';
 import 'package:admin/ui/features/projects/widgets/project_name_label.dart';
@@ -481,13 +484,46 @@ class _PdfPane extends StatelessWidget {
       liveRevision: quote,
       hasUnsyncedChanges: quote.isDirty,
       formatter: formatter,
-      liveFetcher: ({String? designId, required bool deliveryNote}) =>
-          services.quotes.api.downloadPdf(
-            entityJson: quote.toApiJson(),
-            designId:
-                designId ?? (quote.designId.isEmpty ? null : quote.designId),
-            storedPdfKey: quote.storedPdfInvitationKey,
-          ),
+      liveFetcher: _pdfFetcherFor(services, quote),
+      renderCache: services.pdfRenders,
+      renderKey: switch (services.auth.session.value?.currentCompanyId) {
+        final companyId? => PdfRenderKey(
+          companyId: companyId,
+          type: BillingDocType.quote,
+          id: quote.id,
+        ),
+        null => null,
+      },
+      neighbourRender: (record) => _neighbourRender(services, record),
     );
   }
+}
+
+/// The record screen's render of [record]'s live PDF: the server's stored
+/// copy when there is one, else a `live_preview` of the local row.
+BillingDocPdfFetcher _pdfFetcherFor(Services services, Quote record) =>
+    ({String? designId, required bool deliveryNote}) =>
+        services.quotes.api.downloadPdf(
+          entityJson: record.toApiJson(),
+          designId:
+              designId ?? (record.designId.isEmpty ? null : record.designId),
+          storedPdfKey: record.storedPdfInvitationKey,
+        );
+
+/// A neighbouring list row's render, for the pane to fetch ahead
+/// (`VersionedPdfPane.neighbourRender`). Not a row with an unsynced edit:
+/// that render is a `live_preview` POST of a document about to change again.
+PdfNeighbourRender? _neighbourRender(Services services, Object record) {
+  final companyId = services.auth.session.value?.currentCompanyId;
+  if (record is! Quote || record.isDirty || companyId == null) return null;
+  final fetch = _pdfFetcherFor(services, record);
+  return (
+    key: PdfRenderKey(
+      companyId: companyId,
+      type: BillingDocType.quote,
+      id: record.id,
+    ),
+    revision: record,
+    fetch: () => fetch(deliveryNote: false),
+  );
 }

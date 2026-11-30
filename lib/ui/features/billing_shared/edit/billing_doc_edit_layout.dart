@@ -61,6 +61,7 @@ import 'package:admin/ui/features/billing_shared/line_item_picker/line_item_pick
 import 'package:admin/ui/features/billing_shared/markdown_notes_section.dart';
 import 'package:admin/ui/features/billing_shared/pdf/billing_doc_draft_preview.dart';
 import 'package:admin/ui/features/billing_shared/pdf/billing_doc_pdf_view.dart';
+import 'package:admin/ui/features/billing_shared/pdf/pdf_render_cache.dart';
 import 'package:admin/ui/features/billing_shared/view_models/billing_doc_edit_view_model.dart';
 import 'package:admin/ui/features/dashboard/widgets/card_shell.dart';
 import 'package:admin/ui/features/settings/widgets/form_section.dart';
@@ -2272,6 +2273,16 @@ class _PdfTab<T extends BillingDocFields> extends StatelessWidget {
       );
     }
     final deliveryNoteAvailable = slots.deliveryNoteAvailable;
+    // The session's renders: the record screen's render of this document is
+    // on screen at once, refreshed as the draft's; and the draft's is there
+    // for the record screen after (docs/pdf-preview-refresh.md).
+    final renderCache = context.read<Services?>()?.pdfRenders;
+    final renderKey = PdfRenderKey(
+      companyId: vm.companyId,
+      type: type,
+      id: vm.draft.id,
+      source: PdfRenderSource.draft,
+    );
     return deliveryNoteAvailable == null
         ? BillingDocPdfView(
             entity: type,
@@ -2282,6 +2293,8 @@ class _PdfTab<T extends BillingDocFields> extends StatelessWidget {
             hasUnsyncedChanges: vm.isDirty || vm.draft.isDirty,
             fetcher: slots.pdfFetcher(context),
             memo: _memo,
+            renderCache: vm.draft.id.isEmpty ? null : renderCache,
+            renderKey: renderKey,
           )
         : BillingDocPdfView(
             entity: type,
@@ -2293,6 +2306,8 @@ class _PdfTab<T extends BillingDocFields> extends StatelessWidget {
             deliveryNoteAvailable: deliveryNoteAvailable(),
             fetcher: slots.pdfFetcher(context),
             memo: _memo,
+            renderCache: vm.draft.id.isEmpty ? null : renderCache,
+            renderKey: renderKey,
           );
   }
 }

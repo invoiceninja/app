@@ -15,6 +15,7 @@ import 'package:admin/ui/core/widgets/notify.dart'
     show Notify, formatNotifyError;
 import 'package:admin/ui/features/billing_shared/billing_doc_file_name.dart';
 import 'package:admin/ui/features/billing_shared/billing_doc_type.dart';
+import 'package:admin/ui/features/billing_shared/pdf/pdf_render_cache.dart';
 import 'package:admin/utils/file_names.dart';
 import 'package:admin/utils/pdf_bytes_guard.dart';
 
@@ -25,7 +26,10 @@ import 'package:admin/utils/pdf_bytes_guard.dart';
 /// share, download and full size — the package's bottom bar is off).
 ///
 /// State machine:
-///   * First load → full-pane spinner.
+///   * First load → a blank page the shape of the PDF, under an empty
+///     toolbar, so nothing moves when it lands — or, when [renderCache]
+///     holds a render of the document, that render at once, refreshed
+///     quietly unless it is already current (docs/pdf-preview-refresh.md).
 ///   * A different document ([revision], the delivery-note toggle) → keep the
 ///     last-good PDF visible behind a translucent overlay so the user
 ///     doesn't see a blink; an error drops it for [ErrorView] with retry.
@@ -65,7 +69,18 @@ class BillingDocPdfView extends StatefulWidget {
     this.autoRefreshDebounce = const Duration(milliseconds: 600),
     this.onOpenFullSize,
     this.memo,
+    this.renderCache,
+    this.renderKey,
   });
+
+  /// The session's recent renders, shared by every record screen and editor
+  /// — see [PdfRenderCache]. Read and written only with a [renderKey].
+  final PdfRenderCache? renderCache;
+
+  /// Which document's live render this is, for [renderCache]. Null for a
+  /// render that is not the live document's (a saved version), which is
+  /// neither read from nor written to the cache.
+  final PdfRenderKey? renderKey;
 
   /// Where the last good render outlives this view — see [BillingDocPdfMemo].
   /// Null keeps it only in this view's state.
@@ -181,7 +196,15 @@ class _BillingDocPdfViewState extends State<BillingDocPdfView> {
       _loading = false;
       _load(quiet: true);
     } else {
-      _load();
+      switch (_cachedRender()) {
+        case final hit?:
+          // A render of this document from earlier in the session: on
+          // screen at once, and fetched again only if it is not current.
+          _adopt(hit);
+          if (!_isCurrent(hit)) _load(quiet: true);
+        case null:
+          _load();
+      }
     }
     billingDocPdfPrintingInfo()
         .then((info) {
@@ -224,7 +247,53 @@ class _BillingDocPdfViewState extends State<BillingDocPdfView> {
     super.dispose();
   }
 
+  /// The cached render of the document and variant on screen, if any.
+  PdfRenderHit? _cachedRender() {
+    final key = widget.renderKey;
+    if (key == null) return null;
+    return widget.renderCache?.lookup(key, deliveryNote: _deliveryNote);
+  }
+
+  /// Whether [hit] is exactly what a fetch would bring now.
+  bool _isCurrent(PdfRenderHit hit) {
+    final cache = widget.renderCache;
+    final key = widget.renderKey;
+    return cache != null &&
+        key != null &&
+        cache.isFresh(hit, key, widget.contentRevision);
+  }
+
+  /// Puts [hit] on screen as the last good render. No `setState`: callers
+  /// call it from `initState` or inside their own.
+  void _adopt(PdfRenderHit hit) {
+    final bytes = hit.bytes;
+    _bytes = bytes;
+    _build = (_) => bytes;
+    _loading = false;
+    _error = null;
+    _stale = false;
+  }
+
   Future<void> _load({bool quiet = false}) async {
+    if (!quiet) {
+      // A different document or variant whose render the session already
+      // has — going back to the live document from a version, the delivery
+      // note toggled again: that render, not the scrim, and a quiet refresh
+      // only when it is not current.
+      final hit = _cachedRender();
+      if (hit != null) {
+        _debounce?.cancel();
+        _progressDelay?.cancel();
+        ++_generation;
+        setState(() {
+          _adopt(hit);
+          _refreshing = false;
+          _showProgress = false;
+        });
+        if (_isCurrent(hit)) return;
+        quiet = true;
+      }
+    }
     // A quiet refresh needs a PDF to keep on screen; from the spinner or the
     // error view it is an ordinary load. So is one that lands while a full
     // load (a version switch, the delivery-note toggle) is still pending: the
@@ -245,15 +314,28 @@ class _BillingDocPdfViewState extends State<BillingDocPdfView> {
       });
     }
     final myGen = ++_generation;
+    // What this fetch renders, as of now: a rebuild while it is on the wire
+    // must not file the render under a newer record.
+    final cacheKey = widget.renderKey;
+    final revision = widget.contentRevision;
+    final deliveryNote = _deliveryNote;
     try {
       final bytes = await widget.fetcher(
         designId: _designId,
-        deliveryNote: _deliveryNote,
+        deliveryNote: deliveryNote,
       );
       if (!mounted || myGen != _generation) return;
       widget.memo
         ?..bytes = bytes
-        ..deliveryNote = _deliveryNote;
+        ..deliveryNote = deliveryNote;
+      if (cacheKey != null && isRenderablePdf(bytes)) {
+        widget.renderCache?.put(
+          cacheKey,
+          deliveryNote: deliveryNote,
+          revision: revision,
+          bytes: bytes,
+        );
+      }
       setState(() {
         _bytes = bytes;
         _build = (_) => bytes;
@@ -301,7 +383,7 @@ class _BillingDocPdfViewState extends State<BillingDocPdfView> {
     final build = _build;
     final err = _error;
     if (bytes == null && _loading && err == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const BillingDocPdfPlaceholder();
     }
     if (bytes == null && err != null) {
       // Localized framing + exception-type-stripped detail — a raw
@@ -437,6 +519,72 @@ class _BillingDocPdfViewState extends State<BillingDocPdfView> {
     // detail bodies) would otherwise capture the PdfPreview's drag-to-pan /
     // scroll gestures. No-op where there's no SelectionArea (edit layouts).
     return SelectionContainer.disabled(child: preview);
+  }
+}
+
+/// What the pane shows before its first render: the toolbar's band, empty,
+/// over a blank page the shape of an A4 sheet at the preview's width — so
+/// the render lands in place, with nothing above it moving, instead of
+/// replacing a spinner. A thin bar along the top says it is on its way.
+class BillingDocPdfPlaceholder extends StatelessWidget {
+  const BillingDocPdfPlaceholder({super.key});
+
+  /// A4: 210 × 297 mm.
+  static const double pageAspectRatio = 210 / 297;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.inTheme;
+    return Semantics(
+      label: context.tr('loading'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: t.surface,
+              border: Border(bottom: BorderSide(color: t.border)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: SizedBox(
+                // The toolbar's own floor (`_PdfToolbar`).
+                height: Env.isTouchPrimary ? kMinInteractiveDimension : 40,
+              ),
+            ),
+          ),
+          const LinearProgressIndicator(minHeight: 2),
+          Expanded(
+            child: ClipRect(
+              child: OverflowBox(
+                alignment: Alignment.topCenter,
+                maxHeight: double.infinity,
+                child: Padding(
+                  // `PdfPreview`'s own page margin.
+                  padding: const EdgeInsets.all(8),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 800),
+                      child: AspectRatio(
+                        aspectRatio: pageAspectRatio,
+                        child: DecoratedBox(
+                          key: const ValueKey('pdf_page_placeholder'),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            border: Border.all(color: t.border),
+                            boxShadow: t.shadow1,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
