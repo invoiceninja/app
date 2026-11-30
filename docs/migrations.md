@@ -645,7 +645,11 @@ exists and, at `NORMAL`, syncs nothing; a reader never waits for the writer. Mea
 - **A read pool changes what a concurrent read sees, not what it can see.** A SELECT issued while a
   transaction is open used to wait for it on the one connection; now it runs on a reader and sees
   the last committed state. A read issued after a write returns always sees it. A SELECT inside a
-  `transaction()` still runs on the writer, inside it.
+  `transaction()` still runs on the writer, inside it. So a check that decides a write — is
+  this dirty flag still claimed? — runs with the write in one transaction
+  (`releaseDirtyFlagUnlessClaimed`): checked on a reader, it missed a save still open on the writer,
+  and the clear, queued behind that save, took the flag of the edit just made (`store_wal_test` ›
+  releasing a dirty flag).
 - **Readers open after the writer.** drift's `MultiExecutor` opens and migrates the writer first,
   then the readers with migrations off, so `journal_mode = WAL` is set once, by the writer, before
   a reader's setup runs. Every connection needs the key, which the setup closure captures.

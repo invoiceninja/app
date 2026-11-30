@@ -1307,16 +1307,14 @@ abstract class BaseEntityRepository<TDomain, TApi> {
     required String id,
     required int exceptRowId,
   }) async {
-    if (await isDirtyFlagClaimed(
+    await releaseDirtyFlagUnlessClaimed(
       db,
       companyId: companyId,
       entityType: entityTypeName,
       entityId: id,
       exceptRowId: exceptRowId,
-    )) {
-      return;
-    }
-    await clearLocalDirty(companyId: companyId, id: id);
+      clear: () => clearLocalDirty(companyId: companyId, id: id),
+    );
   }
 
   /// Translate the requested UI [EntityState]s into server query params for

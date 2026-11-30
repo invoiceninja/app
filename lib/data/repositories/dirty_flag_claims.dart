@@ -42,3 +42,33 @@ Future<bool> isDirtyFlagClaimed(
     await PaymentProjectionStore(
       db,
     ).holds(companyId: companyId, entityType: entityType, entityId: entityId);
+
+/// Runs [clear] — the release of record [entityId]'s `is_dirty` flag —
+/// unless [isDirtyFlagClaimed] says something still holds it; returns
+/// whether it did. The check and the clear are one transaction, so both run
+/// on the writer: outside one the check's SELECT goes to a reader of the read
+/// pool and sees only what is committed, while a save's transaction (the
+/// local row and its outbox row) is still open, and the clear then queues
+/// behind that save and takes the flag of the edit just made — the next page
+/// fetch or `/refresh` wrote the server's copy over it (docs/migrations.md §
+/// The native store runs in WAL).
+Future<bool> releaseDirtyFlagUnlessClaimed(
+  AppDatabase db, {
+  required String companyId,
+  required String entityType,
+  required String entityId,
+  int? exceptRowId,
+  required Future<void> Function() clear,
+}) => db.transaction(() async {
+  if (await isDirtyFlagClaimed(
+    db,
+    companyId: companyId,
+    entityType: entityType,
+    entityId: entityId,
+    exceptRowId: exceptRowId,
+  )) {
+    return false;
+  }
+  await clear();
+  return true;
+});

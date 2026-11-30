@@ -2516,21 +2516,7 @@ class SyncRepository {
     // The caller **deletes the row before calling this**, so the probe can
     // never match the row being discarded: discarding an entity's only (dead)
     // edit still clears, as it always did.
-    if (await isDirtyFlagClaimed(
-      db,
-      companyId: row.companyId,
-      entityType: row.entityType,
-      entityId: row.entityId,
-    )) {
-      return false;
-    }
-    final dispatcher = registry.byWireName(row.entityType)?.dispatcher;
-    if (dispatcher == null) return false;
-    await dispatcher.clearLocalDirty(
-      companyId: row.companyId,
-      id: row.entityId,
-    );
-    return true;
+    return _releaseUnlessClaimed(row);
   }
 
   /// [_refetchDiscarded] for a row that just died in the drain: started, not
@@ -2715,21 +2701,25 @@ class SyncRepository {
     // the archive's death would clear the flag, `upsertAllPreservingDirty`
     // would stop skipping the id, and the next refresh would overwrite the
     // edit the user is being asked to retry.
-    if (await isDirtyFlagClaimed(
+    return _releaseUnlessClaimed(row);
+  }
+
+  /// Clears [row]'s record's dirty flag through its dispatcher unless
+  /// something else claims it — the check and the clear in one transaction
+  /// ([releaseDirtyFlagUnlessClaimed]). Returns whether it cleared.
+  Future<bool> _releaseUnlessClaimed(OutboxRow row) async {
+    final dispatcher = registry.byWireName(row.entityType)?.dispatcher;
+    if (dispatcher == null) return false;
+    return releaseDirtyFlagUnlessClaimed(
       db,
       companyId: row.companyId,
       entityType: row.entityType,
       entityId: row.entityId,
-    )) {
-      return false;
-    }
-    final dispatcher = registry.byWireName(row.entityType)?.dispatcher;
-    if (dispatcher == null) return false;
-    await dispatcher.clearLocalDirty(
-      companyId: row.companyId,
-      id: row.entityId,
+      clear: () => dispatcher.clearLocalDirty(
+        companyId: row.companyId,
+        id: row.entityId,
+      ),
     );
-    return true;
   }
 
   /// Tell [row]'s dispatcher the row will not be applied as queued — dead,

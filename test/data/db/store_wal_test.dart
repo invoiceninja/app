@@ -13,6 +13,8 @@ import 'package:admin/data/db/database_opener_io.dart';
 import 'package:admin/data/db/db_open_exception.dart';
 import 'package:admin/data/db/open_failure.dart';
 import 'package:admin/data/db/store_lock.dart';
+import 'package:admin/data/repositories/product_repository.dart';
+import 'package:admin/data/services/products_api.dart';
 
 /// The native store runs in WAL with a read pool (docs/migrations.md § The
 /// native store runs in WAL). A WAL store is three files, and its main file
@@ -259,6 +261,58 @@ void main() {
     expect(after.data['c'], 2, reason: 'a read after a commit sees it');
   });
 
+  test('releasing a dirty flag never takes the flag of a save still being '
+      'written — the check runs on the writer, behind it', () async {
+    final db = await open();
+    addTearDown(db.close);
+    final repo = ProductRepository(db: db, api: _NoProductsApi());
+    await db.customStatement(
+      'INSERT INTO products (id, company_id, product_key, notes, price, '
+      "cost, quantity, updated_at, payload) VALUES ('p1', 'co', 'P', '', "
+      "'0', '0', '1', 1, '{}')",
+    );
+
+    // A save: the local row and its outbox row, one transaction, held open.
+    final inside = Completer<void>();
+    final release = Completer<void>();
+    final saving = db.transaction(() async {
+      await db.customStatement(
+        "UPDATE products SET is_dirty = 1 WHERE id = 'p1'",
+      );
+      await db.outboxDao.enqueue(
+        OutboxCompanion.insert(
+          companyId: 'co',
+          entityType: 'product',
+          entityId: 'p1',
+          mutationKind: 'update',
+          payload: '{"id":"p1"}',
+          idempotencyKey: 'k1',
+          nextAttemptAt: 0,
+          createdAt: 0,
+        ),
+      );
+      inside.complete();
+      await release.future;
+    });
+    await inside.future;
+
+    // An earlier verb of the record lands with no reply meanwhile.
+    final releasing = repo.releaseLocalDirty(
+      companyId: 'co',
+      id: 'p1',
+      exceptRowId: 999,
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    release.complete();
+    await saving;
+    await releasing;
+
+    final row = await db
+        .customSelect("SELECT is_dirty FROM products WHERE id = 'p1'")
+        .getSingle();
+    expect(row.data['is_dirty'], 1, reason: 'the queued edit keeps its flag');
+  });
+
   test('durably raises synchronous on the writer for its body and puts it '
       'back, overlapping calls included', () async {
     final db = await open();
@@ -394,4 +448,9 @@ void main() {
       expect(File('${file.path}-wal').existsSync(), isFalse);
     });
   });
+}
+
+class _NoProductsApi implements ProductsApi {
+  @override
+  Object? noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }
