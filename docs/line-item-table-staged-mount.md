@@ -48,7 +48,7 @@ The phone editor's Items tab draws each line as a card of plain text, no fields,
 
 ### Measured
 
-`dart tools/perf/main.dart run --name invoice_edit`, M2 Pro, debug `flutter test`, reference milliseconds (November 2026, a shared machine, so each figure is the range over two runs of two passes). These were taken with the fixed first batch of 15 rows; the benchmark's 1,000 px window now draws 22 on the first frame, so `invoice_edit_open` reads higher than the After column until it is re-measured:
+`dart tools/perf/main.dart run --name invoice_edit`, M2 Pro, debug `flutter test`, reference milliseconds (November 2026, a shared machine, so each figure is the range over two runs of two passes). These were taken with the fixed first batch of 15 rows. With the window-sized first batch (22 rows in the benchmark's 1,000 px window) one run on the integrated branch, on a machine too busy for regressions to be judged, read `invoice_edit_open` 498-536 and `invoice_edit_all_lines` 752-1,101, both well inside their budgets (1,100 and 2,200):
 
 | Benchmark | Before | After |
 |---|---|---|
