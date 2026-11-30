@@ -1799,10 +1799,16 @@ class SyncRepository {
     // deleting the row lost the new body for good. A row no longer pending
     // was discarded, superseded or claimed by whoever moved it, and they
     // settled it: nothing to do here.
-    final claimed = await db.transaction(
-      () async => await db.outboxDao.markInFlight(row.id)
-          ? await db.outboxDao.byId(row.id)
-          : null,
+    //
+    // Durably: the store commits without an fsync (`synchronous = NORMAL`),
+    // and a claim a power cut took back would read `pending` after the
+    // reboot and be sent again — after a request that may have landed.
+    final claimed = await db.durably(
+      () => db.transaction(
+        () async => await db.outboxDao.markInFlight(row.id)
+            ? await db.outboxDao.byId(row.id)
+            : null,
+      ),
     );
     if (claimed == null) {
       _log.fine('Not sending ${row.entityType} ${row.id}: no longer pending');

@@ -101,19 +101,87 @@ bool _keyLost = false;
 /// corrupt on the next launch.
 ({String path, String key})? _liveStore;
 
-/// Native executor: a background-isolate SQLCipher connection over the
-/// app-support file.
+/// Native executor: a background-isolate SQLCipher writer plus
+/// [kStoreReadPool] reader isolates over the app-support file.
 Future<QueryExecutor> openDatabaseExecutor() async =>
     openDatabaseExecutorAt(await _dbFile(), fetchKey: _getOrCreateDbKey);
 
+/// Reader connections beside the one writer. drift runs every SELECT outside
+/// a transaction on one of them, so a list or a count no longer queues behind
+/// a sync's write. That only works in WAL, where a reader never waits for the
+/// writer ([configureStoreConnection]). Each is an isolate with its own page
+/// cache (docs/performance-tracking.md § The store on disk, measured).
+const kStoreReadPool = 2;
+
+/// Each connection's page cache, in KiB (`PRAGMA cache_size = -N`); SQLite's
+/// default is 2,000. Paid per connection, so the store tops out at
+/// `(1 + kStoreReadPool) × this`.
+const kStoreCacheKib = 8 * 1024;
+
+/// The size a WAL file is cut back to once a checkpoint has emptied it. A big
+/// sync can grow it past the 1,000-page auto-checkpoint while readers pin
+/// it, and without a limit the file then stays that size for good.
+const kStoreWalSizeLimitBytes = 16 * 1024 * 1024;
+
+/// The three pragmas that let a connection read the store.
+/// SQLite3MultipleCiphers (bundled via `hooks: user_defines: sqlite3: source:
+/// sqlite3mc` in pubspec.yaml) reads SQLCipher 4 databases when these run
+/// before any other statement; the raw-bytes form `x'…'` skips PBKDF2 (the
+/// key is already 256 random bits). The salvage's raw read of a snapshot runs
+/// only these.
+void unlockStore(raw.Database database, String key) {
+  database.execute("PRAGMA cipher = 'sqlcipher'");
+  database.execute('PRAGMA legacy = 4');
+  database.execute("PRAGMA key = \"x'$key'\"");
+}
+
+/// What every connection to the live store — the writer and each reader —
+/// runs first. Top-level, so drift can send it to the background isolates:
+/// the closure around it captures only the key and the cache size.
+///
+/// - **WAL.** A commit appends to `-wal` instead of creating, syncing and
+///   deleting a `-journal` (on Windows each new file is also scanned by
+///   Defender), and a reader reads while the writer writes. The mode is
+///   stored in the file, so a store an older build left in rollback mode
+///   converts on its first open here, and an older build opens a WAL store
+///   as it is (docs/migrations.md § The native store runs in WAL). This is
+///   the first statement that reads the file, so a wrong key fails here with
+///   SQLITE_NOTADB, classified `corrupt` as the probe's read used to be.
+/// - **`synchronous = NORMAL`.** No fsync per commit; the WAL is synced at
+///   each checkpoint. An app crash loses nothing; a power cut can lose the
+///   last commits, never corrupt the store. A write made through
+///   `AppDatabase.durably` (the outbox's in-flight claim) syncs anyway.
+/// - **`busy_timeout`.** In WAL a reader waits only on a WAL recovery or a
+///   checkpoint's reset, and waits here rather than failing as SQLITE_BUSY.
+/// - **`cache_size`** ([kStoreCacheKib]) and **`temp_store = MEMORY`**: an
+///   ORDER BY no index serves sorts in memory, not in a temp file.
+void configureStoreConnection(
+  raw.Database database, {
+  required String key,
+  int cacheKib = kStoreCacheKib,
+}) {
+  unlockStore(database, key);
+  database.execute('PRAGMA busy_timeout = 5000');
+  database.execute('PRAGMA journal_mode = WAL');
+  database.execute('PRAGMA synchronous = NORMAL');
+  database.execute('PRAGMA journal_size_limit = $kStoreWalSizeLimitBytes');
+  database.execute('PRAGMA cache_size = -$cacheKib');
+  database.execute('PRAGMA temp_store = MEMORY');
+}
+
 /// [openDatabaseExecutor] with its inputs explicit — exposed for tests.
+/// [readPool] and [cacheKib] exist for the store benchmarks
+/// (`benchmark/perf/store_perf_test.dart`); the app runs the defaults.
 Future<QueryExecutor> openDatabaseExecutorAt(
   File file, {
   required Future<({String key, bool minted})> Function() fetchKey,
+  int readPool = kStoreReadPool,
+  int cacheKib = kStoreCacheKib,
 }) async {
   // First, before the key is read: a second copy of the app neither opens the
   // store nor reads — or, on an empty read, mints over — the key encrypting it.
   await holdStoreLock(file.parent);
+  await restoreStrandedSidecars(file);
   final hadStore = await file.exists();
   final live = _liveStore;
   final (:key, :minted) = live != null && p.equals(live.path, file.path)
@@ -129,23 +197,60 @@ Future<QueryExecutor> openDatabaseExecutorAt(
   }
   return NativeDatabase.createInBackground(
     file,
-    // SQLite3MultipleCiphers (bundled via `hooks: user_defines: sqlite3:
-    // source: sqlite3mc` in pubspec.yaml) reads existing SQLCipher 4
-    // databases when these three pragmas run before any other query.
-    // Raw-bytes form via `x'…'` skips PBKDF2 (we already generate 256
-    // random bits).
-    setup: (database) {
-      database.execute("PRAGMA cipher = 'sqlcipher'");
-      database.execute('PRAGMA legacy = 4');
-      database.execute("PRAGMA key = \"x'$key'\"");
-    },
+    // drift opens (and migrates) the writer first and the readers after it,
+    // so the switch to WAL is made once, by the writer, before any reader
+    // runs its setup. A SELECT outside a transaction runs on a reader;
+    // everything else on the writer.
+    readPool: readPool,
+    setup: (database) =>
+        configureStoreConnection(database, key: key, cacheKib: cacheKib),
   );
 }
 
-/// SQLite's companion files. This app runs in the default rollback-journal
-/// mode (no `journal_mode` pragma is set), so `-journal` is the one that
-/// matters; `-wal` / `-shm` are handled too in case that ever changes.
+/// SQLite's companion files. The store runs in WAL
+/// ([configureStoreConnection]), so while it is open `-wal` holds every
+/// commit since the last checkpoint and `-shm` indexes it: the main file
+/// alone is an older copy of the database, and a WAL left under the live
+/// name is applied to whatever file is next opened there. `-journal` is what
+/// a store an older build left in rollback mode may still carry. Whatever
+/// moves, keeps or deletes the store does the same to all three.
 const _kSidecarSuffixes = ['-journal', '-wal', '-shm'];
+
+/// Put back the sidecars of a quarantine that died half-way.
+/// [quarantineDatabaseFile] marks the snapshot, renames the sidecars, then
+/// the store; killed between the last two, the live store would open without
+/// its WAL — the commits since its last checkpoint gone — while they sat
+/// beside a snapshot that never appeared. The salvage marker names that
+/// snapshot, and nothing else leaves sidecars under a marked name whose main
+/// file is missing. Best-effort: a failure is logged and the open goes on.
+Future<void> restoreStrandedSidecars(File file) async {
+  final dir = file.parent;
+  final marker = File(p.join(dir.path, _kSalvageMarkerName));
+  try {
+    if (!await marker.exists() || !await file.exists()) return;
+    final (:name, attempt: _) = _parseSalvageMarker(
+      await marker.readAsString(),
+    );
+    if (name.isEmpty || p.basename(name) != name) return;
+    final snapshot = p.join(dir.path, name);
+    if (await File(snapshot).exists()) return;
+    for (final suffix in _kSidecarSuffixes) {
+      final stranded = File('$snapshot$suffix');
+      final live = File('${file.path}$suffix');
+      if (await stranded.exists() && !await live.exists()) {
+        await stranded.rename(live.path);
+        _log.warning(
+          'Put $suffix back on ${file.path}: a quarantine stopped before '
+          'it moved the store',
+        );
+      }
+    }
+  } catch (e) {
+    _log.warning(
+      'Could not check for a stranded quarantine in ${dir.path}: $e',
+    );
+  }
+}
 
 /// Native recovery: rename the corrupt file to `<name>.broken.<ts>` (so
 /// support can inspect it) and prune old snapshots. The next
@@ -314,29 +419,29 @@ Future<String?> quarantineDatabaseFile(File file) async {
     ).writeAsString(p.basename(snapshot), flush: true);
   }
   final movedSidecars = <String>[];
-  for (final suffix in _kSidecarSuffixes) {
-    final sidecar = File('${file.path}$suffix');
-    if (await sidecar.exists()) {
-      await sidecar.rename('$snapshot$suffix');
-      movedSidecars.add(suffix);
-    }
-  }
-  if (moved) {
-    try {
-      await file.rename(snapshot);
-    } catch (_) {
-      // The store stays (a Windows sharing violation, say), so its journal
-      // and WAL go back with it: without its hot journal an interrupted
-      // transaction in it can never be rolled back.
-      for (final suffix in movedSidecars) {
-        try {
-          await File('$snapshot$suffix').rename('${file.path}$suffix');
-        } catch (e) {
-          _log.severe('Could not put ${file.path}$suffix back: $e');
-        }
+  try {
+    for (final suffix in _kSidecarSuffixes) {
+      final sidecar = File('${file.path}$suffix');
+      if (await sidecar.exists()) {
+        await sidecar.rename('$snapshot$suffix');
+        movedSidecars.add(suffix);
       }
-      rethrow;
     }
+    if (moved) await file.rename(snapshot);
+  } catch (_) {
+    // The store stays (a Windows sharing violation, say), so whatever moved
+    // goes back with it: without its hot journal an interrupted transaction
+    // in it can never be rolled back, and without its WAL it loses every
+    // commit since the last checkpoint. A sidecar can refuse too (the WAL
+    // renamed, the `-shm` still held open), so this covers the loop as well.
+    for (final suffix in movedSidecars) {
+      try {
+        await File('$snapshot$suffix').rename('${file.path}$suffix');
+      } catch (e) {
+        _log.severe('Could not put ${file.path}$suffix back: $e');
+      }
+    }
+    rethrow;
   }
   // Keep at most the two most-recent `.broken.*` snapshots so a device that
   // hits repeated corruption doesn't accumulate encrypted PII forever. Two
@@ -406,7 +511,7 @@ Future<void> pruneBrokenDbFiles(Directory dir, {int keep = 2}) async {
 ///
 /// Raw `package:sqlite3`, not drift: opening it through `AppDatabase` would
 /// run the very migrations that may have broken it. The same three cipher
-/// pragmas as [openDatabaseExecutor] run first. An unreadable store — damaged
+/// pragmas as [openDatabaseExecutor] run first ([unlockStore]). An unreadable store — damaged
 /// past reading, or encrypted with a key this install no longer has (a device
 /// restored from a backup does not bring `first_unlock_this_device` keychain
 /// items with it) — is renamed `.unrecovered.<ts>`, so snapshot pruning never
@@ -535,11 +640,12 @@ QuarantinedStore readQuarantinedStoreFrom(
     return QuarantinedStore(source: snapshot.path, error: e, attempt: attempt);
   }
   try {
-    if (key != null) {
-      db.execute("PRAGMA cipher = 'sqlcipher'");
-      db.execute('PRAGMA legacy = 4');
-      db.execute("PRAGMA key = \"x'$key'\"");
-    }
+    if (key != null) unlockStore(db, key);
+    // One read transaction, so every table comes from the same snapshot. The
+    // snapshot's `-wal` was renamed with it, so its last commits are read
+    // too. Its journal mode is left as it is: this reads a copy, it doesn't
+    // convert one. `close` below ends the transaction whatever happened.
+    db.execute('BEGIN');
     // The key is only checked on the first read; fail here, not per table.
     final present = {
       for (final row in db.select(
@@ -623,7 +729,9 @@ Future<void> deleteRetainedStore(String path) async {
   if (_retainedStoreName.firstMatch(p.basename(path)) == null) {
     throw ArgumentError.value(path, 'path', 'not a kept copy of the database');
   }
-  for (final suffix in ['', ..._kSidecarSuffixes]) {
+  // The main file last: a delete that fails part-way leaves the copy listed,
+  // to be deleted again, rather than a WAL with nothing to say whose it was.
+  for (final suffix in [..._kSidecarSuffixes, '']) {
     final file = File('$path$suffix');
     if (await file.exists()) await file.delete();
   }
@@ -668,14 +776,27 @@ Future<String> retainQuarantinedStore(String source) async {
       source.substring(0, source.length - name.length) +
       name.replaceFirst('.broken.', '.unrecovered.');
   if (target == source) return source;
+  final moved = <String>[];
   try {
     for (final suffix in _kSidecarSuffixes) {
       final sidecar = File('$source$suffix');
-      if (await sidecar.exists()) await sidecar.rename('$target$suffix');
+      if (await sidecar.exists()) {
+        await sidecar.rename('$target$suffix');
+        moved.add(suffix);
+      }
     }
     await File(source).rename(target);
     return target;
   } catch (e, st) {
+    // The copy stays whole under its old name: a WAL split from its main
+    // file is a copy missing its last commits.
+    for (final suffix in moved) {
+      try {
+        await File('$target$suffix').rename('$source$suffix');
+      } catch (e) {
+        _log.severe('Could not put $source$suffix back: $e');
+      }
+    }
     _log.warning('Could not retain the quarantined store $source', e, st);
     return source;
   }

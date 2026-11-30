@@ -106,6 +106,23 @@ void main() {
       }
       final check = await db.customSelect('PRAGMA integrity_check').getSingle();
       expect(check.data.values.single, 'ok');
+      // The fixture is in rollback mode, as every store an older build wrote
+      // is; the opener switches it to WAL (docs/migrations.md § The native
+      // store runs in WAL), and the cipher has to hold in that mode too.
+      final mode = await db.customSelect('PRAGMA journal_mode').getSingle();
+      expect(mode.data.values.single, 'wal');
+      await db.customStatement('INSERT INTO probe (id, label) VALUES (?, ?)', [
+        _rows,
+        _label(_rows),
+      ]);
+      expect(File('${file.path}-wal').existsSync(), isTrue);
+      final written = await db
+          .customSelect(
+            'SELECT label FROM probe WHERE id = ?',
+            variables: [Variable(_rows)],
+          )
+          .getSingle();
+      expect(written.read<String>('label'), _label(_rows));
     },
   );
 

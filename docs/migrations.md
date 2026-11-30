@@ -218,7 +218,8 @@ having the app open twice abandoned the store, and the next load swept it.
   keeping SQLite's `<db>-journal` pairing on the `.broken.<ts>` snapshot. Renaming only the
   main file left a hot journal under the live name, and SQLite rolls a hot journal into
   whatever file is next opened under that name — the fresh store. `pruneBrokenDbFiles` keeps
-  or deletes a snapshot and its sidecars together.
+  or deletes a snapshot and its sidecars together. Since the store runs in WAL, the `-wal` is
+  the one that usually matters: § The native store runs in WAL.
 
 "Reset" means quarantine, not delete — § A reset carries the user's own tables across. The
 boot screen's copy says what that keeps on each platform instead of promising that
@@ -568,6 +569,86 @@ overflow — a landscape phone, or a large text size, is smaller than the screen
 desktop it offers Quit. The app draws its own window buttons on Windows and Linux, and this
 screen isn't the app, so without Quit the "already open in another window" screen had no way
 out at all.
+
+## The native store runs in WAL
+
+**The native store runs in WAL, so it is three files: whatever moves, keeps, reads or deletes a
+copy of it carries `-wal` and `-shm` with it, sidecars first, and a write that must survive a power
+cut goes through `AppDatabase.durably`.**
+
+Every connection to the live store runs `configureStoreConnection`
+(`lib/data/db/database_opener_io.dart`) after the three cipher pragmas (`unlockStore`):
+`journal_mode = WAL`, `synchronous = NORMAL`, `busy_timeout = 5000`, `journal_size_limit` 16 MiB,
+`cache_size` 8 MiB, `temp_store = MEMORY`. drift opens a writer and `kStoreReadPool` (2) reader
+isolates (`NativeDatabase.createInBackground(readPool:)`); a SELECT outside a transaction runs on a
+reader, everything else on the writer. Web is untouched: `database_opener_web.dart` sets none of
+this.
+
+Why. In rollback mode every commit created a `-journal`, fsynced it, wrote and fsynced the
+database, and deleted the journal. On Windows each of those new files is also scanned by Defender,
+so a commit cost tens of milliseconds on a slow laptop, a save made several, and every list and
+count queued behind them on the one connection. In WAL a commit appends to a file that already
+exists and, at `NORMAL`, syncs nothing; a reader never waits for the writer. Measured in
+`docs/performance-tracking.md` § The store on disk, measured.
+
+- **sqlite3mc supports WAL with the `sqlcipher` scheme, and the WAL is encrypted.** Checked with the
+  bundled SQLite 3.54.0 / SQLite3MultipleCiphers 2.6.1: a reader on a second connection sees the
+  writer's commits, the `-wal` holds no plaintext, a reopen reads every row, and a wrong key fails
+  on `PRAGMA journal_mode = WAL` with SQLITE_NOTADB (26), the first statement that reads the
+  file. That is classified `corrupt`, as the probe's failed read was before
+  (`store_wal_test.dart`).
+- **The mode is stored in the file.** A store an older build left in rollback mode converts on
+  its first open, rows and all. **Downgrade:** an older build (no `journal_mode` pragma) opens a
+  WAL store as it is and keeps it in WAL, recovering commits still in a `-wal` a crash left. Its
+  quarantine, prune, retain and delete already moved `-wal` / `-shm`. Pinned by the
+  "downgrade" test in `store_wal_test.dart`. A build from before `_kSidecarSuffixes` existed
+  would rename only the main file, but no store can reach one: app stores don't downgrade.
+- **The main file alone is an older database.** While the store is open, the commits since the
+  last checkpoint live only in `-wal`; a copy of the main file without it lost them in the probe
+  (`store_wal_test` › the main file without its -wal). And a `-wal` left under the live name is
+  applied to whatever database is next opened there, as a hot journal was. So:
+  - `quarantineDatabaseFile` renames the sidecars, then the store, and **puts back whatever moved
+    when any rename fails**, a sidecar's included. It used to cover only the main file's rename;
+    in WAL the `-shm` can refuse after the `-wal` moved.
+  - `retainQuarantinedStore` does the same, so a kept copy is never split from its WAL.
+  - `deleteRetainedStore` deletes the sidecars first and the main file last, so a delete that
+    fails part-way leaves a copy still listed, not an anonymous WAL.
+  - **A quarantine killed between the sidecars and the store** leaves the live store without its
+    WAL while the WAL sits under the snapshot name the salvage marker already holds.
+    `restoreStrandedSidecars` runs in `openDatabaseExecutorAt` after `holdStoreLock` and moves
+    them back. Only a marked snapshot whose main file is missing counts: a kept copy deleted
+    part-way can leave a stray `-wal` too, and putting that on the live store would corrupt it.
+    The same crash before an `.unrecovered` quarantine writes no marker, so it is not repaired.
+  - Nothing else copies the store. Device Settings → Data has no export (§ What the user is told
+    about a reset); it lists and deletes kept copies, sidecars counted and deleted with them.
+    Android auto-backup takes the whole files directory (`backup_rules.xml` excludes nothing of
+    the store's), so all three files go together.
+- **A quarantine runs on a closed store,** so normally there is no `-wal` to move: the last
+  connection to close checkpoints and deletes it. One is left only when the store failed or the
+  process died with it open, which is the case the moves above are for.
+- **The salvage reads one snapshot.** `readQuarantinedStoreFrom` opens the snapshot raw with the
+  three cipher pragmas, leaves its journal mode alone, and reads every table inside one `BEGIN`, its
+  `-wal` included (it was renamed with it). Pinned by `store_wal_test` › a quarantine of a crashed
+  store.
+- **Checkpoints are SQLite's own.** The auto-checkpoint runs at 1,000 pages (about 4 MiB) after a
+  commit, PASSIVE, so it never waits for a reader; at `NORMAL` it is where the WAL gets synced.
+  The last close checkpoints and removes the file. `journal_size_limit` cuts the file back once a
+  checkpoint has emptied it, so a big sync that grew it while readers pinned it does not leave it
+  that size.
+- **`synchronous = NORMAL` can lose the last commits to a power cut, never corrupt the store.**
+  For a save that is the trade the speed is worth. Not for the outbox's in-flight claim: lost, the
+  row reads `pending` after the reboot and is sent again although the server may already have
+  it, the failure `MutationKind.deliverySafety` exists to prevent (docs/sync.md). So
+  `SyncRepository` claims through `AppDatabase.durably`, which sets `synchronous = FULL` on the
+  writer (the one connection that commits) until the last overlapping call is done, then puts back
+  what was there. Pinned by `store_wal_test` › durably.
+- **A read pool changes what a concurrent read sees, not what it can see.** A SELECT issued while a
+  transaction is open used to wait for it on the one connection; now it runs on a reader and sees
+  the last committed state. A read issued after a write returns always sees it. A SELECT inside a
+  `transaction()` still runs on the writer, inside it.
+- **Readers open after the writer.** drift's `MultiExecutor` opens and migrates the writer first,
+  then the readers with migrations off, so `journal_mode = WAL` is set once, by the writer, before
+  a reader's setup runs. Every connection needs the key, which the setup closure captures.
 
 ## A cipher-library bump must still open a store the old one wrote
 

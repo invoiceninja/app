@@ -209,6 +209,58 @@ class AppDatabase extends _$AppDatabase {
   bool get createdThisOpen => _createdThisOpen;
   bool _createdThisOpen = false;
 
+  /// Runs [body] with every commit it makes synced to disk.
+  ///
+  /// The native store runs `synchronous = NORMAL` in WAL
+  /// (`configureStoreConnection`): a commit reaches the OS, not the disk, so a
+  /// power cut can lose the last few. For nearly every write that is the
+  /// trade the speed is worth. Not for the outbox's in-flight claim: lost, the
+  /// row reads `pending` after the reboot and is sent again although the
+  /// server may already have it, which is what `MutationKind.deliverySafety`
+  /// exists to prevent. The writer is the one connection that commits, so
+  /// `synchronous = FULL` on it syncs the WAL on each commit until the last
+  /// overlapping call is done, then the setting goes back to what it was
+  /// (NORMAL natively; on web and in memory the default, which is FULL
+  /// already). docs/migrations.md § The native store runs in WAL.
+  Future<T> durably<T>(Future<T> Function() body) async {
+    if (_durableCalls++ == 0) _durableReady = _raiseSynchronous();
+    try {
+      await _durableReady;
+      return await body();
+    } finally {
+      if (--_durableCalls == 0) await _restoreSynchronous();
+    }
+  }
+
+  int _durableCalls = 0;
+  Future<void>? _durableReady;
+  int? _relaxedSynchronous;
+
+  // Best-effort both ways: a claim that can't be made durable is still made,
+  // as it was before the store ran in WAL.
+  Future<void> _raiseSynchronous() async {
+    try {
+      _relaxedSynchronous ??=
+          (await customSelect(
+                'PRAGMA synchronous',
+              ).getSingle()).data.values.first
+              as int;
+      await customStatement('PRAGMA synchronous = FULL');
+    } catch (e) {
+      _log.warning('Could not make a write durable: $e');
+    }
+  }
+
+  Future<void> _restoreSynchronous() async {
+    final relaxed = _relaxedSynchronous;
+    if (relaxed == null) return;
+    try {
+      await customStatement('PRAGMA synchronous = $relaxed');
+    } catch (e) {
+      _log.warning('Could not restore synchronous = $relaxed: $e');
+    }
+  }
+
   @override
   int get schemaVersion => 20;
 
