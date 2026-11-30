@@ -135,6 +135,19 @@ class ServerFeatures {
   /// toggle there.
   static const String documentsPublicByDefault = '5.13.32';
 
+  /// `settings.default_task_description` at client and group level
+  /// (invoiceninja/invoiceninja#13524). An older server keeps the company's
+  /// value (it stores a settings key it does not know) but drops a client's
+  /// or a group's (`ClientGroupSettingsSaver` keeps only `CompanySettings`
+  /// properties), so Task Settings offers the field there only from this
+  /// release.
+  ///
+  /// **Not exempt on hosted**, unlike the rest: the change merged on
+  /// 2026-11-30, after 5.14.1, and hosted may not run it yet. Hosted's lagging
+  /// `x-app-version` keeps the override hidden there for longer than needed —
+  /// the safe direction; pass `isHosted` through once hosted carries it.
+  static const String defaultTaskDescriptionOverride = '5.14.2';
+
   /// `POST /charts/project_analytics/{id}` and `/charts/project_burnup/{id}`
   /// (`0f649ea6dc`). Before it, the project's Analytics tab has nothing to ask.
   static const String projectAnalytics = '5.13.27';

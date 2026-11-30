@@ -13,6 +13,7 @@ import 'package:admin/ui/core/edit/edit_action_filter.dart';
 import 'package:admin/ui/core/edit/carry_edit_entities.dart';
 import 'package:admin/ui/core/edit/entity_edit_screen_scaffold.dart';
 import 'package:admin/ui/core/widgets/formatter_host_mixin.dart';
+import 'package:admin/ui/features/tasks/task_create_defaults.dart';
 import 'package:admin/ui/features/tasks/task_round_up_lookup.dart';
 import 'package:admin/ui/features/tasks/view_models/task_edit_view_model.dart';
 import 'package:admin/ui/features/tasks/widgets/edit/task_edit_layout.dart';
@@ -80,11 +81,13 @@ class _TaskEditScreenState extends State<TaskEditScreen>
         // cross-branch + on screen reuse); the keyed `/new` route recreates the
         // screen on each stage so buildVm re-reads it. `cloneFrom` is the
         // edit-mode override.
-        final clone =
-            widget.cloneFrom ??
-            (existing == null
-                ? services.takeCreateDraft<Task>('/tasks')
-                : null);
+        final staged = widget.cloneFrom == null && existing == null
+            ? services.takeCreateSeed<Task>('/tasks')
+            : null;
+        final clone = widget.cloneFrom ?? staged?.draft;
+        // A copy of a task keeps its description, blank or not: only a new
+        // task starts with the default.
+        final isClone = widget.cloneFrom != null || (staged?.isClone ?? false);
         final vm = TaskEditViewModel(
           repo: services.tasks,
           companyId: companyId,
@@ -141,6 +144,16 @@ class _TaskEditScreenState extends State<TaskEditScreen>
                   .catchError((Object _) {}),
             );
           });
+        }
+        // The cascade's `default_task_description`, the client's once the
+        // task has one. Installed now, so the client the post-frame project
+        // seed above sets reaches its listener and re-resolves the default.
+        if (existing == null && !isClone) {
+          seedTaskCreateDefaults(
+            settings: services.settings,
+            companyId: companyId,
+            vm: vm,
+          );
         }
         // Auto-start: when `auto_start_tasks` is on, a brand-new task begins
         // with a running timer (admin-portal parity). Clones carry their own

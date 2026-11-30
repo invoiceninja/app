@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
+import 'package:admin/app/version.dart';
 import 'package:admin/domain/companion_apps.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/utils/external_url.dart';
@@ -19,6 +20,7 @@ import 'package:admin/ui/features/settings/widgets/overridable_dropdown_field.da
 import 'package:admin/ui/features/settings/widgets/overridable_field.dart';
 import 'package:admin/ui/features/settings/widgets/overridable_number_field.dart';
 import 'package:admin/ui/features/settings/widgets/overridable_switch_field.dart';
+import 'package:admin/ui/features/settings/widgets/overridable_text_field.dart';
 import 'package:admin/ui/features/settings/widgets/settings_form_shell.dart';
 import 'package:admin/ui/features/settings/widgets/settings_switch_tile.dart';
 
@@ -28,6 +30,9 @@ import 'package:admin/ui/features/settings/widgets/settings_switch_tile.dart';
 /// appears as a `context.tr('…')` reference in this file.
 const kTaskSettingsSearchKeys = <String>[
   'default_task_rate',
+  // Gated in the catalog like the field: at client / group scope only where
+  // the server keeps the override.
+  'default_task_description',
   'auto_start_tasks',
   'show_task_end_date',
   'show_task_item_description',
@@ -52,6 +57,28 @@ const kTaskSettingsSearchKeys = <String>[
   // `chromeExtensionOffered`.
   'chrome_extension',
 ];
+
+/// Whether the server keeps a client's or a group's
+/// `default_task_description`: from [ServerFeatures.defaultTaskDescriptionOverride],
+/// hosted included (see there). The company's own value works on any server,
+/// so company scope never asks.
+bool defaultTaskDescriptionOverrideSupported(Services services) =>
+    defaultTaskDescriptionOverrideSupportedOn(
+      services.serverVersion.value,
+      isHosted: services.auth.session.value?.isHosted ?? false,
+    );
+
+/// [defaultTaskDescriptionOverrideSupported] from its two facts, for the
+/// settings search's key gate (`SettingsSearchScope.from`). [isHosted] is
+/// taken so the call sites stay put when hosted is exempted, and ignored
+/// until then.
+bool defaultTaskDescriptionOverrideSupportedOn(
+  String? serverVersion, {
+  required bool isHosted,
+}) => ServerFeatures.supports(
+  serverVersion,
+  ServerFeatures.defaultTaskDescriptionOverride,
+);
 
 /// Preset values (seconds) the granularity dropdown offers besides the
 /// `Custom` sentinel (`0`). Mirrors admin-portal `kTaskRoundingOptions`.
@@ -94,189 +121,212 @@ class _TaskSettingsBody extends StatelessWidget {
 
     final isCompanyScope = scope.isCompany;
     final settings = host.settings;
+    // The Default Task Description gate reads the server version, which can
+    // land after the first build at client / group scope (a restored route, a
+    // deep link) — so the body listens to it.
 
-    return SettingsFormShell(
-      subtitle: context.tr('task_settings_subtitle'),
-      sections: [
-        FormSection(
-          title: context.tr('tasks'),
-          children: [
-            // `default_task_rate` is `double?`. We use `OverridableNumberField`
-            // (not `OverridableCurrencyField`) because the currency field needs
-            // a synchronous `Formatter` (async bootstrap); the number field
-            // renders empty-for-zero and strips the trailing `.0` without it.
-            // Matches `online_payments_general_body.dart`'s payment minimums.
-            OverridableNumberField(
-              label: context.tr('default_task_rate'),
-              apiKey: 'default_task_rate',
-            ),
-            if (isCompanyScope) ...[
-              SettingsSwitchTile(
-                label: context.tr('auto_start_tasks'),
-                help: context.tr('auto_start_tasks_help'),
-                value: host.draft?.autoStartTasks ?? false,
-                onChanged: (v) =>
-                    host.updateCompany((c) => c.copyWith(autoStartTasks: v)),
-              ),
-              SettingsSwitchTile(
-                label: context.tr('show_task_end_date'),
-                help: context.tr('show_task_end_date_help'),
-                value: host.draft?.showTaskEndDate ?? false,
-                onChanged: (v) =>
-                    host.updateCompany((c) => c.copyWith(showTaskEndDate: v)),
-              ),
-            ],
-            OverridableSwitchField(
-              label: context.tr('show_task_item_description'),
-              apiKey: 'show_task_item_description',
-              subtitle: context.tr('show_task_item_description_help'),
-            ),
-            OverridableSwitchField(
-              label: context.tr('show_task_billable'),
-              apiKey: 'allow_billable_task_items',
-              subtitle: context.tr('allow_billable_task_items_help'),
-            ),
-            // Task statuses are a company-level list, so this nav button is
-            // company-scope only. It lives here rather than in the Rounding
-            // card (where it used to sit) because statuses belong to tasks in
-            // general, not to rounding — invoiceninja/flutter#55. Mirrors
-            // "Configure payment terms" at the foot of Online Payments →
-            // Defaults. Note `/settings/task_statuses` has no settings-sidebar
-            // row, so this is the screen's only entry point.
-            if (isCompanyScope) ...[
-              const Divider(height: 1),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: OutlinedButton.icon(
-                  onPressed: () => context.go('/settings/task_statuses'),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(64, 40),
-                  ),
-                  icon: const Icon(Icons.label_outlined, size: 18),
-                  label: Text(context.tr('configure_statuses')),
-                ),
-              ),
-            ],
-          ],
-        ),
-        const _RoundingSection(),
-        if (isCompanyScope)
+    return ValueListenableBuilder<String?>(
+      valueListenable: context.read<Services>().serverVersion,
+      builder: (context, _, _) => SettingsFormShell(
+        subtitle: context.tr('task_settings_subtitle'),
+        sections: [
           FormSection(
-            title: context.tr('invoicing'),
+            title: context.tr('tasks'),
             children: [
-              SettingsSwitchTile(
-                label: context.tr('show_tasks_table'),
-                help: context.tr('show_tasks_table_help'),
-                value: host.draft?.showTasksTable ?? false,
-                onChanged: (v) =>
-                    host.updateCompany((c) => c.copyWith(showTasksTable: v)),
+              // `default_task_rate` is `double?`. We use `OverridableNumberField`
+              // (not `OverridableCurrencyField`) because the currency field needs
+              // a synchronous `Formatter` (async bootstrap); the number field
+              // renders empty-for-zero and strips the trailing `.0` without it.
+              // Matches `online_payments_general_body.dart`'s payment minimums.
+              OverridableNumberField(
+                label: context.tr('default_task_rate'),
+                apiKey: 'default_task_rate',
               ),
-              SettingsSwitchTile(
-                label: context.tr('invoice_task_datelog'),
-                help: context.tr('invoice_task_datelog_help'),
-                value: host.draft?.invoiceTaskDatelog ?? false,
-                onChanged: (v) => host.updateCompany(
-                  (c) => c.copyWith(invoiceTaskDatelog: v),
+              // What a new task's description starts as (`task_create_defaults
+              // .dart` seeds it, client → group → company). Plain text, like the
+              // task's own description field.
+              if (isCompanyScope ||
+                  defaultTaskDescriptionOverrideSupported(
+                    context.read<Services>(),
+                  ))
+                OverridableTextField(
+                  label: context.tr('default_task_description'),
+                  apiKey: 'default_task_description',
+                  helperText: context.tr('default_task_description_help'),
+                  maxLines: 3,
+                  textCapitalization: TextCapitalization.sentences,
+                ),
+              if (isCompanyScope) ...[
+                SettingsSwitchTile(
+                  label: context.tr('auto_start_tasks'),
+                  help: context.tr('auto_start_tasks_help'),
+                  value: host.draft?.autoStartTasks ?? false,
+                  onChanged: (v) =>
+                      host.updateCompany((c) => c.copyWith(autoStartTasks: v)),
+                ),
+                SettingsSwitchTile(
+                  label: context.tr('show_task_end_date'),
+                  help: context.tr('show_task_end_date_help'),
+                  value: host.draft?.showTaskEndDate ?? false,
+                  onChanged: (v) =>
+                      host.updateCompany((c) => c.copyWith(showTaskEndDate: v)),
+                ),
+              ],
+              OverridableSwitchField(
+                label: context.tr('show_task_item_description'),
+                apiKey: 'show_task_item_description',
+                subtitle: context.tr('show_task_item_description_help'),
+              ),
+              OverridableSwitchField(
+                label: context.tr('show_task_billable'),
+                apiKey: 'allow_billable_task_items',
+                subtitle: context.tr('allow_billable_task_items_help'),
+              ),
+              // Task statuses are a company-level list, so this nav button is
+              // company-scope only. It lives here rather than in the Rounding
+              // card (where it used to sit) because statuses belong to tasks in
+              // general, not to rounding — invoiceninja/flutter#55. Mirrors
+              // "Configure payment terms" at the foot of Online Payments →
+              // Defaults. Note `/settings/task_statuses` has no settings-sidebar
+              // row, so this is the screen's only entry point.
+              if (isCompanyScope) ...[
+                const Divider(height: 1),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: OutlinedButton.icon(
+                    onPressed: () => context.go('/settings/task_statuses'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(64, 40),
+                    ),
+                    icon: const Icon(Icons.label_outlined, size: 18),
+                    label: Text(context.tr('configure_statuses')),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const _RoundingSection(),
+          if (isCompanyScope)
+            FormSection(
+              title: context.tr('invoicing'),
+              children: [
+                SettingsSwitchTile(
+                  label: context.tr('show_tasks_table'),
+                  help: context.tr('show_tasks_table_help'),
+                  value: host.draft?.showTasksTable ?? false,
+                  onChanged: (v) =>
+                      host.updateCompany((c) => c.copyWith(showTasksTable: v)),
+                ),
+                SettingsSwitchTile(
+                  label: context.tr('invoice_task_datelog'),
+                  help: context.tr('invoice_task_datelog_help'),
+                  value: host.draft?.invoiceTaskDatelog ?? false,
+                  onChanged: (v) => host.updateCompany(
+                    (c) => c.copyWith(invoiceTaskDatelog: v),
+                  ),
+                ),
+                SettingsSwitchTile(
+                  label: context.tr('invoice_task_timelog'),
+                  help: context.tr('invoice_task_timelog_help'),
+                  value: host.draft?.invoiceTaskTimelog ?? false,
+                  onChanged: (v) => host.updateCompany(
+                    (c) => c.copyWith(invoiceTaskTimelog: v),
+                  ),
+                ),
+                SettingsSwitchTile(
+                  label: context.tr('invoice_task_hours'),
+                  help: context.tr('invoice_task_hours_help'),
+                  value: host.draft?.invoiceTaskHours ?? false,
+                  onChanged: (v) => host.updateCompany(
+                    (c) => c.copyWith(invoiceTaskHours: v),
+                  ),
+                ),
+                // Render disabled-with-tooltip when the cascade field gating
+                // this row isn't enabled — fewer layout jumps than hide/show.
+                SettingsSwitchTile(
+                  label: context.tr('invoice_task_item_description'),
+                  help: context.tr('invoice_task_item_description_help'),
+                  value: host.draft?.invoiceTaskItemDescription ?? false,
+                  enabled: settings.showTaskItemDescription == true,
+                  disabledTooltip: context.tr('show_task_item_description'),
+                  onChanged: (v) => host.updateCompany(
+                    (c) => c.copyWith(invoiceTaskItemDescription: v),
+                  ),
+                ),
+                SettingsSwitchTile(
+                  label: context.tr('invoice_task_project'),
+                  help: context.tr('invoice_task_project_help'),
+                  value: host.draft?.invoiceTaskProject ?? false,
+                  onChanged: (v) => host.updateCompany(
+                    (c) => c.copyWith(invoiceTaskProject: v),
+                  ),
+                ),
+                _ProjectLocationDropdown(
+                  value: host.draft?.invoiceTaskProjectHeader ?? false,
+                  enabled: host.draft?.invoiceTaskProject ?? false,
+                  onChanged: (v) => host.updateCompany(
+                    (c) => c.copyWith(invoiceTaskProjectHeader: v),
+                  ),
+                ),
+                SettingsSwitchTile(
+                  label: context.tr('lock_invoiced_tasks'),
+                  help: context.tr('lock_invoiced_tasks_help'),
+                  value: host.draft?.invoiceTaskLock ?? false,
+                  onChanged: (v) =>
+                      host.updateCompany((c) => c.copyWith(invoiceTaskLock: v)),
+                ),
+                SettingsSwitchTile(
+                  label: context.tr('add_documents_to_invoice'),
+                  help: context.tr('add_documents_to_invoice_help'),
+                  value: host.draft?.invoiceTaskDocuments ?? false,
+                  onChanged: (v) => host.updateCompany(
+                    (c) => c.copyWith(invoiceTaskDocuments: v),
+                  ),
+                ),
+              ],
+            ),
+          FormSection(
+            title: context.tr('client_portal'),
+            children: [
+              OverridableDropdownField<bool>(
+                label: context.tr('show_tasks_in_client_portal'),
+                apiKey: 'enable_client_portal_tasks',
+                // Coalesce to false so a fresh tenant with `null` still
+                // renders a valid dropdown selection (otherwise the value
+                // is not in items and the widget renders empty).
+                value: settings.enableClientPortalTasks ?? false,
+                items: [
+                  DropdownMenuItem(
+                    value: true,
+                    child: Text(context.tr('enabled')),
+                  ),
+                  DropdownMenuItem(
+                    value: false,
+                    child: Text(context.tr('disabled')),
+                  ),
+                ],
+                onChanged: (v) => host.updateSettings(
+                  (s) => s.copyWith(enableClientPortalTasks: v),
                 ),
               ),
-              SettingsSwitchTile(
-                label: context.tr('invoice_task_timelog'),
-                help: context.tr('invoice_task_timelog_help'),
-                value: host.draft?.invoiceTaskTimelog ?? false,
-                onChanged: (v) => host.updateCompany(
-                  (c) => c.copyWith(invoiceTaskTimelog: v),
-                ),
-              ),
-              SettingsSwitchTile(
-                label: context.tr('invoice_task_hours'),
-                help: context.tr('invoice_task_hours_help'),
-                value: host.draft?.invoiceTaskHours ?? false,
-                onChanged: (v) =>
-                    host.updateCompany((c) => c.copyWith(invoiceTaskHours: v)),
-              ),
-              // Render disabled-with-tooltip when the cascade field gating
-              // this row isn't enabled — fewer layout jumps than hide/show.
-              SettingsSwitchTile(
-                label: context.tr('invoice_task_item_description'),
-                help: context.tr('invoice_task_item_description_help'),
-                value: host.draft?.invoiceTaskItemDescription ?? false,
-                enabled: settings.showTaskItemDescription == true,
-                disabledTooltip: context.tr('show_task_item_description'),
-                onChanged: (v) => host.updateCompany(
-                  (c) => c.copyWith(invoiceTaskItemDescription: v),
-                ),
-              ),
-              SettingsSwitchTile(
-                label: context.tr('invoice_task_project'),
-                help: context.tr('invoice_task_project_help'),
-                value: host.draft?.invoiceTaskProject ?? false,
-                onChanged: (v) => host.updateCompany(
-                  (c) => c.copyWith(invoiceTaskProject: v),
-                ),
-              ),
-              _ProjectLocationDropdown(
-                value: host.draft?.invoiceTaskProjectHeader ?? false,
-                enabled: host.draft?.invoiceTaskProject ?? false,
-                onChanged: (v) => host.updateCompany(
-                  (c) => c.copyWith(invoiceTaskProjectHeader: v),
-                ),
-              ),
-              SettingsSwitchTile(
-                label: context.tr('lock_invoiced_tasks'),
-                help: context.tr('lock_invoiced_tasks_help'),
-                value: host.draft?.invoiceTaskLock ?? false,
-                onChanged: (v) =>
-                    host.updateCompany((c) => c.copyWith(invoiceTaskLock: v)),
-              ),
-              SettingsSwitchTile(
-                label: context.tr('add_documents_to_invoice'),
-                help: context.tr('add_documents_to_invoice_help'),
-                value: host.draft?.invoiceTaskDocuments ?? false,
-                onChanged: (v) => host.updateCompany(
-                  (c) => c.copyWith(invoiceTaskDocuments: v),
+              _PortalTasksDropdown(
+                value: settings.showAllTasksClientPortal ?? 'invoiced',
+                enabled: settings.enableClientPortalTasks == true,
+                onChanged: (v) => host.updateSettings(
+                  (s) => s.copyWith(showAllTasksClientPortal: v),
                 ),
               ),
             ],
           ),
-        FormSection(
-          title: context.tr('client_portal'),
-          children: [
-            OverridableDropdownField<bool>(
-              label: context.tr('show_tasks_in_client_portal'),
-              apiKey: 'enable_client_portal_tasks',
-              // Coalesce to false so a fresh tenant with `null` still
-              // renders a valid dropdown selection (otherwise the value
-              // is not in items and the widget renders empty).
-              value: settings.enableClientPortalTasks ?? false,
-              items: [
-                DropdownMenuItem(
-                  value: true,
-                  child: Text(context.tr('enabled')),
-                ),
-                DropdownMenuItem(
-                  value: false,
-                  child: Text(context.tr('disabled')),
-                ),
-              ],
-              onChanged: (v) => host.updateSettings(
-                (s) => s.copyWith(enableClientPortalTasks: v),
-              ),
-            ),
-            _PortalTasksDropdown(
-              value: settings.showAllTasksClientPortal ?? 'invoiced',
-              enabled: settings.enableClientPortalTasks == true,
-              onChanged: (v) => host.updateSettings(
-                (s) => s.copyWith(showAllTasksClientPortal: v),
-              ),
-            ),
-          ],
-        ),
-        // A link, not a setting, so it has nothing to say for one client or
-        // group (docs/companion-apps.md).
-        if (isCompanyScope &&
-            chromeExtensionOffered(context.read<Services>().auth.session.value))
-          const _ChromeExtensionSection(),
-      ],
+          // A link, not a setting, so it has nothing to say for one client or
+          // group (docs/companion-apps.md).
+          if (isCompanyScope &&
+              chromeExtensionOffered(
+                context.read<Services>().auth.session.value,
+              ))
+            const _ChromeExtensionSection(),
+        ],
+      ),
     );
   }
 }

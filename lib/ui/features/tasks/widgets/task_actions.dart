@@ -568,7 +568,9 @@ class TaskActions {
           updatedAt: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
           createdAt: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
         );
-        goEntityCreateFullWidth(context, '/tasks', extra: draft);
+        // A clone keeps its source's description, blank or not
+        // (`seedTaskCreateDefaults` skips it).
+        goEntityCreateFullWidth(context, '/tasks', extra: draft, isClone: true);
       case TaskAction.delete:
         if (!requireSynced(context, task.id)) return;
         await StandardEntityActions.delete(

@@ -696,6 +696,12 @@ bool _companionAppsShown(SettingsSearchScope? scope) =>
 bool _taskSettingsChromeExtensionShown(SettingsSearchScope? scope) =>
     _chromeExtensionShown(scope) && !(scope?.isCascade ?? false);
 
+/// Task Settings → Default Task Description: at company scope on any server,
+/// at client / group scope where the server keeps the override.
+bool _defaultTaskDescriptionShown(SettingsSearchScope? scope) =>
+    !(scope?.isCascade ?? false) ||
+    (scope?.supportsDefaultTaskDescriptionOverride ?? true);
+
 const kSettingsSearchCatalog = <String, List<SettingsSearchTab>>{
   'company_details': [
     SettingsSearchTab(
@@ -812,7 +818,10 @@ const kSettingsSearchCatalog = <String, List<SettingsSearchTab>>{
     SettingsSearchTab(
       '',
       kTaskSettingsSearchKeys,
-      keyGates: {'chrome_extension': _taskSettingsChromeExtensionShown},
+      keyGates: {
+        'chrome_extension': _taskSettingsChromeExtensionShown,
+        'default_task_description': _defaultTaskDescriptionShown,
+      },
     ),
   ],
   'tags': [SettingsSearchTab('', kTagsSearchKeys)],
@@ -1389,6 +1398,7 @@ class SettingsSearchScope {
     this.showsWordPressPlugin = true,
     this.showsChromeExtension = true,
     this.supportsDocumentsPublicByDefault = true,
+    this.supportsDefaultTaskDescriptionOverride = true,
     this.supportsFileNamePatterns = true,
     this.activeGatewayCount,
     this.showsChangePlan = true,
@@ -1426,6 +1436,11 @@ class SettingsSearchScope {
         serverVersion,
         isHosted: session?.isHosted ?? false,
       ),
+      supportsDefaultTaskDescriptionOverride:
+          defaultTaskDescriptionOverrideSupportedOn(
+            serverVersion,
+            isHosted: session?.isHosted ?? false,
+          ),
       // Null (not loaded yet) hides the File Names fields, as their tab is.
       supportsFileNamePatterns:
           company != null && fileNamePatternsSupported(company.rawSettings),
@@ -1478,6 +1493,11 @@ class SettingsSearchScope {
   /// Whether the server applies `documents_public_by_default`, the one case
   /// the Documents tab shows its toggle (`documentsPublicByDefaultSupported`).
   final bool supportsDocumentsPublicByDefault;
+
+  /// Whether the server keeps a client's or a group's
+  /// `default_task_description`, the one case Task Settings shows the field
+  /// at those scopes (`defaultTaskDescriptionOverrideSupported`).
+  final bool supportsDefaultTaskDescriptionOverride;
 
   /// Whether the server supports file name patterns: the company's settings
   /// carry the keys (`fileNamePatternsSupported`), as Generated Numbers' File
