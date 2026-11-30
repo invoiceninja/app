@@ -294,10 +294,39 @@ void main() {
       expect(find.byType(BillingDocPdfPlaceholder), findsNothing);
       expect(calls, 1, reason: 'a logo or design may have changed since');
       expect(find.byType(CircularProgressIndicator), findsNothing);
+      // Unconfirmed, not stale: the delayed bar speaks, no notice, and
+      // nothing goes out until the refresh confirms it.
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      expect(notice, findsNothing);
+      expect(enabled(tester, print), isFalse);
+      expect(enabled(tester, share), isFalse);
       final fresh = _pdf('logo');
       wire.complete(fresh);
       await tester.pump(const Duration(milliseconds: 10));
       expect(cache.lookup(_key('a'), deliveryNote: false)!.bytes, fresh);
+      expect(notice, findsNothing);
+      expect(enabled(tester, print), isTrue);
+      expect(enabled(tester, share), isTrue);
+    });
+
+    testWidgets('an old render whose quiet refresh fails is marked stale, '
+        'with Retry', (tester) async {
+      var now = DateTime(2026, 11, 30, 12);
+      final cache = PdfRenderCache(now: () => now)
+        ..put(_key('a'), deliveryNote: false, revision: 1, bytes: _pdf('a'));
+      now = now.add(const Duration(seconds: 31));
+      final wire = Completer<Uint8List>();
+      await mount(tester, cache: cache, revision: 1, fetch: () => wire.future);
+      await tester.pump();
+      expect(notice, findsNothing);
+      wire.completeError(Exception('offline'));
+      await tester.pump(const Duration(milliseconds: 10));
+      expect(find.byType(PdfPreview), findsOneWidget, reason: 'kept');
+      expect(notice, findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+      expect(enabled(tester, print), isFalse);
+      expect(enabled(tester, share), isFalse);
     });
 
     testWidgets('a record that changed shows the cached render and refreshes '
@@ -373,8 +402,8 @@ void main() {
       expect(notice, findsNothing);
     });
 
-    testWidgets('a draft render of the same content is a head start, marked '
-        'stale until the record\'s own lands', (tester) async {
+    testWidgets('a draft render of the same content is a head start, held '
+        'back (no notice) until the record\'s own lands', (tester) async {
       final cache = PdfRenderCache()
         ..put(
           _key('a', source: PdfRenderSource.draft),
@@ -387,11 +416,13 @@ void main() {
       // Print and Share appear once the platform has said what it offers.
       await tester.pump();
       expect(find.byType(PdfPreview), findsOneWidget);
-      expect(notice, findsOneWidget);
+      // The same content: unconfirmed, not stale.
+      expect(notice, findsNothing);
       expect(enabled(tester, print), isFalse);
       wire.complete(_pdf('record'));
       await tester.pump(const Duration(milliseconds: 10));
       expect(notice, findsNothing);
+      expect(enabled(tester, print), isTrue);
     });
 
     testWidgets('an editor opens on the record screen\'s render and refreshes '

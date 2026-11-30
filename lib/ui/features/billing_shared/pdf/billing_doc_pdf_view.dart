@@ -169,9 +169,17 @@ class _BillingDocPdfViewState extends State<BillingDocPdfView> {
   /// nothing at all.
   bool _showProgress = false;
 
-  /// The last quiet refresh failed, so the PDF on screen predates the
-  /// document's latest content.
+  /// The PDF on screen predates the document's latest content: the last
+  /// quiet refresh failed, or a cached render of other content is up while
+  /// its refresh runs.
   bool _stale = false;
+
+  /// A cached render of this content is up, not yet confirmed by the quiet
+  /// refresh behind it (older than the cache's window, or the other source).
+  /// Print, Share and Download stay off as for [_stale], but there is no
+  /// notice: the refresh bar already says a render is on its way, and the
+  /// render most likely matches. A failed refresh turns it into [_stale].
+  bool _unverified = false;
   late bool _deliveryNote = widget.memo?.bytes != null
       ? widget.memo!.deliveryNote
       : widget.initialDeliveryNote;
@@ -277,16 +285,21 @@ class _BillingDocPdfViewState extends State<BillingDocPdfView> {
   /// Puts [hit] on screen as the last good render. No `setState`: callers
   /// call it from `initState` or inside their own.
   ///
-  /// A hit that is not [_isCurrent] goes up *stale*: the notice shows and
-  /// Print, Share and Download stay off until the refresh behind it lands —
-  /// a render of other content must never leave the app as this document.
+  /// A hit that is not [_isCurrent] keeps Print, Share and Download off
+  /// until the refresh behind it lands, since a render that may not match
+  /// must never leave the app as this document. Only a hit known to be of
+  /// other content (rendered from a different record) shows the stale
+  /// notice; one of this content that is merely unconfirmed (too old, the
+  /// other source) goes up [_unverified], quietly.
   void _adopt(PdfRenderHit hit) {
     final bytes = hit.bytes;
     _bytes = bytes;
     _build = (_) => bytes;
     _loading = false;
     _error = null;
-    _stale = !_isCurrent(hit);
+    final current = _isCurrent(hit);
+    _stale = !current && hit.revision != widget.contentRevision;
+    _unverified = !current && !_stale;
   }
 
   Future<void> _load({bool quiet = false}) async {
@@ -322,6 +335,9 @@ class _BillingDocPdfViewState extends State<BillingDocPdfView> {
       _refreshing = keep;
       _showProgress = false;
       _error = null;
+      // A full load puts its own render up (the scrim keeps the actions off
+      // meanwhile); a quiet one is what confirms the render on screen.
+      if (!keep) _unverified = false;
     });
     if (keep) {
       _progressDelay = Timer(const Duration(milliseconds: 300), () {
@@ -358,6 +374,7 @@ class _BillingDocPdfViewState extends State<BillingDocPdfView> {
         _refreshing = false;
         _showProgress = false;
         _stale = false;
+        _unverified = false;
       });
     } catch (e) {
       if (!mounted || myGen != _generation) return;
@@ -365,6 +382,7 @@ class _BillingDocPdfViewState extends State<BillingDocPdfView> {
         _loading = false;
         _refreshing = false;
         _showProgress = false;
+        _unverified = false;
         if (keep) {
           // Newer content of the same document failed to render — offline,
           // most often, since `live_preview` is a POST. The PDF on screen is
@@ -453,10 +471,10 @@ class _BillingDocPdfViewState extends State<BillingDocPdfView> {
             : serverFileNameOf(bytes, extension: 'pdf')) ??
         '${sanitizeFileName(rawName, fallback: previewName)}.pdf';
     final scrim = Theme.of(context).colorScheme.scrim.withValues(alpha: 0.4);
-    // Nothing goes out while the render is stale — printing or sharing it
-    // would send a document that no longer matches the record — or while a
-    // different document is loading behind the scrim.
-    final ready = !stale && !_loading;
+    // Nothing goes out while the render is stale or unconfirmed — printing or
+    // sharing it could send a document that no longer matches the record — or
+    // while a different document is loading behind the scrim.
+    final ready = !stale && !_unverified && !_loading;
     final info = _printingInfo;
     final toolbar = _PdfToolbar(
       deliveryNote: showToggle ? _deliveryNote : null,
@@ -505,7 +523,8 @@ class _BillingDocPdfViewState extends State<BillingDocPdfView> {
                   // stays gated anyway — the lint reads every PdfPreview.
                   useActions: false,
                   allowPrinting: false,
-                  allowSharing: !stale && !pdfShareOpensTempCopy(),
+                  allowSharing:
+                      !stale && !_unverified && !pdfShareOpensTempCopy(),
                   canChangePageFormat: false,
                   canChangeOrientation: false,
                   canDebug: false,
