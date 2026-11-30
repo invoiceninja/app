@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/repositories/client_settings_cascade.dart';
 import 'package:admin/domain/columns/column_cells.dart';
+import 'package:admin/ui/core/widgets/on_stage_stream_builder.dart';
 
 /// Resolves a billing-doc party's (client *or* vendor) `currency_id` from the
 /// local Drift cache and rebuilds [builder] with it — `null` until it resolves,
@@ -141,7 +142,7 @@ class _PartyCurrencyBuilderState extends State<PartyCurrencyBuilder> {
     if (stream == null) {
       return widget.builder(context, null);
     }
-    return StreamBuilder<String?>(
+    return OnStageStreamBuilder<String?>(
       // Keyed on the source: without this a party change swaps the stream but
       // `StreamBuilder.afterDisconnected` PRESERVES the old snapshot, so the
       // cell renders the PREVIOUS party's currency symbol until the new stream

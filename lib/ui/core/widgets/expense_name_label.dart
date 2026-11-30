@@ -7,6 +7,7 @@ import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/ui/core/widgets/link_text.dart';
 import 'package:admin/ui/core/widgets/cell_copy_hover.dart';
+import 'package:admin/ui/core/widgets/on_stage_stream_builder.dart';
 
 /// Resolves an expense's number from the local Drift cache and renders it as a
 /// `Text` (or a link when [link]). Mirror of `InvoiceNameLabel`: falls back to
@@ -69,7 +70,7 @@ class _ExpenseNameLabelState extends State<ExpenseNameLabel> {
     if (companyId == null || companyId.isEmpty) {
       return _text(context, widget.expenseId);
     }
-    return StreamBuilder<Expense?>(
+    return OnStageStreamBuilder<Expense?>(
       initialData: services.expenses.peek(
         companyId: companyId,
         id: widget.expenseId,

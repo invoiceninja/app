@@ -8,6 +8,7 @@ import 'package:admin/app/services.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/link_text.dart';
+import 'package:admin/ui/core/widgets/on_stage_stream_builder.dart';
 
 /// "Linked to" for an uploaded file: the kind of record it hangs off and,
 /// when that record is cached locally, its name or number — "Invoice 0042".
@@ -78,7 +79,7 @@ class _DocumentParentLabelState extends State<DocumentParentLabel> {
     if (type == null || id == null || id.isEmpty) {
       return Text('—', style: style.copyWith(color: context.inTheme.ink3));
     }
-    return StreamBuilder<String?>(
+    return OnStageStreamBuilder<String?>(
       stream: _name,
       builder: (context, snap) {
         final kind = context.tr(documentParentLabelKey(type));

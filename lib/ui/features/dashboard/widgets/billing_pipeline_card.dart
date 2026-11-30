@@ -30,6 +30,7 @@ import 'package:admin/ui/features/quotes/widgets/quote_status_pill.dart';
 import 'package:admin/ui/features/dashboard/widgets/dashboard_density.dart';
 import 'package:admin/ui/features/dashboard/widgets/list_card_skeleton.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/utils/pause_while_offstage.dart';
 
 /// Rows shown on a phone — the same three as every other phone panel.
 const int kBillingPipelineNarrowRows = 3;
@@ -172,6 +173,7 @@ class _DashboardBillingPipelineCardState
       rowLimit: _rowLimit,
       initialTab: initial,
       // Read lazily, and only for a paid invoice row: "Paid Nov 16".
+      stage: _stage,
       paidOnLookup: !widget._invoices
           ? null
           : (id) => latestPaymentDate(
@@ -187,6 +189,16 @@ class _DashboardBillingPipelineCardState
   final Map<String, int> _occasionalCounts = {};
   final List<StreamSubscription<int>> _occasionalSubs = [];
 
+  /// Pauses the rows and the occasional counts while the dashboard is a
+  /// hidden branch (docs/offstage-watches.md).
+  final OnStageGate _stage = OnStageGate();
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _stage.onStage = TickerMode.valuesOf(context).enabled;
+  }
+
   void _watchOccasionalTabs() {
     for (final sub in _occasionalSubs) {
       unawaited(sub.cancel());
@@ -196,7 +208,7 @@ class _DashboardBillingPipelineCardState
     for (final tab in _tabs) {
       if (!kOccasionalBillingTabs.contains(tab.id)) continue;
       _occasionalSubs.add(
-        _countStream(tab).listen((n) {
+        _stage(_countStream(tab)).listen((n) {
           if (!mounted || _occasionalCounts[tab.id] == n) return;
           setState(() => _occasionalCounts[tab.id] = n);
         }, onError: (Object _) {}),
@@ -260,6 +272,7 @@ class _DashboardBillingPipelineCardState
       unawaited(sub.cancel());
     }
     _vm.dispose();
+    _stage.dispose();
     super.dispose();
   }
 

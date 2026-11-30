@@ -5,6 +5,7 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/user.dart';
 import 'package:admin/ui/core/widgets/cell_copy_hover.dart';
+import 'package:admin/ui/core/widgets/on_stage_stream_builder.dart';
 
 /// Resolves a user's display name from the local Drift cache and renders it as
 /// a `Text`. Renders nothing while the watch is resolving (a blank first frame
@@ -46,7 +47,7 @@ class UserNameLabel extends StatelessWidget {
     if (companyId == null || companyId.isEmpty) {
       return _muted(context);
     }
-    return StreamBuilder<User?>(
+    return OnStageStreamBuilder<User?>(
       initialData: services.user.peek(companyId: companyId, id: userId),
       stream: services.user.watch(companyId: companyId, id: userId),
       builder: (context, snapshot) {

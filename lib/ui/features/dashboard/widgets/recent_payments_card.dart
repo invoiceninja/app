@@ -11,6 +11,7 @@ import 'package:admin/ui/features/dashboard/widgets/dashboard_record_row.dart';
 import 'package:admin/ui/features/dashboard/widgets/list_card.dart';
 import 'package:admin/ui/features/dashboard/widgets/status_badge.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/ui/core/widgets/on_stage_stream_builder.dart';
 
 /// The latest payments, newest first. On a wide screen a payment applied to
 /// one invoice names it under the client ("for invoice 0011") when that
@@ -145,7 +146,7 @@ class _PaymentInvoiceNoteState extends State<PaymentInvoiceNote> {
     final stream = _stream;
     final services = _services;
     if (stream == null || services == null) return const SizedBox.shrink();
-    return StreamBuilder<Invoice?>(
+    return OnStageStreamBuilder<Invoice?>(
       // A first-frame seed only (`peek_is_seed_only_test`): the watch on the
       // same (company, id) owns the value from its first event.
       initialData: services.invoices.peek(

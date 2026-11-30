@@ -5,6 +5,7 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/design.dart';
 import 'package:admin/ui/core/widgets/cell_copy_hover.dart';
+import 'package:admin/ui/core/widgets/on_stage_stream_builder.dart';
 
 /// Resolves a design's name from the local Drift cache and renders it as a
 /// `Text`. Falls back to the raw [designId] while the watch is unresolved and to
@@ -46,7 +47,7 @@ class DesignNameLabel extends StatelessWidget {
     if (companyId == null || companyId.isEmpty) {
       return _text(context, designId);
     }
-    return StreamBuilder<Design?>(
+    return OnStageStreamBuilder<Design?>(
       initialData: services.designs.peek(companyId: companyId, id: designId),
       stream: services.designs.watch(companyId: companyId, id: designId),
       builder: (context, snapshot) {

@@ -10,6 +10,7 @@ import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/cell_copy_hover.dart';
 import 'package:admin/ui/core/widgets/copyable_value.dart';
 import 'package:admin/ui/core/widgets/link_text.dart';
+import 'package:admin/ui/core/widgets/on_stage_stream_builder.dart';
 
 /// Resolves the client display name from the local Drift cache and
 /// renders it as a `Text` (or a link when [link]). On a cache miss it triggers
@@ -116,7 +117,7 @@ class _ClientNameLabelState extends State<ClientNameLabel> {
     if (companyId == null || companyId.isEmpty) {
       return _unresolved(context, tokens);
     }
-    return StreamBuilder<Client?>(
+    return OnStageStreamBuilder<Client?>(
       // First-frame seed. The detail pane re-keys per `:id`, so every row click
       // MOUNTS this label afresh and `StreamBuilder` would otherwise start at
       // `AsyncSnapshot.nothing()` and paint the raw hashid for a frame. The

@@ -222,7 +222,6 @@ class CreditDao extends BaseEntityDao<$CreditsTable, CreditRow>
           (word) =>
               searchLike(e.number, word) |
               searchLike(e.poNumber, word) |
-              e.notesLikePayload(word) |
               searchLike(e.customValue1, word) |
               searchLike(e.customValue2, word) |
               searchLike(e.customValue3, word) |
@@ -238,7 +237,12 @@ class CreditDao extends BaseEntityDao<$CreditsTable, CreditRow>
                 includeContacts: true,
               ) |
               // invoiceninja/flutter#185: the server searches line items too.
-              lineItemSearchMatches(payload: e.payload, search: word),
+              // Notes and line items share one payload pre-check.
+              billingPayloadMatches(
+                payload: e.payload,
+                search: word,
+                notes: e.notesLikePayload(word, precheck: false),
+              ),
         ),
       );
     }
@@ -331,6 +335,9 @@ class CreditDao extends BaseEntityDao<$CreditsTable, CreditRow>
 }
 
 extension on Credits {
-  Expression<bool> notesLikePayload(String search) =>
-      payloadJsonLike(search, const ['public_notes', 'private_notes']);
+  Expression<bool> notesLikePayload(String search, {bool precheck = true}) =>
+      payloadJsonLike(search, const [
+        'public_notes',
+        'private_notes',
+      ], precheck: precheck);
 }

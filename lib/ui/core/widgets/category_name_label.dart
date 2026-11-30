@@ -7,6 +7,7 @@ import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/expense_category.dart';
 import 'package:admin/ui/core/widgets/link_text.dart';
 import 'package:admin/ui/core/widgets/cell_copy_hover.dart';
+import 'package:admin/ui/core/widgets/on_stage_stream_builder.dart';
 
 /// Resolves the expense-category name from the local Drift cache and
 /// renders it as a `Text` (or a link when [link]). Falls back to the
@@ -80,7 +81,7 @@ class _CategoryNameLabelState extends State<CategoryNameLabel> {
     if (companyId == null || companyId.isEmpty) {
       return _text(context, widget.categoryId);
     }
-    return StreamBuilder<ExpenseCategory?>(
+    return OnStageStreamBuilder<ExpenseCategory?>(
       initialData: services.expenseCategories.peek(
         companyId: companyId,
         id: widget.categoryId,

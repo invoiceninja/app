@@ -92,6 +92,18 @@
       "budgetMs": 5.4,
       "since": "2026-11-30"
     },
+    "invoices.write_fanout": {
+      "budgetMs": 160
+    },
+    "invoices.list_search_typing": {
+      "budgetMs": 1600
+    },
+    "invoices.list_search_no_match": {
+      "budgetMs": 770
+    },
+    "invoices.list_search_no_match_ascii": {
+      "budgetMs": 180
+    },
     "payments.list_first_page": {
       "budgetMs": 7.2
     },

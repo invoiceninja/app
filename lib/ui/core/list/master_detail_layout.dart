@@ -203,18 +203,28 @@ class _MasterDetailLayoutState extends State<MasterDetailLayout>
         }
       });
     }
+    // `TickerMode` too, always present for the same key reason: it is the
+    // on-stage signal everything under the list reads. A covered list pauses
+    // its Drift watches (`GenericListViewModel.setOnStage`, the
+    // `OnStageStreamBuilder` labels) instead of re-querying on every save made
+    // in the record over it, and catches up once when it is uncovered
+    // (docs/offstage-watches.md). It also gives up the `/` search slot and its
+    // shortcut hints while covered, as a hidden branch's list does.
     return Offstage(
       offstage: offstage,
-      child: ExcludeFocus(
-        excluding: offstage,
-        child: KeyedSubtree(
-          key: _listKey,
-          // Tracks focus anywhere in the list; takes none itself.
-          child: Focus(
-            focusNode: _listFocus,
-            canRequestFocus: false,
-            skipTraversal: true,
-            child: widget.list,
+      child: TickerMode(
+        enabled: !offstage,
+        child: ExcludeFocus(
+          excluding: offstage,
+          child: KeyedSubtree(
+            key: _listKey,
+            // Tracks focus anywhere in the list; takes none itself.
+            child: Focus(
+              focusNode: _listFocus,
+              canRequestFocus: false,
+              skipTraversal: true,
+              child: widget.list,
+            ),
           ),
         ),
       ),

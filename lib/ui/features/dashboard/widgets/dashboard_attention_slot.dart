@@ -10,6 +10,7 @@ import 'package:admin/ui/features/dashboard/widgets/dashboard_panel_menu_host.da
 import 'package:admin/ui/features/dashboard/widgets/needs_attention_band.dart';
 import 'package:admin/ui/features/dashboard/widgets/section_listenable.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/ui/core/widgets/on_stage_stream_builder.dart';
 
 /// The needs-attention band's place in a dashboard body (the head of the phone
 /// body, under the chart on the wide one) — the band
@@ -63,7 +64,7 @@ class DashboardAttentionSlot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<int>(
+    return OnStageStreamBuilder<int>(
       stream: failedSaves,
       builder: (context, snap) {
         final failed = snap.data ?? 0;
@@ -135,7 +136,7 @@ class FailedSavesAlertSlot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<int>(
+    return OnStageStreamBuilder<int>(
       stream: failedSaves,
       builder: (context, snap) {
         final failed = snap.data ?? 0;

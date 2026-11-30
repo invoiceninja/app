@@ -10,6 +10,7 @@ import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/cell_copy_hover.dart';
 import 'package:admin/ui/core/widgets/copyable_value.dart';
 import 'package:admin/ui/core/widgets/link_text.dart';
+import 'package:admin/ui/core/widgets/on_stage_stream_builder.dart';
 
 /// Resolves the vendor display name from the local Drift cache and
 /// renders it as a `Text` (or a link when [link]). On a cache miss it triggers
@@ -119,7 +120,7 @@ class _VendorNameLabelState extends State<VendorNameLabel> {
     if (companyId == null || companyId.isEmpty) {
       return _unresolved(context, tokens);
     }
-    return StreamBuilder<Vendor?>(
+    return OnStageStreamBuilder<Vendor?>(
       initialData: services.vendors.peek(
         companyId: companyId,
         id: widget.vendorId,

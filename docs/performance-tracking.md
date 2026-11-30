@@ -57,6 +57,7 @@ Four files, by layer. Every id is `<area>.<what>`; the title is what a person re
 | | `invoices.badge_counts_10k`, `invoices.status_tab_count_10k`, `invoices.status_tab_page_10k` | Every invoice count; the Paid count; the Paid tab's first page |
 | | `db.read_during_write` | A list page read sent while a 200-invoice write transaction is open: what a list opened mid-sync waits for |
 | | `db.open_10k` | Opening that store: the isolates, the key, the pragmas, the probe |
+| Large account | `invoices.write_fanout` / `invoices.list_search_typing` / `invoices.list_search_no_match` / `_no_match_ascii` | 10,000 invoices and 5,000 clients in a SQLite file on a background isolate, driven through the real list view models (`large_account_perf_test.dart`): one offline save with the invoice list on screen and three invoice watchers offstage, until every live query has answered; three search keystrokes landing back to back for a word no invoice holds; that search's query alone, and over a second company whose payloads are all ASCII (docs/offstage-watches.md) |
 | Compute | `billing.invoice_totals` | `computeTotals` for one 50-line invoice |
 | | `reports.group_and_sort` | `ReportEngine.compute` over 5,000 rows |
 | | `reports.task_items_build` | Task Items built on the device: "this month" from 600 tasks of 15 time entries (`buildTaskItemsPreview`) |

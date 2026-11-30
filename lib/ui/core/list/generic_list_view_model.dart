@@ -19,6 +19,7 @@ import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/list_status_tabs.dart';
 import 'package:admin/ui/core/list/deep_link_filter_intent.dart';
 import 'package:admin/ui/core/widgets/notify.dart' show formatNotifyError;
+import 'package:admin/utils/pause_while_offstage.dart';
 import 'package:admin/utils/search_fold.dart';
 
 final _log = Logger('GenericListViewModel');
@@ -787,6 +788,32 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
     return false;
   }
 
+  // ── On stage ────────────────────────────────────────────────────────
+
+  final OnStageGate _stage = OnStageGate();
+
+  /// Whether the screen showing this list can be seen. False for a list in a
+  /// hidden shell branch, under a full-page record, or in an inactive detail
+  /// tab — the host scaffold reads it off `TickerMode` ([setOnStage]).
+  bool get isOnStage => _stage.onStage;
+
+  /// While false every Drift watch this VM holds — the page, the column
+  /// layout, the custom-value lists, nav_state, the company — is paused at
+  /// its root, so a write anywhere re-runs none of their queries. Back on
+  /// stage, Drift re-runs each one *once*, and only if a write touched its
+  /// tables meanwhile ([pauseWhileOffstage]). Nothing is reset: rows, loaded
+  /// pages, scroll and selection stay as they were, so there is no flash.
+  /// docs/offstage-watches.md.
+  void setOnStage(bool value) {
+    if (_disposed) return;
+    _stage.onStage = value;
+  }
+
+  /// [stream], paused while this list is offstage — for a subclass's own
+  /// Drift watch outside [watchPage].
+  @protected
+  Stream<S> whileOnStage<S>(Stream<S> stream) => _stage(stream);
+
   // ── Internals ───────────────────────────────────────────────────────
 
   StreamSubscription<List<T>>? _watchSub;
@@ -804,6 +831,11 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
   /// see slot != currentSnapshot and overwrite the user's change with the
   /// stale on-disk value.
   bool _navStateSeen = false;
+
+  /// The `filters_json` [_hydrate] read — what lets [_navStateSeen] skip only
+  /// an emission that really is that row. The watch is paused while the list
+  /// is offstage, so its first emission can arrive late and carry a change.
+  String? _hydratedFiltersJson;
 
   /// The last `filters_json` slot for this entity the VM has observed on
   /// disk or written itself. The nav_state watch reacts only when an
@@ -869,7 +901,7 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
     for (var i = 1; i <= 4; i++) {
       final columnIndex = i;
       _customValuesSubs.add(
-        watchDistinctCustomValues(columnIndex).listen((values) {
+        whileOnStage(watchDistinctCustomValues(columnIndex)).listen((values) {
           // Skip the rebuild when the cache content is unchanged — Drift
           // streams re-emit on every page load + watch invalidation, and
           // the cross-key picker doesn't care about identity stability.
@@ -887,9 +919,13 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
   }
 
   void _subscribeColumns() {
-    _columnsSub = userSettings
-        .watchColumns(companyId: companyId, entityType: entityType)
-        .listen((ids) {
+    _columnsSub =
+        whileOnStage(
+          userSettings.watchColumns(
+            companyId: companyId,
+            entityType: entityType,
+          ),
+        ).listen((ids) {
           // Track customization independently of the layout diff below: a
           // stored preference that happens to equal the default still means
           // the user has an explicit preference.
@@ -916,6 +952,7 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
     try {
       final row = await navStateDao.current();
       final raw = row?.filtersJson;
+      _hydratedFiltersJson = raw;
       if (raw == null || raw.isEmpty) return;
       final decoded = jsonDecode(raw);
       if (decoded is! Map) return;
@@ -1311,7 +1348,7 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
   void bindCompany(Stream<Company?> companyStream) {
     if (_disposed) return;
     _companySub?.cancel();
-    _companySub = companyStream.listen(_onCompany);
+    _companySub = whileOnStage(companyStream).listen(_onCompany);
   }
 
   void _onCompany(Company? company) {
@@ -1387,7 +1424,7 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
     }
     final epoch = _fetchEpoch;
     isLoadingPage = true;
-    notifyListeners();
+    _notifyRowsUnchanged();
     try {
       final more = await fetchPage(
         page: loadedPages + 1,
@@ -1417,7 +1454,7 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
     } finally {
       if (_fetchEpoch == epoch) {
         isLoadingPage = false;
-        notifyListeners();
+        _notifyRowsUnchanged();
       }
     }
   }
@@ -1461,7 +1498,7 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
     // `search != null/isNotEmpty` as a view and refuses to ADVANCE the cursor,
     // so this `ignoreCursor: true` can't corrupt the global delta watermark.
     // Clearing the search (empty value) returns to the normal page-1 delta.
-    await _resetAndReload(ignoreCursor: value.isNotEmpty);
+    await _resetAndReload(ignoreCursor: value.isNotEmpty, searchOnly: true);
   }
 
   /// Apply a new lifecycle set. The choke point every **user gesture** funnels
@@ -1689,7 +1726,7 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
     _autoChainBudget = _kAutoChainMaxPages;
     _lastFetchFailed = false;
     isLoadingPage = true;
-    notifyListeners();
+    _notifyRowsUnchanged();
     try {
       final more = await fetchPage(
         page: 1,
@@ -1707,7 +1744,7 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
     } finally {
       if (_fetchEpoch == epoch) {
         isLoadingPage = false;
-        notifyListeners();
+        _notifyRowsUnchanged();
         // #25: the page-1 watch emission arrives *mid-load* (while
         // `isLoadingPage` was still true), so `_maybeAutoChain` bailed and a
         // short local-only-filtered page (`stock:`/`tag:`) would dead-end on a
@@ -1720,10 +1757,18 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
     }
   }
 
-  Future<void> _resetAndReload({required bool ignoreCursor}) async {
+  Future<void> _resetAndReload({
+    required bool ignoreCursor,
+    bool searchOnly = false,
+  }) async {
     final epoch = ++_fetchEpoch;
     _autoChainBudget = _kAutoChainMaxPages;
     _lastFetchFailed = false;
+    // A row draws its selection, so dropping one is a row change. A search
+    // keystroke with nothing selected changes nothing a row draws but which
+    // items there are, and each row checks its own ([rowRevision]); every
+    // other reset (a filter, a sort, a grouping) bumps the revision.
+    final rowsUnchanged = searchOnly && _selectedIds.isEmpty && !_selectionMode;
     _selectedIds.clear();
     _selectionMode = false;
     loadedPages = 1;
@@ -1734,7 +1779,11 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
     isLoadingPage = true;
     initialError = null;
     _resubscribe();
-    notifyListeners();
+    if (rowsUnchanged) {
+      _notifyRowsUnchanged();
+    } else {
+      notifyListeners();
+    }
     _schedulePersist();
     try {
       final more = await fetchPage(
@@ -1758,7 +1807,7 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
     } finally {
       if (_fetchEpoch == epoch) {
         isLoadingPage = false;
-        notifyListeners();
+        _notifyRowsUnchanged();
         // #25: same as _loadInitialPage — the pre-fetch `_resubscribe()` above
         // (:1021) subscribes while `isLoadingPage` is still true, so that
         // emission bails the auto-chain. Re-run the watch post-settle so a
@@ -1788,7 +1837,7 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
     // than in the hook for the reason `ProductListViewModel` records its
     // grouping here: every resubscribe path keeps it fresh for free.
     _lastEffectiveSortField = sortField;
-    _watchSub = transformPage(watchPage()).listen(
+    _watchSub = whileOnStage(transformPage(watchPage())).listen(
       _onItems,
       onError: (Object e) {
         if (_isBenign(e)) return;
@@ -1884,7 +1933,7 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
     // `updated_at` — so we only rebuild when something actually changed.
     if (listEquals(next, _items)) return;
     _items = next;
-    notifyListeners();
+    _notifyRowsUnchanged();
   }
 
   void _schedulePersist() {
@@ -1909,14 +1958,18 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
       final companyMap = companyBlob is Map<String, dynamic>
           ? Map<String, dynamic>.from(companyBlob)
           : <String, dynamic>{};
-      companyMap[entityType.name] = currentSnapshot();
+      final written = currentSnapshot();
+      companyMap[entityType.name] = written;
       doc[companyId] = companyMap;
       await navStateDao.saveFilters(
         filtersJson: jsonEncode(doc),
         now: _now().millisecondsSinceEpoch,
       );
-      // Record what we just wrote so the watch's own echo is skipped.
-      _lastSeenSlot = currentSnapshot();
+      // Record what we just wrote so the watch's own echo is skipped — what
+      // was WRITTEN, not the state after the await: a keystroke landing during
+      // the write made the echo look like an external change, and the list
+      // was reset to the term typed before it.
+      _lastSeenSlot = written;
     } catch (e, st) {
       _log.warning('Failed to persist filters_json', e, st);
     }
@@ -1928,13 +1981,15 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
   /// what prevents a feedback loop with the VM's own [_persist] writes —
   /// the next emission after our own write sees an unchanged slot and bails.
   void _subscribeNavState() {
-    _navStateSub = navStateDao.watchCurrent().listen((row) {
+    _navStateSub = whileOnStage(navStateDao.watchCurrent()).listen((row) {
       // First emission is the row we just read in [_hydrate]; ignore it so a
       // user mutation made between hydrate and this microtask doesn't get
-      // overwritten by the still-stale slot.
+      // overwritten by the still-stale slot. Only when it IS that row: a list
+      // subscribed while offstage first hears from the watch when it is shown,
+      // and by then the row may hold a saved view applied meanwhile.
       if (!_navStateSeen) {
         _navStateSeen = true;
-        return;
+        if (row?.filtersJson == _hydratedFiltersJson) return;
       }
       // An absent slot (no row, this company/entity never persisted, or its
       // slot was deliberately removed by SavedViewsRepository
@@ -2318,10 +2373,39 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
   /// their own async work should consult this before notifying.
   bool get isDisposed => _disposed;
 
+  /// Bumped by every notify except [_notifyRowsUnchanged]'s. The list body
+  /// reuses a row's widget — skipping its whole rebuild — while this, the
+  /// row's item (by identity) and the row's options are what they were. A
+  /// subclass's own notify bumps it too, so state it adds is never stale.
+  int get rowRevision => _rowRevision;
+  int _rowRevision = 0;
+
+  /// Every notify, rows-unchanged ones included — how the list body tells a
+  /// rebuild this VM asked for from one something else (a theme, a locale)
+  /// did.
+  int get notifyCount => _notifyCount;
+  int _notifyCount = 0;
+
+  bool _rowsUnchangedNotify = false;
+
   @override
   void notifyListeners() {
     if (_disposed) return;
+    _notifyCount++;
+    if (!_rowsUnchangedNotify) _rowRevision++;
     super.notifyListeners();
+  }
+
+  /// A notify that changes nothing a row draws except its own item — a
+  /// loading flag, `hasMore`, a fresh page of items (each row checks its own
+  /// item's identity). The rows whose item is unchanged are not rebuilt.
+  void _notifyRowsUnchanged() {
+    _rowsUnchangedNotify = true;
+    try {
+      notifyListeners();
+    } finally {
+      _rowsUnchangedNotify = false;
+    }
   }
 
   @override
@@ -2338,6 +2422,7 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
       s.cancel();
     }
     _customValuesSubs.clear();
+    _stage.dispose();
     super.dispose();
   }
 }

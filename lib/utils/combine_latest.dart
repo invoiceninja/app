@@ -48,6 +48,17 @@ Stream<R> combineLatest2<A, B, R>(
         emit();
       }, onError: controller.addError);
     },
+    // Forwarded, so a paused consumer pauses both sources at their root —
+    // a Drift watch then skips its re-query (`pause_while_offstage.dart`).
+    // Without these the controller buffered while the queries kept running.
+    onPause: () {
+      subA?.pause();
+      subB?.pause();
+    },
+    onResume: () {
+      subA?.resume();
+      subB?.resume();
+    },
     onCancel: () async {
       await subA?.cancel();
       await subB?.cancel();

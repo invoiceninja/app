@@ -6,6 +6,7 @@ import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/user.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/initials_avatar.dart';
+import 'package:admin/ui/core/widgets/on_stage_stream_builder.dart';
 
 /// Tinted initials badge for a user id — the avatar counterpart to
 /// `UserNameLabel`, resolving the same way: a watch on the local Drift roster
@@ -53,7 +54,7 @@ class UserAvatar extends StatelessWidget {
         companyId ?? services.auth.session.value?.currentCompanyId ?? '';
     if (company.isEmpty) return _Unassigned(size: size);
 
-    return StreamBuilder<User?>(
+    return OnStageStreamBuilder<User?>(
       initialData: services.user.peek(companyId: company, id: userId),
       stream: services.user.watch(companyId: company, id: userId),
       builder: (context, snapshot) {

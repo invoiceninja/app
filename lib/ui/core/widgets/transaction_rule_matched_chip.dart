@@ -6,6 +6,7 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/transaction_rule.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/widgets/on_stage_stream_builder.dart';
 
 /// Provenance chip for a bank transaction that was auto-categorized by a
 /// transaction rule. Resolves the rule name from the local Drift cache
@@ -32,7 +33,7 @@ class TransactionRuleMatchedChip extends StatelessWidget {
     final companyId = services.auth.session.value?.currentCompanyId;
     if (companyId == null || companyId.isEmpty) return const SizedBox.shrink();
 
-    return StreamBuilder<TransactionRule?>(
+    return OnStageStreamBuilder<TransactionRule?>(
       stream: services.transactionRules.watchByRealId(
         companyId: companyId,
         id: transactionRuleId,

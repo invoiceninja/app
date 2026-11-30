@@ -255,7 +255,6 @@ class InvoiceDao extends BaseEntityDao<$InvoicesTable, InvoiceRow>
           (word) =>
               searchLike(e.number, word) |
               searchLike(e.poNumber, word) |
-              e.notesLikePayload(word) |
               searchLike(e.customValue1, word) |
               searchLike(e.customValue2, word) |
               searchLike(e.customValue3, word) |
@@ -276,7 +275,12 @@ class InvoiceDao extends BaseEntityDao<$InvoicesTable, InvoiceRow>
                 search: word,
               ) |
               // invoiceninja/flutter#185: the server searches line items too.
-              lineItemSearchMatches(payload: e.payload, search: word),
+              // Notes and line items share one payload pre-check.
+              billingPayloadMatches(
+                payload: e.payload,
+                search: word,
+                notes: e.notesLikePayload(word, precheck: false),
+              ),
         ),
       );
     }
@@ -461,8 +465,11 @@ class InvoiceDao extends BaseEntityDao<$InvoicesTable, InvoiceRow>
 /// Free-text search helper. SQLite's JSON1 `json_extract` digs notes out of
 /// the `payload` blob; same technique as `task_dao.dart`/`expense_dao.dart`.
 extension on Invoices {
-  Expression<bool> notesLikePayload(String search) =>
-      payloadJsonLike(search, const ['public_notes', 'private_notes']);
+  Expression<bool> notesLikePayload(String search, {bool precheck = true}) =>
+      payloadJsonLike(search, const [
+        'public_notes',
+        'private_notes',
+      ], precheck: precheck);
 }
 
 /// SQL mirror of `Invoice.isPastDue` — the single source of truth for what

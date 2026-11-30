@@ -5,6 +5,7 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/tag_lookup.dart';
 import 'package:admin/ui/core/widgets/tag_pill.dart';
+import 'package:admin/ui/core/widgets/on_stage_stream_builder.dart';
 
 /// Read-only row of resolved tag chips for [tagIds], for detail screens and
 /// list cells. Names/colors come from the tag cache in every lifecycle state,
@@ -92,7 +93,7 @@ class _EntityTagsViewState extends State<EntityTagsView> {
   @override
   Widget build(BuildContext context) {
     if (widget.tagIds.isEmpty) return const SizedBox.shrink();
-    return StreamBuilder<TagLookup>(
+    return OnStageStreamBuilder<TagLookup>(
       stream: _lookup,
       builder: (context, snap) {
         // Blank, not dashed, until the stream has spoken. `snap.data` alone

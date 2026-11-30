@@ -7,6 +7,7 @@ import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/invoice.dart';
 import 'package:admin/ui/core/widgets/link_text.dart';
 import 'package:admin/ui/core/widgets/cell_copy_hover.dart';
+import 'package:admin/ui/core/widgets/on_stage_stream_builder.dart';
 
 /// Resolves an invoice's number from the local Drift cache and renders
 /// it as a `Text` (or a link when [link]). Falls back to the raw
@@ -80,7 +81,7 @@ class _InvoiceNameLabelState extends State<InvoiceNameLabel> {
     if (companyId == null || companyId.isEmpty) {
       return _text(context, widget.invoiceId);
     }
-    return StreamBuilder<Invoice?>(
+    return OnStageStreamBuilder<Invoice?>(
       initialData: services.invoices.peek(
         companyId: companyId,
         id: widget.invoiceId,

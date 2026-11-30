@@ -596,6 +596,29 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
   /// at/near its end, so no scroll event would ever fire).
   bool _embeddedPrimed = false;
 
+  /// Rows built by an earlier pass of the list body, by entity id, reused
+  /// while nothing they draw has changed: the same item (by identity — the
+  /// repository hands back the same decoded object for an unchanged row), the
+  /// same options, and the same `GenericListViewModel.rowRevision`. A reused
+  /// widget is one Flutter does not rebuild at all, so a loading flip, a page
+  /// landing or a write to one invoice rebuilds only the rows it changed
+  /// instead of every row on screen. docs/offstage-watches.md.
+  ///
+  /// Only the VM's own notifies reuse: anything else that rebuilds the body —
+  /// this State, a dependency, a new widget — clears it, so a tile builder
+  /// that reads an inherited value through the item builder's context is
+  /// never served a row built under the old one.
+  final Map<String, ({Object? item, Object options, Widget row})> _rowCache =
+      {};
+  int _rowCacheNotifyCount = -1;
+  int _rowCacheRevision = -1;
+
+  @override
+  void didUpdateWidget(covariant EntityListScreenScaffold<T, VM> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _rowCache.clear();
+  }
+
   /// The column being dragged and the width it has reached — live, not yet
   /// saved. A notifier, so a drag rebuilds the table and not the screen
   /// (see `_wideTable`).
@@ -682,6 +705,7 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
       _vm = widget.buildVm(_services, _companyId);
       _vm.bindResync(_services.resync);
       _vm.bindCompany(_services.company.watchCompany(_companyId));
+      _vm.setOnStage(_onStage);
       _builtMayCreate = _mayCreate;
     });
     // Dispose AFTER swapping in the new VM so any in-flight rebuild keyed
@@ -735,9 +759,20 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
     );
   }
 
+  /// Whether this list can be seen — `TickerMode`, which go_router mutes for
+  /// every hidden branch, a `Navigator` for a route under an opaque one, the
+  /// master-detail layout for a list covered by its record, and the detail
+  /// tab strip for an inactive tab. While false the VM's Drift watches are
+  /// paused (`GenericListViewModel.setOnStage`, docs/offstage-watches.md).
+  bool _onStage = true;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _rowCache.clear();
+    // Read here, so a flip calls this again.
+    _onStage = TickerMode.valuesOf(context).enabled;
+    _vm.setOnStage(_onStage);
     if (!widget.embedded) return;
     final refresh = DetailRefreshScope.maybeOf(context);
     if (!identical(refresh, _parentRefresh)) {
@@ -1134,6 +1169,7 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
 
   @override
   Widget build(BuildContext context) {
+    _rowCache.clear();
     _maybeApplyListIntent(context);
     final selectionShortcuts = widget.selectionShortcuts;
     assert(
@@ -1360,6 +1396,14 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
     return ListenableBuilder(
       listenable: _vm,
       builder: (context, _) {
+        // A rebuild the VM did not ask for (no notify since the last one), or
+        // one after a notify that may change what a row draws: start afresh.
+        if (_vm.notifyCount == _rowCacheNotifyCount ||
+            _vm.rowRevision != _rowCacheRevision) {
+          _rowCache.clear();
+        }
+        _rowCacheNotifyCount = _vm.notifyCount;
+        _rowCacheRevision = _vm.rowRevision;
         // One-shot transient notices (e.g. "Showing active" after the user
         // unchecks the last state) flow through here. Schedule the
         // SnackBar for the next frame so the rebuild that surfaced the
@@ -2110,6 +2154,27 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
         // ConstrainedBox is skipped entirely — leaving it would give every
         // folded row 72 px of blank space.
         final hidden = _vm.isRowHidden(index);
+        final id = _vm.idOf(item);
+        // Everything below that is not the item itself or the VM state behind
+        // `rowRevision`. A header row is never reused — it reads its
+        // neighbours.
+        final cacheable = header == null && !hidden;
+        final options = (
+          wide,
+          isLast,
+          selecting,
+          widget.wantsFormatter ? formatter : null,
+          selId,
+          bottomDividerHidden || nextStartsGroup,
+        );
+        if (cacheable) {
+          final hit = _rowCache[id];
+          if (hit != null &&
+              identical(hit.item, item) &&
+              hit.options == options) {
+            return hit.row;
+          }
+        }
         final Widget row = hidden
             ? const SizedBox.shrink()
             // minHeight (not a fixed height) gives every row a stable
@@ -2157,8 +2222,8 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
         // still paints over the card's fill, so nothing looks different.
         // docs/performance-tracking.md § Hover while scrolling repainted the
         // page.
-        return KeyedSubtree(
-          key: ValueKey(_vm.idOf(item)),
+        final built = KeyedSubtree(
+          key: ValueKey(id),
           child: Material(
             type: MaterialType.transparency,
             child: RepaintBoundary(
@@ -2172,6 +2237,10 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
             ),
           ),
         );
+        if (cacheable) {
+          _rowCache[id] = (item: item, options: options, row: built);
+        }
+        return built;
       },
     );
 

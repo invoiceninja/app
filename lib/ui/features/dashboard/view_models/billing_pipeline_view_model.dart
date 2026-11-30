@@ -17,6 +17,7 @@ import 'package:admin/domain/entity_state.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/list_status_tabs.dart';
 import 'package:admin/domain/sidebar_badge_modes.dart';
+import 'package:admin/utils/pause_while_offstage.dart';
 
 final _log = Logger('BillingPipelineViewModel');
 
@@ -184,6 +185,7 @@ class BillingPipelineViewModel extends ChangeNotifier {
     required this.tabs,
     required this.rowLimit,
     this.paidOnLookup,
+    this.stage,
     BillingStatusTab? initialTab,
   }) : _tab = initialTab ?? (tabs.isEmpty ? null : tabs.first) {
     _subscribe();
@@ -202,6 +204,13 @@ class BillingPipelineViewModel extends ChangeNotifier {
   /// (the default, and the widget suites') leaves every paid row on its
   /// invoice date. A lookup that throws is treated as "not known".
   final Future<Date?> Function(String invoiceId)? paidOnLookup;
+
+  /// The card's on-stage switch: both row watches pause while the dashboard
+  /// is a hidden branch, so a save on the invoice list re-runs neither
+  /// (docs/offstage-watches.md). Owned — and disposed — by the card.
+  final OnStageGate? stage;
+
+  Stream<S> _gated<S>(Stream<S> stream) => stage?.call(stream) ?? stream;
 
   /// The date each paid invoice on the panel was paid — its latest payment's
   /// date, from the payments in Drift — or null when none is on the device.
@@ -291,25 +300,27 @@ class BillingPipelineViewModel extends ChangeNotifier {
     // helper emits nothing until BOTH sides have produced a value, so pairing a
     // live stream with an absent one would stall the panel at empty forever.
     if (includeInvoices && tab.invoiceModeId != null) {
-      _invoiceSub = invoices
-          .watchRecent(
-            companyId: companyId,
-            limit: rowLimit,
-            badgeModeId: _asBadgeFilter(tab.invoiceModeId!),
-          )
-          .listen((rows) {
+      _invoiceSub =
+          _gated(
+            invoices.watchRecent(
+              companyId: companyId,
+              limit: rowLimit,
+              badgeModeId: _asBadgeFilter(tab.invoiceModeId!),
+            ),
+          ).listen((rows) {
             _latestInvoices = rows;
             _recompute();
           }, onError: _onStreamError);
     }
     if (includeQuotes && tab.quoteModeId != null) {
-      _quoteSub = quotes
-          .watchRecent(
-            companyId: companyId,
-            limit: rowLimit,
-            badgeModeId: _asBadgeFilter(tab.quoteModeId!),
-          )
-          .listen((rows) {
+      _quoteSub =
+          _gated(
+            quotes.watchRecent(
+              companyId: companyId,
+              limit: rowLimit,
+              badgeModeId: _asBadgeFilter(tab.quoteModeId!),
+            ),
+          ).listen((rows) {
             _latestQuotes = rows;
             _recompute();
           }, onError: _onStreamError);

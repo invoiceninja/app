@@ -10,6 +10,7 @@ import 'package:admin/domain/list_totals.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/utils/bidi.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/ui/core/widgets/on_stage_stream_builder.dart';
 
 final _log = Logger('ListTotalsLine');
 
@@ -141,7 +142,7 @@ class _ListTotalsLineState extends State<ListTotalsLine> {
     if (stream == null || formatter == null || spec == null) {
       return const SizedBox.shrink();
     }
-    return StreamBuilder<CurrencyTotals?>(
+    return OnStageStreamBuilder<CurrencyTotals?>(
       stream: stream,
       builder: (context, snap) {
         final amounts = orderedCurrencyTotals(

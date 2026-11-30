@@ -84,6 +84,37 @@ The cost lands on rows nothing else matched — every item of every such row is 
 
 Pinned by `line_item_search_test.dart`: the helper on its own (fields, folding, no cross-item or cross-field match, every malformed shape, literals), and each of the five DAOs through `watchPage(search:)`.
 
+## A word missing from the payload text skips the JSON walk
+
+**Every `json_extract` / `json_tree` search runs behind `payloadTextMayMatch` — an ASCII `LIKE`
+over the payload's whole text when the payload is ASCII — so such a row whose payload holds the
+word nowhere is never parsed.**
+
+On a word no invoice holds, every row reached the payload searches (the notes' two
+`json_extract`s and the line items' `json_tree(jsonb(...))`), and each parsed its payload. That is
+the scan a rare search word paid on every keystroke (`invoices.list_search_no_match` /
+`_no_match_ascii`, docs/offstage-watches.md § Measured).
+
+It cannot hide a match. Payloads are written by `jsonEncode`, which writes a string's characters
+verbatim except `"`, `\` and control characters (U+2028 / U+2029 are left out too, to be safe). For
+a folded word holding none of those, the stretch of a value that a match covers appears unchanged
+in the payload text. A value inside an ASCII payload is ASCII, so `searchLike` matched it with
+its `LIKE` branch — the same pattern, which matches any text containing that stretch. A word
+holding one of those characters, or a payload that is not ASCII, gets no pre-check.
+
+**Not over a non-ASCII payload.** The first version ran the whole of `searchLike` over the payload,
+`GLOB` fallback included. The workload's line notes carry an em dash, so every payload took the
+fallback, whose per-letter classes over 3 KB of text cost far more than the parse they skip:
+`invoices.list_search_no_match` went from ~280 ms to ~1,530 ms and `invoices.list_search` from 10
+to 32 ms. Over such a payload the check is now one `length` / `octet_length` comparison.
+
+On the five billing documents the notes and line-item terms sit behind one check
+(`billingPayloadMatches`), so it reads the payload once per row; it reads the whole column, and
+two copies measured a tenth slower on non-ASCII payloads. Every other `payloadJsonLike` caller
+gets its own. The existing search tests
+(`line_item_search_test.dart`, `billing_search_server_fields_test.dart`,
+`quote_dao_search_test.dart`, `search_fold_sql_test.dart`) pass unchanged.
+
 ## Dates and amounts are matched the way the server renders them
 
 `InvoiceFilters`, `CreditFilters` and `PurchaseOrderFilters` also LIKE `date`, `amount` and `balance`; `RecurringInvoiceFilters` `date` and `amount`; `QuoteFilters` none of them. The local predicates left them out — the same fetched-then-hidden bug as line items, for a typed date or amount (found alongside #185).

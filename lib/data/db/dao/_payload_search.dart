@@ -20,7 +20,14 @@ import 'package:admin/data/db/dao/_search_fold.dart';
 /// that row's match. Payloads are written by `jsonEncode`, so the same `{`
 /// shape check the contacts and line-item searches use is enough (a
 /// `json_valid` guard would parse every payload twice).
-Expression<bool> payloadJsonLike(String search, List<String> jsonKeys) {
+///
+/// [precheck] puts [payloadTextMayMatch] in front; a caller that already has
+/// one around this (a billing DAO's `billingPayloadMatches`) passes false.
+Expression<bool> payloadJsonLike(
+  String search,
+  List<String> jsonKeys, {
+  bool precheck = true,
+}) {
   Expression<bool> likeKey(String key) => searchLike(
     CustomExpression<String>(
       "COALESCE(CASE WHEN substr(payload, 1, 1) = '{' "
@@ -29,5 +36,13 @@ Expression<bool> payloadJsonLike(String search, List<String> jsonKeys) {
     search,
   );
 
-  return jsonKeys.map(likeKey).reduce((a, b) => a | b);
+  final any = jsonKeys.map(likeKey).reduce((a, b) => a | b);
+  if (!precheck) return any;
+  // The whole-text pre-check first: a row whose payload holds the word
+  // nowhere skips every `json_extract` (`payloadTextMayMatch`).
+  return payloadTextMayMatch(
+        const CustomExpression<String>('payload'),
+        search,
+      ) &
+      any;
 }

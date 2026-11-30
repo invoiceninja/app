@@ -155,6 +155,63 @@ Expression<bool> lineItemSearchMatches({
   required String search,
 }) => _LineItemSearchLike(payload, search);
 
+/// A billing document's payload terms for one search word — its notes
+/// ([notes], the DAO's `notesLikePayload(word, precheck: false)`) or a line
+/// item ([lineItemSearchMatches]) — behind one [payloadTextMayMatch], so a row
+/// whose payload holds the word nowhere is parsed by neither, and the check
+/// itself, which reads the whole payload, runs once.
+Expression<bool> billingPayloadMatches({
+  required Expression<String> payload,
+  required String search,
+  required Expression<bool> notes,
+}) =>
+    payloadTextMayMatch(payload, search) &
+    (notes | lineItemSearchMatches(payload: payload, search: search));
+
+/// A cheap necessary condition for [searchLike] matching [search] against any
+/// string value inside the JSON object [payload]: [searchLike]'s ASCII `LIKE`
+/// over the payload's whole text, when the payload is ASCII.
+///
+/// The JSON walks that read one value out of a payload (`json_extract`,
+/// `json_tree`) parse the payload first, row after row. This is one `LIKE`
+/// over text already in hand, so on an ASCII payload a word that occurs
+/// nowhere in it — most rows, for most searches — skips the parse entirely.
+/// It never hides a match: payloads are written by `jsonEncode`, which writes
+/// a string's characters verbatim except `"`, `\` and control characters.
+/// So for a word holding none of those, the part of a value a match covers
+/// appears unchanged in the payload text; a value inside an ASCII payload is
+/// ASCII, so [searchLike] matched it with this same `LIKE`, which matches any
+/// text containing it. A word holding one of those characters, or a payload
+/// that is not ASCII, gets no pre-check.
+/// docs/local-search-matching.md.
+Expression<bool> payloadTextMayMatch(
+  Expression<String> payload,
+  String search,
+) {
+  final verbatim = !foldSearchText(search).runes.any(
+    (c) => c < 0x20 || c == 0x22 || c == 0x5C || c == 0x2028 || c == 0x2029,
+  );
+  if (!verbatim || search.isEmpty) return const Constant(true);
+  // Only an ASCII payload is checked: there it is one `LIKE`. Over any other
+  // payload `searchLike` takes its `GLOB` fallback, whose per-letter classes
+  // cost far more over a whole payload than the parse they would save
+  // (measured six times slower), so such a row is passed through.
+  final escaped = foldSearchText(
+    search,
+  ).replaceAllMapped(RegExp(r'[\\%_]'), (m) => r'\' + m[0]!);
+  return CaseWhenExpression<bool>(
+    cases: [
+      CaseWhen(
+        FunctionCallExpression<int>('length', [
+          payload,
+        ]).equalsExp(FunctionCallExpression<int>('octet_length', [payload])),
+        then: payload.like('%$escaped%', escapeChar: r'\'),
+      ),
+    ],
+    orElse: const Constant(true),
+  );
+}
+
 /// Fill `contact_search` on [table]'s rows for [companyId] that predate it,
 /// [batchSize] at a time, from each row's payload. Returns how many rows it
 /// filled.

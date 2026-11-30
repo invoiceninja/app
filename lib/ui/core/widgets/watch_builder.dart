@@ -1,6 +1,9 @@
 import 'package:flutter/widgets.dart';
+import 'package:admin/ui/core/widgets/on_stage_stream_builder.dart';
 
-/// A [StreamBuilder] that owns its subscription across parent rebuilds.
+/// A [StreamBuilder] that owns its subscription across parent rebuilds — and,
+/// through [OnStageStreamBuilder], pauses it while offstage
+/// (docs/offstage-watches.md).
 ///
 /// Reach for this instead of `StreamBuilder(stream: repo.watchX(...))` whenever
 /// the stream is a Drift watch created from `build()`. Every repo `watch*`
@@ -65,7 +68,7 @@ class _WatchBuilderState<T> extends State<WatchBuilder<T>> {
   }
 
   @override
-  Widget build(BuildContext context) => StreamBuilder<T>(
+  Widget build(BuildContext context) => OnStageStreamBuilder<T>(
     stream: _stream,
     initialData: widget.initialData,
     builder: widget.builder,

@@ -8,6 +8,7 @@ import 'package:admin/domain/sidebar_badge_modes.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/trailing_if_room.dart';
 import 'package:admin/ui/features/shell/widgets/sidebar_badge.dart';
+import 'package:admin/ui/core/widgets/on_stage_stream_builder.dart';
 
 /// What the list scaffold should do with the status strip this frame.
 enum StatusStripAction {
@@ -601,7 +602,7 @@ class _StatusTabButton extends StatelessWidget {
             // label too, so the zero reads at a glance.
             child: stream == null
                 ? _content(context, color, null)
-                : StreamBuilder<int>(
+                : OnStageStreamBuilder<int>(
                     stream: stream,
                     builder: (context, snap) =>
                         _content(context, color, snap.data, hasCount: true),

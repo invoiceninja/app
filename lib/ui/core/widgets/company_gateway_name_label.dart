@@ -5,6 +5,7 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/company_gateway.dart';
 import 'package:admin/ui/core/widgets/cell_copy_hover.dart';
+import 'package:admin/ui/core/widgets/on_stage_stream_builder.dart';
 
 /// Resolves a company gateway's display label from the local Drift cache and
 /// renders it as a `Text`. Falls back to the raw [gatewayId] while unresolved
@@ -45,7 +46,7 @@ class CompanyGatewayNameLabel extends StatelessWidget {
     if (companyId == null || companyId.isEmpty) {
       return _text(context, gatewayId);
     }
-    return StreamBuilder<CompanyGateway?>(
+    return OnStageStreamBuilder<CompanyGateway?>(
       initialData: services.companyGateways.peek(
         companyId: companyId,
         id: gatewayId,
