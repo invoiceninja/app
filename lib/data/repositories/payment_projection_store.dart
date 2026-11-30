@@ -4,6 +4,7 @@ import 'package:decimal/decimal.dart';
 import 'package:drift/drift.dart';
 
 import 'package:admin/data/db/app_database.dart';
+import 'package:admin/data/models/domain/invoice_status.dart';
 import 'package:admin/data/models/value/money.dart';
 import 'package:admin/domain/payments/payment_projection.dart';
 import 'package:admin/domain/sync/mutation.dart';
@@ -108,19 +109,36 @@ class PaymentProjectionStore {
     final invoiceIds = <String>{};
     final invoiceRecord = <String, Object?>{};
     var clientBalanceDelta = Decimal.zero;
+    // The client carries a queued Mark Sent's step, so it is held at the
+    // projection even where the deltas cancel out (a whole invoice paid):
+    // the Mark Sent's landing would otherwise refetch the client mid-way,
+    // owing an invoice the payment has not paid yet.
+    var holdClient = false;
     for (final row in rows) {
       // An invoice of another client is the server's to judge.
       if (row.isDeleted || (clientId.isNotEmpty && row.clientId != clientId)) {
         continue;
       }
       final before = _stateOf(row);
+      final queuedMarkSent =
+          includeClient &&
+          row.statusId == InvoiceStatus.sent.wireId &&
+          await _sentByQueuedMarkSent(companyId, row.id);
       final projected = projectInvoicePayment(
         before,
         allocations[row.id]!,
-        localDraftEdit: row.isDirty,
+        localDraftEdit: queuedMarkSent
+            ? await db.outboxDao.hasEditRowForEntity(
+                companyId: companyId,
+                entityType: 'invoice',
+                entityId: row.id,
+              )
+            : row.isDirty,
+        sentByQueuedMarkSent: queuedMarkSent,
       );
       if (projected == null) continue;
       if (!await _writeInvoice(row, projected.invoice)) continue;
+      holdClient |= queuedMarkSent;
       clientBalanceDelta += projected.clientBalanceDelta;
       invoiceIds.add(row.id);
       invoiceRecord[row.id] = {
@@ -148,7 +166,9 @@ class PaymentProjectionStore {
               ),
             )
           : Decimal.zero;
-      if (clientBalanceDelta != Decimal.zero || paidDelta != Decimal.zero) {
+      if (clientBalanceDelta != Decimal.zero ||
+          paidDelta != Decimal.zero ||
+          holdClient) {
         final written = await _writeClient(
           client,
           clientBalanceDelta,
@@ -408,6 +428,37 @@ class PaymentProjectionStore {
       currencyId: currencyId,
       includeClient: false,
     );
+  }
+
+  /// Whether invoice [invoiceId] reads Sent only because a Mark Sent of it is
+  /// still waiting to land, and no payment row queued after that Mark Sent
+  /// allocates to it — the one that does has already projected the client's
+  /// step of the Mark Sent ([projectInvoicePayment]'s `sentByQueuedMarkSent`),
+  /// and a second would count the invoice's amount twice.
+  Future<bool> _sentByQueuedMarkSent(String companyId, String invoiceId) async {
+    final verbs = await db.outboxDao.activeProjectedRowsForEntity(
+      companyId: companyId,
+      entityType: 'invoice',
+      entityId: invoiceId,
+    );
+    final markSent = verbs
+        .where((r) => r.mutationKind == MutationKind.markSent.wireName)
+        .lastOrNull;
+    if (markSent == null) return false;
+    final since =
+        await (db.select(db.outbox)..where(
+              (o) =>
+                  o.companyId.equals(companyId) &
+                  o.entityType.equals('payment') &
+                  o.state.isIn(_activeStates) &
+                  o.mutationKind.isIn([
+                    MutationKind.create.wireName,
+                    MutationKind.applyPayment.wireName,
+                  ]) &
+                  o.id.isBiggerThanValue(markSent.id),
+            ))
+            .get();
+    return !since.any((r) => _allocationsTo(r.payload, invoiceId).isNotEmpty);
   }
 
   /// [payload]'s `invoices[]` rows for [invoiceId].

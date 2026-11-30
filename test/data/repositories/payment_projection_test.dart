@@ -585,6 +585,74 @@ void main() {
     });
   });
 
+  // The local Mark Sent moves the invoice alone, while the server's adds its
+  // amount to the client's balance: a payment that follows it projects that
+  // step, as it does for a draft, so the client shows what the server will
+  // end at (+100 sent, then what the payment took off).
+  group('a payment after a queued Mark Sent', () {
+    Future<OutboxRow> markSentRow() async =>
+        (await db.outboxDao.watchAll(co).first).firstWhere(
+          (r) => r.mutationKind == MutationKind.markSent.wireName,
+        );
+
+    Future<Decimal> clientBalance() async =>
+        Decimal.parse((await clientRow()).balance);
+
+    test('counts the invoice on the client', () async {
+      await invoices.markSent(companyId: co, id: 'd1');
+      expect(await clientBalance(), Decimal.parse('180'));
+      await pay({'d1': '40'});
+      expect(await clientBalance(), Decimal.parse('240'));
+      expect((await clientRow()).isDirty, isTrue);
+    });
+
+    test('counts it once over two payments', () async {
+      await invoices.markSent(companyId: co, id: 'd1');
+      await pay({'d1': '40'});
+      await pay({'d1': '20'});
+      expect(await clientBalance(), Decimal.parse('220'));
+    });
+
+    test('holds the client when the payment covers the invoice', () async {
+      await invoices.markSent(companyId: co, id: 'd1');
+      await pay({'d1': '100'});
+      expect(await clientBalance(), Decimal.parse('180'));
+      expect((await clientRow()).isDirty, isTrue);
+    });
+
+    test('stays exact over Mark Sent\'s echo', () async {
+      await invoices.markSent(companyId: co, id: 'd1');
+      await pay({'d1': '40'});
+      // The server after Mark Sent: owing 100, the client 280.
+      clientsApi.server['c1'] = clientsApi.server['c1']!.copyWith(
+        balance: '280',
+        updatedAt: 1700000100,
+      );
+      await RequestScope(
+        co,
+        sourceRowId: (await markSentRow()).id,
+        sourceEntityType: 'invoice',
+        sourceEntityId: 'd1',
+      ).run(
+        () => invoices.applyUpdateResponse(
+          companyId: co,
+          serverResponse: _invoice(
+            'd1',
+            status: '2',
+            balance: '100',
+            updatedAt: 1700000100,
+          ),
+        ),
+      );
+      await clients.refreshByIds(companyId: co, ids: ['c1']);
+      expect(await clientBalance(), Decimal.parse('240'));
+      expect(
+        Decimal.parse((await invoiceRow('d1')).balance),
+        Decimal.parse('60'),
+      );
+    });
+  });
+
   // An invoice's flag can mean two things at once: a status verb or archive
   // of its own, and a queued payment's projection. Releasing it for the first
   // must not drop the second, or a fetch shows the invoice without the

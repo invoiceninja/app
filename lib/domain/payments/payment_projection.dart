@@ -97,6 +97,13 @@ class InvoicePaymentProjection {
 ///    - `updateBalance` marks it Paid whenever the balance rounds to zero at 2.
 ///    - The client's balance moves by what came off.
 ///
+/// [sentByQueuedMarkSent]: the invoice reads Sent only because a Mark Sent
+/// of it is still queued, and no payment queued since has counted it. The
+/// local Mark Sent moves the invoice alone (`invoiceAfterMarkSent` projects
+/// no client balance), while the server's adds the amount to the client's
+/// balance too — so that step is the payment's to project, as for a draft,
+/// and [localDraftEdit] (an edit of it queued too) skips it the same way.
+///
 /// Not projected: a cancelled or reversed invoice (the server's answer
 /// depends on more than the payment), a non-positive payment, and a draft the
 /// device holds a local edit of (its stored amount may not be the server's).
@@ -106,6 +113,7 @@ InvoicePaymentProjection? projectInvoicePayment(
   InvoicePaymentState state,
   Decimal payment, {
   bool localDraftEdit = false,
+  bool sentByQueuedMarkSent = false,
 }) {
   if (payment <= Decimal.zero) return null;
   final status = state.statusId;
@@ -123,6 +131,9 @@ InvoicePaymentProjection? projectInvoicePayment(
       statusId: InvoiceStatus.sent.wireId,
       balance: s.balance + s.amount,
     );
+    clientDelta += s.amount;
+  } else if (sentByQueuedMarkSent && status == InvoiceStatus.sent.wireId) {
+    if (localDraftEdit) return null;
     clientDelta += s.amount;
   }
   final hadPartial = s.partial > Decimal.zero;

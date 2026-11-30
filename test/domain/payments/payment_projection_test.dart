@@ -50,6 +50,26 @@ void main() {
     expect(p.clientBalanceDelta, d('-30'));
   });
 
+  test('sent by a queued Mark Sent: the client gains the amount too', () {
+    final p = projectInvoicePayment(
+      state(),
+      d('40'),
+      sentByQueuedMarkSent: true,
+    )!;
+    expect(p.invoice, state(status: '3', balance: '60', paid: '40'));
+    // +100 for the server's Mark Sent, -40 for the payment.
+    expect(p.clientBalanceDelta, d('60'));
+    expect(
+      projectInvoicePayment(
+        state(),
+        d('40'),
+        sentByQueuedMarkSent: true,
+        localDraftEdit: true,
+      ),
+      isNull,
+    );
+  });
+
   test('a draft is marked sent first: its amount joins both balances', () {
     final full = projectInvoicePayment(
       state(status: '1', balance: '0'),
