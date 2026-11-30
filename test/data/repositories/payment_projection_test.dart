@@ -859,6 +859,44 @@ void main() {
     });
   });
 
+  // The payment's own `applied` is left to the server's copy, so offline a
+  // second Apply read the whole unapplied amount again and spent it twice.
+  test('a second Apply offline sees only what the first left', () async {
+    await payments.applyRefreshDelta(
+      companyId: co,
+      bundle: const [
+        PaymentApi(id: 'p9', clientId: 'c1', amount: '100', updatedAt: 1),
+      ],
+    );
+    Future<Decimal> free() async => payments.unappliedNow(
+      companyId: co,
+      payment: (await payments.watchByRealId(companyId: co, id: 'p9').first)!,
+    );
+    expect(await free(), Decimal.parse('100'));
+    await payments.apply(
+      companyId: co,
+      paymentId: 'p9',
+      allocations: [
+        {'invoice_id': 'i2', 'amount': '30'},
+      ],
+    );
+    expect(await free(), Decimal.parse('70'));
+    await payments.apply(
+      companyId: co,
+      paymentId: 'p9',
+      allocations: [
+        {'invoice_id': 'i1', 'amount': '70'},
+      ],
+    );
+    expect(await free(), Decimal.zero);
+
+    // A discarded Apply spends nothing.
+    final rows = await db.outboxDao.watchAll(co).first;
+    final first = rows.reduce((a, b) => a.id < b.id ? a : b);
+    await engine.discardOutboxRow(first.id);
+    expect(await free(), Decimal.parse('30'));
+  });
+
   test(
     'Apply on an existing payment projects without moving paid-to-date',
     () async {

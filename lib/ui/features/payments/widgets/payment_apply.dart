@@ -49,6 +49,17 @@ Future<void> applyPaymentToOldestInvoice(
 ) async {
   if (!requireSynced(context, payment.id)) return;
   try {
+    // Less what an earlier Apply still waiting to sync spends: the payment's
+    // own `applied` is the server's to update, so it does not show it yet.
+    final unapplied = await services.payments.unappliedNow(
+      companyId: companyId,
+      payment: payment,
+    );
+    if (!context.mounted) return;
+    if (unapplied <= Decimal.zero) {
+      Notify.error(context, context.tr('sync_first_generic'));
+      return;
+    }
     final formatter = await services.formatterFor(companyId);
     final cached = await cachedOldestUnpaidInvoice(
       services.invoices,
@@ -67,13 +78,13 @@ Future<void> applyPaymentToOldestInvoice(
           clientId: payment.clientId,
           cached: cached,
         ),
-        unapplied: payment.unapplied,
+        unapplied: unapplied,
         currencyId: payment.currencyId,
         formatter: formatter,
       ),
     );
     if (target == null || !context.mounted) return;
-    final amount = applyAmountFor(payment.unapplied, target);
+    final amount = applyAmountFor(unapplied, target);
     // A card payment this device took on the invoice may have been charged.
     if (!await InvoiceActions.cardPaymentsSettled(
           context,

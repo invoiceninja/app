@@ -523,6 +523,41 @@ class PaymentRepository extends BaseEntityRepository<Payment, PaymentApi>
     });
   }
 
+  /// What of [payment]'s unapplied money is still free to apply: its
+  /// [Payment.unapplied] less what its Apply rows still waiting to land
+  /// (`pending`, `in_flight`, `unconfirmed`) allocate, never below zero.
+  ///
+  /// The payment's own `applied` is left to the server's copy, so offline a
+  /// second Apply read the whole unapplied amount again and projected the same
+  /// money onto another invoice — which the server then refused (422).
+  /// `unconfirmed` counts: it may have gone through, and the server would
+  /// refuse the money twice rather than the device spending it twice.
+  Future<Decimal> unappliedNow({
+    required String companyId,
+    required Payment payment,
+  }) async {
+    final rows =
+        await (db.select(db.outbox)..where(
+              (o) =>
+                  o.companyId.equals(companyId) &
+                  o.entityType.equals(entityTypeName) &
+                  o.entityId.equals(payment.id) &
+                  o.mutationKind.equals(MutationKind.applyPayment.wireName) &
+                  o.state.isIn(const ['pending', 'in_flight', 'unconfirmed']),
+            ))
+            .get();
+    var queued = Decimal.zero;
+    for (final row in rows) {
+      final invoices = _decodePayload(row.payload)?['invoices'];
+      if (invoices is! List) continue;
+      for (final raw in invoices) {
+        if (raw is Map) queued += parseMoney(raw['amount']);
+      }
+    }
+    final free = payment.unapplied - queued;
+    return free > Decimal.zero ? free : Decimal.zero;
+  }
+
   /// Projects a create, returning what it wrote for [_takeBackSafely] — null
   /// when the projection failed and what it wrote is unknown.
   Future<Map<String, Object?>?> _projectCreate(
