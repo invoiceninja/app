@@ -78,6 +78,9 @@ save is mounted (`_watchInBackground`, the same `awaitRow`):
   row, as after an awaited failure. The host hears it through
   `onBackgroundSaveSettled`. An answer that comes while the save is still
   settling is read by the after-save step itself (`lastBackgroundOutcome`).
+  Every save clears it on entry: kept, a background rejection told a later
+  waited or offline save's cleanup that it was rejected too, and the cleanup
+  skipped dropping the failed row it had replaced.
 - **Right after the save** an existing record's form is not reloaded: the
   stored copy is exactly the draft it sent, so it rebases on that draft
   (`adoptSavedRecord(lastSentDraft)`) and keeps the view model that is

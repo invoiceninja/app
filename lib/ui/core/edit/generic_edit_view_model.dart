@@ -1423,6 +1423,10 @@ abstract class GenericEditViewModel<T> extends ChangeNotifier {
     _lastSaveWasOptimistic = false;
     _lastSaveWasDiscarded = false;
     _lastSaveWentToBackground = false;
+    // The last background answer describes the last background save; kept,
+    // a rejection told this save's after-save cleanup it had been rejected
+    // too, and the cleanup skipped the failed row it should have dropped.
+    _backgroundOutcome = null;
     _editedDuringSave = false;
     // A change of this record the user has yet to decide on: the save queues
     // behind it and goes nowhere until they do, which only the wait says.

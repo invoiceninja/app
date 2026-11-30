@@ -159,6 +159,34 @@ void main() {
       expect(told, isNull, reason: 'a disposed form is told nothing');
     });
 
+    test('a rejected background save does not mark a later waited save as '
+        'rejected — its after-save cleanup must run', () async {
+      final form = vm(original: 'v1');
+      await form.save(background: true);
+      sync.answer(
+        7,
+        const SyncRowResult(
+          outcome: SyncRowOutcome.validationFailed,
+          fieldErrors: {
+            'x': ['bad'],
+          },
+          statusCode: 422,
+        ),
+      );
+      await pumpEventQueue();
+      expect(form.lastBackgroundSaveRejected, isTrue);
+
+      sync.nextRowId = 8;
+      form.setDraft('v3');
+      unawaited(form.save());
+      await pumpEventQueue();
+      sync.answer(8, const SyncRowResult(outcome: SyncRowOutcome.success));
+      await pumpEventQueue();
+      expect(form.lastBackgroundSaveRejected, isFalse);
+      expect(form.lastBackgroundOutcome, isNull);
+      form.dispose();
+    });
+
     test('a later save supersedes the earlier answer', () async {
       final form = vm(original: 'v1');
       await form.save(background: true);
