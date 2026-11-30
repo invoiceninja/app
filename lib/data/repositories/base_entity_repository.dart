@@ -1928,7 +1928,9 @@ abstract class BaseEntityRepository<TDomain, TApi> {
   ///
   /// Safe to call from many rows / every rebuild: short-circuits when the
   /// row is already cached, coalesces concurrent calls for the same id,
-  /// skips empty / `tmp_` (local-only) ids, and negative-caches ids the
+  /// stores the ids asked for in the same frame in one write (see
+  /// [ensureLoadedBatchSize]), skips empty / `tmp_` (local-only) ids, and
+  /// negative-caches ids the
   /// server reports as gone (`NotFoundException` / 404) so a deleted/unknown
   /// reference doesn't hammer the network. A *transient* failure
   /// (network down, 5xx, rate-limit, stale 401) is NOT negative-cached — the
@@ -1956,51 +1958,233 @@ abstract class BaseEntityRepository<TDomain, TApi> {
     if (_ensureMissing.contains(cacheKey)) {
       return Future<EnsureLoadedOutcome>.value(EnsureLoadedOutcome.missing);
     }
-    return _ensureInFlight[cacheKey] ??= () async {
-      try {
-        final cached = await watch(companyId: companyId, id: id).first;
-        if (cached != null) return EnsureLoadedOutcome.cached;
-        final item = await fetch(id);
-        // Answered under another company's token, or after a sign-out: the
-        // same guard as a page ([companyStillActive]).
-        if (!companyStillActive(companyId)) return EnsureLoadedOutcome.failed;
-        await upsert({idOf(item): toCompanion(item)});
-        return EnsureLoadedOutcome.fetched;
-      } on NotFoundException {
-        // Genuinely gone server-side (404) — negative-cache so a deleted /
-        // unknown reference isn't re-fetched on every rebuild this session.
-        // Not when the company switched under the request: the answer was
-        // about the other company, and caching it under this one would leave
-        // the record "missing" here once the user switches back.
-        if (!companyStillActive(companyId)) return EnsureLoadedOutcome.failed;
-        _ensureMissing.add(cacheKey);
-        return EnsureLoadedOutcome.missing;
-      } on PermissionDeniedException {
-        // There is such a record and this user may not see it. To the screen
-        // that is "missing", and it is negative-cached for the same reason:
-        // asking again gets the same answer. A screen left mounted across a
-        // company switch asks about the old company's record under the new
-        // company's token and is refused too, but that refusal says nothing
-        // about the old company, so it is not cached.
-        if (!companyStillActive(companyId)) return EnsureLoadedOutcome.failed;
-        _ensureMissing.add(cacheKey);
-        return EnsureLoadedOutcome.missing;
-      } on NetworkException {
-        // Never got an answer. Not negative-cached, like every other
-        // transient failure below: the id stays eligible for the next try.
-        return EnsureLoadedOutcome.unreachable;
-      } catch (_) {
-        // Transient failure (5xx ServerException / RateLimitedException /
-        // stale 401): leave the id eligible so the next rebuild retries once
-        // the network recovers, rather than pinning the *NameLabel to a raw
-        // id for the rest of the session.
-        return EnsureLoadedOutcome.failed;
-      } finally {
-        // `remove` returns the in-flight future itself; awaiting it here
-        // would deadlock, so explicitly mark it unawaited.
-        unawaited(_ensureInFlight.remove(cacheKey));
+    final inFlight = _ensureInFlight[cacheKey];
+    if (inFlight != null) return inFlight;
+
+    var batch = _ensureBatches[companyId];
+    if (batch == null) {
+      final opened = _EnsureBatch(
+        (byId) => upsert(Map<String, TCompanion>.from(byId)),
+      );
+      batch = _ensureBatches[companyId] = opened;
+      // Every row a frame mounts asks from inside that frame's build, so one
+      // microtask later the batch holds all of them.
+      scheduleMicrotask(() {
+        if (identical(_ensureBatches[companyId], opened)) {
+          _ensureBatches.remove(companyId);
+        }
+        unawaited(_flushEnsureBatch(companyId, opened));
+      });
+    }
+    final request = _EnsureRequestOf<TItem, TCompanion>(
+      id: id,
+      fetch: fetch,
+      idOf: idOf,
+      toCompanion: toCompanion,
+    );
+    batch.requests.add(request);
+    final outcome = request.outcome;
+    _ensureInFlight[cacheKey] = outcome;
+    // `remove` returns the in-flight future itself; awaiting it here would
+    // deadlock, so explicitly mark it unawaited.
+    unawaited(
+      outcome.whenComplete(() => unawaited(_ensureInFlight.remove(cacheKey))),
+    );
+    return outcome;
+  }
+
+  /// Most ids one [ensureLoadedTemplate] write holds. A bigger batch is split,
+  /// each slice fetched and stored in turn, which also caps how many of its
+  /// requests are on the wire at once.
+  ///
+  /// An invoice list page mounts a client-name label per row, and each asks
+  /// for its client. Stored one by one, fifty uncached clients were fifty
+  /// commits, each re-running every query on `clients` and — through their
+  /// client-name subqueries — every invoice list as well.
+  @visibleForTesting
+  static const int ensureLoadedBatchSize = 50;
+
+  /// How long a batch's write waits for its slowest request. What has arrived
+  /// by then is stored and the rest follows as it lands: a hung request used
+  /// to delay only its own name, and must not start delaying the others'.
+  @visibleForTesting
+  static const Duration ensureLoadedWriteDeadline = Duration(milliseconds: 400);
+
+  /// The [ensureLoadedTemplate] calls not yet flushed, by company. The company
+  /// is the key for the same reason it is in [_ensureMissing]'s.
+  final Map<String, _EnsureBatch> _ensureBatches = {};
+
+  Future<void> _flushEnsureBatch(String companyId, _EnsureBatch batch) async {
+    final requests = batch.requests;
+    try {
+      for (var i = 0; i < requests.length; i += ensureLoadedBatchSize) {
+        final end = i + ensureLoadedBatchSize;
+        await _ensureSlice(
+          companyId,
+          batch.upsert,
+          requests.sublist(i, end > requests.length ? requests.length : end),
+        );
       }
-    }();
+    } catch (e, st) {
+      _log.warning('ensureLoaded: a $entityTypeName batch failed', e, st);
+    } finally {
+      // Nothing may wait forever; a request already answered keeps its answer.
+      for (final request in requests) {
+        request.finish(EnsureLoadedOutcome.failed);
+      }
+    }
+  }
+
+  /// One slice of a batch: which ids are cached, then the rest fetched — one
+  /// request each, since no list route takes several ids (docs/sync.md § Ids
+  /// asked for together are stored in one write) — and stored in as few
+  /// writes as [ensureLoadedWriteDeadline] allows, usually one.
+  Future<void> _ensureSlice(
+    String companyId,
+    Future<void> Function(Map<String, Object?> byId) upsert,
+    List<_EnsureRequest> slice,
+  ) async {
+    final uncached = <_EnsureRequest>[];
+    await Future.wait([
+      for (final request in slice)
+        () async {
+          try {
+            final cached = await watch(
+              companyId: companyId,
+              id: request.id,
+            ).first;
+            if (cached != null) {
+              request.finish(EnsureLoadedOutcome.cached);
+            } else {
+              uncached.add(request);
+            }
+          } catch (_) {
+            request.finish(EnsureLoadedOutcome.failed);
+          }
+        }(),
+    ]);
+    if (uncached.isEmpty) return;
+
+    final arrived = <_EnsureFetched>[];
+    var outstanding = uncached.length;
+    var deadlinePassed = false;
+    Completer<void>? wake;
+    void wakeIfDue() {
+      final w = wake;
+      if (w == null || w.isCompleted) return;
+      if (outstanding == 0 || (deadlinePassed && arrived.isNotEmpty)) {
+        w.complete();
+      }
+    }
+
+    for (final request in uncached) {
+      unawaited(
+        _ensureFetch(companyId, request).then((fetched) {
+          outstanding--;
+          if (fetched != null) arrived.add(fetched);
+          wakeIfDue();
+        }),
+      );
+    }
+    while (true) {
+      if (outstanding > 0) {
+        final waiting = wake = Completer<void>();
+        deadlinePassed = false;
+        // One request out is simply awaited: there is no one to hold back.
+        final timer = outstanding > 1 || arrived.isNotEmpty
+            ? Timer(ensureLoadedWriteDeadline, () {
+                deadlinePassed = true;
+                wakeIfDue();
+              })
+            : null;
+        await waiting.future;
+        timer?.cancel();
+      }
+      final ready = List.of(arrived);
+      arrived.clear();
+      await _ensureWrite(companyId, upsert, ready);
+      if (outstanding == 0 && arrived.isEmpty) return;
+    }
+  }
+
+  /// [request]'s record, mapped for the write, or null when it has already
+  /// been answered with what the server said instead.
+  Future<_EnsureFetched?> _ensureFetch(
+    String companyId,
+    _EnsureRequest request,
+  ) async {
+    final cacheKey = '$companyId/${request.id}';
+    try {
+      final (id, companion) = await request.fetchCompanion();
+      return (request: request, id: id, companion: companion);
+    } on NotFoundException {
+      // Genuinely gone server-side (404) — negative-cache so a deleted /
+      // unknown reference isn't re-fetched on every rebuild this session.
+      // Not when the company switched under the request: the answer was
+      // about the other company, and caching it under this one would leave
+      // the record "missing" here once the user switches back.
+      if (!companyStillActive(companyId)) {
+        request.finish(EnsureLoadedOutcome.failed);
+        return null;
+      }
+      _ensureMissing.add(cacheKey);
+      request.finish(EnsureLoadedOutcome.missing);
+      return null;
+    } on PermissionDeniedException {
+      // There is such a record and this user may not see it. To the screen
+      // that is "missing", and it is negative-cached for the same reason:
+      // asking again gets the same answer. A screen left mounted across a
+      // company switch asks about the old company's record under the new
+      // company's token and is refused too, but that refusal says nothing
+      // about the old company, so it is not cached.
+      if (!companyStillActive(companyId)) {
+        request.finish(EnsureLoadedOutcome.failed);
+        return null;
+      }
+      _ensureMissing.add(cacheKey);
+      request.finish(EnsureLoadedOutcome.missing);
+      return null;
+    } on NetworkException {
+      // Never got an answer. Not negative-cached, like every other
+      // transient failure below: the id stays eligible for the next try.
+      request.finish(EnsureLoadedOutcome.unreachable);
+      return null;
+    } catch (_) {
+      // Transient failure (5xx ServerException / RateLimitedException /
+      // stale 401) or a record that would not map: leave the id eligible so
+      // the next rebuild retries once the network recovers, rather than
+      // pinning the *NameLabel to a dash for the rest of the session.
+      request.finish(EnsureLoadedOutcome.failed);
+      return null;
+    }
+  }
+
+  /// Store [fetched] in one write and answer each request.
+  Future<void> _ensureWrite(
+    String companyId,
+    Future<void> Function(Map<String, Object?> byId) upsert,
+    List<_EnsureFetched> fetched,
+  ) async {
+    if (fetched.isEmpty) return;
+    // Answered under another company's token, or after a sign-out: the same
+    // guard as a page ([companyStillActive]).
+    if (!companyStillActive(companyId)) {
+      for (final f in fetched) {
+        f.request.finish(EnsureLoadedOutcome.failed);
+      }
+      return;
+    }
+    try {
+      await upsert({for (final f in fetched) f.id: f.companion});
+    } catch (_) {
+      for (final f in fetched) {
+        f.request.finish(EnsureLoadedOutcome.failed);
+      }
+      return;
+    }
+    for (final f in fetched) {
+      f.request.finish(EnsureLoadedOutcome.fetched);
+    }
   }
 
   /// Force-refetch [ids] from the server and upsert them into Drift,
@@ -2290,3 +2474,63 @@ class RefreshDeltaRowsSkipped implements Exception {
   String toString() =>
       'RefreshDeltaRowsSkipped: $entity ${ids.join(', ')} would not map';
 }
+
+/// The [BaseEntityRepository.ensureLoadedTemplate] calls for one company
+/// collected within one microtask, and the write that stores them (the first
+/// caller's — every call of one repository passes the same one).
+final class _EnsureBatch {
+  _EnsureBatch(this.upsert);
+
+  final Future<void> Function(Map<String, Object?> byId) upsert;
+  final List<_EnsureRequest> requests = [];
+}
+
+/// One id waiting in an [_EnsureBatch]. The batch sees only this untyped
+/// face: the closures are typed per entity, and reading one through
+/// `Object?` would fail Dart's covariance check.
+abstract interface class _EnsureRequest {
+  String get id;
+
+  /// Fetch the record and map it for the write: its id and its companion.
+  Future<(String, Object?)> fetchCompanion();
+
+  /// Answer the caller. Only the first answer counts.
+  void finish(EnsureLoadedOutcome outcome);
+}
+
+final class _EnsureRequestOf<TItem, TCompanion> implements _EnsureRequest {
+  _EnsureRequestOf({
+    required this.id,
+    required Future<TItem> Function(String id) fetch,
+    required String Function(TItem) idOf,
+    required TCompanion Function(TItem) toCompanion,
+  }) : _fetch = fetch,
+       _idOf = idOf,
+       _toCompanion = toCompanion;
+
+  @override
+  final String id;
+  final Future<TItem> Function(String id) _fetch;
+  final String Function(TItem) _idOf;
+  final TCompanion Function(TItem) _toCompanion;
+  final Completer<EnsureLoadedOutcome> _outcome = Completer();
+
+  Future<EnsureLoadedOutcome> get outcome => _outcome.future;
+
+  @override
+  Future<(String, Object?)> fetchCompanion() async {
+    final item = await _fetch(id);
+    return (_idOf(item), _toCompanion(item));
+  }
+
+  @override
+  void finish(EnsureLoadedOutcome outcome) {
+    if (!_outcome.isCompleted) _outcome.complete(outcome);
+  }
+}
+
+typedef _EnsureFetched = ({
+  _EnsureRequest request,
+  String id,
+  Object? companion,
+});

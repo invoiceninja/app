@@ -31,7 +31,8 @@ import 'package:admin/ui/core/widgets/link_text.dart';
 ///
 /// Drift dedupes identical watch queries (and the repo dedupes the
 /// hydrate fetch), so N rows for the same client share one subscription
-/// and one network call.
+/// and one network call; the clients a frame's rows ask for are stored in one
+/// write (docs/sync.md § Ids asked for together are stored in one write).
 class ClientNameLabel extends StatefulWidget {
   const ClientNameLabel({
     super.key,

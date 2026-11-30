@@ -20,6 +20,7 @@ the Flutter app) so they are explicitly **out of scope** here.
 - The vendor "payment processed" email: about 30 locales print `:payment _date` raw instead of the date, and the subject's bare-key `strtr` doubles a vendor name that contains a variable word (**O**, § The vendor payment email; found preparing the payment-type change, 2026-11-21).
 - A sign-in anywhere rotates the user's shared 30-day-old `is_system` token, signing out every other client (v1, React, each device), and the 403 it then gets has no `error_type` (**O**, § A sign-in anywhere rotates the token every other client holds; the Flutter app now signs out cleanly on it).
 - Bulk `ids` are now existence-checked, so one stale id 422s the whole batch (**O**, shared-cache UX).
+- No list route reads several records by id, so a list page resolves each row's client / vendor with its own `GET` (**O**, § H6; the client stores them in one write).
 - `POST /api/v1/tasks/bulk` with `action=bulk_update` always **500s** — `Collection::first()` returns a model, not a collection (**SHIPPED** 2026-09-23, `87528bcf0c`, v5.13.44; the client now offers task Bulk Update on servers that have it).
 - Company write — partial login envelope + full-replace PUT force a client fetch-gate (**O**).
 - E-Invoice PEPPOL — Singapore "government" classification rejected by `StoreEntityRequest` (**SHIPPED** 2026-09-08; the `in:` list now carries `government`).
@@ -852,6 +853,21 @@ Found 2026-11-19 fixing [app#198](https://github.com/invoiceninja/app/issues/198
 **Proposed instead (2026-11-19):** a column only the Flutter apps write. [invoiceninja#13472](https://github.com/invoiceninja/invoiceninja/pull/13472) adds `company_user.flutter_settings` and `PUT /company_users/{user}/flutter_settings`, which patches by dotted path (null removes a path). The column is not fillable, so React's whole-user save cannot reach it. The app moves onto it once a release carries it.
 
 **STATUS 2026-11-28: SHIPPED in v5.14.1** (2026-11-27): `03b3d5ec2f` plus `a26d5745a8` ("keep objects as objects, and an empty string as a value": the patch is read from the raw JSON body, so `{"x":""}` stores `""` and only a JSON `null` removes a path). `CompanyUserTransformer` now emits `flutter_settings` (an empty object when unset) beside `settings` / `react_settings`, so `/login` and `/refresh` carry it. The route authorizes only the user themselves (`auth()->user()->id == $this->user->id`) and answers with the `UserTransformer` user. The app has not moved yet. Gate on the field being present in `company_user`, not on a version: on 2026-11-28 `invoicing.co`'s `X-APP-VERSION` still read 5.13.49.
+
+### H6. No list route reads several records by id — **O** (client batches its writes instead)
+
+Found 2026-11-30 profiling a 5,000-client / 10,000-invoice account on a slow Windows laptop. Read from the server source, not measured.
+
+A list page mounts a name label per row, and each resolves its client (vendor, project, …) by id. With no way to ask for several ids, the client sends one `GET /clients/{id}` per uncached id: up to 50 per invoice page. (It now stores them in one write, `docs/sync.md` § Ids asked for together are stored in one write, but the requests remain.)
+
+- `ClientFilters::client_id` takes one id (and maps it to `id`).
+- `QueryFilters::client_ids` filters `client_id`, which `clients` does not have (`tableColumns()` check), so on `/clients` it is a silent no-op.
+- `QueryFilters::with` is an `orWhereIn` merged into an otherwise unfiltered list, so `?with=a,b,c` returns the whole list with those rows added, not just them.
+- `VendorFilters` / `ProjectFilters` have no id filter at all.
+
+React avoids the lookups by embedding: `GET /invoices?include=client.group_settings,project`.
+
+**Ask:** override `client_ids` in `ClientFilters` as `whereIn('id', transformKeys(explode(',', …)))` (as `client_id` already maps to `id`), and the same `vendor_ids` / `project_ids` on their own filters. The client would then fetch a slice as `GET /clients?client_ids=…&per_page=<slice size>&status=active,archived,deleted`.
 
 ### R. Reports — what the client works around — **O**
 
