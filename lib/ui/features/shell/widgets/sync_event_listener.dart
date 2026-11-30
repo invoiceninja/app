@@ -252,8 +252,13 @@ class _SyncEventListenerState extends State<SyncEventListener> {
     final failure = _FailedRow.of(event);
     if (failure != null) {
       if (failure.handledByCaller) return;
-      // A new record's editor, on screen, shows it in its form.
-      if (EntityEditScreenScaffold.showsFailuresOf(event.entityId)) return;
+      // A new record's editor, on screen, shows its saves' failures in its
+      // form — only those: a Mark Sent or email failed with the create is not
+      // in the form.
+      if (failure.isSave &&
+          EntityEditScreenScaffold.showsFailuresOf(event.entityId)) {
+        return;
+      }
       if (event is DeadEvent && !failure.namesItsRecord) {
         final online = await context.read<Services>().connectivity.isOnline;
         if (!mounted) return;

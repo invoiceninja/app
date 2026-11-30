@@ -328,7 +328,10 @@ record and re-runs `_hydrateFailedSync`, which links the failed create
 (banner, inline field errors, Save sends the create again). While it is on
 screen it owns the notice: `SyncEventListener` asks
 `EntityEditScreenScaffold.showsFailuresOf(id)` and stays quiet (docs/sync.md
-§ A failure names its record, once). Out of sight, the shell's toast stands
+§ A failure names its record, once) — for a save only (a create or update,
+what the form links): a Mark Sent or email queued against the record and
+failed with its create still gets the shell's toast (`sync_event_listener_test`
+› a new record's editor silences only its saves' failures). Out of sight, the shell's toast stands
 and the form still shows the failure when the user returns. Pinned by › a new
 record whose create is refused after its editor opened shows the refusal in
 the form.

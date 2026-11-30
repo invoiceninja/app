@@ -225,6 +225,19 @@ class EntityEditScreenScaffold<T, VM extends GenericEditViewModel<T>>
   static bool showsFailuresOf(String entityId) =>
       _failureOwners[entityId]?.call() ?? false;
 
+  /// Stands in for an editor on screen on [entityId]
+  /// ([showsFailuresOf]); the returned callback takes it away.
+  @visibleForTesting
+  static VoidCallback debugShowFailuresOf(String entityId) {
+    bool owner() => true;
+    _failureOwners[entityId] = owner;
+    return () {
+      if (identical(_failureOwners[entityId], owner)) {
+        _failureOwners.remove(entityId);
+      }
+    };
+  }
+
   /// Optional Save-button gate. Defaults to `!vm.isSaving`.
   final bool Function(VM vm)? canSave;
 

@@ -9,6 +9,7 @@ import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/models/api/client_api_model.dart';
 import 'package:admin/data/models/api/invoice_api_model.dart';
 import 'package:admin/data/models/api/payment_api_model.dart';
+import 'package:admin/ui/core/edit/entity_edit_screen_scaffold.dart';
 import 'package:admin/ui/features/shell/widgets/sync_event_listener.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -414,6 +415,53 @@ void main() {
 
     expect(find.byType(AlertDialog), findsNothing);
     expect(fixture.services.toasts.toasts, isEmpty);
+  });
+
+  // A new record's editor on screen shows its own saves' failures, so the
+  // shell leaves those to it — but only those: a Mark Sent queued against
+  // the record and failed with its create is not in the form.
+  testWidgets('a new record\'s editor silences only its saves\' failures', (
+    tester,
+  ) async {
+    final fixture = await buildFixture(
+      companies: const [FakeCompany(id: 'co', name: 'Co')],
+      currentCompanyId: 'co',
+      online: true,
+      httpClient: MockClient(
+        (_) async => http.Response('{"message":"Server said no"}', 400),
+      ),
+    );
+    addTearDown(fixture.dispose);
+    addTearDown(EntityEditScreenScaffold.debugShowFailuresOf('tmp_i9'));
+    await tester.pumpWidget(
+      wrapWithShell(
+        fixture.services,
+        const SyncEventListener(child: SizedBox.shrink()),
+      ),
+    );
+    await tester.pump();
+
+    for (final (kind, key) in const [('create', 'k1'), ('mark_sent', 'k2')]) {
+      await fixture.services.db.outboxDao.enqueue(
+        OutboxCompanion.insert(
+          companyId: 'co',
+          entityType: 'invoice',
+          entityId: 'tmp_i9',
+          mutationKind: kind,
+          payload: '{"id":"tmp_i9","number":"0042"}',
+          idempotencyKey: key,
+          nextAttemptAt: 0,
+          createdAt: 0,
+        ),
+      );
+    }
+    await fixture.services.sync.drainOnce(companyId: 'co');
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    final toast = fixture.services.toasts.toasts.single;
+    expect(toast.message, isNot(contains('save')));
+    fixture.services.toasts.clearAll();
   });
 
   // docs/after-saving.md § Save never waits for the server: a save that dies
