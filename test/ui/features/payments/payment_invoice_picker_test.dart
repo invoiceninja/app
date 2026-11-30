@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:decimal/decimal.dart';
 import 'package:drift/native.dart';
 import 'package:material_ui/material_ui.dart';
@@ -40,6 +42,9 @@ class _FakeInvoices implements InvoiceRepository {
   /// The `watchPayable` calls, as `clientId|search` (`*` for everyone's).
   final List<String> windows = [];
 
+  /// When set, a search fetch waits on it — the server still answering.
+  Completer<void>? hold;
+
   @override
   Stream<List<Invoice>> watchPayable({
     required String companyId,
@@ -79,6 +84,7 @@ class _FakeInvoices implements InvoiceRepository {
     fetches.add(
       clientId == null ? 'all:$statuses$term' : '$statuses:$clientId$term',
     );
+    if (search != null) await hold?.future;
     onFetch?.call(search);
     return false;
   }
@@ -407,5 +413,65 @@ void main() {
 
     expect(invoices.fetches, contains('all:draft,unpaid?0777'));
     expect(find.text('#0777  ·  Globex'), findsOneWidget);
+  });
+
+  // One request per pause in typing, not one per letter: each keystroke that
+  // matched nothing locally used to ask the server at once.
+  testWidgets('the server is asked once typing pauses, for the last query', (
+    tester,
+  ) async {
+    await pump(tester);
+    await openPicker(tester);
+    for (final q in ['07', '077', '0777']) {
+      await tester.enterText(find.byType(TextField), q);
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.pumpAndSettle();
+
+    expect(invoices.fetches.where((f) => f.contains('?')), [
+      'all:draft,unpaid?0777',
+    ]);
+  });
+
+  // Until the server answers, the popover still shows what it showed before;
+  // the spinner is what says an answer is coming.
+  testWidgets('a spinner shows while the server is asked', (tester) async {
+    final hold = invoices.hold = Completer<void>();
+    invoices.onFetch = (search) {
+      if (search == '0777') {
+        invoices.rows.add(_invoice('i7', '0777', 'c2', '45'));
+      }
+    };
+    await pump(tester);
+    await openPicker(tester);
+    await tester.enterText(find.byType(TextField), '0777');
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(invoices.fetches, contains('all:draft,unpaid?0777'));
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    hold.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('#0777  ·  Globex'), findsOneWidget);
+  });
+
+  testWidgets('no spinner when the cache already has the answer', (
+    tester,
+  ) async {
+    invoices.hold = Completer<void>();
+    await pump(tester);
+    await openPicker(tester);
+    await tester.enterText(find.byType(TextField), '0002');
+    await tester.pump();
+
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('#0002  ·  Globex'), findsOneWidget);
+    // The warm fetch behind it is still waiting on the held server.
+    await tester.pump(const Duration(milliseconds: 300));
+    invoices.hold!.complete();
+    await tester.pumpAndSettle();
   });
 }

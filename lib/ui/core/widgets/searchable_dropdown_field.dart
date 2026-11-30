@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/design_tokens.dart';
@@ -70,6 +71,7 @@ class SearchableDropdownField<T extends Object> extends StatefulWidget {
     this.searchTextOf,
     this.idleExcludes,
     this.searchItems,
+    this.searching,
     this.onCreateRequested,
     this.createLabelKey,
     this.clearable = true,
@@ -158,6 +160,14 @@ class SearchableDropdownField<T extends Object> extends StatefulWidget {
   /// dropped by `RawAutocomplete` itself. A picker with this set always takes
   /// typing, however few [items] there are.
   final Future<List<T>> Function(String query)? searchItems;
+
+  /// True while the host is waiting on a slower answer to a typed query —
+  /// a [searchItems] that went to the server because the cache had nothing.
+  /// The field's suffix shows a spinner in place of its buttons meanwhile,
+  /// as `ClientPickerField` does: the popover still holds the previous
+  /// options (or the empty hint) until the answer lands, and nothing else
+  /// says one is coming. The host owns the flag and must clear it.
+  final ValueListenable<bool>? searching;
 
   /// Opt-in inline create. When set, the popover carries a pinned "New …" /
   /// `Create "«query»"` row that calls this with the typed query (empty for an
@@ -1258,8 +1268,11 @@ class _SearchableDropdownFieldState<T extends Object>
   ) {
     final touch = Env.isTouchPrimary;
     final buttonSize = touch ? InSizes.touchTarget : 32.0;
+    final searching = widget.searching;
     return ListenableBuilder(
-      listenable: textController,
+      listenable: searching == null
+          ? textController
+          : Listenable.merge([textController, searching]),
       builder: (context, _) {
         // Text, not `_committed != null`: `T` can be `String`, and a picker
         // whose "unset" option is the empty string (dropdown custom fields)
@@ -1270,7 +1283,7 @@ class _SearchableDropdownFieldState<T extends Object>
         final canClear =
             textController.text.isNotEmpty &&
             (widget.clearable || !_isPristine(textController.text));
-        if (_creating) {
+        if (_creating || (searching?.value ?? false)) {
           return const Padding(
             padding: EdgeInsetsDirectional.only(end: InSpacing.sm * 1.5),
             child: SizedBox(

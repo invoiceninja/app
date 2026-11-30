@@ -77,6 +77,20 @@ class PaymentInvoicePickerState extends State<PaymentInvoicePicker> {
   String? _fetchedFor;
   Timer? _warmTimer;
 
+  /// Supersede guard for [_search]: only the newest query may ask the
+  /// server, or flip [_searching].
+  int _searchSeq = 0;
+
+  /// The pause before a query nothing local matches goes to the server, so
+  /// a typed word is one request, not one per letter. Completes `false` when
+  /// a newer query (or dispose) takes over.
+  Timer? _serverTimer;
+  Completer<bool>? _serverWait;
+
+  /// True while the newest query waits on the server — the field's suffix
+  /// shows a spinner (`SearchableDropdownField.searching`).
+  final ValueNotifier<bool> _searching = ValueNotifier(false);
+
   PaymentEditViewModel get vm => widget.vm;
 
   @override
@@ -96,6 +110,8 @@ class PaymentInvoicePickerState extends State<PaymentInvoicePicker> {
   void dispose() {
     _windowSub?.cancel();
     _warmTimer?.cancel();
+    _cancelServerWait();
+    _searching.dispose();
     super.dispose();
   }
 
@@ -148,8 +164,11 @@ class PaymentInvoicePickerState extends State<PaymentInvoicePicker> {
   /// A typed query: the payable invoices the local list search finds for it,
   /// across the whole cache; when that is nothing, the server's answer — a
   /// large account's invoice is often not cached (the `ClientPickerField`
-  /// rule: ask before concluding it isn't there).
+  /// rule: ask before concluding it isn't there). The server is asked only
+  /// once typing pauses ([_searchDebounce]), and the field shows a spinner
+  /// until it answers.
   Future<List<Invoice>> _search(String query) async {
+    final seq = ++_searchSeq;
     final clientId = vm.draft.clientId;
     Future<List<Invoice>> local() => _services.invoices
         .watchPayable(
@@ -160,11 +179,23 @@ class PaymentInvoicePickerState extends State<PaymentInvoicePicker> {
         )
         .first;
     var rows = await local();
+    // Superseded: `RawAutocomplete` drops this answer anyway, and the newer
+    // query owns the spinner and the server.
+    if (!mounted || seq != _searchSeq) return rows;
     if (rows.isEmpty) {
-      await _fetchSearch(query, clientId);
-      if (!mounted) return const [];
-      rows = await local();
+      _warmTimer?.cancel();
+      _setSearching(seq, true);
+      try {
+        if (!await _pauseBeforeServer()) return rows;
+        await _fetchSearch(query, clientId);
+        if (!mounted || seq != _searchSeq) return const [];
+        rows = await local();
+      } finally {
+        _setSearching(seq, false);
+      }
     } else {
+      _cancelServerWait();
+      _setSearching(seq, false);
       _warmTimer?.cancel();
       _warmTimer = Timer(_searchDebounce, () {
         if (mounted) unawaited(_fetchSearch(query, clientId));
@@ -172,6 +203,32 @@ class PaymentInvoicePickerState extends State<PaymentInvoicePicker> {
     }
     await _resolveClients(rows);
     return rows;
+  }
+
+  /// Waits [_searchDebounce]; false when a newer query or dispose cut it
+  /// short.
+  Future<bool> _pauseBeforeServer() {
+    _cancelServerWait();
+    final wait = _serverWait = Completer<bool>();
+    _serverTimer = Timer(_searchDebounce, () {
+      if (!wait.isCompleted) wait.complete(true);
+    });
+    return wait.future;
+  }
+
+  void _cancelServerWait() {
+    _serverTimer?.cancel();
+    _serverTimer = null;
+    final wait = _serverWait;
+    if (wait != null && !wait.isCompleted) wait.complete(false);
+    _serverWait = null;
+  }
+
+  /// Only the newest query flips the spinner, so an older one finishing late
+  /// can't switch off the spinner a newer one still needs.
+  void _setSearching(int seq, bool value) {
+    if (!mounted || seq != _searchSeq) return;
+    _searching.value = value;
   }
 
   Future<void> _fetchSearch(String query, String clientId) => _services.invoices
@@ -322,6 +379,7 @@ class PaymentInvoicePickerState extends State<PaymentInvoicePicker> {
         clientsById[i.clientId]?.currencyId,
       ),
       searchItems: _search,
+      searching: _searching,
       idOf: (i) => i.id,
       onChanged: (i) =>
           _onPicked(i, i == null ? null : clientsById[i.clientId]),
