@@ -48,6 +48,93 @@ What the references do:
 own (the company gateway under Settings) and for tests; passing it opts the
 screen out of all of this.
 
+## Save never waits for the server
+
+A Windows user on a slow laptop with a large account found saving slower than
+the old app, and the time went on the online wait: `save()` held the Save
+spinner, the toast and the navigation until `SyncRepository.awaitRow` saw the
+server accept the row, up to 30 s. But by then the local write (Drift and the
+outbox row) had already committed. The record is safe on the device, and the
+outbox delivers it whether or not anyone waits.
+
+So an entity editor's save now completes on the local write. `EntityEditScaffold`
+passes `background: true` to `GenericEditViewModel.save` (`savesInBackground`,
+which only `EntityEditScreenScaffold` turns on). The toast says "Saved", After
+Saving navigates or keeps the form unlocked, and the outbox sends the row. The
+row's answer is still watched, in the background, while the form that made the
+save is mounted (`_watchInBackground`, the same `awaitRow`):
+
+- **A rejection while the form is still on screen** (the user stayed in the
+  editor) lands on it as an awaited one did. A 422 fills `fieldErrors` and
+  links the dead row for the banner's Retry / Discard. A 5xx fills
+  `submitError` and adds a toast naming the record ("Could not save
+  INV-0042", from the row's payload) with View to the Outbox. No late
+  failure changes the form silently: each one is inline and announced. An `unconfirmed` row
+  shows the banner's Check / Resend / Discard. A discard from the Outbox marks
+  the form dirty again with `save_discarded_before_sent`. Every rejection also
+  puts the form back to unsaved against the record it opened on (undoing the
+  rebase below), so leaving it asks, and the guard's Discard drops the failed
+  row, as after an awaited failure. The host hears it through
+  `onBackgroundSaveSettled`. An answer that comes while the save is still
+  settling is read by the after-save step itself (`lastBackgroundOutcome`).
+- **Right after the save** an existing record's form is not reloaded: the
+  stored copy is exactly the draft it sent, so it rebases on that draft
+  (`adoptSavedRecord(lastSentDraft)`) and keeps the view model that is
+  watching the row. Rebuilt on a new view model, the form would lose the
+  watch, and with it the inline answer.
+- **A success while the form is on screen** reloads it from the server's copy
+  (`_reloadAfterSave`, focus kept where the user is now). Reloads run one at a
+  time on whichever view model the form holds then (`_reloadInTurn`), so a
+  slower read of the local copy can never swap in after the server's. A number, totals or
+  ids the server set reach the form as they did after an awaited save. A form
+  the user has typed into since keeps its edit, as before.
+- **Once the user has left**, the form's `dispose` calls
+  `SyncRepository.stopAwaiting`. The watch ends, the row is no longer the
+  caller's to show, and a failure is the shell's. `SyncEventListener` toasts
+  "Could not save INV-0042" (`could_not_save_record`, the record's number or
+  name from the row's payload), and View opens the editor, where
+  `_hydrateFailedSync` replays the errors. A non-422 death still escalates to
+  the modal while online. The pieces of § A rejected save must never be a
+  dead end (docs/sync.md) are unchanged.
+- **A new record** leaves `/x/new` for `/x/<tmp_id>/edit` (Edit Record) or
+  the record (View Record), as an offline save always did. An editor opened on
+  a `tmp_` id watches `id_remap` (`_followLandedCreate`). When the create
+  lands and the form holds no edit, it moves to the real id's editor, where it
+  reads the server's copy (the assigned number) and drops the "not synced
+  yet" strip. Navigation history replaces the `tmp_` entry
+  (`isLandedCreateSwap`). A form with an edit stays, and its next Save is
+  rebound by the repository.
+
+The wait is kept where moving on needs the server's answer. Each case is named
+where it is decided:
+
+| Kept wait | Why | Where |
+|---|---|---|
+| An AFTER-SAVE action (Email, Clone, Print PDF, a new record's action through `onAfterSaveActionOnCreate`) | the action acts on the server's copy: its PDF, its email, the real id | `_onAction` calls `_runSave` without `background` |
+| A plain Save with Print After Saving on | the print downloads the server's PDF of what was just saved | `_onSave`'s `thenPrint` |
+| A save that adds an invitation (no key yet) to an existing billing document, or a contact (no id yet) to an existing client / vendor | a second save before the keys and ids return sends them again; the server finds invitations by key and recreates id-less contacts (docs/contacts-and-invitations.md) | `needsServerReply()` |
+| An existing record whose number was cleared | the server takes the next number from the counter, and a second save before it returns would take another | `needsServerReply()` |
+| A record with an `unconfirmed` change | the save queues behind it and goes nowhere until the user decides, which only the immediate `unconfirmed` answer says | `save()`: `heldOnUnconfirmed` |
+| Settings editors and dialogs (`SettingsEntityEditScaffold`, the inline client create, the designer) | small saves whose callers read the result | they call `save()` without `background` |
+
+Two candidates are deliberately not on the list. A `confirmSave` check (a
+payment applied to an invoice a card payment may already have paid, a new
+client against the plan's cap) is answered before anything is queued; once it
+says yes, the save is an ordinary one, and waiting would only slow every
+client and payment save. A 412 is not on the list either: a password-gated change is captured by
+`ConfirmPasswordSheet` before the save is queued, and a row the server parks
+for its password raises the shell's sheet whether anyone waits or not.
+
+Validation moved forward to make up for the wait. A save the server would
+refuse is refused on the device first, and a number already taken is caught
+before Save (docs/form-fields.md § A save the server would refuse is refused on
+the device, § A number the server holds unique is checked before the save).
+
+Tests: `test/ui/core/edit/generic_edit_view_model_background_save_test.dart`
+(an immediate return with the server held, the background 422 / 5xx /
+success / unconfirmed, stop on dispose, the kept waits), and the scaffold
+cases in `entity_edit_screen_scaffold_after_saving_test.dart`.
+
 ## Staying on an existing record reloads the form from the stored copy, never keeps the draft it saved
 
 `GenericEditViewModel._original` is final and never rebased, and a save only
@@ -58,10 +145,11 @@ reverted after the save would also read as dirty, against the stale original.
 
 So after a plain Save the scaffold re-runs `fetchExisting` and `reloadVm`
 (`buildVm` where a screen has none) and swaps the new view model in
-(`_reloadAfterSave`). An online save's row is
-deleted only after its reply is applied, so the stored record is the server's
-copy by the time `save()` returns; offline or after the wait timed out it is
-the local copy, which is the draft. The form below remounts on the new view
+(`_reloadAfterSave`). A save that waited for the server finds the server's
+copy stored by the time `save()` returns. A save that went to the background,
+an offline save, or one whose wait timed out finds the local copy, which is
+the draft. The background save reloads again once its row lands (§ Save never
+waits for the server). The form below remounts on the new view
 model (`_generation` keys it), so no field keeps a value seeded from the old
 one; the old view model is disposed after that frame. What the form shows
 about itself — the selected tab — rides across in
@@ -111,8 +199,9 @@ served. Tests: `reload_skips_one_shot_extras_test.dart`,
 
 ## An edit typed while the save was out is kept
 
-Online, `save()` waits up to 30 s for the server. An edit typed meanwhile was
-not sent; latched clean, the reload threw it away and the guard let the user
+Where it still waits for the server (§ Save never waits for the server), `save()`
+waits up to 30 s, and even a background save awaits the local write. An edit
+typed meanwhile was not sent; latched clean, the reload threw it away and the guard let the user
 leave without it. `save()` keeps the draft it sent and compares it, by value
 (freezed `==`), with the draft at the end (`editedDuringSave`) — an edit typed
 and undone is no edit. The draft is taken before the local write, which awaits
@@ -197,12 +286,13 @@ docs/pdf-preview-refresh.md, so a failed refresh keeps them, marked stale.
 
 Staying on `/x/new` would make a second record on the next Save (`isCreate`
 stays true), and a restart would restore a blank form. The scaffold resolves
-the saved `tmp_` id through `id_remap` (`resolveAnyType`): the real id after an
-online save, which waited for the create; the `tmp_` id offline or after a
-timeout. An editor on a `tmp_` id stays on that route when the create lands
-— it does not reload onto the server's copy — and shows `SyncFirstBanner`; its
-next Save is rebound to the real id by the repository, which then takes what
-the server gave the record and the draft lacks (the next section). Leaving `/x/new` replaces its history entry
+the saved `tmp_` id through `id_remap` (`resolveAnyType`): the `tmp_` id after a save that went to the background (the usual case
+online), offline, or after a timeout; the real id after a save that waited.
+An editor on a `tmp_` id moves to the real id once the create lands, if its
+form holds no edit (§ Save never waits for the server). One with an edit
+stays on that route and shows `SyncFirstBanner`. Its next Save is rebound to
+the real id by the repository, which then takes what the server gave the
+record and the draft lacks (the next section). Leaving `/x/new` replaces its history entry
 (`isTransientCreateRoute`), and the edit route sits under the record's, so
 Back and ✕ land on the record. A new record's Documents tab goes with the
 create form: a saved record's files are on its record screen.

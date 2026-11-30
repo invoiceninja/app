@@ -274,3 +274,40 @@ The label-line button costs the line no height, so the due date's box stays leve
 This shipped as invoiceninja/app#203 ("only the first typed letter will be shown"), reported from the Flatpak but true on every platform. The wide line-item table's trailing "Add an item" row commits on a 250 ms debounce, and that commit promotes it from ghost to real (`_applyRow`). Two wrappers keyed off `isGhost` then changed shape: the ghost-only `Opacity(opacity: 0.55)` around the whole row body, and the tab-forward `Focus` that `_NumericCell` mounted only on the ghost's last numeric cell. Anyone who paused for 250 ms after the first letter — to look at the product search, say — lost the rest of the word, in the Item, Description, Cost, Discount and custom text cells alike; a fast typist kept the word and was left with a deaf field. The fix keeps both wrappers mounted: `Opacity(opacity: isGhost ? 0.55 : 1.0)` (1.0 paints the child directly, with no layer), and an inert `Focus(canRequestFocus: false, skipTraversal: true)` whose `onKeyEvent` ignores everything when there is no tab-forward — which also removes the invisible Tab stop the old wrapper's own focus node added. Keeping the cell mounted exposed one more thing the remount had hidden: `RawAutocomplete._onChangedField` runs `optionsBuilder` on every controller change, focused or not, so a row reseeded under an unfocused Item cell (a line removed ahead of it, the row turning back into the ghost) started the product search's 200 ms debounce and a server fetch for a cell nobody was looking at. `_ProductCell` now answers an unfocused rebuild from the cache alone (`billing_doc_items_tabs_tasks_tab_test`'s "bills only hours" case caught it as a pending timer).
 
 The same rule covers a wrapper that comes and goes for any other reason; `_CutOffNameTooltip` holds its field under a `GlobalKey` for exactly this, because `Tooltip` with nothing to say builds its child bare. Pinned by the `typing into the ghost row keeps every key` group in `test/ui/features/billing_shared/line_item_table_row_state_test.dart`, which types one character at a time with pauses past the commit and asserts `tester.testTextInput.hasAnyClients` — the text alone misses the fast-typist case.
+
+## A save the server would refuse is refused on the device
+
+A save no longer waits for the server (docs/after-saving.md § Save never waits for the server), so a 422 now usually arrives after the user has moved on, as a toast. What the server's `Store*Request` / `Update*Request` rules decide from the draft alone is therefore checked before the local write, and shown inline under the key the server's 422 would use, through the same `fieldErrors` path. Keys no field renders (`invoices.0.amount`, `contacts.1.email`, `custom_surcharge2`) show in `SaveFailedBanner`, which lists every field error.
+
+The rules are pure functions in `lib/domain/validation/server_save_rules.dart`, each returning `{apiKey: SaveRuleError}`. A view model lists the ones that apply in `GenericEditViewModel.serverRuleErrors()`, and `saveRuleMessage` words them through `translate`, which `EntityEditScreenScaffold` sets from its context. `validate()` still runs and wins on a shared key. A rule that has to read a stored record goes in `serverRuleErrorsWithLookups(EditLookups)` and runs at Save only.
+
+| Entity | Rule (server source) | Key |
+|---|---|---|
+| Invoice, quote, credit, recurring invoice, purchase order | `max:99999999999999` on `amount` (recomputed as the sum of cost × quantity), `discount`, `custom_surcharge1..4` | the field |
+| Invoice, quote (update only) | `due_date` `required_if` a partial due date is set; the server fills a blank one only on create | `due_date` |
+| Invoice (both), quote (create), recurring invoice (both) | `ValidProjectForClient`: the project's client is the document's (lookup) | `project_id` |
+| Recurring invoice | `next_send_date` `after_or_equal:yesterday`, server clock (UTC) | `next_send_date` |
+| Payment (create) | `client_id` required; no invoice row above that invoice's open amount (`withValidator`, a draft held to its amount) | `client_id`, `invoices.N.amount` |
+| Payment, expense | `amount` `max:99999999999999` | `amount` |
+| Client, vendor | `contacts.*.email` `nullable\|distinct\|email`: exact duplicates flag every row; the format check is deliberately loose (Laravel's RFC check accepts `a@b`) | `contacts.N.email` |
+
+Already checked before this, and left alone: billing document client / vendor, date order and partial range; quote expiry; task time-log overlaps (`timeLogProblem`); project name and client; payment balance and credits (`validateForSave`).
+
+Deliberately not checked:
+- `invitations.*.client_contact_id` `distinct`. `setContactInvitation` cannot produce a duplicate.
+- Anything that needs server-only state: `exists`, plan limits, locked statuses, e-invoice and Verifactu rules, credit balances, a payment's apply / refund totals. The apply and refund dialogs already cap their amounts.
+- Client and vendor contact password strength. The client portal password is not on these forms.
+- Product numerics: the server sets no max on them.
+
+React checks almost none of this on the client (the client-name guard and task overlaps only). Tests: `test/domain/validation/server_save_rules_test.dart`.
+
+## A number the server holds unique is checked before the save
+
+Every numbered entity's `Store*Request` / `Update*Request` carries `Rule::unique('<table>')->where('company_id', …)->ignore($id)` on `number`, and a client's on `id_number` too. Entities: invoice, quote, credit, purchase order, recurring invoice, payment, client, vendor, expense, recurring expense, project and task. The rule counts every row of the company, archived and soft-deleted included. "Number already taken" was the most common server rejection a save met.
+
+`NumberAvailabilityRepository` (`Services.numberAvailability`) answers `taken`, `free` or `unknown` (`NumberLookup`):
+- **Drift** first: `BaseEntityDao.anotherRecordHolds`, an exact match on the column in any state, excluding the record itself. A `tmp_` id also excludes the real id its create landed under.
+- **The server**, when online: `GET /api/v1/<entities>?number=<n>&status=active,archived,deleted&page=1&per_page=2`, under the company's `RequestScope`, bounded at 4 s. Every entity's `number` filter (and `ClientFilters::id_number`) is an exact `where`. `QueryFilters::status` with all three states matches every row. Two rows come back so the record itself cannot hide another.
+- Offline, a timeout or an error gives `unknown`, which never blocks. The outbox's 422 stays the backstop.
+
+On the form, `GenericEditViewModel.uniqueNumbersOf` names the fields. Typing in one starts a 500 ms debounced lookup. A `taken` answer shows inline through `fieldErrorFor`, but not in `fieldErrors`, so the banner stays quiet until Save. Save blocks on a value already known taken. A value nobody has asked about yet (⌘S straight after typing) is looked up at Save, bounded at 2 s, and a slower answer does not block. A blank number is the server's to assign, and an unchanged one is the record's own, so neither is looked up. The message uses the server's words where Transifex has them (`invoice_number_taken`, `quote_number_taken`, `credit_number_taken`, `expense_number_taken`, `recurring_invoice_number_taken`). Elsewhere it is the app's `number_already_taken` / `id_number_already_taken`. Tests: `test/data/repositories/number_availability_repository_test.dart`, `test/ui/core/edit/generic_edit_view_model_number_check_test.dart`.

@@ -1784,6 +1784,9 @@ Field-level breakdown of every option under each advanced settings panel. Source
 | 409 conflict resolution sheet | — | 🟡 | ✅ | ✅ | |
 | 412 password gate (re-prompt for password) | ✅ | ✅ | ✅ | ✅ | |
 | 422 field-level validation errors | ✅ | ✅ | ✅ | ✅ | |
+| Save never waits for the server — an edit form's save completes on the local write and syncs in the background; a rejection lands inline while the form is open, else a toast naming the record ("Could not save INV-0042") | — | — | ✅ | | |
+| Server save rules checked on the device before saving (money caps, partial due date needs a due date, project of the client, next send date, contact emails, payment overpaying an invoice) | — | — | ✅ | | |
+| Unique number checked before saving (invoice, quote, credit, PO, recurring, payment, client number / ID number, vendor, expense, recurring expense, project, task — Drift, then the server, deleted records included) | — | — | ✅ | | |
 | Idempotency keys on mutations | ✅ | 🟡 | ✅ | ✅ | |
 | Background outbox drain when online | — | ✅ | ✅ | ✅ | ✅ |
 | Automatic delta refresh — every 5 min while foregrounded plus once on resume, consuming the entity deltas the `/refresh` response already carries (no extra requests) | — | ✅ | ✅ | | |
