@@ -318,9 +318,12 @@ class PaymentRepository extends BaseEntityRepository<Payment, PaymentApi>
       // A re-save of a create that failed: its death took its projection
       // back where it could ([onOutboxRowReleased]), and where it could not,
       // what the records show is not known to be without it.
-      final failed = prior.isEmpty && existingTempId != null
+      final failedRow = prior.isEmpty && existingTempId != null
           ? await _failedCreateOf(companyId, tmpId)
           : null;
+      final failed = failedRow == null
+          ? null
+          : _decodePayload(failedRow.payload);
       await db.paymentDao.upsert(companion);
       await dedupPendingMutations(
         companyId: companyId,
@@ -339,6 +342,9 @@ class PaymentRepository extends BaseEntityRepository<Payment, PaymentApi>
         }
         // Otherwise written over since, or recorded nothing: left to the
         // server's copy, never projected over a projection still showing.
+        // Either way the failed create's projection is dealt with — here,
+        // when this re-save came before its death's release work.
+        await _markSettled(failedRow!.id, failed);
       } else if (prior.isEmpty) {
         record = await _projectCreate(companyId, stored, payload);
       } else if (before != null &&
@@ -595,8 +601,10 @@ class PaymentRepository extends BaseEntityRepository<Payment, PaymentApi>
 
   /// Takes back the projection a replaced create [record]ed
   /// ([PaymentProjectionStore.takeBack]); false — nothing written — when it
-  /// cannot be taken back exactly, or fails.
+  /// cannot be taken back exactly, or fails, or was settled already
+  /// ([_kProjectionSettled]).
   Future<bool> _takeBackSafely(String companyId, Object? record) async {
+    if (_isSettled(record)) return false;
     try {
       return await _projection.takeBack(companyId: companyId, record: record);
     } catch (e, st) {
@@ -635,31 +643,41 @@ class PaymentRepository extends BaseEntityRepository<Payment, PaymentApi>
     return null;
   }
 
-  /// The payload of [tmpId]'s newest failed (`dead`) create, or null when it
-  /// has none.
-  Future<Map<String, dynamic>?> _failedCreateOf(
-    String companyId,
-    String tmpId,
-  ) async {
+  /// [tmpId]'s newest failed (`dead`) create, or null when it has none.
+  Future<OutboxRow?> _failedCreateOf(String companyId, String tmpId) async {
     final dead = await db.outboxDao.deadSavesForEntity(
       companyId: companyId,
       entityType: entityTypeName,
       entityId: tmpId,
     );
-    final creates = dead.where(
-      (r) => r.mutationKind == MutationKind.create.wireName,
-    );
-    return creates.isEmpty ? null : _decodePayload(creates.last.payload);
+    return dead
+        .where((r) => r.mutationKind == MutationKind.create.wireName)
+        .lastOrNull;
   }
 
-  /// Whether [row] is known never to have reached the server: dead (refused —
-  /// one whose outcome is unknown waits as `unconfirmed` instead), or
-  /// discarded while it was still `pending` or `dead`. Not a row settled
-  /// after a committed write, nor one discarded in flight or unconfirmed.
-  Future<bool> _neverApplied(OutboxRow row) async {
-    final current = await db.outboxDao.byId(row.id);
-    if (current != null) return current.state == 'dead';
-    return row.state == 'pending' || row.state == 'dead';
+  /// Marks a dead row's projection record once what it projected has been
+  /// dealt with — taken back, or the take-back refused (written over since) —
+  /// at its death, or by a re-save that got there first. Nothing takes it
+  /// back again ([_takeBackSafely]): an identical payment queued since shows
+  /// exactly what this one's "after" did, and a second take-back, when the
+  /// dead row was later discarded, removed THAT one's projection.
+  static const _kProjectionSettled = 'settled';
+
+  static bool _isSettled(Object? record) =>
+      record is Map && record[_kProjectionSettled] == true;
+
+  /// Notes on dead row [rowId] ([payload], as stored) that its projection is
+  /// settled ([_kProjectionSettled]).
+  Future<void> _markSettled(int rowId, Map<String, dynamic> payload) async {
+    final record = payload[kPaymentProjectionKey];
+    if (record is! Map || _isSettled(record)) return;
+    await db.outboxDao.replaceDeadPayload(
+      id: rowId,
+      payload: jsonEncode({
+        ...payload,
+        kPaymentProjectionKey: {...record, _kProjectionSettled: true},
+      }),
+    );
   }
 
   /// A payment row that will not be applied as queued — dead, discarded, or
@@ -672,14 +690,19 @@ class PaymentRepository extends BaseEntityRepository<Payment, PaymentApi>
   /// the invoices reading Paid with their flag cleared. Where it cannot be
   /// taken back (written over since, or nothing recorded) the release and
   /// refetch stand alone, as before.
+  ///
+  /// Once per row: a death takes it back and marks the record settled
+  /// ([_markSettled]), in one transaction with a fresh read of the row, so
+  /// a later discard — or a re-save that took it back first, in the window
+  /// where the form wakes on the death before this runs — never takes back
+  /// an identical payment queued since.
   @override
   Future<void> onOutboxRowReleased(OutboxRow row) async {
     if (!PaymentProjectionStore.projects(row.mutationKind)) return;
     final payload = _decodePayload(row.payload);
     if (payload == null) return;
-    final record = payload[kPaymentProjectionKey];
-    if (record != null && await _neverApplied(row)) {
-      await db.transaction(() => _takeBackSafely(row.companyId, record));
+    if (payload[kPaymentProjectionKey] != null) {
+      await db.transaction(() => _takeBackOnce(row, payload));
     }
     String? paymentClientId;
     if (payload['client_id'] == null) {
@@ -696,6 +719,28 @@ class PaymentRepository extends BaseEntityRepository<Payment, PaymentApi>
       ),
       exceptRowId: row.id,
     );
+  }
+
+  /// [onOutboxRowReleased]'s take-back, for a row known never to have reached
+  /// the server: dead (refused — one whose outcome is unknown waits as
+  /// `unconfirmed` instead), or discarded while `pending` or `dead`. Not a row
+  /// settled after a committed write, nor one discarded in flight or
+  /// unconfirmed. A dead row is read afresh and marked settled; a discarded
+  /// one carries, as it was deleted, whether its death settled it.
+  Future<void> _takeBackOnce(
+    OutboxRow row,
+    Map<String, dynamic> payload,
+  ) async {
+    final current = await db.outboxDao.byId(row.id);
+    if (current != null) {
+      if (current.state != 'dead') return;
+      final stored = _decodePayload(current.payload);
+      if (stored == null) return;
+      await _takeBackSafely(row.companyId, stored[kPaymentProjectionKey]);
+      await _markSettled(current.id, stored);
+    } else if (row.state == 'pending' || row.state == 'dead') {
+      await _takeBackSafely(row.companyId, payload[kPaymentProjectionKey]);
+    }
   }
 
   /// Release [ids]' projection and refetch them, without waiting for the

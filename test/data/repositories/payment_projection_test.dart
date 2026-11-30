@@ -840,6 +840,114 @@ void main() {
       expect((await clientRow()).balance, clientBefore);
     });
 
+    // A dead row's projection was settled at its death — taken back, or the
+    // take-back refused. Discarding it later used to take it back a second
+    // time, off an identical payment queued since.
+    Future<void> expectPaidByTheNewOne({String clientBalance = '80'}) async {
+      final i1 = await invoiceRow('i1');
+      expect(i1.statusId, '4');
+      expect(Decimal.parse(i1.balance), Decimal.zero);
+      expect(i1.isDirty, isTrue);
+      expect(
+        Decimal.parse((await clientRow()).balance),
+        Decimal.parse(clientBalance),
+      );
+    }
+
+    test('discarding a rejected Apply leaves an identical one queued since '
+        'on screen', () async {
+      await payments.applyRefreshDelta(
+        companyId: co,
+        bundle: const [
+          PaymentApi(
+            id: 'p9',
+            clientId: 'c1',
+            amount: '100',
+            updatedAt: 1700000000,
+          ),
+        ],
+      );
+      final allocations = [
+        {'invoice_id': 'i1', 'amount': '100'},
+      ];
+      await payments.apply(
+        companyId: co,
+        paymentId: 'p9',
+        allocations: allocations,
+      );
+      paymentsApi.onApply = (id, allocations) async =>
+          throw const ValidationException('Amount too large', {});
+      await engine.drainOnce(companyId: co);
+      await pumpEventQueue();
+      await expectUntouched();
+      final dead = (await db.outboxDao.watchAll(co).first).single;
+      expect(dead.state, 'dead');
+
+      await payments.apply(
+        companyId: co,
+        paymentId: 'p9',
+        allocations: allocations,
+      );
+      await expectPaidByTheNewOne();
+      await engine.discardOutboxRow(dead.id);
+      await pumpEventQueue();
+      await expectPaidByTheNewOne();
+    });
+
+    // Discarding a never-synced create discards the payment, its re-save's
+    // row with it: that row's projection goes too, and the failed one's is
+    // not taken back a second time.
+    for (final amount in ['100', '50']) {
+      test('discarding a rejected create re-saved for $amount takes the '
+          'payment off', () async {
+        final first = await payments.create(
+          companyId: co,
+          draft: draft({'i1': '100'}),
+          sendEmail: false,
+        );
+        paymentsApi.onCreate = (payload) async =>
+            throw const ValidationException('Amount too large', {});
+        await engine.drainOnce(companyId: co);
+        await pumpEventQueue();
+        await expectUntouched();
+        await payments.create(
+          companyId: co,
+          draft: draft({'i1': amount}),
+          sendEmail: false,
+          existingTempId: first.entity.id,
+        );
+        expect((await invoiceRow('i1')).isDirty, isTrue);
+        await engine.discardOutboxRow(first.outboxRowId);
+        await pumpEventQueue();
+        expect(await db.outboxDao.watchAll(co).first, isEmpty);
+        await expectUntouched();
+      });
+    }
+
+    test('a re-save before the death\'s release is taken back once', () async {
+      final first = await payments.create(
+        companyId: co,
+        draft: draft({'i1': '100'}),
+        sendEmail: false,
+      );
+      // The form wakes on the death's write and re-saves before the
+      // engine's release work for that death runs.
+      final claimed = (await db.outboxDao.byId(
+        first.outboxRowId,
+      ))!.copyWith(state: 'in_flight');
+      await db.outboxDao.markDead(id: first.outboxRowId, error: 'refused');
+      await payments.create(
+        companyId: co,
+        draft: draft({'i1': '100'}),
+        sendEmail: false,
+        existingTempId: first.entity.id,
+      );
+      await expectPaidByTheNewOne();
+      await payments.onOutboxRowReleased(claimed);
+      await pumpEventQueue();
+      await expectPaidByTheNewOne();
+    });
+
     test('after a queued Mark Sent, only the payment\'s own share', () async {
       await invoices.markSent(companyId: co, id: 'd1');
       final saved = await payments.create(

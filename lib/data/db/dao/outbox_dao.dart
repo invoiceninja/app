@@ -577,6 +577,13 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
       ) ==
       1;
 
+  /// Replace a `dead` row's payload, its state, error and scheduling as they
+  /// are — for a device-only note of what its death already settled (a
+  /// payment's projection, `PaymentRepository.onOutboxRowReleased`).
+  Future<void> replaceDeadPayload({required int id, required String payload}) =>
+      (update(outbox)..where((o) => o.id.equals(id) & o.state.equals('dead')))
+          .write(OutboxCompanion(payload: Value(payload)));
+
   /// Replace a `pending` row's payload and make it due now, its error and
   /// status cleared — for a row whose wait has just ended with the reference
   /// it was parked on stripped out. The same re-arm [rewriteTempIdInPayloads]
@@ -640,6 +647,23 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
 
   Future<void> deleteRow(int id) =>
       (delete(outbox)..where((o) => o.id.equals(id))).go();
+
+  /// Every outbox row (any state) for one entity, in id order — what
+  /// [deleteAllForEntity] would remove.
+  Future<List<OutboxRow>> rowsForEntity({
+    required String companyId,
+    required String entityType,
+    required String entityId,
+  }) =>
+      (select(outbox)
+            ..where(
+              (o) =>
+                  o.companyId.equals(companyId) &
+                  o.entityType.equals(entityType) &
+                  o.entityId.equals(entityId),
+            )
+            ..orderBy([(o) => OrderingTerm(expression: o.id)]))
+          .get();
 
   /// Delete every outbox row (any state) for one entity. Used when a
   /// never-synced offline `create` is discarded: queued follow-up

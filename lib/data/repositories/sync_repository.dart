@@ -508,6 +508,7 @@ class SyncRepository {
     String? drainFor;
     OutboxRow? refetch;
     OutboxRow? discarded;
+    var others = const <OutboxRow>[];
     final taken = await db.transaction(() async {
       final row = await db.outboxDao.byId(id);
       if (row == null) return false;
@@ -531,11 +532,12 @@ class SyncRepository {
         row,
         (companyId) => drainFor = companyId,
         (released) => refetch = released,
+        (rows) => others = rows,
       );
     });
     if (drainFor != null) unawaited(drainOnce(companyId: drainFor!));
     if (refetch != null) unawaited(_refetchDiscarded(refetch!));
-    if (discarded != null) await _notifyReleased(discarded!);
+    await _notifyDiscarded(discarded, others);
     return taken;
   }
 
@@ -656,6 +658,7 @@ class SyncRepository {
     String? drainFor;
     OutboxRow? refetch;
     OutboxRow? discarded;
+    var others = const <OutboxRow>[];
     final taken = await db.transaction(() async {
       final row = await db.outboxDao.byId(id);
       if (row == null) return false;
@@ -664,23 +667,39 @@ class SyncRepository {
         row,
         (companyId) => drainFor = companyId,
         (released) => refetch = released,
+        (rows) => others = rows,
       );
     });
     if (drainFor != null) unawaited(drainOnce(companyId: drainFor!));
     if (refetch != null) unawaited(_refetchDiscarded(refetch!));
-    if (discarded != null) await _notifyReleased(discarded!);
+    await _notifyDiscarded(discarded, others);
     return taken;
+  }
+
+  /// Release a discarded [row] and the [others] its discard deleted with it
+  /// ([_notifyReleased]), newest first: a payment's projections stack in
+  /// queue order, and each is taken back only while it is still on top.
+  Future<void> _notifyDiscarded(OutboxRow? row, List<OutboxRow> others) async {
+    final rows = [?row, ...others]..sort((a, b) => b.id.compareTo(a.id));
+    for (final r in rows) {
+      await _notifyReleased(r);
+    }
   }
 
   /// [discardOutboxRow]'s body, run inside its caller's transaction. A drain
   /// it wants is handed to [kickDrain] for the caller to start once the
   /// transaction commits: started inside it, the drain would run in the
   /// transaction's zone. A record whose dirty flag the discard released is
-  /// handed to [refetch] the same way, for [_refetchDiscarded].
+  /// handed to [refetch] the same way, for [_refetchDiscarded]. The other rows
+  /// a ghost discard deletes with [row] are handed to [alsoDiscarded], for
+  /// the caller to release ([_notifyDiscarded]) as it releases [row]: a
+  /// payment re-saved over its failed create has its projection on its
+  /// invoices too, under the re-save's own row.
   Future<bool> _discardRow(
     OutboxRow row,
     void Function(String companyId) kickDrain,
     void Function(OutboxRow released) refetch,
+    void Function(List<OutboxRow> rows) alsoDiscarded,
   ) async {
     final id = row.id;
     _noteDiscarded(id);
@@ -723,6 +742,14 @@ class SyncRepository {
       entityId: row.entityId,
     );
     _noteDiscardedEntity(row.companyId, row.entityType, row.entityId);
+    alsoDiscarded([
+      for (final other in await db.outboxDao.rowsForEntity(
+        companyId: row.companyId,
+        entityType: row.entityType,
+        entityId: row.entityId,
+      ))
+        if (other.id != row.id) other,
+    ]);
     await db.outboxDao.deleteAllForEntity(
       companyId: row.companyId,
       entityType: row.entityType,
