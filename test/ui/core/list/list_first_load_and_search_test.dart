@@ -24,6 +24,8 @@ import 'package:admin/domain/columns/column_definition.dart';
 import 'package:admin/domain/entity_state.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/ui/core/list/entity_list_constants.dart';
+import 'package:admin/ui/core/list/entity_list_screen_scaffold.dart'
+    show SearchFetchProgress;
 import 'package:admin/ui/core/list/entity_list_skeleton.dart';
 import 'package:admin/ui/core/list/generic_list_view_model.dart';
 
@@ -287,5 +289,38 @@ void main() {
       ),
       findsNothing,
     );
+  });
+
+  testWidgets('the search bar waits 300 ms, and is named for a screen reader', (
+    tester,
+  ) async {
+    Future<void> show(bool active) => tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: kTestLocalizationsDelegates,
+        supportedLocales: kTestSupportedLocales,
+        home: Scaffold(body: SearchFetchProgress(active: active)),
+      ),
+    );
+    final bar = find.byKey(const ValueKey('list_search_progress'));
+
+    // A quick answer draws nothing.
+    await show(true);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(bar, findsNothing);
+    await show(false);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(bar, findsNothing);
+
+    // A slow one shows after 300 ms, with a label.
+    await show(true);
+    await tester.pump(const Duration(milliseconds: 310));
+    expect(bar, findsOneWidget);
+    expect(
+      tester.widget<LinearProgressIndicator>(bar).semanticsLabel,
+      'Loading',
+    );
+    await show(false);
+    await tester.pump();
+    expect(bar, findsNothing);
   });
 }

@@ -1174,12 +1174,8 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
             bottom: 0,
             child: ListenableBuilder(
               listenable: _vm,
-              builder: (context, _) => _vm.searchFetching
-                  ? const LinearProgressIndicator(
-                      key: ValueKey('list_search_progress'),
-                      minHeight: 2,
-                    )
-                  : const SizedBox.shrink(),
+              builder: (context, _) =>
+                  SearchFetchProgress(active: _vm.searchFetching),
             ),
           ),
         ],
@@ -2602,4 +2598,66 @@ class _PrevRowIntent extends Intent {
 class _CustomSelectionIntent extends Intent {
   const _CustomSelectionIntent(this.tag);
   final ShortcutActivator tag;
+}
+
+/// The bar under a list's search field while the search's server request is
+/// out — held back [delay] so a quick answer draws nothing at all (the PDF
+/// pane's refresh bar waits the same 300 ms), and named for a screen reader.
+@visibleForTesting
+class SearchFetchProgress extends StatefulWidget {
+  const SearchFetchProgress({
+    super.key,
+    required this.active,
+    this.delay = const Duration(milliseconds: 300),
+  });
+
+  final bool active;
+  final Duration delay;
+
+  @override
+  State<SearchFetchProgress> createState() => _SearchFetchProgressState();
+}
+
+class _SearchFetchProgressState extends State<SearchFetchProgress> {
+  Timer? _timer;
+  bool _shown = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(SearchFetchProgress oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active != oldWidget.active) _sync();
+  }
+
+  void _sync() {
+    _timer?.cancel();
+    _timer = null;
+    if (!widget.active) {
+      _shown = false;
+      return;
+    }
+    _timer = Timer(widget.delay, () {
+      if (mounted) setState(() => _shown = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _shown
+      ? LinearProgressIndicator(
+          key: const ValueKey('list_search_progress'),
+          minHeight: 2,
+          semanticsLabel: context.tr('loading'),
+        )
+      : const SizedBox.shrink();
 }

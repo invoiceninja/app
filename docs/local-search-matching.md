@@ -199,7 +199,7 @@ The `/activity` search does too (`ActivityViewModel._matchesBase`: the rendered 
 
 One 250 ms debounce used to cover both halves of a search: the Drift query and the server fetch. The list now runs the local query 60 ms after typing pauses (`localSearchDebounce`) and asks the server once it has paused 300 ms (`searchDebounce`), so the rows follow the keyboard and the request rate does not go up.
 
-- **Between the two**, `searchPending` is true and `isLoadingPage` stays true (so nothing pages past an unfetched page 1), but the footer spinner and the "No records found" state stay away. While the request is out, `searchFetching` draws a 2 px bar along the bottom of the search field instead.
+- **Between the two**, `searchPending` is true and `isLoadingPage` stays true (so nothing pages past an unfetched page 1), but the footer spinner and the "No records found" state stay away. While the request is out, `searchFetching` draws a 2 px bar along the bottom of the search field instead (`SearchFetchProgress`): held back 300 ms, like the PDF pane's refresh bar, so a quick answer draws nothing, and labelled "Loading" for a screen reader.
 - **A keystroke withdraws the waiting server half.** A keystroke back to the term already applied re-arms it (`setSearch`'s equality branch), or that term would never reach the server.
 - **Any other reset** (a filter, a sort, Clear filters) bumps the epoch, which retires the waiting half; its own fetch carries the search anyway.
 - An explicit commit (`immediate: true`: Enter, the "Search for" row) still does both at once.
