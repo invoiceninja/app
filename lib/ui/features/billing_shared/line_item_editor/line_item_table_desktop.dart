@@ -72,6 +72,31 @@ const double _kRowContentHeight = 34;
 // on blur so row heights stay put while tabbing.
 const int _kDescriptionMaxLines = 6;
 
+// The staged mount (docs/line-item-table-staged-mount.md). A row is a dozen
+// editable cells, the dearest thing on the editor to build: a fifty-line
+// invoice built every row on its first frame. Now a document of more than
+// [_kStageFrom] lines draws its first [_kFirstRows] (about a screenful) and
+// the trailing blank row at once, and the rest as fixed-height placeholders
+// that become rows [_kRowsPerFrame] a frame — or all at once, the moment
+// anything could reach one (`_mountDeferredRows`).
+const int _kFirstRows = 15;
+
+/// What a description line adds to a row past its floor — 13 px text's line
+/// — for a placeholder's height before a row with that many lines is drawn.
+const double _kDescriptionLineHeight = 17;
+const int _kRowsPerFrame = 5;
+const int _kStageFrom = _kFirstRows + _kRowsPerFrame;
+
+/// How many lines a document needs before the table draws them in stages,
+/// and how many it draws on its first frame — for tests.
+@visibleForTesting
+const ({int stageFrom, int firstRows, int rowsPerFrame}) debugLineItemStaging =
+    (
+      stageFrom: _kStageFrom,
+      firstRows: _kFirstRows,
+      rowsPerFrame: _kRowsPerFrame,
+    );
+
 /// Width of a custom-field column, by the field's type.
 ///
 /// Fixed, where every built-in column but Item / Description is one flex
@@ -436,6 +461,8 @@ class _LineItemTableDesktopState extends State<LineItemTableDesktop> {
   @override
   void dispose() {
     widget.controller?._detach(_flushAll);
+    _find?.removeListener(_onFind);
+    _tableFocus.dispose();
     for (final row in _rows) {
       row.dispose();
     }
@@ -474,8 +501,23 @@ class _LineItemTableDesktopState extends State<LineItemTableDesktop> {
   void _syncRows([List<LineItem>? override]) {
     final items = override ?? widget.items;
     final desired = items.length + 1;
+    // A document arriving whole — the table mounting on it, or the draft
+    // landing on an empty table — is drawn in stages: see [_kFirstRows].
+    // Never while the user is in the table: a row they are about to Tab into
+    // must exist.
+    final staged =
+        _rows.length <= 1 &&
+        items.length > _kStageFrom &&
+        !_tableFocus.hasFocus;
     while (_rows.length < desired) {
       _rows.add(_RowState());
+    }
+    if (staged) {
+      // Every row but the first screenful and the trailing blank row, which
+      // is where the user starts typing a new line.
+      for (var i = _kFirstRows; i < _rows.length - 1; i++) {
+        _rows[i].deferred = true;
+      }
     }
     while (_rows.length > desired) {
       _rows.removeLast().dispose();
@@ -486,6 +528,172 @@ class _LineItemTableDesktopState extends State<LineItemTableDesktop> {
     // Trailing ghost row tracks a fresh empty item so its controllers
     // start blank.
     _rows.last.syncFrom(emptyLineItem());
+    // Whatever moved, the trailing slot is the blank row — never a
+    // placeholder.
+    _rows.last.deferred = false;
+  }
+
+  /// The table's own focus node, above every row: it hears focus arrive
+  /// anywhere in the table, and every key pressed in it, first.
+  final FocusNode _tableFocus = FocusNode(
+    debugLabel: 'line-item-table',
+    canRequestFocus: false,
+    skipTraversal: true,
+  );
+
+  /// A post-frame step of the staged mount is queued.
+  bool _stageQueued = false;
+
+  /// Rows have stopped being placeholders since the last frame, and that
+  /// frame has not drawn them yet — the tree still holds the placeholders.
+  bool _rowsArriving = false;
+
+  /// The find controller [_onFind] listens to.
+  LineItemFindController? _find;
+
+  bool get _hasDeferredRows => _rows.any((r) => r.deferred);
+
+  /// Draw every row still drawn as a placeholder, in the next frame.
+  ///
+  /// Called by anything that may reach a row that is not built yet: a pointer
+  /// or focus arriving in the table, a key pressed in it, find opening, and
+  /// every change to the lines. The rows already built keep their elements —
+  /// only placeholders are replaced — so a focused field is never remounted.
+  void _mountDeferredRows() {
+    if (!_hasDeferredRows) return;
+    if (!mounted) return _undeferAll();
+    setState(_undeferAll);
+  }
+
+  void _undeferAll() => _undefer(_rows);
+
+  /// Stop drawing [rows] as placeholders, from the next frame on.
+  void _undefer(Iterable<_RowState> rows) {
+    var changed = false;
+    for (final row in rows) {
+      changed |= row.deferred;
+      row.deferred = false;
+    }
+    if (!changed || _rowsArriving) return;
+    _rowsArriving = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _rowsArriving = false);
+  }
+
+  /// One step of the staged mount: the next [_kRowsPerFrame] placeholders
+  /// become rows, after the frame that drew the last step.
+  void _queueStage() {
+    if (_stageQueued) return;
+    _stageQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _stageQueued = false;
+      if (!mounted) return;
+      final next = _rows.where((r) => r.deferred).take(_kRowsPerFrame).toList();
+      if (next.isEmpty) return;
+      _measureDrawnRows();
+      setState(() => _undefer(next));
+    });
+  }
+
+  /// Record every drawn row's height as it is laid out now — after the frame,
+  /// so the size is settled, and on every step, because a row's cells fill in
+  /// over its first frames (the tax rates arrive from their own stream) and
+  /// the row grows with them.
+  void _measureDrawnRows() {
+    final items = _items;
+    for (var i = 0; i < items.length && i < _rows.length; i++) {
+      final row = _rows[i];
+      final size = row.drawn?.size;
+      if (row.deferred || size == null) continue;
+      row.measured = (lines: _noteLines(items[i].notes), height: size.height);
+    }
+  }
+
+  /// How tall a placeholder for a line is: the height a drawn row with as
+  /// many description lines measured (`_RowState.measured`), so the scroll
+  /// extent — and the totals card under the table — stay put as the rows
+  /// arrive. Before any row has been measured (the first frame), the row's
+  /// floor: its cells, or the row menu's button where that is taller (48 px
+  /// with a padded tap target), plus a line of description text for each
+  /// break. Wrapped text is not foreseen; such a row is off screen when it
+  /// arrives.
+  double Function(LineItem) _placeholderHeights(BuildContext context) {
+    final byLines = <int, double>{};
+    for (final row in _rows) {
+      final m = row.measured;
+      if (row.deferred || m == null) continue;
+      final known = byLines[m.lines];
+      if (known == null || m.height < known) byLines[m.lines] = m.height;
+    }
+    final theme = Theme.of(context);
+    final menuButton =
+        theme.materialTapTargetSize == MaterialTapTargetSize.padded
+        ? kMinInteractiveDimension
+        : kMinInteractiveDimension + theme.visualDensity.baseSizeAdjustment.dy;
+    final floor =
+        (menuButton > _kRowContentHeight ? menuButton : _kRowContentHeight) +
+        2 * _kRowVerticalPad +
+        1;
+    return (item) {
+      final lines = _noteLines(item.notes);
+      final exact = byLines[lines];
+      if (exact != null) return exact;
+      // The nearest measured row with fewer lines, a text line per extra.
+      for (var fewer = lines - 1; fewer >= 1; fewer--) {
+        final h = byLines[fewer];
+        if (h != null) return h + (lines - fewer) * _kDescriptionLineHeight;
+      }
+      return floor + (lines - 1) * _kDescriptionLineHeight;
+    };
+  }
+
+  /// A press landed on [row] while it was still a placeholder. The table's
+  /// own `Listener` draws every row; once [row] is drawn, the text cell
+  /// under the press takes the focus the press would have given it — a
+  /// click into a line that was not built yet is not lost. A press on a cell
+  /// that is not a text field (a tax or a dropdown cell, the row menu) only
+  /// draws the row: a second click opens it.
+  void _pressedPlaceholder(_RowState row, Offset at) {
+    _mountDeferredRows();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || row.deferred) return;
+      for (final node in row.cellFocusNodes) {
+        if (node.context == null) continue;
+        if (node.rect.contains(at)) {
+          node.requestFocus();
+          return;
+        }
+      }
+    });
+  }
+
+  void _onFind() {
+    if (_find?.isOpen ?? false) _mountDeferredRows();
+  }
+
+  void _listenToFind(LineItemFindController? find) {
+    if (identical(find, _find)) return;
+    _find?.removeListener(_onFind);
+    _find = find?..addListener(_onFind);
+    if (find?.isOpen ?? false) _undeferAll();
+  }
+
+  /// A key pressed anywhere in the table while rows are still placeholders.
+  /// Focus arriving has already asked for them; this covers a Tab pressed
+  /// before that frame, which would otherwise traverse past the placeholders
+  /// — so the Tab waits a frame, for the rows, then moves.
+  KeyEventResult _onTableKey(FocusNode node, KeyEvent event) {
+    if (!_hasDeferredRows && !_rowsArriving) return KeyEventResult.ignored;
+    _mountDeferredRows();
+    if (event is KeyUpEvent || event.logicalKey != LogicalKeyboardKey.tab) {
+      return KeyEventResult.ignored;
+    }
+    final back = HardwareKeyboard.instance.isShiftPressed;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final focus = FocusManager.instance.primaryFocus;
+      if (!mounted || focus == null) return;
+      back ? focus.previousFocus() : focus.nextFocus();
+    });
+    return KeyEventResult.handled;
   }
 
   /// Flush every row's debounced text onto the parent, and return the list
@@ -572,8 +780,13 @@ class _LineItemTableDesktopState extends State<LineItemTableDesktop> {
     _suppressSync = false;
     // Force a sync so the just-promoted ghost row gets a fresh trailing
     // ghost without waiting for the parent to rebuild. Reconcile against
-    // `next`, not the props — see [_syncRows].
-    setState(() => _syncRows(next));
+    // `next`, not the props — see [_syncRows]. Any change to the lines draws
+    // every placeholder too: an add focuses the new row, a move or a removal
+    // shifts rows past the ones drawn.
+    setState(() {
+      _syncRows(next);
+      _undeferAll();
+    });
   }
 
   void _addBlankRow() {
@@ -710,7 +923,10 @@ class _LineItemTableDesktopState extends State<LineItemTableDesktop> {
     _suppressSync = true;
     moves.move(next, to, toEnd: toEnd);
     _suppressSync = false;
-    setState(() => _syncRows(next));
+    setState(() {
+      _syncRows(next);
+      _undeferAll();
+    });
   }
 
   /// More Fields: the line's full editor — the dialog a phone's card opens —
@@ -954,9 +1170,23 @@ class _LineItemTableDesktopState extends State<LineItemTableDesktop> {
     final services = context.read<Services>();
     // Always in the tree, so a toggle in the header's menu rebuilds the table
     // without re-parenting it.
-    return ListenableBuilder(
-      listenable: services.lineItemHiddenColumns,
-      builder: (context, _) => _buildTable(context, tokens, services),
+    //
+    // The `Listener` and the `Focus` are always there too, placeholders or
+    // not: a pointer or focus arriving in the table, or a key pressed in it,
+    // draws every row still a placeholder first (`_mountDeferredRows`).
+    return Listener(
+      onPointerDown: (_) => _mountDeferredRows(),
+      child: Focus(
+        focusNode: _tableFocus,
+        onFocusChange: (focused) {
+          if (focused) _mountDeferredRows();
+        },
+        onKeyEvent: _onTableKey,
+        child: ListenableBuilder(
+          listenable: services.lineItemHiddenColumns,
+          builder: (context, _) => _buildTable(context, tokens, services),
+        ),
+      ),
     );
   }
 
@@ -970,6 +1200,7 @@ class _LineItemTableDesktopState extends State<LineItemTableDesktop> {
         // Every row, the ghost one too, whenever the editor has a find — a
         // wrapper that came and went would remount the row under its field.
         final find = LineItemFindScope.maybeOf(context);
+        _listenToFind(find);
         final findRows = LineItemFindRows.of(context);
         Widget marked(_RowState row, int index, bool isGhost, Widget built) {
           if (find == null) return built;
@@ -988,6 +1219,10 @@ class _LineItemTableDesktopState extends State<LineItemTableDesktop> {
         // Once per build, and only when the columns include Tax Amount or
         // Gross Line Total: a line's tax reads the document's subtotal.
         final amountsCalc = _lineAmountsCalc();
+        final placeholderHeight = _hasDeferredRows
+            ? _placeholderHeights(context)
+            : null;
+        if (placeholderHeight != null) _queueStage();
         // Flat, title-less card matching the React / old-Flutter
         // references: hairline border, no header, no shadow.
         return Container(
@@ -1076,6 +1311,21 @@ class _LineItemTableDesktopState extends State<LineItemTableDesktop> {
                         final items = _items;
                         final isGhost = index >= items.length;
                         final row = _rows[index];
+                        if (row.deferred && !isGhost) {
+                          return marked(
+                            row,
+                            index,
+                            isGhost,
+                            _DeferredRow(
+                              key: ValueKey(row.id),
+                              height:
+                                  placeholderHeight!(items[index]) -
+                                  (index == itemCount - 1 ? 1 : 0),
+                              isLast: index == itemCount - 1,
+                              onPressed: (at) => _pressedPlaceholder(row, at),
+                            ),
+                          );
+                        }
                         final current = isGhost
                             ? widget.newItemFactory()
                             : items[index];
@@ -1341,6 +1591,44 @@ LineItem _mergeProductInto(
   partyTaxExempt: partyTaxExempt,
   vendorDoc: vendorDoc,
 );
+
+/// A row the staged mount has not reached yet (see [_kFirstRows]): the
+/// row's height (`_LineItemTableDesktopState._placeholderHeights`) and its
+/// divider, and nothing in it.
+class _DeferredRow extends StatelessWidget {
+  const _DeferredRow({
+    super.key,
+    required this.height,
+    required this.isLast,
+    required this.onPressed,
+  });
+
+  final double height;
+  final bool isLast;
+
+  /// A press on the placeholder, where it landed — so the row drawn in its
+  /// place can take the press's focus rather than drop it.
+  final ValueChanged<Offset> onPressed;
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    behavior: HitTestBehavior.opaque,
+    onPointerDown: (event) => onPressed(event.position),
+    child: Container(
+      height: height,
+      decoration: BoxDecoration(
+        border: isLast
+            ? null
+            : Border(bottom: BorderSide(color: context.inTheme.border)),
+      ),
+    ),
+  );
+}
+
+/// The lines a description holds by its breaks — what the cell grows to,
+/// wrapping aside — capped where the cell starts to scroll.
+int _noteLines(String notes) =>
+    ('\n'.allMatches(notes).length + 1).clamp(1, _kDescriptionMaxLines);
 
 /// A row's find mark: the amber fill behind a line that matches, the accent
 /// fill and outline on the current one. Both boxes are always there, so a
@@ -1840,6 +2128,19 @@ class _RowState {
   /// [_RowInputs] are unchanged (see the table's `itemBuilder`).
   _BuiltRow? built;
 
+  /// Drawn as a placeholder until the staged mount reaches it — see
+  /// [_kFirstRows]. The row's controllers exist and are seeded either way, so
+  /// a flush or a save reads a placeholder's line exactly as it stands.
+  bool deferred = false;
+
+  /// This row's height when it was last laid out, and its description's
+  /// lines then — what a placeholder for a line like it is drawn at.
+  ({int lines, double height})? measured;
+
+  /// The drawn row's element, while one is mounted — what
+  /// `_measureDrawnRows` reads its size from.
+  BuildContext? drawn;
+
   final String id = UniqueKey().toString();
   final TextEditingController product = TextEditingController();
   final TextEditingController notes = TextEditingController();
@@ -1861,6 +2162,16 @@ class _RowState {
   final FocusNode costFocus = FocusNode();
   final FocusNode quantityFocus = FocusNode();
   final FocusNode discountFocus = FocusNode();
+
+  /// The row's text cells' focus, in the order the row draws them.
+  Iterable<FocusNode> get cellFocusNodes => [
+    productFocus,
+    notesFocus,
+    ...customFocus,
+    costFocus,
+    quantityFocus,
+    discountFocus,
+  ];
 
   Timer? _debounce;
   void Function()? _pendingFlush;
@@ -2096,6 +2407,27 @@ class _Row extends StatefulWidget {
 
 class _RowStateW extends State<_Row> {
   bool _hovered = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.row.drawn = context;
+  }
+
+  @override
+  void didUpdateWidget(_Row oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.row, widget.row)) {
+      if (identical(oldWidget.row.drawn, context)) oldWidget.row.drawn = null;
+      widget.row.drawn = context;
+    }
+  }
+
+  @override
+  void dispose() {
+    if (identical(widget.row.drawn, context)) widget.row.drawn = null;
+    super.dispose();
+  }
 
   /// A category switch in the tax slot is being committed: the control that
   /// replaces the one used takes focus as it mounts, then this clears.

@@ -130,13 +130,18 @@
       "regression": 0.3,
       "budgetMs": 140
     },
+    "screens.invoice_edit_all_lines": {
+      "regression": 0.3,
+      "budgetMs": 2200
+    },
     "screens.invoice_edit_items_tab_phone": {
       "budgetMs": 12,
       "regression": 0.3
     },
     "screens.invoice_edit_open": {
       "regression": 0.3,
-      "budgetMs": 1800
+      "budgetMs": 1100,
+      "since": "2026-11-30"
     },
     "screens.invoice_edit_typing": {
       "regression": 0.3,

@@ -334,15 +334,46 @@ void main() {
   final firstCost = find.byWidgetPredicate(
     (w) => w is TextField && w.controller?.text == costText,
   );
+  // The last line's description — drawn only once the table's staged mount
+  // has reached it (docs/line-item-table-staged-mount.md).
+  final lastLine = find.byWidgetPredicate(
+    (w) =>
+        w is TextField &&
+        (w.controller?.text.startsWith('Consulting — phase 50,') ?? false),
+  );
+  // Until the editor can be used: the first lines drawn. Since the staged
+  // mount that is the first screenful of rows, not all fifty — what the rest
+  // costs is `screens.invoice_edit_all_lines`.
   widgetBenchmark(
     'screens.invoice_edit_open',
-    title: 'Invoice editor — open a 50-line invoice, until its lines are drawn',
+    title:
+        'Invoice editor — open a 50-line invoice, until its first lines are '
+        'drawn',
     setUp: (tester) async => screen = await _mount(tester),
     run: (tester, timer) async {
       await screen.openUntil(
         timer,
         const InvoiceEditScreen(existingId: _bigInvoiceId),
         firstCost,
+      );
+      await screen.unmount();
+    },
+    tearDown: _release,
+    samples: 9,
+  );
+
+  // Every frame from the open until the fiftieth line is drawn: the whole
+  // mount, staged or not, so spreading the rows over frames can't hide a
+  // slower total.
+  widgetBenchmark(
+    'screens.invoice_edit_all_lines',
+    title: 'Invoice editor — open a 50-line invoice, until every line is drawn',
+    setUp: (tester) async => screen = await _mount(tester),
+    run: (tester, timer) async {
+      await screen.openUntil(
+        timer,
+        const InvoiceEditScreen(existingId: _bigInvoiceId),
+        lastLine,
       );
       await screen.unmount();
     },
@@ -362,7 +393,7 @@ void main() {
       await screen.openUntil(
         PerfTimer(),
         const InvoiceEditScreen(existingId: _bigInvoiceId),
-        firstCost,
+        lastLine,
       );
       // Pinned by position once found: the cell's text is what changes.
       expect(firstCost, findsOneWidget);
