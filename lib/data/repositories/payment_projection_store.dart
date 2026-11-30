@@ -199,6 +199,23 @@ class PaymentProjectionStore {
         entityId: id,
       );
 
+  /// Whether a payment row still waiting to land has projected onto the
+  /// [entityType] record [entityId] — an invoice it allocates to, or its
+  /// client. Such a record's `is_dirty` is the projection's, so a release
+  /// for some other reason (a status verb on the invoice dying or being
+  /// discarded, `SyncRepository`) must leave it.
+  Future<bool> holds({
+    required String companyId,
+    required String entityType,
+    required String entityId,
+  }) async {
+    if (entityType != 'invoice' && entityType != 'client') return false;
+    final held = await _heldByQueuedPayments(companyId, null);
+    return entityType == 'invoice'
+        ? held.invoiceIds.contains(entityId)
+        : held.clientIds.contains(entityId);
+  }
+
   /// What the payment rows still waiting to land have projected: their
   /// allocations, and their clients (an apply row's through its payment).
   Future<ProjectedIds> _heldByQueuedPayments(

@@ -150,6 +150,18 @@ void main() {
     engine = SyncRepository(
       db: db,
       registry: EntityRegistry({
+        EntityType.invoice: EntityHandlers(
+          type: EntityType.invoice,
+          wireName: 'invoice',
+          apiPath: '/api/v1/invoices',
+          routePath: '/invoices',
+          icon: Icons.receipt,
+          dispatcher: BaseEntitySyncDispatcher<InvoiceItemApi, InvoiceApi>(
+            api: invoicesApi,
+            repo: invoices,
+            dataOf: (i) => i.data,
+          ),
+        ),
         EntityType.payment: EntityHandlers(
           type: EntityType.payment,
           wireName: 'payment',
@@ -415,6 +427,35 @@ void main() {
       expect(i1.isDirty, isTrue);
     });
   });
+
+  // An invoice's flag can mean two things at once: a status verb or archive
+  // of its own, and a queued payment's projection. Releasing it for the first
+  // must not drop the second, or a fetch shows the invoice without the
+  // payment the user just entered.
+  test(
+    'a discarded invoice action keeps a queued payment\'s projection',
+    () async {
+      await pay({'i1': '100'});
+      final archiveRow = await db.outboxDao.enqueue(
+        OutboxCompanion.insert(
+          companyId: co,
+          entityType: 'invoice',
+          entityId: 'i1',
+          mutationKind: MutationKind.archive.wireName,
+          payload: '{"id":"i1"}',
+          idempotencyKey: 'k-archive',
+          nextAttemptAt: 0,
+          createdAt: 0,
+        ),
+      );
+      await engine.discardOutboxRow(archiveRow);
+      await pumpEventQueue();
+
+      final i1 = await invoiceRow('i1');
+      expect(i1.isDirty, isTrue);
+      expect(i1.statusId, '4');
+    },
+  );
 
   group('a payment that will not land reverts', () {
     test('a rejected (dead) create', () async {

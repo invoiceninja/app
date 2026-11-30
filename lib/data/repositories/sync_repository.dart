@@ -14,6 +14,7 @@ import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/data/services/company_switched_exception.dart';
 import 'package:admin/data/services/request_scope.dart';
+import 'package:admin/data/repositories/payment_projection_store.dart';
 import 'package:admin/data/db/dao/outbox_dao.dart' show kParentFailedError;
 
 final _log = Logger('SyncRepository');
@@ -2520,6 +2521,17 @@ class SyncRepository {
       entityId: row.entityId,
     );
     if (hasPendingEdit) return false;
+    // A queued payment's projection onto this invoice or client is the other
+    // thing a flag can mean; releasing it would let a fetch show the record
+    // without the payment the user just entered (docs/entering-a-payment.md
+    // § A payment shows its effect at once).
+    if (await PaymentProjectionStore(db).holds(
+      companyId: row.companyId,
+      entityType: row.entityType,
+      entityId: row.entityId,
+    )) {
+      return false;
+    }
     final dispatcher = registry.byWireName(row.entityType)?.dispatcher;
     if (dispatcher == null) return false;
     await dispatcher.clearLocalDirty(
@@ -2712,6 +2724,17 @@ class SyncRepository {
       entityId: row.entityId,
     );
     if (hasPendingEdit) return false;
+    // A queued payment's projection onto this invoice or client is the other
+    // thing a flag can mean; releasing it would let a fetch show the record
+    // without the payment the user just entered (docs/entering-a-payment.md
+    // § A payment shows its effect at once).
+    if (await PaymentProjectionStore(db).holds(
+      companyId: row.companyId,
+      entityType: row.entityType,
+      entityId: row.entityId,
+    )) {
+      return false;
+    }
     final dispatcher = registry.byWireName(row.entityType)?.dispatcher;
     if (dispatcher == null) return false;
     await dispatcher.clearLocalDirty(

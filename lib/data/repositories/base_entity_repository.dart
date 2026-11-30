@@ -12,6 +12,7 @@ import 'package:admin/domain/entity_state.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/sync/mutation.dart';
 import 'package:admin/data/repositories/ensure_loaded_outcome.dart';
+import 'package:admin/data/repositories/payment_projection_store.dart';
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/db/dao/billing_extra_filters.dart'
     show clientScopeForWire, resolveRelativeFilterTokens;
@@ -844,6 +845,12 @@ abstract class BaseEntityRepository<TDomain, TApi> {
               entityId: id,
             ) ||
             await _outbox.hasEditRowForEntity(
+              companyId: companyId,
+              entityType: entityTypeName,
+              entityId: id,
+            ) ||
+            // A queued payment's projection onto this invoice or client.
+            await PaymentProjectionStore(db).holds(
               companyId: companyId,
               entityType: entityTypeName,
               entityId: id,
