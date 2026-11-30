@@ -12,6 +12,7 @@ import 'package:admin/ui/core/widgets/entity_tags_field.dart';
 import 'package:admin/ui/core/widgets/field_label.dart';
 import 'package:admin/ui/core/widgets/form_save_scope.dart';
 import 'package:admin/ui/core/widgets/searchable_dropdown_field.dart';
+import 'package:admin/ui/core/widgets/watch_builder.dart';
 import 'package:admin/ui/features/billing_shared/edit/billing_edit_field_decoration.dart';
 
 /// The bottom-notes "Settings" tab shared by every billing-doc edit
@@ -78,8 +79,12 @@ class BillingDocSettingsTab extends StatelessWidget {
     final services = context.read<Services>();
     final tokens = context.inTheme;
 
-    Widget design() => StreamBuilder<List<Design>>(
-      stream: services.designs.watchAll(companyId: companyId),
+    // Each list is made once per company (`WatchBuilder`), not per build:
+    // this tab rebuilds on every keystroke in the document, and a stream
+    // made in `build` re-read and re-decoded the whole list each time.
+    Widget design() => WatchBuilder<List<Design>>(
+      cacheKey: companyId,
+      create: () => services.designs.watchAll(companyId: companyId),
       builder: (context, snap) {
         final designs = snap.data ?? const <Design>[];
         Design? sel;
@@ -113,11 +118,10 @@ class BillingDocSettingsTab extends StatelessWidget {
       labelKey: 'user',
     );
 
-    Widget project() => StreamBuilder<List<Project>>(
-      stream: services.projects.watchPage(
-        companyId: companyId,
-        loadedPages: 100,
-      ),
+    Widget project() => WatchBuilder<List<Project>>(
+      cacheKey: companyId,
+      create: () =>
+          services.projects.watchPage(companyId: companyId, loadedPages: 100),
       builder: (context, snap) {
         final projects = snap.data ?? const <Project>[];
         Project? sel;
@@ -141,11 +145,10 @@ class BillingDocSettingsTab extends StatelessWidget {
       },
     );
 
-    Widget vendor() => StreamBuilder<List<Vendor>>(
-      stream: services.vendors.watchPage(
-        companyId: companyId,
-        loadedPages: 100,
-      ),
+    Widget vendor() => WatchBuilder<List<Vendor>>(
+      cacheKey: companyId,
+      create: () =>
+          services.vendors.watchPage(companyId: companyId, loadedPages: 100),
       builder: (context, snap) {
         final vendors = snap.data ?? const <Vendor>[];
         Vendor? sel;

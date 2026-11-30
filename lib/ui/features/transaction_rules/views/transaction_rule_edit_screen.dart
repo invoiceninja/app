@@ -11,6 +11,7 @@ import 'package:admin/data/models/domain/vendor.dart';
 import 'package:admin/domain/transaction_rules/rule_evaluator.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/searchable_dropdown_field.dart';
+import 'package:admin/ui/core/widgets/watch_builder.dart';
 import 'package:admin/ui/features/settings/widgets/form_section.dart';
 import 'package:admin/ui/features/settings/widgets/settings_entity_edit_scaffold.dart';
 import 'package:admin/ui/features/settings/widgets/settings_text_field.dart';
@@ -366,11 +367,12 @@ class _VendorPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final services = context.read<Services>();
-    return StreamBuilder<List<Vendor>>(
-      stream: services.vendors.watchPage(
-        companyId: vm.companyId,
-        loadedPages: 100,
-      ),
+    // Made once per company, not per build: the rule form notifies on every
+    // keystroke, and a stream made here re-read every vendor each time.
+    return WatchBuilder<List<Vendor>>(
+      cacheKey: vm.companyId,
+      create: () =>
+          services.vendors.watchPage(companyId: vm.companyId, loadedPages: 100),
       builder: (context, snapshot) {
         final vendors = snapshot.data ?? const <Vendor>[];
         Vendor? selected;

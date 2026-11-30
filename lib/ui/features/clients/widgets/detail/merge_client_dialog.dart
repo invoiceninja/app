@@ -23,6 +23,12 @@ Future<Client?> showMergeClientDialog(
     anchorPoint: foldAnchorPoint(context),
     builder: (ctx) {
       Client? selected;
+      // Made once for the dialog: the StatefulBuilder rebuilds on every pick,
+      // and a stream made there re-read the whole list each time.
+      final candidates = services.clients.watchPage(
+        companyId: companyId,
+        loadedPages: 100,
+      );
       return StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
           title: Text(ctx.tr('merge')),
@@ -41,10 +47,7 @@ Future<Client?> showMergeClientDialog(
                 ),
                 const SizedBox(height: 16),
                 StreamBuilder<List<Client>>(
-                  stream: services.clients.watchPage(
-                    companyId: companyId,
-                    loadedPages: 100,
-                  ),
+                  stream: candidates,
                   builder: (context, snapshot) {
                     final clients = (snapshot.data ?? const <Client>[])
                         .where(

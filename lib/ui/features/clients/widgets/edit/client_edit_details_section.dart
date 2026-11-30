@@ -89,7 +89,7 @@ class ClientEditDetailsSection extends StatelessWidget {
           ),
           EntityCustomFieldsSection(
             keyPrefix: 'client',
-            companyStream: services.company.watchCompany(vm.companyId),
+            companyId: vm.companyId,
             formatter: services.formatterIfReady(vm.companyId),
             values: [
               draft.customValue1,

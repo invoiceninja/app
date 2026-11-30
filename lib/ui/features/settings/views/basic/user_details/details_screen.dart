@@ -143,9 +143,7 @@ class _DetailsForm extends StatelessWidget {
         // configured labels; renders nothing when none are set.
         EntityCustomFieldsSection(
           keyPrefix: 'user',
-          companyStream: services.company.watchCompany(
-            services.auth.session.value?.currentCompanyId ?? '',
-          ),
+          companyId: services.auth.session.value?.currentCompanyId ?? '',
           formatter: services.formatterIfReady(
             services.auth.session.value?.currentCompanyId ?? '',
           ),

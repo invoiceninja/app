@@ -167,9 +167,7 @@ class _CustomFieldsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final section = EntityCustomFieldsSection(
       keyPrefix: 'task',
-      companyStream: context.read<Services>().company.watchCompany(
-        vm.companyId,
-      ),
+      companyId: vm.companyId,
       formatter: formatter,
       cardTitle: context.tr('custom_fields'),
       values: [

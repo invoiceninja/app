@@ -22,6 +22,12 @@ Future<Vendor?> showMergeVendorDialog(
     anchorPoint: foldAnchorPoint(context),
     builder: (ctx) {
       Vendor? selected;
+      // Made once for the dialog: the StatefulBuilder rebuilds on every pick,
+      // and a stream made there re-read the whole list each time.
+      final candidates = services.vendors.watchPage(
+        companyId: companyId,
+        loadedPages: 100,
+      );
       return StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
           title: Text(ctx.tr('merge')),
@@ -34,10 +40,7 @@ Future<Vendor?> showMergeVendorDialog(
                 Text(ctx.tr('merge_vendor_warning', {'from': source.name})),
                 const SizedBox(height: 16),
                 StreamBuilder<List<Vendor>>(
-                  stream: services.vendors.watchPage(
-                    companyId: companyId,
-                    loadedPages: 100,
-                  ),
+                  stream: candidates,
                   builder: (context, snapshot) {
                     final vendors = (snapshot.data ?? const <Vendor>[])
                         .where(

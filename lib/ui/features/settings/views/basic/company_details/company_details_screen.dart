@@ -170,7 +170,7 @@ class CompanyDetailsScreen extends StatelessWidget {
             children: [
               EntityCustomFieldsSection(
                 keyPrefix: 'company',
-                companyStream: services.company.watchCompany(vm.companyId),
+                companyId: vm.companyId,
                 formatter: services.formatterIfReady(vm.companyId),
                 wrapInCard: false,
                 values: [

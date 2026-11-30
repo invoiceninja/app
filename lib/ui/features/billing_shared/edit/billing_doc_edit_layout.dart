@@ -796,7 +796,7 @@ Widget _customFields(
   final d = vm.draft;
   return EntityCustomFieldsSection(
     keyPrefix: 'invoice',
-    companyStream: services.company.watchCompany(vm.companyId),
+    companyId: vm.companyId,
     formatter: services.formatterIfReady(vm.companyId),
     values: [d.customValue1, d.customValue2, d.customValue3, d.customValue4],
     onChanged: [

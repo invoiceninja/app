@@ -81,7 +81,7 @@ class ProductEditLayout extends StatelessWidget {
     final services = context.read<Services>();
     return EntityCustomFieldsSection(
       keyPrefix: 'product',
-      companyStream: services.company.watchCompany(vm.companyId),
+      companyId: vm.companyId,
       formatter: services.formatterIfReady(vm.companyId),
       values: [
         vm.draft.customValue1,

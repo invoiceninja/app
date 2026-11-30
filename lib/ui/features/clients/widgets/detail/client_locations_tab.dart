@@ -451,7 +451,7 @@ class _LocationCustomFields extends StatelessWidget {
     final companyId = services.auth.session.value?.currentCompanyId ?? '';
     return EntityCustomFieldsSection(
       keyPrefix: 'location',
-      companyStream: services.company.watchCompany(companyId),
+      companyId: companyId,
       formatter: services.formatterIfReady(companyId),
       wrapInCard: false,
       values: values,

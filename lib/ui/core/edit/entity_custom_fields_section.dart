@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
+import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/data/models/domain/custom_field_types.dart';
 import 'package:admin/ui/core/edit/custom_field_input.dart';
+import 'package:admin/ui/core/widgets/watch_builder.dart';
 import 'package:admin/ui/features/dashboard/widgets/card_shell.dart';
 import 'package:admin/utils/formatting.dart';
 
@@ -19,11 +22,13 @@ import 'package:admin/utils/formatting.dart';
 /// slots are empty, the entire section collapses to `SizedBox.shrink()`.
 ///
 /// Reusable: pass [keyPrefix] = `'client'` / `'product'` / `'invoice'` to
-/// switch which entity's custom-field labels are consulted. The host supplies
-/// the [companyStream] (typically
-/// `context.read<Services>().company.watchCompany(companyId)`) so this widget
-/// stays dependency-free. Pass [formatter] when date-typed slots should display
-/// in the company's date format (falls back to ISO when null).
+/// switch which entity's custom-field labels are consulted. Pass [companyId]
+/// and the section watches the company itself, once per id — or hand it a
+/// [companyStream] the host already holds. Never a `watchCompany(...)` made in
+/// the host's `build`: an edit form rebuilds per keystroke, and each new stream
+/// re-read and re-decoded the company row. Pass [formatter] when date-typed
+/// slots should display in the company's date format (falls back to ISO when
+/// null).
 ///
 /// Pass [wrapInCard] (default `true`) to wrap the section in a
 /// [DashboardCardShell] with [cardTitle]. The card disappears entirely when all
@@ -34,14 +39,19 @@ class EntityCustomFieldsSection extends StatelessWidget {
   const EntityCustomFieldsSection({
     super.key,
     required this.keyPrefix,
-    required this.companyStream,
+    this.companyStream,
+    this.companyId,
     required this.values,
     required this.onChanged,
     this.formatter,
     this.wrapInCard = true,
     this.cardTitle,
     this.slots = const [1, 2, 3, 4],
-  }) : assert(values.length == 4, 'values must have exactly 4 entries'),
+  }) : assert(
+         (companyStream == null) != (companyId == null),
+         'pass companyStream or companyId, not both',
+       ),
+       assert(values.length == 4, 'values must have exactly 4 entries'),
        assert(onChanged.length == 4, 'onChanged must have exactly 4 entries');
 
   /// Which of the four custom-field slots to render (1-based). Defaults
@@ -56,7 +66,12 @@ class EntityCustomFieldsSection extends StatelessWidget {
   /// Live stream of the company whose configuration drives this section.
   /// A label/type change in Settings flows through and reflows the form
   /// automatically — no manual refresh needed.
-  final Stream<Company?> companyStream;
+  final Stream<Company?>? companyStream;
+
+  /// The company to watch, when the host holds no [companyStream] of its own:
+  /// watched here through a [WatchBuilder], so a rebuild of the host does not
+  /// re-subscribe.
+  final String? companyId;
 
   /// Current draft values for slots 1..4. Length is enforced by an assert.
   final List<String> values;
@@ -78,43 +93,51 @@ class EntityCustomFieldsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<Company?>(
-      stream: companyStream,
-      builder: (context, snapshot) {
-        final company = snapshot.data;
-        final fields = <Widget>[];
-        for (var i = 1; i <= 4; i++) {
-          if (!slots.contains(i)) continue;
-          final parsed = company == null
-              ? const ParsedCustomField(
-                  label: '',
-                  type: kFieldTypeSingleLineText,
-                  options: [],
-                )
-              : parseCustomField(company.customFields['$keyPrefix$i']);
-          if (parsed.label.isEmpty) continue;
-          fields.add(
-            CustomFieldInput(
-              field: parsed,
-              value: values[i - 1],
-              onChanged: onChanged[i - 1],
-              formatter: formatter,
-            ),
-          );
-        }
-        if (fields.isEmpty) return const SizedBox.shrink();
-        final column = Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: fields,
-        );
-        // Wrap in a card only when there's an actual title to show — a
-        // null/empty title would render `DashboardCardShell` with an empty
-        // header box.
-        final title = cardTitle;
-        if (!wrapInCard || title == null || title.isEmpty) return column;
-        return DashboardCardShell(title: title, child: column);
-      },
+    final stream = companyStream;
+    if (stream != null) {
+      return StreamBuilder<Company?>(stream: stream, builder: _build);
+    }
+    final id = companyId!;
+    return WatchBuilder<Company?>(
+      cacheKey: id,
+      create: () => context.read<Services>().company.watchCompany(id),
+      builder: _build,
     );
+  }
+
+  Widget _build(BuildContext context, AsyncSnapshot<Company?> snapshot) {
+    final company = snapshot.data;
+    final fields = <Widget>[];
+    for (var i = 1; i <= 4; i++) {
+      if (!slots.contains(i)) continue;
+      final parsed = company == null
+          ? const ParsedCustomField(
+              label: '',
+              type: kFieldTypeSingleLineText,
+              options: [],
+            )
+          : parseCustomField(company.customFields['$keyPrefix$i']);
+      if (parsed.label.isEmpty) continue;
+      fields.add(
+        CustomFieldInput(
+          field: parsed,
+          value: values[i - 1],
+          onChanged: onChanged[i - 1],
+          formatter: formatter,
+        ),
+      );
+    }
+    if (fields.isEmpty) return const SizedBox.shrink();
+    final column = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: fields,
+    );
+    // Wrap in a card only when there's an actual title to show — a
+    // null/empty title would render `DashboardCardShell` with an empty
+    // header box.
+    final title = cardTitle;
+    if (!wrapInCard || title == null || title.isEmpty) return column;
+    return DashboardCardShell(title: title, child: column);
   }
 }
