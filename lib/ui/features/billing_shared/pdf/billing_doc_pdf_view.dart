@@ -540,18 +540,48 @@ class _BillingDocPdfViewState extends State<BillingDocPdfView> {
 }
 
 /// What the pane shows before its first render: the toolbar's band, empty,
-/// over a blank page the shape of an A4 sheet at the preview's width — so
-/// the render lands in place, with nothing above it moving, instead of
-/// replacing a spinner. A thin bar along the top says it is on its way.
+/// over the page the render will land on — so it lands in place, with
+/// nothing moving and no colour changing, instead of replacing a spinner.
+///
+/// The backdrop and the page are `PdfPreview`'s own (`printing`'s
+/// `preview/custom.dart` and `preview/page.dart`: a grey gradient, a white
+/// page with a soft shadow, 8 px margins plus the scrollbar's track), so the
+/// swap to the real preview changes only what is printed on the page. On the
+/// page, faint blocks where a billing document's header, addresses, lines and
+/// totals go: it reads as a document on its way, not an empty invoice. Paper
+/// is light in either theme, so the blocks take the light palette. Static —
+/// nothing to stop under reduced motion; a thin bar along the top, over the
+/// page area as the refresh bar is, says it is on its way.
 class BillingDocPdfPlaceholder extends StatelessWidget {
   const BillingDocPdfPlaceholder({super.key});
 
   /// A4: 210 × 297 mm.
   static const double pageAspectRatio = 210 / 297;
 
+  /// `PdfPreview`'s default backdrop, which this pane does not override.
+  static final Decoration backdrop = BoxDecoration(
+    gradient: LinearGradient(
+      colors: <Color>[Colors.grey.shade400, Colors.grey.shade200],
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+    ),
+  );
+
+  /// `PdfPreview`'s default page.
+  static const Decoration page = BoxDecoration(
+    color: Colors.white,
+    boxShadow: <BoxShadow>[BoxShadow(offset: Offset(0, 3), blurRadius: 5)],
+  );
+
   @override
   Widget build(BuildContext context) {
     final t = context.inTheme;
+    // The page margin `PdfPreview` lays out (`preview/page.dart`).
+    final track =
+        Theme.of(
+          context,
+        ).scrollbarTheme.thickness?.resolve({WidgetState.hovered}) ??
+        12;
     return Semantics(
       label: context.tr('loading'),
       child: Column(
@@ -570,37 +600,137 @@ class BillingDocPdfPlaceholder extends StatelessWidget {
               ),
             ),
           ),
-          const LinearProgressIndicator(minHeight: 2),
           Expanded(
-            child: ClipRect(
-              child: OverflowBox(
-                alignment: Alignment.topCenter,
-                maxHeight: double.infinity,
-                child: Padding(
-                  // `PdfPreview`'s own page margin.
-                  padding: const EdgeInsets.all(8),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 800),
-                      child: AspectRatio(
-                        aspectRatio: pageAspectRatio,
-                        child: DecoratedBox(
-                          key: const ValueKey('pdf_page_placeholder'),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            border: Border.all(color: t.border),
-                            boxShadow: t.shadow1,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: backdrop,
+                    child: ClipRect(
+                      child: OverflowBox(
+                        alignment: Alignment.topCenter,
+                        maxHeight: double.infinity,
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 800),
+                            child: Padding(
+                              padding: EdgeInsetsDirectional.fromSTEB(
+                                8 + track,
+                                8,
+                                8 + track,
+                                12,
+                              ),
+                              child: AspectRatio(
+                                aspectRatio: pageAspectRatio,
+                                child: DecoratedBox(
+                                  key: const ValueKey('pdf_page_placeholder'),
+                                  decoration: page,
+                                  child: const _PageSkeleton(),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
+                const PositionedDirectional(
+                  top: 0,
+                  start: 0,
+                  end: 0,
+                  child: LinearProgressIndicator(minHeight: 2),
+                ),
+              ],
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The blocks on [BillingDocPdfPlaceholder]'s page, laid out in fractions of
+/// the page so they keep their places at any pane width.
+class _PageSkeleton extends StatelessWidget {
+  const _PageSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    // Paper is light in either theme.
+    const ink = InTheme.light;
+    return LayoutBuilder(
+      builder: (context, c) {
+        final w = c.maxWidth;
+        final h = c.maxHeight;
+        Widget block(double width, double height) => Container(
+          width: w * width,
+          height: h * height,
+          decoration: BoxDecoration(
+            color: ink.surfaceAlt,
+            borderRadius: BorderRadius.circular(2),
+          ),
+        );
+        final gap = SizedBox(height: h * 0.012);
+        return Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: w * 0.08,
+            vertical: h * 0.06,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Logo and the company's details; the document's number.
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  block(0.22, 0.06),
+                  const Spacer(),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      block(0.26, 0.02),
+                      gap,
+                      block(0.18, 0.012),
+                      gap,
+                      block(0.2, 0.012),
+                    ],
+                  ),
+                ],
+              ),
+              SizedBox(height: h * 0.06),
+              // The client's address.
+              block(0.3, 0.014),
+              gap,
+              block(0.24, 0.012),
+              gap,
+              block(0.2, 0.012),
+              SizedBox(height: h * 0.06),
+              // The lines' header and a few lines.
+              block(0.84, 0.022),
+              for (var i = 0; i < 5; i++) ...[
+                SizedBox(height: h * 0.018),
+                Row(
+                  children: [
+                    block(i.isEven ? 0.4 : 0.32, 0.012),
+                    const Spacer(),
+                    block(0.12, 0.012),
+                  ],
+                ),
+              ],
+              SizedBox(height: h * 0.05),
+              // The totals.
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [block(0.26, 0.012), gap, block(0.3, 0.018)],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

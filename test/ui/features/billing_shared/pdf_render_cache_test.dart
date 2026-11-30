@@ -232,6 +232,19 @@ void main() {
         findsOneWidget,
       );
       expect(find.byType(CircularProgressIndicator), findsNothing);
+      // The page the render lands on: PdfPreview's own, with faint blocks
+      // where a document's parts go, so it is not read as an empty invoice.
+      final page = tester.widget<DecoratedBox>(
+        find.byKey(const ValueKey('pdf_page_placeholder')),
+      );
+      expect(page.decoration, BillingDocPdfPlaceholder.page);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('pdf_page_placeholder')),
+          matching: find.byType(Container),
+        ),
+        findsAtLeastNWidgets(8),
+      );
       wire.complete(_pdf('a'));
       await tester.pump(const Duration(milliseconds: 10));
       expect(find.byType(PdfPreview), findsOneWidget);
