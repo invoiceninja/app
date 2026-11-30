@@ -84,6 +84,12 @@ class _ProjectCreateDialogState extends State<_ProjectCreateDialog> {
   /// picked later may replace it. A typed one is never overwritten.
   bool _rateEdited = false;
 
+  /// The fields, under one key in both presentations: a fold or a resize
+  /// across [Breakpoints.wide] swaps the windowed dialog for the full-screen
+  /// one, and the field being typed in moves with its text, focus and
+  /// keyboard instead of being built again (docs/foldables.md).
+  final GlobalKey _fieldsKey = GlobalKey();
+
   // Built here rather than in `initState`: the required-field messages are
   // resolved through `Localizations`, an inherited lookup.
   @override
@@ -338,6 +344,7 @@ class _ProjectCreateDialogState extends State<_ProjectCreateDialog> {
   Widget _fields(BuildContext context) {
     final draft = _vm.draft;
     return Column(
+      key: _fieldsKey,
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

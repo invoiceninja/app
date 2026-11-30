@@ -248,4 +248,39 @@ void main() {
     // The project dialog, and the discard prompt over it.
     expect(find.byType(AlertDialog), findsNWidgets(2));
   });
+  // docs/foldables.md: what moves between breakpoint branches keeps one key.
+  testWidgets('a fold or resize across the breakpoint keeps the field being '
+      'typed in, its text and its focus', (tester) async {
+    await pumpPicker(tester);
+    await typeInPicker(tester, 'Website');
+    await tester.tap(find.text('Create "Website"'));
+    await settle(tester);
+
+    final name = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.widgetWithText(TextField, 'Website'),
+    );
+    final editable = tester.state<EditableTextState>(
+      find.descendant(of: name, matching: find.byType(EditableText)),
+    );
+    await tester.enterText(name, 'Website redesign');
+    await tester.pump();
+    expect(editable.widget.focusNode.hasFocus, isTrue);
+
+    // Narrower than `Breakpoints.wide`: the windowed dialog goes full screen.
+    tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await settle(tester);
+
+    expect(find.byType(AlertDialog), findsNothing);
+    final after = tester.state<EditableTextState>(
+      find.descendant(
+        of: find.widgetWithText(TextField, 'Website redesign'),
+        matching: find.byType(EditableText),
+      ),
+    );
+    expect(after, same(editable), reason: 'the field moved, not remounted');
+    expect(after.widget.focusNode.hasFocus, isTrue);
+  });
 }
