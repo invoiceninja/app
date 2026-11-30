@@ -10,6 +10,7 @@ import 'package:admin/ui/features/billing_shared/billing_doc_type.dart';
 import 'package:admin/ui/features/billing_shared/edit/billing_doc_date_order.dart';
 import 'package:admin/ui/features/billing_shared/view_models/billing_doc_edit_view_model.dart';
 import 'package:admin/data/repositories/document_bearing_repository.dart';
+import 'package:admin/domain/validation/server_save_rules.dart';
 
 /// Drives the Quote edit + create screen. The shared fields, setters and
 /// bridges come from [BillingDocEditViewModel] through [_quoteWriter]; what
@@ -86,6 +87,19 @@ class QuoteEditViewModel extends BillingDocEditViewModel<Quote>
   final bool Function() _enforcesValidUntil;
   static bool _never() => false;
   final String validUntilPastMessage;
+
+  /// The base's amount caps, and on an update a due date the partial due
+  /// date needs (`UpdateQuoteRequest`, which, unlike a create, does not fill
+  /// a blank one).
+  @override
+  Map<String, SaveRuleError> serverRuleErrors() => {
+    ...super.serverRuleErrors(),
+    if (!isCreate) ...partialNeedsDueDate(draft),
+  };
+
+  /// Only `StoreQuoteRequest` checks the project.
+  @override
+  bool get checksProjectClient => isCreate;
 
   @override
   Map<String, List<String>> validate() {

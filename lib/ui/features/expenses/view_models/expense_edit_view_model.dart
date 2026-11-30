@@ -16,6 +16,7 @@ import 'package:admin/domain/expenses/receipt_parser.dart';
 import 'package:admin/domain/expenses/receipt_scanner.dart';
 import 'package:admin/ui/core/edit/generic_edit_view_model.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/domain/validation/server_save_rules.dart';
 
 /// Drives the Expense edit + create screen. Optimistic — `save()` lands the
 /// draft in Drift via the repo, returns the saved entity, and the outbox
@@ -461,9 +462,9 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
   }
 
   @override
-  Future<Expense?> save() async {
+  Future<Expense?> save({bool background = false}) async {
     _saveCount++;
-    return super.save();
+    return super.save(background: background);
   }
 
   @override
@@ -648,6 +649,18 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
 
   void setAssignedUserId(String v) =>
       updateDraft(draft.copyWith(assignedUserId: v));
+
+  /// `number` is unique per company (`StoreExpenseRequest` / `UpdateExpenseRequest`).
+  @override
+  Map<String, String> uniqueNumbersOf(Expense record) => {
+    'number': record.number,
+  };
+
+  /// `amount` is capped at `max:99999999999999` (`Store/UpdateExpenseRequest`).
+  @override
+  Map<String, SaveRuleError> serverRuleErrors() =>
+      overServerMax({'amount': draft.amount});
+
   void setNumber(String v) => updateDraft(draft.copyWith(number: v));
   void setDate(Date? d) {
     var next = draft.copyWith(date: d);

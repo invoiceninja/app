@@ -334,7 +334,10 @@ class _DetailsSection extends StatelessWidget {
             label: context.tr('number'),
             child: TextFormField(
               initialValue: vm.draft.number,
-              decoration: InputDecoration(labelText: context.tr('number')),
+              decoration: InputDecoration(
+                labelText: context.tr('number'),
+                errorText: vm.fieldErrorFor('number'),
+              ),
               onChanged: vm.setNumber,
               autocorrect: false,
             ),

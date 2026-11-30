@@ -8,6 +8,7 @@ import 'package:admin/data/repositories/_repository_helpers.dart';
 import 'package:admin/data/repositories/recurring_invoice_repository.dart';
 import 'package:admin/ui/features/billing_shared/view_models/billing_doc_edit_view_model.dart';
 import 'package:admin/data/repositories/document_bearing_repository.dart';
+import 'package:admin/domain/validation/server_save_rules.dart';
 
 /// Drives the RecurringInvoice edit + create screen. The shared fields,
 /// setters and bridges come from [BillingDocEditViewModel] through
@@ -65,6 +66,18 @@ class RecurringInvoiceEditViewModel
   /// `buildVm` (VMs have no `BuildContext` to localize with).
   final String clientRequiredMessage;
   final String crossClientLineItemsMessage;
+
+  /// The base's amount caps, and a next send date no earlier than
+  /// yesterday (`after_or_equal:yesterday` on create and update).
+  @override
+  Map<String, SaveRuleError> serverRuleErrors() => {
+    ...super.serverRuleErrors(),
+    ...nextSendDateErrors(draft.nextSendDate),
+  };
+
+  /// Both recurring invoice requests check the project.
+  @override
+  bool get checksProjectClient => true;
 
   @override
   Map<String, List<String>> validate() => {

@@ -12,6 +12,7 @@ import 'package:admin/ui/features/billing_shared/billing_doc_type.dart';
 import 'package:admin/ui/features/billing_shared/edit/billing_doc_date_order.dart';
 import 'package:admin/ui/features/billing_shared/view_models/billing_doc_edit_view_model.dart';
 import 'package:admin/data/repositories/document_bearing_repository.dart';
+import 'package:admin/domain/validation/server_save_rules.dart';
 
 /// Drives the Invoice edit + create screen. The shared fields, setters and
 /// bridges come from [BillingDocEditViewModel] through [_invoiceWriter];
@@ -83,6 +84,18 @@ class InvoiceEditViewModel extends BillingDocEditViewModel<Invoice>
   /// before the document date, a partial due date outside `[date, due)`. Null
   /// skips the check (a test that builds the view model bare).
   final BillingDateOrderMessages? dateOrderMessages;
+
+  /// The base's amount caps, and on an update a due date the partial due
+  /// date needs (`UpdateInvoiceRequest`).
+  @override
+  Map<String, SaveRuleError> serverRuleErrors() => {
+    ...super.serverRuleErrors(),
+    if (!isCreate) ...partialNeedsDueDate(draft),
+  };
+
+  /// `StoreInvoiceRequest` / `UpdateInvoiceRequest` both check the project.
+  @override
+  bool get checksProjectClient => true;
 
   @override
   Map<String, List<String>> validate() {

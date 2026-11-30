@@ -7,6 +7,9 @@ import 'package:provider/provider.dart';
 
 import 'package:admin/app/services.dart';
 import 'package:admin/data/db/app_database.dart';
+import 'package:admin/data/repositories/number_availability_repository.dart';
+import 'package:admin/data/repositories/sync_repository.dart';
+import 'package:admin/domain/number_lookup.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
 import 'package:admin/ui/core/edit/after_saving.dart';
@@ -315,6 +318,7 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
       // so a test's fake `Services` is only asked if a file is discarded.
       vm.discardDocumentFiles ??= (paths) =>
           services.sharedIntakeFiles.delete(paths);
+      _wire(services, vm);
       setState(() {
         _vm = vm;
         _ready = true;
@@ -445,10 +449,12 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
         });
       }
     }
+    _wire(services, vm);
     setState(() {
       _vm = vm;
       _ready = true;
     });
+    _followLandedCreate(services, existingId);
     await _hydrateFailedSync(services, companyId, existingId);
     if (!mounted || _vm == null) return;
     await hydrateUnconfirmed(
@@ -590,6 +596,9 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
   /// ([SyncRepository.supersedeDeadSave]) — a failed create that has not
   /// landed stays unless a newer create replaced it.
   Future<void> _cleanupPriorDeadRow(Services services, VM vm) async {
+    // A save that went to the background and was already refused while it
+    // settled: the form shows that failure, which nothing superseded.
+    if (vm.lastBackgroundSaveRejected) return;
     final linked = vm.deadOutboxRowId != null;
     final priorDeadId = await _resolveDeadRowId(services, vm);
     if (priorDeadId == null && !linked) return;
@@ -679,8 +688,160 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
 
   @override
   void dispose() {
+    unawaited(_landedSub?.cancel());
     _vm?.dispose();
     super.dispose();
+  }
+
+  /// What every view model this screen builds is given: the answer of a
+  /// save that went to the background ([_onBackgroundSaveSettled]) and the
+  /// unique-number check (docs/form-fields.md § A number the server holds
+  /// unique is checked before the save).
+  void _wire(Services services, VM vm) {
+    vm.onBackgroundSaveSettled = (outcome) =>
+        _onBackgroundSaveSettled(services, vm, outcome);
+    vm.translate ??= (key, [params]) => mounted ? context.tr(key, params) : key;
+    vm.lookups ??= EditLookups(
+      projectClientId: (projectId) async {
+        final rows = await services.db.projectDao.getByIds(
+          companyId: _companyId,
+          ids: [projectId],
+        );
+        return rows.isEmpty ? null : rows.first.clientId;
+      },
+    );
+    final type = widget.entityTypeName;
+    if (vm.numberCheck == null && NumberAvailabilityRepository.checks(type)) {
+      vm.numberCheck = UniqueNumberCheck(
+        lookup: (field, value) async {
+          try {
+            return await services.numberAvailability.lookup(
+              companyId: _companyId,
+              entityType: type,
+              field: field,
+              value: value,
+              recordId: widget.existingId ?? vm.recoveryTempId,
+            );
+          } catch (_) {
+            return NumberLookup.unknown;
+          }
+        },
+        takenMessage: (field, value) =>
+            mounted ? numberTakenMessage(context, type, field, value) : value,
+      );
+    }
+  }
+
+  /// A save that went to the background has its answer, and the form that
+  /// made it is still on screen (docs/after-saving.md § Save never waits for
+  /// the server). A rejection is already on the view model, inline and in
+  /// the banner, as an awaited one would be; what is left is what the
+  /// awaited save's caller did with it.
+  Future<void> _onBackgroundSaveSettled(
+    Services services,
+    VM vm,
+    SyncRowOutcome outcome,
+  ) async {
+    if (!mounted) return;
+    // A rejection was applied to [vm]; only the form still showing it says
+    // more. A success reloads whatever the form holds now.
+    if (outcome != SyncRowOutcome.success && !identical(_vm, vm)) return;
+    switch (outcome) {
+      case SyncRowOutcome.success:
+        // The stored copy is the server's now: what it set — a number,
+        // totals, ids — reaches the form as after an awaited save. A form
+        // the user went on editing keeps their edit (the reload checks).
+        final existingId = widget.existingId;
+        if (existingId == null || vm.isSaving || widget.onSaved != null) {
+          return;
+        }
+        // Before the plain Save's own after-save step: that step reads the
+        // answer itself ([_afterPlainSave]).
+        if (!_afterSaveRan.contains(vm)) return;
+        await _reloadInTurn(services, existingId, noteFocus: true);
+      case SyncRowOutcome.serverError:
+        // Named, with a way to the row, like the shell's late-failure toast:
+        // the answer may come well after the Save, while the user is busy
+        // elsewhere on the form.
+        final rowId = vm.failedAttemptRowId;
+        final row = rowId == null
+            ? null
+            : await services.db.outboxDao.byId(rowId);
+        if (!mounted) return;
+        final label = row == null ? null : SyncRepository.recordLabelOf(row);
+        Notify.error(
+          context,
+          label == null
+              ? context.tr('could_not_save')
+              : context.tr('could_not_save_record', {'record': label}),
+          detail: vm.submitError,
+          action: NotifyAction(context.tr('view'), () {
+            if (mounted) context.go('/sync/outbox');
+          }),
+        );
+        final existingId = widget.existingId;
+        if (existingId != null && !vm.savesAsCreate) {
+          await _linkFailedCreate(services, _companyId, existingId);
+        }
+      case SyncRowOutcome.discarded:
+        Notify.warning(context, context.tr('save_discarded_before_sent'));
+      case SyncRowOutcome.validationFailed:
+      case SyncRowOutcome.unconfirmed:
+      case SyncRowOutcome.timeout:
+        break;
+    }
+  }
+
+  StreamSubscription<Object?>? _landedSub;
+
+  /// An editor opened on a `tmp_` id — a new record saved a moment ago,
+  /// whose create the outbox is still sending — moves to the record's real
+  /// id once it lands, if the form holds no edit: there it reads the
+  /// server's copy (the number it assigned) and loses the "not synced yet"
+  /// strip. A form with an edit stays, and its next Save is rebound to the
+  /// real id by the repository (docs/after-saving.md § Save never waits for
+  /// the server).
+  ///
+  /// Asked once now (the create may have landed while the editor opened) and
+  /// again whenever a row of this entity lands ([SyncRepository.landed], an
+  /// in-memory stream), each time a one-shot `id_remap` read — not a Drift
+  /// watch, whose timers a widget test cannot settle.
+  void _followLandedCreate(Services services, String existingId) {
+    if (!isUnsynced(existingId) ||
+        widget.basePath == null ||
+        widget.onSaved != null) {
+      return;
+    }
+    Future<void> check() async {
+      final String? realId;
+      try {
+        realId = await services.db.idRemapDao.resolveAnyType(existingId);
+      } catch (_) {
+        return;
+      }
+      final vm = _vm;
+      if (realId == null || !mounted || vm == null) return;
+      if (vm.isDirty || vm.isSaving) return;
+      unawaited(_landedSub?.cancel());
+      _landedSub = null;
+      context.go(
+        editorPathAfterCreate(
+          basePath: widget.basePath!,
+          id: realId,
+          isFullView:
+              routerStateOf(context).uri.queryParameters['view'] == 'full',
+        ),
+      );
+    }
+
+    try {
+      _landedSub = services.sync.landed
+          .where((m) => m.entityType == widget.entityTypeName)
+          .listen((_) => unawaited(check()), onError: (Object _) {});
+    } catch (_) {
+      // A host without a sync engine (a test's fake): nothing lands.
+    }
+    unawaited(check());
   }
 
   @override
@@ -905,8 +1066,25 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
         _refocus(focusAtSaveOf(vm));
         return;
       }
-      if (!await _reloadAfterSave(services, vm, existingId) &&
-          context.mounted) {
+      // A save that went to the background stored exactly what it sent, so
+      // there is nothing to read back yet: the form rebases on that draft
+      // and stays, keeping the view model that watches the row — whose
+      // landing reloads the server's copy ([_onBackgroundSaveSettled]).
+      // An answer that came already (while the save settled) is read here:
+      // a success reloads now, a rejection is on the form.
+      if (vm.lastSaveWentToBackground) {
+        _afterSaveRan.add(vm);
+        final sent = vm.lastSentDraft;
+        if (vm.hasSaveInBackground && sent != null) {
+          vm.adoptSavedRecord(sent);
+        } else if (vm.lastBackgroundOutcome == SyncRowOutcome.success) {
+          await _reloadInTurn(services, existingId);
+          return;
+        }
+        _refocus(focusAtSaveOf(vm));
+        return;
+      }
+      if (!await _reloadInTurn(services, existingId) && context.mounted) {
         _leaveForRecord(context, vm, saved);
       }
       return;
@@ -962,6 +1140,39 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
     return identical(carried.record, stored) && carried.dropped.isEmpty;
   }
 
+  Future<bool>? _reloadInFlight;
+
+  /// View models whose plain Save went to the background and has run its
+  /// after-save step, so a landing's reload is theirs to make
+  /// ([_onBackgroundSaveSettled]); before it, [_afterPlainSave] reads the
+  /// answer instead.
+  final Set<GenericEditViewModel<T>> _afterSaveRan = {};
+
+  /// [_reloadAfterSave] of whichever view model the form holds when its turn
+  /// comes, one reload at a time: a plain Save's reload (of the local copy,
+  /// when the save went to the background) and the one its landing makes
+  /// (of the server's copy) would otherwise race, and the older read could
+  /// swap in last. [noteFocus]: give the focus back to where the user is
+  /// now, not where they were when they saved.
+  Future<bool> _reloadInTurn(
+    Services services,
+    String existingId, {
+    bool noteFocus = false,
+  }) {
+    final prior = _reloadInFlight;
+    final next = () async {
+      if (prior != null) await prior.catchError((Object _) => false);
+      final current = _vm;
+      if (!mounted || current == null) return true;
+      if (noteFocus) {
+        noteFocusAtSave(current, FocusManager.instance.primaryFocus);
+      }
+      return _reloadAfterSave(services, current, existingId);
+    }();
+    _reloadInFlight = next;
+    return next;
+  }
+
   /// Swap in a view model built from the stored record — the server's copy
   /// once an online save landed, which carries what the server set (totals,
   /// the number, invitation keys), so the next Save never sends the draft it
@@ -977,7 +1188,9 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
       _companyId,
       existingId,
     );
-    if (!mounted || fresh == null || !identical(_vm, old)) return false;
+    if (!mounted || fresh == null) return false;
+    // Another reload swapped the form meanwhile: it holds the stored record.
+    if (!identical(_vm, old)) return true;
     // An edit typed since the save came back (while the record was read):
     // this form holds it, dirty, and a reload would throw it away.
     if (old.isDirty) {
@@ -1009,6 +1222,7 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
       fresh,
     );
     next.formUiState.addAll(old.formUiState);
+    _wire(services, next);
     final offsets = _verticalScrollOffsets(_formKey.currentContext);
     final root = _formKey.currentContext as Element?;
     final focused = focusAtSaveOf(old)?.context;
@@ -1042,6 +1256,7 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
       vm: vm,
       canSave: canSave,
       embedded: widget.embedded,
+      savesInBackground: true,
       actionsBuilder: widget.actionsBuilder == null
           ? null
           : (ctx, onTap, saveButton) =>
@@ -1144,3 +1359,25 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
 /// An edit on its way from a create form to the record's editor — see
 /// [EntityEditScreenScaffold._carriedEdits].
 typedef _CarriedEdit = ({Object? sent, Object? edited, DateTime at});
+
+/// The inline error for a [value] in [field] another record of [entityType]
+/// already holds — the server's own words where Transifex has them
+/// ("Invoice number already taken"), else the app's.
+String numberTakenMessage(
+  BuildContext context,
+  String entityType,
+  String field,
+  String value,
+) {
+  if (field == 'id_number') return context.tr('id_number_already_taken');
+  return switch (entityType) {
+    'invoice' => context.tr('invoice_number_taken'),
+    'quote' => context.tr('quote_number_taken'),
+    'credit' => context.tr('credit_number_taken'),
+    'expense' => context.tr('expense_number_taken'),
+    'recurring_invoice' => context.tr('recurring_invoice_number_taken', {
+      'number': value,
+    }),
+    _ => context.tr('number_already_taken'),
+  };
+}

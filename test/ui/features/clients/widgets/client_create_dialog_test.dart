@@ -430,12 +430,26 @@ void main() {
           },
         ),
       );
-      await tester.enterText(fieldNamed('Email'), 'nope');
+      // A well-formed address: a malformed one is now refused on the device
+      // before anything is queued (the next test).
+      await tester.enterText(fieldNamed('Email'), 'jo@example.com');
       await tester.pumpAndSettle();
       await save(tester);
 
       expect(closed, isFalse);
       expect(find.text('is invalid'), findsOneWidget);
+    });
+
+    testWidgets('a malformed contact email is refused on the device, inline, '
+        'before anything is queued', (tester) async {
+      await open(tester, initialName: 'Acme Corp');
+      await tester.enterText(fieldNamed('Email'), 'nope');
+      await tester.pumpAndSettle();
+      await save(tester);
+
+      expect(closed, isFalse);
+      expect(repo.created, isEmpty);
+      expect(find.text('Email is invalid'), findsOneWidget);
     });
 
     testWidgets('a create that may already have gone through closes with a '

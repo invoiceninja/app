@@ -54,6 +54,12 @@ final Expando<FocusNode> _focusAtSave = Expando('focusAtSave');
 /// keeps the editor open gives it back to (docs/after-saving.md).
 FocusNode? focusAtSaveOf(GenericEditViewModel<Object?> vm) => _focusAtSave[vm];
 
+/// Record [node] as where [vm]'s focus goes back to after a reload — for the
+/// reload a save that went to the background makes when its answer lands,
+/// by which time the user may be in another field.
+void noteFocusAtSave(GenericEditViewModel<Object?> vm, FocusNode? node) =>
+    _focusAtSave[vm] = node;
+
 class EntityEditScaffold<T> extends StatelessWidget {
   const EntityEditScaffold({
     super.key,
@@ -77,6 +83,7 @@ class EntityEditScaffold<T> extends StatelessWidget {
     this.onSaveCleanup,
     this.titleTrailing,
     this.printAction,
+    this.savesInBackground = false,
   });
 
   final GenericEditViewModel<T> vm;
@@ -204,6 +211,17 @@ class EntityEditScaffold<T> extends StatelessWidget {
   /// plain Save otherwise unchanged (docs/after-saving.md).
   final Object? printAction;
 
+  /// Whether a plain Save — and a SAVE-PARAM action's — completes once the
+  /// local write has, without waiting for the server
+  /// (`GenericEditViewModel.save`'s `background`; docs/after-saving.md § Save
+  /// never waits for the server). `EntityEditScreenScaffold` turns it on;
+  /// the settings editors keep the wait. Even on, the save waits where
+  /// moving on needs the server's answer: an AFTER-SAVE action (it acts on
+  /// the server's copy: a PDF, an email, a new record's real id) and a plain
+  /// Save that prints after it. A [confirmSave] check is not one: it is
+  /// answered before anything is queued.
+  final bool savesInBackground;
+
   /// Drawn after the title on a wide header, before the "Unsaved" label —
   /// a billing document's status pill. Wide only, like that label: the
   /// narrow header has no room beside the title. Null draws nothing.
@@ -242,7 +260,7 @@ class EntityEditScaffold<T> extends StatelessWidget {
   /// model is not).
   static final Expando<bool> _confirmingSave = Expando('confirmingSave');
 
-  Future<T?> _runSave(BuildContext context) async {
+  Future<T?> _runSave(BuildContext context, {bool background = false}) async {
     // Commit any typed-but-unblurred field before reading the draft. InDateField
     // / InTimeField / MarkdownTextField only commit on blur or Enter, but ⌘S and
     // the Save button don't blur the active field — so without this a value the
@@ -273,7 +291,7 @@ class EntityEditScaffold<T> extends StatelessWidget {
       }
       if (!ok || !context.mounted) return null;
     }
-    final result = await vm.save();
+    final result = await vm.save(background: background);
     if (!context.mounted) return null;
     if (result == null) {
       if (vm.lastSaveWasDiscarded) {
@@ -323,7 +341,14 @@ class EntityEditScaffold<T> extends StatelessWidget {
     bool thenPrint = false,
   }) async {
     final wasCreate = vm.isCreate;
-    final result = await _runSave(context);
+    // The print downloads the server's PDF of what was just saved, so a
+    // Save that prints still waits for the server. A [confirmSave] check
+    // runs before the save is queued, so once it says yes the save is an
+    // ordinary one.
+    final result = await _runSave(
+      context,
+      background: savesInBackground && !thenPrint,
+    );
     if (result == null || !context.mounted) return;
     // On a sync-wait timeout the server hasn't confirmed yet, so a plain
     // "Saved" toast misleads the user into thinking the save landed; show

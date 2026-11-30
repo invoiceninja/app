@@ -157,6 +157,13 @@ class RecurringExpenseEditViewModel
 
   void setAssignedUserId(String v) =>
       updateDraft(draft.copyWith(assignedUserId: v));
+
+  /// `number` is unique per company (`StoreRecurringExpenseRequest` / `UpdateRecurringExpenseRequest`).
+  @override
+  Map<String, String> uniqueNumbersOf(RecurringExpense record) => {
+    'number': record.number,
+  };
+
   void setNumber(String v) => updateDraft(draft.copyWith(number: v));
   void setDate(Date? d) => updateDraft(draft.copyWith(date: d));
 

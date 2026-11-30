@@ -10,6 +10,7 @@ import 'package:admin/ui/core/edit/add_contact_request.dart';
 import 'package:admin/ui/core/edit/generic_edit_view_model.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/data/repositories/document_bearing_repository.dart';
+import 'package:admin/domain/validation/server_save_rules.dart';
 
 /// Drives the Client edit + create screen.
 ///
@@ -139,6 +140,35 @@ class ClientEditViewModel extends GenericEditViewModel<Client> {
 
   void setName(String value) =>
       updateDraft(draft.copyWith(name: value, displayName: value));
+
+  /// `number` and `id_number` are unique per company
+  /// (`StoreClientRequest` / `UpdateClientRequest`).
+  @override
+  Map<String, String> uniqueNumbersOf(Client record) => {
+    'number': record.number,
+    'id_number': record.idNumber,
+  };
+
+  /// An existing record waits for the server when the save adds a contact —
+  /// one with no id yet: the server deletes and recreates the contacts a save
+  /// sends without ids (`ClientContactRepository::save`), so a second save
+  /// before the ids come back would churn every new contact's id and portal
+  /// link (docs/contacts-and-invitations.md) — or clears the number, which
+  /// the server then takes from the counter.
+  @override
+  bool needsServerReply() {
+    final orig = original;
+    if (orig == null) return false;
+    if (draft.contacts.any((c) => c.id.isEmpty)) return true;
+    return orig.number.trim().isNotEmpty && draft.number.trim().isEmpty;
+  }
+
+  /// `contacts.*.email` is `nullable|distinct|email`
+  /// (`StoreClientRequest` / `UpdateClientRequest`).
+  @override
+  Map<String, SaveRuleError> serverRuleErrors() =>
+      contactEmailErrors([for (final c in draft.contacts) c.email]);
+
   void setNumber(String value) => updateDraft(draft.copyWith(number: value));
   void setIdNumber(String value) =>
       updateDraft(draft.copyWith(idNumber: value));

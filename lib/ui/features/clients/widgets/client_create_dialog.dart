@@ -135,28 +135,33 @@ class _ClientCreateDialogState extends State<_ClientCreateDialog>
     _seed = name.isEmpty
         ? emptyClient()
         : emptyClient().copyWith(name: name, displayName: name);
-    _vm = ClientEditViewModel(
-      repo: _services.clients,
-      companyId: widget.companyId,
-      // `cloneFrom` is "start from this draft, still a create" — the same slot
-      // the full screen uses for a staged/group-prefilled draft.
-      cloneFrom: _seed,
-      // React's inline-create guard: name OR a contact name. Only the quick
-      // dialog opts in; the full client screen keeps the server's laxer rule.
-      nameOrContactRequiredMessage: context.tr(
-        'please_enter_a_client_or_contact_name',
-      ),
-      useCommaAsDecimalPlace:
-          _services
-              .formatterIfReady(widget.companyId)
-              ?.settings
-              .useCommaAsDecimalPlace ??
-          false,
-      sync: _services.sync,
-      connectivity: _services.connectivity,
-      // Shorter than the 30 s default: this modal is blocking another form.
-      onlineSaveTimeout: const Duration(seconds: 8),
-    );
+    _vm =
+        ClientEditViewModel(
+            repo: _services.clients,
+            companyId: widget.companyId,
+            // `cloneFrom` is "start from this draft, still a create" — the same slot
+            // the full screen uses for a staged/group-prefilled draft.
+            cloneFrom: _seed,
+            // React's inline-create guard: name OR a contact name. Only the quick
+            // dialog opts in; the full client screen keeps the server's laxer rule.
+            nameOrContactRequiredMessage: context.tr(
+              'please_enter_a_client_or_contact_name',
+            ),
+            useCommaAsDecimalPlace:
+                _services
+                    .formatterIfReady(widget.companyId)
+                    ?.settings
+                    .useCommaAsDecimalPlace ??
+                false,
+            sync: _services.sync,
+            connectivity: _services.connectivity,
+            // Shorter than the 30 s default: this modal is blocking another form.
+            onlineSaveTimeout: const Duration(seconds: 8),
+          )
+          // Words the device-side save rules (a malformed or repeated contact
+          // email, docs/form-fields.md); the full screen's scaffold does the same.
+          ..translate = (key, [params]) =>
+              mounted ? context.tr(key, params) : key;
     final statics = _services.statics;
     _currencies = statics.currencies.values.toList()
       ..sort((a, b) => a.code.compareTo(b.code));

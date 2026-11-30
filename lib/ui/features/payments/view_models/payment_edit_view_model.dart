@@ -8,6 +8,7 @@ import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/ui/core/edit/generic_edit_view_model.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/data/repositories/document_bearing_repository.dart';
+import 'package:admin/domain/validation/server_save_rules.dart';
 
 /// Translation key surfaced as a toast when [PaymentEditViewModel
 /// .validateForSave] detects credits exceed invoices.
@@ -381,6 +382,33 @@ class PaymentEditViewModel extends GenericEditViewModel<Payment> {
   void setStatusId(String v) => updateDraft(draft.copyWith(statusId: v));
   void setAssignedUserId(String v) =>
       updateDraft(draft.copyWith(assignedUserId: v));
+
+  /// `number` is unique per company (`StorePaymentRequest` / `UpdatePaymentRequest`).
+  @override
+  Map<String, String> uniqueNumbersOf(Payment record) => {
+    'number': record.number,
+  };
+
+  /// A new payment's `StorePaymentRequest` rules the device can decide: a
+  /// client (`client_id` required), an amount under the cap, and no invoice
+  /// row paying more than that invoice still owes. An update sends no
+  /// allocations (they go through Apply), so only the cap applies there.
+  @override
+  Map<String, SaveRuleError> serverRuleErrors() {
+    final rows = [
+      for (final p in draft.paymentables)
+        if (p.invoiceId.isNotEmpty && p.amount > Decimal.zero)
+          (invoiceId: p.invoiceId, amount: p.amount),
+    ];
+    return {
+      ...overServerMax({'amount': draft.amount}),
+      if (savesAsCreate) ...{
+        if (draft.clientId.isEmpty) 'client_id': SaveRuleError.required,
+        ...paymentOverpaysInvoices(rows, _invoiceOpenAmounts),
+      },
+    };
+  }
+
   void setNumber(String v) => updateDraft(draft.copyWith(number: v));
   void setTagIds(List<String> ids) => updateDraft(draft.copyWith(tagIds: ids));
   void setDate(Date? d) => updateDraft(draft.copyWith(date: d));

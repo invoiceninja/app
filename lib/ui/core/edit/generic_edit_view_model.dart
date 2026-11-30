@@ -13,6 +13,8 @@ import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/data/services/connectivity_watcher.dart';
 import 'package:admin/data/services/shared_intake_files.dart';
 import 'package:admin/data/services/upload_source.dart';
+import 'package:admin/domain/number_lookup.dart';
+import 'package:admin/domain/validation/server_save_rules.dart';
 import 'package:admin/utils/formatting.dart';
 
 /// State for an entity edit or create screen. Holds the in-progress draft in
@@ -233,6 +235,12 @@ abstract class GenericEditViewModel<T> extends ChangeNotifier {
 
   @override
   void dispose() {
+    // A save still out on its own: from here its failure is the shell's to
+    // show (a toast whose View reopens this form), not this form's.
+    final watched = _backgroundRowId;
+    _backgroundRowId = null;
+    if (watched != null) _stopWatching(watched);
+    _disposeNumberChecks();
     unawaited(_savedDocumentsSub?.cancel());
     _savedDocumentsSub = null;
     _disposed = true;
@@ -572,7 +580,7 @@ abstract class GenericEditViewModel<T> extends ChangeNotifier {
   /// the snake_case API field name (the same key the server returns).
   String? fieldErrorFor(String apiKey) {
     final list = _fieldErrors[apiKey];
-    if (list == null || list.isEmpty) return null;
+    if (list == null || list.isEmpty) return _liveNumberError(apiKey);
     return list.first;
   }
 
@@ -593,6 +601,73 @@ abstract class GenericEditViewModel<T> extends ChangeNotifier {
   @protected
   Map<String, List<String>> validate() => const {};
 
+  /// The server's save rules this draft breaks that the device can decide
+  /// alone (`server_save_rules.dart`), keyed as the server's 422 keys them —
+  /// checked with [validate] before any local write, so a save the server
+  /// would refuse never reaches the outbox (docs/form-fields.md § A save the
+  /// server would refuse is refused on the device). Worded by
+  /// [saveRuleMessage]; a key [validate] also reports keeps its message.
+  @protected
+  Map<String, SaveRuleError> serverRuleErrors() => const {};
+
+  /// The rules that need a stored record to decide — a project's client,
+  /// say — read through [lookups]. Run at Save only, with the number check.
+  @protected
+  Future<Map<String, SaveRuleError>> serverRuleErrorsWithLookups(
+    EditLookups lookups,
+  ) async => const {};
+
+  /// Stored records a [serverRuleErrorsWithLookups] reads — set by the host.
+  /// Null (tests, hosts without one): those rules are skipped, and the
+  /// server's 422 stays the backstop.
+  EditLookups? lookups;
+
+  /// Localizes the messages of the rules a view model checks itself — set
+  /// by the host (`EntityEditScreenScaffold`) from its context, since a view
+  /// model has none. Null (tests): the translation key itself.
+  String Function(String key, [Map<String, String>? params])? translate;
+
+  /// [translate], or [key] where nothing translates.
+  @protected
+  String tr(String key, [Map<String, String>? params]) =>
+      translate?.call(key, params) ?? key;
+
+  /// The inline message for a [SaveRuleError].
+  @protected
+  String saveRuleMessage(SaveRuleError error) => switch (error) {
+    SaveRuleError.tooLarge => tr('amount_too_large'),
+    SaveRuleError.required => tr('field_is_required'),
+    SaveRuleError.invalidEmail => tr('email_is_invalid'),
+    SaveRuleError.duplicate => tr('duplicate_contact_email'),
+    SaveRuleError.tooEarly => tr('next_send_date_too_early'),
+    SaveRuleError.exceedsBalance => tr('amount_exceeds_invoice_balance'),
+    SaveRuleError.projectClientMismatch => tr('project_client_mismatch'),
+  };
+
+  Map<String, List<String>> _ruleMessages(Map<String, SaveRuleError> errors) =>
+      {
+        for (final MapEntry(:key, :value) in errors.entries)
+          key: [saveRuleMessage(value)],
+      };
+
+  /// Everything the device refuses on its own: the server rules, then
+  /// [validate], whose message wins on a shared key.
+  Map<String, List<String>> _deviceErrors() => {
+    ..._ruleMessages(serverRuleErrors()),
+    ...validate(),
+  };
+
+  /// The Save-time checks that read something: the unique numbers and
+  /// [serverRuleErrorsWithLookups].
+  Future<Map<String, List<String>>> _lookupErrorsAtSave() async {
+    final found = lookups;
+    return {
+      ...await _numberErrorsAtSave(),
+      if (found != null)
+        ..._ruleMessages(await serverRuleErrorsWithLookups(found)),
+    };
+  }
+
   /// Run [validate] and publish its result to [fieldErrors], without touching
   /// the draft, the local row or the outbox. Returns true when the form is
   /// clean.
@@ -607,7 +682,7 @@ abstract class GenericEditViewModel<T> extends ChangeNotifier {
   /// [save] re-runs [validate] itself, so calling this first is belt-and-
   /// braces rather than a precondition; nothing downstream depends on it.
   bool validateAndPublish() {
-    final errors = validate();
+    final errors = _deviceErrors();
     _fieldErrors = Map.unmodifiable(errors);
     _localValidationOnly = errors.isNotEmpty;
     notifyListeners();
@@ -832,6 +907,130 @@ abstract class GenericEditViewModel<T> extends ChangeNotifier {
     // A fresh edit after a save re-arms the dirty/guard machinery.
     _savedClean = false;
     notifyListeners();
+    _scheduleNumberCheck();
+  }
+
+  // ── Numbers the server holds unique ──────────────────────────────────
+  //
+  // docs/form-fields.md § A number the server holds unique is checked before
+  // the save.
+
+  /// How this form asks whether a number is another record's — set by the
+  /// host (`EntityEditScreenScaffold`, over `NumberAvailabilityRepository`).
+  /// Null (tests, hosts without one): no check.
+  UniqueNumberCheck? numberCheck;
+
+  /// The values on [record] the server holds unique within the company,
+  /// keyed by their API field (`number`, a client's `id_number`). Overridden
+  /// by every entity whose `Store*Request` / `Update*Request` carries a
+  /// `Rule::unique` on them; empty by default.
+  @protected
+  Map<String, String> uniqueNumbersOf(T record) => const {};
+
+  /// The last answer per field, for the value it was asked about.
+  final Map<String, ({String value, NumberLookup result})> _numberLookups = {};
+  Timer? _numberCheckTimer;
+
+  /// How long typing in a number field must pause before it is looked up.
+  static const Duration kNumberCheckDebounce = Duration(milliseconds: 500);
+
+  /// The fields of the draft whose value needs an answer: set, changed from
+  /// the record the form opened on (a record never collides with itself),
+  /// and not yet answered definitely.
+  Map<String, String> _numbersToCheck({bool retryUnknown = false}) {
+    final draftValues = uniqueNumbersOf(_draft);
+    if (draftValues.isEmpty) return const {};
+    final orig = _original;
+    final originalValues = orig == null
+        ? const <String, String>{}
+        : uniqueNumbersOf(orig);
+    final out = <String, String>{};
+    for (final MapEntry(:key, :value) in draftValues.entries) {
+      final v = value.trim();
+      if (v.isEmpty || v == originalValues[key]?.trim()) continue;
+      final known = _numberLookups[key];
+      if (known != null &&
+          known.value == v &&
+          (known.result != NumberLookup.unknown || !retryUnknown)) {
+        continue;
+      }
+      out[key] = v;
+    }
+    return out;
+  }
+
+  void _scheduleNumberCheck() {
+    if (numberCheck == null || _disposed) return;
+    if (_numbersToCheck().isEmpty) {
+      _numberCheckTimer?.cancel();
+      return;
+    }
+    _numberCheckTimer?.cancel();
+    _numberCheckTimer = Timer(kNumberCheckDebounce, () {
+      unawaited(checkUniqueNumbers());
+    });
+  }
+
+  /// Look up every unique value on the draft that needs it now — what the
+  /// debounce after a keystroke runs; a host may call it on a field's blur.
+  /// The answer shows inline through [fieldErrorFor].
+  Future<void> checkUniqueNumbers() async {
+    _numberCheckTimer?.cancel();
+    final check = numberCheck;
+    if (check == null || _disposed) return;
+    for (final MapEntry(:key, :value) in _numbersToCheck(
+      retryUnknown: true,
+    ).entries) {
+      final result = await check.lookup(key, value);
+      if (_disposed) return;
+      _numberLookups[key] = (value: value, result: result);
+      notifyListeners();
+    }
+  }
+
+  String? _liveNumberError(String apiKey) {
+    final check = numberCheck;
+    final known = _numberLookups[apiKey];
+    if (check == null || known == null || known.result != NumberLookup.taken) {
+      return null;
+    }
+    final current = uniqueNumbersOf(_draft)[apiKey]?.trim();
+    if (current != known.value) return null;
+    return check.takenMessage(apiKey, current!);
+  }
+
+  /// The save-time half: a value already known taken blocks at once; one not
+  /// asked about yet is asked now, bounded by [kNumberCheckAtSaveTimeout] —
+  /// an answer that doesn't come in time doesn't block.
+  Future<Map<String, List<String>>> _numberErrorsAtSave() async {
+    final check = numberCheck;
+    if (check == null) return const {};
+    _numberCheckTimer?.cancel();
+    final pending = _numbersToCheck(retryUnknown: true);
+    for (final MapEntry(:key, :value) in pending.entries) {
+      final result = await check
+          .lookup(key, value)
+          .timeout(
+            kNumberCheckAtSaveTimeout,
+            onTimeout: () => NumberLookup.unknown,
+          );
+      if (_disposed) return const {};
+      _numberLookups[key] = (value: value, result: result);
+    }
+    final errors = <String, List<String>>{};
+    for (final key in uniqueNumbersOf(_draft).keys) {
+      final message = _liveNumberError(key);
+      if (message != null) errors[key] = [message];
+    }
+    return errors;
+  }
+
+  /// How long a Save waits for a number lookup it has to make itself.
+  static const Duration kNumberCheckAtSaveTimeout = Duration(seconds: 2);
+
+  void _disposeNumberChecks() {
+    _numberCheckTimer?.cancel();
+    _numberCheckTimer = null;
   }
 
   /// Restore the draft to the loaded original (or [emptyDraft] in create
@@ -999,7 +1198,186 @@ abstract class GenericEditViewModel<T> extends ChangeNotifier {
     return () => _finalizeSaveHooks.remove(hook);
   }
 
-  Future<T?> save() async {
+  // ── Saves that don't wait for the server ─────────────────────────────
+  //
+  // docs/after-saving.md § Save never waits for the server.
+
+  bool _lastSaveWentToBackground = false;
+
+  /// True when the last successful [save] returned without waiting for the
+  /// server ([save]'s `background`): its row is still on its way, and its
+  /// answer comes through [onBackgroundSaveSettled].
+  bool get lastSaveWentToBackground => _lastSaveWentToBackground;
+
+  /// The outbox row of a save that went to the background, while this form
+  /// still listens for its answer.
+  int? _backgroundRowId;
+
+  /// Whether a save that went to the background is still unanswered.
+  bool get hasSaveInBackground => _backgroundRowId != null;
+
+  SyncRowOutcome? _backgroundOutcome;
+
+  /// How the last save that went to the background ended, once it has; null
+  /// while it is out. The host reads it when the answer came before its own
+  /// after-save step ran.
+  SyncRowOutcome? get lastBackgroundOutcome => _backgroundOutcome;
+
+  /// The record the form opened on, and the draft it sent, when the save
+  /// went to the background — so a rejection can put the form back where
+  /// it was: unsaved, against the record as it was before ([adoptSavedRecord]
+  /// may have rebased it on the draft meanwhile).
+  T? _originalAtSend;
+  T? _draftAtBackgroundSend;
+
+  /// The create retry state the background save went out with: a rejected
+  /// create keeps its `tmp_` id for the next attempt, as an awaited one does.
+  ({String? tempId, bool recreate})? _recoveryAtSend;
+
+  /// Whether the last save went to the background and its answer was a
+  /// rejection — the after-save cleanup must not clear what it put up.
+  bool get lastBackgroundSaveRejected => switch (_backgroundOutcome) {
+    null || SyncRowOutcome.success || SyncRowOutcome.timeout => false,
+    _ => true,
+  };
+
+  /// Told how a save that went to the background ended, once this form has
+  /// applied it — a rejection is already on [fieldErrors] / [submitError] by
+  /// then. Set by the host (`EntityEditScreenScaffold`), which reloads the
+  /// form from the server's copy on [SyncRowOutcome.success]. Never called
+  /// after [dispose], nor for an answer a later save superseded.
+  void Function(SyncRowOutcome outcome)? onBackgroundSaveSettled;
+
+  /// Whether this save must wait for the server even where the host lets
+  /// the user move on ([save]'s `background`): what the server sends back is
+  /// needed before anything else may be sent. Read after [validate], on the
+  /// final draft. Billing documents and clients / vendors override it for a
+  /// save that adds an invitation or a contact (a second save before the
+  /// keys and ids come back would send the new ones again,
+  /// docs/contacts-and-invitations.md) or clears the number of an existing
+  /// record (a second save before the assigned number comes back would take
+  /// another from the counter).
+  @protected
+  bool needsServerReply() => false;
+
+  /// Hand [rowId] back to the shell ([SyncRepository.stopAwaiting]). Never
+  /// throws: it runs from [dispose].
+  void _stopWatching(int rowId) {
+    try {
+      _sync?.stopAwaiting(rowId);
+    } catch (_) {
+      // Nothing to release.
+    }
+  }
+
+  Future<void> _watchInBackground(
+    SyncRepository sync,
+    int rowId,
+    String companyId,
+  ) async {
+    final SyncRowResult outcome;
+    try {
+      outcome = await sync.awaitRow(
+        rowId: rowId,
+        companyId: companyId,
+        timeout: _onlineSaveTimeout,
+      );
+    } catch (_) {
+      if (_backgroundRowId == rowId) _backgroundRowId = null;
+      return;
+    }
+    // Superseded by a later save (which clears [_backgroundRowId] before its
+    // first await), or the form is gone. The answer can come while the save
+    // that queued the row is still settling its files: it is still this
+    // form's answer.
+    if (_backgroundRowId != rowId || _disposed) return;
+    _backgroundRowId = null;
+    _backgroundOutcome = outcome.outcome;
+    _applyBackgroundOutcome(rowId, outcome);
+    notifyListeners();
+    onBackgroundSaveSettled?.call(outcome.outcome);
+  }
+
+  /// What an awaited save's switch in [_save] does with [outcome], applied
+  /// after the fact to a form the user stayed on.
+  void _applyBackgroundOutcome(int rowId, SyncRowResult outcome) {
+    final rejected = switch (outcome.outcome) {
+      SyncRowOutcome.success || SyncRowOutcome.timeout => false,
+      _ => true,
+    };
+    if (rejected) {
+      // As after an awaited rejection: the form holds an unsaved edit again,
+      // so leaving it asks, and its Discard drops the failed row. The rebase
+      // a stay-in-editor Save made onto the sent draft is undone.
+      final sent = _draftAtBackgroundSend;
+      if (_original != null && sent != null && _original == sent) {
+        _original = _originalAtSend;
+      }
+      _savedClean = false;
+      final recovery = _recoveryAtSend;
+      if (recovery != null && recovery.tempId != null) {
+        _recoveryTempId = recovery.tempId;
+        _recreate = recovery.recreate;
+      }
+    }
+    _originalAtSend = null;
+    _draftAtBackgroundSend = null;
+    _recoveryAtSend = null;
+    switch (outcome.outcome) {
+      case SyncRowOutcome.success:
+      case SyncRowOutcome.timeout:
+        break;
+      case SyncRowOutcome.discarded:
+        // Nothing was saved: the draft on screen is unsaved again.
+        _lastSaveWasDiscarded = true;
+        _savedClean = false;
+      case SyncRowOutcome.validationFailed:
+        _fieldErrors = Map.unmodifiable(outcome.fieldErrors);
+        _localValidationOnly = false;
+        _submitError = outcome.message ?? '';
+        _failedStatusCode = 422;
+        _recordDeleted = false;
+        _alreadyCreated = false;
+        // The row is dead under its own id: the banner's Discard and Retry
+        // act on it, as on a form opened onto it.
+        _deadOutboxRowId = rowId;
+        _failedAttemptRowId = rowId;
+      case SyncRowOutcome.serverError:
+        _submitError = outcome.message ?? 'Save failed';
+        _failedStatusCode = outcome.statusCode;
+        _recordDeleted = isRecordDeletedRejection(
+          _failedStatusCode,
+          _submitError,
+        );
+        _alreadyCreated = isAlreadyCreatedRejection(_submitError);
+        _failedAttemptRowId = rowId;
+        _deadOutboxRowId = _alreadyCreated ? rowId : null;
+      case SyncRowOutcome.unconfirmed:
+        _unconfirmedRowId = outcome.unconfirmedRowId;
+        _unconfirmedIsSave = const {
+          'create',
+          'update',
+        }.contains(outcome.unconfirmedMutationKind);
+        _unconfirmedMessage = outcome.message;
+    }
+  }
+
+  /// Save the draft: validate it, write it locally and queue it in the
+  /// outbox ([performSave]), then — online — either wait for the server's
+  /// answer or move on at once.
+  ///
+  /// [background]: the host lets the user move on before the server answers
+  /// (`EntityEditScreenScaffold`, docs/after-saving.md § Save never waits for
+  /// the server). The save then completes as soon as the local write has,
+  /// and the answer is watched in the background: a rejection arriving while
+  /// this form is still open lands on it inline, as an awaited one does
+  /// ([onBackgroundSaveSettled] tells the host), and one arriving after it
+  /// closed is the shell's toast. The wait is kept even then where moving on
+  /// would be wrong: [needsServerReply], and a record whose earlier change
+  /// is `unconfirmed`. Without [background] (the default — settings editors,
+  /// dialogs, tests) the save waits as it always has, up to the online
+  /// timeout.
+  Future<T?> save({bool background = false}) async {
     if (_isSaving) return null;
     // A new record this form already created, on a form that leaves for the
     // record once it is saved: another Save would create it twice, and
@@ -1007,7 +1385,7 @@ abstract class GenericEditViewModel<T> extends ChangeNotifier {
     if (leavesAfterCreate && isCreate && _lastSentDraft != null) return null;
     T? saved;
     try {
-      saved = await _save();
+      saved = await _save(background: background);
       // Still "saving" while the files settle: the panel stays locked and a
       // dispose leaves them be, so neither a ✕ nor a sign-out hands back a
       // copy this is about to queue.
@@ -1025,7 +1403,7 @@ abstract class GenericEditViewModel<T> extends ChangeNotifier {
     return saved;
   }
 
-  Future<T?> _save() async {
+  Future<T?> _save({required bool background}) async {
     flushPendingEdits();
     for (final hook in List.of(_beforeSaveHooks)) {
       hook();
@@ -1044,8 +1422,16 @@ abstract class GenericEditViewModel<T> extends ChangeNotifier {
     _localValidationOnly = false;
     _lastSaveWasOptimistic = false;
     _lastSaveWasDiscarded = false;
+    _lastSaveWentToBackground = false;
     _editedDuringSave = false;
+    // A change of this record the user has yet to decide on: the save queues
+    // behind it and goes nowhere until they do, which only the wait says.
+    final heldOnUnconfirmed = _unconfirmedRowId != null;
     _clearUnconfirmedState();
+    // This save supersedes whatever the last one is still waiting on.
+    final previousWatch = _backgroundRowId;
+    _backgroundRowId = null;
+    if (previousWatch != null) _stopWatching(previousWatch);
     // Note: `_deadOutboxRowId` deliberately survives `save()` entry — the
     // screen's `onSaved` callback reads it to delete the prior dead row
     // after a successful re-save. A save that fails resets it in the catch
@@ -1060,22 +1446,32 @@ abstract class GenericEditViewModel<T> extends ChangeNotifier {
       // (a one-shot SAVE-PARAM action) and resets _isSaving. The before-save
       // hooks above have already flushed debounced edits onto the draft, so
       // validate() sees the final draft. Don't move this before the try.
-      final localErrors = validate();
+      // What needs no lookup first: a form the device already refuses
+      // never waits on one.
+      var localErrors = _deviceErrors();
+      final createsHere = savesAsCreate && documentUploadRepository != null;
+      // Captured before [performSave]: [rememberCreateTempId] overwrites it.
+      final retryingTempId = _recoveryTempId;
+      // Taken before the first await (a lookup below, the local write): a
+      // dispose meanwhile clears the list, and a file added meanwhile
+      // follows the save ([_settleDocuments]).
+      final batch = createsHere && isCreate
+          ? List<UploadSource>.of(_documents)
+          : null;
+      // What this save sends — taken before anything awaits: a draft that
+      // differs from it by the end was edited while the save was out (a
+      // keystroke during a lookup or the local write included).
+      final draftAtSend = _draft;
+      if (localErrors.isEmpty && (numberCheck != null || lookups != null)) {
+        localErrors = await _lookupErrorsAtSave();
+      }
       if (localErrors.isNotEmpty) {
         _fieldErrors = Map.unmodifiable(localErrors);
         _localValidationOnly = true;
         return null;
       }
-      final createsHere = savesAsCreate && documentUploadRepository != null;
-      // Captured before [performSave]: [rememberCreateTempId] overwrites it.
-      final retryingTempId = _recoveryTempId;
-      final batch = createsHere && isCreate
-          ? List<UploadSource>.of(_documents)
-          : null;
-      // What this save sends — taken before the local write, which awaits
-      // too: a draft that differs from it by the end was edited while the
-      // save was out (a keystroke during the write included).
-      final draftAtSend = _draft;
+      final waitsForServer =
+          !background || heldOnUnconfirmed || needsServerReply();
       final result = await performSave();
       awaitedRowId = result.outboxRowId;
       if (createsHere) {
@@ -1094,7 +1490,17 @@ abstract class GenericEditViewModel<T> extends ChangeNotifier {
       final companyId = _companyId;
       if (sync != null && connectivity != null && companyId != null) {
         final online = await connectivity.isOnline;
-        if (online) {
+        if (online && !waitsForServer) {
+          // Done: the local write and the outbox row stand, and the outbox
+          // sends it. Its answer is watched while this form is open.
+          _lastSaveWentToBackground = true;
+          _backgroundRowId = result.outboxRowId;
+          _backgroundOutcome = null;
+          _originalAtSend = _original;
+          _draftAtBackgroundSend = draftAtSend;
+          _recoveryAtSend = (tempId: _recoveryTempId, recreate: _recreate);
+          unawaited(_watchInBackground(sync, result.outboxRowId, companyId));
+        } else if (online) {
           final outcome = await sync.awaitRow(
             rowId: result.outboxRowId,
             companyId: companyId,
@@ -1260,4 +1666,29 @@ class SavedDocumentsBinding<T> {
   /// [entity] carrying [documents] — the `copyWith(documents:)` the base
   /// can't write for a type it does not know.
   final T Function(T entity, List<Document> documents) withDocuments;
+}
+
+/// How an edit form asks whether a number is already another record's
+/// ([GenericEditViewModel.numberCheck]).
+@immutable
+class UniqueNumberCheck {
+  const UniqueNumberCheck({required this.lookup, required this.takenMessage});
+
+  /// Whether [value] in [field] is another record's.
+  final Future<NumberLookup> Function(String field, String value) lookup;
+
+  /// The inline error for a taken [value] in [field], in the server's words
+  /// where it has them ("Invoice number already taken").
+  final String Function(String field, String value) takenMessage;
+}
+
+/// Stored records an edit form's save rules read
+/// ([GenericEditViewModel.serverRuleErrorsWithLookups]) — set by the host.
+@immutable
+class EditLookups {
+  const EditLookups({required this.projectClientId});
+
+  /// The client of the project [projectId] as stored, or null when the
+  /// device does not hold it.
+  final Future<String?> Function(String projectId) projectClientId;
 }

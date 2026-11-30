@@ -225,8 +225,8 @@ class WysiwygDesignViewModel extends GenericEditViewModel<Design> {
   bool get hasUnsavedWork => isDirty || (isCreate && _savedId == null);
 
   @override
-  Future<Design?> save() async {
-    final saved = await super.save();
+  Future<Design?> save({bool background = false}) async {
+    final saved = await super.save(background: background);
     if (saved != null) {
       // What went out — not whatever the draft has become since: an edit
       // made while the save was in flight is still unsaved.

@@ -13,6 +13,7 @@ import 'package:admin/domain/billing/billing_doc_totals.dart';
 import 'package:admin/domain/billing/totals_calculator.dart';
 import 'package:admin/ui/core/edit/generic_edit_view_model.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/domain/validation/server_save_rules.dart';
 
 /// Shared base for every billing-doc edit ViewModel (Invoice / Quote /
 /// Credit / PurchaseOrder / RecurringInvoice). Layers four behaviors
@@ -1036,6 +1037,54 @@ abstract class BillingDocEditViewModel<T extends BillingDocFields>
   @override
   T copyWithInvitations(T draft, List<Invitation> invitations) =>
       writer.invitations(draft, invitations);
+
+  /// The money every billing request caps (`max:99999999999999`).
+  @override
+  Map<String, SaveRuleError> serverRuleErrors() =>
+      billingDocAmountErrors(draft);
+
+  /// Whether the server checks that the project is the client's
+  /// (`ValidProjectForClient` on `project_id`): invoice and recurring invoice
+  /// on every save, a quote on create. Off by default.
+  @protected
+  bool get checksProjectClient => false;
+
+  @override
+  Future<Map<String, SaveRuleError>> serverRuleErrorsWithLookups(
+    EditLookups lookups,
+  ) async {
+    final projectId = draft.projectId;
+    if (!checksProjectClient || projectId.isEmpty || draft.clientId.isEmpty) {
+      return const {};
+    }
+    final owner = await lookups.projectClientId(projectId);
+    if (owner == null || owner.isEmpty || owner == draft.clientId) {
+      return const {};
+    }
+    return const {'project_id': SaveRuleError.projectClientMismatch};
+  }
+
+  /// The number is unique per company on all five documents
+  /// (`Store*Request` / `Update*Request`: `Rule::unique(...)->where
+  /// ('company_id', …)->ignore($id)`).
+  @override
+  Map<String, String> uniqueNumbersOf(T record) => {'number': record.number};
+
+  /// An existing document waits for the server when the save adds an
+  /// invitation — one with no key yet: a second save before the key comes
+  /// back sends it keyless again, and the server, finding invitations by key
+  /// alone, would make the contact a second one
+  /// (docs/contacts-and-invitations.md) — or clears the number, which the
+  /// server then takes from the counter: a second save before that number
+  /// comes back would take another. A new document leaves its form either
+  /// way, and its next save is rebound by the repository.
+  @override
+  bool needsServerReply() {
+    final orig = original;
+    if (orig == null) return false;
+    if (draft.invitations.any((i) => i.key.isEmpty)) return true;
+    return orig.number.trim().isNotEmpty && draft.number.trim().isEmpty;
+  }
 
   @override
   String clientIdOf(T draft) => draft.clientId;

@@ -32,6 +32,24 @@ bool isUpNavigation({required String from, required String to}) {
 /// stale one opens it blank anyway.
 bool isTransientCreateRoute(String uri) => Uri.parse(uri).path.endsWith('/new');
 
+/// Whether [to] is [from] with a `tmp_` id swapped for another id — an
+/// editor on a record whose create landed moving to the record's real id
+/// (docs/after-saving.md § Save never waits for the server). The `tmp_`
+/// location names a record that no longer exists under that id, so going
+/// there replaces it, like leaving a create form.
+bool isLandedCreateSwap({required String from, required String to}) {
+  final a = Uri.parse(from).pathSegments;
+  final b = Uri.parse(to).pathSegments;
+  if (a.length != b.length) return false;
+  var swapped = 0;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] == b[i]) continue;
+    if (!a[i].startsWith('tmp_') || b[i].startsWith('tmp_')) return false;
+    swapped++;
+  }
+  return swapped == 1;
+}
+
 /// In-memory browser-style navigation history.
 ///
 /// The app navigates almost entirely via `context.go()`, which *replaces* the
@@ -183,7 +201,8 @@ class NavHistoryController extends ChangeNotifier {
         isFreshNavigation && _index >= 0 && _index < _stack.length;
     if (canReplace &&
         (isUpNavigation(from: _stack[_index], to: uri) ||
-            isTransientCreateRoute(_stack[_index]))) {
+            isTransientCreateRoute(_stack[_index]) ||
+            isLandedCreateSwap(from: _stack[_index], to: uri))) {
       _stack[_index] = uri;
       // Collapse behind the cursor while the previous entry is this location
       // or something *below* it: coming up out of a subtree, everything in

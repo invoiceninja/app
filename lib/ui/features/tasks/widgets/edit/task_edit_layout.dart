@@ -265,7 +265,10 @@ class _IdentitySection extends StatelessWidget {
                 initialValue: vm.draft.number,
                 enabled: !locked,
                 textInputAction: TextInputAction.done,
-                decoration: InputDecoration(labelText: context.tr('number')),
+                decoration: InputDecoration(
+                  labelText: context.tr('number'),
+                  errorText: vm.fieldErrorFor('number'),
+                ),
                 onChanged: vm.setNumber,
                 onFieldSubmitted: submit,
                 autocorrect: false,

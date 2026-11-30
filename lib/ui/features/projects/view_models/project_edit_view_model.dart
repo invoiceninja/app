@@ -119,6 +119,13 @@ class ProjectEditViewModel extends GenericEditViewModel<Project> {
   // ── Field setters ──────────────────────────────────────────────────
 
   void setName(String v) => updateDraft(draft.copyWith(name: v));
+
+  /// `number` is unique per company (`StoreProjectRequest` / `UpdateProjectRequest`).
+  @override
+  Map<String, String> uniqueNumbersOf(Project record) => {
+    'number': record.number,
+  };
+
   void setNumber(String v) => updateDraft(draft.copyWith(number: v));
   void setTagIds(List<String> ids) => updateDraft(draft.copyWith(tagIds: ids));
   void setClientId(String v) => updateDraft(draft.copyWith(clientId: v));

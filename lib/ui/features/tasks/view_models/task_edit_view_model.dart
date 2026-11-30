@@ -118,6 +118,11 @@ class TaskEditViewModel extends GenericEditViewModel<Task> {
   // ── Plain field setters ────────────────────────────────────────────
 
   void setDescription(String v) => updateDraft(draft.copyWith(description: v));
+
+  /// `number` is unique per company (`StoreTaskRequest` / `UpdateTaskRequest`).
+  @override
+  Map<String, String> uniqueNumbersOf(Task record) => {'number': record.number};
+
   void setNumber(String v) => updateDraft(draft.copyWith(number: v));
   void setRate(String input) => setDec((d, v) => d.copyWith(rate: v), input);
   void setClientId(String v) {

@@ -318,6 +318,10 @@ void main() {
         enableApplyingPayments: false,
         translate: (key) => '[$key]',
       );
+      // A client, or the device-side `client_id` rule refuses first
+      // (docs/form-fields.md § A save the server would refuse is refused on
+      // the device).
+      vm.setClientId('c1');
       final result = await vm.save();
       expect(result, isNull);
       expect(vm.submitError, '[please_select_an_invoice_or_credit]');
@@ -326,7 +330,7 @@ void main() {
     test(
       'translate fallback (identity) returns the raw key in submitError',
       () async {
-        final vm = vmFor(enableApplyingPayments: false);
+        final vm = vmFor(enableApplyingPayments: false)..setClientId('c1');
         final result = await vm.save();
         expect(result, isNull);
         expect(vm.submitError, 'please_select_an_invoice_or_credit');

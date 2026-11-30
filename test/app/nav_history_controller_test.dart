@@ -484,4 +484,29 @@ void main() {
       expect(isTransientCreateRoute('/quotes/renew'), isFalse);
     });
   });
+
+  group('isLandedCreateSwap', () {
+    test('a tmp_ id swapped for its real id, the rest unchanged', () {
+      expect(
+        isLandedCreateSwap(
+          from: '/invoices/tmp_1/edit?view=full',
+          to: '/invoices/i9/edit?view=full',
+        ),
+        isTrue,
+      );
+      expect(
+        isLandedCreateSwap(from: '/invoices/tmp_1/edit', to: '/invoices/i9'),
+        isFalse,
+      );
+      expect(
+        isLandedCreateSwap(from: '/invoices/i1/edit', to: '/invoices/i9/edit'),
+        isFalse,
+        reason: 'two real records',
+      );
+      expect(
+        isLandedCreateSwap(from: '/quotes/tmp_1/edit', to: '/invoices/i9/edit'),
+        isFalse,
+      );
+    });
+  });
 }
