@@ -1,0 +1,481 @@
+import 'dart:convert';
+
+import 'package:decimal/decimal.dart';
+import 'package:drift/drift.dart' show Value;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show Icons;
+
+import 'package:admin/data/db/app_database.dart';
+import 'package:admin/data/models/api/client_api_model.dart';
+import 'package:admin/data/models/api/invoice_api_model.dart';
+import 'package:admin/data/models/api/payment_api_model.dart';
+import 'package:admin/data/models/domain/payment.dart';
+import 'package:admin/data/repositories/client_repository.dart';
+import 'package:admin/data/repositories/invoice_repository.dart';
+import 'package:admin/data/repositories/payment_repository.dart';
+import 'package:admin/data/repositories/settings_repository.dart';
+import 'package:admin/data/repositories/sync_repository.dart';
+import 'package:admin/data/services/api_exception.dart';
+import 'package:admin/data/services/clients_api.dart';
+import 'package:admin/data/services/invoices_api.dart';
+import 'package:admin/data/services/payments_api.dart';
+import 'package:admin/data/services/request_scope.dart';
+import 'package:admin/domain/entity_registry.dart';
+import 'package:admin/domain/entity_type.dart';
+import 'package:admin/domain/sync/base_entity_sync_dispatcher.dart';
+import 'package:admin/domain/sync/mutation.dart';
+
+/// A payment's effect on its invoices and client shows at once, and gives way
+/// to the server's copy when the payment lands, dies or is discarded
+/// (docs/entering-a-payment.md § A payment shows its effect at once). Driven
+/// through the real sync engine and `BaseEntitySyncDispatcher`, so the
+/// release hooks are the ones production runs.
+
+class _InvoicesServer implements InvoicesApi {
+  final Map<String, InvoiceApi> server = {};
+
+  @override
+  Future<InvoiceItemApi> getWithSchedule(String id) async {
+    final invoice = server[id];
+    if (invoice == null) throw StateError('no invoice $id');
+    return InvoiceItemApi(data: invoice);
+  }
+
+  @override
+  Object? noSuchMethod(Invocation invocation) =>
+      throw StateError('unexpected API call: ${invocation.memberName}');
+}
+
+class _ClientsServer implements ClientsApi {
+  final Map<String, ClientApi> server = {};
+
+  @override
+  Future<ClientItemApi> get(String id) async {
+    final client = server[id];
+    if (client == null) throw StateError('no client $id');
+    return ClientItemApi(data: client);
+  }
+
+  @override
+  Object? noSuchMethod(Invocation invocation) =>
+      throw StateError('unexpected API call: ${invocation.memberName}');
+}
+
+class _PaymentsServer implements PaymentsApi {
+  /// What `create` does: answer with a payment, or throw.
+  Future<PaymentItemApi> Function(Map<String, dynamic> payload)? onCreate;
+  Future<PaymentApi> Function(String id, List<Map<String, dynamic>>)? onApply;
+
+  @override
+  Future<PaymentItemApi> create({
+    required Map<String, dynamic> payload,
+    required String idempotencyKey,
+    bool requiresPassword = false,
+    Map<String, String>? query,
+  }) => onCreate!(payload);
+
+  @override
+  Future<PaymentApi> apply({
+    required String id,
+    required List<Map<String, dynamic>> allocations,
+    required String idempotencyKey,
+  }) => onApply!(id, allocations);
+
+  @override
+  Object? noSuchMethod(Invocation invocation) =>
+      throw StateError('unexpected API call: ${invocation.memberName}');
+}
+
+InvoiceApi _invoice(
+  String id, {
+  String status = '2',
+  String amount = '100',
+  String balance = '100',
+  String paid = '0',
+  String partial = '0',
+  int updatedAt = 1700000000,
+}) => InvoiceApi(
+  id: id,
+  number: id,
+  clientId: 'c1',
+  statusId: status,
+  amount: amount,
+  balance: balance,
+  paidToDate: paid,
+  partial: partial,
+  date: '2026-01-01',
+  updatedAt: updatedAt,
+);
+
+void main() {
+  late AppDatabase db;
+  late _InvoicesServer invoicesApi;
+  late _ClientsServer clientsApi;
+  late _PaymentsServer paymentsApi;
+  late InvoiceRepository invoices;
+  late ClientRepository clients;
+  late PaymentRepository payments;
+  late SyncRepository engine;
+  late List<Set<String>> refetchedInvoices;
+  const co = 'co';
+
+  setUp(() async {
+    db = AppDatabase(NativeDatabase.memory());
+    invoicesApi = _InvoicesServer();
+    clientsApi = _ClientsServer();
+    paymentsApi = _PaymentsServer();
+    refetchedInvoices = [];
+    invoices = InvoiceRepository(
+      db: db,
+      api: invoicesApi,
+      settings: SettingsRepository(db: db),
+    );
+    clients = ClientRepository(db: db, api: clientsApi);
+    payments = PaymentRepository(
+      db: db,
+      api: paymentsApi,
+      // As `refreshRelatedEntities` does: after the row has landed.
+      onRelatedEntitiesAffected: (companyId, byType) =>
+          RequestScope.afterLanding(() async {
+            final ids = byType[EntityType.invoice] ?? const <String>{};
+            refetchedInvoices.add(ids);
+            await invoices.refreshByIds(companyId: companyId, ids: ids);
+            await clients.refreshByIds(
+              companyId: companyId,
+              ids: byType[EntityType.client] ?? const <String>{},
+            );
+          }),
+    );
+    engine = SyncRepository(
+      db: db,
+      registry: EntityRegistry({
+        EntityType.payment: EntityHandlers(
+          type: EntityType.payment,
+          wireName: 'payment',
+          apiPath: '/api/v1/payments',
+          routePath: '/payments',
+          icon: Icons.payment,
+          dispatcher: BaseEntitySyncDispatcher<PaymentItemApi, PaymentApi>(
+            api: paymentsApi,
+            repo: payments,
+            dataOf: (i) => i.data,
+            customActions: {
+              MutationKind.applyPayment:
+                  ({required row, required payload}) async =>
+                      paymentsApi.onApply!(
+                        payload['id'] as String,
+                        (payload['invoices'] as List)
+                            .cast<Map<String, dynamic>>(),
+                      ),
+            },
+          ),
+        ),
+      }),
+    );
+
+    // What the device has cached, and the server holds, before the payment.
+    invoicesApi.server
+      ..['i1'] = _invoice('i1')
+      ..['i2'] = _invoice('i2', balance: '80', paid: '20', status: '3')
+      ..['d1'] = _invoice('d1', status: '1', balance: '0');
+    clientsApi.server['c1'] = const ClientApi(
+      id: 'c1',
+      name: 'Acme',
+      balance: '180',
+      paidToDate: '20',
+      updatedAt: 1700000000,
+    );
+    await invoices.refreshByIds(companyId: co, ids: ['i1', 'i2', 'd1']);
+    await clients.refreshByIds(companyId: co, ids: ['c1']);
+  });
+  tearDown(() async => db.close());
+
+  Future<InvoiceRow> invoiceRow(String id) async =>
+      (await db.invoiceDao.getByIds(companyId: co, ids: [id])).single;
+
+  Future<ClientRow> clientRow() async =>
+      (await db.clientDao.getByIds(companyId: co, ids: ['c1'])).single;
+
+  Future<String> clientPaidToDate() async =>
+      (jsonDecode((await clientRow()).payload)
+              as Map<String, dynamic>)['paid_to_date']
+          .toString();
+
+  Payment draft(Map<String, String> allocations, {String amount = '0'}) =>
+      Payment.fromApi(
+        PaymentApi(
+          clientId: 'c1',
+          amount: amount,
+          paymentables: [
+            for (final e in allocations.entries)
+              PaymentableApi(invoiceId: e.key, amount: e.value),
+          ],
+        ),
+      );
+
+  Future<void> pay(Map<String, String> allocations, {String amount = '0'}) =>
+      payments.create(
+        companyId: co,
+        draft: draft(allocations, amount: amount),
+        sendEmail: false,
+      );
+
+  group('a new payment projects at once', () {
+    test('full, partial and several invoices, with the client', () async {
+      await pay({'i1': '100', 'i2': '30'}, amount: '150');
+
+      final i1 = await invoiceRow('i1');
+      expect(i1.statusId, '4');
+      expect(Decimal.parse(i1.balance), Decimal.zero);
+      expect(Decimal.parse(i1.paidToDate), Decimal.parse('100'));
+      expect(i1.isDirty, isTrue);
+
+      final i2 = await invoiceRow('i2');
+      expect(i2.statusId, '3');
+      expect(Decimal.parse(i2.balance), Decimal.parse('50'));
+      expect(Decimal.parse(i2.paidToDate), Decimal.parse('50'));
+
+      // The domain model reads the payload: it agrees with the columns.
+      final decoded = await invoices
+          .watchByRealId(companyId: co, id: 'i2')
+          .first;
+      expect(decoded!.balance, Decimal.parse('50'));
+      expect(decoded.isDirty, isTrue);
+
+      final client = await clientRow();
+      expect(Decimal.parse(client.balance), Decimal.parse('50'));
+      // The whole payment counts, its unapplied 20 included.
+      expect(Decimal.parse(await clientPaidToDate()), Decimal.parse('170'));
+      expect(client.isDirty, isTrue);
+    });
+
+    test('a draft is sent and paid', () async {
+      await pay({'d1': '40'});
+      final d1 = await invoiceRow('d1');
+      expect(d1.statusId, '3');
+      expect(Decimal.parse(d1.balance), Decimal.parse('60'));
+      // +100 sent, -40 paid.
+      expect(Decimal.parse((await clientRow()).balance), Decimal.parse('240'));
+    });
+
+    test('a payment with a conversion rate is left to the server', () async {
+      await payments.create(
+        companyId: co,
+        draft: draft({
+          'i1': '100',
+        }).copyWith(exchangeRate: Decimal.parse('1.1')),
+        sendEmail: false,
+      );
+      final i1 = await invoiceRow('i1');
+      expect(i1.statusId, '2');
+      expect(i1.isDirty, isFalse);
+    });
+
+    test(
+      'a re-save of the same queued payment does not count it twice',
+      () async {
+        final first = await payments.create(
+          companyId: co,
+          draft: draft({'i1': '30'}),
+          sendEmail: false,
+        );
+        await payments.create(
+          companyId: co,
+          draft: draft({'i1': '30'}),
+          sendEmail: false,
+          existingTempId: first.entity.id,
+        );
+        expect(
+          Decimal.parse((await invoiceRow('i1')).balance),
+          Decimal.parse('70'),
+        );
+      },
+    );
+
+    test('offline it stays, over a fetch of the old server copy', () async {
+      await pay({'i1': '100'});
+      // A list page or detail re-fetch while the payment waits.
+      await invoices.refreshByIds(companyId: co, ids: ['i1']);
+      await clients.refreshByIds(companyId: co, ids: ['c1']);
+      final i1 = await invoiceRow('i1');
+      expect(i1.statusId, '4');
+      expect(i1.isDirty, isTrue, reason: 'shown as not yet synced');
+      expect(Decimal.parse((await clientRow()).balance), Decimal.parse('80'));
+    });
+  });
+
+  group('the server copy replaces the projection', () {
+    test('when the payment lands', () async {
+      await pay({'i1': '100'});
+      // The server's answer differs from the projection (it rounded, say):
+      // the projection must not survive it.
+      invoicesApi.server['i1'] = _invoice(
+        'i1',
+        status: '4',
+        balance: '0',
+        paid: '100',
+        updatedAt: 1700000100,
+      ).copyWith(number: 'server');
+      clientsApi.server['c1'] = clientsApi.server['c1']!.copyWith(
+        balance: '81',
+        paidToDate: '120',
+        updatedAt: 1700000100,
+      );
+      paymentsApi.onCreate = (payload) async => const PaymentItemApi(
+        data: PaymentApi(
+          id: 'p1',
+          clientId: 'c1',
+          amount: '100',
+          updatedAt: 1700000100,
+          paymentables: [PaymentableApi(id: 'pt', invoiceId: 'i1')],
+        ),
+      );
+      await engine.drainOnce(companyId: co);
+
+      final i1 = await invoiceRow('i1');
+      expect(i1.number, 'server');
+      expect(i1.isDirty, isFalse);
+      final client = await clientRow();
+      expect(Decimal.parse(client.balance), Decimal.parse('81'));
+      expect(client.isDirty, isFalse);
+    });
+
+    test('but never over a queued edit of the invoice', () async {
+      await pay({'i1': '100'});
+      // The user edits the invoice after paying it, before either synced.
+      await (db.update(db.invoices)..where((t) => t.id.equals('i1'))).write(
+        const InvoicesCompanion(number: Value('edited'), isDirty: Value(true)),
+      );
+      await db.outboxDao.enqueue(
+        OutboxCompanion.insert(
+          companyId: co,
+          entityType: 'invoice',
+          entityId: 'i1',
+          mutationKind: MutationKind.update.wireName,
+          payload: jsonEncode({'id': 'i1'}),
+          idempotencyKey: 'k',
+          nextAttemptAt: 0,
+          createdAt: 0,
+        ),
+      );
+      invoicesApi.server['i1'] = _invoice(
+        'i1',
+        status: '4',
+        balance: '0',
+        paid: '100',
+        updatedAt: 1700000100,
+      ).copyWith(number: 'server');
+      paymentsApi.onCreate = (payload) async => const PaymentItemApi(
+        data: PaymentApi(
+          id: 'p1',
+          clientId: 'c1',
+          paymentables: [PaymentableApi(id: 'pt', invoiceId: 'i1')],
+        ),
+      );
+      await engine.drainOnce(companyId: co);
+
+      final i1 = await invoiceRow('i1');
+      expect(i1.number, 'edited');
+      expect(i1.isDirty, isTrue);
+      // The client had no queued change of its own: released.
+      expect((await clientRow()).isDirty, isFalse);
+    });
+
+    test('not while another queued payment still projects onto it', () async {
+      await pay({'i1': '30'});
+      await pay({'i1': '20'});
+      expect(
+        Decimal.parse((await invoiceRow('i1')).balance),
+        Decimal.parse('50'),
+      );
+      var sent = 0;
+      paymentsApi.onCreate = (payload) async {
+        sent++;
+        if (sent == 2) throw const RequestNotSentException('offline');
+        return const PaymentItemApi(
+          data: PaymentApi(
+            id: 'p1',
+            clientId: 'c1',
+            paymentables: [PaymentableApi(id: 'pt', invoiceId: 'i1')],
+          ),
+        );
+      };
+      invoicesApi.server['i1'] = _invoice(
+        'i1',
+        status: '3',
+        balance: '70',
+        paid: '30',
+        updatedAt: 1700000100,
+      );
+      await engine.drainOnce(companyId: co);
+      // The second payment has not landed: its 20 is still shown.
+      final i1 = await invoiceRow('i1');
+      expect(Decimal.parse(i1.balance), Decimal.parse('50'));
+      expect(i1.isDirty, isTrue);
+    });
+  });
+
+  group('a payment that will not land reverts', () {
+    test('a rejected (dead) create', () async {
+      await pay({'i1': '100'});
+      paymentsApi.onCreate = (payload) async =>
+          throw const ValidationException('Amount too large', {});
+      await engine.drainOnce(companyId: co);
+      await pumpEventQueue();
+
+      final i1 = await invoiceRow('i1');
+      expect(i1.statusId, '2');
+      expect(Decimal.parse(i1.balance), Decimal.parse('100'));
+      expect(i1.isDirty, isFalse);
+      final client = await clientRow();
+      expect(Decimal.parse(client.balance), Decimal.parse('180'));
+      expect(client.isDirty, isFalse);
+      expect(refetchedInvoices.single, {'i1'});
+    });
+
+    test('a discarded create', () async {
+      final saved = await payments.create(
+        companyId: co,
+        draft: draft({'i1': '100'}),
+        sendEmail: false,
+      );
+      await engine.discardOutboxRow(saved.outboxRowId);
+      await pumpEventQueue();
+
+      final i1 = await invoiceRow('i1');
+      expect(i1.statusId, '2');
+      expect(i1.isDirty, isFalse);
+      expect(Decimal.parse((await clientRow()).balance), Decimal.parse('180'));
+    });
+  });
+
+  test(
+    'Apply on an existing payment projects without moving paid-to-date',
+    () async {
+      await payments.applyRefreshDelta(
+        companyId: co,
+        bundle: const [
+          PaymentApi(
+            id: 'p9',
+            clientId: 'c1',
+            amount: '50',
+            updatedAt: 1700000000,
+          ),
+        ],
+      );
+      await payments.apply(
+        companyId: co,
+        paymentId: 'p9',
+        allocations: [
+          {'invoice_id': 'i1', 'amount': '50'},
+        ],
+      );
+      final i1 = await invoiceRow('i1');
+      expect(i1.statusId, '3');
+      expect(Decimal.parse(i1.balance), Decimal.parse('50'));
+      expect(Decimal.parse((await clientRow()).balance), Decimal.parse('130'));
+      expect(Decimal.parse(await clientPaidToDate()), Decimal.parse('20'));
+    },
+  );
+}

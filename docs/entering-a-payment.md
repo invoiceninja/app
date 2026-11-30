@@ -37,3 +37,40 @@ The footer under the table shows **Applied** (the invoices net of the credits th
 ## The form is laid out for the slide-over panel
 
 `/payments/new` opens in a 440–560 px slide-over by default (`_kEditDefaultsToSlide`), so the single column is the layout most users see. Main column: Received from, Details (Amount | Currency, Date | Type, Number | Transaction reference, each a `FormFieldPair`), the create-only Apply to invoices table, Credits and the Applied / Unapplied footer, Tags, and the create-only Email receipt switch. On a new payment with a client chosen, the Apply to invoices block moves up between Received from and Details: picking invoices is the next step after the client, and below Details it sat a phone screen down (invoiceninja/app#213). Both blocks are keyed (`payment-apply`, `payment-details`), so the move reorders them rather than remounting the Details fields. The sidebar (below the main column when narrow): Currency conversion, Notes (private, with the "Only your team sees this" hint), Documents (`FormDocumentsCard` and its plan gate), Custom fields.
+
+## A payment shows its effect at once
+
+A payment used to change only its own row: the invoices it paid and its client kept their old balance and status until the server answered and the follow-up refetch (`_refreshRelated`, after landing) came back — seconds on a large account, forever offline. Now `PaymentRepository.create` and `apply` write a **projection** of the server's side effects in the same transaction as the enqueue (`PaymentProjectionStore.project`, rules in `lib/domain/payments/payment_projection.dart`).
+
+**The rules are the server's**, read from `PaymentRepository::applyPayment`, `Invoice\MarkSent` and `Invoice\ApplyPayment`:
+
+- **A draft is marked sent first**: status Sent, its balance grows by its amount (a draft's server balance is 0 — `InvoiceSum` leaves it alone), and so does the client's balance.
+- **Less than a partial (deposit) still owed**: the partial, the balance and paid-to-date move by the payment; the status is not touched (stage 1 never calls `setStatus`).
+- **Otherwise**: the payment, capped at the balance, moves from balance to paid-to-date; Paid when it covered the balance, else Partial; a partial in play is cleared with its due date. `updateBalance` makes it Paid whenever the balance rounds to zero at 2.
+- **The client's balance** moves by what came off each invoice (plus each draft's amount). **Its paid-to-date** moves only on a create, by the whole amount received (unapplied money included; a zero amount means the allocations' sum, as `StorePaymentRequest` derives it). An applied existing payment moves nothing: it was counted when created.
+
+Money is `Decimal` throughout; balances are differences of stored values, never re-rounded, so there is no scale to choose beyond the server's own 2-decimal "rounds to zero" test.
+
+**Left to the server's copy**, because the outcome is not certain from the device:
+
+- a payment with an exchange rate other than 1, or in a currency other than its client's (the whole projection is skipped);
+- the client's side when the payment also applies credits (`ApplyCreditPayment` moves the client too), or when any allocated invoice was not projected (its share of the client's balance is unknown) — the projected invoices still show, their allocation amounts are exact;
+- a cancelled or reversed invoice, a deleted one, one of another client, and a draft with a local edit (its stored amount may not be the server's);
+- the due date `setDueDate` may fill in, reminders, the auto-archive of a paid invoice, the payment's own `applied` after an Apply, refunds and gateway fees.
+
+**A projected row is written `is_dirty`**, which keeps it on screen while the payment waits (every fetch writes through `upsertAllPreservingDirty`, which skips a dirty row) and shows the record as not yet synced. Offline it stays until the payment goes. How the server's copy then wins: docs/sync.md § A projection gives way to the server's copy.
+
+**A re-save of a payment whose create is still queued** (the form saved, the send failed and stayed pending, Save again) does not project twice: the same allocations keep what is shown; changed ones release the old projection for the server's copy and project nothing new, because a cleared partial or a draft's status cannot be taken back exactly.
+
+Tests: `test/domain/payments/payment_projection_test.dart` (the rules), `test/data/repositories/payment_projection_test.dart` (through the real sync engine: projected at once, kept offline, replaced when the payment lands, kept under a queued invoice edit and under another queued payment, reverted on a 422 and on a discard, Apply without paid-to-date).
+
+## The Apply dialog opens at once
+
+The payment record's Apply action (`applyPaymentToOldestInvoice`) used to run a page fetch and up to three re-fetches (`oldestUnpaidInvoice`) before its dialog appeared, with nothing on screen. `ApplyPaymentDialog` now opens on the oldest candidate the device has cached (`cachedOldestUnpaidInvoice`, a Drift read) with a "Checking the balance…" line, while the same check runs behind it:
+
+- **Apply stays off until the check confirms an invoice.** The confirmed one replaces the cached one when it differs (the cached one was paid since).
+- **No invoice after the check** says "No unpaid invoices"; a stale pick (`StaleApplyTargetsException`) asks to try again; both keep Apply off.
+- **A check that cannot run** — offline, most likely — enables Apply on the cached invoice with a note that the server checks the balance: the outbox holds the change, and the server validates the amount when it goes. With nothing cached there is nothing to apply.
+- A company switch under the check closes the dialog.
+
+The refund screen needs no such change: it reads only Drift. Tests: `test/ui/features/payments/widgets/apply_payment_dialog_test.dart`.

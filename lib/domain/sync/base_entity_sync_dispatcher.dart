@@ -42,7 +42,8 @@ Future<TInner?> legacyRunTemplateHandler<TInner>({
 ///
 /// Non-standard flows (multipart uploads, settings-only PUT) keep their own
 /// dispatcher — see `CompanySyncDispatcher` and `UserSettingsSyncDispatcher`.
-class BaseEntitySyncDispatcher<TItem, TInner> implements SyncDispatcher {
+class BaseEntitySyncDispatcher<TItem, TInner>
+    implements SyncDispatcher, OutboxRowReleaseListener {
   BaseEntitySyncDispatcher({
     required this.api,
     required this.repo,
@@ -66,6 +67,15 @@ class BaseEntitySyncDispatcher<TItem, TInner> implements SyncDispatcher {
     required String companyId,
     required String id,
   }) => repo.clearLocalDirty(companyId: companyId, id: id);
+
+  /// Forwards to [repo] when it keeps a projection of its rows' side effects
+  /// (`PaymentRepository`); a no-op for every other entity.
+  @override
+  Future<void> onOutboxRowReleased(OutboxRow row) async {
+    if (repo case final OutboxRowReleaseListener listener) {
+      await listener.onOutboxRowReleased(row);
+    }
+  }
 
   @override
   Future<void> dispatch({

@@ -8,6 +8,7 @@ import 'package:admin/domain/entity_registry.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/sync/landed_mutation.dart';
 import 'package:admin/domain/sync/mutation.dart';
+import 'package:admin/domain/sync/sync_dispatcher.dart';
 import 'package:admin/domain/sync/sync_event.dart';
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/services/api_exception.dart';
@@ -489,6 +490,7 @@ class SyncRepository {
   }) async {
     String? drainFor;
     OutboxRow? refetch;
+    OutboxRow? discarded;
     final taken = await db.transaction(() async {
       final row = await db.outboxDao.byId(id);
       if (row == null) return false;
@@ -507,6 +509,7 @@ class SyncRepository {
           includeCreates: !row.entityId.startsWith('tmp_'),
         );
       }
+      discarded = row;
       return _discardRow(
         row,
         (companyId) => drainFor = companyId,
@@ -515,6 +518,7 @@ class SyncRepository {
     });
     if (drainFor != null) unawaited(drainOnce(companyId: drainFor!));
     if (refetch != null) unawaited(_refetchDiscarded(refetch!));
+    if (discarded != null) await _notifyReleased(discarded!);
     return taken;
   }
 
@@ -634,9 +638,11 @@ class SyncRepository {
   Future<bool> discardOutboxRow(int id) async {
     String? drainFor;
     OutboxRow? refetch;
+    OutboxRow? discarded;
     final taken = await db.transaction(() async {
       final row = await db.outboxDao.byId(id);
       if (row == null) return false;
+      discarded = row;
       return _discardRow(
         row,
         (companyId) => drainFor = companyId,
@@ -645,6 +651,7 @@ class SyncRepository {
     });
     if (drainFor != null) unawaited(drainOnce(companyId: drainFor!));
     if (refetch != null) unawaited(_refetchDiscarded(refetch!));
+    if (discarded != null) await _notifyReleased(discarded!);
     return taken;
   }
 
@@ -2037,6 +2044,7 @@ class SyncRepository {
     await db.outboxDao.deleteRow(row.id);
     _emitLanded(row, committedSettle: true);
     await _reconcileDiscardedDirty(row);
+    await _notifyReleased(row);
     final handlers = registry.byWireName(row.entityType);
     final refresh = refreshRecord;
     // `_sort` / `_bulk` name no single record to re-fetch.
@@ -2097,6 +2105,7 @@ class SyncRepository {
       );
       await _clearReorderDirty(row);
       await _releaseDeadLifecycleDirty(row);
+      await _notifyReleased(row);
       _events.add(
         ValidationFailedEvent(
           entityType: _entityTypeFrom(handlers.type),
@@ -2676,6 +2685,26 @@ class SyncRepository {
         .clearLocalDirty(companyId: row.companyId, id: row.entityId);
   }
 
+  /// Tell [row]'s dispatcher the row will not be applied as queued — dead,
+  /// discarded, or settled after a committed write — so a repository that
+  /// projected its effect onto other records (a payment's invoices and
+  /// client) can release that projection (`OutboxRowReleaseListener`). Never
+  /// throws: a failure here must not change how the row itself settles.
+  Future<void> _notifyReleased(OutboxRow row) async {
+    final dispatcher = registry.byWireName(row.entityType)?.dispatcher;
+    if (dispatcher is! OutboxRowReleaseListener) return;
+    final listener = dispatcher as OutboxRowReleaseListener;
+    try {
+      await listener.onOutboxRowReleased(row);
+    } catch (e, st) {
+      _log.warning(
+        'Releasing what ${row.entityType} row ${row.id} projected failed',
+        e,
+        st,
+      );
+    }
+  }
+
   /// Whether [companyId] is the company in view — every company is, until
   /// the app wires [activeCompanyId].
   bool _isActive(String companyId) =>
@@ -2718,6 +2747,7 @@ class SyncRepository {
     // future refreshes can restore the server's ordering (see below).
     await _clearReorderDirty(row);
     await _releaseDeadLifecycleDirty(row);
+    await _notifyReleased(row);
     final handlers = registry.byWireName(row.entityType);
     if (announce && handlers != null) {
       _events.add(

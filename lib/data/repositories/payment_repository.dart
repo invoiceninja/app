@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:decimal/decimal.dart';
 import 'package:drift/drift.dart' show Value, BooleanExpressionOperators;
 import 'package:logging/logging.dart';
 
@@ -13,6 +14,10 @@ import 'package:admin/data/models/api/payment_api_model.dart';
 import 'package:admin/data/models/domain/payment.dart';
 import 'package:admin/data/repositories/_repository_helpers.dart';
 import 'package:admin/data/repositories/ensure_loaded_outcome.dart';
+import 'package:admin/data/repositories/payment_projection_store.dart';
+import 'package:admin/data/models/value/money.dart';
+import 'package:admin/data/services/request_scope.dart';
+import 'package:admin/domain/sync/sync_dispatcher.dart';
 import 'package:admin/data/repositories/tag_denormalization.dart';
 import 'package:admin/data/repositories/base_entity_repository.dart';
 import 'package:admin/data/repositories/embedded_documents_owner.dart';
@@ -38,7 +43,10 @@ final _log = Logger('PaymentRepository');
 /// variants and dispatched via `customActions`.
 class PaymentRepository extends BaseEntityRepository<Payment, PaymentApi>
     with EntityCommentMutations<Payment, PaymentApi>
-    implements PendingUploadsRepository, EmbeddedDocumentsOwner {
+    implements
+        PendingUploadsRepository,
+        EmbeddedDocumentsOwner,
+        OutboxRowReleaseListener {
   PaymentRepository({
     required super.db,
     required this.api,
@@ -58,6 +66,11 @@ class PaymentRepository extends BaseEntityRepository<Payment, PaymentApi>
 
   final PaymentsApi api;
   final int pageSize;
+
+  /// What a queued payment does to its invoices and client, shown before the
+  /// server answers (docs/entering-a-payment.md § A payment shows its effect
+  /// at once).
+  late final PaymentProjectionStore _projection = PaymentProjectionStore(db);
 
   /// Fired after a payment mutation is applied, so the affected invoice(s) and
   /// client — which the server changed as a side effect (balance / paid_to_date
@@ -286,8 +299,22 @@ class PaymentRepository extends BaseEntityRepository<Payment, PaymentApi>
     final stored = draft.copyWith(id: tmpId);
     final companion = _domainToCompanion(stored, companyId, isDirty: true);
 
+    final payload = <String, dynamic>{
+      ...stored.toApiJson(),
+      kPaymentSendEmailKey: sendEmail,
+    };
     var rowId = 0;
+    ProjectedIds? superseded;
     await db.transaction(() async {
+      // A re-save over this payment's create still queued: that create's
+      // projection is already on its invoices and client, and the dedup below
+      // takes its row.
+      final prior = await db.outboxDao.pendingRowsForEntity(
+        companyId: companyId,
+        entityType: entityTypeName,
+        entityId: tmpId,
+        mutationKind: MutationKind.create.wireName,
+      );
       await db.paymentDao.upsert(companion);
       await dedupPendingMutations(
         companyId: companyId,
@@ -298,12 +325,27 @@ class PaymentRepository extends BaseEntityRepository<Payment, PaymentApi>
         companyId: companyId,
         entityId: tmpId,
         kind: MutationKind.create,
-        payload: <String, dynamic>{
-          ...stored.toApiJson(),
-          kPaymentSendEmailKey: sendEmail,
-        },
+        payload: payload,
       );
+      if (prior.isEmpty) {
+        await _projectCreate(companyId, stored, payload);
+        return;
+      }
+      final before = _decodePayload(prior.last.payload);
+      if (before != null && _projectionKey(before) == _projectionKey(payload)) {
+        return; // The same allocations: what is shown stands.
+      }
+      // Changed allocations. The old projection cannot be taken back exactly
+      // (a cleared partial, a draft's status), so it is released for the
+      // server's copy rather than projected over — counted twice otherwise.
+      superseded = before == null
+          ? null
+          : PaymentProjectionStore.idsOfPayload(before);
     });
+    final released = superseded;
+    if (released != null) {
+      await _releaseAndRefetch(companyId, released);
+    }
     return SaveResult(entity: stored, outboxRowId: rowId);
   }
 
@@ -420,12 +462,145 @@ class PaymentRepository extends BaseEntityRepository<Payment, PaymentApi>
     required String paymentId,
     required List<Map<String, dynamic>> allocations,
   }) async {
-    await enqueueMutation(
-      companyId: companyId,
-      entityId: paymentId,
-      kind: MutationKind.applyPayment,
-      payload: <String, dynamic>{'id': paymentId, 'invoices': allocations},
+    await db.transaction(() async {
+      await enqueueMutation(
+        companyId: companyId,
+        entityId: paymentId,
+        kind: MutationKind.applyPayment,
+        payload: <String, dynamic>{'id': paymentId, 'invoices': allocations},
+      );
+      final payment = (await db.paymentDao.getByIds(
+        companyId: companyId,
+        ids: [paymentId],
+      )).firstOrNull;
+      if (payment == null) return;
+      // An existing payment's paid-to-date was counted when it was created.
+      await _projectSafely(
+        () => _projection.project(
+          companyId: companyId,
+          clientId: payment.clientId,
+          invoices: allocations,
+          hasCredits: false,
+          newPayment: false,
+          amount: Decimal.zero,
+          exchangeRate: parseMoney(payment.exchangeRate),
+          currencyId: payment.currencyId,
+        ),
+      );
+    });
+  }
+
+  Future<void> _projectCreate(
+    String companyId,
+    Payment payment,
+    Map<String, dynamic> payload,
+  ) async {
+    final invoices = payload['invoices'];
+    final credits = payload['credits'];
+    await _projectSafely(
+      () => _projection.project(
+        companyId: companyId,
+        clientId: payment.clientId,
+        invoices: invoices is List ? invoices : const [],
+        hasCredits: credits is List && credits.isNotEmpty,
+        newPayment: true,
+        amount: payment.amount,
+        exchangeRate: payment.exchangeRate,
+        currencyId: payment.currencyId,
+      ),
     );
+  }
+
+  /// A projection is a convenience: a bug in it must never cost the payment
+  /// its outbox row, so it is logged and the server's copy shows instead.
+  Future<void> _projectSafely(Future<Object?> Function() project) async {
+    try {
+      await project();
+    } catch (e, st) {
+      _log.warning('Projecting a payment onto its invoices failed', e, st);
+    }
+  }
+
+  /// What decides a create's projection: its client, amount, rate, currency
+  /// and allocations. Two payloads with the same key project the same.
+  static String _projectionKey(Map<String, dynamic> payload) {
+    String allocations(Object? raw, String idKey) {
+      if (raw is! List) return '';
+      final parts = [
+        for (final r in raw)
+          if (r is Map) '${r[idKey]}=${parseMoney(r['amount'])}',
+      ]..sort();
+      return parts.join(',');
+    }
+
+    return [
+      payload['client_id'],
+      parseMoney(payload['amount']),
+      parseMoney(payload['exchange_rate']),
+      payload['currency_id'],
+      allocations(payload['invoices'], 'invoice_id'),
+      allocations(payload['credits'], 'credit_id'),
+    ].join('|');
+  }
+
+  static Map<String, dynamic>? _decodePayload(String raw) {
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) return decoded;
+    } catch (_) {}
+    return null;
+  }
+
+  /// A payment row that will not be applied as queued — dead, discarded, or
+  /// settled after a committed write: release what it projected and refetch
+  /// those invoices and that client, so they show the server's copy again.
+  @override
+  Future<void> onOutboxRowReleased(OutboxRow row) async {
+    if (!PaymentProjectionStore.projects(row.mutationKind)) return;
+    final payload = _decodePayload(row.payload);
+    if (payload == null) return;
+    String? paymentClientId;
+    if (payload['client_id'] == null) {
+      paymentClientId = (await db.paymentDao.getByIds(
+        companyId: row.companyId,
+        ids: [row.entityId],
+      )).firstOrNull?.clientId;
+    }
+    await _releaseAndRefetch(
+      row.companyId,
+      PaymentProjectionStore.idsOfPayload(
+        payload,
+        paymentClientId: paymentClientId,
+      ),
+      exceptRowId: row.id,
+    );
+  }
+
+  /// Release [ids]' projection and refetch them, without waiting for the
+  /// fetch and outside any drain's scope: it is not part of a row's attempt,
+  /// and offline it fails quietly, leaving the released rows to the next
+  /// fetch. A `tmp_` record has no server copy to fetch.
+  Future<void> _releaseAndRefetch(
+    String companyId,
+    ProjectedIds ids, {
+    int? exceptRowId,
+  }) async {
+    await _projection.release(
+      companyId: companyId,
+      invoiceIds: ids.invoiceIds,
+      clientIds: ids.clientIds,
+      exceptRowId: exceptRowId,
+    );
+    bool real(String id) => !id.startsWith('tmp_');
+    RequestScope.outside(() {
+      unawaited(
+        _refreshRelated(
+          companyId,
+          invoiceIds: ids.invoiceIds.where(real),
+          clientId: ids.clientIds.where(real).firstOrNull ?? '',
+        ),
+      );
+    });
   }
 
   @override
@@ -587,8 +762,23 @@ class PaymentRepository extends BaseEntityRepository<Payment, PaymentApi>
   Future<void> _refreshRelatedFromResponse(
     String companyId,
     PaymentApi serverResponse,
-  ) {
+  ) async {
     final paymentables = serverResponse.paymentables ?? const [];
+    // The payment landed: its projection on these records gives way to the
+    // server's copy, which the refetch below brings. Released first — the
+    // refetch writes through `upsertAllPreservingDirty`, which skips a dirty
+    // row. The row being applied is still in the outbox, so it is excluded
+    // from what still holds a projection.
+    try {
+      await _projection.release(
+        companyId: companyId,
+        invoiceIds: paymentables.map((p) => p.invoiceId),
+        clientIds: [serverResponse.clientId],
+        exceptRowId: RequestScope.current?.sourceRowId,
+      );
+    } catch (e) {
+      _log.warning('Releasing the payment projection failed: $e');
+    }
     return _refreshRelated(
       companyId,
       invoiceIds: paymentables.map((p) => p.invoiceId),

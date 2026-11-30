@@ -1,0 +1,321 @@
+import 'dart:convert';
+
+import 'package:decimal/decimal.dart';
+import 'package:drift/drift.dart';
+
+import 'package:admin/data/db/app_database.dart';
+import 'package:admin/data/models/value/money.dart';
+import 'package:admin/domain/payments/payment_projection.dart';
+import 'package:admin/domain/sync/mutation.dart';
+
+/// The invoices and client a payment row's projection may have touched.
+typedef ProjectedIds = ({Set<String> invoiceIds, Set<String> clientIds});
+
+/// Writes what a queued payment will do to its invoices and client, so they
+/// show it at once, and lets a server copy replace it once the payment lands
+/// or fails (docs/entering-a-payment.md § A payment shows its effect at once).
+///
+/// **A projected row is written `is_dirty`.** That is what keeps it on screen
+/// while the payment waits — offline, or behind other rows — since every
+/// fetch writes through `upsertAllPreservingDirty`, which skips a dirty row,
+/// and it is what shows the record as not yet synced. **The flag is released
+/// ([release]) before the payment's follow-up refetch is queued** — when the
+/// payment lands (`PaymentRepository._refreshRelatedFromResponse`), and when
+/// its row dies, is discarded or settles after a committed write
+/// (`OutboxRowReleaseListener`) — so that refetch, and every later fetch,
+/// writes the server's copy over the projection. A flag is released only
+/// when nothing else explains it: no queued or failed change of that record
+/// (`hasActiveRowsForEntity`, `hasEditRowForEntity`), and no OTHER queued
+/// payment that allocates to it, whose projection it also carries. So a real
+/// queued edit of the invoice is never exposed to a refetch, and a projection
+/// is never left dirty with no outbox row to settle it.
+///
+/// Runs inside the caller's transaction, beside the enqueue.
+class PaymentProjectionStore {
+  PaymentProjectionStore(this.db);
+
+  final AppDatabase db;
+
+  static const _activeStates = ['pending', 'in_flight', 'unconfirmed'];
+
+  /// Project a payment's [invoices] allocations (`{invoice_id, amount}` rows)
+  /// onto the invoices and [clientId]'s client. [newPayment] is a create:
+  /// only a new payment moves the client's paid-to-date, by
+  /// [clientPaidToDateDelta] of [amount]. Returns the ids it wrote.
+  ///
+  /// Skipped, all of it, when the payment carries an exchange rate or a
+  /// currency other than its client's; the client's part is skipped when it
+  /// also applies credits (`ApplyCreditPayment` moves the client too) or when
+  /// any allocated invoice was not projected. An invoice the device does not
+  /// hold is skipped — there is nothing to show.
+  Future<ProjectedIds> project({
+    required String companyId,
+    required String clientId,
+    required List<Object?> invoices,
+    required bool hasCredits,
+    required bool newPayment,
+    required Decimal amount,
+    required Decimal exchangeRate,
+    required String currencyId,
+  }) async {
+    const none = (invoiceIds: <String>{}, clientIds: <String>{});
+    if (exchangeRate != Decimal.zero && exchangeRate != Decimal.one) {
+      return none;
+    }
+    final allocations = <String, Decimal>{};
+    for (final raw in invoices) {
+      if (raw is! Map) continue;
+      final id = (raw['invoice_id'] ?? '').toString();
+      final paid = parseMoney(raw['amount']);
+      if (id.isEmpty || paid <= Decimal.zero) continue;
+      allocations[id] = (allocations[id] ?? Decimal.zero) + paid;
+    }
+    final client = clientId.isEmpty
+        ? null
+        : (await db.clientDao.getByIds(
+            companyId: companyId,
+            ids: [clientId],
+          )).firstOrNull;
+    if (client != null && currencyId.isNotEmpty) {
+      final clientCurrency = _clientCurrency(client.payload);
+      if (clientCurrency.isNotEmpty && clientCurrency != currencyId) {
+        return none;
+      }
+    }
+    final rows = await db.invoiceDao.getByIds(
+      companyId: companyId,
+      ids: allocations.keys,
+    );
+    final invoiceIds = <String>{};
+    var clientBalanceDelta = Decimal.zero;
+    for (final row in rows) {
+      // An invoice of another client is the server's to judge.
+      if (row.isDeleted || (clientId.isNotEmpty && row.clientId != clientId)) {
+        continue;
+      }
+      final before = InvoicePaymentState(
+        statusId: row.statusId,
+        amount: parseMoney(row.amount),
+        balance: parseMoney(row.balance),
+        paidToDate: parseMoney(row.paidToDate),
+        partial: parseMoney(row.partial),
+        partialDueDate: row.partialDueDate,
+      );
+      final projected = projectInvoicePayment(
+        before,
+        allocations[row.id]!,
+        localDraftEdit: row.isDirty,
+      );
+      if (projected == null) continue;
+      if (!await _writeInvoice(row, projected.invoice)) continue;
+      clientBalanceDelta += projected.clientBalanceDelta;
+      invoiceIds.add(row.id);
+    }
+    final clientIds = <String>{};
+    // The client's balance is the sum of what came off each invoice: with
+    // one left to the server, the sum here would be wrong.
+    final everyInvoice = invoiceIds.length == allocations.length;
+    if (client != null && everyInvoice && !hasCredits && !client.isDeleted) {
+      final paidDelta = newPayment
+          ? clientPaidToDateDelta(
+              amount: amount,
+              invoicesTotal: allocations.values.fold(
+                Decimal.zero,
+                (a, b) => a + b,
+              ),
+            )
+          : Decimal.zero;
+      if (clientBalanceDelta != Decimal.zero || paidDelta != Decimal.zero) {
+        if (await _writeClient(client, clientBalanceDelta, paidDelta)) {
+          clientIds.add(client.id);
+        }
+      }
+    }
+    return (invoiceIds: invoiceIds, clientIds: clientIds);
+  }
+
+  /// Clear the projection flag on [invoiceIds] / [clientIds] where nothing
+  /// else explains it (see the class doc). [exceptRowId] is the payment row
+  /// being settled, still in the outbox while its reply is applied.
+  Future<void> release({
+    required String companyId,
+    required Iterable<String> invoiceIds,
+    required Iterable<String> clientIds,
+    int? exceptRowId,
+  }) async {
+    final invoices = invoiceIds.where((id) => id.isNotEmpty).toSet();
+    final clients = clientIds.where((id) => id.isNotEmpty).toSet();
+    if (invoices.isEmpty && clients.isEmpty) return;
+    await db.transaction(() async {
+      final held = await _heldByQueuedPayments(companyId, exceptRowId);
+      for (final id in invoices) {
+        if (held.invoiceIds.contains(id)) continue;
+        if (await _changeQueued(companyId, 'invoice', id)) continue;
+        await db.invoiceDao.clearDirtyById(companyId: companyId, id: id);
+      }
+      for (final id in clients) {
+        if (held.clientIds.contains(id)) continue;
+        if (await _changeQueued(companyId, 'client', id)) continue;
+        await db.clientDao.clearDirtyById(companyId: companyId, id: id);
+      }
+    });
+  }
+
+  /// The invoice and client ids a payment row's [payload] may have projected:
+  /// its `invoices[].invoice_id` and `client_id`. An apply row carries no
+  /// client — [paymentClientId] is the payment's.
+  static ProjectedIds idsOfPayload(
+    Map<String, dynamic> payload, {
+    String? paymentClientId,
+  }) {
+    final invoices = payload['invoices'];
+    final clientId = (payload['client_id'] ?? paymentClientId ?? '').toString();
+    return (
+      invoiceIds: {
+        if (invoices is List)
+          for (final raw in invoices)
+            if (raw is Map && (raw['invoice_id'] ?? '').toString().isNotEmpty)
+              raw['invoice_id'].toString(),
+      },
+      clientIds: {if (clientId.isNotEmpty) clientId},
+    );
+  }
+
+  /// Whether [kind] is a payment row that projects ([PaymentRepository.create]
+  /// and `apply`).
+  static bool projects(String mutationKind) =>
+      mutationKind == MutationKind.create.wireName ||
+      mutationKind == MutationKind.applyPayment.wireName;
+
+  Future<bool> _changeQueued(String companyId, String type, String id) async =>
+      await db.outboxDao.hasActiveRowsForEntity(
+        companyId: companyId,
+        entityType: type,
+        entityId: id,
+      ) ||
+      await db.outboxDao.hasEditRowForEntity(
+        companyId: companyId,
+        entityType: type,
+        entityId: id,
+      );
+
+  /// What the payment rows still waiting to land have projected: their
+  /// allocations, and their clients (an apply row's through its payment).
+  Future<ProjectedIds> _heldByQueuedPayments(
+    String companyId,
+    int? exceptRowId,
+  ) async {
+    final rows =
+        await (db.select(db.outbox)..where(
+              (o) =>
+                  o.companyId.equals(companyId) &
+                  o.entityType.equals('payment') &
+                  o.state.isIn(_activeStates) &
+                  o.mutationKind.isIn([
+                    MutationKind.create.wireName,
+                    MutationKind.applyPayment.wireName,
+                  ]) &
+                  (exceptRowId == null
+                      ? const Constant(true)
+                      : o.id.equals(exceptRowId).not()),
+            ))
+            .get();
+    final invoiceIds = <String>{};
+    final clientIds = <String>{};
+    final paymentIds = <String>{};
+    for (final row in rows) {
+      Map<String, dynamic> payload;
+      try {
+        payload = jsonDecode(row.payload) as Map<String, dynamic>;
+      } catch (_) {
+        continue;
+      }
+      final ids = idsOfPayload(payload);
+      invoiceIds.addAll(ids.invoiceIds);
+      clientIds.addAll(ids.clientIds);
+      if (ids.clientIds.isEmpty) paymentIds.add(row.entityId);
+    }
+    if (paymentIds.isNotEmpty) {
+      final payments = await db.paymentDao.getByIds(
+        companyId: companyId,
+        ids: paymentIds,
+      );
+      for (final p in payments) {
+        if (p.clientId.isNotEmpty) clientIds.add(p.clientId);
+      }
+    }
+    return (invoiceIds: invoiceIds, clientIds: clientIds);
+  }
+
+  /// Whether it wrote: a row whose payload does not decode is left alone,
+  /// since the domain model is read from the payload.
+  Future<bool> _writeInvoice(InvoiceRow row, InvoicePaymentState s) async {
+    final payload = _decodeObject(row.payload);
+    if (payload == null) return false;
+    payload['status_id'] = s.statusId;
+    payload['balance'] = s.balance.toString();
+    payload['paid_to_date'] = s.paidToDate.toString();
+    payload['partial'] = s.partial.toString();
+    payload['partial_due_date'] = s.partialDueDate;
+    await (db.update(db.invoices)..where(
+          (t) => t.companyId.equals(row.companyId) & t.id.equals(row.id),
+        ))
+        .write(
+          InvoicesCompanion(
+            statusId: Value(s.statusId),
+            balance: Value(s.balance.toString()),
+            paidToDate: Value(s.paidToDate.toString()),
+            partial: Value(s.partial.toString()),
+            partialDueDate: Value(s.partialDueDate),
+            isDirty: const Value(true),
+            payload: Value(jsonEncode(payload)),
+          ),
+        );
+    return true;
+  }
+
+  Future<bool> _writeClient(
+    ClientRow row,
+    Decimal balanceDelta,
+    Decimal paidDelta,
+  ) async {
+    final payload = _decodeObject(row.payload);
+    if (payload == null) return false;
+    final balance = parseMoney(row.balance) + balanceDelta;
+    payload['balance'] = balance.toString();
+    payload['paid_to_date'] = (parseMoney(payload['paid_to_date']) + paidDelta)
+        .toString();
+    await (db.update(db.clients)..where(
+          (t) => t.companyId.equals(row.companyId) & t.id.equals(row.id),
+        ))
+        .write(
+          ClientsCompanion(
+            balance: Value(balance.toString()),
+            isDirty: const Value(true),
+            payload: Value(jsonEncode(payload)),
+          ),
+        );
+    return true;
+  }
+
+  static Map<String, dynamic>? _decodeObject(String raw) {
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) return decoded;
+    } catch (_) {}
+    return null;
+  }
+
+  /// The client's currency as the server stores it: a cascade setting
+  /// (`settings.currency_id`), the top-level field only as a fallback.
+  static String _clientCurrency(String payload) {
+    final json = _decodeObject(payload);
+    final settings = json?['settings'];
+    final fromSettings = settings is Map
+        ? (settings['currency_id'] ?? '').toString()
+        : '';
+    return fromSettings.isNotEmpty
+        ? fromSettings
+        : (json?['currency_id'] ?? '').toString();
+  }
+}

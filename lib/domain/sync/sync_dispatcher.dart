@@ -32,3 +32,15 @@ abstract class SyncDispatcher {
   /// implement it as a no-op.
   Future<void> clearLocalDirty({required String companyId, required String id});
 }
+
+/// Optional: told when an outbox row stops being one the server will apply
+/// as queued — it went dead, was discarded, or landed with nothing applied
+/// after it (a committed write whose reply could not be applied). A
+/// repository that wrote a local *projection* of the row's effect on OTHER
+/// records (a payment's on its invoices and client) releases it here, so a
+/// server copy can replace it (docs/entering-a-payment.md § A payment shows
+/// its effect at once). Not a [SyncDispatcher] member, so the many fakes that
+/// implement that need not change. Must not throw; the engine swallows it.
+abstract interface class OutboxRowReleaseListener {
+  Future<void> onOutboxRowReleased(OutboxRow row);
+}
