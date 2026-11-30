@@ -213,57 +213,27 @@ class PaymentProjectionStore {
     required String companyId,
     required Object? record,
   }) async {
-    if (record is! Map) return false;
-    final rawInvoices = record['invoices'] ?? const <String, Object?>{};
-    final rawClient = record['client'];
-    if (rawInvoices is! Map || (rawClient != null && rawClient is! Map)) {
-      return false;
-    }
-    final invoices =
-        <
-          String,
-          ({InvoicePaymentState before, InvoicePaymentState after, bool dirty})
-        >{};
-    for (final e in rawInvoices.entries) {
-      final v = e.value;
-      final before = v is Map ? _stateFromJson(v['before']) : null;
-      final after = v is Map ? _stateFromJson(v['after']) : null;
-      if (before == null || after == null) return false;
-      invoices[e.key.toString()] = (
-        before: before,
-        after: after,
-        dirty: (v as Map)['dirty'] == true,
-      );
-    }
+    final parsed = _parseRecord(record);
+    if (parsed == null) return false;
+    final invoices = parsed.invoices;
+    final rawClient = parsed.client;
 
     // Check everything before writing anything: a partial take-back would
     // leave some records without the payment and others with it twice.
-    final rows = {
-      for (final row in await db.invoiceDao.getByIds(
-        companyId: companyId,
-        ids: invoices.keys,
-      ))
-        row.id: row,
-    };
+    final rows = await _invoiceRows(companyId, invoices.keys);
     for (final e in invoices.entries) {
       final row = rows[e.key];
       if (row == null || _stateOf(row) != e.value.after) return false;
     }
     ClientRow? client;
-    if (rawClient is Map) {
-      client = (await db.clientDao.getByIds(
-        companyId: companyId,
-        ids: [(rawClient['id'] ?? '').toString()],
-      )).firstOrNull;
-      final payload = client == null ? null : _decodeObject(client.payload);
-      if (client == null ||
-          payload == null ||
-          parseMoney(client.balance) !=
-              parseMoney(rawClient['after_balance']) ||
-          parseMoney(payload['paid_to_date']) !=
-              parseMoney(rawClient['after_paid_to_date'])) {
-        return false;
-      }
+    if (rawClient != null) {
+      client = await _clientShowing(
+        companyId,
+        rawClient,
+        balance: parseMoney(rawClient['after_balance']),
+        paidToDate: parseMoney(rawClient['after_paid_to_date']),
+      );
+      if (client == null) return false;
     }
 
     for (final e in invoices.entries) {
@@ -274,7 +244,7 @@ class PaymentProjectionStore {
             e.value.dirty || await _changeQueued(companyId, 'invoice', e.key),
       );
     }
-    if (client != null && rawClient is Map) {
+    if (client != null && rawClient != null) {
       await _writeClient(
         client,
         -parseMoney(rawClient['balance']),
@@ -285,6 +255,106 @@ class PaymentProjectionStore {
       );
     }
     return true;
+  }
+
+  /// Whether every record a projection [record]ed shows exactly what it
+  /// showed before the projection — taken back already ([takeBack], when its
+  /// row died), or a server copy that never had the payment. False when the
+  /// record does not decode, or anything shows something else: the
+  /// projection, or what was written over it since.
+  Future<bool> isTakenBack({
+    required String companyId,
+    required Object? record,
+  }) async {
+    final parsed = _parseRecord(record);
+    if (parsed == null) return false;
+    final rows = await _invoiceRows(companyId, parsed.invoices.keys);
+    for (final e in parsed.invoices.entries) {
+      final row = rows[e.key];
+      if (row == null || _stateOf(row) != e.value.before) return false;
+    }
+    final rawClient = parsed.client;
+    return rawClient == null ||
+        await _clientShowing(
+              companyId,
+              rawClient,
+              balance:
+                  parseMoney(rawClient['after_balance']) -
+                  parseMoney(rawClient['balance']),
+              paidToDate:
+                  parseMoney(rawClient['after_paid_to_date']) -
+                  parseMoney(rawClient['paid_to_date']),
+            ) !=
+            null;
+  }
+
+  /// [record]'s invoices (each one's state before and after, and its flag
+  /// from before) and its client entry, or null when it does not decode.
+  static ({
+    Map<
+      String,
+      ({InvoicePaymentState before, InvoicePaymentState after, bool dirty})
+    >
+    invoices,
+    Map<Object?, Object?>? client,
+  })?
+  _parseRecord(Object? record) {
+    if (record is! Map) return null;
+    final rawInvoices = record['invoices'] ?? const <String, Object?>{};
+    final rawClient = record['client'];
+    if (rawInvoices is! Map || (rawClient != null && rawClient is! Map)) {
+      return null;
+    }
+    final invoices =
+        <
+          String,
+          ({InvoicePaymentState before, InvoicePaymentState after, bool dirty})
+        >{};
+    for (final e in rawInvoices.entries) {
+      final v = e.value;
+      final before = v is Map ? _stateFromJson(v['before']) : null;
+      final after = v is Map ? _stateFromJson(v['after']) : null;
+      if (before == null || after == null) return null;
+      invoices[e.key.toString()] = (
+        before: before,
+        after: after,
+        dirty: (v as Map)['dirty'] == true,
+      );
+    }
+    return (invoices: invoices, client: rawClient as Map<Object?, Object?>?);
+  }
+
+  Future<Map<String, InvoiceRow>> _invoiceRows(
+    String companyId,
+    Iterable<String> ids,
+  ) async => {
+    for (final row in await db.invoiceDao.getByIds(
+      companyId: companyId,
+      ids: ids,
+    ))
+      row.id: row,
+  };
+
+  /// The client a projection record's [rawClient] entry names, when it shows
+  /// exactly [balance] and [paidToDate]; else null.
+  Future<ClientRow?> _clientShowing(
+    String companyId,
+    Map<Object?, Object?> rawClient, {
+    required Decimal balance,
+    required Decimal paidToDate,
+  }) async {
+    final client = (await db.clientDao.getByIds(
+      companyId: companyId,
+      ids: [(rawClient['id'] ?? '').toString()],
+    )).firstOrNull;
+    final payload = client == null ? null : _decodeObject(client.payload);
+    if (client == null ||
+        payload == null ||
+        parseMoney(client.balance) != balance ||
+        parseMoney(payload['paid_to_date']) != paidToDate) {
+      return null;
+    }
+    return client;
   }
 
   /// Clear the projection flag on [invoiceIds] / [clientIds] where nothing

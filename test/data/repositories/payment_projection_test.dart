@@ -716,6 +716,149 @@ void main() {
     });
   });
 
+  // Offline no refetch can stand in: the projection is taken back from what
+  // the row recorded. It used to be released and left to a refetch, which
+  // failed quietly, so the invoice kept reading Paid with its flag cleared.
+  group('offline, a payment that will not land is taken back', () {
+    setUp(() {
+      invoicesApi.server.clear();
+      clientsApi.server.clear();
+    });
+
+    Future<void> expectUntouched() async {
+      final i1 = await invoiceRow('i1');
+      expect(i1.statusId, '2');
+      expect(Decimal.parse(i1.balance), Decimal.parse('100'));
+      expect(Decimal.parse(i1.paidToDate), Decimal.zero);
+      expect(i1.isDirty, isFalse);
+      final client = await clientRow();
+      expect(Decimal.parse(client.balance), Decimal.parse('180'));
+      expect(Decimal.parse(await clientPaidToDate()), Decimal.parse('20'));
+      expect(client.isDirty, isFalse);
+    }
+
+    test('a discarded create', () async {
+      final saved = await payments.create(
+        companyId: co,
+        draft: draft({'i1': '100'}),
+        sendEmail: false,
+      );
+      await engine.discardOutboxRow(saved.outboxRowId);
+      await pumpEventQueue();
+      await expectUntouched();
+    });
+
+    test('a rejected (dead) create', () async {
+      await pay({'i1': '100'});
+      paymentsApi.onCreate = (payload) async =>
+          throw const ValidationException('Amount too large', {});
+      await engine.drainOnce(companyId: co);
+      await pumpEventQueue();
+      await expectUntouched();
+    });
+
+    test('a discarded Apply', () async {
+      await payments.applyRefreshDelta(
+        companyId: co,
+        bundle: const [
+          PaymentApi(
+            id: 'p9',
+            clientId: 'c1',
+            amount: '100',
+            updatedAt: 1700000000,
+          ),
+        ],
+      );
+      await payments.apply(
+        companyId: co,
+        paymentId: 'p9',
+        allocations: [
+          {'invoice_id': 'i1', 'amount': '100'},
+        ],
+      );
+      expect((await invoiceRow('i1')).statusId, '4');
+      final row = (await db.outboxDao.watchAll(co).first).single;
+      await engine.discardOutboxRow(row.id);
+      await pumpEventQueue();
+      await expectUntouched();
+    });
+
+    test('a re-save of a rejected create counts the payment once', () async {
+      final first = await payments.create(
+        companyId: co,
+        draft: draft({'i1': '100'}),
+        sendEmail: false,
+      );
+      paymentsApi.onCreate = (payload) async =>
+          throw const ValidationException('Amount too large', {});
+      await engine.drainOnce(companyId: co);
+      await pumpEventQueue();
+      await payments.create(
+        companyId: co,
+        draft: draft({'i1': '50'}),
+        sendEmail: false,
+        existingTempId: first.entity.id,
+      );
+      await pumpEventQueue();
+
+      final i1 = await invoiceRow('i1');
+      expect(i1.statusId, '3');
+      expect(Decimal.parse(i1.balance), Decimal.parse('50'));
+      expect(i1.isDirty, isTrue);
+      expect(Decimal.parse((await clientRow()).balance), Decimal.parse('130'));
+      expect(Decimal.parse(await clientPaidToDate()), Decimal.parse('70'));
+    });
+
+    test('a re-save over a rejected create it could not take back '
+        'projects nothing', () async {
+      final first = await payments.create(
+        companyId: co,
+        draft: draft({'i1': '100'}),
+        sendEmail: false,
+      );
+      // Written over since: the death cannot take the projection back.
+      await (db.update(db.invoices)..where((t) => t.id.equals('i1'))).write(
+        const InvoicesCompanion(number: Value('x'), balance: Value('1')),
+      );
+      paymentsApi.onCreate = (payload) async =>
+          throw const ValidationException('Amount too large', {});
+      await engine.drainOnce(companyId: co);
+      await pumpEventQueue();
+      final clientBefore = (await clientRow()).balance;
+      await payments.create(
+        companyId: co,
+        draft: draft({'i1': '50'}),
+        sendEmail: false,
+        existingTempId: first.entity.id,
+      );
+      await pumpEventQueue();
+
+      expect(
+        Decimal.parse((await invoiceRow('i1')).balance),
+        Decimal.parse('1'),
+      );
+      expect((await clientRow()).balance, clientBefore);
+    });
+
+    test('after a queued Mark Sent, only the payment\'s own share', () async {
+      await invoices.markSent(companyId: co, id: 'd1');
+      final saved = await payments.create(
+        companyId: co,
+        draft: draft({'d1': '40'}),
+        sendEmail: false,
+      );
+      expect(Decimal.parse((await clientRow()).balance), Decimal.parse('240'));
+      await engine.discardOutboxRow(saved.outboxRowId);
+      await pumpEventQueue();
+
+      expect(Decimal.parse((await clientRow()).balance), Decimal.parse('180'));
+      final d1 = await invoiceRow('d1');
+      expect(d1.statusId, '2', reason: 'Mark Sent is still queued');
+      expect(Decimal.parse(d1.balance), Decimal.parse('100'));
+      expect(d1.isDirty, isTrue);
+    });
+  });
+
   test(
     'Apply on an existing payment projects without moving paid-to-date',
     () async {

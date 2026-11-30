@@ -315,6 +315,12 @@ class PaymentRepository extends BaseEntityRepository<Payment, PaymentApi>
         entityId: tmpId,
         mutationKind: MutationKind.create.wireName,
       );
+      // A re-save of a create that failed: its death took its projection
+      // back where it could ([onOutboxRowReleased]), and where it could not,
+      // what the records show is not known to be without it.
+      final failed = prior.isEmpty && existingTempId != null
+          ? await _failedCreateOf(companyId, tmpId)
+          : null;
       await db.paymentDao.upsert(companion);
       await dedupPendingMutations(
         companyId: companyId,
@@ -323,7 +329,17 @@ class PaymentRepository extends BaseEntityRepository<Payment, PaymentApi>
       );
       final before = prior.isEmpty ? null : _decodePayload(prior.last.payload);
       Object? record;
-      if (prior.isEmpty) {
+      if (failed != null) {
+        if (await _projection.isTakenBack(
+              companyId: companyId,
+              record: failed[kPaymentProjectionKey],
+            ) ||
+            await _takeBackSafely(companyId, failed[kPaymentProjectionKey])) {
+          record = await _projectCreate(companyId, stored, payload);
+        }
+        // Otherwise written over since, or recorded nothing: left to the
+        // server's copy, never projected over a projection still showing.
+      } else if (prior.isEmpty) {
         record = await _projectCreate(companyId, stored, payload);
       } else if (before != null &&
           _projectionKey(before) == _projectionKey(payload)) {
@@ -472,29 +488,37 @@ class PaymentRepository extends BaseEntityRepository<Payment, PaymentApi>
     required List<Map<String, dynamic>> allocations,
   }) async {
     await db.transaction(() async {
-      await enqueueMutation(
-        companyId: companyId,
-        entityId: paymentId,
-        kind: MutationKind.applyPayment,
-        payload: <String, dynamic>{'id': paymentId, 'invoices': allocations},
-      );
       final payment = (await db.paymentDao.getByIds(
         companyId: companyId,
         ids: [paymentId],
       )).firstOrNull;
-      if (payment == null) return;
-      // An existing payment's paid-to-date was counted when it was created.
-      await _projectSafely(
-        () => _projection.project(
-          companyId: companyId,
-          clientId: payment.clientId,
-          invoices: allocations,
-          hasCredits: false,
-          newPayment: false,
-          amount: Decimal.zero,
-          exchangeRate: parseMoney(payment.exchangeRate),
-          currencyId: payment.currencyId,
-        ),
+      // Projected before the row is queued, so the row can keep what it
+      // wrote for a take-back, as a create's does ([onOutboxRowReleased]).
+      Map<String, Object?>? record;
+      if (payment != null) {
+        // An existing payment's paid-to-date was counted when it was created.
+        await _projectSafely(
+          () async => record = (await _projection.project(
+            companyId: companyId,
+            clientId: payment.clientId,
+            invoices: allocations,
+            hasCredits: false,
+            newPayment: false,
+            amount: Decimal.zero,
+            exchangeRate: parseMoney(payment.exchangeRate),
+            currencyId: payment.currencyId,
+          )).record,
+        );
+      }
+      await enqueueMutation(
+        companyId: companyId,
+        entityId: paymentId,
+        kind: MutationKind.applyPayment,
+        payload: <String, dynamic>{
+          'id': paymentId,
+          'invoices': allocations,
+          kPaymentProjectionKey: ?record,
+        },
       );
     });
   }
@@ -576,14 +600,52 @@ class PaymentRepository extends BaseEntityRepository<Payment, PaymentApi>
     return null;
   }
 
+  /// The payload of [tmpId]'s newest failed (`dead`) create, or null when it
+  /// has none.
+  Future<Map<String, dynamic>?> _failedCreateOf(
+    String companyId,
+    String tmpId,
+  ) async {
+    final dead = await db.outboxDao.deadSavesForEntity(
+      companyId: companyId,
+      entityType: entityTypeName,
+      entityId: tmpId,
+    );
+    final creates = dead.where(
+      (r) => r.mutationKind == MutationKind.create.wireName,
+    );
+    return creates.isEmpty ? null : _decodePayload(creates.last.payload);
+  }
+
+  /// Whether [row] is known never to have reached the server: dead (refused —
+  /// one whose outcome is unknown waits as `unconfirmed` instead), or
+  /// discarded while it was still `pending` or `dead`. Not a row settled
+  /// after a committed write, nor one discarded in flight or unconfirmed.
+  Future<bool> _neverApplied(OutboxRow row) async {
+    final current = await db.outboxDao.byId(row.id);
+    if (current != null) return current.state == 'dead';
+    return row.state == 'pending' || row.state == 'dead';
+  }
+
   /// A payment row that will not be applied as queued — dead, discarded, or
   /// settled after a committed write: release what it projected and refetch
   /// those invoices and that client, so they show the server's copy again.
+  ///
+  /// One that never reached the server first has its projection taken back
+  /// from what it recorded ([PaymentProjectionStore.takeBack]) — exact, and
+  /// offline too, where the refetch fails quietly and the release alone left
+  /// the invoices reading Paid with their flag cleared. Where it cannot be
+  /// taken back (written over since, or nothing recorded) the release and
+  /// refetch stand alone, as before.
   @override
   Future<void> onOutboxRowReleased(OutboxRow row) async {
     if (!PaymentProjectionStore.projects(row.mutationKind)) return;
     final payload = _decodePayload(row.payload);
     if (payload == null) return;
+    final record = payload[kPaymentProjectionKey];
+    if (record != null && await _neverApplied(row)) {
+      await db.transaction(() => _takeBackSafely(row.companyId, record));
+    }
     String? paymentClientId;
     if (payload['client_id'] == null) {
       paymentClientId = (await db.paymentDao.getByIds(
