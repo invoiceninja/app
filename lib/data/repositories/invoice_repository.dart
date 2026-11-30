@@ -3,7 +3,6 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart'
     show Value, BooleanExpressionOperators, Table, TableInfo, Variable;
-import 'package:decimal/decimal.dart';
 import 'package:logging/logging.dart';
 
 import 'package:admin/domain/record_identity.dart';
@@ -360,15 +359,12 @@ class InvoiceRepository extends BaseEntityRepository<Invoice, InvoiceApi>
         sortField: InvoiceFieldIds.date,
         sortAscending: false,
         tieBreakField: InvoiceFieldIds.createdAt,
+        // In the query, before the limit: filtered after it, a client's
+        // newest fifty could be mostly paid-off or offline rows, hiding older
+        // invoices that still owe.
+        payableOnly: true,
       )
-      .map(
-        (rows) => [
-          for (final invoice in rows.map(_fromRow))
-            if (!invoice.id.startsWith('tmp_') &&
-                invoice.balanceOrAmount > Decimal.zero)
-              invoice,
-        ],
-      );
+      .map((rows) => rows.map(_fromRow).toList(growable: false));
 
   @override
   Stream<Invoice?> watchByRealId({

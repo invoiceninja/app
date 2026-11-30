@@ -167,8 +167,13 @@ class InvoiceDao extends BaseEntityDao<$InvoicesTable, InvoiceRow>
     /// a stream nobody is listening to yet.
     String? tieBreakField,
     bool tieBreakAscending = false,
+
+    /// Only what a payment can be applied to ([invoicePayableFilter]) —
+    /// before the LIMIT, so the window is not spent on rows that drop out.
+    bool payableOnly = false,
   }) {
     final q = select(invoices)..where((e) => e.companyId.equals(companyId));
+    if (payableOnly) q.where(invoicePayableFilter);
     // Status-tab strip (#98): the SAME predicate the tab's count uses, so
     // the number above the list and the rows in it can't disagree. Applied
     // here (pre-LIMIT) rather than post-decode, so the Drift window stays
@@ -471,6 +476,16 @@ extension on Invoices {
         'private_notes',
       ], precheck: precheck);
 }
+
+/// An invoice a payment can be applied to: a server row (never a `tmp_`
+/// one the server has not seen) owing something — a draft by its amount (the
+/// server marks it sent first), any other by its balance. The status itself
+/// is the caller's `statusIds`.
+Expression<bool> invoicePayableFilter(Invoices e) =>
+    e.id.substr(1, 4).equals('tmp_').not() &
+    ((e.statusId.equals('1') & e.amount.cast<double>().isBiggerThanValue(0)) |
+        (e.statusId.equals('1').not() &
+            e.balance.cast<double>().isBiggerThanValue(0)));
 
 /// SQL mirror of `Invoice.isPastDue` — the single source of truth for what
 /// "overdue" means, shared by the list's `overdue:true` filter chip and the
