@@ -37,9 +37,15 @@ extension NotifyVariantTiming on NotifyVariant {
 /// import cycle; `notify.dart` re-exports it, so existing call sites that
 /// `import '…/notify.dart'` and use `NotifyAction` keep working unchanged.
 class NotifyAction {
-  const NotifyAction(this.label, this.onPressed);
+  const NotifyAction(this.label, this.onPressed, {this.undo = false});
   final String label;
   final VoidCallback onPressed;
+
+  /// The action reverses what the toast reports (an archive's Undo). ⌘Z /
+  /// Ctrl+Z runs the newest such action while its toast shows
+  /// ([ToastController.runNewestUndo]) — a keyboard user's way to it, since
+  /// the button sits in a toast focus never reaches.
+  final bool undo;
 }
 
 /// One live toast. Immutable; the controller swaps the instance to mutate
@@ -274,6 +280,38 @@ class ToastController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Whether an actionable toast waits to be dismissed instead of timing out.
+  /// The host sets it from `MediaQuery.accessibleNavigation`: a screen-reader
+  /// or switch user reaches the toast's button long after the few seconds a
+  /// timer gives, and for an archive that Undo is the only guard there is.
+  bool get holdActionable => _holdActionable;
+  bool _holdActionable = false;
+  set holdActionable(bool value) {
+    if (value == _holdActionable) return;
+    _holdActionable = value;
+    for (final t in _toasts) {
+      if (t.action != null) _armTimer(t.id, t.duration);
+    }
+  }
+
+  /// The newest showing toast whose action is an Undo ([NotifyAction.undo]).
+  ToastData? get newestUndo {
+    for (final t in _toasts.reversed) {
+      if (t.action?.undo ?? false) return t;
+    }
+    return null;
+  }
+
+  /// Runs the newest Undo ([newestUndo]) and dismisses its toast, as a tap on
+  /// its button does. False when no toast offers one.
+  bool runNewestUndo() {
+    final t = newestUndo;
+    if (t == null) return false;
+    dismiss(t.id);
+    t.action!.onPressed();
+    return true;
+  }
+
   /// Hover-in: freeze a toast's auto-dismiss timer so it can be read/copied.
   void pause(int id) => _timers.remove(id)?.cancel();
 
@@ -313,6 +351,11 @@ class ToastController extends ChangeNotifier {
 
   void _armTimer(int id, Duration d) {
     _timers.remove(id)?.cancel();
+    if (_holdActionable) {
+      for (final t in _toasts) {
+        if (t.id == id && t.action != null) return;
+      }
+    }
     _timers[id] = Timer(d, () => dismiss(id));
   }
 

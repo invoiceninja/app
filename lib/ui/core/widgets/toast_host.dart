@@ -58,6 +58,17 @@ class _ToastHostState extends State<ToastHost> {
     if (mounted && _rendered.isNotEmpty) setState(() {});
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // A screen reader or switch access reaches a toast's button only after
+    // walking to it, so an actionable toast (an archive's Undo) waits to be
+    // dismissed rather than timing out (docs/toast-messages.md).
+    widget.controller.holdActionable = MediaQuery.accessibleNavigationOf(
+      context,
+    );
+  }
+
   /// Pinned actions came, went or changed height under a showing toast. A
   /// `ToastBottomInset` reports after a frame, but gives its height up from
   /// `dispose`, mid-frame — when nothing may be marked dirty — so that one

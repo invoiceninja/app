@@ -18,6 +18,7 @@ Future<void> _pumpHost(
   Size size = const Size(1200, 800),
   Widget? below,
   TextDirection? textDirection,
+  bool accessibleNavigation = false,
 }) async {
   // Mount via MaterialApp.builder — a Stack SIBLING of the app child, exactly
   // like main.dart. That places the host ABOVE the root Navigator's Overlay,
@@ -29,7 +30,10 @@ Future<void> _pumpHost(
       theme: _theme,
       builder: (context, child) {
         Widget host = MediaQuery(
-          data: MediaQueryData(size: size),
+          data: MediaQueryData(
+            size: size,
+            accessibleNavigation: accessibleNavigation,
+          ),
           child: Stack(
             children: [
               if (child != null) child,
@@ -49,6 +53,18 @@ Future<void> _pumpHost(
 }
 
 void main() {
+  // A screen reader reaches a toast's button only after walking to it, and
+  // an archive's Undo is its only guard (docs/toast-messages.md).
+  testWidgets('accessible navigation holds actionable toasts', (tester) async {
+    final c = ToastController();
+    await _pumpHost(tester, c, accessibleNavigation: true);
+    expect(c.holdActionable, isTrue);
+
+    await _pumpHost(tester, c);
+    expect(c.holdActionable, isFalse);
+    c.dispose();
+  });
+
   group('ToastHost — desktop (wide)', () {
     testWidgets('stacks multiple toasts with a close button', (tester) async {
       final c = ToastController();

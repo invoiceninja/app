@@ -79,6 +79,7 @@ class StandardEntityActions {
     final restoredMsg = context.tr('restored_$wireName');
     return NotifyAction(
       context.tr('undo'),
+      undo: true,
       () => runMutationWithNotify(context, undoOp, successMsg: restoredMsg),
     );
   }

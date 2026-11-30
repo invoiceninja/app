@@ -223,5 +223,62 @@ void main() {
       expect(c.toasts.single.count, 2);
       c.dispose();
     });
+
+    // Undo is the only guard on an archive, so a keyboard or screen-reader
+    // user must be able to reach it (docs/toast-messages.md).
+    testWidgets('runNewestUndo runs the newest Undo and dismisses its toast', (
+      tester,
+    ) async {
+      await tester.pumpWidget(const SizedBox());
+      final c = ToastController();
+      final ran = <String>[];
+      expect(c.runNewestUndo(), isFalse, reason: 'nothing to undo');
+
+      c.show(
+        variant: NotifyVariant.success,
+        message: 'Archived A',
+        action: NotifyAction('Undo', () => ran.add('A'), undo: true),
+      );
+      c.show(
+        variant: NotifyVariant.success,
+        message: 'Archived B',
+        action: NotifyAction('Undo', () => ran.add('B'), undo: true),
+      );
+      c.show(
+        variant: NotifyVariant.error,
+        message: 'Could not save',
+        action: NotifyAction('View', () => ran.add('view')),
+      );
+
+      expect(c.runNewestUndo(), isTrue);
+      expect(ran, ['B'], reason: 'the newest Undo, never a View');
+      expect(c.toasts.map((t) => t.message), ['Archived A', 'Could not save']);
+      expect(c.runNewestUndo(), isTrue);
+      expect(ran, ['B', 'A']);
+      expect(c.runNewestUndo(), isFalse);
+      c.dispose();
+    });
+
+    testWidgets('holdActionable keeps an actionable toast up until dismissed, '
+        'and times it out again once released', (tester) async {
+      await tester.pumpWidget(const SizedBox());
+      final c = ToastController()..holdActionable = true;
+      c.show(
+        variant: NotifyVariant.success,
+        message: 'Archived',
+        action: NotifyAction('Undo', () {}, undo: true),
+      );
+      c.show(variant: NotifyVariant.info, message: 'Plain');
+
+      await tester.pump(const Duration(minutes: 1));
+      expect(c.toasts.map((t) => t.message), [
+        'Archived',
+      ], reason: 'only the actionable toast is held');
+
+      c.holdActionable = false;
+      await tester.pump(const Duration(seconds: 7));
+      expect(c.toasts, isEmpty);
+      c.dispose();
+    });
   });
 }

@@ -19,3 +19,12 @@ Companion to CLAUDE.md § Design system (v2). Why a toast once rendered as a bla
 The phone's running-timer dock (`RunningTimerDock`) wraps only its 48-px row, never the safe inset it pays beneath it, because the narrow host already adds `padding.bottom` — wrapping the whole box would lift the toast by the inset twice. Its route is the shell's, so a dialog on the root navigator drops the toast back to the ordinary bottom while it is up.
 
 `collect_fallback_screen_test` ("a toast never covers the pinned actions") pins it. `running_timer_dock_test` ("a bottom toast is lifted above the bar") pins the dock, and `toast_bottom_inset_test` the sum, the inset deduction and the hidden-branch gate. In a widget test a toast's card grows in from a post-frame start: pump once to start it and once more to finish it before measuring.
+
+## An actionable toast waits for a screen reader, and ⌘Z reaches its Undo
+
+**Undo is the only guard on an Archive (it asks nothing first, docs/adding-an-entity.md § Which actions take `confirm: true`), so a keyboard or screen-reader user must be able to reach it.** The toast is a 6 s overlay that focus never enters and that pauses only under a hovering mouse, so neither could.
+
+- **⌘Z / Ctrl+Z runs the newest showing Undo** (`ToastController.runNewestUndo`, bound by `ScaffoldWithNav` through `undo_chord.dart`), and closes its toast as a tap on the button does. An action counts only when it says so — `NotifyAction(…, undo: true)`, set by `StandardEntityActions` (a record's Archive / Delete) and the list's bulk Undo; another Undo toast opts in the same way. Never from inside a text field, where the chord is the field's own undo; the details are in docs/keyboard.md § ⌘Z runs the newest toast's Undo outside a text field.
+- **Under `MediaQuery.accessibleNavigation` an actionable toast is not timed out** (`ToastController.holdActionable`, set by `ToastHost`): TalkBack, VoiceOver or switch access walk to the button long after a timer would have taken it. A plain toast still times out, and the toast's close button or swipe dismisses a held one. Turning the setting off re-arms the timers.
+
+Pinned by `toast_controller_test` (runNewestUndo, holdActionable), `toast_host_test` › accessible navigation holds actionable toasts and `undo_chord_test`.

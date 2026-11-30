@@ -120,3 +120,7 @@ Beta feedback (Nov 2026, on 5.1.34): "when I press Ctrl+F, nothing happens". On 
 
 Test: `test/ui/core/utils/find_chord_test.dart` builds the shell's layer above the navigator, over a record's and over a pane with its own navigator, because the real shell cannot be pumped. With the shell's layer inside the home route instead, a sheet's keys never reach it, and the sheet test passed with the check removed.
 
+
+## ⌘Z runs the newest toast's Undo outside a text field
+
+**⌘Z / Ctrl+Z, with focus outside an editable text field, runs the newest showing toast's Undo** — the keyboard's way to an archive's only guard (docs/toast-messages.md § An actionable toast waits for a screen reader, and ⌘Z reaches its Undo). `ScaffoldWithNav` binds it after the find chord (`undoChordShortcuts`, one modifier per platform as `findChordShortcuts`: ⌘Z on Apple, Ctrl+Z elsewhere, since ⌃Z is not undo in Cocoa). `UndoToastAction` is enabled — and so consumes the key — only while a toast offers an Undo, no text field has focus (`isTextInputFocused`) and the `G` leader is not armed; otherwise the chord passes on, to the field's own undo, to a surface below that binds ⌘Z itself (the invoice designer, which is nearer and wins), or to the platform menu. The recorder already reserves ⌘Z (`_reservedWithPrimary`). Pinned by `test/ui/core/utils/undo_chord_test.dart`.
