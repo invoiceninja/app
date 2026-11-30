@@ -2426,5 +2426,18 @@
   "color_blue": "Azul",
   "color_green": "Verde",
   "color_red": "Vermelho",
-  "continued_time_entry": "Continuando o registro de tempo das :time"
+  "continued_time_entry": "Continuando o registro de tempo das :time",
+  "cancellation_reason_business_closing": "Encerramento da empresa ou deixei de trabalhar como freelancer",
+  "cancellation_reason_double_entry_accounting": "Mudança para contabilidade completa por partidas dobradas",
+  "cancellation_reason_too_expensive": "Caro demais",
+  "cancellation_reason_missing_features": "Faltam recursos",
+  "cancellation_reason_too_hard": "Difícil demais de configurar ou usar",
+  "cancellation_reason_switching_tools": "Mudança para outra ferramenta de faturamento",
+  "cancellation_reason_payment_issues": "Problemas com pagamentos ou com o gateway",
+  "cancellation_reason_temporary_need": "Só precisei dele temporariamente",
+  "cancellation_reason_features_prompt": "Quais recursos você procurava?",
+  "cancellation_reason_tool_prompt": "Qual?",
+  "cancellation_reason_other_prompt": "Conte-nos mais",
+  "cancellation_reason_other": "Outro",
+  "cancellation_reasons_optional": "(opcional)"
 }

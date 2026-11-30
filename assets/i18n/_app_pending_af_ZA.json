@@ -2343,5 +2343,19 @@
   "color_blue": "Blou",
   "color_green": "Groen",
   "color_red": "Rooi",
-  "continued_time_entry": "Gaan voort met die tydinskrywing van :time"
+  "continued_time_entry": "Gaan voort met die tydinskrywing van :time",
+  "cancellation_reason_business_closing": "Besigheid sluit of nie meer vryskut nie",
+  "cancellation_reason_double_entry_accounting": "Skuif na volledige dubbelinskrywing-rekeningkunde",
+  "cancellation_reason_too_expensive": "Te duur",
+  "cancellation_reason_missing_features": "Ontbrekende funksies",
+  "cancellation_reason_too_hard": "Te moeilik om op te stel of te gebruik",
+  "cancellation_reason_switching_tools": "Skuif na 'n ander faktuurhulpmiddel",
+  "cancellation_reason_payment_issues": "Betalings- of betaalpoortprobleme",
+  "cancellation_reason_temporary_need": "Het dit net tydelik nodig gehad",
+  "cancellation_reason_features_prompt": "Watter funksies het jy gesoek?",
+  "cancellation_reason_tool_prompt": "Watter een?",
+  "cancellation_reason_other_prompt": "Vertel ons meer",
+  "cancellation_reason_other": "Ander",
+  "cancellation_reasons_optional": "(Opsioneel)",
+  "reason_for_canceling": "Help ons om ons webwerf te verbeter deur ons te vertel hoekom jy vertrek."
 }

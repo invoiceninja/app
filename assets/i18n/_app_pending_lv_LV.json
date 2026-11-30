@@ -2427,5 +2427,19 @@
   "color_blue": "Zila",
   "color_green": "Zaļa",
   "color_red": "Sarkana",
-  "continued_time_entry": "Turpina laika ierakstu no :time"
+  "continued_time_entry": "Turpina laika ierakstu no :time",
+  "cancellation_reason_business_closing": "Uzņēmuma slēgšana vai ārštata darba pārtraukšana",
+  "cancellation_reason_double_entry_accounting": "Pāreja uz pilnu divkāršo grāmatvedību",
+  "cancellation_reason_too_expensive": "Pārāk dārgi",
+  "cancellation_reason_missing_features": "Trūkst funkciju",
+  "cancellation_reason_too_hard": "Pārāk grūti iestatīt vai lietot",
+  "cancellation_reason_switching_tools": "Pāreja uz citu rēķinu rīku",
+  "cancellation_reason_payment_issues": "Problēmas ar maksājumiem vai maksājumu vārteju",
+  "cancellation_reason_temporary_need": "Bija vajadzīgs tikai uz laiku",
+  "cancellation_reason_features_prompt": "Kādas funkcijas jūs meklējāt?",
+  "cancellation_reason_tool_prompt": "Kuru?",
+  "cancellation_reason_other_prompt": "Pastāstiet vairāk",
+  "cancellation_reason_other": "Cits",
+  "cancellation_reasons_optional": "(neobligāti)",
+  "reason_for_canceling": "Palīdziet mums uzlabot vietni, pastāstot, kāpēc aizejat."
 }

@@ -2427,5 +2427,19 @@
   "color_blue": "آبی",
   "color_green": "سبز",
   "color_red": "قرمز",
-  "continued_time_entry": "ادامه ثبت زمان از :time"
+  "continued_time_entry": "ادامه ثبت زمان از :time",
+  "cancellation_reason_business_closing": "تعطیلی کسب‌وکار یا کنار گذاشتن کار آزاد",
+  "cancellation_reason_double_entry_accounting": "رفتن به حسابداری کامل دوطرفه",
+  "cancellation_reason_too_expensive": "خیلی گران است",
+  "cancellation_reason_missing_features": "ویژگی‌های ناموجود",
+  "cancellation_reason_too_hard": "راه‌اندازی یا استفاده از آن خیلی سخت است",
+  "cancellation_reason_switching_tools": "رفتن به ابزار صدور فاکتور دیگری",
+  "cancellation_reason_payment_issues": "مشکلات پرداخت یا درگاه پرداخت",
+  "cancellation_reason_temporary_need": "فقط موقتاً به آن نیاز داشتم",
+  "cancellation_reason_features_prompt": "دنبال چه ویژگی‌هایی بودید؟",
+  "cancellation_reason_tool_prompt": "کدام؟",
+  "cancellation_reason_other_prompt": "بیشتر برایمان بگویید",
+  "cancellation_reason_other": "سایر",
+  "cancellation_reasons_optional": "(اختیاری)",
+  "reason_for_canceling": "با گفتن دلیل رفتنتان به ما کمک کنید سایتمان را بهتر کنیم."
 }

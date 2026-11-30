@@ -114,9 +114,14 @@ class CompanyRepository extends BaseEntityRepository<Company, CompanyApi>
   /// the server redeems the code to revoke the user's Sign in with Apple
   /// tokens, as Apple's account-deletion guidance asks. A server without that
   /// change ignores both fields — `DestroyCompanyRequest` had no rules.
+  ///
+  /// [cancellationReason] is the slug of the Cancel Account reason picked
+  /// (`kCancellationReasons`); the hosted server hands every field of the
+  /// request to its deleted-account job, so it reaches it as is.
   Future<int> deleteCompany({
     required String companyId,
     required String cancellationMessage,
+    String? cancellationReason,
     String? appleAuthorizationCode,
     String? appleRedirectUri,
   }) {
@@ -126,6 +131,7 @@ class CompanyRepository extends BaseEntityRepository<Company, CompanyApi>
       kind: MutationKind.delete,
       payload: {
         'cancellation_message': cancellationMessage,
+        'cancellation_reason': ?cancellationReason,
         'apple_authorization_code': ?appleAuthorizationCode,
         'apple_redirect_uri': ?appleRedirectUri,
       },

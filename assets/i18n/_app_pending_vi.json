@@ -2309,5 +2309,18 @@
   "color_blue": "Xanh dương",
   "color_green": "Xanh lá",
   "color_red": "Đỏ",
-  "continued_time_entry": "Đang tiếp tục mục thời gian từ :time"
+  "continued_time_entry": "Đang tiếp tục mục thời gian từ :time",
+  "cancellation_reason_business_closing": "Đóng cửa doanh nghiệp hoặc ngừng làm tự do",
+  "cancellation_reason_double_entry_accounting": "Chuyển sang kế toán kép đầy đủ",
+  "cancellation_reason_too_expensive": "Quá đắt",
+  "cancellation_reason_missing_features": "Thiếu tính năng",
+  "cancellation_reason_too_hard": "Quá khó để thiết lập hoặc sử dụng",
+  "cancellation_reason_switching_tools": "Chuyển sang công cụ lập hóa đơn khác",
+  "cancellation_reason_payment_issues": "Sự cố thanh toán hoặc cổng thanh toán",
+  "cancellation_reason_temporary_need": "Chỉ cần dùng tạm thời",
+  "cancellation_reason_features_prompt": "Bạn đang tìm những tính năng nào?",
+  "cancellation_reason_tool_prompt": "Công cụ nào?",
+  "cancellation_reason_other_prompt": "Hãy cho chúng tôi biết thêm",
+  "cancellation_reason_other": "Khác",
+  "cancellation_reasons_optional": "(không bắt buộc)"
 }

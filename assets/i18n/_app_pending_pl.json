@@ -2344,5 +2344,19 @@
   "color_blue": "Niebieski",
   "color_green": "Zielony",
   "color_red": "Czerwony",
-  "continued_time_entry": "Kontynuacja wpisu czasu od :time"
+  "continued_time_entry": "Kontynuacja wpisu czasu od :time",
+  "cancellation_reason_business_closing": "Zamknięcie firmy lub koniec pracy jako freelancer",
+  "cancellation_reason_double_entry_accounting": "Przejście na pełną księgowość podwójną",
+  "cancellation_reason_too_expensive": "Za drogo",
+  "cancellation_reason_missing_features": "Brakujące funkcje",
+  "cancellation_reason_too_hard": "Zbyt trudne w konfiguracji lub obsłudze",
+  "cancellation_reason_switching_tools": "Przejście na inne narzędzie do fakturowania",
+  "cancellation_reason_payment_issues": "Problemy z płatnościami lub bramką płatniczą",
+  "cancellation_reason_temporary_need": "Potrzebowałem tego tylko tymczasowo",
+  "cancellation_reason_features_prompt": "Jakich funkcji szukałeś?",
+  "cancellation_reason_tool_prompt": "Na które?",
+  "cancellation_reason_other_prompt": "Powiedz nam więcej",
+  "cancellation_reason_other": "Inne",
+  "cancellation_reasons_optional": "(opcjonalnie)",
+  "reason_for_canceling": "Pomóż nam ulepszyć naszą stronę, mówiąc, dlaczego odchodzisz."
 }

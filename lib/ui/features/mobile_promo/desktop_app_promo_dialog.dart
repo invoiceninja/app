@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/mobile_app_promo_controller.dart';
 import 'package:admin/app/services.dart';
+import 'package:admin/domain/campaign_links.dart';
 import 'package:admin/domain/desktop_app_promo.dart';
 import 'package:admin/domain/mobile_app_promo.dart';
 import 'package:admin/domain/web_app_banner.dart';
@@ -111,6 +113,12 @@ class _DesktopAppPromoDialogState extends State<DesktopAppPromoDialog> {
 
   String get _url => desktopPromoUrl(_target, urlOf: widget.urlOf);
 
+  /// [_url] as handed out by Share and Copy: tagged when it is an
+  /// invoiceninja.com download page (`withCampaign`), never the Flathub link
+  /// and never on the web. The step text keys on the untagged [_url].
+  String get _sharedUrl =>
+      withCampaign(_url, medium: CampaignMedium.desktopPromo, isWeb: kIsWeb);
+
   bool get _isLastReminder => widget.controller?.isLastReminder ?? false;
 
   VoidCallback _guard(VoidCallback action) => () {
@@ -138,7 +146,7 @@ class _DesktopAppPromoDialogState extends State<DesktopAppPromoDialog> {
     _engage();
     await shareOrCopyLink(
       buttonContext,
-      _url,
+      _sharedUrl,
       label: context.tr('desktop_app_promo_link_label'),
     );
   }
@@ -147,7 +155,7 @@ class _DesktopAppPromoDialogState extends State<DesktopAppPromoDialog> {
     _engage();
     await copyToClipboard(
       context,
-      _url,
+      _sharedUrl,
       label: context.tr('desktop_app_promo_link_label'),
     );
   }

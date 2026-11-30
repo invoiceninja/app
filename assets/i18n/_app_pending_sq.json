@@ -2426,5 +2426,18 @@
   "color_blue": "Blu",
   "color_green": "Jeshile",
   "color_red": "E kuqe",
-  "continued_time_entry": "Po vazhdon regjistrimi i kohës nga :time"
+  "continued_time_entry": "Po vazhdon regjistrimi i kohës nga :time",
+  "cancellation_reason_business_closing": "Mbyllje e biznesit ose ndërprerje e punës së pavarur",
+  "cancellation_reason_double_entry_accounting": "Kalim në kontabilitet të plotë me hyrje të dyfishtë",
+  "cancellation_reason_too_expensive": "Shumë i shtrenjtë",
+  "cancellation_reason_missing_features": "Mungojnë veçori",
+  "cancellation_reason_too_hard": "Shumë e vështirë për t'u konfiguruar ose përdorur",
+  "cancellation_reason_switching_tools": "Kalim në një mjet tjetër faturimi",
+  "cancellation_reason_payment_issues": "Probleme me pagesat ose portën e pagesave",
+  "cancellation_reason_temporary_need": "Më duhej vetëm përkohësisht",
+  "cancellation_reason_features_prompt": "Çfarë veçorish kërkonit?",
+  "cancellation_reason_tool_prompt": "Cilin?",
+  "cancellation_reason_other_prompt": "Na tregoni më shumë",
+  "cancellation_reason_other": "Tjetër",
+  "cancellation_reasons_optional": "(opsionale)"
 }

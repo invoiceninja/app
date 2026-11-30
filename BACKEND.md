@@ -23,6 +23,7 @@ the Flutter app) so they are explicitly **out of scope** here.
 - No list route reads several records by id, so a list page resolves each row's client / vendor with its own `GET` (**O**, § H6; the client stores them in one write).
 - `POST /api/v1/tasks/bulk` with `action=bulk_update` always **500s** — `Collection::first()` returns a model, not a collection (**SHIPPED** 2026-09-23, `87528bcf0c`, v5.13.44; the client now offers task Bulk Update on servers that have it).
 - Company write — partial login envelope + full-replace PUT force a client fetch-gate (**O**).
+- A Google, Microsoft or Apple sign-up drops `utm_*`, `rc`, `platform` and `token_name` (`LoginController` `$new_account`), so the tracking plan can't attribute an OAuth signup (**O**, § Signup attribution; the server ask to Dave; the client already sends them).
 - E-Invoice PEPPOL — Singapore "government" classification rejected by `StoreEntityRequest` (**SHIPPED** 2026-09-08; the `in:` list now carries `government`).
 - Dashboard net (ex-tax) chart totals — chart endpoints have no `net` param (**O**, feature request flutter#4).
 - Purchase-order PDF line-item currency — a PO with an attached client prints line items in the *client's* currency while totals stay in the *vendor's* (**R**, PDF correctness).
@@ -3733,3 +3734,23 @@ Not bugs: features real users asked for, each needing the server first. Collecte
 - **Fix:** backfill `hosted_client_count = config('ninja.quotas.free.clients')` where it is null or 0, or have the rule fall back to the quota.
 
 **Client status:** the app shows no cap and blocks nothing when `hosted_client_count` is 0, and passes the server's own refusal message through, with Upgrade. It can't tell case 1 apart from a real free account.
+
+## Signup attribution — the OAuth create drops `utm_*`, `rc`, `platform` and `token_name` — **O (server ask to Dave; found 2026-11-30 for the Jan 1 tracking plan, read against v5-develop 7891e636)**
+
+**The ask:** a Google, Microsoft or Apple sign-up should store the same attribution an email sign-up stores, so the tracking plan's Registration completed and First payment events can read it.
+
+**What happens today:**
+- An email sign-up (`/api/v1/signup`) stores everything. `AccountController::store` passes `$request->all()` (query and body) to `CreateAccount`, which fills `utm_source`…`utm_content` and `platform` (`Account::$fillable`) and sets `referral_code` from `rc`.
+- An OAuth sign-up (`/api/v1/oauth_login`) stores none of it. Each `LoginController` `$new_account` array (Apple `:531`, Microsoft `:666`, Google `:789`) holds only `first_name`, `last_name`, `password`, `email`, `oauth_user_id` and `oauth_provider_id`, and `CreateAccount` fills the account from that array alone.
+  - So `utm_*`, `rc`, the `platform` column and `token_name` are dropped, from React and from both Flutter apps.
+  - The `AccountPlatform` metric still gets `platform`, because `CreateAccount.php:143` reads the global `request()`.
+- Apple creates an account on a plain sign-in too (`loginOrCreateFromSocialite` has no `create` check); Google and Microsoft create only with `create=true`.
+
+**Fix:**
+1. Add `platform`, `rc`, `utm_*`, `signup_channel` and `token_name` from the request to all three `$new_account` arrays, Apple's login-creates path included.
+2. When the request has no `platform`, fall back to the `X-CLIENT-PLATFORM` header, then `X-React` → `react`, else `www`. That is the chain `QueryLogging.php:80-84` already uses, and it covers OAuth sign-ups from every app version, legacy included (legacy sends `iOS`, `Android`, `Web`; compare case-insensitively).
+3. Store `signup_channel` (Ben's column, `string|max:32`, any value: `web`, `app_store`, `testflight`, `mac_app_store`, `google_play`, `android_foss`, `microsoft_store`, `snap`, `flatpak`, `appimage`, `unknown`).
+
+**Until it ships,** a native OAuth sign-up has a null `platform`. A null platform must never count as web when the server decides which accounts reach the ad platforms.
+
+**Client status:** done. The app already sends every field on the OAuth create and on every Apple sign-in: the `utm_*` and `rc` in the query, as React does, and `platform` and `signup_channel` in the body. It is stored as soon as the server passes them through (`docs/signup-attribution.md`).

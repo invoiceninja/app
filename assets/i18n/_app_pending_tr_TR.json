@@ -2426,5 +2426,18 @@
   "color_blue": "Mavi",
   "color_green": "Yeşil",
   "color_red": "Kırmızı",
-  "continued_time_entry": ":time itibarıyla zaman kaydına devam ediliyor"
+  "continued_time_entry": ":time itibarıyla zaman kaydına devam ediliyor",
+  "cancellation_reason_business_closing": "İşletmenin kapanması veya serbest çalışmayı bırakma",
+  "cancellation_reason_double_entry_accounting": "Tam çift taraflı muhasebeye geçiş",
+  "cancellation_reason_too_expensive": "Çok pahalı",
+  "cancellation_reason_missing_features": "Eksik özellikler",
+  "cancellation_reason_too_hard": "Kurulumu veya kullanımı çok zor",
+  "cancellation_reason_switching_tools": "Başka bir faturalama aracına geçiş",
+  "cancellation_reason_payment_issues": "Ödeme veya ödeme ağ geçidi sorunları",
+  "cancellation_reason_temporary_need": "Yalnızca geçici olarak ihtiyacım vardı",
+  "cancellation_reason_features_prompt": "Hangi özellikleri arıyordunuz?",
+  "cancellation_reason_tool_prompt": "Hangisi?",
+  "cancellation_reason_other_prompt": "Bize daha fazlasını anlatın",
+  "cancellation_reason_other": "Diğer",
+  "cancellation_reasons_optional": "(isteğe bağlı)"
 }

@@ -6,3 +6,6 @@ LinuxPackage detectLinuxPackage({
   Map<String, String>? environment,
   bool Function(String path)? fileExists,
 }) => LinuxPackage.none;
+
+/// Web half of [runsFromAppImage]: a browser tab is never an AppImage.
+bool runsFromAppImage({Map<String, String>? environment}) => false;

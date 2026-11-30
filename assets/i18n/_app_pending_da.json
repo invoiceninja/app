@@ -2347,5 +2347,18 @@
   "color_blue": "Blå",
   "color_green": "Grøn",
   "color_red": "Rød",
-  "continued_time_entry": "Fortsætter tidsregistreringen fra :time"
+  "continued_time_entry": "Fortsætter tidsregistreringen fra :time",
+  "cancellation_reason_business_closing": "Virksomheden lukker, eller jeg er stoppet som freelancer",
+  "cancellation_reason_double_entry_accounting": "Skifter til fuldt dobbelt bogholderi",
+  "cancellation_reason_too_expensive": "For dyrt",
+  "cancellation_reason_missing_features": "Manglende funktioner",
+  "cancellation_reason_too_hard": "For svært at sætte op eller bruge",
+  "cancellation_reason_switching_tools": "Skifter til et andet faktureringsværktøj",
+  "cancellation_reason_payment_issues": "Problemer med betalinger eller betalingsgateway",
+  "cancellation_reason_temporary_need": "Havde kun brug for det midlertidigt",
+  "cancellation_reason_features_prompt": "Hvilke funktioner ledte du efter?",
+  "cancellation_reason_tool_prompt": "Hvilket?",
+  "cancellation_reason_other_prompt": "Fortæl os mere",
+  "cancellation_reason_other": "Andet",
+  "cancellation_reasons_optional": "(valgfrit)"
 }

@@ -2343,5 +2343,18 @@
   "color_blue": "Modrá",
   "color_green": "Zelená",
   "color_red": "Červená",
-  "continued_time_entry": "Pokračuje časový záznam od :time"
+  "continued_time_entry": "Pokračuje časový záznam od :time",
+  "cancellation_reason_business_closing": "Zatvorenie podniku alebo koniec práce na voľnej nohe",
+  "cancellation_reason_double_entry_accounting": "Prechod na úplné podvojné účtovníctvo",
+  "cancellation_reason_too_expensive": "Príliš drahé",
+  "cancellation_reason_missing_features": "Chýbajúce funkcie",
+  "cancellation_reason_too_hard": "Príliš náročné na nastavenie alebo používanie",
+  "cancellation_reason_switching_tools": "Prechod na iný fakturačný nástroj",
+  "cancellation_reason_payment_issues": "Problémy s platbami alebo platobnou bránou",
+  "cancellation_reason_temporary_need": "Potreboval(a) som to len dočasne",
+  "cancellation_reason_features_prompt": "Aké funkcie ste hľadali?",
+  "cancellation_reason_tool_prompt": "Ktorý?",
+  "cancellation_reason_other_prompt": "Povedzte nám viac",
+  "cancellation_reason_other": "Iné",
+  "cancellation_reasons_optional": "(voliteľné)"
 }

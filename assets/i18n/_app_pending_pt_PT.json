@@ -2343,5 +2343,18 @@
   "color_blue": "Azul",
   "color_green": "Verde",
   "color_red": "Vermelho",
-  "continued_time_entry": "A continuar o registo de tempo das :time"
+  "continued_time_entry": "A continuar o registo de tempo das :time",
+  "cancellation_reason_business_closing": "Encerramento da empresa ou deixei de trabalhar por conta própria",
+  "cancellation_reason_double_entry_accounting": "Mudança para contabilidade completa em partidas dobradas",
+  "cancellation_reason_too_expensive": "Demasiado caro",
+  "cancellation_reason_missing_features": "Faltam funcionalidades",
+  "cancellation_reason_too_hard": "Demasiado difícil de configurar ou utilizar",
+  "cancellation_reason_switching_tools": "Mudança para outra ferramenta de faturação",
+  "cancellation_reason_payment_issues": "Problemas com pagamentos ou com o gateway",
+  "cancellation_reason_temporary_need": "Só precisei temporariamente",
+  "cancellation_reason_features_prompt": "Que funcionalidades procurava?",
+  "cancellation_reason_tool_prompt": "Qual?",
+  "cancellation_reason_other_prompt": "Conte-nos mais",
+  "cancellation_reason_other": "Outro",
+  "cancellation_reasons_optional": "(opcional)"
 }

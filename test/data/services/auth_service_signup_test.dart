@@ -77,8 +77,9 @@ void main() {
       );
 
       // rc is always present (admin-portal appends ?rc=$referralCode);
-      // empty when not supplied.
-      expect(url!.query, contains('rc='));
+      // empty when not supplied. `Uri` writes an empty one as a bare `rc`,
+      // which PHP reads as `rc => ''`, exactly as it read `rc=`.
+      expect(url!.queryParameters, containsPair('rc', ''));
       // _headers injects X-API-SECRET on hosted only when the env secret is
       // configured; assert the header machinery ran (content-type set).
       expect(headers!['content-type'], contains('application/json'));

@@ -2342,5 +2342,18 @@
   "color_blue": "أزرق",
   "color_green": "أخضر",
   "color_red": "أحمر",
-  "continued_time_entry": "متابعة إدخال الوقت من :time"
+  "continued_time_entry": "متابعة إدخال الوقت من :time",
+  "cancellation_reason_business_closing": "إغلاق النشاط التجاري أو التوقف عن العمل الحر",
+  "cancellation_reason_double_entry_accounting": "الانتقال إلى محاسبة كاملة بالقيد المزدوج",
+  "cancellation_reason_too_expensive": "مكلف جدًا",
+  "cancellation_reason_missing_features": "ميزات ناقصة",
+  "cancellation_reason_too_hard": "صعب الإعداد أو الاستخدام",
+  "cancellation_reason_switching_tools": "الانتقال إلى أداة فوترة أخرى",
+  "cancellation_reason_payment_issues": "مشكلات في الدفع أو بوابة الدفع",
+  "cancellation_reason_temporary_need": "احتجت إليه مؤقتًا فقط",
+  "cancellation_reason_features_prompt": "ما الميزات التي كنت تبحث عنها؟",
+  "cancellation_reason_tool_prompt": "أيّها؟",
+  "cancellation_reason_other_prompt": "أخبرنا بالمزيد",
+  "cancellation_reason_other": "أخرى",
+  "cancellation_reasons_optional": "(اختياري)"
 }

@@ -2426,5 +2426,18 @@
   "color_blue": "Blu",
   "color_green": "Verde",
   "color_red": "Rosso",
-  "continued_time_entry": "Si riprende la registrazione del tempo dalle :time"
+  "continued_time_entry": "Si riprende la registrazione del tempo dalle :time",
+  "cancellation_reason_business_closing": "Chiusura dell'attività o fine del lavoro da freelance",
+  "cancellation_reason_double_entry_accounting": "Passaggio a una contabilità completa in partita doppia",
+  "cancellation_reason_too_expensive": "Troppo costoso",
+  "cancellation_reason_missing_features": "Funzionalità mancanti",
+  "cancellation_reason_too_hard": "Troppo difficile da configurare o usare",
+  "cancellation_reason_switching_tools": "Passaggio a un altro strumento di fatturazione",
+  "cancellation_reason_payment_issues": "Problemi con i pagamenti o il gateway",
+  "cancellation_reason_temporary_need": "Mi serviva solo temporaneamente",
+  "cancellation_reason_features_prompt": "Quali funzionalità stavi cercando?",
+  "cancellation_reason_tool_prompt": "Quale?",
+  "cancellation_reason_other_prompt": "Raccontaci di più",
+  "cancellation_reason_other": "Altro",
+  "cancellation_reasons_optional": "(facoltativo)"
 }

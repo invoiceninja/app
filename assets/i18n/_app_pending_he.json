@@ -2342,5 +2342,18 @@
   "color_blue": "כחול",
   "color_green": "ירוק",
   "color_red": "אדום",
-  "continued_time_entry": "ממשיך את רישום הזמן מ-:time"
+  "continued_time_entry": "ממשיך את רישום הזמן מ-:time",
+  "cancellation_reason_business_closing": "סגירת העסק או הפסקת עבודה כפרילנסר",
+  "cancellation_reason_double_entry_accounting": "מעבר להנהלת חשבונות כפולה מלאה",
+  "cancellation_reason_too_expensive": "יקר מדי",
+  "cancellation_reason_missing_features": "חסרות תכונות",
+  "cancellation_reason_too_hard": "קשה מדי להגדרה או לשימוש",
+  "cancellation_reason_switching_tools": "מעבר לכלי הפקת חשבוניות אחר",
+  "cancellation_reason_payment_issues": "בעיות בתשלומים או בשער התשלום",
+  "cancellation_reason_temporary_need": "היה לי צורך בו רק באופן זמני",
+  "cancellation_reason_features_prompt": "אילו תכונות חיפשת?",
+  "cancellation_reason_tool_prompt": "איזה?",
+  "cancellation_reason_other_prompt": "ספר לנו עוד",
+  "cancellation_reason_other": "אחר",
+  "cancellation_reasons_optional": "(אופציונלי)"
 }

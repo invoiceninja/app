@@ -2426,5 +2426,19 @@
   "color_blue": "蓝色",
   "color_green": "绿色",
   "color_red": "红色",
-  "continued_time_entry": "继续从 :time 开始的时间记录"
+  "continued_time_entry": "继续从 :time 开始的时间记录",
+  "cancellation_reason_business_closing": "业务关闭或不再从事自由职业",
+  "cancellation_reason_double_entry_accounting": "转向完整的复式记账会计",
+  "cancellation_reason_too_expensive": "太贵",
+  "cancellation_reason_missing_features": "缺少功能",
+  "cancellation_reason_too_hard": "设置或使用太难",
+  "cancellation_reason_switching_tools": "改用其他开票工具",
+  "cancellation_reason_payment_issues": "付款或支付网关问题",
+  "cancellation_reason_temporary_need": "只是临时需要",
+  "cancellation_reason_features_prompt": "您在寻找哪些功能？",
+  "cancellation_reason_tool_prompt": "哪一个？",
+  "cancellation_reason_other_prompt": "请告诉我们更多",
+  "cancellation_reason_other": "其他",
+  "cancellation_reasons_optional": "（可选）",
+  "reason_for_canceling": "请告诉我们您离开的原因，帮助我们改进。"
 }

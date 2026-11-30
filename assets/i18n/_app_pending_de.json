@@ -2426,5 +2426,18 @@
   "color_blue": "Blau",
   "color_green": "Grün",
   "color_red": "Rot",
-  "continued_time_entry": "Der Zeiteintrag ab :time wird fortgesetzt"
+  "continued_time_entry": "Der Zeiteintrag ab :time wird fortgesetzt",
+  "cancellation_reason_business_closing": "Geschäftsaufgabe oder Ende der Selbstständigkeit",
+  "cancellation_reason_double_entry_accounting": "Wechsel zu vollständiger doppelter Buchführung",
+  "cancellation_reason_too_expensive": "Zu teuer",
+  "cancellation_reason_missing_features": "Fehlende Funktionen",
+  "cancellation_reason_too_hard": "Zu schwer einzurichten oder zu bedienen",
+  "cancellation_reason_switching_tools": "Wechsel zu einem anderen Rechnungsprogramm",
+  "cancellation_reason_payment_issues": "Probleme mit Zahlungen oder Zahlungsanbietern",
+  "cancellation_reason_temporary_need": "Nur vorübergehend gebraucht",
+  "cancellation_reason_features_prompt": "Welche Funktionen haben Sie gesucht?",
+  "cancellation_reason_tool_prompt": "Welches?",
+  "cancellation_reason_other_prompt": "Erzählen Sie uns mehr",
+  "cancellation_reason_other": "Sonstiges",
+  "cancellation_reasons_optional": "(optional)"
 }

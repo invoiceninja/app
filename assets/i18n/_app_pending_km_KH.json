@@ -2342,5 +2342,18 @@
   "color_blue": "ខៀវ",
   "color_green": "បៃតង",
   "color_red": "ក្រហម",
-  "continued_time_entry": "កំពុងបន្តការកត់ត្រាពេលវេលាចាប់ពី :time"
+  "continued_time_entry": "កំពុងបន្តការកត់ត្រាពេលវេលាចាប់ពី :time",
+  "cancellation_reason_business_closing": "បិទអាជីវកម្ម ឬឈប់ធ្វើការឯករាជ្យ",
+  "cancellation_reason_double_entry_accounting": "ប្តូរទៅគណនេយ្យកត់ត្រាទ្វេពេញលេញ",
+  "cancellation_reason_too_expensive": "ថ្លៃពេក",
+  "cancellation_reason_missing_features": "ខ្វះមុខងារ",
+  "cancellation_reason_too_hard": "ពិបាករៀបចំ ឬប្រើពេក",
+  "cancellation_reason_switching_tools": "ប្តូរទៅឧបករណ៍វិក្កយបត្រផ្សេង",
+  "cancellation_reason_payment_issues": "បញ្ហាការទូទាត់ ឬច្រកទូទាត់",
+  "cancellation_reason_temporary_need": "ត្រូវការវាតែបណ្តោះអាសន្នប៉ុណ្ណោះ",
+  "cancellation_reason_features_prompt": "តើអ្នកកំពុងរកមុខងារអ្វីខ្លះ?",
+  "cancellation_reason_tool_prompt": "មួយណា?",
+  "cancellation_reason_other_prompt": "ប្រាប់យើងបន្ថែម",
+  "cancellation_reason_other": "ផ្សេងៗ",
+  "cancellation_reasons_optional": "(ស្រេចចិត្ត)"
 }

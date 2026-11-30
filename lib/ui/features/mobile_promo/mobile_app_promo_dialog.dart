@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -7,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/mobile_app_promo_controller.dart';
 import 'package:admin/app/services.dart';
+import 'package:admin/domain/campaign_links.dart';
 import 'package:admin/domain/mobile_app_promo.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/utils/external_url.dart';
@@ -102,6 +104,12 @@ class _MobileAppPromoDialogState extends State<MobileAppPromoDialog> {
   static const Duration _armDelay = Duration(milliseconds: 500);
 
   late MobilePromoTarget _target = widget.targets.first;
+
+  /// The selected download page, tagged with where in this card it was
+  /// handed out (`withCampaign`; untagged on the web).
+  String _targetUrl(String medium) =>
+      withCampaign(_target.url, medium: medium, isWeb: kIsWeb);
+
   bool _armed = false;
   bool _engaged = false;
   bool _signInStep = false;
@@ -160,12 +168,15 @@ class _MobileAppPromoDialogState extends State<MobileAppPromoDialog> {
 
   Future<void> _copyLink() async {
     _engage();
-    await copyToClipboard(context, _target.url);
+    await copyToClipboard(context, _targetUrl(CampaignMedium.button));
   }
 
   Future<void> _openStore() async {
     _engage();
-    final opened = await openExternalUrl(context, _target.url);
+    final opened = await openExternalUrl(
+      context,
+      _targetUrl(CampaignMedium.button),
+    );
     if (opened && mounted) setState(() => _signInStep = true);
   }
 
@@ -435,7 +446,7 @@ class _MobileAppPromoDialogState extends State<MobileAppPromoDialog> {
         if (isQr) ...[
           if (showsPhone) const _PhonePeek(),
           QrCodeImage(
-            data: _target.url,
+            data: _targetUrl(CampaignMedium.qr),
             size: 176,
             semanticsLabel: context.tr(
               isIos

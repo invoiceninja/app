@@ -2381,5 +2381,19 @@
   "color_blue": "Mėlyna",
   "color_green": "Žalia",
   "color_red": "Raudona",
-  "continued_time_entry": "Tęsiamas laiko įrašas nuo :time"
+  "continued_time_entry": "Tęsiamas laiko įrašas nuo :time",
+  "cancellation_reason_business_closing": "Verslo uždarymas arba laisvai samdomo darbo pabaiga",
+  "cancellation_reason_double_entry_accounting": "Pereinu prie pilnos dvejybinės buhalterijos",
+  "cancellation_reason_too_expensive": "Per brangu",
+  "cancellation_reason_missing_features": "Trūksta funkcijų",
+  "cancellation_reason_too_hard": "Per sunku nustatyti ar naudoti",
+  "cancellation_reason_switching_tools": "Pereinu prie kito sąskaitų išrašymo įrankio",
+  "cancellation_reason_payment_issues": "Mokėjimų ar mokėjimo šliuzo problemos",
+  "cancellation_reason_temporary_need": "Reikėjo tik laikinai",
+  "cancellation_reason_features_prompt": "Kokių funkcijų ieškojote?",
+  "cancellation_reason_tool_prompt": "Kokį?",
+  "cancellation_reason_other_prompt": "Papasakokite daugiau",
+  "cancellation_reason_other": "Kita",
+  "cancellation_reasons_optional": "(neprivaloma)",
+  "reason_for_canceling": "Padėkite mums tobulinti svetainę ir papasakokite, kodėl išeinate."
 }

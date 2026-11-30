@@ -67,10 +67,16 @@ class FakeCompany {
     this.permissions = '',
     this.settings = const <String, dynamic>{},
     this.customFields = const <String, String>{},
+    this.accountId = 'acct1',
   });
   final String id;
   final String name;
   final String token;
+
+  /// The account the company belongs to. Every company shares `acct1` unless
+  /// a test puts one in another account — a user who is a member of someone
+  /// else's company (the Danger Zone's account-deletion count).
+  final String accountId;
 
   /// When set, seeded into the company's settings JSON under `company_logo`
   /// so `AuthRepository.restore()` surfaces it on `AuthCompany.logoUrl`.
@@ -174,25 +180,28 @@ Future<ShellFixture> buildFixture({
         : NativeDatabase.memory(),
   );
 
-  await db.companiesDao.upsertAccount(
-    AccountsCompanion.insert(
-      id: 'acct1',
-      email: 'user@example.com',
-      plan: plan,
-      numTrialDays: trialDays,
-      // `hosted_company_count` lives inside the serialized features blob —
-      // `AuthRepository.restore()` decodes it from there. Without this,
-      // the default `0` would trip the hosted-plan guard for every test
-      // that exercises the "New Company" action.
-      featuresJson: Value(
-        jsonEncode({
-          'hosted_company_count': hostedCompanyCount,
-          'has_iap_plan': hasIapPlan,
-        }),
+  // One row per account the companies are in; `acct1` always exists.
+  for (final accountId in {'acct1', for (final c in companies) c.accountId}) {
+    await db.companiesDao.upsertAccount(
+      AccountsCompanion.insert(
+        id: accountId,
+        email: 'user@example.com',
+        plan: plan,
+        numTrialDays: trialDays,
+        // `hosted_company_count` lives inside the serialized features blob —
+        // `AuthRepository.restore()` decodes it from there. Without this,
+        // the default `0` would trip the hosted-plan guard for every test
+        // that exercises the "New Company" action.
+        featuresJson: Value(
+          jsonEncode({
+            'hosted_company_count': hostedCompanyCount,
+            'has_iap_plan': hasIapPlan,
+          }),
+        ),
+        updatedAt: 0,
       ),
-      updatedAt: 0,
-    ),
-  );
+    );
+  }
   await db.companiesDao.upsertAll([
     for (final c in companies)
       CompaniesCompanion.insert(
@@ -204,7 +213,7 @@ Future<ShellFixture> buildFixture({
           if (c.logoUrl != null) 'company_logo': c.logoUrl,
         }),
         permissions: c.permissions,
-        accountId: 'acct1',
+        accountId: c.accountId,
         token: c.token,
         isOwner: Value(c.isOwner),
         isAdmin: Value(c.isAdmin),

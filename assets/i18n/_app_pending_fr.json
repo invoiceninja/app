@@ -2426,5 +2426,18 @@
   "color_blue": "Bleu",
   "color_green": "Vert",
   "color_red": "Rouge",
-  "continued_time_entry": "Reprise de l'entrée de temps de :time"
+  "continued_time_entry": "Reprise de l'entrée de temps de :time",
+  "cancellation_reason_business_closing": "Fermeture de l'entreprise ou arrêt de l'activité indépendante",
+  "cancellation_reason_double_entry_accounting": "Passage à une comptabilité complète en partie double",
+  "cancellation_reason_too_expensive": "Trop cher",
+  "cancellation_reason_missing_features": "Fonctionnalités manquantes",
+  "cancellation_reason_too_hard": "Trop difficile à configurer ou à utiliser",
+  "cancellation_reason_switching_tools": "Passage à un autre outil de facturation",
+  "cancellation_reason_payment_issues": "Problèmes de paiement ou de passerelle",
+  "cancellation_reason_temporary_need": "Je n'en avais besoin que temporairement",
+  "cancellation_reason_features_prompt": "Quelles fonctionnalités recherchiez-vous ?",
+  "cancellation_reason_tool_prompt": "Lequel ?",
+  "cancellation_reason_other_prompt": "Dites-nous-en plus",
+  "cancellation_reason_other": "Autre",
+  "cancellation_reasons_optional": "(facultatif)"
 }

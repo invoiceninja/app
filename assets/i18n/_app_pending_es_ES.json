@@ -2343,5 +2343,18 @@
   "color_blue": "Azul",
   "color_green": "Verde",
   "color_red": "Rojo",
-  "continued_time_entry": "Continuando la entrada de tiempo desde las :time"
+  "continued_time_entry": "Continuando la entrada de tiempo desde las :time",
+  "cancellation_reason_business_closing": "Cierre del negocio o dejo de trabajar como autónomo",
+  "cancellation_reason_double_entry_accounting": "Paso a una contabilidad completa de partida doble",
+  "cancellation_reason_too_expensive": "Demasiado caro",
+  "cancellation_reason_missing_features": "Faltan funciones",
+  "cancellation_reason_too_hard": "Demasiado difícil de configurar o usar",
+  "cancellation_reason_switching_tools": "Cambio a otra herramienta de facturación",
+  "cancellation_reason_payment_issues": "Problemas con los pagos o la pasarela",
+  "cancellation_reason_temporary_need": "Solo lo necesitaba temporalmente",
+  "cancellation_reason_features_prompt": "¿Qué funciones buscabas?",
+  "cancellation_reason_tool_prompt": "¿Cuál?",
+  "cancellation_reason_other_prompt": "Cuéntanos más",
+  "cancellation_reason_other": "Otro",
+  "cancellation_reasons_optional": "(opcional)"
 }

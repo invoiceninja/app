@@ -10,8 +10,11 @@
      documents attached to records, whose GPS data is kept; device contacts the
      user syncs; Contact Us messages; the account's user id; the plan bought in
      the app), all linked to the account, and crash and diagnostic
-     reports, which carry no user identity. None is used for tracking; all is
-     for app functionality, crash data also for analytics. Keep in step with
+     reports, which carry no user identity. A sign-up also sends where the
+     account came from (the install channel, docs/signup-attribution.md),
+     stored on the account as other usage data for analytics. None is used for
+     tracking; all else is for app functionality, crash data also for
+     analytics. Keep in step with
      the App Store privacy answers (store-compliance-answers.md). -->
 <plist version="1.0">
 <dict>
@@ -175,6 +178,18 @@
 			<key>NSPrivacyCollectedDataTypePurposes</key>
 			<array>
 				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeOtherUsageData</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAnalytics</string>
 			</array>
 		</dict>
 		<dict>

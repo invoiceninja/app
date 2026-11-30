@@ -380,4 +380,270 @@ void main() {
       expect(submitEnabled(tester), isFalse);
     });
   });
+
+  // The server deletes the whole account when the company is the ACCOUNT's
+  // last, not the user's last (`CompanyController::destroy`), so the wording
+  // and the reasons follow the account's count.
+  group('Delete Company or Cancel Account', () {
+    Future<void> pumpDanger(
+      WidgetTester tester,
+      List<FakeCompany> companies,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(1200, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final fixture = await buildFixture(
+        companies: companies,
+        currentCompanyId: 'c1',
+      );
+      addTearDown(fixture.dispose);
+      await tester.pumpWidget(
+        wrapWithShell(
+          fixture.services,
+          const AccountManagementDangerZoneScreen(),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a second company in the same account: Delete Company', (
+      tester,
+    ) async {
+      await pumpDanger(tester, const [
+        FakeCompany(id: 'c1', name: 'Acme Co'),
+        FakeCompany(id: 'c2', name: 'Beta Co'),
+      ]);
+      expect(find.widgetWithText(OutlinedButton, 'Delete Company'), findsOne);
+    });
+
+    testWidgets('a second company in ANOTHER account still deletes this '
+        'account: Cancel Account', (tester) async {
+      await pumpDanger(tester, const [
+        FakeCompany(id: 'c1', name: 'Acme Co'),
+        FakeCompany(id: 'c2', name: 'Their Co', accountId: 'acct2'),
+      ]);
+      expect(find.widgetWithText(OutlinedButton, 'Delete Account'), findsOne);
+      expect(
+        find.byKey(const ValueKey('danger_zone_last_company_note')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('with no account id known it falls back to the session count', (
+      tester,
+    ) async {
+      await pumpDanger(tester, const [
+        FakeCompany(id: 'c1', name: 'Acme Co', accountId: ''),
+        FakeCompany(id: 'c2', name: 'Beta Co', accountId: ''),
+      ]);
+      expect(find.widgetWithText(OutlinedButton, 'Delete Company'), findsOne);
+    });
+  });
+
+  group('Cancel Account reasons', () {
+    Finder reason(String slug) =>
+        find.byKey(ValueKey('cancellation_reason_$slug'));
+    Finder detail(String slug) =>
+        find.byKey(ValueKey('cancellation_detail_$slug'));
+
+    Future<ShellFixture> openDelete(
+      WidgetTester tester, {
+      List<FakeCompany> companies = const [
+        FakeCompany(id: 'c1', name: 'Acme Co'),
+      ],
+      bool isHosted = true,
+      bool phone = false,
+      http.Client? httpClient,
+    }) async {
+      if (phone) {
+        tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+        tester.view.devicePixelRatio = 3;
+        addTearDown(tester.view.reset);
+      } else {
+        await tester.binding.setSurfaceSize(const Size(1200, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+      }
+      final fixture = await buildFixture(
+        companies: companies,
+        currentCompanyId: 'c1',
+        isHosted: isHosted,
+        online: httpClient != null,
+        httpClient: httpClient,
+      );
+      addTearDown(fixture.dispose);
+      await tester.pumpWidget(
+        wrapWithShell(
+          fixture.services,
+          const AccountManagementDangerZoneScreen(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final label = companies.length > 1 ? 'Delete Company' : 'Delete Account';
+      final button = find.widgetWithText(OutlinedButton, label);
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      return fixture;
+    }
+
+    testWidgets('a hosted Cancel Account lists every reason, optional, and '
+        'a detail box appears under the reasons that ask for one', (
+      tester,
+    ) async {
+      await openDelete(tester);
+      expect(find.textContaining('(Optional)'), findsOneWidget);
+      for (final slug in [
+        'business_closing',
+        'double_entry_accounting',
+        'too_expensive',
+        'missing_features',
+        'too_hard',
+        'switching_tools',
+        'payment_issues',
+        'temporary_need',
+        'other',
+      ]) {
+        expect(reason(slug), findsOneWidget, reason: slug);
+      }
+      expect(find.text('Too expensive'), findsOneWidget);
+      expect(detail('missing_features'), findsNothing);
+
+      await tester.ensureVisible(reason('missing_features'));
+      await tester.tap(reason('missing_features'));
+      await tester.pump();
+      expect(detail('missing_features'), findsOneWidget);
+      expect(find.text('Which features were you looking for?'), findsWidgets);
+      await tester.enterText(detail('missing_features'), 'Hebrew invoices');
+
+      // Another reason hides the box; coming back keeps what was typed.
+      await tester.ensureVisible(reason('too_expensive'));
+      await tester.tap(reason('too_expensive'));
+      await tester.pump();
+      expect(detail('missing_features'), findsNothing);
+      await tester.ensureVisible(reason('missing_features'));
+      await tester.tap(reason('missing_features'));
+      await tester.pump();
+      expect(find.text('Hebrew invoices'), findsOneWidget);
+
+      await tester.ensureVisible(reason('switching_tools'));
+      await tester.tap(reason('switching_tools'));
+      await tester.pump();
+      expect(find.text('Which one?'), findsWidgets);
+    });
+
+    testWidgets('the reason is announced as a radio choice', (tester) async {
+      final handle = tester.ensureSemantics();
+      await openDelete(tester);
+      await tester.ensureVisible(reason('too_hard'));
+      await tester.tap(reason('too_hard'));
+      await tester.pump();
+      expect(
+        tester.getSemantics(reason('too_hard')),
+        isSemantics(
+          label: 'Too hard to set up or use',
+          isInMutuallyExclusiveGroup: true,
+          isChecked: true,
+          hasTapAction: true,
+        ),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('on a phone (the bottom sheet) the list works without a '
+        'RadioGroup', (tester) async {
+      await openDelete(tester, phone: true);
+      expect(find.byType(BottomSheet), findsOneWidget);
+      await tester.ensureVisible(reason('missing_features'));
+      await tester.tap(reason('missing_features'));
+      await tester.pump();
+      await tester.enterText(detail('missing_features'), 'Recurring tasks');
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Recurring tasks'), findsOneWidget);
+    });
+
+    testWidgets('not asked when the account outlives the delete', (
+      tester,
+    ) async {
+      await openDelete(
+        tester,
+        companies: const [
+          FakeCompany(id: 'c1', name: 'Acme Co'),
+          FakeCompany(id: 'c2', name: 'Beta Co'),
+        ],
+      );
+      expect(reason('too_expensive'), findsNothing);
+      // Confirm word and password only.
+      expect(find.byType(TextField), findsNWidgets(2));
+    });
+
+    testWidgets('not asked on a self-hosted server', (tester) async {
+      await openDelete(tester, isHosted: false);
+      expect(reason('too_expensive'), findsNothing);
+    });
+
+    group('the delete request', () {
+      Map<String, dynamic>? sent;
+
+      // Answers the DELETE with a 412 so the dialog stays open: a success
+      // navigates with `context.go`, which this harness has no router for.
+      http.Client client() => MockClient((req) async {
+        if (req.method == 'DELETE' && req.url.path.endsWith('/companies/c1')) {
+          sent = jsonDecode(req.body) as Map<String, dynamic>;
+          return http.Response(
+            jsonEncode({'message': 'Invalid Password'}),
+            412,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        throw http.ClientException('offline (test)');
+      });
+
+      Future<void> submit(WidgetTester tester) async {
+        await tester.enterText(find.byType(TextField).first, 'delete');
+        await tester.enterText(find.byType(TextField).last, 'hunter2');
+        await tester.pump();
+        final go = find.widgetWithText(FilledButton, 'Continue');
+        await tester.ensureVisible(go);
+        await tester.tap(go);
+        for (var i = 0; i < 10 && sent == null; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pump();
+        }
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      testWidgets('carries the slug and the English reason with its '
+          'detail', (tester) async {
+        sent = null;
+        await openDelete(tester, httpClient: client());
+        await tester.ensureVisible(reason('switching_tools'));
+        await tester.tap(reason('switching_tools'));
+        await tester.pump();
+        await tester.enterText(detail('switching_tools'), ' Acme Billing ');
+        await submit(tester);
+
+        expect(sent, isNotNull);
+        expect(sent!['cancellation_reason'], 'switching_tools');
+        expect(
+          sent!['cancellation_message'],
+          'Switching to another invoicing tool: Acme Billing',
+        );
+      });
+
+      testWidgets('with no reason, an empty message and no slug', (
+        tester,
+      ) async {
+        sent = null;
+        await openDelete(tester, httpClient: client());
+        await submit(tester);
+
+        expect(sent, isNotNull);
+        expect(sent!['cancellation_message'], '');
+        expect(sent!.containsKey('cancellation_reason'), isFalse);
+      });
+    });
+  });
 }

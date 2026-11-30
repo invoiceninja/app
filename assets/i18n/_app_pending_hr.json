@@ -2343,5 +2343,18 @@
   "color_blue": "Plava",
   "color_green": "Zelena",
   "color_red": "Crvena",
-  "continued_time_entry": "Nastavlja se vremenski zapis od :time"
+  "continued_time_entry": "Nastavlja se vremenski zapis od :time",
+  "cancellation_reason_business_closing": "Zatvaranje tvrtke ili prestanak samostalnog rada",
+  "cancellation_reason_double_entry_accounting": "Prelazak na potpuno dvojno knjigovodstvo",
+  "cancellation_reason_too_expensive": "Preskupo",
+  "cancellation_reason_missing_features": "Nedostaju značajke",
+  "cancellation_reason_too_hard": "Preteško za postavljanje ili korištenje",
+  "cancellation_reason_switching_tools": "Prelazak na drugi alat za fakturiranje",
+  "cancellation_reason_payment_issues": "Problemi s plaćanjem ili pristupnikom za plaćanje",
+  "cancellation_reason_temporary_need": "Trebalo mi je samo privremeno",
+  "cancellation_reason_features_prompt": "Koje ste značajke tražili?",
+  "cancellation_reason_tool_prompt": "Koji?",
+  "cancellation_reason_other_prompt": "Recite nam više",
+  "cancellation_reason_other": "Ostalo",
+  "cancellation_reasons_optional": "(neobavezno)"
 }

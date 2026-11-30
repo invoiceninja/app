@@ -2426,5 +2426,18 @@
   "color_blue": "青",
   "color_green": "緑",
   "color_red": "赤",
-  "continued_time_entry": ":time からの時間記録を継続します"
+  "continued_time_entry": ":time からの時間記録を継続します",
+  "cancellation_reason_business_closing": "事業の終了またはフリーランスの廃業",
+  "cancellation_reason_double_entry_accounting": "本格的な複式簿記への移行",
+  "cancellation_reason_too_expensive": "料金が高すぎる",
+  "cancellation_reason_missing_features": "機能が足りない",
+  "cancellation_reason_too_hard": "設定や操作が難しすぎる",
+  "cancellation_reason_switching_tools": "別の請求書ツールへの乗り換え",
+  "cancellation_reason_payment_issues": "支払いまたは決済ゲートウェイの問題",
+  "cancellation_reason_temporary_need": "一時的に必要だっただけ",
+  "cancellation_reason_features_prompt": "どの機能をお探しでしたか？",
+  "cancellation_reason_tool_prompt": "どのツールですか？",
+  "cancellation_reason_other_prompt": "詳しくお聞かせください",
+  "cancellation_reason_other": "その他",
+  "cancellation_reasons_optional": "（任意）"
 }

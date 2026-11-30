@@ -39,6 +39,7 @@ import 'package:admin/app/deep_link_router.dart';
 import 'package:admin/app/diagnostics_log.dart';
 import 'package:admin/app/entity_modules.dart';
 import 'package:admin/app/env.dart';
+import 'package:admin/app/install_channel.dart';
 import 'package:admin/app/line_item_hidden_columns_controller.dart';
 import 'package:admin/app/list_column_widths_controller.dart';
 import 'package:admin/app/list_density_controller.dart';
@@ -189,6 +190,7 @@ import 'package:admin/domain/expenses/receipt_parser.dart';
 import 'package:admin/domain/expenses/receipt_scanner.dart';
 import 'package:admin/domain/quick_create.dart';
 import 'package:admin/domain/sidebar_badge_modes.dart';
+import 'package:admin/domain/signup_attribution.dart';
 import 'package:admin/domain/sync/sync_dispatcher.dart';
 import 'package:admin/domain/upgrade/client_usage.dart';
 import 'package:admin/domain/upgrade/purchase_delivery.dart';
@@ -1871,6 +1873,9 @@ class Services implements SidebarBadgeContext {
     // whose purchase stream throws on desktop and web and whose channels
     // `flutter_test` has not registered.
     bool storePurchases = false,
+    // The web page's referral code and campaign tags, read once at boot
+    // (`main.dart`) and sent with a sign-up (docs/signup-attribution.md).
+    SignupAttribution signupAttribution = SignupAttribution.none,
     DiagnosticsLog? diagnosticsLog,
     DebugCaptureStore? debugCaptureStore,
   }) {
@@ -1901,6 +1906,8 @@ class Services implements SidebarBadgeContext {
     final authService = AuthService(
       httpClient: authTransport,
       certificateTrust: certificateTrust,
+      attribution: signupAttribution,
+      installChannel: resolveInstallChannel,
     );
     // Never deletes a copy an outbox upload still names.
     final sharedIntakeFiles = SharedIntakeFiles(

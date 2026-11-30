@@ -2426,5 +2426,18 @@
   "color_blue": "ສີຟ້າ",
   "color_green": "ສີຂຽວ",
   "color_red": "ສີແດງ",
-  "continued_time_entry": "ກຳລັງສືບຕໍ່ການບັນທຶກເວລາຈາກ :time"
+  "continued_time_entry": "ກຳລັງສືບຕໍ່ການບັນທຶກເວລາຈາກ :time",
+  "cancellation_reason_business_closing": "ປິດທຸລະກິດ ຫຼື ເຊົາເຮັດວຽກອິດສະຫຼະ",
+  "cancellation_reason_double_entry_accounting": "ຍ້າຍໄປໃຊ້ການບັນຊີແບບບັນທຶກຄູ່ເຕັມຮູບແບບ",
+  "cancellation_reason_too_expensive": "ແພງເກີນໄປ",
+  "cancellation_reason_missing_features": "ຂາດຄຸນສົມບັດ",
+  "cancellation_reason_too_hard": "ຕັ້ງຄ່າ ຫຼື ໃຊ້ງານຍາກເກີນໄປ",
+  "cancellation_reason_switching_tools": "ຍ້າຍໄປໃຊ້ເຄື່ອງມືອອກໃບແຈ້ງໜີ້ອື່ນ",
+  "cancellation_reason_payment_issues": "ບັນຫາການຊຳລະເງິນ ຫຼື ຊ່ອງທາງຊຳລະ",
+  "cancellation_reason_temporary_need": "ຕ້ອງການມັນພຽງຊົ່ວຄາວ",
+  "cancellation_reason_features_prompt": "ທ່ານກຳລັງຊອກຫາຄຸນສົມບັດໃດ?",
+  "cancellation_reason_tool_prompt": "ອັນໃດ?",
+  "cancellation_reason_other_prompt": "ບອກພວກເຮົາເພີ່ມເຕີມ",
+  "cancellation_reason_other": "ອື່ນໆ",
+  "cancellation_reasons_optional": "(ທາງເລືອກ)"
 }

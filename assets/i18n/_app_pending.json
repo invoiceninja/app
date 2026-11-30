@@ -2449,5 +2449,18 @@
   "payment_not_saved_reverted": "Its invoices and client are back to their earlier balances.",
   "action_failed": ":action failed",
   "action_failed_record": ":action failed · :record",
-  "record_for_party": ":record for :party"
+  "record_for_party": ":record for :party",
+  "cancellation_reason_business_closing": "Business closing or stopped freelancing",
+  "cancellation_reason_double_entry_accounting": "Moving to full double-entry accounting",
+  "cancellation_reason_too_expensive": "Too expensive",
+  "cancellation_reason_missing_features": "Missing features",
+  "cancellation_reason_too_hard": "Too hard to set up or use",
+  "cancellation_reason_switching_tools": "Switching to another invoicing tool",
+  "cancellation_reason_payment_issues": "Payment or gateway issues",
+  "cancellation_reason_temporary_need": "Only needed it temporarily",
+  "cancellation_reason_features_prompt": "Which features were you looking for?",
+  "cancellation_reason_tool_prompt": "Which one?",
+  "cancellation_reason_other_prompt": "Tell us more",
+  "cancellation_reason_other": "Other",
+  "cancellation_reasons_optional": "(Optional)"
 }

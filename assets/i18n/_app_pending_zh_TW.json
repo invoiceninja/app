@@ -2343,5 +2343,18 @@
   "color_blue": "藍色",
   "color_green": "綠色",
   "color_red": "紅色",
-  "continued_time_entry": "繼續從 :time 開始的時間記錄"
+  "continued_time_entry": "繼續從 :time 開始的時間記錄",
+  "cancellation_reason_business_closing": "業務結束或不再從事自由工作",
+  "cancellation_reason_double_entry_accounting": "改用完整的複式簿記會計",
+  "cancellation_reason_too_expensive": "太貴",
+  "cancellation_reason_missing_features": "缺少功能",
+  "cancellation_reason_too_hard": "設定或使用太困難",
+  "cancellation_reason_switching_tools": "改用其他開立發票工具",
+  "cancellation_reason_payment_issues": "付款或金流閘道問題",
+  "cancellation_reason_temporary_need": "只是暫時需要",
+  "cancellation_reason_features_prompt": "您在尋找哪些功能？",
+  "cancellation_reason_tool_prompt": "哪一個？",
+  "cancellation_reason_other_prompt": "請告訴我們更多",
+  "cancellation_reason_other": "其他",
+  "cancellation_reasons_optional": "（選填）"
 }

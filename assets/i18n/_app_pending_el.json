@@ -2343,5 +2343,18 @@
   "color_blue": "Μπλε",
   "color_green": "Πράσινο",
   "color_red": "Κόκκινο",
-  "continued_time_entry": "Συνέχιση της καταχώρισης χρόνου από τις :time"
+  "continued_time_entry": "Συνέχιση της καταχώρισης χρόνου από τις :time",
+  "cancellation_reason_business_closing": "Κλείσιμο επιχείρησης ή διακοπή ελεύθερης απασχόλησης",
+  "cancellation_reason_double_entry_accounting": "Μετάβαση σε πλήρη διπλογραφική λογιστική",
+  "cancellation_reason_too_expensive": "Πολύ ακριβό",
+  "cancellation_reason_missing_features": "Λείπουν λειτουργίες",
+  "cancellation_reason_too_hard": "Πολύ δύσκολο στη ρύθμιση ή στη χρήση",
+  "cancellation_reason_switching_tools": "Μετάβαση σε άλλο εργαλείο τιμολόγησης",
+  "cancellation_reason_payment_issues": "Προβλήματα πληρωμών ή πύλης πληρωμών",
+  "cancellation_reason_temporary_need": "Το χρειαζόμουν μόνο προσωρινά",
+  "cancellation_reason_features_prompt": "Ποιες λειτουργίες αναζητούσατε;",
+  "cancellation_reason_tool_prompt": "Ποιο;",
+  "cancellation_reason_other_prompt": "Πείτε μας περισσότερα",
+  "cancellation_reason_other": "Άλλο",
+  "cancellation_reasons_optional": "(προαιρετικό)"
 }

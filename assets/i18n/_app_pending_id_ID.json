@@ -2344,5 +2344,18 @@
   "color_blue": "Biru",
   "color_green": "Hijau",
   "color_red": "Merah",
-  "continued_time_entry": "Melanjutkan entri waktu dari :time"
+  "continued_time_entry": "Melanjutkan entri waktu dari :time",
+  "cancellation_reason_business_closing": "Bisnis tutup atau berhenti bekerja lepas",
+  "cancellation_reason_double_entry_accounting": "Beralih ke akuntansi pembukuan berpasangan penuh",
+  "cancellation_reason_too_expensive": "Terlalu mahal",
+  "cancellation_reason_missing_features": "Fitur yang kurang",
+  "cancellation_reason_too_hard": "Terlalu sulit diatur atau digunakan",
+  "cancellation_reason_switching_tools": "Beralih ke alat penagihan lain",
+  "cancellation_reason_payment_issues": "Masalah pembayaran atau gateway",
+  "cancellation_reason_temporary_need": "Hanya membutuhkannya sementara",
+  "cancellation_reason_features_prompt": "Fitur apa yang Anda cari?",
+  "cancellation_reason_tool_prompt": "Yang mana?",
+  "cancellation_reason_other_prompt": "Ceritakan lebih lanjut",
+  "cancellation_reason_other": "Lainnya",
+  "cancellation_reasons_optional": "(opsional)"
 }

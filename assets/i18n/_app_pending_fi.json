@@ -2344,5 +2344,18 @@
   "color_blue": "Sininen",
   "color_green": "Vihreä",
   "color_red": "Punainen",
-  "continued_time_entry": "Jatketaan aikakirjausta klo :time alkaen"
+  "continued_time_entry": "Jatketaan aikakirjausta klo :time alkaen",
+  "cancellation_reason_business_closing": "Yritystoiminta päättyy tai lopetin freelance-työn",
+  "cancellation_reason_double_entry_accounting": "Siirryn täyteen kahdenkertaiseen kirjanpitoon",
+  "cancellation_reason_too_expensive": "Liian kallis",
+  "cancellation_reason_missing_features": "Puuttuvia ominaisuuksia",
+  "cancellation_reason_too_hard": "Liian vaikea ottaa käyttöön tai käyttää",
+  "cancellation_reason_switching_tools": "Siirryn toiseen laskutustyökaluun",
+  "cancellation_reason_payment_issues": "Ongelmia maksujen tai maksupalvelun kanssa",
+  "cancellation_reason_temporary_need": "Tarvitsin sitä vain väliaikaisesti",
+  "cancellation_reason_features_prompt": "Mitä ominaisuuksia etsit?",
+  "cancellation_reason_tool_prompt": "Mihin?",
+  "cancellation_reason_other_prompt": "Kerro lisää",
+  "cancellation_reason_other": "Muu",
+  "cancellation_reasons_optional": "(valinnainen)"
 }

@@ -1,5 +1,5 @@
 {
-  "_comment": "Every link and requirement on the invoicing.co landing page (docs/web-deploy.md § The landing page). render_landing.py builds the page from this file; test/lint/landing_apps_test.dart pins each min_os to the app's build files, so a deployment-target bump that forgets this file fails CI. Store links name the new app's listing on each store (docs/going-live.md); the App Store and Mac App Store ones go through invoiceninja.com's /apps/iphone-ipad/ and /apps/mac/ download pages until the listing's numeric Apple ID (kAppStoreId in lib/domain/review_prompt.dart) replaces them with https://apps.apple.com/app/id<ID> and https://apps.apple.com/app/id<ID>?platform=mac.",
+  "_comment": "Every link and requirement on the invoicing.co landing page (docs/web-deploy.md § The landing page). render_landing.py builds the page from this file; test/lint/landing_apps_test.dart pins each min_os to the app's build files, so a deployment-target bump that forgets this file fails CI. Store links name the new app's listing on each store (docs/going-live.md); the App Store and Mac App Store ones go through invoiceninja.com's /apps/iphone-ipad/ and /apps/mac/ download pages until the listing's numeric Apple ID (kAppStoreId in lib/domain/review_prompt.dart) replaces them with https://apps.apple.com/app/id<ID> and https://apps.apple.com/app/id<ID>?platform=mac. Store links carry the store's own campaign parameter so each console reports installs from this page (docs/signup-attribution.md): Play a URL-encoded referrer=utm_source%3Dinvoicing.co%26utm_medium%3Dlanding%26utm_campaign%3Dapps, the Microsoft Store cid=invoicing-landing, and the App Store, once it links apps.apple.com directly, pt=<provider token from App Store Connect, Analytics, Campaigns>&ct=invoicing-landing&mt=8 for iPhone and mt=12&platform=mac for the Mac link (take both from the link App Store Connect generates). The invoiceninja.com /apps/ pages stay untagged: a UTM tag on a link between our own sites would take the analytics credit from the ad that brought the visitor.",
   "web": {
     "react": { "url": "https://app.invoicing.co", "source": "https://github.com/invoiceninja/web" },
     "app": { "url": "https://admin.invoicing.co", "source": "https://github.com/invoiceninja/app" }
@@ -8,7 +8,7 @@
     {
       "id": "windows", "group": "desktop", "name": "Windows", "icon": "windows", "color": "#0078D4",
       "min_os": "Windows 10 or later",
-      "store": ["Microsoft Store", "https://apps.microsoft.com/detail/9NG93WNXN797"]
+      "store": ["Microsoft Store", "https://apps.microsoft.com/detail/9NG93WNXN797?cid=invoicing-landing"]
     },
     {
       "id": "mac", "group": "desktop", "name": "Mac", "icon": "apple", "color": "ink",
@@ -27,7 +27,7 @@
     {
       "id": "android", "group": "mobile", "name": "Android", "icon": "android", "color": "#3DDC84",
       "min_os": "Android 8.0 or later",
-      "store": ["Google Play", "https://play.google.com/store/apps/details?id=com.invoiceninja.admin"],
+      "store": ["Google Play", "https://play.google.com/store/apps/details?id=com.invoiceninja.admin&referrer=utm_source%3Dinvoicing.co%26utm_medium%3Dlanding%26utm_campaign%3Dapps"],
       "alt": [["F-Droid", "https://f-droid.org/packages/com.invoiceninja.admin/"]]
     },
     {

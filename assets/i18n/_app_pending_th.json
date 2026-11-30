@@ -2426,5 +2426,18 @@
   "color_blue": "สีน้ำเงิน",
   "color_green": "สีเขียว",
   "color_red": "สีแดง",
-  "continued_time_entry": "กำลังบันทึกเวลาต่อจาก :time"
+  "continued_time_entry": "กำลังบันทึกเวลาต่อจาก :time",
+  "cancellation_reason_business_closing": "ปิดกิจการหรือเลิกทำงานฟรีแลนซ์",
+  "cancellation_reason_double_entry_accounting": "เปลี่ยนไปใช้ระบบบัญชีคู่เต็มรูปแบบ",
+  "cancellation_reason_too_expensive": "แพงเกินไป",
+  "cancellation_reason_missing_features": "ขาดฟีเจอร์ที่ต้องการ",
+  "cancellation_reason_too_hard": "ตั้งค่าหรือใช้งานยากเกินไป",
+  "cancellation_reason_switching_tools": "เปลี่ยนไปใช้เครื่องมือออกใบแจ้งหนี้อื่น",
+  "cancellation_reason_payment_issues": "ปัญหาการชำระเงินหรือเกตเวย์",
+  "cancellation_reason_temporary_need": "ต้องการใช้เพียงชั่วคราว",
+  "cancellation_reason_features_prompt": "คุณกำลังมองหาฟีเจอร์ใด?",
+  "cancellation_reason_tool_prompt": "เครื่องมือใด?",
+  "cancellation_reason_other_prompt": "บอกเราเพิ่มเติม",
+  "cancellation_reason_other": "อื่นๆ",
+  "cancellation_reasons_optional": "(ไม่บังคับ)"
 }

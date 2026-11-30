@@ -2426,5 +2426,18 @@
   "color_blue": "Сина",
   "color_green": "Зелена",
   "color_red": "Црвена",
-  "continued_time_entry": "Се продолжува записот за време од :time"
+  "continued_time_entry": "Се продолжува записот за време од :time",
+  "cancellation_reason_business_closing": "Затворање на бизнисот или прекин на работата како хонорарец",
+  "cancellation_reason_double_entry_accounting": "Преминување на целосно двојно книговодство",
+  "cancellation_reason_too_expensive": "Премногу скапо",
+  "cancellation_reason_missing_features": "Недостасуваат функции",
+  "cancellation_reason_too_hard": "Претешко за поставување или користење",
+  "cancellation_reason_switching_tools": "Преминување на друга алатка за фактурирање",
+  "cancellation_reason_payment_issues": "Проблеми со плаќањата или порталот за плаќање",
+  "cancellation_reason_temporary_need": "Ми требаше само привремено",
+  "cancellation_reason_features_prompt": "Кои функции ги баравте?",
+  "cancellation_reason_tool_prompt": "Која?",
+  "cancellation_reason_other_prompt": "Кажете ни повеќе",
+  "cancellation_reason_other": "Друго",
+  "cancellation_reasons_optional": "(опционално)"
 }

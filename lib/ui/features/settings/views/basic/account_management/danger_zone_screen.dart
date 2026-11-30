@@ -10,7 +10,7 @@ import 'package:admin/app/env.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/repositories/auth_repository.dart'
-    show SwitchCompanyResult;
+    show AuthRepository, SwitchCompanyResult;
 import 'package:admin/data/repositories/local_data_disposer.dart';
 import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/data/services/apple_sign_in.dart';
@@ -18,6 +18,7 @@ import 'package:admin/data/services/google_oauth.dart';
 import 'package:admin/data/services/password_cache.dart' show PasswordSubject;
 import 'package:admin/data/services/web_oauth.dart';
 import 'package:admin/data/services/web_sign_in.dart';
+import 'package:admin/domain/cancellation_reasons.dart';
 import 'package:admin/domain/upgrade/purchase_delivery.dart' show PurchaseStore;
 import 'package:admin/domain/upgrade/store_build.dart' show storeOfBuild;
 import 'package:admin/domain/upgrade/upgrade_launcher.dart'
@@ -199,11 +200,14 @@ class _DeleteSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.inTheme;
-    final session = context.read<Services>().auth.session;
+    final auth = context.read<Services>().auth;
     return ValueListenableBuilder(
-      valueListenable: session,
+      valueListenable: auth.session,
       builder: (context, value, _) {
-        final multi = (value?.companies.length ?? 0) > 1;
+        // Whether the account outlives this delete — counted per account,
+        // as the server counts it, never across every company the user is in
+        // (`AuthRepository.deletesAccount`).
+        final multi = !_deletesAccount(auth);
         final label = multi
             ? context.tr('delete_company')
             : context.tr('cancel_account');
@@ -374,6 +378,16 @@ class _DangerDialogBodyState extends State<_DangerDialogBody> {
   final _feedbackCtrl = TextEditingController();
   final _passwordFocus = FocusNode();
 
+  /// The Cancel Account reason picked, or null (it is optional).
+  CancellationReason? _reason;
+
+  /// One box per reason that asks for a detail, kept for the dialog's life so
+  /// what was typed survives picking another reason and coming back.
+  final Map<String, TextEditingController> _detailCtrls = {
+    for (final r in kCancellationReasons)
+      if (r.detailKey != null) r.slug: TextEditingController(),
+  };
+
   bool _obscure = true;
   bool _busy = false;
   // Synchronous double-tap guard. `_busy` flips inside `setState` which is
@@ -435,6 +449,9 @@ class _DangerDialogBodyState extends State<_DangerDialogBody> {
       !_submitting &&
       _passwordCtrl.text.isEmpty &&
       _feedbackCtrl.text.isEmpty &&
+      // A detail can only be typed under a picked reason, and picking one
+      // rebuilds, so this covers both.
+      _reason == null &&
       _confirmCtrl.text.isEmpty;
 
   @override
@@ -467,6 +484,9 @@ class _DangerDialogBodyState extends State<_DangerDialogBody> {
     _passwordCtrl.dispose();
     _feedbackCtrl.dispose();
     _passwordFocus.dispose();
+    for (final c in _detailCtrls.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -501,6 +521,18 @@ class _DangerDialogBodyState extends State<_DangerDialogBody> {
     final unavailableMsg = context.tr('web_sign_in_unavailable');
     final isHosted = preSession?.isHosted ?? false;
     final isDelete = widget.kind == _DangerKind.delete;
+    // Whether this delete takes the whole account (and, on the server, this
+    // user with it). Read before the delete changes the session.
+    final accountGoes = isDelete && _deletesAccount(services.auth);
+    // Read before any await. The reason goes to Invoice Ninja's staff, so its
+    // label is sent in English whatever the UI language.
+    final localization = Localization.of(context);
+    final reason = _reason;
+    final reasonMessage = cancellationMessage(
+      reason: reason,
+      detail: reason == null ? '' : (_detailCtrls[reason.slug]?.text ?? ''),
+      englishLabel: (key) => localization?.englishOf(key) ?? context.tr(key),
+    );
 
     setState(() {
       _busy = true;
@@ -601,7 +633,10 @@ class _DangerDialogBodyState extends State<_DangerDialogBody> {
       // Delete via outbox.
       final rowId = await services.company.deleteCompany(
         companyId: companyId,
-        cancellationMessage: isHosted ? _feedbackCtrl.text : '',
+        // Read by the server only when the account goes with this company,
+        // which is the only time the reasons are asked.
+        cancellationMessage: isHosted ? reasonMessage : '',
+        cancellationReason: isHosted ? reason?.slug : null,
         appleAuthorizationCode: appleAuthorizationCode,
         // A web code was issued through the sign-in window's return URL,
         // and Apple redeems it only with the same one.
@@ -642,12 +677,19 @@ class _DangerDialogBodyState extends State<_DangerDialogBody> {
       // A failed switch leaves the session pointed at the company we just
       // deleted and wiped, with no way back — fall through to the sign-out
       // branch so the user lands somewhere coherent instead of a dead shell.
-      if (remaining.isEmpty) {
+      //
+      // When the account went with this company, the server also deleted
+      // this user (`CompanyController::destroy` force-deletes every user of
+      // the account's last company), so a company left in the session from
+      // ANOTHER account can't be switched into either: its token is the
+      // deleted user's. Sign out, as for the last company.
+      if (remaining.isEmpty || accountGoes) {
         // The account is gone: revoke this app's Google grant as well, as
         // admin-portal did on deleting the last company. Best effort.
         unawaited(GoogleOAuth.disconnect());
       }
       final switched =
+          !accountGoes &&
           remaining.isNotEmpty &&
           (await services.auth.switchCompany(remaining.first.id)) ==
               SwitchCompanyResult.ok;
@@ -838,12 +880,16 @@ class _DangerDialogBodyState extends State<_DangerDialogBody> {
       kind: widget.kind,
       companyName: companyName,
     );
-    final showFeedback =
-        widget.kind == _DangerKind.purge ||
-        (widget.kind == _DangerKind.delete && isHosted);
-    final feedbackLabel = widget.kind == _DangerKind.purge
-        ? context.tr('cancellation_message')
-        : context.tr('reason_for_canceling');
+    // Purge keeps its free-text message. A delete asks why only when it takes
+    // the whole account on a hosted server: the hosted server reads the
+    // reason then, and throws it away for a company that leaves the account
+    // standing.
+    final showFeedback = widget.kind == _DangerKind.purge;
+    final showReasons =
+        widget.kind == _DangerKind.delete &&
+        isHosted &&
+        _deletesAccount(services.auth);
+    final feedbackLabel = context.tr('cancellation_message');
 
     return PopScope(
       canPop: _canPop,
@@ -914,6 +960,19 @@ class _DangerDialogBodyState extends State<_DangerDialogBody> {
                     // for newlines, and Flutter derives `newline` from
                     // maxLines. `.next` here made Return move focus instead.
                   ),
+                ),
+              ],
+              if (showReasons) ...[
+                SizedBox(height: InSpacing.md(context)),
+                _CancellationReasons(
+                  selected: _reason,
+                  detailControllers: _detailCtrls,
+                  enabled: !_busy,
+                  error: _feedbackError,
+                  onSelected: (reason) => setState(() {
+                    _reason = reason;
+                    _feedbackError = null;
+                  }),
                 ),
               ],
               SizedBox(height: InSpacing.md(context)),
@@ -1046,8 +1105,18 @@ class _ErrorBanner extends StatelessWidget {
 
 String _titleFor(BuildContext context, _DangerKind kind, Services services) {
   if (kind == _DangerKind.purge) return context.tr('purge_data');
-  final multi = (services.auth.session.value?.companies.length ?? 0) > 1;
-  return multi ? context.tr('delete_company') : context.tr('cancel_account');
+  return _deletesAccount(services.auth)
+      ? context.tr('cancel_account')
+      : context.tr('delete_company');
+}
+
+/// Whether deleting the active company takes the whole account with it
+/// (`AuthRepository.deletesAccount`). Decides the Delete Company / Cancel
+/// Account wording and whether the cancellation reasons are asked, which the
+/// server reads only when the account goes.
+bool _deletesAccount(AuthRepository auth) {
+  final companyId = auth.session.value?.currentCompanyId ?? '';
+  return auth.deletesAccount(companyId);
 }
 
 String _scopeText(
@@ -1076,4 +1145,126 @@ enum _DangerCredential {
 
   /// No password and no route the server accepts — point at the Password tab.
   setPassword,
+}
+
+/// Cancel Account's "why are you leaving" list (`kCancellationReasons`):
+/// optional, one reason, and under a reason that asks for one, a text box.
+///
+/// Hand-built rather than a `RadioGroup`: below 600 px this dialog is a
+/// `showModalBottomSheet`, where `RadioGroup` crashes mid-frame
+/// (`overridable_radio_field.dart`, `entity_sort_filter_sheet.dart`).
+class _CancellationReasons extends StatelessWidget {
+  const _CancellationReasons({
+    required this.selected,
+    required this.detailControllers,
+    required this.enabled,
+    required this.error,
+    required this.onSelected,
+  });
+
+  final CancellationReason? selected;
+  final Map<String, TextEditingController> detailControllers;
+  final bool enabled;
+  final String? error;
+  final ValueChanged<CancellationReason> onSelected;
+
+  /// The leading radio icon's slot plus the gap after it: where each tile's
+  /// title starts, so a detail box lines up under it.
+  static const double _iconSlot = 24;
+  static const double _titleGap = 12;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    final rows = <Widget>[];
+    for (final reason in kCancellationReasons) {
+      final isSelected = identical(reason, selected);
+      rows.add(
+        Semantics(
+          inMutuallyExclusiveGroup: true,
+          checked: isSelected,
+          child: ListTile(
+            key: ValueKey('cancellation_reason_${reason.slug}'),
+            contentPadding: EdgeInsets.zero,
+            minLeadingWidth: _iconSlot,
+            horizontalTitleGap: _titleGap,
+            enabled: enabled,
+            leading: ExcludeSemantics(
+              child: Icon(
+                isSelected
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_unchecked,
+                // `accentInk`: the accent is user-chosen and may be white,
+                // which a mark on the surface would vanish into
+                // (docs/accent-colour.md).
+                color: isSelected ? tokens.accentInk : tokens.ink2,
+              ),
+            ),
+            title: Text(context.tr(reason.labelKey)),
+            onTap: enabled ? () => onSelected(reason) : null,
+          ),
+        ),
+      );
+      final detailKey = reason.detailKey;
+      final controller = detailControllers[reason.slug];
+      // Only this box is ever added or removed — never a wrapper around a
+      // focused field (CLAUDE.md § Forms). Focus stays on the reason just
+      // picked: jumping into the box would raise the keyboard over the sheet.
+      if (isSelected && detailKey != null && controller != null) {
+        final prompt = context.tr(detailKey);
+        final multiline = reason.detailIsMultiline;
+        rows.add(
+          Padding(
+            padding: EdgeInsetsDirectional.only(
+              start: _iconSlot + _titleGap,
+              bottom: InSpacing.sm,
+            ),
+            child: LabeledField(
+              label: prompt,
+              child: TextField(
+                key: ValueKey('cancellation_detail_${reason.slug}'),
+                enabled: enabled,
+                controller: controller,
+                minLines: multiline ? 2 : 1,
+                maxLines: multiline ? 4 : 1,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: InputDecoration(labelText: prompt),
+                // A multi-line box keeps Return for newlines (Flutter derives
+                // `newline` from maxLines); a one-line one moves on, as the
+                // type-to-confirm field above does.
+                textInputAction: multiline ? null : TextInputAction.next,
+              ),
+            ),
+          ),
+        );
+      }
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text.rich(
+          TextSpan(
+            text: context.tr('reason_for_canceling'),
+            // Its own key, parentheses included: full-width in Chinese and
+            // Japanese, and Transifex's `optional` is blank or wrong in many
+            // locales.
+            children: [
+              TextSpan(text: ' ${context.tr('cancellation_reasons_optional')}'),
+            ],
+          ),
+          style: LabeledField.textStyle(context),
+        ),
+        SizedBox(height: InSpacing.xs),
+        ...rows,
+        if (error != null)
+          Padding(
+            padding: EdgeInsets.only(top: InSpacing.xs),
+            child: Text(
+              error!,
+              style: TextStyle(color: tokens.overdue, fontSize: 12),
+            ),
+          ),
+      ],
+    );
+  }
 }

@@ -344,7 +344,16 @@ function forward(url, which) {
     if (rc) u.searchParams.set('rc', rc);
     if (oldRoute) u.hash = oldRoute;
   } else if (signup || rc) {
-    u.hash = '/register' + (rc ? '?rc=' + encodeURIComponent(rc) : '');
+    // React's hash router reads its Register screen's ?rc= and UTM tags from
+    // inside the hash only (Register.tsx useSearchParams), so they go there
+    // too; the copy ahead of the # is for its page tag.
+    var reg = new URLSearchParams();
+    if (rc) reg.set('rc', rc);
+    arrived.forEach(function (value, key) {
+      if (key.indexOf('utm_') === 0) reg.append(key, value);
+    });
+    var regQuery = reg.toString();
+    u.hash = '/register' + (regQuery ? '?' + regQuery : '');
   }
   return u.toString();
 }

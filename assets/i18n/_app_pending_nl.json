@@ -2426,5 +2426,18 @@
   "color_blue": "Blauw",
   "color_green": "Groen",
   "color_red": "Rood",
-  "continued_time_entry": "De tijdregistratie vanaf :time loopt verder"
+  "continued_time_entry": "De tijdregistratie vanaf :time loopt verder",
+  "cancellation_reason_business_closing": "Bedrijf stopt of gestopt als freelancer",
+  "cancellation_reason_double_entry_accounting": "Overstap naar volledig dubbel boekhouden",
+  "cancellation_reason_too_expensive": "Te duur",
+  "cancellation_reason_missing_features": "Ontbrekende functies",
+  "cancellation_reason_too_hard": "Te moeilijk in te stellen of te gebruiken",
+  "cancellation_reason_switching_tools": "Overstap naar een ander facturatieprogramma",
+  "cancellation_reason_payment_issues": "Problemen met betalingen of de betaalprovider",
+  "cancellation_reason_temporary_need": "Had het maar tijdelijk nodig",
+  "cancellation_reason_features_prompt": "Welke functies zocht u?",
+  "cancellation_reason_tool_prompt": "Welke?",
+  "cancellation_reason_other_prompt": "Vertel ons meer",
+  "cancellation_reason_other": "Anders",
+  "cancellation_reasons_optional": "(optioneel)"
 }

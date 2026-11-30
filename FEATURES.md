@@ -72,6 +72,7 @@ the honest default.
 | Email / password login | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Signup / account creation | ✅ | ✅ | ✅ | ✅ | |
 | Sign up with Google / Apple (`oauth_login?create=true` + terms) | ✅ | ✅ | ✅ | | |
+| Signup attribution: platform, install channel, referral code and the web page's UTM tags on every sign-up path (docs/signup-attribution.md) | 🟡 | 🟡 | ✅ | | |
 | OAuth — Google | ✅ | ✅ | ✅ | ✅ | |
 | OAuth — Microsoft / Azure | ✅ | ✅ | 🟡 |  | Self-hosted web only (MSAL popup), when the server sets `MICROSOFT_CLIENT_ID`; off on hosted, whose Microsoft users use Invoice Ninja Web — docs/web-deploy.md § Web sign-in |
 | OAuth — Apple (Sign in with Apple) | ✅ | ✅ | ✅ | ✅ | |
@@ -1285,6 +1286,7 @@ Field-level breakdown of every option under each settings panel. Source of truth
 | Purge Data (clear all company data) | ✅ | ✅ | ✅ | ✅ | |
 | Delete Company | ✅ | ✅ | ✅ | ✅ | |
 | Cancel Account (close account entirely) | ✅ | ✅ | ✅ | ✅ | |
+| Cancel Account: why are you leaving, from a reason list with a detail box (asked only when the account itself goes) | ❌ | 🟡 | ✅ | | React's box is never sent (its delete posts `{}`); v1 sends free text |
 | Delete note for a plan billed in a store (names only this build's store; Manage subscription on store builds) | — | — | ✅ | | |
 
 ### Backup & Restore

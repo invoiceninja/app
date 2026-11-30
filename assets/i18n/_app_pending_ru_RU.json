@@ -2426,5 +2426,18 @@
   "color_blue": "Синий",
   "color_green": "Зелёный",
   "color_red": "Красный",
-  "continued_time_entry": "Продолжается запись времени с :time"
+  "continued_time_entry": "Продолжается запись времени с :time",
+  "cancellation_reason_business_closing": "Закрытие бизнеса или прекращение фриланса",
+  "cancellation_reason_double_entry_accounting": "Переход на полноценный двойной бухгалтерский учёт",
+  "cancellation_reason_too_expensive": "Слишком дорого",
+  "cancellation_reason_missing_features": "Не хватает функций",
+  "cancellation_reason_too_hard": "Слишком сложно настроить или использовать",
+  "cancellation_reason_switching_tools": "Переход на другой инструмент для выставления счетов",
+  "cancellation_reason_payment_issues": "Проблемы с платежами или платёжным шлюзом",
+  "cancellation_reason_temporary_need": "Нужно было только временно",
+  "cancellation_reason_features_prompt": "Какие функции вы искали?",
+  "cancellation_reason_tool_prompt": "На какой?",
+  "cancellation_reason_other_prompt": "Расскажите подробнее",
+  "cancellation_reason_other": "Другое",
+  "cancellation_reasons_optional": "(необязательно)"
 }

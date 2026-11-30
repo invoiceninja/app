@@ -23,3 +23,18 @@ LinuxPackage detectLinuxPackage({
   } catch (_) {}
   return LinuxPackage.none;
 }
+
+/// Whether this process runs from an AppImage: the type-2 runtime our
+/// AppImage ships with (`tools/build_appimage.sh`) sets `APPIMAGE` to the
+/// image's path before it starts the app. Not a [LinuxPackage] — only the
+/// sign-up's install channel (`install_channel.dart`) needs to tell an
+/// AppImage from a plain install. Never throws.
+bool runsFromAppImage({Map<String, String>? environment}) {
+  try {
+    if (environment == null && !Platform.isLinux) return false;
+    final env = environment ?? Platform.environment;
+    return (env['APPIMAGE'] ?? '').isNotEmpty;
+  } catch (_) {
+    return false;
+  }
+}

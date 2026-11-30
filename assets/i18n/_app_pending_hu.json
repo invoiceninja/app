@@ -2381,5 +2381,18 @@
   "color_blue": "Kék",
   "color_green": "Zöld",
   "color_red": "Piros",
-  "continued_time_entry": "A :time óta tartó időbejegyzés folytatódik"
+  "continued_time_entry": "A :time óta tartó időbejegyzés folytatódik",
+  "cancellation_reason_business_closing": "Vállalkozás megszűnése vagy a szabadúszó munka befejezése",
+  "cancellation_reason_double_entry_accounting": "Áttérés teljes kettős könyvvitelre",
+  "cancellation_reason_too_expensive": "Túl drága",
+  "cancellation_reason_missing_features": "Hiányzó funkciók",
+  "cancellation_reason_too_hard": "Túl nehéz beállítani vagy használni",
+  "cancellation_reason_switching_tools": "Áttérés egy másik számlázó eszközre",
+  "cancellation_reason_payment_issues": "Fizetési vagy fizetési átjáró problémák",
+  "cancellation_reason_temporary_need": "Csak átmenetileg volt rá szükségem",
+  "cancellation_reason_features_prompt": "Milyen funkciókat keresett?",
+  "cancellation_reason_tool_prompt": "Melyikre?",
+  "cancellation_reason_other_prompt": "Mondjon el többet",
+  "cancellation_reason_other": "Egyéb",
+  "cancellation_reasons_optional": "(nem kötelező)"
 }

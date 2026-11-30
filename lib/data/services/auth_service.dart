@@ -10,6 +10,7 @@ import 'package:admin/data/models/api/login_response_api_model.dart';
 import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/data/services/tls/certificate_trust_seam.dart';
 import 'package:admin/data/services/tls/certificate_trust_store.dart';
+import 'package:admin/domain/signup_attribution.dart';
 
 /// Auth endpoints don't fit through [ApiClient] because they're called before
 /// we have a token. This service speaks to `/api/v1/login` and
@@ -21,10 +22,38 @@ class AuthService {
   AuthService({
     http.Client? httpClient,
     CertificateTrustStore? certificateTrust,
+    SignupAttribution attribution = SignupAttribution.none,
+    Future<String> Function()? installChannel,
   }) : _http = httpClient ?? http.Client(),
-       _trust = certificateTrust;
+       _trust = certificateTrust,
+       _attribution = attribution,
+       _installChannel = installChannel;
 
   final http.Client _http;
+
+  /// The web page's referral code and campaign tags, read once at boot
+  /// (`main.dart`); [SignupAttribution.none] on native. Sent with a sign-up
+  /// only (docs/signup-attribution.md).
+  final SignupAttribution _attribution;
+
+  /// This copy's install channel (`resolveInstallChannel`), sent with a
+  /// hosted sign-up as `signup_channel`. Null in tests that don't need it.
+  final Future<String> Function()? _installChannel;
+
+  /// The `signup_channel` for a hosted sign-up, or null. Awaited only inside a
+  /// sign-up request, after any sign-in window has already opened — never
+  /// move it ahead of one: a browser blocks a popup that isn't opened from the
+  /// tap itself. A failed lookup sends no channel; it never fails a sign-up.
+  Future<String?> _signupChannel({required bool isHosted}) async {
+    final lookup = _installChannel;
+    if (!isHosted || lookup == null) return null;
+    try {
+      final channel = await lookup();
+      return channel.isEmpty ? null : channel;
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// Names a refused server certificate when a handshake fails — see
   /// `untrustedCertificateFrom`. Null in tests that don't need it.
@@ -421,9 +450,25 @@ class AuthService {
     // account ONLY with it (unknown account otherwise → "User not found"),
     // and the terms consent + token name ride along exactly as `signup()`
     // sends them. Mirrors admin-portal's `AuthRepository.oauthSignUp`.
-    final path = create
-        ? '/api/v1/oauth_login?create=true'
-        : '/api/v1/oauth_login';
+    //
+    // Apple creates an account on a plain sign-in too
+    // (`LoginController::loginOrCreateFromSocialite` has no `create` check),
+    // so an Apple call always carries the sign-up's attribution: the referral
+    // code, the page's campaign tags and the platform. Plain Google and
+    // Microsoft sign-ins never create, so they carry none of it.
+    final mayCreate = create || provider == 'apple';
+    final signupChannel = mayCreate
+        ? await _signupChannel(isHosted: isHosted)
+        : null;
+    final query = {
+      if (create) 'create': 'true',
+      if (mayCreate) ..._attribution.queryParameters,
+    };
+    final path = Uri(
+      path: '/api/v1/oauth_login',
+      // Null, not `{}`: an empty map still writes a bare `?`.
+      queryParameters: query.isEmpty ? null : query,
+    ).toString();
     final response = await _post(
       apiUri(baseUrl, path),
       headers: _headers(isHosted: isHosted, contentTypeJson: true),
@@ -447,8 +492,9 @@ class AuthService {
           'terms_of_service': true,
           'privacy_policy': true,
           'token_name': '${Env.clientPlatform}_client',
-          'platform': Env.clientPlatform,
         },
+        if (mayCreate) 'platform': Env.clientPlatform,
+        'signup_channel': ?signupChannel,
       }),
     );
     _raiseIfError(response);
@@ -469,11 +515,16 @@ class AuthService {
     required String password,
     String referralCode = '',
   }) async {
+    final signupChannel = await _signupChannel(isHosted: isHosted);
+    // `rc` is always sent, empty or not, as before; the page's campaign tags
+    // follow it, as React sends them (`Register.tsx`). The server reads both
+    // from the query string.
+    final path = Uri(
+      path: '/api/v1/signup',
+      queryParameters: {'rc': referralCode, ..._attribution.utm},
+    ).toString();
     final response = await _post(
-      apiUri(
-        baseUrl,
-        '/api/v1/signup?rc=${Uri.encodeQueryComponent(referralCode)}',
-      ),
+      apiUri(baseUrl, path),
       headers: _headers(isHosted: isHosted, contentTypeJson: true),
       body: jsonEncode({
         'email': email,
@@ -482,6 +533,7 @@ class AuthService {
         'privacy_policy': true,
         'token_name': '${Env.clientPlatform}_client',
         'platform': Env.clientPlatform,
+        'signup_channel': ?signupChannel,
       }),
     );
     _raiseIfError(response);

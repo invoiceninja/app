@@ -78,6 +78,7 @@ import 'package:admin/data/services/tls/certificate_trust_store.dart';
 import 'package:admin/data/services/web_oauth.dart';
 import 'package:admin/data/services/web_sign_in.dart';
 import 'package:admin/domain/expenses/receipt_scanner.dart';
+import 'package:admin/domain/signup_attribution.dart';
 import 'package:admin/domain/upgrade/purchase_delivery.dart'
     show PurchaseResumeObserver;
 import 'package:admin/domain/upgrade/client_usage.dart';
@@ -202,6 +203,22 @@ const _kStoreSweepCeiling = Duration(seconds: 5);
 
 Future<void> _bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // The Invoice Ninja server that served this web page, if one did
+  // (docs/web-deploy.md): the sign-in uses its URL, and `?signup=true` there
+  // opens the signup screen (hosted only). A synchronous read of the page.
+  final servingServer = readServingServer();
+  // The page's referral code and campaign tags, read first, before anything
+  // can rewrite or strip the page URL, and kept in memory for the session —
+  // never persisted. Sent with a sign-up (docs/signup-attribution.md). Native
+  // builds have no page, so both are empty there.
+  //
+  // `Uri.base` is read on web only: on native it calls getcwd, which throws
+  // when the app was started from a directory that has since been deleted,
+  // and nothing here may throw before `runApp`.
+  final signupAttribution = SignupAttribution(
+    referralCode: servingServer?.referralCode ?? '',
+    utm: kIsWeb ? signupUtmFrom(Uri.base, isWeb: true) : const {},
+  );
   // A widget that throws while building names its error and offers Copy
   // Error, in place of the framework's blank grey box (invoiceninja/app#211).
   // Debug keeps the red screen.
@@ -315,6 +332,7 @@ Future<void> _bootstrap() async {
     reviewPromptAutoAsk: true,
     homeWidgets: true,
     storePurchases: isStoreBillingBuild,
+    signupAttribution: signupAttribution,
   );
   // Subscribe to the desktop runner's window pushes (fullscreen enter/exit) and
   // seed the current state. No-op off desktop; nothing downstream awaits it, so
@@ -531,12 +549,9 @@ Future<void> _bootstrap() async {
             ? null // bare `/new` (no base) → fall back to the default route
             : '/${restoredUri.pathSegments.sublist(0, restoredUri.pathSegments.length - 1).join('/')}')
       : restoredRaw;
-  // The Invoice Ninja server that served this web page, if one did
-  // (docs/web-deploy.md): the sign-in uses its URL, and `?signup=true` there
-  // opens the signup screen (hosted only).
-  final servingServer = readServingServer();
-  // Its Google / Microsoft / Apple sign-in, if any (docs/web-deploy.md § Web
-  // sign-in). `Uri.base` is the build folder, but only its origin is used.
+  // The serving page's (read at the top of boot) Google / Microsoft / Apple
+  // sign-in, if any (docs/web-deploy.md § Web sign-in). `Uri.base` is the
+  // build folder, but only its origin is used.
   WebSignIn.configure(
     servingServer,
     pageOrigin: kIsWeb ? Uri.base.origin : '',

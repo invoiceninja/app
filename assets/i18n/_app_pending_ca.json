@@ -2343,5 +2343,19 @@
   "color_blue": "Blau",
   "color_green": "Verd",
   "color_red": "Vermell",
-  "continued_time_entry": "Es continua l'entrada de temps de les :time"
+  "continued_time_entry": "Es continua l'entrada de temps de les :time",
+  "cancellation_reason_business_closing": "Tancament del negoci o deixo de treballar per compte propi",
+  "cancellation_reason_double_entry_accounting": "Canvi a una comptabilitat completa de partida doble",
+  "cancellation_reason_too_expensive": "Massa car",
+  "cancellation_reason_missing_features": "Falten funcions",
+  "cancellation_reason_too_hard": "Massa difícil de configurar o utilitzar",
+  "cancellation_reason_switching_tools": "Canvi a una altra eina de facturació",
+  "cancellation_reason_payment_issues": "Problemes amb els pagaments o la passarel·la",
+  "cancellation_reason_temporary_need": "Només el necessitava temporalment",
+  "cancellation_reason_features_prompt": "Quines funcions buscaves?",
+  "cancellation_reason_tool_prompt": "Quina?",
+  "cancellation_reason_other_prompt": "Explica'ns-ho",
+  "cancellation_reason_other": "Altres",
+  "cancellation_reasons_optional": "(opcional)",
+  "reason_for_canceling": "Ajuda'ns a millorar el nostre lloc dient-nos per què marxes."
 }

@@ -7,6 +7,7 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/mobile_app_promo_controller.dart';
 import 'package:admin/app/theme.dart';
 import 'package:admin/data/prefs/device_prefs_store.dart';
+import 'package:admin/domain/campaign_links.dart';
 import 'package:admin/domain/mobile_app_promo.dart';
 import 'package:admin/ui/core/widgets/qr_code_image.dart';
 import 'package:admin/ui/features/mobile_promo/mobile_app_promo_dialog.dart';
@@ -96,6 +97,14 @@ class _Harness {
 String _qrData(WidgetTester tester) =>
     tester.widget<QrCodeImage>(find.byType(QrCodeImage)).data;
 
+/// The download page as the QR code / the Open and Copy buttons hand it out:
+/// tagged with where it came from (`withCampaign`). A `flutter test` run is
+/// not the web, so the tags are on.
+String _qr(String url) =>
+    withCampaign(url, medium: CampaignMedium.qr, isWeb: false);
+String _button(String url) =>
+    withCampaign(url, medium: CampaignMedium.button, isWeb: false);
+
 /// Every string the dialog shows or speaks: text, tooltips and semantics.
 List<String> _everything(WidgetTester tester) => [
   for (final t in tester.widgetList<Text>(find.byType(Text)))
@@ -134,7 +143,7 @@ void main() {
       await h.open(tester, account: _selfHosted);
 
       expect(find.byType(SegmentedButton<MobilePromoTarget>), findsNothing);
-      expect(_qrData(tester), kMobileAppIosUrl);
+      expect(_qrData(tester), _qr(kMobileAppIosUrl));
       expect(find.text('Scan with your iPhone or iPad camera'), findsOneWidget);
 
       void expectNoOtherPlatform(String step) {
@@ -153,7 +162,7 @@ void main() {
 
       await tester.tap(find.text('Copy Link'));
       await tester.pump();
-      expect(copied, [kMobileAppIosUrl]);
+      expect(copied, [_button(kMobileAppIosUrl)]);
       expect(h.controller.state.engaged, isTrue);
 
       // The sign-in step: the Apple gap is Android-only, so it is silent.
@@ -169,13 +178,13 @@ void main() {
     ) async {
       await _Harness().open(tester, targets: _both);
       expect(find.text('BETA'), findsNothing, reason: 'out of beta');
-      expect(_qrData(tester), kMobileAppIosUrl);
+      expect(_qrData(tester), _qr(kMobileAppIosUrl));
       expect(find.text('Scan with your iPhone camera'), findsOneWidget);
       expect(find.textContaining('App Store'), findsOneWidget);
 
       await tester.tap(find.text('Android app'));
       await tester.pump();
-      expect(_qrData(tester), kMobileAppAndroidUrl);
+      expect(_qrData(tester), _qr(kMobileAppAndroidUrl));
       expect(
         find.text("Scan with your Android phone's camera"),
         findsOneWidget,

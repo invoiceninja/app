@@ -308,6 +308,31 @@ class AuthRepository {
 
   ValueListenable<AuthSession?> get session => _session;
 
+  /// Whether deleting [companyId] deletes its whole account: the server
+  /// takes the account, and force-deletes its users, when the company is
+  /// the **account's** last (`CompanyController::destroy`,
+  /// `$company->account->companies->count() == 1`).
+  ///
+  /// That is not `session.companies.length == 1`. The session lists every
+  /// company the user belongs to, across accounts, so the owner of a
+  /// one-company account who is also a member of someone else's company
+  /// used to be told "Delete Company" and lose the account. Counted from
+  /// the same account map the session is built from, so it changes only
+  /// with the session.
+  ///
+  /// A company whose account is unknown counts as another account: the
+  /// mistake that leaves is warning of an account deletion that won't
+  /// happen, never the reverse. With no account at all for [companyId],
+  /// the old count is the only signal left.
+  bool deletesAccount(String companyId) {
+    final companies = _session.value?.companies ?? const [];
+    final accountId = _accountIdByCompanyId[companyId] ?? '';
+    if (accountId.isEmpty) return companies.length <= 1;
+    return !companies.any(
+      (c) => c.id != companyId && _accountIdByCompanyId[c.id] == accountId,
+    );
+  }
+
   /// The active company id, or `null` when there is no session — e.g. during
   /// logout teardown, after [logout] clears [session] but before the router has
   /// swapped to `/login`. Re-entrant `build` / `didChangeDependencies` /

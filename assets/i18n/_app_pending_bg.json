@@ -2343,5 +2343,18 @@
   "color_blue": "Син",
   "color_green": "Зелен",
   "color_red": "Червен",
-  "continued_time_entry": "Продължава записът на времето от :time"
+  "continued_time_entry": "Продължава записът на времето от :time",
+  "cancellation_reason_business_closing": "Затваряне на бизнеса или прекратяване на работата на свободна практика",
+  "cancellation_reason_double_entry_accounting": "Преминаване към пълно двустранно счетоводство",
+  "cancellation_reason_too_expensive": "Твърде скъпо",
+  "cancellation_reason_missing_features": "Липсващи функции",
+  "cancellation_reason_too_hard": "Твърде трудно за настройка или използване",
+  "cancellation_reason_switching_tools": "Преминаване към друг инструмент за фактуриране",
+  "cancellation_reason_payment_issues": "Проблеми с плащанията или платежния портал",
+  "cancellation_reason_temporary_need": "Трябваше ми само временно",
+  "cancellation_reason_features_prompt": "Какви функции търсехте?",
+  "cancellation_reason_tool_prompt": "Кой?",
+  "cancellation_reason_other_prompt": "Разкажете ни повече",
+  "cancellation_reason_other": "Друго",
+  "cancellation_reasons_optional": "(по избор)"
 }

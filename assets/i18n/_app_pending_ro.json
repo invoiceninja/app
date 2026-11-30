@@ -2414,5 +2414,18 @@
   "color_blue": "Albastru",
   "color_green": "Verde",
   "color_red": "Roșu",
-  "continued_time_entry": "Se continuă înregistrarea timpului de la :time"
+  "continued_time_entry": "Se continuă înregistrarea timpului de la :time",
+  "cancellation_reason_business_closing": "Închiderea afacerii sau renunțarea la activitatea independentă",
+  "cancellation_reason_double_entry_accounting": "Trecerea la contabilitate completă în partidă dublă",
+  "cancellation_reason_too_expensive": "Prea scump",
+  "cancellation_reason_missing_features": "Funcționalități lipsă",
+  "cancellation_reason_too_hard": "Prea greu de configurat sau de folosit",
+  "cancellation_reason_switching_tools": "Trecerea la alt instrument de facturare",
+  "cancellation_reason_payment_issues": "Probleme cu plățile sau cu procesatorul de plăți",
+  "cancellation_reason_temporary_need": "Am avut nevoie de el doar temporar",
+  "cancellation_reason_features_prompt": "Ce funcționalități căutați?",
+  "cancellation_reason_tool_prompt": "Care?",
+  "cancellation_reason_other_prompt": "Spuneți-ne mai multe",
+  "cancellation_reason_other": "Altul",
+  "cancellation_reasons_optional": "(opțional)"
 }
