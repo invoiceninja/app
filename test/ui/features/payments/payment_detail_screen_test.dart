@@ -493,9 +493,11 @@ void main() {
           find.widgetWithText(AlertDialog, 'Apply Payment'),
           'the dialog',
         );
-        // The older invoice, and only what it still owes — not the whole
-        // $250 that is unapplied.
-        expect(find.text('#older'), findsOneWidget);
+        // The dialog opens at once and names the invoice once the check
+        // behind it confirms it (docs/entering-a-payment.md § The Apply
+        // dialog opens at once): the older one, and only what it still owes
+        // — not the whole $250 that is unapplied.
+        await screen.untilFound(find.text('#older'), 'the confirmed invoice');
         expect(find.text(r'$100.00'), findsNWidgets(2));
         expect(await queued(screen), isEmpty, reason: 'nothing yet');
 
@@ -517,6 +519,8 @@ void main() {
     ) async {
       await tester.tap(_tile('Apply'));
       await screen.untilFound(find.byType(AlertDialog), 'the dialog');
+      // Apply comes on once the check confirms the invoice.
+      await screen.untilFound(find.text('#older'), 'the confirmed invoice');
       await tester.tap(
         find.descendant(
           of: find.byType(AlertDialog),
@@ -537,18 +541,39 @@ void main() {
     }, server: confirm);
 
     final none = _Server();
-    _screenTest('with nothing unpaid it says so and opens no dialog', _json(), (
-      tester,
-      screen,
-    ) async {
-      await tester.tap(_tile('Apply'));
-      await screen.until(
-        () => _toasts(screen).contains('No unpaid invoices'),
-        'the explanation',
-      );
-      expect(find.byType(AlertDialog), findsNothing);
-      // Past the toast's own timer, which the binding checks for.
-      await tester.pump(const Duration(seconds: 10));
-    }, server: none);
+    _screenTest(
+      'with nothing unpaid it says so, and Apply stays off',
+      _json(),
+      (tester, screen) async {
+        await tester.tap(_tile('Apply'));
+        await screen.untilFound(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.text('No unpaid invoices'),
+          ),
+          'the explanation',
+        );
+        await tester.tap(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.text('Apply'),
+          ),
+          warnIfMissed: false,
+        );
+        await tester.pump();
+        expect(
+          find.byType(AlertDialog),
+          findsOneWidget,
+          reason: 'Apply is off',
+        );
+        expect(await queued(screen), isEmpty);
+        await tester.tap(find.widgetWithText(OutlinedButton, 'Cancel'));
+        await screen.until(
+          () => find.byType(AlertDialog).evaluate().isEmpty,
+          'the dialog closing',
+        );
+      },
+      server: none,
+    );
   });
 }
