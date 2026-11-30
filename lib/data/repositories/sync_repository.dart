@@ -2127,7 +2127,7 @@ class SyncRepository {
             : jsonEncode(e.fieldErrors),
       );
       await _clearReorderDirty(row);
-      if (await _releaseDeadLifecycleDirty(row)) await _refetchDiscarded(row);
+      if (await _releaseDeadLifecycleDirty(row)) _refetchInBackground(row);
       await _notifyReleased(row);
       _events.add(
         ValidationFailedEvent(
@@ -2542,6 +2542,16 @@ class SyncRepository {
     return true;
   }
 
+  /// [_refetchDiscarded] for a row that just died in the drain: started, not
+  /// awaited, and outside the row's request scope, as a discard's is. It is a
+  /// GET to a server that may be struggling, and awaited it held the
+  /// company's queue — and the failure notice the death raises — for an HTTP
+  /// timeout per refused verb. Started only after the flag is released
+  /// ([_releaseDeadLifecycleDirty]), or the fetch would be skipped as dirty;
+  /// [_refetchDiscarded] catches its own failures.
+  void _refetchInBackground(OutboxRow row) =>
+      RequestScope.outside(() => unawaited(_refetchDiscarded(row)));
+
   /// Re-fetch the record a discard released, so its local row stops showing
   /// the content the user just threw away.
   ///
@@ -2812,7 +2822,7 @@ class SyncRepository {
     // parent ([refetchReleased] false): that runs inside a discard's
     // transaction, where a request has no place.
     if (await _releaseDeadLifecycleDirty(row) && refetchReleased) {
-      await _refetchDiscarded(row);
+      _refetchInBackground(row);
     }
     await _notifyReleased(row);
     final handlers = registry.byWireName(row.entityType);

@@ -4710,6 +4710,65 @@ void main() {
       );
     }
 
+    // The re-fetch is a GET to a server that may be struggling: awaited in
+    // the drain, every refused verb held the company's queue — and its own
+    // failure notice — for an HTTP timeout.
+    for (final (label, error) in [
+      ('400', const ServerException(400, 'refused') as Object),
+      ('422', const ValidationException('nope', {})),
+    ]) {
+      test('a $label death does not wait for its re-fetch', () async {
+        final disp = _DirtySpyDispatcher()
+          ..queueThrow(error)
+          .._outcomes.add(null); // c2's row lands.
+        final hung = Completer<void>();
+        final refetched = <String>[];
+        final engine = makeEngine(disp)
+          ..refreshRecord = (companyId, type, id) {
+            refetched.add(id);
+            return hung.future;
+          };
+        final events = <SyncEvent>[];
+        final sub = engine.events.listen(events.add);
+        await enqueueClient(entityId: 'c1', kind: MutationKind.markSent);
+        await enqueueClient(
+          entityId: 'c2',
+          kind: MutationKind.markSent,
+          idempotencyKey: 'k2',
+        );
+
+        await engine
+            .drainOnce(companyId: 'co')
+            .timeout(const Duration(seconds: 5));
+        await pumpEventQueue();
+
+        expect(refetched, [
+          'c1',
+        ], reason: 'still re-fetched, in the background');
+        expect(disp._outcomes, isEmpty, reason: 'the queue went on to c2');
+        expect(
+          events.where((e) => e is DeadEvent || e is ValidationFailedEvent),
+          hasLength(1),
+          reason: 'the failure is announced without waiting',
+        );
+        hung.complete();
+        await sub.cancel();
+      });
+    }
+
+    test('a background re-fetch that fails is caught', () async {
+      final disp = _DirtySpyDispatcher()
+        ..queueThrow(const ServerException(400, 'refused'));
+      final engine = makeEngine(disp)
+        ..refreshRecord = (companyId, type, id) async =>
+            throw const ServerException(500, 'down');
+      await enqueueClient(entityId: 'c1', kind: MutationKind.markSent);
+
+      await engine.drainOnce(companyId: 'co');
+      await pumpEventQueue();
+      // An uncaught error in the unawaited future fails the test.
+    });
+
     test('a dead archive re-fetches too', () async {
       final disp = _DirtySpyDispatcher()
         ..queueThrow(const ServerException(400, 'refused'));
