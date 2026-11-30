@@ -346,3 +346,13 @@ Pinned by `test/ui/core/list/archived_hidden_footer_test.dart`, which also mount
 ## A purchase order's Sent status is exact only from 5.13.44
 
 **A Status chip that includes Sent is sent to the server only when it answers `client_status=sent` exactly — hosted, or self-hosted from 5.13.44 (`ServerFeatures.purchaseOrderSentStatus`).** Before that the server's clause was an unnested `orWhere` that dropped a sent purchase order past its due date: a SUBSET of the rows, which no local predicate can put back. On an older or not-yet-known server the chip is applied locally only — `client_status` is stripped from the fetch and `localOnlyFilterActive` chains pages (`PurchaseOrderListViewModel`). Received has no server branch at all, so no chip offers it. The status tabs are consts and cannot be version-gated, so the Sent *tab* stays local everywhere. Pinned by `test/ui/features/purchase_orders/purchase_order_sent_status_test.dart`.
+
+## A first load with nothing cached draws placeholder rows
+
+A list opened for the first time on a device used to show an empty panel with a small spinner at its foot until the server's first page arrived. Now `GenericListViewModel.awaitingFirstPage` is true while the local cache has answered with no rows and no page 1 fetch has settled, and the scaffold draws `EntityListSkeleton` instead: rows at `entityListRowHeight` (so the list density applies, docs/list-density.md), twelve standalone and three embedded, inside the same panel or wide table chrome the rows will use.
+
+- **Never over cached rows**: a single row from Drift ends it.
+- **Never before the cache has answered**: until the first Drift emission the cache may hold rows, and placeholders would flash over them. `_onItems` notifies on an empty first answer for this reason, although it changes no row.
+- **Static**: no shimmer, so nothing to stop under reduced motion and no frame scheduled while it waits.
+
+Pinned by `test/ui/core/list/list_first_load_and_search_test.dart`.

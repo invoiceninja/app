@@ -49,6 +49,7 @@ import 'package:admin/ui/core/list/list_column_widths.dart';
 import 'package:admin/app/list_column_widths_controller.dart';
 import 'package:admin/ui/core/list/archived_hidden_footer.dart';
 import 'package:admin/ui/core/list/entity_list_footer.dart';
+import 'package:admin/ui/core/list/entity_list_skeleton.dart';
 import 'package:admin/ui/core/list/entity_list_status_tabs.dart';
 import 'package:admin/ui/core/list/deep_link_filter_intent.dart';
 import 'package:admin/ui/core/list/master_detail_layout.dart'
@@ -2078,6 +2079,23 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
         }),
         onRetry: _vm.retryInitial,
       );
+    }
+    // The first load with nothing cached: placeholder rows, at the list's own
+    // row height, rather than an empty panel with a spinner at its foot. Only
+    // once the cache has answered empty — never over rows already on the
+    // device (`awaitingFirstPage`).
+    if (_vm.awaitingFirstPage) {
+      final skeleton = EntityListSkeleton(
+        wideTable: wide && !widget.embedded,
+        rows: widget.embedded ? 3 : 12,
+        shrinkWrap: widget.embedded,
+      );
+      if (!wide) {
+        return widget.embedded
+            ? _embeddedListCard(context, skeleton)
+            : _standalonePanel(context, skeleton);
+      }
+      return _wideTable(context, skeleton);
     }
     // `refillPending`: a multi-word search or local-only filter is between
     // chained pages — not "No records found" yet.

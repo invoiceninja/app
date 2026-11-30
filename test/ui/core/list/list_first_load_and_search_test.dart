@@ -1,10 +1,13 @@
-// A list's search, as the user sees it:
+// A list's first load and its search, as the user sees them:
 //
+//  * with nothing cached, placeholder rows until the server's first page
+//    (`awaitingFirstPage`) — never over rows already on the device;
 //  * a search runs the local query first and asks the server only once typing
 //    has paused, with the server's progress in the search field
 //    (`searchPending` / `searchFetching`), not the footer.
 //
-// docs/local-search-matching.md § The local query runs before the
+// docs/entity-lists.md § A first load with nothing cached draws placeholder
+// rows; docs/local-search-matching.md § The local query runs before the
 // server is asked.
 
 import 'dart:async';
@@ -13,12 +16,18 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:admin/app/design_tokens.dart';
+import 'package:admin/app/theme.dart';
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/repositories/user_settings_repository.dart';
 import 'package:admin/domain/columns/column_definition.dart';
 import 'package:admin/domain/entity_state.dart';
 import 'package:admin/domain/entity_type.dart';
+import 'package:admin/ui/core/list/entity_list_constants.dart';
+import 'package:admin/ui/core/list/entity_list_skeleton.dart';
 import 'package:admin/ui/core/list/generic_list_view_model.dart';
+
+import '../../../_localization_helper.dart';
 
 class _Row {
   const _Row(this.id);
@@ -114,6 +123,46 @@ void main() {
     localSearchDebounce: localSearchDebounce,
   );
 
+  group('first load', () {
+    test(
+      'an empty cache awaits the first page until the server answers',
+      () async {
+        final vm = build(rows: const []);
+        await settle();
+        expect(vm.awaitingFirstPage, isTrue);
+
+        vm.server.complete(false);
+        await settle();
+        expect(vm.awaitingFirstPage, isFalse);
+        vm.dispose();
+      },
+    );
+
+    test('never over cached rows', () async {
+      final vm = build(rows: const [_Row('a')]);
+      await settle();
+      expect(vm.isLoadingPage, isTrue, reason: 'the first page is still out');
+      expect(vm.awaitingFirstPage, isFalse);
+      vm.server.complete(false);
+      await settle();
+      vm.dispose();
+    });
+
+    test('never before the cache has answered', () async {
+      final vm = build();
+      await settle();
+      expect(vm.isLoadingPage, isTrue);
+      expect(
+        vm.awaitingFirstPage,
+        isFalse,
+        reason: 'an unread cache may hold rows; placeholders would flash',
+      );
+      vm.server.complete(false);
+      await settle();
+      vm.dispose();
+    });
+  });
+
   group('search', () {
     test('the local query runs before the server is asked', () async {
       final vm = build(rows: const [_Row('a')]);
@@ -206,5 +255,37 @@ void main() {
       await settle();
       vm.dispose();
     });
+  });
+
+  testWidgets('placeholder rows take the list row height', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildInTheme(InTheme.light),
+        localizationsDelegates: kTestLocalizationsDelegates,
+        supportedLocales: kTestSupportedLocales,
+        home: const Scaffold(body: EntityListSkeleton(rows: 4)),
+      ),
+    );
+    final row = find.byKey(const ValueKey('entity_list_skeleton_row_0'));
+    expect(row, findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('entity_list_skeleton_row_3')),
+      findsOneWidget,
+    );
+    final context = tester.element(row);
+    expect(
+      tester.getSize(row).height,
+      // The real row's floor; its rule is painted, not laid out.
+      entityListRowHeight(context),
+    );
+    // Static: no spinner, no shimmer.
+    expect(find.byType(ProgressIndicator), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(EntityListSkeleton),
+        matching: find.byWidgetPredicate((w) => w is AnimatedWidget),
+      ),
+      findsNothing,
+    );
   });
 }

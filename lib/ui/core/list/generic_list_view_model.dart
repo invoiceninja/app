@@ -257,6 +257,24 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
   /// found" here — without it the empty state flashed between every chained
   /// page of a multi-word search. False after a failed fetch, which ends the
   /// chain, so a spinner never outlives it.
+  /// The local cache has answered at least once since this list was built.
+  bool _rowsEmitted = false;
+
+  /// A page 1 fetch has finished (or failed) at least once.
+  bool _firstPageSettled = false;
+
+  /// The list's first load, with nothing cached to show: the local cache has
+  /// answered with no rows and the server's first page is still out. The
+  /// screen draws placeholder rows then — never once a row has come from
+  /// either, and never before the cache has answered, which is what would
+  /// flash placeholders over rows already on the device.
+  bool get awaitingFirstPage =>
+      _rowsEmitted &&
+      !_firstPageSettled &&
+      _items.isEmpty &&
+      isLoadingPage &&
+      initialError == null;
+
   /// A search the local query has answered and the server has not yet:
   /// the rows on screen are the local matches, and the list shows no loading
   /// footer for it — the search field carries the progress
@@ -1834,6 +1852,7 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
       if (!_isBenign(e)) initialError = formatNotifyError(e);
     } finally {
       if (_fetchEpoch == epoch) {
+        _firstPageSettled = true;
         isLoadingPage = false;
         _notifyRowsUnchanged();
         // #25: the page-1 watch emission arrives *mid-load* (while
@@ -1911,6 +1930,7 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
     } finally {
       if (_searchFetchingEpoch == epoch) _searchFetchingEpoch = null;
       if (_fetchEpoch == epoch) {
+        _firstPageSettled = true;
         isLoadingPage = false;
         _notifyRowsUnchanged();
         // #25: same as _loadInitialPage — the pre-fetch `_resubscribe()` above
@@ -2036,7 +2056,14 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
     // `listEquals` is exact value equality across every rendered field —
     // including the `is_dirty` flag overlaid in `_fromRow` and
     // `updated_at` — so we only rebuild when something actually changed.
-    if (listEquals(next, _items)) return;
+    final firstAnswer = !_rowsEmitted;
+    _rowsEmitted = true;
+    if (listEquals(next, _items)) {
+      // An empty first answer changes no row, but it is what lets the screen
+      // tell an empty cache from one not yet read ([awaitingFirstPage]).
+      if (firstAnswer) _notifyRowsUnchanged();
+      return;
+    }
     _items = next;
     _notifyRowsUnchanged();
   }
