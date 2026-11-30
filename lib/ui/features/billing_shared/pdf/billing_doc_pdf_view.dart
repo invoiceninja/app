@@ -248,10 +248,21 @@ class _BillingDocPdfViewState extends State<BillingDocPdfView> {
   }
 
   /// The cached render of the document and variant on screen, if any.
+  ///
+  /// Never an editor's draft render of other content on a record screen: a
+  /// draft the user then discarded is not the record, even marked stale for a
+  /// moment (docs/pdf-preview-refresh.md).
   PdfRenderHit? _cachedRender() {
     final key = widget.renderKey;
     if (key == null) return null;
-    return widget.renderCache?.lookup(key, deliveryNote: _deliveryNote);
+    final hit = widget.renderCache?.lookup(key, deliveryNote: _deliveryNote);
+    if (hit != null &&
+        hit.source == PdfRenderSource.draft &&
+        key.source == PdfRenderSource.record &&
+        hit.revision != widget.contentRevision) {
+      return null;
+    }
+    return hit;
   }
 
   /// Whether [hit] is exactly what a fetch would bring now.
@@ -265,13 +276,17 @@ class _BillingDocPdfViewState extends State<BillingDocPdfView> {
 
   /// Puts [hit] on screen as the last good render. No `setState`: callers
   /// call it from `initState` or inside their own.
+  ///
+  /// A hit that is not [_isCurrent] goes up *stale*: the notice shows and
+  /// Print, Share and Download stay off until the refresh behind it lands —
+  /// a render of other content must never leave the app as this document.
   void _adopt(PdfRenderHit hit) {
     final bytes = hit.bytes;
     _bytes = bytes;
     _build = (_) => bytes;
     _loading = false;
     _error = null;
-    _stale = false;
+    _stale = !_isCurrent(hit);
   }
 
   Future<void> _load({bool quiet = false}) async {
@@ -452,7 +467,9 @@ class _BillingDocPdfViewState extends State<BillingDocPdfView> {
       stale: stale,
       // Only a failed fetch is worth retrying; the delivery note of a
       // document with an unsynced edit can't show the edit at all.
-      onRetry: _stale ? () => _load(quiet: true) : null,
+      // Not while a refresh is already on its way (a cached render waiting
+      // for its own).
+      onRetry: _stale && !_refreshing ? () => _load(quiet: true) : null,
       // Disabled, not hidden, while not [ready]: a button that came and went
       // could change the bar's height, and so the preview's.
       ready: ready,

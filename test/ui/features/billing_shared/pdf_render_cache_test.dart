@@ -168,6 +168,21 @@ void main() {
   });
 
   group('BillingDocPdfView with a render cache', () {
+    final notice = find.text(
+      "This preview doesn't include your latest changes",
+    );
+    final share = find.byTooltip('Share PDF');
+    final print = find.byTooltip('Print PDF');
+    bool enabled(WidgetTester tester, Finder button) =>
+        tester
+            .widget<IconButton>(
+              find
+                  .ancestor(of: button, matching: find.byType(IconButton))
+                  .first,
+            )
+            .onPressed !=
+        null;
+
     setUp(() {
       billingDocPdfPrintingInfo = () async =>
           const PrintingInfo(canPrint: true, canShare: true);
@@ -293,6 +308,11 @@ void main() {
       expect(find.byType(CircularProgressIndicator), findsNothing);
       await tester.pump(const Duration(milliseconds: 350));
       expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      // Not this content: marked so, and nothing can send it out.
+      expect(notice, findsOneWidget);
+      expect(enabled(tester, print), isFalse);
+      expect(enabled(tester, share), isFalse);
+      expect(find.text('Retry'), findsNothing, reason: 'a refresh is out');
 
       final fresh = _pdf('b');
       wire.complete(fresh);
@@ -300,6 +320,65 @@ void main() {
       final hit = cache.lookup(_key('a'), deliveryNote: false)!;
       expect(hit.bytes, fresh);
       expect(hit.revision, 2);
+      expect(notice, findsNothing);
+      expect(enabled(tester, print), isTrue);
+      expect(enabled(tester, share), isTrue);
+    });
+
+    testWidgets('a current hit is offered at once', (tester) async {
+      final cache = PdfRenderCache()
+        ..put(_key('a'), deliveryNote: false, revision: 1, bytes: _pdf('a'));
+      await mount(
+        tester,
+        cache: cache,
+        revision: 1,
+        fetch: () async => _pdf('never'),
+      );
+      await tester.pump(const Duration(milliseconds: 10));
+      expect(notice, findsNothing);
+      expect(enabled(tester, print), isTrue);
+    });
+
+    testWidgets('a discarded draft\'s render never shows on the record '
+        'screen', (tester) async {
+      // The editor rendered its draft (revision 2) and the user discarded
+      // it: the record is still revision 1.
+      final cache = PdfRenderCache()
+        ..put(
+          _key('a', source: PdfRenderSource.draft),
+          deliveryNote: false,
+          revision: 2,
+          bytes: _pdf('draft'),
+        );
+      final wire = Completer<Uint8List>();
+      await mount(tester, cache: cache, revision: 1, fetch: () => wire.future);
+      expect(find.byType(PdfPreview), findsNothing);
+      expect(find.byType(BillingDocPdfPlaceholder), findsOneWidget);
+      wire.complete(_pdf('record'));
+      await tester.pump(const Duration(milliseconds: 10));
+      expect(find.byType(PdfPreview), findsOneWidget);
+      expect(notice, findsNothing);
+    });
+
+    testWidgets('a draft render of the same content is a head start, marked '
+        'stale until the record\'s own lands', (tester) async {
+      final cache = PdfRenderCache()
+        ..put(
+          _key('a', source: PdfRenderSource.draft),
+          deliveryNote: false,
+          revision: 1,
+          bytes: _pdf('draft'),
+        );
+      final wire = Completer<Uint8List>();
+      await mount(tester, cache: cache, revision: 1, fetch: () => wire.future);
+      // Print and Share appear once the platform has said what it offers.
+      await tester.pump();
+      expect(find.byType(PdfPreview), findsOneWidget);
+      expect(notice, findsOneWidget);
+      expect(enabled(tester, print), isFalse);
+      wire.complete(_pdf('record'));
+      await tester.pump(const Duration(milliseconds: 10));
+      expect(notice, findsNothing);
     });
 
     testWidgets('an editor opens on the record screen\'s render and refreshes '

@@ -85,7 +85,8 @@ The view used to pass `(_) => bytes` from `build()`, so a new callback was creat
 |---|---|
 | no entry | the blank page (below), then the fetch, as before |
 | an entry of the same source, rendered from a record `==` the one on screen, under 30 seconds old | shown, and **no fetch** |
-| any other entry (the record changed, the other source, older) | shown at once, and refreshed quietly, as for a `contentRevision` change |
+| any other entry (the record changed, the other source, older) | shown at once, **marked stale** (the notice, Print / Share / Download off) and refreshed quietly; the mark goes when the refresh lands |
+| an editor's `draft` render of other content, on a record screen | **not shown**: the blank page and a fetch. A draft the user discarded is not the record, even for a moment |
 
 **Why 30 seconds, not minutes.** A render can go out of date with no change to its record: a new company logo, a design edited on the server or in React, a client's language. Reusing a render for minutes would hide that on the next open. The window only has to cover `J` / `K` back and forth, which is seconds; past it every open shows the cached render at once and re-renders quietly behind it, so a change shows a moment later instead of never.
 
