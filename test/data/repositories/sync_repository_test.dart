@@ -31,6 +31,15 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// Programmable fake dispatcher — each `dispatch` call throws a queued
 /// outcome (or returns void on success).
+/// A dispatcher whose release work after a death takes a while — like a
+/// payment create's, which writes the invoices and clients it projected.
+class _SlowReleaseDispatcher extends _ProgrammableDispatcher
+    implements OutboxRowReleaseListener {
+  @override
+  Future<void> onOutboxRowReleased(OutboxRow row) =>
+      Future<void>.delayed(const Duration(milliseconds: 60));
+}
+
 class _ProgrammableDispatcher implements SyncDispatcher {
   final List<Object?> _outcomes = [];
   int dispatches = 0;
@@ -4160,6 +4169,45 @@ void main() {
       final dead = events.whereType<DeadEvent>().single;
       expect(dead.handledByCaller, isFalse);
     });
+
+    // awaitRow wakes on the markDead write and returns — dropping its claim
+    // in its finally — while the death's release work (a payment's
+    // onOutboxRowReleased writes invoices first) is still running. The
+    // event then read the claim too late, and one failure showed twice:
+    // inline on the form and as the shell's notice.
+    for (final (label, error) in <(String, Object)>[
+      ('a death', const ServerException(400, 'Bounce ID not found')),
+      (
+        'a 422',
+        const ValidationException('Invalid', {
+          'name': <String>['x'],
+        }),
+      ),
+    ]) {
+      test('$label whose release work outlasts awaitRow is still the '
+          'caller\'s to show', () async {
+        final disp = _SlowReleaseDispatcher()..queueThrow(error);
+        final engine = makeEngine(disp);
+        final events = <SyncEvent>[];
+        engine.events.listen(events.add);
+        final rowId = await enqueueClient(entityId: 'c1');
+
+        await engine.awaitRow(
+          rowId: rowId,
+          companyId: 'co',
+          pollInterval: const Duration(milliseconds: 5),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+
+        final event = events.single;
+        expect(
+          event is DeadEvent
+              ? event.handledByCaller
+              : (event as ValidationFailedEvent).handledByCaller,
+          isTrue,
+        );
+      });
+    }
   });
 
   group('tag-create 422 salvages dependents (M1)', () {

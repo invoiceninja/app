@@ -2118,6 +2118,9 @@ class SyncRepository {
       // edit form), not `DeadEvent` — and the row carries `field_errors_json`.
       // The two reconciliation steps `_markDead` performs still have to run, or
       // a 422 death silently skips them; see each for what it protects.
+      // The claim is read before the write: [awaitRow] wakes on it and drops
+      // its claim while the release work below still runs.
+      final handledByCaller = _callerDisplayedRows.contains(row.id);
       await db.outboxDao.markDead(
         id: row.id,
         error: e.message,
@@ -2137,7 +2140,7 @@ class SyncRepository {
           message: e.message,
           mutationKind: MutationKind.tryParse(row.mutationKind),
           recordLabel: recordLabelOf(row),
-          handledByCaller: _callerDisplayedRows.contains(row.id),
+          handledByCaller: handledByCaller,
         ),
       );
       await _settleDependentsOfDeadCreate(row);
@@ -2436,6 +2439,8 @@ class SyncRepository {
       'Row ${row.id} (${row.entityType} ${row.mutationKind} ${row.entityId}) '
       'may have reached the server; holding it for the user: $error',
     );
+    // Read before the write an [awaitRow] wakes on (see [_markDead]).
+    final handledByCaller = _callerDisplayedRows.contains(row.id);
     await db.outboxDao.markUnconfirmed(
       id: row.id,
       error: error,
@@ -2448,7 +2453,7 @@ class SyncRepository {
           entityType: handlers.type,
           entityId: row.entityId,
           message: error,
-          handledByCaller: _callerDisplayedRows.contains(row.id),
+          handledByCaller: handledByCaller,
         ),
       );
     }
@@ -2785,6 +2790,10 @@ class SyncRepository {
     bool announce = true,
     bool refetchReleased = true,
   }) async {
+    // Read before the write: an [awaitRow] wakes on it and drops its claim
+    // in its `finally` while the release work below still runs, and the
+    // event read late was a second notice of a failure the form showed.
+    final handledByCaller = _callerDisplayedRows.contains(row.id);
     await db.outboxDao.markDead(id: row.id, error: error, statusCode: code);
     // A permanently-failed reorder must release its optimistic dirty flags so
     // future refreshes can restore the server's ordering (see below).
@@ -2805,7 +2814,7 @@ class SyncRepository {
           entityId: row.entityId,
           message: error,
           statusCode: code,
-          handledByCaller: _callerDisplayedRows.contains(row.id),
+          handledByCaller: handledByCaller,
           mutationKind: MutationKind.tryParse(row.mutationKind),
           recordLabel: recordLabelOf(row),
         ),
