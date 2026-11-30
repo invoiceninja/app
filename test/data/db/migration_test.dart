@@ -5,6 +5,7 @@ import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/db/last_sent_date_backfill.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/data/prefs/device_prefs_store.dart';
+import 'package:admin/domain/sidebar_badge_modes.dart';
 import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart'
     show ApplyInterceptor, QueryExecutor, QueryInterceptor, Variable;
@@ -74,6 +75,9 @@ void main() {
     19: '4546009b7caa31e5d5686629d84ab439ab9d8e3c7e5ec95229b0f217f89b7ada',
     // v20 adds `companies.enable_modules` (DocuNinja's on/off flag).
     20: '91cd86b73bcf3648b9b620b95d62c04746f7b05e3532106edda111bcb53ab94c',
+    // Byte-identical to v20, as v13 and v19 are to their predecessors: v21
+    // adds only `createActiveRecordIndexes`, which the index tests pin.
+    21: '91cd86b73bcf3648b9b620b95d62c04746f7b05e3532106edda111bcb53ab94c',
   };
 
   // The live schema version the Dart code declares. (Building one throwaway DB
@@ -444,6 +448,22 @@ void main() {
           'idx_tasks_company_invoice_id',
         ]),
       );
+      await db.close();
+    });
+
+    test('an installed v20 database gains the active-record count '
+        'indexes', () async {
+      final connection = await verifier.startAt(20);
+      final db = AppDatabase(connection);
+      await verifier.migrateAndValidate(db, schemaVersion);
+      for (final t in [...kActiveRecordIndexColumns.keys, 'products']) {
+        final rows = await db.customSelect('PRAGMA index_list($t)').get();
+        expect(
+          rows.map((r) => r.data['name']),
+          contains('idx_${t}_company_active'),
+          reason: 'the upgrade must reach installed databases',
+        );
+      }
       await db.close();
     });
 
@@ -886,6 +906,208 @@ void main() {
           detail,
           isNot(contains('USE TEMP B-TREE FOR ORDER BY')),
           reason: '$table page 1 must not sort every row, got: $detail',
+        );
+      }
+      await db.close();
+    });
+
+    test('every sidebar badge / status-tab count reads only its covering '
+        'index, never a row', () async {
+      // A count used to find its rows through `(company_id, is_deleted)` and
+      // then read each one for `archived_at` and the mode's columns — which
+      // sit after the payload, so every row's overflow pages were read and,
+      // in the encrypted store, decrypted.
+      final recorder = _SelectRecorder();
+      final db = AppDatabase(NativeDatabase.memory().interceptWith(recorder));
+      await db.customSelect('SELECT 1').getSingle();
+
+      // Modes whose predicate reads the payload's JSON: no index can cover
+      // them, and they still find their rows through the index.
+      const readsPayload = {
+        ('tasks', kBadgeModeUpcoming),
+        ('tasks', 'overdue'),
+        ('tasks', kBadgeModeAssignedToMe),
+        ('expenses', kBadgeModeAssignedToMe),
+      };
+      final counts =
+          <String, (List<SidebarBadgeMode>, Stream<int> Function(String))>{
+            'invoices': (
+              kInvoiceBadgeModes,
+              (m) => db.invoiceDao.watchBadgeCount(
+                companyId: 'co',
+                modeId: m,
+                currentUserId: 'u1',
+              ),
+            ),
+            'quotes': (
+              kQuoteBadgeModes,
+              (m) => db.quoteDao.watchBadgeCount(
+                companyId: 'co',
+                modeId: m,
+                currentUserId: 'u1',
+              ),
+            ),
+            'credits': (
+              kCreditBadgeModes,
+              (m) => db.creditDao.watchBadgeCount(
+                companyId: 'co',
+                modeId: m,
+                currentUserId: 'u1',
+              ),
+            ),
+            'recurring_invoices': (
+              kRecurringInvoiceBadgeModes,
+              (m) => db.recurringInvoiceDao.watchBadgeCount(
+                companyId: 'co',
+                modeId: m,
+                currentUserId: 'u1',
+              ),
+            ),
+            'purchase_orders': (
+              kPurchaseOrderBadgeModes,
+              (m) => db.purchaseOrderDao.watchBadgeCount(
+                companyId: 'co',
+                modeId: m,
+                currentUserId: 'u1',
+              ),
+            ),
+            'payments': (
+              kPaymentBadgeModes,
+              (m) => db.paymentDao.watchBadgeCount(
+                companyId: 'co',
+                modeId: m,
+                currentUserId: 'u1',
+              ),
+            ),
+            'clients': (
+              kClientBadgeModes,
+              (m) => db.clientDao.watchBadgeCount(
+                companyId: 'co',
+                modeId: m,
+                currentUserId: 'u1',
+              ),
+            ),
+            'vendors': (
+              kVendorBadgeModes,
+              (m) => db.vendorDao.watchBadgeCount(
+                companyId: 'co',
+                modeId: m,
+                currentUserId: 'u1',
+              ),
+            ),
+            'tasks': (
+              kTaskBadgeModes,
+              (m) => db.taskDao.watchBadgeCount(
+                companyId: 'co',
+                modeId: m,
+                currentUserId: 'u1',
+              ),
+            ),
+            'expenses': (
+              kExpenseBadgeModes,
+              (m) => db.expenseDao.watchBadgeCount(
+                companyId: 'co',
+                modeId: m,
+                currentUserId: 'u1',
+              ),
+            ),
+            'projects': (
+              kProjectBadgeModes,
+              (m) => db.projectDao.watchBadgeCount(
+                companyId: 'co',
+                modeId: m,
+                currentUserId: 'u1',
+              ),
+            ),
+          };
+
+      for (final MapEntry(key: table, value: (modes, count))
+          in counts.entries) {
+        for (final mode in modes) {
+          if (mode.id == kBadgeModeNone) continue;
+          final detail = await _planOf(
+            db,
+            recorder,
+            table,
+            () => count(mode.id).first,
+          );
+          final index = 'INDEX idx_${table}_company_active';
+          expect(
+            detail,
+            contains(
+              readsPayload.contains((table, mode.id))
+                  ? index
+                  : 'COVERING $index',
+            ),
+            reason: '$table ${mode.id} count, got: $detail',
+          );
+          // A subquery (a client's overdue invoices, a vendor's open
+          // orders) reads its own table's covering index too.
+          for (final scan in RegExp(
+            r'SEARCH (\w+) USING (\w+ )?INDEX',
+          ).allMatches(detail)) {
+            expect(
+              scan.group(2),
+              readsPayload.contains((table, mode.id)) ? anything : 'COVERING ',
+              reason: '$table ${mode.id}: ${scan.group(0)} in $detail',
+            );
+          }
+        }
+      }
+      await db.close();
+    });
+
+    test('a status tab of one status walks the active-record index in list '
+        'order, not a sort of its rows', () async {
+      final recorder = _SelectRecorder();
+      final db = AppDatabase(NativeDatabase.memory().interceptWith(recorder));
+      await db.customSelect('SELECT 1').getSingle();
+
+      final reads = <String, Future<Object?> Function()>{
+        'invoices': () => db.invoiceDao
+            .watchPage(
+              companyId: 'co',
+              offset: 0,
+              limit: 50,
+              badgeModeId: 'paid',
+            )
+            .first,
+        'credits': () => db.creditDao
+            .watchPage(
+              companyId: 'co',
+              offset: 0,
+              limit: 50,
+              badgeModeId: 'draft',
+            )
+            .first,
+        'recurring_invoices': () => db.recurringInvoiceDao
+            .watchPage(
+              companyId: 'co',
+              offset: 0,
+              limit: 50,
+              badgeModeId: 'active',
+            )
+            .first,
+        'purchase_orders': () => db.purchaseOrderDao
+            .watchPage(
+              companyId: 'co',
+              offset: 0,
+              limit: 50,
+              badgeModeId: 'sent',
+            )
+            .first,
+      };
+      for (final MapEntry(key: table, value: read) in reads.entries) {
+        final detail = await _planOf(db, recorder, table, read);
+        expect(
+          detail,
+          contains('idx_${table}_company_active'),
+          reason: '$table status tab, got: $detail',
+        );
+        expect(
+          detail,
+          isNot(contains('USE TEMP B-TREE FOR ORDER BY')),
+          reason: '$table status tab must not sort its rows, got: $detail',
         );
       }
       await db.close();

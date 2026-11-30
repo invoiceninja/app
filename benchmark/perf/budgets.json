@@ -23,6 +23,22 @@
     "clients.list_search_folded": {
       "budgetMs": 7.1
     },
+    "db.commit_small": {
+      "budgetMs": 2.0,
+      "since": "2026-11-30"
+    },
+    "db.invoice_save": {
+      "budgetMs": 9.0,
+      "since": "2026-11-30"
+    },
+    "db.open_10k": {
+      "budgetMs": 800,
+      "since": "2026-11-30"
+    },
+    "db.read_during_write": {
+      "budgetMs": 10,
+      "since": "2026-11-30"
+    },
     "expenses.list_first_page": {
       "budgetMs": 5.9
     },
@@ -31,6 +47,10 @@
     },
     "invoices.badge_counts": {
       "budgetMs": 16
+    },
+    "invoices.badge_counts_10k": {
+      "budgetMs": 14,
+      "since": "2026-11-30"
     },
     "invoices.list_deep_scroll": {
       "budgetMs": 32
@@ -60,6 +80,14 @@
     },
     "invoices.save_edit": {
       "budgetMs": 2.8
+    },
+    "invoices.status_tab_count_10k": {
+      "budgetMs": 1.6,
+      "since": "2026-11-30"
+    },
+    "invoices.status_tab_page_10k": {
+      "budgetMs": 5.4,
+      "since": "2026-11-30"
     },
     "payments.list_first_page": {
       "budgetMs": 7.2

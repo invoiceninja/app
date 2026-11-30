@@ -51,6 +51,10 @@ Four files, by layer. Every id is `<area>.<what>`; the title is what a person re
 | | `expenses.` / `payments.` / `products.` / `transactions.list_first_page` | Each list's first page of 5,000, on the sort the app opens it with (see § Every list's default sort, measured) |
 | | `sync.refresh_delta_apply` | Storing a `/refresh` delta of 200 changed invoices, upsert-only |
 | | `sync.outbox_drain` | Back online with 25 offline edits: the real sync engine sends them to a server that answers each, and applies the replies. Each batch is checked landed — no edit dead, no invoice left dirty — before the next |
+| Store on disk | `db.commit_small`, `db.invoice_save` | `store_perf_test`: the encrypted file a device opens, through the production opener, seeded with 10,000 invoices and 2,000 clients. One outbox row committed on its own; an offline invoice save |
+| | `invoices.badge_counts_10k`, `invoices.status_tab_count_10k`, `invoices.status_tab_page_10k` | Every invoice count; the Paid count; the Paid tab's first page |
+| | `db.read_during_write` | A list page read sent while a 200-invoice write transaction is open: what a list opened mid-sync waits for |
+| | `db.open_10k` | Opening that store: the isolates, the key, the pragmas, the probe |
 | Compute | `billing.invoice_totals` | `computeTotals` for one 50-line invoice |
 | | `reports.group_and_sort` | `ReportEngine.compute` over 5,000 rows |
 | | `reports.task_items_build` | Task Items built on the device: "this month" from 600 tasks of 15 time entries (`buildTaskItemsPreview`) |
@@ -302,8 +306,12 @@ Paths users wait on that no benchmark covers, roughly by how much they are waite
 
 - **The dashboard.** Its figures come from server endpoints, so a benchmark needs a fake server
   answering every panel's request; over the offline fixture it would time empty and error states.
-- **The rest of a cold start:** the encrypted database open, and the first frame of the shell on a
-  populated store. `startup.restore_session` covers what `main()` awaits in between.
+- **The rest of a cold start:** the first frame of the shell on a populated store.
+  `startup.restore_session` covers what `main()` awaits after the open, and `db.open_10k` the
+  open itself.
+- **fsync as Windows pays it.** `store_perf_test` runs on whatever disk the runner has; macOS's
+  `fsync` does not flush the drive's cache (SQLite uses `F_FULLFSYNC` only when asked), so a
+  commit there costs a fraction of a Windows `FlushFileBuffers` (§ The store on disk, measured).
 - **Typing in a notes field** (`MarkdownTextField`, super_editor). The editor takes text through
   its own IME client, so a benchmark needs `flutter_test_robots`' typing (a transitive
   dependency today, not a direct one) or a test hook into the editor.
@@ -347,6 +355,64 @@ calibration-normalised, before → after:
 The writes pay for it: each invoice row now updates three more indexes, and the same change made
 `upsertAllPreservingDirty` read the stored `updated_at` inside a transaction (docs/sync.md § A server
 copy never overwrites a newer queued edit). All within budget; the reads are what a user waits on.
+
+## The store on disk, measured
+
+**Every other database benchmark runs over an in-memory store, which has no journal, no fsync and
+no page decryption, so it could not see the two costs a slow Windows laptop with 10,000 invoices
+reported as "everything is slower than the old app".** `benchmark/perf/store_perf_test.dart` opens
+the encrypted file through the production opener (`openDatabaseExecutorAt`: its pragmas, its read
+pool), seeds 10,000 invoices and 2,000 clients (65 MB), and times what a user waits for.
+
+Measured 30 November 2026 on the reference M2 Pro while other jobs shared it (calibration
+12.3–12.6 ms against the reference 9.4, so every figure below reads about a third high), best pass
+of two, raw milliseconds:
+
+| Benchmark | Before | After | What changed |
+|---|--:|--:|---|
+| `invoices.badge_counts_10k` (five counts) | 794 | 6.0 | Covering index, `COUNT(*)` |
+| `invoices.status_tab_count_10k` (one count) | 188 | 0.71 | Covering index, `COUNT(*)` |
+| `invoices.status_tab_page_10k` | 2.4 | 2.4 | Already walked the number index |
+| `db.read_during_write` | 19.4 | 4.4 | Read pool (needs WAL) |
+| `db.commit_small` | 1.24 | 0.75 | WAL, `synchronous = NORMAL` |
+| `db.invoice_save` | 4.7 | 4.0 | WAL, `synchronous = NORMAL` |
+| `db.open_10k` | 155 | 313 | Two reader isolates opened with the writer |
+
+`db.read_during_write`'s "before" is the same benchmark with `readPool: 0` (one connection, WAL);
+the rest ran on the code before the change: rollback journal, `synchronous = FULL`, one
+connection, no covering index.
+
+- **The counts were the slow thing, by two orders of magnitude.** Each sidebar badge and status
+  tab is a `COUNT` over the company's active rows. The `(company_id, is_deleted)` index found them,
+  but `archived_at` and the mode's columns (`status_id`, `balance`, the due dates) had to come from
+  each row — and they sit after `payload`, an invoice's whole JSON with its line items, so SQLite
+  read every row's overflow pages and the cipher decrypted every one. 190 ms a count here, five
+  of them on every change to an invoice; a 2-core 2019 laptop pays several times that. v21's
+  `createActiveRecordIndexes` (`app_database.dart`) gives every entity table `(company_id,
+  is_deleted, archived_at, …)` with the columns its badge modes read, and the counts became
+  `COUNT(*)`: `id` is a TEXT key that no index carries, so `COUNT(id)` read the row anyway.
+  `migration_test` checks that every count of every entity plans as `COVERING INDEX`. The writes
+  pay one more index: calibration-normalised, `sync.refresh_delta_apply` ~25 → ~27 ms,
+  `invoices.page_write` and `invoices.save_edit` unchanged within noise; the in-memory
+  `invoices.badge_counts` (5,000 rows) went ~7.6 → ~2.5 ms.
+- **A read no longer queues behind a write.** drift ran every statement on one connection, so a
+  list opened while a sync wrote a page waited for the whole transaction. Two reader isolates
+  (`kStoreReadPool`) run SELECTs beside the writer; a third measured no better (3.3 ms), one
+  worse (5.1 ms). That needs WAL (docs/migrations.md § The native store runs in WAL).
+- **WAL's commit win is small on a Mac and large on Windows.** macOS's `fsync` does not flush
+  the drive's cache, so a rollback-mode commit here costs ~1 ms. On Windows a rollback commit
+  creates the `-journal` (which Defender scans), `FlushFileBuffers` it and the database, and
+  deletes it; on a budget SSD that is an estimated 10–40 ms a commit, and an online save adds
+  the drain's commits (claim, delete, the reply's apply). In WAL at `NORMAL` a commit appends to
+  an existing file and syncs nothing, so on Windows a commit should land near this table's
+  figure times the CPU difference — an estimate, not a measurement: no benchmark runs there.
+- **The cost: opening takes longer.** Each reader is an isolate that opens the file, runs the key
+  and the pragmas and reads the schema; in this debug-JIT build that is ~75 ms each, most of it
+  the isolate starting (a raw open, key and first read takes under 1 ms). A release build starts
+  isolates far faster, but `main.boot`'s `db-open` mark is the number to watch on a device.
+- **Cache size.** 8 MiB per connection (`kStoreCacheKib`) against SQLite's 2 MB: within noise for
+  these benchmarks once the counts read an index, kept for the list's working set; 16 MiB measured
+  the same. `temp_store = MEMORY` is for the sorts no index serves.
 
 ## First numbers — 15 October 2026
 

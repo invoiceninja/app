@@ -97,7 +97,7 @@ abstract class BaseEntityDao<TableT extends Table, RowT>
   /// (whose list shows active rows only) — see [watchBadgeCount] — but it's
   /// the long-standing behaviour for the other ~10 callers, so it stays.
   Stream<int> watchCount({required String companyId}) {
-    final count = idColumn.count();
+    final count = countAll();
     final q = selectOnly(table)
       ..addColumns([count])
       ..where(
@@ -139,7 +139,11 @@ abstract class BaseEntityDao<TableT extends Table, RowT>
     String currentUserId = '',
   }) {
     if (modeId == kBadgeModeNone) return Stream.value(0);
-    final count = idColumn.count();
+    // `COUNT(*)`, not `COUNT(id)`: `id` is in no index, so counting it read
+    // every row. With nothing but the WHERE to evaluate, the count is answered
+    // from the table's `idx_<table>_company_active` covering index
+    // (`createActiveRecordIndexes`).
+    final count = countAll();
     final q = selectOnly(table)
       ..addColumns([count])
       ..where(badgeBaseFilter(companyId));

@@ -268,7 +268,7 @@ class BankTransactionDao extends DatabaseAccessor<AppDatabase>
     String currentUserId = '',
   }) {
     if (modeId == kBadgeModeNone) return Stream.value(0);
-    final count = bankTransactions.id.count();
+    final count = countAll();
     final q = selectOnly(bankTransactions)
       ..addColumns([count])
       ..where(

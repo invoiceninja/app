@@ -262,7 +262,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 20;
+  int get schemaVersion => 21;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -285,6 +285,7 @@ class AppDatabase extends _$AppDatabase {
       await createPerformanceIndexes(this);
       await createClientFilterIndexes(this);
       await createListSortIndexes(this);
+      await createActiveRecordIndexes(this);
     },
     // v1 → v2: add `nav_state.keyboard_shortcuts_json` (device-local keyboard
     // shortcut overrides). A single nullable column — no data backfill needed
@@ -396,6 +397,10 @@ class AppDatabase extends _$AppDatabase {
     // embedded tabs read every row of the company to find a client's
     // invoices) and the other lists' default-order indexes
     // (`kDefaultSortIndexes`).
+    //
+    // v20 → v21: no table or column, like v13 and v19 — the index pass below
+    // adds `createActiveRecordIndexes`, the covering index every sidebar badge
+    // and status-tab count reads instead of every row's payload.
     onUpgrade: (m, from, to) async {
       // One transaction, and every step safe to run twice. drift calls
       // `onUpgrade` outside any transaction and bumps `user_version` only after
@@ -537,6 +542,7 @@ class AppDatabase extends _$AppDatabase {
           await createPerformanceIndexes(this);
           await createClientFilterIndexes(this);
           await createListSortIndexes(this);
+          await createActiveRecordIndexes(this);
         });
       } catch (e, st) {
         // The steps rolled back. Before declaring the upgrade failed — which
@@ -1254,6 +1260,74 @@ Future<void> createListSortIndexes(AppDatabase db) async {
     );
   }
 }
+
+/// The index every sidebar badge and status-tab count is answered from: one
+/// per entity table that has the active-row columns, `(company_id,
+/// is_deleted, archived_at)` followed by the columns that table's
+/// [kActiveRecordIndexColumns] names.
+///
+/// Every count is `company_id = ? AND is_deleted = 0 AND archived_at IS NULL`
+/// plus its mode's predicate (`BaseEntityDao.badgeBaseFilter`). The index on
+/// `(company_id, is_deleted)` found the rows, but `archived_at` and the
+/// predicate's columns had to be read from each row, and in these tables they
+/// sit after `payload` — an invoice's whole JSON, line items included. So
+/// every count read every row's overflow pages, decrypting each: 190 ms for
+/// one count over 10,000 invoices in the encrypted store, five of them each
+/// time an invoice changed (docs/performance-tracking.md § The store on disk,
+/// measured). Covered, a count reads only the index.
+///
+/// Changing a table's column list needs a new index name (and a drop of the
+/// old one): `IF NOT EXISTS` leaves an installed index as it was.
+Future<void> createActiveRecordIndexes(AppDatabase db) async {
+  for (final table in db.allTables) {
+    final columns = table.$columns.map((c) => c.name).toSet();
+    if (!columns.containsAll(const [
+      'company_id',
+      'is_deleted',
+      'archived_at',
+    ])) {
+      continue;
+    }
+    final t = table.actualTableName;
+    final covered = kActiveRecordIndexColumns[t];
+    await db.customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_${t}_company_active '
+      'ON $t (company_id, is_deleted, archived_at'
+      '${covered == null ? '' : ', $covered'})',
+    );
+  }
+}
+
+/// What each table's [createActiveRecordIndexes] index carries after the
+/// active-row prefix: every column a badge mode of that entity reads
+/// (`badgeModePredicate`, and the client and vendor counts' subqueries over
+/// invoices, expenses and purchase orders), so its count never touches a row.
+///
+/// The billing documents lead with `status_id` and then their list's sort,
+/// `LOWER(number)`: a status tab that is one status (Draft, Paid) then walks
+/// its first fifty in order instead of sorting every row of that status. A
+/// mode that reads the payload (a task's `upcoming`, an expense's
+/// `assigned_to_me`) can't be covered; it still reads only its own rows.
+/// `migration_test` checks every count's plan.
+const kActiveRecordIndexColumns = <String, String>{
+  'invoices':
+      'status_id, LOWER(number), balance, due_date, partial_due_date, '
+      'client_id, assigned_user_id',
+  'quotes': 'status_id, LOWER(number), invoice_id, due_date, assigned_user_id',
+  'credits': 'status_id, LOWER(number), balance, assigned_user_id',
+  'purchase_orders': 'status_id, LOWER(number), vendor_id, assigned_user_id',
+  'recurring_invoices': 'status_id, LOWER(number), assigned_user_id',
+  'payments': 'status_id, date, amount, applied',
+  'expenses': 'is_paid, invoice_id, should_be_invoiced, vendor_id',
+  // `id`: the overdue / unpaid-expenses / open-PO counts match it against a
+  // subquery. It is a TEXT primary key, so not the rowid an index carries.
+  'clients': 'balance, assigned_user_id, id',
+  'vendors': 'id',
+  'tasks': 'is_running, invoice_id',
+  'projects': 'due_date, budgeted_hours, current_hours, assigned_user_id',
+  'bank_transactions': 'status_id, date',
+  'recurring_expenses': 'status_id, remaining_cycles, last_sent_date',
+};
 
 /// The other lists' default order, as each DAO's `_sortExpression` emits it
 /// for the list view model's `defaultSortField` — the same reason as the

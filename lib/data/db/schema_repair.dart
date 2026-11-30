@@ -120,6 +120,7 @@ Future<SchemaRepairReport> repairSchema(
     await createPerformanceIndexes(db);
     await createClientFilterIndexes(db);
     await createListSortIndexes(db);
+    await createActiveRecordIndexes(db);
 
     final cacheChanged = [
       ...created,
