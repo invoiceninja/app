@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:logging/logging.dart';
 
 import 'package:admin/domain/entity_registry.dart';
@@ -1079,7 +1080,10 @@ class SyncRepository {
   /// into a synchronous UX: a 422 lands inline on the still-open form
   /// instead of via the dead-row banner after the route popped.
   ///
-  /// The poll loop (default 200 ms) is the contract; events are nice-to-have.
+  /// The loop re-reads the row whenever the outbox table is written — so a
+  /// save answers the moment its row is deleted, not up to a poll interval
+  /// later — and every [pollInterval] (default 200 ms) regardless, which is
+  /// still the contract: a backoff coming due writes nothing.
   /// On every tick where the row is still `pending` and due, [drainOnce] is
   /// re-kicked — the single-flight `_inFlight` guard makes that idempotent.
   /// This closes the drain race where a prior in-flight drain snapshotted
@@ -1123,11 +1127,36 @@ class SyncRepository {
     if (callerWillDisplayFailure) _callerDisplayedRows.add(rowId);
     // Before the first drain kick, so no landing can slip past the mark.
     _awaitedRows[rowId] = null;
+    // Every outbox write wakes the loop (a row's every transition is one), so
+    // the answer doesn't wait out the poll interval. `changed` is cleared
+    // before each read: a write landing between the read and the wait is
+    // still seen.
+    var changed = false;
+    Completer<void>? wake;
+    final outboxWrites = db
+        .tableUpdates(TableUpdateQuery.onTable(db.outbox))
+        .listen((_) {
+          changed = true;
+          final waiting = wake;
+          if (waiting != null && !waiting.isCompleted) waiting.complete();
+        });
+    Future<void> nextTick() async {
+      if (changed) return;
+      final waiting = wake = Completer<void>();
+      final timer = Timer(pollInterval, () {
+        if (!waiting.isCompleted) waiting.complete();
+      });
+      await waiting.future;
+      timer.cancel();
+      wake = null;
+    }
+
     // Kick the drain right away so an idle company starts processing without
     // waiting for the first poll. Subsequent kicks happen inside the loop.
     unawaited(drainOnce(companyId: companyId));
     try {
       while (true) {
+        changed = false;
         final row = await db.outboxDao.byId(rowId);
         if (row == null) {
           if (_landedAwaitedRows.contains(rowId)) {
@@ -1135,7 +1164,7 @@ class SyncRepository {
           }
           // Discarded while on the wire: the attempt's outcome decides.
           if (_dispatchingRows.contains(rowId) && stopwatch.elapsed < timeout) {
-            await Future<void>.delayed(pollInterval);
+            await nextTick();
             continue;
           }
           if (_discardedAwaitedRows.contains(rowId)) {
@@ -1239,9 +1268,10 @@ class SyncRepository {
         if (row.state == 'pending') {
           unawaited(drainOnce(companyId: companyId));
         }
-        await Future<void>.delayed(pollInterval);
+        await nextTick();
       }
     } finally {
+      await outboxWrites.cancel();
       _callerDisplayedRows.remove(rowId);
       _awaitedRows.remove(rowId);
       _landedAwaitedRows.remove(rowId);
@@ -1822,28 +1852,52 @@ class SyncRepository {
       sourceRowId: row.id,
       sourceEntityType: row.entityType,
       sourceEntityId: row.entityId,
+      defersFollowUps: true,
     )..offlineBeforeSend = !await _probablyOnline();
     _dispatchingRows.add(row.id);
+    bool landed;
     try {
       await scope.run(() => handlers.dispatcher.dispatch(row: row, kind: kind));
       _noteLanded(row.id);
       await db.outboxDao.deleteRow(row.id);
       _emitLanded(row);
-      return true;
+      landed = true;
     } catch (e, st) {
       // Discarded while on the wire: the discard settled the row, and left
       // the record for this attempt's outcome to settle.
       if (await db.outboxDao.byId(row.id) == null) {
-        return _settleDiscardedInFlight(row, kind, scope, e);
+        landed = false;
+        await _settleDiscardedInFlight(row, kind, scope, e);
+      } else if (scope.committed) {
+        // Settled by what reached the server before the exception says what
+        // failed: once a write has committed, nothing that goes wrong after
+        // it may send the row again.
+        landed = await _settleCommitted(row, kind, e, st);
+      } else {
+        landed = await _settleFailed(row, handlers, kind, scope, e, st);
       }
-      // Settled by what reached the server before the exception says what
-      // failed: once a write has committed, nothing that goes wrong after it
-      // may send the row again.
-      if (scope.committed) return _settleCommitted(row, kind, e, st);
-      return _settleFailed(row, handlers, kind, scope, e, st);
     } finally {
       _dispatchingRows.remove(row.id);
     }
+    // The row is gone and its `awaitRow` already answered: the save is done.
+    // What it set off for other records runs now — still bound to the row's
+    // company, and before this pass sends the next row, so a later queued
+    // edit of one of those records never races the read (docs/sync.md § A
+    // save is done when the server accepts it; its follow-up reads run
+    // after). Nothing it does can fail the row.
+    if (landed && scope.hasFollowUps) {
+      await scope.runFollowUps(
+        onError: (e, st) => _log.warning(
+          'A follow-up of ${row.entityType} ${row.mutationKind} ${row.id} '
+          'failed; the write itself landed',
+          e,
+          st,
+        ),
+      );
+    } else {
+      scope.dropFollowUps();
+    }
+    return landed;
   }
 
   /// [row] failed after the user discarded it mid-attempt. The discard

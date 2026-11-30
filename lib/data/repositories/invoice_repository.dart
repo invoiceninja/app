@@ -521,8 +521,11 @@ class InvoiceRepository extends BaseEntityRepository<Invoice, InvoiceApi>
           );
         }
       }
+      // One wire map for both writes: the stored row spreads it, the outbox
+      // payload trims a copy of it.
+      final wire = invoice.toApiJson(preserveTempId: true);
       await db.invoiceDao.upsert(
-        _domainToCompanion(invoice, companyId, isDirty: true),
+        _domainToCompanion(invoice, companyId, isDirty: true, apiJson: wire),
       );
       final carried = await dedupPendingMutations(
         companyId: companyId,
@@ -534,7 +537,7 @@ class InvoiceRepository extends BaseEntityRepository<Invoice, InvoiceApi>
         entityId: invoice.id,
         kind: MutationKind.update,
         payload: _withSaveQuery(
-          _forMutation(invoice.toApiJson(preserveTempId: true)),
+          _forMutation({...wire}),
           mergeSaveQuery(carried, extraQuery),
         ),
       );
@@ -983,10 +986,14 @@ class InvoiceRepository extends BaseEntityRepository<Invoice, InvoiceApi>
     );
   }
 
+  /// [apiJson] is `i.toApiJson(preserveTempId: true)` when the caller has
+  /// already built it for the outbox — a save builds the wire map once, not
+  /// twice, on the UI isolate. Read, never mutated.
   InvoicesCompanion _domainToCompanion(
     Invoice i,
     String companyId, {
     required bool isDirty,
+    Map<String, dynamic>? apiJson,
   }) {
     return InvoicesCompanion.insert(
       id: i.id,
@@ -1030,7 +1037,7 @@ class InvoiceRepository extends BaseEntityRepository<Invoice, InvoiceApi>
         jsonEncode(i.schedule.map((s) => s.toApiJson()).toList()),
       ),
       payload: jsonEncode({
-        ...i.toApiJson(preserveTempId: true),
+        ...apiJson ?? i.toApiJson(preserveTempId: true),
         // Full invitations: the wire's `toApiJson` drops their lifecycle
         // (sent / viewed / delivery), which the screens read from this row.
         'invitations': i.invitations.map((x) => x.toPayloadJson()).toList(),

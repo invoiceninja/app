@@ -103,6 +103,7 @@ import 'package:admin/data/services/transaction_rules_api.dart';
 import 'package:admin/data/services/vendors_api.dart';
 import 'package:admin/data/services/upload_source.dart';
 import 'package:admin/data/services/webhooks_api.dart';
+import 'package:admin/data/services/request_scope.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/sync/base_entity_sync_dispatcher.dart';
 import 'package:admin/domain/sync/mutation.dart';
@@ -460,13 +461,23 @@ class _EntityWiring {
   // Shared cross-entity side-effect refresh (issue #7 + the stale-sibling sweep):
   // after a mutation whose server side-effects touch OTHER entities, force-refetch
   // them by type so the local rows converge without a manual full resync. Injected
-  // as `onRelatedEntitiesAffected` into every culprit repo. Runs inside the outbox
-  // drain; `refreshByIds` swallows per-id errors, so this never fails the mutation.
+  // as `onRelatedEntitiesAffected` into every culprit repo. Inside the outbox
+  // drain it runs once the row has landed (`RequestScope.afterLanding`), so the
+  // save is done — its form moves on — without waiting for these reads, and
+  // the drain still finishes them before the next row; `refreshByIds` swallows
+  // per-id errors, so this never fails the mutation.
   // Invoices cascade to their clients (a bank-transaction match knows the invoice,
   // not the client); all other types dispatch through `repos`. Defined here (before
   // the repos it reaches) closing over the `repos` map, which is fully populated by
   // the time any mutation fires.
   Future<void> refreshRelatedEntities(
+    String companyId,
+    Map<EntityType, Set<String>> byType,
+  ) => RequestScope.afterLanding(
+    () => _refreshRelatedEntitiesNow(companyId, byType),
+  );
+
+  Future<void> _refreshRelatedEntitiesNow(
     String companyId,
     Map<EntityType, Set<String>> byType,
   ) async {
@@ -503,18 +514,21 @@ class _EntityWiring {
   // invoice/credit response doesn't carry (unknown id). Force-refetch the newest
   // payments page (the new row is today-dated → on page 1) so it lands locally
   // without a manual resync. `ignoreCursor` bypasses the page-1 short-circuit.
-  // Runs inside the drain; errors swallowed.
-  Future<void> refreshRecentPayments(String companyId) async {
-    try {
-      await (repos[EntityType.payment] as PaymentRepository?)?.ensurePageLoaded(
-        companyId: companyId,
-        page: 1,
-        ignoreCursor: true,
-      );
-    } catch (_) {
-      // Self-heals on the next resync; never fail the mutation.
-    }
-  }
+  // Inside the drain it runs once the row has landed, like
+  // [refreshRelatedEntities]; errors swallowed.
+  Future<void> refreshRecentPayments(String companyId) =>
+      RequestScope.afterLanding(() async {
+        try {
+          await (repos[EntityType.payment] as PaymentRepository?)
+              ?.ensurePageLoaded(
+                companyId: companyId,
+                page: 1,
+                ignoreCursor: true,
+              );
+        } catch (_) {
+          // Self-heals on the next resync; never fail the mutation.
+        }
+      });
 
   // cloneTo* creates a NEW entity of the target type (cross-type: cloning an
   // invoice→quote yields a Quote). The handlers return null (the clone isn't

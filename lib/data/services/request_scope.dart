@@ -12,7 +12,16 @@ class RequestScope {
     this.sourceRowId,
     this.sourceEntityType,
     this.sourceEntityId,
+    this.defersFollowUps = false,
   });
+
+  /// Whether [afterLanding] work queues on this scope instead of running at
+  /// once. Only the outbox drain sets it, and only the drain runs the queue
+  /// ([runFollowUps]) — once its row has landed and been deleted.
+  final bool defersFollowUps;
+
+  final List<Future<void> Function()> _followUps = [];
+  bool _followUpsOpen = true;
 
   /// The outbox row being dispatched, and the record it is for. A server
   /// copy applied during the dispatch may only overwrite local edits OLDER
@@ -58,6 +67,60 @@ class RequestScope {
   /// that turned a sent, lost-response write into "never sent" — re-sent.
   /// Classification only — the attempt still goes ahead.
   bool offlineBeforeSend = false;
+
+  /// Run [work] once the row being dispatched has landed — or now, outside
+  /// a drain. For the follow-up reads a save sets off for OTHER records (the
+  /// client an invoice rolls up into, the invoices a payment paid, the tasks
+  /// an invoice billed): the server has already done its part, so the save
+  /// is done without them, and making it wait for them held the edit form —
+  /// and its `SyncRepository.awaitRow` — for several serial round trips
+  /// that were not the save (docs/sync.md § A save is done when the server
+  /// accepts it; its follow-up reads run after). The queued work still runs
+  /// under this scope, bound to the row's company, and before the drain
+  /// sends the next row, so no later queued edit races it.
+  ///
+  /// [work] must swallow its own failures as it always had to: a write the
+  /// server accepted is done, whatever fails after it. [runFollowUps] logs
+  /// and drops anything that escapes.
+  static Future<void> afterLanding(Future<void> Function() work) async {
+    final scope = current;
+    if (scope != null && scope.defersFollowUps && scope._followUpsOpen) {
+      scope._followUps.add(work);
+      return;
+    }
+    await work();
+  }
+
+  /// Whether [afterLanding] queued anything on this scope.
+  bool get hasFollowUps => _followUps.isNotEmpty;
+
+  /// Run the [afterLanding] work queued on this scope, in order, with this
+  /// scope current, each failure handed to [onError] and never rethrown.
+  /// Closes the queue first: follow-up work that itself calls [afterLanding]
+  /// runs inline.
+  Future<void> runFollowUps({
+    required void Function(Object error, StackTrace stackTrace) onError,
+  }) async {
+    _followUpsOpen = false;
+    final queued = List.of(_followUps);
+    _followUps.clear();
+    if (queued.isEmpty) return;
+    await run(() async {
+      for (final work in queued) {
+        try {
+          await work();
+        } catch (e, st) {
+          onError(e, st);
+        }
+      }
+    });
+  }
+
+  /// Drop the queued [afterLanding] work unrun — the row did not land.
+  void dropFollowUps() {
+    _followUpsOpen = false;
+    _followUps.clear();
+  }
 
   static final Object _zoneKey = Object();
 
