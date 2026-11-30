@@ -29,6 +29,7 @@ import 'package:admin/data/repositories/document_bearing_repository.dart';
 import 'package:admin/data/repositories/settings_repository.dart';
 import 'package:admin/data/services/invoices_api.dart';
 import 'package:admin/domain/billing/invoice_lock.dart';
+import 'package:admin/domain/billing/status_projection.dart';
 import 'package:admin/domain/entity_state.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/data/services/upload_source.dart';
@@ -617,13 +618,35 @@ class InvoiceRepository extends BaseEntityRepository<Invoice, InvoiceApi>
 
   // -------------------- custom actions (M2+ UI hooks) --------------------
 
+  /// Mark Sent, written locally first ([enqueueStatusVerb]): the pill reads
+  /// Sent and the action is gone on the tap.
   Future<void> markSent({required String companyId, required String id}) =>
-      enqueueMutation(
+      enqueueStatusVerb(
         companyId: companyId,
-        entityId: id,
+        id: id,
         kind: MutationKind.markSent,
-        payload: {'id': id},
+        project: () => _project(companyId, id, invoiceAfterMarkSent),
       );
+
+  /// Writes [next]'s answer for the stored invoice [id] over it, dirty — or
+  /// nothing when it is not stored or [next] says the server would leave it
+  /// alone. Runs inside [enqueueStatusVerb]'s transaction.
+  Future<void> _project(
+    String companyId,
+    String id,
+    Invoice? Function(Invoice) next,
+  ) async {
+    final stored = (await db.invoiceDao.getByIds(
+      companyId: companyId,
+      ids: [id],
+    )).map(_fromRow).firstOrNull;
+    if (stored == null) return;
+    final projected = next(stored);
+    if (projected == null) return;
+    await db.invoiceDao.upsert(
+      _domainToCompanion(projected, companyId, isDirty: true),
+    );
+  }
 
   /// Transmit via the configured e-invoice channel (PEPPOL/Verifactu).
   /// The dispatcher posts to `/api/v1/einvoice/peppol/send` then
@@ -636,12 +659,14 @@ class InvoiceRepository extends BaseEntityRepository<Invoice, InvoiceApi>
         payload: {'id': id},
       );
 
+  /// Mark Paid, written locally first: status, balance and paid-to-date. The
+  /// payment the server records arrives with the follow-up payments read.
   Future<void> markPaid({required String companyId, required String id}) =>
-      enqueueMutation(
+      enqueueStatusVerb(
         companyId: companyId,
-        entityId: id,
+        id: id,
         kind: MutationKind.markPaid,
-        payload: {'id': id},
+        project: () => _project(companyId, id, invoiceAfterMarkPaid),
       );
 
   /// Clears the Postmark bounce/spam suppression for an invitation's
@@ -719,13 +744,38 @@ class InvoiceRepository extends BaseEntityRepository<Invoice, InvoiceApi>
         payload: {'id': id},
       );
 
-  Future<void> cancel({required String companyId, required String id}) =>
-      enqueueMutation(
+  /// Cancel, written locally first — except under Verifactu, whose
+  /// cancellation the server decides per client ([invoiceAfterCancel]).
+  Future<void> cancel({required String companyId, required String id}) async {
+    final stored = (await db.invoiceDao.getByIds(
+      companyId: companyId,
+      ids: [id],
+    )).map(_fromRow).firstOrNull;
+    // The projection must never keep the verb from being queued: a cascade
+    // that can't be read projects nothing, as Verifactu does.
+    var verifactu = true;
+    try {
+      final resolved = await _settings.resolved(
         companyId: companyId,
-        entityId: id,
-        kind: MutationKind.cancelEntity,
-        payload: {'id': id},
+        clientId: stored == null || stored.clientId.isEmpty
+            ? null
+            : stored.clientId,
       );
+      verifactu = resolved['e_invoice_type'] == 'VERIFACTU';
+    } catch (e) {
+      _log.fine('No settings cascade for invoice $id; not projecting: $e');
+    }
+    await enqueueStatusVerb(
+      companyId: companyId,
+      id: id,
+      kind: MutationKind.cancelEntity,
+      project: () => _project(
+        companyId,
+        id,
+        (i) => invoiceAfterCancel(i, verifactu: verifactu),
+      ),
+    );
+  }
 
   // -------------------- documents --------------------
 

@@ -772,11 +772,69 @@ abstract class BaseEntityRepository<TDomain, TApi> {
     });
   }
 
+  /// A status verb (Mark Sent, Mark Paid, Cancel, Approve): [project] writes
+  /// the record as the server will leave it, `is_dirty = true`, and the
+  /// [kind] row is queued — in one transaction, like [archive], so the pill
+  /// and the actions change on the tap, online or not, and the verb's button
+  /// is gone before a second tap can queue it twice. The echo replaces the
+  /// projection (`applyEchoTemplate`); a row that dies or is discarded
+  /// releases the flag and re-fetches the record, which reverts it
+  /// (docs/sync.md § A status verb writes its result locally first).
+  @protected
+  Future<void> enqueueStatusVerb({
+    required String companyId,
+    required String id,
+    required MutationKind kind,
+    required Future<void> Function() project,
+  }) => db.transaction(() async {
+    await project();
+    await enqueueMutation(
+      companyId: companyId,
+      entityId: id,
+      kind: kind,
+      payload: {'id': id},
+    );
+  });
+
   /// Restore a row: optimistically clear archived/deleted flags (the inverse
   /// of both [archive] and [delete]) + enqueue, in one transaction. See
   /// [archive].
+  ///
+  /// An Undo of an archive that has not been sent yet takes the archive back
+  /// instead: the queued `archive` row is deleted and nothing is queued, so
+  /// the two never reach the server. Only an archive — a delete may have been
+  /// of an archived record, which a local restore cannot tell — and only a
+  /// `pending` one (an `in_flight` one may already have landed). The record's
+  /// dirty flag goes with it when no other change of it is queued.
   Future<void> restore({required String companyId, required String id}) async {
     await db.transaction(() async {
+      final unsentArchives = await _outbox.pendingRowsForEntity(
+        companyId: companyId,
+        entityType: entityTypeName,
+        entityId: id,
+        mutationKind: MutationKind.archive.wireName,
+      );
+      if (unsentArchives.isNotEmpty && localDao != null) {
+        for (final row in unsentArchives) {
+          await _outbox.deleteRow(row.id);
+        }
+        await localDao!.markRestored(companyId: companyId, id: id);
+        final stillQueued =
+            await _outbox.hasActiveRowsForEntity(
+              companyId: companyId,
+              entityType: entityTypeName,
+              entityId: id,
+            ) ||
+            await _outbox.hasEditRowForEntity(
+              companyId: companyId,
+              entityType: entityTypeName,
+              entityId: id,
+            );
+        if (!stillQueued) {
+          await localDao!.clearDirtyById(companyId: companyId, id: id);
+        }
+        return;
+      }
       await localDao?.markRestored(companyId: companyId, id: id);
       await enqueueMutation(
         companyId: companyId,
@@ -946,11 +1004,15 @@ abstract class BaseEntityRepository<TDomain, TApi> {
     final afterRowId = scope != null && scope.isFor(entityTypeName, id)
         ? scope.sourceRowId
         : null;
+    // A queued status verb or lifecycle change counts too: its result is
+    // already in the local row, so an older row's echo would put the earlier
+    // status — and the button that leads past it — back until it lands.
     return db.outboxDao.hasEditRowForEntity(
       companyId: companyId,
       entityType: entityTypeName,
       entityId: id,
       afterRowId: afterRowId,
+      includeProjected: true,
     );
   }
 

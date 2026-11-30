@@ -22,6 +22,7 @@ import 'package:admin/data/repositories/entity_comment_mutations.dart';
 import 'package:admin/data/repositories/billing_doc_email_mutations.dart';
 import 'package:admin/data/repositories/document_bearing_repository.dart';
 import 'package:admin/data/services/credits_api.dart';
+import 'package:admin/domain/billing/status_projection.dart';
 import 'package:admin/domain/entity_state.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/data/services/upload_source.dart';
@@ -338,14 +339,28 @@ class CreditRepository extends BaseEntityRepository<Credit, CreditApi>
 
   // ── Custom actions ─────────────────────────────────────────────────
 
+  /// Mark Sent, written locally first ([enqueueStatusVerb]).
   Future<void> markSent({required String companyId, required String id}) =>
-      enqueueMutation(
+      enqueueStatusVerb(
         companyId: companyId,
-        entityId: id,
+        id: id,
         kind: MutationKind.markSent,
-        payload: {'id': id},
+        project: () async {
+          final stored = (await db.creditDao.getByIds(
+            companyId: companyId,
+            ids: [id],
+          )).map(_fromRow).firstOrNull;
+          final projected = stored == null ? null : creditAfterMarkSent(stored);
+          if (projected == null) return;
+          await db.creditDao.upsert(
+            _domainToCompanion(projected, companyId, isDirty: true),
+          );
+        },
       );
 
+  /// Not written locally: the server's `CreditService::markPaid` acts only on
+  /// a credit with no positive balance and records a payment, so what it
+  /// leaves on the record is not certain here — the echo brings it.
   Future<void> markPaid({required String companyId, required String id}) =>
       enqueueMutation(
         companyId: companyId,

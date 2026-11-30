@@ -449,7 +449,6 @@ void main() {
       QuoteAction.markSent,
       QuoteAction.convertToInvoice,
       QuoteAction.convertToProject,
-      QuoteAction.archive,
       QuoteAction.delete,
     };
     const ungated = {
@@ -466,6 +465,8 @@ void main() {
       // second prompt CLAUDE.md § Action confirmations warns against.
       QuoteAction.logCall,
       QuoteAction.restore,
+      // Reversible, and its toast offers Undo instead of a prompt.
+      QuoteAction.archive,
     };
 
     testWidgets('gates the immediate, outward-facing verbs', (tester) async {

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:admin/data/models/api/invoice_api_model.dart';
 import 'package:admin/data/models/domain/invoice.dart';
 import 'package:admin/data/models/domain/invoice_status.dart';
+import 'package:admin/domain/billing/status_projection.dart';
 import 'package:admin/domain/terminal/terminal_eligibility.dart';
 import 'package:admin/ui/core/detail/entity_detail_actions_row.dart';
 import 'package:admin/ui/core/edit/edit_action_filter.dart';
@@ -119,6 +120,44 @@ void main() {
         );
       });
     }
+  });
+
+  // A status verb writes its result locally first (docs/sync.md § A status
+  // verb writes its result locally first), so the record the actions are
+  // built from on the next frame is the projected one — and the verb just
+  // tapped must not be offered on it, or a second tap queues it twice.
+  group('a verb is gone once its local result lands', () {
+    testWidgets('Mark Sent', (tester) async {
+      final items = await resolveItems(
+        tester,
+        invoiceAfterMarkSent(_invoice())!,
+      );
+      expect(enabled(items, InvoiceAction.markSent), isFalse);
+    });
+
+    testWidgets('Mark Paid, Auto Bill and Cancel after Mark Paid', (
+      tester,
+    ) async {
+      final items = await resolveItems(
+        tester,
+        invoiceAfterMarkPaid(_invoice(status: InvoiceStatus.sent))!,
+      );
+      expect(enabled(items, InvoiceAction.markPaid), isFalse);
+      expect(enabled(items, InvoiceAction.autoBill), isFalse);
+      expect(enabled(items, InvoiceAction.cancel), isFalse);
+    });
+
+    testWidgets('Cancel and Mark Paid after Cancel', (tester) async {
+      final items = await resolveItems(
+        tester,
+        invoiceAfterCancel(
+          _invoice(status: InvoiceStatus.sent),
+          verifactu: false,
+        )!,
+      );
+      expect(enabled(items, InvoiceAction.cancel), isFalse);
+      expect(enabled(items, InvoiceAction.markPaid), isFalse);
+    });
   });
 
   // The server refuses `POST /emails` to a user holding `disable_emails`

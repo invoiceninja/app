@@ -41,6 +41,16 @@ When the row drains, `bulkActionHandler` (`lib/app/services_entity_wiring.dart`)
 
 These kinds are `DeliverySafety.idempotent` because each one sets an absolute value.
 
+## A status verb is written locally first too, by the same method the record screen calls
+
+Bulk Mark Sent, Mark Paid and Cancel (invoices), Mark Sent / Approve / Cancel (quotes), Mark Sent
+(credits) and Mark Sent / Cancel (purchase orders) call the repository method the single action
+calls, which writes the record as the server will leave it before queuing the row
+(docs/sync.md § A status verb writes its result locally first). So a selection marked sent leaves
+the Draft tab at once, offline too, and a second bulk pass over it finds nothing eligible rather than
+queuing every row twice. Bulk Archive asks nothing and its toast's Undo restores the selection
+(docs/adding-an-entity.md § Which actions take `confirm: true`).
+
 Each server action here requires a real id, so a blank pick is refused before it is queued:
 
 - Expense `categorize(Collection, int $category_id)` is a TypeError (500) on null.

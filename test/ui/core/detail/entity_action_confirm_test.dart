@@ -177,7 +177,7 @@ void main() {
   });
 
   group('tagging — shared lifecycle factories', () {
-    testWidgets('archive/delete/purge are gated; edit/restore are not', (
+    testWidgets('delete/purge are gated; archive/edit/restore are not', (
       tester,
     ) async {
       final f = await fixture(tester);
@@ -226,7 +226,11 @@ void main() {
         onTap: () {},
       );
 
-      expect(archive.confirm, isTrue);
+      expect(
+        archive.confirm,
+        isFalse,
+        reason: 'the archive toast offers Undo instead of a prompt',
+      );
       expect(del.confirm, isTrue);
       expect(purge.confirm, isTrue);
       expect(edit.confirm, isFalse);

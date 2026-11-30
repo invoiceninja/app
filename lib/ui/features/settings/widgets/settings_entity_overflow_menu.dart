@@ -1,18 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:provider/provider.dart';
-
-import 'package:admin/app/services.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/detail/standard_entity_actions.dart';
 import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
 
 /// Archive / Restore / Delete `PopupMenuButton` for the AppBar of a settings
 /// edit screen (payment terms, task statuses, group settings, tax rates, …).
-/// Delete always confirms; Archive confirms when the user has **Confirm
-/// actions** on (Settings → Device Settings → Security). Both go through the
-/// shared [showConfirmActionDialog].
+/// Delete always confirms, through the shared [showConfirmActionDialog];
+/// Archive does not — its toast offers Undo.
 ///
 /// On success the route pops if the navigator can — that's the right behavior
 /// for settings flows where archive/delete naturally returns the user to the
@@ -58,13 +54,9 @@ class SettingsEntityOverflowMenu extends StatelessWidget {
       onSelected: (action) async {
         switch (action) {
           case 'archive':
-            if (context.read<Services>().confirmActions.value) {
-              final ok = await showConfirmActionDialog(
-                context,
-                title: context.tr('archive'),
-              );
-              if (!ok || !context.mounted) return;
-            }
+            // No prompt: the toast's Undo takes it back (CLAUDE.md § Action
+            // confirmations — archive is neither outward-facing nor hard to
+            // reverse).
             await StandardEntityActions.archive(
               context: context,
               wireName: wireName,

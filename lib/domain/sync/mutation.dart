@@ -647,6 +647,24 @@ bool writesNoRecordField({
     mutationKind == MutationKind.addComment.wireName ||
     isDocumentUploadRow(mutationKind: mutationKind, payload: payload);
 
+/// The kinds whose repository method writes their result to the local row
+/// before the row is sent (`BaseEntityRepository.archive` / `restore` /
+/// `delete`, and the status verbs through `enqueueStatusVerb`). While one is
+/// queued, the local row holds a newer state than the server's copy of an
+/// earlier row, so an echo yields to it (`OutboxDao.hasEditRowForEntity`'s
+/// `includeProjected`) — else Mark Sent's echo put Draft back over a queued
+/// Mark Paid, and its button with it. A kind here whose repository does not
+/// project (a credit's Mark Paid) only defers that echo to its own.
+const Set<MutationKind> kLocallyProjectedKinds = {
+  MutationKind.archive,
+  MutationKind.restore,
+  MutationKind.delete,
+  MutationKind.markSent,
+  MutationKind.markPaid,
+  MutationKind.cancelEntity,
+  MutationKind.approve,
+};
+
 /// The `entity_type` of a `company_user.settings` row — what
 /// `UserSettingsRepository` calls `kUserSettingsWireName`.
 const String kUserSettingsEntityType = 'user_settings';

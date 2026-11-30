@@ -1081,6 +1081,27 @@ void main() {
       );
     });
 
+    test('includeProjected counts a queued status verb newer than the row, '
+        'never a dead one; the default asks about edits only', () async {
+      final markSent = await enqueue(kind: 'mark_sent', idempotencyKey: 'a');
+      final markPaid = await enqueue(kind: 'mark_paid', idempotencyKey: 'b');
+      Future<bool> ask({int? after, bool projected = true}) =>
+          db.outboxDao.hasEditRowForEntity(
+            companyId: 'co',
+            entityType: 'client',
+            entityId: 'c1',
+            afterRowId: after,
+            includeProjected: projected,
+          );
+
+      expect(await ask(after: markSent), isTrue);
+      expect(await ask(after: markPaid), isFalse);
+      expect(await ask(projected: false), isFalse);
+
+      await db.outboxDao.markDead(id: markPaid, error: '400');
+      expect(await ask(after: markSent), isFalse);
+    });
+
     test('markUnconfirmed parks a row; resendUnconfirmed puts only an '
         'unconfirmed one back in line, same key, fresh budget', () async {
       final id = await enqueue(idempotencyKey: 'same-key');

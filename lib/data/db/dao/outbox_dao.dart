@@ -722,23 +722,37 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
   /// A document upload is no edit ([isDocumentUploadRow]): the company's is an
   /// `update` row, and counting it kept every refresh of the company — Check's
   /// included — from landing while an upload waited.
+  ///
+  /// [includeProjected] also counts a row of a [kLocallyProjectedKinds] kind
+  /// still waiting to land (`pending`, `in_flight` or `unconfirmed`): its
+  /// result is already in the local row. Never a dead one — its flag was
+  /// released and the record re-fetched. Only the echo guard asks; the
+  /// dirty-flag reconciles keep the edit-only question.
   Future<bool> hasEditRowForEntity({
     required String companyId,
     required String entityType,
     required String entityId,
     int? afterRowId,
+    bool includeProjected = false,
   }) async {
+    Expression<bool> edit($OutboxTable o) =>
+        o.mutationKind.isIn([
+          MutationKind.create.wireName,
+          MutationKind.update.wireName,
+        ]) &
+        _isDocumentUpload(o).not();
+    Expression<bool> projected($OutboxTable o) =>
+        o.mutationKind.isIn([
+          for (final k in kLocallyProjectedKinds) k.wireName,
+        ]) &
+        o.state.isIn(const ['pending', 'in_flight', 'unconfirmed']);
     final q = select(outbox)
       ..where(
         (o) =>
             o.companyId.equals(companyId) &
             o.entityType.equals(entityType) &
             o.entityId.equals(entityId) &
-            o.mutationKind.isIn([
-              MutationKind.create.wireName,
-              MutationKind.update.wireName,
-            ]) &
-            _isDocumentUpload(o).not() &
+            (includeProjected ? (edit(o) | projected(o)) : edit(o)) &
             (afterRowId == null
                 ? const Constant(true)
                 : o.id.isBiggerThanValue(afterRowId)),

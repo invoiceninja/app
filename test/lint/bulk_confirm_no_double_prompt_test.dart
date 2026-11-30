@@ -31,8 +31,8 @@ void main() {
         a.id: a,
     };
 
-    test('archive confirms and needs no password', () {
-      expect(actions['archive']!.confirm, isTrue);
+    test('archive asks nothing: its result toast offers Undo instead', () {
+      expect(actions['archive']!.confirm, isFalse);
       expect(actions['archive']!.requiresPassword, isFalse);
     });
 
@@ -147,27 +147,27 @@ void main() {
       // today only because no `onSelection` action sets `confirm: true` — a
       // coincidence across two files, not an invariant". Tagging one re-opens
       // invoiceninja/flutter#89.
-      // Scans `lib/ui` WHOLE, not just the per-entity list VMs. `archive` is
-      // minted by the shared `standardCrudBulkActions` factory in
-      // `lib/ui/core/list/` and is the one confirm-tagged verb no per-entity
-      // file declares, so a features-only scan handed it a permanent free
-      // pass: a screen adding `actionId: 'archive'` with an `onSelection:`
-      // handler passed this test green while re-opening the exact bug it
-      // cites. (`delete` and `purge` take the password sheet instead — see the
-      // `confirm` / `requiresPassword` exclusivity test above.)
+      // Scans `lib/ui` WHOLE, not just the per-entity list VMs: a verb minted
+      // by a shared factory in `lib/ui/core/list/` (as archive was, until its
+      // confirm gave way to an Undo) is declared by no per-entity file, so a
+      // features-only scan would hand it a permanent free pass. (`delete` and
+      // `purge` take the password sheet instead — see the `confirm` /
+      // `requiresPassword` exclusivity test above.)
+      final scanned = filesEndingIn('lib/ui', '.dart').toList();
+      expect(
+        scanned.map((f) => f.path.replaceAll(r'\', '/')),
+        contains(endsWith('lib/ui/core/list/standard_crud_bulk_actions.dart')),
+        reason:
+            'the shared factory in lib/ui/core/list must be in scope — if it '
+            'is missing the scan has narrowed back to lib/ui/features and '
+            'this test is vacuous for every verb the factory owns',
+      );
       final confirmIds = <String>{
-        for (final f in filesEndingIn('lib/ui', '.dart'))
+        for (final f in scanned)
           for (final a in bulkActionsIn(f.readAsStringSync()))
             if (_setsConfirmTrue(a.block)) a.id,
       };
-      expect(
-        confirmIds,
-        contains('archive'),
-        reason:
-            'the shared factory in lib/ui/core/list must be in scope — if '
-            'archive is missing the scan has narrowed back to lib/ui/features '
-            'and this test is vacuous for every verb the factory owns',
-      );
+      expect(confirmIds, contains('mark_sent'));
 
       final clashes = <String>[];
       for (final f in filesEndingIn('lib/ui/features', '_list_screen.dart')) {

@@ -44,7 +44,9 @@ void main() {
         // never-sent uploads behind itself (each replaced by a fresh copy);
         // and `replaceUnsentDocumentUploads`: a create form's Save replacing
         // its record's never-sent uploads with the files it holds now — which
-        // also drops the rows of files the user removed from the form.
+        // also drops the rows of files the user removed from the form; and
+        // `restore`: an archive's Undo taking back its own never-sent
+        // `archive` row.
         'lib/data/repositories/base_entity_repository.dart',
       },
     ),

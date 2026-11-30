@@ -100,6 +100,11 @@ class BaseEntitySyncDispatcher<TItem, TInner>
           companyId: row.companyId,
           serverResponse: response,
         );
+      } else if (kLocallyProjectedKinds.contains(kind)) {
+        // A status verb wrote its result locally, dirty; with no record to
+        // apply, release the flag as archive does below, or every refresh
+        // would skip the record for good.
+        await repo.clearLocalDirty(companyId: row.companyId, id: row.entityId);
       }
       return;
     }

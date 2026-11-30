@@ -21,6 +21,7 @@ import 'package:admin/data/repositories/entity_comment_mutations.dart';
 import 'package:admin/data/repositories/billing_doc_email_mutations.dart';
 import 'package:admin/data/repositories/document_bearing_repository.dart';
 import 'package:admin/data/services/purchase_orders_api.dart';
+import 'package:admin/domain/billing/status_projection.dart';
 import 'package:admin/domain/entity_state.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/data/services/upload_source.dart';
@@ -323,13 +324,33 @@ class PurchaseOrderRepository
 
   // ── Custom actions ─────────────────────────────────────────────────
 
+  /// Mark Sent, written locally first ([enqueueStatusVerb]).
   Future<void> markSent({required String companyId, required String id}) =>
-      enqueueMutation(
+      enqueueStatusVerb(
         companyId: companyId,
-        entityId: id,
+        id: id,
         kind: MutationKind.markSent,
-        payload: {'id': id},
+        project: () => _project(companyId, id, purchaseOrderAfterMarkSent),
       );
+
+  /// Writes [next]'s answer for the stored order [id] over it, dirty — or
+  /// nothing when it is not stored or the server would leave it alone.
+  Future<void> _project(
+    String companyId,
+    String id,
+    PurchaseOrder? Function(PurchaseOrder) next,
+  ) async {
+    final stored = (await db.purchaseOrderDao.getByIds(
+      companyId: companyId,
+      ids: [id],
+    )).map(_fromRow).firstOrNull;
+    if (stored == null) return;
+    final projected = next(stored);
+    if (projected == null) return;
+    await db.purchaseOrderDao.upsert(
+      _domainToCompanion(projected, companyId, isDirty: true),
+    );
+  }
 
   /// Clears the Postmark bounce/spam suppression for a vendor invitation's
   /// `messageId` via `customActions[reactivateEmail]`. No local update — the
@@ -358,12 +379,13 @@ class PurchaseOrderRepository
     payload: {'id': id},
   );
 
+  /// Cancel, written locally first ([enqueueStatusVerb]).
   Future<void> cancel({required String companyId, required String id}) =>
-      enqueueMutation(
+      enqueueStatusVerb(
         companyId: companyId,
-        entityId: id,
+        id: id,
         kind: MutationKind.cancelEntity,
-        payload: {'id': id},
+        project: () => _project(companyId, id, purchaseOrderAfterCancel),
       );
 
   Future<void> convertToExpense({

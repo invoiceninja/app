@@ -19,8 +19,9 @@ import 'package:admin/ui/core/list/generic_list_view_model.dart';
 ///
 /// Delete is flagged [BulkAction.requiresPassword] because the server
 /// requires `X-API-PASSWORD-BASE64` for destructive ops — and that password
-/// sheet *is* its confirmation, which is why only Archive carries
-/// [BulkAction.confirm]. Restore is the reversal, so it isn't gated at all.
+/// sheet *is* its confirmation. Archive asks nothing: the result toast offers
+/// Undo (`EntityListScreenScaffold._onBulk`), which restores the selection.
+/// Restore is the reversal, so it isn't gated at all.
 ///
 /// [canDelete] narrows Delete's eligibility beyond "not already deleted" for
 /// an entity the server refuses to delete in some state (a payment applied to
@@ -41,7 +42,6 @@ List<BulkAction<T>> standardCrudBulkActions<T>({
     labelKey: 'archive',
     eligible: (t) => !isArchived(t) && !isDeleted(t),
     apply: archive,
-    confirm: true,
   ),
   BulkAction<T>(
     id: 'restore',

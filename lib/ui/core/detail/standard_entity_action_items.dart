@@ -52,9 +52,9 @@ EntityActionItem<A>? archiveActionItem<A>({
     label: context.tr('archive'),
     enabled: true,
     isLifecycle: true,
-    // Reversible (the toast offers Undo), so not `isDestructive` — but still
-    // confirmed: archiving by accident is the exact complaint in #49.
-    confirm: true,
+    // Not confirmed: the success toast offers Undo, which is the cheaper guard
+    // against an accidental archive (#49) — and it is neither outward-facing
+    // nor hard to reverse (CLAUDE.md § Action confirmations).
     confirmSubject: subject,
     onTap: onTap,
   );

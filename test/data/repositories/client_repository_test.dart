@@ -372,7 +372,7 @@ void main() {
         'is_dirty', () async {
       final (:repo, :api) = makeRepo();
       await seedActive(repo, 'c1');
-      await repo.archive(companyId: 'co', id: 'c1'); // archived + dirty first
+      await repo.delete(companyId: 'co', id: 'c1'); // deleted + dirty first
 
       await repo.restore(companyId: 'co', id: 'c1');
 
@@ -387,9 +387,28 @@ void main() {
       expect(
         pending.last.mutationKind,
         MutationKind.restore.wireName,
-        reason: 'archive then restore both enqueue; restore is last (FIFO)',
+        reason: 'delete then restore both enqueue; restore is last (FIFO)',
       );
     });
+
+    test(
+      'restore of an archive not yet sent takes the archive back instead '
+      '(the toast\'s Undo): nothing is queued and the row is clean',
+      () async {
+        final (:repo, :api) = makeRepo();
+        await seedActive(repo, 'c1');
+        await repo.archive(companyId: 'co', id: 'c1');
+
+        await repo.restore(companyId: 'co', id: 'c1');
+
+        final row = await db.clientDao
+            .watchById(companyId: 'co', id: 'c1')
+            .first;
+        expect(row!.archivedAt, isNull);
+        expect(row.isDirty, isFalse);
+        expect(await db.select(db.outbox).get(), isEmpty);
+      },
+    );
   });
 
   group('bulkUpdate (mass-edit)', () {

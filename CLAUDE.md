@@ -325,7 +325,7 @@ Email-template `$variables` render as chips wherever a template is edited, becau
 - **A `defaultValue` that lands late is adopted only when the document is pristine and no editor is mounted over it.** → `docs/template-variables.md`
 
 - **A phone number is reformatted for display only (`formatPhoneForDisplay`); dial, SMS and copy keep the stored text, and any doubt shows it verbatim.** → `docs/tap-to-call.md`
-- **A list bulk action queues one outbox row per selected record, and one that sets a field writes it locally first.** → `docs/bulk-actions.md`
+- **A bulk action queues one outbox row per selected record; a field it sets, and any status verb, is written locally first.** → `docs/bulk-actions.md`
 
 ### Two-choice fields → radio, not dropdown
 
@@ -495,7 +495,7 @@ Rule of thumb: small / mostly-read / company-shared (≲ a few hundred rows) →
 
 - **Counts come from the local Drift cache, so on a large account a counter under-reports until the user browses or runs a Sync — making it exact needs a server-side count.** → `docs/entity-lists.md`
 - **`Date.today()` is baked into a badge stream's SQL and the stream lives for the whole session, so leaving the app open past midnight keeps the date-sensitive counters on yesterday's date.** → `docs/entity-lists.md`
-- `BaseEntityDao.watchBadgeCount` counts **active** rows; the older `watchCount` is archived-inclusive. → `docs/entity-lists.md`
+- `BaseEntityDao.watchBadgeCount` counts **active** rows; `watchCount` is archived-inclusive. → `docs/entity-lists.md`
 
 ## List columns
 

@@ -904,6 +904,7 @@ class SyncRepository {
           why.message,
           null,
           announce: _isActive(companyId) && !ownUpload,
+          refetchReleased: false,
         );
         // Recurse into a dead create's OWN tmp dependents (deeper levels).
         // The `!= parentTmpId` guard skips a same-entity update keyed to the
@@ -961,6 +962,7 @@ class SyncRepository {
           dep,
           'References a record that could not be saved',
           null,
+          refetchReleased: false,
         );
         continue;
       }
@@ -2104,7 +2106,7 @@ class SyncRepository {
             : jsonEncode(e.fieldErrors),
       );
       await _clearReorderDirty(row);
-      await _releaseDeadLifecycleDirty(row);
+      if (await _releaseDeadLifecycleDirty(row)) await _refetchDiscarded(row);
       await _notifyReleased(row);
       _events.add(
         ValidationFailedEvent(
@@ -2517,6 +2519,10 @@ class SyncRepository {
   /// `cached`), and the next Save PUT them to the server. A landed write that
   /// failed afterwards is re-fetched the same way ([_settleCommitted]).
   ///
+  /// A row that dies releasing its record ([_releaseDeadLifecycleDirty]) is
+  /// re-fetched the same way: a refused Mark Sent or archive wrote its result
+  /// locally, and the re-fetch is what takes it back.
+  ///
   /// Best-effort and run after the discard's transaction commits; offline it
   /// fails quietly and the next Sync converges. Skipped for what has no server
   /// copy to fetch (a create, a `tmp_` or synthetic id), for a row that wrote
@@ -2634,7 +2640,12 @@ class SyncRepository {
   ///
   /// Guarded per-id like its sibling: an id that still has another pending row
   /// keeps its flag so that separate edit stays protected.
-  Future<void> _releaseDeadLifecycleDirty(OutboxRow row) async {
+  ///
+  /// Returns whether it released the flag. Releasing only lets a later server
+  /// copy in; the record never changed on the server, so nothing brings one —
+  /// the callers re-fetch it ([_refetchDiscarded]), which is what reverts a
+  /// refused Mark Sent's Sent pill or an archive at once.
+  Future<bool> _releaseDeadLifecycleDirty(OutboxRow row) async {
     final kind = MutationKind.tryParse(row.mutationKind);
     // Every kind EXCEPT create/update releases. It used to enumerate the three
     // lifecycle verbs, which left `bulk_update` falling through both this and
@@ -2651,7 +2662,7 @@ class SyncRepository {
     if (kind == null ||
         kind == MutationKind.create ||
         kind == MutationKind.update) {
-      return;
+      return false;
     }
     // `reorder` is already owned by [_clearReorderDirty], which BOTH callers
     // run immediately before this one, and which knows how to walk the
@@ -2659,13 +2670,13 @@ class SyncRepository {
     // sentinel, so falling through here only spends a dispatcher round-trip
     // clearing a record that does not exist. [_reconcileDiscardedDirty] hands
     // reorder off the same way.
-    if (kind == MutationKind.reorder) return;
+    if (kind == MutationKind.reorder) return false;
     final stillActive = await db.outboxDao.hasActiveRowsForEntity(
       companyId: row.companyId,
       entityType: row.entityType,
       entityId: row.entityId,
     );
-    if (stillActive) return;
+    if (stillActive) return false;
     // `hasActiveRowsForEntity` matches only `pending` / `in_flight`, so a
     // **dead** edit is invisible to it — and a dead edit is exactly what the
     // doc above says must keep its flag. Reachable: an edit 422s (row dead,
@@ -2679,11 +2690,14 @@ class SyncRepository {
       entityType: row.entityType,
       entityId: row.entityId,
     );
-    if (hasPendingEdit) return;
-    await registry
-        .byWireName(row.entityType)
-        ?.dispatcher
-        .clearLocalDirty(companyId: row.companyId, id: row.entityId);
+    if (hasPendingEdit) return false;
+    final dispatcher = registry.byWireName(row.entityType)?.dispatcher;
+    if (dispatcher == null) return false;
+    await dispatcher.clearLocalDirty(
+      companyId: row.companyId,
+      id: row.entityId,
+    );
+    return true;
   }
 
   /// Tell [row]'s dispatcher the row will not be applied as queued — dead,
@@ -2742,12 +2756,19 @@ class SyncRepository {
     String error,
     int? code, {
     bool announce = true,
+    bool refetchReleased = true,
   }) async {
     await db.outboxDao.markDead(id: row.id, error: error, statusCode: code);
     // A permanently-failed reorder must release its optimistic dirty flags so
     // future refreshes can restore the server's ordering (see below).
     await _clearReorderDirty(row);
-    await _releaseDeadLifecycleDirty(row);
+    // A refused status verb or archive wrote its result locally; the re-fetch
+    // puts the server's copy back at once. Not for a dependent failed with its
+    // parent ([refetchReleased] false): that runs inside a discard's
+    // transaction, where a request has no place.
+    if (await _releaseDeadLifecycleDirty(row) && refetchReleased) {
+      await _refetchDiscarded(row);
+    }
     await _notifyReleased(row);
     final handlers = registry.byWireName(row.entityType);
     if (announce && handlers != null) {

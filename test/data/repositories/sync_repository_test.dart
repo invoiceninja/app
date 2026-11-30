@@ -4652,6 +4652,85 @@ void main() {
       expect(disp.clearedDirty, isEmpty);
     });
   });
+
+  group('a refused status verb reverts at once', () {
+    // Mark Sent / Mark Paid / Cancel / Approve write their result locally
+    // first (docs/sync.md § A status verb writes its result locally first).
+    // Releasing the flag alone lets a later server copy in, but the record
+    // never changed on the server, so nothing brings one — the re-fetch is
+    // what takes the Sent pill back.
+    for (final (kind, error) in [
+      (MutationKind.markSent, const ValidationException('nope', {}) as Object),
+      (MutationKind.markPaid, const ServerException(400, 'already paid')),
+      (MutationKind.cancelEntity, const ServerException(400, 'nope')),
+      (MutationKind.approve, const ValidationException('nope', {})),
+    ]) {
+      test(
+        'a dead ${kind.wireName} releases the flag and re-fetches',
+        () async {
+          final disp = _DirtySpyDispatcher()..queueThrow(error);
+          final refetched = <String>[];
+          final engine = makeEngine(disp)
+            ..refreshRecord = (companyId, type, id) async => refetched.add(id);
+          await enqueueClient(entityId: 'c1', kind: kind);
+
+          await engine.drainOnce(companyId: 'co');
+
+          expect(disp.clearedDirty, ['c1']);
+          expect(refetched, ['c1']);
+        },
+      );
+    }
+
+    test('a dead archive re-fetches too', () async {
+      final disp = _DirtySpyDispatcher()
+        ..queueThrow(const ServerException(400, 'refused'));
+      final refetched = <String>[];
+      final engine = makeEngine(disp)
+        ..refreshRecord = (companyId, type, id) async => refetched.add(id);
+      await enqueueClient(entityId: 'c1', kind: MutationKind.archive);
+
+      await engine.drainOnce(companyId: 'co');
+
+      expect(refetched, ['c1']);
+    });
+
+    test('not while another change of the record is queued — its own echo '
+        'or failure settles the record', () async {
+      final disp = _DirtySpyDispatcher()
+        ..queueThrow(const ValidationException('nope', {}));
+      final refetched = <String>[];
+      final engine = makeEngine(disp)
+        ..refreshRecord = (companyId, type, id) async => refetched.add(id);
+      await enqueueClient(entityId: 'c1', kind: MutationKind.markSent);
+      await enqueueClient(
+        entityId: 'c1',
+        kind: MutationKind.markPaid,
+        idempotencyKey: 'k2',
+        nextAttemptAt: 1 << 40,
+      );
+
+      await engine.drainOnce(companyId: 'co');
+
+      expect(disp.clearedDirty, isEmpty);
+      expect(refetched, isEmpty);
+    });
+
+    test('a discarded Mark Sent re-fetches its record', () async {
+      final refetched = <String>[];
+      final engine = makeEngine(_ProgrammableDispatcher())
+        ..refreshRecord = (companyId, type, id) async => refetched.add(id);
+      final id = await enqueueClient(
+        entityId: 'c1',
+        kind: MutationKind.markSent,
+      );
+
+      await engine.discardOutboxRow(id);
+      await pumpEventQueue();
+
+      expect(refetched, ['c1']);
+    });
+  });
 }
 
 class _GatedDispatcher implements SyncDispatcher {
