@@ -86,11 +86,16 @@ class InvoiceEditViewModel extends BillingDocEditViewModel<Invoice>
   final BillingDateOrderMessages? dateOrderMessages;
 
   /// The base's amount caps, and on an update a due date the partial due
-  /// date needs (`UpdateInvoiceRequest`).
+  /// date needs (`UpdateInvoiceRequest`) — unless the stored invoice has
+  /// none either, which the server fills from the payment terms.
   @override
   Map<String, SaveRuleError> serverRuleErrors() => {
     ...super.serverRuleErrors(),
-    if (!isCreate) ...partialNeedsDueDate(draft),
+    if (!isCreate)
+      ...partialNeedsDueDate(
+        draft,
+        serverFillsBlank: original?.dueDate == null,
+      ),
   };
 
   /// `StoreInvoiceRequest` / `UpdateInvoiceRequest` both check the project.

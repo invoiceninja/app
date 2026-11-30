@@ -284,7 +284,7 @@ The rules are pure functions in `lib/domain/validation/server_save_rules.dart`, 
 | Entity | Rule (server source) | Key |
 |---|---|---|
 | Invoice, quote, credit, recurring invoice, purchase order | `max:99999999999999` on `amount` (recomputed as the sum of cost × quantity), `discount`, `custom_surcharge1..4` | the field |
-| Invoice, quote (update only) | `due_date` `required_if` a partial due date is set; the server fills a blank one only on create | `due_date` |
+| Invoice, quote (update only) | `due_date` `required_if` a partial due date is set; the server fills a blank one on create, and on an invoice update when the stored invoice has none either (`UpdateInvoiceRequest::prepareForValidation`, from the payment terms) — so only clearing a due date the invoice has is refused there (`partialNeedsDueDate(serverFillsBlank:)`, `invoice_partial_due_date_rule_test`) | `due_date` |
 | Invoice (both), quote (create), recurring invoice (both) | `ValidProjectForClient`: the project's client is the document's (lookup) | `project_id` |
 | Recurring invoice | `next_send_date` `after_or_equal:yesterday`, server clock (UTC) | `next_send_date` |
 | Payment (create) | `client_id` required; no invoice row above that invoice's open amount (`withValidator`, a draft held to its amount) | `client_id`, `invoices.N.amount` |

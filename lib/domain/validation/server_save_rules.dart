@@ -76,12 +76,20 @@ Map<String, SaveRuleError> billingDocAmountErrors(BillingDocFields draft) {
 /// when the stored one is blank too — so clearing it on an existing record
 /// with a partial due date is a 422. A zero partial drops the partial due
 /// date first (`exclude_if:partial,0`), so it asks nothing.
-Map<String, SaveRuleError> partialNeedsDueDate(BillingDocFields draft) {
+///
+/// [serverFillsBlank]: an invoice update gets the create's treatment when
+/// the stored invoice has no due date either —
+/// `UpdateInvoiceRequest::prepareForValidation` fills it from the client's
+/// payment terms. `UpdateQuoteRequest` fills nothing.
+Map<String, SaveRuleError> partialNeedsDueDate(
+  BillingDocFields draft, {
+  bool serverFillsBlank = false,
+}) {
   if (draft is! BillingDocPartialFields) return const {};
   if (draft.partial == Decimal.zero || draft.partialDueDate == null) {
     return const {};
   }
-  if (draft.dueDate != null) return const {};
+  if (draft.dueDate != null || serverFillsBlank) return const {};
   return const {'due_date': SaveRuleError.required};
 }
 
