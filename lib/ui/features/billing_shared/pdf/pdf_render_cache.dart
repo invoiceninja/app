@@ -60,12 +60,13 @@ class PdfRenderHit {
 /// in front of a server render (docs/pdf-preview-refresh.md § A reopened
 /// document shows its last render at once).
 ///
-/// **A head start, not a source of truth.** A hit is shown at once; only a
-/// hit of the same [PdfRenderSource], rendered from a record equal (deep
-/// freezed `==`) to the one on screen, within [freshFor], skips the fetch.
-/// Anything else — the record changed, the editor's draft render on a record
-/// screen, an old render — refreshes quietly over it, exactly as a
-/// `contentRevision` change does.
+/// **A head start, not a source of truth.** A hit is shown at once and, as a
+/// rule, refreshed quietly over it, exactly as a `contentRevision` change
+/// does: a render can be out of date with no change to its record (a new
+/// company logo, a design edited on the server), and the next open must show
+/// that. The one exception is a render seconds old — [freshFor], 30 s — of
+/// the same [PdfRenderSource] and a record equal (deep freezed `==`) to the
+/// one on screen: `J` / `K` back and forth reuses it without a fetch.
 ///
 /// **Bounded twice**: at most [maxEntries] renders and [maxBytes] in all, the
 /// least recently used dropped first. In memory only, and cleared when the
@@ -75,7 +76,7 @@ class PdfRenderCache {
   PdfRenderCache({
     this.maxEntries = 10,
     this.maxBytes = 32 * 1024 * 1024,
-    this.freshFor = const Duration(minutes: 5),
+    this.freshFor = const Duration(seconds: 30),
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
 

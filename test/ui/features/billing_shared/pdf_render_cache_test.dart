@@ -110,10 +110,10 @@ void main() {
 
     test('a hit is current only for the same source, record and age', () {
       var now = DateTime(2026, 11, 30, 12);
-      final cache = PdfRenderCache(
-        freshFor: const Duration(minutes: 5),
-        now: () => now,
-      );
+      // The default window: seconds, not minutes, so a logo or design
+      // changed on the server shows on the next open.
+      final cache = PdfRenderCache(now: () => now);
+      expect(cache.freshFor, const Duration(seconds: 30));
       cache.put(
         _key('a'),
         deliveryNote: false,
@@ -128,7 +128,9 @@ void main() {
       final draft = _key('a', source: PdfRenderSource.draft);
       expect(cache.lookup(draft, deliveryNote: false), same(hit));
       expect(cache.isFresh(hit, draft, ('a', 1)), isFalse);
-      now = now.add(const Duration(minutes: 6));
+      now = now.add(const Duration(seconds: 29));
+      expect(cache.isFresh(hit, _key('a'), ('a', 1)), isTrue);
+      now = now.add(const Duration(seconds: 2));
       expect(cache.isFresh(hit, _key('a'), ('a', 1)), isFalse);
     });
 
@@ -241,6 +243,33 @@ void main() {
       expect(find.byType(BillingDocPdfPlaceholder), findsNothing);
       await tester.pump(const Duration(milliseconds: 10));
       expect(calls, 1, reason: 'the render on screen is already current');
+    });
+
+    testWidgets('a render more than 30 s old is shown at once and refreshed '
+        'quietly, though its record is unchanged', (tester) async {
+      var now = DateTime(2026, 11, 30, 12);
+      final cache = PdfRenderCache(now: () => now)
+        ..put(_key('a'), deliveryNote: false, revision: 1, bytes: _pdf('a'));
+      now = now.add(const Duration(seconds: 31));
+      final wire = Completer<Uint8List>();
+      var calls = 0;
+      await mount(
+        tester,
+        cache: cache,
+        revision: 1,
+        fetch: () {
+          calls++;
+          return wire.future;
+        },
+      );
+      expect(find.byType(PdfPreview), findsOneWidget);
+      expect(find.byType(BillingDocPdfPlaceholder), findsNothing);
+      expect(calls, 1, reason: 'a logo or design may have changed since');
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      final fresh = _pdf('logo');
+      wire.complete(fresh);
+      await tester.pump(const Duration(milliseconds: 10));
+      expect(cache.lookup(_key('a'), deliveryNote: false)!.bytes, fresh);
     });
 
     testWidgets('a record that changed shows the cached render and refreshes '

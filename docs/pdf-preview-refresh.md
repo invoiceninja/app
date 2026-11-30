@@ -84,8 +84,10 @@ The view used to pass `(_) => bytes` from `build()`, so a new callback was creat
 | On mount, or on a version / variant switch | |
 |---|---|
 | no entry | the blank page (below), then the fetch, as before |
-| an entry of the same source, rendered from a record `==` the one on screen, under 5 minutes old | shown, and **no fetch** |
+| an entry of the same source, rendered from a record `==` the one on screen, under 30 seconds old | shown, and **no fetch** |
 | any other entry (the record changed, the other source, older) | shown at once, and refreshed quietly, as for a `contentRevision` change |
+
+**Why 30 seconds, not minutes.** A render can go out of date with no change to its record: a new company logo, a design edited on the server or in React, a client's language. Reusing a render for minutes would hide that on the next open. The window only has to cover `J` / `K` back and forth, which is seconds; past it every open shows the cached render at once and re-renders quietly behind it, so a change shows a moment later instead of never.
 
 A render is written on every good fetch, filed under the record captured when the fetch went out. A saved version is never read from or written to it (`VersionedPdfPane` passes no key while one is selected).
 
