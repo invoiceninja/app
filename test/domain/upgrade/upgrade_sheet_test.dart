@@ -203,6 +203,17 @@ void main() {
     );
   });
 
+  testWidgets('closes from its own header, buying nothing', (tester) async {
+    // A sheet that fills the screen leaves no barrier to tap.
+    await openSheet(tester, TargetPlatform.iOS);
+
+    await tester.tap(find.byKey(const ValueKey('upgrade_sheet_close')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(UpgradeSheet), findsNothing);
+    expect(api.posts, isEmpty);
+  });
+
   testWidgets('stays open on a refusal, and says why', (tester) async {
     await openSheet(tester, TargetPlatform.iOS);
     api.postError = const ConflictException(

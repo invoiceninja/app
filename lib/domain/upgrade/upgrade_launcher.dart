@@ -425,10 +425,27 @@ class _UpgradeSheetState extends State<UpgradeSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Semantics(
-              header: true,
-              headingLevel: 1,
-              child: Text(context.tr('upgrade'), style: textTheme.titleLarge),
+            // The sheet can fill the screen, leaving no barrier to tap, so
+            // it closes from its own header as well as by a swipe down.
+            Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    headingLevel: 1,
+                    child: Text(
+                      context.tr('upgrade'),
+                      style: textTheme.titleLarge,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  key: const ValueKey('upgrade_sheet_close'),
+                  tooltip: context.tr('close'),
+                  icon: const Icon(Icons.close),
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ],
             ),
             SizedBox(height: InSpacing.md(context)),
             if (widget.alreadySubscribed)
