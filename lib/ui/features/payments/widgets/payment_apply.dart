@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:decimal/decimal.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
@@ -22,10 +24,20 @@ import 'package:admin/ui/core/fold_geometry.dart';
 /// **It says which invoice before it does it.** This used to be a button on
 /// the payment screen that allocated the money the moment it was pressed, to
 /// an invoice the user was never shown — and an allocation cannot be taken
-/// back from this app. The invoice is now looked up first and named in a
-/// dialog with what is owed on it and what will be applied; the money moves
-/// when that is confirmed. Because it opens its own dialog, the action that
-/// calls this is deliberately not `confirm: true`.
+/// back from this app. The invoice is now named in a dialog with what is owed
+/// on it and what will be applied; the money moves when that is confirmed.
+/// Because it opens its own dialog, the action that calls this is
+/// deliberately not `confirm: true`.
+///
+/// **The dialog opens at once.** It used to wait for a page fetch and up to
+/// three re-fetches ([oldestUnpaidInvoice]) with nothing on screen — seconds
+/// on a large account over a slow link. It now opens on the oldest candidate
+/// the device has cached, saying it is checking the balance, while those run
+/// behind it; Apply stays off until they confirm an invoice (and the dialog
+/// moves to another if the cached one was paid since). When they fail —
+/// offline — the cached invoice may be applied: the outbox holds the change
+/// and the server validates it (docs/entering-a-payment.md § The Apply dialog
+/// opens at once).
 ///
 /// An explicit "apply to a chosen invoice" picker is still not built; until
 /// then, allocating to a specific invoice happens on the create form.
@@ -37,32 +49,33 @@ Future<void> applyPaymentToOldestInvoice(
 ) async {
   if (!requireSynced(context, payment.id)) return;
   try {
-    final target = await oldestUnpaidInvoice(
+    final formatter = await services.formatterFor(companyId);
+    final cached = await cachedOldestUnpaidInvoice(
       services.invoices,
       companyId: companyId,
       clientId: payment.clientId,
     );
     if (!context.mounted) return;
-    if (target == null) {
-      Notify.error(context, context.tr('no_unpaid_invoices'));
-      return;
-    }
-    final amount = payment.unapplied < target.balance
-        ? payment.unapplied
-        : target.balance;
-    final formatter = await services.formatterFor(companyId);
-    if (!context.mounted) return;
-    final confirmed = await showDialog<bool>(
+    final check = oldestUnpaidInvoice(
+      services.invoices,
+      companyId: companyId,
+      clientId: payment.clientId,
+    );
+    // The dialog reports the check's failure; one that outlives it is moot.
+    unawaited(check.then<void>((_) {}, onError: (Object _) {}));
+    final target = await showDialog<Invoice>(
       context: context,
       anchorPoint: foldAnchorPoint(context),
-      builder: (_) => _ApplyPaymentDialog(
-        invoice: target,
-        amount: amount,
+      builder: (_) => ApplyPaymentDialog(
+        cached: cached,
+        check: check,
+        unapplied: payment.unapplied,
         currencyId: payment.currencyId,
         formatter: formatter,
       ),
     );
-    if (confirmed != true || !context.mounted) return;
+    if (target == null || !context.mounted) return;
+    final amount = applyAmountFor(payment.unapplied, target);
     // A card payment this device took on the invoice may have been charged.
     if (!await InvoiceActions.cardPaymentsSettled(
           context,
@@ -89,27 +102,25 @@ Future<void> applyPaymentToOldestInvoice(
     if (context.mounted) {
       Notify.success(context, context.tr('applied_payment'));
     }
-  } on StaleApplyTargetsException {
-    // Not "no unpaid invoices": an unchecked one may well be unpaid, and the
-    // re-fetches corrected the cache, so trying again gets past them.
-    if (context.mounted) {
-      Notify.error(context, context.tr('an_error_occurred_try_again'));
-    }
   } on CompanySwitchedException {
-    // The company changed under the prefetch. Benign — the payment belongs to
+    // The company changed under the check. Benign — the payment belongs to
     // the workspace the user just left.
     return;
   } catch (e) {
-    // `ensurePageLoaded` is a real network round-trip, and offline it throws
-    // out of a tap handler that discards the future — the tile would simply
-    // look dead. A money action must say when it did not happen.
-    // A translated title, with what went wrong beneath it — never the raw
-    // exception as the headline.
+    // A money action must say when it did not happen. A translated title,
+    // with what went wrong beneath it — never the raw exception as the
+    // headline.
     if (context.mounted) {
       Notify.error(context, context.tr('an_error_occurred'), error: e);
     }
   }
 }
+
+/// What applying [unapplied] to [invoice] moves: all of it, capped at what
+/// is owed.
+@visibleForTesting
+Decimal applyAmountFor(Decimal unapplied, Invoice invoice) =>
+    unapplied < invoice.balance ? unapplied : invoice.balance;
 
 /// How many cached winners [oldestUnpaidInvoice] re-checks against the server
 /// before it gives up. Each one it re-fetches is corrected in the cache, so a
@@ -165,15 +176,11 @@ Future<Invoice?> oldestUnpaidInvoice(
       'sort': const {'date|asc'},
     },
   );
-  final cached = await invoices
-      .watchForClient(companyId: companyId, clientId: clientId)
-      .first;
-  final candidates = cached.where(_isApplyTarget).toList()
-    ..sort((a, b) {
-      final ad = a.date?.toIso() ?? '';
-      final bd = b.date?.toIso() ?? '';
-      return ad.compareTo(bd);
-    });
+  final candidates = await _cachedCandidates(
+    invoices,
+    companyId: companyId,
+    clientId: clientId,
+  );
   for (final candidate in candidates.take(_kMaxTargetChecks)) {
     await invoices.refreshByIds(companyId: companyId, ids: [candidate.id]);
     final current = await invoices
@@ -185,6 +192,34 @@ Future<Invoice?> oldestUnpaidInvoice(
     throw const StaleApplyTargetsException();
   }
   return null;
+}
+
+/// The oldest apply target the device has cached for [clientId], with no
+/// network: what the dialog shows while [oldestUnpaidInvoice] checks it.
+@visibleForTesting
+Future<Invoice?> cachedOldestUnpaidInvoice(
+  InvoiceRepository invoices, {
+  required String companyId,
+  required String clientId,
+}) async => (await _cachedCandidates(
+  invoices,
+  companyId: companyId,
+  clientId: clientId,
+)).firstOrNull;
+
+Future<List<Invoice>> _cachedCandidates(
+  InvoiceRepository invoices, {
+  required String companyId,
+  required String clientId,
+}) async {
+  final cached = await invoices
+      .watchForClient(companyId: companyId, clientId: clientId)
+      .first;
+  return cached.where(_isApplyTarget).toList()..sort((a, b) {
+    final ad = a.date?.toIso() ?? '';
+    final bd = b.date?.toIso() ?? '';
+    return ad.compareTo(bd);
+  });
 }
 
 /// Drafts and archived invoices are NOT targets: this picks "the oldest
@@ -201,28 +236,103 @@ bool _isApplyTarget(Invoice i) =>
 
 /// Names the invoice, what is owed on it and what will be applied — label and
 /// value pairs rather than a sentence, so there is no word order for a
-/// translation to get wrong.
-class _ApplyPaymentDialog extends StatelessWidget {
-  const _ApplyPaymentDialog({
-    required this.invoice,
-    required this.amount,
+/// translation to get wrong. Pops the invoice to apply to, or null.
+///
+/// Opens on [cached] and follows [check]: Apply is enabled once [check]
+/// confirms an invoice, or — when [check] fails for any reason but a stale
+/// pick or a company switch — on [cached], with a note that the server will
+/// check the balance.
+@visibleForTesting
+class ApplyPaymentDialog extends StatefulWidget {
+  const ApplyPaymentDialog({
+    super.key,
+    required this.cached,
+    required this.check,
+    required this.unapplied,
     required this.currencyId,
     required this.formatter,
   });
 
-  final Invoice invoice;
-  final Decimal amount;
+  final Invoice? cached;
+  final Future<Invoice?> check;
+  final Decimal unapplied;
   final String currencyId;
   final Formatter formatter;
 
   @override
+  State<ApplyPaymentDialog> createState() => _ApplyPaymentDialogState();
+}
+
+class _ApplyPaymentDialogState extends State<ApplyPaymentDialog> {
+  late Invoice? _invoice = widget.cached;
+  bool _checking = true;
+
+  /// Whether [_invoice] may be applied: confirmed by the check, or the
+  /// cached one after a check that could not run.
+  bool _ready = false;
+
+  /// A translation key: why there is nothing to apply, or the note beside a
+  /// cached invoice the check could not confirm.
+  String? _messageKey;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.check.then(_onChecked, onError: _onCheckFailed);
+  }
+
+  void _onChecked(Invoice? confirmed) {
+    if (!mounted) return;
+    setState(() {
+      _checking = false;
+      _invoice = confirmed;
+      _ready = confirmed != null;
+      _messageKey = confirmed == null ? 'no_unpaid_invoices' : null;
+    });
+  }
+
+  void _onCheckFailed(Object error) {
+    if (!mounted) return;
+    if (error is CompanySwitchedException) {
+      // The payment belongs to the workspace the user just left.
+      Navigator.of(context).pop();
+      return;
+    }
+    setState(() {
+      _checking = false;
+      final cached = widget.cached;
+      if (error is StaleApplyTargetsException || cached == null) {
+        // Not "no unpaid invoices": an unchecked one may well be unpaid, and
+        // the re-fetches corrected the cache, so trying again gets past them.
+        _invoice = null;
+        _ready = false;
+        _messageKey = error is StaleApplyTargetsException
+            ? 'an_error_occurred_try_again'
+            : 'an_error_occurred';
+      } else {
+        // Offline, most likely: the outbox holds the change until it can go,
+        // and the server checks the balance then.
+        _invoice = cached;
+        _ready = true;
+        _messageKey = 'balance_not_checked';
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final formatter = widget.formatter;
     String money(Decimal value) {
-      final text = formatter.money(value, clientCurrencyId: currencyId);
+      final text = formatter.money(value, clientCurrencyId: widget.currencyId);
       return text.isEmpty ? value.toString() : text;
     }
 
-    final date = invoice.date;
+    final theme = Theme.of(context);
+    final tokens = context.inTheme;
+    final invoice = _invoice;
+    final date = invoice?.date;
+    final note = theme.textTheme.bodySmall?.copyWith(color: tokens.ink2);
+    final messageKey = _messageKey;
     return AlertDialog(
       title: Text(context.tr('apply_payment')),
       content: ConstrainedBox(
@@ -231,26 +341,56 @@ class _ApplyPaymentDialog extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _Line(
-              label: context.tr('invoice'),
-              value: invoice.number.isEmpty
-                  ? context.tr('no_name_fallback')
-                  : '#${invoice.number}',
-            ),
-            if (date != null)
+            if (invoice != null) ...[
               _Line(
-                label: context.tr('date'),
-                value: formatter.date(date.toIso()),
+                label: context.tr('invoice'),
+                value: invoice.number.isEmpty
+                    ? context.tr('no_name_fallback')
+                    : '#${invoice.number}',
               ),
-            _Line(
-              label: context.tr('balance_due'),
-              value: money(invoice.balance),
-            ),
-            _Line(
-              label: context.tr('amount'),
-              value: money(amount),
-              strong: true,
-            ),
+              if (date != null)
+                _Line(
+                  label: context.tr('date'),
+                  value: formatter.date(date.toIso()),
+                ),
+              _Line(
+                label: context.tr('balance_due'),
+                value: money(invoice.balance),
+              ),
+              _Line(
+                label: context.tr('amount'),
+                value: money(applyAmountFor(widget.unapplied, invoice)),
+                strong: true,
+              ),
+            ],
+            if (_checking)
+              Padding(
+                padding: EdgeInsetsDirectional.only(
+                  top: invoice == null ? 0 : InSpacing.sm,
+                ),
+                child: Row(
+                  children: [
+                    const SizedBox.square(
+                      dimension: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    const SizedBox(width: InSpacing.sm),
+                    Expanded(
+                      child: Text(context.tr('checking_balance'), style: note),
+                    ),
+                  ],
+                ),
+              )
+            else if (messageKey != null)
+              Padding(
+                padding: EdgeInsetsDirectional.only(
+                  top: invoice == null ? 0 : InSpacing.sm,
+                ),
+                child: Text(
+                  context.tr(messageKey),
+                  style: invoice == null ? theme.textTheme.bodyMedium : note,
+                ),
+              ),
           ],
         ),
       ),
@@ -260,14 +400,15 @@ class _ApplyPaymentDialog extends StatelessWidget {
           // stray Enter must not be what moves the money.
           autofocus: true,
           style: OutlinedButton.styleFrom(minimumSize: const Size(64, 40)),
-          onPressed: () => Navigator.of(context).pop(false),
+          onPressed: () => Navigator.of(context).pop(),
           child: Text(context.tr('cancel')),
         ),
         PrimaryDialogAction(
           label: context.tr('apply'),
           autofocus: false,
           showEnterHint: false,
-          onPressed: () => Navigator.of(context).pop(true),
+          enabled: _ready && invoice != null,
+          onPressed: () => Navigator.of(context).pop(invoice),
         ),
       ],
     );

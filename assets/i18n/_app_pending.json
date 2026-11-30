@@ -2429,5 +2429,7 @@
   "color_blue": "Blue",
   "color_green": "Green",
   "color_red": "Red",
-  "continued_time_entry": "Continuing the time entry from :time"
+  "continued_time_entry": "Continuing the time entry from :time",
+  "checking_balance": "Checking the balance…",
+  "balance_not_checked": "The balance could not be checked. The server checks it when the payment is applied."
 }
