@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -26,6 +27,8 @@ import 'package:admin/ui/core/widgets/form_save_scope.dart';
 import 'package:admin/ui/core/sync/unconfirmed_change_actions.dart';
 import 'package:admin/ui/core/widgets/save_failed_banner.dart';
 import 'package:admin/ui/core/widgets/sync_first_banner.dart';
+
+final _log = Logger('EntityEditScreenScaffold');
 
 /// Outer scaffold for every entity edit / create screen.
 ///
@@ -282,6 +285,12 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
   bool _bootstrapped = false;
   bool _notFound = false;
 
+  /// [EntityEditScreenScaffold.fetchExisting] threw: the record may well
+  /// exist, it just could not be read, so the screen says so and offers
+  /// Retry — as a record screen does — rather than "not found", an endless
+  /// spinner, or a provisional form that never comes to life.
+  bool _loadFailed = false;
+
   /// The form is built from the record the list beside it already shows,
   /// and [EntityEditScreenScaffold.fetchExisting] — the stored row and, for
   /// an invoice, the lock check — has not answered yet. The form is on screen
@@ -388,12 +397,39 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
     String companyId,
     String existingId,
   ) async {
-    final existing = await widget.fetchExisting(
-      context,
-      services,
-      companyId,
-      existingId,
-    );
+    final T? existing;
+    try {
+      existing = await widget.fetchExisting(
+        context,
+        services,
+        companyId,
+        existingId,
+      );
+    } catch (e, st) {
+      _log.warning(
+        'Reading ${widget.entityTypeName} $existingId for its editor failed',
+        e,
+        st,
+      );
+      if (!mounted) return;
+      final provisional = _provisional ? _vm : null;
+      if (provisional != null) {
+        // Built and dropped unseen, as a replaced seed is.
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => provisional.dispose(),
+        );
+        _generation++;
+        _formKey = GlobalKey();
+      }
+      setState(() {
+        _provisional = false;
+        _seed = null;
+        _vm = null;
+        _loadFailed = true;
+        _ready = true;
+      });
+      return;
+    }
     if (!mounted) return;
     final carried = EntityEditScreenScaffold._carriedEdits.remove(
       '$companyId|${widget.basePath}/$existingId',
@@ -894,12 +930,40 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
     unawaited(check());
   }
 
+  /// Read the record again after [_loadFailed], behind the spinner a load
+  /// with no seed shows.
+  void _retryLoad() {
+    setState(() {
+      _loadFailed = false;
+      _ready = false;
+    });
+    _load(context.read<Services>(), _companyId, widget.existingId!);
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_notFound) {
       final body = EmptyState(
         icon: Icons.search_off_outlined,
         title: context.tr('not_found'),
+      );
+      if (widget.embedded) return body;
+      return Scaffold(
+        appBar: AppBar(title: Text(widget.titleWhileLoading(context))),
+        body: body,
+      );
+    }
+    if (_loadFailed) {
+      final body = EmptyState(
+        icon: Icons.error_outline,
+        title: context.tr('an_error_occurred'),
+        action: FilledButton.tonal(
+          // Centred: constrain the width, or the theme's full-width default
+          // stretches it edge to edge.
+          style: FilledButton.styleFrom(minimumSize: const Size(64, 44)),
+          onPressed: _retryLoad,
+          child: Text(context.tr('retry')),
+        ),
       );
       if (widget.embedded) return body;
       return Scaffold(

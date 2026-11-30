@@ -227,6 +227,34 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  // The stored read can throw (an invoice's lock check reads the settings
+  // cascade). The seeded form used to stay inert for good — no input, Save
+  // off, nothing said — and with no seed the spinner never stopped.
+  for (final seeded in [true, false]) {
+    testWidgets('a stored read that fails offers Retry '
+        '(${seeded ? 'seeded' : 'no seed'})', (tester) async {
+      await mount(tester, listRow: seeded ? 'acme' : null);
+
+      stored.completeError(StateError('disk I/O error'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('form:acme'), findsNothing);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.text('An error occurred'), findsOneWidget);
+
+      stored = Completer<String?>();
+      await tester.tap(find.text('Retry'));
+      await tester.pump();
+      expect(find.text('An error occurred'), findsNothing);
+      stored.complete('acme');
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('form:acme'), findsOneWidget);
+      expect(inert(tester, 'form:acme'), isFalse);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
   testWidgets('while provisional the header stays live, the form takes no '
       'focus and shows the busy cursor', (tester) async {
     await mount(tester, listRow: 'acme');
