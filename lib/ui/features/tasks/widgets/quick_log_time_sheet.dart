@@ -7,7 +7,6 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/router.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/company.dart';
-import 'package:admin/data/models/domain/project.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/domain/task_status.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
@@ -27,6 +26,7 @@ import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/features/tasks/view_models/task_edit_view_model.dart'
     show emptyTask;
+import 'package:admin/ui/features/projects/widgets/project_picker_field.dart';
 import 'package:admin/ui/features/tasks/widgets/time_log_problem_message.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/utils/notes_html.dart';
@@ -511,25 +511,10 @@ class _QuickLogTimeSheetState extends State<_QuickLogTimeSheet> {
   }
 
   Widget _projectPicker(BuildContext context) {
-    final clientId = _clientId;
-    return EntityPickerField<Project>(
-      label: context.tr('project'),
-      cacheKey: (widget.companyId, clientId),
+    return ProjectPickerField(
+      companyId: widget.companyId,
+      clientId: _clientId,
       selectedId: _projectId,
-      itemsStream: () => clientId.isEmpty
-          ? _services.projects.watchPage(
-              companyId: widget.companyId,
-              loadedPages: 100,
-            )
-          : _services.projects.watchForClient(
-              companyId: widget.companyId,
-              clientId: clientId,
-            ),
-      watchById: (id) =>
-          _services.projects.watch(companyId: widget.companyId, id: id),
-      displayString: (p) => p.name.isEmpty ? p.id : p.name,
-      idOf: (p) => p.id,
-      emptyHintKey: 'no_records_found',
       onChanged: (p) => setState(() {
         _projectId = p?.id ?? '';
         if (p != null && p.clientId.isNotEmpty) _clientId = p.clientId;

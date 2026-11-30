@@ -56,9 +56,15 @@ class _LeadingSelectSlotState extends State<LeadingSelectSlot> {
     final canSelect = widget.onSelectTap != null;
     final Widget child;
     if (widget.selecting) {
-      child = _HitTarget(
-        onTap: widget.onSelectTap,
-        child: SelectionCheckbox(checked: widget.selected),
+      // In selection mode the checkbox is the row's state: announce it as
+      // one, checked or not. No `onTap` here — the hit target's own tap merges
+      // into this node, and a second tap action would split it into two.
+      child = Semantics(
+        checked: widget.selected,
+        child: _HitTarget(
+          onTap: widget.onSelectTap,
+          child: SelectionCheckbox(checked: widget.selected),
+        ),
       );
     } else if (_isHovered && canSelect) {
       child = _HitTarget(

@@ -444,6 +444,7 @@ the honest default.
 | Project — edit | ✅ | ✅ | ✅ | ✅ | |
 | Project — create | ✅ | ✅ | ✅ | ✅ | 🟡 |
 | Project — clone | ✅ | ✅ | ✅ | ✅ | |
+| Project — create inline from the task, Quick Log Time, expense and recurring-expense Project picker (name, client, task rate), selected at once | ✅ | ✅ | ✅ | | |
 | Project — "New task" shortcut (prefills project) | ✅ | ✅ | ✅ | ✅ | |
 | Project — view project tasks | ✅ | ✅ | ✅ | ✅ | |
 | Project — invoice project (bill all tasks) | ✅ | ✅ | ✅ | ✅ | |

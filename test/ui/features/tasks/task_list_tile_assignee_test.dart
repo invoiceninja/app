@@ -1,5 +1,6 @@
 import 'package:decimal/decimal.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -11,6 +12,7 @@ import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/domain/user.dart';
 import 'package:admin/data/repositories/auth_repository.dart';
 import 'package:admin/data/repositories/user_repository.dart';
+import 'package:admin/ui/core/widgets/leading_select_slot.dart';
 import 'package:admin/ui/core/widgets/selection_checkbox.dart';
 import 'package:admin/ui/core/widgets/user_avatar.dart';
 import 'package:admin/ui/features/tasks/widgets/task_list_tile.dart';
@@ -166,12 +168,26 @@ void main() {
       expect(avatar.userId, 'u1');
     });
 
-    testWidgets('$mode: an unassigned task shows the empty-slot placeholder', (
+    testWidgets('$mode: an unassigned task draws no placeholder in the slot '
+        '(a person glyph there read as a button), but keeps the slot', (
       tester,
     ) async {
       await pumpTile(tester, task: _task(), wide: wide);
-      expect(find.byIcon(Icons.person_outline), findsOneWidget);
+      expect(find.byIcon(Icons.person_outline), findsNothing);
       expect(find.text('AL'), findsNothing);
+      expect(find.byType(LeadingSelectSlot), findsOneWidget);
+    });
+
+    testWidgets('$mode: a mouse over the empty slot still reveals the '
+        'checkbox', (tester) async {
+      await pumpTile(tester, task: _task(), wide: wide);
+      expect(find.byType(SelectionCheckbox), findsNothing);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.byType(LeadingSelectSlot)));
+      await tester.pump();
+      expect(find.byType(SelectionCheckbox), findsOneWidget);
     });
 
     testWidgets('$mode: multi-select swaps the badge for the checkbox', (

@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/user.dart';
 import 'package:admin/l10n/localization.dart';
@@ -15,9 +14,12 @@ import 'package:admin/ui/core/widgets/on_stage_stream_builder.dart';
 /// hydrate path).
 ///
 /// Used as the `defaultChild` of a list row's `LeadingSelectSlot`, where it
-/// answers "who is this assigned to?" at a glance — and, when nobody is, says
-/// so with a muted placeholder rather than dead space, so an unassigned row
-/// reads as deliberate rather than as an avatar that failed to load.
+/// answers "who is this assigned to?" at a glance. When nobody is, the slot
+/// draws nothing: a badge against no badge is the whole signal. The old muted
+/// `person_outline` tile read as a button with some other job ("assign
+/// someone"; the same glyph means *client* elsewhere), and since that slot is
+/// also where the row's checkbox appears on hover, a user who assigns no task
+/// saw a fake button on every row and lost the real checkbox behind it.
 ///
 /// Deliberately has no `Tooltip`: inside a `LeadingSelectSlot` the pointer
 /// entering the slot swaps this widget out for the selection checkbox, so a
@@ -35,7 +37,7 @@ class UserAvatar extends StatelessWidget {
   /// Passed to [InitialsAvatar.solid] — true on a wide entity-list row.
   final bool solid;
 
-  /// Empty renders the "unassigned" placeholder.
+  /// Empty renders an empty, "Unassigned"-labelled slot.
   final String userId;
 
   /// Company to resolve [userId] against. Falls back to the active session's
@@ -85,8 +87,12 @@ class UserAvatar extends StatelessWidget {
   }
 }
 
-/// Empty avatar slot. Same footprint as [InitialsAvatar] so a list of mixed
-/// rows stays column-aligned.
+/// An unassigned task's slot: nothing drawn, the same footprint as
+/// [InitialsAvatar] so a list of mixed rows stays column-aligned, and the
+/// label a screen reader reads where an assigned row reads the name.
+///
+/// Never a glyph or a tile: anything drawn here looks like a control
+/// (CLAUDE.md § Design system, docs/row-actions-and-values.md).
 class _Unassigned extends StatelessWidget {
   const _Unassigned({required this.size});
 
@@ -94,23 +100,9 @@ class _Unassigned extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = context.inTheme;
     return Semantics(
       label: context.tr('unassigned'),
-      child: Container(
-        width: size,
-        height: size,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: tokens.surfaceAlt,
-          borderRadius: BorderRadius.circular(InRadii.r1),
-        ),
-        child: Icon(
-          Icons.person_outline,
-          size: size * 0.56,
-          color: tokens.ink3,
-        ),
-      ),
+      child: SizedBox.square(dimension: size),
     );
   }
 }

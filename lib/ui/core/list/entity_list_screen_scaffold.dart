@@ -1597,7 +1597,8 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
                           // withdraws the button rather than disabling it.
                           showNew: _embeddedNewHandler(context) != null,
                           onNewPressed: _embeddedNewHandler(context),
-                          onSelect: (!wide && _vm.items.isNotEmpty)
+                          // Wide too: the hover checkbox alone went unfound.
+                          onSelect: _vm.items.isNotEmpty
                               ? _vm.enterSelectionMode
                               : null,
                           // One-click status filters where the toolbar has

@@ -4,19 +4,18 @@ import 'package:provider/provider.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
-import 'package:admin/data/models/domain/project.dart';
 import 'package:admin/data/models/value/currency.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/edit/entity_edit_field.dart';
 import 'package:admin/ui/core/widgets/assigned_user_picker_field.dart';
 import 'package:admin/ui/core/widgets/entity_tags_field.dart';
-import 'package:admin/ui/core/widgets/entity_picker_field.dart';
 import 'package:admin/ui/core/widgets/searchable_dropdown_field.dart';
 import 'package:admin/ui/features/clients/widgets/client_picker_field_with_create.dart';
 import 'package:admin/ui/features/clients/widgets/edit/client_edit_field_pair.dart';
 import 'package:admin/ui/features/dashboard/widgets/card_shell.dart';
 import 'package:admin/ui/features/expense_categories/widgets/expense_category_picker_field.dart';
 import 'package:admin/ui/features/recurring_expenses/view_models/recurring_expense_edit_view_model.dart';
+import 'package:admin/ui/features/projects/widgets/project_picker_field.dart';
 import 'package:admin/ui/features/vendors/widgets/vendor_picker_field.dart';
 
 /// Identity & links section — mirrors `ExpenseEditIdentitySection` except
@@ -164,28 +163,21 @@ class _ProjectPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final services = context.read<Services>();
-    return EntityPickerField<Project>(
-      label: context.tr('project'),
-      // The list narrows to the picked client, so the client id is part of
-      // what invalidates the stream.
-      cacheKey: (vm.companyId, vm.draft.clientId),
+    return ProjectPickerField(
+      companyId: vm.companyId,
+      clientId: vm.draft.clientId,
       selectedId: vm.draft.projectId,
-      itemsStream: () => vm.draft.clientId.isEmpty
-          ? services.projects.watchPage(
-              companyId: vm.companyId,
-              loadedPages: 100,
-            )
-          : services.projects.watchForClient(
-              companyId: vm.companyId,
-              clientId: vm.draft.clientId,
-            ),
-      watchById: (id) =>
-          services.projects.watch(companyId: vm.companyId, id: id),
-      displayString: (p) => p.name.isEmpty ? p.id : p.name,
-      idOf: (p) => p.id,
-      emptyHintKey: 'no_records_found',
-      onChanged: (p) => vm.setProjectId(p?.id ?? ''),
+      onChanged: (p) {
+        vm.setProjectId(p?.id ?? '');
+        // A project created from here can be given another client in its
+        // dialog. A project belongs to one client, so the recurring expense
+        // follows it rather than pairing client A with B's project (the
+        // expense form does the same; the task form via `selectProject`).
+        final projectClient = p?.clientId ?? '';
+        if (projectClient.isNotEmpty && projectClient != vm.draft.clientId) {
+          vm.setClientId(projectClient);
+        }
+      },
       errorText: vm.fieldErrorFor('project_id'),
     );
   }

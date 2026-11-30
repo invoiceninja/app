@@ -99,6 +99,26 @@ class EntityListTopRow<T> extends StatelessWidget {
     final tokens = context.inTheme;
     final newRoute = this.newRoute;
     final newLabelKey = this.newLabelKey;
+    // The row's own width decides how much of Select fits (see
+    // [_selectButton]). Nothing above measures this row intrinsically.
+    return LayoutBuilder(
+      builder: (context, constraints) => _row(
+        context,
+        tokens,
+        newRoute,
+        newLabelKey,
+        selectMode: _selectModeFor(constraints.maxWidth),
+      ),
+    );
+  }
+
+  Widget _row(
+    BuildContext context,
+    InTheme tokens,
+    String? newRoute,
+    String? newLabelKey, {
+    required _SelectMode selectMode,
+  }) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -112,6 +132,10 @@ class EntityListTopRow<T> extends StatelessWidget {
         // (24 px from the screen, flush with the table panel below).
         Expanded(child: searchField),
         const SizedBox(width: 12),
+        if (selectMode != _SelectMode.hidden) ...[
+          HeaderRowSlot(child: _selectButton(context, tokens, selectMode)),
+          const SizedBox(width: 12),
+        ],
         HeaderRowSlot(
           child: OutlinedButton.icon(
             onPressed: () => _openColumnsPicker(context),
@@ -127,7 +151,7 @@ class EntityListTopRow<T> extends StatelessWidget {
               foregroundColor: tokens.ink2,
               side: BorderSide(color: tokens.border),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(InRadii.r1),
+                borderRadius: BorderRadius.circular(InRadii.r2),
               ),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               minimumSize: const Size(0, 36),
@@ -141,6 +165,74 @@ class EntityListTopRow<T> extends StatelessWidget {
           HeaderRowSlot(child: w),
         ],
       ],
+    );
+  }
+
+  /// Below this row width Select is left out: the Tasks header's view toggle,
+  /// New, Columns and Views already take nearly all of a 600 px pane, and the
+  /// search field must keep its room. The rows' hover checkbox and the
+  /// narrow bar's Select still reach selection there.
+  static const double _kSelectMinRowWidth = 760;
+
+  /// From this row width Select carries its label, like Columns and Views
+  /// beside it: an unlabelled glyph is exactly what a user reported reading
+  /// as "some other function".
+  static const double _kSelectLabelRowWidth = 1000;
+
+  static _SelectMode _selectModeFor(double rowWidth) {
+    if (rowWidth < _kSelectMinRowWidth) return _SelectMode.hidden;
+    if (rowWidth < _kSelectLabelRowWidth) return _SelectMode.icon;
+    return _SelectMode.labelled;
+  }
+
+  /// The visible way into multi-select. A row's checkbox is otherwise revealed
+  /// only by hovering its 32 px leading slot, which users didn't find
+  /// (docs/row-actions-and-values.md); this is also the way in for the
+  /// keyboard and a screen reader. The narrow bar's Select, same glyph.
+  ///
+  /// Always drawn where it fits, disabled on an empty list: the search field
+  /// beside it is `Expanded`, so a button that came and went with the rows
+  /// moved the field (and its chips) under the caret as a query emptied the
+  /// list.
+  Widget _selectButton(BuildContext context, InTheme tokens, _SelectMode mode) {
+    final onPressed = vm.items.isEmpty ? null : vm.enterSelectionMode;
+    final style = OutlinedButton.styleFrom(
+      foregroundColor: tokens.ink2,
+      side: BorderSide(color: tokens.border),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(InRadii.r2),
+      ),
+      padding: mode == _SelectMode.labelled
+          ? const EdgeInsets.symmetric(horizontal: 12, vertical: 6)
+          : EdgeInsets.zero,
+      minimumSize: mode == _SelectMode.labelled
+          ? const Size(0, 36)
+          : const Size(36, 36),
+      // A tablet's padded tap target would lay the square out 48 wide and
+      // open uneven gaps beside it; the header slot already clamps height.
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
+    const key = ValueKey('entity_list_select_button');
+    if (mode == _SelectMode.labelled) {
+      return OutlinedButton.icon(
+        key: key,
+        onPressed: onPressed,
+        icon: const Icon(Icons.checklist, size: 14),
+        label: Text(
+          context.tr('select'),
+          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
+        ),
+        style: style,
+      );
+    }
+    return Tooltip(
+      message: context.tr('select'),
+      child: OutlinedButton(
+        key: key,
+        onPressed: onPressed,
+        style: style,
+        child: const Icon(Icons.checklist, size: 16),
+      ),
     );
   }
 
@@ -240,9 +332,10 @@ class EmbeddedListTopRow extends StatelessWidget {
   final double statusSegmentsWidth;
 
   /// Enters selection mode — the visible way in on a phone, where there is no
-  /// hover checkbox and a row's long-press is undiscoverable, as the
-  /// standalone list's narrow toolbar has. Null leaves the button out (a wide
-  /// toolbar, or a list with nothing to select).
+  /// hover checkbox and a row's long-press is undiscoverable, and on a wide
+  /// pane too, where the hover checkbox alone went unfound (a record's Tasks
+  /// tab is where tasks get picked for invoicing; docs/row-actions-and-
+  /// values.md). Null leaves the button out (a list with nothing to select).
   final VoidCallback? onSelect;
 
   /// False leaves the New button out altogether — the parent record is
@@ -332,3 +425,6 @@ class EmbeddedListTopRow extends StatelessWidget {
     );
   }
 }
+
+/// How much of the Select button the header row has room for.
+enum _SelectMode { hidden, icon, labelled }

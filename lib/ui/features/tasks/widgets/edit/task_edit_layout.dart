@@ -1,6 +1,5 @@
 import 'package:decimal/decimal.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/domain/tasks/task_rate.dart';
@@ -9,19 +8,17 @@ import 'package:admin/ui/core/widgets/form_field_pair.dart';
 import 'package:admin/ui/core/widgets/form_group_heading.dart';
 import 'package:admin/ui/core/widgets/field_label.dart';
 import 'package:admin/ui/core/widgets/in_date_field.dart';
-import 'package:admin/app/services.dart';
-import 'package:admin/data/models/domain/project.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/edit/entity_custom_fields_section.dart';
 import 'package:admin/ui/core/widgets/assigned_user_picker_field.dart';
-import 'package:admin/ui/core/widgets/entity_picker_field.dart';
 import 'package:admin/ui/core/widgets/entity_tags_field.dart';
 import 'package:admin/ui/core/widgets/form_save_scope.dart';
 import 'package:admin/ui/core/widgets/locked_entity_field_row.dart';
 import 'package:admin/ui/core/widgets/searchable_dropdown_field.dart';
 import 'package:admin/ui/features/clients/widgets/client_picker_field_with_create.dart';
 import 'package:admin/ui/features/dashboard/widgets/card_shell.dart';
+import 'package:admin/ui/features/projects/widgets/project_picker_field.dart';
 import 'package:admin/ui/features/tasks/view_models/task_edit_view_model.dart';
 import 'package:admin/ui/features/tasks/widgets/detail/task_rate_context.dart';
 import 'package:admin/ui/features/tasks/widgets/edit/task_edit_times_section.dart';
@@ -532,8 +529,11 @@ class _ClientPicker extends StatelessWidget {
 /// Project first is the old app's order and the one users reach for (beta
 /// feedback): this used to stay disabled behind "Select a client first", and
 /// a client with no projects said "Loading" forever, because the empty list
-/// fell through to [SearchableDropdownField]'s default hint. Same shape as the
-/// expense form's project picker.
+/// fell through to [SearchableDropdownField]'s default hint. The shared
+/// [ProjectPickerField], so "Create «x»" opens the quick New Project dialog
+/// (the old app's "+"); a new project goes through `selectProject` too, so it
+/// sets the client and fills a zero rate like a picked one. Inside
+/// [_Lockable], so an invoiced task offers no create either.
 class _ProjectPicker extends StatelessWidget {
   const _ProjectPicker({required this.vm, required this.locked});
 
@@ -542,31 +542,12 @@ class _ProjectPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final services = context.read<Services>();
-    final companyId = vm.companyId;
-    final clientId = vm.draft.clientId;
     return _Lockable(
       locked: locked,
-      child: EntityPickerField<Project>(
-        label: context.tr('project'),
-        // The list narrows to the picked client, so the client id is part of
-        // what invalidates the stream.
-        cacheKey: (companyId, clientId),
+      child: ProjectPickerField(
+        companyId: vm.companyId,
+        clientId: vm.draft.clientId,
         selectedId: vm.draft.projectId,
-        itemsStream: () => clientId.isEmpty
-            ? services.projects.watchPage(
-                companyId: companyId,
-                loadedPages: 100,
-              )
-            : services.projects.watchForClient(
-                companyId: companyId,
-                clientId: clientId,
-              ),
-        watchById: (id) =>
-            services.projects.watch(companyId: companyId, id: id),
-        displayString: (p) => p.name.isEmpty ? p.id : p.name,
-        idOf: (p) => p.id,
-        emptyHintKey: 'no_records_found',
         onChanged: vm.selectProject,
       ),
     );

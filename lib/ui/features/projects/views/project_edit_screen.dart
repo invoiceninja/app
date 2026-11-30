@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:decimal/decimal.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -15,6 +14,7 @@ import 'package:admin/ui/core/edit/entity_edit_screen_scaffold.dart';
 import 'package:admin/ui/features/projects/view_models/project_edit_view_model.dart';
 import 'package:admin/ui/features/projects/widgets/edit/project_edit_layout.dart';
 import 'package:admin/ui/features/projects/widgets/project_actions.dart';
+import 'package:admin/ui/features/projects/widgets/project_task_rate_seed.dart';
 
 /// Edit + Create form for a Project. See `EntityEditScreenScaffold` for the
 /// shared chrome (loading state, dead-outbox 422 recovery, post-save
@@ -65,7 +65,7 @@ class ProjectEditScreen extends StatelessWidget {
         // Async because company settings aren't on the synchronous
         // `AuthCompany`; `seedDefaultTaskRate` no-ops if the user types first.
         if (existing == null) {
-          unawaited(_seedCompanyTaskRate(services, companyId, vm));
+          unawaited(seedCompanyTaskRate(services, companyId, vm));
         }
         return vm;
       },
@@ -120,23 +120,5 @@ class ProjectEditScreen extends StatelessWidget {
       // record's editor, over the server's copy (docs/after-saving.md).
       carryEdit: carryProjectEdit,
     );
-  }
-}
-
-/// Reads `company.settings.default_task_rate` off the company stream and seeds
-/// it as the new project's task rate. Bails if the VM was disposed before the
-/// (usually cached) company resolved. Read from `rawSettings` — the typed
-/// `CompanySettings` subset doesn't carry this field.
-Future<void> _seedCompanyTaskRate(
-  Services services,
-  String companyId,
-  ProjectEditViewModel vm,
-) async {
-  final company = await services.company.watchCompany(companyId).first;
-  if (vm.isDisposed) return;
-  final raw = company?.rawSettings['default_task_rate'];
-  final rate = raw is num ? raw.toDouble() : null;
-  if (rate != null && rate > 0) {
-    vm.seedDefaultTaskRate(Decimal.parse(rate.toString()));
   }
 }

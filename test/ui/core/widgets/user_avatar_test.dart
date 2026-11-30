@@ -112,12 +112,20 @@ void main() {
     expect(find.byIcon(Icons.person_outline), findsNothing);
   });
 
-  testWidgets('renders the unassigned placeholder for an empty id', (
+  testWidgets('an empty id draws nothing — a glyph there read as a button — '
+      'but keeps the slot and says "Unassigned" to a screen reader', (
     tester,
   ) async {
+    final handle = tester.ensureSemantics();
     await pump(tester, '');
-    expect(find.byIcon(Icons.person_outline), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(UserAvatar), matching: find.byType(Icon)),
+      findsNothing,
+    );
     expect(find.byType(InitialsAvatar), findsNothing);
+    expect(tester.getSize(find.byType(UserAvatar)), const Size(32, 32));
+    expect(find.bySemanticsLabel('Unassigned'), findsOneWidget);
+    handle.dispose();
     // Nothing to watch — an unassigned row must not open a subscription.
     expect(users.calls, isEmpty);
   });

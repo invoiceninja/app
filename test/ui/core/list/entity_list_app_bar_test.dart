@@ -11,6 +11,7 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/app/theme.dart';
 import 'package:admin/data/db/app_database.dart';
+import 'package:admin/data/repositories/user_settings_repository.dart';
 import 'package:admin/ui/core/list/entity_list_app_bar.dart';
 import 'package:admin/ui/core/list/generic_list_view_model.dart';
 import 'package:admin/ui/core/list/list_totals_line.dart';
@@ -172,6 +173,80 @@ void main() {
     }
     // No title on a wide list — the sidebar names it.
     expect(find.text('Clients'), findsNothing);
+  });
+
+  // The visible way into multi-select on a wide list: the row checkbox is
+  // otherwise revealed only by hovering a row's 32 px leading slot, which
+  // users didn't find (docs/row-actions-and-values.md).
+  Finder selectButton() =>
+      find.byKey(const ValueKey('entity_list_select_button'));
+
+  headerTest('a wide list with rows shows a labelled Select before Columns, '
+      'and it enters selection mode', (tester) async {
+    final vm = _RowsVm(db);
+    await pumpHeader(tester, vm: vm, selecting: ValueNotifier(false));
+    // Any filter change resubscribes the watch, which delivers the rows.
+    await seed(tester, vm, {'a'});
+    expect(vm.items, isNotEmpty);
+
+    expect(selectButton(), findsOneWidget);
+    // Labelled, like Columns and Views beside it: an unlabelled glyph is what
+    // a user reported reading as "some other function".
+    expect(
+      find.descendant(of: selectButton(), matching: find.text('Select')),
+      findsOneWidget,
+    );
+    expect(
+      tester.getRect(selectButton()).right,
+      lessThan(tester.getRect(columns()).left),
+    );
+
+    await tester.tap(selectButton());
+    await tester.pump();
+    expect(vm.isInMultiselect, isTrue);
+  });
+
+  headerTest('an empty list keeps Select, disabled, so the search field '
+      'does not move as a query empties the list', (tester) async {
+    final vm = newHarnessVm(db);
+    await pumpHeader(tester, vm: vm, selecting: ValueNotifier(false));
+    expect(selectButton(), findsOneWidget);
+    expect(tester.widget<ButtonStyleButton>(selectButton()).enabled, isFalse);
+  });
+
+  headerTest('a mid-width row gets the icon alone, with a tooltip', (
+    tester,
+  ) async {
+    final vm = _RowsVm(db);
+    // A 900 px pane is an 852 px row: past 760, short of 1000.
+    await pumpHeader(
+      tester,
+      vm: vm,
+      selecting: ValueNotifier(false),
+      surface: const Size(900, 700),
+    );
+    await seed(tester, vm, {'a'});
+    expect(selectButton(), findsOneWidget);
+    expect(
+      find.descendant(of: selectButton(), matching: find.text('Select')),
+      findsNothing,
+    );
+    expect(find.byTooltip('Select'), findsOneWidget);
+  });
+
+  headerTest('a narrow wide row leaves Select out: the search field keeps '
+      'its room', (tester) async {
+    final vm = _RowsVm(db);
+    // A 700 px pane is a 652 px row, under 760.
+    await pumpHeader(
+      tester,
+      vm: vm,
+      selecting: ValueNotifier(false),
+      surface: const Size(700, 700),
+    );
+    await seed(tester, vm, {'a'});
+    expect(selectButton(), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   headerTest('grows when the chips wrap, and the body follows in the same '
@@ -351,4 +426,25 @@ void main() {
     expect(narrowSub.bottom, lessThanOrEqualTo(tester.getRect(field()).top));
     expect(tester.takeException(), isNull);
   });
+}
+
+/// A [HarnessVm] whose watch delivers two rows, so the header has something
+/// to select.
+class _RowsVm extends HarnessVm {
+  _RowsVm(AppDatabase db)
+    : super(
+        companyId: 'co',
+        navStateDao: db.navStateDao,
+        userSettings: UserSettingsRepository(db: db),
+        searchDebounce: Duration.zero,
+        persistDebounce: Duration.zero,
+      ) {
+    addTearDown(dispose);
+  }
+
+  @override
+  Stream<List<dynamic>> watchPage() => Stream.value(const ['r1', 'r2']);
+
+  @override
+  String idOf(dynamic item) => item as String;
 }

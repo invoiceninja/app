@@ -22,6 +22,7 @@ class ProjectEditViewModel extends GenericEditViewModel<Project> {
     super.sync,
     super.connectivity,
     super.useCommaAsDecimalPlace,
+    super.onlineSaveTimeout,
   }) : super(
          initialDraft: cloneFrom ?? existing ?? emptyProject(),
          original: existing,
