@@ -76,6 +76,47 @@ void main() {
       expect(find.byIcon(Icons.bolt), findsNWidgets(4));
       await pumpAt(tester, 700, EntityQuickActions<String>(priority: all));
       expect(find.byIcon(Icons.bolt), findsNWidgets(6));
+      await tester.pump(kQuickActionsSettle);
+    });
+
+    // A status verb writes its result at once, so Mark Sent's tile leaves the
+    // strip on the tap — and a double-click's second press would land on the
+    // tile that slid into its place.
+    testWidgets('a tap just after the tiles change is dropped; one after the '
+        'settle window goes through', (tester) async {
+      final taps = <String>[];
+      await pumpAt(
+        tester,
+        440,
+        EntityQuickActions<String>(
+          priority: [
+            _quick('send', onTap: () => taps.add('send')),
+            _quick('pay', onTap: () => taps.add('pay')),
+          ],
+        ),
+      );
+      await tester.tap(find.text('send'));
+      await tester.pump();
+      expect(taps, ['send'], reason: 'the first build takes taps at once');
+
+      await pumpAt(
+        tester,
+        440,
+        EntityQuickActions<String>(
+          priority: [
+            _quick('send', applies: false),
+            _quick('pay', onTap: () => taps.add('pay')),
+          ],
+        ),
+      );
+      await tester.tap(find.text('pay'), warnIfMissed: false);
+      await tester.pump();
+      expect(taps, ['send'], reason: 'the second press of a double-click');
+
+      await tester.pump(kQuickActionsSettle);
+      await tester.tap(find.text('pay'));
+      await tester.pump();
+      expect(taps, ['send', 'pay']);
     });
 
     testWidgets('with room: buttons at their own width, icon beside label, '

@@ -395,6 +395,9 @@ void main() {
         // The log is the tab's own count, straight off the record.
         expect(_badge('Time Log', '1'), findsOneWidget);
 
+        // Start turned into Stop, so the strip drops taps for its settle
+        // window — the second press of a double-click (`EntityQuickActions`).
+        await tester.pump(kQuickActionsSettle);
         await tester.tap(_tile('Stop'));
         await screen.until(() => _tile('Stop').evaluate().isEmpty, 'the stop');
         // Let the write and what it queued finish before the fixture closes
