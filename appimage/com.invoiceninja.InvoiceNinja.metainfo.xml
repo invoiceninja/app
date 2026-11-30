@@ -89,6 +89,18 @@
     <control>touch</control>
   </supports>
   <releases>
+    <release version="5.1.37" date="2026-11-30">
+      <description>
+        <ul>
+          <li>Faster on large accounts: lists, search, screens and saving</li>
+          <li>Payments and status changes show their result at once, offline too</li>
+          <li>Archive offers Undo instead of asking first</li>
+          <li>A number already in use is caught as you type</li>
+          <li>A default description for new tasks</li>
+          <li>Fixes for sheets, the upgrade sheet and failed saves</li>
+        </ul>
+      </description>
+    </release>
     <release version="5.1.36" date="2026-11-29">
       <description>
         <ul>
