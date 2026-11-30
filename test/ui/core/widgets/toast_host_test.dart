@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/foundation.dart'
     show debugDefaultTargetPlatformOverride;
 import 'package:material_ui/material_ui.dart';
@@ -71,7 +72,8 @@ void main() {
   }, semanticsEnabled: false);
 
   // NVDA and Narrator turn semantics on without `accessibleNavigation`.
-  testWidgets('semantics on holds Undo toasts too', (tester) async {
+  testWidgets('on desktop, semantics on holds Undo toasts too', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     final c = ToastController();
     final handle = tester.ensureSemantics();
     await _pumpHost(tester, c);
@@ -79,6 +81,76 @@ void main() {
     handle.dispose();
     await tester.pump();
     expect(c.holdActionable, isFalse);
+    debugDefaultTargetPlatformOverride = null;
+    c.dispose();
+  }, semanticsEnabled: false);
+
+  // On a phone any accessibility service (a password manager's autofill, an
+  // automation app) turns semantics on; only TalkBack / VoiceOver set
+  // `accessibleNavigation`. Holding on the first made every Undo toast
+  // permanent over the FAB.
+  testWidgets('on a phone, semantics alone does not hold Undo toasts', (
+    tester,
+  ) async {
+    final c = ToastController();
+    final handle = tester.ensureSemantics();
+    await _pumpHost(tester, c, size: const Size(400, 800));
+    expect(c.holdActionable, isFalse);
+    c.show(
+      variant: NotifyVariant.success,
+      message: 'Archived',
+      action: NotifyAction('Undo', () {}, undo: true),
+    );
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 30));
+    await tester.pumpAndSettle();
+    expect(c.toasts, isEmpty, reason: 'timed out as usual');
+    handle.dispose();
+    c.dispose();
+  }, semanticsEnabled: false);
+
+  testWidgets('a held Undo toast on a phone closes from a button and from '
+      "a screen reader's dismiss", (tester) async {
+    final c = ToastController();
+    final handle = tester.ensureSemantics();
+    await _pumpHost(
+      tester,
+      c,
+      size: const Size(400, 800),
+      accessibleNavigation: true,
+    );
+    expect(c.holdActionable, isTrue);
+    c.show(
+      variant: NotifyVariant.success,
+      message: 'Archived',
+      action: NotifyAction('Undo', () {}, undo: true),
+    );
+    await tester.pumpAndSettle();
+    final close = find.byIcon(Icons.close);
+    expect(close, findsOneWidget);
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    expect(c.toasts, isEmpty);
+
+    c.show(
+      variant: NotifyVariant.success,
+      message: 'Archived again',
+      action: NotifyAction('Undo', () {}, undo: true),
+    );
+    await tester.pumpAndSettle();
+    SemanticsNode? node = tester.getSemantics(find.text('Archived again'));
+    while (node != null &&
+        !node.getSemanticsData().hasAction(SemanticsAction.dismiss)) {
+      node = node.parent;
+    }
+    expect(node, isNotNull, reason: 'a dismiss action on the toast');
+    tester.binding.pipelineOwner.semanticsOwner!.performAction(
+      node!.id,
+      SemanticsAction.dismiss,
+    );
+    await tester.pumpAndSettle();
+    expect(c.toasts, isEmpty);
+    handle.dispose();
     c.dispose();
   }, semanticsEnabled: false);
 

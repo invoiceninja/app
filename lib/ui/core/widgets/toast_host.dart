@@ -61,13 +61,20 @@ class _ToastHostState extends State<ToastHost> {
   /// A screen reader or switch access reaches a toast's Undo only after
   /// walking to it, so an Undo toast waits to be dismissed rather than timing
   /// out (docs/toast-messages.md). `accessibleNavigation` is what TalkBack,
-  /// VoiceOver and switch access set; NVDA and Narrator on Windows turn on
-  /// semantics without it, hence both.
+  /// VoiceOver and switch access set. NVDA and Narrator on Windows turn on
+  /// semantics without it, so off the phones semantics counts too — but not
+  /// on Android or iOS, where any accessibility service (a password manager's
+  /// autofill, an automation app) turns semantics on, and every Undo toast
+  /// sat over the FAB for good.
   void _holdUndo() {
     if (!mounted) return;
-    widget.controller.holdActionable =
+    final hold =
         MediaQuery.accessibleNavigationOf(context) ||
-        SemanticsBinding.instance.semanticsEnabled;
+        (!Env.isMobile && SemanticsBinding.instance.semanticsEnabled);
+    if (hold == widget.controller.holdActionable) return;
+    widget.controller.holdActionable = hold;
+    // A held toast shows a close button on a phone too.
+    if (_rendered.isNotEmpty) setState(() {});
   }
 
   void _onChrome() {
@@ -403,9 +410,15 @@ class _ToastEntryState extends State<_ToastEntry>
         ? Tween<Offset>(begin: const Offset(0.12, 0), end: Offset.zero)
         : Tween<Offset>(begin: const Offset(0, 0.2), end: Offset.zero);
 
+    // A held toast (an Undo while a screen reader is on) has no timer, and a
+    // swipe is hard under TalkBack or VoiceOver: on a phone it gets the close
+    // button the wide cards always carry.
+    final held =
+        widget.controller.holdActionable && (widget.data.action?.undo ?? false);
     Widget card = _NotifyCard(
       data: widget.data,
-      showClose: widget.isWide,
+      showClose: widget.isWide || held,
+      touchClose: !widget.isWide,
       // The chord runs the newest Undo only, so only that toast shows it,
       // and only where a keyboard is the norm.
       undoChord:
@@ -420,6 +433,13 @@ class _ToastEntryState extends State<_ToastEntry>
               widget.controller.dismiss(widget.data.id);
               widget.data.action!.onPressed();
             },
+    );
+
+    // A screen reader's own dismiss gesture (TalkBack's actions menu,
+    // VoiceOver's two-finger scrub) closes it, as the close button does.
+    card = Semantics(
+      onDismiss: () => widget.controller.dismiss(widget.data.id),
+      child: card,
     );
 
     if (widget.isWide) {
@@ -481,11 +501,15 @@ class _NotifyCard extends StatelessWidget {
     required this.showClose,
     required this.onClose,
     required this.onAction,
+    this.touchClose = false,
     this.undoChord,
   });
 
   final ToastData data;
   final bool showClose;
+
+  /// The close button is a finger's target, not the compact desktop one.
+  final bool touchClose;
 
   /// The keys of the chord that runs this toast's Undo, one per cap, shown
   /// beside the button (docs/keyboard.md); null hides them.
@@ -622,12 +646,21 @@ class _NotifyCard extends StatelessWidget {
                       button: true,
                       child: IconButton(
                         onPressed: onClose,
-                        iconSize: 16,
-                        visualDensity: VisualDensity.compact,
-                        constraints: const BoxConstraints(
-                          minWidth: 32,
-                          minHeight: 32,
+                        iconSize: touchClose ? 20 : 16,
+                        // On touch: no compact density, which would take 8
+                        // off the target (docs/touch-targets.md).
+                        visualDensity: touchClose
+                            ? null
+                            : VisualDensity.compact,
+                        style: IconButton.styleFrom(
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
+                        constraints: touchClose
+                            ? const BoxConstraints.tightFor(
+                                width: 44,
+                                height: 44,
+                              )
+                            : const BoxConstraints(minWidth: 32, minHeight: 32),
                         color: t.ink3,
                         icon: const Icon(Icons.close),
                       ),
