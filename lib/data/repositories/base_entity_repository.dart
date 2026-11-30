@@ -823,18 +823,32 @@ abstract class BaseEntityRepository<TDomain, TApi> {
   /// An Undo of an archive that has not been sent yet takes the archive back
   /// instead: the queued `archive` row is deleted and nothing is queued, so
   /// the two never reach the server. Only an archive — a delete may have been
-  /// of an archived record, which a local restore cannot tell — and only a
-  /// `pending` one (an `in_flight` one may already have landed). The record's
-  /// dirty flag goes with it when no other change of it is queued.
+  /// of an archived record, which a local restore cannot tell — and only one
+  /// never tried: an `in_flight` one may already have landed, and so may a
+  /// `pending` one put back in line after an attempt (an archive is re-sent
+  /// on a dropped answer or a 5xx, its error kept on the row). And only when
+  /// no later archive / restore / delete / purge of the record is queued — a
+  /// delete after the archive would still land. The record's dirty flag goes
+  /// with it when no other change of it is queued.
   Future<void> restore({required String companyId, required String id}) async {
     await db.transaction(() async {
-      final unsentArchives = await _outbox.pendingRowsForEntity(
-        companyId: companyId,
-        entityType: entityTypeName,
-        entityId: id,
-        mutationKind: MutationKind.archive.wireName,
-      );
-      if (unsentArchives.isNotEmpty && localDao != null) {
+      final unsentArchives = [
+        for (final row in await _outbox.pendingRowsForEntity(
+          companyId: companyId,
+          entityType: entityTypeName,
+          entityId: id,
+          mutationKind: MutationKind.archive.wireName,
+        ))
+          if (row.attempts == 0 && row.lastError == null) row,
+      ];
+      if (unsentArchives.isNotEmpty &&
+          localDao != null &&
+          !await _outbox.hasLifecycleRowAfter(
+            companyId: companyId,
+            entityType: entityTypeName,
+            entityId: id,
+            afterRowId: unsentArchives.last.id,
+          )) {
         for (final row in unsentArchives) {
           await _outbox.deleteRow(row.id);
         }

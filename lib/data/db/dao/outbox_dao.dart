@@ -707,6 +707,35 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
             ..orderBy([(o) => OrderingTerm.asc(o.id)]))
           .get();
 
+  /// True when a lifecycle row (archive / restore / delete / purge) for
+  /// [entityId] newer than row [afterRowId] exists in any state. An Undo
+  /// takes an unsent archive back only when nothing of the kind follows it:
+  /// a delete queued after the archive would still land, deleting the record
+  /// the Undo just showed as active (`BaseEntityRepository.restore`).
+  Future<bool> hasLifecycleRowAfter({
+    required String companyId,
+    required String entityType,
+    required String entityId,
+    required int afterRowId,
+  }) async {
+    final q = select(outbox)
+      ..where(
+        (o) =>
+            o.companyId.equals(companyId) &
+            o.entityType.equals(entityType) &
+            o.entityId.equals(entityId) &
+            o.mutationKind.isIn([
+              MutationKind.archive.wireName,
+              MutationKind.restore.wireName,
+              MutationKind.delete.wireName,
+              MutationKind.purge.wireName,
+            ]) &
+            o.id.isBiggerThanValue(afterRowId),
+      )
+      ..limit(1);
+    return (await q.getSingleOrNull()) != null;
+  }
+
   /// True when a `create` or `update` row for [entityId] exists in **any**
   /// state — including `dead`.
   ///

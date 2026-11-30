@@ -611,6 +611,61 @@ void main() {
       );
     });
 
+    test('an archive tried once and put back in line queues a restore — the '
+        'attempt may have landed', () async {
+      final r = repo();
+      await r.applyUpdateResponse(
+        companyId: 'co',
+        serverResponse: const QuoteApi(id: 'q1', statusId: '2'),
+      );
+      await r.archive(companyId: 'co', id: 'q1');
+      final archiveRow = (await outbox()).single;
+      // A 502 after the request went out: back to `pending`, with its error.
+      await db.outboxDao.scheduleRetry(
+        id: archiveRow.id,
+        attempts: 1,
+        nextAttemptAt: 0,
+        error: 'Bad gateway',
+        statusCode: 502,
+      );
+
+      await r.restore(companyId: 'co', id: 'q1');
+
+      expect(
+        [for (final row in await outbox()) row.mutationKind],
+        [MutationKind.archive.wireName, MutationKind.restore.wireName],
+      );
+      expect(
+        (await r.watch(companyId: 'co', id: 'q1').first)!.archivedAt,
+        isNull,
+      );
+    });
+
+    test('an archive followed by a queued delete is not taken back — the '
+        'delete would still land; a restore is queued after it', () async {
+      final r = repo();
+      await r.applyUpdateResponse(
+        companyId: 'co',
+        serverResponse: const QuoteApi(id: 'q1', statusId: '2'),
+      );
+      await r.archive(companyId: 'co', id: 'q1');
+      await r.delete(companyId: 'co', id: 'q1');
+
+      await r.restore(companyId: 'co', id: 'q1');
+
+      expect(
+        [for (final row in await outbox()) row.mutationKind],
+        [
+          MutationKind.archive.wireName,
+          MutationKind.delete.wireName,
+          MutationKind.restore.wireName,
+        ],
+      );
+      final after = (await r.watch(companyId: 'co', id: 'q1').first)!;
+      expect(after.archivedAt, isNull);
+      expect(after.isDeleted, isFalse);
+    });
+
     test('a delete is never taken back locally — it may have been of an '
         'archived record', () async {
       final r = repo();
