@@ -12,6 +12,8 @@ import 'package:admin/data/repositories/auth_repository.dart';
 import 'package:admin/data/repositories/sync_repository.dart'
     show isCreateOfExistingRecord, isReplacedCreate, kOldFailureAge;
 import 'package:admin/data/services/api_exception.dart';
+import 'package:admin/data/services/payments_api.dart'
+    show kPaymentProjectionKey;
 import 'package:admin/domain/entity_registry.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/adaptive.dart';
@@ -1036,14 +1038,7 @@ class _OutboxRowInspectorSheet extends StatelessWidget {
     );
   }
 
-  static String _prettyJson(String raw) {
-    try {
-      const encoder = JsonEncoder.withIndent('  ');
-      return encoder.convert(jsonDecode(raw));
-    } catch (_) {
-      return raw;
-    }
-  }
+  static String _prettyJson(String raw) => outboxPayloadForDisplay(raw);
 
   static String _flatDump(OutboxRow row, String payloadPretty) {
     final lines = <String>[
@@ -1160,5 +1155,23 @@ class _CodeBlock extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// [raw], an outbox row's payload, pretty-printed for the inspector and its
+/// Copy. A queued payment's projection record is device-only bookkeeping
+/// (`PaymentsApi` strips it before sending), so it is left out: the inspector
+/// shows what goes over the wire.
+@visibleForTesting
+String outboxPayloadForDisplay(String raw) {
+  try {
+    const encoder = JsonEncoder.withIndent('  ');
+    final decoded = jsonDecode(raw);
+    if (decoded is Map<String, dynamic>) {
+      decoded.remove(kPaymentProjectionKey);
+    }
+    return encoder.convert(decoded);
+  } catch (_) {
+    return raw;
   }
 }
