@@ -792,6 +792,29 @@ abstract class GenericEditViewModel<T> extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Rebase this form on [stored], the record as stored after the save this
+  /// form just made, instead of being rebuilt on it — the stay-in-editor
+  /// reload's common case (docs/after-saving.md § Staying on an existing
+  /// record reloads the form from the stored copy, never keeps the draft it
+  /// saved). The caller vouches that [stored] is the same record and equal to
+  /// [draft] on the wire, so no field seeded from the draft shows anything
+  /// the record no longer holds; what the wire leaves out (timestamps,
+  /// invitation history, documents) is read from [draft] by the widgets that
+  /// show it, and changes with it. Later edits compare against [stored], as
+  /// a rebuilt form's would. The outcome flags of the save stay as it left
+  /// them: the screen is still reading them.
+  void adoptSavedRecord(T stored) {
+    assert(!isCreate, 'only an existing record is rebased');
+    if (isCreate || _disposed) return;
+    _original = stored;
+    _draft = stored;
+    _lastSentDraft = null;
+    // A fresh form has nothing handed over: a file added from here goes
+    // with the next save, as it would on a rebuilt one.
+    _documentsHandedOver = false;
+    notifyListeners();
+  }
+
   /// Latch the form clean the way a completed [save] does, for a change that
   /// went out another way — a banner Resend — so leaving the form doesn't ask
   /// to discard what was just sent. The next real edit re-arms it.

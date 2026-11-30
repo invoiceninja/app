@@ -68,6 +68,23 @@ about itself — the selected tab — rides across in
 `GenericEditViewModel.formUiState`, which the scaffold copies into the new
 view model.
 
+**The common case keeps the form.** When the stored copy is the draft on the
+wire — same id, nothing `toApiJson` carries differs, which is what a server
+that kept the record as it was sent gives back — there is nothing stale for a
+field to show, and rebuilding the whole form (a 50-line invoice's table, on a
+slow laptop) bought nothing. So the scaffold asks the screen's `carryEdit`,
+which compares exactly that and hands back the stored record itself when
+nothing changed (`_sameOnTheWire`), and on a match rebases the view model in
+place (`GenericEditViewModel.adoptSavedRecord`: original and draft become the
+stored copy, so a later edit compares against it) and keeps the form, its
+focus and its scroll. Anything the server set — a number, a total, a contact
+id — differs on the wire and still takes the rebuild below; so does a screen
+without `carryEdit`. What the wire leaves out (timestamps, invitation
+history, documents) is read from the draft by whatever shows it, and changes
+with it. Failure state is re-read for the kept view model as for a rebuilt
+one (`_hydrateFailedSync`, `hydrateUnconfirmed`). Tests: the "a record the
+server kept as sent" group in `entity_edit_screen_scaffold_after_saving_test.dart`.
+
 `canKeepEditing` is asked first: an invoice that is now locked, or an invoiced
 task, goes to the record instead, with no dialog. A record that can no longer
 be read back goes there too.

@@ -865,6 +865,19 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
     );
   }
 
+  /// Whether [stored] is [draft] on the wire: the same record, and nothing
+  /// its `toApiJson` carries differs. Read through the screen's [carryEdit],
+  /// which compares exactly that and hands back the stored record itself when
+  /// nothing changed (`carryChangedFields`); a screen without one never
+  /// matches, and keeps the rebuild.
+  bool _sameOnTheWire(T stored, T draft) {
+    final carry = widget.carryEdit;
+    if (carry == null) return false;
+    if (widget.entityIdOf(stored) != widget.entityIdOf(draft)) return false;
+    final carried = carry(stored, draft, stored);
+    return identical(carried.record, stored) && carried.dropped.isEmpty;
+  }
+
   /// Swap in a view model built from the stored record — the server's copy
   /// once an online save landed, which carries what the server set (totals,
   /// the number, invitation keys), so the next Save never sends the draft it
@@ -885,6 +898,24 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
     // this form holds it, dirty, and a reload would throw it away.
     if (old.isDirty) {
       _refocus(focusAtSaveOf(old));
+      return true;
+    }
+    // The common case: the server kept the record as the form sent it. On
+    // the wire the stored copy is the draft, so no field could be showing a
+    // stale value — rebase the view model on it and keep the form, instead
+    // of tearing down and rebuilding it (a 50-line invoice's whole table).
+    if (_sameOnTheWire(fresh, old.draft)) {
+      old.adoptSavedRecord(fresh);
+      _refocus(focusAtSaveOf(old));
+      await _hydrateFailedSync(services, _companyId, existingId);
+      if (!mounted || !identical(_vm, old)) return true;
+      await hydrateUnconfirmed(
+        services,
+        companyId: _companyId,
+        entityType: widget.entityTypeName,
+        entityId: existingId,
+        vm: old,
+      );
       return true;
     }
     final next = (widget.reloadVm ?? widget.buildVm)(

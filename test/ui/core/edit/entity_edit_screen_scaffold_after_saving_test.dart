@@ -436,7 +436,77 @@ void main() {
       FormSaveScope.maybeOf(form)!.trySubmit();
       await tester.pumpAndSettle();
       expect(built.first.saves, 1);
+      expect(fetches, 2, reason: 'the stored record is read back');
+      // The stored copy is the draft on the wire, so the form is kept on it
+      // rather than rebuilt (the next group).
+      expect(built, hasLength(1));
+    });
+  });
+
+  // The stored copy equal to the draft on the wire — the server kept the
+  // record as it was sent, the common case — keeps the form and its view
+  // model, rebased on that copy, instead of rebuilding them.
+  group('Edit Record, a record the server kept as sent', () {
+    testWidgets('stays on the same form, rebased on the stored copy', (
+      tester,
+    ) async {
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+      _Rec? saved;
+      final router = await pump(
+        tester,
+        stay: true,
+        // The server's copy: what was saved, newer than the form opened on.
+        storedNow: () => saved ?? const _Rec('c1', 'Acme'),
+        body: (vm) => Material(
+          key: const ValueKey('body'),
+          child: TextField(
+            key: const ValueKey('name'),
+            controller: controller,
+            onChanged: vm.setName,
+          ),
+        ),
+      );
+      final vm = built.single..formUiState['tab'] = 2;
+      final field = tester.state<EditableTextState>(find.byType(EditableText));
+      await tester.enterText(find.byKey(const ValueKey('name')), 'Acme Inc');
+      await tester.pump();
+      saved = vm.draft;
+      await tapSave(tester);
+
+      expect(pathOf(router), '/clients/c1/edit');
+      expect(fetches, 2, reason: 'the stored record is read back');
+      expect(built, hasLength(1), reason: 'no new view model');
+      expect(
+        tester.state<EditableTextState>(find.byType(EditableText)),
+        same(field),
+        reason: 'the form was not rebuilt',
+      );
+      expect(vm.original, const _Rec('c1', 'Acme Inc'));
+      expect(vm.isDirty, isFalse);
+      expect(vm.formUiState['tab'], 2);
+
+      // Dirty against the stored copy, not the one the form opened on.
+      vm.setName('Acme');
+      expect(vm.isDirty, isTrue);
+      vm.setName('Acme Inc');
+      expect(vm.isDirty, isFalse);
+    });
+
+    testWidgets('a stored copy the server changed still rebuilds the form', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        stay: true,
+        storedNow: () => const _Rec('c1', 'ACME INC'),
+      );
+      built.single.setName('Acme Inc');
+      await tester.pump();
+      await tapSave(tester);
+
       expect(built, hasLength(2), reason: 'reloaded');
+      expect(find.text('name ACME INC'), findsOneWidget);
     });
   });
 
