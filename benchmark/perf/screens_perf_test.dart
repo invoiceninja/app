@@ -18,11 +18,14 @@ import 'package:admin/app/services.dart';
 import 'package:admin/app/theme.dart';
 import 'package:admin/data/models/api/client_api_model.dart';
 import 'package:admin/data/models/api/invoice_api_model.dart';
+import 'package:admin/ui/features/payments/view_models/payment_edit_view_model.dart'
+    show emptyPayment;
 import 'package:admin/ui/core/detail/standing_card.dart';
 import 'package:admin/ui/features/clients/views/client_detail_screen.dart';
 import 'package:admin/ui/features/invoices/views/invoice_edit_screen.dart';
 import 'package:admin/ui/features/invoices/views/invoice_list_screen.dart';
 import 'package:admin/ui/features/invoices/widgets/invoice_list_tile.dart';
+import 'package:admin/ui/features/payments/views/payment_edit_screen.dart';
 
 import '../../test/_localization_helper.dart';
 import '../../test/_support/record_screen_harness.dart' show seedUsd;
@@ -92,7 +95,11 @@ class _Screen {
   }
 }
 
-Future<_Screen> _mount(WidgetTester tester, {Size size = _wide}) async {
+Future<_Screen> _mount(
+  WidgetTester tester, {
+  Size size = _wide,
+  Future<void> Function(Services services) seed = _seed,
+}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -104,7 +111,7 @@ Future<_Screen> _mount(WidgetTester tester, {Size size = _wide}) async {
       closeStreamsSynchronously: true,
     );
     await seedUsd(fixture.services, companyId: _co);
-    await _seed(fixture.services);
+    await seed(fixture.services);
   });
   return _current = _Screen(tester, fixture);
 }
@@ -143,6 +150,62 @@ Future<void> _seed(Services services) async {
     );
   }
 }
+
+/// The account behind the payment-editor benchmarks: 5,000 clients and
+/// 10,000 invoices (two a client, every status), stored the way a `/refresh`
+/// delta stores them — the size of the slow-laptop report that asked for
+/// these (applying a payment slower than in v1).
+const _payClients = 5000;
+const _payInvoices = 10000;
+
+Future<void> _seedPayments(Services services) async {
+  const chunk = 500;
+  for (var start = 0; start < _payClients; start += chunk) {
+    await services.clients.applyRefreshDelta(
+      companyId: _co,
+      bundle: [
+        for (var i = start; i < start + chunk; i++)
+          ClientApi.fromJson(clientJson(i)),
+      ],
+    );
+  }
+  for (var start = 0; start < _payInvoices; start += chunk) {
+    await services.invoices.applyRefreshDelta(
+      companyId: _co,
+      bundle: [
+        for (var i = start; i < start + chunk; i++)
+          InvoiceApi.fromJson(invoiceJson(i, lines: 3, clients: _payClients)),
+      ],
+    );
+  }
+  // A benchmark that measures nothing must fail: the rows really landed.
+  final clients = await services.db
+      .customSelect('SELECT COUNT(*) AS n FROM clients')
+      .getSingle();
+  final invoices = await services.db
+      .customSelect('SELECT COUNT(*) AS n FROM invoices')
+      .getSingle();
+  expect(clients.read<int>('n'), _payClients);
+  expect(invoices.read<int>('n'), _payInvoices);
+}
+
+/// One keystroke in a mounted form's [field], and everything it sets off —
+/// the frame, and any Drift reads it starts (real async, so given a few turns
+/// of the event loop inside the timing: a stream a rebuild re-created queries
+/// and decodes there, and that is the cost being measured).
+Future<void> _typeAndSettle(
+  WidgetTester tester,
+  PerfTimer timer,
+  Finder field,
+  String text,
+) => timer.time(() async {
+  await tester.enterText(field, text);
+  await tester.pump();
+  for (var i = 0; i < 6; i++) {
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump();
+  }
+});
 
 void main() {
   perfCalibration();
@@ -416,5 +479,83 @@ void main() {
     },
     tearDown: _release,
     samples: 9,
+  );
+
+  // New payment, no client chosen yet: the Client picker and the invoice
+  // picker under it are both mounted, over 5,000 clients and 10,000 invoices.
+  final amountField = find.byWidgetPredicate(
+    (w) => w is TextField && w.decoration?.labelText == 'Amount',
+  );
+  var amountTyped = false;
+  widgetBenchmark(
+    'screens.payment_edit_typing',
+    title:
+        'New payment — one keystroke in Amount, 5,000 clients and 10,000 '
+        'invoices cached',
+    setUp: (tester) async {
+      screen = await _mount(tester, seed: _seedPayments);
+      await screen.openUntil(
+        PerfTimer(),
+        const PaymentEditScreen(),
+        amountField,
+      );
+      for (var i = 0; i < 10; i++) {
+        await screen.settleData();
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(amountField, findsOneWidget);
+    },
+    run: (tester, timer) async {
+      amountTyped = !amountTyped;
+      await _typeAndSettle(
+        tester,
+        timer,
+        amountField,
+        amountTyped ? '12' : '1',
+      );
+    },
+    tearDown: _release,
+    warmup: 3,
+    samples: 15,
+    timeout: const Timeout(Duration(minutes: 6)),
+  );
+
+  // The same, with a client chosen: its open invoices are the Apply table.
+  var clientAmountTyped = false;
+  widgetBenchmark(
+    'screens.payment_edit_typing_client',
+    title:
+        'New payment for a client — one keystroke in Amount, 5,000 clients '
+        'and 10,000 invoices cached',
+    setUp: (tester) async {
+      screen = await _mount(tester, seed: _seedPayments);
+      screen.services.stageCreateDraft(
+        '/payments',
+        emptyPayment().copyWith(clientId: 'cl_7'),
+      );
+      await screen.openUntil(
+        PerfTimer(),
+        const PaymentEditScreen(),
+        amountField,
+      );
+      for (var i = 0; i < 10; i++) {
+        await screen.settleData();
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(amountField, findsOneWidget);
+    },
+    run: (tester, timer) async {
+      clientAmountTyped = !clientAmountTyped;
+      await _typeAndSettle(
+        tester,
+        timer,
+        amountField,
+        clientAmountTyped ? '12' : '1',
+      );
+    },
+    tearDown: _release,
+    warmup: 3,
+    samples: 15,
+    timeout: const Timeout(Duration(minutes: 6)),
   );
 }
