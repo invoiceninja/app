@@ -34,6 +34,7 @@ REQUIRED = [
     "assets/FontManifest.json",
     "assets/NOTICES",
 ]
+USER_AGENT = "invoiceninja-deploy-check/1.0"
 JS = {"text/javascript", "application/javascript"}
 TYPES = {
     ".wasm": {"application/wasm"},
@@ -111,7 +112,9 @@ def main():
         path = urllib.parse.urlparse(url).path
         want = TYPES.get(pathlib.PurePosixPath(path).suffix)
         try:
-            with urllib.request.urlopen(url, timeout=30) as resp:
+            # Cloudflare answers Python's default User-Agent with a 403.
+            req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+            with urllib.request.urlopen(req, timeout=30) as resp:
                 ctype = (resp.headers.get("Content-Type") or "").split(";")[0].strip()
                 if want and ctype not in want:
                     failures.append(f"{url}: Content-Type {ctype!r}, want one of {sorted(want)}")

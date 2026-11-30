@@ -426,7 +426,9 @@ jobs:
       # is not answered by a fallback.
       - name: Served-files gate on the uploaded version
         if: steps.preview.outcome == 'success'
-        run: python3 tools/web_deploy/check_served_files.py pages "${{ steps.preview.outputs.deployment-url }}" --build . | tee files-gate-deployed.txt
+        run: |
+          set -euo pipefail
+          python3 tools/web_deploy/check_served_files.py pages "${{ steps.preview.outputs.deployment-url }}" --build . | tee files-gate-deployed.txt
 
       # The checked version itself goes live; nothing is uploaded again.
       - name: Make the version live
