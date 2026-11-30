@@ -2,8 +2,8 @@ name: Deploy to Web
 
 # Builds the web app once and ships it two ways (docs/web-deploy.md):
 #
-#   hosted       the `pages/` tree, published to Cloudflare Pages (Direct
-#                Upload) and served at admin.invoicing.co. Its boot page names
+#   hosted       the `pages/` tree, published as the static assets of a
+#                Cloudflare Worker and served at admin.invoicing.co. Its boot page names
 #                https://invoicing.co as the API (`data-api-url`).
 #   self-hosted  the `server/` tree, attached to this repo's GitHub Release as
 #                invoiceninja-web-<version>.tar.gz: public/flutter/ and
@@ -15,14 +15,15 @@ name: Deploy to Web
 #                pull. This workflow only renders it, as a check.)
 #
 # Modes: `test` builds both trees and runs every gate, publishing nothing.
-# `preview` also deploys `pages/` to the Pages preview branch. `production`
-# (Deploy to all only, on the release's tagged commit) deploys to the preview
-# branch, checks what Pages serves there, then promotes to the production
-# branch, and uploads the tarball. A `production` dispatch is the retry for a
-# release whose web leg failed on this workflow's own checks: it runs from
-# main and refuses unless everything the build reads is as the tag left it. Until the Pages project exists (repo
-# variable CLOUDFLARE_PAGES_PROJECT, secrets CLOUDFLARE_API_TOKEN and
-# CLOUDFLARE_ACCOUNT_ID), the Pages deploy is skipped with a notice.
+# `preview` also uploads `pages/` as a new Worker version, served only at its
+# own workers.dev version URL. `production` (Deploy to all only, on the
+# release's tagged commit) uploads that version, checks what Cloudflare serves
+# at its URL, then makes that same version live, and uploads the tarball. A
+# `production` dispatch is the retry for a release whose web leg failed on this
+# workflow's own checks: it runs from main and refuses unless everything the
+# build reads is as the tag left it. Until the Worker exists (repo variable
+# CLOUDFLARE_WORKER, secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID),
+# the hosted deploy is skipped with a notice.
 #
 # Three jobs, so neither shipment can hold up the other: `deploy-web` builds
 # and checks the self-hosted side and hands both trees on as artifacts;
@@ -35,7 +36,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: test builds and checks only; preview also deploys to the Pages preview branch; production retries a released version's web leg.
+        description: test builds and checks only; preview also uploads a Worker version that is not live; production retries a released version's web leg.
         type: choice
         options: [test, preview, production]
         default: test
@@ -77,7 +78,6 @@ jobs:
     env:
       MODE: ${{ inputs.mode || 'test' }}
       API_URL: https://invoicing.co
-      PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
     steps:
       # Default credentials (see the store workflows): the repo's stray
       # .dart_skills gitlinks fail checkout's submodule walk otherwise.
@@ -196,9 +196,9 @@ jobs:
             echo "::notice::No landing page in invoiceninja/invoiceninja v5-develop to compare with yet."
           fi
 
-          # Hosted: the build at the root of the Pages site, its static boot page
-          # naming the API, a 404 page (Pages would otherwise answer a missing
-          # file with index.html and a 200) and _headers.
+          # Hosted: the build at the root of the Worker's assets, its static boot
+          # page naming the API, a 404 page (the Worker's `404-page` handling
+          # serves it for a missing file, never index.html with a 200) and _headers.
           mkdir -p pages
           rsync -a "${excludes[@]}" build/web/ pages/
           jq '.start_url = "./" | .scope = "./"' build/web/manifest.json > pages/manifest.json
@@ -307,18 +307,18 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # The hosted app: checked locally, then deployed and checked again where
-  # Pages serves it. In production the check runs on a preview deployment,
-  # before production is touched.
+  # The hosted app: checked locally, then uploaded as a Worker version and
+  # checked again where Cloudflare serves it, at the version's own URL, before
+  # that version is made live.
   pages:
     needs: [test, deploy-web]
     if: ${{ !cancelled() && (needs.test.result == 'success' || needs.test.result == 'skipped') && needs.deploy-web.result == 'success' }}
-    name: Hosted (Cloudflare Pages)
+    name: Hosted (Cloudflare Worker)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       MODE: ${{ inputs.mode || 'test' }}
-      PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
+      WORKER: ${{ vars.CLOUDFLARE_WORKER }}
     steps:
       - uses: actions/checkout@v5
 
@@ -327,11 +327,11 @@ jobs:
           name: web-pages
           path: pages
 
-      # Pages refuses any file over 25 MiB, and main.dart.js (the dart2js build
+      # Cloudflare refuses any static asset over 25 MiB, and main.dart.js (the dart2js build
       # Firefox and Safari load) passed it on Flutter 3.50: 26.0 MiB on 5.1.27.
       # So here, and only here, it ships in parts behind a short loader; the
       # self-hosted tarball keeps the file whole (docs/web-deploy.md).
-      - name: Split main.dart.js for Pages
+      - name: Split main.dart.js for Cloudflare
         id: split
         run: |
           set -euo pipefail
@@ -345,7 +345,7 @@ jobs:
           echo "largest=$(awk '{printf "%.1f MiB %s", $1/1048576, $2}' <<<"$largest")" >> "$GITHUB_OUTPUT"
           over="$(find pages -type f -size +25M)"
           if [ -n "$over" ]; then
-            echo "::error::Over Cloudflare Pages' 25 MiB per-file limit:"; echo "$over"; exit 1
+            echo "::error::Over Cloudflare's 25 MiB per-file limit:"; echo "$over"; exit 1
           fi
 
       # smoke-js/ is the same tree with the bootstrap forced to dart2js, as in
@@ -369,35 +369,83 @@ jobs:
           tools/web_deploy/smoke_webdriver.sh http://127.0.0.1:8003/ 120 | tee smoke.txt
           CHROMEDRIVER_PORT=9516 tools/web_deploy/smoke_webdriver.sh http://127.0.0.1:8004/ 120 | tee smoke-js.txt
 
-      - name: Deploy to the preview branch
-        id: preview
-        if: env.MODE != 'test' && env.PAGES_PROJECT != ''
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy pages --project-name=${{ env.PAGES_PROJECT }} --branch=preview --commit-hash=${{ github.sha }}
+      # The Worker serves pages/ as its static assets and runs no code. Its
+      # `_headers` and `404.html` behave as they did on Pages; `preview_urls`
+      # gives each uploaded version its own workers.dev URL, which needs the
+      # Worker's workers.dev address and Preview URLs turned on
+      # (docs/store-deployment-setup.md).
+      - name: Write the Worker config
+        if: env.MODE != 'test' && env.WORKER != ''
+        run: |
+          set -euo pipefail
+          jq -n --arg name "$WORKER" '{
+            name: $name,
+            compatibility_date: "2026-11-30",
+            workers_dev: true,
+            preview_urls: true,
+            assets: {directory: "./pages", not_found_handling: "404-page"}
+          }' > wrangler.json
+          cat wrangler.json
 
-      # What Pages actually serves: its types, and that a file that exists is
-      # not answered by a fallback.
-      - name: Served-files gate on the preview deployment
+      # A new version, not live: admin.invoicing.co keeps serving the last one.
+      - name: Upload a version
+        id: preview
+        if: env.MODE != 'test' && env.WORKER != ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-upload.ndjson
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set -euo pipefail
+          # `preview` is a fixed alias, moved to each new version: the one
+          # non-live address the sign-in consoles can list.
+          npx --yes wrangler@4 versions upload --config wrangler.json \
+            --preview-alias preview --message "${GITHUB_SHA::8} ($MODE)" 2>&1 | tee upload.txt
+          version="$(jq -r 'select(.type == "version-upload") | .version_id // empty' "$WRANGLER_OUTPUT_FILE_PATH" 2>/dev/null | tail -1)"
+          if [ -z "$version" ]; then
+            version="$(grep -oE 'Version ID: [0-9a-f-]{36}' upload.txt | tail -1 | awk '{print $3}')"
+          fi
+          if [ -z "$version" ]; then
+            echo "::error::wrangler printed no version ID."; exit 1
+          fi
+          # The version's own URL starts with the first 8 characters of its ID.
+          url="$(cat "$WRANGLER_OUTPUT_FILE_PATH" upload.txt 2>/dev/null \
+            | grep -oE "https://${version:0:8}-[A-Za-z0-9.-]+\.workers\.dev" | head -1 || true)"
+          if [ -z "$url" ]; then
+            echo "::error::Version $version has no workers.dev URL to check. Turn on the Worker's workers.dev address and Preview URLs (Settings > Domains & Routes)."
+            exit 1
+          fi
+          alias="$(cat "$WRANGLER_OUTPUT_FILE_PATH" upload.txt 2>/dev/null \
+            | grep -oE "https://preview-[A-Za-z0-9.-]+\.workers\.dev" | head -1 || true)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "deployment-url=$url" >> "$GITHUB_OUTPUT"
+          echo "alias-url=${alias:-none}" >> "$GITHUB_OUTPUT"
+
+      # What Cloudflare actually serves: its types, and that a file that exists
+      # is not answered by a fallback.
+      - name: Served-files gate on the uploaded version
         if: steps.preview.outcome == 'success'
         run: python3 tools/web_deploy/check_served_files.py pages "${{ steps.preview.outputs.deployment-url }}" --build . | tee files-gate-deployed.txt
 
-      # Every file is already uploaded, so this second deploy only points the
-      # production branch at them.
-      - name: Promote to production
+      # The checked version itself goes live; nothing is uploaded again.
+      - name: Make the version live
         id: production
         if: env.MODE == 'production' && steps.preview.outcome == 'success'
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy pages --project-name=${{ env.PAGES_PROJECT }} --branch=main --commit-hash=${{ github.sha }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+          VERSION: ${{ steps.preview.outputs.version }}
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4 versions deploy "$VERSION@100%" --config wrangler.json \
+            --message "${GITHUB_SHA::8}" --yes
+          echo "deployment-url=version $VERSION live" >> "$GITHUB_OUTPUT"
 
-      - name: No Pages project yet
-        if: env.MODE != 'test' && env.PAGES_PROJECT == ''
-        run: echo "::notice::Pages deploy skipped. Set the CLOUDFLARE_PAGES_PROJECT variable and the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets (docs/store-deployment-setup.md)."
+      - name: No Worker yet
+        if: env.MODE != 'test' && env.WORKER == ''
+        run: echo "::notice::Hosted deploy skipped. Set the CLOUDFLARE_WORKER variable and the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets (docs/store-deployment-setup.md)."
 
       - name: Summary
         if: ${{ !cancelled() }}
@@ -411,11 +459,11 @@ jobs:
             echo "| Largest file (25 MiB limit) | ${{ steps.size.outputs.largest }} |"
             echo "| Served-files gate | local: $(tail -1 files-gate.txt 2>/dev/null || echo 'did not run'); preview deployment: $(tail -1 files-gate-deployed.txt 2>/dev/null || echo 'not deployed') |"
             echo "| Boot smoke | WASM: $(head -1 smoke.txt 2>/dev/null || echo 'did not run'); dart2js: $(head -1 smoke-js.txt 2>/dev/null || echo 'did not run') |"
-            echo "| Preview | ${{ steps.preview.outputs.deployment-url || 'not deployed' }} |"
+            echo "| Uploaded version | ${{ steps.preview.outputs.deployment-url || 'not deployed' }} (alias: ${{ steps.preview.outputs.alias-url || 'none' }}) |"
             echo "| Production | ${{ steps.production.outputs.deployment-url || 'not deployed' }} |"
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # The self-hosted tarball onto the release, whatever happens to Pages.
+  # The self-hosted tarball onto the release, whatever happens to the Worker.
   attach:
     needs: [test, deploy-web]
     if: ${{ !cancelled() && (needs.test.result == 'success' || needs.test.result == 'skipped') && needs.deploy-web.result == 'success' && inputs.mode == 'production' }}

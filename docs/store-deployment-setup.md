@@ -22,7 +22,7 @@ Six workflows publish the app. Every one of them:
 | Windows | `microsoft-store.yml` | Store certification → live listing | 5 |
 | iOS | `appstore-ios.yml` | TestFlight | 8 |
 | macOS | `appstore-macos.yml` | TestFlight | 7 (3 shared with iOS) |
-| Web | `web.yml` | Hosted: Cloudflare Pages (`admin.invoicing.co` at launch). Self-hosted: `invoiceninja-web-<version>.tar.gz` on the GitHub Release (`docs/web-deploy.md`) | 2 secrets + 1 variable (§2 Web) |
+| Web | `web.yml` | Hosted: a Cloudflare Worker's static assets (`admin.invoicing.co` at launch). Self-hosted: `invoiceninja-web-<version>.tar.gz` on the GitHub Release (`docs/web-deploy.md`) | 2 secrets + 1 variable (§2 Web) |
 | Linux Flatpak | `flathub.yml` (follows only) | Flathub, built by Flathub from the tag (once accepted; `docs/flatpak.md`) | none |
 | **All of the above** | `deploy-all.yml` | Every row above, release first | the union |
 
@@ -189,15 +189,15 @@ Environment secrets, not repository secrets: only the `fdroid-sign` job can read
 
 ### Web — `web.yml`
 
-Without these the Pages deploy is skipped with a notice and only the self-hosted tarball ships (`docs/web-deploy.md` § Going live).
+Without these the hosted deploy is skipped with a notice and only the self-hosted tarball ships (`docs/web-deploy.md` § Going live).
 
 | Name | Kind | What it is |
 |---|---|---|
-| `CLOUDFLARE_API_TOKEN` | secret | A Cloudflare API token with **Cloudflare Pages: Edit** on the account. |
-| `CLOUDFLARE_ACCOUNT_ID` | secret | The account that owns the Pages project (Cloudflare dashboard → the account's overview). |
-| `CLOUDFLARE_PAGES_PROJECT` | repository **variable** | The Pages project's name. It must be a **Direct Upload** project with production branch `main`: a Git-integrated project can't take uploads. |
+| `CLOUDFLARE_API_TOKEN` | secret | A Cloudflare account API token with **Workers Scripts: Edit**. |
+| `CLOUDFLARE_ACCOUNT_ID` | secret | The account that owns the Worker (Cloudflare dashboard → the account's overview). |
+| `CLOUDFLARE_WORKER` | repository **variable** | The Worker's name (`admin-invoicing-co`). Its workers.dev address and Preview URLs must be on (Settings → Domains & Routes): the workflow checks each version at its own URL before making it live. It needs no Git connection or build settings. |
 
-**Verify:** dispatch **Deploy to Web** with `mode: preview`; the summary links the preview deployment, and its served-files gate runs against it.
+**Verify:** dispatch **Deploy to Web** with `mode: preview`; the summary links the uploaded version (not live), and its served-files gate runs against it.
 
 ---
 
