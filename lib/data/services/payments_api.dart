@@ -9,6 +9,12 @@ import 'package:admin/data/services/base_entity_api.dart';
 /// and [PaymentsApi.update].
 const String kPaymentSendEmailKey = '_send_email';
 
+/// Synthetic payload key carrying what a queued create's projection wrote
+/// onto its invoices and client, so a re-save with other allocations can take
+/// it back (`PaymentProjectionStore.takeBack`). Device-only: stripped in
+/// [PaymentsApi.create] and [PaymentsApi.update], never sent.
+const String kPaymentProjectionKey = '_projection';
+
 /// Concrete API for `/api/v1/payments`. The base class handles list/get/
 /// create/update/delete/action; this subclass overrides create + update to
 /// thread the `email_receipt` query flag and adds the refund + apply +
@@ -41,6 +47,7 @@ class PaymentsApi extends BaseEntityApi<PaymentListApi, PaymentItemApi> {
   }) async {
     final body = Map<String, dynamic>.of(payload);
     final sendEmail = body.remove(kPaymentSendEmailKey) == true;
+    body.remove(kPaymentProjectionKey);
     final raw = await client.mutate(
       method: 'POST',
       path: basePath,
@@ -68,6 +75,7 @@ class PaymentsApi extends BaseEntityApi<PaymentListApi, PaymentItemApi> {
   }) async {
     final body = Map<String, dynamic>.of(payload);
     final sendEmail = body.remove(kPaymentSendEmailKey) == true;
+    body.remove(kPaymentProjectionKey);
     final mergedQuery = <String, String>{
       ...?query,
       if (sendEmail) 'email_receipt': 'true',

@@ -11,6 +11,15 @@ import 'package:admin/domain/sync/mutation.dart';
 /// The invoices and client a payment row's projection may have touched.
 typedef ProjectedIds = ({Set<String> invoiceIds, Set<String> clientIds});
 
+/// What [PaymentProjectionStore.project] wrote: the ids, and a [record] of
+/// each record's state before and after, for [PaymentProjectionStore.takeBack]
+/// — empty when it wrote nothing.
+typedef Projection = ({
+  Set<String> invoiceIds,
+  Set<String> clientIds,
+  Map<String, Object?> record,
+});
+
 /// Writes what a queued payment will do to its invoices and client, so they
 /// show it at once, and lets a server copy replace it once the payment lands
 /// or fails (docs/entering-a-payment.md § A payment shows its effect at once).
@@ -48,7 +57,10 @@ class PaymentProjectionStore {
   /// also applies credits (`ApplyCreditPayment` moves the client too) or when
   /// any allocated invoice was not projected. An invoice the device does not
   /// hold is skipped — there is nothing to show.
-  Future<ProjectedIds> project({
+  ///
+  /// The returned [Projection.record] is what [takeBack] needs to undo it; a
+  /// create keeps it in its outbox row (`kPaymentProjectionKey`).
+  Future<Projection> project({
     required String companyId,
     required String clientId,
     required List<Object?> invoices,
@@ -61,7 +73,11 @@ class PaymentProjectionStore {
     // not overwritten, and its share is already on it.
     bool includeClient = true,
   }) async {
-    const none = (invoiceIds: <String>{}, clientIds: <String>{});
+    const none = (
+      invoiceIds: <String>{},
+      clientIds: <String>{},
+      record: <String, Object?>{},
+    );
     if (exchangeRate != Decimal.zero && exchangeRate != Decimal.one) {
       return none;
     }
@@ -90,20 +106,14 @@ class PaymentProjectionStore {
       ids: allocations.keys,
     );
     final invoiceIds = <String>{};
+    final invoiceRecord = <String, Object?>{};
     var clientBalanceDelta = Decimal.zero;
     for (final row in rows) {
       // An invoice of another client is the server's to judge.
       if (row.isDeleted || (clientId.isNotEmpty && row.clientId != clientId)) {
         continue;
       }
-      final before = InvoicePaymentState(
-        statusId: row.statusId,
-        amount: parseMoney(row.amount),
-        balance: parseMoney(row.balance),
-        paidToDate: parseMoney(row.paidToDate),
-        partial: parseMoney(row.partial),
-        partialDueDate: row.partialDueDate,
-      );
+      final before = _stateOf(row);
       final projected = projectInvoicePayment(
         before,
         allocations[row.id]!,
@@ -113,8 +123,14 @@ class PaymentProjectionStore {
       if (!await _writeInvoice(row, projected.invoice)) continue;
       clientBalanceDelta += projected.clientBalanceDelta;
       invoiceIds.add(row.id);
+      invoiceRecord[row.id] = {
+        'before': _stateToJson(before),
+        'after': _stateToJson(projected.invoice),
+        'dirty': row.isDirty,
+      };
     }
     final clientIds = <String>{};
+    Map<String, Object?>? clientRecord;
     // The client's balance is the sum of what came off each invoice: with
     // one left to the server, the sum here would be wrong.
     final everyInvoice = invoiceIds.length == allocations.length;
@@ -133,12 +149,122 @@ class PaymentProjectionStore {
             )
           : Decimal.zero;
       if (clientBalanceDelta != Decimal.zero || paidDelta != Decimal.zero) {
-        if (await _writeClient(client, clientBalanceDelta, paidDelta)) {
+        final written = await _writeClient(
+          client,
+          clientBalanceDelta,
+          paidDelta,
+        );
+        if (written != null) {
           clientIds.add(client.id);
+          clientRecord = {
+            'id': client.id,
+            'balance': clientBalanceDelta.toString(),
+            'paid_to_date': paidDelta.toString(),
+            'after_balance': written.balance.toString(),
+            'after_paid_to_date': written.paidToDate.toString(),
+            'dirty': client.isDirty,
+          };
         }
       }
     }
-    return (invoiceIds: invoiceIds, clientIds: clientIds);
+    return (
+      invoiceIds: invoiceIds,
+      clientIds: clientIds,
+      record: <String, Object?>{
+        if (invoiceRecord.isNotEmpty) 'invoices': invoiceRecord,
+        'client': ?clientRecord,
+      },
+    );
+  }
+
+  /// Takes back a projection [project] wrote, from its record: each invoice
+  /// gets its money fields from before, and the client loses the deltas — so
+  /// a re-save of a queued create with other allocations can project the new
+  /// ones exactly, offline too, where no server copy can stand in
+  /// (docs/entering-a-payment.md § A payment shows its effect at once).
+  ///
+  /// All or nothing, and only while every record still shows exactly what
+  /// the projection left: anything written over it since (a server copy,
+  /// another payment, a status verb, an edit of the amount) means "before"
+  /// is no longer what lies underneath, so nothing is touched. Returns
+  /// whether it took the projection back. Each record gets its flag from
+  /// before back, or stays dirty while a change of its own is queued.
+  Future<bool> takeBack({
+    required String companyId,
+    required Object? record,
+  }) async {
+    if (record is! Map) return false;
+    final rawInvoices = record['invoices'] ?? const <String, Object?>{};
+    final rawClient = record['client'];
+    if (rawInvoices is! Map || (rawClient != null && rawClient is! Map)) {
+      return false;
+    }
+    final invoices =
+        <
+          String,
+          ({InvoicePaymentState before, InvoicePaymentState after, bool dirty})
+        >{};
+    for (final e in rawInvoices.entries) {
+      final v = e.value;
+      final before = v is Map ? _stateFromJson(v['before']) : null;
+      final after = v is Map ? _stateFromJson(v['after']) : null;
+      if (before == null || after == null) return false;
+      invoices[e.key.toString()] = (
+        before: before,
+        after: after,
+        dirty: (v as Map)['dirty'] == true,
+      );
+    }
+
+    // Check everything before writing anything: a partial take-back would
+    // leave some records without the payment and others with it twice.
+    final rows = {
+      for (final row in await db.invoiceDao.getByIds(
+        companyId: companyId,
+        ids: invoices.keys,
+      ))
+        row.id: row,
+    };
+    for (final e in invoices.entries) {
+      final row = rows[e.key];
+      if (row == null || _stateOf(row) != e.value.after) return false;
+    }
+    ClientRow? client;
+    if (rawClient is Map) {
+      client = (await db.clientDao.getByIds(
+        companyId: companyId,
+        ids: [(rawClient['id'] ?? '').toString()],
+      )).firstOrNull;
+      final payload = client == null ? null : _decodeObject(client.payload);
+      if (client == null ||
+          payload == null ||
+          parseMoney(client.balance) !=
+              parseMoney(rawClient['after_balance']) ||
+          parseMoney(payload['paid_to_date']) !=
+              parseMoney(rawClient['after_paid_to_date'])) {
+        return false;
+      }
+    }
+
+    for (final e in invoices.entries) {
+      await _writeInvoice(
+        rows[e.key]!,
+        e.value.before,
+        isDirty:
+            e.value.dirty || await _changeQueued(companyId, 'invoice', e.key),
+      );
+    }
+    if (client != null && rawClient is Map) {
+      await _writeClient(
+        client,
+        -parseMoney(rawClient['balance']),
+        -parseMoney(rawClient['paid_to_date']),
+        isDirty:
+            rawClient['dirty'] == true ||
+            await _changeQueued(companyId, 'client', client.id),
+      );
+    }
+    return true;
   }
 
   /// Clear the projection flag on [invoiceIds] / [clientIds] where nothing
@@ -369,7 +495,11 @@ class PaymentProjectionStore {
 
   /// Whether it wrote: a row whose payload does not decode is left alone,
   /// since the domain model is read from the payload.
-  Future<bool> _writeInvoice(InvoiceRow row, InvoicePaymentState s) async {
+  Future<bool> _writeInvoice(
+    InvoiceRow row,
+    InvoicePaymentState s, {
+    bool isDirty = true,
+  }) async {
     final payload = _decodeObject(row.payload);
     if (payload == null) return false;
     payload['status_id'] = s.statusId;
@@ -387,35 +517,68 @@ class PaymentProjectionStore {
             paidToDate: Value(s.paidToDate.toString()),
             partial: Value(s.partial.toString()),
             partialDueDate: Value(s.partialDueDate),
-            isDirty: const Value(true),
+            isDirty: Value(isDirty),
             payload: Value(jsonEncode(payload)),
           ),
         );
     return true;
   }
 
-  Future<bool> _writeClient(
+  /// The client's new balance and paid-to-date, or null when its payload
+  /// does not decode and it was left alone.
+  Future<({Decimal balance, Decimal paidToDate})?> _writeClient(
     ClientRow row,
     Decimal balanceDelta,
-    Decimal paidDelta,
-  ) async {
+    Decimal paidDelta, {
+    bool isDirty = true,
+  }) async {
     final payload = _decodeObject(row.payload);
-    if (payload == null) return false;
+    if (payload == null) return null;
     final balance = parseMoney(row.balance) + balanceDelta;
+    final paidToDate = parseMoney(payload['paid_to_date']) + paidDelta;
     payload['balance'] = balance.toString();
-    payload['paid_to_date'] = (parseMoney(payload['paid_to_date']) + paidDelta)
-        .toString();
+    payload['paid_to_date'] = paidToDate.toString();
     await (db.update(db.clients)..where(
           (t) => t.companyId.equals(row.companyId) & t.id.equals(row.id),
         ))
         .write(
           ClientsCompanion(
             balance: Value(balance.toString()),
-            isDirty: const Value(true),
+            isDirty: Value(isDirty),
             payload: Value(jsonEncode(payload)),
           ),
         );
-    return true;
+    return (balance: balance, paidToDate: paidToDate);
+  }
+
+  static InvoicePaymentState _stateOf(InvoiceRow row) => InvoicePaymentState(
+    statusId: row.statusId,
+    amount: parseMoney(row.amount),
+    balance: parseMoney(row.balance),
+    paidToDate: parseMoney(row.paidToDate),
+    partial: parseMoney(row.partial),
+    partialDueDate: row.partialDueDate,
+  );
+
+  static Map<String, Object?> _stateToJson(InvoicePaymentState s) => {
+    'status_id': s.statusId,
+    'amount': s.amount.toString(),
+    'balance': s.balance.toString(),
+    'paid_to_date': s.paidToDate.toString(),
+    'partial': s.partial.toString(),
+    'partial_due_date': s.partialDueDate,
+  };
+
+  static InvoicePaymentState? _stateFromJson(Object? json) {
+    if (json is! Map) return null;
+    return InvoicePaymentState(
+      statusId: (json['status_id'] ?? '').toString(),
+      amount: parseMoney(json['amount']),
+      balance: parseMoney(json['balance']),
+      paidToDate: parseMoney(json['paid_to_date']),
+      partial: parseMoney(json['partial']),
+      partialDueDate: (json['partial_due_date'] ?? '').toString(),
+    );
   }
 
   static Map<String, dynamic>? _decodeObject(String raw) {

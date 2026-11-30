@@ -321,26 +321,35 @@ class PaymentRepository extends BaseEntityRepository<Payment, PaymentApi>
         entityId: tmpId,
         kind: MutationKind.create,
       );
+      final before = prior.isEmpty ? null : _decodePayload(prior.last.payload);
+      Object? record;
+      if (prior.isEmpty) {
+        record = await _projectCreate(companyId, stored, payload);
+      } else if (before != null &&
+          _projectionKey(before) == _projectionKey(payload)) {
+        // The same allocations: what is shown stands.
+        record = before[kPaymentProjectionKey];
+      } else if (before != null &&
+          await _takeBackSafely(companyId, before[kPaymentProjectionKey])) {
+        // Changed allocations: the old projection is taken back from what
+        // it recorded, and the new one goes on in its place.
+        record = await _projectCreate(companyId, stored, payload);
+        superseded = PaymentProjectionStore.idsOfPayload(before);
+      } else {
+        // Changed allocations over records written since (or a row queued
+        // before projections were recorded): "before" is not underneath any
+        // more, so the old projection is released for the server's copy
+        // rather than projected over, counted twice otherwise.
+        superseded = before == null
+            ? null
+            : PaymentProjectionStore.idsOfPayload(before);
+      }
       rowId = await enqueueMutation(
         companyId: companyId,
         entityId: tmpId,
         kind: MutationKind.create,
-        payload: payload,
+        payload: {...payload, kPaymentProjectionKey: ?record},
       );
-      if (prior.isEmpty) {
-        await _projectCreate(companyId, stored, payload);
-        return;
-      }
-      final before = _decodePayload(prior.last.payload);
-      if (before != null && _projectionKey(before) == _projectionKey(payload)) {
-        return; // The same allocations: what is shown stands.
-      }
-      // Changed allocations. The old projection cannot be taken back exactly
-      // (a cleared partial, a draft's status), so it is released for the
-      // server's copy rather than projected over — counted twice otherwise.
-      superseded = before == null
-          ? null
-          : PaymentProjectionStore.idsOfPayload(before);
     });
     final released = superseded;
     if (released != null) {
@@ -490,15 +499,18 @@ class PaymentRepository extends BaseEntityRepository<Payment, PaymentApi>
     });
   }
 
-  Future<void> _projectCreate(
+  /// Projects a create, returning what it wrote for [_takeBackSafely] — null
+  /// when the projection failed and what it wrote is unknown.
+  Future<Map<String, Object?>?> _projectCreate(
     String companyId,
     Payment payment,
     Map<String, dynamic> payload,
   ) async {
     final invoices = payload['invoices'];
     final credits = payload['credits'];
+    Map<String, Object?>? record;
     await _projectSafely(
-      () => _projection.project(
+      () async => record = (await _projection.project(
         companyId: companyId,
         clientId: payment.clientId,
         invoices: invoices is List ? invoices : const [],
@@ -507,8 +519,9 @@ class PaymentRepository extends BaseEntityRepository<Payment, PaymentApi>
         amount: payment.amount,
         exchangeRate: payment.exchangeRate,
         currencyId: payment.currencyId,
-      ),
+      )).record,
     );
+    return record;
   }
 
   /// A projection is a convenience: a bug in it must never cost the payment
@@ -518,6 +531,18 @@ class PaymentRepository extends BaseEntityRepository<Payment, PaymentApi>
       await project();
     } catch (e, st) {
       _log.warning('Projecting a payment onto its invoices failed', e, st);
+    }
+  }
+
+  /// Takes back the projection a replaced create [record]ed
+  /// ([PaymentProjectionStore.takeBack]); false — nothing written — when it
+  /// cannot be taken back exactly, or fails.
+  Future<bool> _takeBackSafely(String companyId, Object? record) async {
+    try {
+      return await _projection.takeBack(companyId: companyId, record: record);
+    } catch (e, st) {
+      _log.warning('Taking back a payment projection failed', e, st);
+      return false;
     }
   }
 

@@ -42,6 +42,7 @@ void main() {
             'client_id': 'c_1',
             'amount': '100',
             kPaymentSendEmailKey: true,
+            kPaymentProjectionKey: {'invoices': <String, Object?>{}},
           },
           idempotencyKey: 'idem',
         );
@@ -58,6 +59,11 @@ void main() {
           body.containsKey(kPaymentSendEmailKey),
           isFalse,
           reason: 'synthetic flag must not reach the server body',
+        );
+        expect(
+          body.containsKey(kPaymentProjectionKey),
+          isFalse,
+          reason: 'the projection record is the device\'s own',
         );
       },
     );

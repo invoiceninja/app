@@ -305,6 +305,104 @@ void main() {
       },
     );
 
+    // The queued create's allocations change before it is sent: the invoices
+    // show the new payment, not the one it replaced — offline too, where no
+    // server copy can stand in. The old projection used to be "released"
+    // while the new row still held the invoice, so it kept the OLD figures
+    // (Paid, nothing owing) under a dirty flag no refetch could get past.
+    test('a re-save with a smaller amount shows the new one', () async {
+      invoicesApi.server.clear(); // Offline: every fetch fails.
+      clientsApi.server.clear();
+      final first = await payments.create(
+        companyId: co,
+        draft: draft({'i1': '100'}),
+        sendEmail: false,
+      );
+      expect((await invoiceRow('i1')).statusId, '4');
+      await payments.create(
+        companyId: co,
+        draft: draft({'i1': '50'}),
+        sendEmail: false,
+        existingTempId: first.entity.id,
+      );
+      await pumpEventQueue();
+
+      final i1 = await invoiceRow('i1');
+      expect(i1.statusId, '3', reason: 'Partial, not the replaced Paid');
+      expect(Decimal.parse(i1.balance), Decimal.parse('50'));
+      expect(Decimal.parse(i1.paidToDate), Decimal.parse('50'));
+      expect(i1.isDirty, isTrue, reason: 'the payment is still queued');
+      final client = await clientRow();
+      expect(Decimal.parse(client.balance), Decimal.parse('130'));
+      expect(Decimal.parse(await clientPaidToDate()), Decimal.parse('70'));
+    });
+
+    test(
+      'a re-save moved to another invoice puts the first one back',
+      () async {
+        invoicesApi.server.clear();
+        clientsApi.server.clear();
+        final first = await payments.create(
+          companyId: co,
+          draft: draft({'i1': '100'}),
+          sendEmail: false,
+        );
+        await payments.create(
+          companyId: co,
+          draft: draft({'i2': '30'}),
+          sendEmail: false,
+          existingTempId: first.entity.id,
+        );
+        await pumpEventQueue();
+
+        final i1 = await invoiceRow('i1');
+        expect(i1.statusId, '2');
+        expect(Decimal.parse(i1.balance), Decimal.parse('100'));
+        expect(Decimal.parse(i1.paidToDate), Decimal.zero);
+        expect(i1.isDirty, isFalse, reason: 'nothing queued projects onto it');
+        final i2 = await invoiceRow('i2');
+        expect(Decimal.parse(i2.balance), Decimal.parse('50'));
+        expect(i2.isDirty, isTrue);
+        final client = await clientRow();
+        expect(Decimal.parse(client.balance), Decimal.parse('150'));
+        expect(Decimal.parse(await clientPaidToDate()), Decimal.parse('50'));
+      },
+    );
+
+    test(
+      'a re-save over an invoice changed since takes nothing back',
+      () async {
+        invoicesApi.server.clear();
+        clientsApi.server.clear();
+        final first = await payments.create(
+          companyId: co,
+          draft: draft({'i1': '60', 'i2': '30'}),
+          sendEmail: false,
+        );
+        // Something else wrote over i2 since: "before" is not underneath.
+        await (db.update(db.invoices)..where((t) => t.id.equals('i2'))).write(
+          const InvoicesCompanion(balance: Value('10')),
+        );
+        final clientBefore = (await clientRow()).balance;
+        await payments.create(
+          companyId: co,
+          draft: draft({'i1': '50'}),
+          sendEmail: false,
+          existingTempId: first.entity.id,
+        );
+        await pumpEventQueue();
+
+        // Neither taken back nor projected over: never counted twice.
+        final i1 = await invoiceRow('i1');
+        expect(Decimal.parse(i1.balance), Decimal.parse('40'));
+        expect(
+          Decimal.parse((await invoiceRow('i2')).balance),
+          Decimal.parse('10'),
+        );
+        expect((await clientRow()).balance, clientBefore);
+      },
+    );
+
     test('offline it stays, over a fetch of the old server copy', () async {
       await pay({'i1': '100'});
       // A list page or detail re-fetch while the payment waits.
