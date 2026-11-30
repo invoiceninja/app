@@ -144,10 +144,7 @@ void main() {
       node = node.parent;
     }
     expect(node, isNotNull, reason: 'a dismiss action on the toast');
-    tester.binding.pipelineOwner.semanticsOwner!.performAction(
-      node!.id,
-      SemanticsAction.dismiss,
-    );
+    node!.owner!.performAction(node.id, SemanticsAction.dismiss);
     await tester.pumpAndSettle();
     expect(c.toasts, isEmpty);
     handle.dispose();
