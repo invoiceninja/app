@@ -11,6 +11,7 @@ import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/repositories/number_availability_repository.dart';
 import 'package:admin/data/repositories/sync_repository.dart';
 import 'package:admin/domain/number_lookup.dart';
+import 'package:admin/domain/sync/sync_event.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
 import 'package:admin/ui/core/edit/after_saving.dart';
@@ -210,6 +211,19 @@ class EntityEditScreenScaffold<T, VM extends GenericEditViewModel<T>>
   static final Map<String, _CarriedEdit> _carriedEdits = {};
 
   static const _kCarryTtl = Duration(minutes: 1);
+
+  /// Editors open on a record that has never synced (a `tmp_` id), by that
+  /// id: each answers whether it is on screen, and so shows a failure of the
+  /// record's saves itself ([showsFailuresOf]).
+  static final Map<String, bool Function()> _failureOwners = {};
+
+  /// Whether an editor on screen shows the failed save of [entityId] itself,
+  /// in its banner and inline, so the shell says nothing more (docs/sync.md
+  /// § A failure names its record, once). Only a record that has never synced:
+  /// a new record's save moves its form to the record's own editor, and the
+  /// form that made the save, which would have shown it, is gone.
+  static bool showsFailuresOf(String entityId) =>
+      _failureOwners[entityId]?.call() ?? false;
 
   /// Optional Save-button gate. Defaults to `!vm.isSaving`.
   final bool Function(VM vm)? canSave;
@@ -547,6 +561,7 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
     });
     if (keep) _autofocusAfterProvisional();
     _followLandedCreate(services, existingId);
+    _followFailedSaves(services, existingId);
     await _hydrateFailedSync(services, companyId, existingId);
     if (!mounted || _vm == null) return;
     await hydrateUnconfirmed(
@@ -781,6 +796,12 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
   @override
   void dispose() {
     unawaited(_landedSub?.cancel());
+    unawaited(_failedSub?.cancel());
+    final id = widget.existingId;
+    if (id != null &&
+        identical(EntityEditScreenScaffold._failureOwners[id], _failureOwner)) {
+      EntityEditScreenScaffold._failureOwners.remove(id);
+    }
     _formFocus.dispose();
     _vm?.dispose();
     super.dispose();
@@ -1010,6 +1031,37 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
       // A host without a sync engine (a test's fake): nothing lands.
     }
     unawaited(check());
+  }
+
+  StreamSubscription<SyncEvent>? _failedSub;
+  bool Function()? _failureOwner;
+
+  /// An editor on a record that has never synced shows a later failure of
+  /// its saves — the create's 422 most of all — as the form that made the
+  /// save would have. A new record's Save moves its form here while the
+  /// create is still out, and the form that awaited it is gone; this one read
+  /// the outbox only as it opened, before the answer, so the rejection reached
+  /// nothing but the shell's toast, whose View opened this same editor.
+  /// While it is on screen the shell leaves the notice to it
+  /// ([EntityEditScreenScaffold.showsFailuresOf]).
+  void _followFailedSaves(Services services, String existingId) {
+    if (!isUnsynced(existingId) || _failedSub != null) return;
+    final owner = _failureOwner = () => mounted && _vm != null && _onStage();
+    EntityEditScreenScaffold._failureOwners[existingId] = owner;
+    try {
+      _failedSub = services.sync.events
+          .where(
+            (e) =>
+                (e is ValidationFailedEvent || e is DeadEvent) &&
+                e.entityId == existingId,
+          )
+          .listen((_) {
+            if (!mounted || _vm == null) return;
+            unawaited(_hydrateFailedSync(services, _companyId, existingId));
+          }, onError: (Object _) {});
+    } catch (_) {
+      // A host without a sync engine (a test's fake): nothing fails.
+    }
   }
 
   /// Read the record again after [_loadFailed], behind the spinner a load

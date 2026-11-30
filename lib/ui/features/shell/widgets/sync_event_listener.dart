@@ -14,6 +14,7 @@ import 'package:admin/domain/sync/mutation.dart';
 import 'package:admin/domain/sync/sync_event.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/detail/entity_destination.dart';
+import 'package:admin/ui/core/edit/entity_edit_screen_scaffold.dart';
 import 'package:admin/ui/core/sync/failed_record_label.dart';
 import 'package:admin/ui/core/dialogs/automatic_dialogs.dart';
 import 'package:admin/ui/core/utils/external_url.dart';
@@ -251,6 +252,8 @@ class _SyncEventListenerState extends State<SyncEventListener> {
     final failure = _FailedRow.of(event);
     if (failure != null) {
       if (failure.handledByCaller) return;
+      // A new record's editor, on screen, shows it in its form.
+      if (EntityEditScreenScaffold.showsFailuresOf(event.entityId)) return;
       if (event is DeadEvent && !failure.namesItsRecord) {
         final online = await context.read<Services>().connectivity.isOnline;
         if (!mounted) return;

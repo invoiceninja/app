@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,7 +18,9 @@ import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/data/repositories/_repository_helpers.dart';
 import 'package:admin/data/repositories/auth_repository.dart';
 import 'package:admin/data/repositories/sync_repository.dart';
+import 'package:admin/domain/sync/entity_type.dart';
 import 'package:admin/domain/sync/landed_mutation.dart';
+import 'package:admin/domain/sync/sync_event.dart';
 import 'package:admin/data/services/connectivity_watcher.dart';
 import 'package:admin/ui/core/edit/carry_edit.dart';
 import 'package:admin/ui/core/edit/entity_edit_screen_scaffold.dart';
@@ -57,9 +60,15 @@ class _FakeAuth implements AuthRepository {
 /// What the sync engine says landed — a test adds to it.
 final _landed = StreamController<LandedMutation>.broadcast();
 
+/// What the sync engine reports failed — a test adds to it.
+final _syncEvents = StreamController<SyncEvent>.broadcast();
+
 class _FakeSync implements SyncRepository {
   @override
   Stream<LandedMutation> get landed => _landed.stream;
+
+  @override
+  Stream<SyncEvent> get events => _syncEvents.stream;
 
   @override
   Object? noSuchMethod(Invocation invocation) =>
@@ -486,6 +495,54 @@ void main() {
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
       expect(pathOf(router), '/clients/c9/edit');
+    });
+
+    // A new record's Save moves its form to the record's editor while the
+    // create is still out; a 422 that comes back later is shown there, and
+    // the shell leaves the notice to it.
+    testWidgets('a new record whose create is refused after its editor opened '
+        'shows the refusal in the form', (tester) async {
+      await pump(
+        tester,
+        stay: true,
+        initial: '/clients/$_tmpId/edit',
+        stored: const _Rec(_tmpId, 'Globex'),
+      );
+      expect(EntityEditScreenScaffold.showsFailuresOf(_tmpId), isTrue);
+      expect(built.last.fieldErrorFor('name'), isNull);
+
+      await db.outboxDao.enqueue(
+        OutboxCompanion.insert(
+          companyId: 'co',
+          entityType: 'client',
+          entityId: _tmpId,
+          mutationKind: 'create',
+          payload: '{}',
+          idempotencyKey: 'k1',
+          nextAttemptAt: 0,
+          createdAt: 0,
+          state: const Value('dead'),
+          lastError: const Value('The given data was invalid.'),
+          lastStatusCode: const Value(422),
+          fieldErrorsJson: const Value('{"name":["The name is taken."]}'),
+        ),
+      );
+      _syncEvents.add(
+        const ValidationFailedEvent(
+          entityType: EntityType.client,
+          entityId: _tmpId,
+          fieldErrors: {
+            'name': ['The name is taken.'],
+          },
+          message: 'The given data was invalid.',
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(built.last.fieldErrorFor('name'), 'The name is taken.');
+      expect(built.last.savesAsCreate, isTrue, reason: 'Save sends it again');
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(EntityEditScreenScaffold.showsFailuresOf(_tmpId), isFalse);
     });
 
     testWidgets('a record that may no longer be edited goes to the record', (

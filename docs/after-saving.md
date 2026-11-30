@@ -318,6 +318,21 @@ the no-edit, focus-at-rest rule). Pinned by
 `entity_edit_screen_scaffold_after_saving_test` › an editor whose create
 landed while it was out of sight moves only once it is shown again.
 
+**A refusal of the create is shown in this editor.** The form that made the
+save is gone (`stopAwaiting` handed the row to the shell), and this one read
+the outbox only as it opened, before the answer. So the 422 reached only the
+shell's toast, whose View opened this same editor — a no-op — while the form
+showed nothing but `SyncFirstBanner`. An editor on a `tmp_` id now listens to
+`SyncRepository.events` for a `ValidationFailedEvent` / `DeadEvent` of its
+record and re-runs `_hydrateFailedSync`, which links the failed create
+(banner, inline field errors, Save sends the create again). While it is on
+screen it owns the notice: `SyncEventListener` asks
+`EntityEditScreenScaffold.showsFailuresOf(id)` and stays quiet (docs/sync.md
+§ A failure names its record, once). Out of sight, the shell's toast stands
+and the form still shows the failure when the user returns. Pinned by › a new
+record whose create is refused after its editor opened shows the refusal in
+the form.
+
 ## A save rebound from a tmp_ id keeps the number the create got, and the ids of its contacts and invitations
 
 `toApiJson` always sends `number`. A form opened on a record before its create
