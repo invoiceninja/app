@@ -308,11 +308,17 @@ abstract class BaseEntityDao<TableT extends Table, RowT>
   /// `Rule::unique(...)->where('company_id', …)` counts them. False when the
   /// table has no such column. The local half of the number check
   /// (`NumberAvailabilityRepository`, docs/form-fields.md).
+  ///
+  /// [onlyUnsynced] narrows it to records the server has not seen as stored
+  /// — dirty, or still under a `tmp_` id; [skipDeleted] leaves soft-deleted
+  /// records out (an invoice's delete renames its number on the server).
   Future<bool> anotherRecordHolds({
     required String companyId,
     required String column,
     required String value,
     Set<String> excludeIds = const {},
+    bool onlyUnsynced = false,
+    bool skipDeleted = false,
   }) async {
     final col = table.columnsByName[column];
     if (col is! GeneratedColumn<String>) return false;
@@ -323,7 +329,14 @@ abstract class BaseEntityDao<TableT extends Table, RowT>
             col.equals(value) &
             (excludeIds.isEmpty
                 ? const Constant(true)
-                : idColumn.isNotIn(excludeIds)),
+                : idColumn.isNotIn(excludeIds)) &
+            (onlyUnsynced
+                ? isDirtyColumn.equals(true) |
+                      idColumn.substr(1, 4).equals('tmp_')
+                : const Constant(true)) &
+            (skipDeleted
+                ? isDeletedColumn.equals(false)
+                : const Constant(true)),
       )
       ..limit(1);
     return await q.getSingleOrNull() != null;

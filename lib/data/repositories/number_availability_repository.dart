@@ -21,9 +21,13 @@ final _log = Logger('NumberAvailabilityRepository');
 /// below): every record of the company counts, archived and soft-deleted
 /// included, except the one being saved. So both halves look at every state:
 ///
-/// - **Drift**, at once: any stored record of the company holding exactly the
-///   value ([BaseEntityDao.anotherRecordHolds]).
-/// - **The server**, when online: `GET /api/v1/invoices?number=INV-1
+/// - **Drift**, at once, for a record the server has not seen yet (dirty, or
+///   a `tmp_` id) holding exactly the value ([BaseEntityDao.anotherRecordHolds]);
+///   and for any stored record, but only when the server can't be asked — a
+///   stored copy can be stale (renumbered elsewhere, an invoice deleted since:
+///   the server renames a deleted invoice's number, so a deleted invoice row
+///   never counts).
+/// - **The server**, when online, decides for everything else: `GET /api/v1/invoices?number=INV-1
 ///   &status=active,archived,deleted&per_page=2` (and its twin for each
 ///   entity). Every entity's `number`
 ///   filter (and the client `id_number` one) is an exact
@@ -101,16 +105,47 @@ class NumberAvailabilityRepository {
     if (path == null || trimmed.isEmpty) return NumberLookup.free;
     final exclude = await _selfIds(recordId);
     final dao = _daoFor(entityType);
-    if (dao != null &&
+    // A deleted invoice no longer holds its number: the server renames it to
+    // `<n>_deleted` (MarkInvoiceDeleted::cleanup), and a delete still queued
+    // goes ahead of this save. Locally the row keeps the old number.
+    final skipDeleted = kNumberFreedOnDelete.contains(entityType);
+    Future<bool> storedHolds({required bool onlyUnsynced}) async =>
+        dao != null &&
         await dao.anotherRecordHolds(
           companyId: companyId,
           column: field,
           value: trimmed,
           excludeIds: exclude,
-        )) {
-      return NumberLookup.taken;
-    }
-    if (!await connectivity.isOnline) return NumberLookup.unknown;
+          onlyUnsynced: onlyUnsynced,
+          skipDeleted: skipDeleted,
+        );
+    // A record the server has not seen yet only the device can answer for.
+    if (await storedHolds(onlyUnsynced: true)) return NumberLookup.taken;
+    final server = await connectivity.isOnline
+        ? await _askServer(companyId, path, field, trimmed, exclude, entityType)
+        : NumberLookup.unknown;
+    if (server != NumberLookup.unknown) return server;
+    // The server could not be asked: a stored copy is the best answer there
+    // is. Asked, it outvotes one — a number changed on another device, or a
+    // deleted record's, leaves a stale row until the next refresh.
+    return await storedHolds(onlyUnsynced: false)
+        ? NumberLookup.taken
+        : NumberLookup.unknown;
+  }
+
+  /// Entity types whose server delete renames the number so it can be used
+  /// again — only an invoice (`MarkInvoiceDeleted::cleanup`); every other
+  /// entity's soft-deleted row keeps it, and the unique rule still counts it.
+  static const Set<String> kNumberFreedOnDelete = {'invoice'};
+
+  Future<NumberLookup> _askServer(
+    String companyId,
+    String path,
+    String field,
+    String trimmed,
+    Set<String> exclude,
+    String entityType,
+  ) async {
     try {
       final raw = await RequestScope(companyId)
           .run(

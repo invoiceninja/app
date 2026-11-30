@@ -37,6 +37,7 @@ void main() {
     String id,
     String number, {
     bool deleted = false,
+    bool dirty = false,
     String company = co,
   }) => db.invoiceDao.upsert(
     InvoicesCompanion.insert(
@@ -46,8 +47,21 @@ void main() {
       payload: '{}',
       number: Value(number),
       isDeleted: Value(deleted),
+      isDirty: Value(dirty),
     ),
   );
+
+  Future<void> quote(String id, String number, {bool deleted = false}) =>
+      db.quoteDao.upsert(
+        QuotesCompanion.insert(
+          id: id,
+          companyId: co,
+          updatedAt: 1,
+          payload: '{}',
+          number: Value(number),
+          isDeleted: Value(deleted),
+        ),
+      );
 
   Future<NumberLookup> lookup(
     NumberAvailabilityRepository r,
@@ -64,16 +78,35 @@ void main() {
   );
 
   group('local', () {
-    test('another stored record with the number is taken, without asking '
-        'the server', () async {
+    test('offline, another stored record with the number is taken', () async {
       await invoice('a', 'INV-1');
+      expect(await lookup(repo(online: false), 'INV-1'), NumberLookup.taken);
+    });
+
+    test('an unsynced record with the number is taken, without asking the '
+        'server — it has not seen it yet', () async {
+      await invoice('a', 'INV-1', dirty: true);
       expect(await lookup(repo(), 'INV-1'), NumberLookup.taken);
+      expect(api.gets, isEmpty);
+      await invoice('tmp_b', 'INV-2');
+      expect(await lookup(repo(), 'INV-2'), NumberLookup.taken);
       expect(api.gets, isEmpty);
     });
 
     test('a soft-deleted record still holds its number', () async {
-      await invoice('a', 'INV-1', deleted: true);
-      expect(await lookup(repo(), 'INV-1'), NumberLookup.taken);
+      await quote('a', 'Q-1', deleted: true);
+      expect(
+        await lookup(repo(online: false), 'Q-1', type: 'quote'),
+        NumberLookup.taken,
+      );
+    });
+
+    test('a deleted invoice gives its number up — the server renames it to '
+        '<n>_deleted (MarkInvoiceDeleted::cleanup)', () async {
+      await invoice('a', 'INV-42', deleted: true);
+      expect(await lookup(repo(online: false), 'INV-42'), NumberLookup.unknown);
+      await invoice('b', 'INV-43', deleted: true, dirty: true);
+      expect(await lookup(repo(), 'INV-43'), NumberLookup.free);
     });
 
     test('the record itself never collides with its own number', () async {
@@ -126,10 +159,34 @@ void main() {
         ),
       );
       expect(
-        await lookup(repo(), 'ID-9', field: 'id_number', type: 'client'),
+        await lookup(
+          repo(online: false),
+          'ID-9',
+          field: 'id_number',
+          type: 'client',
+        ),
         NumberLookup.taken,
       );
     });
+  });
+
+  group('a stored copy vs the server', () {
+    test('online, the server outvotes a stale stored record (renumbered on '
+        'another device)', () async {
+      await invoice('a', 'INV-1');
+      api.next = {'data': <Object?>[]};
+      expect(await lookup(repo(), 'INV-1'), NumberLookup.free);
+      expect(api.gets, hasLength(1));
+    });
+
+    test(
+      'the server could not answer: a stored record still says taken',
+      () async {
+        await invoice('a', 'INV-1');
+        api.error = Exception('boom');
+        expect(await lookup(repo(), 'INV-1'), NumberLookup.taken);
+      },
+    );
   });
 
   group('server', () {
