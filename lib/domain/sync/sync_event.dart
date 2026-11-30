@@ -19,9 +19,15 @@ class ValidationFailedEvent extends SyncEvent {
     required this.message,
     this.mutationKind,
     this.recordLabel,
+    this.handledByCaller = false,
   });
   final Map<String, List<String>> fieldErrors;
   final String message;
+
+  /// An open edit form is awaiting the row and shows the rejection itself,
+  /// inline and in its banner — the shell stays quiet (one failure, one
+  /// notice). As on [DeadEvent].
+  final bool handledByCaller;
 
   /// What the refused row was. A status verb or lifecycle change wrote its
   /// result locally, and a payment create or apply projected onto its
@@ -29,8 +35,8 @@ class ValidationFailedEvent extends SyncEvent {
   /// names the record (`SyncEventListener`). Null where unknown.
   final MutationKind? mutationKind;
 
-  /// The record's number or name, when the payload carried one — the failure
-  /// toast names it ("Could not save INV-0042").
+  /// The record's number or name as the row's payload carries it — a hint
+  /// for `failedRecordLabel`, which prefers the stored record.
   final String? recordLabel;
 }
 

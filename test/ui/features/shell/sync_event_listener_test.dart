@@ -6,7 +6,9 @@
 // the listener, not a stub.
 
 import 'package:admin/data/db/app_database.dart';
+import 'package:admin/data/models/api/client_api_model.dart';
 import 'package:admin/data/models/api/invoice_api_model.dart';
+import 'package:admin/data/models/api/payment_api_model.dart';
 import 'package:admin/ui/features/shell/widgets/sync_event_listener.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,7 +22,7 @@ void main() {
   // and emits a DeadEvent (handledByCaller=false, since no `awaitRow` caller) —
   // the same shape a 400 reactivate-email failure produces, without needing a
   // mock HTTP layer.
-  Future<void> enqueueDeadlyRow(
+  Future<int> enqueueDeadlyRow(
     ShellFixture fixture,
   ) => fixture.services.db.outboxDao.enqueue(
     OutboxCompanion.insert(
@@ -104,7 +106,7 @@ void main() {
     await fixture.services.sync.drainOnce(companyId: 'co');
     await tester.pumpAndSettle();
 
-    expect(find.text('Could not save CL-0042'), findsOneWidget);
+    expect(find.text('Could not save Client CL-0042'), findsOneWidget);
     await tester.tap(find.text('Dismiss'));
     await tester.pumpAndSettle();
   });
@@ -315,8 +317,8 @@ void main() {
 
   // A payment's invoices and client showed it before the server answered
   // (docs/entering-a-payment.md § A payment shows its effect at once). When
-  // it fails for good that is taken back, so the alert names the payment and
-  // says why the balances moved, rather than a generic "Could not save".
+  // it fails for good that is taken back, so the notice names the payment and
+  // says why the balances moved.
   testWidgets('a failed payment create says its invoices were put back', (
     tester,
   ) async {
@@ -337,6 +339,18 @@ void main() {
       ),
     );
     await tester.pump();
+    await fixture.services.clients.applyUpdateResponse(
+      companyId: 'co',
+      serverResponse: const ClientApi(id: 'c1', name: 'Acme'),
+    );
+    await fixture.services.payments.applyUpdateResponse(
+      companyId: 'co',
+      serverResponse: const PaymentApi(
+        id: 'tmp_p1',
+        clientId: 'c1',
+        amount: '10',
+      ),
+    );
 
     await fixture.services.db.outboxDao.enqueue(
       OutboxCompanion.insert(
@@ -353,12 +367,103 @@ void main() {
     await fixture.services.sync.drainOnce(companyId: 'co');
     await tester.pumpAndSettle();
 
-    expect(find.text('Payment not saved'), findsOneWidget);
+    // A save: a toast that stays, never the modal.
+    expect(find.byType(AlertDialog), findsNothing);
+    final toast = fixture.services.toasts.toasts.single;
+    expect(toast.message, 'Could not save Payment for Acme');
     expect(
-      find.textContaining('show their balances from before it'),
-      findsOneWidget,
+      toast.detail,
+      'Its invoices and client are back to their earlier balances. '
+      'Payment refused',
     );
-    expect(find.text('View'), findsOneWidget);
+    expect(toast.action?.label, 'View');
+    expect(toast.untilDismissed, isTrue);
+    fixture.services.toasts.clearAll();
+  });
+
+  // docs/sync.md § A failure names its record, once: an open edit form that
+  // awaits its row shows the failure itself, so the shell shows nothing.
+  testWidgets('a failure the open form is showing gets no shell notice', (
+    tester,
+  ) async {
+    final fixture = await buildFixture(
+      companies: const [FakeCompany(id: 'co', name: 'Co')],
+      currentCompanyId: 'co',
+      online: true,
+    );
+    addTearDown(fixture.dispose);
+    await tester.pumpWidget(
+      wrapWithShell(
+        fixture.services,
+        const SyncEventListener(child: SizedBox.shrink()),
+      ),
+    );
+    await tester.pump();
+
+    final rowId = await enqueueDeadlyRow(fixture);
+    final awaited = fixture.services.sync.awaitRow(
+      rowId: rowId,
+      companyId: 'co',
+      pollInterval: const Duration(milliseconds: 5),
+    );
+    await tester.runAsync(() async {
+      await fixture.services.sync.drainOnce(companyId: 'co');
+      await awaited.timeout(const Duration(seconds: 5));
+    });
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(fixture.services.toasts.toasts, isEmpty);
+  });
+
+  // docs/after-saving.md § Save never waits for the server: a save that dies
+  // after its form closed is a toast that stays, with View to the editor —
+  // never the modal over whatever the user moved on to.
+  testWidgets('a save that dies after its form closed is a lasting toast', (
+    tester,
+  ) async {
+    final fixture = await buildFixture(
+      companies: const [FakeCompany(id: 'co', name: 'Co')],
+      currentCompanyId: 'co',
+      online: true,
+      httpClient: MockClient(
+        (_) async => http.Response('{"message":"Server said no"}', 400),
+      ),
+    );
+    addTearDown(fixture.dispose);
+    await fixture.services.clients.applyUpdateResponse(
+      companyId: 'co',
+      serverResponse: const ClientApi(id: 'c1', name: 'Acme'),
+    );
+    await tester.pumpWidget(
+      wrapWithShell(
+        fixture.services,
+        const SyncEventListener(child: SizedBox.shrink()),
+      ),
+    );
+    await tester.pump();
+
+    await fixture.services.db.outboxDao.enqueue(
+      OutboxCompanion.insert(
+        companyId: 'co',
+        entityType: 'client',
+        entityId: 'c1',
+        mutationKind: 'update',
+        payload: '{"id":"c1","name":"Acme"}',
+        idempotencyKey: 'k1',
+        nextAttemptAt: 0,
+        createdAt: 0,
+      ),
+    );
+    await fixture.services.sync.drainOnce(companyId: 'co');
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    final toast = fixture.services.toasts.toasts.single;
+    expect(toast.message, 'Could not save Client Acme');
+    expect(toast.action?.label, 'View');
+    expect(toast.untilDismissed, isTrue);
+    fixture.services.toasts.clearAll();
   });
 
   // A status verb writes its result locally first (docs/sync.md § A status

@@ -2137,6 +2137,7 @@ class SyncRepository {
           message: e.message,
           mutationKind: MutationKind.tryParse(row.mutationKind),
           recordLabel: recordLabelOf(row),
+          handledByCaller: _callerDisplayedRows.contains(row.id),
         ),
       );
       await _settleDependentsOfDeadCreate(row);

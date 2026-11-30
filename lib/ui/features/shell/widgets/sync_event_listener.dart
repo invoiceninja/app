@@ -14,6 +14,7 @@ import 'package:admin/domain/sync/mutation.dart';
 import 'package:admin/domain/sync/sync_event.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/detail/entity_destination.dart';
+import 'package:admin/ui/core/sync/failed_record_label.dart';
 import 'package:admin/ui/core/dialogs/automatic_dialogs.dart';
 import 'package:admin/ui/core/utils/external_url.dart';
 import 'package:admin/ui/core/widgets/confirm_password_sheet.dart';
@@ -239,43 +240,26 @@ class _SyncEventListenerState extends State<SyncEventListener> {
   Future<void> _onEvent(SyncEvent event) async {
     if (!mounted) return;
 
-    // A refused status verb or lifecycle change wrote its result locally, and
-    // its death reverts the record — a Sent pill going back to Draft. That
-    // must never happen silently, so the toast names the record and View
-    // opens it (docs/sync.md § A status verb writes its result locally
-    // first). Before the `_dialogOpen` guard, like the 422 toast.
-    final reverted = _revertedResult(event);
-    if (reverted != null) {
-      await _showRevertedToast(event, reverted);
-      return;
-    }
-
-    // 422 always surfaces as a toast that routes to the edit form ("shown in
-    // the form"). Surfaced *before* the `_dialogOpen` guard so an open
-    // password/conflict sheet can't silently swallow the rejection.
-    if (event is ValidationFailedEvent) {
-      _showFailureToast(event);
-      return;
-    }
-
-    // A dead row whose caller is already surfacing the failure (an open edit
-    // form, or a confirm-after-server action) keeps the toast — no duplicate
-    // modal. An *unhandled* death is a silent background failure: while the
-    // user is online, escalate to a modal so they can't miss it; offline (or
-    // when a modal is already up) fall back to the toast so it's never dropped.
-    if (event is DeadEvent) {
-      if (event.handledByCaller) {
-        _showFailureToast(event);
-        return;
+    // A row that failed for good: a 422, or dead. One failure, one notice:
+    // an open edit form awaiting the row (`handledByCaller`) already shows
+    // it, inline and in its banner, so the shell says nothing (docs/sync.md
+    // § A failure names its record, once). Otherwise a toast names the
+    // record, before the `_dialogOpen` guard so an open password/conflict
+    // sheet can't swallow it. Only a silent background failure that is
+    // neither a save nor a status change, online and with no modal up,
+    // escalates to the modal.
+    final failure = _FailedRow.of(event);
+    if (failure != null) {
+      if (failure.handledByCaller) return;
+      if (event is DeadEvent && !failure.namesItsRecord) {
+        final online = await context.read<Services>().connectivity.isOnline;
+        if (!mounted) return;
+        if (online && !_dialogOpen) {
+          await _showFailureModal(event, failure);
+          return;
+        }
       }
-      final services = context.read<Services>();
-      final online = await services.connectivity.isOnline;
-      if (!mounted) return;
-      if (online && !_dialogOpen) {
-        await _showFailureModal(event);
-      } else {
-        _showFailureToast(event);
-      }
+      await _showFailureToast(event, failure);
       return;
     }
 
@@ -340,198 +324,100 @@ class _SyncEventListenerState extends State<SyncEventListener> {
     unawaited(_onEvent(next));
   }
 
-  /// Whether [event] is a payment create or apply that failed for good. Its
-  /// invoices and client had shown it at once, and the failure has just put
-  /// them back (docs/entering-a-payment.md § A payment shows its effect at
-  /// once) — so the message names the payment and says so, rather than a
-  /// balance changing with no word.
-  static bool _revertsPaymentProjection(SyncEvent event) {
-    final kind = switch (event) {
-      ValidationFailedEvent(:final mutationKind) => mutationKind,
-      DeadEvent(:final mutationKind) => mutationKind,
-      _ => null,
-    };
-    return event.entityType == EntityType.payment &&
-        (kind == MutationKind.create || kind == MutationKind.applyPayment);
-  }
-
-  /// The server's message when [event] is the death of a row whose result was
-  /// written locally first ([kLocallyProjectedKinds]), else null.
-  static String? _revertedResult(SyncEvent event) => switch (event) {
-    DeadEvent(:final mutationKind?, :final message)
-        when kLocallyProjectedKinds.contains(mutationKind) =>
-      message,
-    ValidationFailedEvent(:final mutationKind?, :final message)
-        when kLocallyProjectedKinds.contains(mutationKind) =>
-      message,
-    _ => null,
-  };
-
-  /// "Could not save · Invoice 0042", the server's reason, and View opening
-  /// the record — whose status has just gone back to what the server holds.
-  Future<void> _showRevertedToast(SyncEvent event, String message) async {
+  /// The record a failed change was for, named ([failedRecordLabel]) and
+  /// titled ([failedChangeTitle]): "Could not save Invoice 0042", "Mark Sent
+  /// failed · Invoice 0042".
+  Future<String> _titleOf(SyncEvent event, _FailedRow failure) async {
     final services = context.read<Services>();
-    final handlers = services.entityRegistry[event.entityType];
-    final number = await _recordNumber(services, event);
-    if (!mounted) return;
-    // The singular noun: `wireName` is its key (`invoice`); `labelKey` is the
-    // menu's plural.
-    final labelKey = handlers?.wireName;
-    final noun = labelKey == null ? '' : context.tr(labelKey);
-    final record = [noun, ?number].where((s) => s.isNotEmpty).join(' ');
-    Notify.error(
-      context,
-      record.isEmpty
-          ? context.tr('could_not_save')
-          : '${context.tr('could_not_save')} · $record',
-      detail: message,
-      action: NotifyAction(context.tr('view'), () {
-        if (!mounted) return;
-        if (handlers == null) {
-          context.go('/sync/outbox');
-          return;
-        }
-        context.go(
-          entityDestination(handlers: handlers, entityId: event.entityId),
-        );
-      }),
-    );
-  }
-
-  /// The document number of the record [event] names, for the four billing
-  /// documents whose verbs project — null when it has none yet or is not one.
-  static Future<String?> _recordNumber(
-    Services services,
-    SyncEvent event,
-  ) async {
     final companyId = services.auth.session.value?.currentCompanyId;
-    if (companyId == null) return null;
-    final id = event.entityId;
-    try {
-      // The stored row's column, not a watch: one read, nothing to cancel.
-      final db = services.db;
-      final number = switch (event.entityType) {
-        EntityType.invoice => (await db.invoiceDao.getByIds(
-          companyId: companyId,
-          ids: [id],
-        )).firstOrNull?.number,
-        EntityType.quote => (await db.quoteDao.getByIds(
-          companyId: companyId,
-          ids: [id],
-        )).firstOrNull?.number,
-        EntityType.credit => (await db.creditDao.getByIds(
-          companyId: companyId,
-          ids: [id],
-        )).firstOrNull?.number,
-        EntityType.purchaseOrder => (await db.purchaseOrderDao.getByIds(
-          companyId: companyId,
-          ids: [id],
-        )).firstOrNull?.number,
-        _ => null,
-      };
-      return number == null || number.isEmpty ? null : number;
-    } catch (_) {
-      return null;
+    String? record;
+    if (companyId != null) {
+      record = await failedRecordLabel(
+        db: services.db,
+        registry: services.entityRegistry,
+        tr: _tr,
+        type: event.entityType,
+        companyId: companyId,
+        entityId: event.entityId,
+        payloadLabel: failure.payloadLabel,
+      );
     }
+    return failedChangeTitle(_tr, kind: failure.kind, record: record);
   }
 
-  /// Non-blocking toast for a permanently-rejected (422) or dead outbox
-  /// row, with a "View" action. A 422 carrying per-field errors routes to
-  /// the entity's edit screen — opening it triggers the scaffold's
-  /// dead-row hydration, which replays the errors inline + in the banner.
-  /// Anything without per-field detail (network/5xx death) routes to the
-  /// Outbox screen, which shows the failure reason.
-  void _showFailureToast(SyncEvent event) {
-    final services = context.read<Services>();
-    final message = switch (event) {
-      ValidationFailedEvent(:final message) => message,
-      DeadEvent(:final message) => message,
-      _ => '',
-    };
-    final hasFieldErrors =
-        event is ValidationFailedEvent && event.fieldErrors.isNotEmpty;
-    final reverted = _revertsPaymentProjection(event);
-    final label = switch (event) {
-      ValidationFailedEvent(:final recordLabel) => recordLabel,
-      DeadEvent(:final recordLabel) => recordLabel,
-      _ => null,
-    };
-    Notify.error(
-      context,
-      reverted
-          ? context.tr('payment_not_saved')
-          : _couldNotSave(context, label),
-      // No local emptiness guard: `ToastController` normalizes the detail —
-      // which matters here because this message can be a raw 5xx body preview
-      // (`ApiClient._raiseFromResponse`), newlines and all.
-      detail: reverted
-          ? '${context.tr('payment_not_saved_reverted')} $message'
-          : message,
-      action: NotifyAction(context.tr('view'), () {
-        if (!mounted) return;
-        // Reuse the proven `_handleConflict` routing pattern verbatim —
-        // registry keyed by EntityType, append the id. A 422 with per-field
-        // errors goes to the edit screen (the scaffold hydrates them inline);
-        // anything else — or an unregistered entity type — falls back to the
-        // Outbox screen so "View" is never a dead end.
-        final handlers = hasFieldErrors
-            ? services.entityRegistry[event.entityType]
-            : null;
-        if (handlers != null) {
-          // Via `entityDestination`, never `routePath` + id directly: the
-          // company and user handlers are settings screens, not addressable
-          // record routes, so the naive form matches nothing and go_router's
-          // top-level errorBuilder replaces the whole app with the route-error
-          // screen. A malformed reply-to address in Email Settings is enough.
-          context.go(
-            entityDestination(
-              handlers: handlers,
-              entityId: event.entityId,
-              edit: true,
-            ),
-          );
-        } else {
-          context.go('/sync/outbox');
-        }
-      }),
+  String _tr(String key, [Map<String, String>? params]) =>
+      mounted ? context.tr(key, params) : key;
+
+  /// The server's reason, after (for a payment whose invoices and client had
+  /// shown it at once) the sentence saying they are back where they were
+  /// (docs/entering-a-payment.md § A payment shows its effect at once).
+  String _detailOf(SyncEvent event, _FailedRow failure) {
+    final reverted =
+        event.entityType == EntityType.payment &&
+        (failure.kind == MutationKind.create ||
+            failure.kind == MutationKind.applyPayment);
+    if (!reverted) return failure.message;
+    return '${_tr('payment_not_saved_reverted')} ${failure.message}'.trim();
+  }
+
+  /// Where View goes: a save's editor, where the scaffold's failed-sync
+  /// hydration puts its errors back inline and in the banner; a status
+  /// change's record, whose status has just gone back to the server's. The
+  /// Outbox only for a row with no record route.
+  void _view(SyncEvent event, _FailedRow failure) {
+    if (!mounted) return;
+    final handlers = context.read<Services>().entityRegistry[event.entityType];
+    if (handlers == null) {
+      context.go('/sync/outbox');
+      return;
+    }
+    // Via `entityDestination`, never `routePath` + id directly: the company
+    // and user handlers are settings screens, not addressable record routes,
+    // so the naive form matches nothing and go_router's top-level
+    // errorBuilder replaces the whole app with the route-error screen.
+    context.go(
+      entityDestination(
+        handlers: handlers,
+        entityId: event.entityId,
+        edit: !failure.isStatusChange,
+      ),
     );
   }
 
-  /// "Could not save INV-0042" when the failed change named its record (an
-  /// edit form no longer waits for the server, so this is often the first
-  /// the user hears of it, on another screen — docs/after-saving.md § Save
-  /// never waits for the server), else "Could not save".
-  static String _couldNotSave(BuildContext context, String? label) =>
-      label == null || label.isEmpty
-      ? context.tr('could_not_save')
-      : context.tr('could_not_save_record', {'record': label});
+  /// The toast for a 422 or dead row nobody else is showing. A save's stays
+  /// until dismissed: it often arrives well after its form closed, on another
+  /// screen (docs/after-saving.md § Save never waits for the server).
+  Future<void> _showFailureToast(SyncEvent event, _FailedRow failure) async {
+    final title = await _titleOf(event, failure);
+    if (!mounted) return;
+    Notify.error(
+      context,
+      title,
+      // No local emptiness guard: `ToastController` normalizes the detail,
+      // which matters here because this message can be a raw 5xx body
+      // preview (`ApiClient._raiseFromResponse`), newlines and all.
+      detail: _detailOf(event, failure),
+      action: NotifyAction(context.tr('view'), () => _view(event, failure)),
+      untilDismissed: failure.isSave,
+    );
+  }
 
-  /// Modal escalation for a silent background failure — a dead outbox row the
-  /// user isn't otherwise watching (e.g. a reactivate-email that 400'd, or a
-  /// save that failed after the form popped on its online-save timeout), while
-  /// online. Mirrors [_handlePasswordRequired]'s `showDialog` + `_dialogOpen`
-  /// guarding. "View" routes to the Outbox screen (the row, its status, and
-  /// retry/discard live there); "Dismiss" closes.
-  Future<void> _showFailureModal(DeadEvent event) async {
+  /// Modal escalation for a silent background failure that is neither a save
+  /// nor a status change (a reactivate-email that 400'd, say), while online.
+  /// Mirrors [_handlePasswordRequired]'s `showDialog` + `_dialogOpen`
+  /// guarding. "View" routes like the toast's; "Dismiss" closes.
+  Future<void> _showFailureModal(DeadEvent event, _FailedRow failure) async {
     _dialogOpen = true;
     try {
+      final title = await _titleOf(event, failure);
+      if (!mounted) return;
+      final detail = _detailOf(event, failure);
       final view = await showDialog<bool>(
         context: context,
         anchorPoint: foldAnchorPoint(context),
         builder: (ctx) => AlertDialog(
-          title: Text(
-            _revertsPaymentProjection(event)
-                ? ctx.tr('payment_not_saved')
-                : _couldNotSave(ctx, event.recordLabel),
-          ),
-          content: _revertsPaymentProjection(event)
-              ? Text(
-                  '${ctx.tr('payment_not_saved_reverted')} ${event.message}'
-                      .trim(),
-                )
-              : event.message.isEmpty
-              ? null
-              : Text(event.message),
+          title: Text(title),
+          content: detail.isEmpty ? null : Text(detail),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),
@@ -545,7 +431,7 @@ class _SyncEventListenerState extends State<SyncEventListener> {
         ),
       );
       if (!mounted) return;
-      if (view == true) context.go('/sync/outbox');
+      if (view == true) _view(event, failure);
     } finally {
       _dialogOpen = false;
       _replayDeferredEvents();
@@ -769,4 +655,48 @@ class _SyncEventListenerState extends State<SyncEventListener> {
       child: MobileAppPromoHost(child: ReviewPromptHost(child: widget.child)),
     ),
   );
+}
+
+/// A 422 or a dead row, as the shell reads either event.
+class _FailedRow {
+  const _FailedRow({
+    required this.kind,
+    required this.message,
+    required this.handledByCaller,
+    required this.payloadLabel,
+  });
+
+  static _FailedRow? of(SyncEvent event) => switch (event) {
+    ValidationFailedEvent() => _FailedRow(
+      kind: event.mutationKind,
+      message: event.message,
+      handledByCaller: event.handledByCaller,
+      payloadLabel: event.recordLabel,
+    ),
+    DeadEvent() => _FailedRow(
+      kind: event.mutationKind,
+      message: event.message,
+      handledByCaller: event.handledByCaller,
+      payloadLabel: event.recordLabel,
+    ),
+    _ => null,
+  };
+
+  final MutationKind? kind;
+  final String message;
+  final bool handledByCaller;
+  final String? payloadLabel;
+
+  /// A create or edit of the record: its notice opens the editor, and stays.
+  bool get isSave => kind == MutationKind.create || kind == MutationKind.update;
+
+  /// A status verb or lifecycle change, whose result was written locally and
+  /// has just been reverted.
+  bool get isStatusChange =>
+      kind != null && kLocallyProjectedKinds.contains(kind);
+
+  /// A failure of something the user did to a record: a toast, never the
+  /// modal.
+  bool get namesItsRecord =>
+      isSave || isStatusChange || kind == MutationKind.applyPayment;
 }

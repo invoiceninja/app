@@ -2446,6 +2446,8 @@
   "invoice_paid_since": ":number was paid since. This is the next oldest.",
   "invoice_no_longer_oldest": ":number is no longer the oldest unpaid invoice.",
   "balance_checked": "Balance checked",
-  "payment_not_saved": "Payment not saved",
-  "payment_not_saved_reverted": "Its invoices and client show their balances from before it."
+  "payment_not_saved_reverted": "Its invoices and client are back to their earlier balances.",
+  "action_failed": ":action failed",
+  "action_failed_record": ":action failed · :record",
+  "record_for_party": ":record for :party"
 }
