@@ -641,7 +641,9 @@ exists and, at `NORMAL`, syncs nothing; a reader never waits for the writer. Mea
   it, the failure `MutationKind.deliverySafety` exists to prevent (docs/sync.md). So
   `SyncRepository` claims through `AppDatabase.durably`, which sets `synchronous = FULL` on the
   writer (the one connection that commits) until the last overlapping call is done, then puts back
-  what was there. Pinned by `store_wal_test` › durably.
+  what was there. The salvage import goes through it too (`_salvageInto`): the `.salvage` marker
+  is gone before the import, so an import a power cut took would leave the old store's outbox rows
+  nowhere. Pinned by `store_wal_test` › durably.
 - **A read pool changes what a concurrent read sees, not what it can see.** A SELECT issued while a
   transaction is open used to wait for it on the one connection; now it runs on a reader and sees
   the last committed state. A read issued after a write returns always sees it. A SELECT inside a

@@ -1053,7 +1053,13 @@ Future<LocalDataRecovery?> _salvageInto(
     );
   }
   try {
-    final (:rowsByTable, :incompleteTables) = await importSalvaged(db, store);
+    // Synced to disk: the `.salvage` marker is already gone, so a power cut
+    // that took this commit (`synchronous = NORMAL` acknowledges before the
+    // disk has it) would lose the imported outbox rows for good.
+    final salvaged = store;
+    final (:rowsByTable, :incompleteTables) = await db.durably(
+      () => importSalvaged(db, salvaged),
+    );
     if (incompleteTables.isEmpty) {
       _log.warning('Carried $rowsByTable over from ${store.source}');
       return LocalDataSalvaged(rowsByTable: rowsByTable, source: store.source);
