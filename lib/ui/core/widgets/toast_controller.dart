@@ -61,6 +61,7 @@ class ToastData {
     this.detail,
     this.action,
     this.count = 1,
+    this.untilDismissed = false,
   });
 
   final int id;
@@ -74,6 +75,11 @@ class ToastData {
   /// [ToastController.show]). Rendered as a `×N` badge when > 1.
   final int count;
 
+  /// No timer: the toast stays until the user dismisses it or acts on it —
+  /// for a failure that arrives unasked, after the user moved on (a save that
+  /// died once its form had closed).
+  final bool untilDismissed;
+
   ToastData bump() => ToastData(
     id: id,
     variant: variant,
@@ -82,6 +88,7 @@ class ToastData {
     detail: detail,
     action: action,
     count: count + 1,
+    untilDismissed: untilDismissed,
   );
 }
 
@@ -175,11 +182,17 @@ class ToastController extends ChangeNotifier {
     action: action,
   );
 
-  void error(String message, {String? detail, NotifyAction? action}) => show(
+  void error(
+    String message, {
+    String? detail,
+    NotifyAction? action,
+    bool untilDismissed = false,
+  }) => show(
     variant: NotifyVariant.error,
     message: message,
     detail: detail,
     action: action,
+    untilDismissed: untilDismissed,
   );
 
   void warning(String message, {String? detail, NotifyAction? action}) => show(
@@ -208,6 +221,8 @@ class ToastController extends ChangeNotifier {
     // unasked, while the user is busy elsewhere (a download that just became
     // ready), where the usual few seconds would let it slip past unseen.
     Duration? atLeast,
+    // No timer at all ([ToastData.untilDismissed]).
+    bool untilDismissed = false,
   }) {
     var text = _normalizeMessage(message);
     var sub = _normalizeDetail(detail);
@@ -256,6 +271,7 @@ class ToastController extends ChangeNotifier {
       duration: _atLeast(_durationFor(variant, act), atLeast),
       detail: sub,
       action: act,
+      untilDismissed: untilDismissed,
     );
     _toasts.add(data);
     _armTimer(id, data.duration);
@@ -280,17 +296,21 @@ class ToastController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Whether an actionable toast waits to be dismissed instead of timing out.
-  /// The host sets it from `MediaQuery.accessibleNavigation`: a screen-reader
-  /// or switch user reaches the toast's button long after the few seconds a
-  /// timer gives, and for an archive that Undo is the only guard there is.
+  /// Whether a toast offering an Undo ([NotifyAction.undo]) waits to be
+  /// dismissed instead of timing out. The host sets it while a screen reader
+  /// or switch access is on (`MediaQuery.accessibleNavigation`, or semantics
+  /// enabled at all — NVDA and Narrator do not set the former): such a user
+  /// reaches the toast's button long after the few seconds a timer gives,
+  /// and for an archive that Undo is the only guard there is. Only an Undo:
+  /// a View or Retry can be reached another way, and holding every
+  /// actionable toast piled them up unread.
   bool get holdActionable => _holdActionable;
   bool _holdActionable = false;
   set holdActionable(bool value) {
     if (value == _holdActionable) return;
     _holdActionable = value;
     for (final t in _toasts) {
-      if (t.action != null) _armTimer(t.id, t.duration);
+      if (t.action?.undo ?? false) _armTimer(t.id, t.duration);
     }
   }
 
@@ -351,10 +371,10 @@ class ToastController extends ChangeNotifier {
 
   void _armTimer(int id, Duration d) {
     _timers.remove(id)?.cancel();
-    if (_holdActionable) {
-      for (final t in _toasts) {
-        if (t.id == id && t.action != null) return;
-      }
+    for (final t in _toasts) {
+      if (t.id != id) continue;
+      if (t.untilDismissed) return;
+      if (_holdActionable && (t.action?.undo ?? false)) return;
     }
     _timers[id] = Timer(d, () => dismiss(id));
   }

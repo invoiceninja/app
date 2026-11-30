@@ -1,8 +1,11 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/foundation.dart'
+    show debugDefaultTargetPlatformOverride;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/app/design_tokens.dart';
+import 'package:admin/ui/core/widgets/key_cap.dart';
 import 'package:admin/ui/core/widgets/toast_controller.dart';
 import 'package:admin/ui/core/widgets/toast_host.dart';
 
@@ -55,6 +58,8 @@ Future<void> _pumpHost(
 void main() {
   // A screen reader reaches a toast's button only after walking to it, and
   // an archive's Undo is its only guard (docs/toast-messages.md).
+  // `testWidgets` turns semantics on by default, which alone holds Undo
+  // toasts; these two turn it off to see each signal on its own.
   testWidgets('accessible navigation holds actionable toasts', (tester) async {
     final c = ToastController();
     await _pumpHost(tester, c, accessibleNavigation: true);
@@ -62,6 +67,45 @@ void main() {
 
     await _pumpHost(tester, c);
     expect(c.holdActionable, isFalse);
+    c.dispose();
+  }, semanticsEnabled: false);
+
+  // NVDA and Narrator turn semantics on without `accessibleNavigation`.
+  testWidgets('semantics on holds Undo toasts too', (tester) async {
+    final c = ToastController();
+    final handle = tester.ensureSemantics();
+    await _pumpHost(tester, c);
+    expect(c.holdActionable, isTrue);
+    handle.dispose();
+    await tester.pump();
+    expect(c.holdActionable, isFalse);
+    c.dispose();
+  }, semanticsEnabled: false);
+
+  // docs/keyboard.md § ⌘Z runs the newest toast's Undo outside a text field.
+  testWidgets('the newest Undo shows its chord as keycaps on desktop', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    final c = ToastController();
+    await _pumpHost(tester, c);
+    c.show(
+      variant: NotifyVariant.success,
+      message: 'Archived',
+      action: NotifyAction('Undo', () {}, undo: true),
+    );
+    c.show(
+      variant: NotifyVariant.error,
+      message: 'Could not save',
+      action: NotifyAction('View', () {}),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(KeyCap), findsNWidgets(2));
+    expect(find.text('⌘'), findsOneWidget);
+    expect(find.text('Z'), findsOneWidget);
+    c.clearAll();
+    await tester.pumpAndSettle();
+    debugDefaultTargetPlatformOverride = null;
     c.dispose();
   });
 

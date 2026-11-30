@@ -3,9 +3,12 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
 
 import 'package:admin/app/design_tokens.dart';
+import 'package:admin/app/env.dart';
 import 'package:admin/app/native_window.dart';
 import 'package:admin/ui/core/adaptive.dart';
+import 'package:admin/ui/core/utils/platform_modifier.dart';
 import 'package:admin/ui/core/utils/store_safe_server_text.dart';
+import 'package:admin/ui/core/widgets/key_cap.dart';
 import 'package:admin/ui/core/widgets/toast_controller.dart';
 
 /// Single global renderer for [ToastController]. Mounted once near the app
@@ -52,6 +55,19 @@ class _ToastHostState extends State<ToastHost> {
     // The macOS caption clearance below follows the traffic lights, which
     // come and go with fullscreen.
     NativeWindow.instance.chrome.addListener(_onChrome);
+    SemanticsBinding.instance.addSemanticsEnabledListener(_holdUndo);
+  }
+
+  /// A screen reader or switch access reaches a toast's Undo only after
+  /// walking to it, so an Undo toast waits to be dismissed rather than timing
+  /// out (docs/toast-messages.md). `accessibleNavigation` is what TalkBack,
+  /// VoiceOver and switch access set; NVDA and Narrator on Windows turn on
+  /// semantics without it, hence both.
+  void _holdUndo() {
+    if (!mounted) return;
+    widget.controller.holdActionable =
+        MediaQuery.accessibleNavigationOf(context) ||
+        SemanticsBinding.instance.semanticsEnabled;
   }
 
   void _onChrome() {
@@ -61,12 +77,7 @@ class _ToastHostState extends State<ToastHost> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // A screen reader or switch access reaches a toast's button only after
-    // walking to it, so an actionable toast (an archive's Undo) waits to be
-    // dismissed rather than timing out (docs/toast-messages.md).
-    widget.controller.holdActionable = MediaQuery.accessibleNavigationOf(
-      context,
-    );
+    _holdUndo();
   }
 
   /// Pinned actions came, went or changed height under a showing toast. A
@@ -102,6 +113,7 @@ class _ToastHostState extends State<ToastHost> {
     widget.controller.removeListener(_sync);
     widget.controller.bottomInset.removeListener(_onBottomInset);
     NativeWindow.instance.chrome.removeListener(_onChrome);
+    SemanticsBinding.instance.removeSemanticsEnabledListener(_holdUndo);
     // The host is the sole renderer and is mounted once at the app root, so it
     // only unmounts at teardown — cancel pending auto-dismiss timers so they
     // don't outlive the tree (and so widget tests don't trip the pending-timer
@@ -394,6 +406,13 @@ class _ToastEntryState extends State<_ToastEntry>
     Widget card = _NotifyCard(
       data: widget.data,
       showClose: widget.isWide,
+      // The chord runs the newest Undo only, so only that toast shows it,
+      // and only where a keyboard is the norm.
+      undoChord:
+          !Env.isTouchPrimary &&
+              widget.controller.newestUndo?.id == widget.data.id
+          ? [platformModifierLabel(), 'Z']
+          : null,
       onClose: () => widget.controller.dismiss(widget.data.id),
       onAction: widget.data.action == null
           ? null
@@ -462,10 +481,15 @@ class _NotifyCard extends StatelessWidget {
     required this.showClose,
     required this.onClose,
     required this.onAction,
+    this.undoChord,
   });
 
   final ToastData data;
   final bool showClose;
+
+  /// The keys of the chord that runs this toast's Undo, one per cap, shown
+  /// beside the button (docs/keyboard.md); null hides them.
+  final List<String>? undoChord;
   final VoidCallback onClose;
   final VoidCallback? onAction;
 
@@ -564,6 +588,19 @@ class _NotifyCard extends StatelessWidget {
                         ),
                       ),
                       child: Text(action.label.toUpperCase()),
+                    ),
+                  ),
+                if (action != null && undoChord != null)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      end: InSpacing.xs,
+                    ),
+                    child: Center(
+                      child: KeyCapRow(
+                        keys: undoChord!,
+                        dense: true,
+                        keyColor: t.ink3,
+                      ),
                     ),
                   ),
                 if (showClose)

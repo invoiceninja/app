@@ -61,6 +61,8 @@ class Notify {
     NotifyAction? action,
     Future<void> Function()? retryOp,
     ScaffoldMessengerState? messenger,
+    // Stays until dismissed ([ToastData.untilDismissed]).
+    bool untilDismissed = false,
   }) {
     final resolved = detail ?? (error == null ? null : _formatError(error));
     _show(
@@ -73,6 +75,7 @@ class Notify {
           (retryOp == null
               ? null
               : NotifyAction(context.tr('retry'), () => unawaited(retryOp()))),
+      untilDismissed: untilDismissed,
     );
   }
 
@@ -130,6 +133,7 @@ class Notify {
     required String message,
     String? detail,
     NotifyAction? action,
+    bool untilDismissed = false,
   }) {
     final toasts = _toastsOf(context);
     if (toasts == null) return; // no Services ancestor — silent no-op
@@ -138,6 +142,7 @@ class Notify {
       message: message,
       detail: detail,
       action: action,
+      untilDismissed: untilDismissed,
     );
   }
 

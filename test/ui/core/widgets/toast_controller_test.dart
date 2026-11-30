@@ -269,14 +269,35 @@ void main() {
         action: NotifyAction('Undo', () {}, undo: true),
       );
       c.show(variant: NotifyVariant.info, message: 'Plain');
+      c.show(
+        variant: NotifyVariant.error,
+        message: 'Could not save',
+        action: NotifyAction('View', () {}),
+      );
 
       await tester.pump(const Duration(minutes: 1));
       expect(c.toasts.map((t) => t.message), [
         'Archived',
-      ], reason: 'only the actionable toast is held');
+      ], reason: 'only an Undo is held; a View times out as usual');
 
       c.holdActionable = false;
       await tester.pump(const Duration(seconds: 7));
+      expect(c.toasts, isEmpty);
+      c.dispose();
+    });
+
+    testWidgets('an untilDismissed toast has no timer', (tester) async {
+      await tester.pumpWidget(const SizedBox());
+      final c = ToastController();
+      c.show(
+        variant: NotifyVariant.error,
+        message: 'Could not save Invoice 0042',
+        action: NotifyAction('View', () {}),
+        untilDismissed: true,
+      );
+      await tester.pump(const Duration(minutes: 10));
+      expect(c.toasts, hasLength(1));
+      c.dismiss(c.toasts.single.id);
       expect(c.toasts, isEmpty);
       c.dispose();
     });
