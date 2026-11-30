@@ -1750,6 +1750,57 @@ void main() {
     });
   });
 
+  // A picker whose items are a window (the payment form's newest fifty
+  // invoices) reaches the rest of the list through `searchItems`.
+  group('searchItems', () {
+    Finder inOptions(String text) =>
+        find.descendant(of: find.byType(ListView), matching: find.text(text));
+
+    testWidgets('a typed query lists the matching items, then the search', (
+      tester,
+    ) async {
+      final queries = <String>[];
+      await tester.pumpWidget(
+        _host(
+          SearchableDropdownField<_Option>(
+            label: 'Fruit',
+            items: _items,
+            initialValue: null,
+            displayString: (o) => o.name,
+            idOf: (o) => o.id,
+            onChanged: (_) {},
+            searchItems: (query) async {
+              queries.add(query);
+              // One already listed (deduped), one the window lacks.
+              return const [_Option('2', 'Apricot'), _Option('9', 'Apium')];
+            },
+          ),
+        ),
+      );
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+      expect(queries, isEmpty, reason: 'an untouched field searches nothing');
+
+      await tester.enterText(find.byType(TextField), 'ap ');
+      await tester.pumpAndSettle();
+      expect(queries, ['ap']);
+      expect(inOptions('Apple'), findsOneWidget);
+      expect(inOptions('Apricot'), findsOneWidget);
+      expect(inOptions('Apium'), findsOneWidget);
+      final rows = tester
+          .widgetList<Text>(
+            find.descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Text),
+            ),
+          )
+          .map((t) => t.data)
+          .where((t) => t != null && t.startsWith('Ap'))
+          .toList();
+      expect(rows, ['Apple', 'Apricot', 'Apium']);
+    });
+  });
+
   // A value the parent sets late — a payment's type seeded from the client's
   // last payment after a fetch — used to be ignored while the field had
   // focus, and the blur then snapped the text back to the old item while the

@@ -69,6 +69,7 @@ class SearchableDropdownField<T extends Object> extends StatefulWidget {
     this.optionTrailingBuilder,
     this.searchTextOf,
     this.idleExcludes,
+    this.searchItems,
     this.onCreateRequested,
     this.createLabelKey,
     this.clearable = true,
@@ -147,6 +148,16 @@ class SearchableDropdownField<T extends Object> extends StatefulWidget {
   /// popover, footer and all, with no word on where the item went. The
   /// committed item is offered either way.
   final bool Function(T)? idleExcludes;
+
+  /// More candidates for a typed query, for a host whose [items] is a
+  /// window — the newest fifty — rather than the whole list. Called with the
+  /// trimmed query whenever there is one (never for an untouched field); what
+  /// it returns follows the [items] that match, minus any already listed, up
+  /// to [maxResults]. The host answers from its whole cache, and the server
+  /// when the cache has nothing (`PaymentInvoicePicker`). Stale answers are
+  /// dropped by `RawAutocomplete` itself. A picker with this set always takes
+  /// typing, however few [items] there are.
+  final Future<List<T>> Function(String query)? searchItems;
 
   /// Opt-in inline create. When set, the popover carries a pinned "New …" /
   /// `Create "«query»"` row that calls this with the typed query (empty for an
@@ -836,6 +847,32 @@ class _SearchableDropdownFieldState<T extends Object>
           // here and nowhere else, so the hoist and its `parentAgrees`
           // guard are untouched.
           final (items, hasExact) = _optionsFor(value.text);
+          final search = widget.searchItems;
+          final query = value.text.trim();
+          if (search != null && query.isNotEmpty && !_isPristine(query)) {
+            return search(query).then((found) {
+              if (!mounted) return <_Opt<T>>[];
+              final seen = {for (final it in items) widget.idOf(it)};
+              final merged = [
+                ...items,
+                for (final it in found)
+                  if (seen.add(widget.idOf(it))) it,
+              ].take(widget.maxResults).toList(growable: false);
+              final q = foldSearchText(squashWhitespace(query));
+              final exact =
+                  hasExact ||
+                  found.any(
+                    (it) =>
+                        foldSearchText(
+                          squashWhitespace(widget.displayString(it)),
+                        ) ==
+                        q,
+                  );
+              final options = _wrap(merged, value.text, hasExact: exact);
+              if (options.isEmpty) _optionsVisible = false;
+              return options;
+            });
+          }
           final options = _wrap(items, value.text, hasExact: hasExact);
           // An empty list unmounts the overlay, and `optionsViewBuilder`
           // then never runs again to say so — without this `_optionsVisible`
@@ -1192,7 +1229,9 @@ class _SearchableDropdownFieldState<T extends Object>
   /// True when this picker should behave as a plain list rather than a text
   /// field: a touch device with few enough options that typing buys nothing.
   bool get _suppressKeyboard =>
-      Env.isTouchPrimary && widget.items.length <= _noKeyboardMaxItems;
+      Env.isTouchPrimary &&
+      widget.searchItems == null &&
+      widget.items.length <= _noKeyboardMaxItems;
 
   /// Clear button (when there's something to clear) plus the dropdown toggle.
   ///

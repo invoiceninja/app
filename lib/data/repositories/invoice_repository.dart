@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart'
     show Value, BooleanExpressionOperators, Table, TableInfo, Variable;
+import 'package:decimal/decimal.dart';
 import 'package:logging/logging.dart';
 
 import 'package:admin/domain/record_identity.dart';
@@ -325,6 +326,47 @@ class InvoiceRepository extends BaseEntityRepository<Invoice, InvoiceApi>
         .watchForProject(companyId: companyId, projectId: projectId)
         .map((rows) => rows.map(_fromRow).toList(growable: false));
   }
+
+  /// What a new payment can be applied to, newest first (`date desc,
+  /// created_at desc`): Sent and Partial invoices with a balance, and drafts
+  /// with an amount — the server takes a payment on a draft and marks it sent.
+  /// Active only, and never a `tmp_` row the server has not seen. [clientId]
+  /// narrows to one client (the `(company_id, client_id, …)` index); [search]
+  /// is the invoice list's own local search, so a typed number, PO number or
+  /// client name finds the same rows the list would.
+  ///
+  /// At most [limit] rows, decoded: the payment form's invoice picker used to
+  /// hold the newest thousand unpaid and thousand drafts, and every write to
+  /// the table decoded them all again (docs/entering-a-payment.md).
+  Stream<List<Invoice>> watchPayable({
+    required String companyId,
+    String? clientId,
+    String? search,
+    int limit = 50,
+  }) => db.invoiceDao
+      .watchPage(
+        companyId: companyId,
+        offset: 0,
+        limit: limit,
+        search: search,
+        clientId: clientId,
+        statusIds: {
+          InvoiceStatus.draft.wireId,
+          InvoiceStatus.sent.wireId,
+          InvoiceStatus.partial.wireId,
+        },
+        sortField: InvoiceFieldIds.date,
+        sortAscending: false,
+        tieBreakField: InvoiceFieldIds.createdAt,
+      )
+      .map(
+        (rows) => [
+          for (final invoice in rows.map(_fromRow))
+            if (!invoice.id.startsWith('tmp_') &&
+                invoice.balanceOrAmount > Decimal.zero)
+              invoice,
+        ],
+      );
 
   @override
   Stream<Invoice?> watchByRealId({

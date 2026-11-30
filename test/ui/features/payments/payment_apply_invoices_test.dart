@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:decimal/decimal.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -74,9 +76,16 @@ Invoice _invoice(
 );
 
 class _FakeInvoices implements InvoiceRepository {
-  _FakeInvoices(this.open, {this.fetch = UnpaidInvoicesFetch.complete});
+  _FakeInvoices(
+    this.open, {
+    this.fetch = UnpaidInvoicesFetch.complete,
+    this.gate,
+  });
   final List<Invoice> open;
   final UnpaidInvoicesFetch fetch;
+
+  /// Holds the unpaid fetch until completed — the server still answering.
+  final Completer<void>? gate;
   final List<Map<String, Set<String>>> pageFetches = [];
 
   @override
@@ -101,7 +110,10 @@ class _FakeInvoices implements InvoiceRepository {
   Future<UnpaidInvoicesFetch> ensureUnpaidForClientLoaded({
     required String companyId,
     required String clientId,
-  }) async => fetch;
+  }) async {
+    await gate?.future;
+    return fetch;
+  }
 
   @override
   Future<bool> ensurePageLoaded({
@@ -324,6 +336,26 @@ void main() {
       _invoice('i2', 250, date: '2026-02-01'),
       _invoice('i3', 40, date: '2026-03-01'),
     ];
+
+    // Stale-while-revalidate: the cached invoices are the table at once, and
+    // the server's answer only decides what the table may claim (Auto-apply,
+    // "not every open invoice is shown") — it never blocks the rows.
+    testWidgets('cached invoices show while the server is still answering', (
+      tester,
+    ) async {
+      final gate = Completer<void>();
+      final vm = newVm();
+      await pump(tester, vm, _FakeInvoices(open, gate: gate));
+
+      expect(find.text('#I1'), findsOneWidget);
+      expect(find.text('#I3'), findsOneWidget);
+      expect(find.text('Loading'), findsNothing);
+      expect(find.text('Auto-apply oldest'), findsNothing);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Auto-apply oldest'), findsOneWidget);
+    });
 
     testWidgets('ticking rows allocates them; the amount follows', (
       tester,

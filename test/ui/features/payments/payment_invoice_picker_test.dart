@@ -17,7 +17,6 @@ import 'package:admin/data/repositories/client_repository.dart';
 import 'package:admin/data/repositories/invoice_repository.dart';
 import 'package:admin/data/repositories/payment_repository.dart';
 import 'package:admin/data/services/payments_api.dart';
-import 'package:admin/domain/columns/ids/client_column_ids.dart';
 import 'package:admin/domain/entity_state.dart';
 import 'package:admin/ui/features/payments/view_models/payment_edit_view_model.dart';
 import 'package:admin/ui/features/payments/widgets/edit/payment_invoice_picker.dart';
@@ -34,19 +33,33 @@ class _FakeInvoices implements InvoiceRepository {
   final List<Invoice> rows;
   final List<String> fetches = [];
 
+  /// Runs on every page fetch, with its search term — a test lands the
+  /// server's answer here.
+  void Function(String? search)? onFetch;
+
+  /// The `watchPayable` calls, as `clientId|search` (`*` for everyone's).
+  final List<String> windows = [];
+
   @override
-  Stream<List<Invoice>> watchRecent({
+  Stream<List<Invoice>> watchPayable({
     required String companyId,
-    required int limit,
-    String? badgeModeId,
-    Set<EntityState> states = const {EntityState.active},
+    String? clientId,
+    String? search,
+    int limit = 50,
   }) {
-    expect(badgeModeId, anyOf('unpaid', 'draft'));
-    final drafts = badgeModeId == 'draft';
-    return Stream.value([
-      for (final r in rows)
-        if (r.isDraft == drafts) r,
-    ]);
+    windows.add('${clientId ?? '*'}|${search ?? ''}');
+    final words = (search ?? '').toLowerCase();
+    return Stream.value(
+      [
+        for (final r in rows)
+          if (!r.id.startsWith('tmp_') &&
+              r.statusId.wireId != '4' &&
+              r.balanceOrAmount > Decimal.zero &&
+              (clientId == null || r.clientId == clientId) &&
+              (words.isEmpty || r.number.toLowerCase().contains(words)))
+            r,
+      ].take(limit).toList(),
+    );
   }
 
   @override
@@ -62,7 +75,11 @@ class _FakeInvoices implements InvoiceRepository {
     final statuses = (extraFilters['client_status']!.toList()..sort()).join(
       ',',
     );
-    fetches.add(clientId == null ? 'all:$statuses' : '$statuses:$clientId');
+    final term = search == null ? '' : '?$search';
+    fetches.add(
+      clientId == null ? 'all:$statuses$term' : '$statuses:$clientId$term',
+    );
+    onFetch?.call(search);
     return false;
   }
 
@@ -84,17 +101,16 @@ class _FakeClients implements ClientRepository {
   final List<Client> rows;
 
   @override
-  Stream<List<Client>> watchPage({
+  Future<List<Client>> getByIds({
     required String companyId,
-    int loadedPages = 1,
-    String? search,
-    Set<EntityState> states = const {EntityState.active},
-    String sortField = ClientFieldIds.name,
-    bool sortAscending = true,
-    Map<int, Set<String>> customFilters = const {},
-    Map<String, Set<String>> extraFilters = const {},
-    String? badgeModeId,
-  }) => Stream.value(rows);
+    required Iterable<String> ids,
+  }) async {
+    final want = ids.toSet();
+    return [
+      for (final c in rows)
+        if (want.contains(c.id)) c,
+    ];
+  }
 
   @override
   Object? noSuchMethod(Invocation invocation) => throw UnimplementedError();
@@ -359,5 +375,37 @@ void main() {
 
     expect(find.textContaining('#RobWent'), findsOneWidget);
     expect(find.textContaining('#0001'), findsNothing);
+  });
+
+  // The form rebuilds the picker on every keystroke in Amount, Number or
+  // Notes; it used to sort two thousand invoices and map every client each
+  // time. The window is read once, and only for the newest payable ones.
+  testWidgets('the form typing does not re-read the window', (tester) async {
+    final vm = await pump(tester);
+    for (final amount in ['1', '12', '123']) {
+      vm.setAmount(amount);
+      await tester.pump();
+    }
+
+    expect(invoices.windows, ['*|']);
+  });
+
+  // A large account's invoice is often not cached: a query nothing local
+  // matches asks the server, and lists what it brought.
+  testWidgets('a query nothing cached matches is searched on the server', (
+    tester,
+  ) async {
+    invoices.onFetch = (search) {
+      if (search == '0777') {
+        invoices.rows.add(_invoice('i7', '0777', 'c2', '45'));
+      }
+    };
+    await pump(tester);
+    await openPicker(tester);
+    await tester.enterText(find.byType(TextField), '0777');
+    await tester.pumpAndSettle();
+
+    expect(invoices.fetches, contains('all:draft,unpaid?0777'));
+    expect(find.text('#0777  ·  Globex'), findsOneWidget);
   });
 }

@@ -34,6 +34,7 @@ import 'package:admin/ui/features/payments/widgets/payment_type_picker_field.dar
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/ui/core/edit/create_form_documents.dart';
 import 'package:admin/ui/features/billing_shared/email/recipient_email_fix.dart';
+import 'package:admin/ui/features/clients/widgets/client_picker_field_with_create.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 
 /// Edit + create form body for a Payment. Two-column on wide widths
@@ -47,10 +48,10 @@ import 'package:admin/ui/core/fold_geometry.dart';
 /// Currency conversion, Notes, Documents, Custom fields.
 /// docs/entering-a-payment.md has the rules.
 ///
-/// Client / Currency / Payment Type use [SearchableDropdownField] per
-/// CLAUDE.md § Forms — long-list bindings the user shouldn't have to
-/// memorize ids for. Mirrors `expense_edit_identity_section.dart` for the
-/// picker pattern. Gateway is intentionally absent: it's set by the payment
+/// Currency / Payment Type use [SearchableDropdownField] per CLAUDE.md
+/// § Forms — long-list bindings the user shouldn't have to memorize ids for;
+/// Client is the server-searching `ClientPickerFieldWithCreate`, as in
+/// `expense_edit_identity_section.dart`. Gateway is intentionally absent: it's set by the payment
 /// processor, not user-editable (matches the React + legacy Flutter apps);
 /// the detail screen surfaces it read-only.
 class PaymentEditLayout extends StatefulWidget {
@@ -393,9 +394,7 @@ class _CustomFieldsSection extends StatelessWidget {
     // self-collapses (renders nothing) when no slots are configured.
     return EntityCustomFieldsSection(
       keyPrefix: 'payment',
-      companyStream: context.read<Services>().company.watchCompany(
-        vm.companyId,
-      ),
+      companyId: vm.companyId,
       formatter: formatter,
       cardTitle: context.tr('custom_fields'),
       values: [
@@ -425,9 +424,27 @@ class _CustomFieldsSection extends StatelessWidget {
 ///
 /// Payment is the one locked host with no Clone action, so it gets the plain
 /// copy rather than the one that names Clone as the way out.
-class _ClientPicker extends StatelessWidget {
+class _ClientPicker extends StatefulWidget {
   const _ClientPicker({required this.vm});
   final PaymentEditViewModel vm;
+
+  @override
+  State<_ClientPicker> createState() => _ClientPickerState();
+}
+
+/// The shared server-searching client field (`ClientPickerFieldWithCreate`),
+/// as on every other form. It used to be a [SearchableDropdownField] over a
+/// `watchPage(loadedPages: 100)` built inside `build` — under the form's
+/// `ListenableBuilder`, so every keystroke in Amount, Number or Notes made a
+/// new stream and re-read and re-decoded up to 5,000 clients (a slow laptop
+/// with a large account felt it; docs/pickers.md).
+class _ClientPickerState extends State<_ClientPicker> {
+  /// Bumped when the user backs out of a change: the field commits its pick
+  /// before telling us, so a declined switch remounts it, which re-reads the
+  /// client the payment still holds.
+  int _generation = 0;
+
+  PaymentEditViewModel get vm => widget.vm;
 
   @override
   Widget build(BuildContext context) {
@@ -438,36 +455,13 @@ class _ClientPicker extends StatelessWidget {
         errorText: vm.fieldErrorFor('client_id'),
       );
     }
-    final services = context.read<Services>();
-    return StreamBuilder<List<Client>>(
-      stream: services.clients.watchPage(
-        companyId: vm.companyId,
-        loadedPages: 100,
-      ),
-      builder: (context, snapshot) {
-        final clients = snapshot.data ?? const <Client>[];
-        Client? selected;
-        for (final c in clients) {
-          if (c.id == vm.draft.clientId) {
-            selected = c;
-            break;
-          }
-        }
-        return SearchableDropdownField<Client>(
-          label: context.tr('client'),
-          items: clients,
-          initialValue: selected,
-          displayString: (c) => c.displayName.isEmpty
-              ? (c.name.isEmpty ? c.id : c.name)
-              : c.displayName,
-          idOf: (c) => c.id,
-          onChanged: (c) => _onClientChanged(context, c),
-          errorText: vm.fieldErrorFor('client_id'),
-          // "Loading" only until the stream answers; an empty list then
-          // reads None.
-          emptyHintKey: snapshot.hasData ? 'none' : 'loading',
-        );
-      },
+    return ClientPickerFieldWithCreate(
+      key: ValueKey('payment-client-$_generation'),
+      companyId: vm.companyId,
+      selectedClientId: vm.draft.clientId,
+      label: context.tr('client'),
+      errorText: vm.fieldErrorFor('client_id'),
+      onSelected: (c) => _onClientChanged(context, c),
     );
   }
 
@@ -505,14 +499,19 @@ class _ClientPicker extends StatelessWidget {
           ],
         ),
       );
-      if (ok != true) return;
+      if (ok != true) {
+        if (mounted) setState(() => _generation++);
+        return;
+      }
       vm.replaceClientAndClearPaymentables(nextId);
     } else {
       vm.setClientId(nextId);
     }
     // Seed the payment currency from the client when the form hasn't
     // picked one yet — mirrors admin-portal's behavior.
-    if (next != null && vm.draft.currencyId.isEmpty) {
+    if (next != null &&
+        next.currencyId.isNotEmpty &&
+        vm.draft.currencyId.isEmpty) {
       vm.setCurrencyId(next.currencyId);
     }
   }

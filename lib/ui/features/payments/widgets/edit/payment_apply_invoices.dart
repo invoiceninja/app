@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:decimal/decimal.dart';
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -228,10 +229,7 @@ class _PaymentApplyInvoicesSectionState
       for (final p in vm.draft.paymentables)
         if (p.invoiceId.isNotEmpty) p.invoiceId: p.amount,
     };
-    final invoices = payableInvoicesForApply([
-      ...?active,
-      ...unpaid,
-    ], allocated: allocations.keys.toSet());
+    final invoices = _payableFor(active, unpaid, allocations.keys.toSet());
     final known = {for (final i in invoices) i.id};
     final missing = [
       for (final id in allocations.keys)
@@ -393,6 +391,33 @@ class _PaymentApplyInvoicesSectionState
     );
   }
 
+  List<Invoice>? _payableActive;
+  List<Invoice>? _payableUnpaid;
+  Set<String> _payableAllocated = const {};
+  List<Invoice> _payable = const [];
+
+  /// [payableInvoicesForApply], again only when a stream emitted or the
+  /// allocated set changed — not on every keystroke in the form, which
+  /// rebuilds this card and used to re-sort the client's invoices each time.
+  List<Invoice> _payableFor(
+    List<Invoice>? active,
+    List<Invoice> unpaid,
+    Set<String> allocated,
+  ) {
+    if (identical(active, _payableActive) &&
+        identical(unpaid, _payableUnpaid) &&
+        setEquals(allocated, _payableAllocated)) {
+      return _payable;
+    }
+    _payableActive = active;
+    _payableUnpaid = unpaid;
+    _payableAllocated = allocated;
+    return _payable = payableInvoicesForApply([
+      ...?active,
+      ...unpaid,
+    ], allocated: allocated);
+  }
+
   String _searchText(Invoice i) => [
     i.number,
     if (i.isDraft) context.tr('draft'),
@@ -549,7 +574,12 @@ List<Invoice> payableInvoicesForApply(
               i.balanceOrAmount > Decimal.zero))
         i,
   ]..sort((a, b) {
-    final byDate = (a.date?.toIso() ?? '').compareTo(b.date?.toIso() ?? '');
+    // No date sorts first, as its empty ISO string did.
+    final ad = a.date;
+    final bd = b.date;
+    final byDate = ad == null
+        ? (bd == null ? 0 : -1)
+        : (bd == null ? 1 : ad.compareTo(bd));
     if (byDate != 0) return byDate;
     return a.number.compareTo(b.number);
   });

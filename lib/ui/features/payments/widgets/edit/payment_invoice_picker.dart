@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:decimal/decimal.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -20,6 +22,10 @@ import 'package:admin/utils/formatting.dart';
 /// payable: the server takes a payment on one up to its amount and marks it
 /// sent (no email), as v1 and React both allow.
 ///
+/// It holds only the newest fifty (`InvoiceRepository.watchPayable`); a typed
+/// query searches the whole cache, then the server, through
+/// [SearchableDropdownField.searchItems].
+///
 /// It is drawn only while no client is chosen: picking an invoice chooses
 /// its client, and from then on the Apply to invoices table
 /// (`payment_apply_invoices.dart`) lists that client's invoices with this one
@@ -38,13 +44,38 @@ class PaymentInvoicePicker extends StatefulWidget {
 }
 
 class PaymentInvoicePickerState extends State<PaymentInvoicePicker> {
+  /// How many of the newest payable invoices the untouched field holds. The
+  /// popover shows its first twenty; a typed query searches the whole cache
+  /// (and the server) through [_search], so this is a window, not a limit on
+  /// what can be found.
+  static const int _windowSize = 50;
+  static const Duration _searchDebounce = Duration(milliseconds: 280);
+
   late final Services _services;
-  late final Stream<List<Invoice>> _invoices;
-  late final Stream<List<Invoice>> _drafts;
-  late final Stream<List<Client>> _clients;
+
+  /// The newest payable invoices — everyone's, or the chosen client's. Made
+  /// once per client, never in `build`: the form rebuilds this on every
+  /// keystroke, and it used to hold two thousand decoded invoices and every
+  /// client, re-sorted per build.
+  StreamSubscription<List<Invoice>>? _windowSub;
+  String? _windowFor;
+  List<Invoice> _window = const [];
+
+  /// The client [_window] was read for — behind [_windowFor] until the new
+  /// client's window lands.
+  String _windowClient = '';
+
+  /// Supersede guard: an emission still naming its clients must not land
+  /// over a newer one.
+  int _windowSeq = 0;
+
+  /// The clients the listed invoices belong to — looked up by id for the rows
+  /// on screen, not by watching every client.
+  final Map<String, Client> _clientsById = {};
 
   /// The client whose unpaid invoices were last fetched; `''` is everyone's.
   String? _fetchedFor;
+  Timer? _warmTimer;
 
   PaymentEditViewModel get vm => widget.vm;
 
@@ -52,30 +83,109 @@ class PaymentInvoicePickerState extends State<PaymentInvoicePicker> {
   void initState() {
     super.initState();
     _services = context.read<Services>();
-    _invoices = _services.invoices.watchRecent(
-      companyId: vm.companyId,
-      limit: 1000,
-      badgeModeId: 'unpaid',
-    );
-    _drafts = _services.invoices.watchRecent(
-      companyId: vm.companyId,
-      limit: 1000,
-      badgeModeId: 'draft',
-    );
-    // The same query the Client picker runs, which drift shares — here only to
-    // name each invoice's client.
-    _clients = _services.clients.watchPage(
-      companyId: vm.companyId,
-      loadedPages: 100,
-    );
-    _fetch();
+    _bind();
   }
 
   @override
   void didUpdateWidget(PaymentInvoicePicker oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _bind();
+  }
+
+  @override
+  void dispose() {
+    _windowSub?.cancel();
+    _warmTimer?.cancel();
+    super.dispose();
+  }
+
+  void _bind() {
+    final clientId = vm.draft.clientId;
+    if (clientId != _windowFor) {
+      _windowFor = clientId;
+      _windowSub?.cancel();
+      _windowSub = _services.invoices
+          .watchPayable(
+            companyId: vm.companyId,
+            clientId: clientId.isEmpty ? null : clientId,
+            limit: _windowSize,
+          )
+          .listen((rows) async {
+            final seq = ++_windowSeq;
+            await _resolveClients(rows);
+            if (!mounted || seq != _windowSeq) return;
+            setState(() {
+              _window = rows;
+              _windowClient = clientId;
+            });
+          });
+    }
     _fetch();
   }
+
+  /// Reads the clients of [rows] that aren't named yet — at most a window's
+  /// worth, through the repository's decoded-row cache.
+  Future<void> _resolveClients(List<Invoice> rows) async {
+    final missing = {
+      for (final i in rows)
+        if (i.clientId.isNotEmpty && !_clientsById.containsKey(i.clientId))
+          i.clientId,
+    };
+    if (missing.isEmpty) return;
+    try {
+      final clients = await _services.clients.getByIds(
+        companyId: vm.companyId,
+        ids: missing,
+      );
+      for (final c in clients) {
+        _clientsById[c.id] = c;
+      }
+    } catch (_) {
+      // A row whose client can't be read is still listed, unnamed.
+    }
+  }
+
+  /// A typed query: the payable invoices the local list search finds for it,
+  /// across the whole cache; when that is nothing, the server's answer — a
+  /// large account's invoice is often not cached (the `ClientPickerField`
+  /// rule: ask before concluding it isn't there).
+  Future<List<Invoice>> _search(String query) async {
+    final clientId = vm.draft.clientId;
+    Future<List<Invoice>> local() => _services.invoices
+        .watchPayable(
+          companyId: vm.companyId,
+          clientId: clientId.isEmpty ? null : clientId,
+          search: query,
+          limit: _windowSize,
+        )
+        .first;
+    var rows = await local();
+    if (rows.isEmpty) {
+      await _fetchSearch(query, clientId);
+      if (!mounted) return const [];
+      rows = await local();
+    } else {
+      _warmTimer?.cancel();
+      _warmTimer = Timer(_searchDebounce, () {
+        if (mounted) unawaited(_fetchSearch(query, clientId));
+      });
+    }
+    await _resolveClients(rows);
+    return rows;
+  }
+
+  Future<void> _fetchSearch(String query, String clientId) => _services.invoices
+      .ensurePageLoaded(
+        companyId: vm.companyId,
+        page: 1,
+        search: query,
+        extraFilters: {
+          if (clientId.isNotEmpty && !clientId.startsWith('tmp_'))
+            'client_id': {clientId},
+          'client_status': const {'draft', 'unpaid'},
+        },
+      )
+      .then((_) {}, onError: (Object _) {});
 
   /// A list page doesn't bring every unpaid invoice or draft, so ask the
   /// server for the first page of them — everyone's, or the chosen client's.
@@ -170,86 +280,51 @@ class PaymentInvoicePickerState extends State<PaymentInvoicePicker> {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<List<Client>>(
-      stream: _clients,
-      builder: (context, clientSnap) {
-        final clientsById = {
-          for (final c in clientSnap.data ?? const <Client>[]) c.id: c,
-        };
-        return StreamBuilder<List<Invoice>>(
-          stream: _drafts,
-          builder: (context, draftSnap) => StreamBuilder<List<Invoice>>(
-            stream: _invoices,
-            builder: (context, snap) {
-              final clientId = vm.draft.clientId;
-              final items = [
-                for (final i in _newestFirst(
-                  snap.data ?? const <Invoice>[],
-                  draftSnap.data ?? const <Invoice>[],
-                ))
-                  if (!i.id.startsWith('tmp_') &&
-                      i.balanceOrAmount > Decimal.zero &&
-                      (clientId.isEmpty || i.clientId == clientId))
-                    i,
-              ];
-              final allocated = [
-                for (final p in vm.draft.paymentables)
-                  if (p.invoiceId.isNotEmpty) p.invoiceId,
-              ];
-              Invoice? selected;
-              if (allocated.length == 1) {
-                for (final i in items) {
-                  if (i.id == allocated.single) {
-                    selected = i;
-                    break;
-                  }
-                }
-              }
-              return SearchableDropdownField<Invoice>(
-                label: context.tr('invoice'),
-                items: items,
-                initialValue: selected,
-                emptyHintKey: 'no_open_invoices',
-                displayString: (i) => _label(
-                  context,
-                  i,
-                  clientsById[i.clientId],
-                  chosenClientId: clientId,
-                ),
-                optionTrailingBuilder: (context, i) => OpenAmountText(
-                  amount: i.balanceOrAmount,
-                  formatter: widget.formatter,
-                  currencyId: clientsById[i.clientId]?.currencyId,
-                ),
-                searchTextOf: (i) => openAmountSearchText(
-                  i.balanceOrAmount,
-                  widget.formatter,
-                  clientsById[i.clientId]?.currencyId,
-                ),
-                idOf: (i) => i.id,
-                onChanged: (i) =>
-                    _onPicked(i, i == null ? null : clientsById[i.clientId]),
-              );
-            },
-          ),
-        );
-      },
+    final clientId = vm.draft.clientId;
+    final clientsById = _clientsById;
+    final allocated = [
+      for (final p in vm.draft.paymentables)
+        if (p.invoiceId.isNotEmpty) p.invoiceId,
+    ];
+    // The previous client's window, until this one's lands.
+    final items = _windowClient == clientId
+        ? _window
+        : [
+            for (final i in _window)
+              if (i.clientId == clientId) i,
+          ];
+    Invoice? selected;
+    if (allocated.length == 1) {
+      for (final i in items) {
+        if (i.id == allocated.single) {
+          selected = i;
+          break;
+        }
+      }
+    }
+    return SearchableDropdownField<Invoice>(
+      label: context.tr('invoice'),
+      // The same list instance until the window emits, so the field's folded
+      // labels are reused across the form's rebuilds.
+      items: items,
+      initialValue: selected,
+      emptyHintKey: 'no_open_invoices',
+      displayString: (i) =>
+          _label(context, i, clientsById[i.clientId], chosenClientId: clientId),
+      optionTrailingBuilder: (context, i) => OpenAmountText(
+        amount: i.balanceOrAmount,
+        formatter: widget.formatter,
+        currencyId: clientsById[i.clientId]?.currencyId,
+      ),
+      searchTextOf: (i) => openAmountSearchText(
+        i.balanceOrAmount,
+        widget.formatter,
+        clientsById[i.clientId]?.currencyId,
+      ),
+      searchItems: _search,
+      idOf: (i) => i.id,
+      onChanged: (i) =>
+          _onPicked(i, i == null ? null : clientsById[i.clientId]),
     );
   }
-}
-
-/// The two local lists as one, newest first — the order each already has
-/// (`watchRecent` sorts by date, then created).
-List<Invoice> _newestFirst(List<Invoice> unpaid, List<Invoice> drafts) {
-  if (drafts.isEmpty) return unpaid;
-  if (unpaid.isEmpty) return drafts;
-  final seen = <String>{};
-  return [
-    for (final i in [...unpaid, ...drafts])
-      if (seen.add(i.id)) i,
-  ]..sort((a, b) {
-    final byDate = (b.date?.toIso() ?? '').compareTo(a.date?.toIso() ?? '');
-    if (byDate != 0) return byDate;
-    return b.createdAt.compareTo(a.createdAt);
-  });
 }
