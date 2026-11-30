@@ -49,7 +49,7 @@ void main() {
 
   test('clearing the due date the invoice has is refused', () {
     final m = vm(const Date(2026, 2, 1));
-    m.updateDraft(m.draft.copyWith(dueDate: null));
+    m.setDueDate(null);
     expect(m.serverRuleErrors()['due_date'], SaveRuleError.required);
   });
 }
