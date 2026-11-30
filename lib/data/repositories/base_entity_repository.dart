@@ -796,6 +796,24 @@ abstract class BaseEntityRepository<TDomain, TApi> {
     );
   });
 
+  /// [stored] (a row's `payload` JSON) with only [keys] replaced by their
+  /// values in [wire] — the projected record's `toApiJson`. Everything else
+  /// the server sent (invitation links, timestamps, computed totals, fields
+  /// `toApiJson` never writes) is kept as stored, which a whole-record upsert
+  /// of the projection would drop until the echo lands — offline, for hours.
+  @protected
+  static String patchStoredPayload(
+    String stored,
+    Map<String, dynamic> wire,
+    Iterable<String> keys,
+  ) {
+    final payload = jsonDecode(stored) as Map<String, dynamic>;
+    for (final key in keys) {
+      payload[key] = wire[key];
+    }
+    return jsonEncode(payload);
+  }
+
   /// Restore a row: optimistically clear archived/deleted flags (the inverse
   /// of both [archive] and [delete]) + enqueue, in one transaction. See
   /// [archive].
@@ -970,17 +988,27 @@ abstract class BaseEntityRepository<TDomain, TApi> {
             _ => null,
           },
         );
+        await recordCreateSuccess(
+          companyId: companyId,
+          tempId: tempId,
+          realId: realId,
+        );
       } else {
+        // The server's copy is adopted whole — its number, invitation links
+        // and ids — even with a status verb or an archive of the new record
+        // queued behind the create: those rows' results go back on top once
+        // `recordCreateSuccess` has moved them to the real id.
         await upsert(companion);
         if (realId != tempId) {
           await deleteById(tempId);
         }
+        await recordCreateSuccess(
+          companyId: companyId,
+          tempId: tempId,
+          realId: realId,
+        );
+        await reapplyQueuedProjections(companyId: companyId, id: realId);
       }
-      await recordCreateSuccess(
-        companyId: companyId,
-        tempId: tempId,
-        realId: realId,
-      );
     });
   }
 
@@ -1004,17 +1032,75 @@ abstract class BaseEntityRepository<TDomain, TApi> {
     final afterRowId = scope != null && scope.isFor(entityTypeName, id)
         ? scope.sourceRowId
         : null;
-    // A queued status verb or lifecycle change counts too: its result is
-    // already in the local row, so an older row's echo would put the earlier
-    // status — and the button that leads past it — back until it lands.
     return db.outboxDao.hasEditRowForEntity(
       companyId: companyId,
       entityType: entityTypeName,
       entityId: id,
       afterRowId: afterRowId,
-      includeProjected: true,
     );
   }
+
+  /// Re-applies, in queue order, the local result of every status verb and
+  /// lifecycle change of [id] still waiting to land ([kLocallyProjectedKinds])
+  /// — newer than the dispatching row when the drain is applying a response
+  /// for this record. Called right after a server copy of the record is
+  /// written, in the same transaction.
+  ///
+  /// A server copy is older than such a row, but it is not *worse* than the
+  /// local one the way an older copy of an edit is: everything in it but the
+  /// fields those rows project (status, balance, `archived_at`, …) is newer
+  /// than what the device holds — the number the server assigned, the
+  /// invitation links, the created record's ids. So it is written whole, and
+  /// the queued rows' results go back on top. Skipping it instead (or keeping
+  /// a `tmp_` row's content over a create response) held those fields back
+  /// until the queued row's own echo. Without the re-application, Mark Sent's
+  /// echo put Draft — and the Mark Paid button — back over a queued Mark
+  /// Paid until it landed.
+  @protected
+  Future<void> reapplyQueuedProjections({
+    required String companyId,
+    required String id,
+  }) async {
+    final dao = localDao;
+    if (dao == null) return;
+    final scope = RequestScope.current;
+    final rows = await _outbox.activeProjectedRowsForEntity(
+      companyId: companyId,
+      entityType: entityTypeName,
+      entityId: id,
+      afterRowId: scope != null && scope.isFor(entityTypeName, id)
+          ? scope.sourceRowId
+          : null,
+    );
+    for (final row in rows) {
+      switch (MutationKind.tryParse(row.mutationKind)) {
+        case MutationKind.archive:
+          await dao.setArchived(
+            companyId: companyId,
+            id: id,
+            atEpochSeconds: row.createdAt ~/ 1000,
+          );
+        case MutationKind.restore:
+          await dao.markRestored(companyId: companyId, id: id);
+        case MutationKind.delete:
+          await dao.markDeletedDirty(companyId: companyId, id: id);
+        case final MutationKind kind:
+          await reprojectStatusVerb(companyId: companyId, id: id, kind: kind);
+        case null:
+          break;
+      }
+    }
+  }
+
+  /// Writes [kind]'s local result over the stored record [id] again — the
+  /// projection the repository's own status-verb method wrote when the row
+  /// was queued ([enqueueStatusVerb]). A no-op for an entity with none.
+  @protected
+  Future<void> reprojectStatusVerb({
+    required String companyId,
+    required String id,
+    required MutationKind kind,
+  }) async {}
 
   /// Write a server copy of one record — [write], typically the DAO upsert of
   /// the response — unless [hasNewerLocalEdit] says the user has a newer edit
@@ -1035,6 +1121,9 @@ abstract class BaseEntityRepository<TDomain, TApi> {
       return;
     }
     await write();
+    // A status verb or lifecycle change still queued keeps its result on
+    // screen over the (older) server copy.
+    await reapplyQueuedProjections(companyId: companyId, id: id);
   });
 
   /// Sync engine entry point for "the server accepted our `create` and

@@ -658,6 +658,20 @@ abstract class BaseEntityDao<TableT extends Table, RowT>
         .go();
   }
 
+  /// Write only the columns [patch] sets on one row — every other column,
+  /// the stored `payload` included, keeps its bytes. A status verb's local
+  /// result goes through this (`BaseEntityRepository.enqueueStatusVerb`).
+  Future<void> patchById({
+    required String companyId,
+    required String id,
+    required Insertable<RowT> patch,
+  }) {
+    return (update(table)..where(
+          (_) => companyIdColumn.equals(companyId) & idColumn.equals(id),
+        ))
+        .write(patch);
+  }
+
   /// Clear the `is_dirty` flag on one row without otherwise touching it.
   /// Used when a pending offline edit is DISCARDED (the outbox row dropped):
   /// the now-abandoned optimistic values must no longer be protected from

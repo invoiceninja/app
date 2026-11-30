@@ -631,22 +631,51 @@ class InvoiceRepository extends BaseEntityRepository<Invoice, InvoiceApi>
   /// Writes [next]'s answer for the stored invoice [id] over it, dirty — or
   /// nothing when it is not stored or [next] says the server would leave it
   /// alone. Runs inside [enqueueStatusVerb]'s transaction.
+  ///
+  /// Patches the stored row rather than re-writing it from the domain: only
+  /// the keys a verb can change ([_projectedKeys]) and their columns move,
+  /// so every other field the server sent keeps its bytes until the echo.
   Future<void> _project(
     String companyId,
     String id,
     Invoice? Function(Invoice) next,
   ) async {
-    final stored = (await db.invoiceDao.getByIds(
+    final row = (await db.invoiceDao.getByIds(
       companyId: companyId,
       ids: [id],
-    )).map(_fromRow).firstOrNull;
-    if (stored == null) return;
-    final projected = next(stored);
+    )).firstOrNull;
+    if (row == null) return;
+    final projected = next(_fromRow(row));
     if (projected == null) return;
-    await db.invoiceDao.upsert(
-      _domainToCompanion(projected, companyId, isDirty: true),
+    await db.invoiceDao.patchById(
+      companyId: companyId,
+      id: id,
+      patch: InvoicesCompanion(
+        statusId: Value(projected.statusId.wireId),
+        balance: Value(projected.balance.toString()),
+        paidToDate: Value(projected.paidToDate.toString()),
+        partial: Value(projected.partial.toString()),
+        partialDueDate: Value(projected.partialDueDate?.toIso() ?? ''),
+        isDirty: const Value(true),
+        payload: Value(
+          BaseEntityRepository.patchStoredPayload(
+            row.payload,
+            projected.toApiJson(preserveTempId: true),
+            _projectedKeys,
+          ),
+        ),
+      ),
     );
   }
+
+  /// What a status verb can change on an invoice (`status_projection.dart`).
+  static const _projectedKeys = [
+    'status_id',
+    'balance',
+    'paid_to_date',
+    'partial',
+    'partial_due_date',
+  ];
 
   /// Transmit via the configured e-invoice channel (PEPPOL/Verifactu).
   /// The dispatcher posts to `/api/v1/einvoice/peppol/send` then
@@ -747,24 +776,7 @@ class InvoiceRepository extends BaseEntityRepository<Invoice, InvoiceApi>
   /// Cancel, written locally first — except under Verifactu, whose
   /// cancellation the server decides per client ([invoiceAfterCancel]).
   Future<void> cancel({required String companyId, required String id}) async {
-    final stored = (await db.invoiceDao.getByIds(
-      companyId: companyId,
-      ids: [id],
-    )).map(_fromRow).firstOrNull;
-    // The projection must never keep the verb from being queued: a cascade
-    // that can't be read projects nothing, as Verifactu does.
-    var verifactu = true;
-    try {
-      final resolved = await _settings.resolved(
-        companyId: companyId,
-        clientId: stored == null || stored.clientId.isEmpty
-            ? null
-            : stored.clientId,
-      );
-      verifactu = resolved['e_invoice_type'] == 'VERIFACTU';
-    } catch (e) {
-      _log.fine('No settings cascade for invoice $id; not projecting: $e');
-    }
+    final verifactu = await _verifactuFor(companyId, id);
     await enqueueStatusVerb(
       companyId: companyId,
       id: id,
@@ -775,6 +787,51 @@ class InvoiceRepository extends BaseEntityRepository<Invoice, InvoiceApi>
         (i) => invoiceAfterCancel(i, verifactu: verifactu),
       ),
     );
+  }
+
+  /// Whether the cascade for invoice [id]'s client says Verifactu. The
+  /// projection must never keep a verb from being queued, so a cascade that
+  /// can't be read answers true — which projects nothing.
+  Future<bool> _verifactuFor(String companyId, String id) async {
+    try {
+      final stored = (await db.invoiceDao.getByIds(
+        companyId: companyId,
+        ids: [id],
+      )).map(_fromRow).firstOrNull;
+      final resolved = await _settings.resolved(
+        companyId: companyId,
+        clientId: stored == null || stored.clientId.isEmpty
+            ? null
+            : stored.clientId,
+      );
+      return resolved['e_invoice_type'] == 'VERIFACTU';
+    } catch (e) {
+      _log.fine('No settings cascade for invoice $id; not projecting: $e');
+      return true;
+    }
+  }
+
+  @override
+  Future<void> reprojectStatusVerb({
+    required String companyId,
+    required String id,
+    required MutationKind kind,
+  }) async {
+    switch (kind) {
+      case MutationKind.markSent:
+        await _project(companyId, id, invoiceAfterMarkSent);
+      case MutationKind.markPaid:
+        await _project(companyId, id, invoiceAfterMarkPaid);
+      case MutationKind.cancelEntity:
+        final verifactu = await _verifactuFor(companyId, id);
+        await _project(
+          companyId,
+          id,
+          (i) => invoiceAfterCancel(i, verifactu: verifactu),
+        );
+      default:
+        break;
+    }
   }
 
   // -------------------- documents --------------------

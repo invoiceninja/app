@@ -10,6 +10,7 @@ import 'package:admin/data/models/api/invoice_api_model.dart';
 import 'package:admin/data/models/api/purchase_order_api_model.dart';
 import 'package:admin/data/models/api/quote_api_model.dart';
 import 'package:admin/data/models/domain/credit_status.dart';
+import 'package:admin/data/models/domain/invoice.dart';
 import 'package:admin/data/models/domain/invoice_status.dart';
 import 'package:admin/data/models/domain/purchase_order_status.dart';
 import 'package:admin/data/models/domain/quote_status.dart';
@@ -68,6 +69,14 @@ void main() {
       ]);
 
   Future<List<OutboxRow>> outbox() => db.select(db.outbox).get();
+
+  Future<Map<String, dynamic>> rawPayload(String id) async {
+    final row = (await db.invoiceDao.getByIds(
+      companyId: 'co',
+      ids: [id],
+    )).single;
+    return jsonDecode(row.payload) as Map<String, dynamic>;
+  }
 
   /// Applies [apply] as the drain would while dispatching [id]'s newest row.
   Future<void> asDrainFor(String id, Future<void> Function() apply) async {
@@ -228,8 +237,9 @@ void main() {
       expect(after.isDirty, isFalse);
     });
 
-    test('an earlier verb\'s echo yields to a later one still queued — '
-        'Mark Sent\'s reply does not put Mark Paid back on screen', () async {
+    test('an earlier verb\'s echo is adopted, and a later verb still queued '
+        'goes back on top — Mark Sent\'s reply brings the number and does not '
+        'put Mark Paid back on screen', () async {
       final r = repo();
       await seed(r, const InvoiceApi(id: 'i1', statusId: '1', amount: '10'));
       await r.markSent(companyId: 'co', id: 'i1');
@@ -242,6 +252,7 @@ void main() {
           companyId: 'co',
           serverResponse: const InvoiceApi(
             id: 'i1',
+            number: '0042',
             statusId: '2',
             amount: '10',
             balance: '10',
@@ -251,8 +262,161 @@ void main() {
       );
 
       final after = (await r.watch(companyId: 'co', id: 'i1').first)!;
+      expect(after.number, '0042', reason: 'the server copy is adopted');
       expect(after.statusId, InvoiceStatus.paid);
+      expect(after.balance, Decimal.zero);
+      expect(after.paidToDate, Decimal.parse('10'));
       expect(after.isDirty, isTrue);
+    });
+
+    test('a projection writes only what the verb changes: every other field '
+        'of the stored payload, including those toApiJson never writes, '
+        'keeps its value', () async {
+      final r = repo();
+      await seed(
+        r,
+        const InvoiceApi(
+          id: 'i1',
+          number: 'INV-7',
+          statusId: '2',
+          amount: '100',
+          balance: '100',
+          clientId: 'c1',
+          updatedAt: 1700000000,
+          createdAt: 1690000000,
+          reminder1Sent: '2026-11-01',
+          nextSendDate: '2026-12-01',
+          totalTaxes: '12.5',
+        ),
+      );
+      final before = await rawPayload('i1');
+      final wireKeys = (await r.watch(companyId: 'co', id: 'i1').first)!
+          .toApiJson()
+          .keys
+          .toSet();
+      final serverOnly = before.keys.toSet().difference(wireKeys);
+      expect(
+        serverOnly,
+        isNotEmpty,
+        reason: 'the fixture must hold fields a whole-record write would drop',
+      );
+
+      await r.markPaid(companyId: 'co', id: 'i1');
+
+      final after = await rawPayload('i1');
+      const projected = {
+        'status_id',
+        'balance',
+        'paid_to_date',
+        'partial',
+        'partial_due_date',
+      };
+      for (final key in before.keys) {
+        if (projected.contains(key)) continue;
+        expect(after[key], before[key], reason: key);
+      }
+      expect(after.keys.toSet(), before.keys.toSet().union(projected));
+      expect(after['status_id'], '4');
+    });
+
+    test('a create response is adopted whole with a Mark Sent queued behind '
+        'it, and the Mark Sent goes back on top', () async {
+      final r = repo();
+      final created = await r.create(
+        companyId: 'co',
+        draft: Invoice.fromApi(const InvoiceApi(statusId: '1', amount: '10')),
+      );
+      final tmpId = created.entity.id;
+      await r.markSent(companyId: 'co', id: tmpId);
+
+      await asDrainFor(
+        tmpId,
+        () => r.applyCreateResponse(
+          companyId: 'co',
+          tempId: tmpId,
+          serverResponse: const InvoiceApi(
+            id: 'i9',
+            number: '0042',
+            statusId: '1',
+            amount: '10',
+            updatedAt: 1700000100,
+          ),
+        ),
+      );
+
+      final after = (await r.watch(companyId: 'co', id: 'i9').first)!;
+      expect(after.number, '0042', reason: 'the server copy is adopted');
+      expect(after.statusId, InvoiceStatus.sent);
+      expect(after.balance, Decimal.parse('10'));
+      expect(after.isDirty, isTrue);
+      // The create row itself is the drain's to delete once this returns.
+      final queued = (await outbox()).singleWhere(
+        (r) => r.mutationKind == MutationKind.markSent.wireName,
+      );
+      expect(queued.entityId, 'i9', reason: 're-keyed to the real id');
+    });
+
+    test('a create response is adopted whole with an archive queued behind '
+        'it, and the archive goes back on top', () async {
+      final r = repo();
+      final created = await r.create(
+        companyId: 'co',
+        draft: Invoice.fromApi(const InvoiceApi(statusId: '1', amount: '10')),
+      );
+      final tmpId = created.entity.id;
+      await r.archive(companyId: 'co', id: tmpId);
+
+      await asDrainFor(
+        tmpId,
+        () => r.applyCreateResponse(
+          companyId: 'co',
+          tempId: tmpId,
+          serverResponse: const InvoiceApi(
+            id: 'i9',
+            number: '0042',
+            statusId: '1',
+            amount: '10',
+            updatedAt: 1700000100,
+          ),
+        ),
+      );
+
+      final after = (await r.watch(companyId: 'co', id: 'i9').first)!;
+      expect(after.number, '0042');
+      expect(after.archivedAt, isNotNull);
+      expect(after.isDirty, isTrue);
+    });
+
+    test('a create response with an EDIT queued behind it still keeps the '
+        'local content (the edit is newer than the server copy)', () async {
+      final r = repo();
+      final created = await r.create(
+        companyId: 'co',
+        draft: Invoice.fromApi(const InvoiceApi(statusId: '1', amount: '10')),
+      );
+      final tmpId = created.entity.id;
+      await r.save(
+        companyId: 'co',
+        invoice: created.entity.copyWith(poNumber: 'PO-local'),
+      );
+
+      await asDrainFor(
+        tmpId,
+        () => r.applyCreateResponse(
+          companyId: 'co',
+          tempId: tmpId,
+          serverResponse: const InvoiceApi(
+            id: 'i9',
+            number: '0042',
+            statusId: '1',
+            amount: '10',
+            updatedAt: 1700000100,
+          ),
+        ),
+      );
+
+      final after = (await r.watch(companyId: 'co', id: 'i9').first)!;
+      expect(after.poNumber, 'PO-local');
     });
   });
 

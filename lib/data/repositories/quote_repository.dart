@@ -375,15 +375,29 @@ class QuoteRepository extends BaseEntityRepository<Quote, QuoteApi>
     String id,
     Quote? Function(Quote) next,
   ) async {
-    final stored = (await db.quoteDao.getByIds(
+    // Patches the stored row — only the status moves; every other field the
+    // server sent keeps its bytes until the echo (see InvoiceRepository).
+    final row = (await db.quoteDao.getByIds(
       companyId: companyId,
       ids: [id],
-    )).map(_fromRow).firstOrNull;
-    if (stored == null) return;
-    final projected = next(stored);
+    )).firstOrNull;
+    if (row == null) return;
+    final projected = next(_fromRow(row));
     if (projected == null) return;
-    await db.quoteDao.upsert(
-      _domainToCompanion(projected, companyId, isDirty: true),
+    await db.quoteDao.patchById(
+      companyId: companyId,
+      id: id,
+      patch: QuotesCompanion(
+        statusId: Value(projected.statusId.wireId),
+        isDirty: const Value(true),
+        payload: Value(
+          BaseEntityRepository.patchStoredPayload(
+            row.payload,
+            projected.toApiJson(preserveTempId: true),
+            const ['status_id'],
+          ),
+        ),
+      ),
     );
   }
 
@@ -480,6 +494,21 @@ class QuoteRepository extends BaseEntityRepository<Quote, QuoteApi>
         kind: MutationKind.cancelEntity,
         project: () => _project(companyId, id, quoteAfterCancel),
       );
+
+  @override
+  Future<void> reprojectStatusVerb({
+    required String companyId,
+    required String id,
+    required MutationKind kind,
+  }) async {
+    final next = switch (kind) {
+      MutationKind.markSent => quoteAfterMarkSent,
+      MutationKind.approve => quoteAfterApprove,
+      MutationKind.cancelEntity => quoteAfterCancel,
+      _ => null,
+    };
+    if (next != null) await _project(companyId, id, next);
+  }
 
   // ── Documents ──────────────────────────────────────────────────────
 

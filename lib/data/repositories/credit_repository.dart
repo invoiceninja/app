@@ -345,18 +345,46 @@ class CreditRepository extends BaseEntityRepository<Credit, CreditApi>
         companyId: companyId,
         id: id,
         kind: MutationKind.markSent,
-        project: () async {
-          final stored = (await db.creditDao.getByIds(
-            companyId: companyId,
-            ids: [id],
-          )).map(_fromRow).firstOrNull;
-          final projected = stored == null ? null : creditAfterMarkSent(stored);
-          if (projected == null) return;
-          await db.creditDao.upsert(
-            _domainToCompanion(projected, companyId, isDirty: true),
-          );
-        },
+        project: () => _projectMarkSent(companyId, id),
       );
+
+  /// Patches the stored row — only status and balance move; every other
+  /// field the server sent keeps its bytes until the echo (see
+  /// InvoiceRepository).
+  Future<void> _projectMarkSent(String companyId, String id) async {
+    final row = (await db.creditDao.getByIds(
+      companyId: companyId,
+      ids: [id],
+    )).firstOrNull;
+    if (row == null) return;
+    final projected = creditAfterMarkSent(_fromRow(row));
+    if (projected == null) return;
+    await db.creditDao.patchById(
+      companyId: companyId,
+      id: id,
+      patch: CreditsCompanion(
+        statusId: Value(projected.statusId.wireId),
+        balance: Value(projected.balance.toString()),
+        isDirty: const Value(true),
+        payload: Value(
+          BaseEntityRepository.patchStoredPayload(
+            row.payload,
+            projected.toApiJson(preserveTempId: true),
+            const ['status_id', 'balance'],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Future<void> reprojectStatusVerb({
+    required String companyId,
+    required String id,
+    required MutationKind kind,
+  }) async {
+    if (kind == MutationKind.markSent) await _projectMarkSent(companyId, id);
+  }
 
   /// Not written locally: the server's `CreditService::markPaid` acts only on
   /// a credit with no positive balance and records a payment, so what it

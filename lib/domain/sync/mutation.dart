@@ -651,10 +651,11 @@ bool writesNoRecordField({
 /// before the row is sent (`BaseEntityRepository.archive` / `restore` /
 /// `delete`, and the status verbs through `enqueueStatusVerb`). While one is
 /// queued, the local row holds a newer state than the server's copy of an
-/// earlier row, so an echo yields to it (`OutboxDao.hasEditRowForEntity`'s
-/// `includeProjected`) — else Mark Sent's echo put Draft back over a queued
-/// Mark Paid, and its button with it. A kind here whose repository does not
-/// project (a credit's Mark Paid) only defers that echo to its own.
+/// earlier row, so a server copy written under it has its result re-applied
+/// (`BaseEntityRepository.reapplyQueuedProjections`) — else Mark Sent's echo
+/// put Draft back over a queued Mark Paid, and its button with it. A kind
+/// here whose repository does not project (a credit's Mark Paid) re-applies
+/// nothing.
 const Set<MutationKind> kLocallyProjectedKinds = {
   MutationKind.archive,
   MutationKind.restore,

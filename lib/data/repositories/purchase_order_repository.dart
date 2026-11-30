@@ -340,15 +340,31 @@ class PurchaseOrderRepository
     String id,
     PurchaseOrder? Function(PurchaseOrder) next,
   ) async {
-    final stored = (await db.purchaseOrderDao.getByIds(
+    // Patches the stored row — only status and balance move; every other
+    // field the server sent keeps its bytes until the echo (see
+    // InvoiceRepository).
+    final row = (await db.purchaseOrderDao.getByIds(
       companyId: companyId,
       ids: [id],
-    )).map(_fromRow).firstOrNull;
-    if (stored == null) return;
-    final projected = next(stored);
+    )).firstOrNull;
+    if (row == null) return;
+    final projected = next(_fromRow(row));
     if (projected == null) return;
-    await db.purchaseOrderDao.upsert(
-      _domainToCompanion(projected, companyId, isDirty: true),
+    await db.purchaseOrderDao.patchById(
+      companyId: companyId,
+      id: id,
+      patch: PurchaseOrdersCompanion(
+        statusId: Value(projected.statusId.wireId),
+        balance: Value(projected.balance.toString()),
+        isDirty: const Value(true),
+        payload: Value(
+          BaseEntityRepository.patchStoredPayload(
+            row.payload,
+            projected.toApiJson(preserveTempId: true),
+            const ['status_id', 'balance'],
+          ),
+        ),
+      ),
     );
   }
 
@@ -387,6 +403,20 @@ class PurchaseOrderRepository
         kind: MutationKind.cancelEntity,
         project: () => _project(companyId, id, purchaseOrderAfterCancel),
       );
+
+  @override
+  Future<void> reprojectStatusVerb({
+    required String companyId,
+    required String id,
+    required MutationKind kind,
+  }) async {
+    final next = switch (kind) {
+      MutationKind.markSent => purchaseOrderAfterMarkSent,
+      MutationKind.cancelEntity => purchaseOrderAfterCancel,
+      _ => null,
+    };
+    if (next != null) await _project(companyId, id, next);
+  }
 
   Future<void> convertToExpense({
     required String companyId,
