@@ -281,7 +281,10 @@ void main() {
       );
 
       await tester.enterText(inputFinder, 'nam');
-      await tester.pump(const Duration(milliseconds: 100));
+      // Inside the local query's debounce (60 ms), which applies a term well
+      // before the server's (docs/local-search-matching.md § The local query
+      // runs before the server is asked).
+      await tester.pump(const Duration(milliseconds: 40));
       expect(vm.search, '', reason: 'still debouncing');
       await tester.enterText(inputFinder, 'name:');
       await settleSearch(tester, debounce);

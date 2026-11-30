@@ -1160,7 +1160,29 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
       // scaffold's (still-mounted) context — goEntityRecord needs Services +
       // GoRouter from above the popped route.
       onOpenRecord: (id) => goEntityRecord(context, _vm.entityType, id),
-      child: searchField,
+      child: Stack(
+        children: [
+          searchField,
+          // A search's server request, under the field it came from: the
+          // rows below are already the local matches, so the list itself
+          // shows no spinner for it (docs/local-search-matching.md § The
+          // local query runs before the server is asked).
+          PositionedDirectional(
+            start: 0,
+            end: 0,
+            bottom: 0,
+            child: ListenableBuilder(
+              listenable: _vm,
+              builder: (context, _) => _vm.searchFetching
+                  ? const LinearProgressIndicator(
+                      key: ValueKey('list_search_progress'),
+                      minHeight: 2,
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -2375,7 +2397,8 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
   }
 
   Widget _footer() {
-    if (_vm.isLoadingPage || _vm.refillPending) {
+    // A search's server half shows in the search field instead.
+    if ((_vm.isLoadingPage && !_vm.searchPending) || _vm.refillPending) {
       return const EntityListLoadingFooter();
     }
     // A search that matches some active rows never reaches the no-match empty

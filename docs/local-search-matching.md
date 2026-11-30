@@ -194,3 +194,14 @@ The `/activity` search does too (`ActivityViewModel._matchesBase`: the rendered 
 - The server LIKEs line items as one serialised array (`["notes …", "SKU…"]`), so a search word spanning two items, or holding the JSON's own quotes and commas, can match there and not locally. Matching each value on its own is deliberately narrower.
 - An amount is compared as a double (`CAST(amount AS REAL)`), so one with more than about fifteen significant digits can render differently from MySQL's exact decimal in its last places.
 - `%` and `_` are literal locally, while the server's `LIKE` treats them as wildcards. This deliberately breaks the superset rule: `50%` no longer finds `500`, so a server row matched only through a wildcard is hidden.
+
+## The local query runs before the server is asked
+
+One 250 ms debounce used to cover both halves of a search: the Drift query and the server fetch. The list now runs the local query 60 ms after typing pauses (`localSearchDebounce`) and asks the server once it has paused 300 ms (`searchDebounce`), so the rows follow the keyboard and the request rate does not go up.
+
+- **Between the two**, `searchPending` is true and `isLoadingPage` stays true (so nothing pages past an unfetched page 1), but the footer spinner and the "No records found" state stay away. While the request is out, `searchFetching` draws a 2 px bar along the bottom of the search field instead.
+- **A keystroke withdraws the waiting server half.** A keystroke back to the term already applied re-arms it (`setSearch`'s equality branch), or that term would never reach the server.
+- **Any other reset** (a filter, a sort, Clear filters) bumps the epoch, which retires the waiting half; its own fetch carries the search anyway.
+- An explicit commit (`immediate: true`: Enter, the "Search for" row) still does both at once.
+
+Pinned by `test/ui/core/list/list_first_load_and_search_test.dart`.

@@ -106,10 +106,16 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
     required this.navStateDao,
     required this.userSettings,
     this.savedViews,
-    Duration searchDebounce = const Duration(milliseconds: 250),
+    Duration searchDebounce = const Duration(milliseconds: 300),
+    Duration localSearchDebounce = const Duration(milliseconds: 60),
     Duration persistDebounce = const Duration(milliseconds: 500),
     DateTime Function()? now,
   }) : _searchDebounce = searchDebounce,
+       // Never later than the server's: a test that shortens one shortens
+       // both.
+       _localSearchDebounce = localSearchDebounce < searchDebounce
+           ? localSearchDebounce
+           : searchDebounce,
        _persistDebounce = persistDebounce,
        _now = now ?? DateTime.now {
     // Show a spinner from the very first frame; hydration + initial fetch
@@ -251,6 +257,19 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
   /// found" here — without it the empty state flashed between every chained
   /// page of a multi-word search. False after a failed fetch, which ends the
   /// chain, so a spinner never outlives it.
+  /// A search the local query has answered and the server has not yet:
+  /// the rows on screen are the local matches, and the list shows no loading
+  /// footer for it — the search field carries the progress
+  /// ([searchFetching]).
+  bool get searchPending =>
+      (_searchFetchEpoch != null && _searchFetchEpoch == _fetchEpoch) ||
+      (_searchFetchingEpoch != null && _searchFetchingEpoch == _fetchEpoch);
+
+  /// A search's server request is on the wire — the search field's progress
+  /// bar.
+  bool get searchFetching =>
+      _searchFetchingEpoch != null && _searchFetchingEpoch == _fetchEpoch;
+
   bool get refillPending =>
       localOnlyFilterActive &&
       hasMore &&
@@ -360,7 +379,14 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
   /// to construct one — production wiring always supplies it.
   final SavedViewsRepository? savedViews;
 
+  /// How long typing must pause before the server is asked (a request per
+  /// pause, so it waits for one).
   final Duration _searchDebounce;
+
+  /// How long typing must pause before the local query runs: a Drift read,
+  /// so the list follows the keyboard (docs/local-search-matching.md § The
+  /// local query runs before the server is asked).
+  final Duration _localSearchDebounce;
   final Duration _persistDebounce;
   final DateTime Function() _now;
 
@@ -821,6 +847,19 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
   StreamSubscription<NavStateData?>? _navStateSub;
   final List<StreamSubscription<List<String>>> _customValuesSubs = [];
   Timer? _searchTimer;
+
+  /// The server half of a search the local query already applied: armed by
+  /// [_applyLocalSearch], it fetches page 1 for the reset whose epoch it
+  /// holds, and does nothing once a newer reset has replaced that one.
+  Timer? _searchFetchTimer;
+
+  /// The epoch of the reset whose server fetch [_searchFetchTimer] holds, or
+  /// null when none is waiting. While set, `isLoadingPage` is true (so
+  /// nothing pages past the unfetched page 1) and [searchPending] is true.
+  int? _searchFetchEpoch;
+
+  /// The epoch of a search's server fetch on the wire, or null.
+  int? _searchFetchingEpoch;
   Timer? _persistTimer;
   bool _hydrated = false;
 
@@ -1468,7 +1507,19 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
     // the window left it applied with an empty box. Asking for the value that
     // is already applied must also withdraw whatever was about to replace it.
     _cancelPendingSearch();
-    if (next == _search) return;
+    if (next == _search) {
+      // Back to the term the local query already answered, its server fetch
+      // withdrawn by the keystroke that left it: ask the server after all.
+      final epoch = _searchFetchEpoch;
+      if (epoch != null && epoch == _fetchEpoch) {
+        _armSearchFetch(
+          epoch,
+          ignoreCursor: _searchFetchIgnoresCursor,
+          after: immediate ? Duration.zero : _searchDebounce,
+        );
+      }
+      return;
+    }
     if (immediate) {
       // Explicit commit (Enter / "Search for" row / soft-keyboard Done):
       // apply now instead of debouncing, so the result is deterministic and
@@ -1477,8 +1528,43 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
       unawaited(_applySearch(next));
       return;
     }
-    _searchTimer = Timer(_searchDebounce, () => _applySearch(next));
+    _searchTimer = Timer(_localSearchDebounce, () => _applyLocalSearch(next));
   }
+
+  /// The search's local half: the term applies and the Drift query runs
+  /// now; the server is asked once typing has paused for the rest of
+  /// [_searchDebounce], unless another keystroke or a reset comes first.
+  void _applyLocalSearch(String value) {
+    _searchTimer = null;
+    if (_disposed) return;
+    _search = value;
+    final epoch = _resetLocal(searchOnly: true);
+    _armSearchFetch(
+      epoch,
+      ignoreCursor: value.isNotEmpty,
+      after: _searchDebounce - _localSearchDebounce,
+    );
+  }
+
+  void _armSearchFetch(
+    int epoch, {
+    required bool ignoreCursor,
+    required Duration after,
+  }) {
+    _searchFetchTimer?.cancel();
+    _searchFetchEpoch = epoch;
+    _searchFetchIgnoresCursor = ignoreCursor;
+    _searchFetchTimer = Timer(after, () {
+      _searchFetchTimer = null;
+      if (_disposed || _fetchEpoch != epoch) return;
+      _searchFetchEpoch = null;
+      _searchFetchingEpoch = epoch;
+      notifyListeners();
+      unawaited(_fetchFirstPage(epoch, ignoreCursor: ignoreCursor));
+    });
+  }
+
+  bool _searchFetchIgnoresCursor = false;
 
   /// Withdraws a debounced search that has not applied yet. Every path that
   /// REPLACES the search wholesale calls this — [clearAllFilters], a restored
@@ -1488,6 +1574,11 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
   void _cancelPendingSearch() {
     _searchTimer?.cancel();
     _searchTimer = null;
+    // The server half too. Its epoch stays recorded: a reset that replaces
+    // the search bumps the epoch, which retires it, and a keystroke back to
+    // the same term re-arms it (above).
+    _searchFetchTimer?.cancel();
+    _searchFetchTimer = null;
   }
 
   Future<void> _applySearch(String value) async {
@@ -1761,6 +1852,13 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
     required bool ignoreCursor,
     bool searchOnly = false,
   }) async {
+    final epoch = _resetLocal(searchOnly: searchOnly);
+    await _fetchFirstPage(epoch, ignoreCursor: ignoreCursor);
+  }
+
+  /// The local half of a reset: page 1 of the new query from Drift, and a
+  /// new epoch for the fetch that follows. Returns that epoch.
+  int _resetLocal({bool searchOnly = false}) {
     final epoch = ++_fetchEpoch;
     _autoChainBudget = _kAutoChainMaxPages;
     _lastFetchFailed = false;
@@ -1785,6 +1883,12 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
       notifyListeners();
     }
     _schedulePersist();
+    return epoch;
+  }
+
+  /// The server half of a reset: page 1 for [epoch], whose result is dropped
+  /// once a newer reset has replaced it.
+  Future<void> _fetchFirstPage(int epoch, {required bool ignoreCursor}) async {
     try {
       final more = await fetchPage(
         page: 1,
@@ -1805,6 +1909,7 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
       // SocketException: …" into the full-pane error on every entity list.
       if (!_isBenign(e)) initialError = formatNotifyError(e);
     } finally {
+      if (_searchFetchingEpoch == epoch) _searchFetchingEpoch = null;
       if (_fetchEpoch == epoch) {
         isLoadingPage = false;
         _notifyRowsUnchanged();
@@ -2414,6 +2519,7 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
     _resync?.removeListener(_onResyncChanged);
     _companySub?.cancel();
     _searchTimer?.cancel();
+    _searchFetchTimer?.cancel();
     _persistTimer?.cancel();
     _watchSub?.cancel();
     _columnsSub?.cancel();
