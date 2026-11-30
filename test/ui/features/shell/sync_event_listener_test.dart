@@ -273,4 +273,52 @@ void main() {
       reason: 'a declined prompt must not immediately re-ask',
     );
   });
+
+  // A payment's invoices and client showed it before the server answered
+  // (docs/entering-a-payment.md § A payment shows its effect at once). When
+  // it fails for good that is taken back, so the alert names the payment and
+  // says why the balances moved, rather than a generic "Could not save".
+  testWidgets('a failed payment create says its invoices were put back', (
+    tester,
+  ) async {
+    final fixture = await buildFixture(
+      companies: const [FakeCompany(id: 'co', name: 'Co')],
+      currentCompanyId: 'co',
+      online: true,
+      httpClient: MockClient(
+        (_) async => http.Response('{"message":"Payment refused"}', 400),
+      ),
+    );
+    addTearDown(fixture.dispose);
+
+    await tester.pumpWidget(
+      wrapWithShell(
+        fixture.services,
+        const SyncEventListener(child: SizedBox.shrink()),
+      ),
+    );
+    await tester.pump();
+
+    await fixture.services.db.outboxDao.enqueue(
+      OutboxCompanion.insert(
+        companyId: 'co',
+        entityType: 'payment',
+        entityId: 'tmp_p1',
+        mutationKind: 'create',
+        payload: '{"client_id":"c1","amount":"10","invoices":[]}',
+        idempotencyKey: 'k1',
+        nextAttemptAt: 0,
+        createdAt: 0,
+      ),
+    );
+    await fixture.services.sync.drainOnce(companyId: 'co');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Payment not saved'), findsOneWidget);
+    expect(
+      find.textContaining('show their balances from before it'),
+      findsOneWidget,
+    );
+    expect(find.text('View'), findsOneWidget);
+  });
 }

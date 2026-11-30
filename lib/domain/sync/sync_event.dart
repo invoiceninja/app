@@ -16,9 +16,14 @@ class ValidationFailedEvent extends SyncEvent {
     required super.entityId,
     required this.fieldErrors,
     required this.message,
+    this.mutationKind,
   });
   final Map<String, List<String>> fieldErrors;
   final String message;
+
+  /// The failed row's `MutationKind.wireName`, when the engine knows it: a
+  /// payment create or apply also reverts what it showed on its invoices.
+  final String? mutationKind;
 }
 
 /// Server rejected a queued mutation as a conflict — `ConflictResolutionSheet`
@@ -103,10 +108,14 @@ class DeadEvent extends SyncEvent {
     required this.message,
     required this.statusCode,
     this.handledByCaller = false,
+    this.mutationKind,
   });
   final String message;
   final int? statusCode;
   final bool handledByCaller;
+
+  /// As on [ValidationFailedEvent].
+  final String? mutationKind;
 }
 
 /// A non-idempotent change whose attempt may have reached the server — the

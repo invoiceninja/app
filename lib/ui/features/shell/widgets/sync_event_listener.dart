@@ -9,6 +9,8 @@ import 'package:admin/app/services.dart';
 import 'package:admin/app/welcome_controller.dart';
 import 'package:admin/data/repositories/token_repository.dart';
 import 'package:admin/data/services/realtime/realtime_service.dart';
+import 'package:admin/domain/entity_type.dart';
+import 'package:admin/domain/sync/mutation.dart';
 import 'package:admin/domain/sync/sync_event.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/detail/entity_destination.dart';
@@ -327,6 +329,22 @@ class _SyncEventListenerState extends State<SyncEventListener> {
     unawaited(_onEvent(next));
   }
 
+  /// Whether [event] is a payment create or apply that failed for good. Its
+  /// invoices and client had shown it at once, and the failure has just put
+  /// them back (docs/entering-a-payment.md § A payment shows its effect at
+  /// once) — so the message names the payment and says so, rather than a
+  /// balance changing with no word.
+  static bool _revertsPaymentProjection(SyncEvent event) {
+    final kind = switch (event) {
+      ValidationFailedEvent(:final mutationKind) => mutationKind,
+      DeadEvent(:final mutationKind) => mutationKind,
+      _ => null,
+    };
+    return event.entityType == EntityType.payment &&
+        (kind == MutationKind.create.wireName ||
+            kind == MutationKind.applyPayment.wireName);
+  }
+
   /// Non-blocking toast for a permanently-rejected (422) or dead outbox
   /// row, with a "View" action. A 422 carrying per-field errors routes to
   /// the entity's edit screen — opening it triggers the scaffold's
@@ -342,13 +360,16 @@ class _SyncEventListenerState extends State<SyncEventListener> {
     };
     final hasFieldErrors =
         event is ValidationFailedEvent && event.fieldErrors.isNotEmpty;
+    final reverted = _revertsPaymentProjection(event);
     Notify.error(
       context,
-      context.tr('could_not_save'),
+      context.tr(reverted ? 'payment_not_saved' : 'could_not_save'),
       // No local emptiness guard: `ToastController` normalizes the detail —
       // which matters here because this message can be a raw 5xx body preview
       // (`ApiClient._raiseFromResponse`), newlines and all.
-      detail: message,
+      detail: reverted
+          ? '${context.tr('payment_not_saved_reverted')} $message'
+          : message,
       action: NotifyAction(context.tr('view'), () {
         if (!mounted) return;
         // Reuse the proven `_handleConflict` routing pattern verbatim —
@@ -392,8 +413,21 @@ class _SyncEventListenerState extends State<SyncEventListener> {
         context: context,
         anchorPoint: foldAnchorPoint(context),
         builder: (ctx) => AlertDialog(
-          title: Text(ctx.tr('could_not_save')),
-          content: event.message.isEmpty ? null : Text(event.message),
+          title: Text(
+            ctx.tr(
+              _revertsPaymentProjection(event)
+                  ? 'payment_not_saved'
+                  : 'could_not_save',
+            ),
+          ),
+          content: _revertsPaymentProjection(event)
+              ? Text(
+                  '${ctx.tr('payment_not_saved_reverted')} ${event.message}'
+                      .trim(),
+                )
+              : event.message.isEmpty
+              ? null
+              : Text(event.message),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),

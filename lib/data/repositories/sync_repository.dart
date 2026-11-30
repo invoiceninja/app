@@ -2112,6 +2112,7 @@ class SyncRepository {
           entityId: row.entityId,
           fieldErrors: e.fieldErrors,
           message: e.message,
+          mutationKind: row.mutationKind,
         ),
       );
       await _settleDependentsOfDeadCreate(row);
@@ -2757,6 +2758,7 @@ class SyncRepository {
           message: error,
           statusCode: code,
           handledByCaller: _callerDisplayedRows.contains(row.id),
+          mutationKind: row.mutationKind,
         ),
       );
     }

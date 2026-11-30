@@ -60,6 +60,8 @@ Money is `Decimal` throughout; balances are differences of stored values, never 
 
 **A projected row is written `is_dirty`**, which keeps it on screen while the payment waits (every fetch writes through `upsertAllPreservingDirty`, which skips a dirty row) and shows the record as not yet synced. Offline it stays until the payment goes. How the server's copy then wins: docs/sync.md § A projection gives way to the server's copy.
 
+**A reverted projection is never silent.** A payment create or apply that dies (a 422, any permanent 4xx, retries spent) surfaces through `SyncEventListener` as "Payment not saved" — toast or, online and unwatched, the modal — saying its invoices and client show their balances from before it, with View. The engine passes the row's kind on `DeadEvent` / `ValidationFailedEvent.mutationKind` for this (`_revertsPaymentProjection`). A discard is the user's own gesture on the Outbox, so it reverts with no toast. The invoices' Unsynced pill still says "pending outbox" with no mention of the payment: naming it would mean an outbox lookup per row for a pill that has no other reason to read the outbox, so it is left as is.
+
 **A re-save of a payment whose create is still queued** (the form saved, the send failed and stayed pending, Save again) does not project twice: the same allocations keep what is shown; changed ones release the old projection for the server's copy and project nothing new, because a cleared partial or a draft's status cannot be taken back exactly.
 
 Tests: `test/domain/payments/payment_projection_test.dart` (the rules), `test/data/repositories/payment_projection_test.dart` (through the real sync engine: projected at once, kept offline, replaced when the payment lands, kept under a queued invoice edit and under another queued payment, reverted on a 422 and on a discard, Apply without paid-to-date).
@@ -69,8 +71,10 @@ Tests: `test/domain/payments/payment_projection_test.dart` (the rules), `test/da
 The payment record's Apply action (`applyPaymentToOldestInvoice`) used to run a page fetch and up to three re-fetches (`oldestUnpaidInvoice`) before its dialog appeared, with nothing on screen. `ApplyPaymentDialog` now opens on the oldest candidate the device has cached (`cachedOldestUnpaidInvoice`, a Drift read) with a "Checking the balance…" line, while the same check runs behind it:
 
 - **Apply stays off until the check confirms an invoice.** The confirmed one replaces the cached one when it differs (the cached one was paid since).
-- **No invoice after the check** says "No unpaid invoices"; a stale pick (`StaleApplyTargetsException`) asks to try again; both keep Apply off.
-- **A check that cannot run** — offline, most likely — enables Apply on the cached invoice with a note that the server checks the balance: the outbox holds the change, and the server validates the amount when it goes. With nothing cached there is nothing to apply.
+- **A change is said in words.** When the confirmed invoice is not the cached one, a line says the cached one "was paid since" and this is the next oldest; otherwise the number, balance and amount would change with no reason given. With nothing cached the dialog says "Looking for an unpaid invoice…", not "Checking the balance…" over an empty body.
+- **No invoice after the check** says "No unpaid invoices" and keeps Apply off. A stale pick (`StaleApplyTargetsException`) asks to try again and offers **Retry** in Apply's place, which runs the check again (`ApplyPaymentDialog.check` is a function for that reason; an answer to a superseded run is ignored).
+- **A check that cannot run** — offline, most likely — enables Apply on the cached invoice with a note that the server will check the balance when the change syncs: the outbox holds it, and the server validates the amount then. With nothing cached it says no unpaid invoice is saved on the device and offers Retry, never a bare "An error occurred".
+- **The status line is a live region** (`Semantics(liveRegion: true)`), so a screen reader hears the check finish — the moment Apply comes on.
 - A company switch under the check closes the dialog.
 
 The refund screen needs no such change: it reads only Drift. Tests: `test/ui/features/payments/widgets/apply_payment_dialog_test.dart`.
