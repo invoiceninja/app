@@ -33,7 +33,7 @@ still passes.
 
 ## What is measured
 
-Four files, by layer. Every id is `<area>.<what>`; the title is what a person reads in an alert.
+Six files, by layer. Every id is `<area>.<what>`; the title is what a person reads in an alert.
 
 | Area | Ids | What it stands for |
 |---|---|---|
