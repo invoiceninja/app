@@ -631,7 +631,7 @@ final _minutesUnitForm = RegExp(
 /// in unit tests. Production callers should leave it unset —
 /// `DateTime.now()` is the default.
 DateTime? parseDateInput(String raw, {String? activePattern, DateTime? now}) {
-  final input = raw.trim();
+  final input = _commasAsSeparators(raw.trim());
   if (input.isEmpty) return null;
   final today = _stripTime(now ?? DateTime.now());
 
@@ -684,6 +684,27 @@ DateTime? parseDateInput(String raw, {String? activePattern, DateTime? now}) {
 }
 
 final _isoYearPrefix = RegExp(r'^\d{4}-');
+
+/// A numeric date typed with commas or dots, `30,11,2026` / `1,12,26` /
+/// `1.12`, as the same date with slashes — or dashes after a leading
+/// four-digit year (`2026,11,30` → `2026-11-30`, the ISO path). A numeric
+/// keypad on a German or other comma-decimal layout has a comma where a dot
+/// would be, and people type dates on it (invoiceninja/app#223); a dot is
+/// the other key a German date is typed with, and without this `1.12` (no
+/// year) parsed nowhere. The slash forms then read day- or month-first by
+/// the company's date format, as a typed slash always has. Only digits and
+/// these separators qualify: `Nov 30, 2026` keeps its comma for the
+/// `MMM d, yyyy` pattern.
+String _commasAsSeparators(String input) {
+  if (!_keypadDate.hasMatch(input)) return input;
+  return input.replaceAll(
+    RegExp('[,.]'),
+    _isoYearFirst.hasMatch(input) ? '-' : '/',
+  );
+}
+
+final _keypadDate = RegExp(r'^\d{1,4}([,.]\d{1,4}){1,2}$');
+final _isoYearFirst = RegExp(r'^\d{4}[,.]');
 
 /// The four-digit year a typed one- or two-digit [yy] means: the one in the
 /// 100-year window from 79 years before [today]'s year to 20 after it (in

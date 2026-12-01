@@ -705,6 +705,35 @@ void main() {
   });
 
   group('parseDateInput', () {
+    // invoiceninja/app#223: a German numeric keypad has a comma where the
+    // dot would be, and dates get typed on it.
+    test('a date typed with keypad commas or dots reads as the slash form', () {
+      final now = DateTime(2026, 11, 30, 12);
+      DateTime? de(String s) =>
+          parseDateInput(s, activePattern: 'dd.MM.yyyy', now: now);
+      expect(de('30,11,2026'), DateTime(2026, 11, 30));
+      expect(de('01,12,2026'), DateTime(2026, 12, 1));
+      expect(de('30,11,26'), DateTime(2026, 11, 30));
+      expect(de('1,12,26'), DateTime(2026, 12, 1));
+      // No year: this year, like `1/12` — and a dot works the same way.
+      expect(de('1,12'), DateTime(2026, 12, 1));
+      expect(de('1.12'), DateTime(2026, 12, 1));
+      // The company's own format still parses as it did.
+      expect(de('30.11.2026'), DateTime(2026, 11, 30));
+      // Year first is the ISO order, whatever the separator.
+      expect(de('2026,11,30'), DateTime(2026, 11, 30));
+      // A month-first company reads the commas month-first, as its slashes.
+      expect(
+        parseDateInput('11,30,2026', activePattern: 'MM/dd/yyyy', now: now),
+        DateTime(2026, 11, 30),
+      );
+      // Not a date: overflow and a stray comma stay null.
+      expect(de('31,11,2026'), isNull);
+      expect(de('30,,11'), isNull);
+      // The long form keeps its comma.
+      expect(de('Nov 30, 2026'), DateTime(2026, 11, 30));
+    });
+
     test('ISO date wins (locale-independent)', () {
       expect(parseDateInput('2026-05-14'), DateTime(2026, 5, 14));
     });
