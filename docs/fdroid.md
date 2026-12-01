@@ -549,10 +549,18 @@ vary: the image or the JDK. Compare their build log with our `toolchain.txt`, th
     - The eight, in order: dashboard; invoices; clients; the dashboard further down (overview
       chart, invoices and quotes); the invoice report (dark); payments; the task board; the
       report gallery (dark). Each screen appears once, and two are dark to show the theme.
-    - `1.png` was retaken on 2026-11-26 without the dashboard's "Needs your attention" section,
-      to match the invoiceninja.com download pages and the README: a screenshot-only web build
-      whose `DashboardAttentionSlot` returns an empty box, never committed, in Chrome's Android
-      emulation at 360×800 ×3.
+    - All eight were retaken on 2026-12-01, after the Nov 2026 redesign (white list panel,
+      totals line, labelled create button) and the phone rows' width fix. They come from a
+      screenshot-only web build, never committed, in which `DashboardAttentionSlot` returns an
+      empty box (no "Needs your attention" section, to match invoiceninja.com and the README)
+      and `RunningTimerDockLayout` draws no bar (the shared demo had a timer left running).
+      They were driven over the Chrome DevTools protocol in Android emulation at 360×800 ×3:
+      tap the demo banner's close, then move between screens by `location.hash`.
+    - Two traps. The demo account syncs its appearance as Light, so emulating a dark
+      `prefers-color-scheme` is not enough: pick Dark from the drawer's sun icon in the same
+      session (demo mode keeps the choice local). The invoice report can take a minute to run
+      on the demo server, so wait for its chart before capturing.
+    - The same eight are the Google Play phone screenshots.
     - The demo account's products and task titles are lorem ipsum, so the product and task lists
       are left out. The task board keeps its lorem titles, because the board is the point.
   - **Changelogs:** `changelogs/<versionCode>.txt`, three identical files per release, one per
