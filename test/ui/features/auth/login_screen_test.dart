@@ -39,6 +39,9 @@ class _FakeAuth implements AuthRepository {
   Object? sendError;
   Object? confirmError;
 
+  /// Thrown by `precheckLogin` when set.
+  Object? precheckError;
+
   @override
   Future<LoginPrecheck?> precheckLogin({
     required String baseUrl,
@@ -47,6 +50,7 @@ class _FakeAuth implements AuthRepository {
   }) async {
     precheckCalls++;
     if (precheckGate != null) await precheckGate!.future;
+    if (precheckError != null) throw precheckError!;
     return precheckResult;
   }
 
@@ -232,6 +236,33 @@ void main() {
       expect(auth.precheckCalls, 0);
       expect(_key('login_password'), findsNothing);
     });
+
+    testWidgets(
+      'a redirect to a login gate names it in full, with Copy details',
+      (tester) async {
+        final auth = await pumpLogin(tester);
+        auth.precheckError = ServerRedirectException(
+          302,
+          request: Uri.parse('https://ninja.example.com/api/v1/login/precheck'),
+          location: 'https://auth.example.com/?rd=x',
+        );
+        await goSelfHosted(tester);
+        await continueWith(tester, 'a@b.com');
+
+        final decoration = tester
+            .widget<TextField>(_input('login_url'))
+            .decoration!;
+        expect(decoration.errorText, contains('auth.example.com'));
+        // One ellipsized line cut off the half that says what to do.
+        expect(decoration.errorMaxLines, greaterThan(1));
+        expect(_key('login_copy_url_error_detail'), findsOneWidget);
+        expect(find.text('Copy details'), findsOneWidget);
+        expect(toasts.toasts, isEmpty);
+        // An error under a field nobody is in is never read out: the cursor
+        // goes where the fix is.
+        expect(_editable(tester, 'login_url').focusNode.hasFocus, isTrue);
+      },
+    );
   });
 
   group('step 1 while Continue is in flight', () {

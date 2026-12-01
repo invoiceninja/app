@@ -23,6 +23,7 @@ import 'package:admin/ui/core/widgets/cloudflare_check.dart';
 import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/dialogs/untrusted_certificate_dialog.dart';
 import 'package:admin/ui/core/utils/external_url.dart';
+import 'package:admin/ui/core/widgets/copyable_value.dart';
 import 'package:admin/ui/core/widgets/google_logo.dart';
 import 'package:admin/ui/core/widgets/microsoft_logo.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
@@ -62,6 +63,7 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   late final LoginViewModel _vm;
 
+  final _urlFocus = FocusNode(debugLabel: 'login_url');
   final _emailFocus = FocusNode(debugLabel: 'login_email');
   final _passwordFocus = FocusNode(debugLabel: 'login_password');
   final _otpFocus = FocusNode(debugLabel: 'login_otp');
@@ -100,6 +102,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void dispose() {
     if (_newWebAppNotice && _auth.isAuthenticated) oldWebAppNoticeDone();
+    _urlFocus.dispose();
     _emailFocus.dispose();
     _passwordFocus.dispose();
     _otpFocus.dispose();
@@ -221,7 +224,23 @@ class _LoginScreenState extends State<LoginScreen> {
       _announce('${context.tr('password')} · ${_vm.email}');
     } else {
       await _reportFailure(_onContinue);
+      if (mounted) _revealUrlError();
     }
+  }
+
+  /// A wrong server address is said under the URL field, not toasted — and
+  /// an error under a field nobody is in is never read out (the decorator's
+  /// error is a live region only while focused). So say it, and put the
+  /// cursor where the fix is: after Continue, or after a sign-in on step 2
+  /// that sent the user back here.
+  void _revealUrlError() {
+    final key = _vm.urlErrorKey;
+    if (key == null || _vm.step != LoginStep.email) return;
+    _announce(context.tr(key, _vm.urlErrorParams));
+    // Next frame: coming from step 2, the field is not mounted yet.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _urlFocus.requestFocus();
+    });
   }
 
   void _onChangeEmail() {
@@ -239,6 +258,8 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
     _toastRequestError();
+    // A wrong server address sends the user back to step 1's URL field.
+    _revealUrlError();
     if (_vm.otpErrorKey != null ||
         _vm.fieldErrors.containsKey('one_time_password')) {
       _otpFocus.requestFocus();
@@ -482,6 +503,7 @@ class _LoginScreenState extends State<LoginScreen> {
           key: ValueKey('login_url_field_${vm.urlFieldRevision}'),
           child: AuthField(
             key: const ValueKey('login_url'),
+            focusNode: _urlFocus,
             label: context.tr('server_url'),
             hint: 'https://invoice.example.com  ·  http://192.168.0.10:8080',
             initialValue: vm.urlOverride,
@@ -514,6 +536,22 @@ class _LoginScreenState extends State<LoginScreen> {
                     },
               icon: const Icon(Icons.arrow_forward, size: 16),
               label: Text(context.tr('use_server_url', {'url': suggestion})),
+            ),
+          )
+        else if (vm.urlErrorDetail case final detail?)
+          // What the server actually answered, for a support post or the
+          // proxy's docs — the message above can only say where it went.
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              key: const ValueKey('login_copy_url_error_detail'),
+              onPressed: () => copyToClipboard(
+                context,
+                detail,
+                label: context.tr('details'),
+              ),
+              icon: const Icon(Icons.copy_outlined, size: 16),
+              label: Text(context.tr('copy_details')),
             ),
           )
         else if (vm.warnsInsecureUrl && vm.urlErrorKey == null)

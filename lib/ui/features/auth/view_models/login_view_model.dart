@@ -6,6 +6,7 @@ import 'package:admin/app/env.dart';
 import 'package:admin/data/services/cloudflare/cloudflare_clearance.dart';
 import 'package:admin/data/repositories/auth_repository.dart';
 import 'package:admin/data/services/api_exception.dart';
+import 'package:admin/data/services/api_uri.dart';
 import 'package:admin/data/services/apple_sign_in.dart';
 import 'package:admin/data/services/auth_service.dart';
 import 'package:admin/data/services/google_oauth.dart';
@@ -322,10 +323,26 @@ class LoginViewModel extends ChangeNotifier {
   int _urlFieldRevision = 0;
   int get urlFieldRevision => _urlFieldRevision;
 
+  /// What a wrong-server answer was, as one untranslated line a self-hosted
+  /// user can paste into a support post or their proxy's issue tracker (the
+  /// request, the status, the redirect target with its query values
+  /// redacted). Offered as Copy details under the URL field; null when there
+  /// is nothing more to say than [urlErrorKey].
+  String? _urlErrorDetail;
+  String? get urlErrorDetail => _urlErrorDetail;
+
   void _clearUrlError() {
     _urlErrorKey = null;
     _urlErrorParams = const {};
     _urlSuggestion = null;
+    _urlErrorDetail = null;
+  }
+
+  void _showWrongServer(_WrongServer wrong) {
+    _urlErrorKey = wrong.key;
+    _urlErrorParams = wrong.params;
+    _urlSuggestion = wrong.suggestion;
+    _urlErrorDetail = wrong.detail;
   }
 
   String? _otpErrorKey;
@@ -638,11 +655,20 @@ class LoginViewModel extends ChangeNotifier {
       return false;
     } on ApiException catch (e) {
       // The URL field is on screen: a wrong address is said under it.
-      var wrong = _wrongServerAnswer(e, baseUrl);
+      var wrong = _wrongServerAnswer(e, baseUrl, _precheckRoute);
       if (wrong != null && wrong.suggestion == null) {
-        // A page of the web app pasted as the address (`/clients/abc`):
-        // offer the path above it that Invoice Ninja answers at.
-        final found = await _serverAbove(baseUrl, target);
+        // Where a redirect pointed, on this host under its scheme and port
+        // (an http → https rule that drops the path), or a page of the web
+        // app pasted as the address (`/clients/abc`): offer the first of
+        // them Invoice Ninja answers at. A same-host redirect's list already
+        // holds the paths above, under the scheme the server sends them to.
+        final redirected = e is ServerRedirectException
+            ? redirectBaseCandidates(baseUrl, e.request, e.location)
+            : const <String>[];
+        final found = await _firstAnswering(
+          redirected.isNotEmpty ? redirected : serverBaseCandidates(baseUrl),
+          target,
+        );
         if (_disposed) return false;
         if (target != email || hosted != isHosted || url != urlOverride) {
           return false;
@@ -652,13 +678,12 @@ class LoginViewModel extends ChangeNotifier {
             key: 'server_url_moved',
             params: {'url': found},
             suggestion: found,
+            detail: null,
           );
         }
       }
       if (wrong != null) {
-        _urlErrorKey = wrong.key;
-        _urlErrorParams = wrong.params;
-        _urlSuggestion = wrong.suggestion;
+        _showWrongServer(wrong);
       } else {
         _setError(message: e.message);
       }
@@ -762,12 +787,20 @@ class LoginViewModel extends ChangeNotifier {
   ///
   ///  * a redirect to the same route under another address — the `https://`
   ///    one, a moved server — says that address ([urlSuggestion]);
-  ///  * any other redirect, or a POST that arrived as a GET (a browser
-  ///    follows a 301 that way), says the server redirected the sign-in;
+  ///  * any other redirect says where it went ([explainSignInRedirect]), so
+  ///    a self-hosted user can tell a login gate in front of the server from
+  ///    a web server rule, and offers the raw answer ([urlErrorDetail]);
+  ///  * a POST that arrived as a GET (a browser follows a 301 that way, and
+  ///    never says where) says the server redirected the sign-in;
   ///  * a 404 / 405, or an answer that is not Invoice Ninja's JSON (a web
   ///    page), says no Invoice Ninja server answered there.
-  ({String key, Map<String, String> params, String? suggestion})?
-  _wrongServerAnswer(ApiException e, String baseUrl) {
+  ///
+  /// [route] is the path that was asked, for the detail line.
+  _WrongServer? _wrongServerAnswer(
+    ApiException e,
+    String baseUrl,
+    String route,
+  ) {
     if (isHosted || served != null || e is! ServerException) return null;
     if (e is ServerRedirectException) {
       final suggested = e.suggestedBaseUrl;
@@ -776,12 +809,27 @@ class LoginViewModel extends ChangeNotifier {
           key: 'server_url_moved',
           params: {'url': suggested},
           suggestion: suggested,
+          detail: null,
         );
       }
-      return (key: 'server_url_redirected', params: const {}, suggestion: null);
+      final request = e.request ?? apiUri(baseUrl, route);
+      final explained = explainSignInRedirect(request, e.location);
+      return (
+        key: explained.key,
+        params: explained.params,
+        suggestion: null,
+        detail: signInRedirectDetail(request, e.statusCode, e.location),
+      );
     }
     if (AuthService.isPostArrivedAsGet(e.statusCode, e.message)) {
-      return (key: 'server_url_redirected', params: const {}, suggestion: null);
+      return (
+        key: 'server_url_redirected',
+        params: const {},
+        suggestion: null,
+        detail:
+            'POST ${apiUri(baseUrl, route)} → ${e.statusCode} ${e.message} '
+            '(a redirect was followed as a GET)',
+      );
     }
     if (e is UnexpectedResponseException ||
         e.statusCode == 404 ||
@@ -790,19 +838,23 @@ class LoginViewModel extends ChangeNotifier {
         key: 'server_url_not_invoice_ninja',
         params: {'url': baseUrl},
         suggestion: null,
+        detail: null,
       );
     }
     return null;
   }
 
-  /// The nearest base URL above [baseUrl]'s path where Invoice Ninja answers
-  /// the precheck for [email], or null. Asked only after [baseUrl] itself
-  /// gave an answer that means it is not the server, and only on the same
-  /// host, so nothing new learns the address. A real answer is required: a
-  /// path that merely fails open (an older server without the route) is not
-  /// proof enough to offer it.
-  Future<String?> _serverAbove(String baseUrl, String email) async {
-    final candidates = serverBaseCandidates(baseUrl);
+  static const _precheckRoute = '/api/v1/login/precheck';
+  static const _loginRoute = '/api/v1/login';
+
+  /// The first of [candidates] — base URLs on the typed address's own host
+  /// ([redirectBaseCandidates], [serverBaseCandidates]) — where Invoice Ninja
+  /// answers the precheck for [email], or null. Asked only after the typed
+  /// address gave an answer that means it is not the server, and only on the
+  /// same host, so nothing new learns the address. A real answer is
+  /// required: a path that merely fails open (an older server without the
+  /// route) is not proof enough to offer it.
+  Future<String?> _firstAnswering(List<String> candidates, String email) async {
     if (candidates.isEmpty) return null;
     final answers = await Future.wait([
       for (final candidate in candidates)
@@ -882,8 +934,22 @@ class LoginViewModel extends ChangeNotifier {
       _onNetworkError(e, baseUrl: baseUrl);
       return false;
     } on ApiException catch (e) {
-      final wrong = _wrongServerAnswer(e, baseUrl);
-      if (wrong != null) {
+      final wrong = _wrongServerAnswer(e, baseUrl, _loginRoute);
+      if (wrong != null && offersServerChoice) {
+        // The fix is the address, so go back to where it is typed: a toast
+        // would vanish, drop the suggestion and its button, and leave the
+        // field off screen. Rare — the precheck usually says it first — but
+        // the precheck fails open. Continue asks again for the new address.
+        // As [backToEmail] does, less the password: the fix is usually the
+        // scheme, and the password stays right for the same server. A code
+        // would be stale by the next login, and the passkey readiness
+        // belongs to the address that failed.
+        _step = LoginStep.email;
+        oneTimePassword = '';
+        _invalidatePrecheck();
+        _forgetPasskeyReadiness();
+        _showWrongServer(wrong);
+      } else if (wrong != null) {
         _setError(key: wrong.key, params: wrong.params);
       } else {
         _setError(message: e.message);
@@ -1387,6 +1453,188 @@ List<String> serverBaseCandidates(String baseUrl, {int limit = 4}) {
     );
   }
   return out.length <= limit ? out : out.sublist(out.length - limit);
+}
+
+/// A wrong-server answer, as said under the URL field: the message key and
+/// its params, the address to offer instead (with a button), and the raw
+/// answer to offer as Copy details.
+typedef _WrongServer = ({
+  String key,
+  Map<String, String> params,
+  String? suggestion,
+  String? detail,
+});
+
+/// Base URLs on [baseUrl]'s own host that a sign-in redirect to [location]
+/// points at, asked before saying the sign-in was redirected — all under the
+/// redirect's scheme and port, since that is where the server sends
+/// everything: the typed path (an `http://` → `https://` rule that drops
+/// the path, `return 301 https://$host;`), the redirect's own path (a server
+/// moved into a folder), then the paths above the typed one (a pasted page
+/// of the web app, [serverBaseCandidates]).
+///
+/// Empty for a redirect to another host (a login gate, or a name the user
+/// did not type) and for one from `https://` down to `http://`: the probe
+/// carries the email, and an answer would be offered as the server, so the
+/// password would follow in cleartext. Never [baseUrl] itself, and no
+/// address twice.
+List<String> redirectBaseCandidates(
+  String baseUrl,
+  Uri? request,
+  String? location,
+) {
+  final typed = Uri.tryParse(baseUrl);
+  final target = _redirectTarget(request, location);
+  if (typed == null || target == null) return const [];
+  if (target.host.toLowerCase() != typed.host.toLowerCase()) return const [];
+  if (typed.scheme.toLowerCase() == 'https' &&
+      target.scheme.toLowerCase() != 'https') {
+    return const [];
+  }
+  String base(String path) {
+    var p = path;
+    while (p.endsWith('/')) {
+      p = p.substring(0, p.length - 1);
+    }
+    return Uri(
+      scheme: target.scheme,
+      host: target.host,
+      port: target.hasPort ? target.port : null,
+      path: p,
+    ).toString();
+  }
+
+  final out = <String>{};
+  for (final candidate in [
+    base(typed.path),
+    base(target.path),
+    for (final above in serverBaseCandidates(baseUrl))
+      base(Uri.parse(above).path),
+  ]) {
+    if (candidate != baseUrl) out.add(candidate);
+  }
+  return out.toList();
+}
+
+/// The message under the URL field for a sign-in redirected somewhere that
+/// is not the same route under another address, by where it went:
+///
+///  * nowhere readable (no `Location`) → `server_url_redirected`;
+///  * back to the same URL (a login gate setting a cookie a browser would
+///    send next time) → `server_url_redirected_self`;
+///  * another host — a login gate in front of the server, or a `www.` name —
+///    → `server_url_redirected_host` with `:host`;
+///  * this host under another path, scheme or port (`/`, `/login`) →
+///    `server_url_redirected_path` with `:url`.
+///
+/// Never names the query or the fragment: a gate's return URL and state ride
+/// there.
+({String key, Map<String, String> params}) explainSignInRedirect(
+  Uri request,
+  String? location,
+) {
+  final target = _redirectTarget(request, location);
+  if (target == null) return (key: 'server_url_redirected', params: const {});
+  if (target.host.toLowerCase() != request.host.toLowerCase()) {
+    return (
+      key: 'server_url_redirected_host',
+      params: {'host': _authority(target)},
+    );
+  }
+  final sameScheme =
+      target.scheme.toLowerCase() == request.scheme.toLowerCase();
+  if (sameScheme &&
+      target.port == request.port &&
+      target.path == request.path) {
+    return (key: 'server_url_redirected_self', params: const {});
+  }
+  final path = _shortenMiddle(_redactedPath(target.path), 40);
+  return (
+    key: 'server_url_redirected_path',
+    params: {
+      'url':
+          '${sameScheme ? '' : '${target.scheme}://'}'
+          '${_authority(target)}$path',
+    },
+  );
+}
+
+/// One untranslated line saying exactly what the server answered — for a
+/// support post, or the issue tracker of the proxy in front of the server.
+/// Query parameter names are kept when they look like names (they name the
+/// gate: `rd`, `state`, `client_id`) and every value is replaced, since a
+/// gate can put a token there. A part with no `=` has no name — it is the
+/// value — so it is replaced whole, and so is a long opaque path segment
+/// ([_redactedPath]); a fragment and any user info are dropped.
+String signInRedirectDetail(Uri request, int statusCode, String? location) {
+  final target = _redirectTarget(request, location);
+  final String where;
+  if (target != null) {
+    final parts = [
+      for (final pair in target.query.split('&'))
+        if (pair.isNotEmpty)
+          switch (pair.indexOf('=')) {
+            final at
+                when at > 0 && _queryName.hasMatch(pair.substring(0, at)) =>
+              '${pair.substring(0, at)}=…',
+            _ => '…',
+          },
+    ];
+    final query = parts.isEmpty ? '' : '?${parts.join('&')}';
+    final path = _redactedPath(target.path);
+    where = 'Location: ${target.scheme}://${_authority(target)}$path$query';
+  } else if ((location ?? '').trim().isEmpty) {
+    where = 'no Location header';
+  } else {
+    where = 'Location not a web address';
+  }
+  final asked = Uri(
+    scheme: request.scheme,
+    host: request.host,
+    port: request.hasPort ? request.port : null,
+    path: request.path,
+  );
+  return 'POST $asked → $statusCode, $where';
+}
+
+/// [location] resolved against [request], or null when there is none, it
+/// does not parse, or it is not a web address.
+Uri? _redirectTarget(Uri? request, String? location) {
+  final raw = location?.trim() ?? '';
+  if (raw.isEmpty) return null;
+  try {
+    final target = request == null ? Uri.parse(raw) : request.resolve(raw);
+    final scheme = target.scheme.toLowerCase();
+    if (scheme != 'http' && scheme != 'https') return null;
+    if (target.host.isEmpty) return null;
+    return target;
+  } on FormatException {
+    return null;
+  }
+}
+
+/// Host, and the port when it is not the scheme's default. Never user info.
+String _authority(Uri uri) =>
+    uri.hasPort ? '${uri.host}:${uri.port}' : uri.host;
+
+/// A query key that reads as a parameter name rather than a bare token.
+final _queryName = RegExp(r'^[A-Za-z][A-Za-z0-9_.\-\[\]]{0,31}$');
+
+/// [path] with every segment longer than a word (a token, a session id, a
+/// signed state) replaced by `…`; `/` for an empty path.
+String _redactedPath(String path) {
+  if (path.isEmpty) return '/';
+  return path
+      .split('/')
+      .map((segment) => segment.length > 24 ? '…' : segment)
+      .join('/');
+}
+
+/// [s] cut in the middle to at most [max] characters, keeping both ends.
+String _shortenMiddle(String s, int max) {
+  if (s.length <= max) return s;
+  final head = (max - 1) ~/ 2;
+  return '${s.substring(0, head)}…${s.substring(s.length - (max - 1 - head))}';
 }
 
 /// Whether [host] is this machine, which a browser lets an https page reach

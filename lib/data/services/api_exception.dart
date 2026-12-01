@@ -231,9 +231,14 @@ class ServerException extends ApiException {
 class ServerRedirectException extends ServerException {
   const ServerRedirectException(
     int statusCode, {
+    this.request,
     this.location,
     this.suggestedBaseUrl,
   }) : super(statusCode, 'The server redirected the request');
+
+  /// The URL that was redirected, which a relative [location] resolves
+  /// against. Null only in tests.
+  final Uri? request;
 
   /// The response's `Location` header, as sent.
   final String? location;

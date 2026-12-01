@@ -1140,19 +1140,133 @@ void main() {
       expect(vm.urlErrorKey, isNull);
     });
 
-    test('a redirect anywhere else says the sign-in was redirected', () async {
+    test(
+      'a redirect to another page of this host names it, with the details',
+      () async {
+        final svc = _PerBaseAuthService(
+          const {},
+          elsewhere: const ServerRedirectException(
+            302,
+            location: 'https://ninja.example.com/login',
+          ),
+        );
+        final vm = vmWith(svc);
+        await vm.continueToCredentials();
+        expect(vm.urlErrorKey, 'server_url_redirected_path');
+        expect(vm.urlErrorParams, {'url': 'https://ninja.example.com/login'});
+        expect(vm.urlSuggestion, isNull);
+        expect(
+          vm.urlErrorDetail,
+          'POST http://ninja.example.com/api/v1/login/precheck → 302, '
+          'Location: https://ninja.example.com/login',
+        );
+        // Both places on this host the redirect points at were asked first.
+        expect(svc.asked, [
+          'http://ninja.example.com',
+          'https://ninja.example.com',
+          'https://ninja.example.com/login',
+        ]);
+      },
+    );
+
+    test(
+      'an http → https rule that drops the path still offers the https address',
+      () async {
+        final svc = _PerBaseAuthService(
+          {'https://ninja.example.com'},
+          elsewhere: const ServerRedirectException(
+            301,
+            location: 'https://ninja.example.com/',
+          ),
+        );
+        final vm = vmWith(svc);
+        expect(await vm.continueToCredentials(), isFalse);
+        expect(vm.urlErrorKey, 'server_url_moved');
+        expect(vm.urlSuggestion, 'https://ninja.example.com');
+        expect(vm.urlErrorDetail, isNull);
+      },
+    );
+
+    test(
+      'a login gate on another host is named, never asked, its query redacted',
+      () async {
+        final svc = _PerBaseAuthService(
+          const {},
+          elsewhere: const ServerRedirectException(
+            302,
+            location:
+                'https://auth.example.com/api/oidc/authorization'
+                '?rd=https%3A%2F%2Fninja.example.com&state=s3cr3t#frag',
+          ),
+        );
+        final vm = vmWith(svc);
+        await vm.continueToCredentials();
+        expect(vm.urlErrorKey, 'server_url_redirected_host');
+        expect(vm.urlErrorParams, {'host': 'auth.example.com'});
+        expect(svc.asked, ['http://ninja.example.com']);
+        expect(
+          vm.urlErrorDetail,
+          'POST http://ninja.example.com/api/v1/login/precheck → 302, '
+          'Location: https://auth.example.com/api/oidc/authorization'
+          '?rd=…&state=…',
+        );
+      },
+    );
+
+    test('a redirect back to the same address says so', () async {
       final vm = vmWith(
         _ScriptedAuthService(
           precheckError: const ServerRedirectException(
             302,
-            location: 'https://ninja.example.com/login',
+            location: '/api/v1/login/precheck?auth_check=1',
           ),
         ),
       );
       await vm.continueToCredentials();
-      expect(vm.urlErrorKey, 'server_url_redirected');
-      expect(vm.urlSuggestion, isNull);
+      expect(vm.urlErrorKey, 'server_url_redirected_self');
+      expect(vm.urlErrorDetail, contains('?auth_check=…'));
     });
+
+    test('a redirect without a Location keeps the general message', () async {
+      final vm = vmWith(
+        _ScriptedAuthService(precheckError: const ServerRedirectException(302)),
+      );
+      await vm.continueToCredentials();
+      expect(vm.urlErrorKey, 'server_url_redirected');
+      expect(vm.urlErrorDetail, endsWith('→ 302, no Location header'));
+    });
+
+    test(
+      'a redirected sign-in on step 2 goes back to the URL field, not a toast',
+      () async {
+        final vm = vmWith(
+          _ScriptedAuthService(
+            result: const LoginPrecheck(
+              methods: {'password'},
+              secretRequired: false,
+            ),
+            loginError: const ServerRedirectException(
+              302,
+              location: 'https://sso.example.com/',
+            ),
+          ),
+        );
+        expect(await vm.continueToCredentials(), isTrue);
+        vm.setOneTimePassword('123456');
+        expect(await vm.submit(), isFalse);
+        expect(vm.step, LoginStep.email);
+        // A code is stale by the next attempt; the password is kept.
+        expect(vm.oneTimePassword, isEmpty);
+        expect(vm.password, 'pw');
+        expect(vm.urlErrorKey, 'server_url_redirected_host');
+        expect(vm.urlErrorParams, {'host': 'sso.example.com'});
+        expect(
+          vm.urlErrorDetail,
+          startsWith('POST http://ninja.example.com/api/v1/login → 302'),
+        );
+        expect(vm.hasRequestError, isFalse);
+      },
+    );
 
     test(
       'a POST that arrived as a GET ("Method not supported") is a redirect',
@@ -1171,8 +1285,10 @@ void main() {
         );
         expect(await vm.continueToCredentials(), isTrue);
         expect(await vm.submit(), isFalse);
-        expect(vm.errorKey, 'server_url_redirected');
-        expect(vm.errorMessage, isNull);
+        expect(vm.step, LoginStep.email);
+        expect(vm.urlErrorKey, 'server_url_redirected');
+        expect(vm.urlErrorDetail, contains('followed as a GET'));
+        expect(vm.hasRequestError, isFalse);
       },
     );
 
@@ -1190,8 +1306,14 @@ void main() {
           );
           await vm.continueToCredentials();
           expect(await vm.submit(), isFalse);
-          expect(vm.errorKey, 'server_url_not_invoice_ninja', reason: '$error');
-          expect(vm.errorParams, {'url': 'https://ninja.example.com'});
+          expect(vm.step, LoginStep.email, reason: '$error');
+          expect(
+            vm.urlErrorKey,
+            'server_url_not_invoice_ninja',
+            reason: '$error',
+          );
+          expect(vm.urlErrorParams, {'url': 'https://ninja.example.com'});
+          expect(vm.hasRequestError, isFalse);
         }
       },
     );
@@ -1356,5 +1478,152 @@ void main() {
         expect(vm.urlErrorParams, {'url': 'https://www.example.com'});
       },
     );
+  });
+
+  group('explaining a sign-in redirect', () {
+    final request = Uri.parse(
+      'http://ninja.example.com:8080/billing/api/v1/login/precheck',
+    );
+
+    test('another host names the host, with a non-default port', () {
+      final gate = explainSignInRedirect(
+        request,
+        'https://auth.example.com:9091/?rd=x',
+      );
+      expect(gate.key, 'server_url_redirected_host');
+      expect(gate.params, {'host': 'auth.example.com:9091'});
+      // Host names compare without case.
+      expect(
+        explainSignInRedirect(
+          request,
+          'http://NINJA.example.com:8080/billing/api/v1/login/precheck',
+        ).key,
+        'server_url_redirected_self',
+      );
+    });
+
+    test('this host names the place, the scheme only when it changed', () {
+      expect(explainSignInRedirect(request, '/login').params, {
+        'url': 'ninja.example.com:8080/login',
+      });
+      expect(
+        explainSignInRedirect(request, 'https://ninja.example.com').params,
+        {'url': 'https://ninja.example.com/'},
+      );
+    });
+
+    test('a long path is shortened in the middle; user info never shown', () {
+      final url = explainSignInRedirect(
+        request,
+        'https://user:pw@ninja.example.com/'
+        'outpost/oauth2/start/authorize/callback/sign_in/next',
+      ).params['url']!;
+      expect(url, isNot(contains('pw')));
+      expect(url, startsWith('https://ninja.example.com/outpost/oa'));
+      expect(url, contains('…'));
+      expect(url, endsWith('sign_in/next'));
+    });
+
+    test('an opaque path segment — a token — is never shown or copied', () {
+      const location =
+          'https://ninja.example.com/session/'
+          'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0/continue';
+      expect(
+        explainSignInRedirect(request, location).params['url'],
+        'https://ninja.example.com/session/…/continue',
+      );
+      expect(
+        signInRedirectDetail(request, 302, location),
+        endsWith('Location: https://ninja.example.com/session/…/continue'),
+      );
+    });
+
+    test('a Location that is not a web address is the general message', () {
+      expect(
+        explainSignInRedirect(request, 'mailto:admin@example.com').key,
+        'server_url_redirected',
+      );
+      expect(explainSignInRedirect(request, null).key, 'server_url_redirected');
+    });
+
+    test('the detail line keeps parameter names, never their values', () {
+      expect(
+        signInRedirectDetail(
+          request,
+          307,
+          'https://u:p@sso.example.com/auth?client_id=abc&code=xyz&flag#f',
+        ),
+        'POST http://ninja.example.com:8080/billing/api/v1/login/precheck '
+        '→ 307, Location: https://sso.example.com/auth'
+        '?client_id=…&code=…&…',
+      );
+      // A bare token is not a name.
+      expect(
+        signInRedirectDetail(
+          request,
+          302,
+          'https://sso.example.com/?eyJ0eXAiOiJKV1Qi&rd=x',
+        ),
+        endsWith('Location: https://sso.example.com/?…&rd=…'),
+      );
+    });
+
+    test('probes only this host, under the redirect\'s scheme and port', () {
+      expect(
+        redirectBaseCandidates(
+          'http://ninja.example.com:8080/billing',
+          request,
+          'https://ninja.example.com/invoices/',
+        ),
+        [
+          'https://ninja.example.com/billing',
+          'https://ninja.example.com/invoices',
+          // The paths above the typed one, under the redirect's scheme.
+          'https://ninja.example.com',
+        ],
+      );
+      // A pasted page behind an http → https rule that drops the path.
+      expect(
+        redirectBaseCandidates(
+          'http://host.example.com/ninja/clients/abc',
+          Uri.parse(
+            'http://host.example.com/ninja/clients/abc/api/v1/login/precheck',
+          ),
+          'https://host.example.com/',
+        ),
+        [
+          'https://host.example.com/ninja/clients/abc',
+          'https://host.example.com',
+          'https://host.example.com/ninja/clients',
+          'https://host.example.com/ninja',
+        ],
+      );
+      // Never from https down to http: the probe carries the email.
+      expect(
+        redirectBaseCandidates(
+          'https://ninja.example.com',
+          Uri.parse('https://ninja.example.com/api/v1/login/precheck'),
+          'http://ninja.example.com/',
+        ),
+        isEmpty,
+      );
+      expect(
+        redirectBaseCandidates(
+          'http://ninja.example.com:8080/billing',
+          request,
+          'https://auth.example.com/',
+        ),
+        isEmpty,
+      );
+      // Never the typed address again.
+      expect(
+        redirectBaseCandidates(
+          'http://ninja.example.com:8080',
+          Uri.parse('http://ninja.example.com:8080/api/v1/login'),
+          '/',
+        ),
+        isEmpty,
+      );
+    });
   });
 }

@@ -133,6 +133,7 @@ class AuthService {
       final location = response.headers['location'];
       throw ServerRedirectException(
         response.statusCode,
+        request: url,
         location: location,
         suggestedBaseUrl: baseUrlFromRedirect(url, location),
       );

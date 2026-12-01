@@ -180,6 +180,9 @@ class _AuthFieldState extends State<AuthField> {
           decoration: InputDecoration(
             hintText: widget.hint,
             errorText: widget.errorText,
+            // Null is one line, ellipsized: a server-URL error is a
+            // sentence and its fix, and the fix was the part cut off.
+            errorMaxLines: 5,
             suffixIcon: widget.suffix,
           ),
           keyboardType: widget.keyboardType,
