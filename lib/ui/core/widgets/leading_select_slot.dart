@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:admin/app/env.dart';
 import 'package:admin/ui/core/list/entity_list_constants.dart';
 import 'package:admin/ui/core/widgets/selection_checkbox.dart';
 
@@ -43,6 +44,16 @@ class LeadingSelectSlot extends StatefulWidget {
   /// [defaultChild] paints anything — that keeps the MouseRegion hit
   /// target stable and the row's right-hand columns aligned.
   final Widget defaultChild;
+
+  /// Whether a narrow row whose slot holds no identity of its own (no
+  /// avatar, no logo — `defaultChild: SizedBox.shrink()`) lays the slot out
+  /// at all. With a pointer it always does: hovering it is how a row is
+  /// selected. On touch nothing hovers, so at rest the slot was 44 px of a
+  /// 360 px row drawing nothing (invoiceninja/flutter#183 found it first on
+  /// tasks); multi-select brings it back as the checkbox. Rows with an
+  /// avatar keep it either way.
+  static bool reservedOnNarrow({required bool selecting}) =>
+      selecting || !Env.isTouchPrimary;
 
   @override
   State<LeadingSelectSlot> createState() => _LeadingSelectSlotState();

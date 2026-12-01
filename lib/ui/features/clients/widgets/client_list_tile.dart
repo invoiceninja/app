@@ -169,7 +169,12 @@ class _ClientListTileState extends State<ClientListTile> {
     final content = Padding(
       // A wide Client / Vendor row keeps 5.1.30's 14 at Normal; a narrow one
       // takes the shared 10.
-      padding: listRowPadding(context, normalVertical: w.wide ? 14 : 10),
+      padding: listRowPadding(
+        context,
+        normalVertical: w.wide ? 14 : 10,
+        narrow: !w.wide,
+        endsInTarget: w.onAction != null && !w.selecting,
+      ),
       child: w.wide
           ? _wide(context, tokens, displayName: displayName, state: state)
           : _narrow(
@@ -421,7 +426,14 @@ class _ClientListTileState extends State<ClientListTile> {
       children: [
         Text(
           displayName,
-          maxLines: 1,
+          // Two lines, as a task's title takes: the name shares the row
+          // with the avatar, two money lines and up to two 44 px controls,
+          // and at 360 px one line left it ~64 px. A short name still takes
+          // one line; a long one makes its row taller than its neighbours,
+          // as a task's does — the row is `minHeight`-based, never fixed,
+          // and the one height estimate (`_ensureRowVisible`, arrow keys)
+          // already treats every tall row as approximate.
+          maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
             color: tokens.ink,

@@ -121,19 +121,33 @@ double listRowVerticalPadding(BuildContext context, {required double normal}) =>
     ? kCompactListRowVerticalPadding
     : normal;
 
-/// Padding inside every entity-list row tile: 16 px horizontally (the
-/// gutter [computeTableMinWidth] adds back), and vertically 10 standalone /
-/// 14 inside an [EmbeddedListScope] — or [normalVertical] for a tile with its
-/// own — at the Normal density; 4 at
-/// Compact.
+/// Padding inside every entity-list row tile: vertically 10 standalone / 14
+/// inside an [EmbeddedListScope] — or [normalVertical] for a tile with its
+/// own — at the Normal density, 4 at Compact; horizontally 16 (the gutter
+/// [computeTableMinWidth] adds back), except on a [narrow] row on a touch
+/// device.
+///
+/// A narrow row always sits inside a panel or card that is itself inset 16
+/// from the screen, so a second 16 inside it was a doubled gutter on a
+/// 360 px phone. There it is 12 at the start, and at the end 4 when the row
+/// [endsInTarget] — a 44 px `⋮` or call button, whose glyph is centred, so
+/// the dots still land ~26 px inside the panel — else 12, so an amount is
+/// never left against the panel's edge (multi-select hides the `⋮`). With a
+/// pointer the 32 px controls keep the 16. See docs/entity-lists.md § A
+/// narrow touch row sits in a panel already inset 16.
 EdgeInsetsDirectional listRowPadding(
   BuildContext context, {
   double? normalVertical,
+  bool narrow = false,
+  bool endsInTarget = false,
 }) {
   final v = listRowVerticalPadding(
     context,
     normal: normalVertical ?? (EmbeddedListScope.of(context) ? 14 : 10),
   );
+  if (narrow && Env.isTouchPrimary) {
+    return EdgeInsetsDirectional.fromSTEB(12, v, endsInTarget ? 4 : 12, v);
+  }
   return EdgeInsetsDirectional.fromSTEB(16, v, 16, v);
 }
 

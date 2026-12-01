@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/utils/notes_html.dart';
 import 'package:admin/app/design_tokens.dart';
-import 'package:admin/app/env.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/columns/column_definition.dart';
@@ -102,7 +101,11 @@ class _TaskListTileState extends State<TaskListTile> {
       onTap: () => (w.selecting ? w.onSelectTap : w.onTap)?.call(),
       onLongPress: w.onLongPress,
       child: Padding(
-        padding: listRowPadding(context),
+        padding: listRowPadding(
+          context,
+          narrow: !w.wide,
+          endsInTarget: w.onAction != null && !w.selecting,
+        ),
         child: w.wide ? _wide(context, tokens) : _narrow(context, tokens),
       ),
     );
@@ -165,7 +168,9 @@ class _TaskListTileState extends State<TaskListTile> {
     final identity = description.isEmpty
         ? (t.number.isEmpty ? '—' : '#${t.number}')
         : description;
-    final leading = w.showAssignee || w.selecting || !Env.isTouchPrimary;
+    final leading =
+        w.showAssignee ||
+        LeadingSelectSlot.reservedOnNarrow(selecting: w.selecting);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [

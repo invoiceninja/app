@@ -14,6 +14,7 @@ import 'package:admin/data/models/value/currency.dart';
 import 'package:admin/data/models/value/datetime_format.dart';
 import 'package:admin/domain/columns/client_columns.dart';
 import 'package:admin/domain/columns/column_cells.dart';
+import 'package:admin/ui/core/widgets/leading_select_slot.dart';
 import 'package:admin/ui/features/clients/widgets/client_list_tile.dart';
 import 'package:admin/ui/features/clients/widgets/overdue_clients_scope.dart';
 import 'package:admin/utils/formatting.dart';
@@ -183,6 +184,36 @@ void main() {
     ) async {
       await pumpRow(tester, client(phone: '+1 415 555 2671'), selecting: true);
       expect(callIcon(), findsNothing);
+    });
+
+    testWidgets('a narrow touch row pads 12, and 4 before its ⋮', (
+      tester,
+    ) async {
+      // docs/entity-lists.md § A narrow touch row sits in a panel already
+      // inset 16. The test binding's platform is Android: touch.
+      EdgeInsetsDirectional padding() =>
+          tester
+                  .widget<Padding>(
+                    find
+                        .descendant(
+                          of: find.byType(ClientListTile),
+                          matching: find.byType(Padding),
+                        )
+                        .first,
+                  )
+                  .padding
+              as EdgeInsetsDirectional;
+      await pumpRow(tester, client(phone: '+1 415 555 2671'));
+      expect((padding().start, padding().end), (12, 4));
+      // Multi-select hides the ⋮, so the end keeps a gutter of its own.
+      await pumpRow(tester, client(), selecting: true);
+      expect(padding().end, 12);
+      // The avatar keeps its slot, and a long name may take two lines.
+      expect(find.byType(LeadingSelectSlot), findsOneWidget);
+      expect(tester.widget<Text>(find.text('Acme Corporation')).maxLines, 2);
+      // The wide row keeps the table's 16 gutter.
+      await pumpRow(tester, client(), wide: true);
+      expect((padding().start, padding().end), (16, 16));
     });
 
     testWidgets('is absent on the wide table row', (tester) async {

@@ -70,7 +70,11 @@ class PaymentLinkListTile extends StatelessWidget {
       onTap: () => (selecting ? onSelectTap : onTap)?.call(),
       onLongPress: onLongPress,
       child: Padding(
-        padding: listRowPadding(context),
+        padding: listRowPadding(
+          context,
+          narrow: !wide,
+          endsInTarget: onAction != null && !selecting,
+        ),
         child: wide ? _wide(context, tokens) : _narrow(context, tokens),
       ),
     );
@@ -121,8 +125,10 @@ class PaymentLinkListTile extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        _leading(),
-        const SizedBox(width: 12),
+        if (LeadingSelectSlot.reservedOnNarrow(selecting: selecting)) ...[
+          _leading(),
+          const SizedBox(width: 12),
+        ],
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

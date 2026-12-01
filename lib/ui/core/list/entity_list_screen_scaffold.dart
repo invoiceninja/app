@@ -2225,7 +2225,10 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
             ? const SizedBox.shrink()
             // minHeight (not a fixed height) gives every row a stable
             // taller floor so toggling the leading avatar↔checkbox never
-            // reflows the list, while tall tiles (2-line identity + money
+            // reflows the list vertically (a touch narrow row with no avatar
+            // does shift sideways on entering multi-select, where its slot
+            // appears — LeadingSelectSlot.reservedOnNarrow), while tall
+            // tiles (2-line identity + money
             // column) are never clipped. The floor follows the list density,
             // and a standalone wide table's Comfortable floor is 5.1.30's.
             : EntityListRowFloor(

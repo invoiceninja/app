@@ -102,7 +102,12 @@ class _VendorListTileState extends State<VendorListTile> {
     final content = Padding(
       // A wide Client / Vendor row keeps 5.1.30's 14 at Normal; a narrow one
       // takes the shared 10.
-      padding: listRowPadding(context, normalVertical: w.wide ? 14 : 10),
+      padding: listRowPadding(
+        context,
+        normalVertical: w.wide ? 14 : 10,
+        narrow: !w.wide,
+        endsInTarget: w.onAction != null && !w.selecting,
+      ),
       child: w.wide
           ? _wide(context, tokens, displayName: displayName, state: state)
           : _narrow(
@@ -258,7 +263,8 @@ class _VendorListTileState extends State<VendorListTile> {
       children: [
         Text(
           displayName,
-          maxLines: 1,
+          // Two lines, as the client row does (client_list_tile.dart).
+          maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
             color: tokens.ink,

@@ -84,7 +84,11 @@ class _ExpenseListTileState extends State<ExpenseListTile> {
       onTap: () => (w.selecting ? w.onSelectTap : w.onTap)?.call(),
       onLongPress: w.onLongPress,
       child: Padding(
-        padding: listRowPadding(context),
+        padding: listRowPadding(
+          context,
+          narrow: !w.wide,
+          endsInTarget: w.onAction != null && !w.selecting,
+        ),
         child: w.wide ? _wide(context, tokens) : _narrow(context, tokens),
       ),
     );
@@ -141,8 +145,10 @@ class _ExpenseListTileState extends State<ExpenseListTile> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        _leading(),
-        const SizedBox(width: 12),
+        if (LeadingSelectSlot.reservedOnNarrow(selecting: w.selecting)) ...[
+          _leading(),
+          const SizedBox(width: 12),
+        ],
         Expanded(child: _identity(context, tokens)),
         const SizedBox(width: 12),
         Column(

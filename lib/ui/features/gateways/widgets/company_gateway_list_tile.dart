@@ -79,7 +79,11 @@ class CompanyGatewayListTile extends StatelessWidget {
       onTap: () => (selecting ? onSelectTap : onTap)?.call(),
       onLongPress: onLongPress,
       child: Padding(
-        padding: listRowPadding(context),
+        padding: listRowPadding(
+          context,
+          narrow: !wide,
+          endsInTarget: onAction != null && !selecting,
+        ),
         child: wide ? _wide(context, tokens) : _narrow(context, tokens),
       ),
     );
