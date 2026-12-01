@@ -256,7 +256,7 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
   String? _moduleOffNoticeShownFor;
 
   void _maybeNotifyModuleDisabled(BuildContext context) {
-    final label = routerStateOf(context).uri.queryParameters['module_off'];
+    final label = routerUriOf(context).queryParameters['module_off'];
     if (label == null || label.isEmpty) {
       _moduleOffNoticeShownFor = null;
       return;
@@ -534,7 +534,7 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
     BuildContext context,
     TasksViewMode? remembered,
   ) {
-    final uri = routerStateOf(context).uri;
+    final uri = routerUriOf(context);
     if (uri.path != '/tasks') return false;
     return tasksViewAlwaysShowsFab(
       resolveTasksViewMode(
@@ -775,7 +775,7 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
                                       // screen is open (invoiceninja/app#204).
                                       child: RunningTimerPill(
                                         hiddenTaskId: taskIdBeingEdited(
-                                          routerStateOf(context).uri,
+                                          routerUriOf(context),
                                         ),
                                       ),
                                       builder: (context, remembered, pill) {
@@ -949,7 +949,7 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
                               // Leaves out the task whose edit screen is open
                               // (invoiceninja/app#204).
                               hiddenTaskId: taskIdBeingEdited(
-                                routerStateOf(context).uri,
+                                routerUriOf(context),
                               ),
                               child: widget.navigationShell,
                             ),

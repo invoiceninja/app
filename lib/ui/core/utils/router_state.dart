@@ -23,14 +23,35 @@ import 'package:go_router/go_router.dart';
 ///
 /// Throws a [GoError] when there is no router above [context], as
 /// `GoRouterState.of` does.
-GoRouterState routerStateOf(BuildContext context) {
+GoRouterState routerStateOf(BuildContext context) =>
+    _pageState(context) ?? _router(context).state;
+
+/// Where the app is, as [routerStateOf] would say, but never throwing for an
+/// empty match list: go_router's `state` reads `matches.last`, and while a
+/// redirect is in flight (signing out, `/` on its way to `/login`) the shell
+/// can build once over an empty list. Reading `.uri` off [routerStateOf] there
+/// threw `Bad state: No element` (Sentry FLUTTER-ADMIN-1S). The match list's
+/// own `uri` is the one the state would have carried.
+Uri routerUriOf(BuildContext context) =>
+    _pageState(context)?.uri ??
+    _router(context).routerDelegate.currentConfiguration.uri;
+
+/// go_router's answer, asked only where it is certain to come at once (see
+/// [routerStateOf]); null everywhere else.
+GoRouterState? _pageState(BuildContext context) {
   final route = ModalRoute.of(context);
   if (route != null && route.isActive && route.settings is Page<Object?>) {
     return GoRouterState.of(context);
   }
+  return null;
+}
+
+/// Throws a [GoError] when there is no router above [context], as
+/// `GoRouterState.of` does.
+GoRouter _router(BuildContext context) {
   final router = GoRouter.maybeOf(context);
   if (router == null) {
     throw GoError('There is no GoRouter above the current context.');
   }
-  return router.state;
+  return router;
 }
