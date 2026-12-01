@@ -126,8 +126,15 @@ void main() {
     }
     await db.close();
 
+    // drift answers the close before its isolates have closed SQLite
+    // (`terminateAll` replies without awaiting `shutdown()`), so the last
+    // connection's checkpoint lands a moment after `close` returns.
+    final wal = File('${file.path}-wal');
+    for (var i = 0; i < 100 && wal.existsSync(); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
     expect(
-      File('${file.path}-wal').existsSync(),
+      wal.existsSync(),
       isFalse,
       reason: 'the last connection to close checkpoints and removes the WAL',
     );
