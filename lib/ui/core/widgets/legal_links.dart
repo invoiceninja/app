@@ -14,9 +14,16 @@ const String kTermsOfServiceUrl = 'https://invoiceninja.com/terms/';
 /// sentence is too small to hit with a finger, so each is a button of its own.
 /// A link that doesn't open says so in a toast ([openExternalUrl]).
 class LegalLinks extends StatelessWidget {
-  const LegalLinks({super.key, this.alignment = WrapAlignment.start});
+  const LegalLinks({
+    super.key,
+    this.alignment = WrapAlignment.start,
+    this.buttonStyle,
+  });
 
   final WrapAlignment alignment;
+
+  /// Overrides the theme's text-button style (About's quieter footer links).
+  final ButtonStyle? buttonStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -25,11 +32,13 @@ class LegalLinks extends StatelessWidget {
       children: [
         TextButton(
           key: const ValueKey('legal_privacy_policy'),
+          style: buttonStyle,
           onPressed: () => openExternalUrl(context, kPrivacyPolicyUrl),
           child: Text(context.tr('privacy_policy')),
         ),
         TextButton(
           key: const ValueKey('legal_terms_of_service'),
+          style: buttonStyle,
           onPressed: () => openExternalUrl(context, kTermsOfServiceUrl),
           child: Text(context.tr('terms_of_service')),
         ),
