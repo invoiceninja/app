@@ -10,6 +10,7 @@ import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/data/models/domain/company_settings.dart';
 import 'package:admin/data/repositories/client_repository.dart';
 import 'package:admin/data/services/api_exception.dart';
+import 'package:admin/data/repositories/company_repository.dart';
 import 'package:admin/ui/features/settings/view_models/design_update_all_mixin.dart';
 import 'package:admin/ui/features/settings/view_models/settings_draft_view_model.dart';
 import 'package:admin/ui/features/settings/widgets/settings_field_bindings.dart';
@@ -182,6 +183,8 @@ class ClientSettingsDraftViewModel extends SettingsDraftHost
         enabledItemTaxRates: companyRow.enabledItemTaxRates,
         calculateTaxes: companyRow.calculateTaxes,
         useCommaAsDecimalPlace: companyRow.useCommaAsDecimalPlace,
+        // Company Details' custom-value slots (their labels and types).
+        customFields: decodeCustomFieldsColumn(companyRow.customFields),
       );
     }
     _clientSub = repo
@@ -252,8 +255,17 @@ class ClientSettingsDraftViewModel extends SettingsDraftHost
     // Already showing data — preserve the user's in-progress edit if any
     // (matches the company-scoped VM's refresh semantics).
     final wasDirty = isDirty;
+    final previous = _initial;
     _initial = next;
-    if (!wasDirty) _draft = next;
+    if (!wasDirty) {
+      _draft = next;
+    } else if (_draft.companyLogo == previous.companyLogo) {
+      // A logo upload lands as its own outbox row, so its echo can arrive
+      // while other edits are unsaved. Carry it into the draft unless the
+      // user changed the logo too, or the next Save would send the old one
+      // and undo the upload.
+      _draft = _draft.copyWith(companyLogo: next.companyLogo);
+    }
     notifyListeners();
   }
 

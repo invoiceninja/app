@@ -684,10 +684,51 @@ void main() {
         hits.where(
           (h) =>
               h.route.startsWith('/settings/invoice_design/') ||
-              h.route == '/settings/localization/custom_labels' ||
-              h.section.slug == 'company_details',
+              h.route == '/settings/localization/custom_labels',
         ),
         isEmpty,
+      );
+    });
+
+    test('Company Details at group / client scope: everything but the '
+        "company's own Size, Industry and Documents", () {
+      // invoiceninja/invoiceninja#13499 — a group or a client overrides the
+      // name, address, logo and terms; `company_details_shell.dart` drops the
+      // Documents tab and the Details tab drops Size / Industry there.
+      final l10n = bundledLocalization();
+      Iterable<String> routes(String q, {required bool isCascade}) =>
+          searchSettings(q, l10n, scope: _scope(isCascade: isCascade))
+              .where((h) => h.section.slug == 'company_details')
+              .map((h) => h.route);
+      expect(
+        kSettingsSectionsBySlug['company_details']!.clientEditable,
+        isTrue,
+      );
+      for (final isCascade in [false, true]) {
+        expect(
+          routes('logo', isCascade: isCascade),
+          contains('/settings/company_details/logo'),
+        );
+        expect(
+          routes('postal code', isCascade: isCascade),
+          contains('/settings/company_details/address'),
+        );
+        expect(
+          routes('invoice terms', isCascade: isCascade),
+          contains('/settings/company_details/defaults'),
+        );
+      }
+      for (final q in ['size', 'industry']) {
+        expect(routes(q, isCascade: false), isNotEmpty, reason: q);
+        expect(routes(q, isCascade: true), isEmpty, reason: q);
+      }
+      expect(
+        routes('documents', isCascade: false),
+        contains('/settings/company_details/documents'),
+      );
+      expect(
+        routes('documents', isCascade: true),
+        isNot(contains('/settings/company_details/documents')),
       );
     });
 

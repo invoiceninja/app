@@ -975,7 +975,7 @@ class CompanyRepository extends BaseEntityRepository<Company, CompanyApi>
       );
       typed = const CompanySettingsApi();
     }
-    final customFields = _decodeCustomFields(row.customFields);
+    final customFields = decodeCustomFieldsColumn(row.customFields);
     final documents = decodeDocumentsColumn(row.documents);
     TaxConfigApi? taxData;
     final taxDataJson = row.taxDataJson;
@@ -1152,20 +1152,23 @@ class CompanyRepository extends BaseEntityRepository<Company, CompanyApi>
     return const <String, dynamic>{};
   }
 
-  Map<String, String> _decodeCustomFields(String raw) {
-    if (raw.isEmpty) return const <String, String>{};
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is Map<String, dynamic>) {
-        return {
-          for (final e in decoded.entries) e.key: e.value?.toString() ?? '',
-        };
-      }
-    } catch (_) {}
-    return const <String, String>{};
-  }
-
   int _nowSeconds() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
+}
+
+/// The `companies.custom_fields` column (a JSON object of slot → label spec)
+/// as a map; empty for a blank or unreadable value. Shared with the group /
+/// client settings drafts, which carry the company's slots as context.
+Map<String, String> decodeCustomFieldsColumn(String raw) {
+  if (raw.isEmpty) return const <String, String>{};
+  try {
+    final decoded = jsonDecode(raw);
+    if (decoded is Map<String, dynamic>) {
+      return {
+        for (final e in decoded.entries) e.key: e.value?.toString() ?? '',
+      };
+    }
+  } catch (_) {}
+  return const <String, String>{};
 }
 
 /// The server masks the stored SMTP credentials as `********` on every read

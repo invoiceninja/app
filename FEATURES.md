@@ -1658,6 +1658,7 @@ Field-level breakdown of every option under each advanced settings panel. Source
 | Group record screen — a new group lands on it, Overview tab first (offline under its `tmp_` id; React lands on the edit form) | ❌ | ✅ | ✅ | | |
 | Group Overview lists every overridden setting by page, with its label and value, or says it overrides none (v1: a fixed subset of fields) | ❌ | 🟡 | ✅ | | |
 | Group → Configure Settings enters group scope (banner, narrowed settings list, override checkboxes) | ✅ | ✅ | ✅ | | |
+| Group / client override of Company Details — name, IDs, contact, address, logo, default terms (Size, Industry, Documents stay company-only; invoiceninja/invoiceninja#13499) | ✅ | ✅ | ✅ | | |
 
 ### Payment Links
 

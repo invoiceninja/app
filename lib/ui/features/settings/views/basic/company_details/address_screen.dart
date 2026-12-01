@@ -5,7 +5,7 @@ import 'package:admin/app/services.dart';
 import 'package:admin/data/models/value/country.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/form_field_pair.dart';
-import 'package:admin/ui/features/settings/view_models/company_details_view_model.dart';
+import 'package:admin/ui/features/settings/view_models/settings_draft_view_model.dart';
 import 'package:admin/ui/features/settings/widgets/form_section.dart';
 import 'package:admin/ui/features/settings/widgets/overridable_searchable_dropdown_field.dart';
 import 'package:admin/ui/features/settings/widgets/overridable_text_field.dart';
@@ -23,7 +23,8 @@ const kCompanyDetailsAddressSearchKeys = <String>[
 ];
 
 /// "Address" tab — every field on the company's mailing address. All are
-/// settings keys, so all support the override-checkbox flow.
+/// settings keys, so all support the override-checkbox flow at group / client
+/// scope.
 class CompanyDetailsAddressScreen extends StatelessWidget {
   const CompanyDetailsAddressScreen({super.key});
 
@@ -84,7 +85,7 @@ class CompanyDetailsAddressScreen extends StatelessWidget {
 class _CountryField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final vm = context.watch<CompanyDetailsViewModel>();
+    final vm = context.watch<SettingsDraftHost>();
     final statics = context.read<Services>().statics;
     final countries = statics.countries.values.toList()
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
@@ -95,8 +96,11 @@ class _CountryField extends StatelessWidget {
       items: countries,
       displayString: (c) => c.name,
       idOf: (c) => c.id,
-      onChanged: (id) =>
-          vm.updateSettings((s) => s.copyWith(countryId: id ?? '')),
+      // A cleared pick at group / client scope is the cascade's null — ''
+      // would be a phantom override (see `SettingsDraftHost.isCascadeScope`).
+      onChanged: (id) => vm.updateSettings(
+        (s) => s.copyWith(countryId: id ?? (vm.isCascadeScope ? null : '')),
+      ),
     );
   }
 }

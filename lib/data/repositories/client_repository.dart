@@ -673,6 +673,44 @@ class ClientRepository extends BaseEntityRepository<Client, ClientApi>
     );
   }
 
+  /// Queue the client's own Company Details logo (Settings at client scope →
+  /// Company Details → Logo). Sent by [MutationKind.logoUpload] — see
+  /// `logoUploadHandlers` for the settings restore that follows the upload.
+  Future<void> uploadLogo({
+    required String companyId,
+    required String entityId,
+    required UploadSource source,
+  }) async {
+    await enqueueMutation(
+      companyId: companyId,
+      entityId: entityId,
+      kind: MutationKind.logoUpload,
+      payload: {'entity_id': entityId, ...source.toPayload()},
+    );
+  }
+
+  /// The client's settings overrides as its next save would send them
+  /// (`Client.toApiJson`, which folds the currency / language / payment-terms
+  /// mirrors back in), with `company_logo` set to [companyLogo]. Read from the
+  /// local row at send time, so it carries every change queued before it.
+  /// Null when the client is not in the cache.
+  Future<Map<String, dynamic>?> settingsWithLogo({
+    required String companyId,
+    required String id,
+    required String companyLogo,
+  }) async {
+    final client = (await getByIds(
+      companyId: companyId,
+      ids: [id],
+    )).firstOrNull;
+    if (client == null) return null;
+    final settings = client.toApiJson()['settings'];
+    return {
+      if (settings is Map) ...settings.cast<String, dynamic>(),
+      'company_logo': companyLogo,
+    };
+  }
+
   /// Delete one document attached to a client. Password-gated (the
   /// server requires `X-API-PASSWORD-BASE64`; `requiresPasswordFor`
   /// returns true above).

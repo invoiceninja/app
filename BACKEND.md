@@ -870,6 +870,16 @@ React avoids the lookups by embedding: `GET /invoices?include=client.group_setti
 
 **Ask:** override `client_ids` in `ClientFilters` as `whereIn('id', transformKeys(explode(',', …)))` (as `client_id` already maps to `id`), and the same `vendor_ids` / `project_ids` on their own filters. The client would then fetch a slice as `GET /clients?client_ids=…&per_page=<slice size>&status=active,archived,deleted`.
 
+### H7. A client logo upload resets the client's settings overrides — **O** (client works around it)
+
+Found 2026-12-01 adding Company Details at client scope ([invoiceninja#13499](https://github.com/invoiceninja/invoiceninja/discussions/13499)). Read from the server source, not measured.
+
+The logo goes up as `POST /clients/{id}` multipart (`_method=PUT`, `company_logo`), which React and admin-portal both send with no other field. `UpdateClientRequest::prepareForValidation` then seeds `$input['settings']['currency_id']` with the company's currency because `settings` is absent, so `ClientController::update` → `ClientRepository::save` fills `settings = {currency_id}` and `uploadLogo` adds the logo: every other client override (language, payment terms, terms, name, its own currency) is gone. `GroupSettingController::update` guards against exactly this (`if (!$request->file('company_logo'))` skips the save); the client route does not.
+
+The app follows the upload with `PUT /clients/{id}` `{settings: <the local row's overrides + the new logo>}` (`restoreClientSettingsAfterLogo`).
+
+**Ask:** skip `client_repo->save` when the request carries `company_logo` (as the group controller does), or only seed `settings.currency_id` when the request carries `settings`.
+
 ### R. Reports — what the client works around — **O**
 
 Found while rebuilding the Reports screen (2026-10), from `app/Export/CSV/BaseExport.php`, the

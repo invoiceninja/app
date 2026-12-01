@@ -37,4 +37,25 @@ class GroupSettingsApi
     );
     return parseItem(raw as Object).data;
   }
+
+  /// Upload the group's own Company Details logo — the group tier of the
+  /// `company_logo` cascade. Same request React and admin-portal send:
+  /// `POST /group_settings/{id}` multipart, `_method=PUT`, file field
+  /// `company_logo`. With a file present `GroupSettingController::update`
+  /// skips the settings save and only stores the logo, so nothing else on
+  /// the group changes.
+  Future<GroupSettingApi> uploadLogo({
+    required String entityId,
+    required UploadSource source,
+    required String idempotencyKey,
+  }) async {
+    final file = await source.toMultipartFile('company_logo');
+    final raw = await client.uploadMultipart(
+      path: '$basePath/$entityId',
+      fields: const {'_method': 'PUT'},
+      files: [file],
+      idempotencyKey: idempotencyKey,
+    );
+    return parseItem(raw as Object).data;
+  }
 }

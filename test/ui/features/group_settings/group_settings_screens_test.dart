@@ -315,7 +315,7 @@ void main() {
     );
 
     recordScreenTest(
-      'offers no Configure for a section whose page edits only the company',
+      'offers Configure for Company Details, which saves to the group',
       seed: (services) => _seedGroup(
         services,
         settings: const {'invoice_terms': 'x', 'enable_e_invoice': true},
@@ -323,24 +323,24 @@ void main() {
       screen: () => const GroupSettingsDetailScreen(id: 'g1'),
       ready: () => find.byType(GroupSettingsOverview),
       body: (tester, screen) async {
-        // Company Details always saves the company: its Configure would
-        // write company-wide terms under the group's banner.
-        final companyOnly = find.byKey(
-          const ValueKey('group-overview-company-only-company_details'),
+        // Company Details is cascade-aware at group scope (a group can be a
+        // brand of its own, invoiceninja/invoiceninja#13499): its Configure
+        // opens the page on the group's own draft, never a disabled button.
+        final section = find.byKey(
+          const ValueKey('group-overview-section-company_details'),
         );
-        await screen.untilFound(companyOnly, 'the Company Details card');
-        expect(tester.widget<TextButton>(companyOnly).onPressed, isNull);
+        await screen.untilFound(section, 'the Company Details card');
         expect(
-          find.descendant(
-            of: find.byKey(
-              const ValueKey('group-overview-section-company_details'),
-            ),
-            matching: find.byWidgetPredicate(
-              (w) => w is TextButton && w.onPressed != null,
-            ),
+          find.byKey(
+            const ValueKey('group-overview-company-only-company_details'),
           ),
           findsNothing,
         );
+        final configure = find.descendant(
+          of: section,
+          matching: find.byType(TextButton),
+        );
+        expect(tester.widget<TextButton>(configure).onPressed, isNotNull);
         // E-Invoicing's page is cascade-aware and saves to the group.
         final eInvoice = find.descendant(
           of: find.byKey(const ValueKey('group-overview-section-e_invoicing')),

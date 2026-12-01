@@ -203,7 +203,6 @@ const kSettingsSections = <SettingsSectionDef>[
     icon: Icons.business_outlined,
     route: '/settings/company_details',
     group: SettingsGroup.basic,
-    clientEditable: false,
     docsPath: 'user-guide/basic-settings#company_details',
   ),
   SettingsSectionDef(
@@ -703,11 +702,15 @@ bool _defaultTaskDescriptionShown(SettingsSearchScope? scope) =>
     (scope?.supportsDefaultTaskDescriptionOverride ?? true);
 
 const kSettingsSearchCatalog = <String, List<SettingsSearchTab>>{
+  // A group or a client overrides Details, Address, Logo and Defaults; Size,
+  // Industry and the Documents tab are the company's own
+  // (`company_details_shell.dart`).
   'company_details': [
     SettingsSearchTab(
       '',
       kCompanyDetailsDetailsSearchKeys,
       titleKey: 'details',
+      keyGates: {'size': _companyScope, 'industry': _companyScope},
     ),
     SettingsSearchTab(
       'address',
@@ -724,6 +727,7 @@ const kSettingsSearchCatalog = <String, List<SettingsSearchTab>>{
       'documents',
       kCompanyDetailsDocumentsSearchKeys,
       titleKey: 'documents',
+      clientEditable: false,
       keyGates: {'documents_public_by_default': _documentsPublicByDefaultShown},
     ),
   ],

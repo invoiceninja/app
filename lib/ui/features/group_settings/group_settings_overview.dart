@@ -153,8 +153,9 @@ class _NoOverrides extends StatelessWidget {
 const _kCascadePagesHiddenAtScope = {'e_invoice'};
 
 /// Whether [section]'s page, opened at group scope, saves to the group. A
-/// company-only page (Company Details) always edits the company — offering it
-/// from a group would write company-wide terms, footer and address.
+/// company-only page (Expense Settings, Custom Fields) always edits the
+/// company — offering it from a group would write company-wide values under
+/// the group's banner.
 bool groupScopeEditable(SettingsSectionDef section) =>
     section.clientEditable ||
     _kCascadePagesHiddenAtScope.contains(section.slug);

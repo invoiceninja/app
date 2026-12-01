@@ -57,6 +57,7 @@ void main() {
     MutationKind.reactivateEmail: idempotent,
     MutationKind.documentDelete: idempotent,
     MutationKind.documentVisibility: idempotent,
+    MutationKind.logoUpload: idempotent,
     MutationKind.reorder: idempotent,
     MutationKind.start: idempotent,
     MutationKind.stop: idempotent,

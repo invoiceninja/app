@@ -3,6 +3,7 @@ import 'package:logging/logging.dart';
 import 'package:admin/app/services_clone_handlers.dart';
 import 'package:admin/app/services_comment_handlers.dart';
 import 'package:admin/app/services_document_handlers.dart';
+import 'package:admin/app/services_logo_handlers.dart';
 import 'package:admin/app/services_email_handlers.dart';
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/models/api/bank_account_api_model.dart';
@@ -747,6 +748,12 @@ List<DocumentParentSlice> _documentParentSlices(
         applyChanged: clientRepo.applyDocumentChanged,
         applyDeleted: clientRepo.applyDocumentDeleted,
       ),
+      // The client's own Company Details logo, and the settings restore the
+      // multipart update makes necessary.
+      ...logoUploadHandlers<ClientApi>(
+        upload: clientsApi.uploadLogo,
+        afterUpload: restoreClientSettingsAfterLogo(clientsApi, clientRepo),
+      ),
     },
   );
 
@@ -1267,6 +1274,10 @@ _wireRecurringExpense(_EntityWiring reg) {
         upload: groupSettingsApi.uploadDocument,
         applyChanged: groupSettingRepo.applyDocumentChanged,
         applyDeleted: groupSettingRepo.applyDocumentDeleted,
+      ),
+      // The group's own Company Details logo — `POST /group_settings/{id}`.
+      ...logoUploadHandlers<GroupSettingApi>(
+        upload: groupSettingsApi.uploadLogo,
       ),
       // POST /designs/set/default settings_level=group_settings — the
       // group-scope "Update all records" design retro-apply (shared factory).

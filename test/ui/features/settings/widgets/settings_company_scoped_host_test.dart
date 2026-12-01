@@ -1,4 +1,4 @@
-// A company-only settings host (Company Details, Product Settings, …) never
+// A company-only settings host (Product Settings, Expense Settings, …) never
 // builds its company view model while the settings scope is a group or a
 // client: the page under the "Group Settings: X" banner would otherwise save
 // company-wide fields. A cascade-aware host (no title key) is unaffected.

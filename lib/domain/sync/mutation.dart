@@ -53,6 +53,14 @@ enum MutationKind {
   documentDelete,
   documentVisibility,
 
+  /// `POST /group_settings/{id}` or `/clients/{id}` (multipart, `_method=PUT`,
+  /// `company_logo`) — a group's or a client's own Company Details logo.
+  /// Payload is `{entity_id, …UploadSource.toPayload()}`. Routed via
+  /// `customActions` on the GroupSetting + Client dispatchers
+  /// (`logoUploadHandlers`); the company's own logo is an `update` row with
+  /// `_action: upload_logo` on `CompanySyncDispatcher`.
+  logoUpload,
+
   /// Bulk reorder — used by kanban drag-drop on tasks and by drag-handle
   /// reorder on task_statuses. Payload carries `{status_ids, task_ids}` or
   /// equivalent; `entityId` is a synthetic `'_sort'` because the row doesn't
@@ -348,6 +356,7 @@ enum MutationKind {
     'document_upload' => MutationKind.documentUpload,
     'document_delete' => MutationKind.documentDelete,
     'document_visibility' => MutationKind.documentVisibility,
+    'logo_upload' => MutationKind.logoUpload,
     'reorder' => MutationKind.reorder,
     'start' => MutationKind.start,
     'stop' => MutationKind.stop,
@@ -414,6 +423,7 @@ enum MutationKind {
     MutationKind.documentUpload => 'document_upload',
     MutationKind.documentDelete => 'document_delete',
     MutationKind.documentVisibility => 'document_visibility',
+    MutationKind.logoUpload => 'logo_upload',
     MutationKind.markSent => 'mark_sent',
     MutationKind.sendEInvoice => 'send_e_invoice',
     MutationKind.markPaid => 'mark_paid',
@@ -525,6 +535,8 @@ enum MutationKind {
     MutationKind.reactivateEmail ||
     MutationKind.documentDelete ||
     MutationKind.documentVisibility ||
+    // Replaces the one logo slot, like the company's `upload_logo` update.
+    MutationKind.logoUpload ||
     MutationKind.reorder ||
     MutationKind.start ||
     MutationKind.stop ||

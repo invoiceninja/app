@@ -12,10 +12,10 @@ import 'package:admin/ui/core/widgets/field_label.dart';
 import 'package:admin/ui/core/widgets/form_field_pair.dart';
 import 'package:admin/ui/core/widgets/searchable_dropdown_field.dart';
 import 'package:admin/ui/features/settings/state/settings_level_controller.dart';
-import 'package:admin/ui/features/settings/view_models/company_details_view_model.dart';
 import 'package:admin/ui/features/settings/view_models/settings_draft_view_model.dart';
 import 'package:admin/ui/features/settings/views/advanced/invoice_design/widgets/invoice_design_preview_pane.dart';
 import 'package:admin/ui/features/settings/widgets/form_section.dart';
+import 'package:admin/ui/features/settings/widgets/overridable_dropdown_field.dart';
 import 'package:admin/ui/features/settings/widgets/overridable_text_field.dart';
 import 'package:admin/ui/features/settings/widgets/settings_form_shell.dart';
 
@@ -41,7 +41,8 @@ const kCompanyDetailsDetailsSearchKeys = <String>[
 /// "Details" tab of the Company Details settings page. Holds the identity +
 /// brand fields that live on `company.settings.*` (name, id_number, etc.)
 /// plus the two truly-company-level fields (`size_id`, `industry_id`) that
-/// don't pass through the cascade.
+/// don't pass through the cascade — so the Business card renders only at
+/// company scope (a group / client draft has no company to write them to).
 ///
 /// The shell ([CompanyDetailsShell]) owns the AppBar + Save button; this
 /// widget is just the form body. Fields are grouped under section headings
@@ -52,25 +53,37 @@ class CompanyDetailsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final vm = context.watch<CompanyDetailsViewModel>();
-    // The shell's spinner gates rendering until the draft is non-null, so
-    // `vm.draft` is safe to dereference here.
-    final draft = vm.draft!;
+    final vm = context.watch<SettingsDraftHost>();
+    // Group / client scope: a sparse override draft, no Company [draft].
+    final isCompanyScope = !vm.isCascadeScope;
     // Legal entity id != 0 means an Invoice Ninja legal entity is bound
-    // server-side and the id_number / vat_number are managed there.
-    final legalEntityBound = draft.legalEntityId != 0;
-    final isSwiss = draft.settings.countryId == '756';
+    // server-side and the company's id_number / vat_number are managed there.
+    // A group or client override is its own value, never the bound one.
+    final legalEntityBound = (vm.draft?.legalEntityId ?? 0) != 0;
+    // The merged view, so a group of a Swiss company gets the QR fields too.
+    final isSwiss = vm.settings.countryId == '756';
 
     final services = context.read<Services>();
+    final companyId = services.auth.session.value?.currentCompanyId ?? '';
     // The custom-field VALUE inputs render by the company's configured type
     // (text / multi-line / switch / date / dropdown) via the shared
     // EntityCustomFieldsSection — the same type-aware widget every entity edit
     // screen and User Details use. Gate the section on at least one configured
     // slot so an empty "Custom Fields" card never shows for companies without
     // any (the inner widget self-collapses, but we suppress the outer card).
-    final hasCompanyCustomFields = [1, 2, 3, 4].any(
-      (i) => parseCustomField(draft.customFields['company$i']).label.isNotEmpty,
-    );
+    // At group / client scope the slots come from the company
+    // ([SettingsDraftHost.companyContext]) and each value is the scope's own
+    // override — blank inherits the company's, so clearing one writes the
+    // cascade's null, never '' (see [SettingsDraftHost.isCascadeScope]).
+    final customFields = vm.companyContext?.customFields ?? const {};
+    final hasCompanyCustomFields = [
+      1,
+      2,
+      3,
+      4,
+    ].any((i) => parseCustomField(customFields['company$i']).label.isNotEmpty);
+    final own = vm.draftSettings;
+    String? customValue(String v) => vm.isCascadeScope && v.isEmpty ? null : v;
 
     return SettingsFormShell(
       subtitle: context.tr('company_details_subtitle'),
@@ -156,34 +169,45 @@ class CompanyDetailsScreen extends StatelessWidget {
           ],
         ),
         // size_id and industry_id are truly company-level — they don't pass
-        // through the settings cascade, so no PropertyCheckbox wrapper.
-        FormSection(
-          title: context.tr('business'),
-          description: context.tr('industry_help'),
-          children: [
-            FormFieldPair(left: _SizeField(), right: _IndustryField()),
-          ],
-        ),
+        // through the settings cascade, so no PropertyCheckbox wrapper, and
+        // at group / client scope there is nowhere to save them (React's
+        // `Details.tsx` gates them on `isCompanySettingsActive` too).
+        if (isCompanyScope)
+          FormSection(
+            title: context.tr('business'),
+            description: context.tr('industry_help'),
+            children: [
+              FormFieldPair(left: _SizeField(), right: _IndustryField()),
+            ],
+          ),
         if (hasCompanyCustomFields)
           FormSection(
             title: context.tr('custom_fields'),
             children: [
               EntityCustomFieldsSection(
                 keyPrefix: 'company',
-                companyId: vm.companyId,
-                formatter: services.formatterIfReady(vm.companyId),
+                companyId: companyId,
+                formatter: services.formatterIfReady(companyId),
                 wrapInCard: false,
                 values: [
-                  vm.settings.customValue1 ?? '',
-                  vm.settings.customValue2 ?? '',
-                  vm.settings.customValue3 ?? '',
-                  vm.settings.customValue4 ?? '',
+                  own.customValue1 ?? '',
+                  own.customValue2 ?? '',
+                  own.customValue3 ?? '',
+                  own.customValue4 ?? '',
                 ],
                 onChanged: [
-                  (v) => vm.updateSettings((s) => s.copyWith(customValue1: v)),
-                  (v) => vm.updateSettings((s) => s.copyWith(customValue2: v)),
-                  (v) => vm.updateSettings((s) => s.copyWith(customValue3: v)),
-                  (v) => vm.updateSettings((s) => s.copyWith(customValue4: v)),
+                  (v) => vm.updateSettings(
+                    (s) => s.copyWith(customValue1: customValue(v)),
+                  ),
+                  (v) => vm.updateSettings(
+                    (s) => s.copyWith(customValue2: customValue(v)),
+                  ),
+                  (v) => vm.updateSettings(
+                    (s) => s.copyWith(customValue3: customValue(v)),
+                  ),
+                  (v) => vm.updateSettings(
+                    (s) => s.copyWith(customValue4: customValue(v)),
+                  ),
                 ],
               ),
             ],
@@ -207,24 +231,24 @@ class _ClassificationField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final vm = context.watch<CompanyDetailsViewModel>();
+    final vm = context.watch<SettingsDraftHost>();
     final current = vm.settings.classification;
-    return LabeledField(
+    // A settings key, so it carries the override checkbox at group / client
+    // scope like every other field here (React: `PropertyCheckbox`).
+    return OverridableDropdownField<String>(
+      // `initialValue` only seeds the FormField once; re-key on the current
+      // value so an external draft change (background refresh / company switch)
+      // re-seeds the field instead of showing the stale first-seeded value.
+      key: ValueKey('classification:$current'),
       label: context.tr('classification'),
-      child: DropdownButtonFormField<String>(
-        // `initialValue` only seeds the FormField once; re-key on the current
-        // value so an external draft change (background refresh / company switch)
-        // re-seeds the field instead of showing the stale first-seeded value.
-        key: ValueKey('classification:$current'),
-        decoration: InputDecoration(labelText: context.tr('classification')),
-        initialValue: _options.contains(current) ? current : null,
-        items: [
-          for (final v in _options)
-            DropdownMenuItem(value: v, child: Text(context.tr(v))),
-        ],
-        onChanged: (v) =>
-            vm.updateSettings((s) => s.copyWith(classification: v ?? '')),
-      ),
+      apiKey: 'classification',
+      value: _options.contains(current) ? current : null,
+      items: [
+        for (final v in _options)
+          DropdownMenuItem(value: v, child: Text(context.tr(v))),
+      ],
+      onChanged: (v) =>
+          vm.updateSettings((s) => s.copyWith(classification: v ?? '')),
     );
   }
 }
@@ -232,7 +256,7 @@ class _ClassificationField extends StatelessWidget {
 class _SizeField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final vm = context.watch<CompanyDetailsViewModel>();
+    final vm = context.watch<SettingsDraftHost>();
     final statics = context.read<Services>().statics;
     // Size bands are short numeric ranges ("1 - 3", "4 - 10", …) — sort by
     // numeric id so they render in the natural small→large order.
@@ -261,7 +285,7 @@ class _SizeField extends StatelessWidget {
 class _IndustryField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final vm = context.watch<CompanyDetailsViewModel>();
+    final vm = context.watch<SettingsDraftHost>();
     final statics = context.read<Services>().statics;
     final industries = statics.industries.values.toList()
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));

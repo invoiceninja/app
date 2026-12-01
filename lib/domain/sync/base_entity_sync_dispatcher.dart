@@ -224,6 +224,7 @@ class BaseEntitySyncDispatcher<TItem, TInner>
       case MutationKind.documentUpload:
       case MutationKind.documentDelete:
       case MutationKind.documentVisibility:
+      case MutationKind.logoUpload:
       case MutationKind.reorder:
       case MutationKind.start:
       case MutationKind.stop:

@@ -72,6 +72,30 @@ class ClientsApi extends BaseEntityApi<ClientListApi, ClientItemApi> {
     return parseItem(raw as Object).data;
   }
 
+  /// Upload the client's own Company Details logo — the client tier of the
+  /// `company_logo` cascade. Same request React and admin-portal send:
+  /// `POST /clients/{id}` multipart, `_method=PUT`, file field
+  /// `company_logo` (there is no `/upload` sub-route for a logo).
+  ///
+  /// The server runs a full client update on it, and with no `settings` in
+  /// the body `UpdateClientRequest` seeds `settings: {currency_id}` — so this
+  /// request alone resets the client's other overrides. The logo handler
+  /// (`logoUploadHandlers`) follows it with a settings PUT that restores them.
+  Future<ClientApi> uploadLogo({
+    required String entityId,
+    required UploadSource source,
+    required String idempotencyKey,
+  }) async {
+    final file = await source.toMultipartFile('company_logo');
+    final raw = await client.uploadMultipart(
+      path: '$basePath/$entityId',
+      fields: const {'_method': 'PUT'},
+      files: [file],
+      idempotencyKey: idempotencyKey,
+    );
+    return parseItem(raw as Object).data;
+  }
+
   /// Merge two clients: absorb [mergeFromId] into [mergeIntoId] (the
   /// survivor). `POST /api/v1/clients/{into}/{from}/merge`, no body.
   /// Password-gated server-side (412) — `client.mutate` injects

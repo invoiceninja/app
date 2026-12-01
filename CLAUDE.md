@@ -361,7 +361,7 @@ Building a *custom* shell (e.g. tabbed like Company Details)? Reach for `Setting
 ### Three styles
 
 - **Cascade-aware** (`company.settings.*`): `CascadeSettingsScaffold` + a one-line `SettingsDraftViewModel` subclass + `Overridable*` fields. Reference: `localization_screen.dart`.
-- **Company-only** (`company.*`, or mixed): `SettingsCompanyScopedHost<V>` → `SettingsPageScaffold<V>` + plain fields calling `vm.updateCompany(...)`. **Never `CascadeSettingsScaffold` here** — at client scope it swaps to a VM whose `updateCompany` is a no-op, and edits are silently dropped. Reference: `company_details_shell.dart`.
+- **Company-only** (`company.*`, or mixed): `SettingsCompanyScopedHost<V>` → `SettingsPageScaffold<V>` + plain fields calling `vm.updateCompany(...)`. **Never `CascadeSettingsScaffold` here** — at client scope it swaps to a VM whose `updateCompany` is a no-op, and edits are silently dropped. Reference: `product_settings_screen.dart`.
 - **Device Settings** (no server, no VM): `SettingsScreenScaffold` + `SettingsFormShell` + typed tiles writing to local controllers. Reference: `device_settings_screen.dart`.
 
 ### Width cap: every body under `/settings/...` goes through `SettingsFormShell`

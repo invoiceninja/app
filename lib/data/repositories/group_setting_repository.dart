@@ -300,6 +300,23 @@ class GroupSettingRepository
     );
   }
 
+  /// Queue the group's own Company Details logo (Settings at group scope →
+  /// Company Details → Logo). Sent by [MutationKind.logoUpload]
+  /// (`logoUploadHandlers`); the reply is the refreshed group, whose
+  /// `settings.company_logo` carries the new URL.
+  Future<void> uploadLogo({
+    required String companyId,
+    required String entityId,
+    required UploadSource source,
+  }) {
+    return enqueueMutation(
+      companyId: companyId,
+      entityId: entityId,
+      kind: MutationKind.logoUpload,
+      payload: {'entity_id': entityId, ...source.toPayload()},
+    );
+  }
+
   /// Delete one document attached to a group. Password-gated — see
   /// `requiresPasswordFor` above.
   @override
