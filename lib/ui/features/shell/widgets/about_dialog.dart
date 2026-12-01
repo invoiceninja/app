@@ -498,9 +498,11 @@ class _AboutDialog extends StatelessWidget {
     final tokens = context.inTheme;
     final touch = Env.isTouchPrimary;
     return DecoratedBox(
-      // The dialog itself is `surfaceAlt` (`surfaceContainerHigh`).
+      // The dialog itself is `surfaceAlt` (`surfaceContainerHigh`); `surface`
+      // is one step from it in every preset, where `bg` is the page colour
+      // (pure black in Carbon) and would read as a hole in the card.
       decoration: BoxDecoration(
-        color: tokens.bg,
+        color: tokens.surface,
         borderRadius: BorderRadius.circular(InRadii.r3),
       ),
       child: Padding(
@@ -569,7 +571,6 @@ class _AboutDialog extends StatelessWidget {
     );
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: tokens.bg,
         border: Border(top: BorderSide(color: tokens.border)),
       ),
       child: Padding(
