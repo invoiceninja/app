@@ -528,6 +528,7 @@ Two exceptions:
 | Deploy to all: *"vX.Y.Z is already released"* | That version shipped. To cut a new release, bump. To retry a store that failed in that release, open the original run and **Re-run failed jobs** (fix a secret or console setting first). A fix that needs a commit ships through that store's own workflow. |
 | *"vX.Y.Z already points at <sha>, not <sha>"* (release preflight) | A tag for that version exists on another commit: you didn't bump. Under Deploy to all no store starts. |
 | *"A draft Release for vX.Y.Z is left over from a failed run"* | Delete the draft on the Releases page and re-dispatch. |
+| *"Publish GitHub Release"*: `HTTP 403: Resource not accessible by integration` | GitHub refuses the workflow token a Release on a commit that is no branch's tip, and main moves during a release. Preflight now pins the commit to `release/v<version>` (5.1.37 failed before it did); a run that started without that step needs a fresh dispatch. |
 | Deploy to all: the release is red and all five stores are skipped | Fix the release (an F-Droid verify mismatch: `docs/fdroid.md` § The reproducibility gate) and **Re-run failed jobs**, or dispatch the stores individually meanwhile (each then runs its own tests). |
 | `fdroid-sign` refused by the `fdroid-signing` Environment | The run was dispatched on a branch other than `main`. Dispatch on `main`. |
 | AppImage build is green but no Release appears | Either you dispatched with `publish` unchecked, or Settings → Actions → Workflow permissions is not **Read and write**. |
