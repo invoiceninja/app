@@ -296,8 +296,11 @@ class LineItemTableDesktopController {
     _flushHandler = handler;
   }
 
+  // `==`, never `identical`: each `_flushAll` tear-off is a new
+  // closure, so `identical` never matched and a disposed table stayed attached
+  // (Sentry FLUTTER-ADMIN-1T). Tear-offs of one method on one object are `==`.
   void _detach(void Function() handler) {
-    if (identical(_flushHandler, handler)) _flushHandler = null;
+    if (_flushHandler == handler) _flushHandler = null;
   }
 
   /// Flush every pending debounced cell edit synchronously. Safe to call

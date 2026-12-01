@@ -460,4 +460,15 @@ void main() {
       ),
     );
   });
+
+  testWidgets('an unmounted table lets go of its controller', (tester) async {
+    // A disposed table's flush stayed attached (`identical` never matches two
+    // tear-offs), so the next flush ran on its cleared rows and threw
+    // `Bad state: No element` (Sentry FLUTTER-ADMIN-1T).
+    await pumpTable(tester, [_line('A', 'Alpha')]);
+    await teardownSubtree(tester);
+
+    expect(controller.flushPending, returnsNormally);
+    expect(emitted, isEmpty);
+  });
 }

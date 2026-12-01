@@ -724,4 +724,32 @@ void main() {
     expect(caret.color.withValues(alpha: 1), tokens.accent);
     expect(caret.color.withValues(alpha: 1), isNot(tokens.surface));
   });
+
+  testWidgets('an unmounted field lets go of its controller', (tester) async {
+    // `identical` never matches two tear-offs of `_flushNow`, so a disposed
+    // field stayed attached and a later flush ran on its disposed document.
+    final controller = MarkdownFieldController();
+    final emitted = <String>[];
+    await tester.pumpWidget(
+      wrap(
+        SizedBox(
+          width: 400,
+          child: MarkdownTextField(
+            label: 'Terms',
+            showLabel: false,
+            controller: controller,
+            initialValue: 'Net 30',
+            onChanged: emitted.add,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pumpWidget(wrap(const SizedBox.shrink()));
+    await tester.pump();
+    emitted.clear();
+
+    expect(controller.flush(), isNull);
+    expect(emitted, isEmpty);
+  });
 }

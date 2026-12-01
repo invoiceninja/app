@@ -37,8 +37,11 @@ class MarkdownFieldController {
     _flushHandler = handler;
   }
 
+  // `==`, never `identical`: each `_flushNow` tear-off is a new
+  // closure, so `identical` never matched and a disposed field stayed attached
+  // (the line-item table crashed on it). Tear-offs of one method on one object are `==`.
   void _detach(String? Function() handler) {
-    if (identical(_flushHandler, handler)) _flushHandler = null;
+    if (_flushHandler == handler) _flushHandler = null;
   }
 
   /// Cancel any pending debounce, serialize the document now, emit it
