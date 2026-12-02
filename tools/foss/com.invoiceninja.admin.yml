@@ -19,9 +19,9 @@ RepoType: git
 Repo: https://github.com/invoiceninja/flutter.git
 
 Builds:
-  - versionName: 5.1.37
-    versionCode: 401
-    commit: v5.1.37
+  - versionName: 5.1.38
+    versionCode: 411
+    commit: v5.1.38
     sudo:
       - mkdir -p /build
       - chown -R vagrant /build
@@ -68,9 +68,9 @@ Builds:
       - mv $repo com.invoiceninja.admin
     ndk: 28.2.13676358
 
-  - versionName: 5.1.37
-    versionCode: 402
-    commit: v5.1.37
+  - versionName: 5.1.38
+    versionCode: 412
+    commit: v5.1.38
     sudo:
       - mkdir -p /build
       - chown -R vagrant /build
@@ -117,9 +117,9 @@ Builds:
       - mv $repo com.invoiceninja.admin
     ndk: 28.2.13676358
 
-  - versionName: 5.1.37
-    versionCode: 403
-    commit: v5.1.37
+  - versionName: 5.1.38
+    versionCode: 413
+    commit: v5.1.38
     sudo:
       - mkdir -p /build
       - chown -R vagrant /build
@@ -196,5 +196,5 @@ VercodeOperation:
   - 10 * %c + 2
   - 10 * %c + 3
 UpdateCheckData: pubspec.yaml|version:\s.+\+(\d+)|.|version:\s(.+)\+
-CurrentVersion: 5.1.37
-CurrentVersionCode: 403
+CurrentVersion: 5.1.38
+CurrentVersionCode: 413

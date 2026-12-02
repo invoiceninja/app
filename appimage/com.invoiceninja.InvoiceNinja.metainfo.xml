@@ -89,6 +89,19 @@
     <control>touch</control>
   </supports>
   <releases>
+    <release version="5.1.38" date="2026-12-02">
+      <description>
+        <ul>
+          <li>A group or client can override Company Details</li>
+          <li>Date of service on every invoice and credit</li>
+          <li>Type dates with commas or dots</li>
+          <li>The number field follows the fields you fill</li>
+          <li>Phone lists lead with the client or vendor</li>
+          <li>Notices stay up long enough to read</li>
+          <li>Fixes for self-hosted sign-in and two crashes</li>
+        </ul>
+      </description>
+    </release>
     <release version="5.1.37" date="2026-11-30">
       <description>
         <ul>
