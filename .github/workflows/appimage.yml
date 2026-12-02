@@ -92,8 +92,11 @@ jobs:
             exit 1
           fi
 
-          drafts="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-            --jq "[.[] | select(.draft and .tag_name == \"$tag\")] | length")"
+          # GraphQL, not REST's list: on 2026-12-02 the REST list left out a
+          # draft that GraphQL and a fetch by id both returned.
+          drafts="$(gh api graphql -F owner="${GITHUB_REPOSITORY%/*}" -F name="${GITHUB_REPOSITORY#*/}" \
+            -f query='query($owner:String!,$name:String!){repository(owner:$owner,name:$name){releases(first:20,orderBy:{field:CREATED_AT,direction:DESC}){nodes{isDraft tagName}}}}' \
+            --jq "[.data.repository.releases.nodes[] | select(.isDraft and .tagName == \"$tag\")] | length")"
           if [ "$drafts" != 0 ]; then
             echo "::error::A draft Release for $tag is left over from a failed run. Delete it (Releases page) and re-dispatch."
             exit 1
@@ -474,9 +477,18 @@ jobs:
             gh release create "$tag" assets/* --draft \
               --target "$GITHUB_SHA" --title "Invoice Ninja $VERSION" \
               --notes-file notes.md --generate-notes
-            # A draft has no tag yet, so it is found by listing, not by tag.
-            id="$(gh api "repos/$GH_REPO/releases?per_page=100" \
-              --jq "[.[] | select(.draft and .tag_name == \"$tag\")][0].id")"
+            # A draft has no tag yet, so it is found by listing, not by tag -
+            # through GraphQL: on 2026-12-02 REST's list left this very draft
+            # out, so 5.1.38's publish failed and every store was skipped.
+            # Retried, since a just-created draft can take a moment to list.
+            id=""
+            for attempt in 1 2 3 4 5 6; do
+              id="$(gh api graphql -F owner="${GH_REPO%/*}" -F name="${GH_REPO#*/}" \
+                -f query='query($owner:String!,$name:String!){repository(owner:$owner,name:$name){releases(first:20,orderBy:{field:CREATED_AT,direction:DESC}){nodes{databaseId isDraft tagName}}}}' \
+                --jq "[.data.repository.releases.nodes[] | select(.isDraft and .tagName == \"$tag\")][0].databaseId")"
+              if [ -n "$id" ] && [ "$id" != null ]; then break; fi
+              sleep 10
+            done
             test -n "$id" && test "$id" != null
             # Published, but not as Latest: the server's release takes its web
             # app from the latest release here, so only web.yml's `attach` job
