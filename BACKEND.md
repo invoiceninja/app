@@ -1671,7 +1671,7 @@ a request with no platform still redirects to `react_url`.
 
 ## OIDC sign-in — callback hardcodes the React SPA, so no Flutter client can complete it — **O (blocks self-hosted SSO on every Flutter target)**
 
-**Verified 2026-10-19.** Still open (now `LoginController.php:1075`). A plain
+**Verified 2026-12-02.** Still open on `v5-develop` (the redirect is the last line of `handleOidcProviderCallback`); no server PR yet. The full server + app plan is `docs/oidc-sign-in.md`. A plain
 copy of the calendar-connect fix is **not** enough: the OIDC exchange code is a
 bearer credential (`POST /oidc/exchange` is unauthenticated and returns a
 company token), and a custom-scheme redirect can be claimed by another app, so

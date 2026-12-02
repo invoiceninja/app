@@ -81,7 +81,7 @@ the honest default.
 | Self-hosted server with an untrusted TLS certificate (plain-language reason and fix; trust that exact certificate; revoke in Device Settings) | — | 🟡 | ✅ | | |
 | Self-hosted server behind Cloudflare's "Verify you are human": the check in a real web view (iOS, Android, macOS, Windows), its clearance replayed on API calls, changes held until it passes — invoiceninja#13484 | — | ❌ | 🟡 | | Untested against a live challenged zone; TLS-fingerprint binding would need the `fetch()` fallback (`docs/cloudflare-challenge.md`) |
 | Passkey login | ✅ | ❌ | 🟡 | | App complete; shown per platform only once proven to work (docs/passkeys.md): Windows and web on the RP's host, the hosted Flutter web page as a related origin once the server lists it, iOS/macOS once app.invoicing.co serves `webcredentials`, Android once the server PR and that host's `get_login_creds` are live; never F-Droid/Linux |
-| Generic OIDC sign-in (self-hosted identity provider) | ✅ | ❌ | ❌ | | Blocked: the server returns the code to React's own `/oauth-callback` only (BACKEND.md § OIDC) |
+| Generic OIDC sign-in (self-hosted identity provider) | ✅ | ❌ | ❌ | | Blocked: the server returns the code to React's own `/oauth-callback` only (BACKEND.md § OIDC); plan in `docs/oidc-sign-in.md` |
 | Disable 2FA from login (SMS reset for a lost authenticator) | ✅ | ✅ | ✅ | | |
 | Two-factor SMS verification | ✅ | ✅ | ✅ | ✅ | |
 | Password reset / recovery email | ✅ | ✅ | ✅ | ✅ | |
