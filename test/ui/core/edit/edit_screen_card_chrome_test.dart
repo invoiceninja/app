@@ -273,6 +273,11 @@ void main() {
       expect(seen['Notes'], greaterThanOrEqualTo(4), reason: 'notes editors');
       if (doc != BillingDoc.quote && doc != BillingDoc.purchaseOrder) {
         expect(labels, contains('E-Invoice'));
+      }
+      // An invoice's date of service moved to the Details card (#224), so its
+      // E-Invoice tab holds no field; a credit's billing reference and a
+      // recurring invoice's period still do.
+      if (doc == BillingDoc.credit || doc == BillingDoc.recurringInvoice) {
         expect(seen['E-Invoice'], greaterThan(0), reason: 'e-invoice fields');
       }
       await unmount(tester, fixture);
