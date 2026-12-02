@@ -127,6 +127,9 @@ yet: run the list again in a separate call.
 - Defaults ship Google Play to **production** at 100%, live once Google's review
   passes. Only if Hillel asks for a testing track or a staged rollout:
   `-f play_track=<beta|alpha|internal> -f play_rollout=<percent>`.
+- `-f microsoft=false` leaves the Microsoft Store out, only while a submission is
+  still in certification (a new one would replace it); the next release catches
+  it up.
 - If the push is rejected (origin moved), stop and report - don't force-push.
 - The run takes a while (one test gate, then the GitHub Release, then five stores
   and the web build in parallel). Don't poll it; give Hillel the run URL. Watch it only if asked.

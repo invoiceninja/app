@@ -41,6 +41,10 @@ on:
         description: Google Play rollout, percent of the track's users (100 = everyone; less = a staged rollout)
         type: string
         default: '100'
+      microsoft:
+        description: Microsoft Store (off only while a submission is still in certification; the next release catches it up)
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -98,8 +102,11 @@ jobs:
       track: ${{ inputs.play_track }}
       rollout: ${{ inputs.play_rollout }}
 
+  # Skipped when the dispatch turns `microsoft` off: a submission still in
+  # certification would be replaced, or the upload refused.
   msstore:
     needs: release
+    if: ${{ inputs.microsoft }}
     name: Microsoft Store
     uses: ./.github/workflows/microsoft-store.yml
     secrets: inherit
