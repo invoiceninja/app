@@ -18,7 +18,7 @@ Six workflows publish the app. Every one of them:
 |---|---|---|---|
 | Linux AppImage + F-Droid APKs | `appimage.yml` | GitHub Release (Latest) → F-Droid | a repo setting, plus the F-Droid signing key (4, in an Environment) |
 | Linux Snap | `snapcraft.yml` | Snap Store `stable` + `edge` | 1 |
-| Android | `playstore.yml` | Play **Open testing** (or another testing track) | 5 |
+| Android | `playstore.yml` | Play **Production** (or a testing track) | 5 |
 | Windows | `microsoft-store.yml` | Store certification → live listing | 5 |
 | iOS | `appstore-ios.yml` | TestFlight | 8 |
 | macOS | `appstore-macos.yml` | TestFlight | 7 (3 shared with iOS) |
@@ -298,7 +298,7 @@ Map the rest: `storePassword` → `ANDROID_KEYSTORE_PASSWORD`, `keyPassword` →
 
 4. Paste the JSON file's full text into `PLAY_SERVICE_ACCOUNT_JSON`.
 
-**Verify** — dispatch `Deploy to Google Play`. Success lands a release on the **Open testing** track (`beta`), with the version's short notes under "What's new", out to testers once Google's review passes; nothing is left to finish in the Console. Dispatch with `track: internal` or `alpha` to target another testing track, or `rollout` below 100 for a staged rollout. Promote to production by hand in the Console.
+**Verify** — dispatch `Deploy to Google Play`. Success lands a release on **Production** (the default since 2026-12-02; the service account needs "Release to production"), with the version's short notes under "What's new", out to everyone once Google's review passes; nothing is left to finish in the Console. Dispatch with `track: beta`, `alpha` or `internal` to target a testing track, or `rollout` below 100 for a staged rollout.
 
 ### D. Windows / Microsoft Store — 5 secrets
 
@@ -454,7 +454,7 @@ Once each target is green on its own, ship whole releases with **Deploy to all**
 |---|---|---|
 | AppImage | GitHub Release `v<version>`, marked Latest | Already live |
 | Snap | `stable` and `edge` | Already live. A `channels: edge` dispatch is promoted with `snapcraft release invoiceninja <rev> stable` |
-| Play | Open testing track (or the dispatched testing track) | Play Console: promote to production |
+| Play | Production (or the dispatched testing track) | Nothing: live once Google's review passes |
 | iOS / macOS | TestFlight | App Store Connect: submit for review |
 | Microsoft | Certification, then the live listing | Automatic — no promotion step |
 

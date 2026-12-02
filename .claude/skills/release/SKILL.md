@@ -124,8 +124,9 @@ gh run list --workflow=deploy-all.yml --limit 1 --json databaseId,url,status,cre
 If the newest run's `createdAt` predates the dispatch, it hasn't registered
 yet: run the list again in a separate call.
 
-- Defaults ship Google Play to the `beta` track at 100%. Only if Hillel asks for
-  another track or a staged rollout: `-f play_track=<beta|alpha|internal> -f play_rollout=<percent>`.
+- Defaults ship Google Play to **production** at 100%, live once Google's review
+  passes. Only if Hillel asks for a testing track or a staged rollout:
+  `-f play_track=<beta|alpha|internal> -f play_rollout=<percent>`.
 - If the push is rejected (origin moved), stop and report - don't force-push.
 - The run takes a while (one test gate, then the GitHub Release, then five stores
   and the web build in parallel). Don't poll it; give Hillel the run URL. Watch it only if asked.

@@ -1,22 +1,22 @@
 name: Deploy to Google Play
 
 # Manual only — building + uploading an Android App Bundle is a deliberate
-# release action, not a per-push gate. Releases to the Open testing track
-# (`beta`) by default, so the beta testers get it with nothing left to do in
-# the Console, and Play's "What's new" is set from the version's short release
-# notes, the F-Droid changelog digest (docs/release-notes.md step 5). The
-# service account holds only "Release apps to testing tracks", so this
-# workflow is structurally incapable of touching production; promote to
-# production by hand in the Console. `rollout` below 100 makes a staged
-# rollout, finished there too.
+# release action, not a per-push gate. Releases to Production by default since
+# the launch (2026-12-01): out to everyone once Google's review passes, with
+# managed publishing off, and nothing left to do in the Console. A testing
+# track (`beta`, `alpha`, `internal`) is still a choice. Play's "What's new" is
+# set from the version's short release notes, the F-Droid changelog digest
+# (docs/release-notes.md step 5). The service account needs "Release to
+# production" for the default; without it the upload is refused. `rollout`
+# below 100 makes a staged rollout, finished in the Console.
 on:
   workflow_dispatch:
     inputs:
       track:
         description: Play track to release to
         type: choice
-        options: [beta, alpha, internal]
-        default: beta
+        options: [production, beta, alpha, internal]
+        default: production
       rollout:
         description: Percent of users to roll out to (100 = everyone; less = a staged rollout)
         type: string
@@ -31,9 +31,9 @@ on:
         type: boolean
         default: false
       track:
-        description: Play testing track to release to (beta, alpha or internal)
+        description: Play track to release to (production, beta, alpha or internal)
         type: string
-        default: beta
+        default: production
       rollout:
         description: Percent of users to roll out to (100 = everyone)
         type: string
@@ -71,13 +71,13 @@ jobs:
       - name: Release plan and What's new
         id: plan
         env:
-          TRACK: ${{ inputs.track || 'beta' }}
+          TRACK: ${{ inputs.track || 'production' }}
           ROLLOUT: ${{ inputs.rollout || '100' }}
         run: |
           set -euo pipefail
           case "$TRACK" in
-            beta|alpha|internal) ;;
-            *) echo "::error::'$TRACK' is not a testing track (beta, alpha or internal)."; exit 1 ;;
+            production|beta|alpha|internal) ;;
+            *) echo "::error::'$TRACK' is not a Play track (production, beta, alpha or internal)."; exit 1 ;;
           esac
           if ! [[ "$ROLLOUT" =~ ^[0-9]+$ ]] || [ "$ROLLOUT" -lt 1 ] || [ "$ROLLOUT" -gt 100 ]; then
             echo "::error::rollout must be a whole percent from 1 to 100, not '$ROLLOUT'."
