@@ -1,0 +1,7 @@
+- A group or client can override Company Details
+- Date of service on every invoice and credit
+- Type dates with commas or dots
+- The number field follows the fields you fill
+- Phone lists lead with the client or vendor
+- Notices stay up long enough to read
+- Fixes for self-hosted sign-in and two crashes

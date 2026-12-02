@@ -294,6 +294,68 @@ List<ReleaseNotes> releasesToShow({
 
 const List<ReleaseNotes> kReleaseNotes = [
   ReleaseNotes(
+    version: '5.1.38',
+    highlights: [
+      ReleaseHighlight(
+        icon: Icons.storefront_outlined,
+        title: 'A brand per group or client',
+        body:
+            'A group or a client can override Company Details: name, IDs, '
+            'contact, address, logo and default terms.',
+        target: ReleaseHighlightRoute('/settings/group_settings'),
+      ),
+      ReleaseHighlight(
+        icon: Icons.event_outlined,
+        title: 'Date of service',
+        body:
+            'Every invoice and credit has a date of service on its Details '
+            'card, as one date or a period.',
+        target: ReleaseHighlightRoute('/invoices', module: EntityType.invoice),
+      ),
+      ReleaseHighlight(
+        icon: Icons.keyboard_outlined,
+        title: 'Type dates your way',
+        body:
+            'A date typed with commas or dots, like 30,11,2026 or 1.12, works.',
+      ),
+    ],
+    items: [
+      ReleaseNoteItem(
+        'Added: A group or a client can override Company Details (name, IDs, '
+        'contact, address, logo and default terms), so one company can serve '
+        'several brands '
+        '[#13499](https://github.com/invoiceninja/invoiceninja/discussions/13499)',
+      ),
+      ReleaseNoteItem(
+        'Added: The date of service on the Details card of every invoice and '
+        'credit, as one date or a service period '
+        '[#224](https://github.com/invoiceninja/app/issues/224)',
+      ),
+      ReleaseNoteItem(
+        'Updated: Dates can be typed with commas or dots, like 30,11,2026 or '
+        '1.12 [#223](https://github.com/invoiceninja/app/issues/223)',
+      ),
+      ReleaseNoteItem(
+        'Updated: The number field follows the fields you fill on invoices, '
+        'quotes, credits, purchase orders, clients and vendors, and the task '
+        'form leads with Client, Project and Description again '
+        '[#225](https://github.com/invoiceninja/app/issues/225)',
+      ),
+      ReleaseNoteItem(
+        'Updated: Phone lists lead with the client or vendor, on up to two '
+        'lines, and notices stay up long enough to read',
+      ),
+      ReleaseNoteItem(
+        'Fixed: A self-hosted sign-in that the server redirects says where it '
+        'went',
+        hiddenOn: {ReleaseNoteSurface.hosted},
+      ),
+      ReleaseNoteItem(
+        'Fixed: Two crashes, one after closing an invoice editor',
+      ),
+    ],
+  ),
+  ReleaseNotes(
     version: '5.1.37',
     highlights: [
       ReleaseHighlight(
