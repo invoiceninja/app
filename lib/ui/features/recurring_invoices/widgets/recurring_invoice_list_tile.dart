@@ -10,6 +10,7 @@ import 'package:admin/ui/core/list/entity_list_constants.dart';
 import 'package:admin/ui/core/list/selectable_list_row.dart';
 import 'package:admin/ui/core/widgets/leading_select_slot.dart';
 import 'package:admin/ui/core/widgets/client_name_label.dart';
+import 'package:admin/ui/features/billing_shared/billing_row_identity.dart';
 import 'package:admin/ui/core/widgets/formatter_scope.dart';
 import 'package:admin/ui/core/widgets/party_money_cell.dart';
 import 'package:admin/ui/features/recurring_invoices/widgets/recurring_invoice_actions.dart';
@@ -183,29 +184,16 @@ class _RecurringInvoiceListTileState extends State<RecurringInvoiceListTile> {
 
   Widget _identity(BuildContext context, InTheme tokens) {
     final r = widget.recurringInvoice;
-    final ident = r.number.isEmpty ? '—' : '#${r.number}';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          ident,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
-        if (r.clientId.isNotEmpty) ...[
-          const SizedBox(height: 2),
-          ClientNameLabel(
-            clientId: r.clientId,
-            style: TextStyle(
-              color: tokens.ink2,
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ],
+    // "Acme Ltd" over "#0012" — see `BillingRowIdentity`. Not a link —
+    // invoiceninja/flutter#128, see `InvoiceListTile`.
+    return BillingRowIdentity(
+      number: r.number,
+      partyId: r.clientId,
+      party: (style, maxLines) => ClientNameLabel(
+        clientId: r.clientId,
+        style: style,
+        maxLines: maxLines,
+      ),
     );
   }
 

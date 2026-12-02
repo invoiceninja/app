@@ -12,7 +12,7 @@ import 'package:admin/ui/core/widgets/formatter_scope.dart';
 import 'package:admin/ui/core/widgets/leading_select_slot.dart';
 import 'package:admin/ui/core/widgets/party_money_cell.dart';
 import 'package:admin/ui/core/widgets/vendor_name_label.dart';
-import 'package:admin/ui/features/billing_shared/billing_row_subtitle.dart';
+import 'package:admin/ui/features/billing_shared/billing_row_identity.dart';
 import 'package:admin/ui/features/purchase_orders/widgets/purchase_order_actions.dart';
 import 'package:admin/ui/features/purchase_orders/widgets/purchase_order_status_pill.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
@@ -182,37 +182,19 @@ class _PurchaseOrderListTileState extends State<PurchaseOrderListTile> {
 
   Widget _identity(BuildContext context, InTheme tokens) {
     final p = widget.purchaseOrder;
-    final ident = p.number.isEmpty ? '—' : '#${p.number}';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          ident,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
-        if (p.vendorId.isNotEmpty || p.dueDate != null) ...[
-          const SizedBox(height: 2),
-          // "Acme · Due 3 Nov 2026". Never in the overdue ink: a purchase
-          // order has no past-due status for the colour to agree with.
-          BillingRowSubtitle(
-            date: p.dueDate,
-            dateLabelKey: 'due_on_date_label',
-            party: p.vendorId.isEmpty
-                ? null
-                : VendorNameLabel(
-                    vendorId: p.vendorId,
-                    style: TextStyle(
-                      color: tokens.ink2,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-          ),
-        ],
-      ],
+    // "Acme Supplies" over "#0012 · Due 3 Nov 2026" — see
+    // `BillingRowIdentity`. Never in the overdue ink: a purchase order has no
+    // past-due status for the colour to agree with. Not a link —
+    // invoiceninja/flutter#128, see `InvoiceListTile`.
+    return BillingRowIdentity(
+      number: p.number,
+      partyId: p.vendorId,
+      party: (style, maxLines) => VendorNameLabel(
+        vendorId: p.vendorId,
+        style: style,
+        maxLines: maxLines,
+      ),
+      date: p.dueDate,
     );
   }
 

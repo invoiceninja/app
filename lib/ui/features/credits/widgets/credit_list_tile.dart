@@ -11,6 +11,7 @@ import 'package:admin/ui/core/list/selectable_list_row.dart';
 import 'package:admin/ui/core/widgets/formatter_scope.dart';
 import 'package:admin/ui/core/widgets/leading_select_slot.dart';
 import 'package:admin/ui/core/widgets/client_name_label.dart';
+import 'package:admin/ui/features/billing_shared/billing_row_identity.dart';
 import 'package:admin/ui/core/widgets/party_money_cell.dart';
 import 'package:admin/ui/features/credits/widgets/credit_actions.dart';
 import 'package:admin/ui/features/credits/widgets/credit_status_pill.dart';
@@ -191,29 +192,16 @@ class _CreditListTileState extends State<CreditListTile> {
 
   Widget _identity(BuildContext context, InTheme tokens) {
     final c = widget.credit;
-    final ident = c.number.isEmpty ? '—' : '#${c.number}';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          ident,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
-        if (c.clientId.isNotEmpty) ...[
-          const SizedBox(height: 2),
-          ClientNameLabel(
-            clientId: c.clientId,
-            style: TextStyle(
-              color: tokens.ink2,
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ],
+    // "Acme Ltd" over "#0012" — see `BillingRowIdentity`. Not a link —
+    // invoiceninja/flutter#128, see `InvoiceListTile`.
+    return BillingRowIdentity(
+      number: c.number,
+      partyId: c.clientId,
+      party: (style, maxLines) => ClientNameLabel(
+        clientId: c.clientId,
+        style: style,
+        maxLines: maxLines,
+      ),
     );
   }
 

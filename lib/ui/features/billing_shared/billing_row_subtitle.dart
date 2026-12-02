@@ -11,10 +11,11 @@ import 'package:admin/utils/bidi.dart';
 /// [BillingRowSubtitle.build].
 const double _kMinPartyShare = 0.4;
 
-/// The second line of a narrow billing-document row: the party, then the
-/// document's deadline — "Acme Ltd · Due 3 Nov 2026".
+/// The second line of a narrow billing-document row: the number (or, where
+/// the number holds the first line, the party), then the document's deadline
+/// — "#0012 · Due 3 Nov 2026". `BillingRowIdentity` decides which leads.
 ///
-/// The number keeps the first line. The deadline is the one date a phone user
+/// The deadline is the one date a phone user
 /// scans an invoice list for, and the wide table's Due Date column is not on a
 /// phone at all, so without it the narrow row could say *that* an invoice is
 /// past due (its pill) but never *when* it falls due.
@@ -29,8 +30,8 @@ const double _kMinPartyShare = 0.4;
 /// separator. And while the company `Formatter` is still resolving the date is
 /// left out rather than drawn in some other format for a frame.
 ///
-/// The date is never cut while the name still has [_kMinPartyShare] of the
-/// line; the name is what ellipsizes first.
+/// The date is never cut while the lead still has [_kMinPartyShare] of the
+/// line; the lead is what ellipsizes first.
 class BillingRowSubtitle extends StatelessWidget {
   const BillingRowSubtitle({
     super.key,
@@ -41,8 +42,9 @@ class BillingRowSubtitle extends StatelessWidget {
     this.lateText,
   });
 
-  /// The party's name label, already styled — `ClientNameLabel` /
-  /// `VendorNameLabel` — or null when the document has no party.
+  /// What leads the line, already styled — the number, or the party's name
+  /// label (`ClientNameLabel` / `VendorNameLabel`) when the number holds the
+  /// first line — or null for the date alone. It is what ellipsizes first.
   final Widget? party;
 
   /// The deadline; null draws no date at all.

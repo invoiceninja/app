@@ -15,7 +15,7 @@ import 'package:admin/ui/core/widgets/formatter_scope.dart';
 import 'package:admin/ui/core/widgets/party_money_cell.dart';
 import 'package:admin/ui/features/invoices/widgets/invoice_actions.dart';
 import 'package:admin/ui/features/invoices/widgets/invoice_status_pill.dart';
-import 'package:admin/ui/features/billing_shared/billing_row_subtitle.dart';
+import 'package:admin/ui/features/billing_shared/billing_row_identity.dart';
 import 'package:admin/ui/features/billing_shared/peppol_status_icon.dart';
 import 'package:admin/ui/features/dashboard/helpers/when_text.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
@@ -204,57 +204,32 @@ class _InvoiceListTileState extends State<InvoiceListTile> {
 
   Widget _identity(BuildContext context, InTheme tokens) {
     final i = widget.invoice;
-    final ident = i.number.isEmpty ? '—' : '#${i.number}';
-    final due = i.partialDueDate ?? i.dueDate;
     final today = Date.today();
     final isLate = i.isPastDueOn(today);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          ident,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
-        if (i.clientId.isNotEmpty || due != null) ...[
-          const SizedBox(height: 2),
-          // "Acme · Due 3 Nov 2026": the active due date (the partial's while
-          // one is set — the date `isPastDueOn` measures from), in the overdue
-          // ink exactly when the Past Due pill shows.
-          BillingRowSubtitle(
-            date: due,
-            dateLabelKey: 'due_on_date_label',
-            late: isLate,
-            lateText: isLate
-                ? lateText(context, today.differenceInDays(due!))
-                : null,
-            party: i.clientId.isEmpty
-                ? null
-                // Deliberately NOT `link: true` — invoiceninja/flutter#128. A
-                // narrow row has exactly one destination; a nested `LinkText`
-                // is `HitTestBehavior.opaque`, so it stole every tap that
-                // landed on the name (including, in multi-select, the toggle)
-                // and there was no at-rest affordance on touch saying so. The
-                // client is reached from `⋮ → View client`, from the detail
-                // header's cued link, and from the wide table's labelled Client
-                // column. Pinned by `test/lint/no_list_tile_name_link_test.dart`.
-                //
-                // `ink2` + `w500`, not `ink3`: `linkOrText` used to supply the
-                // `w500`, and `ink3` at 12px is ~3.9:1 — below AA on the one
-                // field people scan this list for.
-                : ClientNameLabel(
-                    clientId: i.clientId,
-                    style: TextStyle(
-                      color: tokens.ink2,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-          ),
-        ],
-      ],
+    final due = i.partialDueDate ?? i.dueDate;
+    // "Acme Ltd" over "#0012 · Due 3 Nov 2026" — see `BillingRowIdentity`.
+    // The active due date is the partial's while one is set (the date
+    // `isPastDueOn` measures from), in the overdue ink exactly when the Past
+    // Due pill shows.
+    //
+    // Deliberately NOT `link: true` — invoiceninja/flutter#128. A narrow row
+    // has exactly one destination; a nested `LinkText` is
+    // `HitTestBehavior.opaque`, so it stole every tap that landed on the name
+    // (including, in multi-select, the toggle). The client is reached from
+    // `⋮ → View client`, from the detail header's cued link, and from the wide
+    // table's labelled Client column. Pinned by
+    // `test/lint/no_list_tile_name_link_test.dart`.
+    return BillingRowIdentity(
+      number: i.number,
+      partyId: i.clientId,
+      party: (style, maxLines) => ClientNameLabel(
+        clientId: i.clientId,
+        style: style,
+        maxLines: maxLines,
+      ),
+      date: due,
+      late: isLate,
+      lateText: isLate ? lateText(context, today.differenceInDays(due!)) : null,
     );
   }
 
