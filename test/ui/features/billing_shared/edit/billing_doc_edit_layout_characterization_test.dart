@@ -50,10 +50,10 @@ const _phone = <BillingDoc, Map<String, List<String>>>{
   BillingDoc.invoice: {
     'Details': [
       'Client',
-      'Invoice Number',
-      'PO Number',
       'Invoice Date',
       'Due Date',
+      'Invoice Number',
+      'PO Number',
       // No partial fields on a new document: they start collapsed to an "Add
       // deposit" link (pinned by billing_doc_edit_mobile_details_test).
       'Discount',
@@ -71,10 +71,10 @@ const _phone = <BillingDoc, Map<String, List<String>>>{
   BillingDoc.quote: {
     'Details': [
       'Client',
-      'Quote Number',
-      'PO Number',
       'Quote Date',
       'Valid Until',
+      'Quote Number',
+      'PO Number',
       'Discount',
       ..._cf,
     ],
@@ -88,10 +88,10 @@ const _phone = <BillingDoc, Map<String, List<String>>>{
   BillingDoc.credit: {
     'Details': [
       'Client',
-      'Credit Number',
-      'PO Number',
       'Credit Date',
       'Due Date',
+      'Credit Number',
+      'PO Number',
       'Discount',
       ..._cf,
     ],
@@ -105,9 +105,9 @@ const _phone = <BillingDoc, Map<String, List<String>>>{
   BillingDoc.purchaseOrder: {
     'Details': [
       'Vendor',
-      'PO Number',
       'Purchase Order Date',
       'Due Date',
+      'PO Number',
       'Discount',
       ..._cf,
     ],

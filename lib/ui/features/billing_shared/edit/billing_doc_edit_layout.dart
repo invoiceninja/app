@@ -2019,37 +2019,6 @@ class _DetailsTabState<T extends BillingDocFields>
               gap: InSpacing.md(context),
             ),
             SizedBox(height: InSpacing.lg(context)),
-            // One number field on a purchase order, labelled "PO Number" — the
-            // order's own number, exactly as the desktop card, React and v1
-            // present it. That layout used to add a second field writing the
-            // separate `po_number` column under the same label, so "PO Number"
-            // meant different data on a phone and on a desktop.
-            if (type.hasPoNumberField)
-              Row(
-                children: [
-                  Expanded(child: numberField),
-                  SizedBox(width: InSpacing.md(context)),
-                  Expanded(
-                    child: LabeledField(
-                      label: context.tr('po_number'),
-                      child: TextField(
-                        controller: _poNumber,
-                        decoration: InputDecoration(
-                          labelText: context.tr('po_number'),
-                          errorText: vm.fieldErrorFor('po_number'),
-                        ),
-                        onChanged: vm.setPoNumber,
-                        autocorrect: false,
-                        textInputAction: TextInputAction.done,
-                        onSubmitted: _saveOnEnter(context),
-                      ),
-                    ),
-                  ),
-                ],
-              )
-            else
-              numberField,
-            SizedBox(height: InSpacing.md(context)),
             if (type.dateLabelKey != null) ...[
               Row(
                 // Top-aligned, so an error line under one date grows that field
@@ -2109,6 +2078,39 @@ class _DetailsTabState<T extends BillingDocFields>
               ),
               SizedBox(height: InSpacing.md(context)),
             ],
+            // The number after the dates: the server assigns it, so it is
+            // rarely typed and does not lead the form (invoiceninja/app#225).
+            // One number field on a purchase order, labelled "PO Number" — the
+            // order's own number, exactly as the desktop card, React and v1
+            // present it. That layout used to add a second field writing the
+            // separate `po_number` column under the same label, so "PO Number"
+            // meant different data on a phone and on a desktop.
+            if (type.hasPoNumberField)
+              Row(
+                children: [
+                  Expanded(child: numberField),
+                  SizedBox(width: InSpacing.md(context)),
+                  Expanded(
+                    child: LabeledField(
+                      label: context.tr('po_number'),
+                      child: TextField(
+                        controller: _poNumber,
+                        decoration: InputDecoration(
+                          labelText: context.tr('po_number'),
+                          errorText: vm.fieldErrorFor('po_number'),
+                        ),
+                        onChanged: vm.setPoNumber,
+                        autocorrect: false,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: _saveOnEnter(context),
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            else
+              numberField,
+            SizedBox(height: InSpacing.md(context)),
             _DiscountRow<T>(
               type: type,
               vm: vm,

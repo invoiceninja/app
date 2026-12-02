@@ -46,35 +46,37 @@ class ClientEditDetailsSection extends StatelessWidget {
             errorText: vm.fieldErrorFor('name'),
             textCapitalization: TextCapitalization.words,
           ),
+          // Phone and the registration numbers first; the record's own
+          // Number last, since the server assigns it (invoiceninja/app#225).
           ClientEditFieldPair(
             left: EntityEditField(
-              label: context.tr('number'),
-              initial: draft.number,
-              onChanged: vm.setNumber,
-              errorText: vm.fieldErrorFor('number'),
-              autocorrect: false,
-            ),
-            right: EntityEditField(
               label: context.tr('phone'),
               initial: draft.phone,
               onChanged: vm.setPhone,
               keyboardType: TextInputType.phone,
               errorText: vm.fieldErrorFor('phone'),
             ),
-          ),
-          ClientEditFieldPair(
-            left: EntityEditField(
+            right: EntityEditField(
               label: context.tr('id_number'),
               initial: draft.idNumber,
               onChanged: vm.setIdNumber,
               errorText: vm.fieldErrorFor('id_number'),
               autocorrect: false,
             ),
-            right: EntityEditField(
+          ),
+          ClientEditFieldPair(
+            left: EntityEditField(
               label: context.tr('vat_number'),
               initial: draft.vatNumber,
               onChanged: vm.setVatNumber,
               errorText: vm.fieldErrorFor('vat_number'),
+              autocorrect: false,
+            ),
+            right: EntityEditField(
+              label: context.tr('number'),
+              initial: draft.number,
+              onChanged: vm.setNumber,
+              errorText: vm.fieldErrorFor('number'),
               autocorrect: false,
             ),
           ),
