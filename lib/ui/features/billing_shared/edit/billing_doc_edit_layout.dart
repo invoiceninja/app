@@ -29,6 +29,7 @@ import 'package:admin/ui/core/widgets/form_save_scope.dart';
 import 'package:admin/ui/core/widgets/in_date_field.dart';
 import 'package:admin/ui/core/widgets/party_money_cell.dart';
 import 'package:admin/ui/core/widgets/shortcut_hint_scope.dart';
+import 'package:admin/ui/features/billing_shared/edit/billing_service_dates_field.dart';
 import 'package:admin/ui/features/billing_shared/billing_doc_type.dart';
 import 'package:admin/ui/features/billing_shared/billing_edit_totals.dart';
 import 'package:admin/ui/features/billing_shared/contacts/billing_doc_contacts_section.dart';
@@ -501,7 +502,12 @@ class _BillingDocEditLayoutState<T extends BillingDocFields>
   BillingDocEditTab _tabFor(BuildContext context, _Tab key) => switch (key) {
     _Tab.details => BillingDocEditTab(
       label: context.tr('details'),
-      body: _DetailsTab<T>(type: _type, vm: _vm, slots: widget.slots),
+      body: _DetailsTab<T>(
+        type: _type,
+        vm: _vm,
+        slots: widget.slots,
+        eInvoicing: _showEInvoice,
+      ),
     ),
     _Tab.schedule => BillingDocEditTab(
       label: context.tr('schedule'),
@@ -1008,6 +1014,11 @@ class _DetailsPanelDesktopState<T extends BillingDocFields>
           errorText: dateErrors['partial_due_date'],
           helperText: _dueDaysHint(context, type, vm, partial: true),
         ),
+      // The date of service, last in the card: the three cards line up row
+      // by row (date | number, due date | PO number, partial | discount), so
+      // a row added above the partial would break the alignment (#224).
+      if (type.hasServiceDates)
+        BillingServiceDatesField<T>(vm: vm, collapsible: false, formatter: fmt),
     ];
   }
 
@@ -1867,10 +1878,15 @@ class _DetailsTab<T extends BillingDocFields> extends StatefulWidget {
     required this.type,
     required this.vm,
     required this.slots,
+    required this.eInvoicing,
   });
   final BillingDocType type;
   final BillingDocEditViewModel<T> vm;
   final BillingDocEditSlots slots;
+
+  /// Whether the company files e-invoices: the date of service is then never
+  /// collapsed to its link (`BillingServiceDatesField`).
+  final bool eInvoicing;
 
   @override
   State<_DetailsTab<T>> createState() => _DetailsTabState<T>();
@@ -2052,6 +2068,15 @@ class _DetailsTabState<T extends BillingDocFields>
                     ),
                   ),
                 ],
+              ),
+              SizedBox(height: InSpacing.md(context)),
+            ],
+            // The date of service, under the document's own dates (#224).
+            if (type.hasServiceDates) ...[
+              BillingServiceDatesField<T>(
+                vm: vm,
+                collapsible: !widget.eInvoicing,
+                formatter: fmt,
               ),
               SizedBox(height: InSpacing.md(context)),
             ],

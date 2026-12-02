@@ -47,7 +47,6 @@ class CreditEditLayout extends StatelessWidget {
         return EInvoiceFieldsTab<Credit>(
           vm: vm,
           entityKind: EInvoiceEntityKind.credit,
-          formatter: formatter,
           leading: CreditBillingReferenceField(
             vm: vm,
             companyId: vm.companyId,

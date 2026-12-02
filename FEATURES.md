@@ -284,6 +284,7 @@ the honest default.
 | Invoice — documents / attachments | ✅ | ✅ | ✅ | ✅ | |
 | Invoice — e-invoice (UBL / Factur-X) | ✅ | ❌ | ✅ | ✅ | |
 | Invoice / credit — validate e-invoice (reads the server's 422 report; credits too) | ✅ | — | ✅ | | |
+| Invoice / credit — date of service or service period on the Details card for every company (one From / Until pair; React has it on the E-Invoice tab only) | 🟡 | ❌ | ✅ | | invoiceninja/app#224, `docs/date-of-service.md` |
 | Invoice — Peppol delivery | ✅ | ❌ | ✅ | ✅ | |
 | Invoice — Verifactu (Spain) compliance | ✅ | ❌ | ✅ | ✅ | |
 | Invoice — archive / restore / delete | ✅ | ✅ | ✅ | ✅ | |

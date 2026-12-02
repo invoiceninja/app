@@ -206,6 +206,14 @@ enum BillingDocType {
   /// React and v1 present it.
   bool get hasPoNumberField => this != BillingDocType.purchaseOrder;
 
+  /// Whether the Details card carries the date of service (a delivery date or
+  /// a service period, `BillingServiceDatesField`) under the dates. Invoices
+  /// and credits: a recurring invoice's period is a relative template on its
+  /// E-Invoice tab, and quotes and purchase orders have none
+  /// (invoiceninja/app#224).
+  bool get hasServiceDates =>
+      this == BillingDocType.invoice || this == BillingDocType.credit;
+
   /// Where the narrow Details tab puts the partial-payment field, or none.
   BillingDocPartialPlacement get mobilePartialPlacement => switch (this) {
     BillingDocType.invoice => BillingDocPartialPlacement.afterDatesRow,

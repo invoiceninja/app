@@ -113,6 +113,9 @@ void main() {
       'Invoice Date',
       'Due Date',
       'Partial/Deposit',
+      // Last, so the rows above stay level with the other cards' (#224).
+      'Date of Service',
+      'Until',
     ]);
     expect(labelsIn(tester, _cards[2]), [
       'Invoice Number',
@@ -237,6 +240,8 @@ void main() {
       'Due Date',
       'Partial/Deposit',
       'Partial Due Date',
+      'Date of Service',
+      'Until',
     ]);
     // The dates card grew by the new field; the number card did not — it
     // still ends just under the discount, as far below it as the dates card
@@ -247,7 +252,7 @@ void main() {
     expect(dates.height, greaterThan(number.height));
     expect(
       number.bottom - box(tester, 'Discount').bottom,
-      dates.bottom - box(tester, 'Partial Due Date').bottom,
+      dates.bottom - box(tester, 'Until').bottom,
     );
     await unmount(tester, fixture);
   }, timeout: timeout);

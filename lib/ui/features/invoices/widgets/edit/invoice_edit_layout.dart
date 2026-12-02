@@ -51,7 +51,6 @@ class InvoiceEditLayout extends StatelessWidget {
         vm: vm,
         entityKind: EInvoiceEntityKind.invoice,
         documentType: _invoiceDocType(vm.draft),
-        formatter: context.read<Services>().formatterIfReady(vm.companyId),
       ),
     ),
   );

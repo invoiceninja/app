@@ -62,7 +62,6 @@ class RecurringInvoiceEditLayout extends StatelessWidget {
       eInvoiceTab: (context) => EInvoiceFieldsTab<RecurringInvoice>(
         vm: vm,
         entityKind: EInvoiceEntityKind.recurringInvoice,
-        formatter: context.read<Services>().formatterIfReady(vm.companyId),
       ),
     ),
   );

@@ -2467,5 +2467,10 @@
   "cancellation_reason_other": "Other",
   "cancellation_reasons_optional": "(Optional)",
   "default_task_description": "Default Task Description",
-  "default_task_description_help": "New tasks start with this description"
+  "default_task_description_help": "New tasks start with this description",
+  "service_date": "Date of Service",
+  "service_date_to": "Until",
+  "add_service_date": "Add date of service",
+  "service_period_reversed": "Before the start",
+  "recurring_service_period_help": "Worked out for each invoice it creates. Use PHP date phrases in English, such as first day of last month."
 }

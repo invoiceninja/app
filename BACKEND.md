@@ -18,6 +18,7 @@ the Flutter app) so they are explicitly **out of scope** here.
 - Sign in with Apple tokens are never revoked when an account is deleted (**O**, § Sign in with Apple tokens; the client already sends the authorization code, a server branch is ready).
 - OAuth re-authentication (`X-API-OAUTH-PASSWORD`) can never pass for a **Google** user — it wants an `id_token` the client can't produce, and its `Hash::check` arguments are swapped (**O**, § OAuth re-authentication; client offers Apple re-auth only).
 - The vendor "payment processed" email: about 30 locales print `:payment _date` raw instead of the date, and the subject's bare-key `strtr` doubles a vendor name that contains a variable word (**O**, § The vendor payment email; found preparing the payment-type change, 2026-11-21).
+- The date of service can't be added to a PDF's Invoice Details: `$actual_delivery_date` / `$invoice_period` have no dot, and `genericDetailsBuilder` indexes `explode('.', $variable)[1]` (**O**, § Date of service in Invoice Details; found for invoiceninja/app#224, 2026-12-02).
 - A sign-in anywhere rotates the user's shared 30-day-old `is_system` token, signing out every other client (v1, React, each device), and the 403 it then gets has no `error_type` (**O**, § A sign-in anywhere rotates the token every other client holds; the Flutter app now signs out cleanly on it).
 - Bulk `ids` are now existence-checked, so one stale id 422s the whole batch (**O**, shared-cache UX).
 - No list route reads several records by id, so a list page resolves each row's client / vendor with its own `GET` (**O**, § H6; the client stores them in one write).
@@ -3764,3 +3765,12 @@ Not bugs: features real users asked for, each needing the server first. Collecte
 **Until it ships,** a native OAuth sign-up has a null `platform`. A null platform must never count as web when the server decides which accounts reach the ad platforms.
 
 **Client status:** done. The app already sends every field on the OAuth create and on every Apple sign-in: the `utm_*` and `rc` in the query, as React does, and `platform` and `signup_channel` in the body. It is stored as soon as the server passes them through (`docs/signup-attribution.md`).
+
+## Date of service in Invoice Details — the two variables can't be listed there — **O (found 2026-12-02 for invoiceninja/app#224, read against v5-develop)**
+
+German and EU VAT law wants the date of service (or the service period) printed on every invoice. The app now puts the field on the Details card for every company (`docs/date-of-service.md`), and `HtmlEngine` already renders it: `$actual_delivery_date` (from `e_invoice.Invoice.Delivery.0.ActualDeliveryDate`) and `$invoice_period` (from `e_invoice.Invoice.InvoicePeriod.0`).
+
+But neither can go in Settings → Invoice Design → Invoice Details, the list a user picks the PDF's details rows from. `PdfBuilder::genericDetailsBuilder` takes `explode('.', $variable)[1]` for every entry. A dotless variable has no index 1, which is a PHP warning, and Laravel's handler turns it into an exception. So today the dates reach the PDF only through a hand-edited custom design.
+
+**Required change:** add `$invoice.actual_delivery_date` and `$invoice.invoice_period` (and the `$credit.` pair) as aliases in `HtmlEngine`, with their `_label`s, so they can be listed like `$invoice.po_number`. Alternatively, guard the `explode` for dotless variables. Once either exists, the app's Invoice Details picker (and React's) can offer them.
+
