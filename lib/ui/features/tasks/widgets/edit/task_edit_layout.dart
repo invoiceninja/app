@@ -294,10 +294,27 @@ class _IdentitySection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
+          // Who the work is for, then what it is: Client → Project →
+          // Description, the old app's and React's lead and the order a task
+          // is created in (beta feedback). Client first also lets its
+          // `default_task_description` land before the user types.
+          _ClientPicker(vm: vm, locked: locked),
+          SizedBox(height: InSpacing.md(context)),
+          _ProjectPicker(vm: vm, locked: locked),
+          SizedBox(height: InSpacing.md(context)),
           _DescriptionField(
             value: vm.draft.description,
             enabled: !locked,
             onChanged: vm.setDescription,
+          ),
+          SizedBox(height: InSpacing.md(context)),
+          _Lockable(
+            locked: locked,
+            child: AssignedUserPickerField(
+              companyId: vm.companyId,
+              selectedId: vm.draft.assignedUserId,
+              onChanged: vm.setAssignedUserId,
+            ),
           ),
           SizedBox(height: InSpacing.md(context)),
           // The task's state beside its id where the card is wide enough
@@ -336,20 +353,6 @@ class _IdentitySection extends StatelessWidget {
             selectedIds: vm.draft.tagIds,
             onChanged: vm.setTagIds,
             enabled: !locked,
-          ),
-          // Who the work is for and who does it.
-          FormGroupHeading(context.tr('assignment')),
-          _ClientPicker(vm: vm, locked: locked),
-          SizedBox(height: InSpacing.md(context)),
-          _ProjectPicker(vm: vm, locked: locked),
-          SizedBox(height: InSpacing.md(context)),
-          _Lockable(
-            locked: locked,
-            child: AssignedUserPickerField(
-              companyId: vm.companyId,
-              selectedId: vm.draft.assignedUserId,
-              onChanged: vm.setAssignedUserId,
-            ),
           ),
           // What the work bills at, and when it is promised for.
           FormGroupHeading(context.tr('billing_and_schedule')),
@@ -576,8 +579,8 @@ class _ClientPicker extends StatelessWidget {
 /// then locks — `project_drives_client`) and auto-fills the rate when it is
 /// zero, via [TaskEditViewModel.selectProject].
 ///
-/// Project first is the old app's order and the one users reach for (beta
-/// feedback): this used to stay disabled behind "Select a client first", and
+/// Usable without a client, the way the old app's was (beta feedback): this
+/// used to stay disabled behind "Select a client first", and
 /// a client with no projects said "Loading" forever, because the empty list
 /// fell through to [SearchableDropdownField]'s default hint. The shared
 /// [ProjectPickerField], so "Create «x»" opens the quick New Project dialog
