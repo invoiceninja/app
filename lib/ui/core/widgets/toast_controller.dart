@@ -275,7 +275,7 @@ class ToastController extends ChangeNotifier {
           !(act?.undo ?? false)) {
         final bumped = last.bump(
           action: act,
-          duration: _atLeast(_durationFor(variant, act), atLeast),
+          duration: _atLeast(_durationFor(variant, act, text, sub), atLeast),
           untilDismissed: untilDismissed,
         );
         _toasts[_toasts.length - 1] = bumped;
@@ -290,7 +290,7 @@ class ToastController extends ChangeNotifier {
       id: id,
       variant: variant,
       message: text,
-      duration: _atLeast(_durationFor(variant, act), atLeast),
+      duration: _atLeast(_durationFor(variant, act, text, sub), atLeast),
       detail: sub,
       action: act,
       untilDismissed: untilDismissed,
@@ -311,6 +311,7 @@ class ToastController extends ChangeNotifier {
   void dismiss(int id) {
     final idx = _toasts.indexWhere((e) => e.id == id);
     if (idx == -1) {
+      _hovered.remove(id);
       _timers.remove(id)?.cancel();
       return;
     }
@@ -355,10 +356,14 @@ class ToastController extends ChangeNotifier {
   }
 
   /// Hover-in: freeze a toast's auto-dismiss timer so it can be read/copied.
-  void pause(int id) => _timers.remove(id)?.cancel();
+  void pause(int id) {
+    _hovered.add(id);
+    _timers.remove(id)?.cancel();
+  }
 
   /// Hover-out: re-arm the auto-dismiss timer for the toast's full duration.
   void resume(int id) {
+    _hovered.remove(id);
     for (final t in _toasts) {
       if (t.id == id) {
         _armTimer(id, t.duration);
@@ -367,8 +372,34 @@ class ToastController extends ChangeNotifier {
     }
   }
 
+  /// Toasts under a hovering mouse: their timers wait for the hover to end.
+  final Set<int> _hovered = {};
+
+  /// Whether the app is in the foreground. The host sets it from the app's
+  /// lifecycle. While it is false no toast times out, and on return every
+  /// showing toast gets its full duration again: a toast said just before the
+  /// app switches away (the store's subscription page opening over it) ran
+  /// out while the user was in the other app, unread.
+  bool get appActive => _appActive;
+  bool _appActive = true;
+  set appActive(bool value) {
+    if (value == _appActive) return;
+    _appActive = value;
+    if (!value) {
+      for (final t in _timers.values) {
+        t.cancel();
+      }
+      _timers.clear();
+      return;
+    }
+    for (final t in _toasts) {
+      _armTimer(t.id, t.duration);
+    }
+  }
+
   /// Drop everything (e.g. on logout / company switch) and cancel all timers.
   void clearAll() {
+    _hovered.clear();
     if (_toasts.isEmpty && _timers.isEmpty) return;
     for (final t in _timers.values) {
       t.cancel();
@@ -385,14 +416,30 @@ class ToastController extends ChangeNotifier {
   static Duration _atLeast(Duration d, Duration? floor) =>
       (floor != null && floor > d) ? floor : d;
 
-  Duration _durationFor(NotifyVariant variant, NotifyAction? action) {
-    final base = variant.duration;
-    if (action != null && base < _kActionableMin) return _kActionableMin;
-    return base;
+  Duration _durationFor(
+    NotifyVariant variant,
+    NotifyAction? action,
+    String message,
+    String? detail,
+  ) {
+    var base = variant.duration;
+    if (action != null && base < _kActionableMin) base = _kActionableMin;
+    return _atLeast(base, readingTime(message, detail));
+  }
+
+  /// How long a toast needs to be read: a beat to notice it, then about 16
+  /// characters a second, capped. A short confirmation stays at its
+  /// variant's few seconds; a two-sentence notice outlasts them.
+  @visibleForTesting
+  static Duration readingTime(String message, String? detail) {
+    final chars = message.length + (detail?.length ?? 0);
+    final ms = 1500 + chars * 60;
+    return Duration(milliseconds: ms > 15000 ? 15000 : ms);
   }
 
   void _armTimer(int id, Duration d) {
     _timers.remove(id)?.cancel();
+    if (!_appActive || _hovered.contains(id)) return;
     for (final t in _toasts) {
       if (t.id != id) continue;
       if (t.untilDismissed) return;
@@ -403,6 +450,7 @@ class ToastController extends ChangeNotifier {
 
   void _removeAt(int idx) {
     final t = _toasts.removeAt(idx);
+    _hovered.remove(t.id);
     _timers.remove(t.id)?.cancel();
   }
 

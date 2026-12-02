@@ -80,7 +80,7 @@ void main() {
     await tester.pump();
     expect(toasts.toasts, isNotEmpty);
     // Let the toast's own dismiss timer run out.
-    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(seconds: 16));
     debugDefaultTargetPlatformOverride = null;
   });
 

@@ -366,5 +366,53 @@ void main() {
       expect(c.toasts, isEmpty);
       c.dispose();
     });
+
+    testWidgets('a long notice stays up long enough to read', (tester) async {
+      await tester.pumpWidget(const SizedBox());
+      final c = ToastController();
+      const notice =
+          'Your in-app subscription has ended. To renew it, use the '
+          'subscription settings of the store you subscribed in.';
+      c.info(notice); // info is 3s; this needs about 8s
+      await tester.pump(const Duration(seconds: 6));
+      expect(c.toasts, hasLength(1), reason: 'outlasts the info 3s');
+      await tester.pump(const Duration(seconds: 3));
+      expect(c.toasts, isEmpty);
+      expect(
+        ToastController.readingTime('x' * 1000, null),
+        const Duration(seconds: 15),
+        reason: 'capped',
+      );
+      c.dispose();
+    });
+
+    testWidgets('no toast times out while the app is in the background', (
+      tester,
+    ) async {
+      await tester.pumpWidget(const SizedBox());
+      final c = ToastController();
+      c.success('Saved'); // 3s
+      await tester.pump(const Duration(seconds: 2));
+      c.appActive = false;
+      await tester.pump(const Duration(minutes: 5));
+      expect(c.toasts, hasLength(1), reason: 'held while away');
+
+      c.appActive = true;
+      await tester.pump(const Duration(seconds: 2));
+      expect(c.toasts, hasLength(1), reason: 'the full 3s again on return');
+      await tester.pump(const Duration(seconds: 2));
+      expect(c.toasts, isEmpty);
+
+      final id = c.show(variant: NotifyVariant.success, message: 'Hovered')!;
+      c.pause(id);
+      c.appActive = false;
+      c.appActive = true;
+      await tester.pump(const Duration(seconds: 10));
+      expect(c.toasts, hasLength(1), reason: 'a return keeps a hover hold');
+      c.resume(id);
+      await tester.pump(const Duration(seconds: 4));
+      expect(c.toasts, isEmpty);
+      c.dispose();
+    });
   });
 }

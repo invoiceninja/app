@@ -448,11 +448,11 @@ void main() {
   });
 
   group('ToastHost — right-to-left', () {
-    /// The wide stack's 400-px column — the box `PositionedDirectional` pins.
+    /// The wide stack's [kToastMaxWidth] column — the box `PositionedDirectional` pins.
     Finder stack() => find.descendant(
       of: find.byType(ToastHost),
       matching: find.byWidgetPredicate(
-        (w) => w is ConstrainedBox && w.constraints.maxWidth == 400,
+        (w) => w is ConstrainedBox && w.constraints.maxWidth == kToastMaxWidth,
       ),
     );
 

@@ -24,6 +24,13 @@ import 'package:admin/ui/core/widgets/toast_controller.dart';
 ///   older stacking downward; each card carries a close button (mouse users
 ///   can't swipe) and pauses its auto-dismiss timer while hovered.
 /// * **Narrow** — a single bottom toast, swipe-to-dismiss.
+/// The wide (top-end) card's width cap.
+const double kToastMaxWidth = 480;
+
+/// How many lines a toast's title wraps to before it is cut with an
+/// ellipsis. Two cut a two-sentence notice mid-sentence.
+const int kToastTitleMaxLines = 4;
+
 class ToastHost extends StatefulWidget {
   const ToastHost({required this.controller, super.key});
 
@@ -33,7 +40,7 @@ class ToastHost extends StatefulWidget {
   State<ToastHost> createState() => _ToastHostState();
 }
 
-class _ToastHostState extends State<ToastHost> {
+class _ToastHostState extends State<ToastHost> with WidgetsBindingObserver {
   /// Rendered toasts — a superset of the controller's live list: a toast
   /// removed from the controller lingers here (flagged in [_exiting]) until
   /// its exit animation finishes, so it can animate out instead of snapping.
@@ -49,6 +56,12 @@ class _ToastHostState extends State<ToastHost> {
   @override
   void initState() {
     super.initState();
+    // Holds every toast's timer while the app is in the background
+    // ([ToastController.appActive]). An observer, not an
+    // `AppLifecycleListener`: that one asserts on a state it considers a
+    // skipped step, and nothing here needs the steps.
+    WidgetsBinding.instance.addObserver(this);
+    _onLifecycle(SchedulerBinding.instance.lifecycleState);
     _rendered.addAll(widget.controller.toasts);
     widget.controller.addListener(_sync);
     widget.controller.bottomInset.addListener(_onBottomInset);
@@ -75,6 +88,17 @@ class _ToastHostState extends State<ToastHost> {
     widget.controller.holdActionable = hold;
     // A held toast shows a close button on a phone too.
     if (_rendered.isNotEmpty) setState(() {});
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) =>
+      _onLifecycle(state);
+
+  void _onLifecycle(AppLifecycleState? state) {
+    // No state yet (a test binding, or before the engine reports one) counts
+    // as in the foreground.
+    widget.controller.appActive =
+        state == null || state == AppLifecycleState.resumed;
   }
 
   void _onChrome() {
@@ -111,12 +135,14 @@ class _ToastHostState extends State<ToastHost> {
       old.controller.bottomInset.removeListener(_onBottomInset);
       widget.controller.addListener(_sync);
       widget.controller.bottomInset.addListener(_onBottomInset);
+      _onLifecycle(SchedulerBinding.instance.lifecycleState);
       _sync();
     }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     widget.controller.removeListener(_sync);
     widget.controller.bottomInset.removeListener(_onBottomInset);
     NativeWindow.instance.chrome.removeListener(_onChrome);
@@ -228,7 +254,8 @@ class _ToastHostState extends State<ToastHost> {
             top: 16 + padding.top + captionBand,
             end: 16,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 400),
+              // Wide enough for a two-sentence notice in a few lines.
+              constraints: const BoxConstraints(maxWidth: kToastMaxWidth),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -571,7 +598,7 @@ class _NotifyCard extends StatelessWidget {
                                 // words on a store build.
                                 storeSafeServerText(context, data.message),
                                 style: titleStyle,
-                                maxLines: 2,
+                                maxLines: kToastTitleMaxLines,
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
