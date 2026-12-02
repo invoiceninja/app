@@ -35,9 +35,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # Pins — bumped together (docs/fdroid.md § Bumping the F-Droid toolchain).
-IMAGE="registry.gitlab.com/fdroid/fdroidserver:buildserver-trixie@sha256:1ea8bef1820bff06c2974e31b4fc4c79c364cd24231b86e71fa4b926797e0dac"
-FDROIDSERVER_COMMIT=2d1e622fbbce7eec379453983435e5b14bea22b5
-FDROIDDATA_COMMIT=dbd57558e5e687a018116b4242c42dd52d00124a
+IMAGE="registry.gitlab.com/fdroid/fdroidserver:buildserver-trixie@sha256:dee12d536b891127ee984a699ce6542486f652b740f9f8ed56a9fa5b9c8a2bf2"
+FDROIDSERVER_COMMIT=647847f255c48b657be3f458acc106120af35780
+FDROIDDATA_COMMIT=b21a33805813295195d8e77f845a937c8681810a
 # apksigner < 35 has no --alignment-preserved; >= 35 without it re-pads every
 # entry, and the signature no longer copies onto F-Droid's unsigned build.
 BUILD_TOOLS=35.0.0
