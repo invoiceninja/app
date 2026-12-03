@@ -105,6 +105,55 @@ a CJK composition. The send button sits in the field's `TextFieldTapRegion`
 and focus returns to the field after sending, so the next keystrokes never
 reach the list's shortcuts.
 
+## Writes
+
+Phase 2: the pitch's three changes — create an invoice, mark invoices paid,
+email invoices. Off in every build until launch; the Debug Panel's
+edit-note toggle (`Services.assistantWrites`) turns it on for new chats.
+
+- **The loop never runs a write.** A write `tool_use` is validated and
+  mapped, then waits in `AssistantLoop.pendingWrites`; its turn's reads run
+  and their results are held. Each change settles one way: approved (run, and
+  the model hears the outcome in a new reply), declined (no model call; the
+  result rides with the next message), opened in the editor, or declined by
+  a new message the user sends while it waits.
+- **The card is re-checked at tap time.** `AssistantWriteService.run` reads
+  the invoices again, re-plans (`planBulk`), logs the write with the server
+  (`/assistant/writes`, which can refuse it: `write_disabled`), sends only
+  what still passes, and compares the server's answer with what was asked —
+  the bulk route answers 200 even when it silently skipped an invoice the
+  user can't edit (`settleBulk`).
+- **Mark paid mirrors the server's payable rule exactly**
+  (`ActionsInvoice::invoicePayable`): one invoice failing it makes the server
+  refuse the whole request.
+- **On an e-invoicing company** (VeriFactu, Peppol, or a bound legal entity —
+  over-approximated from the company) a draft is not marked paid (it would be
+  sent without being filed) and an invoice not yet filed is not emailed
+  (every email files it); the user sends it from the invoice screen.
+- **Unsynced work is never raced.** An invoice with any outbox row — a failed
+  one included — or named in a queued payment or credit
+  (`OutboxDao.unsyncedIdsAmong`), open in an editor, or with an unsaved draft,
+  is skipped.
+- **A lost answer is never retried.** An error after the write call is
+  `unknown`: the invoices are read again to settle it, and if that can't
+  confirm it the user is told to check. An error before the call is
+  `notDone`.
+- After a change the invoices and their clients refresh, and the `/refresh`
+  delta brings the payments.
+
+## Confirm cards
+
+`AssistantWriteCardView` shows the change in full and names its button for
+it ("Mark 2 invoices paid"). Bulk cards list every invoice from a fresh read
+(`AssistantCardData`, loaded when the change is proposed), skipped ones
+greyed with the reason; the button stays disabled until the read lands. A
+create card shows its lines and the total `computeTotals` gives for the same
+`Invoice` that **Edit in form** opens. An email, URL or IBAN the user never
+typed is flagged. Enter never approves: Cmd/Ctrl+Enter does while the card
+has focus, and Esc cancels. Once settled, the card becomes the app's receipt
+(never the model's): what was done, links to the records, what was skipped
+and why.
+
 ## Eval
 
 `tool/assistant_eval/assistant_eval_test.dart` runs the real loop against a

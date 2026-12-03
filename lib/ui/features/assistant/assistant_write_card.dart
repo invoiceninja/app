@@ -1,0 +1,660 @@
+import 'package:decimal/decimal.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:admin/app/design_tokens.dart';
+import 'package:admin/data/models/api/line_item_api_model.dart';
+import 'package:admin/data/models/domain/billing/line_item.dart';
+import 'package:admin/data/models/domain/invoice.dart';
+import 'package:admin/data/models/value/date.dart';
+import 'package:admin/domain/assistant/assistant_write_plan.dart';
+import 'package:admin/domain/billing/billing_doc_totals.dart';
+import 'package:admin/domain/billing/totals_calculator.dart';
+import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/widgets/ltr_value.dart';
+import 'package:admin/ui/features/assistant/assistant_reply.dart';
+import 'package:admin/ui/features/assistant/assistant_view_model.dart';
+import 'package:admin/ui/features/invoices/view_models/invoice_edit_view_model.dart';
+import 'package:admin/utils/formatting.dart';
+
+/// A change the assistant proposed (docs/ai-assistant.md § Confirm cards):
+/// what will happen, in full, and a button named for it — or, once settled,
+/// the receipt the app writes (never the model).
+class AssistantWriteCardView extends StatelessWidget {
+  const AssistantWriteCardView({
+    super.key,
+    required this.card,
+    required this.formatter,
+    required this.onOpenRecord,
+    required this.onApprove,
+    required this.onDecline,
+    this.onEditInForm,
+  });
+
+  final AssistantWriteCard card;
+  final Formatter? formatter;
+  final AssistantOpenRecord onOpenRecord;
+  final VoidCallback onApprove;
+  final VoidCallback onDecline;
+
+  /// Opens a new invoice in the editor, pre-filled; create cards only.
+  final void Function(Invoice invoice)? onEditInForm;
+
+  @override
+  Widget build(BuildContext context) => switch (card.state) {
+    AssistantWriteState.waiting ||
+    AssistantWriteState.running => _Proposal(view: this),
+    AssistantWriteState.declined => _Muted(context.tr('assistant_declined')),
+    AssistantWriteState.openedInEditor => _Muted(
+      context.tr('assistant_editor_opened'),
+    ),
+    AssistantWriteState.done ||
+    AssistantWriteState.notDone ||
+    AssistantWriteState.unknown => _Receipt(view: this),
+  };
+}
+
+/// Which change a card is.
+enum _Kind { create, markPaid, email }
+
+_Kind _kindOf(AssistantWriteCard card) => switch (card.write.name) {
+  'mark_invoices_paid' => _Kind.markPaid,
+  'email_invoices' => _Kind.email,
+  _ => _Kind.create,
+};
+
+/// The invoice a create card describes — the same one Edit in form opens.
+Invoice assistantInvoiceSeed(Map<String, Object?> data) {
+  final lines = [
+    for (final raw in (data['line_items'] as List? ?? const []))
+      LineItem.fromApi(
+        LineItemApi.fromJson(Map<String, dynamic>.from(raw as Map)),
+      ),
+  ];
+  final base = emptyInvoice();
+  return base.copyWith(
+    clientId: '${data['client_id'] ?? ''}',
+    lineItems: lines,
+    date: Date.tryParse(data['date'] as String?) ?? base.date,
+    dueDate: Date.tryParse(data['due_date'] as String?),
+    poNumber: '${data['po_number'] ?? ''}',
+    publicNotes: '${data['public_notes'] ?? ''}',
+    discount: Decimal.tryParse('${data['discount'] ?? 0}') ?? Decimal.zero,
+    isAmountDiscount: data['is_amount_discount'] == true,
+  );
+}
+
+class _Proposal extends StatelessWidget {
+  const _Proposal({required this.view});
+  final AssistantWriteCardView view;
+
+  AssistantWriteCard get card => view.card;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.inTheme;
+    final kind = _kindOf(card);
+    final running = card.state == AssistantWriteState.running;
+    final seed = kind == _Kind.create
+        ? assistantInvoiceSeed(card.write.call.data)
+        : null;
+    final body = switch (kind) {
+      _Kind.create => _CreateBody(card: card, invoice: seed!, view: view),
+      _ => _BulkBody(card: card, kind: kind, view: view),
+    };
+    final waitingForData =
+        kind != _Kind.create && card.data == null && !card.dataFailed;
+    final plan = card.data?.plan;
+    final count = plan?.sendIds.length;
+    final primary = switch (kind) {
+      _Kind.create => context.tr('assistant_create_invoice'),
+      _Kind.markPaid =>
+        count == null || count == 1
+            ? context.tr('assistant_mark_paid_one')
+            : context.tr('assistant_mark_paid_many', {'count': '$count'}),
+      _Kind.email =>
+        count == null || count == 1
+            ? context.tr('assistant_send_one')
+            : context.tr('assistant_send_many', {'count': '$count'}),
+    };
+    final nothingLeft = plan != null && plan.isEmpty;
+    final canApprove = !running && !waitingForData && !nothingLeft;
+
+    final content = Container(
+      decoration: BoxDecoration(
+        color: theme.surface,
+        border: Border.all(color: theme.borderStrong),
+        borderRadius: BorderRadius.circular(InRadii.r3),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 14, 4),
+            child: Semantics(
+              header: true,
+              headingLevel: 2,
+              child: Text(
+                switch (kind) {
+                  _Kind.create => context.tr('new_invoice'),
+                  _Kind.markPaid => context.tr('mark_paid'),
+                  _Kind.email => context.tr('email'),
+                }.toUpperCase(),
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.4,
+                  color: theme.ink3,
+                ),
+              ),
+            ),
+          ),
+          body,
+          for (final value in card.write.tainted)
+            _Flag(text: '$value · ${context.tr('assistant_from_record')}'),
+          if (kind == _Kind.email)
+            _Flag(text: context.tr('assistant_email_note')),
+          if (nothingLeft) _Flag(text: context.tr('assistant_nothing_left')),
+          Container(
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: theme.border)),
+            ),
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(64, 40),
+                  ),
+                  onPressed: running ? null : view.onDecline,
+                  child: Text(context.tr('cancel')),
+                ),
+                if (kind == _Kind.create && view.onEditInForm != null) ...[
+                  SizedBox(width: InSpacing.md(context)),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: theme.accentInk,
+                    ),
+                    onPressed: running ? null : () => view.onEditInForm!(seed!),
+                    child: Text(context.tr('assistant_edit_in_form')),
+                  ),
+                ],
+                SizedBox(width: InSpacing.md(context)),
+                Expanded(
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(64, 44),
+                    ),
+                    onPressed: canApprove ? view.onApprove : null,
+                    child: running
+                        ? SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: theme.ink3,
+                            ),
+                          )
+                        : Text(
+                            primary,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+
+    // Enter never approves; Cmd/Ctrl+Enter does, while the card has focus,
+    // and Esc cancels.
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.enter, meta: true): () {
+          if (canApprove) view.onApprove();
+        },
+        const SingleActivator(LogicalKeyboardKey.enter, control: true): () {
+          if (canApprove) view.onApprove();
+        },
+        const SingleActivator(LogicalKeyboardKey.escape): () {
+          if (!running) view.onDecline();
+        },
+      },
+      child: Focus(
+        child: Semantics(
+          container: true,
+          label: context.tr('assistant_approval_needed', {'action': primary}),
+          child: content,
+        ),
+      ),
+    );
+  }
+}
+
+class _CreateBody extends StatelessWidget {
+  const _CreateBody({
+    required this.card,
+    required this.invoice,
+    required this.view,
+  });
+
+  final AssistantWriteCard card;
+  final Invoice invoice;
+  final AssistantWriteCardView view;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.inTheme;
+    final formatter = view.formatter;
+    final client = card.data?.clients[invoice.clientId];
+    final currencyId = client?.currencyId;
+    final precision =
+        formatter?.precisionFor(clientCurrencyId: currencyId) ?? 2;
+    final totals = computeTotals(invoice.totalsInput, precision);
+    String money(Decimal v) =>
+        formatter?.money(v, clientCurrencyId: currencyId) ?? v.toString();
+    final due = invoice.dueDate;
+    final sub = [
+      context.tr('assistant_draft'),
+      context.tr('assistant_number_on_save'),
+      if (due != null)
+        '${context.tr('due_date')} ${formatter?.date(due.toIso()) ?? due.toIso()}'
+      else
+        context.tr('assistant_due_from_terms'),
+    ].join(' · ');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Title(title: client?.name ?? context.tr('client'), subtitle: sub),
+        for (final line in invoice.lineItems)
+          _Line(
+            title: line.notes.isNotEmpty ? line.notes : line.productKey,
+            detail:
+                '${formatter?.decimal(line.quantity.toDouble()) ?? line.quantity} × '
+                '${money(line.cost)}',
+            amount: money(line.quantity * line.cost),
+          ),
+        _Sum(label: context.tr('subtotal'), value: money(totals.subtotal)),
+        for (final tax in totals.taxBreakdown.entries)
+          _Sum(label: tax.key, value: money(tax.value)),
+        _Sum(
+          label: context.tr('total'),
+          value: money(totals.total),
+          strong: true,
+        ),
+        if (invoice.poNumber.isNotEmpty)
+          _Note(text: '${context.tr('po_number')}: ${invoice.poNumber}'),
+        if (invoice.publicNotes.isNotEmpty)
+          _Note(text: invoice.publicNotes, color: theme.ink2),
+      ],
+    );
+  }
+}
+
+class _BulkBody extends StatelessWidget {
+  const _BulkBody({required this.card, required this.kind, required this.view});
+
+  final AssistantWriteCard card;
+  final _Kind kind;
+  final AssistantWriteCardView view;
+
+  @override
+  Widget build(BuildContext context) {
+    final data = card.data;
+    final plan = data?.plan;
+    final formatter = view.formatter;
+    if (plan == null) {
+      final ids = card.write.call.data['ids'] as List? ?? const [];
+      return _Title(
+        title: context.tr('assistant_invoice_count', {
+          'count': '${ids.length}',
+        }),
+        subtitle: card.dataFailed
+            ? context.tr('assistant_card_unread')
+            : context.tr('assistant_working'),
+      );
+    }
+
+    String money(AssistantInvoiceFacts i) {
+      final clientCurrency = data!.clients[i.clientId]?.currencyId;
+      final amount =
+          Decimal.tryParse(
+            kind == _Kind.markPaid && !i.isDraft ? i.balance : i.amount,
+          ) ??
+          Decimal.zero;
+      return formatter?.money(amount, clientCurrencyId: clientCurrency) ??
+          amount.toString();
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Title(
+          title: context.tr('assistant_invoice_count', {
+            'count': '${plan.sendIds.length}',
+          }),
+          subtitle: kind == _Kind.markPaid
+              ? context.tr('assistant_mark_paid_sub')
+              : context.tr('assistant_email_sub'),
+        ),
+        for (final row in plan.rows)
+          _Line(
+            title: [
+              row.invoice.number,
+              data!.clients[row.invoice.clientId]?.name,
+            ].where((v) => v != null && v.isNotEmpty).join(' · '),
+            detail: row.skipReasonKey != null
+                ? context.tr('assistant_skipped', {
+                    'reason': context.tr(row.skipReasonKey!),
+                  })
+                : row.invoice.isDraft
+                ? context.tr('assistant_marks_sent')
+                : null,
+            detailIsWarning: row.skipReasonKey != null,
+            amount: money(row.invoice),
+            muted: !row.isSent,
+          ),
+        if (kind == _Kind.markPaid)
+          _Note(text: context.tr('assistant_receipt_note')),
+      ],
+    );
+  }
+}
+
+class _Title extends StatelessWidget {
+  const _Title({required this.title, required this.subtitle});
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.inTheme;
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(14, 2, 14, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 2),
+          Text(subtitle, style: TextStyle(fontSize: 12.5, color: theme.ink3)),
+        ],
+      ),
+    );
+  }
+}
+
+class _Line extends StatelessWidget {
+  const _Line({
+    required this.title,
+    required this.amount,
+    this.detail,
+    this.detailIsWarning = false,
+    this.muted = false,
+  });
+
+  final String title;
+  final String? detail;
+  final bool detailIsWarning;
+  final String amount;
+  final bool muted;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.inTheme;
+    return Opacity(
+      opacity: muted ? 0.6 : 1,
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: theme.border)),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(fontSize: 13)),
+                  if (detail != null)
+                    Text(
+                      detail!,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: detailIsWarning ? theme.warning : theme.ink3,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            LtrText(amount, style: const TextStyle(fontSize: 13)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Sum extends StatelessWidget {
+  const _Sum({required this.label, required this.value, this.strong = false});
+  final String label;
+  final String value;
+  final bool strong;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.inTheme;
+    final style = TextStyle(
+      fontSize: strong ? 14 : 13,
+      fontWeight: strong ? FontWeight.w600 : FontWeight.w400,
+      color: strong ? theme.ink : theme.ink2,
+    );
+    return Container(
+      decoration: strong
+          ? null
+          : BoxDecoration(
+              border: Border(top: BorderSide(color: theme.border)),
+            ),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: style)),
+          LtrText(value, style: style),
+        ],
+      ),
+    );
+  }
+}
+
+class _Note extends StatelessWidget {
+  const _Note({required this.text, this.color});
+  final String text;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.inTheme;
+    return Container(
+      color: theme.surfaceAlt,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 12.5, color: color ?? theme.ink2),
+      ),
+    );
+  }
+}
+
+class _Flag extends StatelessWidget {
+  const _Flag({required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.inTheme;
+    return Container(
+      color: theme.warningSoft,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '!',
+            style: TextStyle(color: theme.warning, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(fontSize: 12.5, color: theme.ink),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Muted extends StatelessWidget {
+  const _Muted(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) =>
+      Text(text, style: TextStyle(fontSize: 12.5, color: context.inTheme.ink3));
+}
+
+/// What the app says happened, with links to the records.
+class _Receipt extends StatelessWidget {
+  const _Receipt({required this.view});
+  final AssistantWriteCardView view;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.inTheme;
+    final card = view.card;
+    final outcome = card.outcome;
+    final kind = _kindOf(card);
+    final done = card.state == AssistantWriteState.done;
+    final data = card.data;
+    final numbers = {
+      for (final r in data?.plan?.rows ?? const <AssistantPlanRow>[])
+        r.invoice.id: r.invoice.number,
+    };
+    final clientOf = {
+      for (final r in data?.plan?.rows ?? const <AssistantPlanRow>[])
+        r.invoice.id: data?.clients[r.invoice.clientId]?.name,
+    };
+    String label(String id) =>
+        numbers[id]?.isNotEmpty == true ? numbers[id]! : context.tr('invoice');
+    String linkLabel(String id) => [
+      label(id),
+      clientOf[id],
+    ].where((v) => v != null && v.isNotEmpty).join(' · ');
+
+    final headline = switch (card.state) {
+      AssistantWriteState.done => switch (kind) {
+        _Kind.create => context.tr('assistant_created_invoice'),
+        _Kind.markPaid => context.tr('assistant_marked_paid'),
+        _Kind.email => context.tr('assistant_emailed'),
+      },
+      AssistantWriteState.unknown => context.tr('assistant_unknown'),
+      // Already a sentence of its own.
+      _ when outcome?.reasonKey == 'assistant_nothing_left' => context.tr(
+        'assistant_nothing_left',
+      ),
+      _ => context.tr('assistant_not_done', {
+        'reason': context.tr(outcome?.reasonKey ?? 'assistant_error'),
+      }),
+    };
+    final note = switch (kind) {
+      _Kind.markPaid when done => context.tr('assistant_reverse_payment'),
+      _ => null,
+    };
+
+    return Container(
+      decoration: BoxDecoration(
+        color: done ? theme.surfaceAlt : theme.warningSoft,
+        border: Border.all(color: done ? theme.border : Colors.transparent),
+        borderRadius: BorderRadius.circular(InRadii.r3),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                done ? Icons.check_circle : Icons.error_outline,
+                size: 18,
+                color: done ? theme.paid : theme.warning,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  headline,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+          if (outcome != null && outcome.recordIds.isNotEmpty)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 26, top: 6),
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 4,
+                children: [
+                  for (final id in outcome.recordIds)
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(0, 32),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      onPressed: () => view.onOpenRecord('invoices', id),
+                      child: Text(
+                        kind == _Kind.create
+                            ? context.tr('open')
+                            : linkLabel(id),
+                        style: TextStyle(
+                          color: theme.accentInk,
+                          decoration: TextDecoration.underline,
+                          decorationColor: theme.accentInk.withValues(
+                            alpha: 0.4,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          for (final skip in (outcome?.skipped ?? const {}).entries)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 26, top: 4),
+              child: Text(
+                '${label(skip.key)} · ${context.tr('assistant_skipped', {'reason': context.tr(skip.value)})}',
+                style: TextStyle(fontSize: 12.5, color: theme.ink2),
+              ),
+            ),
+          if (note != null)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 26, top: 6),
+              child: Text(
+                note,
+                style: TextStyle(fontSize: 12.5, color: theme.ink3),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

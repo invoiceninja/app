@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/app/router.dart';
 import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
@@ -59,6 +60,10 @@ class AssistantPanelHost extends StatelessWidget {
         // gets out of its way and reopens where it was.
         if (mode == AssistantPanelMode.sheet) controller.close();
         context.go('/$path/$id');
+      },
+      onEditInvoice: (invoice) {
+        if (mode == AssistantPanelMode.sheet) controller.close();
+        goEntityCreateFullWidth(context, '/invoices', extra: invoice);
       },
     );
     final framed = DecoratedBox(
@@ -142,6 +147,10 @@ class AssistantPhonePage extends StatelessWidget {
                 onOpenRecord: (path, id) {
                   Navigator.of(context).pop();
                   context.go('/$path/$id');
+                },
+                onEditInvoice: (invoice) {
+                  Navigator.of(context).pop();
+                  goEntityCreateFullWidth(context, '/invoices', extra: invoice);
                 },
               ),
             ),

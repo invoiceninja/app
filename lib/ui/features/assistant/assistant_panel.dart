@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:admin/data/models/domain/invoice.dart';
 import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
@@ -11,6 +12,7 @@ import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/features/assistant/assistant_reply.dart';
+import 'package:admin/ui/features/assistant/assistant_write_card.dart';
 import 'package:admin/ui/features/assistant/assistant_view_model.dart';
 import 'package:admin/utils/formatting.dart';
 
@@ -24,6 +26,7 @@ class AssistantPanel extends StatelessWidget {
     required this.onOpenRecord,
     required this.onClose,
     this.showClose = true,
+    this.onEditInvoice,
   });
 
   final AssistantController controller;
@@ -31,6 +34,9 @@ class AssistantPanel extends StatelessWidget {
   final AssistantOpenRecord onOpenRecord;
   final VoidCallback onClose;
   final bool showClose;
+
+  /// Opens a new invoice in the editor, pre-filled from a create card.
+  final void Function(Invoice invoice)? onEditInvoice;
 
   @override
   Widget build(BuildContext context) {
@@ -60,6 +66,7 @@ class AssistantPanel extends StatelessWidget {
                     controller: controller,
                     formatter: formatter,
                     onOpenRecord: onOpenRecord,
+                    onEditInvoice: onEditInvoice,
                   ),
                   AssistantEntry.updateApp => _Message(
                     context.tr('assistant_update_app'),
@@ -305,11 +312,13 @@ class _ChatView extends StatelessWidget {
     required this.controller,
     required this.formatter,
     required this.onOpenRecord,
+    this.onEditInvoice,
   });
 
   final AssistantController controller;
   final Formatter? formatter;
   final AssistantOpenRecord onOpenRecord;
+  final void Function(Invoice invoice)? onEditInvoice;
 
   @override
   Widget build(BuildContext context) {
@@ -349,6 +358,19 @@ class _ChatView extends StatelessWidget {
                               onReport: controller.canReport
                                   ? () => _report(context, vm, item, labels)
                                   : null,
+                              cardBuilder: (card) => AssistantWriteCardView(
+                                card: card,
+                                formatter: formatter,
+                                onOpenRecord: onOpenRecord,
+                                onApprove: () => vm.approve(card),
+                                onDecline: () => vm.decline(card),
+                                onEditInForm: onEditInvoice == null
+                                    ? null
+                                    : (invoice) {
+                                        vm.openedInEditor(card);
+                                        onEditInvoice!(invoice);
+                                      },
+                              ),
                             ),
                           },
                         );

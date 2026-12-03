@@ -135,12 +135,32 @@ class AssistantController extends ChangeNotifier {
   bool get isConsentBusy => _consentBusy;
 
   /// The active company's conversation; created on first use.
-  AssistantViewModel get conversation => _conversation ??= AssistantViewModel(
-    newLoop: _newLoop,
-    contextBlock: _contextBlock,
-    onRefused: _onRefused,
-    runWrite: _writes ? _writeService(_companyId).run : null,
-  );
+  AssistantViewModel get conversation =>
+      _conversation ??= _newConversation(_companyId);
+
+  AssistantViewModel _newConversation(String companyId) {
+    final writes = _writes ? _writeService(companyId) : null;
+    return AssistantViewModel(
+      newLoop: _newLoop,
+      contextBlock: _contextBlock,
+      onRefused: _onRefused,
+      runWrite: writes?.run,
+      loadCard: writes == null
+          ? null
+          : (write) async {
+              final plan = await writes.planFor(write);
+              final clientIds = {
+                for (final r in plan?.rows ?? const <AssistantPlanRow>[])
+                  r.invoice.clientId,
+                if (plan == null) '${write.call.data['client_id'] ?? ''}',
+              }..remove('');
+              return AssistantCardData(
+                plan: plan,
+                clients: await _loadClients(companyId, clientIds),
+              );
+            },
+    );
+  }
 
   /// Runs the changes the user approves, for [companyId] only.
   AssistantWriteService _writeService(String companyId) {

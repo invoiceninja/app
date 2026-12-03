@@ -1,0 +1,189 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:admin/app/design_tokens.dart';
+import 'package:admin/app/theme.dart';
+import 'package:admin/domain/assistant/assistant_loop.dart';
+import 'package:admin/domain/assistant/assistant_tools.dart';
+import 'package:admin/domain/assistant/assistant_write_plan.dart';
+import 'package:admin/domain/assistant/assistant_writes.dart';
+import 'package:admin/domain/assistant/result_projector.dart';
+import 'package:admin/ui/features/assistant/assistant_view_model.dart';
+import 'package:admin/ui/features/assistant/assistant_write_card.dart';
+
+import '../../../_localization_helper.dart';
+
+AssistantInvoiceFacts _inv(String id, String number, {int status = 2}) =>
+    AssistantInvoiceFacts.fromJson({
+      'id': id,
+      'number': number,
+      'client_id': 'c1',
+      'status_id': status,
+      'amount': '6200',
+      'balance': '6200',
+    });
+
+AssistantWriteCard markPaidCard({bool loaded = true}) {
+  final card = AssistantWriteCard(
+    AssistantPendingWrite(
+      toolUseId: 'tu_1',
+      name: 'mark_invoices_paid',
+      call: mapAssistantToolCall('mark_invoices_paid', {
+        'invoice_ids': ['A', 'B', 'P'],
+      }, phase: AssistantPhase.pitchWrites),
+      tainted: const {},
+    ),
+  );
+  if (loaded) {
+    final fresh = {
+      'A': _inv('A', '0042'),
+      'B': _inv('B', '0044', status: 1),
+      'P': _inv('P', '0039', status: 4),
+    };
+    card.data = AssistantCardData(
+      plan: planBulk(
+        AssistantBulkKind.markPaid,
+        ['A', 'B', 'P'],
+        fresh,
+        AssistantPlanChecks(
+          mayEdit: (_) => true,
+          filesEInvoices: false,
+          isVerifactu: false,
+        ),
+      ),
+      clients: const {'c1': AssistantClientInfo(name: 'Pinecrest Hotels')},
+    );
+  }
+  return card;
+}
+
+AssistantWriteCard createCard() =>
+    AssistantWriteCard(
+        AssistantPendingWrite(
+          toolUseId: 'tu_1',
+          name: 'create_invoice',
+          call: mapAssistantToolCall('create_invoice', {
+            'client_id': 'c1',
+            'line_items': [
+              {'notes': 'Consulting', 'cost': 150, 'quantity': 10},
+              {'notes': 'Hosting', 'cost': 49, 'quantity': 1},
+            ],
+            'public_notes': 'Pay to pay@evil.example',
+          }, phase: AssistantPhase.pitchWrites),
+          tainted: const {'pay@evil.example'},
+        ),
+      )
+      ..data = const AssistantCardData(
+        clients: {'c1': AssistantClientInfo(name: 'Acme Corp')},
+      );
+
+Future<({List<String> calls})> _pump(
+  WidgetTester tester,
+  AssistantWriteCard card,
+) async {
+  final calls = <String>[];
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: buildInTheme(InTheme.light),
+      localizationsDelegates: kTestLocalizationsDelegates,
+      supportedLocales: kTestSupportedLocales,
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: AssistantWriteCardView(
+            card: card,
+            formatter: null,
+            onOpenRecord: (path, id) => calls.add('open $id'),
+            onApprove: () => calls.add('approve'),
+            onDecline: () => calls.add('decline'),
+            onEditInForm: (invoice) =>
+                calls.add('edit ${invoice.lineItems.length}'),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+  return (calls: calls);
+}
+
+void main() {
+  testWidgets('mark paid lists each invoice, skips with the reason, and '
+      'names the count it will send', (tester) async {
+    await _pump(tester, markPaidCard());
+
+    expect(find.text('0042 · Pinecrest Hotels'), findsOneWidget);
+    expect(find.text('Skipped: Already paid'), findsOneWidget);
+    expect(
+      find.text('Marks it sent (assigns its number and due date)'),
+      findsOneWidget,
+    );
+    expect(find.text('Mark 2 invoices paid'), findsOneWidget);
+  });
+
+  testWidgets('it cannot be approved until the invoices are read', (
+    tester,
+  ) async {
+    final r = await _pump(tester, markPaidCard(loaded: false));
+    await tester.tap(find.text('Mark paid'));
+    expect(r.calls, isEmpty);
+  });
+
+  testWidgets('Enter alone never approves; Ctrl+Enter does, and Esc '
+      'cancels', (tester) async {
+    final r = await _pump(tester, markPaidCard());
+    // Focus the card.
+    final focus = Focus.of(
+      tester.element(find.text('0042 · Pinecrest Hotels')),
+    );
+    focus.requestFocus();
+    await tester.pump();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(r.calls, isEmpty);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    expect(r.calls, ['approve']);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    expect(r.calls, ['approve', 'decline']);
+  });
+
+  testWidgets('a new invoice shows its lines, total and flagged text, and '
+      'opens in the editor', (tester) async {
+    final r = await _pump(tester, createCard());
+
+    expect(find.text('Acme Corp'), findsOneWidget);
+    expect(find.text('Consulting'), findsOneWidget);
+    expect(find.text('1549'), findsWidgets);
+    expect(
+      find.textContaining('Found in a record, not typed by you'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Edit in form'));
+    expect(r.calls, ['edit 2']);
+  });
+
+  testWidgets('a settled change becomes the app\'s receipt', (tester) async {
+    final card = markPaidCard()
+      ..state = AssistantWriteState.done
+      ..outcome = const AssistantWriteOutcome(
+        status: AssistantWriteStatus.done,
+        modelText: '',
+        recordIds: ['A'],
+        skipped: {'B': 'assistant_skip_no_permission'},
+      );
+    final r = await _pump(tester, card);
+
+    expect(find.text('Marked paid'), findsOneWidget);
+    expect(
+      find.text("0044 · Skipped: You can't edit this invoice"),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('0042 · Pinecrest Hotels'));
+    expect(r.calls, ['open A']);
+  });
+}

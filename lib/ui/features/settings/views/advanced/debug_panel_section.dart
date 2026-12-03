@@ -54,6 +54,7 @@ class DebugPanelSection extends StatelessWidget {
     this.forceRtl,
     this.simulateFold,
     this.assistantSelfHosted,
+    this.assistantWrites,
   });
 
   final DebugCaptureStore store;
@@ -67,6 +68,10 @@ class DebugPanelSection extends StatelessWidget {
   /// `Services.assistantSelfHosted` — shows the AI assistant on a
   /// self-hosted server before phase 4. Null hides it.
   final ValueNotifier<bool>? assistantSelfHosted;
+
+  /// `Services.assistantWrites` — the AI assistant proposes changes in new
+  /// chats (phase 2, before launch).
+  final ValueNotifier<bool>? assistantWrites;
 
   /// Screenshot tools state (window size presets + hidden traffic lights).
   /// Lives on `Services` so it survives hiding the panel for the capture.
@@ -119,6 +124,7 @@ class DebugPanelSection extends StatelessWidget {
                           forceRtl: forceRtl,
                           simulateFold: simulateFold,
                           assistantSelfHosted: assistantSelfHosted,
+                          assistantWrites: assistantWrites,
                         ),
                         Divider(height: 1, thickness: 1, color: tokens.border),
                         TabBar(
@@ -182,6 +188,7 @@ class _Toolbar extends StatelessWidget {
     this.forceRtl,
     this.simulateFold,
     this.assistantSelfHosted,
+    this.assistantWrites,
   });
 
   final DebugCaptureStore store;
@@ -191,6 +198,10 @@ class _Toolbar extends StatelessWidget {
   final ValueNotifier<bool>? forceRtl;
   final ValueNotifier<bool>? simulateFold;
   final ValueNotifier<bool>? assistantSelfHosted;
+
+  /// `Services.assistantWrites` — the AI assistant proposes changes in new
+  /// chats (phase 2, before launch).
+  final ValueNotifier<bool>? assistantWrites;
 
   @override
   Widget build(BuildContext context) {
@@ -308,6 +319,19 @@ class _Toolbar extends StatelessWidget {
             ),
           );
 
+    final writes = assistantWrites;
+    final assistantWritesButton = writes == null
+        ? null
+        : ValueListenableBuilder<bool>(
+            valueListenable: writes,
+            builder: (context, on, _) => IconButton(
+              icon: const Icon(Icons.edit_note),
+              tooltip: context.tr('assistant_writes_debug'),
+              isSelected: on,
+              onPressed: () => writes.value = !on,
+            ),
+          );
+
     // Windows: block the UI isolate for 20 s, past the freeze watchdog's 12,
     // so a report can be watched being written and sent
     // (docs/windows-hang-reports.md). In release too — the watchdog runs only
@@ -373,6 +397,7 @@ class _Toolbar extends StatelessWidget {
                 ?rtlButton,
                 ?foldButton,
                 ?assistantButton,
+                ?assistantWritesButton,
                 ?freezeButton,
                 ?simulatedReaderButton,
                 ...reviewButtons,
@@ -407,6 +432,7 @@ class _Toolbar extends StatelessWidget {
                   ?rtlButton,
                   ?foldButton,
                   ?assistantButton,
+                  ?assistantWritesButton,
                   ?freezeButton,
                   ?simulatedReaderButton,
                   ...reviewButtons,

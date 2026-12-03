@@ -18,6 +18,7 @@ class AssistantViewModel extends ChangeNotifier {
     required this.contextBlock,
     this.onRefused,
     this.runWrite,
+    this.loadCard,
   }) : _newLoop = newLoop,
        _loop = newLoop();
 
@@ -27,6 +28,9 @@ class AssistantViewModel extends ChangeNotifier {
 
   /// Runs a change the user approved; null where this build makes none.
   final AssistantWriteRunner? runWrite;
+
+  /// Reads what a proposed change's card shows.
+  final AssistantCardLoader? loadCard;
 
   final AssistantLoop Function() _newLoop;
   AssistantLoop _loop;
@@ -161,6 +165,37 @@ class AssistantViewModel extends ChangeNotifier {
     await _continueAfterWrites(loop);
   }
 
+  Future<void> _load(AssistantWriteCard card) async {
+    final loader = loadCard;
+    if (loader == null) return;
+    final loop = _loop;
+    try {
+      card.data = await loader(card.write);
+    } catch (_) {
+      card.dataFailed = true;
+    }
+    if (_disposed || !identical(loop, _loop)) return;
+    _changed();
+  }
+
+  /// The user took the new invoice into the editor instead: nothing is
+  /// saved here, and the model hears so with the next message.
+  Future<void> openedInEditor(AssistantWriteCard card) async {
+    if (card.state != AssistantWriteState.waiting) return;
+    final loop = _loop;
+    card.state = AssistantWriteState.openedInEditor;
+    loop.settleWrite(
+      card.write.toolUseId,
+      AssistantToolResult(
+        toolUseId: card.write.toolUseId,
+        content: kAssistantOpenedInEditor,
+      ),
+      approved: false,
+    );
+    _changed();
+    await _continueAfterWrites(loop);
+  }
+
   /// The user declined the change on [card]: nothing is sent, and the
   /// model hears about it with the next message.
   Future<void> decline(AssistantWriteCard card) async {
@@ -277,7 +312,9 @@ class AssistantViewModel extends ChangeNotifier {
       case AssistantFellBack():
         break;
       case AssistantWriteProposed(:final write):
-        reply.writes.add(AssistantWriteCard(write));
+        final card = AssistantWriteCard(write);
+        reply.writes.add(card);
+        _load(card);
       case AssistantToolRunning(:final id, :final name):
         reply.tools.add(AssistantToolRow(id: id, name: name));
       case AssistantToolFinished(:final id, :final projection, :final error):
@@ -347,6 +384,9 @@ enum AssistantWriteState {
 
   /// Declined (or superseded by a new message): nothing was sent.
   declined,
+
+  /// Taken into the editor instead; nothing was saved here.
+  openedInEditor,
 }
 
 /// A change the model proposed, and what became of it.
@@ -357,6 +397,10 @@ class AssistantWriteCard {
 
   /// Set once an approved change finished.
   AssistantWriteOutcome? outcome;
+
+  /// What the card shows besides the change; null while it loads.
+  AssistantCardData? data;
+  bool dataFailed = false;
 }
 
 class AssistantToolRow {

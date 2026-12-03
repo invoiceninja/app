@@ -1,5 +1,7 @@
 import 'package:admin/domain/assistant/assistant_loop.dart';
+import 'package:admin/domain/assistant/assistant_write_plan.dart';
 import 'package:admin/domain/assistant/assistant_transcript.dart';
+import 'package:admin/domain/assistant/result_projector.dart';
 
 /// Runs a change the user approved (docs/ai-assistant.md § Writes): the
 /// app's guard re-checks it, the server logs it (`/writes`), MCP runs it
@@ -62,3 +64,22 @@ class AssistantWriteOutcome {
 
 /// The result the model reads when the user declines a change.
 const String kAssistantDeclined = 'The user declined. Nothing changed.';
+
+/// The result the model reads when the user opened the change in the
+/// editor instead: nothing is saved until they save it there.
+const String kAssistantOpenedInEditor =
+    'The user opened this in the invoice editor to finish it; it is not '
+    'saved yet.';
+
+/// What a card shows besides the change itself, read when it is proposed:
+/// the bulk plan from a fresh read, and the clients involved (name and
+/// currency, from this device's records).
+class AssistantCardData {
+  const AssistantCardData({this.plan, this.clients = const {}});
+  final AssistantBulkPlan? plan;
+  final Map<String, AssistantClientInfo> clients;
+}
+
+/// Loads a proposed change's [AssistantCardData].
+typedef AssistantCardLoader =
+    Future<AssistantCardData> Function(AssistantPendingWrite write);

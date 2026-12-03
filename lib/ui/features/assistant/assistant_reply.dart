@@ -33,6 +33,7 @@ class AssistantReplyView extends StatelessWidget {
     this.onContinue,
     this.onCopy,
     this.onReport,
+    this.cardBuilder,
   });
 
   final AssistantReplyItem reply;
@@ -46,6 +47,9 @@ class AssistantReplyView extends StatelessWidget {
   final VoidCallback? onCopy;
   final VoidCallback? onReport;
 
+  /// Draws a change this reply proposed (`AssistantWriteCardView`).
+  final Widget Function(AssistantWriteCard card)? cardBuilder;
+
   @override
   Widget build(BuildContext context) {
     final theme = context.inTheme;
@@ -58,6 +62,8 @@ class AssistantReplyView extends StatelessWidget {
           children: [for (final tool in reply.tools) _ToolRowView(tool: tool)],
         ),
       ..._body(context, text),
+      if (cardBuilder != null)
+        for (final card in reply.writes) cardBuilder!(card),
       if (reply.streaming && text.isEmpty && reply.tools.isEmpty)
         Text(
           context.tr('assistant_working'),
