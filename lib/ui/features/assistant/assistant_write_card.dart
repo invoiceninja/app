@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/design_tokens.dart';
+import 'package:admin/app/env.dart';
 import 'package:admin/data/models/api/line_item_api_model.dart';
 import 'package:admin/data/models/domain/billing/line_item.dart';
 import 'package:admin/data/models/domain/invoice.dart';
@@ -11,6 +12,7 @@ import 'package:admin/domain/assistant/assistant_write_plan.dart';
 import 'package:admin/domain/billing/billing_doc_totals.dart';
 import 'package:admin/domain/billing/totals_calculator.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/utils/platform_modifier.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/features/assistant/assistant_reply.dart';
 import 'package:admin/ui/features/assistant/assistant_view_model.dart';
@@ -232,10 +234,31 @@ class _Proposal extends StatelessWidget {
                                 color: theme.ink3,
                               ),
                             )
-                          : Text(
-                              primary,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                          : Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    primary,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                // The chord that approves, as the dialog's
+                                // dimmed ↵: bare glyphs, which a bordered cap
+                                // would clash with on the filled button.
+                                if (!Env.isTouchPrimary) ...[
+                                  const SizedBox(width: 8),
+                                  ExcludeSemantics(
+                                    child: Opacity(
+                                      opacity: 0.7,
+                                      child: Text(
+                                        '${platformModifierLabel()} ↵',
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                     ),
                   ),
@@ -385,7 +408,7 @@ class _BulkBody extends StatelessWidget {
               ? context.tr('assistant_mark_paid_sub')
               : context.tr('assistant_email_sub'),
         ),
-        for (final row in plan.rows)
+        for (final row in plan.rows) ...[
           _Line(
             title: [
               row.invoice.number,
@@ -402,6 +425,9 @@ class _BulkBody extends StatelessWidget {
             amount: money(row.invoice),
             muted: !row.isSent,
           ),
+          if (kind == _Kind.email && row.isSent)
+            ..._recipients(context, row.invoice, data.contacts),
+        ],
         for (final id in plan.missing)
           _Line(
             title: id,
@@ -722,4 +748,57 @@ Decimal _lineAmount(LineItem line, bool amountDiscount) {
   if (line.discount == Decimal.zero) return gross;
   if (amountDiscount) return gross - line.discount;
   return gross - (gross * line.discount / Decimal.fromInt(100)).toDecimal();
+}
+
+/// An email row's recipients: To, then the client's Cc. Each address in
+/// full, so the user sees exactly where it goes.
+List<Widget> _recipients(
+  BuildContext context,
+  AssistantInvoiceFacts invoice,
+  Map<String, List<AssistantContact>> contacts,
+) {
+  final to = assistantRecipients(invoice, contacts);
+  if (to == null) return const [];
+  final cc = assistantCc(invoice.clientId, contacts);
+  return [
+    for (final c in to) _Recipient(label: context.tr('to'), value: c.label),
+    for (final c in cc) _Recipient(label: 'Cc', value: c.label),
+  ];
+}
+
+class _Recipient extends StatelessWidget {
+  const _Recipient({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.inTheme;
+    return Container(
+      color: theme.surfaceAlt,
+      padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 14, 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 28,
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+                color: theme.ink,
+              ),
+            ),
+          ),
+          Expanded(
+            child: LtrText(
+              value,
+              style: TextStyle(fontSize: 12.5, color: theme.ink2),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

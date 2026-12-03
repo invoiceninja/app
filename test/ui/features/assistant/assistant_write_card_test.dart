@@ -121,6 +121,61 @@ void main() {
     expect(find.text('Mark 2 invoices paid'), findsOneWidget);
   });
 
+  testWidgets('an email card shows every recipient in full', (tester) async {
+    final card = AssistantWriteCard(
+      AssistantPendingWrite(
+        toolUseId: 'tu_1',
+        name: 'email_invoices',
+        call: mapAssistantToolCall('email_invoices', {
+          'invoice_ids': ['A'],
+        }, phase: AssistantPhase.pitchWrites),
+        tainted: const {},
+      ),
+    );
+    const contacts = {
+      'c1': [
+        AssistantContact(id: 'k1', name: 'Jane Cooper', email: 'jane@acme.com'),
+        AssistantContact(
+          id: 'k3',
+          name: 'Accounts',
+          email: 'ap@acme.com',
+          ccOnly: true,
+        ),
+      ],
+    };
+    final invoice = AssistantInvoiceFacts.fromJson({
+      'id': 'A',
+      'number': '0045',
+      'client_id': 'c1',
+      'status_id': 2,
+      'amount': '1858.80',
+      'invitations': [
+        {'client_contact_id': 'k1'},
+      ],
+    });
+    card.data = AssistantCardData(
+      plan: planBulk(
+        AssistantBulkKind.email,
+        ['A'],
+        {'A': invoice},
+        AssistantPlanChecks(
+          mayEdit: (_) => true,
+          filesEInvoices: false,
+          isVerifactu: false,
+          contacts: contacts,
+        ),
+      ),
+      clients: const {'c1': AssistantClientInfo(name: 'Acme Corp')},
+      contacts: contacts,
+    );
+    await _pump(tester, card);
+
+    expect(find.text('Jane Cooper <jane@acme.com>'), findsOneWidget);
+    expect(find.text('Accounts <ap@acme.com>'), findsOneWidget);
+    expect(find.text("This can't be unsent."), findsOneWidget);
+    expect(find.text('Send email'), findsOneWidget);
+  });
+
   testWidgets('it cannot be approved until the invoices are read', (
     tester,
   ) async {

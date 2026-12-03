@@ -187,4 +187,65 @@ void main() {
     expect(settled.unknown, ['S']);
     expect(settled.skipped, isEmpty);
   });
+
+  group('email recipients', () {
+    const contacts = {
+      'c1': [
+        AssistantContact(id: 'k1', name: 'Jane Cooper', email: 'jane@acme.com'),
+        AssistantContact(
+          id: 'k2',
+          name: 'Old',
+          email: 'old@acme.com',
+          canReceive: false,
+        ),
+        AssistantContact(
+          id: 'k3',
+          name: 'Accounts',
+          email: 'ap@acme.com',
+          ccOnly: true,
+        ),
+      ],
+    };
+    AssistantInvoiceFacts invited(String id, List<String> contactIds) =>
+        AssistantInvoiceFacts.fromJson({
+          'id': id,
+          'number': id,
+          'client_id': 'c1',
+          'status_id': 2,
+          'invitations': [
+            for (final c in contactIds) {'client_contact_id': c},
+          ],
+        });
+
+    test('an email goes to the invited contacts the server sends to, and '
+        'copies the cc-only ones', () {
+      final i = invited('A', ['k1', 'k2']);
+      expect(assistantRecipients(i, contacts)!.map((c) => c.label), [
+        'Jane Cooper <jane@acme.com>',
+      ]);
+      expect(assistantCc('c1', contacts).single.email, 'ap@acme.com');
+    });
+
+    test('an invoice with nobody to send to is skipped', () {
+      final plan = planBulk(
+        AssistantBulkKind.email,
+        ['A', 'B'],
+        {
+          'A': invited('A', ['k1']),
+          'B': invited('B', ['k2']),
+        },
+        AssistantPlanChecks(
+          mayEdit: (_) => true,
+          filesEInvoices: false,
+          isVerifactu: false,
+          contacts: contacts,
+        ),
+      );
+      expect(_reasons(plan), {'A': null, 'B': 'assistant_skip_no_recipient'});
+    });
+
+    test('a client this device lacks is not checked', () {
+      expect(assistantRecipients(invited('A', ['k1']), const {}), isNull);
+    });
+  });
 }

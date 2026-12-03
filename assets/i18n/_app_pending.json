@@ -2631,5 +2631,6 @@
   "assistant_read_failed": "Couldn't read the invoices just now",
   "assistant_skip_not_found": "Not found",
   "assistant_skip_not_approved": "Wasn't on the card you approved",
-  "assistant_client_notes": "Uses :client's own public notes"
+  "assistant_client_notes": "Uses :client's own public notes",
+  "assistant_skip_no_recipient": "None of its contacts has an email address"
 }

@@ -525,6 +525,8 @@ class AssistantWriteService {
     'assistant_unsynced' => 'it has unsynced changes on this device',
     'assistant_open_editor' => 'it is open in an editor',
     'assistant_skip_not_found' => 'not found',
+    'assistant_skip_no_recipient' =>
+      'none of its contacts has an email address',
     'assistant_skip_not_approved' => 'it was not on the card the user approved',
     _ => 'skipped',
   };

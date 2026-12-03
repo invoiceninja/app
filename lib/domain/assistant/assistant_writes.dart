@@ -95,9 +95,13 @@ class AssistantCardData {
     this.clients = const {},
     this.inclusiveTaxes = false,
     this.clientNotes = '',
+    this.contacts = const {},
   });
   final AssistantBulkPlan? plan;
   final Map<String, AssistantClientInfo> clients;
+
+  /// The clients' contacts, for an email card's recipients.
+  final Map<String, List<AssistantContact>> contacts;
 
   /// A create card's client: its inclusive-tax mode (client → group →
   /// company), and its own public notes, which the server puts over the

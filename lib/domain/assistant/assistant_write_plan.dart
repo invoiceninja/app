@@ -17,12 +17,14 @@ class AssistantInvoiceFacts {
     required this.filedGuid,
     required this.userId,
     required this.assignedUserId,
+    this.contactIds = const [],
   });
 
   /// Reads `invoices.show`'s `data` (or one row of an index).
   factory AssistantInvoiceFacts.fromJson(Map<String, Object?> json) {
     final backup = json['backup'];
     final guid = backup is Map ? backup['guid'] : null;
+    final invitations = json['invitations'];
     return AssistantInvoiceFacts(
       id: '${json['id'] ?? ''}',
       number: '${json['number'] ?? ''}',
@@ -34,6 +36,12 @@ class AssistantInvoiceFacts {
       filedGuid: guid is String && guid.isNotEmpty ? guid : null,
       userId: '${json['user_id'] ?? ''}',
       assignedUserId: '${json['assigned_user_id'] ?? ''}',
+      contactIds: [
+        if (invitations is List)
+          for (final i in invitations)
+            if (i is Map && '${i['client_contact_id'] ?? ''}'.isNotEmpty)
+              '${i['client_contact_id']}',
+      ],
     );
   }
 
@@ -54,6 +62,9 @@ class AssistantInvoiceFacts {
   final String userId;
   final String assignedUserId;
 
+  /// The contacts invited to it — whom an email goes to.
+  final List<String> contactIds;
+
   bool get isDraft => statusId == 1;
   bool get isNegative => amount.trimLeft().startsWith('-');
 }
@@ -66,6 +77,7 @@ class AssistantPlanChecks {
     required this.isVerifactu,
     this.unsynced = const {},
     this.openInEditor = const {},
+    this.contacts = const {},
   });
 
   /// The server's edit rule for this user (`mayEditInvoice`); the server
@@ -85,7 +97,59 @@ class AssistantPlanChecks {
 
   /// Invoices open in an editor, or with an unsaved draft.
   final Set<String> openInEditor;
+
+  /// The clients' contacts, by client id, from this device's records; a
+  /// client missing here is not checked for recipients.
+  final Map<String, List<AssistantContact>> contacts;
 }
+
+/// A client contact, as an email card shows it.
+class AssistantContact {
+  const AssistantContact({
+    required this.id,
+    required this.name,
+    required this.email,
+    this.ccOnly = false,
+    this.canReceive = true,
+  });
+
+  final String id;
+  final String name;
+  final String email;
+
+  /// Copied on every email to the client (hosted Pro, or self-hosted).
+  final bool ccOnly;
+
+  /// Not deleted, not locked, and has an email: the server sends to it.
+  final bool canReceive;
+
+  String get label => name.isEmpty ? email : '$name <$email>';
+}
+
+/// Whom an email of [invoice] goes to: its invited contacts the server will
+/// send to (`SendEmail`: an email, not locked, not deleted). Null when this
+/// device doesn't have the client's contacts.
+List<AssistantContact>? assistantRecipients(
+  AssistantInvoiceFacts invoice,
+  Map<String, List<AssistantContact>> contacts,
+) {
+  final known = contacts[invoice.clientId];
+  if (known == null) return null;
+  final invited = invoice.contactIds.toSet();
+  return [
+    for (final c in known)
+      if (c.canReceive && invited.contains(c.id)) c,
+  ];
+}
+
+/// The client's cc-only contacts the server copies on an email.
+List<AssistantContact> assistantCc(
+  String clientId,
+  Map<String, List<AssistantContact>> contacts,
+) => [
+  for (final c in contacts[clientId] ?? const <AssistantContact>[])
+    if (c.ccOnly && c.canReceive) c,
+];
 
 enum AssistantBulkKind { markPaid, email }
 
@@ -165,6 +229,10 @@ String? _skip(
       // Every email files an unfiled invoice with the tax authority.
       if (c.filesEInvoices && i.filedGuid == null) {
         return 'assistant_einvoice_skip';
+      }
+      // Nobody to send it to: the server would only mark it sent.
+      if (assistantRecipients(i, c.contacts)?.isEmpty ?? false) {
+        return 'assistant_skip_no_recipient';
       }
   }
   if (c.unsynced.contains(i.id)) return 'assistant_unsynced';

@@ -31,6 +31,7 @@ import 'package:admin/app/welcome_controller.dart';
 import 'package:admin/app/whats_new_controller.dart';
 import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/version.dart';
+import 'package:admin/domain/assistant/assistant_write_plan.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/app/comments_inbox_controller.dart';
 import 'package:admin/app/sign_out_notice.dart';
@@ -2964,6 +2965,23 @@ class Services implements SidebarBadgeContext {
       locale: appLocale,
       selfHostedEnabled: assistantSelfHosted,
       writesEnabled: assistantWrites,
+      loadContacts: (companyId, clientIds) async => {
+        for (final client in await entities.clients.getByIds(
+          companyId: companyId,
+          ids: clientIds,
+        ))
+          client.id: [
+            for (final c in client.contacts)
+              AssistantContact(
+                id: c.id,
+                name: '${c.firstName} ${c.lastName}'.trim(),
+                email: c.email,
+                ccOnly: c.ccOnly,
+                canReceive:
+                    !c.isDeleted && !c.isLocked && c.email.trim().isNotEmpty,
+              ),
+          ],
+      },
       createDefaults: (companyId, clientId) async {
         final clients = await entities.clients.getByIds(
           companyId: companyId,

@@ -164,9 +164,14 @@ it ("Mark 2 invoices paid"). Bulk cards list every invoice from a fresh read
 (`AssistantCardData`, loaded when the change is proposed), skipped ones
 greyed with the reason; the button stays disabled until the read lands. A
 create card shows its lines and the total `computeTotals` gives for the same
-`Invoice` that **Edit in form** opens. An email, URL or IBAN the user never
-typed is flagged. Enter never approves: Cmd/Ctrl+Enter does while the card
-has focus, and Esc cancels. Once settled, the card becomes the app's receipt
+`Invoice` that **Edit in form** opens. An email card lists every address
+in full under each invoice: To is its invited contacts the server sends to
+(an email, not locked, not deleted — `SendEmail`), Cc the client's cc-only
+contacts; an invoice with nobody to send to is skipped, since the server
+would only mark it sent. An email, URL or IBAN the user never typed is
+flagged. Enter never approves, not even on the focused button: Cmd/Ctrl+Enter
+does while the card has focus (the button shows it, dimmed, with a
+keyboard), and Esc cancels. Once settled, the card becomes the app's receipt
 (never the model's): what was done, links to the records, what was skipped
 and why.
 
