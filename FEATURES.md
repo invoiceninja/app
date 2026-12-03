@@ -1612,7 +1612,10 @@ Field-level breakdown of every option under each advanced settings panel. Source
 | Feature | React | Flutter v1 | Flutter v2 | AI review | Live E2E |
 |---|---|---|---|---|---|
 | Bank account list | ✅ | 🟡 | ✅ | ✅ | 🟡 |
-| Connect bank (Yodlee / Plaid) | ✅ | 🟡 | ✅ | ✅ | |
+| Connect bank (Yodlee / GoCardless / Enable Banking) | ✅ | 🟡 | ✅ | ✅ | |
+| Connect Enable Banking (self-hosted) — offered from the server's `enablebanking_enabled`, awaiting invoiceninja/invoiceninja#11988 (React: invoiceninja/ui#3477, open) | ❌ | — | 🟡 | | |
+| Bank connect — confirms the result on return from the browser; web opens the tab from the tap | ❌ | — | ✅ | | |
+| Bank connect — a self-hosted server with no provider configured explains itself | ❌ | — | ✅ | | |
 | Refresh accounts (upstream provider sync) | ✅ | ❌ | ✅ | ✅ | |
 | Manual bank account fields | ✅ | ✅ | ✅ | ✅ | |
 | Edit / archive / delete bank account | ✅ | ✅ | ✅ | ✅ | |
@@ -1620,7 +1623,7 @@ Field-level breakdown of every option under each advanced settings panel. Source
 | Create transaction rule (auto-match) | ✅ | 🟡 | ✅ | ✅ | |
 | Transaction rule — live "matches N" preview (debit, local) | — | — | ✅ | ✅ | |
 | Bank transaction — matched-rule chip on detail (deep-link) | — | — | ✅ | | |
-| Reconnect (Yodlee / Nordigen OAuth) | ✅ | 🟡 | ✅ | ✅ | |
+| Reconnect (Yodlee / Nordigen / Enable Banking OAuth) | ✅ | 🟡 | ✅ | ✅ | |
 | Per-row Connect action on an unlinked account | — | — | ✅ | ✅ | |
 | Plan / feature gating (enterprise) | ✅ | 🟡 | ✅ | ✅ | |
 
