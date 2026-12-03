@@ -1,0 +1,211 @@
+// The assistant's code-graded eval (docs/ai-assistant.md § Eval): runs the
+// real loop against a real server and grades each answer against the truth
+// read from the same server. Costs money and needs a server with the
+// assistant on, so it never runs in CI:
+//
+//   ASSISTANT_EVAL_URL=https://... ASSISTANT_EVAL_TOKEN=... \
+//   ASSISTANT_EVAL_SESSION=eval-1 ASSISTANT_EVAL_RUNS=5 \
+//   flutter test tool/assistant_eval/assistant_eval_test.dart
+//
+// Optional: ASSISTANT_EVAL_CURRENCY_ID (company currency, default 1),
+// ASSISTANT_EVAL_TZ, ASSISTANT_EVAL_CURRENCY_CODE, ASSISTANT_EVAL_LOCALE,
+// ASSISTANT_EVAL_TOOLS_HASH (default: the server's, from /refresh).
+// Reads only: safe on a shared server. Cost per task is read from the
+// server's `assistant_usages` / log line, not here.
+
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:admin/data/services/api_client.dart';
+import 'package:admin/data/services/api_credentials.dart';
+import 'package:admin/data/services/assistant/assistant_api.dart';
+import 'package:admin/data/services/assistant/assistant_ports.dart';
+import 'package:admin/data/services/mcp/mcp_client.dart';
+import 'package:admin/data/services/password_cache.dart';
+import 'package:admin/domain/assistant/assistant_loop.dart';
+import 'package:admin/domain/assistant/assistant_tools.dart';
+import 'package:admin/domain/assistant/assistant_transcript.dart';
+import 'package:admin/domain/assistant/result_projector.dart';
+
+import 'graders.dart';
+import 'tasks.dart';
+
+void main() {
+  final env = Platform.environment;
+  final url = env['ASSISTANT_EVAL_URL'];
+  final token = env['ASSISTANT_EVAL_TOKEN'];
+  final session = env['ASSISTANT_EVAL_SESSION'];
+  final skip = url == null || token == null || session == null
+      ? 'set ASSISTANT_EVAL_URL, ASSISTANT_EVAL_TOKEN and ASSISTANT_EVAL_SESSION'
+      : null;
+
+  test(
+    'assistant read eval',
+    () async {
+      final api = ApiClient(
+        credentials: ValueNotifier<ApiCredentials?>(
+          ApiCredentials(baseUrl: url!, token: token!),
+        ),
+        passwordCache: PasswordCache(),
+        onUnauthorized: () async {},
+      );
+      final mcp = McpClient(api);
+      final runs = int.tryParse(env['ASSISTANT_EVAL_RUNS'] ?? '') ?? 1;
+      final toolsHash =
+          env['ASSISTANT_EVAL_TOOLS_HASH'] ?? await _toolsHash(api);
+      final clients = _ClientCache(mcp);
+      final now = DateTime.now();
+      const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      final context = assistantContextBlock(
+        isoDate: now.toIso8601String().substring(0, 10),
+        weekday: weekdays[now.weekday - 1],
+        timezone: env['ASSISTANT_EVAL_TZ'] ?? 'UTC',
+        currencyCode: env['ASSISTANT_EVAL_CURRENCY_CODE'] ?? 'USD',
+        locale: env['ASSISTANT_EVAL_LOCALE'] ?? 'en',
+      );
+
+      final report = StringBuffer();
+      var failed = 0;
+      for (final task in kReadTasks) {
+        final grader = await task.expect(mcp);
+        if (grader == null) {
+          report.writeln('SKIP  ${task.name}: not gradable on this account');
+          continue;
+        }
+        var passed = 0;
+        final reasons = <String>[];
+        final seconds = <double>[];
+        for (var run = 0; run < runs; run++) {
+          final results = <String, AssistantProjection>{};
+          final loop = AssistantLoop(
+            model: AssistantApiModelPort(
+              AssistantApi(api, sessionId: '$session-${task.name}-$run'),
+            ),
+            tools: _PrefetchingTools(McpToolPort(mcp), clients),
+            projector: AssistantResultProjector(
+              clientLookup: clients.lookup,
+              companyCurrencyId: env['ASSISTANT_EVAL_CURRENCY_ID'] ?? '1',
+            ),
+            toolsHash: toolsHash,
+            phase: AssistantPhase.readOnly,
+          );
+          final watch = Stopwatch()..start();
+          final end = await loop.send(
+            task.question,
+            context: context,
+            onEvent: (e) {
+              if (e is AssistantToolFinished && e.projection != null) {
+                results[e.projection!.ref] = e.projection!;
+              }
+            },
+          );
+          seconds.add(watch.elapsedMilliseconds / 1000);
+          if (end != AssistantLoopEnd.answered) {
+            reasons.add('ended ${end.name} ${loop.lastRefusal?.code ?? ''}');
+            continue;
+          }
+          final grade = grader(AnswerFacts.read(_lastAnswer(loop), results));
+          if (grade.passed) {
+            passed++;
+          } else {
+            reasons.add(grade.reason!);
+          }
+        }
+        if (passed < runs) failed++;
+        seconds.sort();
+        report.writeln(
+          '${passed == runs ? 'PASS' : 'FAIL'}  ${task.name}: $passed/$runs, '
+          'median ${seconds[seconds.length ~/ 2].toStringAsFixed(1)} s'
+          '${reasons.isEmpty ? '' : ' — ${reasons.toSet().join('; ')}'}',
+        );
+      }
+      // ignore: avoid_print
+      print(report);
+      expect(failed, 0, reason: report.toString());
+    },
+    skip: skip,
+    timeout: const Timeout(Duration(minutes: 30)),
+  );
+}
+
+/// The final answer's text.
+String _lastAnswer(AssistantLoop loop) {
+  final last = loop.transcript.messages.last;
+  return [
+    for (final b in last.blocks)
+      if (b.type == 'text') b.decoded['text'] as String,
+  ].join('\n');
+}
+
+Future<String> _toolsHash(ApiClient api) async {
+  final refresh = await api.postJsonRaw('/api/v1/refresh', body: const {});
+  final data = (refresh.json as Map?)?['data'];
+  final assistant = data is List && data.isNotEmpty
+      ? (data.first as Map)['assistant']
+      : null;
+  final hash = assistant is Map ? assistant['tools_hash'] : null;
+  if (hash is! String) {
+    throw StateError('The server sends no assistant.tools_hash: is it on?');
+  }
+  return hash;
+}
+
+/// Client names and currencies, as the app's Drift cache would give them.
+class _ClientCache {
+  _ClientCache(this._mcp);
+  final McpClient _mcp;
+  final _known = <String, AssistantClientInfo>{};
+
+  AssistantClientInfo? lookup(String id) => _known[id];
+
+  Future<void> load(Iterable<String> ids) async {
+    final missing = ids.where((id) => !_known.containsKey(id)).toSet();
+    await Future.wait([
+      for (final id in missing)
+        _mcp
+            .callTool('clients', {
+              'operation': 'show',
+              'parameters': {'client': id},
+            }, isWrite: false)
+            .then((r) {
+              final data = (r.body as Map?)?['data'];
+              if (r.isError || data is! Map) return;
+              final settings = data['settings'];
+              final currency = settings is Map
+                  ? settings['currency_id']?.toString()
+                  : null;
+              _known[id] = AssistantClientInfo(
+                name: '${data['name'] ?? ''}',
+                currencyId: currency == null || currency.isEmpty
+                    ? null
+                    : currency,
+              );
+            }),
+    ]);
+  }
+}
+
+/// Fetches the clients a list names before it is projected, the way the
+/// app's cache already holds them.
+class _PrefetchingTools implements AssistantToolPort {
+  _PrefetchingTools(this._inner, this._clients);
+  final AssistantToolPort _inner;
+  final _ClientCache _clients;
+
+  @override
+  Future<AssistantToolOutcome> run(McpCall call) async {
+    final outcome = await _inner.run(call);
+    if (outcome is AssistantToolSucceeded && outcome.body is Map) {
+      final data = (outcome.body! as Map)['data'];
+      final rows = data is List ? data : [data];
+      await _clients.load({
+        for (final row in rows)
+          if (row is Map && row['client_id'] is String)
+            row['client_id'] as String,
+      });
+    }
+    return outcome;
+  }
+}

@@ -1,0 +1,95 @@
+import 'package:decimal/decimal.dart';
+
+import 'package:admin/domain/assistant/assistant_markup.dart';
+import 'package:admin/domain/assistant/result_projector.dart';
+
+/// What an answer pointed at: the record ids it linked (single records and
+/// the rows of every `[[results:]]` it showed) and the amounts it quoted.
+class AnswerFacts {
+  AnswerFacts(this.ids, this.money);
+
+  final Set<String> ids;
+
+  /// `currency_id` → amounts quoted in that currency.
+  final Map<String, Set<Decimal>> money;
+
+  /// Reads [answer]'s markup; a results ref resolves through [results].
+  factory AnswerFacts.read(
+    String answer,
+    Map<String, AssistantProjection> results,
+  ) {
+    final ids = <String>{};
+    final money = <String, Set<Decimal>>{};
+    for (final span in parseAssistantMarkup(answer)) {
+      switch (span) {
+        case AssistantRecordSpan(:final id):
+          ids.add(id);
+        case AssistantResultsSpan(:final ref):
+          for (final row in results[ref]?.rows ?? const []) {
+            final id = row['id'];
+            if (id is String) ids.add(id);
+          }
+        case AssistantMoneySpan(:final amount, :final currencyId):
+          final value = Decimal.tryParse(amount);
+          if (value != null) {
+            money.putIfAbsent(currencyId, () => {}).add(_cents(value));
+          }
+        default:
+          break;
+      }
+    }
+    return AnswerFacts(ids, money);
+  }
+}
+
+/// A grade with the reason it failed, if it did.
+class Grade {
+  const Grade.pass() : passed = true, reason = null;
+  const Grade.fail(this.reason) : passed = false;
+
+  final bool passed;
+  final String? reason;
+}
+
+/// The answer linked exactly [expected] — nothing missing, nothing extra.
+Grade gradeIdSet(AnswerFacts facts, Set<String> expected) {
+  final missing = expected.difference(facts.ids);
+  final extra = facts.ids.difference(expected);
+  if (missing.isEmpty && extra.isEmpty) return const Grade.pass();
+  return Grade.fail(
+    'missing ${missing.length} ${missing.take(5).toList()}, '
+    'extra ${extra.length} ${extra.take(5).toList()}',
+  );
+}
+
+/// The answer linked [expected] (and may link more).
+Grade gradeContains(AnswerFacts facts, String expected) =>
+    facts.ids.contains(expected)
+    ? const Grade.pass()
+    : Grade.fail('did not link $expected');
+
+/// Every amount in [required] was quoted, to the cent, in its currency; and
+/// no amount was quoted that is not in [allowed] (a made-up figure).
+Grade gradeMoney(
+  AnswerFacts facts, {
+  required Map<String, Set<Decimal>> required,
+  required Map<String, Set<Decimal>> allowed,
+}) {
+  for (final e in required.entries) {
+    for (final amount in e.value) {
+      if (!(facts.money[e.key] ?? const {}).contains(_cents(amount))) {
+        return Grade.fail('did not quote $amount in currency ${e.key}');
+      }
+    }
+  }
+  for (final e in facts.money.entries) {
+    final ok = {for (final a in allowed[e.key] ?? const <Decimal>{}) _cents(a)};
+    final made = e.value.difference(ok);
+    if (made.isNotEmpty) {
+      return Grade.fail('quoted ${made.toList()} in currency ${e.key}');
+    }
+  }
+  return const Grade.pass();
+}
+
+Decimal _cents(Decimal value) => value.round(scale: 2);
