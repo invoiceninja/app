@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:collection/collection.dart';
+
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +10,7 @@ import 'package:provider/provider.dart';
 
 import 'package:admin/app/services.dart';
 import 'package:admin/data/db/app_database.dart';
+import 'package:admin/data/repositories/edit_draft_repository.dart';
 import 'package:admin/data/repositories/number_availability_repository.dart';
 import 'package:admin/data/repositories/sync_repository.dart';
 import 'package:admin/domain/number_lookup.dart';
@@ -16,6 +19,9 @@ import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
 import 'package:admin/ui/core/edit/after_saving.dart';
 import 'package:admin/ui/core/edit/carry_edit.dart';
+import 'package:admin/ui/core/edit/edit_draft_codec.dart';
+import 'package:admin/ui/core/edit/edit_draft_keeper.dart';
+import 'package:admin/ui/core/edit/recovered_draft_banner.dart';
 import 'package:admin/ui/core/edit/entity_edit_scaffold.dart';
 import 'package:admin/ui/core/edit/generic_edit_view_model.dart';
 import 'package:admin/ui/core/list/master_detail_layout.dart';
@@ -77,6 +83,7 @@ class EntityEditScreenScaffold<T, VM extends GenericEditViewModel<T>>
     this.canKeepEditing,
     this.reloadVm,
     this.carryEdit,
+    this.draftCodec,
     required this.entityIdOf,
     this.canSave,
     this.embedded = false,
@@ -202,6 +209,45 @@ class EntityEditScreenScaffold<T, VM extends GenericEditViewModel<T>>
   /// user is told. Without it that edit is lost, as it was before
   /// (docs/after-saving.md).
   final CarriedEdit<T> Function(T sent, T edited, T stored)? carryEdit;
+
+  /// How the form's unsaved changes are kept on the device while it holds
+  /// them, so a crash or a force-quit does not lose them, and read back when
+  /// the editor opens again (docs/unsaved-edit-drafts.md). The entity's
+  /// codec from `carry_edit_entities.dart`, beside [carryEdit], which a
+  /// restore lays the draft over the stored record with. Null: nothing is
+  /// kept.
+  final EditDraftCodec<T>? draftCodec;
+
+  /// Drafts the user chose to restore from the shell's notice, on their way
+  /// to the editor that opens on their record, by company, route and record
+  /// (`''` for a new one): one-shot, taken by that editor, and stale after
+  /// [_kCarryTtl], like [_carriedEdits].
+  static final Map<String, ({int draftId, DateTime at})> _restoreRequests = {};
+
+  /// Ask the editor about to open at [route] on [recordId] (`''`: a new
+  /// record's form) to restore draft [draftId] as it opens, instead of
+  /// offering it (docs/unsaved-edit-drafts.md). The caller then navigates
+  /// there ([draftEditorPath]).
+  static void requestDraftRestore({
+    required String companyId,
+    required String route,
+    required String recordId,
+    required int draftId,
+  }) {
+    _restoreRequests.removeWhere(
+      (_, r) => DateTime.now().difference(r.at) >= _kCarryTtl,
+    );
+    _restoreRequests['$companyId|$route|$recordId'] = (
+      draftId: draftId,
+      at: DateTime.now(),
+    );
+  }
+
+  /// The editor a draft of [recordId] at [route] belongs to.
+  static String draftEditorPath({
+    required String route,
+    required String recordId,
+  }) => recordId.isEmpty ? '$route/new' : '$route/$recordId/edit';
 
   /// Edits on their way from a create form to the record's editor, by
   /// company and `<basePath>/<id>`: one-shot, taken (or dropped, when the
@@ -376,6 +422,7 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
         _vm = vm;
         _ready = true;
       });
+      _startDrafts(services, vm);
     } else {
       final id = widget.existingId!;
       final seed = _seedFor(services, id);
@@ -573,6 +620,7 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
       _ready = true;
     });
     if (keep) _autofocusAfterProvisional();
+    _startDrafts(services, vm);
     _followLandedCreate(services, existingId);
     _followFailedSaves(services, existingId);
     await _hydrateFailedSync(services, companyId, existingId);
@@ -816,6 +864,10 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
       EntityEditScreenScaffold._failureOwners.remove(id);
     }
     _formFocus.dispose();
+    // Before the view model goes: a form still holding changes writes them
+    // one last time and leaves them as a draft nobody closed.
+    unawaited(_keeper?.close());
+    _keeper = null;
     _vm?.dispose();
     super.dispose();
   }
@@ -856,6 +908,318 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
         takenMessage: (field, value) =>
             mounted ? numberTakenMessage(context, type, field, value) : value,
       );
+    }
+  }
+
+  // ── Unsaved drafts ───────────────────────────────────────────────────
+  //
+  // docs/unsaved-edit-drafts.md. The form's unsaved changes are kept on the
+  // device while it holds them; changes nobody closed are offered back when
+  // the editor opens on their record, and only ever fill the form.
+
+  EditDraftKeeper<T>? _keeper;
+
+  /// Drafts of this editor's record that nobody closed, newest first, while
+  /// the banner offers them; null once restored or discarded.
+  List<EditDraftRow>? _offeredDrafts;
+
+  /// The record as stored differs from the one the offered draft was made on.
+  bool _offeredRecordChanged = false;
+
+  /// When the offered draft was last written, in the company's format.
+  String? _offeredWhen;
+
+  /// The draft store, or null where the host has none (a test's fake
+  /// `Services`).
+  static EditDraftRepository? _draftsOf(Services services) {
+    try {
+      return services.editDrafts;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Start keeping [vm]'s unsaved changes, and look for changes of this
+  /// record that nobody closed. A later view model of the same editor (a
+  /// stay-in-editor reload) is followed by the same keeper.
+  void _startDrafts(Services services, VM vm) {
+    final existing = _keeper;
+    if (existing != null) {
+      existing.attach(vm);
+      return;
+    }
+    final codec = widget.draftCodec;
+    if (codec == null) return;
+    final repo = _draftsOf(services);
+    if (repo == null) return;
+    String userId;
+    try {
+      userId = services.auth.session.value?.userId ?? '';
+    } catch (_) {
+      userId = '';
+    }
+    final type = widget.entityTypeName;
+    final noun = context.tr(type);
+    final newKey = 'new_$type';
+    final newNoun = context.tr(newKey);
+    final isCreate = widget.existingId == null;
+    final keeper = EditDraftKeeper<T>(
+      repository: repo,
+      codec: codec,
+      companyId: _companyId,
+      userId: userId,
+      entityType: type,
+      recordId: widget.existingId ?? '',
+      route: widget.basePath ?? '',
+      labelOf: (json) {
+        final name = draftNameOf(json);
+        if (name.isNotEmpty) return '$noun $name';
+        return isCreate && newNoun != newKey ? newNoun : noun;
+      },
+    );
+    _keeper = keeper;
+    keeper.attach(vm);
+    unawaited(_offerDrafts(services, repo, keeper, vm));
+  }
+
+  /// Find the drafts nobody closed for this editor's record — a new record's
+  /// for a create form; for an existing one, its own and those filed under
+  /// the `tmp_` id it was created under — and offer them, or restore the one
+  /// the shell's notice asked for
+  /// ([EntityEditScreenScaffold.requestDraftRestore]).
+  Future<void> _offerDrafts(
+    Services services,
+    EditDraftRepository repo,
+    EditDraftKeeper<T> keeper,
+    VM vm,
+  ) async {
+    final List<EditDraftRow> rows;
+    try {
+      rows = await repo.orphans(
+        companyId: _companyId,
+        userId: keeper.userId,
+        entityType: widget.entityTypeName,
+      );
+    } catch (e, st) {
+      _log.warning('Reading unsaved drafts failed', e, st);
+      return;
+    }
+    final existingId = widget.existingId;
+    final mine = <EditDraftRow>[];
+    for (final row in rows) {
+      if (existingId == null) {
+        if (row.recordId.isEmpty) mine.add(row);
+      } else if (row.recordId == existingId) {
+        mine.add(row);
+      } else if (isUnsynced(row.recordId) &&
+          await _resolveTempId(services, row.recordId) == existingId) {
+        mine.add(row);
+      }
+    }
+    if (!mounted || !identical(_keeper, keeper) || mine.isEmpty) return;
+    final request = EntityEditScreenScaffold._restoreRequests.remove(
+      '$_companyId|${widget.basePath}|${existingId ?? ''}',
+    );
+    final current = _vm;
+    if (request != null &&
+        current != null &&
+        DateTime.now().difference(request.at) <
+            EntityEditScreenScaffold._kCarryTtl) {
+      final chosen = mine.where((r) => r.id == request.draftId).firstOrNull;
+      if (chosen != null) {
+        await _restoreDraft(current, [
+          chosen,
+          ...mine.where((r) => r.id != chosen.id),
+        ]);
+        return;
+      }
+    }
+    setState(() {
+      _offeredDrafts = mine;
+      _offeredRecordChanged = _recordChangedSince(mine.first, vm);
+      _offeredWhen = _draftTime(services, mine.first);
+    });
+  }
+
+  /// Whether the record the form opened on differs, on the wire, from the
+  /// one [row] was made on — changed by the server or another device since.
+  bool _recordChangedSince(EditDraftRow row, VM vm) {
+    final codec = widget.draftCodec;
+    final base = row.baseJson;
+    final original = vm.original;
+    if (codec == null || base == null || original == null) return false;
+    try {
+      final then = Map<String, dynamic>.of(
+        jsonDecode(base) as Map<String, dynamic>,
+      )..remove('id');
+      final now = Map<String, dynamic>.of(
+        jsonDecode(jsonEncode(codec.toJson(original))) as Map<String, dynamic>,
+      )..remove('id');
+      return !const DeepCollectionEquality().equals(then, now);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// When [row] was last written, in the company's format; null while the
+  /// formatter is not ready.
+  String? _draftTime(Services services, EditDraftRow row) {
+    try {
+      final formatter = services.formatterIfReady(_companyId);
+      if (formatter == null) return null;
+      return formatter.date(
+        DateTime.fromMillisecondsSinceEpoch(
+          row.updatedAt,
+          isUtc: true,
+        ).toIso8601String(),
+        showTime: true,
+        showSeconds: false,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The real id a `tmp_` id became, or null.
+  static Future<String?> _resolveTempId(Services services, String id) async {
+    try {
+      return await services.db.idRemapDao.resolveAnyType(id);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// [json] with every `tmp_` id that has since landed replaced by its real
+  /// id — a draft can name a client or project created offline, whose
+  /// create has gone through since it was written.
+  static Future<Object?> _resolveTempIds(Services services, Object? json) {
+    final resolved = <String, String?>{};
+    Future<Object?> walk(Object? value) async {
+      if (value is String && isUnsynced(value)) {
+        if (!resolved.containsKey(value)) {
+          resolved[value] = await _resolveTempId(services, value);
+        }
+        return resolved[value] ?? value;
+      }
+      if (value is Map) {
+        return <String, dynamic>{
+          for (final entry in value.entries)
+            entry.key as String: await walk(entry.value),
+        };
+      }
+      if (value is List) return [for (final item in value) await walk(item)];
+      return value;
+    }
+
+    return walk(json);
+  }
+
+  /// Put the first of [drafts] in the form — laid over the record as stored
+  /// (only the fields the user changed, `carryEdit`), or whole on a new
+  /// record's form — unsaved, and drop the older ones. The editor goes on
+  /// writing the restored draft's row. The form is rebuilt on it, as after a
+  /// reload, so no field keeps a value seeded before.
+  Future<void> _restoreDraft(VM vm, List<EditDraftRow> drafts) async {
+    final services = context.read<Services>();
+    final codec = widget.draftCodec;
+    final keeper = _keeper;
+    final repo = _draftsOf(services);
+    if (codec == null || keeper == null || repo == null || drafts.isEmpty) {
+      return;
+    }
+    final row = drafts.first;
+    final T edited;
+    final T? base;
+    try {
+      edited = codec.fromJson(
+        await _resolveTempIds(services, jsonDecode(row.draftJson))
+            as Map<String, dynamic>,
+      );
+      final baseJson = row.baseJson;
+      base = baseJson == null
+          ? null
+          : codec.fromJson(
+              await _resolveTempIds(services, jsonDecode(baseJson))
+                  as Map<String, dynamic>,
+            );
+    } catch (e, st) {
+      _log.warning('Reading an unsaved ${widget.entityTypeName} draft', e, st);
+      if (mounted) {
+        Notify.error(context, context.tr('an_error_occurred'), error: e);
+      }
+      return;
+    }
+    if (!mounted || !identical(_vm, vm) || !identical(_keeper, keeper)) return;
+    var record = edited;
+    var dropped = const <String>{};
+    final carry = widget.carryEdit;
+    if (!vm.isCreate && carry != null) {
+      // Over what the form holds now: the stored record, or the stored record
+      // plus whatever the user typed before choosing Restore. A draft filed
+      // under the record's `tmp_` id (its create form's) has no base: what it
+      // holds beyond the stored record is the user's.
+      final current = vm.draft;
+      final carried = carry(base ?? current, edited, current);
+      record = carried.record;
+      dropped = carried.dropped;
+    }
+    var adopted = false;
+    try {
+      adopted = await repo.adopt(
+        companyId: _companyId,
+        id: row.id,
+        owner: keeper.owner,
+      );
+      final older = [for (final d in drafts.skip(1)) d.id];
+      if (older.isNotEmpty) {
+        await repo.discard(companyId: _companyId, ids: older);
+      }
+    } catch (e, st) {
+      _log.warning('Taking over an unsaved draft failed', e, st);
+    }
+    if (!mounted || !identical(_vm, vm) || !identical(_keeper, keeper)) return;
+    if (adopted) keeper.takeRow(row.id);
+    vm.restoreUnsavedDraft(record);
+    setState(() {
+      _offeredDrafts = null;
+      _generation++;
+      _formKey = GlobalKey();
+    });
+    Notify.info(context, context.tr('unsaved_draft_restored'));
+    if (dropped.isNotEmpty) {
+      Notify.warning(context, context.tr('unsaved_draft_contacts_not_kept'));
+    }
+  }
+
+  /// Delete [drafts] — asked first while Confirm actions is on: they are the
+  /// only copy of what was typed.
+  Future<void> _discardDrafts(List<EditDraftRow> drafts) async {
+    final services = context.read<Services>();
+    var confirm = true;
+    try {
+      confirm = services.confirmActions.value;
+    } catch (_) {
+      // A host without the preference asks, as the default does.
+    }
+    if (confirm) {
+      final ok = await showConfirmActionDialog(
+        context,
+        title: context.tr('discard'),
+        message: context.tr('unsaved_draft_discard_body'),
+        destructive: true,
+      );
+      if (!ok || !mounted) return;
+    }
+    setState(() => _offeredDrafts = null);
+    final repo = _draftsOf(services);
+    if (repo == null) return;
+    try {
+      await repo.discard(
+        companyId: _companyId,
+        ids: [for (final d in drafts) d.id],
+      );
+    } catch (e, st) {
+      _log.warning('Discarding unsaved drafts failed', e, st);
     }
   }
 
@@ -1487,6 +1851,7 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
     );
     next.formUiState.addAll(old.formUiState);
     _wire(services, next);
+    _keeper?.attach(next);
     final offsets = _verticalScrollOffsets(_formKey.currentContext);
     final root = _formKey.currentContext as Element?;
     final focused = focusAtSaveOf(old)?.context;
@@ -1549,6 +1914,15 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
           // Persistent "this record hasn't synced" strip when editing an
           // offline-created (`tmp_`) record — renders nothing otherwise.
           SyncFirstBanner(entityId: widget.existingId),
+          // Unsaved changes found for this record that nobody closed —
+          // offered back, never applied on their own.
+          if (_offeredDrafts case final drafts? when drafts.isNotEmpty)
+            RecoveredDraftBanner(
+              when: _offeredWhen,
+              recordChanged: _offeredRecordChanged,
+              onRestore: () => unawaited(_restoreDraft(vm, drafts)),
+              onDiscard: () => unawaited(_discardDrafts(drafts)),
+            ),
           // Builder so the retry closure resolves the `FormSaveScope` that
           // `EntityEditScaffold` installs *below* this method's context —
           // re-submitting through the scope reuses the one save path (unfocus
@@ -1647,4 +2021,15 @@ String numberTakenMessage(
     }),
     _ => context.tr('number_already_taken'),
   };
+}
+
+/// What names the record in a draft's wire [json] — its number, its name, a
+/// product's key — or `''`; for the label a draft is offered under
+/// (docs/unsaved-edit-drafts.md).
+String draftNameOf(Map<String, dynamic> json) {
+  for (final key in const ['number', 'name', 'product_key']) {
+    final value = json[key];
+    if (value is String && value.trim().isNotEmpty) return value.trim();
+  }
+  return '';
 }

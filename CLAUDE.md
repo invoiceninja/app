@@ -99,7 +99,7 @@ Rules that turn into bugs or CI failures if forgotten. Read this block first.
 - **No `vm.<entityName>` / `vm.<entityName>s` aliases on list/detail VMs.** Use `vm.item` (detail) / `vm.items` (list), on the generic bases.
 - **Imports are `package:admin/...` inside `lib/`, never relative** — `export`s and both branches of an `if (dart.library.io)` seam included; `test/lint/package_imports_test.dart` is the gate. **A test importing a test helper stays relative by design — don't "fix" it**; only a relative path into `lib/` is banned there. → `docs/architecture.md`
 - **`lib/data/**` must not reach `lib/ui/**`, not even transitively.** → `docs/architecture.md`
-- **CI runs in UTC; the dev machines here don't.** A fixture whose expectation depends on a calendar day or wall-clock time sits in the ~11:00–13:00 UTC band (the same local day from UTC−11 to UTC+10); `DateTime.toLocal()` is the trap and task time-log grouping (`_isoDay`, `lib/domain/tasks/task_invoice_notes.dart`) the live example. Check with `TZ=UTC flutter test <file>` before pushing.
+- **CI runs in UTC; the dev machines here don't.** A fixture whose expectation depends on a calendar day or wall-clock time sits in the ~11:00–13:00 UTC band (the same local day from UTC−11 to UTC+10); `DateTime.toLocal()` is the trap (grep `_isoDay` for the live case). Check with `TZ=UTC flutter test <file>` before pushing.
 - **Don't run integration tests locally unless the user explicitly asks** — they take over the foreground app and interrupt the session. Never run them proactively or as incidental verification; let CI run them. On-request procedure: `docs/integration-tests.md`.
 - **`FEATURES.md` is the parity tracker — keep it current, by hand.** It compares React (`/Users/hillel/Code/react`), Flutter v1 (`/Users/hillel/Code/admin-portal`) and this rebuild; a PR that finishes a feature flips its Flutter v2 cell in the same PR (no precedent: `—` / `—` / `✅`; scaffolded: 🟡). Legend: ✅ done, 🟡 partial, ❌ not implemented, — N/A.
 - **Store SDKs (Google Sign-In, in-app purchase, in-app review, Sentry, Stripe Terminal, ML Kit, Credential Manager) are imported only from `packages/store_services`, never from `lib/` or the root pubspec — the F-Droid build swaps that package for its FOSS twin.** → `docs/fdroid.md`
@@ -267,6 +267,7 @@ Reusable fields (`OverridableTextField`, `ClientEditField`) read the scope thems
 
 - **A labelled field is wrapped in `LabeledField` and keeps its `labelText`: above the box at Comfortable, inside under Compact.** → `docs/form-fields.md`
 - **Save stays in the editor only where After Saving says so; an action's save goes to the record.** → `docs/after-saving.md`
+- **Editors keep unsaved changes in the encrypted store; a restore only fills the form.** → `docs/unsaved-edit-drafts.md`
 - **A focused field never changes its place in the tree on state — vary a wrapper's value, never add or drop it: a remounted `EditableText` opens no input connection, so later keys are lost.** → `docs/form-fields.md`
 
 ### Empty for blank numeric fields
@@ -482,7 +483,7 @@ Before adding a new module, decide how its data is fetched. Two buckets:
 
 Rule of thumb: small / mostly-read / company-shared (≲ a few hundred rows) → **bundled** (`docs/adding-an-entity.md` § Bundled entities); something a user scrolls / searches / filters → **own route**. Unsure? Probe `/api/v1/refresh?first_load=true&include_static=true` on the demo API.
 
-**Bundled today**: the auth user record (`data[N].user`), `task_statuses`, `company_gateways`. `applyBundle` is **upsert-only — never deletes**; it advances the keyset cursor with `wasFullSync: true` so the screen's first `ensurePageLoaded` short-circuits.
+**Bundled today**: the auth user (`data[N].user`), `task_statuses`, `company_gateways`. `applyBundle` is **upsert-only — never deletes**; it advances the cursor (`wasFullSync: true`): the first `ensurePageLoaded` short-circuits.
 
 ## Sidebar counters
 

@@ -2472,5 +2472,16 @@
   "service_date_to": "Until",
   "add_service_date": "Add date of service",
   "service_period_reversed": "Before the start",
-  "recurring_service_period_help": "Worked out for each invoice it creates. Use PHP date phrases in English, such as first day of last month."
+  "recurring_service_period_help": "Worked out for each invoice it creates. Use PHP date phrases in English, such as first day of last month.",
+  "unsaved_draft_recovered": "Unsaved changes from :date were recovered.",
+  "unsaved_draft_recovered_undated": "Unsaved changes from an earlier session were recovered.",
+  "unsaved_draft_restore_hint": "Restore puts them back in the form. Nothing is saved until you press Save.",
+  "unsaved_draft_record_changed": "This record has changed since. Restore fills in only the fields you changed, and nothing is saved until you press Save.",
+  "unsaved_draft_restored": "Unsaved changes restored",
+  "unsaved_draft_contacts_not_kept": "Contacts were added or removed since, so the contact changes in the draft were not restored.",
+  "unsaved_draft_discard_body": "Delete the unsaved changes recovered for this form? This can't be undone.",
+  "unsaved_draft_toast": "Unsaved changes were recovered",
+  "unsaved_draft_toast_more": ":label and :count more",
+  "unsaved_drafts_sign_out_body_singular": ":count unsaved draft, kept after the app closed without saving it, is on this device. Signing out deletes it.",
+  "unsaved_drafts_sign_out_body_plural": ":count unsaved drafts, kept after the app closed without saving them, are on this device. Signing out deletes them."
 }

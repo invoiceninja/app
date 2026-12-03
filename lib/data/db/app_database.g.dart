@@ -4912,6 +4912,714 @@ class DraftsCompanion extends UpdateCompanion<DraftRow> {
   }
 }
 
+class $EditDraftsTable extends EditDrafts
+    with TableInfo<$EditDraftsTable, EditDraftRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $EditDraftsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _companyIdMeta = const VerificationMeta(
+    'companyId',
+  );
+  @override
+  late final GeneratedColumn<String> companyId = GeneratedColumn<String>(
+    'company_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _entityTypeMeta = const VerificationMeta(
+    'entityType',
+  );
+  @override
+  late final GeneratedColumn<String> entityType = GeneratedColumn<String>(
+    'entity_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _recordIdMeta = const VerificationMeta(
+    'recordId',
+  );
+  @override
+  late final GeneratedColumn<String> recordId = GeneratedColumn<String>(
+    'record_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _routeMeta = const VerificationMeta('route');
+  @override
+  late final GeneratedColumn<String> route = GeneratedColumn<String>(
+    'route',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _ownerMeta = const VerificationMeta('owner');
+  @override
+  late final GeneratedColumn<String> owner = GeneratedColumn<String>(
+    'owner',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _baseJsonMeta = const VerificationMeta(
+    'baseJson',
+  );
+  @override
+  late final GeneratedColumn<String> baseJson = GeneratedColumn<String>(
+    'base_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _draftJsonMeta = const VerificationMeta(
+    'draftJson',
+  );
+  @override
+  late final GeneratedColumn<String> draftJson = GeneratedColumn<String>(
+    'draft_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _labelMeta = const VerificationMeta('label');
+  @override
+  late final GeneratedColumn<String> label = GeneratedColumn<String>(
+    'label',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    companyId,
+    userId,
+    entityType,
+    recordId,
+    route,
+    owner,
+    baseJson,
+    draftJson,
+    label,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'edit_drafts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<EditDraftRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('company_id')) {
+      context.handle(
+        _companyIdMeta,
+        companyId.isAcceptableOrUnknown(data['company_id']!, _companyIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_companyIdMeta);
+    }
+    if (data.containsKey('user_id')) {
+      context.handle(
+        _userIdMeta,
+        userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_userIdMeta);
+    }
+    if (data.containsKey('entity_type')) {
+      context.handle(
+        _entityTypeMeta,
+        entityType.isAcceptableOrUnknown(data['entity_type']!, _entityTypeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entityTypeMeta);
+    }
+    if (data.containsKey('record_id')) {
+      context.handle(
+        _recordIdMeta,
+        recordId.isAcceptableOrUnknown(data['record_id']!, _recordIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_recordIdMeta);
+    }
+    if (data.containsKey('route')) {
+      context.handle(
+        _routeMeta,
+        route.isAcceptableOrUnknown(data['route']!, _routeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_routeMeta);
+    }
+    if (data.containsKey('owner')) {
+      context.handle(
+        _ownerMeta,
+        owner.isAcceptableOrUnknown(data['owner']!, _ownerMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_ownerMeta);
+    }
+    if (data.containsKey('base_json')) {
+      context.handle(
+        _baseJsonMeta,
+        baseJson.isAcceptableOrUnknown(data['base_json']!, _baseJsonMeta),
+      );
+    }
+    if (data.containsKey('draft_json')) {
+      context.handle(
+        _draftJsonMeta,
+        draftJson.isAcceptableOrUnknown(data['draft_json']!, _draftJsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_draftJsonMeta);
+    }
+    if (data.containsKey('label')) {
+      context.handle(
+        _labelMeta,
+        label.isAcceptableOrUnknown(data['label']!, _labelMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  EditDraftRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return EditDraftRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      companyId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}company_id'],
+      )!,
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_id'],
+      )!,
+      entityType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entity_type'],
+      )!,
+      recordId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}record_id'],
+      )!,
+      route: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}route'],
+      )!,
+      owner: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner'],
+      )!,
+      baseJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}base_json'],
+      ),
+      draftJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}draft_json'],
+      )!,
+      label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}label'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $EditDraftsTable createAlias(String alias) {
+    return $EditDraftsTable(attachedDatabase, alias);
+  }
+}
+
+class EditDraftRow extends DataClass implements Insertable<EditDraftRow> {
+  final int id;
+  final String companyId;
+  final String userId;
+
+  /// The outbox wire name of the record's entity (`invoice`, `client`).
+  final String entityType;
+
+  /// The record the editor was open on — a `tmp_` id for one whose create has
+  /// not landed — or `''` for a new record's form.
+  final String recordId;
+
+  /// The entity's route (`/invoices`), for the way back to the editor.
+  final String route;
+
+  /// The editor that writes the row: a token of this process's launch and
+  /// the editor (`EditDraftRepository`). Any other value is a row nobody
+  /// closed.
+  final String owner;
+
+  /// The record as the form opened on it, as the save would send it (its
+  /// `toApiJson`) — what a restore compares the draft against, so only the
+  /// fields the user changed are laid over the record as stored by then. Null
+  /// for a new record.
+  final String? baseJson;
+
+  /// The form's draft, as the save would send it.
+  final String draftJson;
+
+  /// What the record is called where the draft is offered ("Invoice · 0042"),
+  /// in the language of the moment it was written.
+  final String label;
+  final int createdAt;
+  final int updatedAt;
+  const EditDraftRow({
+    required this.id,
+    required this.companyId,
+    required this.userId,
+    required this.entityType,
+    required this.recordId,
+    required this.route,
+    required this.owner,
+    this.baseJson,
+    required this.draftJson,
+    required this.label,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['company_id'] = Variable<String>(companyId);
+    map['user_id'] = Variable<String>(userId);
+    map['entity_type'] = Variable<String>(entityType);
+    map['record_id'] = Variable<String>(recordId);
+    map['route'] = Variable<String>(route);
+    map['owner'] = Variable<String>(owner);
+    if (!nullToAbsent || baseJson != null) {
+      map['base_json'] = Variable<String>(baseJson);
+    }
+    map['draft_json'] = Variable<String>(draftJson);
+    map['label'] = Variable<String>(label);
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    return map;
+  }
+
+  EditDraftsCompanion toCompanion(bool nullToAbsent) {
+    return EditDraftsCompanion(
+      id: Value(id),
+      companyId: Value(companyId),
+      userId: Value(userId),
+      entityType: Value(entityType),
+      recordId: Value(recordId),
+      route: Value(route),
+      owner: Value(owner),
+      baseJson: baseJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(baseJson),
+      draftJson: Value(draftJson),
+      label: Value(label),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory EditDraftRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return EditDraftRow(
+      id: serializer.fromJson<int>(json['id']),
+      companyId: serializer.fromJson<String>(json['companyId']),
+      userId: serializer.fromJson<String>(json['userId']),
+      entityType: serializer.fromJson<String>(json['entityType']),
+      recordId: serializer.fromJson<String>(json['recordId']),
+      route: serializer.fromJson<String>(json['route']),
+      owner: serializer.fromJson<String>(json['owner']),
+      baseJson: serializer.fromJson<String?>(json['baseJson']),
+      draftJson: serializer.fromJson<String>(json['draftJson']),
+      label: serializer.fromJson<String>(json['label']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'companyId': serializer.toJson<String>(companyId),
+      'userId': serializer.toJson<String>(userId),
+      'entityType': serializer.toJson<String>(entityType),
+      'recordId': serializer.toJson<String>(recordId),
+      'route': serializer.toJson<String>(route),
+      'owner': serializer.toJson<String>(owner),
+      'baseJson': serializer.toJson<String?>(baseJson),
+      'draftJson': serializer.toJson<String>(draftJson),
+      'label': serializer.toJson<String>(label),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+    };
+  }
+
+  EditDraftRow copyWith({
+    int? id,
+    String? companyId,
+    String? userId,
+    String? entityType,
+    String? recordId,
+    String? route,
+    String? owner,
+    Value<String?> baseJson = const Value.absent(),
+    String? draftJson,
+    String? label,
+    int? createdAt,
+    int? updatedAt,
+  }) => EditDraftRow(
+    id: id ?? this.id,
+    companyId: companyId ?? this.companyId,
+    userId: userId ?? this.userId,
+    entityType: entityType ?? this.entityType,
+    recordId: recordId ?? this.recordId,
+    route: route ?? this.route,
+    owner: owner ?? this.owner,
+    baseJson: baseJson.present ? baseJson.value : this.baseJson,
+    draftJson: draftJson ?? this.draftJson,
+    label: label ?? this.label,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  EditDraftRow copyWithCompanion(EditDraftsCompanion data) {
+    return EditDraftRow(
+      id: data.id.present ? data.id.value : this.id,
+      companyId: data.companyId.present ? data.companyId.value : this.companyId,
+      userId: data.userId.present ? data.userId.value : this.userId,
+      entityType: data.entityType.present
+          ? data.entityType.value
+          : this.entityType,
+      recordId: data.recordId.present ? data.recordId.value : this.recordId,
+      route: data.route.present ? data.route.value : this.route,
+      owner: data.owner.present ? data.owner.value : this.owner,
+      baseJson: data.baseJson.present ? data.baseJson.value : this.baseJson,
+      draftJson: data.draftJson.present ? data.draftJson.value : this.draftJson,
+      label: data.label.present ? data.label.value : this.label,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EditDraftRow(')
+          ..write('id: $id, ')
+          ..write('companyId: $companyId, ')
+          ..write('userId: $userId, ')
+          ..write('entityType: $entityType, ')
+          ..write('recordId: $recordId, ')
+          ..write('route: $route, ')
+          ..write('owner: $owner, ')
+          ..write('baseJson: $baseJson, ')
+          ..write('draftJson: $draftJson, ')
+          ..write('label: $label, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    companyId,
+    userId,
+    entityType,
+    recordId,
+    route,
+    owner,
+    baseJson,
+    draftJson,
+    label,
+    createdAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is EditDraftRow &&
+          other.id == this.id &&
+          other.companyId == this.companyId &&
+          other.userId == this.userId &&
+          other.entityType == this.entityType &&
+          other.recordId == this.recordId &&
+          other.route == this.route &&
+          other.owner == this.owner &&
+          other.baseJson == this.baseJson &&
+          other.draftJson == this.draftJson &&
+          other.label == this.label &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class EditDraftsCompanion extends UpdateCompanion<EditDraftRow> {
+  final Value<int> id;
+  final Value<String> companyId;
+  final Value<String> userId;
+  final Value<String> entityType;
+  final Value<String> recordId;
+  final Value<String> route;
+  final Value<String> owner;
+  final Value<String?> baseJson;
+  final Value<String> draftJson;
+  final Value<String> label;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  const EditDraftsCompanion({
+    this.id = const Value.absent(),
+    this.companyId = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.entityType = const Value.absent(),
+    this.recordId = const Value.absent(),
+    this.route = const Value.absent(),
+    this.owner = const Value.absent(),
+    this.baseJson = const Value.absent(),
+    this.draftJson = const Value.absent(),
+    this.label = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+  });
+  EditDraftsCompanion.insert({
+    this.id = const Value.absent(),
+    required String companyId,
+    required String userId,
+    required String entityType,
+    required String recordId,
+    required String route,
+    required String owner,
+    this.baseJson = const Value.absent(),
+    required String draftJson,
+    this.label = const Value.absent(),
+    required int createdAt,
+    required int updatedAt,
+  }) : companyId = Value(companyId),
+       userId = Value(userId),
+       entityType = Value(entityType),
+       recordId = Value(recordId),
+       route = Value(route),
+       owner = Value(owner),
+       draftJson = Value(draftJson),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<EditDraftRow> custom({
+    Expression<int>? id,
+    Expression<String>? companyId,
+    Expression<String>? userId,
+    Expression<String>? entityType,
+    Expression<String>? recordId,
+    Expression<String>? route,
+    Expression<String>? owner,
+    Expression<String>? baseJson,
+    Expression<String>? draftJson,
+    Expression<String>? label,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (companyId != null) 'company_id': companyId,
+      if (userId != null) 'user_id': userId,
+      if (entityType != null) 'entity_type': entityType,
+      if (recordId != null) 'record_id': recordId,
+      if (route != null) 'route': route,
+      if (owner != null) 'owner': owner,
+      if (baseJson != null) 'base_json': baseJson,
+      if (draftJson != null) 'draft_json': draftJson,
+      if (label != null) 'label': label,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+    });
+  }
+
+  EditDraftsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? companyId,
+    Value<String>? userId,
+    Value<String>? entityType,
+    Value<String>? recordId,
+    Value<String>? route,
+    Value<String>? owner,
+    Value<String?>? baseJson,
+    Value<String>? draftJson,
+    Value<String>? label,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+  }) {
+    return EditDraftsCompanion(
+      id: id ?? this.id,
+      companyId: companyId ?? this.companyId,
+      userId: userId ?? this.userId,
+      entityType: entityType ?? this.entityType,
+      recordId: recordId ?? this.recordId,
+      route: route ?? this.route,
+      owner: owner ?? this.owner,
+      baseJson: baseJson ?? this.baseJson,
+      draftJson: draftJson ?? this.draftJson,
+      label: label ?? this.label,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (companyId.present) {
+      map['company_id'] = Variable<String>(companyId.value);
+    }
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
+    }
+    if (entityType.present) {
+      map['entity_type'] = Variable<String>(entityType.value);
+    }
+    if (recordId.present) {
+      map['record_id'] = Variable<String>(recordId.value);
+    }
+    if (route.present) {
+      map['route'] = Variable<String>(route.value);
+    }
+    if (owner.present) {
+      map['owner'] = Variable<String>(owner.value);
+    }
+    if (baseJson.present) {
+      map['base_json'] = Variable<String>(baseJson.value);
+    }
+    if (draftJson.present) {
+      map['draft_json'] = Variable<String>(draftJson.value);
+    }
+    if (label.present) {
+      map['label'] = Variable<String>(label.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EditDraftsCompanion(')
+          ..write('id: $id, ')
+          ..write('companyId: $companyId, ')
+          ..write('userId: $userId, ')
+          ..write('entityType: $entityType, ')
+          ..write('recordId: $recordId, ')
+          ..write('route: $route, ')
+          ..write('owner: $owner, ')
+          ..write('baseJson: $baseJson, ')
+          ..write('draftJson: $draftJson, ')
+          ..write('label: $label, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $NavStateTable extends NavState
     with TableInfo<$NavStateTable, NavStateData> {
   @override
@@ -46823,6 +47531,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $SyncStateRowsTable syncStateRows = $SyncStateRowsTable(this);
   late final $StaticsTable statics = $StaticsTable(this);
   late final $DraftsTable drafts = $DraftsTable(this);
+  late final $EditDraftsTable editDrafts = $EditDraftsTable(this);
   late final $NavStateTable navState = $NavStateTable(this);
   late final $CompaniesTable companies = $CompaniesTable(this);
   late final $AccountsTable accounts = $AccountsTable(this);
@@ -46882,7 +47591,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final IdRemapDao idRemapDao = IdRemapDao(this as AppDatabase);
   late final SyncStateDao syncStateDao = SyncStateDao(this as AppDatabase);
   late final StaticsDao staticsDao = StaticsDao(this as AppDatabase);
-  late final DraftsDao draftsDao = DraftsDao(this as AppDatabase);
+  late final EditDraftsDao editDraftsDao = EditDraftsDao(this as AppDatabase);
   late final NavStateDao navStateDao = NavStateDao(this as AppDatabase);
   late final CompaniesDao companiesDao = CompaniesDao(this as AppDatabase);
   late final UserSettingsDao userSettingsDao = UserSettingsDao(
@@ -46958,6 +47667,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     syncStateRows,
     statics,
     drafts,
+    editDrafts,
     navState,
     companies,
     accounts,
@@ -49357,6 +50067,344 @@ typedef $$DraftsTableProcessedTableManager =
       $$DraftsTableUpdateCompanionBuilder,
       (DraftRow, BaseReferences<_$AppDatabase, $DraftsTable, DraftRow>),
       DraftRow,
+      PrefetchHooks Function()
+    >;
+typedef $$EditDraftsTableCreateCompanionBuilder =
+    EditDraftsCompanion Function({
+      Value<int> id,
+      required String companyId,
+      required String userId,
+      required String entityType,
+      required String recordId,
+      required String route,
+      required String owner,
+      Value<String?> baseJson,
+      required String draftJson,
+      Value<String> label,
+      required int createdAt,
+      required int updatedAt,
+    });
+typedef $$EditDraftsTableUpdateCompanionBuilder =
+    EditDraftsCompanion Function({
+      Value<int> id,
+      Value<String> companyId,
+      Value<String> userId,
+      Value<String> entityType,
+      Value<String> recordId,
+      Value<String> route,
+      Value<String> owner,
+      Value<String?> baseJson,
+      Value<String> draftJson,
+      Value<String> label,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+    });
+
+class $$EditDraftsTableFilterComposer
+    extends Composer<_$AppDatabase, $EditDraftsTable> {
+  $$EditDraftsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get companyId => $composableBuilder(
+    column: $table.companyId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get entityType => $composableBuilder(
+    column: $table.entityType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get recordId => $composableBuilder(
+    column: $table.recordId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get route => $composableBuilder(
+    column: $table.route,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get owner => $composableBuilder(
+    column: $table.owner,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get baseJson => $composableBuilder(
+    column: $table.baseJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get draftJson => $composableBuilder(
+    column: $table.draftJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$EditDraftsTableOrderingComposer
+    extends Composer<_$AppDatabase, $EditDraftsTable> {
+  $$EditDraftsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get companyId => $composableBuilder(
+    column: $table.companyId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get entityType => $composableBuilder(
+    column: $table.entityType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get recordId => $composableBuilder(
+    column: $table.recordId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get route => $composableBuilder(
+    column: $table.route,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get owner => $composableBuilder(
+    column: $table.owner,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get baseJson => $composableBuilder(
+    column: $table.baseJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get draftJson => $composableBuilder(
+    column: $table.draftJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$EditDraftsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $EditDraftsTable> {
+  $$EditDraftsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get companyId =>
+      $composableBuilder(column: $table.companyId, builder: (column) => column);
+
+  GeneratedColumn<String> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumn<String> get entityType => $composableBuilder(
+    column: $table.entityType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get recordId =>
+      $composableBuilder(column: $table.recordId, builder: (column) => column);
+
+  GeneratedColumn<String> get route =>
+      $composableBuilder(column: $table.route, builder: (column) => column);
+
+  GeneratedColumn<String> get owner =>
+      $composableBuilder(column: $table.owner, builder: (column) => column);
+
+  GeneratedColumn<String> get baseJson =>
+      $composableBuilder(column: $table.baseJson, builder: (column) => column);
+
+  GeneratedColumn<String> get draftJson =>
+      $composableBuilder(column: $table.draftJson, builder: (column) => column);
+
+  GeneratedColumn<String> get label =>
+      $composableBuilder(column: $table.label, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$EditDraftsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $EditDraftsTable,
+          EditDraftRow,
+          $$EditDraftsTableFilterComposer,
+          $$EditDraftsTableOrderingComposer,
+          $$EditDraftsTableAnnotationComposer,
+          $$EditDraftsTableCreateCompanionBuilder,
+          $$EditDraftsTableUpdateCompanionBuilder,
+          (
+            EditDraftRow,
+            BaseReferences<_$AppDatabase, $EditDraftsTable, EditDraftRow>,
+          ),
+          EditDraftRow,
+          PrefetchHooks Function()
+        > {
+  $$EditDraftsTableTableManager(_$AppDatabase db, $EditDraftsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$EditDraftsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$EditDraftsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$EditDraftsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> companyId = const Value.absent(),
+                Value<String> userId = const Value.absent(),
+                Value<String> entityType = const Value.absent(),
+                Value<String> recordId = const Value.absent(),
+                Value<String> route = const Value.absent(),
+                Value<String> owner = const Value.absent(),
+                Value<String?> baseJson = const Value.absent(),
+                Value<String> draftJson = const Value.absent(),
+                Value<String> label = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+              }) => EditDraftsCompanion(
+                id: id,
+                companyId: companyId,
+                userId: userId,
+                entityType: entityType,
+                recordId: recordId,
+                route: route,
+                owner: owner,
+                baseJson: baseJson,
+                draftJson: draftJson,
+                label: label,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String companyId,
+                required String userId,
+                required String entityType,
+                required String recordId,
+                required String route,
+                required String owner,
+                Value<String?> baseJson = const Value.absent(),
+                required String draftJson,
+                Value<String> label = const Value.absent(),
+                required int createdAt,
+                required int updatedAt,
+              }) => EditDraftsCompanion.insert(
+                id: id,
+                companyId: companyId,
+                userId: userId,
+                entityType: entityType,
+                recordId: recordId,
+                route: route,
+                owner: owner,
+                baseJson: baseJson,
+                draftJson: draftJson,
+                label: label,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$EditDraftsTable, EditDraftRow>(table),
+                  BaseReferences<_$AppDatabase, $EditDraftsTable, EditDraftRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$EditDraftsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $EditDraftsTable,
+      EditDraftRow,
+      $$EditDraftsTableFilterComposer,
+      $$EditDraftsTableOrderingComposer,
+      $$EditDraftsTableAnnotationComposer,
+      $$EditDraftsTableCreateCompanionBuilder,
+      $$EditDraftsTableUpdateCompanionBuilder,
+      (
+        EditDraftRow,
+        BaseReferences<_$AppDatabase, $EditDraftsTable, EditDraftRow>,
+      ),
+      EditDraftRow,
       PrefetchHooks Function()
     >;
 typedef $$NavStateTableCreateCompanionBuilder =
@@ -68487,6 +69535,8 @@ class $AppDatabaseManager {
       $$StaticsTableTableManager(_db, _db.statics);
   $$DraftsTableTableManager get drafts =>
       $$DraftsTableTableManager(_db, _db.drafts);
+  $$EditDraftsTableTableManager get editDrafts =>
+      $$EditDraftsTableTableManager(_db, _db.editDrafts);
   $$NavStateTableTableManager get navState =>
       $$NavStateTableTableManager(_db, _db.navState);
   $$CompaniesTableTableManager get companies =>

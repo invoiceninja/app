@@ -22,6 +22,7 @@ import '../../generated/schema_v14.dart' as v14;
 import '../../generated/schema_v15.dart' as v15;
 import '../../generated/schema_v16.dart' as v16;
 import '../../generated/schema_v17.dart' as v17;
+import '../../generated/schema_v21.dart' as v21;
 
 /// Drift schema guard tests — the CI enforcement behind the post-beta
 /// forward-migration policy (see `docs/migrations.md`).
@@ -78,6 +79,8 @@ void main() {
     // Byte-identical to v20, as v13 and v19 are to their predecessors: v21
     // adds only `createActiveRecordIndexes`, which the index tests pin.
     21: '91cd86b73bcf3648b9b620b95d62c04746f7b05e3532106edda111bcb53ab94c',
+    // v22 adds `edit_drafts` (an editor's unsaved changes).
+    22: '0e15b14af7a9d0954dbf1c03399379965637fa8fe1827f77622a508ca446e59f',
   };
 
   // The live schema version the Dart code declares. (Building one throwaway DB
@@ -635,6 +638,65 @@ void main() {
       await backfillLastSentDates(db);
       expect((await lastSent('invoices'))['sent'], '2026-10-20');
       await db.close();
+    });
+
+    test('v21 → v22 adds edit_drafts beside the never-written drafts table, '
+        'keeping the outbox — and re-runs cleanly', () async {
+      final schema = await verifier.schemaAt(21);
+      final old = v21.DatabaseAtV21(schema.newConnection());
+      await old.customStatement(
+        'INSERT INTO outbox (company_id, entity_type, entity_id, '
+        'mutation_kind, payload, idempotency_key, next_attempt_at, '
+        "created_at) VALUES ('co', 'invoice', 'i1', 'update', '{}', "
+        "'k21', 0, 0)",
+      );
+      await old.close();
+
+      final db = AppDatabase(schema.newConnection());
+      await verifier.migrateAndValidate(db, schemaVersion);
+      Future<Set<String>> tables() async =>
+          (await db
+                  .customSelect(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'",
+                  )
+                  .get())
+              .map((r) => r.data['name'] as String)
+              .toSet();
+      expect(await tables(), contains('edit_drafts'));
+      expect(await tables(), contains('drafts'), reason: 'only ever adds');
+      final queued = await db.outboxDao.nextReady(companyId: 'co', now: 1);
+      expect(queued.single.idempotencyKey, 'k21');
+      // The table takes a draft at once.
+      final id = await db.editDraftsDao.insertDraft(
+        EditDraftsCompanion.insert(
+          companyId: 'co',
+          userId: 'u',
+          entityType: 'invoice',
+          recordId: '',
+          route: '/invoices',
+          owner: 'gone:0',
+          draftJson: '{}',
+          createdAt: 0,
+          updatedAt: 0,
+        ),
+      );
+      expect(id, greaterThan(0));
+      await db.close();
+
+      // A kill between the step's commit and drift's `user_version` write
+      // re-runs the whole upgrade: the step must be a no-op, the draft kept.
+      final again = AppDatabase(schema.newConnection());
+      await again.customStatement('PRAGMA user_version = 21');
+      await again.close();
+      final rerun = AppDatabase(schema.newConnection());
+      await verifier.migrateAndValidate(rerun, schemaVersion);
+      final kept = await rerun.editDraftsDao.orphans(
+        companyId: 'co',
+        userId: 'u',
+        liveOwners: const {},
+      );
+      expect(kept.single.id, id);
+      await rerun.close();
     });
 
     test('a pre-squash v1 database missing a table still migrates', () async {

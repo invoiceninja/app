@@ -100,6 +100,7 @@ import 'package:admin/data/repositories/company_sync_dispatcher.dart';
 import 'package:admin/data/repositories/credit_repository.dart';
 import 'package:admin/data/repositories/dashboard_repository.dart';
 import 'package:admin/data/repositories/list_totals_repository.dart';
+import 'package:admin/data/repositories/edit_draft_repository.dart';
 import 'package:admin/data/repositories/number_availability_repository.dart';
 import 'package:admin/data/repositories/design_repository.dart';
 import 'package:admin/data/repositories/document_repository.dart';
@@ -1164,6 +1165,12 @@ class Services implements SidebarBadgeContext {
         api: apiClient,
         connectivity: connectivity,
       );
+
+  /// Open editors' unsaved changes, kept on the device so a crash or a
+  /// force-quit does not lose them (docs/unsaved-edit-drafts.md). `late` so
+  /// it shares [db] without a constructor parameter; its owner tokens are of
+  /// this launch.
+  late final EditDraftRepository editDrafts = EditDraftRepository(db);
 
   /// A hosted Free plan account's client count against its cap, for the
   /// clients list's usage line, the Plan screen and the New-client gate

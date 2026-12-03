@@ -30,7 +30,10 @@ const Map<String, TableRetention> kTableRetention = {
   'saved_views': TableRetention.durable,
   'nav_state': TableRetention.durable,
   'device_prefs': TableRetention.durable,
+  // Declared in v1 for unsaved edits and never written; kept for rollback.
   'drafts': TableRetention.durable,
+  // An open editor's unsaved changes (docs/unsaved-edit-drafts.md).
+  'edit_drafts': TableRetention.durable,
   // The only record of which address-book cards contacts sync wrote: a card is
   // updated or deleted only through its row here (`ownsDeviceContact`), never
   // found again by its label. Lose the rows and every card is re-created beside

@@ -136,6 +136,59 @@ void main() {
     await tearDownTree(tester, fixture);
   });
 
+  testWidgets('a full logout asks about unsaved drafts nobody closed — the '
+      'only copy of what was typed — with no Outbox to view', (tester) async {
+    final fixture = await buildFixture(
+      companies: const [FakeCompany(id: 'c1', name: 'Acme Co', token: 't1')],
+      currentCompanyId: 'c1',
+    );
+    addTearDown(fixture.dispose);
+    final drafts = fixture.services.editDrafts;
+    await drafts.write(
+      id: null,
+      owner: 'earlier-launch:0',
+      generation: drafts.dataGeneration,
+      companyId: 'c1',
+      userId: 'u',
+      entityType: 'invoice',
+      recordId: '',
+      route: '/invoices',
+      baseJson: null,
+      draftJson: '{}',
+      label: 'Invoice',
+    );
+    final results = <OutboxConfirmResult>[];
+    await tester.pumpWidget(
+      wrapWithShell(
+        fixture.services,
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () async => results.add(
+              await confirmPendingOutboxIfAny(
+                context,
+                companyId: 'c1',
+                checkAllCompanies: true,
+              ),
+            ),
+            child: const Text('trigger'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('trigger'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('1 unsaved draft'), findsOneWidget);
+    expect(failedBody, findsNothing);
+    expect(find.widgetWithText(OutlinedButton, 'View'), findsNothing);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Cancel'));
+    await tester.pumpAndSettle();
+    expect(results, [OutboxConfirmResult.cancelled]);
+    expect(await drafts.countOrphansEverywhere(), 1);
+    await tearDownTree(tester, fixture);
+  });
+
   testWidgets('a company switch keeps the database, so it never asks', (
     tester,
   ) async {

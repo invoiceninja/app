@@ -324,6 +324,7 @@ class InvoiceEditScreen extends StatelessWidget {
       // An edit typed while a new record's create was out rides to the
       // record's editor, over the server's copy (docs/after-saving.md).
       carryEdit: carryInvoiceEdit,
+      draftCodec: invoiceDraftCodec,
       // A plain Save stays in the editor only while the invoice may still be
       // edited — reopening a now-locked one would show the lock dialog and
       // leave anyway (docs/after-saving.md).

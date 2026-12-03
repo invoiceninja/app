@@ -9,6 +9,7 @@
 library;
 
 import 'package:admin/ui/core/edit/carry_edit.dart';
+import 'package:admin/ui/core/edit/edit_draft_codec.dart';
 import 'package:admin/data/models/api/bank_transaction_api_model.dart';
 import 'package:admin/data/models/api/client_api_model.dart';
 import 'package:admin/data/models/api/credit_api_model.dart';
@@ -51,8 +52,8 @@ CarriedEdit<Invoice> carryInvoiceEdit(
   sent: sent,
   edited: edited,
   stored: stored,
-  toJson: (r) => r.toApiJson(preserveTempId: true),
-  fromJson: (json) => Invoice.fromApi(InvoiceApi.fromJson(json)),
+  toJson: invoiceDraftCodec.toJson,
+  fromJson: invoiceDraftCodec.fromJson,
   keepStored: (merged, stored, changed) => merged.copyWith(
     id: stored.id,
     isDirty: stored.isDirty,
@@ -87,8 +88,8 @@ CarriedEdit<Quote> carryQuoteEdit(Quote sent, Quote edited, Quote stored) =>
       sent: sent,
       edited: edited,
       stored: stored,
-      toJson: (r) => r.toApiJson(preserveTempId: true),
-      fromJson: (json) => Quote.fromApi(QuoteApi.fromJson(json)),
+      toJson: quoteDraftCodec.toJson,
+      fromJson: quoteDraftCodec.fromJson,
       keepStored: (merged, stored, changed) => merged.copyWith(
         id: stored.id,
         isDirty: stored.isDirty,
@@ -116,8 +117,8 @@ CarriedEdit<Credit> carryCreditEdit(
   sent: sent,
   edited: edited,
   stored: stored,
-  toJson: (r) => r.toApiJson(preserveTempId: true),
-  fromJson: (json) => Credit.fromApi(CreditApi.fromJson(json)),
+  toJson: creditDraftCodec.toJson,
+  fromJson: creditDraftCodec.fromJson,
   keepStored: (merged, stored, changed) => merged.copyWith(
     id: stored.id,
     isDirty: stored.isDirty,
@@ -144,9 +145,8 @@ CarriedEdit<RecurringInvoice> carryRecurringInvoiceEdit(
   sent: sent,
   edited: edited,
   stored: stored,
-  toJson: (r) => r.toApiJson(preserveTempId: true),
-  fromJson: (json) =>
-      RecurringInvoice.fromApi(RecurringInvoiceApi.fromJson(json)),
+  toJson: recurringInvoiceDraftCodec.toJson,
+  fromJson: recurringInvoiceDraftCodec.fromJson,
   keepStored: (merged, stored, changed) => merged.copyWith(
     id: stored.id,
     isDirty: stored.isDirty,
@@ -173,8 +173,8 @@ CarriedEdit<PurchaseOrder> carryPurchaseOrderEdit(
   sent: sent,
   edited: edited,
   stored: stored,
-  toJson: (r) => r.toApiJson(preserveTempId: true),
-  fromJson: (json) => PurchaseOrder.fromApi(PurchaseOrderApi.fromJson(json)),
+  toJson: purchaseOrderDraftCodec.toJson,
+  fromJson: purchaseOrderDraftCodec.fromJson,
   keepStored: (merged, stored, changed) => merged.copyWith(
     id: stored.id,
     isDirty: stored.isDirty,
@@ -198,8 +198,8 @@ CarriedEdit<Task> carryTaskEdit(Task sent, Task edited, Task stored) =>
       sent: sent,
       edited: edited,
       stored: stored,
-      toJson: (r) => r.toApiJson(preserveTempId: true),
-      fromJson: (json) => Task.fromApi(TaskApi.fromJson(json)),
+      toJson: taskDraftCodec.toJson,
+      fromJson: taskDraftCodec.fromJson,
       keepStored: (merged, stored, changed) => merged.copyWith(
         id: stored.id,
         isDirty: stored.isDirty,
@@ -220,8 +220,8 @@ CarriedEdit<Expense> carryExpenseEdit(
   sent: sent,
   edited: edited,
   stored: stored,
-  toJson: (r) => r.toApiJson(preserveTempId: true),
-  fromJson: (json) => Expense.fromApi(ExpenseApi.fromJson(json)),
+  toJson: expenseDraftCodec.toJson,
+  fromJson: expenseDraftCodec.fromJson,
   keepStored: (merged, stored, changed) => merged.copyWith(
     id: stored.id,
     isDirty: stored.isDirty,
@@ -242,9 +242,8 @@ CarriedEdit<RecurringExpense> carryRecurringExpenseEdit(
   sent: sent,
   edited: edited,
   stored: stored,
-  toJson: (r) => r.toApiJson(preserveTempId: true),
-  fromJson: (json) =>
-      RecurringExpense.fromApi(RecurringExpenseApi.fromJson(json)),
+  toJson: recurringExpenseDraftCodec.toJson,
+  fromJson: recurringExpenseDraftCodec.fromJson,
   keepStored: (merged, stored, changed) => merged.copyWith(
     id: stored.id,
     isDirty: stored.isDirty,
@@ -265,8 +264,8 @@ CarriedEdit<Project> carryProjectEdit(
   sent: sent,
   edited: edited,
   stored: stored,
-  toJson: (r) => r.toApiJson(preserveTempId: true),
-  fromJson: (json) => Project.fromApi(ProjectApi.fromJson(json)),
+  toJson: projectDraftCodec.toJson,
+  fromJson: projectDraftCodec.fromJson,
   keepStored: (merged, stored, changed) => merged.copyWith(
     id: stored.id,
     isDirty: stored.isDirty,
@@ -288,9 +287,9 @@ CarriedEdit<Client> carryClientEdit(
   sent: sent,
   edited: edited,
   stored: stored,
-  toJson: (r) => r.toApiJson(preserveTempId: true),
+  toJson: clientDraftCodec.toJson,
   lists: const {'contacts': CarriedList.byPosition},
-  fromJson: (json) => Client.fromApi(ClientApi.fromJson(json)),
+  fromJson: clientDraftCodec.fromJson,
   keepStored: (merged, stored, changed) => merged.copyWith(
     id: stored.id,
     isDirty: stored.isDirty,
@@ -313,9 +312,9 @@ CarriedEdit<Vendor> carryVendorEdit(
   sent: sent,
   edited: edited,
   stored: stored,
-  toJson: (r) => r.toApiJson(preserveTempId: true),
+  toJson: vendorDraftCodec.toJson,
   lists: const {'contacts': CarriedList.byPosition},
-  fromJson: (json) => Vendor.fromApi(VendorApi.fromJson(json)),
+  fromJson: vendorDraftCodec.fromJson,
   keepStored: (merged, stored, changed) => merged.copyWith(
     id: stored.id,
     isDirty: stored.isDirty,
@@ -337,8 +336,8 @@ CarriedEdit<Payment> carryPaymentEdit(
   sent: sent,
   edited: edited,
   stored: stored,
-  toJson: (r) => r.toApiJson(preserveTempId: true),
-  fromJson: (json) => Payment.fromApi(PaymentApi.fromJson(json)),
+  toJson: paymentDraftCodec.toJson,
+  fromJson: paymentDraftCodec.fromJson,
   keepStored: (merged, stored, changed) => merged.copyWith(
     id: stored.id,
     isDirty: stored.isDirty,
@@ -362,8 +361,8 @@ CarriedEdit<Product> carryProductEdit(
   sent: sent,
   edited: edited,
   stored: stored,
-  toJson: (r) => r.toApiJson(preserveTempId: true),
-  fromJson: (json) => Product.fromApi(ProductApi.fromJson(json)),
+  toJson: productDraftCodec.toJson,
+  fromJson: productDraftCodec.fromJson,
   keepStored: (merged, stored, changed) => merged.copyWith(
     id: stored.id,
     isDirty: stored.isDirty,
@@ -384,9 +383,8 @@ CarriedEdit<BankTransaction> carryBankTransactionEdit(
   sent: sent,
   edited: edited,
   stored: stored,
-  toJson: (r) => r.toApiJson(preserveTempId: true),
-  fromJson: (json) =>
-      BankTransaction.fromApi(BankTransactionApi.fromJson(json)),
+  toJson: bankTransactionDraftCodec.toJson,
+  fromJson: bankTransactionDraftCodec.fromJson,
   keepStored: (merged, stored, changed) => merged.copyWith(
     id: stored.id,
     isDirty: stored.isDirty,
@@ -406,9 +404,8 @@ CarriedEdit<ExpenseCategory> carryExpenseCategoryEdit(
   sent: sent,
   edited: edited,
   stored: stored,
-  toJson: (r) => r.toApiJson(preserveTempId: true),
-  fromJson: (json) =>
-      ExpenseCategory.fromApi(ExpenseCategoryApi.fromJson(json)),
+  toJson: expenseCategoryDraftCodec.toJson,
+  fromJson: expenseCategoryDraftCodec.fromJson,
   keepStored: (merged, stored, changed) => merged.copyWith(
     id: stored.id,
     isDirty: stored.isDirty,
@@ -426,8 +423,8 @@ CarriedEdit<PaymentLink> carryPaymentLinkEdit(
   sent: sent,
   edited: edited,
   stored: stored,
-  toJson: (r) => r.toApiJson(preserveTempId: true),
-  fromJson: (json) => PaymentLink.fromApi(SubscriptionApi.fromJson(json)),
+  toJson: paymentLinkDraftCodec.toJson,
+  fromJson: paymentLinkDraftCodec.fromJson,
   keepStored: (merged, stored, changed) => merged.copyWith(
     id: stored.id,
     isDirty: stored.isDirty,
@@ -435,3 +432,126 @@ CarriedEdit<PaymentLink> carryPaymentLinkEdit(
     archivedAt: stored.archivedAt,
   ),
 );
+
+/// How a Invoice editor's draft is kept on the device and read back
+/// (docs/unsaved-edit-drafts.md): the record as the save sends it.
+final EditDraftCodec<Invoice> invoiceDraftCodec = EditDraftCodec<Invoice>(
+  toJson: (r) => r.toApiJson(preserveTempId: true),
+  fromJson: (json) => Invoice.fromApi(InvoiceApi.fromJson(json)),
+);
+
+/// How a Quote editor's draft is kept on the device and read back
+/// (docs/unsaved-edit-drafts.md): the record as the save sends it.
+final EditDraftCodec<Quote> quoteDraftCodec = EditDraftCodec<Quote>(
+  toJson: (r) => r.toApiJson(preserveTempId: true),
+  fromJson: (json) => Quote.fromApi(QuoteApi.fromJson(json)),
+);
+
+/// How a Credit editor's draft is kept on the device and read back
+/// (docs/unsaved-edit-drafts.md): the record as the save sends it.
+final EditDraftCodec<Credit> creditDraftCodec = EditDraftCodec<Credit>(
+  toJson: (r) => r.toApiJson(preserveTempId: true),
+  fromJson: (json) => Credit.fromApi(CreditApi.fromJson(json)),
+);
+
+/// How a RecurringInvoice editor's draft is kept on the device and read back
+/// (docs/unsaved-edit-drafts.md): the record as the save sends it.
+final EditDraftCodec<RecurringInvoice> recurringInvoiceDraftCodec =
+    EditDraftCodec<RecurringInvoice>(
+      toJson: (r) => r.toApiJson(preserveTempId: true),
+      fromJson: (json) =>
+          RecurringInvoice.fromApi(RecurringInvoiceApi.fromJson(json)),
+    );
+
+/// How a PurchaseOrder editor's draft is kept on the device and read back
+/// (docs/unsaved-edit-drafts.md): the record as the save sends it.
+final EditDraftCodec<PurchaseOrder> purchaseOrderDraftCodec =
+    EditDraftCodec<PurchaseOrder>(
+      toJson: (r) => r.toApiJson(preserveTempId: true),
+      fromJson: (json) =>
+          PurchaseOrder.fromApi(PurchaseOrderApi.fromJson(json)),
+    );
+
+/// How a Task editor's draft is kept on the device and read back
+/// (docs/unsaved-edit-drafts.md): the record as the save sends it.
+final EditDraftCodec<Task> taskDraftCodec = EditDraftCodec<Task>(
+  toJson: (r) => r.toApiJson(preserveTempId: true),
+  fromJson: (json) => Task.fromApi(TaskApi.fromJson(json)),
+);
+
+/// How a Expense editor's draft is kept on the device and read back
+/// (docs/unsaved-edit-drafts.md): the record as the save sends it.
+final EditDraftCodec<Expense> expenseDraftCodec = EditDraftCodec<Expense>(
+  toJson: (r) => r.toApiJson(preserveTempId: true),
+  fromJson: (json) => Expense.fromApi(ExpenseApi.fromJson(json)),
+);
+
+/// How a RecurringExpense editor's draft is kept on the device and read back
+/// (docs/unsaved-edit-drafts.md): the record as the save sends it.
+final EditDraftCodec<RecurringExpense> recurringExpenseDraftCodec =
+    EditDraftCodec<RecurringExpense>(
+      toJson: (r) => r.toApiJson(preserveTempId: true),
+      fromJson: (json) =>
+          RecurringExpense.fromApi(RecurringExpenseApi.fromJson(json)),
+    );
+
+/// How a Project editor's draft is kept on the device and read back
+/// (docs/unsaved-edit-drafts.md): the record as the save sends it.
+final EditDraftCodec<Project> projectDraftCodec = EditDraftCodec<Project>(
+  toJson: (r) => r.toApiJson(preserveTempId: true),
+  fromJson: (json) => Project.fromApi(ProjectApi.fromJson(json)),
+);
+
+/// How a Client editor's draft is kept on the device and read back
+/// (docs/unsaved-edit-drafts.md): the record as the save sends it.
+final EditDraftCodec<Client> clientDraftCodec = EditDraftCodec<Client>(
+  toJson: (r) => r.toApiJson(preserveTempId: true),
+  fromJson: (json) => Client.fromApi(ClientApi.fromJson(json)),
+);
+
+/// How a Vendor editor's draft is kept on the device and read back
+/// (docs/unsaved-edit-drafts.md): the record as the save sends it.
+final EditDraftCodec<Vendor> vendorDraftCodec = EditDraftCodec<Vendor>(
+  toJson: (r) => r.toApiJson(preserveTempId: true),
+  fromJson: (json) => Vendor.fromApi(VendorApi.fromJson(json)),
+);
+
+/// How a Payment editor's draft is kept on the device and read back
+/// (docs/unsaved-edit-drafts.md): the record as the save sends it.
+final EditDraftCodec<Payment> paymentDraftCodec = EditDraftCodec<Payment>(
+  toJson: (r) => r.toApiJson(preserveTempId: true),
+  fromJson: (json) => Payment.fromApi(PaymentApi.fromJson(json)),
+);
+
+/// How a Product editor's draft is kept on the device and read back
+/// (docs/unsaved-edit-drafts.md): the record as the save sends it.
+final EditDraftCodec<Product> productDraftCodec = EditDraftCodec<Product>(
+  toJson: (r) => r.toApiJson(preserveTempId: true),
+  fromJson: (json) => Product.fromApi(ProductApi.fromJson(json)),
+);
+
+/// How a BankTransaction editor's draft is kept on the device and read back
+/// (docs/unsaved-edit-drafts.md): the record as the save sends it.
+final EditDraftCodec<BankTransaction> bankTransactionDraftCodec =
+    EditDraftCodec<BankTransaction>(
+      toJson: (r) => r.toApiJson(preserveTempId: true),
+      fromJson: (json) =>
+          BankTransaction.fromApi(BankTransactionApi.fromJson(json)),
+    );
+
+/// How a ExpenseCategory editor's draft is kept on the device and read back
+/// (docs/unsaved-edit-drafts.md): the record as the save sends it.
+final EditDraftCodec<ExpenseCategory> expenseCategoryDraftCodec =
+    EditDraftCodec<ExpenseCategory>(
+      toJson: (r) => r.toApiJson(preserveTempId: true),
+      fromJson: (json) =>
+          ExpenseCategory.fromApi(ExpenseCategoryApi.fromJson(json)),
+    );
+
+/// How a PaymentLink editor's draft is kept on the device and read back
+/// (docs/unsaved-edit-drafts.md): the record as the save sends it.
+final EditDraftCodec<PaymentLink> paymentLinkDraftCodec =
+    EditDraftCodec<PaymentLink>(
+      toJson: (r) => r.toApiJson(preserveTempId: true),
+      fromJson: (json) => PaymentLink.fromApi(SubscriptionApi.fromJson(json)),
+    );

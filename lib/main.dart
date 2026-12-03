@@ -103,6 +103,7 @@ import 'package:admin/ui/features/settings/state/settings_level_controller.dart'
 import 'package:admin/ui/features/settings/state/settings_reveal_controller.dart';
 import 'package:admin/ui/features/boot/local_data_unavailable_app.dart';
 import 'package:admin/ui/features/boot/local_data_recovery_notice.dart';
+import 'package:admin/ui/features/boot/unsaved_drafts_notice.dart';
 import 'package:admin/data/db/salvage.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 
@@ -1443,6 +1444,26 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
                                 slot: _localDataNotice,
                                 holdWhile: _localDataNoticeHold,
                                 toasts: widget.services.toasts,
+                                contextOf: () => _router
+                                    .routerDelegate
+                                    .navigatorKey
+                                    .currentContext,
+                              ),
+                              // Paints nothing — once per company per launch,
+                              // names the unsaved changes an editor the app
+                              // went without closing left behind (a crash, a
+                              // force-quit), with Restore; held like the
+                              // notice above (docs/unsaved-edit-drafts.md).
+                              UnsavedDraftsNotice(
+                                drafts: widget.services.editDrafts,
+                                session: widget.services.auth.session,
+                                holdWhile: _localDataNoticeHold,
+                                toasts: widget.services.toasts,
+                                resolveTempId: widget
+                                    .services
+                                    .db
+                                    .idRemapDao
+                                    .resolveAnyType,
                                 contextOf: () => _router
                                     .routerDelegate
                                     .navigatorKey

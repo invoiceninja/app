@@ -910,6 +910,14 @@ abstract class BillingDocEditViewModel<T extends BillingDocFields>
 
   bool _userTouchedInclusive = false;
 
+  /// A restored draft's taxes are the user's, as if typed: no late settings
+  /// answer replaces them.
+  @override
+  void onUnsavedDraftRestored() {
+    _userTouchedInclusive = true;
+    _userTouchedTaxRates = true;
+  }
+
   /// Whether the document's inclusive-tax mode may still follow the settings
   /// cascade: a create form whose switch the user never touched and whose
   /// lines were not priced yet. A line's cost means a net or a gross amount

@@ -87,9 +87,11 @@ abstract class GenericEditViewModel<T> extends ChangeNotifier {
   /// in the form without reading as an edit: an untouched form stays clean,
   /// and a user edit made meanwhile is kept.
   ///
-  /// No-op on an edit form, mid-save, or once the form was saved or
-  /// discarded ([_savedClean]) — the draft is then the saved record, or a
-  /// form on its way out. It never clears [_savedClean] itself.
+  /// No-op on an edit form, mid-save, once the form was saved or discarded
+  /// ([_savedClean]) — the draft is then the saved record, or a form on its
+  /// way out — and once an unsaved draft was restored into it
+  /// ([restoreUnsavedDraft]), which carries every default it had when it was
+  /// written. It never clears [_savedClean] itself.
   ///
   /// [rememberForReset]: re-apply [seed] when [reset] rebases the form onto a
   /// blank draft. Pass false for a default that depends on something the
@@ -98,7 +100,7 @@ abstract class GenericEditViewModel<T> extends ChangeNotifier {
   /// Returns whether the seed was applied.
   @protected
   bool seedCreateDefault(T Function(T) seed, {bool rememberForReset = true}) {
-    if (!isCreate || _isSaving || _savedClean) return false;
+    if (!isCreate || _isSaving || _savedClean || _restoredDraft) return false;
     _draft = seed(_draft);
     _createBaseline = seed(_createBaseline);
     if (rememberForReset) _resetSeeds.add(seed);
@@ -205,6 +207,26 @@ abstract class GenericEditViewModel<T> extends ChangeNotifier {
   /// Put [edited] — a draft not saved yet — in the form, dirty, over the
   /// record it opened on: the edit a new record's form carried here.
   void adoptUnsavedDraft(T edited) => updateDraft(edited);
+
+  bool _restoredDraft = false;
+
+  /// Put [restored] — an unsaved draft kept on the device after the app went
+  /// without the form being saved or discarded (docs/unsaved-edit-drafts.md)
+  /// — in the form, dirty. Nothing is saved: the user's Save does that. A
+  /// default a create form learns later no longer lands
+  /// ([seedCreateDefault]): the draft holds what the form held. Cleared by
+  /// [reset].
+  void restoreUnsavedDraft(T restored) {
+    _restoredDraft = true;
+    onUnsavedDraftRestored();
+    updateDraft(restored);
+  }
+
+  /// Called by [restoreUnsavedDraft] before the draft lands — for a
+  /// subclass whose own create-default guards ("until the user touched it")
+  /// must treat the restored draft as the user's.
+  @protected
+  void onUnsavedDraftRestored() {}
 
   /// True when the most recent `save()` returned null because its outbox row
   /// was discarded (from the Outbox, or by a discarded parent's cascade) while
@@ -1060,6 +1082,7 @@ abstract class GenericEditViewModel<T> extends ChangeNotifier {
     }
     _draft = _original ?? _createBaseline;
     _savedClean = true;
+    _restoredDraft = false;
     _clearUnconfirmedState();
     _submitError = null;
     _fieldErrors = const {};

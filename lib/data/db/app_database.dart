@@ -20,7 +20,7 @@ import 'package:admin/data/db/dao/document_dao.dart';
 import 'package:admin/data/db/dao/company_gateway_dao.dart';
 import 'package:admin/data/db/dao/product_dao.dart';
 import 'package:admin/data/db/dao/dashboard_cache_dao.dart';
-import 'package:admin/data/db/dao/drafts_dao.dart';
+import 'package:admin/data/db/dao/edit_drafts_dao.dart';
 import 'package:admin/data/db/dao/expense_category_dao.dart';
 import 'package:admin/data/db/dao/expense_dao.dart';
 import 'package:admin/data/db/dao/credit_dao.dart';
@@ -67,6 +67,7 @@ import 'package:admin/data/db/tables/device_prefs_table.dart';
 import 'package:admin/data/db/tables/document_records_table.dart';
 import 'package:admin/data/db/tables/documents_table.dart';
 import 'package:admin/data/db/tables/drafts_table.dart';
+import 'package:admin/data/db/tables/edit_drafts_table.dart';
 import 'package:admin/data/db/tables/expense_categories_table.dart';
 import 'package:admin/data/db/tables/expenses_table.dart';
 import 'package:admin/data/db/tables/group_settings_table.dart';
@@ -113,6 +114,7 @@ final _log = Logger('AppDatabase');
     SyncStateRows,
     Statics,
     Drafts,
+    EditDrafts,
     NavState,
     Companies,
     Accounts,
@@ -160,7 +162,7 @@ final _log = Logger('AppDatabase');
     IdRemapDao,
     SyncStateDao,
     StaticsDao,
-    DraftsDao,
+    EditDraftsDao,
     NavStateDao,
     CompaniesDao,
     UserSettingsDao,
@@ -262,7 +264,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 21;
+  int get schemaVersion => 22;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -401,6 +403,13 @@ class AppDatabase extends _$AppDatabase {
     // v20 → v21: no table or column, like v13 and v19 — the index pass below
     // adds `createActiveRecordIndexes`, the covering index every sidebar badge
     // and status-tab count reads instead of every row's payload.
+    //
+    // v21 → v22: the `edit_drafts` table — an editor's unsaved changes, kept
+    // so a crash or a force-quit does not lose them
+    // (docs/unsaved-edit-drafts.md). Brand new, so nothing to backfill. v1
+    // declared `drafts` for this, and nothing ever wrote a row to it; it
+    // stays declared, unused, because a schema version only ever adds
+    // (`schema_additive_test`).
     onUpgrade: (m, from, to) async {
       // One transaction, and every step safe to run twice. drift calls
       // `onUpgrade` outside any transaction and bumps `user_version` only after
@@ -500,6 +509,15 @@ class AppDatabase extends _$AppDatabase {
             // DocuNinja's `enable_modules` flag. Added false; the next
             // login / refresh rewrites the row from the envelope.
             await _addColumnIfMissing(m, companies, companies.enableModules);
+          }
+          if (from < 22) {
+            // Guarded like v14's: a re-run after commit-then-kill must be a
+            // no-op, not "table already exists".
+            final exists = await customSelect(
+              "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+              "AND name = 'edit_drafts'",
+            ).get();
+            if (exists.isEmpty) await m.createTable(editDrafts);
           }
           // Create any declared table this database is missing, before the
           // index pass below touches it.

@@ -400,7 +400,7 @@ without a reset: a missing table is created; missing columns are added in place 
 nullable or has a SQL default (rows kept); a table missing a column that can't be added
 (NOT NULL, no default) is dropped and recreated — **only** if it is a cache table.
 `lib/data/db/table_retention.dart` classifies every table: *durable* (the outbox, `id_remap`,
-saved views, `nav_state`, `device_prefs`, `drafts` — data that exists nowhere else), *anchor* (`accounts`,
+saved views, `nav_state`, `device_prefs`, `drafts`, `edit_drafts` — data that exists nowhere else), *anchor* (`accounts`,
 `companies`, `users` — `restore()` signs the user out without them) and *cache* (everything
 the server can send again). A durable or anchor table in that state throws
 `SchemaUnrepairableException` and the opener falls back to the reset. Any change to a cache

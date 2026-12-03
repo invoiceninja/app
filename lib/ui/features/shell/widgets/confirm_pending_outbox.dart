@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import 'package:admin/app/services.dart';
+import 'package:admin/data/repositories/edit_draft_repository.dart';
 import 'package:admin/data/repositories/sync_repository.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
@@ -127,6 +128,12 @@ Future<OutboxConfirmResult> _reviewThenDiscard(
 /// all. Ask separately, with the safe action focused: this dialog exists to
 /// catch an accidental sign-out. View cancels the sign-out and opens the
 /// Outbox, where each can be dealt with.
+///
+/// Unsaved drafts nobody closed (docs/unsaved-edit-drafts.md) are asked
+/// about here too: kept on this device after an editor went without being
+/// saved or discarded, they are the only copy of what was typed, and the
+/// sign-out's wipe takes them. View appears only for Outbox rows — the
+/// drafts are offered back by their editors, not by the Outbox.
 Future<OutboxConfirmResult> _confirmFailedRows(
   BuildContext context, {
   required String companyId,
@@ -134,8 +141,10 @@ Future<OutboxConfirmResult> _confirmFailedRows(
 }) async {
   final services = context.read<Services>();
   final int failed;
+  final int drafts;
   try {
     failed = await services.sync.attentionCountEverywhere();
+    drafts = await unsavedDraftCountEverywhere(services);
   } catch (e) {
     // Unknowable is not the same as none — refuse rather than wipe blind.
     if (context.mounted) {
@@ -143,7 +152,7 @@ Future<OutboxConfirmResult> _confirmFailedRows(
     }
     return OutboxConfirmResult.cancelled;
   }
-  if (failed == 0) return OutboxConfirmResult.proceed;
+  if (failed == 0 && drafts == 0) return OutboxConfirmResult.proceed;
   if (!context.mounted) return OutboxConfirmResult.cancelled;
 
   final choice = await showDialog<_ReviewChoice>(
@@ -152,12 +161,22 @@ Future<OutboxConfirmResult> _confirmFailedRows(
     builder: (ctx) => AlertDialog(
       title: Text(ctx.tr('unsynced_changes')),
       content: Text(
-        ctx.tr(
-          failed == 1
-              ? 'review_changes_sign_out_body_singular'
-              : 'review_changes_sign_out_body_plural',
-          {'count': failed.toString()},
-        ),
+        [
+          if (failed > 0)
+            ctx.tr(
+              failed == 1
+                  ? 'review_changes_sign_out_body_singular'
+                  : 'review_changes_sign_out_body_plural',
+              {'count': failed.toString()},
+            ),
+          if (drafts > 0)
+            ctx.tr(
+              drafts == 1
+                  ? 'unsaved_drafts_sign_out_body_singular'
+                  : 'unsaved_drafts_sign_out_body_plural',
+              {'count': drafts.toString()},
+            ),
+        ].join('\n\n'),
       ),
       actions: [
         OutlinedButton(
@@ -166,7 +185,7 @@ Future<OutboxConfirmResult> _confirmFailedRows(
           onPressed: () => Navigator.of(ctx).pop(_ReviewChoice.cancel),
           child: Text(ctx.tr('cancel')),
         ),
-        if (canOpenOutbox)
+        if (canOpenOutbox && failed > 0)
           OutlinedButton(
             style: OutlinedButton.styleFrom(minimumSize: const Size(64, 40)),
             onPressed: () => Navigator.of(ctx).pop(_ReviewChoice.view),
@@ -193,6 +212,21 @@ Future<OutboxConfirmResult> _confirmFailedRows(
   return choice == _ReviewChoice.discard
       ? OutboxConfirmResult.proceed
       : OutboxConfirmResult.cancelled;
+}
+
+/// How many unsaved drafts nobody closed the store holds, every company's
+/// (docs/unsaved-edit-drafts.md) — what a sign-out that destroys local data
+/// would take with them. Zero for a host with no draft store (a test's fake
+/// `Services`); a store that can't be read throws, like the Outbox count.
+@visibleForTesting
+Future<int> unsavedDraftCountEverywhere(Services services) {
+  final EditDraftRepository drafts;
+  try {
+    drafts = services.editDrafts;
+  } catch (_) {
+    return Future.value(0);
+  }
+  return drafts.countOrphansEverywhere();
 }
 
 /// Where the sign-out review's View goes: the active company's Outbox when it

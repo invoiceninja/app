@@ -1802,6 +1802,7 @@ Field-level breakdown of every option under each advanced settings panel. Source
 | "Unsynced" indicator on rows with a pending/rejected outbox edit | — | — | ✅ | | |
 | Encrypted local database (SQLCipher) | — | ❌ | ✅ | ✅ | |
 | Unsynced changes survive a local-database reset (quarantine + salvage; native only, web still loses them). The outcome is told once after boot, and kept copies are listed — and deletable — in Device Settings → Data | — | — | 🟡 | | |
+| Unsaved edits survive a crash, a force-quit, an OS kill or a power cut — every entity editor keeps its unsaved changes in the encrypted local database (a moment after the last change, and on going to the background or quitting); reopening the editor (or the once-per-launch toast) offers Restore / Discard, and Restore only fills the form, laying the user's changes over the record as stored now (`docs/unsaved-edit-drafts.md`) | — | — | ✅ | | |
 | A change that may already have reached the server is held for review, never re-sent on its own (Outbox Check / Resend / Discard, edit-form banner, sign-out prompt) | — | — | ✅ | | |
 | Failed changes older than 90 days are offered for bulk discard in the Outbox (were deleted silently at launch) | — | — | ✅ | | |
 | One-tap Sync in the sidebar (push + download, shared progress) | — | — | ✅ | | |
