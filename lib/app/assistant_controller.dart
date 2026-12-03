@@ -1,0 +1,253 @@
+import 'dart:math';
+
+import 'dart:ui' show Locale;
+
+import 'package:flutter/foundation.dart';
+
+import 'package:admin/data/prefs/device_pref_keys.dart';
+import 'package:admin/data/prefs/device_prefs_store.dart';
+import 'package:admin/data/repositories/auth/auth_session.dart';
+import 'package:admin/data/services/api_client.dart';
+import 'package:admin/data/services/assistant/assistant_api.dart';
+import 'package:admin/data/services/assistant/assistant_ports.dart';
+import 'package:admin/data/services/mcp/mcp_client.dart';
+import 'package:admin/domain/assistant/assistant_availability.dart';
+import 'package:admin/domain/assistant/assistant_loop.dart';
+import 'package:admin/domain/assistant/assistant_tools.dart';
+import 'package:admin/domain/assistant/assistant_transcript.dart';
+import 'package:admin/domain/assistant/result_projector.dart';
+import 'package:admin/ui/features/assistant/assistant_view_model.dart';
+
+/// The AI assistant for the signed-in user (docs/ai-assistant.md): whether
+/// it shows anywhere ([entry], from the availability the server sends with
+/// each company), whether its panel is open, and the conversation for the
+/// active company.
+///
+/// One for the app, like `CommentsInboxController`: it follows the session,
+/// and a company switch or a sign-out stops and drops the conversation —
+/// nothing from one company is ever sent under another's token.
+class AssistantController extends ChangeNotifier {
+  AssistantController({
+    required ValueListenable<AuthSession?> session,
+    required DevicePrefsStore prefs,
+    required ApiClient api,
+    required Future<Map<String, AssistantClientInfo>> Function(
+      String companyId,
+      Set<String> clientIds,
+    )
+    loadClients,
+    required Future<void> Function(String companyId, String availabilityJson)
+    saveAvailability,
+    required String? Function(String companyId) companyCurrencyId,
+    required String? Function(String companyId) companyCurrencyCode,
+    required ValueListenable<Locale?> locale,
+    ValueListenable<bool>? selfHostedEnabled,
+    DateTime Function()? now,
+  }) : _session = session,
+       _prefs = prefs,
+       _api = api,
+       _loadClients = loadClients,
+       _saveAvailability = saveAvailability,
+       _companyCurrencyId = companyCurrencyId,
+       _companyCurrencyCode = companyCurrencyCode,
+       _locale = locale,
+       _selfHosted = selfHostedEnabled,
+       _now = now ?? DateTime.now {
+    _session.addListener(_onSession);
+    _selfHosted?.addListener(_onSession);
+    _onSession();
+  }
+
+  final ValueListenable<AuthSession?> _session;
+  final DevicePrefsStore _prefs;
+  final ApiClient _api;
+  final Future<Map<String, AssistantClientInfo>> Function(String, Set<String>)
+  _loadClients;
+  final Future<void> Function(String, String) _saveAvailability;
+  final String? Function(String) _companyCurrencyId;
+  final String? Function(String) _companyCurrencyCode;
+  final ValueListenable<Locale?> _locale;
+  final ValueListenable<bool>? _selfHosted;
+  final DateTime Function() _now;
+
+  String _userId = '';
+  String _companyId = '';
+  AssistantEntry _entry = AssistantEntry.hidden;
+  AssistantAvailability _availability = AssistantAvailability.missing;
+  AssistantViewModel? _conversation;
+  bool _open = false;
+  bool _consentBusy = false;
+
+  /// Where the assistant's entry points lead for this user and company.
+  AssistantEntry get entry => _entry;
+
+  /// Whether the panel (dock, sheet or page) is open.
+  bool get isOpen => _open && _entry.showsEntry;
+
+  /// Whether the sidebar row still shows its "new" dot.
+  bool get isNew =>
+      _entry.offersShortcut &&
+      !(_prefs.read(DevicePrefKeys.assistantSeen) ?? false);
+
+  /// The consent text version to show and send.
+  int get consentVersion => _availability.consentVersion;
+
+  bool get isConsentBusy => _consentBusy;
+
+  /// The active company's conversation; created on first use.
+  AssistantViewModel get conversation => _conversation ??= AssistantViewModel(
+    newLoop: _newLoop,
+    contextBlock: _contextBlock,
+  );
+
+  void open() {
+    if (!_entry.showsEntry) return;
+    _open = true;
+    if (!(_prefs.read(DevicePrefKeys.assistantSeen) ?? false) &&
+        _entry.offersShortcut) {
+      _prefs.write(DevicePrefKeys.assistantSeen, true);
+    }
+    notifyListeners();
+  }
+
+  void close() {
+    if (!_open) return;
+    _open = false;
+    notifyListeners();
+  }
+
+  void toggle() => isOpen ? close() : open();
+
+  /// Records this user's consent; the chat opens without waiting for the
+  /// next refresh. Throws [AssistantRefusal] when the server refuses.
+  Future<void> giveConsent() async {
+    await _changeConsent(
+      () => _apiFor().giveConsent(_availability.consentVersion),
+      _availability.consentVersion,
+    );
+  }
+
+  /// "Turn off for me": withdraws consent and closes the panel.
+  Future<void> withdrawConsent() async {
+    await _changeConsent(() => _apiFor().withdrawConsent(), null);
+    _conversation?.newChat();
+    close();
+  }
+
+  Future<void> _changeConsent(
+    Future<void> Function() call,
+    int? version,
+  ) async {
+    final companyId = _companyId;
+    _consentBusy = true;
+    notifyListeners();
+    try {
+      await call();
+      final patched = _availability.withConsent(version);
+      // The session rebuilds from the companies row, which this rewrites.
+      await _saveAvailability(companyId, patched.toStored());
+      if (companyId == _companyId) {
+        _availability = patched;
+        _recompute();
+      }
+    } finally {
+      _consentBusy = false;
+      notifyListeners();
+    }
+  }
+
+  void _onSession() {
+    final s = _session.value;
+    final userId = s?.userId ?? '';
+    final company = s?.currentCompany;
+    final companyId = s?.currentCompanyId ?? '';
+    if (userId != _userId || companyId != _companyId) {
+      _userId = userId;
+      _companyId = companyId;
+      _conversation?.dispose();
+      _conversation = null;
+      if (userId.isEmpty) _open = false;
+    }
+    _availability = company?.assistant ?? AssistantAvailability.missing;
+    _recompute(
+      isAdmin: company?.isAdmin == true || company?.isOwner == true,
+      isHosted: s?.isHosted ?? false,
+      isDemo: s?.isDemo ?? false,
+    );
+    notifyListeners();
+  }
+
+  bool _isAdmin = false;
+  bool _isHosted = false;
+  bool _isDemo = false;
+
+  void _recompute({bool? isAdmin, bool? isHosted, bool? isDemo}) {
+    _isAdmin = isAdmin ?? _isAdmin;
+    _isHosted = isHosted ?? _isHosted;
+    _isDemo = isDemo ?? _isDemo;
+    _entry = assistantEntryFor(
+      _availability,
+      isAdmin: _isAdmin,
+      isHosted: _isHosted,
+      isDemo: _isDemo,
+      selfHostedEnabled: _selfHosted?.value ?? false,
+    );
+    if (!_entry.showsEntry) _open = false;
+  }
+
+  String _sessionId() {
+    final stored = _prefs.read(DevicePrefKeys.assistantSession);
+    if (stored != null && stored.isNotEmpty) return stored;
+    final random = Random.secure();
+    final id = [
+      for (var i = 0; i < 16; i++)
+        random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ].join();
+    _prefs.write(DevicePrefKeys.assistantSession, id);
+    return id;
+  }
+
+  AssistantApi _apiFor() => AssistantApi(_api, sessionId: _sessionId());
+
+  AssistantLoop _newLoop() {
+    final companyId = _companyId;
+    final clients = AssistantClientCache((ids) => _loadClients(companyId, ids));
+    return AssistantLoop(
+      model: AssistantApiModelPort(_apiFor(), companyId: companyId),
+      tools: ClientPrefetchingToolPort(
+        McpToolPort(McpClient(_api), companyId: companyId),
+        clients,
+      ),
+      projector: AssistantResultProjector(
+        clientLookup: clients.lookup,
+        companyCurrencyId: _companyCurrencyId(companyId),
+      ),
+      toolsHash: _availability.toolsHash,
+      // Phase 1 runs reads only, whatever the server offers.
+      phase: AssistantPhase.readOnly,
+    );
+  }
+
+  String _contextBlock() {
+    final now = _now();
+    const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    return assistantContextBlock(
+      isoDate:
+          '${now.year.toString().padLeft(4, '0')}-'
+          '${now.month.toString().padLeft(2, '0')}-'
+          '${now.day.toString().padLeft(2, '0')}',
+      weekday: weekdays[now.weekday - 1],
+      timezone: now.timeZoneName,
+      currencyCode: _companyCurrencyCode(_companyId) ?? '',
+      locale: _locale.value?.toLanguageTag() ?? 'en',
+    );
+  }
+
+  @override
+  void dispose() {
+    _session.removeListener(_onSession);
+    _selfHosted?.removeListener(_onSession);
+    _conversation?.dispose();
+    super.dispose();
+  }
+}

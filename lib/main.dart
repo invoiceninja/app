@@ -14,6 +14,7 @@ import 'package:admin/app/browser_chrome.dart';
 import 'package:admin/app/purchase_notices.dart';
 import 'package:admin/app/corrupt_store_boot.dart';
 import 'package:admin/app/entity_links.dart';
+import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/comments_inbox_controller.dart';
 import 'package:admin/data/services/cloudflare/cloudflare_clearance.dart';
 import 'package:admin/data/repositories/docuninja/docuninja_session.dart';
@@ -1161,6 +1162,9 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
         // `context.read<CommentsInboxController?>()` for the same reason.
         ChangeNotifierProvider<CommentsInboxController>.value(
           value: widget.services.commentsInbox,
+        ),
+        ChangeNotifierProvider<AssistantController>.value(
+          value: widget.services.assistant,
         ),
         // For the shell's Welcome host, the setup wizard, the dashboard
         // checklist, About and the command palette, read as

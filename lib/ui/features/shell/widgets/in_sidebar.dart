@@ -25,6 +25,7 @@ import 'package:admin/ui/core/list/saved_view_icons.dart';
 import 'package:admin/ui/features/settings/settings_actions.dart';
 import 'package:admin/ui/features/shell/widgets/cached_stream.dart';
 import 'package:admin/ui/features/shell/widgets/command_palette.dart';
+import 'package:admin/ui/features/assistant/assistant_host.dart';
 import 'package:admin/ui/features/shell/widgets/comments_inbox_entry.dart';
 import 'package:admin/ui/features/shell/widgets/nav_history_buttons.dart';
 import 'package:admin/ui/features/shell/widgets/sidebar_footer_actions.dart';
@@ -981,6 +982,10 @@ class _InSidebarState extends State<InSidebar> {
               hideWhenZero: true,
               selection: SidebarNavSelection.neutral,
             ),
+            // The AI assistant (docs/ai-assistant.md): a toggle for its
+            // panel, not a branch, so it is not a `_fixedNav`; absent where
+            // the assistant is unavailable.
+            AssistantSidebarRow(compact: compact, touch: touch),
             // The mobile drawer pins Sync end-aligned beside Settings (it used
             // to sit at the top, out of thumb reach). Siblings, never nested: the
             // row's `InkWell` would swallow a tap meant for the button.

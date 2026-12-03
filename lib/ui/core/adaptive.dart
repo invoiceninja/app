@@ -100,6 +100,15 @@ class Breakpoints {
   static bool isSlideOver(BuildContext context) =>
       MediaQuery.sizeOf(context).width >= slideOver;
 
+  /// The window width from which the AI assistant docks beside the content
+  /// instead of floating over it: the dock (400) and the sidebar (232) still
+  /// leave the content past [slideOver], so no master-detail layout flips
+  /// when the panel opens. Read against the window, not the content.
+  static const double assistantDock = 1424;
+
+  /// The docked panel's width.
+  static const double assistantPanelWidth = 400;
+
   /// Two-column ⇄ single-column threshold for entity edit / detail card
   /// layouts (client / product / expense / vendor / …). At or above this
   /// width the body splits into a main column + 360 px sidebar (or a 2–3

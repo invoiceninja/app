@@ -1,0 +1,173 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+import 'package:admin/app/assistant_controller.dart';
+import 'package:admin/data/prefs/device_pref_keys.dart';
+import 'package:admin/data/prefs/device_prefs_store.dart';
+import 'package:admin/data/repositories/auth/auth_session.dart';
+import 'package:admin/data/services/api_client.dart';
+import 'package:admin/data/services/api_credentials.dart';
+import 'package:admin/data/services/password_cache.dart';
+import 'package:admin/domain/assistant/assistant_availability.dart';
+
+AuthSession _session({
+  String companyId = 'co1',
+  bool hosted = true,
+  bool admin = false,
+  AssistantAvailability assistant = const AssistantAvailability(
+    available: true,
+    consentVersion: 1,
+    consentedVersion: 1,
+    toolsHash: 'h',
+  ),
+}) => AuthSession(
+  baseUrl: 'https://example.com',
+  isHosted: hosted,
+  accountId: 'acc',
+  userId: 'u1',
+  currentCompanyId: companyId,
+  companies: [
+    AuthCompany(
+      id: companyId,
+      name: 'Co',
+      displayName: 'Co',
+      permissions: '',
+      isAdmin: admin,
+      isOwner: false,
+      assistant: assistant,
+    ),
+  ],
+);
+
+class _Harness {
+  _Harness({AuthSession? session, this.status = 200}) {
+    this.session.value = session ?? _session();
+    controller = AssistantController(
+      session: this.session,
+      prefs: prefs,
+      api: ApiClient(
+        credentials: ValueNotifier<ApiCredentials?>(
+          const ApiCredentials(
+            baseUrl: 'https://example.com',
+            token: 't',
+            companyId: 'co1',
+          ),
+        ),
+        passwordCache: PasswordCache(),
+        onUnauthorized: () async {},
+        httpClient: MockClient((req) async {
+          requests.add('${req.method} ${req.url.path} ${req.body}');
+          return http.Response('{}', status);
+        }),
+      ),
+      loadClients: (_, _) async => {},
+      saveAvailability: (companyId, json) async => saved[companyId] = json,
+      companyCurrencyId: (_) => '1',
+      companyCurrencyCode: (_) => 'USD',
+      locale: ValueNotifier(null),
+      selfHostedEnabled: selfHosted,
+    );
+  }
+
+  final int status;
+  final session = ValueNotifier<AuthSession?>(null);
+  final prefs = DevicePrefsStore(null);
+  final selfHosted = ValueNotifier(false);
+  final requests = <String>[];
+  final saved = <String, String>{};
+  late final AssistantController controller;
+}
+
+void main() {
+  test('available and agreed: the chat, which opens and closes', () {
+    final h = _Harness();
+    expect(h.controller.entry, AssistantEntry.chat);
+    expect(h.controller.isNew, isTrue);
+    h.controller.toggle();
+    expect(h.controller.isOpen, isTrue);
+    expect(h.controller.isNew, isFalse);
+    expect(h.prefs.read(DevicePrefKeys.assistantSeen), isTrue);
+    h.controller.toggle();
+    expect(h.controller.isOpen, isFalse);
+  });
+
+  test('hidden means it never opens', () {
+    final h = _Harness(
+      session: _session(assistant: AssistantAvailability.missing),
+    );
+    expect(h.controller.entry, AssistantEntry.hidden);
+    h.controller.open();
+    expect(h.controller.isOpen, isFalse);
+  });
+
+  test('self-hosted waits for the debug toggle', () {
+    final h = _Harness(session: _session(hosted: false));
+    expect(h.controller.entry, AssistantEntry.hidden);
+    h.selfHosted.value = true;
+    expect(h.controller.entry, AssistantEntry.chat);
+  });
+
+  test('consent is recorded on the server, then locally', () async {
+    final h = _Harness(
+      session: _session(
+        assistant: const AssistantAvailability(
+          available: true,
+          consentVersion: 1,
+          toolsHash: 'h',
+        ),
+      ),
+    );
+    expect(h.controller.entry, AssistantEntry.consent);
+
+    await h.controller.giveConsent();
+
+    expect(h.requests.single, 'POST /api/v1/assistant/consent {"version":1}');
+    expect(jsonDecode(h.saved['co1']!)['consented_version'], 1);
+    expect(h.controller.entry, AssistantEntry.chat);
+  });
+
+  test('a refused consent changes nothing', () async {
+    final h = _Harness(
+      status: 403,
+      session: _session(
+        assistant: const AssistantAvailability(
+          available: true,
+          consentVersion: 1,
+          toolsHash: 'h',
+        ),
+      ),
+    );
+    await expectLater(h.controller.giveConsent(), throwsA(anything));
+    expect(h.saved, isEmpty);
+    expect(h.controller.entry, AssistantEntry.consent);
+    expect(h.controller.isConsentBusy, isFalse);
+  });
+
+  test('turning it off withdraws consent and closes the panel', () async {
+    final h = _Harness();
+    h.controller.open();
+    await h.controller.withdrawConsent();
+    expect(h.requests.single, startsWith('DELETE /api/v1/assistant/consent'));
+    expect(h.controller.entry, AssistantEntry.consent);
+    expect(h.controller.isOpen, isFalse);
+  });
+
+  test('a company switch starts a new conversation', () {
+    final h = _Harness();
+    final first = h.controller.conversation;
+    h.session.value = _session(companyId: 'co2');
+    expect(identical(h.controller.conversation, first), isFalse);
+  });
+
+  test('signing out closes the panel', () {
+    final h = _Harness();
+    h.controller.open();
+    h.session.value = null;
+    expect(h.controller.isOpen, isFalse);
+    expect(h.controller.entry, AssistantEntry.hidden);
+  });
+}

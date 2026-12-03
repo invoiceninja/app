@@ -1,0 +1,271 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:admin/app/assistant_controller.dart';
+import 'package:admin/app/design_tokens.dart';
+import 'package:admin/app/theme.dart';
+import 'package:admin/data/prefs/device_prefs_store.dart';
+import 'package:admin/data/repositories/auth/auth_session.dart';
+import 'package:admin/data/services/api_client.dart';
+import 'package:admin/data/services/api_credentials.dart';
+import 'package:admin/data/services/password_cache.dart';
+import 'package:admin/domain/assistant/assistant_availability.dart';
+import 'package:admin/domain/assistant/result_projector.dart';
+import 'package:admin/ui/features/assistant/assistant_panel.dart';
+
+import '../../../_localization_helper.dart';
+
+String _sse(List<Map<String, Object?>> events) => [
+  for (final e in events) 'event: ${e['type']}\ndata: ${jsonEncode(e)}\n\n',
+].join();
+
+List<Map<String, Object?>> _turn({String? text, String? tool}) => [
+  {'type': 'message_start', 'message': <String, Object?>{}},
+  if (text != null) ...[
+    {
+      'type': 'content_block_start',
+      'index': 0,
+      'content_block': {'type': 'text', 'text': ''},
+    },
+    {
+      'type': 'content_block_delta',
+      'index': 0,
+      'delta': {'type': 'text_delta', 'text': text},
+    },
+    {'type': 'content_block_stop', 'index': 0},
+  ],
+  if (tool != null) ...[
+    {
+      'type': 'content_block_start',
+      'index': 1,
+      'content_block': {
+        'type': 'tool_use',
+        'id': 'tu_1',
+        'name': tool,
+        'input': <String, Object?>{},
+      },
+    },
+    {
+      'type': 'content_block_delta',
+      'index': 1,
+      'delta': {
+        'type': 'input_json_delta',
+        'partial_json': '{"status":"overdue"}',
+      },
+    },
+    {'type': 'content_block_stop', 'index': 1},
+  ],
+  {
+    'type': 'message_delta',
+    'delta': {'stop_reason': tool == null ? 'end_turn' : 'tool_use'},
+  },
+  {'type': 'message_stop'},
+];
+
+AuthSession _session(AssistantAvailability assistant) => AuthSession(
+  baseUrl: 'https://example.com',
+  isHosted: true,
+  accountId: 'acc',
+  userId: 'u1',
+  currentCompanyId: 'co1',
+  companies: [
+    AuthCompany(
+      id: 'co1',
+      name: 'Co',
+      displayName: 'Co',
+      permissions: '',
+      isAdmin: true,
+      isOwner: false,
+      assistant: assistant,
+    ),
+  ],
+);
+
+const _agreed = AssistantAvailability(
+  available: true,
+  consentVersion: 1,
+  consentedVersion: 1,
+  toolsHash: 'h',
+);
+
+AssistantController _controller(
+  AssistantAvailability availability,
+  Future<http.Response> Function(http.Request) handler,
+) {
+  final session = ValueNotifier<AuthSession?>(_session(availability));
+  late final AssistantController controller;
+  controller = AssistantController(
+    session: session,
+    prefs: DevicePrefsStore(null),
+    api: ApiClient(
+      credentials: ValueNotifier<ApiCredentials?>(
+        const ApiCredentials(
+          baseUrl: 'https://example.com',
+          token: 't',
+          companyId: 'co1',
+        ),
+      ),
+      passwordCache: PasswordCache(),
+      onUnauthorized: () async {},
+      httpClient: MockClient(handler),
+    ),
+    loadClients: (_, ids) async => {
+      for (final id in ids)
+        id: const AssistantClientInfo(name: 'Acme', currencyId: '1'),
+    },
+    saveAvailability: (_, json) async {
+      session.value = _session(AssistantAvailability.fromStored(json));
+    },
+    companyCurrencyId: (_) => '1',
+    companyCurrencyCode: (_) => 'USD',
+    locale: ValueNotifier(null),
+  );
+  return controller;
+}
+
+Future<void> _pump(
+  WidgetTester tester,
+  AssistantController controller, {
+  void Function(String, String)? onOpen,
+}) async {
+  await tester.binding.setSurfaceSize(const Size(420, 900));
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: buildInTheme(InTheme.light),
+      localizationsDelegates: kTestLocalizationsDelegates,
+      home: Scaffold(
+        body: AssistantPanel(
+          controller: controller,
+          formatter: null,
+          onOpenRecord: onOpen ?? (_, _) {},
+          onClose: () {},
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+/// Lets the reply's real async work (the HTTP mock, the stream's idle timer)
+/// finish, then draws the result.
+Future<void> _settleReply(
+  WidgetTester tester,
+  AssistantController controller,
+) async {
+  for (var i = 0; i < 50 && controller.conversation.isWorking; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump();
+  }
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('consent first, then the empty chat', (tester) async {
+    final requests = <String>[];
+    final controller = _controller(
+      const AssistantAvailability(
+        available: true,
+        consentVersion: 1,
+        toolsHash: 'h',
+      ),
+      (req) async {
+        requests.add('${req.method} ${req.url.path}');
+        return http.Response('{}', 200);
+      },
+    );
+    await _pump(tester, controller);
+
+    expect(find.text('Use the AI assistant?'), findsOneWidget);
+    expect(requests, isEmpty, reason: 'nothing leaves before consent');
+
+    await tester.tap(find.text('Allow and continue'));
+    await tester.pumpAndSettle();
+
+    expect(requests, ['POST /api/v1/assistant/consent']);
+    expect(
+      find.text('Ask about your invoices, clients and payments'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a starter question streams an answer with result rows', (
+    tester,
+  ) async {
+    final turns = [
+      _turn(text: 'Checking. ', tool: 'find_invoices'),
+      _turn(text: 'Two are overdue: [[results:r1]]'),
+    ];
+    final controller = _controller(_agreed, (req) async {
+      if (req.url.path == '/api/v1/assistant/messages') {
+        return http.Response(_sse(turns.removeAt(0)), 200);
+      }
+      return http.Response(
+        jsonEncode({
+          'jsonrpc': '2.0',
+          'id': 1,
+          'result': {
+            'structuredContent': {
+              'status': 200,
+              'body': {
+                'data': [
+                  {'id': 'A', 'number': '0042', 'client_id': 'c1'},
+                  {'id': 'B', 'number': '0039', 'client_id': 'c1'},
+                ],
+                'meta': {
+                  'pagination': {'total': 2, 'current_page': 1},
+                },
+              },
+            },
+          },
+        }),
+        200,
+      );
+    });
+    final opened = <String>[];
+    await _pump(
+      tester,
+      controller,
+      onOpen: (path, id) => opened.add('$path/$id'),
+    );
+
+    await tester.tap(find.text('Which invoices are overdue, and by how much?'));
+    await _settleReply(tester, controller);
+
+    expect(
+      find.text('Which invoices are overdue, and by how much?'),
+      findsOneWidget,
+    );
+    expect(find.text('Read 2 invoices'), findsOneWidget);
+    expect(find.textContaining('Two are overdue'), findsOneWidget);
+    expect(find.textContaining('0042', findRichText: true), findsOneWidget);
+    expect(find.textContaining('0039', findRichText: true), findsOneWidget);
+
+    await tester.tap(find.textContaining('0042', findRichText: true));
+    expect(opened, ['invoices/A']);
+  });
+
+  testWidgets('a server refusal shows its notice', (tester) async {
+    final controller = _controller(
+      _agreed,
+      (_) async =>
+          http.Response('{"error_type":"budget_exhausted","message":"x"}', 429),
+    );
+    await _pump(tester, controller);
+
+    await tester.enterText(find.byType(TextField), 'How much am I owed?');
+    await tester.tap(find.byTooltip('Send'));
+    await _settleReply(tester, controller);
+
+    expect(
+      find.textContaining("You've used today's assistant allowance"),
+      findsOneWidget,
+    );
+  });
+}

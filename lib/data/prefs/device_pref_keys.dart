@@ -523,6 +523,25 @@ abstract final class DevicePrefKeys {
     PrefScope.device,
   );
 
+  /// This install's AI assistant session id, sent as `X-Assistant-Session`:
+  /// a new reply from the same install replaces one still streaming, so a
+  /// restarted app is never locked out by its own abandoned stream. Device
+  /// scope: it names the install, not the user.
+  static const assistantSession = PrefKey<String>(
+    'assistant_session',
+    PrefCodec.string,
+    PrefScope.device,
+  );
+
+  /// Whether this user opened the AI assistant here, which retires the
+  /// sidebar row's "new" dot. Account scope: the next person to sign in sees
+  /// the dot.
+  static const assistantSeen = PrefKey<bool>(
+    'assistant_seen',
+    PrefCodec.boolean,
+    PrefScope.account,
+  );
+
   /// In the order they were added; append new keys at the end.
   static const List<PrefKey<Object>> all = [
     locale,
@@ -575,6 +594,8 @@ abstract final class DevicePrefKeys {
     printAfterSaving,
     lineItemHiddenColumns,
     privateNotesTone,
+    assistantSession,
+    assistantSeen,
   ];
 
   /// The account preferences a sign-out keeps aside for the SAME user's

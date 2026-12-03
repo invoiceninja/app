@@ -8,6 +8,7 @@ import 'package:admin/data/services/mcp/mcp_client.dart';
 import 'package:admin/data/services/request_scope.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
+import 'package:admin/domain/assistant/result_projector.dart';
 
 /// The loop's model port over the server's proxy.
 ///
@@ -113,5 +114,53 @@ class McpToolPort implements AssistantToolPort {
     return status == null
         ? 'The lookup was refused.'
         : 'The lookup failed (HTTP $status).';
+  }
+}
+
+/// Client names and currencies for result rows, from this device's records.
+/// The projector reads it synchronously, so [ClientPrefetchingToolPort]
+/// fills it before a list is projected.
+class AssistantClientCache {
+  AssistantClientCache(this._load);
+
+  /// Looks the clients up locally; a client this device has not synced is
+  /// simply missing (the row then has no name, and no total is given).
+  final Future<Map<String, AssistantClientInfo>> Function(Set<String> ids)
+  _load;
+  final Map<String, AssistantClientInfo> _known = {};
+
+  AssistantClientInfo? lookup(String id) => _known[id];
+
+  Future<void> load(Set<String> ids) async {
+    final missing = ids.where((id) => !_known.containsKey(id)).toSet();
+    if (missing.isEmpty) return;
+    _known.addAll(await _load(missing));
+  }
+}
+
+/// Loads the clients a read names before the loop projects it.
+class ClientPrefetchingToolPort implements AssistantToolPort {
+  ClientPrefetchingToolPort(this._inner, this._clients);
+
+  final AssistantToolPort _inner;
+  final AssistantClientCache _clients;
+
+  @override
+  Future<AssistantToolOutcome> run(McpCall call) async {
+    final outcome = await _inner.run(call);
+    if (outcome is AssistantToolSucceeded && outcome.body is Map) {
+      final data = (outcome.body! as Map)['data'];
+      final rows = data is List ? data : [data];
+      try {
+        await _clients.load({
+          for (final row in rows)
+            if (row is Map && row['client_id'] is String)
+              row['client_id'] as String,
+        });
+      } catch (_) {
+        // Names are a nicety; the result stands without them.
+      }
+    }
+    return outcome;
   }
 }

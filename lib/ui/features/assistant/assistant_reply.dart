@@ -1,0 +1,426 @@
+import 'package:decimal/decimal.dart';
+import 'package:flutter/gestures.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:admin/app/design_tokens.dart';
+import 'package:admin/domain/assistant/assistant_markup.dart';
+import 'package:admin/domain/assistant/result_projector.dart';
+import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/features/assistant/assistant_view_model.dart';
+import 'package:admin/ui/features/dashboard/widgets/dashboard_record_row.dart';
+import 'package:admin/utils/formatting.dart';
+
+/// Opens a record: `('invoices', id)`.
+typedef AssistantOpenRecord = void Function(String entityPath, String id);
+
+const _entityPaths = {
+  'invoice': 'invoices',
+  'client': 'clients',
+  'payment': 'payments',
+  'product': 'products',
+};
+
+/// One reply: its tool rows, its text with record chips, result rows and
+/// amounts, and the notice when it ended without an answer.
+class AssistantReplyView extends StatelessWidget {
+  const AssistantReplyView({
+    super.key,
+    required this.reply,
+    required this.results,
+    required this.labels,
+    required this.formatter,
+    required this.onOpenRecord,
+    this.onContinue,
+  });
+
+  final AssistantReplyItem reply;
+  final AssistantProjection? Function(String ref) results;
+
+  /// A record's label by id, from the rows read in this conversation.
+  final String? Function(String id) labels;
+  final Formatter? formatter;
+  final AssistantOpenRecord onOpenRecord;
+  final VoidCallback? onContinue;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.inTheme;
+    final text = reply.text.toString();
+    final children = <Widget>[
+      if (reply.tools.isNotEmpty)
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [for (final tool in reply.tools) _ToolRowView(tool: tool)],
+        ),
+      ..._body(context, text),
+      if (reply.streaming && text.isEmpty && reply.tools.isEmpty)
+        Text(
+          context.tr('assistant_working'),
+          style: TextStyle(color: theme.ink3),
+        ),
+      if (reply.notice != null)
+        _NoticeView(notice: reply.notice!, onContinue: onContinue),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, child) in children.indexed) ...[
+          if (i > 0) const SizedBox(height: InSpacing.sm),
+          child,
+        ],
+      ],
+    );
+  }
+
+  /// The text, split at each result set so its rows sit where the model put
+  /// the `[[results:]]` token.
+  List<Widget> _body(BuildContext context, String text) {
+    final out = <Widget>[];
+    final spans = <AssistantSpan>[];
+    void flush() {
+      if (spans.isEmpty) return;
+      out.add(
+        _ReplyText(
+          spans: [...spans],
+          labels: labels,
+          formatter: formatter,
+          onOpenRecord: onOpenRecord,
+        ),
+      );
+      spans.clear();
+    }
+
+    for (final span in parseAssistantMarkup(text)) {
+      if (span is AssistantResultsSpan) {
+        flush();
+        final projection = results(span.ref);
+        if (projection != null) {
+          out.add(
+            AssistantResultRows(
+              projection: projection,
+              formatter: formatter,
+              onOpenRecord: onOpenRecord,
+            ),
+          );
+        }
+      } else {
+        spans.add(span);
+      }
+    }
+    flush();
+    return out;
+  }
+}
+
+class _ReplyText extends StatelessWidget {
+  const _ReplyText({
+    required this.spans,
+    required this.labels,
+    required this.formatter,
+    required this.onOpenRecord,
+  });
+
+  final List<AssistantSpan> spans;
+  final String? Function(String id) labels;
+  final Formatter? formatter;
+  final AssistantOpenRecord onOpenRecord;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.inTheme;
+    final base = TextStyle(color: theme.ink, height: 1.45, fontSize: 14);
+    return Text.rich(
+      TextSpan(
+        style: base,
+        children: [for (final span in spans) _inline(context, span, base)],
+      ),
+    );
+  }
+
+  InlineSpan _inline(BuildContext context, AssistantSpan span, TextStyle base) {
+    final theme = context.inTheme;
+    switch (span) {
+      case AssistantTextSpan(:final text):
+        return TextSpan(children: _boldRuns(text));
+      case AssistantRecordSpan(:final type, :final id):
+        final path = _entityPaths[type];
+        final label = labels(id) ?? context.tr(type);
+        return TextSpan(
+          // Isolated: a record's number reads left to right in every locale.
+          text: '\u2066$label\u2069',
+          style: TextStyle(
+            color: theme.accentInk,
+            fontWeight: FontWeight.w500,
+            decoration: TextDecoration.underline,
+            decorationColor: theme.accentInk.withValues(alpha: 0.4),
+          ),
+          recognizer: path == null
+              ? null
+              : (TapGestureRecognizer()..onTap = () => onOpenRecord(path, id)),
+        );
+      case AssistantMoneySpan(:final amount, :final currencyId):
+        final value = Decimal.tryParse(amount);
+        final shown = value == null
+            ? amount
+            : formatter?.money(value, currencyId: currencyId) ?? amount;
+        return TextSpan(
+          text: '\u2066$shown\u2069',
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        );
+      case AssistantDateSpan(:final iso):
+        return TextSpan(text: '\u2066${formatter?.date(iso) ?? iso}\u2069');
+      case AssistantResultsSpan():
+        return const TextSpan();
+    }
+  }
+
+  /// `**bold**` runs; everything else is plain text (no images, no HTML).
+  static List<TextSpan> _boldRuns(String text) {
+    final parts = text.split('**');
+    return [
+      for (final (i, part) in parts.indexed)
+        if (part.isNotEmpty)
+          TextSpan(
+            text: part,
+            style: i.isOdd && i < parts.length - 1
+                ? const TextStyle(fontWeight: FontWeight.w600)
+                : null,
+          ),
+    ];
+  }
+}
+
+/// A result set's rows: five, then all (at most a page), with the totals
+/// only when the read was complete.
+class AssistantResultRows extends StatefulWidget {
+  const AssistantResultRows({
+    super.key,
+    required this.projection,
+    required this.formatter,
+    required this.onOpenRecord,
+  });
+
+  final AssistantProjection projection;
+  final Formatter? formatter;
+  final AssistantOpenRecord onOpenRecord;
+
+  @override
+  State<AssistantResultRows> createState() => _AssistantResultRowsState();
+}
+
+class _AssistantResultRowsState extends State<AssistantResultRows> {
+  bool _all = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.projection;
+    final rows = [
+      for (final r in p.rows) _rowFor(context, p.entity, r),
+    ].whereType<Widget>().toList();
+    if (rows.isEmpty) return const SizedBox.shrink();
+    final shown = _all ? rows : rows.take(5).toList();
+    final theme = context.inTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DashboardRecordRows(rows: shown),
+        if (!_all && rows.length > 5)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              onPressed: () => setState(() => _all = true),
+              child: Text(
+                context.tr('assistant_show_all', {'count': '${rows.length}'}),
+              ),
+            ),
+          ),
+        if (!p.complete)
+          Padding(
+            padding: const EdgeInsets.only(top: InSpacing.xs),
+            child: Text(
+              context.tr('assistant_partial_read', {
+                'shown': '${p.rows.length}',
+                'total': '${p.total}',
+              }),
+              style: TextStyle(color: theme.ink3, fontSize: 12.5),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget? _rowFor(BuildContext context, String entity, Map<String, Object?> r) {
+    final f = widget.formatter;
+    final id = r['id'];
+    if (id is! String) return null;
+    String money(Object? value) {
+      final d = Decimal.tryParse('${value ?? ''}');
+      if (d == null) return '';
+      return f?.money(d, currencyId: r['currency_id'] as String?) ??
+          d.toString();
+    }
+
+    String date(Object? iso) =>
+        iso is String && iso.isNotEmpty ? (f?.date(iso) ?? iso) : '';
+
+    final path =
+        _entityPaths[switch (entity) {
+          'invoices' => 'invoice',
+          'clients' => 'client',
+          'payments' => 'payment',
+          'products' => 'product',
+          _ => '',
+        }];
+    if (path == null) return null;
+    void open() => widget.onOpenRecord(path, id);
+
+    return switch (entity) {
+      'invoices' => DashboardRecordRow(
+        number: '${r['number'] ?? ''}',
+        client: '${r['client_name'] ?? ''}',
+        lead: date(r['due_date'] ?? r['date']),
+        amount: money(r['balance'] ?? r['amount']),
+        onTap: open,
+        compact: true,
+      ),
+      'clients' => DashboardRecordRow(
+        number: '${r['number'] ?? ''}',
+        client: '${r['name'] ?? ''}',
+        lead: '',
+        amount: money(r['balance']),
+        onTap: open,
+        compact: true,
+      ),
+      'payments' => DashboardRecordRow(
+        number: '${r['number'] ?? ''}',
+        client: '${r['client_name'] ?? ''}',
+        lead: date(r['date']),
+        amount: money(r['amount']),
+        onTap: open,
+        compact: true,
+      ),
+      'products' => DashboardRecordRow(
+        number: '${r['product_key'] ?? ''}',
+        client: '${r['notes'] ?? ''}',
+        lead: '',
+        amount: money(r['price']),
+        onTap: open,
+        compact: true,
+      ),
+      _ => null,
+    };
+  }
+}
+
+class _ToolRowView extends StatelessWidget {
+  const _ToolRowView({required this.tool});
+
+  final AssistantToolRow tool;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.inTheme;
+    final label = switch (tool.state) {
+      AssistantToolState.running => context.tr('assistant_tool_${tool.name}'),
+      AssistantToolState.done => context.tr(
+        'assistant_tool_${tool.name}_done',
+        {'count': '${tool.count ?? 0}'},
+      ),
+      AssistantToolState.failed => context.tr('assistant_tool_failed'),
+    };
+    final icon = switch (tool.state) {
+      AssistantToolState.running => SizedBox(
+        width: 12,
+        height: 12,
+        child: CircularProgressIndicator(strokeWidth: 2, color: theme.accent),
+      ),
+      AssistantToolState.done => Icon(
+        Icons.check_circle,
+        size: 14,
+        color: theme.paid,
+      ),
+      AssistantToolState.failed => Icon(
+        Icons.error_outline,
+        size: 14,
+        color: theme.warning,
+      ),
+    };
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          SizedBox(width: 16, child: Center(child: icon)),
+          const SizedBox(width: InSpacing.sm),
+          Flexible(
+            child: Text(
+              label,
+              style: TextStyle(color: theme.ink3, fontSize: 12.5),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NoticeView extends StatelessWidget {
+  const _NoticeView({required this.notice, this.onContinue});
+
+  final AssistantNotice notice;
+  final VoidCallback? onContinue;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.inTheme;
+    final quiet = notice == AssistantNotice.stopped;
+    final message = context.tr(assistantNoticeKey(notice));
+    if (quiet) {
+      return Text(message, style: TextStyle(color: theme.ink3, fontSize: 12.5));
+    }
+    return Container(
+      padding: const EdgeInsets.all(InSpacing.sm + 2),
+      decoration: BoxDecoration(
+        color: theme.warningSoft,
+        borderRadius: BorderRadius.circular(InRadii.r2),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.info_outline, size: 16, color: theme.warning),
+          const SizedBox(width: InSpacing.sm),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(color: theme.ink, height: 1.4),
+            ),
+          ),
+          if (notice == AssistantNotice.roundCap && onContinue != null) ...[
+            const SizedBox(width: InSpacing.sm),
+            TextButton(
+              onPressed: onContinue,
+              child: Text(context.tr('assistant_continue_button')),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The copy deck key for a notice.
+String assistantNoticeKey(AssistantNotice notice) => switch (notice) {
+  AssistantNotice.roundCap => 'assistant_continue',
+  AssistantNotice.stopped => 'assistant_stopped',
+  AssistantNotice.interrupted => 'assistant_interrupted',
+  AssistantNotice.refusal => 'assistant_refusal',
+  AssistantNotice.tooLong => 'assistant_long',
+  AssistantNotice.limit => 'assistant_limit',
+  AssistantNotice.busy => 'assistant_busy',
+  AssistantNotice.off => 'assistant_off',
+  AssistantNotice.consentRequired => 'assistant_consent_title',
+  AssistantNotice.planRequired => 'assistant_plan',
+  AssistantNotice.updateApp => 'assistant_update_app',
+  AssistantNotice.offline => 'assistant_offline',
+  AssistantNotice.companySwitched => 'assistant_company_switched',
+  AssistantNotice.error => 'assistant_error',
+};

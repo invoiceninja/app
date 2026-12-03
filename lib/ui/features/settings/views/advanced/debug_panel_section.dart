@@ -53,6 +53,7 @@ class DebugPanelSection extends StatelessWidget {
     required this.onHide,
     this.forceRtl,
     this.simulateFold,
+    this.assistantSelfHosted,
   });
 
   final DebugCaptureStore store;
@@ -62,6 +63,10 @@ class DebugPanelSection extends StatelessWidget {
 
   /// `Services.simulateFold` — the Simulate fold toggle. Null hides it.
   final ValueNotifier<bool>? simulateFold;
+
+  /// `Services.assistantSelfHosted` — shows the AI assistant on a
+  /// self-hosted server before phase 4. Null hides it.
+  final ValueNotifier<bool>? assistantSelfHosted;
 
   /// Screenshot tools state (window size presets + hidden traffic lights).
   /// Lives on `Services` so it survives hiding the panel for the capture.
@@ -113,6 +118,7 @@ class DebugPanelSection extends StatelessWidget {
                           isNarrow: isNarrow,
                           forceRtl: forceRtl,
                           simulateFold: simulateFold,
+                          assistantSelfHosted: assistantSelfHosted,
                         ),
                         Divider(height: 1, thickness: 1, color: tokens.border),
                         TabBar(
@@ -175,6 +181,7 @@ class _Toolbar extends StatelessWidget {
     required this.isNarrow,
     this.forceRtl,
     this.simulateFold,
+    this.assistantSelfHosted,
   });
 
   final DebugCaptureStore store;
@@ -183,6 +190,7 @@ class _Toolbar extends StatelessWidget {
   final bool isNarrow;
   final ValueNotifier<bool>? forceRtl;
   final ValueNotifier<bool>? simulateFold;
+  final ValueNotifier<bool>? assistantSelfHosted;
 
   @override
   Widget build(BuildContext context) {
@@ -285,6 +293,21 @@ class _Toolbar extends StatelessWidget {
             ),
           );
 
+    // The AI assistant on a self-hosted server, which it skips until
+    // phase 4 (docs/ai-assistant.md); the server must still offer it.
+    final selfHosted = assistantSelfHosted;
+    final assistantButton = selfHosted == null
+        ? null
+        : ValueListenableBuilder<bool>(
+            valueListenable: selfHosted,
+            builder: (context, on, _) => IconButton(
+              icon: const Icon(Icons.auto_awesome_outlined),
+              tooltip: context.tr('assistant_self_hosted'),
+              isSelected: on,
+              onPressed: () => selfHosted.value = !on,
+            ),
+          );
+
     // Windows: block the UI isolate for 20 s, past the freeze watchdog's 12,
     // so a report can be watched being written and sent
     // (docs/windows-hang-reports.md). In release too — the watchdog runs only
@@ -349,6 +372,7 @@ class _Toolbar extends StatelessWidget {
                 ...screenshotControls,
                 ?rtlButton,
                 ?foldButton,
+                ?assistantButton,
                 ?freezeButton,
                 ?simulatedReaderButton,
                 ...reviewButtons,
@@ -382,6 +406,7 @@ class _Toolbar extends StatelessWidget {
                   ...screenshotControls,
                   ?rtlButton,
                   ?foldButton,
+                  ?assistantButton,
                   ?freezeButton,
                   ?simulatedReaderButton,
                   ...reviewButtons,

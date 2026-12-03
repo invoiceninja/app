@@ -29,6 +29,8 @@ import 'package:admin/app/terminal_controller.dart';
 import 'package:admin/app/terminal_decline_notices.dart';
 import 'package:admin/app/welcome_controller.dart';
 import 'package:admin/app/whats_new_controller.dart';
+import 'package:admin/app/assistant_controller.dart';
+import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/app/comments_inbox_controller.dart';
 import 'package:admin/app/sign_out_notice.dart';
 import 'package:admin/app/default_items_tab_controller.dart';
@@ -448,6 +450,8 @@ class Services implements SidebarBadgeContext {
     required this.mobileAppPromo,
     required this.whatsNew,
     required this.commentsInbox,
+    required this.assistant,
+    required this.assistantSelfHosted,
     required this.welcome,
     required this.reviewPrompt,
     required this.spellCheck,
@@ -977,6 +981,11 @@ class Services implements SidebarBadgeContext {
   /// [signOutNotice].
   final CommentsInboxController commentsInbox;
 
+  /// The AI assistant: where it shows, its panel, the active company's
+  /// conversation (docs/ai-assistant.md). Widgets read it through its own
+  /// provider, as `AssistantController?`.
+  final AssistantController assistant;
+
   /// The first-run experience's schedule (docs/first-run-welcome.md), armed
   /// only by `main()`. Read through its root provider, like [signOutNotice].
   final WelcomeController welcome;
@@ -1269,6 +1278,10 @@ class Services implements SidebarBadgeContext {
   /// iPhone Duo's hinge, iPad, desktop, web (docs/foldables.md). In-memory,
   /// resets every launch.
   final ValueNotifier<bool> simulateFold = ValueNotifier<bool>(false);
+
+  /// Debug Panel: show the AI assistant on a self-hosted server, which it
+  /// is hidden on until phase 4. In memory, so every launch starts off.
+  final ValueNotifier<bool> assistantSelfHosted;
 
   /// Whether `ScaffoldWithNav` is on screen. Written only by the shell's
   /// initState/dispose; read by `WindowFrame`, which paints the frameless
@@ -2919,6 +2932,32 @@ class Services implements SidebarBadgeContext {
       refreshCycles: refreshScheduler.completedRefreshes,
     );
 
+    final assistantSelfHosted = ValueNotifier<bool>(false);
+    final assistant = AssistantController(
+      session: auth.session,
+      prefs: devicePrefs,
+      api: apiClient,
+      loadClients: (companyId, ids) async => {
+        for (final client in await entities.clients.getByIds(
+          companyId: companyId,
+          ids: ids,
+        ))
+          client.id: AssistantClientInfo(
+            name: client.displayName.isNotEmpty
+                ? client.displayName
+                : client.name,
+            currencyId: client.currencyId.isEmpty ? null : client.currencyId,
+          ),
+      },
+      saveAvailability: db.companiesDao.setAssistantJson,
+      companyCurrencyId: (companyId) =>
+          services.formatterIfReady(companyId)?.settings.currencyId,
+      companyCurrencyCode: (companyId) =>
+          services.formatterIfReady(companyId)?.currencyCodeFor(),
+      locale: appLocale,
+      selfHostedEnabled: assistantSelfHosted,
+    );
+
     services = Services._(
       db: db,
       auth: auth,
@@ -3026,6 +3065,8 @@ class Services implements SidebarBadgeContext {
       mobileAppPromo: mobileAppPromo,
       whatsNew: whatsNew,
       commentsInbox: commentsInbox,
+      assistant: assistant,
+      assistantSelfHosted: assistantSelfHosted,
       welcome: welcome,
       reviewPrompt: reviewPrompt,
       spellCheck: spellCheck,

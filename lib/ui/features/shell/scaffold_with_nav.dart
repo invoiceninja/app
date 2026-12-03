@@ -9,7 +9,9 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/entity_modules.dart';
 import 'package:admin/app/nav_history_controller.dart';
 import 'package:admin/app/shell_mounted_notifier.dart';
+import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/services.dart';
+import 'package:admin/ui/features/assistant/assistant_host.dart';
 import 'package:admin/app/shortcut_hint_controller.dart';
 import 'package:admin/app/shortcuts/keyboard_shortcuts_controller.dart';
 import 'package:admin/app/shortcuts/shortcut_catalog.dart';
@@ -829,91 +831,132 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
                             ],
                           ),
                         );
-                        return Scaffold(
-                          body: Stack(
-                            children: [
-                              // Surface backstop behind the rail: during an
-                              // expand the content inset has already snapped to
-                              // 232 while the sidebar is still mid-grow, so this
-                              // strip reads as sidebar chrome rather than blank
-                              // page for the ≤150 ms tween.
-                              PositionedDirectional(
-                                start: 0,
-                                top: 0,
-                                bottom: 0,
-                                width: kInSidebarWidth,
-                                child: ColoredBox(
-                                  color: context.inTheme.surface,
-                                ),
-                              ),
-                              // Content layer — its start inset SNAPS to the
-                              // target rail width (one relayout per toggle, never
-                              // per animation frame). The sidebar animates on top
-                              // of it.
-                              ValueListenableBuilder<bool>(
-                                valueListenable: services.sidebar.effective,
-                                child: content,
-                                builder: (context, collapsed, child) {
-                                  final targetWidth = collapsed
-                                      ? kInSidebarCollapsedWidth
-                                      : kInSidebarWidth;
-                                  // A fold's bounds are in window coordinates;
-                                  // the content starts past the rail. Re-base
-                                  // them so the master-detail split, a sheet's
-                                  // DisplayFeatureSubScreen on a nested
-                                  // navigator and a menu on the nested overlay
-                                  // all find the fold where it really is. Always
-                                  // wrapped, so a fold appearing never changes
-                                  // the tree's shape (docs/foldables.md).
-                                  // rtl: physical — the rail sits at the right
-                                  // in RTL, so the content starts at x = 0.
-                                  final rtl =
-                                      Directionality.of(context) ==
-                                      TextDirection.rtl;
-                                  return PositionedDirectional(
-                                    start: targetWidth,
+                        final assistant = context.read<AssistantController?>();
+                        return ListenableBuilder(
+                          listenable: assistant ?? _noAssistant,
+                          builder: (context, _) {
+                            final windowWidth = MediaQuery.sizeOf(
+                              context,
+                            ).width;
+                            final assistantMode = assistantPanelMode(
+                              assistant,
+                              windowWidth,
+                            );
+                            // Docked, the content narrows by the panel; as a
+                            // sheet it keeps its width under the panel.
+                            final dockWidth =
+                                assistantMode == AssistantPanelMode.docked
+                                ? Breakpoints.assistantPanelWidth
+                                : 0.0;
+                            return Scaffold(
+                              body: Stack(
+                                children: [
+                                  // Surface backstop behind the rail: during an
+                                  // expand the content inset has already snapped to
+                                  // 232 while the sidebar is still mid-grow, so this
+                                  // strip reads as sidebar chrome rather than blank
+                                  // page for the ≤150 ms tween.
+                                  PositionedDirectional(
+                                    start: 0,
                                     top: 0,
-                                    end: 0,
                                     bottom: 0,
-                                    child: MediaQuery(
-                                      data: rebaseDisplayFeatures(
-                                        MediaQuery.of(context),
-                                        rtl ? 0 : -targetWidth,
-                                      ),
-                                      child: child!,
+                                    width: kInSidebarWidth,
+                                    child: ColoredBox(
+                                      color: context.inTheme.surface,
                                     ),
-                                  );
-                                },
+                                  ),
+                                  // Content layer — its start inset SNAPS to the
+                                  // target rail width (one relayout per toggle, never
+                                  // per animation frame). The sidebar animates on top
+                                  // of it.
+                                  ValueListenableBuilder<bool>(
+                                    valueListenable: services.sidebar.effective,
+                                    child: content,
+                                    builder: (context, collapsed, child) {
+                                      final targetWidth = collapsed
+                                          ? kInSidebarCollapsedWidth
+                                          : kInSidebarWidth;
+                                      // A fold's bounds are in window coordinates;
+                                      // the content starts past the rail. Re-base
+                                      // them so the master-detail split, a sheet's
+                                      // DisplayFeatureSubScreen on a nested
+                                      // navigator and a menu on the nested overlay
+                                      // all find the fold where it really is. Always
+                                      // wrapped, so a fold appearing never changes
+                                      // the tree's shape (docs/foldables.md).
+                                      // rtl: physical — the rail sits at the right
+                                      // in RTL, so the content starts at x = 0.
+                                      final rtl =
+                                          Directionality.of(context) ==
+                                          TextDirection.rtl;
+                                      final window = MediaQuery.of(context);
+                                      return PositionedDirectional(
+                                        start: targetWidth,
+                                        top: 0,
+                                        end: dockWidth,
+                                        bottom: 0,
+                                        child: MediaQuery(
+                                          // Docked, the content measures what it
+                                          // has left, so no layout below plans for
+                                          // the panel's 400 (docs/ai-assistant.md).
+                                          data: rebaseDisplayFeatures(
+                                            window.copyWith(
+                                              size: Size(
+                                                window.size.width - dockWidth,
+                                                window.size.height,
+                                              ),
+                                            ),
+                                            rtl ? -dockWidth : -targetWidth,
+                                          ),
+                                          child: child!,
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                  // Sidebar layer — overlays the content; its own
+                                  // RepaintBoundary + AnimatedContainer run the
+                                  // 150 ms width tween in isolation.
+                                  //
+                                  // The rail is at the start side — the right in a
+                                  // right-to-left locale, the side the phone drawer
+                                  // opens from.
+                                  //
+                                  // Intentionally no `width`/`end` on this
+                                  // Positioned: the child self-sizes to the
+                                  // *current* (animating) rail width via its
+                                  // non-null `AnimatedContainer.width`. A fixed
+                                  // width here would force-expand the rail (collapse
+                                  // can't shrink) and make the full 232 band hit-test
+                                  // as sidebar, swallowing content taps when
+                                  // collapsed. `InSidebar` here must keep a non-null
+                                  // `width` (defaults to `kInSidebarWidth`).
+                                  PositionedDirectional(
+                                    start: 0,
+                                    top: 0,
+                                    bottom: 0,
+                                    child: InSidebar(
+                                      currentBranch:
+                                          widget.navigationShell.currentIndex,
+                                      onSelectBranch: _goBranch,
+                                    ),
+                                  ),
+                                  // The AI assistant, at the end edge: docked
+                                  // beside the content or as a sheet over it.
+                                  if (assistantMode != null)
+                                    PositionedDirectional(
+                                      end: 0,
+                                      top: 0,
+                                      bottom: 0,
+                                      width: Breakpoints.assistantPanelWidth,
+                                      child: AssistantPanelHost(
+                                        controller: assistant!,
+                                        mode: assistantMode,
+                                      ),
+                                    ),
+                                ],
                               ),
-                              // Sidebar layer — overlays the content; its own
-                              // RepaintBoundary + AnimatedContainer run the
-                              // 150 ms width tween in isolation.
-                              //
-                              // The rail is at the start side — the right in a
-                              // right-to-left locale, the side the phone drawer
-                              // opens from.
-                              //
-                              // Intentionally no `width`/`end` on this
-                              // Positioned: the child self-sizes to the
-                              // *current* (animating) rail width via its
-                              // non-null `AnimatedContainer.width`. A fixed
-                              // width here would force-expand the rail (collapse
-                              // can't shrink) and make the full 232 band hit-test
-                              // as sidebar, swallowing content taps when
-                              // collapsed. `InSidebar` here must keep a non-null
-                              // `width` (defaults to `kInSidebarWidth`).
-                              PositionedDirectional(
-                                start: 0,
-                                top: 0,
-                                bottom: 0,
-                                child: InSidebar(
-                                  currentBranch:
-                                      widget.navigationShell.currentIndex,
-                                  onSelectBranch: _goBranch,
-                                ),
-                              ),
-                            ],
-                          ),
+                            );
+                          },
                         );
                       }
                       // Narrow: passthrough — each top-level screen renders its
@@ -1052,6 +1095,7 @@ class _DebugPanelBand extends StatelessWidget {
               onHide: () => services.debugPanelRevealed.value = false,
               forceRtl: services.forceRtl,
               simulateFold: services.simulateFold,
+              assistantSelfHosted: services.assistantSelfHosted,
             ),
           ),
           // While a screenshot is being taken the band goes Offstage: it leaves
@@ -1067,3 +1111,6 @@ class _DebugPanelBand extends StatelessWidget {
     );
   }
 }
+
+/// What the wide layout listens to when no assistant is provided (tests).
+final Listenable _noAssistant = ValueNotifier<int>(0);

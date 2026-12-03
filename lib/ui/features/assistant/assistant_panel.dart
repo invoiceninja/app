@@ -1,0 +1,569 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:admin/app/assistant_controller.dart';
+import 'package:admin/app/design_tokens.dart';
+import 'package:admin/app/env.dart';
+import 'package:admin/domain/assistant/assistant_availability.dart';
+import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/features/assistant/assistant_reply.dart';
+import 'package:admin/ui/features/assistant/assistant_view_model.dart';
+import 'package:admin/utils/formatting.dart';
+
+/// The AI assistant's panel: the same widget docked beside the content,
+/// in the end sheet, and as the phone's page (docs/ai-assistant.md § Shell).
+class AssistantPanel extends StatelessWidget {
+  const AssistantPanel({
+    super.key,
+    required this.controller,
+    required this.formatter,
+    required this.onOpenRecord,
+    required this.onClose,
+    this.showClose = true,
+  });
+
+  final AssistantController controller;
+  final Formatter? formatter;
+  final AssistantOpenRecord onOpenRecord;
+  final VoidCallback onClose;
+  final bool showClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.inTheme;
+    return Material(
+      color: theme.surface,
+      child: ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) {
+          final entry = controller.entry;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _Header(
+                controller: controller,
+                showClose: showClose,
+                onClose: onClose,
+              ),
+              Divider(height: 1, color: theme.border),
+              Expanded(
+                child: switch (entry) {
+                  AssistantEntry.consent => _ConsentView(
+                    controller: controller,
+                    onNotNow: onClose,
+                  ),
+                  AssistantEntry.chat => _ChatView(
+                    controller: controller,
+                    formatter: formatter,
+                    onOpenRecord: onOpenRecord,
+                  ),
+                  AssistantEntry.updateApp => _Message(
+                    context.tr('assistant_update_app'),
+                  ),
+                  AssistantEntry.upsell => _Message(
+                    context.tr('assistant_plan'),
+                  ),
+                  AssistantEntry.optIn || AssistantEntry.hidden => _Message(
+                    context.tr('assistant_off'),
+                  ),
+                },
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header({
+    required this.controller,
+    required this.showClose,
+    required this.onClose,
+  });
+
+  final AssistantController controller;
+  final bool showClose;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.inTheme;
+    final chat = controller.entry == AssistantEntry.chat;
+    return Padding(
+      padding: EdgeInsetsDirectional.only(
+        start: InSpacing.lg(context),
+        end: InSpacing.sm,
+        top: InSpacing.sm,
+        bottom: InSpacing.sm,
+      ),
+      child: Row(
+        children: [
+          Flexible(
+            child: Semantics(
+              header: true,
+              headingLevel: 1,
+              child: Text(
+                context.tr('assistant'),
+                style: TextStyle(
+                  color: theme.ink,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: InSpacing.sm),
+          const AssistantBadge(),
+          const Spacer(),
+          if (chat)
+            IconButton(
+              tooltip: context.tr('assistant_new_chat'),
+              icon: const Icon(Icons.add),
+              onPressed: controller.conversation.newChat,
+            ),
+          if (chat)
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.more_vert),
+              onSelected: (value) {
+                if (value == 'off') controller.withdrawConsent();
+              },
+              itemBuilder: (context) => [
+                PopupMenuItem(
+                  value: 'off',
+                  child: Text(context.tr('assistant_turn_off_me')),
+                ),
+              ],
+            ),
+          if (showClose)
+            IconButton(
+              tooltip: context.tr('close'),
+              icon: const Icon(Icons.close),
+              onPressed: onClose,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The "AI" mark beside the assistant's name, wherever it is labelled.
+class AssistantBadge extends StatelessWidget {
+  const AssistantBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.inTheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: theme.accentSoft,
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        context.tr('assistant_badge'),
+        style: TextStyle(
+          color: theme.accentInk,
+          fontSize: 10.5,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}
+
+class _Message extends StatelessWidget {
+  const _Message(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: EdgeInsets.all(InSpacing.lg(context)),
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: TextStyle(color: context.inTheme.ink2),
+      ),
+    ),
+  );
+}
+
+class _ConsentView extends StatefulWidget {
+  const _ConsentView({required this.controller, required this.onNotNow});
+
+  final AssistantController controller;
+  final VoidCallback onNotNow;
+
+  @override
+  State<_ConsentView> createState() => _ConsentViewState();
+}
+
+class _ConsentViewState extends State<_ConsentView> {
+  bool _failed = false;
+
+  Future<void> _allow() async {
+    setState(() => _failed = false);
+    try {
+      await widget.controller.giveConsent();
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.inTheme;
+    final busy = widget.controller.isConsentBusy;
+    return SingleChildScrollView(
+      padding: EdgeInsets.all(InSpacing.lg(context)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            header: true,
+            headingLevel: 2,
+            child: Text(
+              context.tr('assistant_consent_title'),
+              style: TextStyle(
+                color: theme.ink,
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(height: InSpacing.sm + 4),
+          Text(
+            context.tr('assistant_consent_body'),
+            style: TextStyle(color: theme.ink2, height: 1.5),
+          ),
+          const SizedBox(height: InSpacing.sm),
+          Text(
+            context.tr('assistant_consent_body_2'),
+            style: TextStyle(color: theme.ink2, height: 1.5),
+          ),
+          const SizedBox(height: InSpacing.sm),
+          Text(
+            context.tr('assistant_consent_off_note'),
+            style: TextStyle(color: theme.ink3, fontSize: 12.5),
+          ),
+          if (_failed) ...[
+            const SizedBox(height: InSpacing.sm),
+            Text(
+              context.tr('assistant_error'),
+              style: TextStyle(color: theme.overdue),
+            ),
+          ],
+          SizedBox(height: InSpacing.lg(context)),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(64, 40),
+                  ),
+                  onPressed: busy ? null : widget.onNotNow,
+                  child: Text(context.tr('assistant_not_now')),
+                ),
+              ),
+              SizedBox(width: InSpacing.md(context)),
+              Expanded(
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(64, 44),
+                  ),
+                  onPressed: busy ? null : _allow,
+                  child: Text(context.tr('assistant_consent_allow')),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ChatView extends StatelessWidget {
+  const _ChatView({
+    required this.controller,
+    required this.formatter,
+    required this.onOpenRecord,
+  });
+
+  final AssistantController controller;
+  final Formatter? formatter;
+  final AssistantOpenRecord onOpenRecord;
+
+  @override
+  Widget build(BuildContext context) {
+    final vm = controller.conversation;
+    final theme = context.inTheme;
+    return ListenableBuilder(
+      listenable: vm,
+      builder: (context, _) {
+        final items = vm.items;
+        final labels = _labels(vm);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: items.isEmpty
+                  ? _EmptyState(onAsk: vm.send)
+                  : ListView.builder(
+                      // Newest at the bottom, and the list follows it.
+                      reverse: true,
+                      addAutomaticKeepAlives: false,
+                      padding: EdgeInsets.all(InSpacing.lg(context)),
+                      itemCount: items.length,
+                      itemBuilder: (context, i) {
+                        final item = items[items.length - 1 - i];
+                        return Padding(
+                          padding: const EdgeInsets.only(top: InSpacing.sm + 4),
+                          child: switch (item) {
+                            AssistantUserItem(:final text) => _UserBubble(text),
+                            AssistantReplyItem() => AssistantReplyView(
+                              reply: item,
+                              results: vm.result,
+                              labels: (id) => labels[id],
+                              formatter: formatter,
+                              onOpenRecord: onOpenRecord,
+                              onContinue: vm.continueRun,
+                            ),
+                          },
+                        );
+                      },
+                    ),
+            ),
+            Divider(height: 1, color: theme.border),
+            _Composer(vm: vm),
+          ],
+        );
+      },
+    );
+  }
+
+  /// Record labels from the rows read in this conversation.
+  static Map<String, String> _labels(AssistantViewModel vm) {
+    final out = <String, String>{};
+    for (final item in vm.items) {
+      if (item is! AssistantReplyItem) continue;
+      for (final p in item.results.values) {
+        for (final r in p.rows) {
+          final id = r['id'];
+          if (id is! String) continue;
+          final label = switch (p.entity) {
+            'invoices' => [
+              r['number'],
+              r['client_name'],
+            ].where((v) => v != null && '$v'.isNotEmpty).join(' · '),
+            'clients' => '${r['name'] ?? ''}',
+            'payments' => '${r['number'] ?? ''}',
+            'products' => '${r['product_key'] ?? ''}',
+            _ => '',
+          };
+          if (label.isNotEmpty) out[id] = label;
+        }
+      }
+    }
+    return out;
+  }
+}
+
+class _UserBubble extends StatelessWidget {
+  const _UserBubble(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.inTheme;
+    return Align(
+      alignment: AlignmentDirectional.centerEnd,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 340),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(
+            color: theme.accentSoft,
+            borderRadius: BorderRadius.circular(InRadii.r2),
+          ),
+          child: Text(text, style: TextStyle(color: theme.ink, height: 1.4)),
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyState extends StatelessWidget {
+  const _EmptyState({required this.onAsk});
+
+  final Future<void> Function(String) onAsk;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.inTheme;
+    final starters = [
+      context.tr('assistant_starter_overdue'),
+      context.tr('assistant_starter_top_debtor'),
+      context.tr('assistant_starter_payments'),
+    ];
+    return SingleChildScrollView(
+      padding: EdgeInsets.all(InSpacing.lg(context)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            context.tr('assistant_empty_title'),
+            style: TextStyle(
+              color: theme.ink,
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: InSpacing.sm),
+          Text(
+            context.tr('assistant_empty_body_read'),
+            style: TextStyle(color: theme.ink2, height: 1.5),
+          ),
+          SizedBox(height: InSpacing.lg(context)),
+          for (final starter in starters)
+            Padding(
+              padding: const EdgeInsets.only(bottom: InSpacing.sm),
+              child: Material(
+                color: theme.surfaceAlt,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(InRadii.r2),
+                  side: BorderSide(color: theme.border),
+                ),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(InRadii.r2),
+                  onTap: () => onAsk(starter),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    child: Text(starter, style: TextStyle(color: theme.ink)),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Composer extends StatefulWidget {
+  const _Composer({required this.vm});
+
+  final AssistantViewModel vm;
+
+  @override
+  State<_Composer> createState() => _ComposerState();
+}
+
+class _ComposerState extends State<_Composer> {
+  final _text = TextEditingController();
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _send() {
+    // An Enter that ends an IME composition is not a send.
+    if (_text.value.composing.isValid) return;
+    final text = _text.text;
+    if (text.trim().isEmpty || widget.vm.isWorking) return;
+    _text.clear();
+    widget.vm.send(text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.inTheme;
+    final working = widget.vm.isWorking;
+    // On a hardware keyboard Enter sends and Shift+Enter is a new line; on
+    // touch Enter is a new line and the button sends.
+    final field = TextField(
+      controller: _text,
+      focusNode: _focus,
+      minLines: 1,
+      maxLines: 6,
+      textCapitalization: TextCapitalization.sentences,
+      decoration: InputDecoration(
+        hintText: context.tr('assistant_hint'),
+        border: InputBorder.none,
+        isDense: true,
+      ),
+    );
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        InSpacing.lg(context),
+        InSpacing.sm + 4,
+        InSpacing.lg(context),
+        InSpacing.sm,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsetsDirectional.only(
+              start: 12,
+              end: 6,
+              top: 6,
+              bottom: 6,
+            ),
+            decoration: BoxDecoration(
+              color: theme.surface,
+              border: Border.all(color: theme.borderStrong),
+              borderRadius: BorderRadius.circular(InRadii.r2),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Env.isTouchPrimary
+                      ? field
+                      : CallbackShortcuts(
+                          bindings: {
+                            const SingleActivator(LogicalKeyboardKey.enter):
+                                _send,
+                            const SingleActivator(
+                              LogicalKeyboardKey.numpadEnter,
+                            ): _send,
+                          },
+                          child: field,
+                        ),
+                ),
+                const SizedBox(width: InSpacing.sm),
+                working
+                    ? IconButton.outlined(
+                        tooltip: context.tr('assistant_stop'),
+                        icon: const Icon(Icons.stop_rounded, size: 18),
+                        onPressed: widget.vm.stop,
+                      )
+                    : IconButton.filled(
+                        tooltip: context.tr('assistant_send'),
+                        icon: const Icon(Icons.arrow_upward, size: 18),
+                        onPressed: _send,
+                      ),
+              ],
+            ),
+          ),
+          const SizedBox(height: InSpacing.sm),
+          Text(
+            context.tr('assistant_disclaimer'),
+            textAlign: TextAlign.center,
+            style: TextStyle(color: theme.ink4, fontSize: 11.5),
+          ),
+        ],
+      ),
+    );
+  }
+}
