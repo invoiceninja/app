@@ -43,7 +43,9 @@ class AssistantController extends ChangeNotifier {
     required ValueListenable<Locale?> locale,
     ValueListenable<bool>? selfHostedEnabled,
     DateTime Function()? now,
+    Future<void> Function(String message)? sendReport,
   }) : _session = session,
+       _sendReport = sendReport,
        _prefs = prefs,
        _api = api,
        _loadClients = loadClients,
@@ -69,6 +71,18 @@ class AssistantController extends ChangeNotifier {
   final ValueListenable<Locale?> _locale;
   final ValueListenable<bool>? _selfHosted;
   final DateTime Function() _now;
+  final Future<void> Function(String message)? _sendReport;
+
+  /// Whether a reply can be reported from here.
+  bool get canReport => _sendReport != null;
+
+  /// Sends a reply, and the question it answered, to support for review.
+  Future<void> report({required String question, required String reply}) =>
+      _sendReport!(
+        'AI assistant reply reported from the app.\n\n'
+        'Question:\n$question\n\nReply:\n$reply\n\n'
+        'Tools: ${_availability.toolsHash}',
+      );
 
   String _userId = '';
   String _companyId = '';

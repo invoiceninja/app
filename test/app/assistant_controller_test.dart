@@ -70,6 +70,7 @@ class _Harness {
       companyCurrencyCode: (_) => 'USD',
       locale: ValueNotifier(null),
       selfHostedEnabled: selfHosted,
+      sendReport: (message) async => reports.add(message),
     );
   }
 
@@ -79,6 +80,7 @@ class _Harness {
   final selfHosted = ValueNotifier(false);
   final requests = <String>[];
   final saved = <String, String>{};
+  final reports = <String>[];
   late final AssistantController controller;
 }
 
@@ -161,6 +163,14 @@ void main() {
     final first = h.controller.conversation;
     h.session.value = _session(companyId: 'co2');
     expect(identical(h.controller.conversation, first), isFalse);
+  });
+
+  test('a report carries the question and the reply', () async {
+    final h = _Harness();
+    expect(h.controller.canReport, isTrue);
+    await h.controller.report(question: 'overdue?', reply: 'Two are.');
+    expect(h.reports.single, contains('Question:\noverdue?'));
+    expect(h.reports.single, contains('Reply:\nTwo are.'));
   });
 
   test('signing out closes the panel', () {

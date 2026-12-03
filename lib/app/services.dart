@@ -30,6 +30,7 @@ import 'package:admin/app/terminal_decline_notices.dart';
 import 'package:admin/app/welcome_controller.dart';
 import 'package:admin/app/whats_new_controller.dart';
 import 'package:admin/app/assistant_controller.dart';
+import 'package:admin/app/version.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/app/comments_inbox_controller.dart';
 import 'package:admin/app/sign_out_notice.dart';
@@ -2956,6 +2957,12 @@ class Services implements SidebarBadgeContext {
           services.formatterIfReady(companyId)?.currencyCodeFor(),
       locale: appLocale,
       selfHostedEnabled: assistantSelfHosted,
+      sendReport: (message) => supportApi.sendMessage(
+        message: message,
+        appVersion: AppVersion.supportVersionLabel(
+          serverVersion: serverVersion.value,
+        ),
+      ),
     );
 
     services = Services._(

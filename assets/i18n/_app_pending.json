@@ -2578,5 +2578,9 @@
   "assistant_tool_find_invoices_done_one": "Read 1 invoice",
   "assistant_tool_find_clients_done_one": "Read 1 client",
   "assistant_tool_find_payments_done_one": "Read 1 payment",
-  "assistant_tool_find_products_done_one": "Read 1 product"
+  "assistant_tool_find_products_done_one": "Read 1 product",
+  "assistant_copied": "Copied the reply",
+  "assistant_report_title": "Report this reply",
+  "assistant_report_body": "This sends the reply and your question to Invoice Ninja so we can review it.",
+  "assistant_report_sent": "Thanks, we'll take a look."
 }

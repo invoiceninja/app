@@ -6,6 +6,7 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/domain/assistant/assistant_availability.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/features/assistant/assistant_reply.dart';
 import 'package:admin/ui/features/assistant/assistant_view_model.dart';
@@ -342,6 +343,10 @@ class _ChatView extends StatelessWidget {
                               formatter: formatter,
                               onOpenRecord: onOpenRecord,
                               onContinue: vm.continueRun,
+                              onCopy: () => _copy(context, item, labels),
+                              onReport: controller.canReport
+                                  ? () => _report(context, vm, item, labels)
+                                  : null,
                             ),
                           },
                         );
@@ -354,6 +359,55 @@ class _ChatView extends StatelessWidget {
         );
       },
     );
+  }
+
+  String _plain(AssistantReplyItem item, Map<String, String> labels) =>
+      assistantPlainText(
+        item.text.toString(),
+        labels: (id) => labels[id],
+        formatter: formatter,
+      );
+
+  void _copy(
+    BuildContext context,
+    AssistantReplyItem item,
+    Map<String, String> labels,
+  ) {
+    Clipboard.setData(ClipboardData(text: _plain(item, labels)));
+    Notify.success(context, context.tr('assistant_copied'));
+  }
+
+  Future<void> _report(
+    BuildContext context,
+    AssistantViewModel vm,
+    AssistantReplyItem item,
+    Map<String, String> labels,
+  ) async {
+    final confirmed = await showConfirmActionDialog(
+      context,
+      title: context.tr('assistant_report_title'),
+      message: context.tr('assistant_report_body'),
+    );
+    if (!confirmed || !context.mounted) return;
+    final items = vm.items;
+    final at = items.indexOf(item);
+    final question = [
+      for (final i in items.take(at < 0 ? 0 : at).toList().reversed)
+        if (i is AssistantUserItem) i.text,
+    ].firstOrNull;
+    try {
+      await controller.report(
+        question: question ?? '',
+        reply: _plain(item, labels),
+      );
+      if (context.mounted) {
+        Notify.success(context, context.tr('assistant_report_sent'));
+      }
+    } catch (e) {
+      if (context.mounted) {
+        Notify.error(context, context.tr('assistant_error'), error: e);
+      }
+    }
   }
 
   /// Record labels from the rows read in this conversation.

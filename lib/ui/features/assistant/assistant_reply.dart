@@ -31,6 +31,8 @@ class AssistantReplyView extends StatelessWidget {
     required this.formatter,
     required this.onOpenRecord,
     this.onContinue,
+    this.onCopy,
+    this.onReport,
   });
 
   final AssistantReplyItem reply;
@@ -41,11 +43,14 @@ class AssistantReplyView extends StatelessWidget {
   final Formatter? formatter;
   final AssistantOpenRecord onOpenRecord;
   final VoidCallback? onContinue;
+  final VoidCallback? onCopy;
+  final VoidCallback? onReport;
 
   @override
   Widget build(BuildContext context) {
     final theme = context.inTheme;
     final text = reply.text.toString();
+    final done = !reply.streaming && text.trim().isNotEmpty;
     final children = <Widget>[
       if (reply.tools.isNotEmpty)
         Column(
@@ -60,6 +65,23 @@ class AssistantReplyView extends StatelessWidget {
         ),
       if (reply.notice != null)
         _NoticeView(notice: reply.notice!, onContinue: onContinue),
+      if (done && (onCopy != null || onReport != null))
+        Row(
+          children: [
+            if (onCopy != null)
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: theme.ink3),
+                onPressed: onCopy,
+                child: Text(context.tr('copy')),
+              ),
+            if (onReport != null)
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: theme.ink3),
+                onPressed: onReport,
+                child: Text(context.tr('report')),
+              ),
+          ],
+        ),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -491,3 +513,33 @@ String assistantNoticeKey(AssistantNotice notice) => switch (notice) {
   AssistantNotice.companySwitched => 'assistant_company_switched',
   AssistantNotice.error => 'assistant_error',
 };
+
+/// A reply as plain text: records by their labels, amounts and dates as
+/// they read on screen, result sets left out.
+String assistantPlainText(
+  String text, {
+  required String? Function(String id) labels,
+  required Formatter? formatter,
+}) {
+  final out = StringBuffer();
+  for (final span in parseAssistantMarkup(text)) {
+    switch (span) {
+      case AssistantTextSpan(:final text):
+        out.write(text.replaceAll('**', ''));
+      case AssistantRecordSpan(:final id):
+        out.write(labels(id) ?? id);
+      case AssistantMoneySpan(:final amount, :final currencyId):
+        final value = Decimal.tryParse(amount);
+        out.write(
+          value == null
+              ? amount
+              : formatter?.money(value, currencyId: currencyId) ?? amount,
+        );
+      case AssistantDateSpan(:final iso):
+        out.write(formatter?.date(iso) ?? iso);
+      case AssistantResultsSpan():
+        break;
+    }
+  }
+  return out.toString().replaceAll(RegExp(r'[ \t]+\n'), '\n').trim();
+}
