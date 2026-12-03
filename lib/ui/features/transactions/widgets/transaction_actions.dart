@@ -17,6 +17,7 @@ import 'package:admin/ui/core/sync/require_synced.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
+import 'package:admin/utils/search_fold.dart';
 
 /// Row + detail-screen actions for a bank transaction. Edit + the standard
 /// archive/restore/delete trio plus two transaction-specific actions:
@@ -59,7 +60,7 @@ class TransactionActions {
   /// from a long list says which record it's about. Blank is fine — the
   /// dialog just omits the line.
   static String _confirmSubject(BankTransaction transaction) =>
-      transaction.description;
+      oneLine(transaction.description);
 
   static List<EntityActionItem<TransactionAction>> itemsFor(
     BuildContext context,

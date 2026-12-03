@@ -199,3 +199,14 @@ bool fieldsMatchEveryWord(List<String> foldedWords, Iterable<String?> fields) =>
 /// [s] trimmed with every whitespace run collapsed to one space — for the
 /// "is this exactly an existing name" checks, so `Acme  Corp` is `Acme Corp`.
 String squashWhitespace(String s) => s.trim().replaceAll(_kWhitespace, ' ');
+
+final RegExp _kLineBreakRun = RegExp(r'\s*[\r\n]+\s*', unicode: true);
+final RegExp _kSpaceRun = RegExp(r'[^\S\r\n]+', unicode: true);
+
+/// [s] for a surface that has one line to give it: every run of line breaks
+/// (blank lines and the spaces around them included) becomes ` · `, and any
+/// other whitespace run one space. A bank description arrives as remittance
+/// lines joined with newlines (Enable Banking), and a `maxLines: 1` `Text`
+/// would otherwise show only the first of them, cut as if that were all.
+String oneLine(String s) =>
+    s.trim().replaceAll(_kLineBreakRun, ' · ').replaceAll(_kSpaceRun, ' ');

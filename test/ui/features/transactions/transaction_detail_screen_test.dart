@@ -161,6 +161,17 @@ void main() {
   );
 
   _screenTest(
+    'a description on several lines is one line in the title, as sent in Details',
+    _tx(description: 'Invoice 42\nRef 123'),
+    (tester, screen) async {
+      expect(_header('Invoice 42 · Ref 123'), findsOneWidget);
+      // Short, but the title flattened it, so Details keeps the lines.
+      expect(find.text('Description'), findsOneWidget);
+      expect(find.text('Invoice 42\nRef 123'), findsOneWidget);
+    },
+  );
+
+  _screenTest(
     'the work comes first on a narrow screen: the panel sits above Details',
     _tx(),
     (tester, screen) async {

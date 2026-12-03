@@ -10,6 +10,7 @@ import 'package:admin/ui/core/widgets/bank_account_name_label.dart';
 import 'package:admin/ui/core/widgets/expense_name_label.dart';
 import 'package:admin/ui/core/widgets/invoice_name_label.dart';
 import 'package:admin/ui/features/transactions/widgets/transaction_status_pill.dart';
+import 'package:admin/utils/search_fold.dart';
 
 // Id constants live in a leaf file the data layer can import without
 // dragging this Widget-bearing registry (and the UI graph) along.
@@ -118,7 +119,7 @@ final kAllBankTransactionColumns = <BankTransactionColumn>[
     labelKey: 'description',
     width: 240,
     cellBuilder: (t, _) =>
-        t.description.isEmpty ? cellEmpty() : cellText(t.description),
+        t.description.isEmpty ? cellEmpty() : cellText(oneLine(t.description)),
     valueBuilder: (t) => cellNonZeroString(t.description),
   ),
   BankTransactionColumn(

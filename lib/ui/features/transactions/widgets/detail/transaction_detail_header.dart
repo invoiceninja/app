@@ -7,12 +7,13 @@ import 'package:admin/ui/core/detail/entity_detail_header.dart';
 import 'package:admin/ui/core/detail/entity_detail_header_host.dart';
 import 'package:admin/ui/core/widgets/entity_tags_view.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/utils/search_fold.dart';
 
 /// What a transaction is called on its record: the bank's description, then
 /// the counterparty, then the app's "(no name)". One cascade, shared by the
 /// header and the compact title so the two cannot disagree.
 String transactionDisplayName(BuildContext context, BankTransaction tx) {
-  final description = tx.description.trim();
+  final description = oneLine(tx.description);
   if (description.isNotEmpty) return description;
   final participant = tx.participantName.trim();
   if (participant.isNotEmpty) return participant;

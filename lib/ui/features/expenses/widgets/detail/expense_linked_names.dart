@@ -11,6 +11,7 @@ import 'package:admin/data/models/domain/recurring_expense.dart';
 import 'package:admin/data/models/domain/vendor.dart';
 import 'package:admin/data/repositories/base_entity_repository.dart';
 import 'package:admin/ui/core/widgets/watch_builder.dart';
+import 'package:admin/utils/search_fold.dart';
 
 /// The records an expense — or a recurring one — points at, **by name**.
 ///
@@ -177,7 +178,7 @@ class _ExpenseLinkedNamesBuilderState extends State<ExpenseLinkedNamesBuilder> {
       _Link<BankTransaction>(
         w.transactionId,
         s.bankTransactions,
-        (t) => t.description,
+        (t) => oneLine(t.description),
       ),
     ];
     // One watch inside the next, so the shape of the tree never depends on

@@ -13,6 +13,7 @@ import 'package:admin/ui/core/widgets/leading_select_slot.dart';
 import 'package:admin/ui/features/transactions/widgets/transaction_actions.dart';
 import 'package:admin/ui/features/transactions/widgets/transaction_status_pill.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
+import 'package:admin/utils/search_fold.dart';
 
 /// Shared 2-digit amount formatter for narrow-mode rows. `NumberFormat`
 /// is expensive to construct but stateless to format, so one cached
@@ -174,7 +175,7 @@ class _TransactionListTileState extends State<TransactionListTile> {
     final tx = widget.transaction;
     final headline = tx.participantName.isNotEmpty
         ? tx.participantName
-        : (tx.description.isNotEmpty ? tx.description : '—');
+        : (tx.description.isNotEmpty ? oneLine(tx.description) : '—');
     // Format through the active company's date format (a FormatterScope wraps
     // the list); fall back to ISO only when no scope is present.
     final formatter = FormatterScope.maybeOf(context);

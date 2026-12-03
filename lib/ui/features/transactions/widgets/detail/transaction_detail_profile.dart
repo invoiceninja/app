@@ -166,8 +166,11 @@ abstract final class TransactionDetailsCard {
       // In full and copyable, when the header may have cut it: a bank
       // description is what a user pastes into a search. A short one is
       // already the screen's title, and the same words twice within a
-      // hundred pixels is noise.
-      if (tx.description.trim().length > _kHeaderDescriptionChars)
+      // hundred pixels is noise — unless it spans lines, which the title
+      // shows flattened (`oneLine`), so the lines as the bank sent them
+      // are only here.
+      if (tx.description.trim().length > _kHeaderDescriptionChars ||
+          tx.description.trim().contains('\n'))
         DetailInfoRow(
           label: context.tr('description'),
           value: tx.description.trim(),

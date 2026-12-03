@@ -146,4 +146,21 @@ void main() {
   test('squashWhitespace', () {
     expect(squashWhitespace('  Acme \u00a0  Corp '), 'Acme Corp');
   });
+
+  group('oneLine', () {
+    test('joins the lines a bank sent with a separator', () {
+      expect(oneLine('Invoice 42\nRef 123'), 'Invoice 42 · Ref 123');
+      expect(oneLine('Invoice 42\r\nRef 123'), 'Invoice 42 · Ref 123');
+    });
+
+    test('a run of blank lines and the spaces round them is one break', () {
+      expect(oneLine('  A  \n \n\n  B \t C  '), 'A · B C');
+    });
+
+    test('a single line is only trimmed and squashed', () {
+      expect(oneLine('  Stripe   payout '), 'Stripe payout');
+      expect(oneLine(''), '');
+      expect(oneLine(' \n '), '');
+    });
+  });
 }
