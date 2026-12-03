@@ -1,0 +1,297 @@
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:admin/domain/assistant/assistant_loop.dart';
+import 'package:admin/domain/assistant/assistant_tools.dart';
+import 'package:admin/domain/assistant/assistant_write_plan.dart';
+import 'package:admin/domain/assistant/assistant_write_runner.dart';
+import 'package:admin/domain/assistant/assistant_writes.dart';
+
+Map<String, Object?> _invoice(String id, {int status = 2}) => {
+  'id': id,
+  'number': 'N-$id',
+  'client_id': 'c1',
+  'status_id': status,
+  'amount': '100',
+  'balance': '100',
+  'is_deleted': false,
+};
+
+/// Answers `show` reads from [records], which a test can change between
+/// reads (the server's state after a write).
+class _Reads implements AssistantToolPort {
+  _Reads(this.records);
+  final Map<String, Map<String, Object?>> records;
+  final calls = <McpCall>[];
+
+  @override
+  Future<AssistantToolOutcome> run(McpCall call) async {
+    calls.add(call);
+    final id = call.parameters.values.single;
+    final record = records[id];
+    return record == null
+        ? const AssistantToolFailed('No such record.')
+        : AssistantToolSucceeded({'data': record});
+  }
+}
+
+class _Writes implements AssistantWriteCallPort {
+  _Writes(this.answer);
+  final AssistantWriteCallResult Function(McpCall) answer;
+  final calls = <McpCall>[];
+
+  @override
+  Future<AssistantWriteCallResult> run(McpCall call) async {
+    calls.add(call);
+    return answer(call);
+  }
+}
+
+class _Log implements AssistantWriteLog {
+  _Log({this.refuse});
+  final String? refuse;
+  final begun = <List<String>>[];
+  final finished = <(String, List<String>, List<String>)>[];
+
+  @override
+  Future<String> begin({
+    required String tool,
+    required List<String> ids,
+    required String toolUseId,
+    required String argsHash,
+  }) async {
+    if (refuse != null) throw AssistantWriteLogRefused(refuse!);
+    begun.add(ids);
+    return 'w1';
+  }
+
+  @override
+  Future<void> finish(
+    String writeId, {
+    required String outcome,
+    List<String> executedIds = const [],
+    List<String> skippedIds = const [],
+  }) async => finished.add((outcome, executedIds, skippedIds));
+}
+
+const _allowed = AssistantWriteGates(
+  canCreateInvoice: true,
+  canCreatePayment: true,
+  maySendEmails: true,
+);
+
+AssistantPendingWrite _markPaid(List<String> ids) => AssistantPendingWrite(
+  toolUseId: 'tu_1',
+  name: 'mark_invoices_paid',
+  call: mapAssistantToolCall('mark_invoices_paid', {
+    'invoice_ids': ids,
+  }, phase: AssistantPhase.pitchWrites),
+  tainted: const {},
+);
+
+AssistantPendingWrite _create() => AssistantPendingWrite(
+  toolUseId: 'tu_1',
+  name: 'create_invoice',
+  call: mapAssistantToolCall('create_invoice', {
+    'client_id': 'c1',
+    'line_items': [
+      {'notes': 'Work', 'cost': 10, 'quantity': 1},
+    ],
+  }, phase: AssistantPhase.pitchWrites),
+  tainted: const {},
+);
+
+({
+  AssistantWriteService service,
+  _Writes writes,
+  _Log log,
+  List<Object> refreshed,
+})
+_service({
+  required _Reads reads,
+  required AssistantWriteCallResult Function(McpCall) answer,
+  _Log? log,
+  AssistantWriteGates gates = _allowed,
+  bool Function(AssistantInvoiceFacts)? mayEdit,
+}) {
+  final writes = _Writes(answer);
+  final theLog = log ?? _Log();
+  final refreshed = <Object>[];
+  return (
+    service: AssistantWriteService(
+      reads: reads,
+      writes: writes,
+      log: theLog,
+      gates: () => gates,
+      checks: (_) async => AssistantPlanChecks(
+        mayEdit: mayEdit ?? (_) => true,
+        filesEInvoices: false,
+        isVerifactu: false,
+      ),
+      refresh: (o) async => refreshed.add(o),
+    ),
+    writes: writes,
+    log: theLog,
+    refreshed: refreshed,
+  );
+}
+
+void main() {
+  group('mark paid', () {
+    test('sends only what still passes, and reports a silent skip', () async {
+      final reads = _Reads({
+        'A': _invoice('A'),
+        'B': _invoice('B'),
+        'P': _invoice('P', status: 4),
+      });
+      final s = _service(
+        reads: reads,
+        answer: (_) => AssistantWriteCallDone({
+          'data': [_invoice('A', status: 4), _invoice('B')],
+        }),
+      );
+
+      final out = await s.service.run(_markPaid(['A', 'B', 'P']));
+
+      expect(s.log.begun.single, ['A', 'B']);
+      expect(s.writes.calls.single.data['ids'], ['A', 'B']);
+      expect(out.status, AssistantWriteStatus.done);
+      expect(out.recordIds, ['A']);
+      expect(out.skipped, {
+        'P': 'assistant_skip_paid',
+        'B': 'assistant_skip_no_permission',
+      });
+      expect(out.modelText, contains('Marked paid: N-A.'));
+      expect(s.log.finished.single.$1, 'done');
+      expect(s.refreshed, hasLength(1));
+    });
+
+    test('nothing left to do sends and logs nothing', () async {
+      final s = _service(
+        reads: _Reads({'P': _invoice('P', status: 4)}),
+        answer: (_) => throw StateError('must not run'),
+      );
+
+      final out = await s.service.run(_markPaid(['P']));
+
+      expect(out.status, AssistantWriteStatus.notDone);
+      expect(out.reasonKey, 'assistant_nothing_left');
+      expect(s.log.begun, isEmpty);
+      expect(s.writes.calls, isEmpty);
+    });
+
+    test('a write the server turned off is never sent', () async {
+      final s = _service(
+        reads: _Reads({'A': _invoice('A')}),
+        answer: (_) => throw StateError('must not run'),
+        log: _Log(refuse: 'write_disabled'),
+      );
+
+      final out = await s.service.run(_markPaid(['A']));
+
+      expect(out.reasonKey, 'assistant_action_off');
+      expect(s.writes.calls, isEmpty);
+    });
+
+    test('without create_payment nothing is read or sent', () async {
+      final reads = _Reads({'A': _invoice('A')});
+      final s = _service(
+        reads: reads,
+        answer: (_) => throw StateError('must not run'),
+        gates: const AssistantWriteGates(
+          canCreateInvoice: true,
+          canCreatePayment: false,
+          maySendEmails: true,
+        ),
+      );
+
+      final out = await s.service.run(_markPaid(['A']));
+
+      expect(out.reasonKey, 'assistant_skip_no_permission');
+      expect(reads.calls, isEmpty);
+    });
+
+    test('a lost answer is settled by reading again', () async {
+      final records = {'A': _invoice('A')};
+      final s = _service(
+        reads: _Reads(records),
+        answer: (_) {
+          records['A'] = _invoice('A', status: 4);
+          return const AssistantWriteCallUnknown();
+        },
+      );
+
+      final out = await s.service.run(_markPaid(['A']));
+
+      expect(out.status, AssistantWriteStatus.done);
+      expect(s.writes.calls, hasLength(1));
+    });
+
+    test('a lost answer the re-read cannot confirm stays unknown and is '
+        'never retried', () async {
+      final s = _service(
+        reads: _Reads({'A': _invoice('A')}),
+        answer: (_) => const AssistantWriteCallUnknown(),
+      );
+
+      final out = await s.service.run(_markPaid(['A']));
+
+      expect(out.status, AssistantWriteStatus.unknown);
+      expect(s.writes.calls, hasLength(1));
+      expect(s.log.finished.single.$1, 'unknown');
+    });
+
+    test('an error after the call is unknown, before it is not done', () async {
+      final after = _service(
+        reads: _Reads({'A': _invoice('A')}),
+        answer: (_) => throw StateError('socket'),
+      );
+      expect(
+        (await after.service.run(_markPaid(['A']))).status,
+        AssistantWriteStatus.unknown,
+      );
+
+      final before = _service(
+        reads: _Reads({'A': _invoice('A')}),
+        answer: (_) => const AssistantWriteCallDone(null),
+        mayEdit: (_) => throw StateError('checks'),
+      );
+      final out = await before.service.run(_markPaid(['A']));
+      expect(out.status, AssistantWriteStatus.notDone);
+      expect(before.writes.calls, isEmpty);
+    });
+  });
+
+  group('create invoice', () {
+    test('an archived client is refused before anything is sent', () async {
+      final s = _service(
+        reads: _Reads({
+          'c1': {'id': 'c1', 'archived_at': 1700000000, 'is_deleted': false},
+        }),
+        answer: (_) => throw StateError('must not run'),
+      );
+
+      final out = await s.service.run(_create());
+
+      expect(out.reasonKey, 'assistant_client_archived');
+      expect(s.log.begun, isEmpty);
+    });
+
+    test('creates the draft and names it', () async {
+      final s = _service(
+        reads: _Reads({
+          'c1': {'id': 'c1', 'archived_at': 0, 'is_deleted': false},
+        }),
+        answer: (_) => const AssistantWriteCallDone({
+          'data': {'id': 'NEW', 'number': ''},
+        }),
+      );
+
+      final out = await s.service.run(_create());
+
+      expect(out.status, AssistantWriteStatus.done);
+      expect(out.recordIds, ['NEW']);
+      expect(s.log.finished.single.$2, ['NEW']);
+      expect(s.refreshed, hasLength(1));
+    });
+  });
+}
