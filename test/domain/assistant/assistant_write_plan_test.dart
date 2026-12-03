@@ -1,0 +1,150 @@
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:admin/domain/assistant/assistant_write_plan.dart';
+
+AssistantInvoiceFacts _inv(
+  String id, {
+  int status = 2,
+  String amount = '100',
+  bool deleted = false,
+  String? guid,
+  bool locked = false,
+}) => AssistantInvoiceFacts.fromJson({
+  'id': id,
+  'number': '00$id',
+  'client_id': 'c1',
+  'status_id': status,
+  'amount': amount,
+  'balance': amount,
+  'is_deleted': deleted,
+  'backup': {'guid': guid ?? ''},
+  'user_id': 'u1',
+  'assigned_user_id': '',
+  'is_locked': locked,
+});
+
+AssistantPlanChecks _checks({
+  bool Function(AssistantInvoiceFacts)? mayEdit,
+  bool einvoice = false,
+  bool verifactu = false,
+  Set<String> unsynced = const {},
+  Set<String> open = const {},
+}) => AssistantPlanChecks(
+  mayEdit: mayEdit ?? (_) => true,
+  filesEInvoices: einvoice,
+  isVerifactu: verifactu,
+  unsynced: unsynced,
+  openInEditor: open,
+);
+
+Map<String, AssistantInvoiceFacts> _by(List<AssistantInvoiceFacts> l) => {
+  for (final i in l) i.id: i,
+};
+
+Map<String, String?> _reasons(AssistantBulkPlan plan) => {
+  for (final r in plan.rows) r.invoice.id: r.skipReasonKey,
+};
+
+void main() {
+  test('mark paid skips exactly what the server would refuse', () {
+    final plan = planBulk(
+      AssistantBulkKind.markPaid,
+      ['S', 'D', 'P', 'X', 'C', 'R', 'gone'],
+      _by([
+        _inv('S'),
+        _inv('D', status: 1),
+        _inv('P', status: 4),
+        _inv('X', deleted: true),
+        _inv('C', status: 5),
+        _inv('R', status: 6),
+      ]),
+      _checks(),
+    );
+    expect(_reasons(plan), {
+      'S': null,
+      'D': null,
+      'P': 'assistant_skip_paid',
+      'X': 'assistant_skip_deleted',
+      'C': 'assistant_skip_cancelled',
+      'R': 'assistant_skip_reversed',
+    });
+    expect(plan.sendIds, ['S', 'D']);
+    expect(plan.missing, ['gone']);
+  });
+
+  test('on an e-invoicing company, a draft is not marked paid and an unfiled '
+      'invoice is not emailed', () {
+    final fresh = _by([
+      _inv('D', status: 1),
+      _inv('U'),
+      _inv('F', guid: 'g-1'),
+    ]);
+    final paid = planBulk(
+      AssistantBulkKind.markPaid,
+      ['D', 'U'],
+      fresh,
+      _checks(einvoice: true),
+    );
+    expect(_reasons(paid), {'D': 'assistant_einvoice_skip', 'U': null});
+
+    final email = planBulk(
+      AssistantBulkKind.email,
+      ['U', 'F'],
+      fresh,
+      _checks(einvoice: true),
+    );
+    expect(_reasons(email), {'U': 'assistant_einvoice_skip', 'F': null});
+  });
+
+  test('VeriFactu refuses to mark a negative invoice paid', () {
+    final plan = planBulk(
+      AssistantBulkKind.markPaid,
+      ['N'],
+      _by([_inv('N', amount: '-20')]),
+      _checks(verifactu: true),
+    );
+    expect(plan.isEmpty, isTrue);
+  });
+
+  test('permission, lock, unsynced changes and open editors each skip', () {
+    final plan = planBulk(
+      AssistantBulkKind.markPaid,
+      ['A', 'L', 'U', 'E'],
+      _by([_inv('A'), _inv('L', locked: true), _inv('U'), _inv('E')]),
+      _checks(mayEdit: (i) => i.id != 'A', unsynced: {'U'}, open: {'E'}),
+    );
+    expect(_reasons(plan), {
+      'A': 'assistant_skip_no_permission',
+      'L': 'assistant_skip_locked',
+      'U': 'assistant_unsynced',
+      'E': 'assistant_open_editor',
+    });
+  });
+
+  test('a 200 that silently skipped an invoice is reported as skipped', () {
+    final plan = planBulk(
+      AssistantBulkKind.markPaid,
+      ['A', 'B'],
+      _by([_inv('A'), _inv('B')]),
+      _checks(),
+    );
+    final settled = settleBulk(plan, _by([_inv('A', status: 4), _inv('B')]));
+    expect(settled.executed, ['A']);
+    expect(settled.skipped, ['B']);
+  });
+
+  test('an emailed draft counts once the server marked it sent', () {
+    final plan = planBulk(
+      AssistantBulkKind.email,
+      ['D', 'E'],
+      _by([_inv('D', status: 1), _inv('E', status: 1)]),
+      _checks(),
+    );
+    final settled = settleBulk(
+      plan,
+      _by([_inv('D', status: 2), _inv('E', status: 1)]),
+    );
+    expect(settled.executed, ['D']);
+    expect(settled.skipped, ['E']);
+  });
+}
