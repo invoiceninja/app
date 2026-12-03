@@ -365,6 +365,26 @@ void main() {
     expect(model.contexts.single, '<context>viewing invoice A1</context>');
   });
 
+  test('a reply the server was too busy for can be tried again', () async {
+    final model = _Model([
+      const AssistantModelRefused('upstream_busy'),
+      _turn(text: 'Two are overdue.'),
+    ]);
+    final vm = _vm(model);
+
+    await vm.send('What is overdue?');
+    expect((vm.items.last as AssistantReplyItem).notice, AssistantNotice.busy);
+    expect(vm.canRetry, isTrue);
+
+    await vm.retry();
+
+    final reply = vm.items.last as AssistantReplyItem;
+    expect(reply.text.toString(), 'Two are overdue.');
+    expect(vm.canRetry, isFalse);
+    // The question is asked once, not twice.
+    expect(vm.items.whereType<AssistantUserItem>(), hasLength(1));
+  });
+
   test('blank text and a second send while working are ignored', () async {
     final model = _Model([_turn(text: 'hi')]);
     final vm = _vm(model);

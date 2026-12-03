@@ -14,6 +14,7 @@ import 'package:admin/domain/assistant/assistant_record_in_view.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
+import 'package:admin/ui/features/assistant/assistant_motion.dart';
 import 'package:admin/ui/features/assistant/assistant_reply.dart';
 import 'package:admin/ui/features/assistant/assistant_write_card.dart';
 import 'package:admin/ui/features/assistant/assistant_view_model.dart';
@@ -402,58 +403,85 @@ class _ChatView extends StatelessWidget {
                           final item = items[items.length - 1 - i];
                           return KeyedSubtree(
                             key: ObjectKey(item),
-                            child: Padding(
-                              padding: const EdgeInsets.only(
-                                top: InSpacing.sm + 4,
-                              ),
-                              child: switch (item) {
-                                AssistantUserItem(:final text) => _UserBubble(
-                                  text,
+                            child: AssistantAppear(
+                              seen: item.shown,
+                              onShown: () => item.shown = true,
+                              child: Padding(
+                                padding: const EdgeInsets.only(
+                                  top: InSpacing.sm + 4,
                                 ),
-                                AssistantReplyItem() => _AnnouncedReply(
-                                  reply: item,
-                                  text: () => _plain(context, item, labels),
-                                  child: AssistantReplyView(
+                                child: switch (item) {
+                                  AssistantUserItem(:final text) => _UserBubble(
+                                    text,
+                                  ),
+                                  AssistantReplyItem() => _AnnouncedReply(
                                     reply: item,
-                                    results: vm.result,
-                                    labels: (id) => labels[id],
-                                    formatter: formatter,
-                                    onOpenRecord: onOpenRecord,
-                                    onContinue: controller.isOnline
-                                        ? vm.continueRun
-                                        : null,
-                                    onCopy: () => _copy(context, item, labels),
-                                    onReport: controller.canReport
-                                        ? () =>
-                                              _report(context, vm, item, labels)
-                                        : null,
-                                    cardBuilder: (card) => AssistantWriteCardView(
-                                      card: card,
+                                    text: () => _plain(context, item, labels),
+                                    child: AssistantReplyView(
+                                      reply: item,
+                                      results: vm.result,
+                                      labels: (id) => labels[id],
                                       formatter: formatter,
                                       onOpenRecord: onOpenRecord,
-                                      onApprove: (total) => vm.approve(
-                                        card,
-                                        expectedTotal: total,
+                                      onContinue: controller.isOnline
+                                          ? vm.continueRun
+                                          : null,
+                                      onRetry:
+                                          controller.isOnline &&
+                                              vm.canRetry &&
+                                              identical(item, items.last)
+                                          ? vm.retry
+                                          : null,
+                                      onCopy: () =>
+                                          _copy(context, item, labels),
+                                      onReport: controller.canReport
+                                          ? () => _report(
+                                              context,
+                                              vm,
+                                              item,
+                                              labels,
+                                            )
+                                          : null,
+                                      cardBuilder: (card) => AssistantWriteCardView(
+                                        card: card,
+                                        formatter: formatter,
+                                        onOpenRecord: onOpenRecord,
+                                        onApprove: (total) => vm.approve(
+                                          card,
+                                          expectedTotal: total,
+                                        ),
+                                        chordTarget: identical(
+                                          card,
+                                          vm.latestWaitingCard,
+                                        ),
+                                        companyLabel: controller.companyLabel,
+                                        // An email can't be unsent: on a
+                                        // keyboard, focus goes to Cancel,
+                                        // only from an empty composer, never
+                                        // mid-sentence.
+                                        takeFocus:
+                                            !Env.isTouchPrimary &&
+                                            !card.focusOffered &&
+                                            card.write.name ==
+                                                'email_invoices' &&
+                                            vm.composerIdle,
+                                        // One change at a time, and none offline.
+                                        busy:
+                                            vm.isWriting ||
+                                            !controller.isOnline,
+                                        onDecline: () => vm.decline(card),
+                                        onRetry: () => vm.reloadCard(card),
+                                        onEditInForm: onEditInvoice == null
+                                            ? null
+                                            : (invoice) {
+                                                vm.openedInEditor(card);
+                                                onEditInvoice!(invoice);
+                                              },
                                       ),
-                                      chordTarget: identical(
-                                        card,
-                                        vm.latestWaitingCard,
-                                      ),
-                                      // One change at a time, and none offline.
-                                      busy:
-                                          vm.isWriting || !controller.isOnline,
-                                      onDecline: () => vm.decline(card),
-                                      onRetry: () => vm.reloadCard(card),
-                                      onEditInForm: onEditInvoice == null
-                                          ? null
-                                          : (invoice) {
-                                              vm.openedInEditor(card);
-                                              onEditInvoice!(invoice);
-                                            },
                                     ),
                                   ),
-                                ),
-                              },
+                                },
+                              ),
                             ),
                           );
                         },
@@ -597,9 +625,9 @@ class _EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.inTheme;
     final starters = [
-      context.tr('assistant_starter_overdue'),
-      context.tr('assistant_starter_top_debtor'),
-      context.tr('assistant_starter_payments'),
+      (Icons.schedule, context.tr('assistant_starter_overdue')),
+      (Icons.trending_up, context.tr('assistant_starter_top_debtor')),
+      (Icons.payments_outlined, context.tr('assistant_starter_payments')),
     ];
     return SingleChildScrollView(
       padding: EdgeInsets.all(InSpacing.lg(context)),
@@ -620,7 +648,7 @@ class _EmptyState extends StatelessWidget {
             style: TextStyle(color: theme.ink2, height: 1.5),
           ),
           SizedBox(height: InSpacing.lg(context)),
-          for (final starter in starters)
+          for (final (icon, starter) in starters)
             Padding(
               padding: const EdgeInsets.only(bottom: InSpacing.sm),
               child: Material(
@@ -637,7 +665,18 @@ class _EmptyState extends StatelessWidget {
                       horizontal: 12,
                       vertical: 10,
                     ),
-                    child: Text(starter, style: TextStyle(color: theme.ink)),
+                    child: Row(
+                      children: [
+                        Icon(icon, size: 18, color: theme.accentInk),
+                        const SizedBox(width: InSpacing.sm + 2),
+                        Expanded(
+                          child: Text(
+                            starter,
+                            style: TextStyle(color: theme.ink),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -698,7 +737,12 @@ class _ComposerState extends State<_Composer> {
   void initState() {
     super.initState();
     widget.vm.focusComposer = _focusField;
+    _focus.addListener(_trackIdle);
+    _text.addListener(_trackIdle);
   }
+
+  void _trackIdle() =>
+      widget.vm.composerIdle = _focus.hasFocus && _text.text.trim().isEmpty;
 
   void _focusField() {
     if (mounted) _focus.requestFocus();

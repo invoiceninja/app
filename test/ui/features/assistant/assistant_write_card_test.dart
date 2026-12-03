@@ -80,8 +80,10 @@ AssistantWriteCard createCard() =>
 
 Future<({List<String> calls})> _pump(
   WidgetTester tester,
-  AssistantWriteCard card,
-) async {
+  AssistantWriteCard card, {
+  bool takeFocus = false,
+  String? company,
+}) async {
   final calls = <String>[];
   await tester.pumpWidget(
     MaterialApp(
@@ -98,6 +100,8 @@ Future<({List<String> calls})> _pump(
             onDecline: () => calls.add('decline'),
             onEditInForm: (invoice) =>
                 calls.add('edit ${invoice.lineItems.length}'),
+            takeFocus: takeFocus,
+            companyLabel: company,
           ),
         ),
       ),
@@ -192,6 +196,19 @@ void main() {
       tester.getSize(find.widgetWithText(FilledButton, 'Create invoice')).width,
       greaterThan(250),
     );
+  });
+
+  testWidgets('a card asked to take focus puts it on Cancel, and names the '
+      'company', (tester) async {
+    final card = markPaidCard();
+    await _pump(tester, card, takeFocus: true, company: 'Pinecrest Studio');
+    await tester.pump();
+
+    final cancel = find.widgetWithText(OutlinedButton, 'Cancel');
+    expect(Focus.of(tester.element(find.text('Cancel'))).hasFocus, isTrue);
+    expect(cancel, findsOneWidget);
+    expect(card.focusOffered, isTrue);
+    expect(find.text('Pinecrest Studio'), findsOneWidget);
   });
 
   testWidgets('it cannot be approved until the invoices are read', (

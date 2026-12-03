@@ -221,6 +221,31 @@ keyboard), and Esc cancels. Once settled, the card becomes the app's receipt
 (never the model's): what was done, links to the records, what was skipped
 and why.
 
+## Motion and feel
+
+Everything moves through `InMotion` (`assistant_motion.dart`), so reduced
+motion changes state without moving anything:
+
+- A message, a reply and a card fade in and rise 8 px, once — each item
+  remembers it appeared (`shown`), so a rebuild or a row scrolled back into
+  view stays still.
+- While the assistant works, three dots pulse (`AssistantTypingDots`); they
+  repeat forever, so they run only while the app is resumed and motion is
+  on, as docs/motion-and-haptics.md requires. Streaming words end in a static
+  accent caret.
+- A tool row cross-fades from spinner to check; a card folds into its
+  receipt (height eases, the two cross-fade); a confirmed change buzzes once
+  (`InHaptics.success`).
+- A reply that failed for a reason a second try can fix (connection, busy,
+  an error) offers Retry, which asks the model again without repeating the
+  question.
+- Reply text and the user's messages are selectable (`AppSelectionArea`);
+  a model's `- ` / `* ` lists read as bullets.
+- On a keyboard, an email card — the one change that can't be undone —
+  takes focus on Cancel when it arrives, but only from an idle, empty
+  composer. A user with more than one company sees the company's name on
+  every card.
+
 ## Consent
 
 Every user agrees before their first message (the consent sheet), recorded

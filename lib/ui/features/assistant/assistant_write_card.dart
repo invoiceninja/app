@@ -16,6 +16,7 @@ import 'package:admin/domain/billing/totals_calculator.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/utils/platform_modifier.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
+import 'package:admin/ui/features/assistant/assistant_motion.dart';
 import 'package:admin/ui/features/assistant/assistant_reply.dart';
 import 'package:admin/ui/features/assistant/assistant_view_model.dart';
 import 'package:admin/ui/features/invoices/view_models/invoice_edit_view_model.dart';
@@ -36,7 +37,16 @@ class AssistantWriteCardView extends StatelessWidget {
     this.onRetry,
     this.busy = false,
     this.chordTarget = false,
+    this.companyLabel,
+    this.takeFocus = false,
   });
+
+  /// The company it changes, for a user with more than one.
+  final String? companyLabel;
+
+  /// Focus Cancel once the card is up (a high-risk change, reached from an
+  /// idle composer).
+  final bool takeFocus;
 
   final AssistantWriteCard card;
   final Formatter? formatter;
@@ -61,17 +71,44 @@ class AssistantWriteCardView extends StatelessWidget {
   final VoidCallback? onRetry;
 
   @override
-  Widget build(BuildContext context) => switch (card.state) {
-    AssistantWriteState.waiting ||
-    AssistantWriteState.running => _Proposal(view: this),
-    AssistantWriteState.declined => _Muted(context.tr('assistant_declined')),
-    AssistantWriteState.openedInEditor => _Muted(
-      context.tr('assistant_editor_opened'),
-    ),
-    AssistantWriteState.done ||
-    AssistantWriteState.notDone ||
-    AssistantWriteState.unknown => _Receipt(view: this),
-  };
+  Widget build(BuildContext context) {
+    final settled =
+        card.state != AssistantWriteState.waiting &&
+        card.state != AssistantWriteState.running;
+    final child = switch (card.state) {
+      AssistantWriteState.waiting ||
+      AssistantWriteState.running => _Proposal(view: this),
+      AssistantWriteState.declined => _Muted(context.tr('assistant_declined')),
+      AssistantWriteState.openedInEditor => _Muted(
+        context.tr('assistant_editor_opened'),
+      ),
+      AssistantWriteState.done ||
+      AssistantWriteState.notDone ||
+      AssistantWriteState.unknown => _Receipt(view: this),
+    };
+    final motion = InMotion.of(context);
+    // A card arrives like a message, and folds into its receipt: the
+    // height eases while the two cross-fade.
+    return AssistantAppear(
+      seen: card.shown,
+      onShown: () => card.shown = true,
+      child: AnimatedSize(
+        duration: motion(InMotion.slow),
+        curve: InMotion.move,
+        alignment: AlignmentDirectional.topStart,
+        child: AnimatedSwitcher(
+          duration: motion(InMotion.fast),
+          switchInCurve: InMotion.out,
+          switchOutCurve: InMotion.in_,
+          layoutBuilder: (current, previous) => Stack(
+            alignment: AlignmentDirectional.topStart,
+            children: [...previous, ?current],
+          ),
+          child: KeyedSubtree(key: ValueKey(settled), child: child),
+        ),
+      ),
+    );
+  }
 }
 
 /// Which change a card is.
@@ -153,11 +190,36 @@ _createFigures(AssistantWriteCard card, Invoice invoice, Formatter? f) {
   );
 }
 
-class _Proposal extends StatelessWidget {
+class _Proposal extends StatefulWidget {
   const _Proposal({required this.view});
   final AssistantWriteCardView view;
 
+  @override
+  State<_Proposal> createState() => _ProposalState();
+}
+
+class _ProposalState extends State<_Proposal> {
+  final _cancel = FocusNode(debugLabel: 'assistant card cancel');
+
+  AssistantWriteCardView get view => widget.view;
   AssistantWriteCard get card => view.card;
+
+  @override
+  void initState() {
+    super.initState();
+    if (view.takeFocus) {
+      card.focusOffered = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _cancel.requestFocus();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _cancel.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -213,22 +275,37 @@ class _Proposal extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 14, 4),
-            child: Semantics(
-              header: true,
-              headingLevel: 2,
-              child: Text(
-                switch (kind) {
-                  _Kind.create => context.tr('new_invoice'),
-                  _Kind.markPaid => context.tr('mark_paid'),
-                  _Kind.email => context.tr('email'),
-                }.toUpperCase(),
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.4,
-                  color: theme.ink3,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    headingLevel: 2,
+                    child: Text(
+                      switch (kind) {
+                        _Kind.create => context.tr('new_invoice'),
+                        _Kind.markPaid => context.tr('mark_paid'),
+                        _Kind.email => context.tr('email'),
+                      }.toUpperCase(),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.4,
+                        color: theme.ink3,
+                      ),
+                    ),
+                  ),
                 ),
-              ),
+                if (view.companyLabel case final company?)
+                  Flexible(
+                    child: Text(
+                      company,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, color: theme.ink3),
+                    ),
+                  ),
+              ],
             ),
           ),
           body,
@@ -246,6 +323,7 @@ class _Proposal extends StatelessWidget {
             child: _Buttons(
               children: [
                 OutlinedButton(
+                  focusNode: _cancel,
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(64, 40),
                   ),

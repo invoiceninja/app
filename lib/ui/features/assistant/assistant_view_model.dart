@@ -85,6 +85,10 @@ class AssistantViewModel extends ChangeNotifier {
     _loop.stop();
   }
 
+  /// Whether the user's caret sits in an empty composer — the one moment a
+  /// card that arrives may take focus without interrupting anything.
+  bool composerIdle = false;
+
   /// Set by the mounted composer: puts the caret in it (Cmd/Ctrl+J).
   VoidCallback? focusComposer;
 
@@ -157,6 +161,35 @@ class AssistantViewModel extends ChangeNotifier {
         context: contextBlock(screen),
         onEvent: (e) => _onEvent(e, reply, loop),
       ),
+    );
+  }
+
+  /// Whether the last reply failed in a way a second try can fix (the
+  /// connection, a busy server): its notice offers Retry.
+  bool get canRetry {
+    final last = _items.lastOrNull;
+    return last is AssistantReplyItem &&
+        !isWorking &&
+        const {
+          AssistantNotice.interrupted,
+          AssistantNotice.busy,
+          AssistantNotice.error,
+          AssistantNotice.offline,
+        }.contains(last.notice);
+  }
+
+  /// Tries the last message again: the conversation still ends with it, so
+  /// the model is simply asked once more.
+  Future<void> retry() async {
+    if (!canRetry) return;
+    final loop = _loop;
+    final reply = AssistantReplyItem();
+    _items.add(reply);
+    _changed();
+    await _run(
+      reply,
+      loop,
+      () => loop.resume(onEvent: (e) => _onEvent(e, reply, loop)),
     );
   }
 
@@ -422,7 +455,10 @@ class AssistantViewModel extends ChangeNotifier {
   }
 }
 
-sealed class AssistantItem {}
+sealed class AssistantItem {
+  /// Whether it has appeared on screen (its arrival animates once).
+  bool shown = false;
+}
 
 class AssistantUserItem extends AssistantItem {
   AssistantUserItem(this.text);
@@ -471,6 +507,12 @@ enum AssistantWriteState {
 /// A change the model proposed, and what became of it.
 class AssistantWriteCard {
   AssistantWriteCard(this.write);
+
+  /// Whether it has appeared on screen (its arrival animates once).
+  bool shown = false;
+
+  /// Whether it was offered focus on arrival (once, ever).
+  bool focusOffered = false;
   final AssistantPendingWrite write;
   AssistantWriteState state = AssistantWriteState.waiting;
 

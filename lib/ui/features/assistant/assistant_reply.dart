@@ -4,11 +4,13 @@ import 'package:intl/intl.dart' as intl show Bidi, TextDirection;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/design_tokens.dart';
+import 'package:admin/ui/core/widgets/app_selection_area.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/domain/assistant/assistant_markup.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/features/assistant/assistant_motion.dart';
 import 'package:admin/ui/features/assistant/assistant_view_model.dart';
 import 'package:admin/ui/features/dashboard/widgets/dashboard_record_row.dart';
 import 'package:admin/utils/formatting.dart';
@@ -37,7 +39,11 @@ class AssistantReplyView extends StatelessWidget {
     this.onCopy,
     this.onReport,
     this.cardBuilder,
+    this.onRetry,
   });
+
+  /// Tries the message again after a reply that failed (connection, busy).
+  final VoidCallback? onRetry;
 
   final AssistantReplyItem reply;
   final AssistantProjection? Function(String ref) results;
@@ -67,13 +73,26 @@ class AssistantReplyView extends StatelessWidget {
       ..._body(context, text),
       if (cardBuilder != null)
         for (final card in reply.writes) cardBuilder!(card),
-      if (reply.streaming && text.isEmpty && reply.tools.isEmpty)
-        Text(
-          context.tr('assistant_working'),
-          style: TextStyle(color: theme.ink3),
+      // Thinking, or between a lookup and the words: the dots say it is
+      // still going.
+      if (reply.streaming && text.isEmpty)
+        Semantics(
+          liveRegion: true,
+          label: context.tr('assistant_working'),
+          child: const Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 6),
+              child: AssistantTypingDots(),
+            ),
+          ),
         ),
       if (reply.notice != null)
-        _NoticeView(notice: reply.notice!, onContinue: onContinue),
+        _NoticeView(
+          notice: reply.notice!,
+          onContinue: onContinue,
+          onRetry: onRetry,
+        ),
       if (done && (onCopy != null || onReport != null))
         Row(
           children: [
@@ -108,14 +127,19 @@ class AssistantReplyView extends StatelessWidget {
   List<Widget> _body(BuildContext context, String text) {
     final out = <Widget>[];
     final spans = <AssistantSpan>[];
-    void flush() {
+    void flush({bool caret = false}) {
       if (spans.isEmpty) return;
+      // Selectable, as every record's text is (AppSelectionArea, CLAUDE.md
+      // § Detail screens): part of an answer can be copied.
       out.add(
-        _ReplyText(
-          spans: [...spans],
-          labels: labels,
-          formatter: formatter,
-          onOpenRecord: onOpenRecord,
+        AppSelectionArea(
+          child: _ReplyText(
+            caret: caret,
+            spans: [...spans],
+            labels: labels,
+            formatter: formatter,
+            onOpenRecord: onOpenRecord,
+          ),
         ),
       );
       spans.clear();
@@ -138,7 +162,9 @@ class AssistantReplyView extends StatelessWidget {
         spans.add(span);
       }
     }
-    flush();
+    // The words still arriving end in a caret (static: it says "more
+    // coming" without blinking at the reader).
+    flush(caret: reply.streaming);
     // On touch the records are chips a finger can hit, under the text.
     if (Env.isTouchPrimary) {
       final records = <(String, String)>{
@@ -205,8 +231,11 @@ class _ReplyText extends StatefulWidget {
     required this.labels,
     required this.formatter,
     required this.onOpenRecord,
+    this.caret = false,
   });
 
+  /// The words are still arriving: they end in a caret.
+  final bool caret;
   final List<AssistantSpan> spans;
   final String? Function(String id) labels;
   final Formatter? formatter;
@@ -245,6 +274,18 @@ class _ReplyTextState extends State<_ReplyText> {
         style: base,
         children: [
           for (final span in widget.spans) _inline(context, span, base),
+          if (widget.caret)
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: ExcludeSemantics(
+                child: Container(
+                  width: 2,
+                  height: 16,
+                  margin: const EdgeInsetsDirectional.only(start: 2),
+                  color: theme.accent,
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -295,7 +336,12 @@ class _ReplyTextState extends State<_ReplyText> {
   }
 
   /// `**bold**` runs; everything else is plain text (no images, no HTML).
-  static List<TextSpan> _boldRuns(String text) {
+  static List<TextSpan> _boldRuns(String raw) {
+    // A list the model writes with `- ` or `* ` reads as bullets.
+    final text = raw.replaceAllMapped(
+      RegExp(r'(^|\n)[ \t]*[-*] '),
+      (m) => '${m[1]}\u2022 ',
+    );
     final parts = text.split('**');
     return [
       for (final (i, part) in parts.indexed)
@@ -486,11 +532,20 @@ class _ToolRowView extends StatelessWidget {
         color: theme.warning,
       ),
     };
+    final fade = InMotion.of(context)(InMotion.fast);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
         children: [
-          SizedBox(width: 16, child: Center(child: icon)),
+          SizedBox(
+            width: 16,
+            child: Center(
+              child: AnimatedSwitcher(
+                duration: fade,
+                child: KeyedSubtree(key: ValueKey(tool.state), child: icon),
+              ),
+            ),
+          ),
           const SizedBox(width: InSpacing.sm),
           Flexible(
             child: Text(
@@ -505,10 +560,11 @@ class _ToolRowView extends StatelessWidget {
 }
 
 class _NoticeView extends StatelessWidget {
-  const _NoticeView({required this.notice, this.onContinue});
+  const _NoticeView({required this.notice, this.onContinue, this.onRetry});
 
   final AssistantNotice notice;
   final VoidCallback? onContinue;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -541,6 +597,10 @@ class _NoticeView extends StatelessWidget {
               onPressed: onContinue,
               child: Text(context.tr('assistant_continue_button')),
             ),
+          ],
+          if (notice != AssistantNotice.roundCap && onRetry != null) ...[
+            const SizedBox(width: InSpacing.sm),
+            TextButton(onPressed: onRetry, child: Text(context.tr('retry'))),
           ],
         ],
       ),
