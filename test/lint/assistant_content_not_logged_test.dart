@@ -37,7 +37,7 @@ void main() {
     final logging = RegExp(
       r'\bLogger\(|\bprint\(|debugPrint\(|\bSentry\b|addBreadcrumb|'
       r'DebugCaptureStore|developer\.log\(|DiagnosticsLog|'
-      r"FlutterError\.report|dart:developer",
+      r'FlutterError\.report|dart:developer',
     );
     final offenders = <String>[];
     final scanned = files();

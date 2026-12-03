@@ -155,6 +155,7 @@ enum AssistantErrorType {
   consentRequired('consent_required'),
   writeDisabled('write_disabled'),
   streamInProgress('stream_in_progress'),
+  toolsChanged('tools_changed'),
   tooLong('too_long'),
   clientTooOld('client_too_old'),
   budgetExhausted('budget_exhausted'),

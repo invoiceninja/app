@@ -420,7 +420,7 @@ class _ChatView extends StatelessWidget {
                                     child: AssistantReplyView(
                                       reply: item,
                                       results: vm.result,
-                                      labels: (id) => labels[id],
+                                      labels: (type, id) => labels['$type:$id'],
                                       formatter: formatter,
                                       onOpenRecord: onOpenRecord,
                                       onContinue: controller.isOnline
@@ -502,7 +502,7 @@ class _ChatView extends StatelessWidget {
     Map<String, String> labels,
   ) => assistantPlainText(
     item.text.toString(),
-    labels: (id) => labels[id],
+    labels: (type, id) => labels['$type:$id'],
     formatter: formatter,
     typeLabel: context.tr,
   );
@@ -549,7 +549,9 @@ class _ChatView extends StatelessWidget {
     }
   }
 
-  /// Record labels from the rows read in this conversation.
+  /// Record labels from the rows read in this conversation, keyed
+  /// `type:id` — an id alone is not unique across record types (invoice #1
+  /// and client #1 share a hashed id).
   static Map<String, String> _labels(AssistantViewModel vm) {
     final out = <String, String>{};
     for (final item in vm.items) {
@@ -565,7 +567,7 @@ class _ChatView extends StatelessWidget {
           if (clientId is String &&
               clientName is String &&
               clientName.isNotEmpty) {
-            out.putIfAbsent(clientId, () => clientName);
+            out.putIfAbsent('client:$clientId', () => clientName);
           }
           final label = switch (p.entity) {
             'invoices' => [
@@ -577,7 +579,14 @@ class _ChatView extends StatelessWidget {
             'products' => '${r['product_key'] ?? ''}',
             _ => '',
           };
-          if (label.isNotEmpty) out[id] = label;
+          final type = switch (p.entity) {
+            'invoices' => 'invoice',
+            'clients' => 'client',
+            'payments' => 'payment',
+            'products' => 'product',
+            _ => p.entity,
+          };
+          if (label.isNotEmpty) out['$type:$id'] = label;
         }
       }
     }
@@ -819,7 +828,9 @@ class _ComposerState extends State<_Composer> {
         // Nothing waits: the chord sends, as it does in most chat apps.
         if (_text.value.composing.isValid) return KeyEventResult.ignored;
         _send();
-      } else if (!widget.offline) {
+      } else if (!widget.offline && card.drawnAsLoaded) {
+        // Only figures the card has drawn: one scrolled out of view before
+        // its data arrived waits for the user to look (the Review chip).
         unawaited(widget.vm.approve(card));
       }
       return KeyEventResult.handled;

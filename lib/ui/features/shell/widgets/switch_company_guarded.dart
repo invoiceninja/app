@@ -32,6 +32,33 @@ import 'package:admin/ui/features/shell/widgets/confirm_pending_outbox.dart';
 /// when the caller has one. [onSwitchStart] / [onSwitchEnd] bracket the
 /// `switchCompany` await itself (not the guards), so a caller can show a
 /// spinner for exactly the window that can pause on a healing `/refresh`.
+/// Whether a change the user approved in the AI assistant is still running —
+/// then says so and returns true, and the caller changes nothing.
+///
+/// That change runs, and is logged, under this company's token, so every
+/// path that switches company or ends the session waits for it: the
+/// company switch, sign-out, Add Company, End all sessions and deleting a
+/// company. Moving around inside the company never interrupts it.
+Future<bool> assistantBlocksSessionChange(BuildContext context) async {
+  if (!(context.read<AssistantController?>()?.isWriting ?? false)) {
+    return false;
+  }
+  await showDialog<void>(
+    context: context,
+    anchorPoint: foldAnchorPoint(context),
+    builder: (ctx) => AlertDialog(
+      content: Text(ctx.tr('assistant_writing_blocked')),
+      actions: [
+        PrimaryDialogAction(
+          label: ctx.tr('ok'),
+          onPressed: () => Navigator.of(ctx).pop(),
+        ),
+      ],
+    ),
+  );
+  return true;
+}
+
 Future<SwitchCompanyResult?> switchCompanyGuarded(
   BuildContext context,
   String companyId, {
@@ -40,25 +67,8 @@ Future<SwitchCompanyResult?> switchCompanyGuarded(
   VoidCallback? onSwitchEnd,
 }) async {
   final services = context.read<Services>();
-  // A change the user approved in the AI assistant runs under this
-  // company's token: the switch waits for it to settle. Only the switch —
-  // moving around this company never interrupts it.
-  if (context.read<AssistantController?>()?.isWriting ?? false) {
-    await showDialog<void>(
-      context: context,
-      anchorPoint: foldAnchorPoint(context),
-      builder: (ctx) => AlertDialog(
-        content: Text(ctx.tr('assistant_writing_blocked')),
-        actions: [
-          PrimaryDialogAction(
-            label: ctx.tr('ok'),
-            onPressed: () => Navigator.of(ctx).pop(),
-          ),
-        ],
-      ),
-    );
-    return null;
-  }
+  if (await assistantBlocksSessionChange(context)) return null;
+  if (!context.mounted) return null;
   // Confirm unsaved / unsynced changes while the caller's surface is still up,
   // so these dialogs resolve against a Services-bearing context and a cancel
   // leaves that surface open.

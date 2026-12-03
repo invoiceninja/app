@@ -19,6 +19,7 @@ import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/features/shell/widgets/confirm_pending_outbox.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
+import 'package:admin/ui/features/shell/widgets/switch_company_guarded.dart';
 
 /// Shared user-flow helpers for settings screens. Keeps the confirmation
 /// dialogs / error toasts consistent across the surfaces that expose them —
@@ -66,6 +67,8 @@ class SettingsActions {
       subject: services.auth.session.value?.userEmail,
     );
     if (!confirmed || !context.mounted) return false;
+    if (await assistantBlocksSessionChange(context)) return false;
+    if (!context.mounted) return false;
     // Warn about unsaved in-memory edits before wiping the session. No-op
     // (returns true) when nothing is dirty.
     if (!await services.unsavedChangesGuard.confirmIfDirty(context)) {
@@ -148,6 +151,8 @@ class SettingsActions {
       ),
     );
     if (confirmed != true || !context.mounted) return;
+    if (await assistantBlocksSessionChange(context)) return;
+    if (!context.mounted) return;
 
     if (!await services.unsavedChangesGuard.confirmIfDirty(context)) return;
     if (!context.mounted) return;

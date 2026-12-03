@@ -3083,6 +3083,7 @@ class Services implements SidebarBadgeContext {
           },
         );
       },
+      requestRefresh: () => unawaited(refreshScheduler.requestSoon()),
       refreshAfterWrite: (companyId, outcome) async {
         if (outcome.recordIds.isNotEmpty) {
           // In the change's company's scope: after a switch, nothing is

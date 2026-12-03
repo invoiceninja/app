@@ -49,7 +49,7 @@ class AssistantReplyView extends StatelessWidget {
   final AssistantProjection? Function(String ref) results;
 
   /// A record's label by id, from the rows read in this conversation.
-  final String? Function(String id) labels;
+  final String? Function(String type, String id) labels;
   final Formatter? formatter;
   final AssistantOpenRecord onOpenRecord;
   final VoidCallback? onContinue;
@@ -183,7 +183,7 @@ class AssistantReplyView extends StatelessWidget {
             children: [
               for (final (type, id) in records)
                 ActionChip(
-                  label: LtrText(labels(id) ?? context.tr(type)),
+                  label: LtrText(labels(type, id) ?? context.tr(type)),
                   onPressed: () => onOpenRecord(_entityPaths[type]!, id),
                 ),
             ],
@@ -237,7 +237,7 @@ class _ReplyText extends StatefulWidget {
   /// The words are still arriving: they end in a caret.
   final bool caret;
   final List<AssistantSpan> spans;
-  final String? Function(String id) labels;
+  final String? Function(String type, String id) labels;
   final Formatter? formatter;
   final AssistantOpenRecord onOpenRecord;
 
@@ -298,7 +298,7 @@ class _ReplyTextState extends State<_ReplyText> {
         return TextSpan(children: _boldRuns(text));
       case AssistantRecordSpan(:final type, :final id):
         final path = _entityPaths[type];
-        final label = widget.labels(id) ?? context.tr(type);
+        final label = widget.labels(type, id) ?? context.tr(type);
         return TextSpan(
           // Isolated: a record's number reads left to right in every locale.
           text: '\u2066$label\u2069',
@@ -623,6 +623,7 @@ String assistantNoticeKey(AssistantNotice notice) => switch (notice) {
   AssistantNotice.updateApp => 'assistant_update_app',
   AssistantNotice.offline => 'assistant_offline',
   AssistantNotice.companySwitched => 'assistant_company_switched',
+  AssistantNotice.toolsChanged => 'assistant_tools_changed',
   AssistantNotice.error => 'assistant_error',
 };
 
@@ -630,7 +631,7 @@ String assistantNoticeKey(AssistantNotice notice) => switch (notice) {
 /// they read on screen, result sets left out.
 String assistantPlainText(
   String text, {
-  required String? Function(String id) labels,
+  required String? Function(String type, String id) labels,
   required Formatter? formatter,
   String Function(String type)? typeLabel,
 }) {
@@ -640,7 +641,7 @@ String assistantPlainText(
       case AssistantTextSpan(:final text):
         out.write(text.replaceAll('**', ''));
       case AssistantRecordSpan(:final type, :final id):
-        out.write(labels(id) ?? typeLabel?.call(type) ?? type);
+        out.write(labels(type, id) ?? typeLabel?.call(type) ?? type);
       case AssistantMoneySpan(:final amount, :final currencyId):
         final value = Decimal.tryParse(amount);
         out.write(

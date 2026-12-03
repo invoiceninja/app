@@ -240,7 +240,11 @@ class _ProposalState extends State<_Proposal> {
         : _createFigures(card, seed, view.formatter).totals.total.toString();
     // Kept for the composer's chord, which approves without this widget —
     // only once drawn from the card's data, never a total from before it.
-    if (card.data != null) card.expectedTotal = expectedTotal;
+    if (card.data != null) {
+      card
+        ..expectedTotal = expectedTotal
+        ..drawnData = card.data;
+    }
     final body = switch (kind) {
       _Kind.create => _CreateBody(card: card, invoice: seed!, view: view),
       _ => _BulkBody(card: card, kind: kind, view: view),

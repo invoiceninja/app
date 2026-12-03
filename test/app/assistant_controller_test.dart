@@ -63,7 +63,7 @@ class _Harness {
         httpClient: MockClient((req) async {
           requests.add('${req.method} ${req.url.path} ${req.body}');
           await hold?.future;
-          return http.Response('{}', status);
+          return http.Response(body, status);
         }),
       ),
       loadClients: (_, _) async => {},
@@ -73,10 +73,13 @@ class _Harness {
       locale: ValueNotifier(null),
       selfHostedEnabled: selfHosted,
       sendReport: (message) async => reports.add(message),
+      requestRefresh: () => refreshes++,
     );
   }
 
-  final int status;
+  int status;
+  String body = '{}';
+  var refreshes = 0;
 
   /// Holds every response until completed.
   final Completer<void>? hold;
@@ -270,5 +273,39 @@ void main() {
     h.session.value = _session(assistant: offered);
 
     expect(h.controller.entry, AssistantEntry.chat);
+  });
+
+  test(
+    'a consent withdrawn elsewhere is followed, even against a refresh',
+    () async {
+      const offered = AssistantAvailability(
+        available: true,
+        consentVersion: 1,
+        toolsHash: 'h',
+      );
+      final h = _Harness(session: _session(assistant: offered));
+      await h.controller.giveConsent();
+      expect(h.controller.entry, AssistantEntry.chat);
+
+      // Withdrawn on the web: the server refuses the next message.
+      h
+        ..status = 403
+        ..body = '{"error_type":"consent_required","message":"Consent"}';
+      await h.controller.conversation.send('What is overdue?');
+      expect(h.controller.entry, AssistantEntry.consent);
+
+      // A refresh that still carries this device's old answer doesn't bring
+      // the chat back.
+      h.session.value = _session(assistant: offered);
+      expect(h.controller.entry, AssistantEntry.consent);
+    },
+  );
+
+  test('a changed tool set asks for a refresh', () async {
+    final h = _Harness()
+      ..status = 409
+      ..body = '{"error_type":"tools_changed","message":"Changed"}';
+    await h.controller.conversation.send('What is overdue?');
+    expect(h.refreshes, 1);
   });
 }

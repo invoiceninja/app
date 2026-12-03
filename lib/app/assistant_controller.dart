@@ -55,6 +55,7 @@ class AssistantController extends ChangeNotifier {
     deviceChecks,
     Future<void> Function(String companyId, AssistantWriteOutcome outcome)?
     refreshAfterWrite,
+    void Function()? requestRefresh,
     ValueListenable<bool>? writesEnabled,
     Future<AssistantCreateDefaults> Function(String companyId, String clientId)?
     createDefaults,
@@ -69,6 +70,7 @@ class AssistantController extends ChangeNotifier {
        _markPaidReceipts = markPaidReceipts,
        _deviceChecks = deviceChecks,
        _refreshAfterWrite = refreshAfterWrite,
+       _requestRefresh = requestRefresh,
        _writesEnabled = writesEnabled,
        _sendReport = sendReport,
        _prefs = prefs,
@@ -116,6 +118,10 @@ class AssistantController extends ChangeNotifier {
   final Future<AssistantCreateDefaults> Function(String, String)?
   _createDefaults;
   final Future<void> Function(String, Set<String>)? _refreshClients;
+
+  /// Asks for the session's `/refresh` soon — after the server said the
+  /// tools changed, so the next conversation pins the new set.
+  final void Function()? _requestRefresh;
   final Future<Set<String>> Function(String, Set<String>)? _markPaidReceipts;
 
   /// The toggle starts a new conversation, unless a change is being made:
@@ -290,7 +296,15 @@ class AssistantController extends ChangeNotifier {
     final AssistantAvailability next;
     switch (code) {
       case 'consent_required':
+        // Withdrawn (on another device, say): the consent this session gave
+        // no longer holds against a refresh.
+        _consentGiven.remove(_companyId);
         next = _availability.withConsent(null);
+      case 'tools_changed':
+        // A deploy changed what the assistant can do: the next refresh
+        // brings the new tool set, which a new chat pins.
+        _requestRefresh?.call();
+        return;
       case 'assistant_disabled':
         // Off for the company (or for everyone, briefly): the next refresh
         // says which. This also undoes a local opt-in that ran ahead of a

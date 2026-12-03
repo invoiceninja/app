@@ -177,12 +177,17 @@ conversation — whether one makes changes is decided when it starts.
   `sort`, `filter_deleted_clients`, ids — and runs in both MCP ports too, so
   the calls the runner builds itself are checked.
 - **One change at a time**, and New chat waits for it (the server locks a
-  bulk action per company). Stop stops a reply, never a change. A guarded
-  company switch is refused while one runs (`switchCompanyGuarded` checks
-  `AssistantController.isWriting`; moving around the same company never
-  waits for it), and on any other session change the conversation is
-  retired: the change finishes and is logged, nothing more is asked of the
-  model, and it is disposed after.
+  bulk action per company). Stop stops a reply, never a change. Every path
+  that switches company or ends the session is refused while one runs —
+  the company switch, sign-out, Add Company, End all sessions, deleting a
+  company (`assistantBlocksSessionChange`, reading
+  `AssistantController.isWriting`) — because the change's log entry and
+  read-back go out under this company's token, and a switched or revoked
+  token would leave the entry pending and the outcome unknown. Moving
+  around the same company never waits for it. A session change nothing
+  could refuse (a 401, a token revoked elsewhere) retires the conversation:
+  nothing more is asked of the model, and it is disposed once the change
+  settles.
 - **A create card shows the invoice the server will save.** Its client is
   refreshed from the server first, and the card applies what the server
   does on save (`AssistantCreateDefaults`): the client's inclusive-tax

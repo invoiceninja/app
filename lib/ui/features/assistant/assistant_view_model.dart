@@ -407,6 +407,7 @@ class AssistantViewModel extends ChangeNotifier {
     'client_too_old' => AssistantNotice.updateApp,
     'offline' => AssistantNotice.offline,
     'company_switched' => AssistantNotice.companySwitched,
+    'tools_changed' => AssistantNotice.toolsChanged,
     _ => AssistantNotice.error,
   };
 
@@ -529,6 +530,13 @@ class AssistantWriteCard {
   /// Whether the card's own state allows approving it: its data read, not
   /// everything skipped, the client not deleted. (One change at a time and
   /// being online are the view's and the view model's to add.)
+  /// The data the card was last drawn from: a keyboard approval acts only
+  /// on figures the user could have seen ([drawnAsLoaded]).
+  AssistantCardData? drawnData;
+
+  /// Whether the card has been drawn from its current data.
+  bool get drawnAsLoaded => data != null && identical(drawnData, data);
+
   bool get approvable {
     final d = data;
     if (state != AssistantWriteState.waiting || d == null) return false;
@@ -568,5 +576,6 @@ enum AssistantNotice {
   updateApp,
   offline,
   companySwitched,
+  toolsChanged,
   error,
 }

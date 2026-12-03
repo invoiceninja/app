@@ -288,24 +288,26 @@ class AssistantWriteService {
       );
     }
 
+    final call = McpCall(
+      tool: write.call.tool,
+      operation: write.call.operation,
+      data: {...write.call.data, 'ids': send},
+    );
+
     final String writeId;
     try {
       writeId = await _log.begin(
         tool: write.name,
         ids: send,
         toolUseId: write.toolUseId,
-        argsHash: _hash(write.call),
+        // What is sent — the approved ids still sendable — not the model's
+        // call.
+        argsHash: _hash(call),
       );
     } on AssistantWriteLogRefused catch (e) {
       return _refusedByLog(e.code);
     }
     attempt.writeId = writeId;
-
-    final call = McpCall(
-      tool: write.call.tool,
-      operation: write.call.operation,
-      data: {...write.call.data, 'ids': send},
-    );
     attempt.sent = true;
     final result = await _writes.run(call);
     final AssistantBulkSettlement settled;

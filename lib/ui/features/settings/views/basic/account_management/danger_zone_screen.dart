@@ -33,6 +33,7 @@ import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/features/settings/widgets/form_section.dart';
 import 'package:admin/ui/features/settings/widgets/settings_form_shell.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
+import 'package:admin/ui/features/shell/widgets/switch_company_guarded.dart';
 
 const kAccountManagementDangerZoneSearchKeys = <String>[
   'purge_data',
@@ -492,6 +493,8 @@ class _DangerDialogBodyState extends State<_DangerDialogBody> {
 
   Future<void> _submit() async {
     if (_submitting || !_canSubmit) return;
+    if (await assistantBlocksSessionChange(context)) return;
+    if (!mounted) return;
     setState(() => _submitting = true);
     try {
       await _submitInner();

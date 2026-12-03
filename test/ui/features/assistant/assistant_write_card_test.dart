@@ -208,6 +208,8 @@ void main() {
     expect(Focus.of(tester.element(find.text('Cancel'))).hasFocus, isTrue);
     expect(cancel, findsOneWidget);
     expect(card.focusOffered, isTrue);
+    // Drawn from its data: the composer's chord may approve it now.
+    expect(card.drawnAsLoaded, isTrue);
     expect(find.text('Pinecrest Studio'), findsOneWidget);
   });
 

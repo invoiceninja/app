@@ -2741,5 +2741,6 @@
   "assistant_skip_changed": "Changed after you approved it",
   "assistant_writing_blocked": "The AI assistant is making a change in this company. Wait for it to finish first.",
   "assistant_not_offered": "The AI assistant isn't available for this company yet.",
-  "assistant_awaiting": "Waiting for your approval"
+  "assistant_awaiting": "Waiting for your approval",
+  "assistant_tools_changed": "The assistant was updated. Start a new chat to keep going."
 }

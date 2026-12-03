@@ -14,6 +14,7 @@ import 'package:admin/ui/features/settings/views/basic/account_management/compan
 import 'package:admin/ui/features/settings/widgets/form_section.dart';
 import 'package:admin/ui/features/settings/widgets/settings_form_shell.dart';
 import 'package:admin/ui/features/shell/widgets/confirm_pending_outbox.dart';
+import 'package:admin/ui/features/shell/widgets/switch_company_guarded.dart';
 
 /// Timeout options in milliseconds. Mirrors admin-portal `account_management.dart`.
 /// Sorted by ascending duration; `0` = never, sentinel.
@@ -109,6 +110,8 @@ class _AccountManagementSecuritySettingsScreenState
     )) {
       return;
     }
+    if (!mounted) return;
+    if (await assistantBlocksSessionChange(context)) return;
     if (!mounted) return;
     // endAllSessions() rotates every token server-side BEFORE the local
     // logout wipes Drift — once that POST lands, pending outbox rows can
