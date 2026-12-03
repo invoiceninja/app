@@ -94,7 +94,7 @@ Future<({List<String> calls})> _pump(
             card: card,
             formatter: null,
             onOpenRecord: (path, id) => calls.add('open $id'),
-            onApprove: () => calls.add('approve'),
+            onApprove: (_) => calls.add('approve'),
             onDecline: () => calls.add('decline'),
             onEditInForm: (invoice) =>
                 calls.add('edit ${invoice.lineItems.length}'),

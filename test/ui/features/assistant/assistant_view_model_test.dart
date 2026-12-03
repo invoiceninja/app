@@ -166,7 +166,7 @@ void main() {
       final vm = _vm(
         model,
         phase: AssistantPhase.pitchWrites,
-        runWrite: (w, {approvedIds}) async {
+        runWrite: (w, {card, expectedTotal}) async {
           ran.add(w);
           return const AssistantWriteOutcome(
             status: AssistantWriteStatus.done,
@@ -204,7 +204,7 @@ void main() {
       final vm = _vm(
         model,
         phase: AssistantPhase.pitchWrites,
-        runWrite: (_, {approvedIds}) async {
+        runWrite: (_, {card, expectedTotal}) async {
           runs++;
           await release.future;
           return const AssistantWriteOutcome(
@@ -239,7 +239,7 @@ void main() {
       final vm = _vm(
         model,
         phase: AssistantPhase.pitchWrites,
-        runWrite: (_, {approvedIds}) async {
+        runWrite: (_, {card, expectedTotal}) async {
           ran = true;
           return const AssistantWriteOutcome(
             status: AssistantWriteStatus.done,
@@ -286,7 +286,7 @@ void main() {
       final vm = _vm(
         model,
         phase: AssistantPhase.pitchWrites,
-        runWrite: (_, {approvedIds}) async {
+        runWrite: (_, {card, expectedTotal}) async {
           runs++;
           throw StateError('lost');
         },

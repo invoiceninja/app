@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/data/repositories/auth/auth_session.dart';
+import 'package:admin/domain/assistant/assistant_availability.dart';
 import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/company.dart';
@@ -65,8 +67,9 @@ class _AssistantSettingsScreenState extends State<AssistantSettingsScreen> {
           rawSettings: {...company.rawSettings, kAssistantCompanySetting: on},
         ),
       );
-      // Straight on to the admin's own consent: no waiting for a refresh.
-      await assistant?.companyOptIn(on: on);
+      // Straight on to the admin's own consent: no waiting for a refresh —
+      // for the company saved, never one switched to meanwhile.
+      await assistant?.companyOptIn(on: on, companyId: company.id);
       if (!mounted) return;
       Notify.success(context, context.tr('saved_settings'));
     } catch (e) {
@@ -80,7 +83,45 @@ class _AssistantSettingsScreenState extends State<AssistantSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final services = context.read<Services>();
-    final companyId = services.auth.session.value?.currentCompanyId;
+    // Follows a company switch: the page always shows the active company.
+    return ValueListenableBuilder(
+      valueListenable: services.auth.session,
+      builder: (context, session, _) => _body(context, services, session),
+    );
+  }
+
+  Widget _body(BuildContext context, Services services, AuthSession? session) {
+    final companyId = session?.currentCompanyId;
+    // Where the assistant can't be offered (another plan, not in the beta,
+    // the server's setup), the switch would save and change nothing: say
+    // so instead.
+    final entry = context.watch<AssistantController?>()?.entry;
+    final offered =
+        entry == AssistantEntry.optIn ||
+        entry == AssistantEntry.consent ||
+        entry == AssistantEntry.chat ||
+        entry == AssistantEntry.updateApp;
+    if (!offered) {
+      return SettingsScreenScaffold(
+        titleKey: 'assistant',
+        body: SettingsFormShell(
+          sections: [
+            FormSection(
+              title: context.tr('assistant'),
+              children: [
+                Text(
+                  context.tr(
+                    entry == AssistantEntry.upsell
+                        ? 'assistant_plan'
+                        : 'assistant_not_offered',
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
     return SettingsScreenScaffold(
       titleKey: 'assistant',
       body: (companyId == null || companyId.isEmpty)
@@ -88,6 +129,7 @@ class _AssistantSettingsScreenState extends State<AssistantSettingsScreen> {
           : CompanySettingsGate(
               companyId: companyId,
               builder: (context, ready) => StreamBuilder<Company?>(
+                key: ValueKey(companyId),
                 stream: services.company.watchCompany(companyId),
                 builder: (context, snapshot) {
                   final company = snapshot.data;

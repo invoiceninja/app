@@ -409,7 +409,10 @@ class ApiClient {
           ..followRedirects = false
           ..headers.addAll({
             ..._buildHeaders(creds: creds, contentTypeJson: true),
-            'Accept': 'text/event-stream',
+            // JSON first: Laravel reads only the first type, and a refusal
+            // rendered by its handler must come back as JSON, never as a
+            // redirect. A 2xx streams either way.
+            'Accept': 'application/json, text/event-stream',
             ...headers,
           });
     final ticket = _trust?.rejectionSerial ?? 0;

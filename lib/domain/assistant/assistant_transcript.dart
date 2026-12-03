@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:admin/domain/assistant/assistant_tools.dart';
+
 /// The AI assistant's conversation, kept in the exact shape the Messages API
 /// is sent (docs/ai-assistant.md § Transcript).
 ///
@@ -186,17 +188,30 @@ class AssistantTranscript {
   /// A refusal drops the user text that caused it. When the refused turn
   /// followed tool results, their content may be the cause (text planted in
   /// a record), and replaying it would refuse every later turn too — so each
-  /// result is kept, as the API requires, but withheld.
+  /// result is kept, as the API requires, but withheld. A change's outcome is
+  /// kept as it was: the app wrote it, so it can't be the cause, and without
+  /// it the model wouldn't know the change was made and could propose it
+  /// again.
   void _dropRefusedUserText() {
     final last = _messages.removeLast();
+    final writes = <String>{
+      if (_messages.isNotEmpty &&
+          _messages.last.role == AssistantRole.assistant)
+        for (final b in _messages.last.blocks)
+          if (b.type == 'tool_use' &&
+              (assistantTool(b.decoded['name'] as String)?.isWrite ?? false))
+            b.decoded['id'] as String,
+    };
     final results = [
       for (final b in last.blocks)
         if (b.type == 'tool_result')
-          AssistantToolResult(
-            toolUseId: b.decoded['tool_use_id'] as String,
-            content: kAssistantResultWithheld,
-            isError: true,
-          ).toBlock(),
+          writes.contains(b.decoded['tool_use_id'])
+              ? b
+              : AssistantToolResult(
+                  toolUseId: b.decoded['tool_use_id'] as String,
+                  content: kAssistantResultWithheld,
+                  isError: true,
+                ).toBlock(),
     ];
     if (results.isNotEmpty) {
       _messages.add(AssistantMessage(AssistantRole.user, results));

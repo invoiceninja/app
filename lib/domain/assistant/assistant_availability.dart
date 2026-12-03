@@ -18,6 +18,10 @@ enum AssistantUnavailableReason {
   flagged('flagged'),
   unverified('unverified'),
 
+  /// The web app's origin is not one the server's MCP endpoint accepts
+  /// (`MCP_ALLOWED_ORIGINS`): it could look nothing up.
+  webOrigin('web_origin'),
+
   /// A reason this build does not know.
   other('');
 

@@ -261,7 +261,7 @@ void main() {
                   final plan = await service.planFor(write);
                   outcome = await service.run(
                     write,
-                    approvedIds: plan?.sendIds,
+                    card: AssistantCardData(plan: plan),
                   );
                 } on AssistantReadFailed {
                   outcome = const AssistantWriteOutcome(

@@ -240,9 +240,14 @@ void main() {
   });
 
   test('MCP failures read as sentences the model can explain', () async {
-    Future<AssistantToolOutcome> run(http.Response response) => McpToolPort(
-      McpClient(_api((_) async => response)),
-    ).run(const McpCall(tool: 'clients', operation: 'show'));
+    Future<AssistantToolOutcome> run(http.Response response) =>
+        McpToolPort(McpClient(_api((_) async => response))).run(
+          const McpCall(
+            tool: 'clients',
+            operation: 'show',
+            parameters: {'client': 'c1'},
+          ),
+        );
 
     final forbidden = await run(
       http.Response(

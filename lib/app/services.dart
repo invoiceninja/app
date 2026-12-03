@@ -32,6 +32,9 @@ import 'package:admin/app/welcome_controller.dart';
 import 'package:admin/app/whats_new_controller.dart';
 import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/version.dart';
+import 'package:admin/data/services/request_scope.dart';
+import 'package:admin/l10n/localization.dart';
+import 'package:admin/domain/assistant/assistant_writes.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/app/comments_inbox_controller.dart';
 import 'package:admin/app/sign_out_notice.dart';
@@ -2959,9 +2962,9 @@ class Services implements SidebarBadgeContext {
           ids: ids,
         ))
           client.id: AssistantClientInfo(
-            name: client.displayName.isNotEmpty
-                ? client.displayName
-                : client.name,
+            // The client's own name, never its display name, which falls
+            // back to a contact's name or email (projected to the model).
+            name: client.name,
             currencyId: client.currencyId.isEmpty ? null : client.currencyId,
           ),
       },
@@ -2973,19 +2976,63 @@ class Services implements SidebarBadgeContext {
       locale: appLocale,
       selfHostedEnabled: assistantSelfHosted,
       writesEnabled: assistantWrites,
+      refreshClients: (companyId, ids) async {
+        if (ids.isEmpty) return;
+        try {
+          await RequestScope(companyId).run(
+            () => entities.clients.refreshByIds(companyId: companyId, ids: ids),
+          );
+        } catch (_) {
+          // The card falls back to what this device holds.
+        }
+      },
       createDefaults: (companyId, clientId) async {
-        final clients = await entities.clients.getByIds(
+        final client = (await entities.clients.getByIds(
           companyId: companyId,
           ids: {clientId},
+        )).firstOrNull;
+        final resolved = await services.settings.resolved(
+          companyId: companyId,
+          clientId: clientId,
         );
-        return (
-          inclusiveTaxes: await resolveCreateInclusiveTaxes(
-            services.settings,
-            companyId: companyId,
-            clientId: clientId,
-          ),
-          clientNotes: clients.isEmpty ? '' : clients.first.publicNotes,
+        final company = await companyRepo.get(companyId);
+        final exempt = client?.isTaxExempt ?? false;
+        final clientCurrency = '${resolved['currency_id'] ?? ''}';
+        final companyCurrency = company?.settings.currencyId ?? '';
+        return AssistantCreateDefaults(
+          clientName: client == null || client.name.isEmpty
+              ? null
+              : client.name,
+          clientCurrencyId: clientCurrency.isEmpty ? null : clientCurrency,
+          inclusiveTaxes: inclusiveTaxesSetting(resolved),
+          clientNotes: client?.publicNotes ?? '',
+          taxTiers: [
+            for (final tier in defaultTaxTiers(
+              resolved,
+              enabledTaxRates: company?.enabledTaxRates ?? 0,
+              clientTaxExempt: exempt,
+            ).values)
+              if (tier.name.isNotEmpty) (tier.name, tier.rate.toString()),
+          ],
+          taxExempt: exempt,
+          autoTaxes: company?.calculateTaxes ?? false,
+          updatesProducts: company?.updateProducts ?? false,
+          unconvertedPrices:
+              (company?.convertProducts ?? false) &&
+              clientCurrency.isNotEmpty &&
+              clientCurrency != companyCurrency,
+          numberWhenSent: resolved['counter_number_applied'] == 'when_sent',
+          clientDeleted: client?.isDeleted ?? false,
         );
+      },
+      markPaidReceipts: (companyId, clientIds) async => {
+        for (final id in clientIds)
+          if ((await services.settings.resolved(
+                companyId: companyId,
+                clientId: id,
+              ))['send_email_on_mark_paid'] ==
+              true)
+            id,
       },
       deviceChecks: (companyId, invoiceIds) async {
         final company = await companyRepo.get(companyId);
@@ -3030,16 +3077,20 @@ class Services implements SidebarBadgeContext {
       },
       refreshAfterWrite: (companyId, outcome) async {
         if (outcome.recordIds.isNotEmpty) {
-          final clientIds = await entities.invoices.refreshByIds(
-            companyId: companyId,
-            ids: outcome.recordIds,
-          );
-          if (clientIds.isNotEmpty) {
-            await entities.clients.refreshByIds(
+          // In the change's company's scope: after a switch, nothing is
+          // fetched under the other company's token.
+          await RequestScope(companyId).run(() async {
+            final clientIds = await entities.invoices.refreshByIds(
               companyId: companyId,
-              ids: clientIds,
+              ids: outcome.recordIds,
             );
-          }
+            if (clientIds.isNotEmpty) {
+              await entities.clients.refreshByIds(
+                companyId: companyId,
+                ids: clientIds,
+              );
+            }
+          });
         }
         // Payments a mark paid recorded, sent statuses, balances: the
         // delta brings the rest.
@@ -3198,6 +3249,13 @@ class Services implements SidebarBadgeContext {
         repo.clearDecodedRows();
       }
     };
+    // A change the user approved in the AI assistant runs under this
+    // company's token: a company switch waits for it to settle.
+    services.unsavedChangesGuard.register(
+      isDirty: () => assistant.isWriting,
+      source: assistant,
+      blockedMessage: (context) => context.tr('assistant_writing_blocked'),
+    );
     return services;
   }
 }

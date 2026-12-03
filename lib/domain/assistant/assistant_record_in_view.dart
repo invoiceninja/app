@@ -6,7 +6,7 @@
   final match = _recordPath.firstMatch(path);
   if (match == null) return null;
   final id = match.group(2)!;
-  if (id == 'new' || id.startsWith('tmp')) return null;
+  if (id == 'new' || id.startsWith('tmp_')) return null;
   return (type: _types[match.group(1)]!, id: id);
 }
 

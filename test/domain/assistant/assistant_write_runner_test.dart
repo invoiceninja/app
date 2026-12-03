@@ -141,6 +141,33 @@ _service({
   );
 }
 
+/// The card the user approved: the plan read now, with only [ids] going
+/// ahead.
+Future<AssistantCardData> _approved(
+  AssistantWriteService service,
+  AssistantPendingWrite write,
+  List<String> ids,
+) async {
+  final plan = (await service.planFor(write))!;
+  return AssistantCardData(
+    plan: AssistantBulkPlan(
+      plan.kind,
+      [
+        for (final r in plan.rows)
+          r.isSent && ids.contains(r.invoice.id)
+              ? r
+              : AssistantPlanRow(
+                  r.invoice,
+                  skipReasonKey:
+                      r.skipReasonKey ?? 'assistant_skip_not_approved',
+                ),
+      ],
+      missing: plan.missing,
+      contacts: plan.contacts,
+    ),
+  );
+}
+
 void main() {
   group('mark paid', () {
     test('sends only what still passes, and reports a silent skip', () async {
@@ -158,7 +185,10 @@ void main() {
 
       final out = await s.service.run(
         _markPaid(['A', 'B', 'P']),
-        approvedIds: ['A', 'B'],
+        card: await _approved(s.service, _markPaid(['A', 'B', 'P']), [
+          'A',
+          'B',
+        ]),
       );
 
       expect(s.log.begun.single, ['A', 'B']);
@@ -180,7 +210,10 @@ void main() {
         answer: (_) => throw StateError('must not run'),
       );
 
-      final out = await s.service.run(_markPaid(['P']), approvedIds: []);
+      final out = await s.service.run(
+        _markPaid(['P']),
+        card: await _approved(s.service, _markPaid(['P']), []),
+      );
 
       expect(out.status, AssistantWriteStatus.notDone);
       expect(out.reasonKey, 'assistant_nothing_left');
@@ -195,7 +228,10 @@ void main() {
         log: _Log(refuse: 'write_disabled'),
       );
 
-      final out = await s.service.run(_markPaid(['A']), approvedIds: ['A']);
+      final out = await s.service.run(
+        _markPaid(['A']),
+        card: await _approved(s.service, _markPaid(['A']), ['A']),
+      );
 
       expect(out.reasonKey, 'assistant_action_off');
       expect(s.writes.calls, isEmpty);
@@ -213,7 +249,10 @@ void main() {
         ),
       );
 
-      final out = await s.service.run(_markPaid(['A']), approvedIds: ['A']);
+      final card = await _approved(s.service, _markPaid(['A']), ['A']);
+      reads.calls.clear();
+
+      final out = await s.service.run(_markPaid(['A']), card: card);
 
       expect(out.reasonKey, 'assistant_skip_no_permission');
       expect(reads.calls, isEmpty);
@@ -229,7 +268,10 @@ void main() {
         },
       );
 
-      final out = await s.service.run(_markPaid(['A']), approvedIds: ['A']);
+      final out = await s.service.run(
+        _markPaid(['A']),
+        card: await _approved(s.service, _markPaid(['A']), ['A']),
+      );
 
       expect(out.status, AssistantWriteStatus.done);
       expect(s.writes.calls, hasLength(1));
@@ -242,7 +284,10 @@ void main() {
         answer: (_) => const AssistantWriteCallUnknown(),
       );
 
-      final out = await s.service.run(_markPaid(['A']), approvedIds: ['A']);
+      final out = await s.service.run(
+        _markPaid(['A']),
+        card: await _approved(s.service, _markPaid(['A']), ['A']),
+      );
 
       expect(out.status, AssistantWriteStatus.unknown);
       expect(s.writes.calls, hasLength(1));
@@ -255,19 +300,21 @@ void main() {
         answer: (_) => throw StateError('socket'),
       );
       expect(
-        (await after.service.run(_markPaid(['A']), approvedIds: ['A'])).status,
+        (await after.service.run(
+          _markPaid(['A']),
+          card: await _approved(after.service, _markPaid(['A']), ['A']),
+        )).status,
         AssistantWriteStatus.unknown,
       );
 
+      // The card was read; the checks fail at tap time.
+      final card = await _approved(after.service, _markPaid(['A']), ['A']);
       final before = _service(
         reads: _Reads({'A': _invoice('A')}),
         answer: (_) => const AssistantWriteCallDone(null),
         mayEdit: (_) => throw StateError('checks'),
       );
-      final out = await before.service.run(
-        _markPaid(['A']),
-        approvedIds: ['A'],
-      );
+      final out = await before.service.run(_markPaid(['A']), card: card);
       expect(out.status, AssistantWriteStatus.notDone);
       expect(before.writes.calls, isEmpty);
     });
@@ -285,7 +332,7 @@ void main() {
 
       final out = await s.service.run(
         _markPaid(['A', 'B']),
-        approvedIds: ['A'],
+        card: await _approved(s.service, _markPaid(['A', 'B']), ['A']),
       );
 
       expect(s.writes.calls.single.data['ids'], ['A']);
@@ -304,19 +351,29 @@ void main() {
       expect(s.writes.calls, isEmpty);
     });
 
-    test('a failed read stops the change; it is never taken as deleted', () {
-      final s = _service(
-        reads: _Reads({'A': _invoice('A')}, unreadable: {'B'}),
-        answer: (_) => throw StateError('must not run'),
-      );
+    test(
+      'a failed read stops the change; it is never taken as deleted',
+      () async {
+        // The card was read while both invoices could be.
+        final readable = _service(
+          reads: _Reads({'A': _invoice('A'), 'B': _invoice('B')}),
+          answer: (_) => throw StateError('must not run'),
+        );
+        final card = await _approved(readable.service, _markPaid(['A', 'B']), [
+          'A',
+          'B',
+        ]);
+        final s = _service(
+          reads: _Reads({'A': _invoice('A')}, unreadable: {'B'}),
+          answer: (_) => throw StateError('must not run'),
+        );
 
-      return s.service.run(_markPaid(['A', 'B']), approvedIds: ['A', 'B']).then(
-        (out) {
-          expect(out.reasonKey, 'assistant_read_failed');
-          expect(s.log.begun, isEmpty);
-        },
-      );
-    });
+        final out = await s.service.run(_markPaid(['A', 'B']), card: card);
+
+        expect(out.reasonKey, 'assistant_read_failed');
+        expect(s.log.begun, isEmpty);
+      },
+    );
 
     test('an invoice past the answer\'s first page is read again, not '
         'called skipped', () async {
@@ -333,7 +390,7 @@ void main() {
 
       final out = await s.service.run(
         _markPaid(['A', 'B']),
-        approvedIds: ['A', 'B'],
+        card: await _approved(s.service, _markPaid(['A', 'B']), ['A', 'B']),
       );
 
       expect(out.status, AssistantWriteStatus.done);
@@ -350,7 +407,10 @@ void main() {
         ),
       );
 
-      final out = await s.service.run(_markPaid(['A']), approvedIds: ['A']);
+      final out = await s.service.run(
+        _markPaid(['A']),
+        card: await _approved(s.service, _markPaid(['A']), ['A']),
+      );
 
       expect(out.status, AssistantWriteStatus.notDone);
       expect(out.serverMessage, 'This invoice cannot be marked as paid');
@@ -401,19 +461,89 @@ void main() {
     );
   });
 
-  group('create invoice', () {
-    test('an archived client is refused before anything is sent', () async {
+  test(
+    'an invoice that changed after the card was approved is not sent',
+    () async {
+      final records = {'A': _invoice('A'), 'B': _invoice('B')};
       final s = _service(
-        reads: _Reads({
-          'c1': {'id': 'c1', 'archived_at': 1700000000, 'is_deleted': false},
+        reads: _Reads(records),
+        answer: (_) => AssistantWriteCallDone({
+          'data': [_invoice('A', status: 4)],
         }),
+      );
+      final write = _markPaid(['A', 'B']);
+      final card = await _approved(s.service, write, ['A', 'B']);
+      // B's balance changes between the card and the tap.
+      records['B'] = {..._invoice('B'), 'balance': '40'};
+
+      final out = await s.service.run(write, card: card);
+
+      expect(s.writes.calls.single.data['ids'], ['A']);
+      expect(out.skipped, {'B': 'assistant_skip_changed'});
+    },
+  );
+
+  group('create invoice', () {
+    test(
+      'an archived client can be invoiced; a deleted one is refused',
+      () async {
+        final archived = _service(
+          reads: _Reads({
+            'c1': {'id': 'c1', 'archived_at': 1700000000, 'is_deleted': false},
+          }),
+          answer: (_) => const AssistantWriteCallDone({
+            'data': {'id': 'NEW', 'amount': 10},
+          }),
+        );
+        expect(
+          (await archived.service.run(_create())).status,
+          AssistantWriteStatus.done,
+        );
+
+        final deleted = _service(
+          reads: _Reads({
+            'c1': {'id': 'c1', 'is_deleted': true},
+          }),
+          answer: (_) => throw StateError('must not run'),
+        );
+        final out = await deleted.service.run(_create());
+        expect(out.reasonKey, 'assistant_client_archived');
+        expect(deleted.log.begun, isEmpty);
+      },
+    );
+
+    test('a client that could not be read is not called archived', () async {
+      final s = _service(
+        reads: _Reads(const {}, unreadable: {'c1'}),
         answer: (_) => throw StateError('must not run'),
       );
-
       final out = await s.service.run(_create());
+      expect(out.reasonKey, 'assistant_read_failed');
+    });
 
-      expect(out.reasonKey, 'assistant_client_archived');
-      expect(s.log.begun, isEmpty);
+    test('a create sends the default taxes the card showed, and reports a '
+        'saved total that differs', () async {
+      final s = _service(
+        reads: _Reads({
+          'c1': {'id': 'c1', 'is_deleted': false},
+        }),
+        answer: (_) => const AssistantWriteCallDone({
+          'data': {'id': 'NEW', 'amount': 12},
+        }),
+      );
+
+      final out = await s.service.run(
+        _create(),
+        card: const AssistantCardData(
+          create: AssistantCreateDefaults(taxTiers: [('VAT', '20')]),
+        ),
+        expectedTotal: '10',
+      );
+
+      expect(s.writes.calls.single.data['tax_name1'], 'VAT');
+      expect(s.writes.calls.single.data['tax_rate1'], 20);
+      expect(out.createdAmount, '12');
+      expect(out.expectedAmount, '10');
     });
 
     test('creates the draft and names it', () async {

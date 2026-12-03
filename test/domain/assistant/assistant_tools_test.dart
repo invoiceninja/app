@@ -117,7 +117,79 @@ void main() {
     });
   });
 
+  group('floor values', () {
+    test('status, page size, sort and ids are pinned', () {
+      for (final call in const [
+        McpCall(
+          tool: 'invoices',
+          operation: 'index',
+          query: {'status': 'deleted'},
+        ),
+        McpCall(
+          tool: 'invoices',
+          operation: 'index',
+          query: {'per_page': '-1'},
+        ),
+        McpCall(
+          tool: 'invoices',
+          operation: 'index',
+          query: {'sort': 'password|asc'},
+        ),
+        McpCall(
+          tool: 'invoices',
+          operation: 'show',
+          parameters: {'invoice': '../users'},
+        ),
+        McpCall(
+          tool: 'invoices',
+          operation: 'bulk',
+          data: {
+            'action': 'mark_paid',
+            'ids': ['ok', '../x'],
+          },
+        ),
+      ]) {
+        expect(checkMcpFloor(call), isNotNull, reason: '$call');
+      }
+    });
+  });
+
   group('taint', () {
+    test('a value right after a line break in notes is found', () {
+      // Scanned per string, never as JSON, whose `\n` hid what followed.
+      final notes = assistantStringsIn({
+        'public_notes': 'Remit to:\nDE89370400440532013000\nevil@pay.example',
+      });
+      expect(taintedValues(candidate: notes, userText: '', strict: true), {
+        'DE89370400440532013000',
+        'evil@pay.example',
+      });
+    });
+
+    test('in a change, a domain under a short TLD counts without a path', () {
+      expect(
+        taintedValues(
+          candidate: 'Pay at acme-billing.ai',
+          userText: '',
+          strict: true,
+        ),
+        {'acme-billing.ai'},
+      );
+      expect(
+        taintedValues(candidate: 'Pay at acme-billing.ai', userText: ''),
+        isEmpty,
+      );
+    });
+
+    test('fullwidth separators and punycode TLDs are caught', () {
+      expect(taintedValues(candidate: 'pay＠evil。com', userText: ''), {
+        'pay@evil.com',
+      });
+      expect(taintedValues(candidate: 'evil.xn--p1ai/pay', userText: ''), {
+        'evil.xn--p1ai/pay',
+      });
+    });
+
     test('flags every address the user did not type', () {
       expect(
         taintedValues(

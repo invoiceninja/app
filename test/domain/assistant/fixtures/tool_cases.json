@@ -34,7 +34,7 @@
     {"name": "payments this month", "tool": "find_payments", "phase": "readOnly",
      "input": {"date_from": "2026-12-01", "date_to": "2026-12-31"},
      "expect": {"tool": "payments", "operation": "index", "parameters": {},
-       "query": {"per_page": "25", "status": "active", "date_range": "date,2026-12-01,2026-12-31 23:59:59", "sort": "date|desc"}, "data": {}}},
+       "query": {"per_page": "25", "status": "active,archived", "date_range": "date,2026-12-01,2026-12-31 23:59:59", "sort": "date|desc"}, "data": {}}},
     {"name": "product by key", "tool": "find_products", "phase": "readOnly",
      "input": {"product_key": "Consulting"},
      "expect": {"tool": "products", "operation": "index", "parameters": {},

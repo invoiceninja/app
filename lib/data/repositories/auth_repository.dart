@@ -564,17 +564,17 @@ class AuthRepository {
     }
   }
 
+  /// `data[N].assistant` as the `companies.assistant_json` column holds it:
+  /// null from a server without the field, which hides the assistant.
+  static String? _assistantJson(UserCompanyApi uc) =>
+      uc.assistant == null ? null : jsonEncode(uc.assistant);
+
   /// Who a database belongs to, as the key its kept preferences are filed
   /// under: a hash of the user id and the canonical server. Not a secret —
   /// hashids are small sequential ids, so it can be enumerated — only a key
   /// that keeps the raw id and URL out of a plain-text row. The server is part
   /// of it for the reason [_wipeIfIdentityChanged] compares it: self-hosted
   /// user ids collide across servers.
-  /// `data[N].assistant` as the `companies.assistant_json` column holds it:
-  /// null from a server without the field, which hides the assistant.
-  static String? _assistantJson(UserCompanyApi uc) =>
-      uc.assistant == null ? null : jsonEncode(uc.assistant);
-
   static String _identityOf(String userId, String baseUrl) => sha256
       .convert(utf8.encode('$userId\n${canonicalBaseUrl(baseUrl)}'))
       .toString();

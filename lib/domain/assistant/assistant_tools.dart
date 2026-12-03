@@ -296,7 +296,9 @@ McpCall _findClients(_Args a) {
 }
 
 McpCall _findPayments(_Args a) {
-  final query = _listDefaults();
+  // Archived payments are money received too: without them a month's
+  // total would be short while claiming to be complete.
+  final query = _listDefaults(status: 'active,archived');
   final clientId = a.optionalId('client_id');
   if (clientId != null) query['client_id'] = clientId;
   final range = a.optionalDateRange();
@@ -499,8 +501,26 @@ const Map<String, Set<String>> _floorDataKeys = {
     'public_notes',
     'discount',
     'is_amount_discount',
+    // The company's default tax tiers, which the app adds (as its own New
+    // Invoice does); never from the model.
+    'tax_name1',
+    'tax_rate1',
+    'tax_name2',
+    'tax_rate2',
+    'tax_name3',
+    'tax_rate3',
   },
   'invoices.bulk': {'action', 'ids', 'email_type'},
+};
+
+/// The values a few keys may take, whatever the mapping produced.
+const Set<String> _floorStatuses = {'active', 'active,archived'};
+const Set<String> _floorSorts = {
+  'date|desc',
+  'due_date|asc',
+  'balance|desc',
+  'name|asc',
+  'paid_to_date|desc',
 };
 
 const Map<String, Set<String>> _floorParameters = {
@@ -521,15 +541,41 @@ String? checkMcpFloor(McpCall call) {
   if (badQuery.isNotEmpty) {
     return 'Query keys not allowed: ${badQuery.join(', ')}';
   }
-  if (call.query['per_page'] != null &&
-      (int.tryParse(call.query['per_page']!) ?? 999) > kAssistantMaxIds) {
-    return 'per_page above $kAssistantMaxIds.';
+  final perPage = call.query['per_page'];
+  if (perPage != null) {
+    final n = int.tryParse(perPage);
+    if (n == null || n < 1 || n > kAssistantMaxIds) {
+      return 'per_page must be 1 to $kAssistantMaxIds.';
+    }
+  }
+  final page = call.query['page'];
+  if (page != null && ((int.tryParse(page) ?? 0) < 1)) {
+    return 'page must be a positive number.';
+  }
+  final status = call.query['status'];
+  if (status != null && !_floorStatuses.contains(status)) {
+    return 'status $status is not allowed.';
+  }
+  final deleted = call.query['filter_deleted_clients'];
+  if (deleted != null && deleted != 'true') {
+    return 'filter_deleted_clients must be "true".';
+  }
+  final sort = call.query['sort'];
+  if (sort != null && !_floorSorts.contains(sort)) {
+    return 'sort $sort is not allowed.';
+  }
+  final queryClient = call.query['client_id'];
+  if (queryClient != null && !_hashedId.hasMatch(queryClient)) {
+    return 'client_id must be an id.';
   }
 
   final params = _floorParameters[key] ?? const <String>{};
   if (call.parameters.keys.toSet().difference(params).isNotEmpty ||
       params.difference(call.parameters.keys.toSet()).isNotEmpty) {
     return 'Path parameters must be exactly: ${params.join(', ')}';
+  }
+  if (call.parameters.values.any((v) => !_hashedId.hasMatch(v))) {
+    return 'Path parameters must be ids.';
   }
 
   final dataKeys = _floorDataKeys[key] ?? const <String>{};
@@ -544,6 +590,9 @@ String? checkMcpFloor(McpCall call) {
     if (ids is! List || ids.isEmpty || ids.length > kAssistantMaxIds) {
       return 'Bulk ids must list 1 to $kAssistantMaxIds records.';
     }
+    if (ids.any((id) => id is! String || !_hashedId.hasMatch(id))) {
+      return 'Bulk ids must be ids.';
+    }
     if (call.data.containsKey('email_type') &&
         (call.data['action'] != 'email' ||
             call.data['email_type'] != 'invoice')) {
@@ -551,6 +600,10 @@ String? checkMcpFloor(McpCall call) {
     }
   }
   if (key == 'invoices.store') {
+    final client = call.data['client_id'];
+    if (client is! String || !_hashedId.hasMatch(client)) {
+      return 'client_id must be an id.';
+    }
     final lines = call.data['line_items'];
     if (lines is! List) return 'line_items missing.';
     for (final line in lines) {
@@ -577,7 +630,7 @@ String? checkMcpFloor(McpCall call) {
 // unread to stay fast.
 
 final RegExp _emailPattern = RegExp(
-  r'(?<![A-Za-z0-9._%+\-])[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9.\-]{1,253}\.[A-Za-z]{2,24}',
+  r'(?<![A-Za-z0-9._%+\-])[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9.\-]{1,253}\.(?:xn--[A-Za-z0-9\-]{2,59}|[A-Za-z]{2,24})',
 );
 
 /// A URL with a scheme or `www.`: always a link, whatever its domain.
@@ -592,7 +645,7 @@ final RegExp _schemeUrlPattern = RegExp(
 final RegExp _bareDomainPattern = RegExp(
   r'(?<![A-Za-z0-9.\-@])[A-Za-z0-9](?:[A-Za-z0-9\-]{0,61}[A-Za-z0-9])?'
   r'(?:\.[A-Za-z0-9](?:[A-Za-z0-9\-]{0,61}[A-Za-z0-9])?)*'
-  r'\.([A-Za-z]{2,24})\b(/[^\s<>"]*)?',
+  r'\.(xn--[A-Za-z0-9\-]{2,59}|[A-Za-z]{2,24})\b(/[^\s<>"]*)?',
 );
 
 /// Top-level domains that are also file extensions, abbreviations or short
@@ -635,6 +688,11 @@ final RegExp _separators = RegExp(r'[ \-\u00A0.]');
 /// and joiners, the word joiner, the BOM and the soft hyphen.
 final RegExp _invisible = RegExp('[\u200B-\u200D\u2060\uFEFF\u00AD]');
 
+/// Look-alike separators a mail client or browser reads as `@` and `.`: the
+/// fullwidth at sign and the ideographic and fullwidth full stops.
+final RegExp _fullwidthAt = RegExp('[\uFF20\uFE6B]');
+final RegExp _fullwidthDot = RegExp('[\u3002\uFF0E\uFF61]');
+
 final RegExp _trailingPunctuation = RegExp(r'''[.,;:!?)\]}'"]+$''');
 
 /// Email addresses, URLs and IBANs in [text], each normalised so the same
@@ -642,9 +700,16 @@ final RegExp _trailingPunctuation = RegExp(r'''[.,;:!?)\]}'"]+$''');
 /// punctuation, a URL without its scheme, `www.` or final `/`, an IBAN in
 /// upper case without separators. A domain inside an email or a link is not
 /// counted again as a bare domain.
-Set<String> sensitiveValuesIn(String text) {
+///
+/// [strict] counts a bare domain under any delegated TLD, even one that is
+/// also a word or a file extension (`acme-billing.ai`): for a change about
+/// to be approved a false flag costs a glance, a missed one a payment.
+Set<String> sensitiveValuesIn(String text, {bool strict = false}) {
   final out = <String>{};
-  var rest = text.replaceAll(_invisible, '');
+  var rest = text
+      .replaceAll(_invisible, '')
+      .replaceAll(_fullwidthAt, '@')
+      .replaceAll(_fullwidthDot, '.');
   for (final m in _emailPattern.allMatches(rest)) {
     out.add(_trim(m.group(0)!.toLowerCase()));
   }
@@ -661,7 +726,7 @@ Set<String> sensitiveValuesIn(String text) {
     final tld = m.group(1)!.toLowerCase();
     final hasPath = (m.group(2) ?? '').length > 1;
     if (!kIanaTlds.contains(tld)) continue;
-    if (_ambiguousTlds.contains(tld) && !hasPath) continue;
+    if (!strict && _ambiguousTlds.contains(tld) && !hasPath) continue;
     out.add(_normalUrl(m.group(0)!));
   }
   out.remove('');
@@ -714,9 +779,30 @@ String _trim(String v) => v.replaceFirst(_trailingPunctuation, '');
 Set<String> taintedValues({
   required String candidate,
   required String userText,
+  bool strict = false,
 }) {
-  final typed = sensitiveValuesIn(userText);
-  return sensitiveValuesIn(candidate).difference(typed);
+  final typed = sensitiveValuesIn(userText, strict: strict);
+  return sensitiveValuesIn(candidate, strict: strict).difference(typed);
+}
+
+/// Every string inside [value] (a write's data), each on its own line —
+/// never its JSON, whose escapes (`\n` before a value) would hide what
+/// follows them from the patterns.
+String assistantStringsIn(Object? value) {
+  final out = <String>[];
+  void walk(Object? v) {
+    switch (v) {
+      case String():
+        out.add(v);
+      case Map():
+        v.values.forEach(walk);
+      case List():
+        v.forEach(walk);
+    }
+  }
+
+  walk(value);
+  return out.join('\n');
 }
 
 // ---------------------------------------------------------------------------

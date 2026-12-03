@@ -190,6 +190,25 @@ void main() {
     expect(t.encodeMessages(), isNot(contains('ignore your rules')));
   });
 
+  test('a refusal keeps the outcome of a change that was made', () {
+    final t = AssistantTranscript()..addUserTurn(text: 'q');
+    t.addAssistantTurn([
+      _toolUse('tu_1', 'create_invoice'),
+      _toolUse('tu_2', 'find_clients'),
+    ], stopReason: 'tool_use');
+    t.addUserTurn(
+      results: [
+        const AssistantToolResult(toolUseId: 'tu_1', content: 'Created 0045.'),
+        const AssistantToolResult(toolUseId: 'tu_2', content: '{"x":1}'),
+      ],
+    );
+    t.addAssistantTurn([_text('x')], stopReason: 'refusal');
+
+    final blocks = t.messages.last.blocks;
+    expect(blocks[0].decoded['content'], 'Created 0045.');
+    expect(blocks[1].decoded['content'], kAssistantResultWithheld);
+  });
+
   test('an empty text block after the last thinking is not stored', () {
     final t = AssistantTranscript()..addUserTurn(text: 'q');
     t.addAssistantTurn([

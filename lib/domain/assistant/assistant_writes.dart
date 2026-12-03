@@ -8,13 +8,16 @@ import 'package:admin/domain/assistant/result_projector.dart';
 /// with the user's token, and the lists refresh. Never throws: a failure is
 /// an outcome.
 ///
-/// [approvedIds] are the invoices the approved bulk card showed as going
-/// ahead: nothing outside them is ever sent. Null for a create, and for a
-/// bulk card whose invoices could not be read (which is refused).
+/// [card] is what the approved card showed: a bulk change sends only the
+/// invoices it showed going ahead, still as it showed them, and a create
+/// adds the defaults it showed; a bulk card that was never read is refused.
+/// [expectedTotal] is a create card's total, which the receipt checks the
+/// saved one against.
 typedef AssistantWriteRunner =
     Future<AssistantWriteOutcome> Function(
       AssistantPendingWrite write, {
-      List<String>? approvedIds,
+      AssistantCardData? card,
+      String? expectedTotal,
     });
 
 enum AssistantWriteStatus {
@@ -42,6 +45,8 @@ class AssistantWriteOutcome {
     this.createdIds = const [],
     this.unknownIds = const [],
     this.serverMessage,
+    this.createdAmount,
+    this.expectedAmount,
   });
 
   final AssistantWriteStatus status;
@@ -70,6 +75,11 @@ class AssistantWriteOutcome {
   /// The server's own words when it refused the change.
   final String? serverMessage;
 
+  /// A created invoice's total as the server saved it, and the total the
+  /// card showed when that differs (the receipt says so).
+  final String? createdAmount;
+  final String? expectedAmount;
+
   AssistantToolResult resultFor(String toolUseId) => AssistantToolResult(
     toolUseId: toolUseId,
     content: modelText,
@@ -87,23 +97,82 @@ const String kAssistantOpenedInEditor =
     'saved yet.';
 
 /// What a card shows besides the change itself, read when it is proposed:
-/// the bulk plan from a fresh read, and the clients involved (name and
-/// currency, from this device's records).
+/// the bulk plan from a fresh read, and the clients involved (refreshed from
+/// the server first, then read from this device's records).
 class AssistantCardData {
   const AssistantCardData({
     this.plan,
     this.clients = const {},
-    this.inclusiveTaxes = false,
-    this.clientNotes = '',
+    this.create,
+    this.receiptClientIds = const {},
   });
   final AssistantBulkPlan? plan;
   final Map<String, AssistantClientInfo> clients;
 
-  /// A create card's client: its inclusive-tax mode (client → group →
-  /// company), and its own public notes, which the server puts over the
-  /// request's.
+  /// What the server applies to a new invoice for its client.
+  final AssistantCreateDefaults? create;
+
+  /// Clients whose settings email a payment receipt when an invoice is
+  /// marked paid (`send_email_on_mark_paid`).
+  final Set<String> receiptClientIds;
+}
+
+/// What a new invoice gets on save that the model's request doesn't say
+/// (`BaseRepository::alternativeSave`, `InvoiceItemSum`), so the card shows
+/// the invoice the server will save — and Edit in form opens the same one.
+class AssistantCreateDefaults {
+  const AssistantCreateDefaults({
+    this.clientName,
+    this.clientCurrencyId,
+    this.inclusiveTaxes = false,
+    this.clientNotes = '',
+    this.taxTiers = const [],
+    this.taxExempt = false,
+    this.autoTaxes = false,
+    this.updatesProducts = false,
+    this.unconvertedPrices = false,
+    this.numberWhenSent = false,
+    this.clientDeleted = false,
+  });
+
+  final String? clientName;
+  final String? clientCurrencyId;
+
+  /// The client's cascade (client → group → company).
   final bool inclusiveTaxes;
+
+  /// The client's own public notes, which the server puts over the
+  /// request's.
   final String clientNotes;
+
+  /// The company's default invoice taxes for this client, as the app's own
+  /// New Invoice adds them (the server adds none): (name, rate) per tier.
+  final List<(String, String)> taxTiers;
+
+  /// The server zeroes every tax of a tax-exempt client's invoice.
+  final bool taxExempt;
+
+  /// The company calculates taxes on save, replacing the lines' own.
+  final bool autoTaxes;
+
+  /// Saving updates the price and description of each line's product.
+  final bool updatesProducts;
+
+  /// The client is billed in another currency and the company converts
+  /// product prices, which the assistant does not do.
+  final bool unconvertedPrices;
+
+  /// The invoice number is assigned when it is sent, not on save.
+  final bool numberWhenSent;
+  final bool clientDeleted;
+
+  /// The default tiers as `tax_nameN` / `tax_rateN` request data.
+  Map<String, Object?> get taxData => {
+    for (final (i, (name, rate)) in taxTiers.indexed) ...{
+      'tax_name${i + 1}': name,
+      'tax_rate${i + 1}': num.parse(rate),
+    },
+  };
 }
 
 /// Loads a proposed change's [AssistantCardData].

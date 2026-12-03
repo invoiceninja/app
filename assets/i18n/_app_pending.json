@@ -2605,7 +2605,6 @@
   "assistant_email_sub": "Sends each invoice to its client's contacts",
   "assistant_skipped": "Skipped: :reason",
   "assistant_marks_sent": "Marks it sent (assigns its number and due date)",
-  "assistant_receipt_note": "A payment receipt is emailed if the client's settings say so.",
   "assistant_created_invoice": "Created a draft invoice",
   "assistant_marked_paid": "Marked paid",
   "assistant_emailed": "Emailed",
@@ -2728,5 +2727,18 @@
   "gallery_empty_designs": "No custom designs yet. Start from a free template in the gallery, or create your own.",
   "gallery_kind_email_style": "Email style",
   "gallery_import_hint": "Paste design JSON, a template ID like ts2, or a link from invoiceninja.org/templates",
-  "gallery_import_not_design": "This code is for an email or portal style, not a design. Paste it in Email Settings or Client Portal instead."
+  "gallery_import_not_design": "This code is for an email or portal style, not a design. Paste it in Email Settings or Client Portal instead.",
+  "assistant_invoice_count_one": "1 invoice",
+  "assistant_number_on_send": "Number assigned when sent",
+  "assistant_taxes_on_save": "Taxes are calculated when it is saved",
+  "assistant_updates_products": "Saving also updates the price and description of :products in your products",
+  "assistant_unconverted_prices": "Product prices aren't converted to the client's currency here. Check them, or use Edit in form",
+  "assistant_receipt_to": "Also emails a payment receipt to :client",
+  "assistant_recipients_unknown": "Its recipients couldn't be read. It goes to the invoice's contacts",
+  "assistant_created_total": "Saved with a total of :amount",
+  "assistant_total_differs": "The card showed :amount. Check the invoice",
+  "assistant_unconfirmed": "Not confirmed. Check it before trying again",
+  "assistant_skip_changed": "Changed after you approved it",
+  "assistant_writing_blocked": "The AI assistant is making a change in this company. Wait for it to finish first.",
+  "assistant_not_offered": "The AI assistant isn't available for this company yet."
 }

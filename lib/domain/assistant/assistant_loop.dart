@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:admin/domain/assistant/assistant_stream_assembler.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
@@ -207,6 +206,7 @@ class AssistantLoop {
     String? context,
     required void Function(AssistantLoopEvent) onEvent,
   }) {
+    if (_running) throw StateError('A run is already in progress');
     // A change still waiting is declined by the new message (the composer
     // says so); results already held ride along before the text.
     transcript.addUserTurn(
@@ -254,6 +254,7 @@ class AssistantLoop {
   Future<AssistantLoopEnd> continueAfterWrites({
     required void Function(AssistantLoopEvent) onEvent,
   }) {
+    if (_running) throw StateError('A run is already in progress');
     if (!continuesAfterWrites) throw StateError('Nothing to continue');
     transcript.addUserTurn(results: List.of(_held));
     _clearWrites();
@@ -415,8 +416,9 @@ class AssistantLoop {
         name: use.name,
         call: call,
         tainted: taintedValues(
-          candidate: jsonEncode(call.data),
+          candidate: assistantStringsIn(call.data),
           userText: transcript.userTypedText,
+          strict: true,
         ),
       ),
     );
@@ -445,7 +447,14 @@ class AssistantLoop {
     } on AssistantToolRefusal catch (e) {
       return fail(e.message);
     }
-    final outcome = await tools.run(call);
+    AssistantToolOutcome outcome;
+    try {
+      outcome = await tools.run(call);
+    } catch (_) {
+      // A port is meant to turn failures into outcomes; one that throws
+      // must not end the run with this call unanswered.
+      outcome = const AssistantToolFailed('The lookup failed.');
+    }
     switch (outcome) {
       case AssistantToolFailed(:final message):
         return fail(message);
@@ -457,7 +466,7 @@ class AssistantLoop {
             toolUseId: use.id,
             content: projection.modelJson,
           );
-        } on FormatException {
+        } catch (_) {
           return fail('The result could not be read.');
         }
     }

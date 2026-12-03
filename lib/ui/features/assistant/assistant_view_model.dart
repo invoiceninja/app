@@ -140,19 +140,18 @@ class AssistantViewModel extends ChangeNotifier {
     );
   }
 
-  /// Makes the change on [card], which the user approved.
-  Future<void> approve(AssistantWriteCard card) async {
+  /// Makes the change on [card], which the user approved. A create passes
+  /// [expectedTotal], the total its card showed.
+  Future<void> approve(AssistantWriteCard card, {String? expectedTotal}) async {
     // One change at a time: the server locks a bulk action per company.
     if (card.state != AssistantWriteState.waiting ||
         _loop.isRunning ||
         _writing > 0) {
       return;
     }
-    // A bulk card runs only what it showed going ahead, so it can't be
-    // approved before its invoices were read.
-    final isBulk = card.write.call.operation == 'bulk';
-    final approvedIds = isBulk ? card.data?.plan?.sendIds : null;
-    if (isBulk && approvedIds == null) return;
+    // A card runs only what it showed, so it can't be approved before its
+    // data was read.
+    if (card.data == null) return;
     final loop = _loop;
     final runner = runWrite;
     card.state = AssistantWriteState.running;
@@ -166,7 +165,11 @@ class AssistantViewModel extends ChangeNotifier {
               modelText: 'This change is not available here.',
               reasonKey: 'assistant_update_app',
             )
-          : await runner(card.write, approvedIds: approvedIds);
+          : await runner(
+              card.write,
+              card: card.data,
+              expectedTotal: expectedTotal,
+            );
     } catch (_) {
       // The runner reports failures as outcomes; anything it throws came
       // after the request may have left, so it is settled as unknown.

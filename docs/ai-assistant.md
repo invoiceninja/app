@@ -122,8 +122,9 @@ conversation — whether one makes changes is decided when it starts.
   `AssistantWriteService.run` reads the invoices again, re-plans
   (`planBulk`), logs the write with the server (`/assistant/writes`, which
   can refuse it: `write_disabled`), and sends what the approved card showed
-  going ahead *and* still passes — never an invoice the card skipped or
-  didn't list. A card whose invoices could not be read can't be approved; a
+  going ahead *and* still passes *and* still reads as the card showed it —
+  never an invoice the card skipped or didn't list, nor one whose balance,
+  status or recipients changed since (`assistant_skip_changed`). A card whose invoices could not be read can't be approved; a
   failed read is never taken as "deleted" (only the server's "no query
   results" is).
 - **The answer is checked, invoice by invoice** (`settleBulk`): the bulk
@@ -145,11 +146,31 @@ conversation — whether one makes changes is decided when it starts.
   sent without being filed) and an invoice not yet filed is not emailed
   (every email files it); the user sends it from the invoice screen.
 - **Unsynced work is never raced.** An invoice with any outbox row — a failed
-  one included — or named in a queued payment or credit
+  one included — or named (`invoice_id`) in a queued payment or credit
   (`OutboxDao.unsyncedIdsAmong`), open in an editor, or with an unsaved draft,
   is skipped.
+- **Taint is checked per string, strictly.** Each string of a change is
+  scanned on its own (`assistantStringsIn`), never its JSON, whose escapes
+  hid what followed a line break; in a change every delegated TLD counts,
+  punycode included, and fullwidth `＠` / `。` are read as `@` / `.`.
+- **The floor pins values as well as keys** — `status`, `per_page`, `page`,
+  `sort`, `filter_deleted_clients`, ids — and runs in both MCP ports too, so
+  the calls the runner builds itself are checked.
 - **One change at a time**, and New chat waits for it (the server locks a
-  bulk action per company). Stop stops a reply, never a change.
+  bulk action per company). Stop stops a reply, never a change. A guarded
+  company switch is refused while one runs (`UnsavedChangesGuard`, blocked
+  entry), and on any other session change the conversation finishes the
+  change before it is disposed.
+- **A create card shows the invoice the server will save.** Its client is
+  refreshed from the server first, and the card applies what the server
+  does on save (`AssistantCreateDefaults`): the client's inclusive-tax
+  cascade, the company's default tax tiers (which the app adds to the
+  request, as its own New Invoice does — the server adds none), the client's
+  own public notes over the request's, no taxes for a tax-exempt client.
+  Where it can't model the server (company `calculate_taxes`, product price
+  conversion for a foreign-currency client) it says so; saving that updates
+  products is flagged. The receipt shows the total the server saved and
+  flags one that differs from the card's.
 - **A lost answer is never retried.** An error after the write call is
   `unknown`: the invoices are read again to settle it, and if that can't
   confirm it the user is told to check. An error before the call is

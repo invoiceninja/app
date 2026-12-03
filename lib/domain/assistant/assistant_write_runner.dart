@@ -161,14 +161,15 @@ class AssistantWriteService {
   /// Makes the approved [write]. Never throws.
   Future<AssistantWriteOutcome> run(
     AssistantPendingWrite write, {
-    List<String>? approvedIds,
+    AssistantCardData? card,
+    String? expectedTotal,
   }) async {
     final attempt = _Attempt();
     AssistantWriteOutcome outcome;
     try {
       outcome = switch (_bulkKind(write)) {
-        final kind? => await _runBulk(write, kind, approvedIds, attempt),
-        null => await _runCreate(write, attempt),
+        final kind? => await _runBulk(write, kind, card?.plan, attempt),
+        null => await _runCreate(write, card?.create, expectedTotal, attempt),
       };
     } on AssistantReadFailed {
       outcome = _notDone(
@@ -220,10 +221,10 @@ class AssistantWriteService {
   Future<AssistantWriteOutcome> _runBulk(
     AssistantPendingWrite write,
     AssistantBulkKind kind,
-    List<String>? approvedIds,
+    AssistantBulkPlan? approvedPlan,
     _Attempt attempt,
   ) async {
-    if (approvedIds == null) {
+    if (approvedPlan == null) {
       return _notDone(
         'assistant_read_failed',
         'Not done: the invoices could not be read, so nothing was approved.',
@@ -244,20 +245,39 @@ class AssistantWriteService {
     }
 
     final plan = (await planFor(write))!;
-    // Only what the approved card showed going ahead, and still passes.
-    final approved = approvedIds.toSet();
-    final send = [
-      for (final id in plan.sendIds)
-        if (approved.contains(id)) id,
-    ];
+    // Only what the approved card showed going ahead, still passing, and
+    // still as the card showed it: an invoice whose balance, status or
+    // recipients changed since is not what the user approved.
+    final approved = {for (final r in approvedPlan.rows) r.invoice.id: r};
+    String? changed(AssistantPlanRow now) {
+      final then = approved[now.invoice.id];
+      if (then == null || !then.isSent) return 'assistant_skip_not_approved';
+      final a = then.invoice;
+      final b = now.invoice;
+      if (a.statusId != b.statusId ||
+          a.balance != b.balance ||
+          a.amount != b.amount) {
+        return 'assistant_skip_changed';
+      }
+      if (kind == AssistantBulkKind.email &&
+          !_sameRecipients(a, approvedPlan, b, plan)) {
+        return 'assistant_skip_changed';
+      }
+      return null;
+    }
+
     final skipped = <String, String>{
-      for (final r in plan.rows)
-        if (!r.isSent)
-          r.invoice.id: r.skipReasonKey!
-        else if (!approved.contains(r.invoice.id))
-          r.invoice.id: 'assistant_skip_not_approved',
       for (final id in plan.missing) id: 'assistant_skip_not_found',
     };
+    final send = <String>[];
+    for (final r in plan.rows) {
+      final reason = r.isSent ? changed(r) : r.skipReasonKey;
+      if (reason == null) {
+        send.add(r.invoice.id);
+      } else {
+        skipped[r.invoice.id] = reason;
+      }
+    }
     final numbers = {for (final r in plan.rows) r.invoice.id: r.invoice.number};
     if (send.isEmpty) {
       return AssistantWriteOutcome(
@@ -366,6 +386,8 @@ class AssistantWriteService {
 
   Future<AssistantWriteOutcome> _runCreate(
     AssistantPendingWrite write,
+    AssistantCreateDefaults? defaults,
+    String? expectedTotal,
     _Attempt attempt,
   ) async {
     if (write.call.operation != 'store' || write.call.tool != 'invoices') {
@@ -385,13 +407,19 @@ class AssistantWriteService {
         parameters: {'client': clientId},
       ),
     );
+    if (client is AssistantToolFailed &&
+        client.message != kAssistantNoSuchRecord) {
+      return _notDone(
+        'assistant_read_failed',
+        'Not done: the client could not be read just now.',
+      );
+    }
     final data = client is AssistantToolSucceeded ? _dataOf(client.body) : null;
-    if (data == null ||
-        data['is_deleted'] == true ||
-        (num.tryParse('${data['archived_at'] ?? 0}') ?? 0) > 0) {
+    // An archived client may still be invoiced, as the server allows.
+    if (data == null || data['is_deleted'] == true) {
       return _notDone(
         'assistant_client_archived',
-        'Not done: the client is archived, deleted or could not be found.',
+        'Not done: the client is deleted or could not be found.',
       );
     }
 
@@ -408,8 +436,14 @@ class AssistantWriteService {
     }
     attempt.writeId = writeId;
 
+    // The company's default invoice taxes, as the card showed them.
+    final call = McpCall(
+      tool: write.call.tool,
+      operation: write.call.operation,
+      data: {...write.call.data, ...?defaults?.taxData},
+    );
     attempt.sent = true;
-    final result = await _writes.run(write.call);
+    final result = await _writes.run(call);
     attempt.finished = true;
     switch (result) {
       case AssistantWriteCallFailed(:final message):
@@ -427,6 +461,14 @@ class AssistantWriteService {
       case AssistantWriteCallDone(:final body):
         final created = _dataOf(body);
         final id = created?['id'];
+        final amount = created?['amount'];
+        final saved = amount == null ? null : '$amount';
+        // The server's own total against the card's: a server rule the card
+        // didn't model shows up here, not in a surprised client.
+        final differs =
+            saved != null &&
+            expectedTotal != null &&
+            (num.tryParse(saved) ?? 0) != (num.tryParse(expectedTotal) ?? 0);
         await _log.finish(
           writeId,
           outcome: 'done',
@@ -435,11 +477,38 @@ class AssistantWriteService {
         return AssistantWriteOutcome(
           status: AssistantWriteStatus.done,
           recordIds: [if (id is String) id],
+          createdAmount: saved,
+          expectedAmount: differs ? expectedTotal : null,
           modelText:
               'Created draft invoice ${created?['id'] ?? ''} '
-              '(number ${created?['number'] ?? 'assigned later'}).',
+              '(number ${created?['number'] ?? 'assigned later'}, total '
+              '${saved ?? 'unknown'})'
+              '${differs ? '; the card showed $expectedTotal' : ''}.',
         );
     }
+  }
+
+  /// Whether an email of an invoice goes to the same people now as on the
+  /// card the user approved.
+  static bool _sameRecipients(
+    AssistantInvoiceFacts then,
+    AssistantBulkPlan thenPlan,
+    AssistantInvoiceFacts now,
+    AssistantBulkPlan nowPlan,
+  ) {
+    List<String>? who(AssistantInvoiceFacts i, AssistantBulkPlan p) {
+      final to = assistantRecipients(i, p.contacts);
+      if (to == null) return null;
+      return [
+        for (final c in to) 'to:${c.email}',
+        for (final c in assistantCc(i, p.contacts)) 'cc:${c.email}',
+      ]..sort();
+    }
+
+    final a = who(then, thenPlan);
+    final b = who(now, nowPlan);
+    if (a == null || b == null) return a == null && b == null;
+    return a.join('|') == b.join('|');
   }
 
   /// Reads [ids]: those found, and those whose read failed for any reason
@@ -556,6 +625,9 @@ class AssistantWriteService {
     'assistant_unsynced' => 'it has unsynced changes on this device',
     'assistant_open_editor' => 'it is open in an editor',
     'assistant_skip_not_found' => 'not found',
+    'assistant_skip_changed' =>
+      'it changed after the user approved it (balance, status or '
+          'recipients)',
     'assistant_skip_no_recipient' =>
       'nobody to send it to: no invited contact with an email who can '
           'receive it',

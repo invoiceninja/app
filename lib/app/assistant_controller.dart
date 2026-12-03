@@ -55,13 +55,16 @@ class AssistantController extends ChangeNotifier {
     Future<void> Function(String companyId, AssistantWriteOutcome outcome)?
     refreshAfterWrite,
     ValueListenable<bool>? writesEnabled,
-    Future<({bool inclusiveTaxes, String clientNotes})> Function(
-      String companyId,
-      String clientId,
-    )?
+    Future<AssistantCreateDefaults> Function(String companyId, String clientId)?
     createDefaults,
+    Future<void> Function(String companyId, Set<String> clientIds)?
+    refreshClients,
+    Future<Set<String>> Function(String companyId, Set<String> clientIds)?
+    markPaidReceipts,
   }) : _session = session,
        _createDefaults = createDefaults,
+       _refreshClients = refreshClients,
+       _markPaidReceipts = markPaidReceipts,
        _deviceChecks = deviceChecks,
        _refreshAfterWrite = refreshAfterWrite,
        _writesEnabled = writesEnabled,
@@ -100,11 +103,10 @@ class AssistantController extends ChangeNotifier {
 
   /// Phase 2: the assistant proposes changes (Debug Panel until launch).
   final ValueListenable<bool>? _writesEnabled;
-  final Future<({bool inclusiveTaxes, String clientNotes})> Function(
-    String companyId,
-    String clientId,
-  )?
+  final Future<AssistantCreateDefaults> Function(String, String)?
   _createDefaults;
+  final Future<void> Function(String, Set<String>)? _refreshClients;
+  final Future<Set<String>> Function(String, Set<String>)? _markPaidReceipts;
 
   /// The toggle starts a new conversation, unless a change is being made:
   /// whether a conversation makes changes is decided once, when it starts.
@@ -158,7 +160,8 @@ class AssistantController extends ChangeNotifier {
 
   /// The active company's conversation; created on first use.
   AssistantViewModel get conversation =>
-      _conversation ??= _newConversation(_companyId);
+      _conversation ??= _newConversation(_companyId)
+        ..addListener(_onConversation);
 
   AssistantViewModel _newConversation(String companyId) {
     final writes = _writes ? _writeService(companyId) : null;
@@ -181,14 +184,21 @@ class AssistantController extends ChangeNotifier {
                   r.invoice.clientId,
                 createFor,
               }..remove('');
+              // The card shows the clients as the server has them now: this
+              // device may hold a stale copy, or none (large accounts load
+              // page by page).
+              await _refreshClients?.call(companyId, clientIds);
               final defaults = createFor.isEmpty || _createDefaults == null
                   ? null
                   : await _createDefaults(companyId, createFor);
+              final markPaid = write.call.data['action'] == 'mark_paid';
               return AssistantCardData(
                 plan: plan,
                 clients: await _loadClients(companyId, clientIds),
-                inclusiveTaxes: defaults?.inclusiveTaxes ?? false,
-                clientNotes: defaults?.clientNotes ?? '',
+                create: defaults,
+                receiptClientIds: markPaid && _markPaidReceipts != null
+                    ? await _markPaidReceipts(companyId, clientIds)
+                    : const {},
               );
             },
     );
@@ -311,13 +321,21 @@ class AssistantController extends ChangeNotifier {
     );
   }
 
+  /// The consent this user gave or withdrew in this session, by company: a
+  /// `/refresh` already in flight when they agreed could write the old
+  /// answer back, and the consent sheet would reappear mid-chat. It holds
+  /// until the server reports an answer at least as recent.
+  final Map<String, int?> _consentGiven = {};
+
   /// The company switch changed here: the stored availability follows at
   /// once, so the admin goes straight on to their own consent. Turning it
   /// on makes it available only when the company switch was the one thing
   /// in the way (it is the last reason the server checks).
-  Future<void> companyOptIn({required bool on}) async {
+  Future<void> companyOptIn({required bool on, String? companyId}) async {
     // Only an admin can change the company switch; the server says so too.
     if (!_isAdmin) return;
+    // The screen saved one company's setting: never mark another's.
+    if (companyId != null && companyId != _companyId) return;
     final AssistantAvailability next;
     if (on && _availability.reason == AssistantUnavailableReason.companyOff) {
       next = AssistantAvailability(
@@ -339,9 +357,9 @@ class AssistantController extends ChangeNotifier {
     } else {
       return;
     }
-    final companyId = _companyId;
-    await _saveAvailability(companyId, next.toStored());
-    if (companyId == _companyId) {
+    final target = _companyId;
+    await _saveAvailability(target, next.toStored());
+    if (target == _companyId) {
       _availability = next;
       _recompute();
       notifyListeners();
@@ -350,7 +368,9 @@ class AssistantController extends ChangeNotifier {
 
   /// "Turn off for me": withdraws consent and closes the panel.
   Future<void> withdrawConsent() async {
+    final companyId = _companyId;
     await _changeConsent(() => _apiFor().withdrawConsent(), null);
+    if (companyId != _companyId) return;
     _conversation?.newChat();
     close();
   }
@@ -359,12 +379,24 @@ class AssistantController extends ChangeNotifier {
     Future<void> Function() call,
     int? version,
   ) async {
+    // The company it was asked for, and its answer as it stood: a company
+    // switch while the request is out must not save one company's state
+    // into the other's row.
     final companyId = _companyId;
+    final base = _availability;
     _consentBusy = true;
     notifyListeners();
     try {
-      await call();
-      final patched = _availability.withConsent(version);
+      try {
+        await call();
+      } on AssistantRefusal catch (e) {
+        // The server knew better (turned off, plan, an older app): follow
+        // it, rather than loop on a generic error.
+        if (companyId == _companyId) _onRefused(e.type.wire);
+        rethrow;
+      }
+      _consentGiven[companyId] = version;
+      final patched = base.withConsent(version);
       // The session rebuilds from the companies row, which this rewrites.
       await _saveAvailability(companyId, patched.toStored());
       if (companyId == _companyId) {
@@ -383,18 +415,62 @@ class AssistantController extends ChangeNotifier {
     final company = s?.currentCompany;
     final companyId = s?.currentCompanyId ?? '';
     if (userId != _userId || companyId != _companyId) {
+      if (userId != _userId) _consentGiven.clear();
       _userId = userId;
       _companyId = companyId;
-      _conversation?.dispose();
+      _retire(_conversation);
       _conversation = null;
       if (userId.isEmpty) _open = false;
     }
-    _availability = company?.assistant ?? AssistantAvailability.missing;
+    var availability = company?.assistant ?? AssistantAvailability.missing;
+    if (_consentGiven.containsKey(companyId)) {
+      final given = _consentGiven[companyId];
+      final reported = availability.consentedVersion;
+      if (given == reported || (given != null && (reported ?? -1) > given)) {
+        // The server caught up.
+        _consentGiven.remove(companyId);
+      } else {
+        availability = availability.withConsent(given);
+      }
+    }
+    _availability = availability;
     _recompute(
       isAdmin: company?.isAdmin == true || company?.isOwner == true,
       isHosted: s?.isHosted ?? false,
       isDemo: s?.isDemo ?? false,
     );
+    notifyListeners();
+  }
+
+  /// Disposes [conversation] — once any change it is making settled, so
+  /// the change's outcome is logged and its lists refresh (a guarded company
+  /// switch waits for it; this covers the paths that don't).
+  void _retire(AssistantViewModel? conversation) {
+    if (conversation == null) return;
+    conversation.removeListener(_onConversation);
+    if (!conversation.isWriting) {
+      conversation.dispose();
+      return;
+    }
+    void done() {
+      if (conversation.isWriting) return;
+      conversation.removeListener(done);
+      conversation.dispose();
+    }
+
+    conversation.addListener(done);
+  }
+
+  bool _wasWriting = false;
+
+  /// Whether the conversation is making a change the user approved; a
+  /// company switch is refused until it settles.
+  bool get isWriting => _conversation?.isWriting ?? false;
+
+  void _onConversation() {
+    final writing = isWriting;
+    if (writing == _wasWriting) return;
+    _wasWriting = writing;
     notifyListeners();
   }
 
@@ -470,6 +546,7 @@ class AssistantController extends ChangeNotifier {
     _session.removeListener(_onSession);
     _selfHosted?.removeListener(_onSession);
     _writesEnabled?.removeListener(_onWritesToggled);
+    _conversation?.removeListener(_onConversation);
     _conversation?.dispose();
     super.dispose();
   }

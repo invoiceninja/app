@@ -1317,6 +1317,8 @@ void main() {
           'invoices': [
             {'invoice_id': 'i4', 'amount': 10},
           ],
+          // Hashed ids share one salt: a client id can equal an invoice id.
+          'client_id': 'i6',
         }),
         idempotencyKey: 'd',
         nextAttemptAt: 0,

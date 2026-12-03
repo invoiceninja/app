@@ -375,7 +375,9 @@ class _ChatView extends StatelessWidget {
                                     card: card,
                                     formatter: formatter,
                                     onOpenRecord: onOpenRecord,
-                                    onApprove: () => vm.approve(card),
+                                    onApprove: (total) =>
+                                        vm.approve(card, expectedTotal: total),
+                                    busy: vm.isWriting,
                                     onDecline: () => vm.decline(card),
                                     onRetry: () => vm.reloadCard(card),
                                     onEditInForm: onEditInvoice == null

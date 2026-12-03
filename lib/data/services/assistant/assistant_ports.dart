@@ -77,6 +77,9 @@ class McpToolPort implements AssistantToolPort {
 
   @override
   Future<AssistantToolOutcome> run(McpCall call) async {
+    // The floor here too: the write runner builds its own reads.
+    final refused = checkMcpFloor(call);
+    if (refused != null) return AssistantToolFailed(refused);
     final args = call.toToolsCallParams()['arguments'] as Map<String, Object?>;
     try {
       final result = await RequestScope(
@@ -128,6 +131,10 @@ class McpWritePort implements AssistantWriteCallPort {
 
   @override
   Future<AssistantWriteCallResult> run(McpCall call) async {
+    // Checked again at the last step: the runner re-builds a bulk call with
+    // the ids it keeps, and adds a create's default taxes.
+    final refused = checkMcpFloor(call);
+    if (refused != null) return AssistantWriteCallFailed(refused);
     final args = call.toToolsCallParams()['arguments'] as Map<String, Object?>;
     try {
       final result = await RequestScope(
