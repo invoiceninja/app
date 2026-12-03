@@ -2,7 +2,7 @@
 /// item or set, and the in-app routes it lands on.
 ///
 /// A leaf, so the deep-link parser, the import box and the screens share one
-/// pattern (gallery-api.md § IDs and versions). **A pasted URL is parsed for
+/// pattern (gallery-api.md, "IDs and versions"). **A pasted URL is parsed for
 /// its ID and never fetched** — the server's import rule, kept here too: the
 /// app reads only the gallery's own API, and only by ID.
 library;

@@ -7,8 +7,10 @@ import 'package:provider/provider.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
+import 'package:admin/data/repositories/gallery_repository.dart';
 import 'package:admin/data/models/domain/design.dart';
 import 'package:admin/data/static/built_in_designs_catalog.dart';
+import 'package:admin/domain/gallery/gallery_import.dart';
 import 'package:admin/domain/gallery/gallery_links.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
@@ -264,8 +266,33 @@ Future<void> showWysiwygDesignScreen(
 }
 
 Future<void> _promptImportJson(BuildContext context) async {
-  final json = await showImportDesignJsonDialog(context);
-  if (json == null || json.trim().isEmpty || !context.mounted) return;
+  // Once the gallery is live the box also takes a template ID or a gallery
+  // link, which opens that item in the in-app gallery (its URL is parsed for
+  // the ID, never fetched); a gallery envelope imports its design
+  // (docs/template-gallery.md).
+  final gallery = context.read<GalleryRepository?>();
+  final pasted = await showImportDesignJsonDialog(
+    context,
+    hintKey: gallery?.available.value == true
+        ? 'gallery_import_hint'
+        : 'paste_design_json',
+  );
+  if (pasted == null || pasted.trim().isEmpty || !context.mounted) return;
+  // Asked again now, not when the box opened: a check still running then has
+  // usually answered by the time something is pasted (single-flight; a
+  // failed one is not repeated before its back-off).
+  final galleryLive = gallery != null && await gallery.ensureAvailable();
+  if (!context.mounted) return;
+  final resolved = resolveDesignImport(pasted, galleryLive: galleryLive);
+  if (resolved is OpenGalleryImport) {
+    context.go(resolved.ref.route);
+    return;
+  }
+  if (resolved is NotADesignImport) {
+    Notify.error(context, context.tr('gallery_import_not_design'));
+    return;
+  }
+  final json = (resolved as DesignJsonImport).json;
   // A design made of blocks is a visual design: opened in the HTML editor
   // it showed an empty body and saved over the blocks. Its name is left for
   // the builder to choose — the one in the file is, as often as not, taken.

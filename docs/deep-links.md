@@ -282,6 +282,15 @@ controls open these (docs/home-screen-widgets.md).
   one-shot `ListFilterIntent` (`goWithExtra`) built by `invoiceLinkFilterIntent`, the dashboard's
   own definition, which `nav_state` doesn't persist.
 
+- **`/gallery`, `/gallery/<id>` and `/gallery/set/<s-id>`** are the template gallery
+  (docs/template-gallery.md): what invoiceninja.org's "Add to Invoice Ninja" opens, built by
+  the website as `<the user's server>/app/gallery/<id>` (`https://invoicing.co/app/…` for the
+  cloud). Parsed by `parseGalleryRoute`, the same leaf as the routes; IDs are
+  case-insensitive and the route is lowercased. No company is named — an item is no
+  company's record — so it opens on the current one, behind the same auth and lock gate and
+  the same other-server check as a record link. Before the gallery is live the route itself
+  goes home (`GalleryGate`), so a link can never show a page that can't load.
+
 ## The two links are named for who can open them
 
 **The two links are named for who can open them — the Internal Link (sign-in) and the Client / Vendor Portal Link (no login, `portalLinkActionItem` directly above it) — and no surface offers a bare "Link".**

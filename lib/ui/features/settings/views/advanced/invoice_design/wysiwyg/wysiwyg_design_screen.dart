@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/domain/gallery/gallery_import.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/app/shortcut_hint_controller.dart';
@@ -1331,7 +1332,10 @@ class DesignerToolbar extends StatelessWidget {
     }
     final raw = await showImportDesignJsonDialog(context);
     if (raw == null || raw.trim().isEmpty || !context.mounted) return;
-    final err = vm.importFromJson(raw);
+    // The website's "Copy design code" is accepted here too, unwrapped; an ID
+    // or link is not — opening the gallery would leave this editor
+    // (docs/template-gallery.md).
+    final err = vm.importFromJson(designJsonFromEnvelope(raw) ?? raw);
     if (!context.mounted) return;
     if (err != null) {
       Notify.error(context, context.tr(err));

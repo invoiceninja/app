@@ -2726,5 +2726,7 @@
   "gallery_find_portal_styles": "Find portal styles",
   "gallery_chooser_subtitle": "Free designs and templates, made by the community",
   "gallery_empty_designs": "No custom designs yet. Start from a free template in the gallery, or create your own.",
-  "gallery_kind_email_style": "Email style"
+  "gallery_kind_email_style": "Email style",
+  "gallery_import_hint": "Paste design JSON, a template ID like ts2, or a link from invoiceninja.org/templates",
+  "gallery_import_not_design": "This code is for an email or portal style, not a design. Paste it in Email Settings or Client Portal instead."
 }

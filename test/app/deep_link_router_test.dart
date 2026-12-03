@@ -275,6 +275,21 @@ void main() {
     expect(h.navigations, ['/clients/abc']);
   });
 
+  test(
+    "a gallery item from the website's Add opens on the current company",
+    () async {
+      final h = _Harness()..attach();
+      addTearDown(h.dispose);
+      // invoiceninja.org builds `<the user's server>/app/gallery/<id>`, with no
+      // company: an item is not a record of any one of them.
+      await h.router.open(Uri.parse('https://example.test/app/gallery/ts2'));
+      await h.router.open(
+        Uri.parse('https://example.test/app/gallery/set/s-nordic'),
+      );
+      expect(h.navigations, ['/gallery/ts2', '/gallery/set/s-nordic']);
+    },
+  );
+
   test('the https form navigates exactly like the custom scheme', () async {
     final h = _Harness()..attach();
     addTearDown(h.dispose);

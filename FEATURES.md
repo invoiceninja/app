@@ -1484,6 +1484,8 @@ Shown only once the new invoiceninja.org serves the gallery API (docs/template-g
 | Gallery — set page | ❌ | — | ✅ | | |
 | Gallery — Add | ❌ | — | 🟡 | | By-hand steps with Copy design code until the server's gallery endpoints (PR A) |
 | Gallery — entry points: Custom Designs (intro row, New design chooser, empty list), Find more under each design picker, Email Design, Client Portal › Customize | ❌ | — | ✅ | | |
+| Gallery — deep links `/app/gallery/<id>` and `/app/gallery/set/<s-id>` (the website's Add) open the item or set behind the auth and company gate | ❌ | — | ✅ | | docs/deep-links.md |
+| Gallery — Import design takes a template ID, a gallery link (parsed, never fetched) or the website's design code | ❌ | — | ✅ | | |
 
 ### Custom Fields
 

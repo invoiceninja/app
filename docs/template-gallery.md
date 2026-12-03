@@ -35,6 +35,14 @@ Entry points (PLAN 3c item 6), each drawing nothing until the gallery is live:
 - **Find more** under each Invoice Design picker, opening its category (`kGalleryCategoryForPicker`).
 - **Find email styles** under Email Design's style, and **Find portal styles** under Client Portal › Customize › Custom CSS (self-hosted only, where that field shows).
 
+## Deep links and the import box
+
+**A link opens a gallery page; it never adds anything.** invoiceninja.org's "Add to Invoice Ninja" builds `<the user's server>/app/gallery/<id>` (`https://invoicing.co/app/…` for the cloud), and `/app/gallery/set/<s-id>` for a set. `parseAppDeepLink` accepts `/gallery`, `/gallery/<id>` and `/gallery/set/<s-id>` as non-record targets (like `/docuninja/<id>`), lowercased, with no company to switch to; `DeepLinkRouter` holds them behind the auth and lock gate and refuses one meant for another server, as it does a record link (docs/deep-links.md). The item page is where Add happens, so a link always lands on a page the user confirms from.
+
+**Custom Designs' Import Design also takes a template ID or a gallery link** once the gallery is live, and its hint says so (`gallery_import_hint`). `resolveDesignImport` (`lib/domain/gallery/gallery_import.dart`) decides: an ID or link opens the item or set in the in-app gallery — the URL is parsed for its ID and never fetched; a gallery **envelope** (the website's "Copy design code", `{"gallery": …, "kind": …, "content": …}`) is unwrapped into the Custom Designs export shape and imported as before, a template kept a template; an email or portal style's envelope opens its page, which says where it goes (or, before the gallery is live, says it isn't a design — imported as JSON it would open a blank design); anything else is today's design JSON, untouched. A template's envelope never carries `blocks` into the import: they would send it to the visual designer, which saves a plain design. A bare word mixing capitals and lowercase (`Wpmbk5ezJn`, an Invoice Ninja id) is not taken for a gallery ID. The visual designer's own Import (which replaces the design being edited) unwraps an envelope too but takes no ID or link: leaving the editor for a gallery page would drop the user's edits.
+
+A link names the gallery, an item or a set and nothing more: `/app/gallery?category=` opens the gallery on All, since `parseAppDeepLink` drops a query (the website never builds one). Before the gallery is live an ID or link is just text that isn't JSON, as it always was.
+
 ## What the screens say, and where it comes from
 
 Categories, their labels and counts come from `GET /categories`, never from a list of our own. The words are PLAN 3h's (Templates, Set, Version, Add; never entities, package, revision or Twig). The rules that turn an item into words are in `lib/domain/gallery/gallery_presentation.dart`, a leaf returning translation keys:

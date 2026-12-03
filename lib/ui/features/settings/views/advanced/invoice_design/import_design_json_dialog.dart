@@ -14,15 +14,22 @@ import 'package:admin/ui/core/fold_geometry.dart';
 /// routes "should not wait for their exit animation to complete before doing
 /// so", so the `TextField` is still mounted. Owning the controller in a `State`
 /// disposes it after `finalizeRoute` instead.
-Future<String?> showImportDesignJsonDialog(BuildContext context) =>
-    showDialog<String>(
-      context: context,
-      anchorPoint: foldAnchorPoint(context),
-      builder: (_) => const _ImportDesignJsonDialog(),
-    );
+///
+/// [hintKey] replaces the placeholder — Custom Designs' box also takes a
+/// gallery ID or link once the gallery is live, and says so.
+Future<String?> showImportDesignJsonDialog(
+  BuildContext context, {
+  String hintKey = 'paste_design_json',
+}) => showDialog<String>(
+  context: context,
+  anchorPoint: foldAnchorPoint(context),
+  builder: (_) => _ImportDesignJsonDialog(hintKey: hintKey),
+);
 
 class _ImportDesignJsonDialog extends StatefulWidget {
-  const _ImportDesignJsonDialog();
+  const _ImportDesignJsonDialog({required this.hintKey});
+
+  final String hintKey;
 
   @override
   State<_ImportDesignJsonDialog> createState() =>
@@ -48,7 +55,7 @@ class _ImportDesignJsonDialogState extends State<_ImportDesignJsonDialog> {
         // JSON reads left to right in every locale.
         textDirection: TextDirection.ltr,
         decoration: InputDecoration(
-          hintText: context.tr('paste_design_json'),
+          hintText: context.tr(widget.hintKey),
           border: const InFieldOutlineBorder(),
         ),
         style: const TextStyle(fontFamily: kMonoFontFamily, fontSize: 12),

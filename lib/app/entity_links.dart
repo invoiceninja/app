@@ -1,6 +1,7 @@
 import 'package:admin/domain/docuninja/docuninja_settings_tabs.dart';
 import 'package:admin/domain/entity_registry.dart';
 import 'package:admin/domain/entity_type.dart';
+import 'package:admin/domain/gallery/gallery_links.dart';
 
 /// Entity types whose `routePath` is a **settings screen, not an addressable
 /// `<root>/<id>` record route**. Both link building and link parsing must
@@ -329,7 +330,8 @@ String? parseCalendarCompleteLink(Uri uri) {
 ///
 /// `<route>` must be `<routePath>`, `<routePath>/new`, `<routePath>/<id>` or
 /// `<routePath>/<id>/edit` for a registered, non-`disabled` entity,
-/// `/invoices/<id>/email` ([kEmailLinkRoots]), or [kDashboardDeepLinkPath].
+/// `/invoices/<id>/email` ([kEmailLinkRoots]), [kDashboardDeepLinkPath], or
+/// the template gallery (`/gallery`, `/gallery/<id>`, `/gallery/set/<s-id>`).
 ///
 /// Deliberately NOT checked here: whether the entity's module is enabled for
 /// the active company. The router's own redirect already bounces a module-off
@@ -343,6 +345,23 @@ DeepLinkTarget? parseAppDeepLink(Uri uri, EntityRegistry registry) {
   // snapshot widget opens it.
   if (route == kDashboardDeepLinkPath) {
     return (path: route, companyId: _companyIdFrom(uri), listFilter: null);
+  }
+
+  // The template gallery, one of its items or one of its sets
+  // (`/gallery/<id>`, `/gallery/set/<s-id>`): what invoiceninja.org's "Add to
+  // Invoice Ninja" opens. Not a record, so there is no company to switch to;
+  // IDs are case-insensitive, the route is lowercase. Before the gallery is
+  // live the route itself sends it home (`GalleryGate`).
+  final gallery = parseGalleryRoute(route);
+  if (gallery != null) {
+    return (
+      path: switch (gallery) {
+        GalleryRef(:final route) => route,
+        _ => kGalleryRoute,
+      },
+      companyId: _companyIdFrom(uri),
+      listFilter: null,
+    );
   }
 
   // DocuNinja's list or one of its documents ([buildDocuNinjaDeepLink]), or

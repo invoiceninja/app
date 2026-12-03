@@ -823,6 +823,56 @@ void main() {
     });
   });
 
+  group('the template gallery', () {
+    test("the website's Add links open the item and the set", () {
+      // What invoiceninja.org's "Add to Invoice Ninja" builds: the cloud base
+      // or the self-hoster's own, then `/app/` and the route.
+      final item = parseAppDeepLink(
+        Uri.parse('https://invoicing.co/app/gallery/ts2'),
+        _registry(),
+      )!;
+      expect(item.path, '/gallery/ts2');
+      expect(item.companyId, isNull);
+      expect(
+        parseAppDeepLink(
+          Uri.parse(
+            'https://invoices.example.com/billing/app/gallery/set/s-nordic',
+          ),
+          _registry(),
+        )?.path,
+        '/gallery/set/s-nordic',
+      );
+    });
+
+    test('IDs are case-insensitive; the route is lowercase', () {
+      expect(
+        parseAppDeepLink(
+          Uri.parse('invoiceninja://app/gallery/TS2'),
+          _registry(),
+        )?.path,
+        '/gallery/ts2',
+      );
+    });
+
+    test('the gallery opens; anything else under it is refused', () {
+      Uri app(String route) => Uri.parse('invoiceninja://app$route');
+      expect(parseAppDeepLink(app('/gallery'), _registry())?.path, '/gallery');
+      for (final route in [
+        '/gallery/ts2/edit',
+        '/gallery/set',
+        '/gallery/set/nordic',
+        '/gallery/x',
+        '/galleryx/ts2',
+      ]) {
+        expect(
+          parseAppDeepLink(app(route), _registry()),
+          isNull,
+          reason: route,
+        );
+      }
+    });
+  });
+
   group('DocuNinja documents', () {
     test('a document link round-trips to its page, on its company', () {
       final link = buildDocuNinjaDeepLink(
