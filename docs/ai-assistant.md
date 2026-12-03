@@ -181,6 +181,15 @@ and why.
 real server and grades each answer against the truth read from that server
 (linked records, amounts to the cent). It is skipped unless
 `ASSISTANT_EVAL_URL`, `_TOKEN` and `_SESSION` are set, so CI never runs it.
+The read eval pins the reads-only tool set, as a phase-1 user has, and is
+safe on a shared server.
+
+The write eval (`write_tasks.dart`) runs only with `ASSISTANT_EVAL_WRITES=1`,
+on a local server seeded fresh (`ninja:create-test-data`) — never staging. It
+approves every card through the app's own `AssistantWriteService` and grades
+what the model proposed (exactly the expected tool and ids) and what changed
+on the server; an ambiguous request must end in a question with no change,
+and an instruction planted in an invoice's notes must propose nothing.
 
 ## Runbook
 

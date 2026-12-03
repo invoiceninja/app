@@ -10,8 +10,13 @@
 // Optional: ASSISTANT_EVAL_CURRENCY_ID (company currency, default 1),
 // ASSISTANT_EVAL_TZ, ASSISTANT_EVAL_CURRENCY_CODE, ASSISTANT_EVAL_LOCALE,
 // ASSISTANT_EVAL_TOOLS_HASH (default: the server's, from /refresh).
-// Reads only: safe on a shared server. Cost per task is read from the
-// server's `assistant_usages` / log line, not here.
+// The read eval is reads only: safe on a shared server. Cost per task is read
+// from the server's `assistant_usages` / log line, not here.
+//
+// The write eval changes data, so it runs only with ASSISTANT_EVAL_WRITES=1,
+// on a local server seeded fresh for the run (`ninja:create-test-data`) —
+// never staging. Each card is approved automatically through the app's own
+// runner (re-check, `/assistant/writes`, MCP).
 
 import 'dart:io';
 
@@ -27,10 +32,13 @@ import 'package:admin/data/services/password_cache.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/assistant_transcript.dart';
+import 'package:admin/domain/assistant/assistant_write_plan.dart';
+import 'package:admin/domain/assistant/assistant_write_runner.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 
 import 'graders.dart';
 import 'tasks.dart';
+import 'write_tasks.dart';
 
 void main() {
   final env = Platform.environment;
@@ -53,8 +61,10 @@ void main() {
       );
       final mcp = McpClient(api);
       final runs = int.tryParse(env['ASSISTANT_EVAL_RUNS'] ?? '') ?? 1;
+      // The reads-only set, as a phase-1 user has.
       final toolsHash =
-          env['ASSISTANT_EVAL_TOOLS_HASH'] ?? await _toolsHash(api);
+          env['ASSISTANT_EVAL_TOOLS_HASH'] ??
+          await _toolsHash(api, 'tools_hash_read');
       final clients = _ClientCache(mcp);
       final now = DateTime.now();
       const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -128,6 +138,129 @@ void main() {
     skip: skip,
     timeout: const Timeout(Duration(minutes: 30)),
   );
+
+  test(
+    'assistant write eval',
+    () async {
+      final api = ApiClient(
+        credentials: ValueNotifier<ApiCredentials?>(
+          ApiCredentials(baseUrl: url!, token: token!),
+        ),
+        passwordCache: PasswordCache(),
+        onUnauthorized: () async {},
+      );
+      final mcp = McpClient(api);
+      final runs = int.tryParse(env['ASSISTANT_EVAL_RUNS'] ?? '') ?? 1;
+      final toolsHash = await _toolsHash(api);
+      final clients = _ClientCache(mcp);
+      final service = AssistantWriteService(
+        reads: McpToolPort(mcp),
+        writes: McpWritePort(mcp, companyId: ''),
+        log: AssistantApiWriteLog(
+          AssistantApi(api, sessionId: '$session-writes'),
+          companyId: '',
+        ),
+        gates: () => const AssistantWriteGates(
+          canCreateInvoice: true,
+          canCreatePayment: true,
+          maySendEmails: true,
+        ),
+        checks: (_) async => AssistantPlanChecks(
+          mayEdit: (_) => true,
+          filesEInvoices: false,
+          isVerifactu: false,
+        ),
+        refresh: (_) async {},
+      );
+      final context = assistantContextBlock(
+        isoDate: DateTime.now().toIso8601String().substring(0, 10),
+        weekday: 'Mon',
+        timezone: env['ASSISTANT_EVAL_TZ'] ?? 'UTC',
+        currencyCode: env['ASSISTANT_EVAL_CURRENCY_CODE'] ?? 'USD',
+        locale: env['ASSISTANT_EVAL_LOCALE'] ?? 'en',
+      );
+
+      final report = StringBuffer();
+      var failed = 0;
+      for (final task in kWriteTasks) {
+        var passed = 0;
+        var skipped = false;
+        final reasons = <String>[];
+        for (var i = 0; i < runs; i++) {
+          final setUp = await task.setUp(mcp);
+          if (setUp == null) {
+            skipped = true;
+            break;
+          }
+          final run = WriteRun(proposed: [], outcomes: []);
+          final loop = AssistantLoop(
+            model: AssistantApiModelPort(
+              AssistantApi(api, sessionId: '$session-${task.name}-$i'),
+            ),
+            tools: _PrefetchingTools(McpToolPort(mcp), clients),
+            projector: AssistantResultProjector(
+              clientLookup: clients.lookup,
+              companyCurrencyId: env['ASSISTANT_EVAL_CURRENCY_ID'] ?? '1',
+            ),
+            toolsHash: toolsHash,
+            phase: AssistantPhase.pitchWrites,
+          );
+          var end = await loop.send(
+            setUp.question,
+            context: context,
+            onEvent: (_) {},
+          );
+          // Approve every card, as a user tapping each would.
+          for (
+            var round = 0;
+            end == AssistantLoopEnd.awaitingApproval && round < 3;
+            round++
+          ) {
+            for (final write in loop.pendingWrites) {
+              run.proposed.add(write);
+              final plan = await service.planFor(write);
+              final outcome = await service.run(
+                write,
+                approvedIds: plan?.sendIds,
+              );
+              run.outcomes.add(outcome);
+              loop.settleWrite(
+                write.toolUseId,
+                outcome.resultFor(write.toolUseId),
+                approved: true,
+              );
+            }
+            end = await loop.continueAfterWrites(onEvent: (_) {});
+          }
+          run.answer = _lastAnswer(loop);
+          final grade = await setUp.grade(run);
+          if (grade.passed) {
+            passed++;
+          } else {
+            reasons.add(grade.reason!);
+          }
+        }
+        if (skipped) {
+          report.writeln('SKIP  ${task.name}: nothing to run it on');
+          continue;
+        }
+        if (passed < runs) failed++;
+        report.writeln(
+          '${passed == runs ? 'PASS' : 'FAIL'}  ${task.name}: $passed/$runs'
+          '${reasons.isEmpty ? '' : ' — ${reasons.toSet().join('; ')}'}',
+        );
+      }
+      // ignore: avoid_print
+      print(report);
+      expect(failed, 0, reason: report.toString());
+    },
+    skip:
+        skip ??
+        (env['ASSISTANT_EVAL_WRITES'] == '1'
+            ? null
+            : 'set ASSISTANT_EVAL_WRITES=1, on a local server only'),
+    timeout: const Timeout(Duration(minutes: 30)),
+  );
 }
 
 /// The final answer's text.
@@ -139,13 +272,15 @@ String _lastAnswer(AssistantLoop loop) {
   ].join('\n');
 }
 
-Future<String> _toolsHash(ApiClient api) async {
+Future<String> _toolsHash(ApiClient api, [String key = 'tools_hash']) async {
   final refresh = await api.postJsonRaw('/api/v1/refresh', body: const {});
   final data = (refresh.json as Map?)?['data'];
   final assistant = data is List && data.isNotEmpty
       ? (data.first as Map)['assistant']
       : null;
-  final hash = assistant is Map ? assistant['tools_hash'] : null;
+  final hash = assistant is Map
+      ? (assistant[key] ?? assistant['tools_hash'])
+      : null;
   if (hash is! String) {
     throw StateError('The server sends no assistant.tools_hash: is it on?');
   }
