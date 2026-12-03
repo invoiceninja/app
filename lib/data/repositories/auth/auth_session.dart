@@ -9,6 +9,7 @@ import 'package:admin/domain/assistant/assistant_availability.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/permissions.dart'
     show kPermissionNegative, kPermissionSpecial;
+import 'package:admin/domain/quick_create.dart' show mayBrowseEntity;
 
 /// Hard cap on companies per account (matches admin-portal's UI limit).
 const int kMaxCompaniesPerAccount = 10;
@@ -766,4 +767,8 @@ class AuthCompany {
   /// sites read `me.moduleEnabled(EntityType.quote)` alongside `me.can(...)`.
   bool moduleEnabled(EntityType type) =>
       isEntityModuleEnabledForCompany(type, enabledModules);
+
+  /// Whether this user's permissions leave anything for them in [type]'s
+  /// list ([mayBrowseEntity]): the sidebar draws no row for it otherwise.
+  bool mayBrowse(EntityType type) => mayBrowseEntity(type, can: can);
 }

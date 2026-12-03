@@ -321,4 +321,59 @@ void main() {
       expect(may(company(), EntityType.document), isTrue);
     });
   });
+  group('mayBrowseEntity: the sidebar row', () {
+    bool browse(AuthCompany me, EntityType type) => me.mayBrowse(type);
+
+    test('no product permission hides Products (beta feedback)', () {
+      final me = company(
+        permissions: 'view_client,create_client,view_task,create_task',
+      );
+      expect(browse(me, EntityType.product), isFalse);
+      expect(browse(me, EntityType.client), isTrue);
+      expect(browse(me, EntityType.task), isTrue);
+      expect(browse(me, EntityType.invoice), isFalse);
+    });
+
+    test('view, create or edit each shows the row', () {
+      for (final verb in ['view', 'create', 'edit']) {
+        expect(
+          browse(company(permissions: '${verb}_product'), EntityType.product),
+          isTrue,
+          reason: verb,
+        );
+        expect(
+          browse(company(permissions: '${verb}_all'), EntityType.product),
+          isTrue,
+          reason: '${verb}_all',
+        );
+      }
+    });
+
+    test('an admin sees every row', () {
+      for (final type in kQuickCreateEntities) {
+        expect(browse(company(isAdmin: true), type), isTrue, reason: '$type');
+      }
+    });
+
+    test('transactions read the bank_transaction grid row', () {
+      expect(browse(company(), EntityType.transaction), isFalse);
+      expect(
+        browse(
+          company(permissions: 'view_bank_transaction'),
+          EntityType.transaction,
+        ),
+        isTrue,
+      );
+    });
+
+    test('recurring invoices are not unlocked by invoice permissions', () {
+      final me = company(permissions: 'view_invoice,create_invoice');
+      expect(browse(me, EntityType.invoice), isTrue);
+      expect(browse(me, EntityType.recurringInvoice), isFalse);
+    });
+
+    test('an entity with no grid row is never hidden', () {
+      expect(browse(company(), EntityType.document), isTrue);
+    });
+  });
 }

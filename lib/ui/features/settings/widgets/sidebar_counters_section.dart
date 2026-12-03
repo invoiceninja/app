@@ -70,13 +70,14 @@ class SidebarCountersSection extends StatelessWidget {
     final services = context.read<Services>();
     final companyId = services.auth.session.value?.currentCompanyId ?? '';
     if (companyId.isEmpty) return const SizedBox.shrink();
-    final enabledModules =
-        services.auth.session.value?.currentCompany?.enabledModules ?? 0;
+    final me = services.auth.session.value?.currentCompany;
+    final enabledModules = me?.enabledModules ?? 0;
     final handlers = [
       for (final h in services.entityRegistry.sidebarTop)
         if (!h.disabled &&
             h.badgeStream != null &&
-            isEntityModuleEnabledForCompany(h.type, enabledModules))
+            isEntityModuleEnabledForCompany(h.type, enabledModules) &&
+            (me?.mayBrowse(h.type) ?? true))
           h,
     ];
     if (handlers.isEmpty) return const SizedBox.shrink();

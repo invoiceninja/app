@@ -69,12 +69,30 @@ String quickCreateNounKey(EntityType type) => _snakeName(type);
 /// `bank_transaction` (`kPermissionEntities`). There is no
 /// `create_transaction` token, so asking for one would hide Transactions from
 /// every user who is not an admin, even one granted it explicitly.
-String createPermissionFor(EntityType type) => permissionToken(
-  verb: 'create',
-  entity: type == EntityType.transaction
-      ? 'bank_transaction'
-      : _snakeName(type),
-);
+String createPermissionFor(EntityType type) =>
+    permissionToken(verb: 'create', entity: permissionEntityFor(type));
+
+/// [type]'s row in the permission grid: its snake_case name, except that the
+/// grid names transactions `bank_transaction`.
+String permissionEntityFor(EntityType type) =>
+    type == EntityType.transaction ? 'bank_transaction' : _snakeName(type);
+
+/// Whether the user's permissions leave anything for them in [type]'s list:
+/// `view_`, `create_` or `edit_<entity>` (each `_all` included, through
+/// [can]). A user with none of them is not shown the module's sidebar row or
+/// sent there by a shortcut, as in admin-portal (`canViewCreateOrEdit`) and
+/// React (`navigation.ts`). An entity with no row in the permission grid
+/// (Documents) is always browsable.
+bool mayBrowseEntity(
+  EntityType type, {
+  required bool Function(String permission) can,
+}) {
+  final entity = permissionEntityFor(type);
+  if (!kPermissionEntities.contains(entity)) return true;
+  return can(permissionToken(verb: 'view', entity: entity)) ||
+      can(permissionToken(verb: 'create', entity: entity)) ||
+      can(permissionToken(verb: 'edit', entity: entity));
+}
 
 /// The entities the create menu offers, in [kQuickCreateEntities] order.
 ///

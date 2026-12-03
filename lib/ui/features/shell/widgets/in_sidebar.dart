@@ -1034,6 +1034,9 @@ class _InSidebarState extends State<InSidebar> {
     // Modules disabled for the active company hide their sidebar row entirely
     // (mirrors admin-portal — removed, not greyed). Reactive via the outer
     // `ValueListenableBuilder<AuthSession?>` like the `view_reports` gate below.
+    // So do entities the user's permissions leave nothing in — no view,
+    // create or edit (admin-portal's `canViewCreateOrEdit`, React's
+    // `navigation.ts`).
     final enabledModules =
         services.auth.session.value?.currentCompany?.enabledModules ?? 0;
     final session = services.auth.session.value;
@@ -1060,7 +1063,8 @@ class _InSidebarState extends State<InSidebar> {
       // product (and any always-on entity) always pass. Default order driven by
       // sidebarOrder; the user's own order is applied below.
       for (final h in registry.sidebarTop)
-        if (isEntityModuleEnabledForCompany(h.type, enabledModules))
+        if (isEntityModuleEnabledForCompany(h.type, enabledModules) &&
+            (session?.currentCompany?.mayBrowse(h.type) ?? true))
           (
             id: h.type.name,
             type: h.type,

@@ -284,9 +284,11 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
     if (index >= 0 && index < kBranchOrder.length) {
       final branch = kBranchOrder[index];
       if (branch is EntityBranch) {
-        final modules =
-            services.auth.session.value?.currentCompany?.enabledModules ?? 0;
+        final me = services.auth.session.value?.currentCompany;
+        final modules = me?.enabledModules ?? 0;
         if (!isEntityModuleEnabledForCompany(branch.type, modules)) return;
+        // Nor one the sidebar draws no row for on permissions.
+        if (!(me?.mayBrowse(branch.type) ?? true)) return;
       }
       // Reports is the one fixed branch the sidebar can omit outright, on
       // `view_reports` — so a leader jump has to honour the same permission or
