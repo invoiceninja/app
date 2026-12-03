@@ -22,6 +22,7 @@ import 'package:admin/data/services/docuninja/docuninja_login_api.dart';
 import 'package:admin/ui/features/tasks/widgets/task_actions.dart';
 import 'package:admin/ui/features/terminal/tap_to_pay_icon.dart';
 import 'package:admin/app/home_widgets/home_widgets_host.dart';
+import 'package:admin/app/hang_reporting.dart';
 import 'package:admin/app/app_deep_links.dart';
 import 'package:admin/app/app_share_intake.dart';
 import 'package:admin/app/debug_capture_store.dart';
@@ -137,7 +138,7 @@ Future<void> main() async {
   // The SDK sits behind `package:store_services` so the F-Droid build can
   // leave it out; there `runWithCrashReporting` just runs the app
   // (docs/fdroid.md).
-  if (!kIsWeb && !kDebugMode && Env.sentryDsn.isNotEmpty) {
+  if (_crashReportingEnabled) {
     await runWithCrashReporting(
       dsn: Env.sentryDsn,
       release: AppVersion.kClientVersion,
@@ -151,6 +152,11 @@ Future<void> main() async {
     await runZonedGuarded(_bootstrap, _zoneOnError);
   }
 }
+
+/// Whether Sentry runs: a native release build with a DSN. Read by `main`
+/// and by the Windows hang reports, which send through it.
+bool get _crashReportingEnabled =>
+    !kIsWeb && !kDebugMode && Env.sentryDsn.isNotEmpty;
 
 /// Shared `runZonedGuarded` error sink for both bootstrap branches (Sentry-
 /// wrapped and direct). Routes escaped async errors to the diagnostics log
@@ -601,6 +607,22 @@ Future<void> _bootstrap() async {
         .catchError((Object e) {
           Logger('main.boot').warning('abandoned-store sweep failed', e);
         }),
+  );
+  // Windows: the freeze watchdog, and sending any hang an earlier run
+  // recorded (docs/windows-hang-reports.md). After the first frame (or the
+  // same ceiling), never awaited, and it never throws; a no-op elsewhere.
+  unawaited(
+    Future.any<void>([
+      WidgetsBinding.instance.waitUntilFirstFrameRasterized,
+      Future<void>.delayed(_kStoreSweepCeiling),
+    ]).then(
+      (_) => startHangReporting(
+        sentryActive: _crashReportingEnabled,
+        reportErrors: () => sentryShouldSend(
+          reportErrors: services.auth.session.value?.reportErrors ?? false,
+        ),
+      ),
+    ),
   );
   // Web URL strategy is left at Flutter's default (hash — `/#/clients`).
   // This is intentional: hash routing needs no server rewrite-to-index

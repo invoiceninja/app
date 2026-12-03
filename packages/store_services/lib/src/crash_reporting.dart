@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:sentry_flutter/sentry_flutter.dart';
 
@@ -64,6 +65,47 @@ void addNavigationBreadcrumb({required String from, required String to}) {
       ),
     ),
   );
+}
+
+/// Sends one freeze the app recorded itself — the Windows hang watchdog's
+/// report (docs/windows-hang-reports.md) — as an event with [message],
+/// [tags], [details] (the `app_hang` context) and [fingerprint], dated
+/// [timestamp], with [minidump] attached as [minidumpFileName] when given.
+///
+/// It passes the same `shouldSend` gate and scrubber as every other event.
+/// Returns true only once the server accepted it: false while the SDK is not
+/// running, when the gate drops it, or when the send fails — so the caller
+/// keeps its report for another try.
+Future<bool> captureAppHang({
+  required String message,
+  required bool fatal,
+  required DateTime? timestamp,
+  required Map<String, String> tags,
+  required Map<String, Object?> details,
+  required List<String> fingerprint,
+  Uint8List? minidump,
+  String? minidumpFileName,
+}) async {
+  if (!Sentry.isEnabled) return false;
+  final event = SentryEvent(
+    message: SentryMessage(message),
+    level: fatal ? SentryLevel.fatal : SentryLevel.error,
+    timestamp: timestamp?.toUtc(),
+    tags: tags,
+    fingerprint: fingerprint,
+    contexts: Contexts()..['app_hang'] = details,
+  );
+  final hint = minidump == null
+      ? Hint()
+      : Hint.withAttachment(
+          SentryAttachment.fromUint8List(
+            minidump,
+            minidumpFileName ?? 'hang.dmp',
+            contentType: 'application/octet-stream',
+          ),
+        );
+  final id = await Sentry.captureEvent(event, hint: hint);
+  return id != const SentryId.empty();
 }
 
 SentryEvent _redacted(SentryEvent event, String Function(String) redact) {

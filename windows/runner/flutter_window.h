@@ -8,6 +8,7 @@
 
 #include <memory>
 
+#include "hang_watchdog.h"
 #include "receipt_ocr.h"
 #include "spell_checker.h"
 #include "win32_window.h"
@@ -51,6 +52,10 @@ class FlutterWindow : public Win32Window {
   // Reads receipts on a worker thread (invoice_ninja/receipt_ocr); its
   // replies come back through ReceiptOcr::DoneMessage().
   std::unique_ptr<ReceiptOcr> receipt_ocr_;
+
+  // Watches the Dart heartbeat and records a freeze
+  // (invoice_ninja/hang_watchdog, docs/windows-hang-reports.md).
+  std::unique_ptr<HangWatchdog> hang_watchdog_;
 
   // The payload behind both the `windowChrome` pull and the
   // `windowChromeChanged` push, so the two can never disagree.

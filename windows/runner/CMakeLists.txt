@@ -8,6 +8,7 @@ project(runner LANGUAGES CXX)
 # Any new source files that you add to the application should be added here.
 add_executable(${BINARY_NAME} WIN32
   "flutter_window.cpp"
+  "hang_watchdog.cpp"
   "main.cpp"
   "receipt_ocr.cpp"
   "spell_checker.cpp"
@@ -41,6 +42,9 @@ target_link_libraries(${BINARY_NAME} PRIVATE "ole32.lib")
 # Windows.Media.Ocr through the WinRT ABI (RoGetActivationFactory, HSTRINGs)
 # and the stream bridges: receipt_ocr.cpp.
 target_link_libraries(${BINARY_NAME} PRIVATE "runtimeobject.lib" "shcore.lib" "shlwapi.lib")
+# The freeze watchdog's GPU adapter list (CreateDXGIFactory1): hang_watchdog.cpp.
+# dbghelp is loaded at run time from System32 there, so it is not linked.
+target_link_libraries(${BINARY_NAME} PRIVATE "dxgi.lib")
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
 # Run the Flutter tool portions of the build. This must not be removed.

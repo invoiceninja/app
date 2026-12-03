@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
@@ -13,6 +14,7 @@ import 'package:admin/domain/terminal/terminal_eligibility.dart';
 import 'package:admin/app/debug_capture_store.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
+import 'package:admin/app/hang_watchdog.dart';
 import 'package:admin/app/review_prompt_controller.dart';
 import 'package:admin/app/screenshot_window_controller.dart';
 import 'package:admin/app/services.dart';
@@ -283,6 +285,19 @@ class _Toolbar extends StatelessWidget {
             ),
           );
 
+    // Windows: block the UI isolate for 20 s, past the freeze watchdog's 12,
+    // so a report can be watched being written and sent
+    // (docs/windows-hang-reports.md). In release too — the watchdog runs only
+    // there.
+    final freezeButton =
+        !kIsWeb && defaultTargetPlatform == TargetPlatform.windows
+        ? IconButton(
+            icon: const Icon(Icons.hourglass_bottom),
+            tooltip: context.tr('simulate_freeze'),
+            onPressed: () => simulateUiFreeze(const Duration(seconds: 20)),
+          )
+        : null;
+
     // Stripe's simulated card reader (docs/in-person-payments.md), in every
     // build so a Play or TestFlight build can be tested without a card; the
     // controller honours it only on a test-mode gateway.
@@ -334,6 +349,7 @@ class _Toolbar extends StatelessWidget {
                 ...screenshotControls,
                 ?rtlButton,
                 ?foldButton,
+                ?freezeButton,
                 ?simulatedReaderButton,
                 ...reviewButtons,
                 cameraButton,
@@ -366,6 +382,7 @@ class _Toolbar extends StatelessWidget {
                   ...screenshotControls,
                   ?rtlButton,
                   ?foldButton,
+                  ?freezeButton,
                   ?simulatedReaderButton,
                   ...reviewButtons,
                   cameraButton,

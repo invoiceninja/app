@@ -4,6 +4,7 @@
 
 #include "app_links/app_links_plugin_c_api.h"
 #include "flutter_window.h"
+#include "hang_watchdog.h"
 #include "utils.h"
 
 // Forward an incoming deep link (invoiceninja:// protocol activation, see
@@ -56,6 +57,14 @@ bool ForwardToRunningInstance(const std::wstring& title) {
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
+  // Launched by the freeze watchdog to write a minidump of the hung app
+  // (docs/windows-hang-reports.md). First, before the single-instance check
+  // below would hand this "launch" to the frozen window.
+  int dump_exit_code = 0;
+  if (RunHangDumpWriterIfRequested(&dump_exit_code)) {
+    return dump_exit_code;
+  }
+
   // Must match the title passed to window.Create below.
   if (ForwardToRunningInstance(L"Invoice Ninja")) {
     return EXIT_SUCCESS;

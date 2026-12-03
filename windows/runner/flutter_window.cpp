@@ -143,6 +143,8 @@ bool FlutterWindow::OnCreate() {
       std::make_unique<SpellChecker>(flutter_controller_->engine()->messenger());
   receipt_ocr_ = std::make_unique<ReceiptOcr>(
       flutter_controller_->engine()->messenger(), GetHandle());
+  hang_watchdog_ = std::make_unique<HangWatchdog>(
+      flutter_controller_->engine()->messenger(), GetHandle());
 
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
@@ -202,6 +204,8 @@ void FlutterWindow::OnDestroy() {
   spell_checker_ = nullptr;
   // Joins its worker, so nothing is posted to this window after it's gone.
   receipt_ocr_ = nullptr;
+  // Joins its thread, so nothing reads this window after it's gone.
+  hang_watchdog_ = nullptr;
 
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
