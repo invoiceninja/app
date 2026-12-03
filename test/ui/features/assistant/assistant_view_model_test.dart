@@ -155,6 +155,9 @@ const _markPaid = {
 };
 
 void main() {
+  // A confirmed change buzzes (InHaptics), which needs the binding.
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('a proposed change', () {
     test('waits as a card, runs only when approved, and the model then '
         'answers in a new reply', () async {
@@ -228,6 +231,24 @@ void main() {
       await first;
       expect(runs, 1);
       expect(card.state, AssistantWriteState.done);
+    });
+
+    test('the newest waiting change is the one the chord approves, and the '
+        'draft lives with the conversation', () async {
+      final model = _Model([
+        _turn(tool: 'mark_invoices_paid', input: _markPaid),
+      ]);
+      final vm = _vm(model, phase: AssistantPhase.pitchWrites);
+      vm.draft = 'half a thought';
+
+      await vm.send('mark A paid');
+
+      expect(
+        vm.latestWaitingCard,
+        same((vm.items.last as AssistantReplyItem).writes.single),
+      );
+      expect(vm.draft, 'half a thought');
+      expect(vm.sends, 1);
     });
 
     test('declined, it runs nothing and calls no model', () async {

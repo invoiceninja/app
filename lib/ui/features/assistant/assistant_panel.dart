@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -28,7 +30,11 @@ class AssistantPanel extends StatelessWidget {
     required this.onClose,
     this.showClose = true,
     this.onEditInvoice,
+    this.onBack,
   });
+
+  /// The phone page's back, shown in the header.
+  final VoidCallback? onBack;
 
   final AssistantController controller;
   final Formatter? formatter;
@@ -55,6 +61,7 @@ class AssistantPanel extends StatelessWidget {
                 controller: controller,
                 showClose: showClose,
                 onClose: onClose,
+                onBack: onBack,
               ),
               Divider(height: 1, color: theme.border),
               Expanded(
@@ -93,11 +100,15 @@ class _Header extends StatelessWidget {
     required this.controller,
     required this.showClose,
     required this.onClose,
+    this.onBack,
   });
 
   final AssistantController controller;
   final bool showClose;
   final VoidCallback onClose;
+
+  /// The phone page's way back, in the header rather than a row of its own.
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) {
@@ -112,12 +123,15 @@ class _Header extends StatelessWidget {
       ),
       child: Row(
         children: [
+          if (onBack != null) BackButton(onPressed: onBack),
           Flexible(
             child: Semantics(
               header: true,
               headingLevel: 1,
               child: Text(
                 context.tr('assistant'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: theme.ink,
                   fontSize: 15,
@@ -340,8 +354,18 @@ class _ChatView extends StatelessWidget {
                   ? _EmptyState(onAsk: vm.send)
                   : _FollowingList(
                       waiting: vm.hasWaitingChange,
+                      sends: vm.sends,
                       builder: (scroll) => ListView.builder(
                         controller: scroll,
+                        // Each row keeps its own state (announcements, a
+                        // result set's Show all) when a message is added
+                        // below it, rather than inheriting its neighbour's.
+                        findChildIndexCallback: (key) {
+                          final i = items.indexOf(
+                            (key as ObjectKey).value as AssistantItem,
+                          );
+                          return i < 0 ? null : items.length - 1 - i;
+                        },
                         // Newest at the bottom, and the list follows it.
                         reverse: true,
                         addAutomaticKeepAlives: false,
@@ -349,47 +373,54 @@ class _ChatView extends StatelessWidget {
                         itemCount: items.length,
                         itemBuilder: (context, i) {
                           final item = items[items.length - 1 - i];
-                          return Padding(
-                            padding: const EdgeInsets.only(
-                              top: InSpacing.sm + 4,
-                            ),
-                            child: switch (item) {
-                              AssistantUserItem(:final text) => _UserBubble(
-                                text,
+                          return KeyedSubtree(
+                            key: ObjectKey(item),
+                            child: Padding(
+                              padding: const EdgeInsets.only(
+                                top: InSpacing.sm + 4,
                               ),
-                              AssistantReplyItem() => _AnnouncedReply(
-                                reply: item,
-                                text: () => _plain(context, item, labels),
-                                child: AssistantReplyView(
+                              child: switch (item) {
+                                AssistantUserItem(:final text) => _UserBubble(
+                                  text,
+                                ),
+                                AssistantReplyItem() => _AnnouncedReply(
                                   reply: item,
-                                  results: vm.result,
-                                  labels: (id) => labels[id],
-                                  formatter: formatter,
-                                  onOpenRecord: onOpenRecord,
-                                  onContinue: vm.continueRun,
-                                  onCopy: () => _copy(context, item, labels),
-                                  onReport: controller.canReport
-                                      ? () => _report(context, vm, item, labels)
-                                      : null,
-                                  cardBuilder: (card) => AssistantWriteCardView(
-                                    card: card,
+                                  text: () => _plain(context, item, labels),
+                                  child: AssistantReplyView(
+                                    reply: item,
+                                    results: vm.result,
+                                    labels: (id) => labels[id],
                                     formatter: formatter,
                                     onOpenRecord: onOpenRecord,
-                                    onApprove: (total) =>
-                                        vm.approve(card, expectedTotal: total),
-                                    busy: vm.isWriting,
-                                    onDecline: () => vm.decline(card),
-                                    onRetry: () => vm.reloadCard(card),
-                                    onEditInForm: onEditInvoice == null
-                                        ? null
-                                        : (invoice) {
-                                            vm.openedInEditor(card);
-                                            onEditInvoice!(invoice);
-                                          },
+                                    onContinue: vm.continueRun,
+                                    onCopy: () => _copy(context, item, labels),
+                                    onReport: controller.canReport
+                                        ? () =>
+                                              _report(context, vm, item, labels)
+                                        : null,
+                                    cardBuilder: (card) =>
+                                        AssistantWriteCardView(
+                                          card: card,
+                                          formatter: formatter,
+                                          onOpenRecord: onOpenRecord,
+                                          onApprove: (total) => vm.approve(
+                                            card,
+                                            expectedTotal: total,
+                                          ),
+                                          busy: vm.isWriting,
+                                          onDecline: () => vm.decline(card),
+                                          onRetry: () => vm.reloadCard(card),
+                                          onEditInForm: onEditInvoice == null
+                                              ? null
+                                              : (invoice) {
+                                                  vm.openedInEditor(card);
+                                                  onEditInvoice!(invoice);
+                                                },
+                                        ),
                                   ),
                                 ),
-                              ),
-                            },
+                              },
+                            ),
                           );
                         },
                       ),
@@ -500,7 +531,13 @@ class _UserBubble extends StatelessWidget {
             color: theme.accentSoft,
             borderRadius: BorderRadius.circular(InRadii.r2),
           ),
-          child: Text(text, style: TextStyle(color: theme.ink, height: 1.4)),
+          child: Text(
+            text,
+            // Follows the text, not the locale: an English question in an
+            // Arabic UI still reads left to right.
+            textDirection: assistantTextDirection(text),
+            style: TextStyle(color: theme.ink, height: 1.4),
+          ),
         ),
       ),
     );
@@ -577,7 +614,9 @@ class _Composer extends StatefulWidget {
 }
 
 class _ComposerState extends State<_Composer> {
-  final _text = TextEditingController();
+  late final TextEditingController _text = TextEditingController(
+    text: widget.vm.draft,
+  )..addListener(() => widget.vm.draft = _text.text);
   final _focus = FocusNode();
 
   /// The record on screen the user dismissed the chip for; the chip comes
@@ -637,6 +676,17 @@ class _ComposerState extends State<_Composer> {
   /// § Composer). An Enter that ends an IME composition is the IME's.
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final keys = HardwareKeyboard.instance;
+    final chord = keys.isMetaPressed || keys.isControlPressed;
+    if (chord &&
+        (event.logicalKey == LogicalKeyboardKey.enter ||
+            event.logicalKey == LogicalKeyboardKey.numpadEnter)) {
+      // Cmd/Ctrl+Enter approves the waiting change, as its button shows;
+      // it never sends the text (which would decline that change).
+      final card = widget.vm.latestWaitingCard;
+      if (card != null) unawaited(widget.vm.approve(card));
+      return KeyEventResult.handled;
+    }
     // ↑ in an empty composer brings the last message back to edit.
     if (event.logicalKey == LogicalKeyboardKey.arrowUp && _text.text.isEmpty) {
       final last = widget.vm.lastUserText;
@@ -671,6 +721,8 @@ class _ComposerState extends State<_Composer> {
       focusNode: _focus,
       minLines: 1,
       maxLines: 6,
+      // ⌘J lands here on a desktop; on touch the keyboard waits for a tap.
+      autofocus: !Env.isTouchPrimary,
       textCapitalization: TextCapitalization.sentences,
       decoration: InputDecoration(
         hintText: context.tr(
@@ -764,26 +816,41 @@ class _ComposerState extends State<_Composer> {
               ],
             ),
           ),
-          const SizedBox(height: InSpacing.sm),
-          Text(
-            context.tr('assistant_disclaimer'),
-            textAlign: TextAlign.center,
-            style: TextStyle(color: theme.ink4, fontSize: 11.5),
-          ),
+          // On a phone it would cost the transcript a line under the
+          // keyboard: it sits in the empty state instead.
+          if (!_isPhone(context)) ...[
+            const SizedBox(height: InSpacing.sm),
+            Text(
+              context.tr('assistant_disclaimer'),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: theme.ink4, fontSize: 11.5),
+            ),
+          ],
         ],
       ),
     );
   }
 }
 
+bool _isPhone(BuildContext context) =>
+    Env.isTouchPrimary && MediaQuery.sizeOf(context).shortestSide < 600;
+
 /// The transcript's list, which follows the newest message. Scrolled up
 /// past a few lines, it offers the way back: "Jump to latest", or, while a
 /// change waits below, "Waiting for your approval · Review" — which only
 /// scrolls to the card, never approves.
 class _FollowingList extends StatefulWidget {
-  const _FollowingList({required this.waiting, required this.builder});
+  const _FollowingList({
+    required this.waiting,
+    required this.builder,
+    this.sends = 0,
+  });
 
   final bool waiting;
+
+  /// Messages sent: each brings the newest into view, the user's own
+  /// message with it.
+  final int sends;
   final Widget Function(ScrollController scroll) builder;
 
   @override
@@ -803,6 +870,11 @@ class _FollowingListState extends State<_FollowingList> {
   @override
   void didUpdateWidget(_FollowingList old) {
     super.didUpdateWidget(old);
+    if (widget.sends != old.sends) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _scroll.hasClients) _scroll.jumpTo(0);
+      });
+    }
     // On a phone a card arrives under the keyboard: close it and bring the
     // card into view, so its buttons can be reached.
     if (!old.waiting && widget.waiting && Env.isTouchPrimary) {
@@ -894,7 +966,13 @@ class _AnnouncedReplyState extends State<_AnnouncedReply> {
   Widget build(BuildContext context) {
     if (!_announced && !widget.reply.streaming) {
       _announced = true;
-      final text = widget.text().trim();
+      final waiting = widget.reply.writes.any(
+        (c) => c.state == AssistantWriteState.waiting,
+      );
+      final text = [
+        widget.text().trim(),
+        if (waiting) context.tr('assistant_awaiting'),
+      ].where((t) => t.isNotEmpty).join('. ');
       if (text.isNotEmpty) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;

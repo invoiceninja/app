@@ -1,8 +1,11 @@
 import 'package:decimal/decimal.dart';
 import 'package:flutter/gestures.dart';
+import 'package:intl/intl.dart' as intl show Bidi, TextDirection;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/design_tokens.dart';
+import 'package:admin/ui/core/widgets/ltr_value.dart';
+import 'package:admin/app/env.dart';
 import 'package:admin/domain/assistant/assistant_markup.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/l10n/localization.dart';
@@ -136,9 +139,42 @@ class AssistantReplyView extends StatelessWidget {
       }
     }
     flush();
+    // On touch the records are chips a finger can hit, under the text.
+    if (Env.isTouchPrimary) {
+      final records = <(String, String)>{
+        for (final span in parseAssistantMarkup(text))
+          if (span case AssistantRecordSpan(
+            :final type,
+            :final id,
+          ) when _entityPaths.containsKey(type))
+            (type, id),
+      };
+      if (records.isNotEmpty) {
+        out.add(
+          Wrap(
+            spacing: InSpacing.sm,
+            runSpacing: InSpacing.sm / 2,
+            children: [
+              for (final (type, id) in records)
+                ActionChip(
+                  label: LtrText(labels(id) ?? context.tr(type)),
+                  onPressed: () => onOpenRecord(_entityPaths[type]!, id),
+                ),
+            ],
+          ),
+        );
+      }
+    }
     return out;
   }
 }
+
+/// The direction a message reads in, from its own text: the first strong
+/// character decides, whatever the app's locale.
+TextDirection assistantTextDirection(String text) =>
+    intl.Bidi.estimateDirectionOfText(text) == intl.TextDirection.RTL
+    ? TextDirection.rtl
+    : TextDirection.ltr;
 
 /// The text next to a result set loses the spaces that joined it to the
 /// token, which would otherwise indent the paragraph after the rows.
@@ -202,6 +238,9 @@ class _ReplyTextState extends State<_ReplyText> {
     final theme = context.inTheme;
     final base = TextStyle(color: theme.ink, height: 1.45, fontSize: 14);
     return Text.rich(
+      textDirection: assistantTextDirection(
+        widget.spans.whereType<AssistantTextSpan>().map((s) => s.text).join(),
+      ),
       TextSpan(
         style: base,
         children: [
@@ -228,7 +267,11 @@ class _ReplyTextState extends State<_ReplyText> {
             decoration: TextDecoration.underline,
             decorationColor: theme.accentInk.withValues(alpha: 0.4),
           ),
-          recognizer: path == null ? null : _tap(path, id),
+          // On touch an inline link can't be hit by a finger: the records
+          // are chips under the reply instead.
+          recognizer: path == null || Env.isTouchPrimary
+              ? null
+              : _tap(path, id),
         );
       case AssistantMoneySpan(:final amount, :final currencyId):
         final value = Decimal.tryParse(amount);

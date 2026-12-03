@@ -175,6 +175,25 @@ void main() {
     expect(find.text('Send email'), findsOneWidget);
   });
 
+  testWidgets('on a narrow phone at large text the buttons fit', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    await _pump(tester, createCard());
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Create invoice'), findsOneWidget);
+    // The primary takes its own full-width line.
+    expect(
+      tester.getSize(find.widgetWithText(FilledButton, 'Create invoice')).width,
+      greaterThan(250),
+    );
+  });
+
   testWidgets('it cannot be approved until the invoices are read', (
     tester,
   ) async {

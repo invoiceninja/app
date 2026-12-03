@@ -88,7 +88,9 @@ messages, and each reply with its streamed text, tool rows and result sets
   `Breakpoints.assistantDock` (1424) — the content's `MediaQuery` size shrinks
   by the panel, so no layout plans for space it doesn't have — and floats
   over the content as a sheet below that, which back and Esc close; the
-  panel owns its safe-area insets. Phones open `AssistantPhonePage`, its own
+  panel owns its safe-area insets. Docked and sheet share one widget tree —
+  the back and Esc wrappers are always there and act only in a sheet — so
+  crossing the breakpoint never rebuilds the panel. Phones open `AssistantPhonePage`, its own
   route, so the system back closes it; while it shows, the dock stays away
   (`isOnPage`), so one conversation never has two composers.
 - The Debug Panel's ✦ toggle shows the assistant on a self-hosted server,
@@ -103,7 +105,16 @@ line; on touch Enter is a new line and the button sends. The key handler
 returns `ignored` while an IME composition is open, so Enter can still commit
 a CJK composition. The send button sits in the field's `TextFieldTapRegion`
 and focus returns to the field after sending, so the next keystrokes never
-reach the list's shortcuts.
+reach the list's shortcuts. Cmd/Ctrl+Enter in the composer approves the
+newest waiting change — what its button's hint shows — and never sends the
+text (which would decline that change). What the user is typing lives on the
+view model (`draft`), so it survives the panel being rebuilt; sending scrolls
+to the newest message; each reply's row is keyed by its item, so a reply's
+state (its announcement, a result set's Show all) is never another's; a
+screen reader hears each reply once it is complete, with "Waiting for your
+approval" when it proposed a change. On touch the records a reply links are
+chips under it, not inline links; text direction follows each message's own
+text.
 
 ## Writes
 

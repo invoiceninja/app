@@ -82,10 +82,14 @@ class AssistantPanelHost extends StatelessWidget {
         },
       ),
     );
-    if (mode == AssistantPanelMode.docked) return framed;
-    // Over the content, the sheet is the first thing back and Esc close.
+    // The same wrappers in both modes — what changes is whether they act —
+    // so crossing the dock breakpoint never rebuilds the panel (the draft,
+    // the scroll position and each reply's state survive it). Over the
+    // content, the sheet is the first thing back and Esc close.
+    final sheet = mode == AssistantPanelMode.sheet;
     return BackButtonListener(
       onBackButtonPressed: () async {
+        if (!sheet) return false;
         // A dialog or menu over the sheet takes back first.
         if (Navigator.of(context, rootNavigator: true).canPop()) return false;
         controller.close();
@@ -93,7 +97,9 @@ class AssistantPanelHost extends StatelessWidget {
       },
       child: CallbackShortcuts(
         bindings: {
-          const SingleActivator(LogicalKeyboardKey.escape): controller.close,
+          const SingleActivator(LogicalKeyboardKey.escape): () {
+            if (sheet) controller.close();
+          },
         },
         child: framed,
       ),
@@ -134,15 +140,12 @@ class AssistantPhonePage extends StatelessWidget {
       body: SafeArea(
         child: Column(
           children: [
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: BackButton(onPressed: () => Navigator.of(context).pop()),
-            ),
             Expanded(
               child: AssistantPanel(
                 controller: controller,
                 formatter: services.formatterIfReady(companyId),
                 showClose: false,
+                onBack: () => Navigator.of(context).pop(),
                 onClose: () => Navigator.of(context).pop(),
                 onOpenRecord: (path, id) {
                   Navigator.of(context).pop();

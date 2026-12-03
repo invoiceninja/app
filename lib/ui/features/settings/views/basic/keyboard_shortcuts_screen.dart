@@ -46,10 +46,13 @@ class KeyboardShortcutsScreen extends StatelessWidget {
       body: ListenableBuilder(
         listenable: controller,
         builder: (context, _) {
-          final conflicts = controller.conflictingIds();
           final assistantOffered =
               context.read<AssistantController?>()?.entry.offersShortcut ??
               false;
+          // A clash with a row this user can't see would be no help.
+          final conflicts = controller.conflictingIds(
+            hidden: {if (!assistantOffered) ShortcutActionIds.openAssistant},
+          );
           final general = kShortcutCatalog
               .where(
                 (d) =>

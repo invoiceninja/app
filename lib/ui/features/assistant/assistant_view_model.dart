@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import 'package:admin/domain/assistant/assistant_loop.dart';
 import 'package:admin/domain/assistant/assistant_transcript.dart';
 import 'package:admin/domain/assistant/assistant_writes.dart';
+import 'package:admin/ui/core/utils/haptics.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 
 /// The assistant panel's state for one conversation in one company
@@ -68,6 +71,23 @@ class AssistantViewModel extends ChangeNotifier {
     }
   }
 
+  /// What the user is typing: it outlives the composer, which the panel
+  /// rebuilds (dock ↔ sheet, the sheet closed and opened, the phone page).
+  String draft = '';
+
+  /// Messages sent; the transcript scrolls to the newest on each.
+  int get sends => _sends;
+  int _sends = 0;
+
+  /// The newest change still waiting, which Cmd/Ctrl+Enter in the composer
+  /// approves (the button shows that chord).
+  AssistantWriteCard? get latestWaitingCard {
+    for (final card in _cards().toList().reversed) {
+      if (card.state == AssistantWriteState.waiting) return card;
+    }
+    return null;
+  }
+
   /// The tool set this conversation pins, for a support report.
   String get toolsHash => _loop.toolsHash;
 
@@ -110,6 +130,7 @@ class AssistantViewModel extends ChangeNotifier {
       }
     }
     final reply = AssistantReplyItem();
+    _sends++;
     _items
       ..add(AssistantUserItem(trimmed))
       ..add(reply);
@@ -168,7 +189,7 @@ class AssistantViewModel extends ChangeNotifier {
           : await runner(
               card.write,
               card: card.data,
-              expectedTotal: expectedTotal,
+              expectedTotal: expectedTotal ?? card.expectedTotal,
             );
     } catch (_) {
       // The runner reports failures as outcomes; anything it throws came
@@ -181,6 +202,9 @@ class AssistantViewModel extends ChangeNotifier {
       _writing--;
     }
     if (_disposed || !identical(loop, _loop)) return;
+    if (outcome.status == AssistantWriteStatus.done) {
+      unawaited(InHaptics.success());
+    }
     card
       ..outcome = outcome
       ..state = switch (outcome.status) {
@@ -441,6 +465,10 @@ class AssistantWriteCard {
 
   /// What the card shows besides the change; null while it loads.
   AssistantCardData? data;
+
+  /// A create card's total as drawn, which the receipt checks the saved
+  /// one against (whatever approves it: the button or the chord).
+  String? expectedTotal;
   bool dataFailed = false;
 }
 

@@ -171,6 +171,8 @@ class _Proposal extends StatelessWidget {
         seed == null || (card.data?.create?.autoTaxes ?? false)
         ? null
         : _createFigures(card, seed, view.formatter).totals.total.toString();
+    // Kept for the composer's chord, which approves without this widget.
+    card.expectedTotal = expectedTotal;
     final body = switch (kind) {
       _Kind.create => _CreateBody(card: card, invoice: seed!, view: view),
       _ => _BulkBody(card: card, kind: kind, view: view),

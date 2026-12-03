@@ -339,12 +339,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(announced, hasLength(1));
 
+    // The next reply is announced too: its row is its own, not the last
+    // reply's state reused.
+    await tester.enterText(find.byType(TextField), 'And now?');
+    await tester.tap(find.byTooltip('Send'));
+    await tester.pump();
+    await _settleReply(tester, controller);
+    await tester.pumpAndSettle();
+    expect(announced, hasLength(2));
+
     await tester.tap(find.byType(TextField));
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
     await tester.pump();
     expect(
       tester.widget<TextField>(find.byType(TextField)).controller!.text,
-      'What is overdue?',
+      'And now?',
     );
   }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
 }

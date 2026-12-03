@@ -117,12 +117,16 @@ class KeyboardShortcutsController extends ChangeNotifier {
   /// Action ids whose resolved binding collides with another action's — two
   /// actions produce an overlapping activator. Both sides of every clash are
   /// included so the settings UI can flag each row.
-  Set<String> conflictingIds() {
+  ///
+  /// [hidden] are actions this user isn't offered (the AI assistant's, where
+  /// it isn't): a clash with one they can't see would be no help.
+  Set<String> conflictingIds({Set<String> hidden = const {}}) {
     // Key by the binding's canonical signature, not the produced activator —
     // SingleActivator/CharacterActivator use identity equality (see
     // KeyBinding.activatorSignatures).
     final bySignature = <String, List<String>>{};
     for (final def in kShortcutCatalog) {
+      if (hidden.contains(def.id)) continue;
       final binding = resolvedBinding(def.id);
       if (binding == null) continue;
       for (final signature in binding.activatorSignatures()) {
