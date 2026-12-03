@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/features/settings/state/settings_level_controller.dart';
+import 'package:admin/ui/features/settings/views/basic/account_management/assistant_settings_screen.dart';
 import 'package:admin/ui/features/settings/views/basic/account_management/account_management_shell.dart';
 import 'package:admin/ui/features/settings/views/basic/account_management/quickbooks_screen.dart';
 import 'package:admin/ui/features/settings/views/basic/backup_restore/backup_restore_shell.dart';
@@ -412,6 +413,7 @@ final List<RouteBase> settingsRoutes = [
           ],
         ),
         _leaf('analytics', () => const IntegrationsAnalyticsScreen()),
+        _leaf('assistant', () => const AssistantSettingsScreen()),
         _leaf('quickbooks', () => const QuickbooksScreen()),
       ],
     },

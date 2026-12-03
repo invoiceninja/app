@@ -21,6 +21,7 @@ import 'package:admin/ui/features/settings/views/advanced/generated_numbers/bodi
 import 'package:admin/ui/features/settings/views/advanced/generated_numbers/bodies/settings_body.dart';
 import 'package:admin/ui/features/settings/views/advanced/invoice_design/bodies/general_settings_body.dart';
 import 'package:admin/ui/features/settings/views/advanced/tags_screen.dart';
+import 'package:admin/ui/features/settings/views/basic/account_management/assistant_settings_screen.dart';
 import 'package:admin/ui/features/settings/views/basic/account_management/danger_zone_screen.dart';
 import 'package:admin/ui/features/settings/views/basic/account_management/integrations_screen.dart';
 import 'package:admin/ui/features/settings/views/basic/account_management/plan_screen.dart';
@@ -893,6 +894,11 @@ const kSettingsSearchCatalog = <String, List<SettingsSearchTab>>{
     SettingsSearchTab('integrations/api_webhooks', [
       'api_webhooks',
     ], titleKey: 'api_webhooks'),
+    SettingsSearchTab(
+      'integrations/assistant',
+      kAssistantSettingsSearchKeys,
+      titleKey: 'assistant',
+    ),
     SettingsSearchTab('integrations/analytics', [
       'analytics',
       'google_analytics_tracking_id',
@@ -1361,6 +1367,8 @@ const kSettingsSearchKeywords = <String, String>{
   'account_management/integrations/api_tokens': 'api keys secret token',
   'account_management/integrations/api_webhooks':
       'webhooks zapier callbacks events',
+  'account_management/integrations/assistant':
+      'ai assistant artificial intelligence anthropic claude chat',
   'account_management/integrations/analytics':
       'google analytics matomo tracking measurement',
   'account_management/integrations/quickbooks': 'qbo accounting sync',

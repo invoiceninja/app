@@ -1,0 +1,115 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import 'package:admin/app/assistant_controller.dart';
+import 'package:admin/app/services.dart';
+import 'package:admin/data/models/domain/company.dart';
+import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/widgets/notify.dart';
+import 'package:admin/ui/features/settings/views/basic/account_management/company_settings_gate.dart';
+import 'package:admin/ui/features/settings/widgets/form_section.dart';
+import 'package:admin/ui/features/settings/widgets/settings_form_shell.dart';
+import 'package:admin/ui/features/settings/widgets/settings_screen_scaffold.dart';
+import 'package:admin/ui/features/settings/widgets/settings_switch_tile.dart';
+
+/// The company setting that turns the assistant on (`enable_ai_assistant`).
+/// The app does not model it, so it is read from and written to the raw
+/// settings, which a save sends back whole.
+const kAssistantCompanySetting = 'enable_ai_assistant';
+
+/// Searchable labels on the AI assistant page.
+const kAssistantSettingsSearchKeys = <String>['assistant'];
+
+/// Account Management → Integrations → AI assistant: an admin turns the
+/// assistant on for the company (docs/ai-assistant.md). Each person still
+/// agrees for themselves before first use.
+class AssistantSettingsScreen extends StatefulWidget {
+  const AssistantSettingsScreen({super.key});
+
+  @override
+  State<AssistantSettingsScreen> createState() =>
+      _AssistantSettingsScreenState();
+}
+
+class _AssistantSettingsScreenState extends State<AssistantSettingsScreen> {
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final services = context.read<Services>();
+    final companyId = services.auth.session.value?.currentCompanyId;
+    if (companyId != null && companyId.isNotEmpty) {
+      unawaited(services.company.refresh(companyId));
+    }
+  }
+
+  static bool _isOn(Company company) =>
+      company.rawSettings[kAssistantCompanySetting] == true;
+
+  Future<void> _set(Company company, bool on) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    final services = context.read<Services>();
+    final assistant = context.read<AssistantController?>();
+    try {
+      await services.company.updateCompany(
+        draft: company.copyWith(
+          rawSettings: {...company.rawSettings, kAssistantCompanySetting: on},
+        ),
+      );
+      // Straight on to the admin's own consent: no waiting for a refresh.
+      await assistant?.companyOptIn(on: on);
+      if (!mounted) return;
+      Notify.success(context, context.tr('saved_settings'));
+    } catch (e) {
+      if (!mounted) return;
+      Notify.error(context, context.tr('error_refresh_page'), error: e);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final services = context.read<Services>();
+    final companyId = services.auth.session.value?.currentCompanyId;
+    return SettingsScreenScaffold(
+      titleKey: 'assistant',
+      body: (companyId == null || companyId.isEmpty)
+          ? const Center(child: CircularProgressIndicator())
+          : CompanySettingsGate(
+              companyId: companyId,
+              builder: (context, ready) => StreamBuilder<Company?>(
+                stream: services.company.watchCompany(companyId),
+                builder: (context, snapshot) {
+                  final company = snapshot.data;
+                  if (company == null) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  return SettingsFormShell(
+                    sections: [
+                      FormSection(
+                        title: context.tr('assistant'),
+                        children: [
+                          SettingsSwitchTile(
+                            label: context.tr('assistant_enable'),
+                            help: context.tr('assistant_optin_body', {
+                              'company': company.displayName,
+                            }),
+                            value: _isOn(company),
+                            enabled: ready && !_saving,
+                            onChanged: (on) => _set(company, on),
+                          ),
+                        ],
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+    );
+  }
+}

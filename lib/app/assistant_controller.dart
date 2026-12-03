@@ -127,6 +127,39 @@ class AssistantController extends ChangeNotifier {
     );
   }
 
+  /// The company switch changed here: the stored availability follows at
+  /// once, so the admin goes straight on to their own consent. Turning it
+  /// on makes it available only when the company switch was the one thing
+  /// in the way (it is the last reason the server checks).
+  Future<void> companyOptIn({required bool on}) async {
+    final AssistantAvailability next;
+    if (on && _availability.reason == AssistantUnavailableReason.companyOff) {
+      next = AssistantAvailability(
+        available: true,
+        consentVersion: _availability.consentVersion,
+        consentedVersion: _availability.consentedVersion,
+        toolsHash: _availability.toolsHash,
+      );
+    } else if (!on && _availability.available) {
+      next = AssistantAvailability(
+        available: false,
+        reason: AssistantUnavailableReason.companyOff,
+        consentVersion: _availability.consentVersion,
+        consentedVersion: _availability.consentedVersion,
+        toolsHash: _availability.toolsHash,
+      );
+    } else {
+      return;
+    }
+    final companyId = _companyId;
+    await _saveAvailability(companyId, next.toStored());
+    if (companyId == _companyId) {
+      _availability = next;
+      _recompute();
+      notifyListeners();
+    }
+  }
+
   /// "Turn off for me": withdraws consent and closes the panel.
   Future<void> withdrawConsent() async {
     await _changeConsent(() => _apiFor().withdrawConsent(), null);

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/domain/companion_apps.dart';
@@ -124,6 +125,18 @@ class AccountManagementIntegrationsScreen extends StatelessWidget {
                 '/settings/account_management/integrations/analytics',
               ),
             ),
+            // The AI assistant's company switch: for admins, wherever the
+            // server reports the assistant at all (docs/ai-assistant.md).
+            if (session?.currentCompany?.isAdmin == true &&
+                (context.watch<AssistantController?>()?.entry.showsEntry ??
+                    false))
+              _IntegrationTile(
+                icon: Icons.auto_awesome_outlined,
+                labelKey: 'assistant',
+                onTap: () => context.go(
+                  '/settings/account_management/integrations/assistant',
+                ),
+              ),
             _IntegrationTile(
               icon: Icons.account_balance_outlined,
               labelKey: 'quickbooks',

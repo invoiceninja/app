@@ -2574,5 +2574,7 @@
   "assistant_tool_get_aging_totals": "Totalling what's owed…",
   "assistant_tool_get_aging_totals_done": "Read totals",
   "assistant_tool_failed": "Couldn't finish this step",
-  "assistant_self_hosted": "AI assistant on self-hosted"
+  "assistant_self_hosted": "AI assistant on self-hosted",
+  "assistant_enable": "Turn on the AI assistant",
+  "assistant_optin_body": "People in :company can ask about their invoices, clients and payments in plain language. It can only do what each person could already do, and asks before changing anything. Each person agrees before first use. This authorises Anthropic as a sub-processor for :company; you're responsible for telling your clients, for example in your privacy notice."
 }
