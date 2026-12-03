@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -356,30 +357,34 @@ class _ChatView extends StatelessWidget {
                               AssistantUserItem(:final text) => _UserBubble(
                                 text,
                               ),
-                              AssistantReplyItem() => AssistantReplyView(
+                              AssistantReplyItem() => _AnnouncedReply(
                                 reply: item,
-                                results: vm.result,
-                                labels: (id) => labels[id],
-                                formatter: formatter,
-                                onOpenRecord: onOpenRecord,
-                                onContinue: vm.continueRun,
-                                onCopy: () => _copy(context, item, labels),
-                                onReport: controller.canReport
-                                    ? () => _report(context, vm, item, labels)
-                                    : null,
-                                cardBuilder: (card) => AssistantWriteCardView(
-                                  card: card,
+                                text: () => _plain(context, item, labels),
+                                child: AssistantReplyView(
+                                  reply: item,
+                                  results: vm.result,
+                                  labels: (id) => labels[id],
                                   formatter: formatter,
                                   onOpenRecord: onOpenRecord,
-                                  onApprove: () => vm.approve(card),
-                                  onDecline: () => vm.decline(card),
-                                  onRetry: () => vm.reloadCard(card),
-                                  onEditInForm: onEditInvoice == null
-                                      ? null
-                                      : (invoice) {
-                                          vm.openedInEditor(card);
-                                          onEditInvoice!(invoice);
-                                        },
+                                  onContinue: vm.continueRun,
+                                  onCopy: () => _copy(context, item, labels),
+                                  onReport: controller.canReport
+                                      ? () => _report(context, vm, item, labels)
+                                      : null,
+                                  cardBuilder: (card) => AssistantWriteCardView(
+                                    card: card,
+                                    formatter: formatter,
+                                    onOpenRecord: onOpenRecord,
+                                    onApprove: () => vm.approve(card),
+                                    onDecline: () => vm.decline(card),
+                                    onRetry: () => vm.reloadCard(card),
+                                    onEditInForm: onEditInvoice == null
+                                        ? null
+                                        : (invoice) {
+                                            vm.openedInEditor(card);
+                                            onEditInvoice!(invoice);
+                                          },
+                                  ),
                                 ),
                               ),
                             },
@@ -630,6 +635,16 @@ class _ComposerState extends State<_Composer> {
   /// § Composer). An Enter that ends an IME composition is the IME's.
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    // ↑ in an empty composer brings the last message back to edit.
+    if (event.logicalKey == LogicalKeyboardKey.arrowUp && _text.text.isEmpty) {
+      final last = widget.vm.lastUserText;
+      if (last == null) return KeyEventResult.ignored;
+      _text.value = TextEditingValue(
+        text: last,
+        selection: TextSelection.collapsed(offset: last.length),
+      );
+      return KeyEventResult.handled;
+    }
     final enter =
         event.logicalKey == LogicalKeyboardKey.enter ||
         event.logicalKey == LogicalKeyboardKey.numpadEnter;
@@ -835,5 +850,47 @@ class _FollowingListState extends State<_FollowingList> {
           ),
       ],
     );
+  }
+}
+
+/// Tells a screen reader the reply once it is complete — never word by
+/// word while it streams, and never again when the list is rebuilt.
+class _AnnouncedReply extends StatefulWidget {
+  const _AnnouncedReply({
+    required this.reply,
+    required this.text,
+    required this.child,
+  });
+
+  final AssistantReplyItem reply;
+  final String Function() text;
+  final Widget child;
+
+  @override
+  State<_AnnouncedReply> createState() => _AnnouncedReplyState();
+}
+
+class _AnnouncedReplyState extends State<_AnnouncedReply> {
+  /// A reply already complete when this row was built was announced (or
+  /// read) before; only one that completes while it shows is announced.
+  late bool _announced = !widget.reply.streaming;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_announced && !widget.reply.streaming) {
+      _announced = true;
+      final text = widget.text().trim();
+      if (text.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          SemanticsService.sendAnnouncement(
+            View.of(context),
+            text,
+            Directionality.of(context),
+          );
+        });
+      }
+    }
+    return widget.child;
   }
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -296,4 +297,54 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Jump to latest'), findsNothing);
   });
+
+  testWidgets('a reply is announced once, when it is complete, and up in an '
+      'empty composer brings the last message back', (tester) async {
+    final announced = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler(
+      SystemChannels.accessibility,
+      (message) async {
+        final data = (message as Map)['data'] as Map;
+        if (data['message'] case final String m) announced.add(m);
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler(
+        SystemChannels.accessibility,
+        null,
+      ),
+    );
+    final controller = _controller(
+      _agreed,
+      (_) async => http.Response(
+        _sse(_turn(text: 'Two are overdue.')),
+        200,
+        headers: {'content-type': 'text/event-stream'},
+      ),
+    );
+    await _pump(tester, controller);
+    await tester.enterText(find.byType(TextField), 'What is overdue?');
+    await tester.tap(find.byTooltip('Send'));
+    // The reply's row is on screen while it streams.
+    await tester.pump();
+    expect(announced, isEmpty);
+    await _settleReply(tester, controller);
+    await tester.pumpAndSettle();
+
+    expect(announced, ['Two are overdue.']);
+
+    // Rebuilding the list announces nothing again.
+    controller.conversation.notifyListeners();
+    await tester.pumpAndSettle();
+    expect(announced, hasLength(1));
+
+    await tester.tap(find.byType(TextField));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      'What is overdue?',
+    );
+  }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
 }

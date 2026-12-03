@@ -68,6 +68,14 @@ class AssistantViewModel extends ChangeNotifier {
     }
   }
 
+  /// The user's last message, which ↑ in an empty composer brings back.
+  String? get lastUserText {
+    for (final item in _items.reversed) {
+      if (item is AssistantUserItem) return item.text;
+    }
+    return null;
+  }
+
   /// The round cap paused the run; [continueRun] resumes it.
   bool get canContinue {
     final last = _items.lastOrNull;
