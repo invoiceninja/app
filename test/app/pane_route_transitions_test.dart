@@ -2,7 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/router.dart' show kPaneRouteFade, paneRoutePage;
+import 'package:admin/app/theme.dart';
 import 'package:admin/ui/core/list/master_detail_layout.dart'
     show kPaneCloseSlide;
 
@@ -16,6 +18,7 @@ void main() {
   Future<GoRouter> mount(
     WidgetTester tester, {
     bool reduceMotion = false,
+    bool paneRoot = false,
   }) async {
     final router = GoRouter(
       routes: [
@@ -33,6 +36,7 @@ void main() {
                     return const Text('record');
                   },
                 ),
+                paneRoot: paneRoot,
               ),
             ),
           ],
@@ -42,6 +46,7 @@ void main() {
     addTearDown(router.dispose);
     await tester.pumpWidget(
       MaterialApp.router(
+        theme: buildInTheme(InTheme.light),
         routerConfig: router,
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(
@@ -100,6 +105,61 @@ void main() {
     variant: TargetPlatformVariant(const {
       TargetPlatform.android,
       TargetPlatform.iOS,
+    }),
+  );
+
+  testWidgets(
+    "on touch, a pane's root page outside a pane being carried in (here, no "
+    'pane at all) is the platform push — a create form landing on its saved '
+    'record still moves (docs/page-transitions.md)',
+    (tester) async {
+      final router = await mount(tester, paneRoot: true);
+      router.go('/r');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 30));
+      expect(opened, isNot(Duration.zero));
+      expect(opened, isNot(kPaneRouteFade));
+      await tester.pumpAndSettle();
+    },
+    variant: TargetPlatformVariant(const {
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
+
+  testWidgets('with a pointer, a root page fades like the editor', (
+    tester,
+  ) async {
+    final router = await mount(tester, paneRoot: true);
+    router.go('/r');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 30));
+    expect(opened, kPaneRouteFade);
+    expect(fading(tester), isTrue);
+    await tester.pumpAndSettle();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets(
+    "a pane's root page paints its own page colour: pushed over another root "
+    'page, it covers it instead of drawing its header over the Save button '
+    'beneath (docs/page-transitions.md)',
+    (tester) async {
+      final router = await mount(tester, paneRoot: true);
+      router.go('/r');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 30));
+      final surface = tester.widget<Material>(
+        find
+            .ancestor(of: find.text('record'), matching: find.byType(Material))
+            .first,
+      );
+      expect(surface.color, InTheme.light.bg);
+      await tester.pumpAndSettle();
+    },
+    variant: TargetPlatformVariant(const {
+      TargetPlatform.iOS,
+      TargetPlatform.android,
+      TargetPlatform.windows,
     }),
   );
 

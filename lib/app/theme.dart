@@ -1,3 +1,5 @@
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoPageTransitionsBuilder;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/design_tokens.dart';
@@ -109,6 +111,26 @@ ThemeData buildInTheme(
     canvasColor: tokens.bg,
     dividerColor: tokens.border,
     extensions: [tokens],
+    // The platform defaults, with the backdrop a fading page shows through
+    // set to the page colour. Unset it is `colorScheme.surface` — the white
+    // of a card, not the `bg` of a page — so every Android push and pop
+    // flashed white for 450 ms and snapped back to `bg` on its last frame
+    // (docs/page-transitions.md).
+    pageTransitionsTheme: PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: PredictiveBackPageTransitionsBuilder(
+          fallbackColor: tokens.bg,
+        ),
+        TargetPlatform.iOS: const CupertinoPageTransitionsBuilder(),
+        TargetPlatform.macOS: const CupertinoPageTransitionsBuilder(),
+        TargetPlatform.windows: ZoomPageTransitionsBuilder(
+          backgroundColor: tokens.bg,
+        ),
+        TargetPlatform.linux: ZoomPageTransitionsBuilder(
+          backgroundColor: tokens.bg,
+        ),
+      },
+    ),
   );
 
   // The v2 design system specifies Geist as the primary sans, with Inter

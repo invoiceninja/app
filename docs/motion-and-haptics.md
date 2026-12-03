@@ -57,7 +57,8 @@ The fix is in the app, not the packaging: the Flathub manifest is not ours to ch
 
 | | Touch (`Env.isTouchPrimary`) | Pointer |
 |---|---|---|
-| record / editor appear | the platform push, unchanged | a 90 ms fade (`InMotion.out`) |
+| record / create form appear | carried in by the pane — on a phone the list ⇄ record transition (docs/page-transitions.md), on a tablet the slide-over — the page itself moving only when it replaces another in a pane already open | a 90 ms fade (`InMotion.out`) |
+| editor appears over its record | the platform push | a 90 ms fade (`InMotion.out`) |
 | pane slides away on close | 220 ms | 120 ms |
 | reduced motion | as before | no fade; the close snaps |
 

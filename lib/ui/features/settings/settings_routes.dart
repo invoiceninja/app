@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -91,16 +91,64 @@ class _SettingsLevelKeyed extends StatelessWidget {
   }
 }
 
-/// Drop-in replacement for `GoRoute(builder: ...)` that swaps the default
-/// `MaterialPage` slide for a viewport-aware transition:
+/// A settings page, pushed the way the platform pushes a page — except on a
+/// wide window, where it does not move at all.
+///
 ///   * **wide** (≥ `Breakpoints.wide`): no transition — the persistent
 ///     settings sidebar makes navigation feel like content replacement, not a
 ///     push.
-///   * **narrow**: the standard push slide, in from the end edge (the right,
-///     or the left in a right-to-left locale), so the stack-style narrow nav
-///     still feels right.
-/// `MediaQuery` can't be read in `pageBuilder` (no `BuildContext` is mounted
-/// yet), so the size check happens inside `transitionsBuilder`.
+///   * **narrow**: the platform's push (`ThemeData.pageTransitionsTheme`), the
+///     same one every other page in the app uses: on iOS the page underneath
+///     parallaxes under the edge shadow and an edge swipe goes back; on Android
+///     Material's fade-forwards. It used to be a hand-rolled ease-out slide of
+///     the new page alone, over a page that did not move, on a different
+///     curve and clock from every other push (docs/page-transitions.md).
+///
+/// `MediaQuery` can't be read when the page is built (no `BuildContext` is
+/// mounted for it yet), so the width check happens in the route's
+/// [buildTransitions].
+class _SettingsPage extends Page<void> {
+  const _SettingsPage({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Route<void> createRoute(BuildContext context) => _SettingsPageRoute(this);
+}
+
+class _SettingsPageRoute extends PageRoute<void>
+    with MaterialRouteTransitionMixin<void> {
+  _SettingsPageRoute(_SettingsPage page) : super(settings: page);
+
+  @override
+  Widget buildContent(BuildContext context) =>
+      (settings as _SettingsPage).child;
+
+  @override
+  bool get maintainState => true;
+
+  @override
+  String get debugLabel => '${super.debugLabel}(${settings.name})';
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (MediaQuery.sizeOf(context).width >= Breakpoints.wide) return child;
+    return super.buildTransitions(
+      context,
+      animation,
+      secondaryAnimation,
+      child,
+    );
+  }
+}
+
+/// Drop-in replacement for `GoRoute(builder: ...)` that pushes a
+/// [_SettingsPage].
 GoRoute _settingsRoute({
   required String path,
   required Widget Function(BuildContext, GoRouterState) builder,
@@ -108,7 +156,7 @@ GoRoute _settingsRoute({
 }) {
   return GoRoute(
     path: path,
-    pageBuilder: (context, state) => CustomTransitionPage<void>(
+    pageBuilder: (context, state) => _SettingsPage(
       key: state.pageKey,
       // `state.pageKey` is derived from the route *pattern*, not the location
       // (go_router's `RouteMatch.pageKey` is `ValueKey(newMatchedPath)`, built
@@ -128,19 +176,6 @@ GoRoute _settingsRoute({
               )
             : builder(context, state),
       ),
-      transitionsBuilder: (context, animation, secondaryAnimation, child) {
-        final wide = MediaQuery.sizeOf(context).width >= Breakpoints.wide;
-        if (wide) return child;
-        return SlideTransition(
-          position: Tween<Offset>(
-            begin: const Offset(1, 0),
-            end: Offset.zero,
-          ).chain(CurveTween(curve: Curves.easeOut)).animate(animation),
-          // Mirrors the offset in a right-to-left locale: in from the end edge.
-          textDirection: Directionality.of(context),
-          child: child,
-        );
-      },
     ),
     routes: routes,
   );
@@ -182,7 +217,7 @@ String stripEditSuffix(Uri uri) {
 }
 
 /// Route pair for a tabbed settings shell — registers `/settings/<path>` and
-/// `/settings/<path>/:tab(<slugs>)` against a single [CustomTransitionPage]
+/// `/settings/<path>/:tab(<slugs>)` against a single [_SettingsPage]
 /// builder so both routes resolve to the same Navigator Page. The constant
 /// [ValueKey] keyed by [pageKey] is what keeps the shell's Element (its
 /// `TabController`, draft VM, in-progress swipe) alive across the two paths;
@@ -215,26 +250,14 @@ List<RouteBase> tabbedSettingsRoutePair({
   required Widget Function(String? initialTab) shellBuilder,
   Map<String, List<RouteBase>> tabSubRoutes = const {},
 }) {
-  CustomTransitionPage<void> Function(BuildContext, GoRouterState)
-  pageBuilderFor(String? fixedTab) {
-    return (context, state) => CustomTransitionPage<void>(
+  _SettingsPage Function(BuildContext, GoRouterState) pageBuilderFor(
+    String? fixedTab,
+  ) {
+    return (context, state) => _SettingsPage(
       key: ValueKey(pageKey),
       child: _SettingsLevelKeyed(
         child: shellBuilder(state.pathParameters['tab'] ?? fixedTab),
       ),
-      transitionsBuilder: (context, animation, _, child) {
-        final wide = MediaQuery.sizeOf(context).width >= Breakpoints.wide;
-        if (wide) return child;
-        return SlideTransition(
-          position: Tween<Offset>(
-            begin: const Offset(1, 0),
-            end: Offset.zero,
-          ).chain(CurveTween(curve: Curves.easeOut)).animate(animation),
-          // Mirrors the offset in a right-to-left locale: in from the end edge.
-          textDirection: Directionality.of(context),
-          child: child,
-        );
-      },
     );
   }
 

@@ -36,7 +36,10 @@ void main() {
     expect(
       RegExp(
         // `child:` last (`sort_child_properties_last`), after `hiddenTaskId:`.
-        r'RunningTimerDock\((?:[^;]*?,)?\s*child:\s*widget\.navigationShell',
+        // The shell may sit in a `LastFrameBoundary` (the frame a record
+        // opened from another branch slides in over) — still wrapped.
+        r'RunningTimerDock\((?:[^;]*?,)?\s*child:\s*'
+        r'(?:LastFrameBoundary\(\s*child:\s*)?widget\.navigationShell',
       ).allMatches(src),
       hasLength(1),
     );

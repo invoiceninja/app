@@ -146,6 +146,7 @@ View (StatelessWidget)
 
 See `docs/architecture.md` for the offline-first write pipeline (Drift→outbox→drain→apply, with `tmp_<uuid>` + `id_remap` for offline creates), the on-disk project layout, and the full coding-conventions checklist.
 
+- **A phone's list ⇄ record move is `MasterDetailLayout`'s one controller; on touch a pane's root page moves itself only in a pane already open.** → `docs/page-transitions.md`
 - **The five billing documents share one edit layout (`BillingDocEditLayout`) and one view-model base (`BillingDocEditViewModel`); a difference between them is a `BillingDocType` value or a `BillingDocEditSlots` entry, never a copy.** → `docs/architecture.md`
 - **A home-screen widget reads only the app-written snapshot (no token, no network, no Dart), and its taps are deep links through the trampoline.** → `docs/home-screen-widgets.md`
 - **The only write a widget makes is a queued command that only the app's own code can create (never a URL), applied by the app through the outbox — a Stop at the time of the tap, a Start through the task's own start once the app has opened on it.** → `docs/home-screen-widgets.md`
@@ -156,7 +157,7 @@ See `docs/architecture.md` for the offline-first write pipeline (Drift→outbox�
 
 Token-based visual language.
 
-- `lib/app/design_tokens.dart` — **the source of truth** for colors, radii, shadows, type. Read tokens via `context.inTheme.<name>` (e.g. `context.inTheme.surface`). **No new color constants** outside `InTheme`. `InRadii` / `InSpacing` are brightness-independent.
+- `lib/app/design_tokens.dart` — **the source of truth** for colors, radii, shadows, type. Read tokens via `context.inTheme.<name>`. **No new color constants** outside `InTheme`. `InRadii` / `InSpacing` are brightness-independent.
 - `lib/app/theme.dart` — wires `InTheme.light` / `InTheme.dark` into `ThemeData` (incl. per-component button/shape themes).
 
 - **The accent is user-chosen and may be white: on an accent fill use `onAccent`, never `Colors.white`; accent text uses `accentInk`.** → `docs/accent-colour.md`
@@ -276,12 +277,12 @@ Numeric fields seeded from a non-nullable `Decimal` render **empty for zero**, n
 
 ### Searchable pickers
 
-Any dropdown past ~20 options (countries, currencies, timezones) **must** support type-to-search.
+Any dropdown past ~20 options **must** support type-to-search.
 
-- **Plain pickers**: `SearchableDropdownField<T>` (`lib/ui/core/widgets/searchable_dropdown_field.dart`) — takes `displayString` + `idOf` projections.
+- **Plain pickers**: `SearchableDropdownField<T>` (`lib/ui/core/widgets/searchable_dropdown_field.dart`).
 - **Settings pickers with cascade-override**: `OverridableSearchableDropdownField<T>` — same shape as `OverridableDropdownField`.
 
-A `DropdownButtonFormField` is only for a short fixed enum (~10 items: Classification, Size, Custom Field Type).
+A `DropdownButtonFormField` is only for a short fixed enum (~10 items).
 
 - **Opening a picker that already has a value shows the whole list, and that takes two cooperating rules — don't remove either.** → `docs/pickers.md`
 - **The options popover must not wrap itself in an `Align`.** → `docs/pickers.md`

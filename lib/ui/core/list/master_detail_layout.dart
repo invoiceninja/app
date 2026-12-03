@@ -1,5 +1,9 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart' show HorizontalDragGestureRecognizer;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -12,8 +16,10 @@ import 'package:admin/ui/features/clients/widgets/client_limit.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/list/master_detail_nav_scope.dart';
+import 'package:admin/ui/core/list/narrow_pane_transition.dart';
 import 'package:admin/ui/core/utils/text_input_focus.dart';
 import 'package:admin/ui/core/widgets/hidden_shell_navigator.dart';
+import 'package:admin/ui/core/widgets/last_frame_boundary.dart';
 import 'package:admin/ui/core/widgets/shortcut_tooltip.dart';
 import 'package:admin/ui/core/utils/router_state.dart';
 import 'package:admin/domain/entity_type.dart';
@@ -270,6 +276,49 @@ class _MasterDetailLayoutState extends State<MasterDetailLayout>
   /// never slides — so closing it has no slide-out to wait for.
   bool _inFoldSplit = false;
 
+  // ─── Phone width: the list ⇄ record page transition ───────────────────
+  // docs/page-transitions.md. One controller moves both pages — the record
+  // in ([NarrowPanePrimary]), the list under it ([NarrowPaneSecondary]) — so
+  // nothing on screen runs on its own clock.
+
+  /// `0` = the list, `1` = the record covering it.
+  late final AnimationController _narrow;
+
+  /// The record pane's boundary, read for its last frame when a navigation
+  /// has already torn the record down ([_overImage]).
+  final GlobalKey _narrowPaneBoundary = GlobalKey(
+    debugLabel: 'MasterDetailLayout.narrowPane',
+  );
+
+  /// The iOS edge swipe back to the list.
+  late final HorizontalDragGestureRecognizer _swipe;
+
+  /// A finger is driving [_narrow], or a released swipe is still settling:
+  /// the transition follows it linearly, as Flutter's own back swipe does.
+  bool _swiping = false;
+
+  /// The live list is painted under the record while it moves.
+  bool _listUnderPane = false;
+
+  /// What a record opened over when it was not this list — the screen of
+  /// another branch (a dashboard row, a client's invoice) — as its last frame.
+  ui.Image? _underImage;
+
+  /// A closed record's last frame, sliding away over the list: by the time
+  /// the URL says "list", go_router has already torn the record down.
+  ui.Image? _overImage;
+
+  /// Whether this layout was on stage at its last build. Off stage it is a
+  /// hidden branch, so a record that appears as it comes back was opened from
+  /// somewhere else, not from this list.
+  bool _wasOnStage = false;
+
+  /// Where this layout's last build was, to tell a record changed while the
+  /// branch was hidden (a dashboard row naming another client) from the
+  /// branch simply coming back to the record it was left on (the drawer).
+  String? _lastLocation;
+  bool _narrowSeeded = false;
+
   bool get _hasPane => widget.hasPane;
   bool get _isFullScreen => widget.viewMode == 'full';
 
@@ -338,6 +387,13 @@ class _MasterDetailLayoutState extends State<MasterDetailLayout>
     // clicks can request a slide-out via `MasterDetailNavScope.
     // requestClose` (matches the X / Esc behavior).
     _navController.closePane = _closePaneAnimated;
+    _narrow = AnimationController(vsync: this)
+      ..addStatusListener(_onNarrowStatus);
+    _swipe = HorizontalDragGestureRecognizer(debugOwner: this)
+      ..onStart = _onSwipeStart
+      ..onUpdate = _onSwipeUpdate
+      ..onEnd = _onSwipeEnd
+      ..onCancel = _onSwipeCancel;
   }
 
   @override
@@ -352,6 +408,15 @@ class _MasterDetailLayoutState extends State<MasterDetailLayout>
     // start is handled by _syncSlideVisibility's first-sync snap;
     // every later change goes through didUpdateWidget's _syncExpand.
     _syncSlideVisibility();
+    if (!_narrowSeeded) {
+      _narrowSeeded = true;
+      // A layout built with a record already open: a cold start (snaps — no
+      // boundary has painted yet) or the first visit to this branch, landing
+      // on a record (a dashboard row), which opens over the screen it left.
+      _narrow.value = widget.hasPane ? 1 : 0;
+      if (widget.hasPane) _markPaneOpening();
+      if (widget.hasPane && _narrowAnimates) _openNarrow(fromList: false);
+    }
   }
 
   /// Close a drawer left open on the list when a record covers it.
@@ -394,6 +459,7 @@ class _MasterDetailLayoutState extends State<MasterDetailLayout>
     // clicking a fresh row would clobber the sticky map back to null.
     _syncSlideVisibility();
     _syncExpand(oldWidget);
+    _syncNarrow(oldWidget);
   }
 
   @override
@@ -401,7 +467,389 @@ class _MasterDetailLayoutState extends State<MasterDetailLayout>
     _listFocus.dispose();
     _slide.dispose();
     _expand.dispose();
+    _narrow.dispose();
+    _swipe.dispose();
+    _underImage?.dispose();
+    _overImage?.dispose();
     super.dispose();
+  }
+
+  // ─── Phone width: the list ⇄ record page transition ───────────────────
+
+  /// The pane is being carried in right now — the phone's [_narrow] or the
+  /// slide-over's [_slide] running forward — so a record or create page
+  /// arriving with it must not also move itself ([PaneArrivalScope]).
+  bool _paneArriving() =>
+      _paneJustOpened ||
+      _narrow.status == AnimationStatus.forward ||
+      _slide.status == AnimationStatus.forward;
+
+  /// The pane opened in this frame — moving or, under reduced motion or in a
+  /// foldable's split, simply there. Either way its first page arrives with it.
+  bool _paneJustOpened = false;
+
+  void _markPaneOpening() {
+    _paneJustOpened = true;
+    SchedulerBinding.instance.addPostFrameCallback(
+      (_) => _paneJustOpened = false,
+    );
+  }
+
+  /// Whether a record appearing or going away right now should move rather
+  /// than cut: a phone-width layout outside a foldable's split, with motion.
+  bool get _narrowAnimates =>
+      !Breakpoints.isSlideOver(context) &&
+      bookFoldOf(context) == null &&
+      !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+
+  NarrowPaneStyle get _narrowStyle => NarrowPaneStyle.of(context);
+
+  double get _pixelRatio => MediaQuery.devicePixelRatioOf(context);
+
+  void _syncNarrow(MasterDetailLayout oldWidget) {
+    if (!oldWidget.hasPane && widget.hasPane) _markPaneOpening();
+    if (oldWidget.hasPane && widget.hasPane) {
+      // A hidden branch brought back on another record than the one it was
+      // left on: that record was opened from wherever the user just was.
+      if (!_wasOnStage &&
+          _narrowAnimates &&
+          routerStateOf(context).matchedLocation != _lastLocation) {
+        _openNarrow(fromList: false);
+      }
+      return;
+    }
+    if (oldWidget.hasPane == widget.hasPane) return;
+    if (!_narrowAnimates) {
+      _swiping = false;
+      _narrow.value = widget.hasPane ? 1 : 0;
+      return;
+    }
+    if (widget.hasPane) {
+      // On stage, the user was looking at this list; off stage, at another
+      // branch's screen.
+      _openNarrow(fromList: _wasOnStage);
+    } else {
+      _closeNarrow();
+    }
+  }
+
+  /// The record arrives. From this list, the live list moves under it; from
+  /// anywhere else, the last frame of the screen the user left does — and
+  /// with no such frame (a cold start) the record is simply there.
+  void _openNarrow({required bool fromList}) {
+    _disposeOverImage();
+    if (fromList) {
+      _listUnderPane = true;
+    } else {
+      final under = LastFrameBoundary.captureAncestor(context, _pixelRatio);
+      if (under == null) {
+        _narrow.value = 1;
+        return;
+      }
+      _disposeUnderImage();
+      _underImage = under;
+      _narrow.value = 0;
+    }
+    _swiping = false;
+    _narrow.duration = _narrowStyle.openDuration;
+    _narrow.forward();
+  }
+
+  /// The record goes back to the list. Off stage there is no one to show it
+  /// to (a company switch, a branch change); otherwise its last frame slides
+  /// away — from wherever a swipe left it — over the live list.
+  void _closeNarrow() {
+    _disposeUnderImage();
+    final over = _wasOnStage
+        ? LastFrameBoundary.captureKeyed(_narrowPaneBoundary, _pixelRatio)
+        : null;
+    if (over == null || _narrow.value == 0) {
+      over?.dispose();
+      _swiping = false;
+      _listUnderPane = false;
+      _narrow.value = 0;
+      return;
+    }
+    _disposeOverImage();
+    _overImage = over;
+    if (_swiping) {
+      _narrow.animateBack(
+        0,
+        duration: kNarrowSwipeSettle,
+        curve: kNarrowSwipeSettleCurve,
+      );
+    } else {
+      _narrow.reverseDuration = _narrowStyle.closeDuration;
+      _narrow.reverse();
+    }
+  }
+
+  void _onNarrowStatus(AnimationStatus status) {
+    if (!mounted) return;
+    switch (status) {
+      case AnimationStatus.completed:
+        _listUnderPane = false;
+        _swiping = false;
+        _disposeUnderImage();
+      case AnimationStatus.dismissed:
+        _swiping = false;
+        _disposeOverImage();
+      case AnimationStatus.forward || AnimationStatus.reverse:
+        break;
+    }
+    // Which layers paint (the list, a frozen frame) changes at the ends.
+    setState(() {});
+  }
+
+  void _disposeUnderImage() {
+    final image = _underImage;
+    _underImage = null;
+    // After the frame that stops drawing it.
+    if (image != null) {
+      SchedulerBinding.instance.addPostFrameCallback((_) => image.dispose());
+    }
+  }
+
+  void _disposeOverImage() {
+    final image = _overImage;
+    _overImage = null;
+    if (image != null) {
+      SchedulerBinding.instance.addPostFrameCallback((_) => image.dispose());
+    }
+  }
+
+  /// The swipe is offered only where the record is the pane's only page: on
+  /// an editor the pane's own Navigator has the detail to swipe back to.
+  bool _narrowCanSwipe() {
+    if (_narrowStyle != NarrowPaneStyle.cupertino || !widget.hasPane) {
+      return false;
+    }
+    if (_narrow.isAnimating && !_swiping) return false;
+    final loc = routerStateOf(context).matchedLocation;
+    if (!loc.startsWith(widget.basePath)) return false;
+    final rest = loc.substring(widget.basePath.length);
+    return '/'.allMatches(rest).length == 1;
+  }
+
+  double get _narrowWidth =>
+      context.size?.width ?? MediaQuery.sizeOf(context).width;
+
+  bool get _rtl => Directionality.of(context) == TextDirection.rtl;
+
+  void _onSwipeStart(DragStartDetails details) {
+    _narrow.stop();
+    setState(() {
+      _swiping = true;
+      _listUnderPane = true;
+    });
+  }
+
+  void _onSwipeUpdate(DragUpdateDetails details) {
+    final dx = details.primaryDelta ?? 0;
+    _narrow.value -= (_rtl ? -dx : dx) / _narrowWidth;
+  }
+
+  void _onSwipeEnd(DragEndDetails details) {
+    var velocity = details.velocity.pixelsPerSecond.dx / _narrowWidth;
+    if (_rtl) velocity = -velocity;
+    // Flutter's own rule (`_CupertinoBackGestureController.dragEnd`): a fling
+    // decides by its direction, a slow release by how far the page has gone.
+    final close = velocity.abs() >= 1.0 ? velocity > 0 : _narrow.value < 0.5;
+    if (close) {
+      _commitSwipeClose();
+    } else {
+      _settleSwipeOpen();
+    }
+  }
+
+  void _onSwipeCancel() => _settleSwipeOpen();
+
+  void _settleSwipeOpen() {
+    if (_narrow.value >= 1) {
+      setState(() {
+        _swiping = false;
+        _listUnderPane = false;
+      });
+      return;
+    }
+    _narrow.animateTo(
+      1,
+      duration: kNarrowSwipeSettle,
+      curve: kNarrowSwipeSettleCurve,
+    );
+  }
+
+  /// A swipe let go past the point of no return. A create form with unsaved
+  /// work comes back first, and its discard prompt decides. Anything else
+  /// finishes sliding away live and then navigates — as the wide pane's close
+  /// does ([_closePaneAnimated]) — so the URL never changes under a page that
+  /// might still come back.
+  void _commitSwipeClose() {
+    final uri = routerStateOf(context).uri;
+    final from = routerStateOf(context).matchedLocation;
+    final guarded = uri.path.endsWith('/new') || uri.path.endsWith('/edit');
+    if (guarded && context.read<Services>().unsavedChangesGuard.hasUnsaved) {
+      _settleSwipeOpen();
+      _goToCloseTarget(uri);
+      return;
+    }
+    _narrow
+        .animateBack(
+          0,
+          duration: kNarrowSwipeSettle,
+          curve: kNarrowSwipeSettleCurve,
+        )
+        .whenComplete(() {
+          if (!mounted) return;
+          // Somewhere else was opened meanwhile: that navigation wins.
+          if (routerStateOf(context).matchedLocation != from) return;
+          _goToCloseTarget(uri);
+        });
+  }
+
+  void _goToCloseTarget(Uri uri) {
+    GoRouter.of(context).go(
+      entityCloseTargetPath(
+        basePath: widget.basePath,
+        currentPath: uri.path,
+        isFullView: uri.queryParameters['view'] == 'full',
+      ),
+    );
+  }
+
+  void _onSwipePointerDown(PointerDownEvent event) {
+    if (_narrowCanSwipe()) _swipe.addPointer(event);
+  }
+
+  /// The record pane at phone width. This IS the full-page screen at this
+  /// viewport, so it owns the `Scaffold` — `ScaffoldWithNav`'s narrow branch
+  /// is a deliberate passthrough with no outer one, and the list's Scaffold is
+  /// a *sibling* in [_buildNarrow]'s Stack, never an ancestor. Two things ride
+  /// on that:
+  ///
+  ///  * `resizeToAvoidBottomInset` (the default — spelled out because it is
+  ///    the whole reason this is a Scaffold and not the `Material` it
+  ///    replaces). Nothing in the pane's own chrome or in an entity form
+  ///    consumes `MediaQuery.viewInsets.bottom` (a modal sheet opened from in
+  ///    here does, but it mounts in the Navigator *below* this Scaffold and so
+  ///    reads 0 — correctly, since the body has already been inset). Without
+  ///    it a form's viewport keeps full height under the on-screen keyboard,
+  ///    `EditableText` sees the caret as already visible and never scrolls,
+  ///    and a field low in the form stays behind the keyboard
+  ///    (invoiceninja/flutter#105 — payment Private Notes). Geometry is
+  ///    unchanged with no keyboard up, and the 600–1024 band can't
+  ///    double-inset: the wide shell Scaffold already zeroed the inset for its
+  ///    body.
+  ///  * the Material ancestor the embedded detail/edit body needs (`Scaffold`
+  ///    builds one from `backgroundColor`) — without it, plain-Container cards
+  ///    inherit the fallback DefaultTextStyle and paint the "missing Material"
+  ///    yellow underlines + oversized text (which also overflows the time-log
+  ///    rows).
+  ///
+  /// The SafeArea sits *inside* so `bg` still paints behind the status bar
+  /// while the header strip starts below it — the narrow twin of the wide
+  /// branch's Positioned `top: MediaQuery.paddingOf(context).top`. Bottom
+  /// stays free: the body scrolls and nothing docks at the bottom edge.
+  ///
+  /// The opaque `bg` is also what the page transition needs: the record is a
+  /// whole page sliding over the list, not see-through content.
+  Widget _narrowPane(BuildContext context) {
+    return Scaffold(
+      resizeToAvoidBottomInset: true,
+      backgroundColor: context.inTheme.bg,
+      body: SafeArea(
+        bottom: false,
+        child: _PaneRoot(
+          key: _paneKey,
+          basePath: widget.basePath,
+          isFullScreen: true,
+          isNarrow: true,
+          navController: _navController,
+          child: widget.rightPane,
+        ),
+      ),
+    );
+  }
+
+  /// Phone width: the list, and the record over it, moved by [_narrow].
+  Widget _buildNarrow(BuildContext context) {
+    final style = _narrowStyle;
+    final covered = widget.hasPane;
+    // The list paints only while something over it moves, or with nothing
+    // over it at all.
+    final showList = !covered || _listUnderPane;
+    final under = _underImage;
+    final over = _overImage;
+    final edge = math.max(
+      _rtl
+          ? MediaQuery.paddingOf(context).right
+          : MediaQuery.paddingOf(context).left,
+      20.0,
+    );
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: NarrowPaneSecondary(
+            style: style,
+            animation: _narrow,
+            linear: _swiping,
+            // Under a record it is a picture of where the user came from:
+            // not something to tap or to have read out.
+            child: IgnorePointer(
+              ignoring: covered,
+              child: ExcludeSemantics(
+                excluding: covered,
+                child: _keyedList(offstage: !showList),
+              ),
+            ),
+          ),
+        ),
+        if (covered && under != null)
+          Positioned.fill(
+            child: NarrowPaneSecondary(
+              style: style,
+              animation: _narrow,
+              linear: false,
+              child: _FrozenFrame(image: under),
+            ),
+          ),
+        if (covered)
+          Positioned.fill(
+            child: NarrowPanePrimary(
+              style: style,
+              animation: _narrow,
+              linear: _swiping,
+              child: LastFrameBoundary(
+                key: _narrowPaneBoundary,
+                child: _narrowPane(context),
+              ),
+            ),
+          )
+        else ...[
+          Positioned.fill(child: _hiddenPaneHost()),
+          if (over != null)
+            Positioned.fill(
+              child: NarrowPanePrimary(
+                style: style,
+                animation: _narrow,
+                linear: _swiping,
+                child: _FrozenFrame(image: over),
+              ),
+            ),
+        ],
+        if (covered && style == NarrowPaneStyle.cupertino)
+          PositionedDirectional(
+            start: 0,
+            width: edge,
+            top: 0,
+            bottom: 0,
+            child: Listener(
+              onPointerDown: _onSwipePointerDown,
+              behavior: HitTestBehavior.translucent,
+            ),
+          ),
+      ],
+    );
   }
 
   /// Reconcile the pane's dock/undock translate ([_slide]) with the
@@ -538,10 +986,19 @@ class _MasterDetailLayoutState extends State<MasterDetailLayout>
 
   @override
   Widget build(BuildContext context) {
-    return MasterDetailNavScope(
-      controller: _navController,
-      child: _buildTree(context),
+    // Read here, not in didUpdateWidget: a record that appears in the build
+    // that brings a hidden branch back on stage was opened from elsewhere.
+    final onStage = TickerMode.valuesOf(context).enabled;
+    final tree = PaneArrivalScope(
+      isArriving: _paneArriving,
+      child: MasterDetailNavScope(
+        controller: _navController,
+        child: _buildTree(context),
+      ),
     );
+    _wasOnStage = onStage;
+    _lastLocation = routerStateOf(context).matchedLocation;
+    return tree;
   }
 
   /// The shell's Navigator on the bare list URL, mounted but invisible.
@@ -600,67 +1057,11 @@ class _MasterDetailLayoutState extends State<MasterDetailLayout>
       }
     }
 
-    // Narrow viewport: full-page navigation. The list keeps its slot (and its
-    // key) whether or not a pane covers it, so opening a record on a phone, or
-    // a resize back to wide, reparents it rather than remounting it.
-    if (!isWide) {
-      if (!_hasPane) {
-        return Stack(
-          children: [_keyedList(offstage: false), _hiddenPaneHost()],
-        );
-      }
-      return Stack(
-        children: [
-          _keyedList(offstage: true),
-          // Full-page pane on narrow. This IS the full-page screen at this
-          // viewport, so it owns the `Scaffold` — `ScaffoldWithNav`'s narrow
-          // branch is a deliberate passthrough with no outer one, and the list's
-          // Scaffold is a *sibling* in this Stack (Offstage), never an ancestor.
-          // Two things ride on that:
-          //
-          //  * `resizeToAvoidBottomInset` (the default — spelled out because it
-          //    is the whole reason this is a Scaffold and not the `Material` it
-          //    replaces). Nothing in the pane's own chrome or in an entity form
-          //    consumes `MediaQuery.viewInsets.bottom` (a modal sheet opened
-          //    from in here does, but it mounts in the Navigator *below* this
-          //    Scaffold and so reads 0 — correctly, since the body has already
-          //    been inset). Without it a form's viewport keeps full height
-          //    under the on-screen keyboard, `EditableText`
-          //    sees the caret as already visible and never scrolls, and a field
-          //    low in the form stays behind the keyboard
-          //    (invoiceninja/flutter#105 — payment Private Notes). Geometry is
-          //    unchanged with no keyboard up, and the 600–1024 band can't
-          //    double-inset: the wide shell Scaffold already zeroed the inset
-          //    for its body.
-          //  * the Material ancestor the embedded detail/edit body needs
-          //    (`Scaffold` builds one from `backgroundColor`) — without it,
-          //    plain-Container cards inherit the fallback DefaultTextStyle and
-          //    paint the "missing Material" yellow underlines + oversized text
-          //    (which also overflows the time-log rows).
-          //
-          // The SafeArea sits *inside* so `bg` still paints behind the status
-          // bar while the header strip starts below it — the narrow twin of the
-          // wide branch's Positioned `top: MediaQuery.paddingOf(context).top`.
-          // Bottom stays free: the body scrolls and nothing docks at the bottom
-          // edge.
-          Scaffold(
-            resizeToAvoidBottomInset: true,
-            backgroundColor: context.inTheme.bg,
-            body: SafeArea(
-              bottom: false,
-              child: _PaneRoot(
-                key: _paneKey,
-                basePath: widget.basePath,
-                isFullScreen: true,
-                isNarrow: true,
-                navController: _navController,
-                child: widget.rightPane,
-              ),
-            ),
-          ),
-        ],
-      );
-    }
+    // Narrow viewport: full-page navigation, the list and the record moving
+    // as one page transition (`_buildNarrow`). The list keeps its slot (and
+    // its key) whether or not a record covers it, so opening a record on a
+    // phone, or a resize back to wide, reparents it rather than remounting it.
+    if (!isWide) return _buildNarrow(context);
 
     // Wide viewport. The list always renders full-width; a single
     // pane floats on top via a Stack and animates its geometry between
@@ -1404,4 +1805,47 @@ class _FoldEmptyHalf extends StatelessWidget {
           : null,
     );
   }
+}
+
+/// Tells a pane's root page (a record, a create form) whether the pane is
+/// carrying it in at this moment. Arriving with the pane, the page does not
+/// move itself — one transition, not two on different clocks. Replacing
+/// another root page in a pane already open (a create form landing on its
+/// new record), it is pushed as any page is (docs/page-transitions.md).
+class PaneArrivalScope extends InheritedWidget {
+  const PaneArrivalScope({
+    super.key,
+    required this.isArriving,
+    required super.child,
+  });
+
+  final ValueGetter<bool> isArriving;
+
+  /// False outside an entity pane.
+  static bool of(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<PaneArrivalScope>()?.isArriving() ??
+      false;
+
+  @override
+  bool updateShouldNotify(PaneArrivalScope oldWidget) => false;
+}
+
+/// A page's last frame standing in for it while it moves — a record that
+/// navigation has already torn down, or the screen a record opened over.
+/// Inert: it hit-tests nothing and says nothing to a screen reader.
+class _FrozenFrame extends StatelessWidget {
+  const _FrozenFrame({required this.image});
+
+  final ui.Image image;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: ExcludeSemantics(
+      child: RawImage(
+        image: image,
+        fit: BoxFit.fill,
+        filterQuality: FilterQuality.medium,
+      ),
+    ),
+  );
 }

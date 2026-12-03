@@ -467,14 +467,20 @@ ShellRoute buildEntityRouteBlock({
           // go_router reuses the mounted screen otherwise, skipping `buildVm`
           // (and the staged client seed). Mirrors the `:id` KeyedSubtree on the
           // detail/edit routes below.
-          builder: (context, state) {
+          pageBuilder: (context, state) {
             final services = context.read<Services>();
-            return ValueListenableBuilder<int>(
-              valueListenable: services.seedGenTick,
-              builder: (context, _, _) => KeyedSubtree(
-                key: ValueKey('new:$basePath:${services.seedGenFor(basePath)}'),
-                child: create(context, state),
+            return paneRoutePage(
+              state,
+              ValueListenableBuilder<int>(
+                valueListenable: services.seedGenTick,
+                builder: (context, _, _) => KeyedSubtree(
+                  key: ValueKey(
+                    'new:$basePath:${services.seedGenFor(basePath)}',
+                  ),
+                  child: create(context, state),
+                ),
               ),
+              paneRoot: true,
             );
           },
           onExit: _confirmExitIfDirty,
@@ -493,6 +499,7 @@ ShellRoute buildEntityRouteBlock({
             key: ValueKey('detail:$basePath:${state.pathParameters['id']}'),
             child: detail(context, state),
           ),
+          paneRoot: true,
         ),
         routes: [
           GoRoute(
@@ -549,21 +556,50 @@ ShellRoute buildEntityRouteBlock({
 /// § A pane's record and editor appear in a 90 ms fade with a pointer).
 const Duration kPaneRouteFade = Duration(milliseconds: 90);
 
-/// The page an entity pane's record (`/:id`) or editor (`/:id/edit`) is
-/// shown as.
+/// The page an entity pane's record (`/:id`), create form (`/new`) or editor
+/// (`/:id/edit`) is shown as.
 ///
-/// On touch, the platform's own push, as before: a phone's record and editor
-/// are pages a finger swipes back from. With a pointer, a [kPaneRouteFade]
-/// fade instead of the platform's — on Windows that is Flutter's 300 ms zoom,
-/// played over the editor's heavy first build on exactly the machines that
-/// can least afford both — and none at all when the user asked for less
-/// motion ([InMotion]; a route transition reads it in its own builder).
-Page<void> paneRoutePage(GoRouterState state, Widget child) {
+/// [paneRoot]: the record and the create form are always the pane
+/// Navigator's *only* page — siblings of the bare list route, never pushed
+/// over one another. Their arrival is the pane's own to animate
+/// (`MasterDetailLayout`: the phone's list ⇄ record transition, the tablet's
+/// slide-over), so on touch the page itself does not move: a platform push
+/// inside a pane that is already moving played two transitions at once, on
+/// different clocks — and on a phone slid the record over an empty page
+/// (docs/page-transitions.md).
+///
+/// The editor, pushed over its record, takes the platform's own push on
+/// touch: that one is a real page a finger swipes back from. With a pointer,
+/// every pane page takes a [kPaneRouteFade] fade instead of the platform's —
+/// on Windows that is Flutter's 300 ms zoom, played over the editor's heavy
+/// first build on exactly the machines that can least afford both — and none
+/// at all when the user asked for less motion ([InMotion]; a route transition
+/// reads it in its own builder).
+Page<void> paneRoutePage(
+  GoRouterState state,
+  Widget child, {
+  bool paneRoot = false,
+}) {
+  // A root page is pushed over another root page in a pane already open (a
+  // create form landing on its saved record) — and nothing in it paints a
+  // background: the pane's `bg` sits *behind* the Navigator. See-through, the
+  // incoming record's header was drawn over the form's Save button for the
+  // length of the push. The editor below carries the same surface for the
+  // same reason (docs/page-transitions.md).
+  if (paneRoot) child = _OpaquePanePage(child: child);
   // An editor moving to its record's real id once the create landed: the
   // same form, so nothing should move (docs/after-saving.md § Save never
   // waits for the server).
   if (identical(state.extra, kLandedCreateSwap)) {
     return NoTransitionPage<void>(
+      key: state.pageKey,
+      name: state.name ?? state.path,
+      restorationId: state.pageKey.value,
+      child: child,
+    );
+  }
+  if (paneRoot && Env.isTouchPrimary) {
+    return _PaneRootPage(
       key: state.pageKey,
       name: state.name ?? state.path,
       restorationId: state.pageKey.value,
@@ -598,6 +634,90 @@ Page<void> paneRoutePage(GoRouterState state, Widget child) {
           )
         : child,
   );
+}
+
+/// A pane page's own opaque surface — a `Material`, not a `ColoredBox`, so
+/// ink splashes paint above it.
+class _OpaquePanePage extends StatelessWidget {
+  const _OpaquePanePage({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      Material(color: context.inTheme.bg, child: child);
+}
+
+/// A pane's record or create form on touch. Arriving *with* the pane (from
+/// the list, from another branch, on a tablet's slide-over) it does not move
+/// itself: the pane carries it ([PaneArrivalScope]), and a push of its own
+/// played a second transition on another clock — on a phone, over an empty
+/// page. Replacing another root page in a pane already open (a create form
+/// landing on its saved record, a record's "New" form) it is the platform's
+/// push. Either way it stays the platform's page underneath, so an editor
+/// pushed over it parallaxes it (iOS) or fades it out (Android) as any
+/// covered page does — a `NoTransitionPage` ignored that too, and the two
+/// pages' text overlapped for the length of the push
+/// (docs/page-transitions.md).
+class _PaneRootPage extends Page<void> {
+  const _PaneRootPage({
+    required this.child,
+    super.key,
+    super.name,
+    super.restorationId,
+  });
+
+  final Widget child;
+
+  @override
+  Route<void> createRoute(BuildContext context) => _PaneRootRoute(this);
+}
+
+class _PaneRootRoute extends PageRoute<void>
+    with MaterialRouteTransitionMixin<void> {
+  _PaneRootRoute(_PaneRootPage page) : super(settings: page);
+
+  /// Decided once, when the route is installed (its duration is read then):
+  /// whether the pane is carrying this page in. The Navigator sits inside the
+  /// pane, under the layout's [PaneArrivalScope].
+  bool? _carried;
+
+  bool get _isCarried {
+    final nav = navigator;
+    return _carried ??= nav != null && PaneArrivalScope.of(nav.context);
+  }
+
+  /// Carried: no duration, so the page is complete on its first frame — a
+  /// zero-value push is built off stage for a frame, which under reduced
+  /// motion was a blank frame.
+  @override
+  Duration get transitionDuration =>
+      _isCarried ? Duration.zero : super.transitionDuration;
+
+  @override
+  Widget buildContent(BuildContext context) =>
+      (settings as _PaneRootPage).child;
+
+  @override
+  bool get maintainState => true;
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final carried = _isCarried;
+    return super.buildTransitions(
+      context,
+      // Carried in: always fully arrived, but still covered as the platform
+      // covers a page.
+      carried ? kAlwaysCompleteAnimation : animation,
+      secondaryAnimation,
+      child,
+    );
+  }
 }
 
 /// Empty placeholder rendered by the Navigator at the bare list URL.

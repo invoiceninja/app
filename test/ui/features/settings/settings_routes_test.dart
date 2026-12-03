@@ -370,6 +370,81 @@ void main() {
       );
     });
   });
+  group('a settings page is pushed the way the platform pushes a page', () {
+    // docs/page-transitions.md: it was a hand-rolled ease-out slide of the new
+    // page alone, over an index that did not move, on its own curve and clock
+    // — and with no iOS swipe back.
+    Future<GoRouter> mount(WidgetTester tester, Size size) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final router = GoRouter(
+        initialLocation: '/settings',
+        routes: [
+          GoRoute(
+            path: '/settings',
+            builder: (_, _) =>
+                const Scaffold(body: Align(child: Text('INDEX'))),
+            routes: tabbedSettingsRoutePair(
+              path: 'page',
+              pageKey: 'page_shell',
+              tabSlugs: const ['b'],
+              shellBuilder: (_) =>
+                  const Scaffold(body: Align(child: Text('PAGE'))),
+            ),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        ChangeNotifierProvider(
+          create: (_) => SettingsLevelController(),
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      return router;
+    }
+
+    testWidgets(
+      'narrow iOS: the index parallaxes under the page, and an edge swipe '
+      'goes back',
+      (tester) async {
+        final router = await mount(tester, const Size(390, 844));
+        final atRest = tester.getCenter(find.text('INDEX')).dx;
+        router.go('/settings/page');
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 150));
+        expect(tester.getCenter(find.text('INDEX')).dx, lessThan(atRest));
+        expect(tester.getCenter(find.text('PAGE')).dx, greaterThan(atRest));
+        await tester.pumpAndSettle();
+
+        final g = await tester.createGesture();
+        await g.down(const Offset(4, 420));
+        var ts = Duration.zero;
+        for (var i = 0; i < 6; i++) {
+          ts += const Duration(milliseconds: 16);
+          await g.moveBy(const Offset(30, 0), timeStamp: ts);
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await g.up(timeStamp: ts + const Duration(milliseconds: 16));
+        await tester.pumpAndSettle();
+        expect(
+          router.routerDelegate.currentConfiguration.uri.path,
+          '/settings',
+        );
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
+
+    testWidgets('wide: the page is simply there', (tester) async {
+      final router = await mount(tester, const Size(1200, 800));
+      router.go('/settings/page');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(tester.getCenter(find.text('PAGE')).dx, 600);
+      await tester.pumpAndSettle();
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+  });
 }
 
 /// Stands in for a tabbed settings shell: renders the tab it was handed and

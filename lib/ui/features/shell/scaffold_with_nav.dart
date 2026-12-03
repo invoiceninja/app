@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/ui/core/widgets/last_frame_boundary.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/entity_modules.dart';
 import 'package:admin/app/nav_history_controller.dart';
@@ -1019,7 +1020,14 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
                               hiddenTaskId: taskIdBeingEdited(
                                 routerUriOf(context),
                               ),
-                              child: widget.navigationShell,
+                              // The screen a record leaves behind when it opens
+                              // from another branch (a dashboard row): the
+                              // record slides in over this boundary's last
+                              // frame (`MasterDetailLayout`,
+                              // docs/page-transitions.md).
+                              child: LastFrameBoundary(
+                                child: widget.navigationShell,
+                              ),
                             ),
                           ),
                           _DebugPanelBand(),
