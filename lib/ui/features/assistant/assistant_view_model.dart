@@ -14,8 +14,13 @@ class AssistantViewModel extends ChangeNotifier {
   AssistantViewModel({
     required AssistantLoop Function() newLoop,
     required this.contextBlock,
+    this.onRefused,
   }) : _newLoop = newLoop,
        _loop = newLoop();
+
+  /// Told the server's `error_type` when it refuses a turn, so the app can
+  /// follow it (a withdrawn consent brings the consent sheet back).
+  final void Function(String code)? onRefused;
 
   final AssistantLoop Function() _newLoop;
   AssistantLoop _loop;
@@ -53,21 +58,35 @@ class AssistantViewModel extends ChangeNotifier {
   Future<void> send(String text) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty || isWorking) return;
+    final reply = AssistantReplyItem();
     _items
       ..add(AssistantUserItem(trimmed))
-      ..add(AssistantReplyItem());
+      ..add(reply);
     _changed();
+    final loop = _loop;
     await _run(
-      () => _loop.send(trimmed, context: contextBlock(), onEvent: _onEvent),
+      reply,
+      loop,
+      () => loop.send(
+        trimmed,
+        context: contextBlock(),
+        onEvent: (e) => _onEvent(e, reply, loop),
+      ),
     );
   }
 
   /// Resumes after the round cap.
   Future<void> continueRun() async {
     if (!canContinue || isWorking) return;
-    _items.add(AssistantReplyItem());
+    final reply = AssistantReplyItem();
+    _items.add(reply);
     _changed();
-    await _run(() => _loop.resume(onEvent: _onEvent));
+    final loop = _loop;
+    await _run(
+      reply,
+      loop,
+      () => loop.resume(onEvent: (e) => _onEvent(e, reply, loop)),
+    );
   }
 
   /// Stops the reply in flight. Closing the panel does not call this.
@@ -81,13 +100,24 @@ class AssistantViewModel extends ChangeNotifier {
     _changed();
   }
 
-  Future<void> _run(Future<AssistantLoopEnd> Function() run) async {
-    final reply = _items.last as AssistantReplyItem;
+  /// Runs one send or resume. Its events and its ending belong to [reply]
+  /// and [loop] only: a run New chat replaced still ends, but changes
+  /// nothing the user now sees.
+  Future<void> _run(
+    AssistantReplyItem reply,
+    AssistantLoop loop,
+    Future<AssistantLoopEnd> Function() run,
+  ) async {
     AssistantLoopEnd end;
     try {
       end = await run();
     } catch (_) {
       end = AssistantLoopEnd.interrupted;
+    }
+    if (!identical(loop, _loop)) return;
+    if (end == AssistantLoopEnd.refused) {
+      final code = loop.lastRefusal?.code;
+      if (code != null) onRefused?.call(code);
     }
     reply
       ..streaming = false
@@ -128,9 +158,12 @@ class AssistantViewModel extends ChangeNotifier {
     _ => AssistantNotice.error,
   };
 
-  void _onEvent(AssistantLoopEvent event) {
-    final reply = _items.last;
-    if (reply is! AssistantReplyItem) return;
+  void _onEvent(
+    AssistantLoopEvent event,
+    AssistantReplyItem reply,
+    AssistantLoop loop,
+  ) {
+    if (!identical(loop, _loop) || _disposed) return;
     switch (event) {
       case AssistantTurnStarted():
         reply.streaming = true;

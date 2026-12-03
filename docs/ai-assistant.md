@@ -87,10 +87,23 @@ messages, and each reply with its streamed text, tool rows and result sets
 - Wide windows: the panel docks at the end edge from
   `Breakpoints.assistantDock` (1424) — the content's `MediaQuery` size shrinks
   by the panel, so no layout plans for space it doesn't have — and floats
-  over the content as a sheet below that. Phones open `AssistantPhonePage`,
-  its own route, so the system back closes it.
+  over the content as a sheet below that, which back and Esc close; the
+  panel owns its safe-area insets. Phones open `AssistantPhonePage`, its own
+  route, so the system back closes it; while it shows, the dock stays away
+  (`isOnPage`), so one conversation never has two composers.
 - The Debug Panel's ✦ toggle shows the assistant on a self-hosted server,
   which it skips until phase 4.
+
+## Composer
+
+The composer is the one multi-line field that submits on Enter (an exception
+to CLAUDE.md § Forms, which never submits from `maxLines > 1`): a chat is sent
+line by line. On a hardware keyboard Enter sends and Shift+Enter is a new
+line; on touch Enter is a new line and the button sends. The key handler
+returns `ignored` while an IME composition is open, so Enter can still commit
+a CJK composition. The send button sits in the field's `TextFieldTapRegion`
+and focus returns to the field after sending, so the next keystrokes never
+reach the list's shortcuts.
 
 ## Eval
 

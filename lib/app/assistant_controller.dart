@@ -98,7 +98,46 @@ class AssistantController extends ChangeNotifier {
   AssistantViewModel get conversation => _conversation ??= AssistantViewModel(
     newLoop: _newLoop,
     contextBlock: _contextBlock,
+    onRefused: _onRefused,
   );
+
+  bool _onPage = false;
+
+  /// The phone's full-screen page is showing the conversation; the dock and
+  /// sheet stay away, so one conversation never has two composers.
+  bool get isOnPage => _onPage;
+
+  set isOnPage(bool value) {
+    if (_onPage == value) return;
+    _onPage = value;
+    notifyListeners();
+  }
+
+  /// The server knew better than the last refresh: follow it now, so the
+  /// panel shows the consent sheet (or goes) instead of a dead-end notice.
+  void _onRefused(String code) {
+    final AssistantAvailability next;
+    switch (code) {
+      case 'consent_required':
+        next = _availability.withConsent(null);
+      case 'plan_required':
+        next = AssistantAvailability(
+          available: false,
+          reason: AssistantUnavailableReason.plan,
+          consentVersion: _availability.consentVersion,
+          consentedVersion: _availability.consentedVersion,
+          toolsHash: _availability.toolsHash,
+        );
+      default:
+        return;
+    }
+    final companyId = _companyId;
+    _availability = next;
+    _recompute();
+    notifyListeners();
+    // Best effort: the next refresh rewrites it anyway.
+    _saveAvailability(companyId, next.toStored()).ignore();
+  }
 
   void open() {
     if (!_entry.showsEntry) return;

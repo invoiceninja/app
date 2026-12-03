@@ -203,6 +203,43 @@ void main() {
     expect(vm.items, hasLength(2));
   });
 
+  test('a reply New chat replaced changes nothing in the new chat', () async {
+    final model = _Model([
+      [
+        {'type': 'message_start', 'message': <String, Object?>{}},
+        {'type': '__hang'},
+      ],
+      _turn(text: 'fresh'),
+    ]);
+    final vm = _vm(model);
+    final old = vm.send('old question');
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    vm.newChat();
+    await old;
+    await vm.send('new question');
+    final reply = vm.items.last as AssistantReplyItem;
+    expect(reply.text.toString(), 'fresh');
+    expect(reply.notice, isNull);
+    expect(vm.items, hasLength(2));
+  });
+
+  test('a refusal is reported with its code', () async {
+    final codes = <String>[];
+    final vm = AssistantViewModel(
+      newLoop: () => AssistantLoop(
+        model: _Model([const AssistantModelRefused('consent_required')]),
+        tools: _Tools(),
+        projector: AssistantResultProjector(clientLookup: (_) => null),
+        toolsHash: 'h',
+        phase: AssistantPhase.readOnly,
+      ),
+      contextBlock: () => '',
+      onRefused: codes.add,
+    );
+    await vm.send('q');
+    expect(codes, ['consent_required']);
+  });
+
   test('no notification after dispose', () async {
     final model = _Model([
       [

@@ -2524,7 +2524,6 @@
   "assistant_starter_overdue": "Which invoices are overdue, and by how much?",
   "assistant_starter_top_debtor": "Who owes me the most right now?",
   "assistant_starter_payments": "What payments came in this month?",
-  "assistant_hint": "Ask, or tell me what to do…",
   "assistant_send": "Send",
   "assistant_stop": "Stop",
   "assistant_working": "Working…",
@@ -2539,7 +2538,6 @@
   "assistant_new_chat": "New chat",
   "assistant_show_all": "Show all :count",
   "assistant_partial_read": "Read :shown of :total, so this answer may be incomplete.",
-  "assistant_copy_reply": "Copy reply",
   "assistant_continue": "I've taken several steps on this. Continue?",
   "assistant_continue_button": "Continue",
   "assistant_stopped": "Stopped.",
@@ -2554,7 +2552,6 @@
   "assistant_offline": "The assistant needs a connection.",
   "assistant_company_switched": "You switched companies, so this reply stopped.",
   "assistant_error": "Couldn't reach the assistant.",
-  "assistant_retry": "Try again",
   "assistant_tool_find_invoices": "Looking up invoices…",
   "assistant_tool_find_invoices_done": "Read :count invoices",
   "assistant_tool_get_invoice": "Opening an invoice…",
@@ -2576,5 +2573,10 @@
   "assistant_tool_failed": "Couldn't finish this step",
   "assistant_self_hosted": "AI assistant on self-hosted",
   "assistant_enable": "Turn on the AI assistant",
-  "assistant_optin_body": "People in :company can ask about their invoices, clients and payments in plain language. It can only do what each person could already do, and asks before changing anything. Each person agrees before first use. This authorises Anthropic as a sub-processor for :company; you're responsible for telling your clients, for example in your privacy notice."
+  "assistant_optin_body": "People in :company can ask about their invoices, clients and payments in plain language. It can only do what each person could already do, and asks before changing anything. Each person agrees before first use. This authorises Anthropic as a sub-processor for :company; you're responsible for telling your clients, for example in your privacy notice.",
+  "assistant_hint_read": "Ask about your invoices, clients or payments…",
+  "assistant_tool_find_invoices_done_one": "Read 1 invoice",
+  "assistant_tool_find_clients_done_one": "Read 1 client",
+  "assistant_tool_find_payments_done_one": "Read 1 payment",
+  "assistant_tool_find_products_done_one": "Read 1 product"
 }

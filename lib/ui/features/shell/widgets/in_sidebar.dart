@@ -985,7 +985,11 @@ class _InSidebarState extends State<InSidebar> {
             // The AI assistant (docs/ai-assistant.md): a toggle for its
             // panel, not a branch, so it is not a `_fixedNav`; absent where
             // the assistant is unavailable.
-            AssistantSidebarRow(compact: compact, touch: touch),
+            AssistantSidebarRow(
+              compact: compact,
+              touch: touch,
+              onBeforeModal: widget.onBeforeModal,
+            ),
             // The mobile drawer pins Sync end-aligned beside Settings (it used
             // to sit at the top, out of thumb reach). Siblings, never nested: the
             // row's `InkWell` would swallow a tap meant for the button.

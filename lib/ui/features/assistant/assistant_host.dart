@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -24,7 +25,9 @@ AssistantPanelMode? assistantPanelMode(
   AssistantController? controller,
   double width,
 ) {
-  if (controller == null || !controller.isOpen) return null;
+  if (controller == null || !controller.isOpen || controller.isOnPage) {
+    return null;
+  }
   return width >= Breakpoints.assistantDock
       ? AssistantPanelMode.docked
       : AssistantPanelMode.sheet;
@@ -58,12 +61,28 @@ class AssistantPanelHost extends StatelessWidget {
         context.go('/$path/$id');
       },
     );
-    return DecoratedBox(
+    final framed = DecoratedBox(
       decoration: BoxDecoration(
         border: BorderDirectional(start: BorderSide(color: theme.border)),
         boxShadow: mode == AssistantPanelMode.sheet ? theme.shadow2 : null,
       ),
-      child: panel,
+      // The panel reaches the window's top, bottom and end edges, so it owns
+      // their insets: the status bar, the home indicator, a tablet's nav bar.
+      child: SafeArea(child: panel),
+    );
+    if (mode == AssistantPanelMode.docked) return framed;
+    // Over the content, the sheet is the first thing back and Esc close.
+    return BackButtonListener(
+      onBackButtonPressed: () async {
+        controller.close();
+        return true;
+      },
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.escape): controller.close,
+        },
+        child: framed,
+      ),
     );
   }
 }
@@ -76,14 +95,20 @@ class AssistantPhonePage extends StatelessWidget {
   final AssistantController controller;
 
   static Future<void> open(BuildContext context, AssistantController c) {
-    c.open();
+    c
+      ..open()
+      ..isOnPage = true;
     return Navigator.of(context, rootNavigator: true)
         .push(
           MaterialPageRoute<void>(
             builder: (_) => AssistantPhonePage(controller: c),
           ),
         )
-        .whenComplete(c.close);
+        .whenComplete(() {
+          c
+            ..isOnPage = false
+            ..close();
+        });
   }
 
   @override
@@ -126,10 +151,14 @@ class AssistantSidebarRow extends StatelessWidget {
     super.key,
     required this.compact,
     required this.touch,
+    this.onBeforeModal,
   });
 
   final bool compact;
   final bool touch;
+
+  /// Closes the phone drawer, synchronously, before the page opens.
+  final VoidCallback? onBeforeModal;
 
   @override
   Widget build(BuildContext context) {
@@ -144,17 +173,36 @@ class AssistantSidebarRow extends StatelessWidget {
       selection: SidebarNavSelection.neutral,
       compact: compact,
       touch: touch,
-      count: controller.isNew ? 1 : null,
-      countLabel: context.tr('new'),
+      trailing: controller.isNew ? const _NewDot() : null,
       onTap: () {
         if (Breakpoints.isGlobalNavVisible(context)) {
           controller.toggle();
         } else {
-          // The phone drawer: close it, then open the page.
-          Navigator.of(context).maybePop();
-          AssistantPhonePage.open(context, controller);
+          // The phone drawer: resolve the root first, close the drawer,
+          // then open the page on the root navigator.
+          final root = Navigator.of(context, rootNavigator: true).context;
+          onBeforeModal?.call();
+          AssistantPhonePage.open(root, controller);
         }
       },
     );
   }
+}
+
+/// The "new" dot on the sidebar row, until the assistant is first opened.
+class _NewDot extends StatelessWidget {
+  const _NewDot();
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: context.tr('new'),
+    child: Container(
+      width: 8,
+      height: 8,
+      decoration: BoxDecoration(
+        color: context.inTheme.accentInk,
+        shape: BoxShape.circle,
+      ),
+    ),
+  );
 }

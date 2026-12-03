@@ -6,6 +6,7 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/domain/assistant/assistant_availability.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/features/assistant/assistant_reply.dart';
 import 'package:admin/ui/features/assistant/assistant_view_model.dart';
 import 'package:admin/utils/formatting.dart';
@@ -126,8 +127,19 @@ class _Header extends StatelessWidget {
           if (chat)
             PopupMenuButton<String>(
               icon: const Icon(Icons.more_vert),
-              onSelected: (value) {
-                if (value == 'off') controller.withdrawConsent();
+              onSelected: (value) async {
+                if (value != 'off') return;
+                try {
+                  await controller.withdrawConsent();
+                } catch (e) {
+                  if (context.mounted) {
+                    Notify.error(
+                      context,
+                      context.tr('assistant_error'),
+                      error: e,
+                    );
+                  }
+                }
               },
               itemBuilder: (context) => [
                 PopupMenuItem(
@@ -476,12 +488,27 @@ class _ComposerState extends State<_Composer> {
   }
 
   void _send() {
-    // An Enter that ends an IME composition is not a send.
-    if (_text.value.composing.isValid) return;
     final text = _text.text;
     if (text.trim().isEmpty || widget.vm.isWorking) return;
     _text.clear();
     widget.vm.send(text);
+    _focus.requestFocus();
+  }
+
+  /// On a hardware keyboard Enter sends and Shift+Enter is a new line — the
+  /// one multi-line field that submits on Enter (docs/ai-assistant.md
+  /// § Composer). An Enter that ends an IME composition is the IME's.
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final enter =
+        event.logicalKey == LogicalKeyboardKey.enter ||
+        event.logicalKey == LogicalKeyboardKey.numpadEnter;
+    if (!enter || HardwareKeyboard.instance.isShiftPressed) {
+      return KeyEventResult.ignored;
+    }
+    if (_text.value.composing.isValid) return KeyEventResult.ignored;
+    _send();
+    return KeyEventResult.handled;
   }
 
   @override
@@ -497,7 +524,7 @@ class _ComposerState extends State<_Composer> {
       maxLines: 6,
       textCapitalization: TextCapitalization.sentences,
       decoration: InputDecoration(
-        hintText: context.tr('assistant_hint'),
+        hintText: context.tr('assistant_hint_read'),
         filled: false,
         border: InputBorder.none,
         enabledBorder: InputBorder.none,
@@ -534,29 +561,27 @@ class _ComposerState extends State<_Composer> {
                 Expanded(
                   child: Env.isTouchPrimary
                       ? field
-                      : CallbackShortcuts(
-                          bindings: {
-                            const SingleActivator(LogicalKeyboardKey.enter):
-                                _send,
-                            const SingleActivator(
-                              LogicalKeyboardKey.numpadEnter,
-                            ): _send,
-                          },
+                      : Focus(
+                          canRequestFocus: false,
+                          skipTraversal: true,
+                          onKeyEvent: _onKey,
                           child: field,
                         ),
                 ),
                 const SizedBox(width: InSpacing.sm),
-                working
-                    ? IconButton.outlined(
-                        tooltip: context.tr('assistant_stop'),
-                        icon: const Icon(Icons.stop_rounded, size: 18),
-                        onPressed: widget.vm.stop,
-                      )
-                    : IconButton.filled(
-                        tooltip: context.tr('assistant_send'),
-                        icon: const Icon(Icons.arrow_upward, size: 18),
-                        onPressed: _send,
-                      ),
+                TextFieldTapRegion(
+                  child: working
+                      ? IconButton.outlined(
+                          tooltip: context.tr('assistant_stop'),
+                          icon: const Icon(Icons.stop_rounded, size: 18),
+                          onPressed: widget.vm.stop,
+                        )
+                      : IconButton.filled(
+                          tooltip: context.tr('assistant_send'),
+                          icon: const Icon(Icons.arrow_upward, size: 18),
+                          onPressed: _send,
+                        ),
+                ),
               ],
             ),
           ),

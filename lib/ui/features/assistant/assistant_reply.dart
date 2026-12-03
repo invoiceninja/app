@@ -135,7 +135,7 @@ String _trimEdges(String text, {required bool start, required bool end}) {
   return out;
 }
 
-class _ReplyText extends StatelessWidget {
+class _ReplyText extends StatefulWidget {
   const _ReplyText({
     required this.spans,
     required this.labels,
@@ -149,13 +149,36 @@ class _ReplyText extends StatelessWidget {
   final AssistantOpenRecord onOpenRecord;
 
   @override
+  State<_ReplyText> createState() => _ReplyTextState();
+}
+
+class _ReplyTextState extends State<_ReplyText> {
+  /// One recognizer per linked record, kept across the rebuilds a streaming
+  /// reply makes and disposed with the text.
+  final Map<String, TapGestureRecognizer> _taps = {};
+
+  @override
+  void dispose() {
+    for (final tap in _taps.values) {
+      tap.dispose();
+    }
+    super.dispose();
+  }
+
+  TapGestureRecognizer _tap(String path, String id) =>
+      _taps.putIfAbsent('$path/$id', () => TapGestureRecognizer())
+        ..onTap = () => widget.onOpenRecord(path, id);
+
+  @override
   Widget build(BuildContext context) {
     final theme = context.inTheme;
     final base = TextStyle(color: theme.ink, height: 1.45, fontSize: 14);
     return Text.rich(
       TextSpan(
         style: base,
-        children: [for (final span in spans) _inline(context, span, base)],
+        children: [
+          for (final span in widget.spans) _inline(context, span, base),
+        ],
       ),
     );
   }
@@ -167,7 +190,7 @@ class _ReplyText extends StatelessWidget {
         return TextSpan(children: _boldRuns(text));
       case AssistantRecordSpan(:final type, :final id):
         final path = _entityPaths[type];
-        final label = labels(id) ?? context.tr(type);
+        final label = widget.labels(id) ?? context.tr(type);
         return TextSpan(
           // Isolated: a record's number reads left to right in every locale.
           text: '\u2066$label\u2069',
@@ -177,21 +200,21 @@ class _ReplyText extends StatelessWidget {
             decoration: TextDecoration.underline,
             decorationColor: theme.accentInk.withValues(alpha: 0.4),
           ),
-          recognizer: path == null
-              ? null
-              : (TapGestureRecognizer()..onTap = () => onOpenRecord(path, id)),
+          recognizer: path == null ? null : _tap(path, id),
         );
       case AssistantMoneySpan(:final amount, :final currencyId):
         final value = Decimal.tryParse(amount);
         final shown = value == null
             ? amount
-            : formatter?.money(value, currencyId: currencyId) ?? amount;
+            : widget.formatter?.money(value, currencyId: currencyId) ?? amount;
         return TextSpan(
           text: '\u2066$shown\u2069',
           style: const TextStyle(fontWeight: FontWeight.w600),
         );
       case AssistantDateSpan(:final iso):
-        return TextSpan(text: '\u2066${formatter?.date(iso) ?? iso}\u2069');
+        return TextSpan(
+          text: '\u2066${widget.formatter?.date(iso) ?? iso}\u2069',
+        );
       case AssistantResultsSpan():
         return const TextSpan();
     }
@@ -289,7 +312,8 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
     String money(Object? value) {
       final d = Decimal.tryParse('${value ?? ''}');
       if (d == null) return '';
-      return f?.money(d, currencyId: r['currency_id'] as String?) ??
+      final currency = r['currency_id'];
+      return f?.money(d, currencyId: currency == null ? null : '$currency') ??
           d.toString();
     }
 
@@ -345,6 +369,14 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
   }
 }
 
+/// The tools whose "done" line counts rows, and so has a singular.
+const _countedTools = {
+  'find_invoices',
+  'find_clients',
+  'find_payments',
+  'find_products',
+};
+
 class _ToolRowView extends StatelessWidget {
   const _ToolRowView({required this.tool});
 
@@ -356,7 +388,9 @@ class _ToolRowView extends StatelessWidget {
     final label = switch (tool.state) {
       AssistantToolState.running => context.tr('assistant_tool_${tool.name}'),
       AssistantToolState.done => context.tr(
-        'assistant_tool_${tool.name}_done',
+        tool.count == 1 && _countedTools.contains(tool.name)
+            ? 'assistant_tool_${tool.name}_done_one'
+            : 'assistant_tool_${tool.name}_done',
         {'count': '${tool.count ?? 0}'},
       ),
       AssistantToolState.failed => context.tr('assistant_tool_failed'),
