@@ -75,12 +75,8 @@ void main() {
         [
           const GalleryWorksForRow(
             label: ['invoices', 'quotes'],
-            where: [
-              'settings',
-              'invoice_design',
-              'invoice_design',
-              'quote_design',
-            ],
+            where: ['settings', 'invoice_design'],
+            settings: ['invoice_design', 'quote_design'],
           ),
         ],
       );

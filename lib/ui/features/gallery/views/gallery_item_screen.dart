@@ -782,7 +782,10 @@ class _WorksForLine extends StatelessWidget {
     final params = {
       for (final e in row.whereParams.entries) e.key: context.tr(e.value),
     };
-    final where = row.where.map((k) => context.tr(k, params)).join(' › ');
+    final path = row.where.map((k) => context.tr(k, params)).join(' › ');
+    final where = row.settings.isEmpty
+        ? path
+        : '$path: ${row.settings.map(context.tr).join(', ')}';
     final note = row.noteKey == null ? null : context.tr(row.noteKey!);
     return _Line(
       icon: Icons.check,

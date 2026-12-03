@@ -84,12 +84,20 @@ class GalleryWorksForRow {
   const GalleryWorksForRow({
     required this.label,
     required this.where,
+    this.settings = const [],
     this.noteKey,
     this.whereParams = const {},
   });
 
   final List<String> label;
+
+  /// The path to the page, joined with " › ".
   final List<String> where;
+
+  /// The settings on that page it can be chosen in, joined with ", " after
+  /// the path ("Settings › Invoice Design: Invoice Design, Quote Design").
+  /// Empty when the path ends at the setting itself.
+  final List<String> settings;
 
   /// Placeholder values for a `where` key that carries one (`:records`), as
   /// keys to translate.
@@ -101,13 +109,15 @@ class GalleryWorksForRow {
       other is GalleryWorksForRow &&
       _eq(other.label, label) &&
       _eq(other.where, where) &&
+      _eq(other.settings, settings) &&
       other.noteKey == noteKey;
 
   @override
   int get hashCode => Object.hash(label.join(), where.join(), noteKey);
 
   @override
-  String toString() => 'GalleryWorksForRow($label → $where, $noteKey)';
+  String toString() =>
+      'GalleryWorksForRow($label → $where: $settings, $noteKey)';
 }
 
 bool _eq(List<String> a, List<String> b) =>
@@ -126,7 +136,8 @@ List<GalleryWorksForRow> galleryWorksFor(GalleryItem item) {
     if (docs.isNotEmpty)
       GalleryWorksForRow(
         label: [for (final d in docs) d.listKey],
-        where: [...design, for (final d in docs) d.pickerKey],
+        where: design,
+        settings: [for (final d in docs) d.pickerKey],
       ),
     if (w.contains('statement'))
       const GalleryWorksForRow(
