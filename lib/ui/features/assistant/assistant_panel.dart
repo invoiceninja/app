@@ -361,19 +361,23 @@ class _ChatView extends StatelessWidget {
     );
   }
 
-  String _plain(AssistantReplyItem item, Map<String, String> labels) =>
-      assistantPlainText(
-        item.text.toString(),
-        labels: (id) => labels[id],
-        formatter: formatter,
-      );
+  String _plain(
+    BuildContext context,
+    AssistantReplyItem item,
+    Map<String, String> labels,
+  ) => assistantPlainText(
+    item.text.toString(),
+    labels: (id) => labels[id],
+    formatter: formatter,
+    typeLabel: context.tr,
+  );
 
   void _copy(
     BuildContext context,
     AssistantReplyItem item,
     Map<String, String> labels,
   ) {
-    Clipboard.setData(ClipboardData(text: _plain(item, labels)));
+    Clipboard.setData(ClipboardData(text: _plain(context, item, labels)));
     Notify.success(context, context.tr('assistant_copied'));
   }
 
@@ -398,7 +402,7 @@ class _ChatView extends StatelessWidget {
     try {
       await controller.report(
         question: question ?? '',
-        reply: _plain(item, labels),
+        reply: _plain(context, item, labels),
       );
       if (context.mounted) {
         Notify.success(context, context.tr('assistant_report_sent'));

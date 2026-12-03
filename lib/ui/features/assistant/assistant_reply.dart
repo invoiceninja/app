@@ -520,14 +520,15 @@ String assistantPlainText(
   String text, {
   required String? Function(String id) labels,
   required Formatter? formatter,
+  String Function(String type)? typeLabel,
 }) {
   final out = StringBuffer();
   for (final span in parseAssistantMarkup(text)) {
     switch (span) {
       case AssistantTextSpan(:final text):
         out.write(text.replaceAll('**', ''));
-      case AssistantRecordSpan(:final id):
-        out.write(labels(id) ?? id);
+      case AssistantRecordSpan(:final type, :final id):
+        out.write(labels(id) ?? typeLabel?.call(type) ?? type);
       case AssistantMoneySpan(:final amount, :final currencyId):
         final value = Decimal.tryParse(amount);
         out.write(

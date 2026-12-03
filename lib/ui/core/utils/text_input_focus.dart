@@ -79,11 +79,21 @@ bool leaderModeArmed = false;
 /// palette), which would otherwise be dead, and beep on macOS, from every
 /// field. See [chordFiresInTextInput]. The leader half always applies.
 class GuardedShortcutAction<T extends Intent> extends CallbackAction<T> {
-  GuardedShortcutAction({required super.onInvoke, this.firesInTextInput});
+  GuardedShortcutAction({
+    required super.onInvoke,
+    this.firesInTextInput,
+    this.offered,
+  });
 
   final bool Function()? firesInTextInput;
 
+  /// Whether the action exists for this user at all (the AI assistant's
+  /// shortcut, where it is not offered). False leaves the key unclaimed, so
+  /// a browser keeps its own use of it.
+  final bool Function()? offered;
+
   bool get _active =>
+      (offered?.call() ?? true) &&
       !leaderModeArmed &&
       (!isTextInputFocused() || (firesInTextInput?.call() ?? false));
 

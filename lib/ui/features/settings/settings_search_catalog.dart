@@ -898,6 +898,8 @@ const kSettingsSearchCatalog = <String, List<SettingsSearchTab>>{
       'integrations/assistant',
       kAssistantSettingsSearchKeys,
       titleKey: 'assistant',
+      // Turning the assistant on is the company's admins' call.
+      keyGates: {'assistant': _adminOrOwner},
     ),
     SettingsSearchTab('integrations/analytics', [
       'analytics',
@@ -1853,3 +1855,7 @@ bool _isWordChar(int c) =>
     (c >= 0x41 && c <= 0x5A) || // A-Z
     (c >= 0x61 && c <= 0x7A) || // a-z
     c >= 0xC0; // letters outside ASCII
+
+/// The AI assistant's company switch is the company's admins' call.
+bool _adminOrOwner(SettingsSearchScope? scope) =>
+    scope?.isAdminOrOwner ?? false;

@@ -17,14 +17,15 @@ void main() {
     );
   });
 
-  test('a record the conversation never read falls back to its id', () {
+  test('a record the conversation never read is named by its type', () {
     expect(
       assistantPlainText(
         'See [[client:Z9]].',
         labels: (_) => null,
         formatter: null,
+        typeLabel: (type) => type == 'client' ? 'Client' : type,
       ),
-      'See Z9.',
+      'See Client.',
     );
   });
 }

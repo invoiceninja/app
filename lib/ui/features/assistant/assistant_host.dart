@@ -68,12 +68,21 @@ class AssistantPanelHost extends StatelessWidget {
       ),
       // The panel reaches the window's top, bottom and end edges, so it owns
       // their insets: the status bar, the home indicator, a tablet's nav bar.
-      child: SafeArea(child: panel),
+      child: Builder(
+        builder: (context) {
+          final rtl = Directionality.of(context) == TextDirection.rtl;
+          // rtl: physical — SafeArea's sides are physical; the panel sits
+          // at the end edge, the left in a right-to-left locale.
+          return SafeArea(left: rtl, right: !rtl, child: panel);
+        },
+      ),
     );
     if (mode == AssistantPanelMode.docked) return framed;
     // Over the content, the sheet is the first thing back and Esc close.
     return BackButtonListener(
       onBackButtonPressed: () async {
+        // A dialog or menu over the sheet takes back first.
+        if (Navigator.of(context, rootNavigator: true).canPop()) return false;
         controller.close();
         return true;
       },

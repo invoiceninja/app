@@ -134,6 +134,17 @@ class AssistantController extends ChangeNotifier {
     switch (code) {
       case 'consent_required':
         next = _availability.withConsent(null);
+      case 'assistant_disabled':
+        // Off for the company (or for everyone, briefly): the next refresh
+        // says which. This also undoes a local opt-in that ran ahead of a
+        // company save the server has not applied.
+        next = AssistantAvailability(
+          available: false,
+          reason: AssistantUnavailableReason.companyOff,
+          consentVersion: _availability.consentVersion,
+          consentedVersion: _availability.consentedVersion,
+          toolsHash: _availability.toolsHash,
+        );
       case 'plan_required':
         next = AssistantAvailability(
           available: false,
@@ -185,6 +196,8 @@ class AssistantController extends ChangeNotifier {
   /// on makes it available only when the company switch was the one thing
   /// in the way (it is the last reason the server checks).
   Future<void> companyOptIn({required bool on}) async {
+    // Only an admin can change the company switch; the server says so too.
+    if (!_isAdmin) return;
     final AssistantAvailability next;
     if (on && _availability.reason == AssistantUnavailableReason.companyOff) {
       next = AssistantAvailability(

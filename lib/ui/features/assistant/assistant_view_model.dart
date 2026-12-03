@@ -114,7 +114,7 @@ class AssistantViewModel extends ChangeNotifier {
     } catch (_) {
       end = AssistantLoopEnd.interrupted;
     }
-    if (!identical(loop, _loop)) return;
+    if (_disposed || !identical(loop, _loop)) return;
     if (end == AssistantLoopEnd.refused) {
       final code = loop.lastRefusal?.code;
       if (code != null) onRefused?.call(code);

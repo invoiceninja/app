@@ -46,6 +46,11 @@ class _AssistantSettingsScreenState extends State<AssistantSettingsScreen> {
     }
   }
 
+  static bool _isAdmin(Services services) {
+    final company = services.auth.session.value?.currentCompany;
+    return company?.isAdmin == true || company?.isOwner == true;
+  }
+
   static bool _isOn(Company company) =>
       company.rawSettings[kAssistantCompanySetting] == true;
 
@@ -100,7 +105,7 @@ class _AssistantSettingsScreenState extends State<AssistantSettingsScreen> {
                               'company': company.displayName,
                             }),
                             value: _isOn(company),
-                            enabled: ready && !_saving,
+                            enabled: ready && !_saving && _isAdmin(services),
                             onChanged: (on) => _set(company, on),
                           ),
                         ],

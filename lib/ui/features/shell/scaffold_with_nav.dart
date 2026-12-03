@@ -625,6 +625,9 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
           // The AI assistant: the panel on a wide window, its page on a
           // phone; nothing for a user it is not offered to.
           _OpenAssistantIntent: GuardedShortcutAction<_OpenAssistantIntent>(
+            offered: () =>
+                context.read<AssistantController?>()?.entry.offersShortcut ??
+                false,
             firesInTextInput: () => chordFiresInTextInput(
               shortcutsController.resolvedBinding(
                 ShortcutActionIds.openAssistant,
