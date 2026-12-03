@@ -3,10 +3,12 @@ import 'package:provider/provider.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
+import 'package:admin/domain/gallery/gallery_share.dart';
 import 'package:admin/domain/gallery/gallery_links.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/gallery/widgets/gallery_links.dart';
 import 'package:admin/ui/core/widgets/empty_state.dart';
+import 'package:admin/ui/features/settings/view_models/settings_draft_view_model.dart';
 import 'package:admin/ui/features/settings/state/settings_level_controller.dart';
 import 'package:admin/ui/features/settings/widgets/form_section.dart';
 import 'package:admin/ui/features/settings/widgets/overridable_text_field.dart';
@@ -84,9 +86,36 @@ class ClientPortalCustomizeScreen extends StatelessWidget {
                     textDirection: TextDirection.ltr,
                     hintText: '/* CSS */',
                   ),
-                  const GalleryFindMoreLink(
-                    category: kGalleryPortalStylesCategory,
-                    labelKey: 'gallery_find_portal_styles',
+                  Wrap(
+                    alignment: WrapAlignment.end,
+                    children: [
+                      // Rebuilt as the CSS is typed, so the link appears and
+                      // goes with it.
+                      ListenableBuilder(
+                        listenable: context.read<SettingsDraftHost>(),
+                        builder: (context, _) => GalleryShareLink(
+                          labelKey: 'gallery_share_portal_style',
+                          // The CSS only: the header, footer and JavaScript
+                          // are never shared.
+                          draft: () {
+                            final css =
+                                context
+                                    .read<SettingsDraftHost>()
+                                    .settings
+                                    .portalCustomCss
+                                    ?.trim() ??
+                                '';
+                            return css.isEmpty
+                                ? null
+                                : shareDraftFromPortalCss(css);
+                          },
+                        ),
+                      ),
+                      const GalleryFindMoreLink(
+                        category: kGalleryPortalStylesCategory,
+                        labelKey: 'gallery_find_portal_styles',
+                      ),
+                    ],
                   ),
                 ],
               ),

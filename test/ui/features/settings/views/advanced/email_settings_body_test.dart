@@ -174,6 +174,7 @@ void main() {
       String method = 'default',
       Company company = const Company(id: 'co-A'),
       Size viewport = const Size(900, 2600),
+      CompanySettings? settings,
     }) async {
       tester.view.physicalSize = viewport;
       tester.view.devicePixelRatio = 1.0;
@@ -181,7 +182,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       final host = _FakeHost(
-        settings: CompanySettings(emailSendingMethod: method),
+        settings: settings ?? CompanySettings(emailSendingMethod: method),
         company: company,
       );
       await tester.pumpWidget(
@@ -229,6 +230,23 @@ void main() {
       expect(find.text('Default'), findsOneWidget);
       expect(providerDropdown(tester).onChanged, isNotNull);
 
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+
+    // The $body chip and the (gallery) share link share one row; the chip
+    // lays out an Expanded label, which threw under an unbounded width.
+    testWidgets('a custom email style lays out its chip row', (tester) async {
+      await pumpBody(
+        tester,
+        session: _session(isHosted: false),
+        settings: const CompanySettings(
+          emailSendingMethod: 'default',
+          emailStyle: 'custom',
+          emailStyleCustom: r'<p>$body</p>',
+        ),
+      );
+      expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
     });

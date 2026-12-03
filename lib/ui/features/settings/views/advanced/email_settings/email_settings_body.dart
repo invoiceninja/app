@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/app/services.dart';
+import 'package:admin/domain/gallery/gallery_share.dart';
 import 'package:admin/domain/gallery/gallery_links.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/gallery/widgets/gallery_links.dart';
@@ -232,7 +233,28 @@ class EmailSettingsBody extends StatelessWidget {
                     .tr('add_body_variable_message')
                     .replaceAll(':body', r'$body'),
               ),
-              _BodyVariableChip(value: host.settings.emailStyleCustom ?? ''),
+              // The chip and the share link share one slot: a hidden link
+              // is no gap of its own.
+              Row(
+                children: [
+                  // The chip lays out an Expanded label: it needs a bounded
+                  // width.
+                  Expanded(
+                    child: _BodyVariableChip(
+                      value: host.settings.emailStyleCustom ?? '',
+                    ),
+                  ),
+                  GalleryShareLink(
+                    labelKey: 'gallery_share_email_style',
+                    draft: () {
+                      final html = host.settings.emailStyleCustom?.trim() ?? '';
+                      return html.isEmpty
+                          ? null
+                          : shareDraftFromEmailStyle(html);
+                    },
+                  ),
+                ],
+              ),
             ],
             OverridableMarkdownField(
               label: context.tr('signature'),

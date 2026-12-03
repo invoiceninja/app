@@ -134,6 +134,11 @@ class GalleryRepository {
 
   Future<List<GallerySetSummary>> sets() => _client.sets();
 
+  /// Shares a draft (`{kind, name, content}`) to the gallery: a private draft
+  /// and the website link to finish it, or a `fails_rules` with what to fix.
+  Future<GalleryDraftLink> createDraft(Map<String, Object?> body) =>
+      _client.createDraft(body);
+
   @visibleForTesting
   void debugSetAvailable(bool? value) => _available.value = value;
 }

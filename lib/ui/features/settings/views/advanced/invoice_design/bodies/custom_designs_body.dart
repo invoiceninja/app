@@ -10,6 +10,7 @@ import 'package:admin/app/services.dart';
 import 'package:admin/data/repositories/gallery_repository.dart';
 import 'package:admin/data/models/domain/design.dart';
 import 'package:admin/data/static/built_in_designs_catalog.dart';
+import 'package:admin/domain/gallery/gallery_share.dart';
 import 'package:admin/domain/gallery/gallery_import.dart';
 import 'package:admin/domain/gallery/gallery_links.dart';
 import 'package:admin/l10n/localization.dart';
@@ -17,6 +18,7 @@ import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/copyable_value.dart';
 import 'package:admin/ui/features/gallery/widgets/gallery_gate.dart';
 import 'package:admin/ui/features/gallery/widgets/gallery_links.dart';
+import 'package:admin/ui/features/gallery/widgets/gallery_share_sheet.dart';
 import 'package:admin/ui/features/settings/views/advanced/invoice_design/import_design_json_dialog.dart';
 import 'package:admin/ui/features/settings/views/advanced/invoice_design/design_edit_screen.dart';
 import 'package:admin/ui/features/settings/views/advanced/invoice_design/wysiwyg/company_context.dart';
@@ -606,6 +608,23 @@ class _DesignTile extends StatelessWidget {
                     value: 'export',
                     child: Text(ctx.tr('export_design')),
                   ),
+                  // Share to gallery: admins only, once the gallery is live
+                  // (docs/template-gallery.md). A built-in says why it
+                  // can't be shared rather than disappearing.
+                  if (_galleryLive(ctx) && mayShareToGallery(ctx))
+                    row.isCustom
+                        ? PopupMenuItem(
+                            value: 'share',
+                            child: Text(ctx.tr('gallery_share_menu')),
+                          )
+                        : PopupMenuItem(
+                            enabled: false,
+                            child: ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(ctx.tr('gallery_share_menu')),
+                              subtitle: Text(ctx.tr('gallery_share_built_in')),
+                            ),
+                          ),
                 ],
                 onSelected: (v) {
                   if (v == 'copy') {
@@ -621,6 +640,26 @@ class _DesignTile extends StatelessWidget {
                     }
                   } else if (v == 'export') {
                     unawaited(_exportDesign(context, row.design!));
+                  } else if (v == 'share') {
+                    unawaited(
+                      showGalleryShareSheet(
+                        context,
+                        draft: shareDraftFromDesign(row.design!),
+                        // Only an editor: a free plan's row tap is the
+                        // upgrade, which is no place to fix a design.
+                        onOpenEditor: !canEdit
+                            ? null
+                            : row.isVisual
+                            ? () => showWysiwygDesignScreen(
+                                context,
+                                existingId: row.id,
+                              )
+                            : () => showDesignEditScreen(
+                                context,
+                                existingId: row.id,
+                              ),
+                      ),
+                    );
                   }
                 },
               )
@@ -911,3 +950,7 @@ class _EmptyCustomDesignsHint extends StatelessWidget {
     );
   }
 }
+
+/// Whether the gallery is live right now (the menus read it as they open).
+bool _galleryLive(BuildContext context) =>
+    context.read<GalleryRepository?>()?.available.value == true;

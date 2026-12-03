@@ -62,6 +62,15 @@ The confirm dialog (PLAN 3h) imports through the Invoice Ninja server's gallery 
 
 The code is built by `galleryByHandCode` (`lib/domain/gallery/gallery_by_hand.dart`). Import Design used to save every pasted design as a plain design, which made a pasted statement template one no statement picker offered; `DesignEditViewModel.importFromJson` now keeps `is_template`.
 
+## Sharing to the gallery
+
+**Share to gallery goes from the app straight to invoiceninja.org (`POST /drafts`), never through the user's server, and sends the content alone** — a design's sections and blocks, a template's sections and `entities`, an email style's HTML, a portal style's CSS, and a name (PLAN 3g). Never the company's details, clients, the portal's header / footer / JavaScript, the server's address, a token, or the user's email: that goes only into the website link's `#email=` fragment, which no server sees, to pre-fill the sign-in.
+
+- **Who and where.** Admins only (`mayShareToGallery`), once the gallery is live. A custom design's ⋮ menu (a built-in's says why it can't be shared), "Share this email style" under Email Design's Custom box, "Share this portal style" under Client Portal › Customize › Custom CSS. The email and portal links share the slot of the field they follow, so a hidden link costs no gap. "Share my look" (a set) waits for the drafts API to take more than one item.
+- **The privacy check never blocks.** `checkPrivacy` (`lib/domain/gallery/gallery_share.dart`) finds the company's own details — the exact values from its settings, on word boundaries, each with the `$company.*` placeholder the server fills (checked against `HtmlEngine`) — plus other email addresses and bank account numbers by shape, and embedded images big enough to be a logo. A design or email style gets one-click fixes (Replace, Remove it, Use the logo placeholder) and Keep; **a template is code, so it is only pointed at** (section and line, Open in editor). The state is not looked for (two letters match everywhere). **A logo is matched by length, never by its text**: a real logo is tens of KB, and a regex spelling it out is "too large" for Dart.
+- **The gallery's own rules run before anyone leaves the app.** A `422 fails_rules` lists each finding (`field`, `message`) in the sheet with Open in editor; nothing is shared. A draft opens `/submit/d/<token>` in the browser, where sign-in, the description and the licence happen.
+- **The sheet shows no preview image.** The app's preview would render the company's real details around fake data (the reason public previews come from moderation), so the sheet says previews are made during review.
+
 ## Tests
 
 `test/domain/gallery/` (links, presentation, by-hand code), `test/data/gallery/gallery_client_test.dart` (parsing, error codes, the availability check and its back-off) and `test/ui/features/gallery/` (the browse view model, the gate, the screens, Add's copied code, the loading grid's geometry).

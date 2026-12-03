@@ -22,12 +22,21 @@ const String kGalleryApiUrl = String.fromEnvironment(
 /// [GalleryException.network] when nothing came back. The UI words it from
 /// the code, never from [message] (the API's English).
 class GalleryException implements Exception {
-  const GalleryException(this.code, {this.statusCode, this.message, this.item});
+  const GalleryException(
+    this.code, {
+    this.statusCode,
+    this.message,
+    this.item,
+    this.findings = const [],
+  });
 
   static const network = 'network';
   static const notFound = 'not_found';
   static const withdrawn = 'withdrawn';
   static const invalid = 'invalid_response';
+
+  /// `POST /drafts`: the gallery's rules found problems ([findings]).
+  static const failsRules = 'fails_rules';
 
   final String code;
   final int? statusCode;
@@ -36,8 +45,41 @@ class GalleryException implements Exception {
   /// The described item, for a `410 withdrawn`.
   final GalleryItem? item;
 
+  /// What to fix, for [failsRules].
+  final List<GalleryRuleFinding> findings;
+
   @override
   String toString() => 'GalleryException($code, $statusCode, $message)';
+}
+
+/// One problem the gallery's rules found in a shared draft. [message] is
+/// written for the creator (the website shows the same words).
+class GalleryRuleFinding {
+  const GalleryRuleFinding({
+    required this.code,
+    required this.field,
+    required this.message,
+  });
+
+  factory GalleryRuleFinding.fromJson(Map<dynamic, dynamic> j) =>
+      GalleryRuleFinding(
+        code: '${j['code'] ?? ''}',
+        field: '${j['field'] ?? ''}',
+        message: '${j['message'] ?? ''}',
+      );
+
+  final String code;
+
+  /// Where (`design.body`, `email_style_custom`).
+  final String field;
+  final String message;
+}
+
+/// A private draft's link on the website (`/submit/d/<token>`).
+class GalleryDraftLink {
+  const GalleryDraftLink({required this.url});
+
+  final String url;
 }
 
 /// The app's only way to talk to the gallery: its own `http.Client`, never
@@ -88,6 +130,12 @@ class GalleryClient {
       _log.fine('GET $path failed: $e');
       throw const GalleryException(GalleryException.network);
     }
+    return _decode(response);
+  }
+
+  /// The JSON object of a 2xx answer, or the [GalleryException] its error
+  /// body names.
+  Map<String, Object?> _decode(http.Response response) {
     Object? body;
     try {
       body = jsonDecode(utf8.decode(response.bodyBytes));
@@ -95,10 +143,12 @@ class GalleryClient {
       body = null;
     }
     final json = body is Map ? body.map((k, v) => MapEntry('$k', v)) : null;
-    if (response.statusCode == 200 && json != null) return json;
+    final ok = response.statusCode >= 200 && response.statusCode < 300;
+    if (ok && json != null) return json;
     final error = json?['error'];
     if (error is Map) {
       final item = error['item'];
+      final findings = error['findings'];
       throw GalleryException(
         error['code'] is String
             ? error['code'] as String
@@ -108,6 +158,11 @@ class GalleryClient {
         item: item is Map
             ? GalleryItem.fromJson(item.map((k, v) => MapEntry('$k', v)))
             : null,
+        findings: [
+          if (findings is List)
+            for (final f in findings)
+              if (f is Map) GalleryRuleFinding.fromJson(f),
+        ],
       );
     }
     // Not the gallery's JSON at all: a redirect, an HTML page (the old
@@ -116,6 +171,34 @@ class GalleryClient {
       GalleryException.invalid,
       statusCode: response.statusCode,
     );
+  }
+
+  /// `POST /drafts` ("Share to gallery"): the gallery checks [body] with its
+  /// rules and keeps it as a private draft, returning the link to finish on
+  /// the website — or a [GalleryException.failsRules] with what to fix.
+  /// [body] is `{kind, name, content}` and nothing else: never the company,
+  /// the server, a token or an email.
+  Future<GalleryDraftLink> createDraft(Map<String, Object?> body) async {
+    final http.Response response;
+    try {
+      final request = http.Request('POST', _uri('drafts'))
+        ..followRedirects = false
+        ..headers['Accept'] = 'application/json'
+        ..headers['Content-Type'] = 'application/json'
+        ..body = jsonEncode(body);
+      response = await http.Response.fromStream(
+        await _http.send(request).timeout(_timeout),
+      ).timeout(_timeout);
+    } catch (e) {
+      _log.fine('POST drafts failed: $e');
+      throw const GalleryException(GalleryException.network);
+    }
+    final json = _decode(response);
+    final url = json['url'];
+    if (url is! String || url.isEmpty) {
+      throw const GalleryException(GalleryException.invalid);
+    }
+    return GalleryDraftLink(url: url);
   }
 
   /// `GET /categories`, in display order.
