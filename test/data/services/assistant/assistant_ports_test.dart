@@ -87,7 +87,11 @@ List<Map<String, Object?>> _textTurn(String text) => [
 ApiClient _api(Future<http.Response> Function(http.Request) handler) =>
     ApiClient(
       credentials: ValueNotifier<ApiCredentials?>(
-        const ApiCredentials(baseUrl: 'https://test', token: 't'),
+        const ApiCredentials(
+          baseUrl: 'https://test',
+          token: 't',
+          companyId: 'co1',
+        ),
       ),
       passwordCache: PasswordCache(),
       onUnauthorized: () async {},
@@ -190,6 +194,35 @@ void main() {
         ),
       ),
     );
+  });
+
+  test('a request after a company switch is refused, not sent', () async {
+    var sent = 0;
+    final api = _api((_) async {
+      sent++;
+      return http.Response('', 200);
+    });
+    // The session's credentials belong to another company than the port's.
+    final port = AssistantApiModelPort(
+      AssistantApi(api, sessionId: 's'),
+      companyId: 'other-company',
+    );
+    await expectLater(
+      port.open(messagesJson: '[]', toolsHash: 'h'),
+      throwsA(
+        isA<AssistantModelRefused>().having(
+          (e) => e.code,
+          'code',
+          'company_switched',
+        ),
+      ),
+    );
+    final read = await McpToolPort(
+      McpClient(api),
+      companyId: 'other-company',
+    ).run(const McpCall(tool: 'clients', operation: 'index'));
+    expect(read, isA<AssistantToolFailed>());
+    expect(sent, 0);
   });
 
   test('an unreachable server is offline, not a crash', () async {

@@ -3,15 +3,22 @@ import 'dart:convert';
 import 'package:admin/data/services/api_client.dart';
 import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/data/services/assistant/assistant_api.dart';
+import 'package:admin/data/services/company_switched_exception.dart';
 import 'package:admin/data/services/mcp/mcp_client.dart';
+import 'package:admin/data/services/request_scope.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 
 /// The loop's model port over the server's proxy.
+///
+/// Each request runs in a fresh [RequestScope] for [companyId], so one sent
+/// after a company switch is refused rather than sent with the other
+/// company's token, and a scope's write flags never mix two requests.
 class AssistantApiModelPort implements AssistantModelPort {
-  AssistantApiModelPort(this._api);
+  AssistantApiModelPort(this._api, {this.companyId = ''});
 
   final AssistantApi _api;
+  final String companyId;
 
   @override
   Future<AssistantModelStream> open({
@@ -20,9 +27,11 @@ class AssistantApiModelPort implements AssistantModelPort {
   }) async {
     try {
       // Spliced, never re-encoded: the blocks replay exactly as they came.
-      final stream = await _api.send(
-        RawJson(
-          '{"tools_hash":${jsonEncode(toolsHash)},"messages":$messagesJson}',
+      final stream = await RequestScope(companyId).run(
+        () => _api.send(
+          RawJson(
+            '{"tools_hash":${jsonEncode(toolsHash)},"messages":$messagesJson}',
+          ),
         ),
       );
       return _ModelStream(stream);
@@ -35,6 +44,8 @@ class AssistantApiModelPort implements AssistantModelPort {
       throw const AssistantModelRefused('client_too_old');
     } on NetworkException {
       throw const AssistantModelRefused('offline');
+    } on CompanySwitchedException {
+      throw const AssistantModelRefused('company_switched');
     }
   }
 }
@@ -55,15 +66,20 @@ class _ModelStream implements AssistantModelStream {
 /// The loop's tool port over the MCP endpoint, for reads. Writes go
 /// through the approval flow (phase 2), never through here.
 class McpToolPort implements AssistantToolPort {
-  McpToolPort(this._mcp);
+  McpToolPort(this._mcp, {this.companyId = ''});
 
   final McpClient _mcp;
+
+  /// See [AssistantApiModelPort.companyId].
+  final String companyId;
 
   @override
   Future<AssistantToolOutcome> run(McpCall call) async {
     final args = call.toToolsCallParams()['arguments'] as Map<String, Object?>;
     try {
-      final result = await _mcp.callTool(call.tool, args, isWrite: false);
+      final result = await RequestScope(
+        companyId,
+      ).run(() => _mcp.callTool(call.tool, args, isWrite: false));
       if (result.isError) {
         return AssistantToolFailed(_explain(result));
       }
@@ -78,6 +94,8 @@ class McpToolPort implements AssistantToolPort {
       return const AssistantToolFailed('The server could not be reached.');
     } on PermissionDeniedException catch (e) {
       return AssistantToolFailed('Not allowed: ${e.message}');
+    } on CompanySwitchedException {
+      return const AssistantToolFailed('The user switched to another company.');
     }
   }
 
