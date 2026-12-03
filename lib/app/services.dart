@@ -453,6 +453,7 @@ class Services implements SidebarBadgeContext {
     required this.commentsInbox,
     required this.assistant,
     required this.assistantSelfHosted,
+    required this.assistantWrites,
     required this.welcome,
     required this.reviewPrompt,
     required this.spellCheck,
@@ -1283,6 +1284,9 @@ class Services implements SidebarBadgeContext {
   /// Debug Panel: show the AI assistant on a self-hosted server, which it
   /// is hidden on until phase 4. In memory, so every launch starts off.
   final ValueNotifier<bool> assistantSelfHosted;
+
+  /// Debug Panel: the AI assistant proposes changes (phase 2) in new chats.
+  final ValueNotifier<bool> assistantWrites;
 
   /// Whether `ScaffoldWithNav` is on screen. Written only by the shell's
   /// initState/dispose; read by `WindowFrame`, which paints the frameless
@@ -2934,6 +2938,7 @@ class Services implements SidebarBadgeContext {
     );
 
     final assistantSelfHosted = ValueNotifier<bool>(false);
+    final assistantWrites = ValueNotifier<bool>(false);
     final assistant = AssistantController(
       session: auth.session,
       prefs: devicePrefs,
@@ -2957,6 +2962,65 @@ class Services implements SidebarBadgeContext {
           services.formatterIfReady(companyId)?.currencyCodeFor(),
       locale: appLocale,
       selfHostedEnabled: assistantSelfHosted,
+      writesEnabled: assistantWrites,
+      deviceChecks: (companyId, invoiceIds) async {
+        final company = await companyRepo.get(companyId);
+        final type = company?.settings.eInvoiceType ?? '';
+        final userId = services.auth.session.value?.userId ?? '';
+        final drafts = services.editDrafts;
+        final orphans = userId.isEmpty
+            ? const <String>{}
+            : {
+                for (final row in await drafts.orphans(
+                  companyId: companyId,
+                  userId: userId,
+                  entityType: 'invoice',
+                ))
+                  row.recordId,
+              };
+        return AssistantDeviceChecks(
+          // Over-approximated from the company: VeriFactu, or a Peppol
+          // sender (a bound legal entity); sending files the invoice.
+          filesEInvoices:
+              type == 'VERIFACTU' ||
+              type == 'PEPPOL' ||
+              (company?.legalEntityId ?? 0) != 0,
+          isVerifactu: type == 'VERIFACTU',
+          unsynced: await db.outboxDao.unsyncedIdsAmong(
+            companyId: companyId,
+            entityType: 'invoice',
+            ids: invoiceIds,
+            touchingTypes: const {'payment', 'credit'},
+          ),
+          openInEditor: {
+            for (final id in invoiceIds)
+              if (orphans.contains(id) ||
+                  drafts.hasOpenEditor(
+                    companyId: companyId,
+                    entityType: 'invoice',
+                    recordId: id,
+                  ))
+                id,
+          },
+        );
+      },
+      refreshAfterWrite: (companyId, outcome) async {
+        if (outcome.recordIds.isNotEmpty) {
+          final clientIds = await entities.invoices.refreshByIds(
+            companyId: companyId,
+            ids: outcome.recordIds,
+          );
+          if (clientIds.isNotEmpty) {
+            await entities.clients.refreshByIds(
+              companyId: companyId,
+              ids: clientIds,
+            );
+          }
+        }
+        // Payments a mark paid recorded, sent statuses, balances: the
+        // delta brings the rest.
+        unawaited(refreshScheduler.requestSoon());
+      },
       sendReport: (message) => supportApi.sendMessage(
         message: message,
         appVersion: AppVersion.supportVersionLabel(
@@ -3074,6 +3138,7 @@ class Services implements SidebarBadgeContext {
       commentsInbox: commentsInbox,
       assistant: assistant,
       assistantSelfHosted: assistantSelfHosted,
+      assistantWrites: assistantWrites,
       welcome: welcome,
       reviewPrompt: reviewPrompt,
       spellCheck: spellCheck,

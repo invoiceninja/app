@@ -8,6 +8,7 @@ import 'package:admin/data/services/mcp/mcp_client.dart';
 import 'package:admin/data/services/request_scope.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
+import 'package:admin/domain/assistant/assistant_write_runner.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 
 /// The loop's model port over the server's proxy.
@@ -114,6 +115,107 @@ class McpToolPort implements AssistantToolPort {
     return status == null
         ? 'The lookup was refused.'
         : 'The lookup failed (HTTP $status).';
+  }
+}
+
+/// The write runner's call port over MCP: one write, never retried, each in
+/// a fresh [RequestScope] for [companyId].
+class McpWritePort implements AssistantWriteCallPort {
+  McpWritePort(this._mcp, {required this.companyId});
+
+  final McpClient _mcp;
+  final String companyId;
+
+  @override
+  Future<AssistantWriteCallResult> run(McpCall call) async {
+    final args = call.toToolsCallParams()['arguments'] as Map<String, Object?>;
+    try {
+      final result = await RequestScope(
+        companyId,
+      ).run(() => _mcp.callTool(call.tool, args, isWrite: true));
+      if (result.outcomeUnknown) return const AssistantWriteCallUnknown();
+      if (result.isError) {
+        final message = result.message?.trim();
+        return AssistantWriteCallFailed(
+          message == null || message.isEmpty
+              ? 'The server refused it (HTTP ${result.status ?? '?'}).'
+              : message,
+          status: result.status,
+        );
+      }
+      return AssistantWriteCallDone(result.body);
+    } on RequestNotSentException {
+      return const AssistantWriteCallFailed('The server could not be reached.');
+    } on McpException catch (e) {
+      // Refused before it ran (disabled, origin, protocol); a failure that
+      // may have run comes back as outcomeUnknown instead.
+      return AssistantWriteCallFailed(e.message);
+    } on PermissionDeniedException catch (e) {
+      return AssistantWriteCallFailed('Not allowed: ${e.message}');
+    } on CompanySwitchedException {
+      return const AssistantWriteCallFailed(
+        'The user switched to another company.',
+      );
+    }
+  }
+}
+
+/// The write runner's log over `/assistant/writes`, each request in a fresh
+/// [RequestScope] for [companyId].
+class AssistantApiWriteLog implements AssistantWriteLog {
+  AssistantApiWriteLog(this._api, {required this.companyId});
+
+  final AssistantApi _api;
+  final String companyId;
+
+  @override
+  Future<String> begin({
+    required String tool,
+    required List<String> ids,
+    required String toolUseId,
+    required String argsHash,
+  }) async {
+    try {
+      return await RequestScope(companyId).run(
+        () => _api.beginWrite(
+          tool: tool,
+          ids: ids,
+          toolUseId: toolUseId,
+          argsHash: argsHash,
+        ),
+      );
+    } on AssistantRefusal catch (e) {
+      throw AssistantWriteLogRefused(
+        e.type == AssistantErrorType.unknown ? 'unknown' : e.type.wire,
+      );
+    } on ClientTooOldException {
+      throw const AssistantWriteLogRefused('client_too_old');
+    } on NetworkException {
+      throw const AssistantWriteLogRefused('offline');
+    } on CompanySwitchedException {
+      throw const AssistantWriteLogRefused('company_switched');
+    }
+  }
+
+  @override
+  Future<void> finish(
+    String writeId, {
+    required String outcome,
+    List<String> executedIds = const [],
+    List<String> skippedIds = const [],
+  }) async {
+    try {
+      await RequestScope(companyId).run(
+        () => _api.finishWrite(
+          writeId,
+          outcome: outcome,
+          executedIds: executedIds,
+          skippedIds: skippedIds,
+        ),
+      );
+    } catch (_) {
+      // Best effort: the write itself already happened or not.
+    }
   }
 }
 

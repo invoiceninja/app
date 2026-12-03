@@ -13,6 +13,7 @@ import 'package:admin/data/services/mcp/mcp_client.dart';
 import 'package:admin/data/services/password_cache.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
+import 'package:admin/domain/assistant/assistant_write_runner.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 
 String _sse(List<Map<String, Object?>> events) => [
@@ -266,5 +267,62 @@ void main() {
 
     final off = await run(http.Response('{"message":"x"}', 404));
     expect((off as AssistantToolFailed).message, contains('can not be read'));
+  });
+
+  group('McpWritePort', () {
+    const call = McpCall(
+      tool: 'invoices',
+      operation: 'bulk',
+      data: {
+        'action': 'mark_paid',
+        'ids': ['A'],
+      },
+    );
+    Future<AssistantWriteCallResult> run(
+      Future<http.Response> Function(http.Request) handler,
+    ) => McpWritePort(McpClient(_api(handler)), companyId: '').run(call);
+
+    http.Response result(int status, Object body, {bool isError = false}) =>
+        http.Response(
+          jsonEncode({
+            'jsonrpc': '2.0',
+            'id': 1,
+            'result': {
+              'isError': isError,
+              'structuredContent': {'status': status, 'body': body},
+            },
+          }),
+          200,
+        );
+
+    test('a 200 is done, with its body', () async {
+      final out = await run(
+        (_) async => result(200, {
+          'data': [
+            {'id': 'A'},
+          ],
+        }),
+      );
+      expect(out, isA<AssistantWriteCallDone>());
+    });
+
+    test('an inner 422 failed, with the server\'s message', () async {
+      final out = await run(
+        (_) async => result(422, {
+          'message': 'This invoice cannot be marked as paid',
+        }, isError: true),
+      );
+      expect(
+        (out as AssistantWriteCallFailed).message,
+        'This invoice cannot be marked as paid',
+      );
+    });
+
+    test('a connection lost after sending is unknown, never failed', () async {
+      final out = await run(
+        (req) async => throw http.ClientException('reset', req.url),
+      );
+      expect(out, isA<AssistantWriteCallUnknown>());
+    });
   });
 }

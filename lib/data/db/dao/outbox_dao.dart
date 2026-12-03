@@ -873,6 +873,48 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
             ..orderBy([(o) => OrderingTerm(expression: o.id)]))
           .get();
 
+  /// Which of [ids] (records of [entityType]) have a change on this device
+  /// the server hasn't confirmed — pending, in flight, unconfirmed, or
+  /// failed (`dead` is still unsynced work) — or are named in the payload of
+  /// such a change to a record of [touchingTypes] (a queued payment names
+  /// the invoices it pays). The AI assistant leaves these alone, so it never
+  /// races a change the user made.
+  Future<Set<String>> unsyncedIdsAmong({
+    required String companyId,
+    required String entityType,
+    required Iterable<String> ids,
+    Set<String> touchingTypes = const {},
+  }) async {
+    final wanted = ids.toSet();
+    if (wanted.isEmpty) return const {};
+    final rows =
+        await (select(outbox)..where(
+              (o) =>
+                  o.companyId.equals(companyId) &
+                  o.state.isIn(const [
+                    'pending',
+                    'in_flight',
+                    'unconfirmed',
+                    'dead',
+                  ]) &
+                  _writesNoRecordField(o).not() &
+                  ((o.entityType.equals(entityType) & o.entityId.isIn(wanted)) |
+                      o.entityType.isIn(touchingTypes)),
+            ))
+            .get();
+    final found = <String>{};
+    for (final row in rows) {
+      if (row.entityType == entityType && wanted.contains(row.entityId)) {
+        found.add(row.entityId);
+      } else {
+        for (final id in wanted) {
+          if (row.payload.contains('"$id"')) found.add(id);
+        }
+      }
+    }
+    return found;
+  }
+
   /// Like [hasActiveRowsFor] but scoped to a single [entityId]. The discard
   /// reconciliation uses it to decide whether clearing a local record's
   /// `is_dirty` is safe — only when NO other pending/in_flight outbox row

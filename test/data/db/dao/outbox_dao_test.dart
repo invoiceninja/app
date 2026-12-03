@@ -1291,4 +1291,53 @@ void main() {
       },
     );
   });
+
+  test('unsyncedIdsAmong: any unsynced row of the record, a failed one '
+      'included, or a queued payment that names it', () async {
+    await enqueue(entityType: 'invoice', entityId: 'i1', idempotencyKey: 'a');
+    await enqueue(
+      entityType: 'invoice',
+      entityId: 'i2',
+      idempotencyKey: 'b',
+      state: 'dead',
+    );
+    await enqueue(
+      entityType: 'invoice',
+      entityId: 'i3',
+      idempotencyKey: 'c',
+      state: 'done',
+    );
+    await db.outboxDao.enqueue(
+      OutboxCompanion.insert(
+        companyId: 'co',
+        entityType: 'payment',
+        entityId: 'p1',
+        mutationKind: 'create',
+        payload: jsonEncode({
+          'invoices': [
+            {'invoice_id': 'i4', 'amount': 10},
+          ],
+        }),
+        idempotencyKey: 'd',
+        nextAttemptAt: 0,
+        createdAt: 0,
+      ),
+    );
+    await enqueue(
+      companyId: 'other',
+      entityType: 'invoice',
+      entityId: 'i5',
+      idempotencyKey: 'e',
+    );
+
+    expect(
+      await db.outboxDao.unsyncedIdsAmong(
+        companyId: 'co',
+        entityType: 'invoice',
+        ids: ['i1', 'i2', 'i3', 'i4', 'i5', 'i6'],
+        touchingTypes: {'payment'},
+      ),
+      {'i1', 'i2', 'i4'},
+    );
+  });
 }

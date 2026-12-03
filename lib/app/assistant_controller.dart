@@ -15,6 +15,9 @@ import 'package:admin/domain/assistant/assistant_availability.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/assistant_transcript.dart';
+import 'package:admin/domain/assistant/assistant_write_plan.dart';
+import 'package:admin/domain/assistant/assistant_write_runner.dart';
+import 'package:admin/domain/assistant/assistant_writes.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/ui/features/assistant/assistant_view_model.dart';
 
@@ -44,7 +47,18 @@ class AssistantController extends ChangeNotifier {
     ValueListenable<bool>? selfHostedEnabled,
     DateTime Function()? now,
     Future<void> Function(String message)? sendReport,
+    Future<AssistantDeviceChecks> Function(
+      String companyId,
+      List<String> invoiceIds,
+    )?
+    deviceChecks,
+    Future<void> Function(String companyId, AssistantWriteOutcome outcome)?
+    refreshAfterWrite,
+    ValueListenable<bool>? writesEnabled,
   }) : _session = session,
+       _deviceChecks = deviceChecks,
+       _refreshAfterWrite = refreshAfterWrite,
+       _writesEnabled = writesEnabled,
        _sendReport = sendReport,
        _prefs = prefs,
        _api = api,
@@ -72,6 +86,18 @@ class AssistantController extends ChangeNotifier {
   final ValueListenable<bool>? _selfHosted;
   final DateTime Function() _now;
   final Future<void> Function(String message)? _sendReport;
+  final Future<AssistantDeviceChecks> Function(String, List<String>)?
+  _deviceChecks;
+  final Future<void> Function(String, AssistantWriteOutcome)?
+  _refreshAfterWrite;
+
+  /// Phase 2: the assistant proposes changes (Debug Panel until launch).
+  final ValueListenable<bool>? _writesEnabled;
+
+  bool get _writes =>
+      (_writesEnabled?.value ?? false) &&
+      _deviceChecks != null &&
+      _refreshAfterWrite != null;
 
   /// Whether a reply can be reported from here.
   bool get canReport => _sendReport != null;
@@ -113,7 +139,47 @@ class AssistantController extends ChangeNotifier {
     newLoop: _newLoop,
     contextBlock: _contextBlock,
     onRefused: _onRefused,
+    runWrite: _writes ? _writeService(_companyId).run : null,
   );
+
+  /// Runs the changes the user approves, for [companyId] only.
+  AssistantWriteService _writeService(String companyId) {
+    final mcp = McpClient(_api);
+    return AssistantWriteService(
+      reads: McpToolPort(mcp, companyId: companyId),
+      writes: McpWritePort(mcp, companyId: companyId),
+      log: AssistantApiWriteLog(_apiFor(), companyId: companyId),
+      gates: () {
+        final company = _session.value?.currentCompany;
+        return AssistantWriteGates(
+          canCreateInvoice: company?.can('create_invoice') ?? false,
+          canCreatePayment: company?.can('create_payment') ?? false,
+          maySendEmails: company?.maySendEmails ?? false,
+        );
+      },
+      checks: (invoices) async {
+        final device = await _deviceChecks!(companyId, [
+          for (final i in invoices) i.id,
+        ]);
+        final session = _session.value;
+        return AssistantPlanChecks(
+          mayEdit: (i) =>
+              session?.canEditRecord(
+                'invoice',
+                createdBy: i.userId,
+                assignedTo: i.assignedUserId,
+                recordId: i.id,
+              ) ??
+              false,
+          filesEInvoices: device.filesEInvoices,
+          isVerifactu: device.isVerifactu,
+          unsynced: device.unsynced,
+          openInEditor: device.openInEditor,
+        );
+      },
+      refresh: (outcome) => _refreshAfterWrite!(companyId, outcome),
+    );
+  }
 
   bool _onPage = false;
 
@@ -322,8 +388,8 @@ class AssistantController extends ChangeNotifier {
         companyCurrencyId: _companyCurrencyId(companyId),
       ),
       toolsHash: _availability.toolsHash,
-      // Phase 1 runs reads only, whatever the server offers.
-      phase: AssistantPhase.readOnly,
+      // Reads only unless writes are on, whatever the server offers.
+      phase: _writes ? AssistantPhase.pitchWrites : AssistantPhase.readOnly,
     );
   }
 
@@ -350,4 +416,21 @@ class AssistantController extends ChangeNotifier {
     _conversation?.dispose();
     super.dispose();
   }
+}
+
+/// What this device knows about the invoices a change names: whether the
+/// company files e-invoices, and which invoices have unsynced changes or an
+/// open editor.
+class AssistantDeviceChecks {
+  const AssistantDeviceChecks({
+    required this.filesEInvoices,
+    required this.isVerifactu,
+    this.unsynced = const {},
+    this.openInEditor = const {},
+  });
+
+  final bool filesEInvoices;
+  final bool isVerifactu;
+  final Set<String> unsynced;
+  final Set<String> openInEditor;
 }
