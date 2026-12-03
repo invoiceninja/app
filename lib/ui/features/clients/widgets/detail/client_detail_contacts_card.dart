@@ -14,11 +14,11 @@ import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/detail/custom_field_detail_rows.dart';
 import 'package:admin/ui/core/detail/profile_card_width.dart';
 import 'package:admin/ui/core/utils/mail_actions.dart';
+import 'package:admin/ui/core/utils/open_portal_as_contact.dart';
 import 'package:admin/ui/core/utils/phone_actions.dart';
 import 'package:admin/ui/core/widgets/detail_info_row.dart';
 import 'package:admin/ui/core/widgets/party_contact_row.dart';
 import 'package:admin/ui/core/widgets/phone_number_value.dart';
-import 'package:admin/ui/features/clients/widgets/client_portal.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 
 /// "Contacts" card on the client detail screen (`PartyContactsCard`). Shows
@@ -47,7 +47,6 @@ class ClientDetailContactsCard extends StatefulWidget {
   const ClientDetailContactsCard({
     super.key,
     required this.contacts,
-    required this.clientHash,
     required this.clientId,
     this.company,
     this.countryId = '',
@@ -67,11 +66,7 @@ class ClientDetailContactsCard extends StatefulWidget {
 
   final List<Contact> contacts;
 
-  /// Client-level auth token appended to each contact's portal silent-login
-  /// URL (`?silent=true&client_hash=…`).
-  final String clientHash;
-
-  /// The client's own id — **not** [clientHash], which is a portal token.
+  /// The client's own id.
   /// Resolves this client's `settings.timezone_id` override so a call placed
   /// from here knows what time it is where the phone will ring.
   final String clientId;
@@ -156,7 +151,6 @@ Contact? primaryClientContact(List<Contact> contacts, {Company? company}) {
 Future<void> showClientContactsSheet(
   BuildContext context, {
   required List<Contact> contacts,
-  required String clientHash,
   required String clientId,
   Company? company,
   String countryId = '',
@@ -225,7 +219,6 @@ Future<void> showClientContactsSheet(
                               contacts,
                               company: company,
                             ),
-                            clientHash: clientHash,
                             clientId: clientId,
                             countryId: countryId,
                             company: company,
@@ -269,7 +262,6 @@ class _ClientDetailContactsCardState extends State<ClientDetailContactsCard> {
         context,
         all: all,
         shown: visible,
-        clientHash: widget.clientHash,
         clientId: widget.clientId,
         countryId: widget.countryId,
         company: widget.company,
@@ -293,7 +285,6 @@ class _ClientDetailContactsCardState extends State<ClientDetailContactsCard> {
   Future<void> _openSheet(BuildContext context) => showClientContactsSheet(
     context,
     contacts: widget.contacts,
-    clientHash: widget.clientHash,
     clientId: widget.clientId,
     company: widget.company,
     countryId: widget.countryId,
@@ -305,14 +296,12 @@ class _ClientDetailContactsCardState extends State<ClientDetailContactsCard> {
 class _ClientContactRows extends StatelessWidget {
   const _ClientContactRows({
     required this.contacts,
-    required this.clientHash,
     required this.clientId,
     required this.countryId,
     required this.company,
   });
 
   final List<Contact> contacts;
-  final String clientHash;
   final String clientId;
   final String countryId;
   final Company? company;
@@ -324,7 +313,6 @@ class _ClientContactRows extends StatelessWidget {
     BuildContext context, {
     required List<Contact> all,
     required List<Contact> shown,
-    required String clientHash,
     required String clientId,
     required String countryId,
     required Company? company,
@@ -339,7 +327,6 @@ class _ClientContactRows extends StatelessWidget {
       for (final c in shown)
         ClientContactRow(
           c,
-          clientHash,
           clientId,
           company: company,
           labelPrimary: labelPrimary,
@@ -355,7 +342,6 @@ class _ClientContactRows extends StatelessWidget {
       context,
       all: contacts,
       shown: contacts,
-      clientHash: clientHash,
       clientId: clientId,
       countryId: countryId,
       company: company,
@@ -377,7 +363,6 @@ class _ClientContactRows extends StatelessWidget {
 class ClientContactRow extends StatelessWidget {
   const ClientContactRow(
     this.contact,
-    this.clientHash,
     this.clientId, {
     super.key,
     this.company,
@@ -390,7 +375,6 @@ class ClientContactRow extends StatelessWidget {
 
   /// The country the number is read in for display (`phoneDisplayRegion`).
   final String? phoneRegion;
-  final String clientHash;
   final String clientId;
 
   /// Mark the primary contact "Primary" — true only where the client has two
@@ -424,11 +408,7 @@ class ClientContactRow extends StatelessWidget {
     );
     final dialable = canDialPhone(context, contact.phone);
     final hasEmail = mailtoUri(contact.email) != null;
-    final portalUrl = clientPortalUrl(
-      contactLink: contact.link,
-      clientHash: clientHash,
-    );
-    final hasPortal = portalUrl.isNotEmpty;
+    final hasPortal = contact.link.isNotEmpty;
     return PartyContactRow(
       name: '${contact.firstName} ${contact.lastName}'.trim(),
       email: contact.email,
@@ -479,7 +459,8 @@ class ClientContactRow extends StatelessWidget {
               ? () => sharePortalLink(
                   context,
                   vendor: false,
-                  // Bare: `portalUrl` is the admin's own silent form.
+                  // The contact's own link, bare: View Portal below is the
+                  // admin's way in (`openPortalAsContact`).
                   targets: [PortalLinkTarget(link: contact.link)],
                 )
               : null,
@@ -495,7 +476,13 @@ class ClientContactRow extends StatelessWidget {
           icon: Icons.open_in_new,
           label: context.tr('view_portal'),
           onTap: hasPortal
-              ? () => launchClientPortal(context, portalUrl)
+              ? () => openPortalAsContact(
+                  context,
+                  target: PortalTarget.dashboard(
+                    contactKey: contact.contactKey,
+                  ),
+                  fallbackLink: contact.link,
+                )
               : null,
         ),
       ],

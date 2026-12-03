@@ -269,6 +269,11 @@ final Map<PrefKey<Object>, _Probe> _probes = {
     (s) => s.terminal.markTapToPayAnnounced(),
     (s) => !s.terminal.tapToPayAnnounced,
   ),
+  // Each admin is told once per company that contact links changed.
+  DevicePrefKeys.portalLinksNoticeSeen: _Probe(
+    (s) => s.portalLinksNotice.markSeen('co'),
+    (s) => !s.portalLinksNotice.isSeen('co'),
+  ),
   // A payment still being checked belongs to the account that took it.
   DevicePrefKeys.pendingCardPayments: _Probe(
     (s) => s.terminal.notePending(

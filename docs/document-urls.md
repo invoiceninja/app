@@ -78,6 +78,7 @@ and none is token-gated:
 | Download-ready push | `URL::temporarySignedRoute('protected_download', …)` | signed, behind `protected_download.signature` |
 | Gmail / Microsoft mailer connect | `auth/{provider}` | a web route, no token middleware |
 | Client / vendor portal links | invitation-key URLs | the key is the credential |
+| View Portal (as the contact) | `POST one_time_token/temporary_url`, opened at the tap | signed, five minutes (docs/viewing-the-portal-as-a-contact.md) |
 | Company logo (`logo_screen`, `company_avatar`) | a public storage URL | public |
 
 `DocumentTransformer.url` is the only field any transformer emits that is an `api.` route.

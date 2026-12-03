@@ -66,7 +66,6 @@ class ClientDetailProfile extends StatelessWidget {
 
     Widget contacts() => ClientDetailContactsCard(
       contacts: s.contacts,
-      clientHash: client.clientHash,
       clientId: client.id,
       countryId: client.countryId,
       company: company,

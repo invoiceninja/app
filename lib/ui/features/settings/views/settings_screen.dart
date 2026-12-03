@@ -373,8 +373,17 @@ class _SettingsListSidebarState extends State<SettingsListSidebar> {
         context.read<Services>().auth.session.value,
       ),
       showsCardReaders: cardReaderSectionAnswered(context.read<Services>()),
+      supportsPortalLinks: _portalLinksSupported(context.read<Services>()),
     ),
   );
+
+  /// Whether Portal Links can be offered, asking the server once if nobody
+  /// has yet (memoized; the answer lands before a later search).
+  static bool _portalLinksSupported(Services services) {
+    final access = services.portalAccess;
+    access.probe();
+    return access.support.value == true;
+  }
 
   /// The active company's latest record, kept by [_buildSearch] so Enter
   /// ([_openSelected]) ranks the same rows the list shows. Null until it

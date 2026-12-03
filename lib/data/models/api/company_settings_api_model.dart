@@ -325,6 +325,13 @@ abstract class CompanySettingsApi with _$CompanySettingsApi {
     String? showAllTasksClientPortal,
     @JsonKey(name: 'enable_client_portal_password')
     bool? enableClientPortalPassword,
+    // Company-level only (the server reads `$company->getSetting`): whether a
+    // contact's `key_login` link signs them in, and after how many days past
+    // its send date an invitation link asks for an emailed code (0 = never).
+    // A server older than the portal-link change stores both and ignores
+    // them (docs/viewing-the-portal-as-a-contact.md).
+    @JsonKey(name: 'enable_portal_key_login') bool? enablePortalKeyLogin,
+    @JsonKey(name: 'portal_link_otp_after_days') int? portalLinkOtpAfterDays,
     @JsonKey(name: 'client_portal_terms') String? clientPortalTerms,
     @JsonKey(name: 'client_portal_privacy_policy')
     String? clientPortalPrivacyPolicy,
@@ -489,6 +496,7 @@ const Set<String> _settingsNumericKeys = {
   'client_initiated_payments_minimum',
   'default_task_rate',
   'task_round_to_nearest',
+  'portal_link_otp_after_days',
 };
 
 /// Snake_case keys that map to a `bool?` field on [CompanySettingsApi].
@@ -564,6 +572,7 @@ const Set<String> _settingsBoolKeys = {
   'skip_automatic_email_with_peppol',
   'preference_product_notes_for_html_view',
   'france_reporting_enabled',
+  'enable_portal_key_login',
 };
 
 /// Walk [raw] and coerce known-numeric/bool keys whose values come in the

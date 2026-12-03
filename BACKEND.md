@@ -882,6 +882,16 @@ The app follows the upload with `PUT /clients/{id}` `{settings: <the local row's
 
 **Ask:** skip `client_repo->save` when the request carries `company_logo` (as the group controller does), or only seed `settings.currency_id` when the request carries `settings`.
 
+### H8. Portal access hardening (`temporary_url`, key login, OTP) — **O** (on `turbo124/v5-develop` only; the client ships ahead of it)
+
+Dave's 2026-12 portal work (commits `146d3185fe`, `85441767c4`, `94fd2a2e74` on his fork) replaces `client_hash` / permanent `key_login` access with `POST /one_time_token/temporary_url` and adds `enable_portal_key_login` / `portal_link_otp_after_days`. The client side, and how it works against servers before and after, is `docs/viewing-the-portal-as-a-contact.md`. Dave's answers (2026-12-03): existing companies stay off and his next release shows a modal about it; no vendor `contact_key` (the vendor portal is its purchase orders); the bare-string response is final; it ships in his next release.
+
+Open:
+
+1. **Both keys are missing from `CompanySettings::$free_plan_casts`**, so `filterSaveableSettings` strips them on a free hosted save. Dave: "I'll add it to the freeplan casts." Verify on staging before hosted goes live.
+2. **A save that leaves the keys out resets them.** `CompanySettingsSaver::saveSettings` rebuilds from `CompanySettings::defaults()`, and an installed admin-portal build (built_value) drops settings keys it doesn't model — so its company save turns the OTP off and key login off. This app's save carries them through `rawSettings`. **Declined** (Dave, 2026-12-03: "an edge case I can live with"). Asked: keep the stored value of these two when a save omits them, as `pdf_variables` is kept. The updated admin-portal sends both back, so only installs that never update are affected.
+3. **Unverified / optional:** the dashboard target redirects without `silent`, so browsing the portal from it stamps documents Viewed; `loginUsingId(…, true)` remembers the admin's browser as the client; the link is reusable for its five minutes (`Cache::get`, not `pull`); `view` (not `edit`) is enough to act as the contact.
+
 ### R. Reports — what the client works around — **O**
 
 Found while rebuilding the Reports screen (2026-10), from `app/Export/CSV/BaseExport.php`, the

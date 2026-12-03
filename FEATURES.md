@@ -196,7 +196,7 @@ the honest default.
 | Client — payment terms override | ✅ | ✅ | ✅ | ✅ | |
 | Client — currency override (cascade) | ✅ | ✅ | ✅ | ✅ | |
 | Client — portal-access toggle / portal password | ✅ | ✅ | ✅ | ✅ | |
-| Client — open client portal (primary contact, silent auto-login) | ✅ | ✅ | ✅ | | |
+| Client — open client portal (primary contact, signed one-time login via `temporary_url`; React still opens `key_login`, which a server with the portal change sends to sign-in) | 🟡 | ✅ | ✅ | | |
 | Client — archive | ✅ | ✅ | ✅ | ✅ | |
 | Client — restore | ✅ | ✅ | ✅ | ✅ | |
 | Client — delete | ✅ | ✅ | ✅ | ✅ | |
@@ -567,7 +567,7 @@ the honest default.
 | Vendor — activities | ✅ | ✅ | ✅ | ✅ | |
 | Vendor — "New expense / purchase order / recurring expense" shortcuts (prefill vendor) | ✅ | ✅ | ✅ | ✅ | |
 | Vendor — merge into another vendor | ✅ | ✅ | ✅ | ✅ | |
-| Vendor — portal link (open primary contact portal) | ✅ | ✅ | ✅ | ✅ | |
+| Vendor — portal link (open primary contact portal, signed one-time login; React opens `key_login`) | 🟡 | ✅ | ✅ | ✅ | |
 | Vendor — call from the list row on a phone: one tap for a single number, a contact picker when there are several | ❌ | ❌ | ✅ | | |
 | Vendor — currency / language / classification / tax-exempt / routing id | ✅ | ✅ | ✅ | ✅ | |
 | Vendor — custom fields | ✅ | ✅ | ✅ | ✅ | |
@@ -599,7 +599,7 @@ the honest default.
 | Purchase order — schedule email | ✅ | ❌ | ✅ | ✅ | |
 | Purchase order — mark sent | ✅ | ✅ | ✅ | ✅ | |
 | Purchase order — accept (vendor-portal only; no admin action) | ✅ | ❌ | — | ✅ | |
-| Purchase order — vendor portal link | ✅ | ✅ | ✅ | ✅ | |
+| Purchase order — vendor portal link (signed one-time login) | ✅ | ✅ | ✅ | ✅ | |
 | Purchase order — download e-purchase-order (e-invoice) | ✅ | ❌ | ✅ | | |
 | Purchase order — change template / design | ✅ | ✅ | ✅ | ✅ | |
 | Purchase order — run template (one purchase order or a list selection; the PDF opens in the app or is emailed to you) | ✅ | ✅ | ✅ | | docs/running-a-template.md |
@@ -1544,6 +1544,9 @@ Field-level breakdown of every option under each advanced settings panel. Source
 | Registration Fields (20-field hide / optional / require matrix) | ✅ | ✅ | ✅ | ✅ | |
 | Registration URL display | ✅ | ✅ | ✅ | ✅ | |
 | Enable Portal Password | ✅ | ✅ | ✅ | ✅ | |
+| Sign In With Contact Links (`enable_portal_key_login`, company-only, asks before turning on; shown only where the server enforces it) | ❌ | ✅ | ✅ | | |
+| Email a Code for Older Links (`portal_link_otp_after_days`, company-only) | ❌ | ✅ | ✅ | | |
+| Contact-links-changed notice (one-time, per company, admins; the web app gets one with the server release) | ❌ | — | ✅ | | |
 | Show Accept Invoice Terms | ✅ | ✅ | ✅ | ✅ | |
 | Show Accept Quote Terms | ✅ | ✅ | ✅ | ✅ | |
 | Require Invoice Signature | ✅ | ✅ | ✅ | ✅ | |

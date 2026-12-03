@@ -693,6 +693,17 @@ final Map<String, SettingsBinding> _bindings = <String, SettingsBinding>{
     read: (s) => s.enableClientPortalPassword?.toString(),
     write: (s, v) => s.copyWith(enableClientPortalPassword: _parseBool(v)),
   ),
+  // Company-only portal-link settings (Client Portal → Authorization →
+  // Portal Links, docs/viewing-the-portal-as-a-contact.md).
+  'enable_portal_key_login': (
+    read: (s) => s.enablePortalKeyLogin?.toString(),
+    write: (s, v) => s.copyWith(enablePortalKeyLogin: _parseBool(v)),
+  ),
+  'portal_link_otp_after_days': (
+    read: (s) => s.portalLinkOtpAfterDays?.toString(),
+    write: (s, v) =>
+        s.copyWith(portalLinkOtpAfterDays: v == null ? null : int.tryParse(v)),
+  ),
   'client_portal_terms': (
     read: (s) => s.clientPortalTerms,
     write: (s, v) => s.copyWith(clientPortalTerms: v),

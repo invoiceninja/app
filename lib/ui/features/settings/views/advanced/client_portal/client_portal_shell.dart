@@ -1,3 +1,8 @@
+import 'dart:async';
+
+import 'package:provider/provider.dart';
+
+import 'package:admin/app/services.dart';
 import 'package:admin/ui/features/settings/views/advanced/client_portal/authorization_screen.dart';
 import 'package:admin/ui/features/settings/views/advanced/client_portal/client_portal_screen.dart';
 import 'package:admin/ui/features/settings/views/advanced/client_portal/client_portal_view_model.dart';
@@ -24,6 +29,11 @@ class ClientPortalShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Whether the server enforces Portal Links decides whether the
+    // Authorization tab lists them. Asked on opening the page (memoized, and
+    // it never notifies synchronously) so the answer is usually in before
+    // that tab is.
+    unawaited(context.read<Services>().portalAccess.probe());
     return CascadeTabbedSettingsShell(
       titleKey: 'client_portal',
       basePath: '/settings/client_portal',
@@ -77,6 +87,8 @@ class ClientPortalShell extends StatelessWidget {
 }
 
 const _kAuthorizationKeys = <String>{
+  'enable_portal_key_login',
+  'portal_link_otp_after_days',
   'enable_client_portal_password',
   'show_accept_invoice_terms',
   'show_accept_quote_terms',

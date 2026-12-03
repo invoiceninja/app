@@ -19,6 +19,7 @@ import 'package:admin/ui/core/detail/standard_entity_action_items.dart';
 import 'package:admin/ui/core/detail/standard_entity_actions.dart';
 import 'package:admin/ui/core/sync/require_synced.dart';
 import 'package:admin/ui/core/utils/mail_actions.dart';
+import 'package:admin/ui/core/utils/open_portal_as_contact.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/party_call_button.dart';
 import 'package:admin/ui/features/expenses/view_models/expense_edit_view_model.dart';
@@ -26,7 +27,6 @@ import 'package:admin/ui/features/purchase_orders/view_models/purchase_order_edi
 import 'package:admin/ui/features/recurring_expenses/view_models/recurring_expense_edit_view_model.dart';
 import 'package:admin/ui/features/vendors/widgets/detail/merge_vendor_dialog.dart';
 import 'package:admin/ui/features/vendors/widgets/vendor_email_candidates.dart';
-import 'package:admin/ui/features/vendors/widgets/vendor_portal.dart';
 
 /// Full action set surfaced for a vendor. Mirrors the actions exposed in
 /// admin-portal's `vendor_model.dart#getActions`. Consumed by both the
@@ -468,8 +468,10 @@ class VendorActions {
         );
       case VendorAction.vendorPortal:
         if (!requireSynced(context, vendor.id)) return;
-        // Open the primary contact's portal (falling back to the first). The
-        // item is disabled in itemsFor when no link exists, so the empty-url
+        // The primary contact's portal (falling back to the first) — a
+        // vendor's is its purchase-order list — signed in as that contact
+        // through a five-minute link the server mints (`openPortalAsContact`).
+        // The item is disabled in itemsFor when no link exists, so the empty
         // guard here is just defensive.
         final portalContact = vendor.contacts.isEmpty
             ? null
@@ -477,11 +479,14 @@ class VendorActions {
                 (c) => c.isPrimary,
                 orElse: () => vendor.contacts.first,
               );
-        final portalUrl = portalContact == null
-            ? ''
-            : vendorPortalUrl(contactLink: portalContact.link);
-        if (portalUrl.isEmpty) return;
-        await launchVendorPortal(context, portalUrl);
+        if (portalContact == null) return;
+        await openPortalAsContact(
+          context,
+          target: PortalTarget.dashboard(
+            contactKey: vendorContactKeyOf(portalContact),
+          ),
+          fallbackLink: portalContact.link,
+        );
       case VendorAction.merge:
         if (!requireSynced(context, vendor.id)) return;
         final survivor = await showMergeVendorDialog(

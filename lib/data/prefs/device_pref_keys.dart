@@ -361,6 +361,16 @@ abstract final class DevicePrefKeys {
     PrefScope.account,
   );
 
+  /// The companies whose admins have seen the "Contact links now ask to sign
+  /// in" notice on this device, comma-separated
+  /// (docs/viewing-the-portal-as-a-contact.md). Account scope, like
+  /// [tapToPayAnnounced]: the next person to sign in has not seen it.
+  static const portalLinksNoticeSeen = PrefKey<String>(
+    'portal_links_notice_seen',
+    PrefCodec.string,
+    PrefScope.account,
+  );
+
   /// The web build's "other apps" banner was dismissed in this browser
   /// (`WebAppBannerController`). "This browser has been told", like
   /// [mobileAppPromo], so a sign-out keeps it — the web's idle timeout signs
@@ -550,6 +560,7 @@ abstract final class DevicePrefKeys {
     pendingCardPayments,
     howToTapShown,
     tapToPayAnnounced,
+    portalLinksNoticeSeen,
     webAppBannerDismissed,
     afterSaving,
     appearanceSyncedAt,
@@ -585,6 +596,7 @@ abstract final class DevicePrefKeys {
     hidePeppolStatus.name,
     howToTapShown.name,
     tapToPayAnnounced.name,
+    portalLinksNoticeSeen.name,
     commentReads.name,
     lineItemHiddenColumns.name,
   };

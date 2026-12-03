@@ -146,6 +146,10 @@ class ApiClient {
 
   ApiCredentials? get _creds => _credentialsListenable.value;
 
+  /// The server the current credentials point at, or `''` signed out. For
+  /// callers that cache a per-server answer (`PortalAccessApi.support`).
+  String get baseUrl => _creds?.baseUrl ?? '';
+
   /// GET — `path` is relative (e.g. `/api/v1/clients`).
   ///
   /// Query parameters in [query] are URL-encoded; standard list params are
@@ -305,6 +309,25 @@ class ApiClient {
     );
     if (raw.isEmpty) return null;
     return _decodeBody(raw);
+  }
+
+  /// POST a JSON body and return the response body as text, undecoded.
+  ///
+  /// For an endpoint that answers with a bare string rather than JSON —
+  /// `one_time_token/temporary_url` returns the signed portal URL as a plain
+  /// `text/html` body, which [postJson] would fail to decode (and whose
+  /// `FormatException` would quote the URL into an error). Errors map exactly
+  /// as [postJson]'s do: the status handling lives in [_send].
+  Future<String> postText(
+    String path, {
+    Map<String, dynamic>? body,
+    bool readOnly = false,
+    Duration? timeout,
+  }) async {
+    if (!readOnly && Env.demoMode) {
+      throw const DemoModeException();
+    }
+    return _send(method: 'POST', path: path, body: body, timeout: timeout);
   }
 
   /// POST a JSON body and return the raw response bytes. For endpoints that

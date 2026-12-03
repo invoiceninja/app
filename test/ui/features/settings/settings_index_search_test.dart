@@ -21,6 +21,7 @@ import 'package:admin/app/search_focus_registry.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/app/theme.dart';
 import 'package:admin/data/repositories/auth_repository.dart';
+import 'package:admin/data/services/portal_access_api.dart';
 import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/unsaved_changes/unsaved_changes_guard.dart';
 import 'package:admin/ui/features/settings/settings_search_catalog.dart';
@@ -43,6 +44,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../_localization_helper.dart';
+import '../../../_support/fake_portal_access_api.dart';
 
 /// The section list and the results both watch the auth session for module /
 /// plan gating. A null session is enough — 23 ungated sections still render,
@@ -64,6 +66,10 @@ class _FakeServices implements Services {
   // A search hit's `onTap` runs the dirty guard before navigating.
   @override
   final UnsavedChangesGuard unsavedChangesGuard = UnsavedChangesGuard();
+
+  // Search asks whether Portal Links can be offered (supported: false).
+  @override
+  final PortalAccessApi portalAccess = FakePortalAccessApi(supported: false);
 
   // The index claims `/` for its search.
   @override

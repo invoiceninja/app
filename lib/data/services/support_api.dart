@@ -23,7 +23,7 @@ class SupportAttachment {
 /// (`SendMessageRequest`: `image` files, 10 MB in all; throttled to one per
 /// minute per user). Interactive — the caller awaits the response and
 /// surfaces the outcome inline — so it calls [ApiClient] directly rather than
-/// the outbox (CLAUDE.md § Strict rules lists it among the exceptions).
+/// the outbox (`docs/architecture.md` lists it among the exceptions).
 class SupportApi {
   SupportApi(this._api);
 

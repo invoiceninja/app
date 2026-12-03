@@ -661,6 +661,11 @@ bool _fileNameSlugShown(SettingsSearchScope? scope) =>
 /// Display Order.
 bool _companyScope(SettingsSearchScope? scope) => !(scope?.isCascade ?? false);
 
+/// Portal Links renders at company scope on a server that enforces it
+/// (`PortalLinksSection.showsPortalLinks`) — never before that is known.
+bool _portalLinksScope(SettingsSearchScope? scope) =>
+    _companyScope(scope) && (scope?.supportsPortalLinks ?? false);
+
 bool _gatewayDisplayOrderShown(SettingsSearchScope? scope) =>
     scope?.isCascade ?? true;
 
@@ -1223,6 +1228,10 @@ const kSettingsSearchCatalog = <String, List<SettingsSearchTab>>{
       'authorization',
       kClientPortalAuthorizationSearchKeys,
       titleKey: 'authorization',
+      keyGates: {
+        'contact_link_sign_in': _portalLinksScope,
+        'email_code_older_links': _portalLinksScope,
+      },
     ),
     SettingsSearchTab(
       'registration',
@@ -1407,6 +1416,7 @@ class SettingsSearchScope {
     this.activeGatewayCount,
     this.showsChangePlan = true,
     this.showsCardReaders = true,
+    this.supportsPortalLinks = false,
   });
 
   /// [session] null (not loaded yet) fails open on hosted, matching
@@ -1423,6 +1433,7 @@ class SettingsSearchScope {
     int? activeGatewayCount,
     bool showsChangePlan = true,
     bool showsCardReaders = true,
+    bool supportsPortalLinks = false,
   }) {
     final me = session?.currentCompany;
     return SettingsSearchScope(
@@ -1451,6 +1462,7 @@ class SettingsSearchScope {
       activeGatewayCount: activeGatewayCount,
       showsChangePlan: showsChangePlan,
       showsCardReaders: showsCardReaders,
+      supportsPortalLinks: supportsPortalLinks,
     );
   }
 
@@ -1464,6 +1476,12 @@ class SettingsSearchScope {
   /// Whether Device Settings draws its Card readers card here — the server
   /// has answered for the company (`cardReaderSectionAnswered`).
   final bool showsCardReaders;
+
+  /// Whether the server enforces the Portal Links settings
+  /// (`PortalAccessApi.support` is `true`). Unlike the other `supports*`
+  /// flags this defaults to false: the section is hidden until the server has
+  /// answered, so a hit before then would open a page without its field.
+  final bool supportsPortalLinks;
 
   /// Editing a client's or a group's settings. A company-only page opened
   /// from there renders under the "editing client X" banner with override

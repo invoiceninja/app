@@ -549,6 +549,16 @@ const Map<String, SettingOverrideSpec> kSettingOverrideSpecs = {
     'enable_portal_password',
     'client_portal',
   ),
+  // Company-only (the server ignores a group or client value), listed so the
+  // Overview can still name them.
+  'enable_portal_key_login': SettingOverrideSpec(
+    'contact_link_sign_in',
+    'client_portal',
+  ),
+  'portal_link_otp_after_days': SettingOverrideSpec(
+    'email_code_older_links',
+    'client_portal',
+  ),
   'show_accept_invoice_terms': SettingOverrideSpec(
     'show_accept_invoice_terms',
     'client_portal',

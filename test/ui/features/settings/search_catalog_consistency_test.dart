@@ -462,6 +462,7 @@ final List<_TabUnderTest> _tabsUnderTest = [
     label: 'client_portal/authorization',
     sourcePaths: [
       'lib/ui/features/settings/views/advanced/client_portal/authorization_screen.dart',
+      'lib/ui/features/settings/views/advanced/client_portal/portal_links_section.dart',
     ],
     keys: kClientPortalAuthorizationSearchKeys,
   ),

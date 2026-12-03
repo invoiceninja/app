@@ -732,6 +732,43 @@ void main() {
       );
     });
 
+    test('Portal Links is offered only at company scope on a server that '
+        'enforces it — the section is hidden until that is known', () {
+      // docs/viewing-the-portal-as-a-contact.md: an older server stores the
+      // two keys and ignores them, so the page doesn't render them there.
+      final l10n = bundledLocalization();
+      const route = '/settings/client_portal/authorization';
+      bool reaches(String query, SettingsSearchScope scope) => searchSettings(
+        query,
+        l10n,
+        scope: scope,
+      ).any((h) => h.route == route && h.fieldKey == 'contact_link_sign_in');
+      bool reachesOtp(SettingsSearchScope scope) => searchSettings(
+        'email a code',
+        l10n,
+        scope: scope,
+      ).any((h) => h.route == route);
+      SettingsSearchScope scope({bool supports = true, bool cascade = false}) =>
+          SettingsSearchScope(
+            enabledModules: _allModules,
+            isAdminOrOwner: true,
+            isCascade: cascade,
+            isHosted: true,
+            supportsPortalLinks: supports,
+          );
+
+      expect(reaches('contact links', scope()), isTrue);
+      expect(reachesOtp(scope()), isTrue);
+      expect(reaches('contact links', scope(supports: false)), isFalse);
+      expect(reachesOtp(scope(supports: false)), isFalse);
+      expect(reaches('contact links', scope(cascade: true)), isFalse);
+      expect(
+        reaches('contact links', _scope()),
+        isFalse,
+        reason: 'unknown support defaults to not offered',
+      );
+    });
+
     test('Payment Types is company-only and follows its modules', () {
       // Its page writes the company's `hidden_payment_types` at any scope.
       final l10n = bundledLocalization();

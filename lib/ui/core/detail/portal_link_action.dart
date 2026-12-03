@@ -14,7 +14,11 @@ import 'package:admin/ui/core/fold_geometry.dart';
 /// - **Internal Link** (`copyLinkActionItem`): opens the record in this app, for a
 ///   colleague who signs in.
 /// - **Client Portal Link** / **Vendor Portal Link** (this file): the page the
-///   customer or vendor opens, with no account.
+///   customer or vendor opens, with no account of their own. A document's link
+///   opens that document (behind the portal password and, past the company's
+///   age limit, an emailed code). A *contact's* link signs them in only where
+///   the company allows it (`enable_portal_key_login`); elsewhere it opens the
+///   portal's sign-in page (docs/viewing-the-portal-as-a-contact.md).
 ///
 /// A beta user sent a customer the first believing it was the second: on an
 /// invoice both were called "Link", and only the first was in the menu. See

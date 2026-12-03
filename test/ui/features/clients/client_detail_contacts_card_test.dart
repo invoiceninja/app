@@ -116,7 +116,6 @@ void main() {
             body: SingleChildScrollView(
               child: ClientDetailContactsCard(
                 contacts: contacts,
-                clientHash: 'hash',
                 clientId: 'c1',
                 countryId: countryId,
                 onAdd: onAdd,
@@ -749,7 +748,6 @@ void main() {
                       child: ClientDetailContactsCard(
                         // Two, so the header carries its count too.
                         contacts: people(2),
-                        clientHash: 'hash',
                         clientId: 'c1',
                         countryId: '',
                         onAdd: () => added++,

@@ -9,10 +9,10 @@ import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/detail/portal_link_action.dart';
 import 'package:admin/ui/core/detail/custom_field_detail_rows.dart';
 import 'package:admin/ui/core/utils/mail_actions.dart';
+import 'package:admin/ui/core/utils/open_portal_as_contact.dart';
 import 'package:admin/ui/core/utils/phone_actions.dart';
 import 'package:admin/ui/core/widgets/party_contact_row.dart';
 import 'package:admin/ui/core/widgets/phone_number_value.dart';
-import 'package:admin/ui/features/vendors/widgets/vendor_portal.dart';
 
 /// "Contacts" card on the vendor record screen (`PartyContactsCard`): every
 /// contact worth showing, the first three inline and the rest behind "Show N
@@ -224,8 +224,7 @@ class VendorContactRow extends StatelessWidget {
     );
     final dialable = canDialPhone(context, contact.phone);
     final hasEmail = mailtoUri(contact.email) != null;
-    final portalUrl = vendorPortalUrl(contactLink: contact.link);
-    final hasPortal = portalUrl.isNotEmpty;
+    final hasPortal = contact.link.isNotEmpty;
     return PartyContactRow(
       name: '${contact.firstName} ${contact.lastName}'.trim(),
       email: contact.email,
@@ -292,7 +291,13 @@ class VendorContactRow extends StatelessWidget {
           icon: Icons.open_in_new,
           label: context.tr('view_portal'),
           onTap: hasPortal
-              ? () => launchVendorPortal(context, portalUrl)
+              ? () => openPortalAsContact(
+                  context,
+                  target: PortalTarget.dashboard(
+                    contactKey: vendorContactKeyOf(contact),
+                  ),
+                  fallbackLink: contact.link,
+                )
               : null,
         ),
       ],

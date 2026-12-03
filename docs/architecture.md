@@ -130,6 +130,18 @@ tools/import_transifex_zip.dart
 - Run `dart run build_runner watch --delete-conflicting-outputs` during development.
 - Format with `dart format .`; analyze with `flutter analyze`.
 
+## Every write goes through the outbox; the few synchronous UI flows that can't queue are listed, each with its reason
+
+Repositories never call mutation endpoints directly. The accepted exceptions are each a synchronous UI flow that can't queue — see their class docs:
+
+- the calendar-connection OAuth handshake / `setCalendars` / `disconnect` in `CalendarConnectionRepository`;
+- `QuickbooksRepository`;
+- the passkey ceremony in `PasskeyRepository` (its challenge expires in five minutes);
+- DocuNinja (`DocuNinjaApi`, another service with server-side state machines, and `DocuNinjaLoginApi`'s Invoice Ninja-side account calls);
+- `TerminalRepository` (a card is taken live; the server records every charge itself);
+- `SupportApi` (Contact Us);
+- `PortalAccessApi` (View Portal's five-minute signed login link, wanted at the tap or not at all — docs/viewing-the-portal-as-a-contact.md).
+
 ## Strict-rule evidence
 
 Several of CLAUDE.md § Strict rules' bullets carry investigations rather than rules (the import rule's evidence is at the end of this doc). The rule stays there; the history is here. Both concern structure this doc already owns — the import graph, and § Navigation above.

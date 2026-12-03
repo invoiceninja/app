@@ -986,6 +986,14 @@ class _CommandPaletteState extends State<_CommandPalette> {
     ];
   }
 
+  /// Whether Portal Links can be offered, asking the server once if nobody
+  /// has yet (memoized; the answer lands before a later search).
+  static bool _portalLinksSupported(Services services) {
+    final access = services.portalAccess;
+    access.probe();
+    return access.support.value == true;
+  }
+
   /// Settings hits, served from the app's own catalog instead of the server's.
   ///
   /// `POST /api/v1/search` builds its `settings` group from `settingsMap($user)`,
@@ -1023,6 +1031,7 @@ class _CommandPaletteState extends State<_CommandPalette> {
           services.auth.session.value,
         ),
         showsCardReaders: cardReaderSectionAnswered(services),
+        supportsPortalLinks: _portalLinksSupported(services),
       ),
     ).take(_kMaxSettingsHits);
     return [for (final hit in hits) _settingsRowFor(hit, l10n)];

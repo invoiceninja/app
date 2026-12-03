@@ -22,8 +22,10 @@ import 'package:admin/ui/core/detail/activity_note_actions.dart';
 import 'package:admin/ui/core/detail/copy_entity_link.dart';
 import 'package:admin/ui/core/detail/entity_detail_actions_row.dart';
 import 'package:admin/ui/core/detail/entity_quick_actions.dart';
+import 'package:admin/ui/core/utils/open_portal_as_contact.dart';
 import 'package:admin/ui/core/utils/save_bytes.dart';
 import 'package:admin/ui/features/billing_shared/billing_doc_portal_link.dart';
+import 'package:admin/ui/features/billing_shared/billing_doc_type.dart';
 import 'package:admin/ui/features/billing_shared/detail/billing_doc_record_body.dart';
 import 'package:admin/ui/core/detail/portal_link_action.dart';
 import 'package:admin/ui/core/detail/standard_entity_action_items.dart';
@@ -32,7 +34,6 @@ import 'package:admin/ui/core/sync/require_synced.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/features/billing_shared/billing_cross_clone.dart';
 import 'package:admin/ui/features/invoices/widgets/detail/run_template_dialog.dart';
-import 'package:admin/ui/features/vendors/widgets/vendor_portal.dart';
 import 'package:admin/ui/features/billing_shared/billing_doc_file_name.dart';
 import 'package:admin/utils/file_names.dart';
 
@@ -180,7 +181,7 @@ class PurchaseOrderActions {
     // has no status guard, only a duplicate guard). Once expensed, we show
     // "View expense" instead.
     final hasExpense = po.expenseId.isNotEmpty;
-    final portalLink = _firstPortalLink(po);
+    final portalLink = _firstPortalInvitation(po)?.link ?? '';
     final invitationKey = _firstInvitationKey(po);
     // e-PO download needs an e-invoice channel configured on the company plus
     // a vendor-portal invitation to key the authenticated download route.
@@ -565,9 +566,18 @@ class PurchaseOrderActions {
         context.go('/expenses/${po.expenseId}');
 
       case PurchaseOrderAction.vendorPortal:
-        final link = _firstPortalLink(po);
-        if (link.isEmpty) return;
-        await launchVendorPortal(context, vendorPortalUrl(contactLink: link));
+        // One invitation for both the key and the fallback link, so the
+        // server is asked about the same contact the fallback would open.
+        final invitation = _firstPortalInvitation(po);
+        if (invitation == null) return;
+        await openPortalAsContact(
+          context,
+          target: PortalTarget.document(
+            entity: BillingDocType.purchaseOrder.wireName,
+            invitationKey: invitation.key,
+          ),
+          fallbackLink: invitation.link,
+        );
 
       case PurchaseOrderAction.cloneGroup:
         break; // Submenu parent — never dispatched; children carry the action.
@@ -728,14 +738,14 @@ class PurchaseOrderActions {
     }
   }
 
-  /// The first vendor-invitation portal link on the PO, or `''` if none.
-  /// Gates + dispatches the Vendor Portal action (empty on an unsaved/unsent
-  /// draft, so the action stays hidden there).
-  static String _firstPortalLink(PurchaseOrder po) {
+  /// The first vendor invitation with a portal link, or null if none. Gates
+  /// + dispatches the Vendor Portal action (none on an unsaved/unsent draft,
+  /// so the action stays hidden there).
+  static Invitation? _firstPortalInvitation(PurchaseOrder po) {
     for (final inv in po.invitations) {
-      if (inv.link.isNotEmpty) return inv.link;
+      if (inv.link.isNotEmpty) return inv;
     }
-    return '';
+    return null;
   }
 
   /// The first invitation `key` on the PO — keys the authenticated

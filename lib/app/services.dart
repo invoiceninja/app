@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:http/http.dart' as http;
 
+import 'package:admin/app/portal_links_notice_controller.dart';
 import 'package:admin/data/services/cloudflare/cloudflare_clearance.dart';
 import 'package:admin/data/services/cloudflare/cloudflare_clearance_client.dart';
 import 'package:admin/data/services/http_client_factory.dart';
@@ -169,6 +170,7 @@ import 'package:admin/data/services/receipt_text_recognizer.dart';
 import 'package:admin/data/services/shared_intake_files.dart';
 import 'package:admin/data/services/smtp_api.dart';
 import 'package:admin/data/services/statics_service.dart';
+import 'package:admin/data/services/portal_access_api.dart';
 import 'package:admin/data/services/support_api.dart';
 import 'package:admin/data/services/system_api.dart';
 import 'package:admin/data/services/system_logs_api.dart';
@@ -394,6 +396,7 @@ class Services implements SidebarBadgeContext {
     required this.docuNinjaApi,
     required this.docuNinjaLoginApi,
     required this.support,
+    required this.portalAccess,
     required this.smtp,
     required this.templates,
     required this.runTemplate,
@@ -429,6 +432,7 @@ class Services implements SidebarBadgeContext {
     required this.confirmActions,
     required this.statusTabs,
     required this.hideUnverifiedUsers,
+    required this.portalLinksNotice,
     required this.tasksView,
     required this.kanbanPrefs,
     required this.hideEmptyPanels,
@@ -737,6 +741,10 @@ class Services implements SidebarBadgeContext {
   final DocuNinjaLoginApi docuNinjaLoginApi;
   final SupportApi support;
 
+  /// Signed, short-lived "View Portal" logins and whether the server offers
+  /// them (docs/viewing-the-portal-as-a-contact.md).
+  final PortalAccessApi portalAccess;
+
   /// One-off probe behind Settings → Email Settings → "Send Test Email"
   /// (calls `/api/v1/smtp/check`). Bypasses the outbox — see
   /// [SmtpApi] for why.
@@ -867,6 +875,10 @@ class Services implements SidebarBadgeContext {
   /// answer. The picker also feeds it into its `WatchBuilder` cache key, which
   /// is what re-creates the filtered stream.
   final HideUnverifiedUsersController hideUnverifiedUsers;
+
+  /// Which companies' admins have seen the one-time Portal Links notice
+  /// (docs/viewing-the-portal-as-a-contact.md).
+  final PortalLinksNoticeController portalLinksNotice;
 
   /// Device-local Tasks layout (list / daily / weekly / calendar / kanban), as
   /// last picked from the Tasks AppBar toggle. Read live via a
@@ -2266,6 +2278,10 @@ class Services implements SidebarBadgeContext {
     final docuNinjaClient = DocuNinjaClient(tokens: docuNinjaSession);
     final docuNinjaApi = DocuNinjaApi(docuNinjaClient);
     final supportApi = SupportApi(apiClient);
+    final portalAccessApi = PortalAccessApi(
+      apiClient,
+      credentials: auth.credentials,
+    );
     final smtpApi = SmtpApi(apiClient);
     final templatesApi = TemplatesApi(apiClient);
 
@@ -2505,6 +2521,7 @@ class Services implements SidebarBadgeContext {
     final hideUnverifiedUsers = HideUnverifiedUsersController(
       prefs: devicePrefs,
     );
+    final portalLinksNotice = PortalLinksNoticeController(prefs: devicePrefs);
     final tasksView = TasksViewController(prefs: devicePrefs);
     final kanbanPrefs = KanbanPrefsController(prefs: devicePrefs);
     final hideEmptyPanels = HideEmptyPanelsController(prefs: devicePrefs);
@@ -2955,6 +2972,7 @@ class Services implements SidebarBadgeContext {
       docuNinjaApi: docuNinjaApi,
       docuNinjaLoginApi: docuNinjaLoginApi,
       support: supportApi,
+      portalAccess: portalAccessApi,
       smtp: smtpApi,
       templates: templatesApi,
       runTemplate: RunTemplateApi(apiClient),
@@ -2992,6 +3010,7 @@ class Services implements SidebarBadgeContext {
       confirmActions: confirmActions,
       statusTabs: statusTabs,
       hideUnverifiedUsers: hideUnverifiedUsers,
+      portalLinksNotice: portalLinksNotice,
       tasksView: tasksView,
       kanbanPrefs: kanbanPrefs,
       hideEmptyPanels: hideEmptyPanels,

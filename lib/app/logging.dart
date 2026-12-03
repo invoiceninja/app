@@ -29,6 +29,19 @@ final _stripeSecretPattern = RegExp(
   r'(?:pi_[A-Za-z0-9]+_secret_[A-Za-z0-9]+|pst_(?:live|test)_[A-Za-z0-9_\-+/=]+)',
 );
 
+/// Portal login material (docs/viewing-the-portal-as-a-contact.md): the
+/// last segment of a signed `invitation_login` link and of a `key_login`
+/// link (each opens a portal as its contact), a URL signature, a
+/// `client_hash`, and a quoted `contact_key` / `client_hash` value. The path
+/// pattern tolerates JSON's escaped slashes (`\/client\/key_login\/…`).
+final _portalPathPattern = RegExp(
+  r'(\\?/(?:client|vendor)\\?/(?:invitation_login|key_login)\\?/)[^\s?"&\\]+',
+);
+final _portalQueryPattern = RegExp(r'((?:signature|client_hash)=)[^&\s"]+');
+final _portalKeyPattern = RegExp(
+  r'("(?:contact_key|client_hash)")\s*:\s*"[^"]*"',
+);
+
 /// Logger-name prefixes whose sub-WARNING records we drop on the floor.
 ///
 /// super_editor + super_text_layout + attributed_text emit voluminous
@@ -85,7 +98,10 @@ void initLogging() {
 String redact(String input) {
   return input
       .replaceAllMapped(_bodyRedactPattern, (m) => '${m[1]}:"<redacted>"')
-      .replaceAll(_stripeSecretPattern, '<redacted>');
+      .replaceAll(_stripeSecretPattern, '<redacted>')
+      .replaceAllMapped(_portalPathPattern, (m) => '${m[1]}<redacted>')
+      .replaceAllMapped(_portalQueryPattern, (m) => '${m[1]}<redacted>')
+      .replaceAllMapped(_portalKeyPattern, (m) => '${m[1]}:"<redacted>"');
 }
 
 /// Build a header map suitable for logging — sensitive header values are

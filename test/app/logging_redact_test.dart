@@ -38,4 +38,44 @@ void main() {
     const plain = 'pi_3PabcDEF123 ch_3PabcDEF123 pst_unknown tml_FAKE';
     expect(redact(plain), plain);
   });
+
+  // docs/viewing-the-portal-as-a-contact.md: each of these opens a portal as
+  // its contact, and a debug capture is meant to be shared.
+  test('a signed portal login is redacted: its hash and signature', () {
+    final out = redact(
+      'https://p.test/client/invitation_login/AbC123?expires=9&signature=f00d',
+    );
+    expect(
+      out,
+      'https://p.test/client/invitation_login/<redacted>?expires=9'
+      '&signature=<redacted>',
+    );
+  });
+
+  test('a key_login link is redacted, escaped slashes included', () {
+    expect(
+      redact('"link":"https://p.test/vendor/key_login/K9"'),
+      '"link":"https://p.test/vendor/key_login/<redacted>"',
+    );
+    expect(
+      redact(r'"link":"https:\/\/p.test\/client\/key_login\/K9"'),
+      r'"link":"https:\/\/p.test\/client\/key_login\/<redacted>"',
+    );
+  });
+
+  test('a client_hash and a contact_key are redacted', () {
+    expect(
+      redact('/client/invoice/k?silent=true&client_hash=H1&x=1'),
+      '/client/invoice/k?silent=true&client_hash=<redacted>&x=1',
+    );
+    expect(
+      redact('{"contact_key":"K","client_hash":"H","name":"n"}'),
+      '{"contact_key":"<redacted>","client_hash":"<redacted>","name":"n"}',
+    );
+  });
+
+  test('other portal paths are left alone', () {
+    const plain = 'https://p.test/client/invoice/abc?silent=true';
+    expect(redact(plain), plain);
+  });
 }

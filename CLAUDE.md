@@ -92,7 +92,7 @@ Rules that turn into bugs or CI failures if forgotten. Read this block first.
 - **One process per store: `holdStoreLock` runs before the key is read and before any reset moves the store, and refuses only a lock another process holds — `inUse` gets no Reset.** → `docs/migrations.md`
 - **Auth user data flows in through `/refresh`, not `GET /users/{id}`** (412-gated). `_persistAndActivate` upserts each `data[N].user` into `users` on every login/refresh; `auth.refresh()` is a full session snapshot, not for incidental work — never call `UsersApi.get` from incidental paths.
 - **A synced preference lives only in `company_user.settings`, under a `flutter_` key (`patchSettings`) — never in React's `react_settings`.** → `docs/user-settings-storage.md`
-- **Every write goes through the outbox.** Repositories never call mutation endpoints directly. (Accepted exceptions, each a synchronous UI flow that can't queue: the calendar-connection OAuth handshake/`setCalendars`/`disconnect` in `CalendarConnectionRepository`, `QuickbooksRepository`, the passkey ceremony in `PasskeyRepository` (its challenge expires in five minutes), DocuNinja (`DocuNinjaApi`, another service with server-side state machines, and `DocuNinjaLoginApi`'s Invoice Ninja-side account calls), `TerminalRepository` (a card is taken live; the server records every charge itself), and `SupportApi` (Contact Us) — see their class docs.)
+- **Every write goes through the outbox; the few synchronous UI flows that can't queue are listed, each with its reason.** Repositories never call mutation endpoints directly. → `docs/architecture.md`
 - **Every list query is scoped by `company_id`.** Use `CompanyScopedDao`; bypassing it fails a lint check.
 - **Idempotency keys are stable across retries** — generated with the outbox row, reused on every retry.
 - **Format money / dates / addresses through `Formatter`** (`lib/utils/formatting.dart`). `Formatter.money(amount, clientCurrencyId: ...)` runs the per-client → company currency cascade + Euro override; `Formatter.date(date.toIso())` honors company `date_format_id`. Never render `Date.toIso()`, `DateFormat`, or `MaterialLocalizations.formatMediumDate` directly — `toIso()` is for storage/API/Drift keys only. Build the `Formatter` once per screen via `services.formatterFor(companyId)` and pass it down. Parse user input via `parseDecimal(input, useCommaAsDecimalPlace: ...)`.
@@ -699,7 +699,8 @@ invoiceninja://app/clients/Wpmbk5ezJn?company=Xrtq1oa8Aq     <- fallback, still 
 ```
 
 - **The link is https because a custom scheme is not a link.** → `docs/deep-links.md`
-- **The two links are named for who can open them — the Internal Link (sign-in) and the Client / Vendor Portal Link (no login, `portalLinkActionItem` directly above it) — and no surface offers a bare "Link".** → `docs/deep-links.md`
+- **The two links are named for who can open them — the Internal Link (sign-in) and the Client / Vendor Portal Link (the customer's own, `portalLinkActionItem` directly above it) — and no surface offers a bare "Link".** → `docs/deep-links.md`
+- **An admin opens a portal only through a signed `temporary_url` (`openPortalAsContact`), never with `client_hash`; `silent=true` is built only in `legacySilentLink`, reached only on a 404/405 from an older server.** → `docs/viewing-the-portal-as-a-contact.md`
 - **Only `kHostedAppLinkHost` can ever be OS-verified, and the `/app/` prefix is what keeps that claim narrow.** → `docs/deep-links.md`
 - **Flutter's own deep linking must stay off, and on iOS the `app_links` plugin's own scene delegate (7.x) is what still delivers the cold start.** → `docs/deep-links.md`
 - **A link that names another instance is refused, not followed.** → `docs/deep-links.md`

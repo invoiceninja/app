@@ -2500,5 +2500,21 @@
   "unsaved_draft_toast_more": ":label and :count more",
   "unsaved_drafts_sign_out_body_singular": ":count unsaved draft, kept after the app closed without saving it, is on this device. Signing out deletes it.",
   "unsaved_drafts_sign_out_body_plural": ":count unsaved drafts, kept after the app closed without saving them, are on this device. Signing out deletes them.",
-  "with_balance": "With balance"
+  "with_balance": "With balance",
+  "portal_links": "Portal Links",
+  "contact_link_sign_in": "Sign In With Contact Links",
+  "contact_link_sign_in_off_help": "Client contact links and the portal button in emails open the sign-in page, and vendor contact links open an empty page. Document links still open the document.",
+  "contact_link_sign_in_on_help": "Anyone with a contact's link can open their portal without signing in.",
+  "contact_link_sign_in_password_help": "Client contacts still need the portal password. Vendor contact links open without signing in.",
+  "allow_contact_link_sign_in": "Allow Link Sign-In",
+  "allow_contact_link_sign_in_warning": "Anyone who gets a contact's link can open that portal and act as the contact: see invoices and payments, approve quotes and pay. Links get forwarded, and email security scanners and link trackers open and keep them.",
+  "email_code_older_links": "Email a Code for Older Links",
+  "email_code_older_links_help": "Invoice, quote, credit and recurring invoice links ask the contact for a one-time code sent to their email once they're this many days old. Links to documents that were never emailed always ask, and a contact with no email can't open them. View Portal still works for you.",
+  "email_code_after_days": "After (days)",
+  "portal_open_failed": "Couldn't open the portal",
+  "portal_unreachable": "Couldn't reach the server. Try again.",
+  "portal_ready": "The portal is ready.",
+  "contact_links_changed_title": "Contact Links Now Ask to Sign In",
+  "contact_links_changed_body": "To keep client details safe, a contact's portal link and the portal button in emails now open the sign-in page. You can turn sign-in with contact links back on, but anyone who gets a link could then open that client's portal.",
+  "review_setting": "Review Setting"
 }

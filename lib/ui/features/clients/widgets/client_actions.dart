@@ -24,10 +24,10 @@ import 'package:admin/ui/core/detail/standard_entity_action_items.dart';
 import 'package:admin/ui/core/detail/standard_entity_actions.dart';
 import 'package:admin/ui/core/sync/require_synced.dart';
 import 'package:admin/ui/core/utils/mail_actions.dart';
+import 'package:admin/ui/core/utils/open_portal_as_contact.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/party_call_button.dart';
 import 'package:admin/ui/features/clients/widgets/client_limit.dart';
-import 'package:admin/ui/features/clients/widgets/client_portal.dart';
 import 'package:admin/ui/features/clients/widgets/detail/assign_group_dialog.dart';
 import 'package:admin/ui/features/clients/widgets/detail/merge_client_dialog.dart';
 import 'package:admin/ui/features/clients/widgets/detail/purge_client_dialog.dart';
@@ -516,24 +516,22 @@ class ClientActions {
         );
       case ClientAction.clientPortal:
         if (!requireSynced(context, client.id)) return;
-        // Open the primary contact's portal (falling back to the first),
-        // with silent auto-login + client_hash — matches admin-portal /
-        // React. The item is disabled in itemsFor when no link exists, so
-        // the empty-url guard here is just defensive.
+        // The primary contact's portal (falling back to the first), signed in
+        // as that contact through a five-minute link the server mints
+        // (`openPortalAsContact`). The item is disabled in itemsFor when no
+        // link exists, so the empty guard here is just defensive.
         final portalContact = client.contacts.isEmpty
             ? null
             : client.contacts.firstWhere(
                 (c) => c.isPrimary,
                 orElse: () => client.contacts.first,
               );
-        final portalUrl = portalContact == null
-            ? ''
-            : clientPortalUrl(
-                contactLink: portalContact.link,
-                clientHash: client.clientHash,
-              );
-        if (portalUrl.isEmpty) return;
-        await launchClientPortal(context, portalUrl);
+        if (portalContact == null) return;
+        await openPortalAsContact(
+          context,
+          target: PortalTarget.dashboard(contactKey: portalContact.contactKey),
+          fallbackLink: portalContact.link,
+        );
       case ClientAction.portalLink:
         // The contact's own link, bare: `silent=true` and `client_hash` are
         // the admin's View Portal form, and the hash signs its holder in past

@@ -25,6 +25,7 @@ import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/features/auth/widgets/name_required_dialog.dart';
 import 'package:admin/ui/features/mobile_promo/mobile_app_promo_host.dart';
 import 'package:admin/ui/features/review_prompt/review_prompt_host.dart';
+import 'package:admin/ui/features/settings/views/advanced/client_portal/portal_links_notice_host.dart';
 import 'package:admin/ui/features/tokens/widgets/token_created_dialog.dart';
 import 'package:admin/ui/features/welcome/welcome_host.dart';
 import 'package:admin/ui/features/whats_new/whats_new_host.dart';
@@ -654,13 +655,19 @@ class _SyncEventListenerState extends State<SyncEventListener> {
   // day behind What's New (docs/whats-new-dialog.md); the review prompt and
   // the promo hold each other back for a week (docs/review-prompt.md).
   //
+  // The Portal Links notice (docs/viewing-the-portal-as-a-contact.md) is
+  // one of them too: it stands down for a launch the Welcome or What's New
+  // has, and the promo stands down for a launch it showed.
+  //
   // The first-run Welcome leads them all (docs/first-run-welcome.md): it
   // holds What's New back while it may open, and the promo and the review
   // prompt for a week after it does.
   @override
   Widget build(BuildContext context) => WelcomeHost(
     child: WhatsNewHost(
-      child: MobileAppPromoHost(child: ReviewPromptHost(child: widget.child)),
+      child: PortalLinksNoticeHost(
+        child: MobileAppPromoHost(child: ReviewPromptHost(child: widget.child)),
+      ),
     ),
   );
 }

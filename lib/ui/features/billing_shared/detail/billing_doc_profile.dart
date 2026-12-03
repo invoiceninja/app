@@ -12,7 +12,7 @@ import 'package:admin/ui/core/detail/portal_link_action.dart';
 import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/detail/custom_field_detail_rows.dart';
 import 'package:admin/ui/core/detail/profile_card_width.dart';
-import 'package:admin/ui/core/utils/external_url.dart';
+import 'package:admin/ui/core/utils/open_portal_as_contact.dart';
 import 'package:admin/ui/core/widgets/detail_info_row.dart';
 import 'package:admin/ui/core/widgets/party_contact_row.dart';
 import 'package:admin/ui/core/widgets/party_contacts_builder.dart';
@@ -344,13 +344,6 @@ Invitation? _sharedState(List<BillingDocRecipient> recipients) {
   return recipients.first.invitation;
 }
 
-/// The portal's own view of a link, without the visit counting as the
-/// contact's: the server stamps `viewed_date` on the first request that does
-/// not carry `silent` (`ClientPortal/InvitationController`), which would flip
-/// the document to Viewed because the *sender* looked.
-String _silentPortalLink(String link) =>
-    '$link${link.contains('?') ? '&' : '?'}silent=true';
-
 class _RecipientRow extends StatelessWidget {
   const _RecipientRow({
     required this.type,
@@ -401,8 +394,18 @@ class _RecipientRow extends StatelessWidget {
         PartyContactAction(
           icon: Icons.open_in_new,
           label: context.tr('view_portal'),
+          // Signed in as this contact through a five-minute link the server
+          // mints; it lands with `silent=true`, so the sender looking does
+          // not stamp the document Viewed (`openPortalAsContact`).
           onTap: hasLink
-              ? () => openExternalUrl(context, _silentPortalLink(link))
+              ? () => openPortalAsContact(
+                  context,
+                  target: PortalTarget.document(
+                    entity: type.wireName,
+                    invitationKey: recipient.invitation.key,
+                  ),
+                  fallbackLink: link,
+                )
               : null,
         ),
       ],

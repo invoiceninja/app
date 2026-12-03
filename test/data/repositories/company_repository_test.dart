@@ -272,6 +272,88 @@ void main() {
       },
     );
 
+    // docs/viewing-the-portal-as-a-contact.md § works before and after: the
+    // server rebuilds the settings from defaults on every save, so a key the
+    // save leaves out is reset — for these two, a security setting silently
+    // undone.
+    group('the portal-link settings survive a save', () {
+      Future<Map<String, dynamic>> savedSettings() async {
+        final pending = await db.outboxDao.nextReady(
+          companyId: 'co',
+          now: 1 << 60,
+        );
+        final payload =
+            jsonDecode(pending.single.payload) as Map<String, dynamic>;
+        return payload['settings'] as Map<String, dynamic>;
+      }
+
+      test('a save that changes something else sends them back', () async {
+        await seedCompany(
+          'co',
+          settings: const {
+            'name': 'Acme',
+            'enable_portal_key_login': true,
+            'portal_link_otp_after_days': 30,
+          },
+        );
+        final repo = makeRepo();
+        final current = await repo.get('co');
+        expect(current!.settings.enablePortalKeyLogin, isTrue);
+        expect(current.settings.portalLinkOtpAfterDays, 30);
+
+        await repo.updateCompany(
+          draft: current.copyWith(
+            settings: current.settings.copyWith(name: 'Acme 2'),
+          ),
+        );
+        final sent = await savedSettings();
+        expect(sent['enable_portal_key_login'], isTrue);
+        expect(sent['portal_link_otp_after_days'], 30);
+      });
+
+      test('a typed null (a build that read no value) still sends the '
+          'stored one', () async {
+        await seedCompany(
+          'co',
+          settings: const {
+            'name': 'Acme',
+            'enable_portal_key_login': true,
+            'portal_link_otp_after_days': 30,
+          },
+        );
+        final repo = makeRepo();
+        final current = await repo.get('co');
+        await repo.updateCompany(
+          draft: current!.copyWith(
+            settings: current.settings.copyWith(
+              enablePortalKeyLogin: null,
+              portalLinkOtpAfterDays: null,
+            ),
+          ),
+        );
+        final sent = await savedSettings();
+        expect(sent['enable_portal_key_login'], isTrue);
+        expect(sent['portal_link_otp_after_days'], 30);
+      });
+
+      test('a change to them is sent', () async {
+        await seedCompany('co');
+        final repo = makeRepo();
+        final current = await repo.get('co');
+        await repo.updateCompany(
+          draft: current!.copyWith(
+            settings: current.settings.copyWith(
+              enablePortalKeyLogin: false,
+              portalLinkOtpAfterDays: 0,
+            ),
+          ),
+        );
+        final sent = await savedSettings();
+        expect(sent['enable_portal_key_login'], isFalse);
+        expect(sent['portal_link_otp_after_days'], 0);
+      });
+    });
+
     test('drops the masked SMTP credentials from the outbox payload but keeps '
         'them in the local row', () async {
       // The server masks stored credentials as `********` on every read, and
