@@ -1,10 +1,12 @@
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/domain/assistant/assistant_availability.dart';
+import 'package:admin/domain/assistant/assistant_record_in_view.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
@@ -538,8 +540,41 @@ class _ComposerState extends State<_Composer> {
   final _text = TextEditingController();
   final _focus = FocusNode();
 
+  /// The record on screen the user dismissed the chip for; the chip comes
+  /// back for any other record.
+  String? _dismissed;
+
+  ({String type, String id})? _inView() {
+    final path = GoRouter.maybeOf(
+      context,
+    )?.routeInformationProvider.value.uri.path;
+    final record = path == null ? null : assistantRecordInView(path);
+    if (record == null || '${record.type}/${record.id}' == _dismissed) {
+      return null;
+    }
+    return record;
+  }
+
+  /// The router's location, followed so the chip changes with the page.
+  Listenable? _route;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = GoRouter.maybeOf(context)?.routeInformationProvider;
+    if (!identical(route, _route)) {
+      _route?.removeListener(_onRoute);
+      _route = route?..addListener(_onRoute);
+    }
+  }
+
+  void _onRoute() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    _route?.removeListener(_onRoute);
     _text.dispose();
     _focus.dispose();
     super.dispose();
@@ -548,8 +583,12 @@ class _ComposerState extends State<_Composer> {
   void _send() {
     final text = _text.text;
     if (text.trim().isEmpty || widget.vm.isWorking) return;
+    final record = _inView();
     _text.clear();
-    widget.vm.send(text);
+    widget.vm.send(
+      text,
+      screen: record == null ? null : '${record.type} ${record.id}',
+    );
     _focus.requestFocus();
   }
 
@@ -601,6 +640,24 @@ class _ComposerState extends State<_Composer> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (_inView() case final record?)
+            Padding(
+              padding: const EdgeInsets.only(bottom: InSpacing.sm),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: InputChip(
+                  label: Text(
+                    context.tr('assistant_viewing', {
+                      'record': context.tr(record.type),
+                    }),
+                  ),
+                  onDeleted: () => setState(
+                    () => _dismissed = '${record.type}/${record.id}',
+                  ),
+                  deleteButtonTooltipMessage: context.tr('remove'),
+                ),
+              ),
+            ),
           Container(
             padding: const EdgeInsetsDirectional.only(
               start: 12,

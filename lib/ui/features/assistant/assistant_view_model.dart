@@ -27,7 +27,7 @@ class AssistantViewModel extends ChangeNotifier {
 
   /// The `<context>` block for the next message (date, timezone, currency,
   /// locale, and the record on screen when the user kept that chip).
-  final String Function() contextBlock;
+  final String Function(String? screen) contextBlock;
 
   final List<AssistantItem> _items = [];
   bool _disposed = false;
@@ -54,8 +54,10 @@ class AssistantViewModel extends ChangeNotifier {
     return null;
   }
 
-  /// Sends [text]. Ignored while a run is going or for blank text.
-  Future<void> send(String text) async {
+  /// Sends [text], about [screen] (`invoice <id>`) when the user kept the
+  /// chip for the record on screen. Ignored while a run is going or for
+  /// blank text.
+  Future<void> send(String text, {String? screen}) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty || isWorking) return;
     final reply = AssistantReplyItem();
@@ -69,7 +71,7 @@ class AssistantViewModel extends ChangeNotifier {
       loop,
       () => loop.send(
         trimmed,
-        context: contextBlock(),
+        context: contextBlock(screen),
         onEvent: (e) => _onEvent(e, reply, loop),
       ),
     );

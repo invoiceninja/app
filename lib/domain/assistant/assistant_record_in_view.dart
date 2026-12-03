@@ -1,0 +1,22 @@
+/// The record a route shows, when it is one the assistant can read
+/// (docs/ai-assistant.md § Composer): `/invoices/<id>` and its tabs, and the
+/// same for clients, payments and products. A new record or one not yet on
+/// the server (`tmp_`) is none.
+({String type, String id})? assistantRecordInView(String path) {
+  final match = _recordPath.firstMatch(path);
+  if (match == null) return null;
+  final id = match.group(2)!;
+  if (id == 'new' || id.startsWith('tmp')) return null;
+  return (type: _types[match.group(1)]!, id: id);
+}
+
+final RegExp _recordPath = RegExp(
+  r'^/(invoices|clients|payments|products)/([A-Za-z0-9]{1,32})(?:/.*)?$',
+);
+
+const _types = {
+  'invoices': 'invoice',
+  'clients': 'client',
+  'payments': 'payment',
+  'products': 'product',
+};

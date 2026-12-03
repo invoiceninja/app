@@ -108,7 +108,7 @@ AssistantViewModel _vm(_Model model, {int maxRounds = 12}) =>
         phase: AssistantPhase.readOnly,
         maxRounds: maxRounds,
       ),
-      contextBlock: () => '<context>date 2026-12-03 (Thu)</context>',
+      contextBlock: (_) => '<context>date 2026-12-03 (Thu)</context>',
     );
 
 void main() {
@@ -134,6 +134,22 @@ void main() {
     expect(vm.result('r1')!.rows, hasLength(2));
     expect(model.contexts.single, startsWith('<context>'));
     expect(notified, greaterThan(3));
+  });
+
+  test('the record on screen rides in the context', () async {
+    final model = _Model([_turn(text: 'ok')]);
+    final vm = AssistantViewModel(
+      newLoop: () => AssistantLoop(
+        model: model,
+        tools: _Tools(),
+        projector: AssistantResultProjector(clientLookup: (_) => null),
+        toolsHash: 'h',
+        phase: AssistantPhase.readOnly,
+      ),
+      contextBlock: (screen) => '<context>viewing $screen</context>',
+    );
+    await vm.send('what is this?', screen: 'invoice A1');
+    expect(model.contexts.single, '<context>viewing invoice A1</context>');
   });
 
   test('blank text and a second send while working are ignored', () async {
@@ -233,7 +249,7 @@ void main() {
         toolsHash: 'h',
         phase: AssistantPhase.readOnly,
       ),
-      contextBlock: () => '',
+      contextBlock: (_) => '',
       onRefused: codes.add,
     );
     await vm.send('q');

@@ -2582,5 +2582,6 @@
   "assistant_copied": "Copied the reply",
   "assistant_report_title": "Report this reply",
   "assistant_report_body": "This sends the reply and your question to Invoice Ninja so we can review it.",
-  "assistant_report_sent": "Thanks, we'll take a look."
+  "assistant_report_sent": "Thanks, we'll take a look.",
+  "assistant_viewing": "Viewing: :record"
 }

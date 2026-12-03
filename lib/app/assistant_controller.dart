@@ -327,7 +327,7 @@ class AssistantController extends ChangeNotifier {
     );
   }
 
-  String _contextBlock() {
+  String _contextBlock(String? screen) {
     final now = _now();
     const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     return assistantContextBlock(
@@ -339,6 +339,7 @@ class AssistantController extends ChangeNotifier {
       timezone: now.timeZoneName,
       currencyCode: _companyCurrencyCode(_companyId) ?? '',
       locale: _locale.value?.toLanguageTag() ?? 'en',
+      screen: screen,
     );
   }
 
