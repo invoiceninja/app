@@ -441,22 +441,32 @@ void main() {
     // Seen from outside the panel (the sidebar row's dot), a change waits.
     expect(controller.activity, AssistantActivity.waiting);
 
-    // A follow-up half typed, then the chord.
-    await tester.enterText(find.byType(TextField), 'and also');
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
-    await _settleReply(tester, controller);
-    await tester.pumpAndSettle();
+    Future<void> chord() async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await _settleReply(tester, controller);
+      await tester.pumpAndSettle();
+    }
 
-    expect(sent, contains('bulk'));
-    expect(controller.activity, AssistantActivity.idle);
-    // The typed text was not sent: two model turns, both for the change.
-    expect(messages, 2);
+    // A follow-up half typed ("no, don't…"), then the chord by habit:
+    // neither approved nor sent.
+    await tester.enterText(find.byType(TextField), 'and also');
+    await chord();
+    expect(sent, isNot(contains('bulk')));
+    expect(messages, 1);
     expect(
       tester.widget<TextField>(find.byType(TextField)).controller!.text,
       'and also',
     );
+
+    // From an empty composer the chord approves it.
+    await tester.enterText(find.byType(TextField), '');
+    await chord();
+    expect(sent, contains('bulk'));
+    expect(controller.activity, AssistantActivity.idle);
+    // Two model turns, both for the change.
+    expect(messages, 2);
   }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
 
   testWidgets('with changes on, the empty chat says so and its create '

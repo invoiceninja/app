@@ -308,4 +308,26 @@ void main() {
     await h.controller.conversation.send('What is overdue?');
     expect(h.refreshes, 1);
   });
+
+  test('while a company switch or sign-out is under way, no change may '
+      'start', () async {
+    final h = _Harness();
+    final vm = h.controller.conversation;
+    expect(vm.mayApprove, isTrue);
+
+    final gate = Completer<void>();
+    final change = h.controller.whileSessionChanges(() => gate.future);
+    expect(h.controller.sessionChanging, isTrue);
+    expect(vm.mayApprove, isFalse);
+
+    gate.complete();
+    await change;
+    expect(h.controller.sessionChanging, isFalse);
+    expect(vm.mayApprove, isTrue);
+  });
+
+  test('with no change being made, a sign-out waits for nothing', () async {
+    final h = _Harness();
+    await h.controller.changeSettled(timeout: const Duration(seconds: 1));
+  });
 }

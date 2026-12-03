@@ -217,7 +217,6 @@ class _Proposal extends StatefulWidget {
 
 class _ProposalState extends State<_Proposal> {
   final _cancel = FocusNode(debugLabel: 'assistant card cancel');
-  bool _showRequest = false;
 
   AssistantWriteCardView get view => widget.view;
   AssistantWriteCard get card => view.card;
@@ -297,11 +296,12 @@ class _ProposalState extends State<_Proposal> {
     final primary = switch (kind) {
       _Kind.create => context.tr('assistant_create_invoice'),
       _Kind.markPaid =>
-        count == null || count == 1
+        // Nothing left (0) reads as the plain action, never "Mark 0 …".
+        count == null || count <= 1
             ? context.tr('assistant_mark_paid_one')
             : context.tr('assistant_mark_paid_many', {'count': '$count'}),
       _Kind.email =>
-        count == null || count == 1
+        count == null || count <= 1
             ? context.tr('assistant_send_one')
             : context.tr('assistant_send_many', {'count': '$count'}),
     };
@@ -377,10 +377,11 @@ class _ProposalState extends State<_Proposal> {
                     minimumSize: Size(0, Env.isTouchPrimary ? 44 : 32),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
-                  onPressed: () => setState(() => _showRequest = !_showRequest),
+                  onPressed: () =>
+                      setState(() => card.showRequest = !card.showRequest),
                   child: Text(context.tr('assistant_show_request')),
                 ),
-                if (_showRequest)
+                if (card.showRequest)
                   Container(
                     width: double.infinity,
                     margin: const EdgeInsetsDirectional.only(start: 8),
@@ -452,6 +453,9 @@ class _ProposalState extends State<_Proposal> {
                       SingleActivator(LogicalKeyboardKey.enter):
                           DoNothingAndStopPropagationIntent(),
                       SingleActivator(LogicalKeyboardKey.numpadEnter):
+                          DoNothingAndStopPropagationIntent(),
+                      // Nor Space: a key typed by habit never approves.
+                      SingleActivator(LogicalKeyboardKey.space):
                           DoNothingAndStopPropagationIntent(),
                     },
                     child: FilledButton(
@@ -526,7 +530,11 @@ class _ProposalState extends State<_Proposal> {
           if (!running) view.onDecline();
         },
       },
+      // Not a tab stop of its own (it would hold focus with nothing to show
+      // for it): the keys above bubble up from the card's buttons.
       child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
         child: Semantics(
           container: true,
           label: context.tr('assistant_approval_needed', {'action': primary}),
@@ -600,7 +608,7 @@ class _CreateBody extends StatelessWidget {
                   '${money(line.cost)}',
               if (line.discount != Decimal.zero)
                 '${context.tr('discount')} '
-                    '${invoice.isAmountDiscount ? money(line.discount) : '${line.discount}%'}',
+                    '${invoice.isAmountDiscount ? money(line.discount) : _percent(view.formatter, line.discount)}',
             ].join(' · '),
             amount: money(_lineAmount(line, invoice.isAmountDiscount)),
           ),
@@ -609,7 +617,7 @@ class _CreateBody extends StatelessWidget {
             label: context.tr('discount'),
             value: invoice.isAmountDiscount
                 ? '−${money(invoice.discount)}'
-                : '${invoice.discount}%',
+                : _percent(view.formatter, invoice.discount),
           ),
         _Sum(label: context.tr('subtotal'), value: money(totals.subtotal)),
         if (autoTaxes)
@@ -691,6 +699,13 @@ class _BulkBody extends StatelessWidget {
       }
     }
     final sentCount = plan.rows.where((r) => r.isSent).length;
+    // A client whose currency this device can't resolve (its group's) has
+    // no total: it would be added into the company's currency.
+    final currencyKnown = plan.rows
+        .where((r) => r.isSent)
+        .every(
+          (r) => !(data!.clients[r.invoice.clientId]?.currencyUnknown ?? false),
+        );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -721,9 +736,10 @@ class _BulkBody extends StatelessWidget {
           if (kind == _Kind.email && row.isSent)
             ..._recipients(context, row.invoice, plan.contacts),
         ],
-        for (final id in plan.missing)
+        // Never its hashed id: the record simply wasn't found.
+        for (final _ in plan.missing)
           _Line(
-            title: id,
+            title: context.tr('invoice'),
             detail: context.tr('assistant_skipped', {
               'reason': context.tr('assistant_skip_not_found'),
             }),
@@ -743,7 +759,7 @@ class _BulkBody extends StatelessWidget {
                 'client': _clientLabel(context, data.clients[clientId]?.label),
               }),
             ),
-        if (sentCount > 1)
+        if (sentCount > 1 && currencyKnown)
           for (final total in totals.entries)
             _Sum(
               label: context.tr('total'),
@@ -775,8 +791,13 @@ class _Buttons extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        // Cancel beside the primary fits the 400 px panel (338 inside the
+        // card) and a 360 dp phone; a third button (Edit in form) needs
+        // more, and stacks above the primary rather than squeeze it.
+        final needed = children.length <= 2 ? 280.0 : 380.0;
         final roomy =
-            constraints.maxWidth >= 340 * scale.clamp(1.0, 3.0) && scale <= 1.3;
+            constraints.maxWidth >= needed * scale.clamp(1.0, 3.0) &&
+            scale <= 1.3;
         if (roomy) {
           return Row(
             children: [
@@ -938,9 +959,15 @@ class _Flag extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            '!',
-            style: TextStyle(color: theme.warning, fontWeight: FontWeight.w700),
+          // A mark, not words: a screen reader reads the flag's text only.
+          ExcludeSemantics(
+            child: Text(
+              '!',
+              style: TextStyle(
+                color: theme.warning,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -1262,3 +1289,8 @@ String _money(
 /// A client's name on a card, or "Client" when it has none to show.
 String _clientLabel(BuildContext context, String? label) =>
     label == null || label.isEmpty ? context.tr('client') : label;
+
+/// A percentage in the company's number format (a comma decimal where the
+/// company writes one).
+String _percent(Formatter? formatter, Decimal value) =>
+    formatter?.percent(value.toDouble()) ?? '$value%';

@@ -60,7 +60,36 @@ Future<bool> assistantBlocksSessionChange(BuildContext context) async {
   return true;
 }
 
+/// Runs [body] — a company switch or a sign-out — with the AI assistant
+/// holding back any new change until it is over: a change approved while
+/// the switch waits on a dialog or a slow `/refresh` would run under a token
+/// about to go.
+Future<T> assistantHoldsChangesDuring<T>(
+  BuildContext context,
+  Future<T> Function() body,
+) {
+  final assistant = context.read<AssistantController?>();
+  return assistant == null ? body() : assistant.whileSessionChanges(body);
+}
+
 Future<SwitchCompanyResult?> switchCompanyGuarded(
+  BuildContext context,
+  String companyId, {
+  String? companyName,
+  VoidCallback? onSwitchStart,
+  VoidCallback? onSwitchEnd,
+}) => assistantHoldsChangesDuring(
+  context,
+  () => _switchCompanyGuarded(
+    context,
+    companyId,
+    companyName: companyName,
+    onSwitchStart: onSwitchStart,
+    onSwitchEnd: onSwitchEnd,
+  ),
+);
+
+Future<SwitchCompanyResult?> _switchCompanyGuarded(
   BuildContext context,
   String companyId, {
   String? companyName,
@@ -85,6 +114,11 @@ Future<SwitchCompanyResult?> switchCompanyGuarded(
       return null;
     }
   }
+  // Once more, right before the switch: a change approved while a dialog
+  // above was open has been held back since, but one already running when
+  // the guard began may still be.
+  if (await assistantBlocksSessionChange(context)) return null;
+  if (!context.mounted) return null;
   // Capture everything context-derived *before* the await, so nothing past it
   // touches `context` (also what keeps `use_build_context_synchronously`
   // quiet). `Notify.capture` is the documented seam for raising a toast after

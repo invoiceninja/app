@@ -10,7 +10,10 @@ import 'package:admin/domain/upgrade/upgrade_launcher.dart';
 import 'package:admin/domain/assistant/assistant_availability.dart';
 import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/design_tokens.dart';
+import 'package:admin/app/env.dart';
 import 'package:admin/app/services.dart';
+import 'package:admin/data/repositories/auth/auth_session.dart';
+import 'package:admin/utils/formatting.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/features/assistant/assistant_panel.dart';
@@ -55,28 +58,28 @@ class AssistantPanelHost extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final services = context.read<Services>();
-    final companyId = services.auth.session.value?.currentCompanyId ?? '';
     final theme = context.inTheme;
-    final panel = AssistantPanel(
-      controller: controller,
-      formatter: services.formatterIfReady(companyId),
-      onClose: controller.close,
-      onOpenRecord: (path, id) {
-        // Docked, the record opens beside the chat; as a sheet, the chat
-        // gets out of its way and reopens where it was. Either way the
-        // keyboard goes with the record: focus leaves the panel, and the
-        // shell's focus keepers put it back in the pane, so its shortcuts
-        // answer (docs/keyboard.md).
-        FocusManager.instance.primaryFocus?.unfocus();
-        if (mode == AssistantPanelMode.sheet) controller.close();
-        context.go('/$path/$id');
-      },
-      onEditInvoice: (invoice) {
-        if (mode == AssistantPanelMode.sheet) controller.close();
-        goEntityCreateFullWidth(context, '/invoices', extra: invoice);
-      },
-      onDeleteDraft: (id) => deleteAssistantDraft(context, id),
+    final panel = AssistantCompanyFormatter(
+      builder: (context, formatter) => AssistantPanel(
+        controller: controller,
+        formatter: formatter,
+        onClose: controller.close,
+        onOpenRecord: (path, id) {
+          // Docked, the record opens beside the chat; as a sheet, the chat
+          // gets out of its way and reopens where it was. Either way the
+          // keyboard goes with the record: focus leaves the panel, and the
+          // shell's focus keepers put it back in the pane, so its shortcuts
+          // answer (docs/keyboard.md).
+          FocusManager.instance.primaryFocus?.unfocus();
+          if (mode == AssistantPanelMode.sheet) controller.close();
+          context.go('/$path/$id');
+        },
+        onEditInvoice: (invoice) {
+          if (mode == AssistantPanelMode.sheet) controller.close();
+          goEntityCreateFullWidth(context, '/invoices', extra: invoice);
+        },
+        onDeleteDraft: (id) => deleteAssistantDraft(context, id),
+      ),
     );
     final framed = DecoratedBox(
       decoration: BoxDecoration(
@@ -161,29 +164,33 @@ class AssistantPhonePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final services = context.read<Services>();
-    final companyId = services.auth.session.value?.currentCompanyId ?? '';
     return Scaffold(
       backgroundColor: context.inTheme.surface,
       body: SafeArea(
         child: Column(
           children: [
             Expanded(
-              child: AssistantPanel(
-                controller: controller,
-                formatter: services.formatterIfReady(companyId),
-                showClose: false,
-                onBack: () => Navigator.of(context).pop(),
-                onClose: () => Navigator.of(context).pop(),
-                onOpenRecord: (path, id) {
-                  Navigator.of(context).pop();
-                  context.go('/$path/$id');
-                },
-                onEditInvoice: (invoice) {
-                  Navigator.of(context).pop();
-                  goEntityCreateFullWidth(context, '/invoices', extra: invoice);
-                },
-                onDeleteDraft: (id) => deleteAssistantDraft(context, id),
+              child: AssistantCompanyFormatter(
+                builder: (context, formatter) => AssistantPanel(
+                  controller: controller,
+                  formatter: formatter,
+                  showClose: false,
+                  onBack: () => Navigator.of(context).pop(),
+                  onClose: () => Navigator.of(context).pop(),
+                  onOpenRecord: (path, id) {
+                    Navigator.of(context).pop();
+                    context.go('/$path/$id');
+                  },
+                  onEditInvoice: (invoice) {
+                    Navigator.of(context).pop();
+                    goEntityCreateFullWidth(
+                      context,
+                      '/invoices',
+                      extra: invoice,
+                    );
+                  },
+                  onDeleteDraft: (id) => deleteAssistantDraft(context, id),
+                ),
               ),
             ),
           ],
@@ -223,8 +230,19 @@ void openAssistantEntry(
       return;
     default:
   }
-  if (Breakpoints.isGlobalNavVisible(context)) {
+  // A phone in landscape is wider than 600 but still a phone: the page,
+  // never the desktop sheet over a keyboard-height screen.
+  if (Breakpoints.isGlobalNavVisible(context) &&
+      !Breakpoints.isPhone(context)) {
+    final opening = !controller.isOpen;
     controller.toggle();
+    // On a keyboard, typing goes to the composer, as after Cmd/Ctrl+J — the
+    // composer's autofocus can't take focus inside the shell's scope.
+    if (opening && !Env.isTouchPrimary) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => controller.conversation.focusComposer?.call(),
+      );
+    }
   } else {
     // The phone drawer: resolve the root first, close the drawer, then open
     // the page on the root navigator.
@@ -247,8 +265,17 @@ class AssistantAppBarButton extends StatelessWidget {
     }
     final activity = controller.activity;
     final theme = context.inTheme;
+    // The tooltip is the button's name to a screen reader: it says what
+    // the dot (or the lock) means.
+    final status = switch (activity) {
+      AssistantActivity.waiting => context.tr('assistant_awaiting'),
+      AssistantActivity.working => context.tr('assistant_working'),
+      AssistantActivity.idle when controller.entry == AssistantEntry.upsell =>
+        context.tr('pro'),
+      AssistantActivity.idle => null,
+    };
     return IconButton(
-      tooltip: context.tr('assistant'),
+      tooltip: [context.tr('assistant'), ?status].join(' · '),
       icon: Badge(
         isLabelVisible: activity != AssistantActivity.idle,
         smallSize: 8,
@@ -286,6 +313,12 @@ class AssistantSidebarRow extends StatelessWidget {
     if (controller == null || !controller.entry.showsEntry) {
       return const SizedBox.shrink();
     }
+    // Open, but the window narrowed or folded past the dock: nothing shows
+    // it, so the row still carries the dot.
+    final panelShows =
+        controller.isOpen &&
+        Breakpoints.isGlobalNavVisible(context) &&
+        !Breakpoints.isPhone(context);
     return SidebarNavItem(
       label: context.tr('assistant'),
       icon: Icons.auto_awesome_outlined,
@@ -296,10 +329,8 @@ class AssistantSidebarRow extends StatelessWidget {
       // Closed, the row says what the conversation is doing; open, the
       // panel says it.
       trailing: switch (controller.activity) {
-        AssistantActivity.waiting when !controller.isOpen => const _Dot(
-          waiting: true,
-        ),
-        AssistantActivity.working when !controller.isOpen => const _Dot(
+        AssistantActivity.waiting when !panelShows => const _Dot(waiting: true),
+        AssistantActivity.working when !panelShows => const _Dot(
           waiting: false,
         ),
         _ when controller.entry == AssistantEntry.upsell => Icon(
@@ -388,4 +419,35 @@ Future<bool> deleteAssistantDraft(BuildContext context, String id) async {
   if (!confirmed || !context.mounted) return false;
   await services.invoices.delete(companyId: companyId, id: id);
   return true;
+}
+
+/// The active company's formats for the panel, following the session: the
+/// formats load after the panel may already show, and a company can change
+/// under an open phone page. One tree throughout — a `FutureBuilder` keyed
+/// on nothing, so the panel is never rebuilt from scratch as they arrive.
+class AssistantCompanyFormatter extends StatelessWidget {
+  const AssistantCompanyFormatter({super.key, required this.builder});
+
+  final Widget Function(BuildContext context, Formatter? formatter) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    final services = context.read<Services>();
+    return ValueListenableBuilder<AuthSession?>(
+      valueListenable: services.auth.session,
+      builder: (context, session, _) {
+        final companyId = session?.currentCompanyId ?? '';
+        return FutureBuilder<Formatter?>(
+          initialData: services.formatterIfReady(companyId),
+          future: companyId.isEmpty
+              ? Future.value(null)
+              : services.formatterFor(companyId).then<Formatter?>((f) => f),
+          builder: (context, snap) => builder(
+            context,
+            snap.data ?? services.formatterIfReady(companyId),
+          ),
+        );
+      },
+    );
+  }
 }

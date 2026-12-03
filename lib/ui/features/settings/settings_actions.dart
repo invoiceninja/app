@@ -91,6 +91,9 @@ class SettingsActions {
         return false;
       }
     }
+    // Once more, with nothing awaited before the logout: a change running
+    // when the guard above began may still be.
+    if (await assistantBlocksSessionChange(context)) return false;
     onStart?.call();
     await services.auth.logout(data: LocalDataPolicy.destroy);
     return true;
@@ -166,6 +169,8 @@ class SettingsActions {
       if (outbox == OutboxConfirmResult.cancelled || !context.mounted) return;
     }
 
+    if (!context.mounted) return;
+    if (await assistantBlocksSessionChange(context)) return;
     // Past here `context` may already be gone — see [onStart].
     final retryable = context.mounted;
     onStart?.call();

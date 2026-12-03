@@ -7,8 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+import 'package:admin/app/debug_capture_store.dart';
 import 'package:admin/data/services/api_client.dart';
 import 'package:admin/data/services/api_credentials.dart';
+import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/data/services/password_cache.dart';
 import 'package:admin/data/services/support_api.dart';
 
@@ -78,5 +80,58 @@ void main() {
     expect(text, contains('name="message"'));
     expect(text, contains('See attached'));
     expect(text, isNot(contains('send_logs')));
+  });
+
+  group('the AI assistant\'s report', () {
+    late DebugCaptureStore capture;
+    late int status;
+
+    setUp(() {
+      capture = DebugCaptureStore()..setEnabled(true);
+      status = 200;
+      api = SupportApi(
+        ApiClient(
+          credentials: ValueNotifier<ApiCredentials?>(
+            const ApiCredentials(baseUrl: 'https://test', token: 't'),
+          ),
+          passwordCache: PasswordCache(),
+          onUnauthorized: () async {},
+          debugCaptureStore: capture,
+          httpClient: MockClient((req) async {
+            requests.add(req);
+            return http.Response('{"message":"Slow down"}', status);
+          }),
+        ),
+      );
+    });
+
+    test('never reaches the Debug Panel capture', () async {
+      await api.sendMessageRaw(
+        message: 'Question: what does Acme owe?',
+        appVersion: '5.13.53+27',
+      );
+      final body = jsonDecode(requests.single.body) as Map<String, dynamic>;
+      expect(requests.single.url.path, '/api/v1/support/messages/send');
+      expect(body['message'], 'Question: what does Acme owe?');
+      expect(body['send_logs'], isFalse);
+      expect(capture.networkEntries, isEmpty);
+
+      // The ordinary path does record, so the check above means something.
+      await api.sendMessage(message: 'Hello', appVersion: '1');
+      expect(capture.networkEntries, isNotEmpty);
+    });
+
+    test('a refusal throws', () async {
+      status = 429;
+      await expectLater(
+        api.sendMessageRaw(message: 'x', appVersion: '1'),
+        throwsA(isA<RateLimitedException>()),
+      );
+      status = 500;
+      await expectLater(
+        api.sendMessageRaw(message: 'x', appVersion: '1'),
+        throwsA(isA<ServerException>()),
+      );
+    });
   });
 }

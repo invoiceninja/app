@@ -329,5 +329,27 @@ void main() {
       );
       expect(out, isA<AssistantWriteCallUnknown>());
     });
+
+    test('an unknown outcome keeps the record id the server named', () async {
+      final out = await run(
+        (_) async => http.Response(
+          jsonEncode({
+            'jsonrpc': '2.0',
+            'id': 1,
+            'result': {
+              'isError': true,
+              'structuredContent': {
+                'status': 500,
+                'operation_may_have_completed': true,
+                'entity_id': 'NEW1',
+                'message': 'Server error',
+              },
+            },
+          }),
+          200,
+        ),
+      );
+      expect((out as AssistantWriteCallUnknown).entityId, 'NEW1');
+    });
   });
 }

@@ -20,6 +20,11 @@ import 'package:admin/domain/assistant/assistant_tools.dart';
 ///   says so.
 /// * **8 KB cap.** Rows are dropped from the end until the JSON fits; the
 ///   result is then marked partial with a note to narrow the query.
+/// * **Text is cleaned and capped.** A client can rename itself in the
+///   portal, so a projected string reaches the model unreviewed: control,
+///   bidi and invisible characters go, a one-line field (a name, a number, a
+///   product key) has its line breaks folded to spaces and is capped at
+///   [maxLineLength], notes at [maxNotesLength], each cut marked `…`.
 class AssistantResultProjector {
   AssistantResultProjector({
     required this.clientLookup,
@@ -34,6 +39,12 @@ class AssistantResultProjector {
   final String? companyCurrencyId;
 
   static const int maxBytes = 8 * 1024;
+
+  /// The longest a one-line string (a name, a number, a key) is projected.
+  static const int maxLineLength = 100;
+
+  /// The longest a notes field is projected.
+  static const int maxNotesLength = 500;
 
   int _nextRef = 1;
 
@@ -107,7 +118,7 @@ class AssistantResultProjector {
     final fields = _fields[entity]!;
     final row = <String, Object?>{
       for (final f in fields)
-        if (r.containsKey(f)) f: r[f],
+        if (r.containsKey(f)) f: _cleanField(f, r[f]),
     };
     switch (entity) {
       case 'invoices':
@@ -118,7 +129,7 @@ class AssistantResultProjector {
               if (li is Map)
                 {
                   for (final f in _lineItemFields)
-                    if (li.containsKey(f)) f: li[f],
+                    if (li.containsKey(f)) f: _cleanField(f, li[f]),
                 },
           ];
         }
@@ -131,11 +142,23 @@ class AssistantResultProjector {
         }
       case 'clients':
         final settings = r['settings'];
-        final currency = settings is Map ? settings['currency_id'] : null;
-        if (currency != null && '$currency'.isNotEmpty) {
-          row['currency_id'] = '$currency';
-        } else if (companyCurrencyId != null) {
-          row['currency_id'] = companyCurrencyId;
+        final own = settings is Map ? '${settings['currency_id'] ?? ''}' : '';
+        final id = r['id'];
+        final info = id is String && id.isNotEmpty ? clientLookup(id) : null;
+        final group = '${r['group_settings_id'] ?? ''}';
+        final String? currency;
+        if (own.isNotEmpty) {
+          currency = own;
+        } else if (info != null) {
+          // This device's cascade: client → group → company.
+          currency = _currencyOf(info);
+        } else {
+          // A client in a group this device hasn't resolved bills in the
+          // group's currency, which only the group knows.
+          currency = group.isEmpty ? companyCurrencyId : null;
+        }
+        if (currency != null && currency.isNotEmpty) {
+          row['currency_id'] = _cleanLine(currency);
         }
     }
     return row;
@@ -145,10 +168,21 @@ class AssistantResultProjector {
     if (clientId is! String || clientId.isEmpty) return;
     final info = clientLookup(clientId);
     if (info == null) return;
-    row['client_name'] = info.name;
+    row['client_name'] = _cleanLine(info.name);
+    final currency = _currencyOf(info);
+    if (currency != null && currency.isNotEmpty) {
+      row['currency_id'] = _cleanLine(currency);
+    }
+  }
+
+  /// A client's currency: its resolved one, the company's for a client with
+  /// none, and none at all when the device could not resolve it (its group
+  /// is not on this device) — so its rows are never totalled with another
+  /// currency's.
+  String? _currencyOf(AssistantClientInfo info) {
+    if (info.currencyUnknown) return null;
     final own = info.currencyId;
-    final currency = own == null || own.isEmpty ? companyCurrencyId : own;
-    if (currency != null && currency.isNotEmpty) row['currency_id'] = currency;
+    return own == null || own.isEmpty ? companyCurrencyId : own;
   }
 
   /// One record too large for the cap keeps its fields and loses line items
@@ -290,18 +324,52 @@ class AssistantClientInfo {
     required this.name,
     this.currencyId,
     this.displayName,
+    this.currencyUnknown = false,
   });
 
   /// The client's own name, which the model reads (never its display name,
   /// which can fall back to a contact's name or email).
   final String name;
+
+  /// The client's currency as this device resolves it (client → group →
+  /// company); null for the company's.
   final String? currencyId;
+
+  /// The device could not resolve the currency (the client's group is not
+  /// on it): the client's rows carry none, and are never totalled.
+  final bool currencyUnknown;
 
   /// What this user's own screen calls the client (cards, receipts): the
   /// display name, for a client with no name of its own.
   final String? displayName;
 
   String get label => name.isNotEmpty ? name : (displayName ?? '');
+
+  /// A client as this device knows it, its currency by the server's cascade
+  /// (client → group → company): its own [currencyId], else its group's,
+  /// else null for the company's. A client in a group this device does not
+  /// hold ([groupOnDevice] false) has an unknown currency — never the
+  /// company's, which would total its rows with another currency.
+  factory AssistantClientInfo.resolve({
+    required String name,
+    String? displayName,
+    required String currencyId,
+    required String groupId,
+    required bool groupOnDevice,
+    String? groupCurrencyId,
+  }) {
+    final own = currencyId.isNotEmpty ? currencyId : null;
+    final inGroup = own == null && groupId.isNotEmpty;
+    final group = groupCurrencyId == null || groupCurrencyId.isEmpty
+        ? null
+        : groupCurrencyId;
+    return AssistantClientInfo(
+      name: name,
+      displayName: displayName,
+      currencyId: own ?? (inGroup ? group : null),
+      currencyUnknown: inGroup && !groupOnDevice,
+    );
+  }
 }
 
 /// A projected MCP result: [modelJson] is the `tool_result` content; the
@@ -466,6 +534,60 @@ const List<String> _agingBuckets = [
   'age_91_120',
   'age_120_plus',
 ];
+
+/// A projected field's value, cleaned: notes keep their line breaks and get
+/// [AssistantResultProjector.maxNotesLength]; every other string is one line
+/// of at most [AssistantResultProjector.maxLineLength].
+Object? _cleanField(String field, Object? value) {
+  if (value is! String) return value;
+  return field == 'notes'
+      ? assistantCleanText(
+          value,
+          multiline: true,
+          max: AssistantResultProjector.maxNotesLength,
+        )
+      : _cleanLine(value);
+}
+
+String _cleanLine(String value) =>
+    assistantCleanText(value, max: AssistantResultProjector.maxLineLength);
+
+final RegExp _lineBreaks = RegExp(r'\r\n?|[\u0085\u2028\u2029]');
+final RegExp _controlsExceptNewline = RegExp(
+  r'[\x00-\x09\x0B-\x1F\x7F-\x84\x86-\x9F]',
+);
+final RegExp _horizontalRuns = RegExp('[ \t]+');
+final RegExp _manyNewlines = RegExp('\n{3,}');
+final RegExp _whitespaceRuns = RegExp(r'\s+');
+
+/// [value] as the model may read it: no control characters (but a notes
+/// field's line breaks), no bidi controls or invisible characters
+/// ([kAssistantHiddenChars]), one line unless [multiline], and at most [max]
+/// characters, a cut marked `…`.
+String assistantCleanText(
+  String value, {
+  bool multiline = false,
+  required int max,
+}) {
+  var s = value.replaceAll(kAssistantHiddenChars, '');
+  s = s.replaceAll(_lineBreaks, '\n').replaceAll('\t', ' ');
+  if (multiline) {
+    s = s
+        .replaceAll(_controlsExceptNewline, '')
+        .replaceAll(_horizontalRuns, ' ')
+        .replaceAll(_manyNewlines, '\n\n')
+        .trim();
+  } else {
+    s = s
+        .replaceAll('\n', ' ')
+        .replaceAll(_controlsExceptNewline, '')
+        .replaceAll(_whitespaceRuns, ' ')
+        .trim();
+  }
+  final runes = s.runes;
+  if (runes.length <= max) return s;
+  return '${String.fromCharCodes(runes.take(max)).trimRight()}…';
+}
 
 Decimal _dec(Object? v) {
   if (v == null) return Decimal.zero;

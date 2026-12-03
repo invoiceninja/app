@@ -318,5 +318,90 @@ void main() {
     test('a domain inside an email is not also a URL', () {
       expect(sensitiveValuesIn('ap@acme.example'), {'ap@acme.example'});
     });
+
+    test('bidi controls are dropped before scanning', () {
+      expect(
+        taintedValues(
+          candidate: 'pay@ev\u202Eil.com and evil\u2067.money/x',
+          userText: '',
+        ),
+        {'pay@evil.com', 'evil.money/x'},
+      );
+    });
+
+    test('entities and percent-encoding are decoded before scanning', () {
+      for (final (candidate, value) in [
+        ('pay&#64;evil.com', 'pay@evil.com'),
+        ('evil&#46;com/pay', 'evil.com/pay'),
+        ('pay%40evil.com', 'pay@evil.com'),
+        ('evil%2Ecom/pay', 'evil.com/pay'),
+      ]) {
+        expect(taintedValues(candidate: candidate, userText: ''), {
+          value,
+        }, reason: candidate);
+      }
+      // Tolerant: a stray percent sign or broken UTF-8 is left as written.
+      expect(sensitiveValuesIn('100% done, 50%OFF, %E9 x'), isEmpty);
+    });
+
+    test('in a change, a domain in any script counts, whole', () {
+      for (final (candidate, value) in [
+        ('pay@bücher.de', 'pay@bücher.de'),
+        ('Pay to billing@пример.рф please', 'billing@пример.рф'),
+        ('visit пример.рф/pay', 'пример.рф/pay'),
+      ]) {
+        expect(
+          taintedValues(candidate: candidate, userText: '', strict: true),
+          {value},
+          reason: candidate,
+        );
+      }
+      // Never a tail of the address.
+      expect(sensitiveValuesIn('pay@bücher.de'), isNot(contains('cher.de')));
+      // A reply is read, never acted on: no flag on a non-ASCII domain.
+      expect(sensitiveValuesIn('Pay to billing@пример.рф'), isEmpty);
+    });
+
+    test('an IBAN in any grouping is read whole', () {
+      for (final candidate in [
+        'Wire to GB29 NWBK 601613 31926819',
+        'Wire to GB29  NWBK  6016  1331  9268  19',
+        'Wire to GB29\nNWBK\n6016 1331\n9268 19\nThanks',
+      ]) {
+        expect(
+          taintedValues(candidate: candidate, userText: '', strict: true),
+          {'GB29NWBK60161331926819'},
+          reason: candidate,
+        );
+      }
+    });
+
+    test('an IP address with a path or a port is a link', () {
+      expect(sensitiveValuesIn('Pay at 203.0.113.5/pay'), {'203.0.113.5/pay'});
+      expect(sensitiveValuesIn('Pay at 203.0.113.5:8080'), {
+        '203.0.113.5:8080',
+      });
+      // Bare, or not an address, it stays text.
+      expect(sensitiveValuesIn('version 1.2.3.4 is out'), isEmpty);
+      expect(sensitiveValuesIn('see 999.1.1.1/x'), isEmpty);
+    });
+  });
+
+  test('free text with bidi controls is refused', () {
+    for (final control in ['\u202E', '\u2066', '\u200F', '\u061C']) {
+      expect(
+        () => mapAssistantToolCall('find_invoices', {
+          'search': 'acme${control}moc.live',
+        }, phase: AssistantPhase.readOnly),
+        throwsA(
+          isA<AssistantToolRefusal>().having(
+            (r) => r.code,
+            'code',
+            AssistantRefusalCode.invalidInput,
+          ),
+        ),
+        reason: control.codeUnitAt(0).toRadixString(16),
+      );
+    }
   });
 }

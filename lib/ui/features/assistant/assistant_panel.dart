@@ -14,7 +14,9 @@ import 'package:admin/domain/assistant/assistant_record_in_view.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
+import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
+import 'package:admin/ui/core/widgets/app_selection_area.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/features/assistant/assistant_motion.dart';
 import 'package:admin/ui/features/assistant/assistant_reply.dart';
@@ -86,7 +88,7 @@ class AssistantPanel extends StatelessWidget {
                     onDeleteDraft: onDeleteDraft,
                   ),
                   AssistantEntry.updateApp => _Message(
-                    context.tr('assistant_update_app'),
+                    context.tr('assistant_update_app_panel'),
                   ),
                   AssistantEntry.upsell => _Message(
                     context.tr('assistant_plan'),
@@ -335,6 +337,15 @@ class _ConsentViewState extends State<_ConsentView> {
               style: TextStyle(color: theme.overdue),
             ),
           ],
+          // Allow waits for a connection: say so, rather than a button that
+          // simply won't press.
+          if (!widget.controller.isOnline) ...[
+            const SizedBox(height: InSpacing.sm),
+            Text(
+              context.tr('assistant_offline'),
+              style: TextStyle(color: theme.ink2),
+            ),
+          ],
           SizedBox(height: InSpacing.lg(context)),
           Row(
             children: [
@@ -391,8 +402,8 @@ class _ChatView extends StatelessWidget {
       listenable: vm,
       builder: (context, _) {
         final items = vm.items;
-        final labels = _labels(vm);
-        final clientsRead = _clientsRead(vm);
+        final labels = vm.fromResults('labels', () => _labels(vm));
+        final clientsRead = vm.fromResults('clients', () => _clientsRead(vm));
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -443,6 +454,11 @@ class _ChatView extends StatelessWidget {
                                   ),
                                   AssistantReplyItem() => _AnnouncedReply(
                                     reply: item,
+                                    military:
+                                        formatter
+                                            ?.settings
+                                            .enableMilitaryTime ??
+                                        false,
                                     text: () => _plain(context, item, labels),
                                     child: AssistantReplyView(
                                       reply: item,
@@ -450,7 +466,9 @@ class _ChatView extends StatelessWidget {
                                       labels: (type, id) => labels['$type:$id'],
                                       formatter: formatter,
                                       onOpenRecord: onOpenRecord,
-                                      onContinue: controller.isOnline
+                                      onContinue:
+                                          controller.isOnline &&
+                                              identical(item, items.last)
                                           ? vm.continueRun
                                           : null,
                                       onRetry:
@@ -477,26 +495,28 @@ class _ChatView extends StatelessWidget {
                                           card,
                                           expectedTotal: total,
                                         ),
-                                        chordTarget: identical(
-                                          card,
-                                          vm.latestWaitingCard,
-                                        ),
+                                        // The composer's chord never approves
+                                        // an email, so its card doesn't show
+                                        // the hint.
+                                        chordTarget:
+                                            identical(
+                                              card,
+                                              vm.latestWaitingCard,
+                                            ) &&
+                                            card.write.name != 'email_invoices',
                                         companyLabel: controller.companyLabel,
                                         otherClients: clientsRead,
-                                        // An email can't be unsent: on a
-                                        // keyboard, focus goes to Cancel,
-                                        // only from an empty composer, never
-                                        // mid-sentence.
-                                        takeFocus:
-                                            !Env.isTouchPrimary &&
-                                            !card.focusOffered &&
-                                            card.write.name ==
-                                                'email_invoices' &&
-                                            vm.composerIdle,
+                                        // Focus stays where the user left
+                                        // it: a card that took it would turn
+                                        // the next typed space into Cancel.
+                                        // The arrival is announced instead.
                                         // One change at a time, and none offline.
+                                        // A company switch or sign-out under
+                                        // way holds changes back too.
                                         busy:
                                             vm.isWriting ||
-                                            !controller.isOnline,
+                                            !controller.isOnline ||
+                                            controller.sessionChanging,
                                         onDecline: () => vm.decline(card),
                                         onRetry: () => vm.reloadCard(card),
                                         onEditInForm: onEditInvoice == null
@@ -659,28 +679,44 @@ class _UserBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.inTheme;
-    return Align(
-      alignment: AlignmentDirectional.centerEnd,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 340),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          decoration: BoxDecoration(
-            color: theme.accentSoft,
-            borderRadius: BorderRadius.circular(InRadii.r2),
-          ),
-          child: Text(
-            text,
-            // Follows the text, not the locale: an English question in an
-            // Arabic UI still reads left to right.
-            textDirection: assistantTextDirection(text),
-            style: TextStyle(color: theme.ink, height: 1.4),
+    // A screen reader hears who said it: the bubble's side says so on screen.
+    return Semantics(
+      container: true,
+      label: context.tr('assistant_you_said'),
+      child: Align(
+        alignment: AlignmentDirectional.centerEnd,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 340),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              color: theme.accentSoft,
+              borderRadius: BorderRadius.circular(InRadii.r2),
+            ),
+            // Selectable, like the replies: part of a question can be copied.
+            child: AppSelectionArea(
+              child: Text(
+                text,
+                // Follows the text, not the locale: an English question in an
+                // Arabic UI still reads left to right.
+                textDirection: assistantTextDirection(text),
+                style: TextStyle(color: theme.ink, height: 1.4),
+              ),
+            ),
           ),
         ),
       ),
     );
   }
 }
+
+/// Send and Stop are rounded rectangles, never circles (CLAUDE.md § Design
+/// system: no pills).
+final ButtonStyle _squareish = IconButton.styleFrom(
+  shape: RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(InRadii.r2),
+  ),
+);
 
 class _EmptyState extends StatelessWidget {
   const _EmptyState({required this.onAsk, this.onStartChange});
@@ -705,12 +741,16 @@ class _EmptyState extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            context.tr('assistant_empty_title'),
-            style: TextStyle(
-              color: theme.ink,
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
+          Semantics(
+            header: true,
+            headingLevel: 2,
+            child: Text(
+              context.tr('assistant_empty_title'),
+              style: TextStyle(
+                color: theme.ink,
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
           const SizedBox(height: InSpacing.sm),
@@ -743,7 +783,7 @@ class _EmptyState extends StatelessWidget {
             Text(
               context.tr('assistant_disclaimer'),
               textAlign: TextAlign.center,
-              style: TextStyle(color: theme.ink4, fontSize: 11.5),
+              style: TextStyle(color: theme.ink3, fontSize: 12),
             ),
           ],
         ],
@@ -794,16 +834,21 @@ class _ComposerState extends State<_Composer> {
     widget.vm
       ..focusComposer = _focusField
       ..fillComposer = _fill;
-    _focus.addListener(_trackIdle);
-    _text.addListener(_trackIdle);
   }
-
-  void _trackIdle() =>
-      widget.vm.composerIdle = _focus.hasFocus && _text.text.trim().isEmpty;
 
   void _focusField() {
     if (mounted) _focus.requestFocus();
   }
+
+  /// Whether Cmd/Ctrl+Enter in the composer approves [card]: only from an
+  /// empty composer (a user typing "no, don't…" who sends by habit must not
+  /// approve), never an email (it can't be unsent: its own button, or the
+  /// chord on the focused card), and only figures the card has drawn.
+  bool _chordApproves(AssistantWriteCard card) =>
+      !widget.offline &&
+      card.drawnAsLoaded &&
+      _text.text.trim().isEmpty &&
+      card.write.name != 'email_invoices';
 
   void _fill(String text) {
     if (!mounted) return;
@@ -891,9 +936,7 @@ class _ComposerState extends State<_Composer> {
         // Nothing waits: the chord sends, as it does in most chat apps.
         if (_text.value.composing.isValid) return KeyEventResult.ignored;
         _send();
-      } else if (!widget.offline && card.drawnAsLoaded) {
-        // Only figures the card has drawn: one scrolled out of view before
-        // its data arrived waits for the user to look (the Review chip).
+      } else if (_chordApproves(card)) {
         unawaited(widget.vm.approve(card));
       }
       return KeyEventResult.handled;
@@ -1016,11 +1059,13 @@ class _ComposerState extends State<_Composer> {
                 TextFieldTapRegion(
                   child: streaming
                       ? IconButton.outlined(
+                          style: _squareish,
                           tooltip: context.tr('assistant_stop'),
                           icon: const Icon(Icons.stop_rounded, size: 18),
                           onPressed: widget.vm.stop,
                         )
                       : IconButton.filled(
+                          style: _squareish,
                           tooltip: context.tr('assistant_send'),
                           icon: const Icon(Icons.arrow_upward, size: 18),
                           // A change being made can't be stopped; the
@@ -1038,7 +1083,7 @@ class _ComposerState extends State<_Composer> {
             Text(
               context.tr('assistant_disclaimer'),
               textAlign: TextAlign.center,
-              style: TextStyle(color: theme.ink4, fontSize: 11.5),
+              style: TextStyle(color: theme.ink3, fontSize: 12),
             ),
           ],
         ],
@@ -1092,10 +1137,21 @@ class _FollowingListState extends State<_FollowingList> {
     }
     // On a phone a card arrives under the keyboard: close it and bring the
     // card into view, so its buttons can be reached.
-    if (!old.waiting && widget.waiting && Env.isTouchPrimary) {
-      FocusManager.instance.primaryFocus?.unfocus();
+    // Only the keyboard the chat raised: on a tablet the panel sits beside a
+    // form, and a card arriving must not close the keyboard on that.
+    if (!old.waiting && widget.waiting && Breakpoints.isPhone(context)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _toLatest();
+        if (!mounted) return;
+        final focus = FocusManager.instance.primaryFocus;
+        if (focus != null && focus.context != null) {
+          final inPanel =
+              focus.context!.findAncestorStateOfType<_FollowingListState>() !=
+                  null ||
+              focus.context!.findAncestorWidgetOfExactType<AssistantPanel>() !=
+                  null;
+          if (inPanel) focus.unfocus();
+        }
+        _toLatest();
       });
     }
   }
@@ -1162,8 +1218,10 @@ class _AnnouncedReply extends StatefulWidget {
     required this.reply,
     required this.text,
     required this.child,
+    this.military = false,
   });
 
+  final bool military;
   final AssistantReplyItem reply;
   final String Function() text;
   final Widget child;
@@ -1184,9 +1242,19 @@ class _AnnouncedReplyState extends State<_AnnouncedReply> {
       final waiting = widget.reply.writes.any(
         (c) => c.state == AssistantWriteState.waiting,
       );
+      final notice = widget.reply.notice;
       final text = [
         widget.text().trim(),
         if (waiting) context.tr('assistant_awaiting'),
+        // A reply that failed usually has no words: the notice is what
+        // there is to hear (and when the allowance resets).
+        if (notice != null)
+          assistantNoticeMessage(
+            context,
+            notice,
+            resetsAt: widget.reply.resetsAt,
+            military: widget.military,
+          ),
       ].where((t) => t.isNotEmpty).join('. ');
       if (text.isNotEmpty) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1227,16 +1295,28 @@ class _Starter extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(InRadii.r2),
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Row(
-              children: [
-                Icon(icon, size: 18, color: theme.accentInk),
-                const SizedBox(width: InSpacing.sm + 2),
-                Expanded(
-                  child: Text(text, style: TextStyle(color: theme.ink)),
+          // Offline it can't be sent: it looks it.
+          child: Opacity(
+            opacity: onTap == null ? 0.5 : 1,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: Env.isTouchPrimary ? 48 : 0,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
                 ),
-              ],
+                child: Row(
+                  children: [
+                    Icon(icon, size: 18, color: theme.accentInk),
+                    const SizedBox(width: InSpacing.sm + 2),
+                    Expanded(
+                      child: Text(text, style: TextStyle(color: theme.ink)),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),

@@ -157,6 +157,8 @@ class AssistantReplyView extends StatelessWidget {
               projection: projection,
               formatter: formatter,
               onOpenRecord: onOpenRecord,
+              expanded: reply.expandedResults.contains(projection.ref),
+              onExpand: () => reply.expandedResults.add(projection.ref),
             ),
           );
         }
@@ -382,7 +384,15 @@ class AssistantResultRows extends StatefulWidget {
     required this.projection,
     required this.formatter,
     required this.onOpenRecord,
+    this.expanded = false,
+    this.onExpand,
   });
+
+  /// Shown in full (Show all was tapped), as the reply remembers it.
+  final bool expanded;
+
+  /// Records Show all on the reply, so a rebuilt row stays expanded.
+  final VoidCallback? onExpand;
 
   final AssistantProjection projection;
   final Formatter? formatter;
@@ -393,7 +403,7 @@ class AssistantResultRows extends StatefulWidget {
 }
 
 class _AssistantResultRowsState extends State<AssistantResultRows> {
-  bool _all = false;
+  late bool _all = widget.expanded;
 
   @override
   Widget build(BuildContext context) {
@@ -422,7 +432,10 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
             alignment: AlignmentDirectional.centerStart,
             child: TextButton(
               style: TextButton.styleFrom(foregroundColor: theme.accentInk),
-              onPressed: () => setState(() => _all = true),
+              onPressed: () {
+                widget.onExpand?.call();
+                setState(() => _all = true);
+              },
               child: Text(
                 context.tr('assistant_show_all', {'count': '${rows.length}'}),
               ),
@@ -638,25 +651,17 @@ class _NoticeView extends StatelessWidget {
 
   /// The limit notice with the local time the allowance resets: today's
   /// time, or tomorrow's.
-  String? _limitMessage(BuildContext context) {
-    final at = resetsAt?.toLocal();
-    if (notice != AssistantNotice.limit || at == null) return null;
-    final now = DateTime.now();
-    final time = formatTimeOfDay(at.hour, at.minute, military: military);
-    final sameDay =
-        at.year == now.year && at.month == now.month && at.day == now.day;
-    return context.tr(
-      sameDay ? 'assistant_limit_at' : 'assistant_limit_tomorrow',
-      {'time': time},
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
     final theme = context.inTheme;
     final quiet = notice == AssistantNotice.stopped;
-    final message =
-        _limitMessage(context) ?? context.tr(assistantNoticeKey(notice));
+    final message = assistantNoticeMessage(
+      context,
+      notice,
+      resetsAt: resetsAt,
+      military: military,
+    );
     if (quiet) {
       return Text(message, style: TextStyle(color: theme.ink3, fontSize: 12.5));
     }
@@ -695,6 +700,28 @@ class _NoticeView extends StatelessWidget {
 }
 
 /// The copy deck key for a notice.
+/// What a notice says on screen, and to a screen reader: the limit names
+/// the local time the allowance resets — today's, or tomorrow's.
+String assistantNoticeMessage(
+  BuildContext context,
+  AssistantNotice notice, {
+  DateTime? resetsAt,
+  bool military = false,
+}) {
+  final at = resetsAt?.toLocal();
+  if (notice == AssistantNotice.limit && at != null) {
+    final now = DateTime.now();
+    final time = formatTimeOfDay(at.hour, at.minute, military: military);
+    final sameDay =
+        at.year == now.year && at.month == now.month && at.day == now.day;
+    return context.tr(
+      sameDay ? 'assistant_limit_at' : 'assistant_limit_tomorrow',
+      {'time': time},
+    );
+  }
+  return context.tr(assistantNoticeKey(notice));
+}
+
 String assistantNoticeKey(AssistantNotice notice) => switch (notice) {
   AssistantNotice.roundCap => 'assistant_continue',
   AssistantNotice.stopped => 'assistant_stopped',

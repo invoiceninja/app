@@ -15,6 +15,9 @@ import 'package:flutter_test/flutter_test.dart';
 ///    `ApiClient.openStream`.
 /// 3. Those two methods never touch the capture store (every other
 ///    `ApiClient` method records its body there for the Debug Panel).
+/// 4. "Report this reply" — a message holding the question and the reply —
+///    goes through `SupportApi.sendMessageRaw`, which uses only
+///    `postJsonRaw`, never the support form's captured `sendMessage`.
 void main() {
   const roots = [
     'lib/domain/assistant',
@@ -101,5 +104,27 @@ void main() {
         reason: '$method must not record request or response bodies',
       );
     }
+  });
+
+  test('a reported reply goes out raw', () {
+    final services = File('lib/app/services.dart').readAsStringSync();
+    final wiring = RegExp(
+      r'sendReport:\s*\(\w+\)\s*=>\s*\w+\.(\w+)\(',
+    ).allMatches(services).toList();
+    expect(wiring, hasLength(1), reason: 'sendReport wiring not found');
+    expect(wiring.single.group(1), 'sendMessageRaw');
+
+    final support = File(
+      'lib/data/services/support_api.dart',
+    ).readAsStringSync();
+    final start = support.indexOf('Future<void> sendMessageRaw(');
+    expect(start, greaterThan(0), reason: 'sendMessageRaw not found');
+    final rest = support.substring(start);
+    final end = RegExp(r'\n  [A-Za-z_@/]').firstMatch(rest.substring(1));
+    final body = end == null ? rest : rest.substring(0, end.start + 1);
+    final calls = [
+      for (final m in RegExp(r'_api\.(\w+)\(').allMatches(body)) m.group(1),
+    ];
+    expect(calls, ['postJsonRaw']);
   });
 }

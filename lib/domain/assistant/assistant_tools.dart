@@ -15,7 +15,10 @@
 /// `filter_deleted_clients` only matches the string `"true"`.
 library;
 
+import 'dart:convert';
+
 import 'package:admin/domain/assistant/assistant_tlds.dart';
+import 'package:admin/l10n/transifex_php_parser.dart' show decodeHtmlEntities;
 
 /// How far the rollout has got. Writes are offered only from
 /// [AssistantPhase.pitchWrites]; an earlier build refuses them even if the
@@ -628,9 +631,15 @@ String? checkMcpFloor(McpCall call) {
 // Every pattern starts only where its run starts (a lookbehind), so a long
 // unbroken string is scanned in linear time and nothing has to be dropped
 // unread to stay fast.
+//
+// Letters are any script's (`\p{L}`, with combining marks): `pay@bücher.de`
+// is one address, never `cher.de`. A domain with a non-ASCII label counts
+// only in a change ([sensitiveValuesIn]'s `strict`), where any top-level
+// domain of two letters or more counts, in any script.
 
 final RegExp _emailPattern = RegExp(
-  r'(?<![A-Za-z0-9._%+\-])[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9.\-]{1,253}\.(?:xn--[A-Za-z0-9\-]{2,59}|[A-Za-z]{2,24})',
+  r'(?<![\p{L}\p{M}\p{N}._%+\-])[\p{L}\p{M}\p{N}._%+\-]{1,64}@([\p{L}\p{M}\p{N}.\-]{1,253}\.(?:xn--[A-Za-z0-9\-]{2,59}|\p{L}[\p{L}\p{M}]{1,23}))',
+  unicode: true,
 );
 
 /// A URL with a scheme or `www.`: always a link, whatever its domain.
@@ -639,14 +648,25 @@ final RegExp _schemeUrlPattern = RegExp(
   caseSensitive: false,
 );
 
-/// A bare domain with an optional path. It counts only under a delegated
-/// top-level domain ([kIanaTlds]), so `report.pdf` and `mr.smith` stay text;
-/// a link only works under one, so an attacker gains nothing outside it.
-final RegExp _bareDomainPattern = RegExp(
-  r'(?<![A-Za-z0-9.\-@])[A-Za-z0-9](?:[A-Za-z0-9\-]{0,61}[A-Za-z0-9])?'
-  r'(?:\.[A-Za-z0-9](?:[A-Za-z0-9\-]{0,61}[A-Za-z0-9])?)*'
-  r'\.(xn--[A-Za-z0-9\-]{2,59}|[A-Za-z]{2,24})\b(/[^\s<>"]*)?',
+/// An IPv4 address with a port or a path: a link that needs no domain. A
+/// bare one stays text (it reads as a version number as often).
+final RegExp _ipv4Pattern = RegExp(
+  r'(?<![\p{L}\p{M}\p{N}.\-])((?:\d{1,3}\.){3}\d{1,3})(?::\d{1,5}(?:/[^\s<>"]*)?|/[^\s<>"]+)',
+  unicode: true,
 );
+
+/// A bare domain with an optional path. Under an ASCII top-level domain it
+/// counts only when that one is delegated ([kIanaTlds]), so `report.pdf`
+/// and `mr.smith` stay text; a link only works under one, so an attacker
+/// gains nothing outside it.
+final RegExp _bareDomainPattern = RegExp(
+  r'(?<![\p{L}\p{M}\p{N}.\-@])[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}\-]{0,61}[\p{L}\p{M}\p{N}])?'
+  r'(?:\.[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}\-]{0,61}[\p{L}\p{M}\p{N}])?)*'
+  r'\.(xn--[A-Za-z0-9\-]{2,59}|\p{L}[\p{L}\p{M}]{1,23})(?![\p{L}\p{M}\p{N}_])(/[^\s<>"]*)?',
+  unicode: true,
+);
+
+final RegExp _nonAscii = RegExp(r'[^\x00-\x7F]');
 
 /// Top-level domains that are also file extensions, abbreviations or short
 /// words run into a sentence (`setup.sh`, `Ref.No`, `done.It`): one of these
@@ -676,17 +696,31 @@ const _ambiguousTlds = {
   'zip',
 };
 
-/// An IBAN candidate, upper or lower case, grouped by spaces, non-breaking
-/// spaces, hyphens or dots, or not at all; [_isIban] decides.
+/// An IBAN candidate, upper or lower case: the country and check digits,
+/// then letters and digits in groups of any size, separated by any
+/// whitespace (line breaks and runs of spaces included), hyphens or dots, or
+/// not at all; [_ibanIn] decides.
 final RegExp _ibanPattern = RegExp(
-  r'(?<![A-Za-z0-9])[A-Za-z]{2}\d{2}(?:[ \-\u00A0.]?[A-Za-z0-9]{4}){2,7}(?:[ \-\u00A0.]?[A-Za-z0-9]{1,3})?(?![A-Za-z0-9])',
+  r'(?<![A-Za-z0-9])[A-Za-z]{2}\d{2}[A-Za-z0-9]{0,30}(?:[\s\-.]{1,4}[A-Za-z0-9]{1,30}){0,10}',
 );
 
-final RegExp _separators = RegExp(r'[ \-\u00A0.]');
+final RegExp _separators = RegExp(r'[\s\-.]+');
 
-/// Characters that hide inside a value without showing: zero-width spaces
-/// and joiners, the word joiner, the BOM and the soft hyphen.
-final RegExp _invisible = RegExp('[\u200B-\u200D\u2060\uFEFF\u00AD]');
+/// Characters that hide inside a value without showing, or reorder what
+/// shows: zero-width spaces, joiners and marks, the word joiner and the
+/// invisible operators, the BOM, the soft hyphen, the Mongolian vowel
+/// separator, the bidi embeddings, overrides, isolates and marks (LRM, RLM,
+/// ALM), and the Unicode tag characters.
+final RegExp kAssistantHiddenChars = RegExp(
+  r'[\u00AD\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF\u{E0000}-\u{E007F}]',
+  unicode: true,
+);
+
+/// Bidi controls, which reorder what a card shows: refused in a tool's
+/// free text.
+final RegExp _bidiControls = RegExp(
+  r'[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]',
+);
 
 /// Fullwidth ASCII (U+FF01–FF5E), which a browser or mail client folds to
 /// plain ASCII (`ｅｖｉｌ．ｃｏｍ`): read as what it becomes.
@@ -700,40 +734,94 @@ String _foldFullwidth(String text) => String.fromCharCodes([
 final RegExp _fullwidthAt = RegExp('[\uFF20\uFE6B]');
 final RegExp _fullwidthDot = RegExp('[\u3002\uFF0E\uFF61]');
 
+final RegExp _percentRun = RegExp(r'(?:%[0-9A-Fa-f]{2})+');
+
+/// Percent-encoding decoded, tolerantly: a run that is not UTF-8 keeps its
+/// non-ASCII bytes as written (`pay%40evil.com` is `pay@evil.com`).
+String _percentDecoded(String text) {
+  if (!text.contains('%')) return text;
+  return text.replaceAllMapped(_percentRun, (m) {
+    final run = m.group(0)!;
+    final bytes = [
+      for (var i = 0; i < run.length; i += 3)
+        int.parse(run.substring(i + 1, i + 3), radix: 16),
+    ];
+    try {
+      return utf8.decode(bytes);
+    } on FormatException {
+      final out = StringBuffer();
+      for (var i = 0; i < bytes.length; i++) {
+        if (bytes[i] < 0x80) {
+          out.writeCharCode(bytes[i]);
+        } else {
+          out.write(run.substring(i * 3, i * 3 + 3));
+        }
+      }
+      return out.toString();
+    }
+  });
+}
+
+/// [text] as a mail client or browser would read it: hidden characters
+/// gone, HTML entities ([decodeHtmlEntities], the app's one decoder) and
+/// percent-encoding decoded, fullwidth forms folded.
+String _scannable(String text) {
+  String fold(String s) => _foldFullwidth(
+    s.replaceAll(kAssistantHiddenChars, ''),
+  ).replaceAll(_fullwidthAt, '@').replaceAll(_fullwidthDot, '.');
+  return fold(_percentDecoded(decodeHtmlEntities(fold(text))));
+}
+
 final RegExp _trailingPunctuation = RegExp(r'''[.,;:!?)\]}'"]+$''');
 
 /// Email addresses, URLs and IBANs in [text], each normalised so the same
 /// value written two ways compares equal: lower case, no trailing
 /// punctuation, a URL without its scheme, `www.` or final `/`, an IBAN in
 /// upper case without separators. A domain inside an email or a link is not
-/// counted again as a bare domain.
+/// counted again as a bare domain. The text is read as a mail client would
+/// read it first ([_scannable]): entities and percent-encoding decoded,
+/// hidden and bidi characters dropped.
 ///
 /// [strict] counts a bare domain under any delegated TLD, even one that is
-/// also a word or a file extension (`acme-billing.ai`): for a change about
-/// to be approved a false flag costs a glance, a missed one a payment.
+/// also a word or a file extension (`acme-billing.ai`), a domain with a
+/// non-ASCII label under any top-level domain of two letters or more, in
+/// any script, and an IBAN of any country: for a change about to be
+/// approved a false flag costs a glance, a missed one a payment. Otherwise
+/// an IBAN counts only at its country's registered length.
 Set<String> sensitiveValuesIn(String text, {bool strict = false}) {
   final out = <String>{};
-  var rest = _foldFullwidth(
-    text.replaceAll(_invisible, ''),
-  ).replaceAll(_fullwidthAt, '@').replaceAll(_fullwidthDot, '.');
+  var rest = _scannable(text);
   for (final m in _emailPattern.allMatches(rest)) {
+    if (!strict && _nonAscii.hasMatch(m.group(1)!)) continue;
     out.add(_trim(m.group(0)!.toLowerCase()));
   }
   rest = rest.replaceAll(_emailPattern, ' ');
   for (final m in _ibanPattern.allMatches(rest)) {
-    final iban = _ibanIn(m.group(0)!);
+    final iban = _ibanIn(m.group(0)!, strict: strict);
     if (iban != null) out.add(iban);
   }
   for (final m in _schemeUrlPattern.allMatches(rest)) {
     out.add(_normalUrl(m.group(0)!));
   }
   rest = rest.replaceAll(_schemeUrlPattern, ' ');
+  for (final m in _ipv4Pattern.allMatches(rest)) {
+    final octets = m.group(1)!.split('.').map(int.parse);
+    if (octets.every((o) => o <= 255)) out.add(_normalUrl(m.group(0)!));
+  }
+  rest = rest.replaceAll(_ipv4Pattern, ' ');
   for (final m in _bareDomainPattern.allMatches(rest)) {
+    final match = m.group(0)!;
+    final path = m.group(2) ?? '';
     final tld = m.group(1)!.toLowerCase();
-    final hasPath = (m.group(2) ?? '').length > 1;
-    if (!kIanaTlds.contains(tld)) continue;
-    if (!strict && _ambiguousTlds.contains(tld) && !hasPath) continue;
-    out.add(_normalUrl(m.group(0)!));
+    final host = match.substring(0, match.length - path.length);
+    if (!_nonAscii.hasMatch(tld) && kIanaTlds.contains(tld)) {
+      if (!strict && _ambiguousTlds.contains(tld) && path.length <= 1) {
+        continue;
+      }
+    } else if (!(strict && _nonAscii.hasMatch(host))) {
+      continue;
+    }
+    out.add(_normalUrl(match));
   }
   out.remove('');
   return out;
@@ -742,21 +830,26 @@ Set<String> sensitiveValuesIn(String text, {bool strict = false}) {
 /// The IBAN in a candidate match, or null. The match may have taken words
 /// after the IBAN as groups ("... 1332 with ING"), so the longest prefix of
 /// its parts that is a valid IBAN wins.
-String? _ibanIn(String match) {
-  final whole = match.replaceAll(_separators, '').toUpperCase();
-  if (_isIban(whole)) return whole;
-  final parts = match.split(_separators);
-  for (var n = parts.length - 1; n >= 2; n--) {
+String? _ibanIn(String match, {required bool strict}) {
+  final parts = match.split(_separators)..removeWhere((p) => p.isEmpty);
+  for (var n = parts.length; n >= 1; n--) {
     final prefix = parts.sublist(0, n).join().toUpperCase();
-    if (_isIban(prefix)) return prefix;
+    if (prefix.length > 34) continue;
+    if (_isIban(prefix, strict: strict)) return prefix;
   }
   return null;
 }
 
-/// ISO 13616: 15 to 34 characters, and mod 97 of the rearranged number is 1.
-bool _isIban(String iban) {
+final RegExp _ibanShape = RegExp(r'^[A-Z]{2}\d{2}[A-Z0-9]+$');
+
+/// ISO 13616: 15 to 34 characters, and mod 97 of the rearranged number is 1
+/// — and, unless [strict], the length the IBAN registry gives its country.
+bool _isIban(String iban, {required bool strict}) {
   if (iban.length < 15 || iban.length > 34) return false;
-  if (!RegExp(r'^[A-Z]{2}\d{2}[A-Z0-9]+$').hasMatch(iban)) return false;
+  if (!_ibanShape.hasMatch(iban)) return false;
+  if (!strict && _ibanLengths[iban.substring(0, 2)] != iban.length) {
+    return false;
+  }
   var remainder = 0;
   for (final unit in (iban.substring(4) + iban.substring(0, 4)).codeUnits) {
     final value = unit >= 65 ? unit - 55 : unit - 48;
@@ -766,6 +859,99 @@ bool _isIban(String iban) {
   }
   return remainder == 1;
 }
+
+/// Each country's IBAN length (the SWIFT IBAN registry).
+const Map<String, int> _ibanLengths = {
+  'AD': 24,
+  'AE': 23,
+  'AL': 28,
+  'AT': 20,
+  'AZ': 28,
+  'BA': 20,
+  'BE': 16,
+  'BG': 22,
+  'BH': 22,
+  'BI': 27,
+  'BR': 29,
+  'BY': 28,
+  'CH': 21,
+  'CR': 22,
+  'CY': 28,
+  'CZ': 24,
+  'DE': 22,
+  'DJ': 27,
+  'DK': 18,
+  'DO': 28,
+  'EE': 20,
+  'EG': 29,
+  'ES': 24,
+  'FI': 18,
+  'FK': 18,
+  'FO': 18,
+  'FR': 27,
+  'GB': 22,
+  'GE': 22,
+  'GI': 23,
+  'GL': 18,
+  'GR': 27,
+  'GT': 28,
+  'HN': 28,
+  'HR': 21,
+  'HU': 28,
+  'IE': 22,
+  'IL': 23,
+  'IQ': 23,
+  'IS': 26,
+  'IT': 27,
+  'JO': 30,
+  'KW': 30,
+  'KZ': 20,
+  'LB': 28,
+  'LC': 32,
+  'LI': 21,
+  'LT': 20,
+  'LU': 20,
+  'LV': 21,
+  'LY': 25,
+  'MC': 27,
+  'MD': 24,
+  'ME': 22,
+  'MK': 19,
+  'MN': 20,
+  'MR': 27,
+  'MT': 31,
+  'MU': 30,
+  'NI': 28,
+  'NL': 18,
+  'NO': 15,
+  'OM': 23,
+  'PK': 24,
+  'PL': 28,
+  'PS': 29,
+  'PT': 25,
+  'QA': 29,
+  'RO': 24,
+  'RS': 22,
+  'RU': 33,
+  'SA': 24,
+  'SC': 31,
+  'SD': 18,
+  'SE': 24,
+  'SI': 19,
+  'SK': 24,
+  'SM': 27,
+  'SO': 23,
+  'ST': 25,
+  'SV': 28,
+  'TL': 23,
+  'TN': 24,
+  'TR': 26,
+  'UA': 29,
+  'VA': 22,
+  'VG': 24,
+  'XK': 20,
+  'YE': 30,
+};
 
 String _normalUrl(String raw) {
   var url = _trim(raw.toLowerCase());
@@ -865,7 +1051,9 @@ class _Args {
     final s = v.trim();
     if (s.isEmpty) return null;
     if (s.length > max) throw invalid('$key is longer than $max characters.');
-    if (_controlChars.hasMatch(s) || (!multiline && _newline.hasMatch(s))) {
+    if (_controlChars.hasMatch(s) ||
+        _bidiControls.hasMatch(s) ||
+        (!multiline && _newline.hasMatch(s))) {
       throw invalid('$key contains control characters.');
     }
     return s;

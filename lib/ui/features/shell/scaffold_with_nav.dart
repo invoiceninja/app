@@ -652,7 +652,9 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
               if (assistant == null || !assistant.entry.offersShortcut) {
                 return null;
               }
-              if (Breakpoints.isGlobalNavVisible(context)) {
+              // A landscape phone takes the page, as from the row.
+              if (Breakpoints.isGlobalNavVisible(context) &&
+                  !Breakpoints.isPhone(context)) {
                 assistant.toggle();
               } else if (!assistant.isOnPage) {
                 AssistantPhonePage.open(context, assistant);

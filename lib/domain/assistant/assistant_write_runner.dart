@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
@@ -26,8 +27,12 @@ class AssistantWriteCallFailed extends AssistantWriteCallResult {
 }
 
 /// The request may have reached the server; its answer was lost.
+///
+/// [entityId] is the record a create made, when the server could still name
+/// it (MCP's `entity_id`): the runner reads that record to settle it.
 class AssistantWriteCallUnknown extends AssistantWriteCallResult {
-  const AssistantWriteCallUnknown();
+  const AssistantWriteCallUnknown({this.entityId});
+  final String? entityId;
 }
 
 /// Runs one write through MCP with the user's token. Never retries.
@@ -84,7 +89,8 @@ class AssistantWriteGates {
 /// Each run re-checks the change against a fresh read at tap time — the card
 /// the user approved may be minutes old — logs it with the server, sends
 /// only what still passes, compares the server's answer with what was asked,
-/// and refreshes the lists. It never retries, and never throws.
+/// and refreshes the lists — after it has answered, so the card and the
+/// session are not held for the refresh. It never retries, and never throws.
 class AssistantWriteService {
   AssistantWriteService({
     required AssistantToolPort reads,
@@ -201,11 +207,17 @@ class AssistantWriteService {
       );
     }
     if (outcome.status != AssistantWriteStatus.notDone) {
-      try {
-        await _refresh(outcome);
-      } catch (_) {
-        // The lists catch up on the next refresh; the outcome stands.
-      }
+      // Not awaited: the outcome is known, and the card (and every session
+      // change, which waits for a change in progress) must not wait up to two
+      // request timeouts for the lists. The caller scopes it to the change's
+      // company.
+      unawaited(() async {
+        try {
+          await _refresh(outcome);
+        } catch (_) {
+          // The lists catch up on the next refresh; the outcome stands.
+        }
+      }());
     }
     return outcome;
   }
@@ -327,6 +339,8 @@ class AssistantWriteService {
           for (final id in send)
             if (!returned.containsKey(id)) id,
         ];
+        // A failed read (it never throws) leaves those invoices unknown;
+        // the ones the answer confirmed stay settled.
         if (absent.isNotEmpty) {
           returned.addAll((await _readInvoices(absent)).found);
         }
@@ -434,7 +448,7 @@ class AssistantWriteService {
 
     // The client's drafts before the create: a lost answer is settled by
     // the one that is new afterwards.
-    final draftsBefore = await _clientDraftIds(clientId);
+    final draftsBefore = await _clientDrafts(clientId);
 
     final String writeId;
     try {
@@ -456,12 +470,31 @@ class AssistantWriteService {
       case AssistantWriteCallFailed(:final message):
         await _log.finish(writeId, outcome: 'failed');
         return _refusedByServer(message);
-      case AssistantWriteCallUnknown():
-        // The answer was lost: look for the draft it would have made.
-        final after = draftsBefore == null
+      case AssistantWriteCallUnknown(:final entityId):
+        // The server named the invoice it made: it settles it when it reads
+        // as this client's.
+        if (entityId != null &&
+            entityId.isNotEmpty &&
+            await _isClientsInvoice(entityId, clientId)) {
+          await _log.finish(writeId, outcome: 'done', executedIds: [entityId]);
+          return AssistantWriteOutcome(
+            status: AssistantWriteStatus.done,
+            recordIds: [entityId],
+            modelText:
+                'The server\'s answer was lost, but it named the invoice it '
+                'created ($entityId), which reads as this client\'s: it was '
+                'created. Do not create it again.',
+          );
+        }
+        // Otherwise look for the draft it would have made. Only a page that
+        // held every draft before (fewer than a full page) can show which
+        // one is new: from a full page, an older draft past it would read
+        // as new.
+        final before = draftsBefore == null || draftsBefore.full
             ? null
-            : await _clientDraftIds(clientId);
-        final fresh = after?.difference(draftsBefore!).toList() ?? const [];
+            : draftsBefore.ids;
+        final after = before == null ? null : await _clientDrafts(clientId);
+        final fresh = after?.ids.difference(before!).toList() ?? const [];
         if (fresh.length == 1) {
           await _log.finish(writeId, outcome: 'done', executedIds: fresh);
           return AssistantWriteOutcome(
@@ -548,13 +581,22 @@ class AssistantWriteService {
     Future<void> worker() async {
       while (next < ids.length) {
         final id = ids[next++];
-        final result = await _reads.run(
-          McpCall(
-            tool: 'invoices',
-            operation: 'show',
-            parameters: {'invoice': id},
-          ),
-        );
+        final AssistantToolOutcome result;
+        try {
+          result = await _reads.run(
+            McpCall(
+              tool: 'invoices',
+              operation: 'show',
+              parameters: {'invoice': id},
+            ),
+          );
+        } catch (_) {
+          // An exception the port lets through (an app too old, a session
+          // ended, a server error) is a failed read, never "deleted" — and
+          // after a write it leaves only this invoice unknown.
+          failed.add(id);
+          continue;
+        }
         switch (result) {
           case AssistantToolSucceeded(:final body):
             final data = _dataOf(body);
@@ -575,25 +617,46 @@ class AssistantWriteService {
     return (found: out, failed: failed);
   }
 
-  /// The client's newest draft invoices (one page); null when they could not
-  /// be read, and then a lost answer stays unknown.
-  Future<Set<String>?> _clientDraftIds(String clientId) async {
-    final result = await _reads.run(
-      McpCall(
-        tool: 'invoices',
-        operation: 'index',
-        query: {
-          'client_id': clientId,
-          'client_status': 'draft',
-          'status': 'active',
-          'filter_deleted_clients': 'true',
-          'sort': 'date|desc',
-          'per_page': '25',
-        },
-      ),
-    );
+  /// Whether invoice [id] reads as [clientId]'s and not deleted.
+  Future<bool> _isClientsInvoice(String id, String clientId) async {
+    final invoice = (await _readInvoices([id])).found[id];
+    return invoice != null &&
+        invoice.clientId == clientId &&
+        !invoice.isDeleted;
+  }
+
+  static const _draftPage = 25;
+
+  /// The client's newest draft invoices (one page of [_draftPage]), and
+  /// whether the page was full; null when they could not be read, and then a
+  /// lost answer stays unknown.
+  Future<({Set<String> ids, bool full})?> _clientDrafts(String clientId) async {
+    final AssistantToolOutcome result;
+    try {
+      result = await _reads.run(
+        McpCall(
+          tool: 'invoices',
+          operation: 'index',
+          query: {
+            'client_id': clientId,
+            'client_status': 'draft',
+            'status': 'active',
+            'filter_deleted_clients': 'true',
+            'sort': 'date|desc',
+            'per_page': '$_draftPage',
+          },
+        ),
+      );
+    } catch (_) {
+      return null;
+    }
     if (result is! AssistantToolSucceeded) return null;
-    return _invoicesIn(result.body).keys.toSet();
+    final body = result.body;
+    final rows = body is Map ? body['data'] : null;
+    return (
+      ids: _invoicesIn(body).keys.toSet(),
+      full: rows is List && rows.length >= _draftPage,
+    );
   }
 
   static Map<String, AssistantInvoiceFacts> _invoicesIn(Object? body) {

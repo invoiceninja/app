@@ -229,11 +229,10 @@ void main() {
   testWidgets('Enter alone never approves; Ctrl+Enter does, and Esc '
       'cancels', (tester) async {
     final r = await _pump(tester, markPaidCard());
-    // Focus the card.
-    final focus = Focus.of(
-      tester.element(find.text('0042 · Pinecrest Hotels')),
-    );
-    focus.requestFocus();
+    // Focus within the card (its Show request: the card itself is not a
+    // tab stop, and Enter on Cancel rightly declines), as a keyboard user
+    // reaches it.
+    Focus.of(tester.element(find.text('Show request'))).requestFocus();
     await tester.pump();
 
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);

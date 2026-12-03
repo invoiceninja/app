@@ -7,6 +7,7 @@ import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/dialogs/confirm_sign_out_dialog.dart';
 import 'package:admin/ui/features/auth/view_models/lock_view_model.dart';
 import 'package:admin/ui/features/shell/widgets/confirm_pending_outbox.dart';
+import 'package:admin/app/assistant_controller.dart';
 
 /// The lock's one design, shared by the cold-launch `/lock` screen
 /// (`LockScreen`) and the soft lock (`SoftLockHost`, docs/soft-lock.md): an
@@ -169,5 +170,10 @@ Future<void> signOutFromLock(
     );
     if (outbox == OutboxConfirmResult.cancelled || !context.mounted) return;
   }
+  if (!context.mounted) return;
+  // The lock screen can't show the AI assistant's "wait for the change"
+  // dialog: a change being made is given a moment to settle instead, so its
+  // outcome is logged before the session goes.
+  await context.read<AssistantController?>()?.changeSettled();
   await vm.signOut();
 }

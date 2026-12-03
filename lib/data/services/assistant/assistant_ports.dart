@@ -140,7 +140,10 @@ class McpWritePort implements AssistantWriteCallPort {
       final result = await RequestScope(
         companyId,
       ).run(() => _mcp.callTool(call.tool, args, isWrite: true));
-      if (result.outcomeUnknown) return const AssistantWriteCallUnknown();
+      if (result.outcomeUnknown) {
+        // The record a create made, when the server could still name it.
+        return AssistantWriteCallUnknown(entityId: result.entityId);
+      }
       if (result.isError) {
         final message = result.message?.trim();
         return AssistantWriteCallFailed(
@@ -270,6 +273,11 @@ class ClientPrefetchingToolPort implements AssistantToolPort {
           for (final row in rows)
             if (row is Map && row['client_id'] is String)
               row['client_id'] as String,
+          // A client row's own currency may come from its group, which
+          // this device resolves.
+          if (call.tool == 'clients')
+            for (final row in rows)
+              if (row is Map && row['id'] is String) row['id'] as String,
         });
       } catch (_) {
         // Names are a nicety; the result stands without them.

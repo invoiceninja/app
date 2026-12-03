@@ -41,6 +41,19 @@ class _AssistantSettingsScreenState extends State<AssistantSettingsScreen> {
   /// The company last fetched for the page.
   String? _fetched;
 
+  /// The company's row, watched once per company — not a new Drift stream
+  /// (and query) on every rebuild.
+  Stream<Company?>? _company;
+  String? _companyFor;
+
+  Stream<Company?> _companyStream(Services services, String companyId) {
+    if (_companyFor != companyId || _company == null) {
+      _companyFor = companyId;
+      _company = services.company.watchCompany(companyId);
+    }
+    return _company!;
+  }
+
   static bool _isAdmin(Services services) {
     final company = services.auth.session.value?.currentCompany;
     return company?.isAdmin == true || company?.isOwner == true;
@@ -88,8 +101,13 @@ class _AssistantSettingsScreenState extends State<AssistantSettingsScreen> {
     // Where the assistant can't be offered (another plan, not in the beta,
     // the server's setup), the switch would save and change nothing: say
     // so instead.
-    final assistant = context.watch<AssistantController?>();
-    final entry = assistant?.entry;
+    // Only what the page reads: not every notification of the controller
+    // (activity, connectivity) rebuilds it.
+    final (entry, reason) = context
+        .select<
+          AssistantController?,
+          (AssistantEntry?, AssistantUnavailableReason?)
+        >((c) => (c?.entry, c?.unavailableReason));
     // Hidden only for this browser or this account's standing, the company
     // switch still matters (an admin may want it off for everyone).
     const companyWide = {
@@ -102,12 +120,15 @@ class _AssistantSettingsScreenState extends State<AssistantSettingsScreen> {
         entry == AssistantEntry.consent ||
         entry == AssistantEntry.chat ||
         entry == AssistantEntry.updateApp ||
-        companyWide.contains(assistant?.unavailableReason);
+        companyWide.contains(reason);
     // The page follows a company switch: fetch the new company once, as
     // initState did the first.
     if (companyId != null && companyId.isNotEmpty && companyId != _fetched) {
       _fetched = companyId;
-      unawaited(services.company.refresh(companyId));
+      // After the frame: never a fetch started from inside build.
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => unawaited(services.company.refresh(companyId)),
+      );
     }
     if (!offered) {
       return SettingsScreenScaffold(
@@ -138,7 +159,7 @@ class _AssistantSettingsScreenState extends State<AssistantSettingsScreen> {
               companyId: companyId,
               builder: (context, ready) => StreamBuilder<Company?>(
                 key: ValueKey(companyId),
-                stream: services.company.watchCompany(companyId),
+                stream: _companyStream(services, companyId),
                 builder: (context, snapshot) {
                   final company = snapshot.data;
                   if (company == null) {

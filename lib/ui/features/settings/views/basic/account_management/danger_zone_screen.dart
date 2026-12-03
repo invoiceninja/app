@@ -497,7 +497,9 @@ class _DangerDialogBodyState extends State<_DangerDialogBody> {
     if (!mounted) return;
     setState(() => _submitting = true);
     try {
-      await _submitInner();
+      // No assistant change starts while the company is deleted and the
+      // session moves on.
+      await assistantHoldsChangesDuring(context, _submitInner);
     } finally {
       if (mounted) {
         setState(() => _submitting = false);

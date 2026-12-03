@@ -131,6 +131,8 @@ class _AccountManagementSecuritySettingsScreenState
       );
       if (outbox == OutboxConfirmResult.cancelled || !mounted) return;
     }
+    if (await assistantBlocksSessionChange(context)) return;
+    if (!mounted) return;
     setState(() => _endingSessions = true);
     try {
       // Matches React: POST /api/v1/logout with no password gate. The server

@@ -27,28 +27,44 @@ class _AssistantAppearState extends State<AssistantAppear>
     with SingleTickerProviderStateMixin {
   AnimationController? _controller;
 
+  /// Made once with the controller — never per build, where each would add a
+  /// listener to the controller that nothing removes.
+  CurvedAnimation? _curve;
+  bool _started = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_controller != null || widget.seen) return;
+    if (_started || widget.seen) return;
+    _started = true;
     final duration = InMotion.of(context)(InMotion.base);
     widget.onShown();
     if (duration == Duration.zero) return;
-    _controller = AnimationController(vsync: this, duration: duration)
-      ..forward();
+    final controller = AnimationController(vsync: this, duration: duration);
+    _controller = controller;
+    _curve = CurvedAnimation(parent: controller, curve: InMotion.out);
+    // Kept to the end: dropping the transition once it finished would
+    // change the tree under the row and reset its state.
+    controller.forward();
+  }
+
+  void _release() {
+    _curve?.dispose();
+    _curve = null;
+    _controller?.dispose();
+    _controller = null;
   }
 
   @override
   void dispose() {
-    _controller?.dispose();
+    _release();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final controller = _controller;
-    if (controller == null) return widget.child;
-    final curve = CurvedAnimation(parent: controller, curve: InMotion.out);
+    final curve = _curve;
+    if (curve == null) return widget.child;
     return FadeTransition(
       opacity: curve,
       child: AnimatedBuilder(

@@ -85,9 +85,16 @@ class AssistantViewModel extends ChangeNotifier {
     _loop.stop();
   }
 
-  /// Whether the user's caret sits in an empty composer — the one moment a
-  /// card that arrives may take focus without interrupting anything.
-  bool composerIdle = false;
+  /// Retired or disposed: nothing new starts (a composer or card still
+  /// mounted for a frame can't send, approve, retry or continue).
+  bool get _closed => _retired || _disposed;
+
+  /// Set by the app while a company switch or sign-out is under way: no
+  /// change may start, since it would run under a token about to go.
+  bool Function()? changesHeld;
+
+  /// Whether a change may start now (the card's button reads this too).
+  bool get mayApprove => !_closed && !(changesHeld?.call() ?? false);
 
   /// Set by the mounted composer: puts the caret in it (Cmd/Ctrl+J).
   VoidCallback? focusComposer;
@@ -147,7 +154,7 @@ class AssistantViewModel extends ChangeNotifier {
   /// blank text.
   Future<void> send(String text, {String? screen}) async {
     final trimmed = text.trim();
-    if (trimmed.isEmpty || isWorking) return;
+    if (trimmed.isEmpty || isWorking || _closed) return;
     // The loop answers a change still waiting as declined by this message.
     for (final card in _cards()) {
       if (card.state == AssistantWriteState.waiting) {
@@ -189,7 +196,7 @@ class AssistantViewModel extends ChangeNotifier {
   /// Tries the last message again: the conversation still ends with it, so
   /// the model is simply asked once more.
   Future<void> retry() async {
-    if (!canRetry) return;
+    if (!canRetry || _closed) return;
     final loop = _loop;
     final reply = AssistantReplyItem();
     _items.add(reply);
@@ -203,7 +210,7 @@ class AssistantViewModel extends ChangeNotifier {
 
   /// Resumes after the round cap.
   Future<void> continueRun() async {
-    if (!canContinue || isWorking) return;
+    if (!canContinue || isWorking || _closed) return;
     final reply = AssistantReplyItem();
     _items.add(reply);
     _changed();
@@ -221,7 +228,8 @@ class AssistantViewModel extends ChangeNotifier {
     // One change at a time: the server locks a bulk action per company.
     if (card.state != AssistantWriteState.waiting ||
         _loop.isRunning ||
-        _writing > 0) {
+        _writing > 0 ||
+        !mayApprove) {
       return;
     }
     // What the card's button allows, whatever approves it (the button or
@@ -348,17 +356,34 @@ class AssistantViewModel extends ChangeNotifier {
     );
   }
 
+  /// Bumped whenever the conversation's result sets change: what is derived
+  /// from them (record labels) is worked out once per change, not on every
+  /// streamed word.
+  int _resultsStamp = 0;
+  final Map<String, (int, Object)> _memo = {};
+
+  /// [compute], cached under [key] until the result sets change.
+  T fromResults<T extends Object>(String key, T Function() compute) {
+    final hit = _memo[key];
+    if (hit != null && hit.$1 == _resultsStamp) return hit.$2 as T;
+    final value = compute();
+    _memo[key] = (_resultsStamp, value);
+    return value;
+  }
+
   /// Stops the reply in flight. Closing the panel does not call this.
   void stop() => _loop.stop();
 
   /// Set while a reply is ended from outside (the app went to the
   /// background): it reads Interrupted, with Retry, not Stopped.
-  bool _interrupting = false;
+  /// The run ended from outside: only that loop's stop reads Interrupted,
+  /// never a run New chat replaced finishing late.
+  AssistantLoop? _interrupted;
 
   /// Ends a streaming reply as Interrupted; nothing when none streams.
   void interrupt() {
     if (!_loop.isRunning) return;
-    _interrupting = true;
+    _interrupted = _loop;
     _loop.stop();
   }
 
@@ -368,6 +393,7 @@ class AssistantViewModel extends ChangeNotifier {
     _loop.stop();
     _loop = _newLoop();
     _items.clear();
+    _resultsStamp++;
     _changed();
   }
 
@@ -385,10 +411,10 @@ class AssistantViewModel extends ChangeNotifier {
     } catch (_) {
       end = AssistantLoopEnd.interrupted;
     }
-    if (_interrupting && end == AssistantLoopEnd.stopped) {
-      end = AssistantLoopEnd.interrupted;
+    if (identical(_interrupted, loop)) {
+      _interrupted = null;
+      if (end == AssistantLoopEnd.stopped) end = AssistantLoopEnd.interrupted;
     }
-    _interrupting = false;
     if (_disposed || !identical(loop, _loop)) return;
     if (end == AssistantLoopEnd.refused) {
       final code = loop.lastRefusal?.code;
@@ -468,7 +494,10 @@ class AssistantViewModel extends ChangeNotifier {
                 : AssistantToolState.failed
             ..count = projection?.rows.length;
         }
-        if (projection != null) reply.results[projection.ref] = projection;
+        if (projection != null) {
+          reply.results[projection.ref] = projection;
+          _resultsStamp++;
+        }
     }
     _changed();
   }
@@ -513,6 +542,10 @@ class AssistantReplyItem extends AssistantItem {
   /// Set when the run ended any way but answered.
   AssistantNotice? notice;
 
+  /// Result sets the user expanded (Show all), by ref: kept on the item so a
+  /// row scrolled away and back, or the panel reopened, stays as it was.
+  final Set<String> expandedResults = {};
+
   /// When the allowance this reply ran out of resets (its `Retry-After`).
   DateTime? resetsAt;
 }
@@ -552,6 +585,10 @@ class AssistantWriteCard {
 
   /// The invoice it created was deleted from its receipt.
   bool draftDeleted = false;
+
+  /// Whether the exact request is shown (Show request), kept across a
+  /// rebuild of the row.
+  bool showRequest = false;
   final AssistantPendingWrite write;
   AssistantWriteState state = AssistantWriteState.waiting;
 

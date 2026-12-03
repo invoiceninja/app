@@ -200,7 +200,8 @@ class AssistantController extends ChangeNotifier {
   /// The active company's conversation; created on first use.
   AssistantViewModel get conversation =>
       _conversation ??= _newConversation(_companyId)
-        ..addListener(_onConversation);
+        ..addListener(_onConversation)
+        ..changesHeld = (() => sessionChanging);
 
   AssistantViewModel _newConversation(String companyId) {
     final writes = _writes ? _writeService(companyId) : null;
@@ -276,6 +277,7 @@ class AssistantController extends ChangeNotifier {
           isVerifactu: device.isVerifactu,
           unsynced: device.unsynced,
           openInEditor: device.openInEditor,
+          locked: await device.lockedAmong?.call(invoices) ?? const {},
         );
       },
       refresh: (outcome) => _refreshAfterWrite!(companyId, outcome),
@@ -418,8 +420,52 @@ class AssistantController extends ChangeNotifier {
     final companyId = _companyId;
     await _changeConsent(() => _apiFor().withdrawConsent(), null);
     if (companyId != _companyId) return;
-    _conversation?.newChat();
+    // Forget what it read, now — or, while a change is being made, once it
+    // settles (New chat waits for a change; retiring lets it finish).
+    final old = _conversation;
+    _conversation = null;
+    _retire(old);
     close();
+    notifyListeners();
+  }
+
+  int _sessionChanging = 0;
+  bool _disposed = false;
+
+  /// A company switch or sign-out is under way: no change may start.
+  bool get sessionChanging => _sessionChanging > 0;
+
+  /// Runs [body] — a company switch or a sign-out — with no change allowed
+  /// to start until it is over, so none runs under a token about to go.
+  Future<T> whileSessionChanges<T>(Future<T> Function() body) async {
+    _sessionChanging++;
+    notifyListeners();
+    try {
+      return await body();
+    } finally {
+      _sessionChanging--;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  /// Waits, at most [timeout], for a change being made to settle — for a
+  /// sign-out that can't ask the user to wait (the lock screen's).
+  Future<void> changeSettled({
+    Duration timeout = const Duration(seconds: 30),
+  }) async {
+    final c = _conversation;
+    if (c == null || !c.isWriting) return;
+    final done = Completer<void>();
+    void check() {
+      if (!c.isWriting && !done.isCompleted) done.complete();
+    }
+
+    c.addListener(check);
+    try {
+      await done.future.timeout(timeout, onTimeout: () {});
+    } finally {
+      c.removeListener(check);
+    }
   }
 
   Future<void> _changeConsent(
@@ -644,6 +690,7 @@ class AssistantController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _session.removeListener(_onSession);
     _prefs.removeListener(_onPrefs);
     _selfHosted?.removeListener(_onSession);
@@ -664,12 +711,18 @@ class AssistantDeviceChecks {
     required this.isVerifactu,
     this.unsynced = const {},
     this.openInEditor = const {},
+    this.lockedAmong,
   });
 
   final bool filesEInvoices;
   final bool isVerifactu;
   final Set<String> unsynced;
   final Set<String> openInEditor;
+
+  /// Which of the invoices are locked against edits, by the app's own rule
+  /// (the server only reports `is_locked` when asked, which MCP can't be).
+  final Future<Set<String>> Function(List<AssistantInvoiceFacts> invoices)?
+  lockedAmong;
 }
 
 /// What the assistant's conversation is doing, seen from outside the panel.

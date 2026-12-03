@@ -41,9 +41,16 @@ validates a call's input and maps it to exactly one MCP `(tool, operation)`;
   accepts. Re-export it when the server's definitions change (the command is
   in the test's header).
 - Strict schemas can't say "at most 25" or "0 to 100", so the mapper does.
-- `taintedValues` marks an email, URL (with or without a scheme) or IBAN the
-  user never typed — whatever its source. Bare domains count only under an
-  IANA top-level domain (`assistant_tlds.dart`, generated).
+- `taintedValues` marks an email, URL (with or without a scheme, or an IPv4
+  address with a port or path) or IBAN the user never typed — whatever its
+  source. Text is read as a mail client reads it first: HTML entities
+  (`decodeHtmlEntities`) and percent-encoding decoded, bidi and invisible
+  characters dropped. Bare ASCII domains count only under an IANA top-level
+  domain (`assistant_tlds.dart`, generated); letters are any script's, so
+  `pay@bücher.de` is one address. An IBAN is read across any whitespace
+  grouping, line breaks included; outside a change it must also have its
+  country's registered length. A tool's free text with a bidi control is
+  refused.
 
 ## Transcript
 
@@ -72,6 +79,15 @@ draws those totals only when they cover every row shown
 (`AssistantProjection.totalsCoverRows`), per currency, in the column the
 rows show (balance; a payment's net) — never a figure that silently leaves
 a cancelled or draft row on screen out of it.
+
+A client's currency is resolved on the device as the server does — its
+own, its group's, the company's (`AssistantClientInfo.resolve`); a client
+whose group this device doesn't hold has an unknown currency, so its rows
+carry none and nothing is totalled ("currency unknown, do not total").
+Every projected string is cleaned, since a client can rename itself in the
+portal: control, bidi and invisible characters go, a one-line field (a
+name, a number, a key) has its line breaks folded to spaces and is capped
+at 100 characters, notes at 500, each cut marked `…`.
 
 ## Streaming
 
@@ -126,8 +142,13 @@ returns `ignored` while an IME composition is open, so Enter can still commit
 a CJK composition. The send button sits in the field's `TextFieldTapRegion`
 and focus returns to the field after sending, so the next keystrokes never
 reach the list's shortcuts. Cmd/Ctrl+Enter in the composer approves the
-newest waiting change — what its button's hint shows — and never sends the
-text (which would decline that change). What the user is typing lives on the
+newest waiting change — what its button's hint shows — but only from an
+empty composer (a user typing "no, don't…" who sends by habit approves
+nothing, and the text stays), never an email (it can't be unsent: its own
+button, or the chord on the focused card, and its card shows no hint), and
+only a card drawn from its data. It never sends the text while a change
+waits (that would decline it). Neither Enter nor Space approves from a
+focused button. What the user is typing lives on the
 view model (`draft`), so it survives the panel being rebuilt; sending scrolls
 to the newest message; each reply's row is keyed by its item, so a reply's
 state (its announcement, a result set's Show all) is never another's; a
@@ -157,7 +178,8 @@ the local time it resets (`Retry-After`), today's or tomorrow's.
 Nothing the user says to the assistant, and nothing it reads, reaches a log,
 Sentry, the diagnostics log or the Debug Panel's request capture: the
 assistant's code logs nothing, and it reaches the server only through
-`ApiClient.postJsonRaw` / `openStream`, which record no bodies
+`ApiClient.postJsonRaw` / `openStream`, which record no bodies — "Report
+this reply" included, through `SupportApi.sendMessageRaw`
 (`test/lint/assistant_content_not_logged_test.dart`).
 
 ## Writes
@@ -207,7 +229,9 @@ conversation — whether one makes changes is decided when it starts.
 - **Taint is checked per string, strictly.** Each string of a change is
   scanned on its own (`assistantStringsIn`), never its JSON, whose escapes
   hid what followed a line break; in a change every delegated TLD counts,
-  punycode included, and fullwidth `＠` / `。` are read as `@` / `.`.
+  punycode included, a domain with a non-ASCII label counts under any
+  top-level domain of two letters or more (any script), an IBAN of any
+  country counts, and fullwidth `＠` / `。` are read as `@` / `.`.
 - **The floor pins values as well as keys** — `status`, `per_page`, `page`,
   `sort`, `filter_deleted_clients`, ids — and runs in both MCP ports too, so
   the calls the runner builds itself are checked.
@@ -216,10 +240,16 @@ conversation — whether one makes changes is decided when it starts.
   that switches company or ends the session is refused while one runs —
   the company switch, sign-out, Add Company, End all sessions, deleting a
   company (`assistantBlocksSessionChange`, reading
-  `AssistantController.isWriting`) — because the change's log entry and
-  read-back go out under this company's token, and a switched or revoked
-  token would leave the entry pending and the outcome unknown. Moving
-  around the same company never waits for it. A session change nothing
+  `AssistantController.isWriting`, checked again right before the switch or
+  logout) — because the change's log entry and read-back go out under this
+  company's token, and a switched or revoked token would leave the entry
+  pending and the outcome unknown. While such a change of session is under
+  way no new change can start (`whileSessionChanges`: the card's button is
+  busy, `approve` refuses). The lock screen's sign-out can't show the
+  dialog, so it waits up to 30 s for a change to settle (`changeSettled`);
+  the update-required screen and the first-run setup wizard sign out where
+  no assistant change can be running. Moving around the same company never
+  waits for it. A session change nothing
   could refuse (a 401, a token revoked elsewhere) retires the conversation:
   nothing more is asked of the model, and it is disposed once the change
   settles.
@@ -236,9 +266,14 @@ conversation — whether one makes changes is decided when it starts.
 - **A lost answer is never retried.** An error after the write call is
   `unknown`: the invoices are read again to settle it, and if that can't
   confirm it the user is told to check. An error before the call is
-  `notDone`.
+  `notDone`. After a 200, a follow-up read that fails (even one that
+  throws) leaves only the invoices it couldn't read unknown; those the
+  answer confirmed stay done.
 - After a change the invoices and their clients refresh, and the `/refresh`
-  delta brings the payments.
+  delta brings the payments. The refresh runs after the outcome is
+  returned, not awaited, so the card settles and session changes are free
+  at once; it still runs in the change's company's scope and its errors
+  are swallowed.
 
 ## Confirm cards
 
@@ -267,12 +302,26 @@ only while it is still an undeleted draft the user may edit — otherwise the
 invoice opens); a mark paid's says how to reverse it; an email's names who
 it went to and that it can't be unsent.
 
-A mark paid skips a locked invoice (a filed VeriFactu invoice), as the
-invoice menu does. A create whose answer was lost is settled the way a bulk
+A mark paid skips a locked invoice, as the invoice menu does. The show the
+card reads never carries `is_locked` (the server adds it only on
+`?is_locked=true`, which the floor refuses), so the device computes the
+lock with the invoice screen's rule (`assistantLockedAmong` over
+`invoiceLockReason`: the client's resolved `lock_invoices`, VeriFactu
+locking sent invoices when it is off), ORed with the server's flag.
+
+A create whose answer was lost is settled first by the invoice the server
+named, when it could (MCP's `entity_id`): that invoice is read, and
+counts only if it is this client's. Otherwise it is settled the way a bulk
 change is: the client's drafts are listed before the call and again after,
-and exactly one new draft is the invoice it made; none, or two (someone else
-invoicing the same client), stays unknown and asks the user to check that
+and exactly one new draft is the invoice it made — but only when the
+listing before held fewer than a full page (25), since past a full page an
+older draft would read as new. None, two (someone else invoicing the same
+client), or a full page stays unknown and asks the user to check that
 client's invoices.
+
+A create card whose client this device can't load even after refreshing it
+fails to load (and offers Retry) instead of showing the company's defaults
+as the client's.
 
 On a phone, a reply still streaming when the app goes to the background
 ends as **Interrupted**, with Retry (`AssistantLifecycleObserver`, which
@@ -299,10 +348,14 @@ motion changes state without moving anything:
   question.
 - Reply text and the user's messages are selectable (`AppSelectionArea`);
   a model's `- ` / `* ` lists read as bullets.
-- On a keyboard, an email card — the one change that can't be undone —
-  takes focus on Cancel when it arrives, but only from an idle, empty
-  composer. A user with more than one company sees the company's name on
-  every card.
+- A card never takes focus when it arrives — one that did would turn the
+  user's next typed space into Cancel; its arrival is announced instead.
+  A user with more than one company sees the company's name on every card.
+- An expanded result set and a card's Show request are kept on the item, so
+  a row scrolled away and back, or the panel reopened, stays as it was. The
+  panel follows the company's formats as they load
+  (`AssistantCompanyFormatter`). A phone in landscape opens the phone page,
+  never the desktop sheet.
 
 ## Consent
 

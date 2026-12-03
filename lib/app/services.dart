@@ -33,6 +33,8 @@ import 'package:admin/app/whats_new_controller.dart';
 import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/version.dart';
 import 'package:admin/data/services/request_scope.dart';
+import 'package:admin/domain/assistant/assistant_write_plan.dart';
+import 'package:admin/domain/assistant/assistant_write_runner.dart';
 import 'package:admin/domain/assistant/assistant_writes.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/app/comments_inbox_controller.dart';
@@ -91,6 +93,7 @@ import 'package:admin/app/theme_controller.dart';
 import 'package:admin/app/web_app_banner_controller.dart';
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/models/domain/enabled_modules.dart';
+import 'package:admin/data/models/domain/group_setting.dart';
 import 'package:admin/data/models/value/company_format_settings.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
@@ -2955,18 +2958,36 @@ class Services implements SidebarBadgeContext {
       session: auth.session,
       prefs: devicePrefs,
       api: apiClient,
-      loadClients: (companyId, ids) async => {
+      loadClients: (companyId, ids) async {
+        // A client's currency follows the cascade: its own, its group's,
+        // the company's. A group this device doesn't hold leaves it
+        // unknown, so its rows are never totalled with another currency.
+        final groups = <String, GroupSetting?>{};
+        final out = <String, AssistantClientInfo>{};
         for (final client in await entities.clients.getByIds(
           companyId: companyId,
           ids: ids,
-        ))
-          client.id: AssistantClientInfo(
+        )) {
+          final groupId = client.groupSettingsId;
+          final group = groupId.isEmpty
+              ? null
+              : groups.containsKey(groupId)
+              ? groups[groupId]
+              : groups[groupId] = await entities.groupSettings
+                    .watchByRealId(companyId: companyId, id: groupId)
+                    .first;
+          out[client.id] = AssistantClientInfo.resolve(
             // The client's own name, never its display name, which falls
             // back to a contact's name or email (projected to the model).
             name: client.name,
             displayName: client.displayName,
-            currencyId: client.currencyId.isEmpty ? null : client.currencyId,
-          ),
+            currencyId: client.currencyId,
+            groupId: groupId,
+            groupOnDevice: groupId.isEmpty || group != null,
+            groupCurrencyId: group?.currencyId,
+          );
+        }
+        return out;
       },
       saveAvailability: db.companiesDao.setAssistantJson,
       companyCurrencyId: (companyId) =>
@@ -2992,23 +3013,25 @@ class Services implements SidebarBadgeContext {
           companyId: companyId,
           ids: {clientId},
         )).firstOrNull;
+        // Not on this device even after the refresh (which failed): the
+        // card says it couldn't load and offers Retry, rather than showing
+        // the company's defaults as if they were the client's.
+        if (client == null) throw const AssistantReadFailed();
         final resolved = await services.settings.resolved(
           companyId: companyId,
           clientId: clientId,
         );
         final company = await companyRepo.get(companyId);
-        final exempt = client?.isTaxExempt ?? false;
+        final exempt = client.isTaxExempt;
         final clientCurrency = '${resolved['currency_id'] ?? ''}';
         final companyCurrency = company?.settings.currencyId ?? '';
         return AssistantCreateDefaults(
           // The card is the user's own screen: a client with no name of its
           // own shows by its display name.
-          clientName: client == null
-              ? null
-              : (client.name.isNotEmpty ? client.name : client.displayName),
+          clientName: client.name.isNotEmpty ? client.name : client.displayName,
           clientCurrencyId: clientCurrency.isEmpty ? null : clientCurrency,
           inclusiveTaxes: inclusiveTaxesSetting(resolved),
-          clientNotes: client?.publicNotes ?? '',
+          clientNotes: client.publicNotes,
           // By slot, blank ones included: tier 2 stays tier 2.
           taxTiers: [
             for (final tier in defaultTaxTiers(
@@ -3028,7 +3051,7 @@ class Services implements SidebarBadgeContext {
               clientCurrency.isNotEmpty &&
               clientCurrency != companyCurrency,
           numberWhenSent: resolved['counter_number_applied'] == 'when_sent',
-          clientDeleted: client?.isDeleted ?? false,
+          clientDeleted: client.isDeleted,
         );
       },
       markPaidReceipts: (companyId, clientIds) async => {
@@ -3065,6 +3088,13 @@ class Services implements SidebarBadgeContext {
               type == 'PEPPOL' ||
               (company?.legalEntityId ?? 0) != 0,
           isVerifactu: type == 'VERIFACTU',
+          lockedAmong: (invoices) => assistantLockedAmong(
+            invoices,
+            (clientId) => services.settings.resolved(
+              companyId: companyId,
+              clientId: clientId,
+            ),
+          ),
           unsynced: await db.outboxDao.unsyncedIdsAmong(
             companyId: companyId,
             entityType: 'invoice',
@@ -3105,7 +3135,9 @@ class Services implements SidebarBadgeContext {
         // delta brings the rest.
         unawaited(refreshScheduler.requestSoon());
       },
-      sendReport: (message) => supportApi.sendMessage(
+      // Raw, never through the Debug Panel's request capture: a report holds
+      // what the user asked and what the assistant read.
+      sendReport: (message) => supportApi.sendMessageRaw(
         message: message,
         appVersion: AppVersion.supportVersionLabel(
           serverVersion: serverVersion.value,

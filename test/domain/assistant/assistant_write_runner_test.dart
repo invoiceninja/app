@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/domain/assistant/assistant_loop.dart';
@@ -29,6 +31,10 @@ class _Reads implements AssistantToolPort {
 
   /// Ids whose read fails for a reason other than not existing.
   final Set<String> unreadable;
+
+  /// Ids whose read throws through the port (an app too old, a session
+  /// ended), as `McpToolPort` lets those through.
+  Set<String> throwing = const {};
   final calls = <McpCall>[];
 
   @override
@@ -44,6 +50,7 @@ class _Reads implements AssistantToolPort {
       });
     }
     final id = call.parameters.values.single;
+    if (throwing.contains(id)) throw StateError('client too old');
     if (unreadable.contains(id)) {
       return const AssistantToolFailed('The server could not be reached.');
     }
@@ -132,6 +139,7 @@ _service({
   _Log? log,
   AssistantWriteGates gates = _allowed,
   bool Function(AssistantInvoiceFacts)? mayEdit,
+  Future<void> Function(AssistantWriteOutcome)? refresh,
 }) {
   final writes = _Writes(answer);
   final theLog = log ?? _Log();
@@ -147,7 +155,10 @@ _service({
         filesEInvoices: false,
         isVerifactu: false,
       ),
-      refresh: (o) async => refreshed.add(o),
+      refresh: (o) async {
+        refreshed.add(o);
+        await refresh?.call(o);
+      },
     ),
     writes: writes,
     log: theLog,
@@ -629,5 +640,131 @@ void main() {
         expect(out.recordIds, isEmpty);
       }
     });
+
+    test(
+      'a lost answer stays unknown when the drafts before filled a page',
+      () async {
+        // 25 drafts before: an older draft past the page reads as new after.
+        final before = [for (var i = 0; i < 25; i++) 'D$i'];
+        final reads =
+            _Reads({
+                'c1': {'id': 'c1', 'is_deleted': false},
+              })
+              ..drafts = [
+                before,
+                ['D24X', ...before.take(24)],
+              ];
+        final s = _service(
+          reads: reads,
+          answer: (_) => const AssistantWriteCallUnknown(),
+        );
+
+        final out = await s.service.run(_create());
+
+        expect(out.status, AssistantWriteStatus.unknown);
+        expect(out.recordIds, isEmpty);
+        expect(s.log.finished.single.$1, 'unknown');
+      },
+    );
+
+    test(
+      'a lost answer naming the new invoice is settled by reading it',
+      () async {
+        final reads =
+            _Reads({
+                'c1': {'id': 'c1', 'is_deleted': false},
+                'NEW': {..._invoice('NEW', status: 1), 'client_id': 'c1'},
+                'OTHER': {..._invoice('OTHER', status: 1), 'client_id': 'c2'},
+              })
+              ..drafts = [
+                // A full page: the drafts can't settle it, the id can.
+                [for (var i = 0; i < 25; i++) 'D$i'],
+              ];
+        final s = _service(
+          reads: reads,
+          answer: (_) => const AssistantWriteCallUnknown(entityId: 'NEW'),
+        );
+
+        final out = await s.service.run(_create());
+
+        expect(out.status, AssistantWriteStatus.done);
+        expect(out.recordIds, ['NEW']);
+        expect(s.log.finished.single.$2, ['NEW']);
+
+        // An id that reads as another client's settles nothing.
+        final other = _service(
+          reads: reads,
+          answer: (_) => const AssistantWriteCallUnknown(entityId: 'OTHER'),
+        );
+        final unsure = await other.service.run(_create());
+        expect(unsure.status, AssistantWriteStatus.unknown);
+        expect(unsure.recordIds, isEmpty);
+      },
+    );
+  });
+
+  test('a confirmed bulk change stays confirmed when the follow-up read '
+      'throws; only the unread invoices are unknown', () async {
+    final reads = _Reads({'A': _invoice('A'), 'B': _invoice('B')});
+    final s = _service(
+      reads: reads,
+      answer: (_) {
+        // The answer lists only A; reading B again throws.
+        reads.throwing = {'B'};
+        return AssistantWriteCallDone({
+          'data': [_invoice('A', status: 4)],
+        });
+      },
+    );
+
+    final out = await s.service.run(
+      _markPaid(['A', 'B']),
+      card: await _approved(s.service, _markPaid(['A', 'B']), ['A', 'B']),
+    );
+
+    expect(out.recordIds, ['A']);
+    expect(out.unknownIds, ['B']);
+    expect(out.status, AssistantWriteStatus.unknown);
+    expect(s.log.finished.single.$2, ['A']);
+  });
+
+  test('the outcome is returned before the lists refresh', () async {
+    final hold = Completer<void>();
+    final s = _service(
+      reads: _Reads({'A': _invoice('A')}),
+      answer: (_) => AssistantWriteCallDone({
+        'data': [_invoice('A', status: 4)],
+      }),
+      refresh: (_) => hold.future,
+    );
+
+    final out = await s.service
+        .run(
+          _markPaid(['A']),
+          card: await _approved(s.service, _markPaid(['A']), ['A']),
+        )
+        .timeout(const Duration(seconds: 5));
+
+    expect(out.status, AssistantWriteStatus.done);
+    // The refresh started, and is still running.
+    expect(s.refreshed, hasLength(1));
+    expect(hold.isCompleted, isFalse);
+    hold.complete();
+  });
+
+  test('a refresh that fails does not change the outcome', () async {
+    final s = _service(
+      reads: _Reads({'A': _invoice('A')}),
+      answer: (_) => AssistantWriteCallDone({
+        'data': [_invoice('A', status: 4)],
+      }),
+      refresh: (_) async => throw StateError('offline'),
+    );
+    final out = await s.service.run(
+      _markPaid(['A']),
+      card: await _approved(s.service, _markPaid(['A']), ['A']),
+    );
+    expect(out.status, AssistantWriteStatus.done);
+    await pumpEventQueue();
   });
 }

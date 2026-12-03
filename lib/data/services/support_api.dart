@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 
 import 'package:admin/data/services/api_client.dart';
+import 'package:admin/data/services/api_exception.dart';
 
 /// One image sent with a support message: its bytes and the file name the
 /// server attaches it under (docs/feedback-screenshots.md).
@@ -55,6 +56,35 @@ class SupportApi {
         'version': appVersion,
       },
     );
+  }
+
+  /// [sendMessage] through [ApiClient.postJsonRaw], which records no body in
+  /// the Debug Panel's request capture — for the AI assistant's "Report this
+  /// reply" only, whose message holds what the user asked and what the
+  /// assistant read (docs/ai-assistant.md § Composer). A non-2xx answer
+  /// throws, as [sendMessage]'s does.
+  Future<void> sendMessageRaw({
+    required String message,
+    required String appVersion,
+  }) async {
+    final response = await _api.postJsonRaw(
+      _path,
+      body: {
+        'message': message,
+        'send_logs': false,
+        'platform': _platformLetter(),
+        'version': appVersion,
+      },
+    );
+    if (response.isSuccess) return;
+    final body = response.json;
+    final text = body is Map && body['message'] is String
+        ? body['message'] as String
+        : 'HTTP ${response.statusCode}';
+    if (response.statusCode == 429) {
+      throw RateLimitedException(message: text);
+    }
+    throw ServerException(response.statusCode, text);
   }
 
   /// [sendMessage] with images, as multipart `attachments[]`.
