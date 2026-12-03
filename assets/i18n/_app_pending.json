@@ -2499,5 +2499,6 @@
   "unsaved_draft_toast": "Unsaved changes were recovered",
   "unsaved_draft_toast_more": ":label and :count more",
   "unsaved_drafts_sign_out_body_singular": ":count unsaved draft, kept after the app closed without saving it, is on this device. Signing out deletes it.",
-  "unsaved_drafts_sign_out_body_plural": ":count unsaved drafts, kept after the app closed without saving them, are on this device. Signing out deletes them."
+  "unsaved_drafts_sign_out_body_plural": ":count unsaved drafts, kept after the app closed without saving them, are on this device. Signing out deletes them.",
+  "with_balance": "With balance"
 }

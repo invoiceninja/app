@@ -2372,5 +2372,6 @@
   "bank_account_type_cash": "សាច់ប្រាក់",
   "bank_account_status_revoked": "បានដកហូត",
   "bank_account_status_invalid": "មិនត្រឹមត្រូវ",
-  "bank_status_awaiting_first_sync": "កំពុងរង់ចាំការធ្វើសមកាលកម្មលើកដំបូង"
+  "bank_status_awaiting_first_sync": "កំពុងរង់ចាំការធ្វើសមកាលកម្មលើកដំបូង",
+  "with_balance": "មានតុល្យភាព"
 }

@@ -2374,5 +2374,6 @@
   "bank_account_type_cash": "Kontant",
   "bank_account_status_revoked": "Herroep",
   "bank_account_status_invalid": "Ongeldig",
-  "bank_status_awaiting_first_sync": "Wag vir eerste sinchronisasie"
+  "bank_status_awaiting_first_sync": "Wag vir eerste sinchronisasie",
+  "with_balance": "Met saldo"
 }

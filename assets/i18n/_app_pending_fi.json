@@ -2374,5 +2374,6 @@
   "bank_account_type_cash": "Käteinen",
   "bank_account_status_revoked": "Peruttu",
   "bank_account_status_invalid": "Virheellinen",
-  "bank_status_awaiting_first_sync": "Odottaa ensimmäistä synkronointia"
+  "bank_status_awaiting_first_sync": "Odottaa ensimmäistä synkronointia",
+  "with_balance": "Saldolliset"
 }

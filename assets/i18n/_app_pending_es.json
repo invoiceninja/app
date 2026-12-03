@@ -2456,5 +2456,6 @@
   "bank_account_type_cash": "Efectivo",
   "bank_account_status_revoked": "Revocada",
   "bank_account_status_invalid": "No válida",
-  "bank_status_awaiting_first_sync": "Esperando la primera sincronización"
+  "bank_status_awaiting_first_sync": "Esperando la primera sincronización",
+  "with_balance": "Con saldo"
 }

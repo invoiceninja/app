@@ -2456,5 +2456,6 @@
   "bank_account_type_cash": "Наличные",
   "bank_account_status_revoked": "Отозвано",
   "bank_account_status_invalid": "Недействительно",
-  "bank_status_awaiting_first_sync": "Ожидает первой синхронизации"
+  "bank_status_awaiting_first_sync": "Ожидает первой синхронизации",
+  "with_balance": "С задолженностью"
 }

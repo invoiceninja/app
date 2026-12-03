@@ -2412,5 +2412,6 @@
   "bank_account_type_cash": "Grynieji",
   "bank_account_status_revoked": "Atšaukta",
   "bank_account_status_invalid": "Netinkama",
-  "bank_status_awaiting_first_sync": "Laukiama pirmojo sinchronizavimo"
+  "bank_status_awaiting_first_sync": "Laukiama pirmojo sinchronizavimo",
+  "with_balance": "Su balansu"
 }

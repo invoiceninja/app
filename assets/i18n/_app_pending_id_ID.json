@@ -2374,5 +2374,6 @@
   "bank_account_type_cash": "Tunai",
   "bank_account_status_revoked": "Dicabut",
   "bank_account_status_invalid": "Tidak valid",
-  "bank_status_awaiting_first_sync": "Menunggu sinkronisasi pertama"
+  "bank_status_awaiting_first_sync": "Menunggu sinkronisasi pertama",
+  "with_balance": "Dengan saldo"
 }

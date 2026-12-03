@@ -2457,5 +2457,6 @@
   "bank_account_type_cash": "现金",
   "bank_account_status_revoked": "已撤销",
   "bank_account_status_invalid": "无效",
-  "bank_status_awaiting_first_sync": "等待首次同步"
+  "bank_status_awaiting_first_sync": "等待首次同步",
+  "with_balance": "有余额"
 }

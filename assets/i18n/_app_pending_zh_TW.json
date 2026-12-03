@@ -2373,5 +2373,6 @@
   "bank_account_type_cash": "現金",
   "bank_account_status_revoked": "已撤銷",
   "bank_account_status_invalid": "無效",
-  "bank_status_awaiting_first_sync": "等待首次同步"
+  "bank_status_awaiting_first_sync": "等待首次同步",
+  "with_balance": "有餘額"
 }

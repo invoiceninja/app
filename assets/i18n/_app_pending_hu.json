@@ -2411,5 +2411,6 @@
   "bank_account_type_cash": "Készpénz",
   "bank_account_status_revoked": "Visszavonva",
   "bank_account_status_invalid": "Érvénytelen",
-  "bank_status_awaiting_first_sync": "Első szinkronizálásra vár"
+  "bank_status_awaiting_first_sync": "Első szinkronizálásra vár",
+  "with_balance": "Egyenleggel"
 }

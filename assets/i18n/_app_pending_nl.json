@@ -2456,5 +2456,6 @@
   "bank_account_type_cash": "Contant",
   "bank_account_status_revoked": "Ingetrokken",
   "bank_account_status_invalid": "Ongeldig",
-  "bank_status_awaiting_first_sync": "Wacht op eerste synchronisatie"
+  "bank_status_awaiting_first_sync": "Wacht op eerste synchronisatie",
+  "with_balance": "Met saldo"
 }

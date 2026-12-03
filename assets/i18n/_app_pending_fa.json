@@ -2458,5 +2458,6 @@
   "bank_account_type_cash": "نقدی",
   "bank_account_status_revoked": "لغوشده",
   "bank_account_status_invalid": "نامعتبر",
-  "bank_status_awaiting_first_sync": "در انتظار نخستین همگام‌سازی"
+  "bank_status_awaiting_first_sync": "در انتظار نخستین همگام‌سازی",
+  "with_balance": "دارای مانده"
 }

@@ -2373,5 +2373,6 @@
   "bank_account_type_cash": "В брой",
   "bank_account_status_revoked": "Отменена",
   "bank_account_status_invalid": "Невалидна",
-  "bank_status_awaiting_first_sync": "Изчаква първа синхронизация"
+  "bank_status_awaiting_first_sync": "Изчаква първа синхронизация",
+  "with_balance": "С баланс"
 }

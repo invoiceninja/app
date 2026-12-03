@@ -2339,5 +2339,6 @@
   "bank_account_type_cash": "Tiền mặt",
   "bank_account_status_revoked": "Đã thu hồi",
   "bank_account_status_invalid": "Không hợp lệ",
-  "bank_status_awaiting_first_sync": "Đang chờ đồng bộ lần đầu"
+  "bank_status_awaiting_first_sync": "Đang chờ đồng bộ lần đầu",
+  "with_balance": "Còn nợ"
 }

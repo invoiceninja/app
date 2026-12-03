@@ -2456,5 +2456,6 @@
   "bank_account_type_cash": "Gotovina",
   "bank_account_status_revoked": "Preklicano",
   "bank_account_status_invalid": "Neveljavno",
-  "bank_status_awaiting_first_sync": "Čaka na prvo sinhronizacijo"
+  "bank_status_awaiting_first_sync": "Čaka na prvo sinhronizacijo",
+  "with_balance": "S saldom"
 }

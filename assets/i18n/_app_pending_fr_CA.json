@@ -2342,5 +2342,6 @@
   "bank_account_type_cash": "Espèces",
   "bank_account_status_revoked": "Révoquée",
   "bank_account_status_invalid": "Non valide",
-  "bank_status_awaiting_first_sync": "En attente de la première synchronisation"
+  "bank_status_awaiting_first_sync": "En attente de la première synchronisation",
+  "with_balance": "Avec solde"
 }

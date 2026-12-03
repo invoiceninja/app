@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:admin/domain/columns/column_definition.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 
@@ -21,6 +22,31 @@ class GroupOption {
   final String label;
 }
 
+/// [base] — an entity's curated mobile short list — followed by one option per
+/// sortable custom field the company has configured, under the company's own
+/// label ("Region").
+///
+/// [available] must be the list VM's `availableColumns`: those are already
+/// decorated, so an unconfigured slot is gone and a configured one carries its
+/// label. A wide list sorts by any visible column from its header; without
+/// this the narrow sheet offered no way at all to sort by a custom field,
+/// which is how many users classify their clients.
+List<SortOption> withCustomFieldSortOptions<T>(
+  List<SortOption> base,
+  List<ColumnDefinition<T>> available,
+) {
+  final seen = {for (final o in base) o.id};
+  final extra = <SortOption>[
+    for (final c in available)
+      if (c.customField != null &&
+          c.sortable &&
+          (c.label ?? '').isNotEmpty &&
+          seen.add(c.id))
+        SortOption(id: c.id, label: c.label!),
+  ];
+  return extra.isEmpty ? base : [...base, ...extra];
+}
+
 /// Bottom-sheet body for the sort filter on mobile. Generic across entity
 /// types — each entity declares its own curated short list of sort fields
 /// via [options].
@@ -35,7 +61,8 @@ class GroupOption {
 /// group options renders exactly as before.
 ///
 /// Mobile keeps a curated short list of fields here (matches the old
-/// dropdown). Desktop bypasses this sheet entirely — its column headers
+/// dropdown), plus the company's custom fields
+/// ([withCustomFieldSortOptions]). Desktop bypasses this sheet entirely — its column headers
 /// drive sort directly and can sort by any visible column.
 class EntitySortFilterSheet extends StatefulWidget {
   const EntitySortFilterSheet({

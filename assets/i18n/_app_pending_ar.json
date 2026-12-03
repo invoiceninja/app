@@ -2372,5 +2372,6 @@
   "bank_account_type_cash": "نقدي",
   "bank_account_status_revoked": "ملغى",
   "bank_account_status_invalid": "غير صالح",
-  "bank_status_awaiting_first_sync": "في انتظار المزامنة الأولى"
+  "bank_status_awaiting_first_sync": "في انتظار المزامنة الأولى",
+  "with_balance": "لديهم رصيد"
 }

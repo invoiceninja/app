@@ -2372,5 +2372,6 @@
   "bank_account_type_cash": "מזומן",
   "bank_account_status_revoked": "בוטל",
   "bank_account_status_invalid": "לא תקין",
-  "bank_status_awaiting_first_sync": "ממתין לסנכרון ראשון"
+  "bank_status_awaiting_first_sync": "ממתין לסנכרון ראשון",
+  "with_balance": "עם יתרה"
 }

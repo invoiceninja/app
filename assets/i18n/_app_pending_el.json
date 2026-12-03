@@ -2373,5 +2373,6 @@
   "bank_account_type_cash": "Μετρητά",
   "bank_account_status_revoked": "Ανακλήθηκε",
   "bank_account_status_invalid": "Μη έγκυρο",
-  "bank_status_awaiting_first_sync": "Αναμονή πρώτου συγχρονισμού"
+  "bank_status_awaiting_first_sync": "Αναμονή πρώτου συγχρονισμού",
+  "with_balance": "Με υπόλοιπο"
 }

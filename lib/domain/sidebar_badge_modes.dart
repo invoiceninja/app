@@ -111,9 +111,13 @@ const List<SidebarBadgeMode> kClientBadgeModes = [
     labelKey: 'overdue',
     tone: SidebarBadgeTone.danger,
   ),
+  // Not the generic `outstanding`: several locales translate that as the
+  // invoices' word (fr_CH / fr_CA "Impayées", a feminine plural that agrees
+  // with "factures"), so above the Clients list the tab read as an invoice
+  // filter. The mode id stays `outstanding` — it is persisted.
   SidebarBadgeMode(
     'outstanding',
-    labelKey: 'outstanding',
+    labelKey: 'with_balance',
     tone: SidebarBadgeTone.warning,
   ),
   _assignedToMe,
@@ -401,7 +405,7 @@ final Set<String> kSidebarBadgeModeIds = {
 const List<String> kSidebarBadgeModeSearchKeys = [
   'assigned_to_me',
   'overdue',
-  'outstanding',
+  'with_balance',
   'out_of_stock',
   'low_stock',
   'over_budget',

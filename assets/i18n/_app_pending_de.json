@@ -2461,5 +2461,6 @@
   "bank_account_type_cash": "Bargeld",
   "bank_account_status_revoked": "Widerrufen",
   "bank_account_status_invalid": "Ungültig",
-  "bank_status_awaiting_first_sync": "Wartet auf erste Synchronisierung"
+  "bank_status_awaiting_first_sync": "Wartet auf erste Synchronisierung",
+  "with_balance": "Mit Saldo"
 }

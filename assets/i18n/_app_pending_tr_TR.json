@@ -2456,5 +2456,6 @@
   "bank_account_type_cash": "Nakit",
   "bank_account_status_revoked": "İptal edildi",
   "bank_account_status_invalid": "Geçersiz",
-  "bank_status_awaiting_first_sync": "İlk eşitleme bekleniyor"
+  "bank_status_awaiting_first_sync": "İlk eşitleme bekleniyor",
+  "with_balance": "Bakiyeli"
 }

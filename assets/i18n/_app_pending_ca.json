@@ -2374,5 +2374,6 @@
   "bank_account_type_cash": "Efectiu",
   "bank_account_status_revoked": "Revocat",
   "bank_account_status_invalid": "No vàlid",
-  "bank_status_awaiting_first_sync": "Esperant la primera sincronització"
+  "bank_status_awaiting_first_sync": "Esperant la primera sincronització",
+  "with_balance": "Amb saldo"
 }

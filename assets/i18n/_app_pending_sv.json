@@ -2443,5 +2443,6 @@
   "bank_account_type_cash": "Kontanter",
   "bank_account_status_revoked": "Återkallad",
   "bank_account_status_invalid": "Ogiltig",
-  "bank_status_awaiting_first_sync": "Väntar på första synkroniseringen"
+  "bank_status_awaiting_first_sync": "Väntar på första synkroniseringen",
+  "with_balance": "Med saldo"
 }

@@ -2456,5 +2456,6 @@
   "bank_account_type_cash": "Hotovost",
   "bank_account_status_revoked": "Odvoláno",
   "bank_account_status_invalid": "Neplatné",
-  "bank_status_awaiting_first_sync": "Čeká na první synchronizaci"
+  "bank_status_awaiting_first_sync": "Čeká na první synchronizaci",
+  "with_balance": "Se zůstatkem"
 }

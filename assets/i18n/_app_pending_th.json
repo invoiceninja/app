@@ -2456,5 +2456,6 @@
   "bank_account_type_cash": "เงินสด",
   "bank_account_status_revoked": "ถูกเพิกถอน",
   "bank_account_status_invalid": "ไม่ถูกต้อง",
-  "bank_status_awaiting_first_sync": "กำลังรอการซิงค์ครั้งแรก"
+  "bank_status_awaiting_first_sync": "กำลังรอการซิงค์ครั้งแรก",
+  "with_balance": "มียอดคงเหลือ"
 }

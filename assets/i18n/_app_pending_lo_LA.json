@@ -2456,5 +2456,6 @@
   "bank_account_type_cash": "ເງິນສົດ",
   "bank_account_status_revoked": "ຖືກຖອນແລ້ວ",
   "bank_account_status_invalid": "ບໍ່ຖືກຕ້ອງ",
-  "bank_status_awaiting_first_sync": "ກຳລັງລໍຖ້າການຊິງຄ໌ຄັ້ງທຳອິດ"
+  "bank_status_awaiting_first_sync": "ກຳລັງລໍຖ້າການຊິງຄ໌ຄັ້ງທຳອິດ",
+  "with_balance": "ມີຍອດເງິນ"
 }

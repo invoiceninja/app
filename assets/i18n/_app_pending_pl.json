@@ -2375,5 +2375,6 @@
   "bank_account_type_cash": "Gotówka",
   "bank_account_status_revoked": "Cofnięte",
   "bank_account_status_invalid": "Nieprawidłowe",
-  "bank_status_awaiting_first_sync": "Oczekuje na pierwszą synchronizację"
+  "bank_status_awaiting_first_sync": "Oczekuje na pierwszą synchronizację",
+  "with_balance": "Z saldem"
 }

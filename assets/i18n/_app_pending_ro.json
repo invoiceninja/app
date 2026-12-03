@@ -2444,5 +2444,6 @@
   "bank_account_type_cash": "Numerar",
   "bank_account_status_revoked": "Revocat",
   "bank_account_status_invalid": "Nevalid",
-  "bank_status_awaiting_first_sync": "Se așteaptă prima sincronizare"
+  "bank_status_awaiting_first_sync": "Se așteaptă prima sincronizare",
+  "with_balance": "Cu sold"
 }

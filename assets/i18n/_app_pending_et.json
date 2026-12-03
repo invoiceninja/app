@@ -2373,5 +2373,6 @@
   "bank_account_type_cash": "Sularaha",
   "bank_account_status_revoked": "Tühistatud",
   "bank_account_status_invalid": "Kehtetu",
-  "bank_status_awaiting_first_sync": "Ootab esimest sünkroonimist"
+  "bank_status_awaiting_first_sync": "Ootab esimest sünkroonimist",
+  "with_balance": "Saldoga"
 }

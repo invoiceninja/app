@@ -2458,5 +2458,6 @@
   "bank_account_type_cash": "Skaidra nauda",
   "bank_account_status_revoked": "Atsaukts",
   "bank_account_status_invalid": "Nederīgs",
-  "bank_status_awaiting_first_sync": "Gaida pirmo sinhronizāciju"
+  "bank_status_awaiting_first_sync": "Gaida pirmo sinhronizāciju",
+  "with_balance": "Ar bilanci"
 }

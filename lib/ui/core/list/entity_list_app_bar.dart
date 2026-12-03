@@ -357,7 +357,7 @@ class EntityListAppBar<T> extends StatelessWidget
       builder: (_) => EntitySortFilterSheet(
         initialField: vm.sortField,
         initialAscending: vm.sortAscending,
-        options: sortOptions,
+        options: withCustomFieldSortOptions(sortOptions, vm.availableColumns),
         onApply: ({required field, required ascending}) =>
             vm.setSort(field: field, ascending: ascending),
         groupOptions: groupOptions,
