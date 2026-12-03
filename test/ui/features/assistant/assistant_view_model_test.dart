@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/domain/assistant/assistant_loop.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
+import 'package:admin/domain/assistant/assistant_writes.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/ui/features/assistant/assistant_view_model.dart';
 
@@ -63,7 +64,11 @@ class _Tools implements AssistantToolPort {
       });
 }
 
-List<Map<String, Object?>> _turn({String? text, String? tool}) => [
+List<Map<String, Object?>> _turn({
+  String? text,
+  String? tool,
+  Map<String, Object?>? input,
+}) => [
   {'type': 'message_start', 'message': <String, Object?>{}},
   if (text != null) ...[
     {
@@ -89,6 +94,15 @@ List<Map<String, Object?>> _turn({String? text, String? tool}) => [
         'input': <String, Object?>{},
       },
     },
+    if (input != null)
+      {
+        'type': 'content_block_delta',
+        'index': 1,
+        'delta': {
+          'type': 'input_json_delta',
+          'partial_json': jsonEncode(input),
+        },
+      },
     {'type': 'content_block_stop', 'index': 1},
   ],
   {
@@ -98,20 +112,133 @@ List<Map<String, Object?>> _turn({String? text, String? tool}) => [
   {'type': 'message_stop'},
 ];
 
-AssistantViewModel _vm(_Model model, {int maxRounds = 12}) =>
-    AssistantViewModel(
-      newLoop: () => AssistantLoop(
-        model: model,
-        tools: _Tools(),
-        projector: AssistantResultProjector(clientLookup: (_) => null),
-        toolsHash: 'h',
-        phase: AssistantPhase.readOnly,
-        maxRounds: maxRounds,
-      ),
-      contextBlock: (_) => '<context>date 2026-12-03 (Thu)</context>',
-    );
+AssistantViewModel _vm(
+  _Model model, {
+  int maxRounds = 12,
+  AssistantPhase phase = AssistantPhase.readOnly,
+  AssistantWriteRunner? runWrite,
+}) => AssistantViewModel(
+  runWrite: runWrite,
+  newLoop: () => AssistantLoop(
+    model: model,
+    tools: _Tools(),
+    projector: AssistantResultProjector(clientLookup: (_) => null),
+    toolsHash: 'h',
+    phase: phase,
+    maxRounds: maxRounds,
+  ),
+  contextBlock: (_) => '<context>date 2026-12-03 (Thu)</context>',
+);
+
+const _markPaid = {
+  'invoice_ids': ['A'],
+};
 
 void main() {
+  group('a proposed change', () {
+    test('waits as a card, runs only when approved, and the model then '
+        'answers in a new reply', () async {
+      final model = _Model([
+        _turn(tool: 'mark_invoices_paid', input: _markPaid),
+        _turn(text: 'Done.'),
+      ]);
+      final ran = <AssistantPendingWrite>[];
+      final vm = _vm(
+        model,
+        phase: AssistantPhase.pitchWrites,
+        runWrite: (w) async {
+          ran.add(w);
+          return const AssistantWriteOutcome(
+            status: AssistantWriteStatus.done,
+            modelText: 'Marked 1 invoice paid.',
+            recordIds: ['A'],
+          );
+        },
+      );
+
+      await vm.send('mark A paid');
+      final card = (vm.items.last as AssistantReplyItem).writes.single;
+      expect(card.state, AssistantWriteState.waiting);
+      expect(vm.hasWaitingChange, isTrue);
+      expect(ran, isEmpty);
+
+      await vm.approve(card);
+
+      expect(ran.single.call.data['action'], 'mark_paid');
+      expect(card.state, AssistantWriteState.done);
+      expect(vm.hasWaitingChange, isFalse);
+      expect((vm.items.last as AssistantReplyItem).text.toString(), 'Done.');
+      expect(model.turns, isEmpty);
+    });
+
+    test('declined, it runs nothing and calls no model', () async {
+      final model = _Model([
+        _turn(tool: 'mark_invoices_paid', input: _markPaid),
+        _turn(text: 'OK.'),
+      ]);
+      var ran = false;
+      final vm = _vm(
+        model,
+        phase: AssistantPhase.pitchWrites,
+        runWrite: (_) async {
+          ran = true;
+          return const AssistantWriteOutcome(
+            status: AssistantWriteStatus.done,
+            modelText: 'x',
+          );
+        },
+      );
+
+      await vm.send('mark A paid');
+      final card = (vm.items.last as AssistantReplyItem).writes.single;
+      await vm.decline(card);
+
+      expect(card.state, AssistantWriteState.declined);
+      expect(ran, isFalse);
+      expect(model.turns, hasLength(1));
+    });
+
+    test('a new message declines a card still waiting', () async {
+      final model = _Model([
+        _turn(tool: 'mark_invoices_paid', input: _markPaid),
+        _turn(text: 'OK.'),
+      ]);
+      final vm = _vm(model, phase: AssistantPhase.pitchWrites);
+
+      await vm.send('mark A paid');
+      final card = (vm.items.last as AssistantReplyItem).writes.single;
+      await vm.send('no, wait');
+
+      expect(card.state, AssistantWriteState.declined);
+      await expectLater(vm.approve(card), completes);
+      expect(card.state, AssistantWriteState.declined);
+    });
+
+    test('a runner that throws is settled as unknown, never retried', () async {
+      final model = _Model([
+        _turn(tool: 'mark_invoices_paid', input: _markPaid),
+        _turn(text: 'Could not confirm.'),
+      ]);
+      var runs = 0;
+      final vm = _vm(
+        model,
+        phase: AssistantPhase.pitchWrites,
+        runWrite: (_) async {
+          runs++;
+          throw StateError('lost');
+        },
+      );
+
+      await vm.send('mark A paid');
+      final card = (vm.items.last as AssistantReplyItem).writes.single;
+      await vm.approve(card);
+      await vm.approve(card);
+
+      expect(card.state, AssistantWriteState.unknown);
+      expect(runs, 1);
+    });
+  });
+
   test('a question streams into one reply with its tool rows', () async {
     final model = _Model([
       _turn(text: 'Looking. ', tool: 'find_invoices'),

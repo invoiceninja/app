@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 
 import 'package:admin/domain/assistant/assistant_loop.dart';
+import 'package:admin/domain/assistant/assistant_transcript.dart';
+import 'package:admin/domain/assistant/assistant_writes.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 
 /// The assistant panel's state for one conversation in one company
@@ -15,12 +17,16 @@ class AssistantViewModel extends ChangeNotifier {
     required AssistantLoop Function() newLoop,
     required this.contextBlock,
     this.onRefused,
+    this.runWrite,
   }) : _newLoop = newLoop,
        _loop = newLoop();
 
   /// Told the server's `error_type` when it refuses a turn, so the app can
   /// follow it (a withdrawn consent brings the consent sheet back).
   final void Function(String code)? onRefused;
+
+  /// Runs a change the user approved; null where this build makes none.
+  final AssistantWriteRunner? runWrite;
 
   final AssistantLoop Function() _newLoop;
   AssistantLoop _loop;
@@ -34,7 +40,21 @@ class AssistantViewModel extends ChangeNotifier {
 
   List<AssistantItem> get items => List.unmodifiable(_items);
 
-  bool get isWorking => _loop.isRunning;
+  /// A reply is streaming, or an approved change is being made — the
+  /// composer waits either way.
+  bool get isWorking => _loop.isRunning || _writing > 0;
+
+  int _writing = 0;
+
+  /// A change waits for the user: sending a message now declines it.
+  bool get hasWaitingChange =>
+      _cards().any((c) => c.state == AssistantWriteState.waiting);
+
+  Iterable<AssistantWriteCard> _cards() sync* {
+    for (final item in _items) {
+      if (item is AssistantReplyItem) yield* item.writes;
+    }
+  }
 
   /// The round cap paused the run; [continueRun] resumes it.
   bool get canContinue {
@@ -60,6 +80,12 @@ class AssistantViewModel extends ChangeNotifier {
   Future<void> send(String text, {String? screen}) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty || isWorking) return;
+    // The loop answers a change still waiting as declined by this message.
+    for (final card in _cards()) {
+      if (card.state == AssistantWriteState.waiting) {
+        card.state = AssistantWriteState.declined;
+      }
+    }
     final reply = AssistantReplyItem();
     _items
       ..add(AssistantUserItem(trimmed))
@@ -88,6 +114,83 @@ class AssistantViewModel extends ChangeNotifier {
       reply,
       loop,
       () => loop.resume(onEvent: (e) => _onEvent(e, reply, loop)),
+    );
+  }
+
+  /// Makes the change on [card], which the user approved.
+  Future<void> approve(AssistantWriteCard card) async {
+    if (card.state != AssistantWriteState.waiting || _loop.isRunning) return;
+    final loop = _loop;
+    final runner = runWrite;
+    card.state = AssistantWriteState.running;
+    _writing++;
+    _changed();
+    AssistantWriteOutcome outcome;
+    try {
+      outcome = runner == null
+          ? const AssistantWriteOutcome(
+              status: AssistantWriteStatus.notDone,
+              modelText: 'This change is not available here.',
+              reasonKey: 'assistant_update_app',
+            )
+          : await runner(card.write);
+    } catch (_) {
+      // The runner reports failures as outcomes; anything it throws came
+      // after the request may have left, so it is settled as unknown.
+      outcome = const AssistantWriteOutcome(
+        status: AssistantWriteStatus.unknown,
+        modelText: 'The result of this change could not be confirmed.',
+      );
+    } finally {
+      _writing--;
+    }
+    if (_disposed || !identical(loop, _loop)) return;
+    card
+      ..outcome = outcome
+      ..state = switch (outcome.status) {
+        AssistantWriteStatus.done => AssistantWriteState.done,
+        AssistantWriteStatus.notDone => AssistantWriteState.notDone,
+        AssistantWriteStatus.unknown => AssistantWriteState.unknown,
+      };
+    loop.settleWrite(
+      card.write.toolUseId,
+      outcome.resultFor(card.write.toolUseId),
+      approved: true,
+    );
+    _changed();
+    await _continueAfterWrites(loop);
+  }
+
+  /// The user declined the change on [card]: nothing is sent, and the
+  /// model hears about it with the next message.
+  Future<void> decline(AssistantWriteCard card) async {
+    if (card.state != AssistantWriteState.waiting) return;
+    final loop = _loop;
+    card.state = AssistantWriteState.declined;
+    loop.settleWrite(
+      card.write.toolUseId,
+      AssistantToolResult(
+        toolUseId: card.write.toolUseId,
+        content: kAssistantDeclined,
+        isError: true,
+      ),
+      approved: false,
+    );
+    _changed();
+    await _continueAfterWrites(loop);
+  }
+
+  /// Once every change of a turn is settled and one was approved, the model
+  /// hears the results and answers in a sentence.
+  Future<void> _continueAfterWrites(AssistantLoop loop) async {
+    if (!loop.continuesAfterWrites || loop.isRunning) return;
+    final reply = AssistantReplyItem();
+    _items.add(reply);
+    _changed();
+    await _run(
+      reply,
+      loop,
+      () => loop.continueAfterWrites(onEvent: (e) => _onEvent(e, reply, loop)),
     );
   }
 
@@ -133,7 +236,7 @@ class AssistantViewModel extends ChangeNotifier {
   }
 
   AssistantNotice? _noticeFor(AssistantLoopEnd end) => switch (end) {
-    AssistantLoopEnd.answered => null,
+    AssistantLoopEnd.answered || AssistantLoopEnd.awaitingApproval => null,
     AssistantLoopEnd.roundCap => AssistantNotice.roundCap,
     AssistantLoopEnd.stopped => AssistantNotice.stopped,
     AssistantLoopEnd.interrupted => AssistantNotice.interrupted,
@@ -173,6 +276,8 @@ class AssistantViewModel extends ChangeNotifier {
         reply.text.write(delta);
       case AssistantFellBack():
         break;
+      case AssistantWriteProposed(:final write):
+        reply.writes.add(AssistantWriteCard(write));
       case AssistantToolRunning(:final id, :final name):
         reply.tools.add(AssistantToolRow(id: id, name: name));
       case AssistantToolFinished(:final id, :final projection, :final error):
@@ -213,6 +318,10 @@ class AssistantReplyItem extends AssistantItem {
   final List<AssistantToolRow> tools = [];
   final Map<String, AssistantProjection> results = {};
 
+  /// The changes this reply proposed, each a card the user approves or
+  /// declines.
+  final List<AssistantWriteCard> writes = [];
+
   /// Waiting for, or receiving, the model's reply.
   bool streaming = true;
 
@@ -221,6 +330,34 @@ class AssistantReplyItem extends AssistantItem {
 }
 
 enum AssistantToolState { running, done, failed }
+
+enum AssistantWriteState {
+  /// Waiting for the user.
+  waiting,
+
+  /// Approved; being made.
+  running,
+  done,
+
+  /// Approved, and refused or failed: nothing changed.
+  notDone,
+
+  /// Approved, and its result could not be confirmed.
+  unknown,
+
+  /// Declined (or superseded by a new message): nothing was sent.
+  declined,
+}
+
+/// A change the model proposed, and what became of it.
+class AssistantWriteCard {
+  AssistantWriteCard(this.write);
+  final AssistantPendingWrite write;
+  AssistantWriteState state = AssistantWriteState.waiting;
+
+  /// Set once an approved change finished.
+  AssistantWriteOutcome? outcome;
+}
 
 class AssistantToolRow {
   AssistantToolRow({required this.id, required this.name});

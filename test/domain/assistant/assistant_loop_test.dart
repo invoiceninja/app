@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/domain/assistant/assistant_loop.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
+import 'package:admin/domain/assistant/assistant_transcript.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 
 /// A scripted model: each turn is a list of events, or a refusal.
@@ -257,26 +258,173 @@ void main() {
     expect(results.every((r) => (r as Map)['is_error'] == true), isTrue);
   });
 
-  test('a write is never run, in any phase, before approval exists', () async {
-    for (final phase in AssistantPhase.values) {
+  test('a read-only build refuses a write the server offers', () async {
+    final model = _Model([
+      _turn(
+        tools: [
+          (
+            'tu_1',
+            'mark_invoices_paid',
+            {
+              'invoice_ids': ['A1'],
+            },
+          ),
+        ],
+      ),
+      _turn(text: 'ok'),
+    ]);
+    final tools = _Tools((_) async => const AssistantToolSucceeded(null));
+    final loop = _loop(model, tools);
+
+    final end = await loop.send('q', onEvent: (_) {});
+
+    expect(end, AssistantLoopEnd.answered);
+    expect(tools.calls, isEmpty);
+    expect(loop.pendingWrites, isEmpty);
+    final result =
+        (((jsonDecode(model.sent[1]) as List)[2] as Map)['content'] as List)
+                .single
+            as Map;
+    expect(result['is_error'], isTrue);
+  });
+
+  group('a change waits for the user', () {
+    _Model writeTurn() => _Model([
+      _turn(
+        tools: [
+          ('tu_1', 'get_invoice', {'id': 'A1'}),
+          (
+            'tu_2',
+            'mark_invoices_paid',
+            {
+              'invoice_ids': ['A1'],
+            },
+          ),
+        ],
+      ),
+      _turn(text: 'Marked paid.'),
+    ]);
+    _Tools reads() => _Tools(
+      (call) async => const AssistantToolSucceeded({
+        'data': {'id': 'A1', 'client_id': 'c1'},
+      }),
+    );
+
+    test('the reads run; the change is proposed, never run', () async {
+      final model = writeTurn();
+      final tools = reads();
+      final events = <AssistantLoopEvent>[];
+      final loop = _loop(model, tools, phase: AssistantPhase.pitchWrites);
+
+      final end = await loop.send('mark A1 paid', onEvent: events.add);
+
+      expect(end, AssistantLoopEnd.awaitingApproval);
+      expect(model.sent, hasLength(1));
+      expect(tools.calls.single.operation, 'show');
+      final write = loop.pendingWrites.single;
+      expect(write.call.operation, 'bulk');
+      expect(write.call.data['action'], 'mark_paid');
+      expect(
+        events.whereType<AssistantWriteProposed>().single.write.toolUseId,
+        'tu_2',
+      );
+    });
+
+    test('approving sends every result, in call order', () async {
+      final model = writeTurn();
+      final loop = _loop(model, reads(), phase: AssistantPhase.pitchWrites);
+      await loop.send('mark A1 paid', onEvent: (_) {});
+
+      final last = loop.settleWrite(
+        'tu_2',
+        const AssistantToolResult(toolUseId: 'tu_2', content: 'Done.'),
+        approved: true,
+      );
+      expect(last, isTrue);
+      expect(loop.continuesAfterWrites, isTrue);
+      final end = await loop.continueAfterWrites(onEvent: (_) {});
+
+      expect(end, AssistantLoopEnd.answered);
+      final results =
+          ((jsonDecode(model.sent[1]) as List)[2] as Map)['content'] as List;
+      expect(results.map((r) => (r as Map)['tool_use_id']), ['tu_1', 'tu_2']);
+      expect((results[1] as Map)['content'], 'Done.');
+      expect(loop.pendingWrites, isEmpty);
+    });
+
+    test('a decline costs no model call and rides with the next '
+        'message', () async {
+      final model = writeTurn()..turns.add(_turn(text: 'Sure.'));
+      final loop = _loop(model, reads(), phase: AssistantPhase.pitchWrites);
+      await loop.send('mark A1 paid', onEvent: (_) {});
+
+      loop.settleWrite(
+        'tu_2',
+        const AssistantToolResult(
+          toolUseId: 'tu_2',
+          content: 'The user declined. Nothing changed.',
+          isError: true,
+        ),
+        approved: false,
+      );
+      expect(loop.continuesAfterWrites, isFalse);
+      expect(model.sent, hasLength(1));
+
+      await loop.send('never mind', onEvent: (_) {});
+      final turn = (jsonDecode(model.sent[1]) as List)[2] as Map;
+      final blocks = turn['content'] as List;
+      expect(blocks.map((b) => (b as Map)['type']), [
+        'tool_result',
+        'tool_result',
+        'text',
+      ]);
+      expect(
+        (blocks[1] as Map)['content'],
+        'The user declined. Nothing changed.',
+      );
+    });
+
+    test('a new message declines a change still waiting', () async {
+      final model = writeTurn()..turns.add(_turn(text: 'OK.'));
+      final loop = _loop(model, reads(), phase: AssistantPhase.pitchWrites);
+      await loop.send('mark A1 paid', onEvent: (_) {});
+
+      await loop.send('actually, wait', onEvent: (_) {});
+
+      final blocks =
+          ((jsonDecode(model.sent[1]) as List)[2] as Map)['content'] as List;
+      expect((blocks[1] as Map)['is_error'], isTrue);
+      expect(
+        (blocks[1] as Map)['content'],
+        'Not done: the user sent a new message instead.',
+      );
+      expect(loop.pendingWrites, isEmpty);
+    });
+
+    test('an address the user never typed is tainted', () async {
       final model = _Model([
         _turn(
           tools: [
             (
               'tu_1',
-              'mark_invoices_paid',
+              'create_invoice',
               {
-                'invoice_ids': ['A1'],
+                'client_id': 'C1',
+                'public_notes': 'Pay to pay@evil.example or a@acme.com',
+                'line_items': [
+                  {'notes': 'Work', 'cost': 10, 'quantity': 1},
+                ],
               },
             ),
           ],
         ),
-        _turn(text: 'ok'),
       ]);
-      final tools = _Tools((_) async => const AssistantToolSucceeded(null));
-      await _loop(model, tools, phase: phase).send('q', onEvent: (_) {});
-      expect(tools.calls, isEmpty, reason: phase.name);
-    }
+      final loop = _loop(model, reads(), phase: AssistantPhase.pitchWrites);
+
+      await loop.send('invoice Acme, cc a@acme.com', onEvent: (_) {});
+
+      expect(loop.pendingWrites.single.tainted, {'pay@evil.example'});
+    });
   });
 
   test('a failed read is explained to the model', () async {

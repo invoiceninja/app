@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:admin/domain/assistant/assistant_stream_assembler.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
@@ -78,6 +79,33 @@ class AssistantToolRunning extends AssistantLoopEvent {
   final String name;
 }
 
+/// The model asked for a change; it waits for the user's approval
+/// ([AssistantLoop.settleWrite]).
+class AssistantWriteProposed extends AssistantLoopEvent {
+  const AssistantWriteProposed(this.write);
+  final AssistantPendingWrite write;
+}
+
+/// A change the model asked for, validated and mapped, not yet run.
+class AssistantPendingWrite {
+  const AssistantPendingWrite({
+    required this.toolUseId,
+    required this.name,
+    required this.call,
+    required this.tainted,
+  });
+
+  final String toolUseId;
+
+  /// The curated tool (`create_invoice`, `mark_invoices_paid`, ...).
+  final String name;
+  final McpCall call;
+
+  /// Emails, URLs and IBANs in the change that the user never typed; the
+  /// card marks each "Found in a record, not typed by you".
+  final Set<String> tainted;
+}
+
 class AssistantToolFinished extends AssistantLoopEvent {
   const AssistantToolFinished(
     this.id,
@@ -113,6 +141,10 @@ enum AssistantLoopEnd {
 
   /// The server refused the turn ([AssistantLoop.lastRefusal] says why).
   refused,
+
+  /// The model asked for one or more changes: each waits in
+  /// [AssistantLoop.pendingWrites] until the user approves or declines it.
+  awaitingApproval,
 }
 
 /// Runs a conversation: model turns through [model], reads through [tools],
@@ -145,6 +177,15 @@ class AssistantLoop {
   final int maxParallelReads;
 
   AssistantModelStream? _stream;
+
+  /// Results for the last turn's tool calls, held while its changes wait
+  /// (and, when every change was declined, until the user's next message).
+  final List<AssistantToolResult> _held = [];
+  final List<AssistantPendingWrite> _pending = [];
+  final Set<String> _approved = {};
+
+  /// The changes waiting for the user, in the order the model asked.
+  List<AssistantPendingWrite> get pendingWrites => List.unmodifiable(_pending);
   bool _stopRequested = false;
   bool _running = false;
 
@@ -162,11 +203,15 @@ class AssistantLoop {
     String? context,
     required void Function(AssistantLoopEvent) onEvent,
   }) {
+    // A change still waiting is declined by the new message (the composer
+    // says so); results already held ride along before the text.
     transcript.addUserTurn(
       text: text,
       context: context,
-      unansweredReason: 'The user sent a new message instead.',
+      results: List.of(_held),
+      unansweredReason: 'Not done: the user sent a new message instead.',
     );
+    _clearWrites();
     return _run(onEvent);
   }
 
@@ -174,6 +219,48 @@ class AssistantLoop {
   Future<AssistantLoopEnd> resume({
     required void Function(AssistantLoopEvent) onEvent,
   }) => _run(onEvent);
+
+  /// Records what became of the pending change [toolUseId]: [result] is the
+  /// outcome the model reads (done, failed, declined, opened in the editor).
+  /// [approved] is true when the user approved it, whatever its outcome.
+  ///
+  /// Returns true once no change is left waiting.
+  bool settleWrite(
+    String toolUseId,
+    AssistantToolResult result, {
+    required bool approved,
+  }) {
+    final i = _pending.indexWhere((w) => w.toolUseId == toolUseId);
+    if (i < 0 || result.toolUseId != toolUseId) {
+      throw ArgumentError('No pending change $toolUseId');
+    }
+    _pending.removeAt(i);
+    _held.add(result);
+    if (approved) _approved.add(toolUseId);
+    return _pending.isEmpty;
+  }
+
+  /// Whether the model should hear about the settled changes now: true when
+  /// the user approved at least one. A decline costs no model call; its
+  /// result rides with the next message.
+  bool get continuesAfterWrites => _pending.isEmpty && _approved.isNotEmpty;
+
+  /// Sends the settled changes' results and runs until the model answers
+  /// (a sentence; the app shows its own receipt).
+  Future<AssistantLoopEnd> continueAfterWrites({
+    required void Function(AssistantLoopEvent) onEvent,
+  }) {
+    if (!continuesAfterWrites) throw StateError('Nothing to continue');
+    transcript.addUserTurn(results: List.of(_held));
+    _clearWrites();
+    return _run(onEvent);
+  }
+
+  void _clearWrites() {
+    _held.clear();
+    _pending.clear();
+    _approved.clear();
+  }
 
   /// Stops the run: the stream is cancelled and no further call starts.
   void stop() {
@@ -243,6 +330,22 @@ class AssistantLoop {
         if (outcome.toolUses.isEmpty) return AssistantLoopEnd.answered;
 
         final results = await _runTools(outcome.toolUses, emit);
+        if (_pending.isNotEmpty) {
+          if (_stopRequested) {
+            // Stop while the turn ran: nothing is proposed.
+            _pending.clear();
+            transcript.addUserTurn(
+              results: results,
+              unansweredReason: 'Not done: the user stopped the reply.',
+            );
+            return AssistantLoopEnd.stopped;
+          }
+          _held.addAll(results);
+          for (final w in _pending) {
+            emit(AssistantWriteProposed(w));
+          }
+          return AssistantLoopEnd.awaitingApproval;
+        }
         transcript.addUserTurn(results: results);
         if (_stopRequested) return AssistantLoopEnd.stopped;
       }
@@ -252,24 +355,68 @@ class AssistantLoop {
     }
   }
 
+  /// Runs the reads, and turns each valid write into a pending change
+  /// (which has no result yet). Results come back in call order.
   Future<List<AssistantToolResult>> _runTools(
     List<AssistantToolUse> uses,
     void Function(AssistantLoopEvent) emit,
   ) async {
     final results = List<AssistantToolResult?>.filled(uses.length, null);
+    final reads = <int>[];
+    for (final (i, use) in uses.indexed) {
+      if (assistantTool(use.name)?.isWrite ?? false) {
+        results[i] = _proposeWrite(use, emit);
+      } else {
+        reads.add(i);
+      }
+    }
     var next = 0;
 
     Future<void> worker() async {
-      while (next < uses.length) {
-        final i = next++;
+      while (next < reads.length) {
+        final i = reads[next++];
         results[i] = await _runTool(uses[i], emit);
       }
     }
 
     await Future.wait([
-      for (var w = 0; w < maxParallelReads && w < uses.length; w++) worker(),
+      for (var w = 0; w < maxParallelReads && w < reads.length; w++) worker(),
     ]);
-    return [for (final r in results) r!];
+    return [
+      for (final r in results)
+        if (r != null) r,
+    ];
+  }
+
+  /// A write is validated and mapped now and run only after the user
+  /// approves it. Returns its error result, or null when it is pending.
+  AssistantToolResult? _proposeWrite(
+    AssistantToolUse use,
+    void Function(AssistantLoopEvent) emit,
+  ) {
+    final McpCall call;
+    try {
+      call = mapAssistantToolCall(use.name, use.input, phase: phase);
+    } on AssistantToolRefusal catch (e) {
+      emit(AssistantToolFinished(use.id, use.name, error: e.message));
+      return AssistantToolResult(
+        toolUseId: use.id,
+        content: e.message,
+        isError: true,
+      );
+    }
+    _pending.add(
+      AssistantPendingWrite(
+        toolUseId: use.id,
+        name: use.name,
+        call: call,
+        tainted: taintedValues(
+          candidate: jsonEncode(call.data),
+          userText: transcript.userTypedText,
+        ),
+      ),
+    );
+    return null;
   }
 
   Future<AssistantToolResult> _runTool(
@@ -294,12 +441,6 @@ class AssistantLoop {
     } on AssistantToolRefusal catch (e) {
       return fail(e.message);
     }
-    if (assistantTool(use.name)!.isWrite) {
-      // Phase 2 routes writes through the user's approval; until then a
-      // write is never run, whatever the server offers.
-      return fail('This change is not available here yet.');
-    }
-
     final outcome = await tools.run(call);
     switch (outcome) {
       case AssistantToolFailed(:final message):
