@@ -337,47 +337,55 @@ class _ChatView extends StatelessWidget {
             Expanded(
               child: items.isEmpty
                   ? _EmptyState(onAsk: vm.send)
-                  : ListView.builder(
-                      // Newest at the bottom, and the list follows it.
-                      reverse: true,
-                      addAutomaticKeepAlives: false,
-                      padding: EdgeInsets.all(InSpacing.lg(context)),
-                      itemCount: items.length,
-                      itemBuilder: (context, i) {
-                        final item = items[items.length - 1 - i];
-                        return Padding(
-                          padding: const EdgeInsets.only(top: InSpacing.sm + 4),
-                          child: switch (item) {
-                            AssistantUserItem(:final text) => _UserBubble(text),
-                            AssistantReplyItem() => AssistantReplyView(
-                              reply: item,
-                              results: vm.result,
-                              labels: (id) => labels[id],
-                              formatter: formatter,
-                              onOpenRecord: onOpenRecord,
-                              onContinue: vm.continueRun,
-                              onCopy: () => _copy(context, item, labels),
-                              onReport: controller.canReport
-                                  ? () => _report(context, vm, item, labels)
-                                  : null,
-                              cardBuilder: (card) => AssistantWriteCardView(
-                                card: card,
+                  : _FollowingList(
+                      waiting: vm.hasWaitingChange,
+                      builder: (scroll) => ListView.builder(
+                        controller: scroll,
+                        // Newest at the bottom, and the list follows it.
+                        reverse: true,
+                        addAutomaticKeepAlives: false,
+                        padding: EdgeInsets.all(InSpacing.lg(context)),
+                        itemCount: items.length,
+                        itemBuilder: (context, i) {
+                          final item = items[items.length - 1 - i];
+                          return Padding(
+                            padding: const EdgeInsets.only(
+                              top: InSpacing.sm + 4,
+                            ),
+                            child: switch (item) {
+                              AssistantUserItem(:final text) => _UserBubble(
+                                text,
+                              ),
+                              AssistantReplyItem() => AssistantReplyView(
+                                reply: item,
+                                results: vm.result,
+                                labels: (id) => labels[id],
                                 formatter: formatter,
                                 onOpenRecord: onOpenRecord,
-                                onApprove: () => vm.approve(card),
-                                onDecline: () => vm.decline(card),
-                                onRetry: () => vm.reloadCard(card),
-                                onEditInForm: onEditInvoice == null
-                                    ? null
-                                    : (invoice) {
-                                        vm.openedInEditor(card);
-                                        onEditInvoice!(invoice);
-                                      },
+                                onContinue: vm.continueRun,
+                                onCopy: () => _copy(context, item, labels),
+                                onReport: controller.canReport
+                                    ? () => _report(context, vm, item, labels)
+                                    : null,
+                                cardBuilder: (card) => AssistantWriteCardView(
+                                  card: card,
+                                  formatter: formatter,
+                                  onOpenRecord: onOpenRecord,
+                                  onApprove: () => vm.approve(card),
+                                  onDecline: () => vm.decline(card),
+                                  onRetry: () => vm.reloadCard(card),
+                                  onEditInForm: onEditInvoice == null
+                                      ? null
+                                      : (invoice) {
+                                          vm.openedInEditor(card);
+                                          onEditInvoice!(invoice);
+                                        },
+                                ),
                               ),
-                            ),
-                          },
-                        );
-                      },
+                            },
+                          );
+                        },
+                      ),
                     ),
             ),
             Divider(height: 1, color: theme.border),
@@ -747,6 +755,85 @@ class _ComposerState extends State<_Composer> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The transcript's list, which follows the newest message. Scrolled up
+/// past a few lines, it offers the way back: "Jump to latest", or, while a
+/// change waits below, "Waiting for your approval · Review" — which only
+/// scrolls to the card, never approves.
+class _FollowingList extends StatefulWidget {
+  const _FollowingList({required this.waiting, required this.builder});
+
+  final bool waiting;
+  final Widget Function(ScrollController scroll) builder;
+
+  @override
+  State<_FollowingList> createState() => _FollowingListState();
+}
+
+class _FollowingListState extends State<_FollowingList> {
+  final _scroll = ScrollController();
+  bool _away = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    // Reversed: offset 0 is the newest message.
+    final away = _scroll.hasClients && _scroll.offset > 48;
+    if (away != _away) setState(() => _away = away);
+  }
+
+  void _toLatest() {
+    if (!_scroll.hasClients) return;
+    final duration = InMotion.of(context)(InMotion.base);
+    if (duration == Duration.zero) {
+      _scroll.jumpTo(0);
+    } else {
+      _scroll.animateTo(0, duration: duration, curve: InMotion.out);
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.inTheme;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        widget.builder(_scroll),
+        if (_away)
+          PositionedDirectional(
+            start: 0,
+            end: 0,
+            bottom: InSpacing.sm,
+            child: Center(
+              child: ActionChip(
+                avatar: Icon(
+                  widget.waiting ? Icons.pending_actions : Icons.arrow_downward,
+                  size: 16,
+                  color: theme.accentInk,
+                ),
+                label: Text(
+                  widget.waiting
+                      ? context.tr('assistant_awaiting_review')
+                      : context.tr('assistant_jump_latest'),
+                ),
+                onPressed: _toLatest,
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

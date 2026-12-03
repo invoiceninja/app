@@ -268,4 +268,32 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('scrolled up, the chat offers the way back to the latest', (
+    tester,
+  ) async {
+    final long = [for (var i = 0; i < 60; i++) 'Line $i.'].join('\n\n');
+    final controller = _controller(
+      _agreed,
+      (_) async => http.Response(
+        _sse(_turn(text: long)),
+        200,
+        headers: {'content-type': 'text/event-stream'},
+      ),
+    );
+    await _pump(tester, controller);
+    await tester.enterText(find.byType(TextField), 'Tell me a lot');
+    await tester.tap(find.byTooltip('Send'));
+    await _settleReply(tester, controller);
+    expect(find.text('Jump to latest'), findsNothing);
+
+    // Reversed: dragging down moves toward the older messages.
+    await tester.drag(find.byType(ListView), const Offset(0, 400));
+    await tester.pumpAndSettle();
+    expect(find.text('Jump to latest'), findsOneWidget);
+
+    await tester.tap(find.text('Jump to latest'));
+    await tester.pumpAndSettle();
+    expect(find.text('Jump to latest'), findsNothing);
+  });
 }
