@@ -80,6 +80,8 @@ class AuthSession {
     this.reportErrors = false,
     this.isPremium = false,
     this.docuninjaNumUsers = 0,
+    this.nordigenEnabled,
+    this.enableBankingEnabled = false,
     this.accountKey = '',
     this.userAccountKey = '',
     this.serverCurrentVersion = '',
@@ -221,6 +223,15 @@ class AuthSession {
   /// Join treats a non-zero count as "already joined", so a login refusal
   /// then means this user has no DocuNinja access (docs/docuninja.md).
   final int docuninjaNumUsers;
+
+  /// `account.nordigen_enabled`: the server has GoCardless (Nordigen)
+  /// credentials. Null when the server is too old to say (pre-v5.8.10), which
+  /// [availableBankFeedProviders] reads as "offer it, as before".
+  final bool? nordigenEnabled;
+
+  /// `account.enablebanking_enabled`: the server has Enable Banking
+  /// credentials (invoiceninja/invoiceninja#11988).
+  final bool enableBankingEnabled;
 
   /// `account.key`. Names the per-user realtime channel
   /// (`private-user-{accountKey}-{userId}`). Blank until the account envelope
@@ -550,6 +561,8 @@ class AuthSession {
         reportErrors: a.reportErrors,
         isPremium: a.isPremium,
         docuninjaNumUsers: a.docuninjaNumUsers,
+        nordigenEnabled: a.nordigenEnabled,
+        enableBankingEnabled: a.enableBankingEnabled,
         accountKey: a.key,
         serverCurrentVersion: a.currentVersion,
         serverLatestVersion: a.latestVersion,
@@ -579,6 +592,8 @@ class AuthSession {
     bool? reportErrors,
     bool? isPremium,
     int? docuninjaNumUsers,
+    bool? nordigenEnabled,
+    bool? enableBankingEnabled,
     String? accountKey,
     String? userAccountKey,
     String? serverCurrentVersion,
@@ -628,6 +643,8 @@ class AuthSession {
     reportErrors: reportErrors ?? this.reportErrors,
     isPremium: isPremium ?? this.isPremium,
     docuninjaNumUsers: docuninjaNumUsers ?? this.docuninjaNumUsers,
+    nordigenEnabled: nordigenEnabled ?? this.nordigenEnabled,
+    enableBankingEnabled: enableBankingEnabled ?? this.enableBankingEnabled,
     accountKey: accountKey ?? this.accountKey,
     userAccountKey: userAccountKey ?? this.userAccountKey,
     serverCurrentVersion: serverCurrentVersion ?? this.serverCurrentVersion,

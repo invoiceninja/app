@@ -6,42 +6,47 @@ import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/features/bank_accounts/widgets/bank_connect.dart';
 
-/// The connect-flow context + (Nordigen-only) institution id derived from
-/// a stale account's integration type.
-typedef ReconnectArgs = ({String ctx, String? institutionId});
+/// The provider a stale account reconnects through + (GoCardless only) its
+/// known institution id.
+typedef ReconnectArgs = ({BankFeedProvider provider, String? institutionId});
 
-/// Map a [BankAccount]'s integration type to the hosted-connect context
-/// and, for Nordigen only, its known institution id (so the user isn't
-/// re-prompted to pick a bank — mirrors React `handleConnectNordigen`).
+/// Map a [BankAccount]'s integration type to the provider to reconnect
+/// through and, for GoCardless (Nordigen) only, its known institution id, so
+/// the user isn't re-prompted to pick a bank — mirrors React
+/// `handleConnectNordigen`. Enable Banking passes none: its connect page
+/// ignores `institution_id` and shows its bank picker again (React does the
+/// same).
 ///
-/// Uses the canonical `kBankIntegration*` constants and **throws**
-/// [ArgumentError] for an unrecognized type, so the caller surfaces an
-/// error rather than letting `connectBankUrl`'s else-branch silently route
-/// an unknown provider to Nordigen. Pure + top-level so the derivation is
-/// unit-testable without widget scaffolding (the `buildPeppolSetupPayload`
-/// pattern).
+/// **Throws** [ArgumentError] for an unrecognised type, so the caller
+/// surfaces an error rather than opening some other provider's page. Pure +
+/// top-level so the derivation is unit-testable without widget scaffolding
+/// (the `buildPeppolSetupPayload` pattern).
 ReconnectArgs bankReconnectArgs(BankAccount a) {
-  switch (a.integrationType) {
-    case kBankIntegrationYodlee:
-      return (ctx: 'yodlee', institutionId: null);
-    case kBankIntegrationNordigen:
-      return (ctx: 'nordigen', institutionId: a.nordigenInstitutionId);
-    default:
-      throw ArgumentError('Unsupported bank integration: ${a.integrationType}');
+  final provider = BankFeedProvider.fromWire(a.integrationType);
+  if (provider == null) {
+    throw ArgumentError('Unsupported bank integration: ${a.integrationType}');
   }
+  return (
+    provider: provider,
+    institutionId: provider == BankFeedProvider.nordigen
+        ? a.nordigenInstitutionId
+        : null,
+  );
 }
 
 /// Inline warning rendered when the bank integration's upstream provider
 /// has dropped the connection (`disabledUpstream == true` + an
 /// integration type set). Reconnect re-triggers the existing hosted
-/// connect flow (`one_time_token` → aggregator URL → external browser) —
-/// there is no separate reconnect endpoint; React does the same. For
-/// Nordigen the stale link's institution id is passed so the user isn't
-/// re-prompted to pick a bank.
+/// connect flow (`one_time_token` → provider page → browser) — there is no
+/// separate reconnect endpoint; React does the same. For GoCardless the
+/// stale link's institution id is passed so the user isn't re-prompted to
+/// pick a bank; an expired consent (`EXPIRED`) says so, since a bank asks
+/// for it to be renewed every few months and "connection lost" reads as a
+/// fault.
 ///
-/// The aggregator + server own the OAuth/credential exchange; the app just
-/// opens the URL, then the existing pull-to-refresh / `refresh_accounts`
-/// pulls the relinked account. Mirrors the Peppol-CorpPass precedent: a
+/// The provider + server own the OAuth/credential exchange; the app opens
+/// the page and confirms the result on return (`BankConnectReturnWatch`).
+/// Mirrors the Peppol-CorpPass precedent: a
 /// one-shot external-auth redirect, launched directly (not an outbox
 /// mutation — you can't relink a bank offline).
 ///
@@ -77,8 +82,9 @@ class _ReconnectBannerState extends State<ReconnectBanner> {
     try {
       await startBankConnect(
         context,
-        provider: args.ctx,
+        provider: args.provider,
         institutionId: args.institutionId,
+        reconnectBankName: bankProviderLabel(context, account),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -104,7 +110,11 @@ class _ReconnectBannerState extends State<ReconnectBanner> {
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              context.tr('reconnect_bank_account_help'),
+              context.tr(
+                widget.account.status.trim().toUpperCase() == 'EXPIRED'
+                    ? 'bank_access_expired_help'
+                    : 'reconnect_bank_account_help',
+              ),
               style: TextStyle(color: tokens.ink, fontSize: 13),
             ),
           ),

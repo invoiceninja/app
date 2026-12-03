@@ -182,7 +182,7 @@ void main() {
         appLinkBaseFrom('https://acme.test/billing/api/v1'),
         'https://acme.test/billing',
       );
-      // Not the FIRST /api/v1 anywhere in the string — that is connectBankUrl's
+      // Not the FIRST /api/v1 anywhere in the string — that is connectUrl's
       // rule, and it would eat a directory legitimately named that.
       expect(
         appLinkBaseFrom('https://acme.test/api/v1/billing'),

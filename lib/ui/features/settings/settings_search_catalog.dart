@@ -1377,7 +1377,7 @@ const kSettingsSearchKeywords = <String, String>{
   'email_settings': 'smtp mailgun postmark sending from name reply to bcc',
   'templates_and_reminders': 'reminders email templates dunning late fees',
   'bank_accounts':
-      'banking transactions feeds yodlee nordigen plaid gocardless',
+      'banking transactions feeds yodlee nordigen plaid gocardless enable banking enablebanking',
   'bank_accounts/transaction_rules': 'matching rules categorise transactions',
   'group_settings': 'groups client groups',
   'payment_links': 'subscriptions recurring plans checkout',

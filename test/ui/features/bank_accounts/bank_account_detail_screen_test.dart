@@ -28,15 +28,18 @@ import '../shell/_shell_test_helpers.dart';
 BankAccountApi _account({
   String id = 'b1',
   String integration = 'YODLEE',
+  String status = 'ACTIVE',
+  String type = 'Checking',
+  String provider = 'Chase',
   bool disabledUpstream = false,
   bool isDeleted = false,
   int archivedAt = 0,
 }) => BankAccountApi.fromJson({
   'id': id,
   'bank_account_name': 'Operating Account',
-  'bank_account_status': 'ACTIVE',
-  'bank_account_type': 'Checking',
-  'provider_name': 'Chase',
+  'bank_account_status': status,
+  'bank_account_type': type,
+  'provider_name': provider,
   'balance': '48210.55',
   'currency': 'USD',
   'auto_sync': true,
@@ -252,6 +255,37 @@ void main() {
         tester.getTopLeft(find.byType(ReconnectBanner)).dy,
         lessThan(tester.getTopLeft(_header('Operating Account')).dy),
       );
+    },
+  );
+
+  _screenTest(
+    'an Enable Banking account whose consent expired says so, in words',
+    _account(
+      integration: 'ENABLEBANKING',
+      status: 'EXPIRED',
+      type: 'CACC',
+      provider: 'EnableBanking',
+      disabledUpstream: true,
+    ),
+    (tester, screen) async {
+      // A planned renewal, not a fault.
+      expect(
+        find.textContaining(
+          "Your bank's permission to share transactions "
+          'has expired.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Connection lost'), findsNothing);
+      // No raw wire values: the kind, the provider (once, translated — the
+      // server's fallback name is not repeated as an institution), the status.
+      expect(_header('Checking'), findsOneWidget);
+      expect(_header('Enable Banking'), findsOneWidget);
+      expect(_header('EnableBanking'), findsNothing);
+      expect(find.text('CACC'), findsNothing);
+      expect(find.text('ENABLEBANKING'), findsNothing);
+      expect(find.text('EXPIRED'), findsNothing);
+      expect(find.text('Expired'), findsWidgets);
     },
   );
 

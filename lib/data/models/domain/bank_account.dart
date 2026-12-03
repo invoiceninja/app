@@ -2,35 +2,34 @@ import 'package:decimal/decimal.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import 'package:admin/data/models/api/bank_account_api_model.dart';
+import 'package:admin/data/models/domain/bank_feed_provider.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/models/value/money.dart';
 import 'package:admin/data/models/value/parsing.dart';
 
+export 'package:admin/data/models/domain/bank_feed_provider.dart'
+    show
+        BankFeedProvider,
+        kBankIntegrationEnableBanking,
+        kBankIntegrationNordigen,
+        kBankIntegrationYodlee;
+
 part 'bank_account.freezed.dart';
 
-/// `integration_type` constants. Empty string = manual / unknown.
-const String kBankIntegrationYodlee = 'YODLEE';
-const String kBankIntegrationNordigen = 'NORDIGEN';
-
-/// User-facing label for a provider/integration-type wire value. Maps
-/// `YODLEE` / `NORDIGEN` (and the empty manual case) to a stable
-/// translation key. Render via `context.tr(labelKeyForProvider(p))`.
+/// User-facing label key for a provider / integration-type wire value:
+/// a [BankFeedProvider]'s name, `manual` for the empty case, and anything
+/// else back as itself so `context.tr` renders it raw rather than nothing.
+/// Render via `context.tr(labelKeyForProvider(p))`.
 String labelKeyForProvider(String wireValue) {
-  switch (wireValue.toUpperCase()) {
-    case kBankIntegrationYodlee:
-      return 'provider_name_yodlee';
-    case kBankIntegrationNordigen:
-      return 'provider_name_nordigen';
-    case '':
-      return 'manual';
-    default:
-      return wireValue;
-  }
+  if (wireValue.trim().isEmpty) return 'manual';
+  return BankFeedProvider.fromWire(wireValue)?.labelKey ?? wireValue;
 }
 
 /// User-facing label key for a `bank_account_type` wire value — Yodlee's
 /// account `CONTAINER` (`bank`, `creditCard`, `investment`, …; the API docs
-/// spell it `CREDITCARD`) or Nordigen's fixed `bank`. Case and separators are
+/// spell it `CREDITCARD`), Nordigen's fixed `bank`, or Enable Banking's
+/// ISO 20022 cash account type (`CACC`, `SVGS`, `CARD`, `CASH`, `LOAN`,
+/// `OTHR`). None of the three vocabularies collides. Case and separators are
 /// ignored. An unknown value comes back as itself, so `context.tr` renders
 /// it raw rather than nothing. Render via
 /// `context.tr(labelKeyForAccountType(t))`.
@@ -56,8 +55,56 @@ String labelKeyForAccountType(String wireValue) {
       return 'bank_account_type_other_assets';
     case 'otherliabilities':
       return 'bank_account_type_other_liabilities';
+    // Enable Banking (ISO 20022 `CashAccountType`).
+    case 'cacc':
+      return 'checking';
+    case 'svgs':
+      return 'savings';
+    case 'card':
+      return 'credit_card';
+    case 'cash':
+      return 'bank_account_type_cash';
+    case 'othr':
+      return 'other';
     default:
       return wireValue;
+  }
+}
+
+/// User-facing label key for a linked account's `bank_account_status`, or
+/// null when there is nothing to say (a manual account, a blank status).
+///
+/// Enable Banking leaves the status blank from the connect until its first
+/// sync, which the server runs an hour later; that hour, when the account
+/// has a balance and no transactions, reads as waiting rather than as
+/// nothing. Only Enable Banking's connect leaves it blank, so a blank
+/// Yodlee / Nordigen status still shows no row. An unknown value comes back
+/// as itself, as before.
+String? labelKeyForBankStatus(BankAccount account) {
+  final status = account.status.trim();
+  if (status.isEmpty) {
+    final waiting =
+        BankFeedProvider.fromWire(account.integrationType) ==
+            BankFeedProvider.enableBanking &&
+        !account.disabledUpstream;
+    return waiting ? 'bank_status_awaiting_first_sync' : null;
+  }
+  switch (status.toUpperCase()) {
+    case 'READY':
+    case 'ACTIVE':
+      return 'active';
+    case 'EXPIRED':
+      return 'expired';
+    case 'CLOSED':
+      return 'closed';
+    case 'CANCELLED':
+      return 'cancelled';
+    case 'REVOKED':
+      return 'bank_account_status_revoked';
+    case 'INVALID':
+      return 'bank_account_status_invalid';
+    default:
+      return status;
   }
 }
 

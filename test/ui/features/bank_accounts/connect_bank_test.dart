@@ -5,12 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+import 'package:admin/data/models/domain/bank_feed_provider.dart';
 import 'package:admin/data/services/api_client.dart';
 import 'package:admin/data/services/api_credentials.dart';
 import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/data/services/bank_accounts_api.dart';
 import 'package:admin/data/services/password_cache.dart';
-import 'package:admin/ui/features/bank_accounts/views/bank_account_list_screen.dart';
 import 'package:admin/ui/features/bank_accounts/widgets/bank_connect.dart';
 
 ValueListenable<ApiCredentials?> _creds() => ValueNotifier<ApiCredentials?>(
@@ -20,36 +20,49 @@ ValueListenable<ApiCredentials?> _creds() => ValueNotifier<ApiCredentials?>(
 void main() {
   _bankConnectErrorMessageTests();
 
-  group('connectBankUrl (admin-portal parity)', () {
+  group('BankFeedProvider.connectUrl (admin-portal parity)', () {
     test('yodlee → server-relative base (NOT a hardcoded domain)', () {
       expect(
-        connectBankUrl('yodlee', 'abc', 'https://co.example.com'),
+        BankFeedProvider.yodlee.connectUrl('abc', 'https://co.example.com'),
         'https://co.example.com/yodlee/onboard/abc',
       );
     });
 
-    test('both providers strip /api/v1 + trailing slash from the base', () {
+    test('every provider strips /api/v1 + trailing slash from the base', () {
       expect(
-        connectBankUrl('nordigen', 'xyz', 'https://co.example.com/'),
+        BankFeedProvider.nordigen.connectUrl('xyz', 'https://co.example.com/'),
         'https://co.example.com/nordigen/connect/xyz',
       );
       expect(
-        connectBankUrl('nordigen', 'xyz', 'https://co.example.com'),
+        BankFeedProvider.nordigen.connectUrl('xyz', 'https://co.example.com'),
         'https://co.example.com/nordigen/connect/xyz',
       );
       expect(
-        connectBankUrl('yodlee', 'H', 'https://co.example.com/api/v1'),
+        BankFeedProvider.yodlee.connectUrl(
+          'H',
+          'https://co.example.com/api/v1',
+        ),
         'https://co.example.com/yodlee/onboard/H',
       );
       expect(
-        connectBankUrl('nordigen', 'H', 'https://co.example.com/api/v1/'),
+        BankFeedProvider.nordigen.connectUrl(
+          'H',
+          'https://co.example.com/api/v1/',
+        ),
         'https://co.example.com/nordigen/connect/H',
+      );
+      expect(
+        BankFeedProvider.enableBanking.connectUrl(
+          'H',
+          'https://co.example.com/api/v1/',
+        ),
+        'https://co.example.com/enablebanking/connect/H',
       );
     });
 
     test('hosted production base is unchanged (still invoicing.co)', () {
       expect(
-        connectBankUrl('yodlee', 'H', 'https://invoicing.co/api/v1'),
+        BankFeedProvider.yodlee.connectUrl('H', 'https://invoicing.co/api/v1'),
         'https://invoicing.co/yodlee/onboard/H',
       );
     });

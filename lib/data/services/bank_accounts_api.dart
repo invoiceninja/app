@@ -25,10 +25,12 @@ class BankAccountsApi
       BankAccountItemApi.fromJson(json as Map<String, dynamic>);
 
   /// `POST /api/v1/one_time_token` — mints a short-lived hash the client
-  /// hands to the aggregator's hosted connect page (Yodlee / Nordigen).
-  /// `context` is `'yodlee'` or `'nordigen'` (React parity). Online-only
-  /// interactive flow (not an outbox mutation — you can't link a bank
-  /// offline); demo-mode is correctly blocked by `postJson`.
+  /// hands to a bank-feed provider's hosted connect page. `context` is the
+  /// provider's `BankFeedProvider.tokenContext` (`yodlee`, `nordigen`,
+  /// `enablebanking` — React parity). Online-only interactive flow (not an
+  /// outbox mutation — you can't link a bank offline); demo-mode is
+  /// correctly blocked by `postJson`. [timeout] overrides the client's
+  /// default — the web connect holds an empty tab open while this runs.
   ///
   /// [institutionId] is sent only for Nordigen **reconnect** (mirrors
   /// React `handleConnectNordigen`): a stale link already knows its
@@ -37,9 +39,11 @@ class BankAccountsApi
   Future<String> oneTimeToken({
     required String context,
     String? institutionId,
+    Duration? timeout,
   }) async {
     final raw = await client.postJson(
       '/api/v1/one_time_token',
+      timeout: timeout,
       body: {
         'context': context,
         // No `platform` key. `OneTimeTokenRequest` validates it
@@ -66,7 +70,8 @@ class BankAccountsApi
   }
 
   /// `POST /api/v1/bank_integrations/refresh_accounts` — pings the upstream
-  /// providers (Yodlee/Nordigen) for the account list and pulls down any
+  /// providers (Yodlee / GoCardless / Enable Banking) for the account list
+  /// and pulls down any
   /// fresh balances. Returns the refreshed list envelope.
   Future<BankAccountListApi> refreshAccounts({
     required String idempotencyKey,

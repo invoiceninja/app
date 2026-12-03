@@ -862,6 +862,8 @@ void _permissionTests() {
       hasIapPlan: true,
       key: 'key2',
       isPremium: true,
+      nordigenEnabled: false,
+      enableBankingEnabled: true,
     );
 
     test('takes every account field from the account', () {
@@ -872,6 +874,8 @@ void _permissionTests() {
       expect(s.hasIapPlan, isTrue);
       expect(s.accountKey, 'key2');
       expect(s.isPremium, isTrue);
+      expect(s.nordigenEnabled, isFalse);
+      expect(s.enableBankingEnabled, isTrue);
     });
 
     test("another account's portal is never kept for this one", () {

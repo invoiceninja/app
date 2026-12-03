@@ -2937,6 +2937,12 @@ class AuthRepository {
       reportErrors: decoded['report_errors'] == true,
       isPremium: decoded['is_premium'] == true,
       docuninjaNumUsers: asInt(decoded['docuninja_num_users']),
+      // A check, never a cast: a bad stored value defaults rather than
+      // throwing out of the restore.
+      nordigenEnabled: decoded['nordigen_enabled'] is bool
+          ? decoded['nordigen_enabled'] as bool
+          : null,
+      enableBankingEnabled: decoded['enablebanking_enabled'] == true,
       key: asStr(decoded['key']),
       currentVersion: asStr(decoded['current_version']),
       latestVersion: asStr(decoded['latest_version']),

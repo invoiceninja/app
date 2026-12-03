@@ -11,8 +11,6 @@ import 'package:admin/data/services/api_client.dart';
 import 'package:admin/data/services/api_credentials.dart';
 import 'package:admin/data/services/bank_accounts_api.dart';
 import 'package:admin/data/services/password_cache.dart';
-import 'package:admin/ui/features/bank_accounts/views/bank_account_list_screen.dart'
-    show connectBankUrl;
 import 'package:admin/ui/features/bank_accounts/widgets/reconnect_banner.dart'
     show bankReconnectArgs;
 
@@ -52,7 +50,10 @@ void main() {
   group('bankReconnectArgs (provider → connect-flow args)', () {
     test('YODLEE → yodlee context, no institution id', () {
       final a = _acct(integrationType: kBankIntegrationYodlee, inst: 'X');
-      expect(bankReconnectArgs(a), (ctx: 'yodlee', institutionId: null));
+      expect(bankReconnectArgs(a), (
+        provider: BankFeedProvider.yodlee,
+        institutionId: null,
+      ));
     });
 
     test('NORDIGEN → nordigen context + its institution id', () {
@@ -60,7 +61,22 @@ void main() {
         integrationType: kBankIntegrationNordigen,
         inst: 'INST_42',
       );
-      expect(bankReconnectArgs(a), (ctx: 'nordigen', institutionId: 'INST_42'));
+      expect(bankReconnectArgs(a), (
+        provider: BankFeedProvider.nordigen,
+        institutionId: 'INST_42',
+      ));
+    });
+
+    test('ENABLEBANKING → enable banking, no institution id (the bank is '
+        'picked again on the server page)', () {
+      final a = _acct(
+        integrationType: kBankIntegrationEnableBanking,
+        inst: 'identification-hash',
+      );
+      expect(bankReconnectArgs(a), (
+        provider: BankFeedProvider.enableBanking,
+        institutionId: null,
+      ));
     });
 
     test('unknown / empty integration type throws (no silent Nordigen)', () {
@@ -109,16 +125,12 @@ void main() {
       },
     );
 
-    test('reconnect reuses the same hosted-URL builder as connect', () {
-      // Reconnect is "re-trigger connect" — same URL contract per provider.
-      expect(
-        connectBankUrl('nordigen', 'H', 'https://co.example.com'),
-        'https://co.example.com/nordigen/connect/H',
-      );
-      expect(
-        connectBankUrl('yodlee', 'H', 'https://co.example.com'),
-        'https://co.example.com/yodlee/onboard/H',
-      );
+    test('an Enable Banking reconnect sends exactly {context}', () async {
+      final c = _capture();
+      await BankAccountsApi(
+        c.client,
+      ).oneTimeToken(context: BankFeedProvider.enableBanking.tokenContext);
+      expect(c.bodies.single, {'context': 'enablebanking'});
     });
   });
 }

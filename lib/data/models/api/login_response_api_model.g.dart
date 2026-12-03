@@ -476,6 +476,8 @@ _AccountEnvelopeApi _$AccountEnvelopeApiFromJson(Map<String, dynamic> json) =>
       isDocker: json['is_docker'] as bool? ?? false,
       disableAutoUpdate: json['disable_auto_update'] as bool? ?? false,
       docuninjaNumUsers: (json['docuninja_num_users'] as num?)?.toInt() ?? 0,
+      nordigenEnabled: json['nordigen_enabled'] as bool?,
+      enableBankingEnabled: json['enablebanking_enabled'] as bool? ?? false,
     );
 
 Map<String, dynamic> _$AccountEnvelopeApiToJson(_AccountEnvelopeApi instance) =>
@@ -500,4 +502,6 @@ Map<String, dynamic> _$AccountEnvelopeApiToJson(_AccountEnvelopeApi instance) =>
       'is_docker': instance.isDocker,
       'disable_auto_update': instance.disableAutoUpdate,
       'docuninja_num_users': instance.docuninjaNumUsers,
+      'nordigen_enabled': instance.nordigenEnabled,
+      'enablebanking_enabled': instance.enableBankingEnabled,
     };

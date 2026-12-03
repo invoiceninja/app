@@ -148,9 +148,9 @@ String entityRecordPath({
 /// Deliberately NOT `canonicalBaseUrl` (`lib/data/repositories/auth/`): that is
 /// a data-layer file, so importing it would drag the data layer into this leaf,
 /// and its contract is tuned so that a false positive wipes a database — the
-/// wrong bias for a URL someone is about to share. Nor `connectBankUrl`, which
-/// strips the **first** `/api/v1` anywhere in the string rather than a trailing
-/// segment.
+/// wrong bias for a URL someone is about to share. Nor
+/// `BankFeedProvider.connectUrl`, which strips the **first** `/api/v1`
+/// anywhere in the string rather than a trailing segment.
 ///
 /// `http` is accepted: LAN self-hosting is real (`resolveSelfHostedBaseUrl`
 /// permits it), and such a link can never be an App Link anyway, which costs

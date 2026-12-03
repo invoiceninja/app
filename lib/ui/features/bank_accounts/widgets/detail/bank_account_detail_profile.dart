@@ -8,6 +8,7 @@ import 'package:admin/ui/core/detail/record_profile_layout.dart';
 import 'package:admin/ui/core/detail/record_timestamps.dart';
 import 'package:admin/ui/core/widgets/detail_info_row.dart';
 import 'package:admin/ui/core/widgets/detail_row_columns.dart';
+import 'package:admin/ui/features/bank_accounts/widgets/bank_connect.dart';
 import 'package:admin/ui/features/dashboard/widgets/card_shell.dart';
 import 'package:admin/utils/formatting.dart';
 
@@ -49,11 +50,12 @@ class BankAccountDetailProfile extends StatelessWidget {
     BankAccount account, {
     Formatter? formatter,
   }) {
+    final statusKey = labelKeyForBankStatus(account);
     return [
       if (account.provider.trim().isNotEmpty)
         DetailInfoRow(
           label: context.tr('provider'),
-          value: account.provider.trim(),
+          value: bankProviderLabel(context, account),
           copyable: false,
         ),
       if (account.type.trim().isNotEmpty)
@@ -67,10 +69,10 @@ class BankAccountDetailProfile extends StatelessWidget {
         value: context.tr(labelKeyForProvider(account.integrationType)),
         copyable: false,
       ),
-      if (account.status.trim().isNotEmpty)
+      if (statusKey != null)
         DetailInfoRow(
           label: context.tr('status'),
-          value: account.status.trim(),
+          value: context.tr(statusKey),
           copyable: false,
         ),
       if (account.currency.trim().isNotEmpty)

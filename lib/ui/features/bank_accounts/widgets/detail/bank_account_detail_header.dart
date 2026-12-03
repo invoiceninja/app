@@ -29,8 +29,14 @@ class BankAccountDetailHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final a = account;
+    // The institution, unless the server only had the provider's own name
+    // for it (Enable Banking's fallback `EnableBanking`), which the last
+    // segment already says, translated.
+    final institution = a.provider.trim();
     final segments = [
-      if (a.provider.trim().isNotEmpty) Text(a.provider.trim()),
+      if (institution.isNotEmpty &&
+          BankFeedProvider.fromWire(institution) == null)
+        Text(institution),
       if (a.type.trim().isNotEmpty)
         Text(context.tr(labelKeyForAccountType(a.type.trim()))),
       // "Manual" for an account nobody connected says nothing new; name the

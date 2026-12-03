@@ -7,6 +7,7 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/router.dart' show selectedIdFromRoute;
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/bank_account.dart';
+import 'package:admin/domain/bank_feed_providers.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/list/master_detail_layout.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
@@ -141,7 +142,7 @@ class _BankAccountRow extends StatelessWidget {
               if (account.provider.isNotEmpty ||
                   account.integrationType.isNotEmpty)
                 Text(
-                  '· ${_providerLabel(context, account)}',
+                  '· ${bankProviderLabel(context, account)}',
                   style: TextStyle(color: tokens.ink2, fontSize: 12),
                 ),
               if (account.needsReconnect)
@@ -212,30 +213,14 @@ String _formatBalance(Formatter? formatter, BankAccount account) {
   return '$prefix${account.balance}';
 }
 
-/// Build the aggregator's hosted connect URL from a `one_time_token` hash.
-/// Mirrors admin-portal: `cleanApiUrl(credentials.url)` (strip `/api/v1` +
-/// trailing slash) is the base for **both** Yodlee and Nordigen, so
-/// regional / staging / self-hosted servers connect to their own host
-/// instead of a hardcoded `invoicing.co` (which broke non-prod hosts).
-/// For hosted production the cleaned base already *is* `invoicing.co`, so
-/// behaviour there is unchanged. Pure + unit-tested.
-String connectBankUrl(String context, String hash, String baseUrl) {
-  final base = baseUrl
-      .trim()
-      .replaceFirst(RegExp(r'/api/v1'), '')
-      .replaceFirst(RegExp(r'/+$'), '');
-  if (context == 'yodlee') {
-    return '$base/yodlee/onboard/$hash';
-  }
-  return '$base/nordigen/connect/$hash';
-}
-
-/// App-bar actions for the bank-accounts list: **Connect Accounts** (Yodlee /
-/// Nordigen hosted OAuth), **Refresh** (upstream `refresh_accounts`), and
-/// **Rules** (Transaction Rules). Gating mirrors React's BankAccounts index:
-/// Refresh = hosted + enterprise; Rules = pro/enterprise/self-hosted
-/// (≈ `hasProAccess`); Connect is always present but enterprise-gated (and
-/// self-hosted always has enterprise access).
+/// App-bar actions for the bank-accounts list: **Connect Accounts** (a
+/// provider's hosted page — docs/bank-feed-providers.md), **Refresh**
+/// (upstream `refresh_accounts`), and **Rules** (Transaction Rules). Gating
+/// mirrors React's BankAccounts index: Refresh = hosted + enterprise; Rules =
+/// pro/enterprise/self-hosted (≈ `hasProAccess`); Connect is always present
+/// but enterprise-gated (and self-hosted always has enterprise access). On a
+/// self-hosted server with no provider's credentials Connect explains that
+/// rather than opening a page that can only fail.
 ///
 /// Rendered as a single overflow (`⋮`) menu. The list sits in a
 /// sidebar-narrowed settings pane whose width an AppBar action can't measure
@@ -314,14 +299,17 @@ class _BankAccountsActions extends StatelessWidget {
 /// Tappable "Connect" affordance on an unlinked account's row. Enterprise-
 /// gated exactly like the ⋮ menu item it shortcuts (self-hosted always
 /// qualifies), and hidden rather than disabled — a dead chip on every manual
-/// account would be pure noise on a plan that can't use bank feeds.
+/// account would be pure noise on a plan that can't use bank feeds, or on a
+/// self-hosted server with no provider's credentials (the ⋮ item explains
+/// that one).
 class _ConnectChip extends StatelessWidget {
   const _ConnectChip();
 
   @override
   Widget build(BuildContext context) {
     final session = context.read<Services>().auth.session.value;
-    if (!(session?.hasEnterpriseAccess ?? false)) {
+    if (!(session?.hasEnterpriseAccess ?? false) ||
+        bankFeedProvidersFor(session).isEmpty) {
       return const SizedBox.shrink();
     }
     return TextButton.icon(
@@ -352,23 +340,6 @@ class _ActionMenuRow extends StatelessWidget {
       children: [Icon(icon, size: 20), const SizedBox(width: 12), Text(label)],
     );
   }
-}
-
-/// Prefer the server-provided friendly provider name when present;
-/// otherwise translate the wire `integration_type` (YODLEE / NORDIGEN /
-/// manual) so the row never displays the raw uppercase enum.
-String _providerLabel(BuildContext context, BankAccount account) {
-  if (account.provider.isNotEmpty) {
-    // Server sometimes returns the wire enum (`YODLEE`) and sometimes a
-    // friendlier label — translate when it matches a known wire value,
-    // otherwise pass through.
-    final key = labelKeyForProvider(account.provider);
-    if (key.startsWith('provider_name_') || key == 'manual') {
-      return context.tr(key);
-    }
-    return account.provider;
-  }
-  return context.tr(labelKeyForProvider(account.integrationType));
 }
 
 class _ChipPill extends StatelessWidget {

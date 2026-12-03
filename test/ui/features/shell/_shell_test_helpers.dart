@@ -145,6 +145,11 @@ Future<ShellFixture> buildFixture({
   int hostedCompanyCount = 10,
   // A plan bought in the App Store or Google Play (`has_iap_plan`).
   bool hasIapPlan = false,
+  // `account.nordigen_enabled` / `enablebanking_enabled` — which bank-feed
+  // providers the server has credentials for. Null leaves the key out, as
+  // a server older than v5.8.10 does.
+  bool? nordigenEnabled,
+  bool enableBankingEnabled = false,
   bool online = false,
   // Every fixture session is hosted unless a test says otherwise — the
   // self-hosted case (server-version gates, `ServerFeatures`) passes false.
@@ -196,6 +201,8 @@ Future<ShellFixture> buildFixture({
           jsonEncode({
             'hosted_company_count': hostedCompanyCount,
             'has_iap_plan': hasIapPlan,
+            if (nordigenEnabled != null) 'nordigen_enabled': nordigenEnabled,
+            'enablebanking_enabled': enableBankingEnabled,
           }),
         ),
         updatedAt: 0,

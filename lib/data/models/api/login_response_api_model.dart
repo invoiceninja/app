@@ -712,6 +712,15 @@ abstract class AccountEnvelopeApi with _$AccountEnvelopeApi {
     // DocuNinja seats this account has bought (hosted). Join treats a
     // non-zero count as "already joined" (docs/docuninja.md).
     @JsonKey(name: 'docuninja_num_users') @Default(0) int docuninjaNumUsers,
+    // Which bank-feed providers this server has credentials for
+    // (`AccountTransformer`). `nordigen_enabled` is nullable on purpose: a
+    // server older than v5.8.10 (Jan 2024) omits it, and reading that as
+    // false would take Connect away where it works today
+    // (docs/bank-feed-providers.md).
+    @JsonKey(name: 'nordigen_enabled') bool? nordigenEnabled,
+    @JsonKey(name: 'enablebanking_enabled')
+    @Default(false)
+    bool enableBankingEnabled,
   }) = _AccountEnvelopeApi;
 
   factory AccountEnvelopeApi.fromJson(Map<String, dynamic> json) =>

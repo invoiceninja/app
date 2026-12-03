@@ -170,6 +170,8 @@ LoginResponseApi _envelope({
   String eInvoicingToken = '',
   bool reportErrors = false,
   int docuninjaNumUsers = 0,
+  bool? nordigenEnabled,
+  bool enableBankingEnabled = false,
   String currentVersion = '',
   String latestVersion = '',
   bool isDocker = false,
@@ -202,6 +204,8 @@ LoginResponseApi _envelope({
             eInvoicingToken: eInvoicingToken,
             reportErrors: reportErrors,
             docuninjaNumUsers: docuninjaNumUsers,
+            nordigenEnabled: nordigenEnabled,
+            enableBankingEnabled: enableBankingEnabled,
             currentVersion: currentVersion,
             latestVersion: latestVersion,
             isDocker: isDocker,
@@ -955,6 +959,58 @@ void main() {
       );
       await restoreRepo.restore();
       expect(restoreRepo.session.value!.docuninjaNumUsers, 2);
+    });
+
+    test('threads the bank-feed provider flags to AuthSession and they '
+        'survive restore via the features_json blob', () async {
+      // Which providers Connect offers (docs/bank-feed-providers.md) — known
+      // on a cold start before any refresh.
+      authService.queueLogin(
+        _envelope(nordigenEnabled: false, enableBankingEnabled: true),
+      );
+      await repo.login(
+        baseUrl: 'https://test',
+        isHosted: false,
+        email: 'a@b',
+        password: 'pw',
+      );
+      expect(repo.session.value!.nordigenEnabled, isFalse);
+      expect(repo.session.value!.enableBankingEnabled, isTrue);
+
+      final restoreRepo = AuthRepository(
+        db: db,
+        authService: _FakeAuthService(),
+        tokenStorage: storage,
+        passwordCache: passwordCache,
+      );
+      await restoreRepo.restore();
+      expect(restoreRepo.session.value!.nordigenEnabled, isFalse);
+      expect(restoreRepo.session.value!.enableBankingEnabled, isTrue);
+    });
+
+    test('a server that sends no provider flags leaves nordigen_enabled '
+        'unknown, not false, across a restore', () async {
+      // A server older than v5.8.10 omits `nordigen_enabled`; reading that as
+      // false would take Connect away where it works.
+      authService.queueLogin(_envelope());
+      await repo.login(
+        baseUrl: 'https://test',
+        isHosted: false,
+        email: 'a@b',
+        password: 'pw',
+      );
+      expect(repo.session.value!.nordigenEnabled, isNull);
+      expect(repo.session.value!.enableBankingEnabled, isFalse);
+
+      final restoreRepo = AuthRepository(
+        db: db,
+        authService: _FakeAuthService(),
+        tokenStorage: storage,
+        passwordCache: passwordCache,
+      );
+      await restoreRepo.restore();
+      expect(restoreRepo.session.value!.nordigenEnabled, isNull);
+      expect(restoreRepo.session.value!.enableBankingEnabled, isFalse);
     });
 
     test('persists company.enable_modules from the login envelope', () async {
