@@ -114,6 +114,30 @@ void main() {
     expect(vm.seedRevision, 1);
   });
 
+  test('importFromJson keeps a template a template — a statement template '
+      'saved as a plain design would be offered by no statement picker', () {
+    final vm = DesignEditViewModel(repo: repo, companyId: companyId);
+    final err = vm.importFromJson(
+      const JsonEncoder().convert({
+        'name': 'Color statement',
+        'is_template': true,
+        'entities': 'client',
+        'design': {'body': '<b>x</b>'},
+      }),
+    );
+    expect(err, isNull);
+    expect(vm.draft.isTemplate, isTrue);
+    expect(vm.draft.entities, ['client']);
+
+    vm.importFromJson(
+      const JsonEncoder().convert({
+        'name': 'Plain',
+        'design': {'body': '<b>x</b>'},
+      }),
+    );
+    expect(vm.draft.isTemplate, isFalse);
+  });
+
   test('importFromJson rejects malformed input', () {
     final vm = DesignEditViewModel(repo: repo, companyId: companyId);
     expect(vm.importFromJson('not json {'), 'invalid_json');

@@ -7,6 +7,7 @@ import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:http/http.dart' as http;
 
 import 'package:admin/app/portal_links_notice_controller.dart';
+import 'package:admin/data/services/gallery/gallery_client.dart';
 import 'package:admin/data/services/cloudflare/cloudflare_clearance.dart';
 import 'package:admin/data/services/cloudflare/cloudflare_clearance_client.dart';
 import 'package:admin/data/services/http_client_factory.dart';
@@ -53,6 +54,7 @@ import 'package:admin/app/phone_actions_controller.dart';
 import 'package:admin/app/recently_viewed_controller.dart';
 import 'package:admin/app/resync_controller.dart';
 import 'package:admin/app/home_widgets/home_widget_commands.dart';
+import 'package:admin/data/repositories/gallery_repository.dart';
 import 'package:admin/data/repositories/docuninja/docuninja_session.dart';
 import 'package:admin/data/services/docuninja/docuninja_api.dart';
 import 'package:admin/data/services/docuninja/docuninja_client.dart';
@@ -399,6 +401,7 @@ class Services implements SidebarBadgeContext {
     required this.docuNinja,
     required this.docuNinjaApi,
     required this.docuNinjaLoginApi,
+    required this.gallery,
     required this.support,
     required this.portalAccess,
     required this.smtp,
@@ -746,6 +749,11 @@ class Services implements SidebarBadgeContext {
 
   /// The Invoice Ninja side of DocuNinja: the handshake and account creation.
   final DocuNinjaLoginApi docuNinjaLoginApi;
+
+  /// The template gallery on invoiceninja.org (docs/template-gallery.md).
+  /// Widgets read it as `context.read<GalleryRepository?>()`: the test fakes
+  /// of `Services` throw on a new member.
+  final GalleryRepository gallery;
   final SupportApi support;
 
   /// Signed, short-lived "View Portal" logins and whether the server offers
@@ -2296,6 +2304,7 @@ class Services implements SidebarBadgeContext {
     );
     final docuNinjaClient = DocuNinjaClient(tokens: docuNinjaSession);
     final docuNinjaApi = DocuNinjaApi(docuNinjaClient);
+    final gallery = GalleryRepository(GalleryClient());
     final supportApi = SupportApi(apiClient);
     final portalAccessApi = PortalAccessApi(
       apiClient,
@@ -3095,6 +3104,7 @@ class Services implements SidebarBadgeContext {
       passkeyReadiness: passkeyReadiness,
       docuNinja: docuNinjaSession,
       docuNinjaApi: docuNinjaApi,
+      gallery: gallery,
       docuNinjaLoginApi: docuNinjaLoginApi,
       support: supportApi,
       portalAccess: portalAccessApi,

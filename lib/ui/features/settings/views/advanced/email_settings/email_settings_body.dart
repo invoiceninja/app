@@ -4,7 +4,9 @@ import 'package:provider/provider.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/app/services.dart';
+import 'package:admin/domain/gallery/gallery_links.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/features/gallery/widgets/gallery_links.dart';
 import 'package:admin/ui/features/settings/state/settings_level_controller.dart';
 import 'package:admin/ui/features/settings/view_models/settings_draft_view_model.dart';
 import 'package:admin/ui/features/settings/views/advanced/email_settings/mailer_check.dart';
@@ -169,30 +171,41 @@ class EmailSettingsBody extends StatelessWidget {
         FormSection(
           title: context.tr('email_design'),
           children: [
-            OverridableDropdownField<String>(
-              label: context.tr('email_style'),
-              apiKey: 'email_style',
-              value: host.settings.emailStyle ?? 'plain',
-              items: [
-                DropdownMenuItem(
-                  value: 'plain',
-                  child: Text(context.tr('plain')),
+            // One slot with its link: a hidden link is no gap of its own.
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                OverridableDropdownField<String>(
+                  label: context.tr('email_style'),
+                  apiKey: 'email_style',
+                  value: host.settings.emailStyle ?? 'plain',
+                  items: [
+                    DropdownMenuItem(
+                      value: 'plain',
+                      child: Text(context.tr('plain')),
+                    ),
+                    DropdownMenuItem(
+                      value: 'light',
+                      child: Text(context.tr('light')),
+                    ),
+                    DropdownMenuItem(
+                      value: 'dark',
+                      child: Text(context.tr('dark')),
+                    ),
+                    DropdownMenuItem(
+                      value: 'custom',
+                      child: Text(context.tr('custom')),
+                    ),
+                  ],
+                  onChanged: (v) =>
+                      host.updateSettings((s) => s.copyWith(emailStyle: v)),
                 ),
-                DropdownMenuItem(
-                  value: 'light',
-                  child: Text(context.tr('light')),
-                ),
-                DropdownMenuItem(
-                  value: 'dark',
-                  child: Text(context.tr('dark')),
-                ),
-                DropdownMenuItem(
-                  value: 'custom',
-                  child: Text(context.tr('custom')),
+                const GalleryFindMoreLink(
+                  category: kGalleryEmailStylesCategory,
+                  labelKey: 'gallery_find_email_styles',
                 ),
               ],
-              onChanged: (v) =>
-                  host.updateSettings((s) => s.copyWith(emailStyle: v)),
             ),
             OverridableSegmentedField<String>(
               label: context.tr('email_alignment'),

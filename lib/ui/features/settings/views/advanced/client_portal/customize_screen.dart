@@ -3,7 +3,9 @@ import 'package:provider/provider.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
+import 'package:admin/domain/gallery/gallery_links.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/features/gallery/widgets/gallery_links.dart';
 import 'package:admin/ui/core/widgets/empty_state.dart';
 import 'package:admin/ui/features/settings/state/settings_level_controller.dart';
 import 'package:admin/ui/features/settings/widgets/form_section.dart';
@@ -67,13 +69,26 @@ class ClientPortalCustomizeScreen extends StatelessWidget {
           FormSection(
             title: context.tr('customize'),
             children: [
-              OverridableTextField(
-                label: context.tr('custom_css'),
-                apiKey: 'portal_custom_css',
-                maxLines: 8,
-                style: _kMonospace,
-                textDirection: TextDirection.ltr,
-                hintText: '/* CSS */',
+              // One slot with its link: a hidden link is no gap of its own.
+              // Portal styles are CSS, which this section shows only on a
+              // self-hosted server (PLAN 3: hosted portal CSS is PR B).
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  OverridableTextField(
+                    label: context.tr('custom_css'),
+                    apiKey: 'portal_custom_css',
+                    maxLines: 8,
+                    style: _kMonospace,
+                    textDirection: TextDirection.ltr,
+                    hintText: '/* CSS */',
+                  ),
+                  const GalleryFindMoreLink(
+                    category: kGalleryPortalStylesCategory,
+                    labelKey: 'gallery_find_portal_styles',
+                  ),
+                ],
               ),
               SizedBox(height: InSpacing.md(context)),
               OverridableTextField(

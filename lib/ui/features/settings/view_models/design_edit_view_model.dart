@@ -259,7 +259,10 @@ class DesignEditViewModel extends GenericEditViewModel<Design> {
         entities: entities.isEmpty ? draft.entities : entities,
         template: template,
         isCustom: true,
-        isTemplate: false,
+        // A template stays a template: saved as a plain design, a statement
+        // or receipt template is one no picker that uses templates offers
+        // (designPickerOptions).
+        isTemplate: map['is_template'] == true || map['is_template'] == 1,
       ),
     );
     _seedRevision++;

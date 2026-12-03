@@ -5,6 +5,7 @@ import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/design.dart';
 import 'package:admin/data/static/google_fonts_catalog.dart';
 import 'package:admin/data/static/pdf_catalogs.dart';
+import 'package:admin/domain/design_picker_options.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/settings/view_models/design_update_all_mixin.dart';
 import 'package:admin/ui/features/settings/view_models/settings_draft_view_model.dart';
@@ -116,7 +117,7 @@ class GeneralSettingsBody extends StatelessWidget {
               context,
               labelKey: 'invoice_design',
               apiKey: 'invoice_design_id',
-              entity: 'invoice',
+              use: DesignPickerUse.invoice,
               bundled: bundled,
               currentId: draftDesign.invoiceDesignId,
               initialId: initial.invoiceDesignId,
@@ -126,7 +127,7 @@ class GeneralSettingsBody extends StatelessWidget {
               context,
               labelKey: 'quote_design',
               apiKey: 'quote_design_id',
-              entity: 'quote',
+              use: DesignPickerUse.quote,
               bundled: bundled,
               currentId: draftDesign.quoteDesignId,
               initialId: initial.quoteDesignId,
@@ -136,7 +137,7 @@ class GeneralSettingsBody extends StatelessWidget {
               context,
               labelKey: 'credit_design',
               apiKey: 'credit_design_id',
-              entity: 'credit',
+              use: DesignPickerUse.credit,
               bundled: bundled,
               currentId: draftDesign.creditDesignId,
               initialId: initial.creditDesignId,
@@ -146,7 +147,7 @@ class GeneralSettingsBody extends StatelessWidget {
               context,
               labelKey: 'purchase_order_design',
               apiKey: 'purchase_order_design_id',
-              entity: 'purchase_order',
+              use: DesignPickerUse.purchaseOrder,
               bundled: bundled,
               currentId: draftDesign.purchaseOrderDesignId,
               initialId: initial.purchaseOrderDesignId,
@@ -157,28 +158,28 @@ class GeneralSettingsBody extends StatelessWidget {
               apiKey: 'delivery_note_design_id',
               allowBlank: true,
               bundledDesigns: bundled,
-              forEntity: 'invoice',
+              use: DesignPickerUse.deliveryNote,
             ),
             OverridableDesignPicker(
               label: context.tr('statement_design'),
               apiKey: 'statement_design_id',
               allowBlank: true,
               bundledDesigns: bundled,
-              forEntity: 'statement',
+              use: DesignPickerUse.statement,
             ),
             OverridableDesignPicker(
               label: context.tr('payment_receipt_design'),
               apiKey: 'payment_receipt_design_id',
               allowBlank: true,
               bundledDesigns: bundled,
-              forEntity: 'payment',
+              use: DesignPickerUse.paymentReceipt,
             ),
             OverridableDesignPicker(
               label: context.tr('payment_refund_design'),
               apiKey: 'payment_refund_design_id',
               allowBlank: true,
               bundledDesigns: bundled,
-              forEntity: 'payment',
+              use: DesignPickerUse.paymentRefund,
             ),
           ],
         ),
@@ -300,20 +301,21 @@ class GeneralSettingsBody extends StatelessWidget {
   /// A required document-design picker plus its conditional "Update all
   /// records" toggle. The toggle appears once the design differs from the
   /// loaded baseline, for any scope whose [DesignUpdateAllMixin] offers the
-  /// [entity] (company: all four; client/group: invoice/quote/credit — PO
-  /// designs are company-scoped server-side). Mirrors React
-  /// (`InvoiceDesign.tsx`). Ticking it makes the next save also
-  /// `POST /designs/set/default` for [entity].
+  /// document (`use.entity`; company: all four; client/group:
+  /// invoice/quote/credit — PO designs are company-scoped server-side).
+  /// Mirrors React (`InvoiceDesign.tsx`). Ticking it makes the next save also
+  /// `POST /designs/set/default` for that document.
   List<Widget> _designPickerWithUpdateAll(
     BuildContext context, {
     required String labelKey,
     required String apiKey,
-    required String entity,
+    required DesignPickerUse use,
     required List<Design> bundled,
     required String? currentId,
     required String? initialId,
     required DesignUpdateAllMixin? vm,
   }) {
+    final entity = use.entity;
     final changed =
         (currentId ?? '').isNotEmpty && (currentId ?? '') != (initialId ?? '');
     return [
@@ -321,7 +323,7 @@ class GeneralSettingsBody extends StatelessWidget {
         label: context.tr(labelKey),
         apiKey: apiKey,
         bundledDesigns: bundled,
-        forEntity: entity,
+        use: use,
       ),
       if (vm != null && vm.designUpdateEntities.contains(entity) && changed)
         _UpdateAllDesignToggle(

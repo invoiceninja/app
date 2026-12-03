@@ -1469,6 +1469,21 @@ Field-level breakdown of every option under each advanced settings panel. Source
 | WYSIWYG — fields written by another client (`customCss`, `region`, `builderGridVersion`, unknown block types) survive a save | — | ❌ | ✅ | — | |
 | WYSIWYG — custom CSS field (Page → Advanced) | ✅ | ❌ | ✅ | — | |
 | Custom designs — Show archived, with Restore | ✅ | ❌ | ✅ | — | |
+| Design pickers offer what the server uses: statement templates (stored as `client`), template-only delivery notes / receipts / refunds, a saved value the server ignores flagged "Not used" | ✅ | ❌ | ✅ | | docs/settings-screens.md |
+| Custom designs — Import design keeps a template a template (`is_template`) | ✅ | ✅ | ✅ | | |
+
+#### Template gallery (invoiceninja.org)
+
+Shown only once the new invoiceninja.org serves the gallery API (docs/template-gallery.md).
+
+| Feature | React | Flutter v1 | Flutter v2 | AI review | Live E2E |
+|---|---|---|---|---|---|
+| Gallery — browse by the gallery's categories, search, sort (Popular / Newest), paged cards with official previews | ❌ | — | ✅ | | |
+| Gallery — Sets category | ❌ | — | 🟡 | | Needs `GET /sets` on the gallery API |
+| Gallery — item detail: previews, Works for (with where in the app), Adapts to you, About, version, Requires, set, report a problem | ❌ | — | ✅ | | About and Fields show once the API serves them |
+| Gallery — set page | ❌ | — | ✅ | | |
+| Gallery — Add | ❌ | — | 🟡 | | By-hand steps with Copy design code until the server's gallery endpoints (PR A) |
+| Gallery — entry points: Custom Designs (intro row, New design chooser, empty list), Find more under each design picker, Email Design, Client Portal › Customize | ❌ | — | ✅ | | |
 
 ### Custom Fields
 

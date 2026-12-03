@@ -1,0 +1,59 @@
+# Template gallery
+
+Companion to CLAUDE.md § Strict rules (the online-only exceptions to the Drift rule). The template gallery is the community gallery on invoiceninja.org (the "User Portal", repo `~/Code/user-portal`): invoice designs, templates, email styles and client portal styles that users browse and add. This doc covers how the app reads it, when any of it shows, and what Add does today. The plan behind it is `~/Code/user-portal/PLAN.md` (sections 3c, 3d, 3g, 3h, 3j, 5a) and the API contract is `~/Code/user-portal/docs/gallery-api.md`.
+
+## The gallery is read online, straight from invoiceninja.org
+
+`GalleryClient` (`lib/data/services/gallery/gallery_client.dart`) is its own `http.Client`, never `ApiClient`: the gallery is not the user's server, so no token, no company and nothing about the caller is ever sent (gallery-api.md, principle 2), and none of `ApiClient`'s session handling (401 → logout, `X-API-PASSWORD`) applies. It reads `/categories`, `/browse`, `/items/{id}`, `/sets/{id}` and `/sets`, all public GETs with open CORS.
+
+Nothing is stored in Drift. Gallery data is public, read-only and never edited or synced, so it is held in memory by `GalleryRepository` (`lib/data/repositories/gallery_repository.dart`): the category list for the session, and each item with its content once fetched (a published version is immutable). That makes it the third online-only exception to "Drift is the only thing the UI reads from", after DocuNinja and in-person payments.
+
+The base URL is `IN_GALLERY_API_URL` (`kGalleryApiUrl`), default `https://www.invoiceninja.org/api/v1`. Local development points it at the User Portal under Herd: `"IN_GALLERY_API_URL": "http://user-portal.test/api/v1"` in `dev.json` (see `dev.json.example`). The website link ("Open on invoiceninja.org") is derived from it (`galleryWebsiteUrl`).
+
+Models (`lib/data/models/gallery/gallery_models.dart`) are hand-written and tolerant: the API promises additive changes within `/v1`, so an unknown field is ignored and a missing one reads as empty rather than failing a page. `description`, `fields` (`uses_settings` / `partly_fixed` / `fixed`), a preview's `label` (`dark`, `purchase_order`) and `GET /sets` are read when present; at the time of writing the API does not serve them yet, and the screens simply leave those parts out.
+
+## Nothing shows until the gallery is live
+
+Until the cutover, `www.invoiceninja.org` is still the old WordPress site, and the app ships to the stores before launch. So **no entry point, page or link of the gallery shows until `GET /categories` returns the gallery's JSON** — a non-empty category list. The old site answers with HTML (or a 404), which fails the check.
+
+- `GalleryRepository.ensureAvailable` runs the check once, single-flight, the first time anything gallery-shaped is drawn, and keeps a pass for the session. A failure is retried only after a back-off: 1 minute after no answer at all (offline), 30 minutes after an answer that wasn't the gallery's (the old site). Drawing a settings page never hammers the website.
+- Every entry point is wrapped in `GalleryAvailable` (`lib/ui/features/gallery/widgets/gallery_gate.dart`), which draws nothing until the check passes. `GalleryFindMoreLink` and `GalleryBrowseButton` (`gallery_links.dart`) do this for you.
+- Every `/gallery` route is wrapped in `GalleryGate`, and the route's redirect sends a known-unavailable gallery home. A typed or restored `/gallery/...` address before launch goes to the post-login route, never to a page that can't load.
+- No provider, no gallery: widgets read `context.read<GalleryRepository?>()`, so a widget test without one sees no link at all. The test fakes of `Services` throw on a new member, which is why the repository is also its own `Provider` in `main.dart`.
+
+At cutover the check starts passing on the next launch (or after the back-off), with no app release.
+
+## Routes and entry points
+
+The gallery is its own router branch (`FixedBranchKind.gallery`, `kBranchOrder` index 24) at `/gallery`, `/gallery/<id>` and `/gallery/set/<s-id>`. It is not a sidebar destination: the back arrow on `/gallery` goes back in history (`NavHistoryController.back`), and an item or set page goes *up* to `/gallery`. `?category=<slug>` opens a category; a slug the gallery no longer lists opens All. `set` fits the item-ID pattern, so it is reserved (`isGalleryItemId`) and the set route is matched first.
+
+IDs and links are parsed in one leaf, `lib/domain/gallery/gallery_links.dart`: item IDs `[a-z0-9]{2,12}`, set IDs `s-[a-z0-9-]{2,40}`, and the website's own paths. The website's routes are stricter than gallery-api.md's pattern: an item page is `/templates/<id>/<slug>` (or `/t/<id>`), while `/templates/<category>/` — one segment — is a category page, so a link needs its slug to count as an item. **A pasted URL is parsed for its ID and never fetched.**
+
+Entry points (PLAN 3c item 6), each drawing nothing until the gallery is live:
+
+- Settings › Invoice Design › Custom Designs: **Browse templates** on the intro row, a row in the **New design** chooser, and a hint on an empty list.
+- **Find more** under each Invoice Design picker, opening its category (`kGalleryCategoryForPicker`).
+- **Find email styles** under Email Design's style, and **Find portal styles** under Client Portal › Customize › Custom CSS (self-hosted only, where that field shows).
+
+## What the screens say, and where it comes from
+
+Categories, their labels and counts come from `GET /categories`, never from a list of our own. The words are PLAN 3h's (Templates, Set, Version, Add; never entities, package, revision or Twig). The rules that turn an item into words are in `lib/domain/gallery/gallery_presentation.dart`, a leaf returning translation keys:
+
+- **The card subtitle** is what the item is for (`galleryKindKeys`): "Invoice design", "Statement", "Statement · also invoices" for a template verified as an invoice design too.
+- **Works for** maps each `works_for` target to the place it is used *in this app* (`galleryWorksFor`): Settings › Invoice Design › Statement Design, the Run Template action on a list, Email Design, Client Portal › Customize. Receipts add "Attached to payment emails when Attach PDF is on".
+- **Requires Invoice Ninja X or newer** shows only above `kGalleryBaselineVersion`, so universal items stay uncluttered. The baseline is the first server release that can add from the gallery; update it when that release is known.
+
+Preview images come from the gallery's media host. On the web, `Image.network` uses `WebHtmlElementStrategy.fallback`: when the media host sends no CORS headers the image is still drawn as a plain `<img>` — a preview is only looked at, never read back.
+
+## Add, until the server can add from the gallery
+
+The confirm dialog (PLAN 3h) imports through the Invoice Ninja server's gallery endpoints (`/api/v1/gallery/items`, `preview`, `import`, …), which are server PR A and don't exist yet. Until then **Add opens the by-hand steps** (`showGalleryAddByHandDialog`), with the code to paste:
+
+- a design or template as the Custom Designs export (`Design.toApiJson`'s shape, `is_template` and `entities` kept, a block design's `blocks` inside `design`), which Settings › Invoice Design › Custom Designs › New Design › Import Design reads;
+- an email style as its HTML (Email Design: Custom), a portal style as its CSS (Client Portal › Customize › Custom CSS).
+
+The code is built by `galleryByHandCode` (`lib/domain/gallery/gallery_by_hand.dart`). Import Design used to save every pasted design as a plain design, which made a pasted statement template one no statement picker offered; `DesignEditViewModel.importFromJson` now keeps `is_template`.
+
+## Tests
+
+`test/domain/gallery/` (links, presentation, by-hand code), `test/data/gallery/gallery_client_test.dart` (parsing, error codes, the availability check and its back-off) and `test/ui/features/gallery/` (the browse view model, the gate, the screens, Add's copied code, the loading grid's geometry).

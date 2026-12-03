@@ -3,45 +3,49 @@ import 'package:provider/provider.dart';
 
 import 'package:admin/data/models/domain/design.dart';
 import 'package:admin/data/static/built_in_designs_catalog.dart';
+import 'package:admin/domain/design_picker_options.dart';
+import 'package:admin/domain/gallery/gallery_links.dart';
+import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/features/gallery/widgets/gallery_links.dart';
 import 'package:admin/ui/features/settings/view_models/settings_draft_view_model.dart';
 import 'package:admin/ui/features/settings/widgets/overridable_searchable_dropdown_field.dart';
 import 'package:admin/ui/features/settings/widgets/settings_field_bindings.dart';
 
 /// Cascade-aware design picker for `company.settings.*_design_id` keys.
 ///
-/// Merges the bundled [Design] list (passed in by the parent body, sourced
-/// from `DesignRepository.watchAll`) with the [kBuiltInDesigns] static
-/// catalog so the picker renders before the first /refresh delivers
-/// `data[N].company.designs` and stays consistent across logged-out demo
-/// installs that haven't fetched anything yet. Bundled rows win on id
+/// Which designs it offers is [designPickerOptions]'s call, by what the server
+/// does with the setting ([use]): a delivery note, receipt or refund uses only
+/// a template, a statement takes templates written for clients, and so on.
+/// The static [kBuiltInDesigns] catalog lets the picker render before the
+/// first /refresh delivers `data[N].company.designs`; bundled rows win on id
 /// collision (the server is authoritative).
 ///
 /// When [allowBlank] is true (used for the optional pickers — delivery_note,
 /// statement, payment_receipt, payment_refund) the user can clear the field
-/// to fall back to the server default.
+/// to fall back to the server default, and the blank row says what that
+/// default is where it isn't obvious. A saved value the server ignores stays
+/// selected, with a line under the field saying why it has no effect.
 class OverridableDesignPicker extends StatelessWidget {
   const OverridableDesignPicker({
     super.key,
     required this.label,
     required this.apiKey,
+    required this.use,
     this.allowBlank = false,
     this.bundledDesigns = const <Design>[],
-    this.forEntity,
   });
 
   final String label;
   final String apiKey;
   final bool allowBlank;
 
+  /// The setting this picker writes — decides which designs it offers.
+  final DesignPickerUse use;
+
   /// Bundled `Design` rows from `services.designs.watchAll`. Optional — the
   /// picker falls back to the built-in catalog when empty (offline / first
   /// paint).
   final List<Design> bundledDesigns;
-
-  /// Filter bundled designs to those whose `entities` list contains this
-  /// entity type. Built-in designs aren't filtered (they work for every
-  /// entity type). When null, every bundled design is included.
-  final String? forEntity;
 
   @override
   Widget build(BuildContext context) {
@@ -49,14 +53,22 @@ class OverridableDesignPicker extends StatelessWidget {
     final host = context.watch<SettingsDraftHost>();
     final value = binding.read(host.settings);
 
-    final items = _mergeItems();
-    return OverridableSearchableDropdownField<_DesignOption>(
+    final items = designPickerOptions(
+      use: use,
+      designs: bundledDesigns,
+      currentId: value,
+      blankName: allowBlank ? _blankName(context) : null,
+    );
+    final selectedIgnored = items.any((o) => o.ignored && o.id == value);
+    final galleryCategory = kGalleryCategoryForPicker[apiKey];
+    final field = OverridableSearchableDropdownField<DesignPickerOption>(
       label: label,
       apiKey: apiKey,
       value: value,
       items: items,
       displayString: (d) => d.name,
       idOf: (d) => d.id,
+      helperText: selectedIgnored ? _ignoredHelp(context) : null,
       onChanged: (id) {
         if (id == null || id.isEmpty) {
           // Required pickers (invoice/quote/credit/PO design) have no blank
@@ -78,42 +90,36 @@ class OverridableDesignPicker extends StatelessWidget {
         host.updateSettings((s) => binding.write(s, id));
       },
     );
+    if (galleryCategory == null) return field;
+    // "Find more" opens the gallery on this picker's category; it draws
+    // nothing until the gallery is live. Always in the tree, so the field
+    // never moves (docs/form-fields.md).
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        field,
+        GalleryFindMoreLink(category: galleryCategory),
+      ],
+    );
   }
 
-  List<_DesignOption> _mergeItems() {
-    final byId = <String, _DesignOption>{};
-    if (allowBlank) {
-      byId[''] = const _DesignOption(id: '', name: '—');
-    }
-    for (final d in kBuiltInDesigns) {
-      byId[d.id] = _DesignOption(id: d.id, name: d.name);
-    }
-    for (final d in bundledDesigns) {
-      if (forEntity != null &&
-          d.isCustom &&
-          d.entities.isNotEmpty &&
-          !d.entities.contains(forEntity)) {
-        continue;
-      }
-      byId[d.id] = _DesignOption(id: d.id, name: d.name);
-    }
-    final list = byId.values.toList()..sort((a, b) => a.name.compareTo(b.name));
-    // Keep the blank option at the top for the optional pickers.
-    if (allowBlank) {
-      list.sort((a, b) {
-        if (a.id == '') return -1;
-        if (b.id == '') return 1;
-        return a.name.compareTo(b.name);
-      });
-    }
-    return list;
-  }
-}
+  /// The blank row, named for what the server does without a design.
+  String _blankName(BuildContext context) => switch (use) {
+    DesignPickerUse.deliveryNote => context.tr('delivery_note_design_none'),
+    DesignPickerUse.paymentReceipt => context.tr('payment_receipt_design_none'),
+    DesignPickerUse.paymentRefund => context.tr('payment_refund_design_none'),
+    _ => '—',
+  };
 
-/// Minimal `(id, name)` shape consumed by the picker. Avoids exposing the
-/// full `Design` domain model to callers that only need to select an id.
-class _DesignOption {
-  const _DesignOption({required this.id, required this.name});
-  final String id;
-  final String name;
+  String? _ignoredHelp(BuildContext context) => switch (use) {
+    DesignPickerUse.deliveryNote => context.tr('delivery_note_design_ignored'),
+    DesignPickerUse.paymentReceipt => context.tr(
+      'payment_receipt_design_ignored',
+    ),
+    DesignPickerUse.paymentRefund => context.tr(
+      'payment_refund_design_ignored',
+    ),
+    _ => null,
+  };
 }

@@ -227,6 +227,10 @@ enum FixedBranchKind {
   reports,
   activity,
   docuninja,
+
+  /// The template gallery at `/gallery` (docs/template-gallery.md). Not a
+  /// sidebar destination: opened from Settings and by link.
+  gallery,
 }
 
 /// In-memory map populated at app start (DI). The map drives the entire

@@ -3,5 +3,6 @@
   "IN_DEV_PASSWORD": "your-dev-password",
   "IN_SENTRY_DSN": "",
   "IN_GOOGLE_SERVER_CLIENT_ID": "",
-  "IN_GOOGLE_IOS_CLIENT_ID": ""
+  "IN_GOOGLE_IOS_CLIENT_ID": "",
+  "IN_GALLERY_API_URL": "http://user-portal.test/api/v1"
 }

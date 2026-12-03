@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -8,9 +9,12 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/design.dart';
 import 'package:admin/data/static/built_in_designs_catalog.dart';
+import 'package:admin/domain/gallery/gallery_links.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/copyable_value.dart';
+import 'package:admin/ui/features/gallery/widgets/gallery_gate.dart';
+import 'package:admin/ui/features/gallery/widgets/gallery_links.dart';
 import 'package:admin/ui/features/settings/views/advanced/invoice_design/import_design_json_dialog.dart';
 import 'package:admin/ui/features/settings/views/advanced/invoice_design/design_edit_screen.dart';
 import 'package:admin/ui/features/settings/views/advanced/invoice_design/wysiwyg/company_context.dart';
@@ -195,6 +199,18 @@ Future<void> _showNewDesignChooser(BuildContext context) async {
             showDesignEditScreen(context);
           },
         ),
+        // Draws nothing until the gallery is live (docs/template-gallery.md).
+        GalleryAvailable(
+          builder: (_) => ListTile(
+            leading: const Icon(Icons.auto_awesome_mosaic_outlined),
+            title: Text(ctx.tr('gallery_browse')),
+            subtitle: Text(ctx.tr('gallery_chooser_subtitle')),
+            onTap: () {
+              Navigator.of(ctx).pop();
+              context.go(galleryCategoryRoute('invoices'));
+            },
+          ),
+        ),
         ListTile(
           leading: const Icon(Icons.file_upload_outlined),
           title: Text(ctx.tr('import_design')),
@@ -294,24 +310,30 @@ class _DesignsListView extends StatelessWidget {
     // "+ New design" rides the intro row, where the shell's "Show preview"
     // joins it (`SettingsPageActions`) — at every width, including the one
     // with the preview beside the list and no such button.
-    return SettingsFormShell(
-      actions: [
-        if (_mayAddDesign(context)) const CustomDesignsNewDesignButton(),
-      ],
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const PlanGateBanner(style: PlanGateStyle.inset),
-          if (custom.isNotEmpty) ...[
-            for (final r in custom) _DesignTile(row: r, canEdit: canEdit),
-            SizedBox(height: InSpacing.lg(context)),
-          ],
-          _SectionHeader(label: context.tr('built_in')),
-          for (final r in builtIn) _DesignTile(row: r, canEdit: canEdit),
-          SizedBox(height: InSpacing.lg(context)),
-          _ArchivedDesigns(canEdit: canEdit),
+    // "Browse templates" joins the row only once the gallery is live: an
+    // invisible action would still build the intro row and its gap.
+    return GalleryLiveBuilder(
+      builder: (context, galleryLive) => SettingsFormShell(
+        actions: [
+          if (galleryLive) const GalleryBrowseButton(category: 'invoices'),
+          if (_mayAddDesign(context)) const CustomDesignsNewDesignButton(),
         ],
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const PlanGateBanner(style: PlanGateStyle.inset),
+            if (custom.isEmpty) const _EmptyCustomDesignsHint(),
+            if (custom.isNotEmpty) ...[
+              for (final r in custom) _DesignTile(row: r, canEdit: canEdit),
+              SizedBox(height: InSpacing.lg(context)),
+            ],
+            _SectionHeader(label: context.tr('built_in')),
+            for (final r in builtIn) _DesignTile(row: r, canEdit: canEdit),
+            SizedBox(height: InSpacing.lg(context)),
+            _ArchivedDesigns(canEdit: canEdit),
+          ],
+        ),
       ),
     );
   }
@@ -828,4 +850,37 @@ class _Row {
   /// Built in the visual designer: it carries blocks, which is also how the
   /// server tells such a design from an HTML one.
   bool get isVisual => design?.template.blocks.isNotEmpty ?? false;
+}
+
+/// The empty list's way to the gallery: the moment someone is most likely to
+/// want a design they didn't have to make. Nothing until the gallery is live.
+class _EmptyCustomDesignsHint extends StatelessWidget {
+  const _EmptyCustomDesignsHint();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.inTheme;
+    return GalleryAvailable(
+      builder: (context) => Padding(
+        padding: EdgeInsets.only(bottom: InSpacing.lg(context)),
+        child: Row(
+          children: [
+            Icon(Icons.auto_awesome_mosaic_outlined, color: t.ink3),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                context.tr('gallery_empty_designs'),
+                style: TextStyle(color: t.ink2),
+              ),
+            ),
+            const SizedBox(width: 12),
+            TextButton(
+              onPressed: () => context.go(galleryCategoryRoute('invoices')),
+              child: Text(context.tr('gallery_browse')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

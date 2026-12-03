@@ -3,6 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/data/repositories/gallery_repository.dart';
+import 'package:admin/domain/gallery/gallery_links.dart';
+import 'package:admin/ui/features/gallery/views/gallery_item_screen.dart';
+import 'package:admin/ui/features/gallery/views/gallery_screen.dart';
+import 'package:admin/ui/features/gallery/views/gallery_set_screen.dart';
+import 'package:admin/ui/features/gallery/widgets/gallery_gate.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/entity_links.dart';
 import 'package:admin/app/env.dart';
@@ -1463,6 +1469,51 @@ StatefulShellBranch _buildFixedBranch(FixedBranchKind kind) {
                     ),
                   ),
                 ],
+              ),
+            ],
+          ),
+        ],
+      );
+    case FixedBranchKind.gallery:
+      return StatefulShellBranch(
+        routes: [
+          GoRoute(
+            path: kGalleryRoute,
+            // Nothing of the gallery shows until invoiceninja.org serves it
+            // (docs/template-gallery.md): a known "not live" goes home at
+            // once, an unknown one is checked by [GalleryGate].
+            redirect: (context, state) {
+              final repo = context.read<GalleryRepository?>();
+              if (repo != null && repo.available.value != false) return null;
+              return defaultPostLoginRoute(
+                context.read<Services>().auth.session.value,
+              );
+            },
+            builder: (context, state) => GalleryGate(
+              child: GalleryScreen(
+                initialCategory: state.uri.queryParameters['category'],
+                initialQuery: state.uri.queryParameters['q'],
+              ),
+            ),
+            routes: [
+              // Before `:id` — `set` itself fits the item-ID pattern.
+              GoRoute(
+                path: '$kGallerySetSegment/:setId',
+                redirect: (context, state) => galleryRecordRedirect(
+                  state.pathParameters['setId'],
+                  set: true,
+                ),
+                builder: (context, state) => GalleryGate(
+                  child: GallerySetScreen(id: state.pathParameters['setId']!),
+                ),
+              ),
+              GoRoute(
+                path: ':id',
+                redirect: (context, state) =>
+                    galleryRecordRedirect(state.pathParameters['id']),
+                builder: (context, state) => GalleryGate(
+                  child: GalleryItemScreen(id: state.pathParameters['id']!),
+                ),
               ),
             ],
           ),
