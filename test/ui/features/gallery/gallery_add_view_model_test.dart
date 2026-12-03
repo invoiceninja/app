@@ -283,6 +283,29 @@ void main() {
       expect(repo.undone, ['imp_1', 'imp_2', 'imp_3']);
     },
   );
+
+  test('a failed Undo says so', () async {
+    final repo = _FlakyUndo();
+    final vm = GalleryAddViewModel(
+      items: [_item('a1')],
+      repository: repo,
+      canAdd: true,
+    );
+    await vm.load();
+    await vm.submit();
+    repo.failOn = 'imp_1';
+    await vm.undo();
+    expect(vm.undoFailed, isTrue);
+    expect(vm.canUndo, isTrue);
+  });
+
+  test("a new level's 'now' values are never the old level's", () async {
+    final vm = _vm([_item('ts2')], _fake());
+    await vm.load();
+    expect(vm.currentValueOf('ts2', GalleryUseTarget.statement), 'Plain');
+    vm.setLevel(const GalleryClientLevel('', ''));
+    expect(vm.currentValueOf('ts2', GalleryUseTarget.statement), isNull);
+  });
 }
 
 class _FlakyUndo extends FakeGalleryImportRepository {

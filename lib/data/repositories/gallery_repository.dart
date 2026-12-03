@@ -66,6 +66,13 @@ class GalleryRepository {
     return probe.whenComplete(() => _inFlight = null);
   }
 
+  bool _lastFailureTransient = false;
+
+  /// The last failed check got no real answer (offline, rate-limited, a
+  /// server error) rather than one that wasn't the gallery's. A gallery page
+  /// then says it's offline instead of leaving.
+  bool get lastFailureTransient => _lastFailureTransient;
+
   Future<bool> _probe() async {
     try {
       final categories = await _client.categories();
@@ -74,6 +81,7 @@ class GalleryRepository {
       }
       _categories = categories;
       _retryAt = null;
+      _lastFailureTransient = false;
       _available.value = true;
       return true;
     } catch (e) {
@@ -83,15 +91,27 @@ class GalleryRepository {
       // On the web a refusal can't be told from being offline: the old site
       // sends no CORS headers (and a redirect is a fetch error), so the
       // browser reports every answer from it as a failed fetch. There the
-      // longer back-off applies to both.
-      final offline =
-          e is GalleryException && e.code == GalleryException.network;
+      // longer back-off applies to a network error too.
+      final transient =
+          e is GalleryException &&
+          (e.code == GalleryException.network ||
+              e.code == 'rate_limited' ||
+              e.code == 'unavailable' ||
+              (e.statusCode ?? 0) >= 500);
+      _lastFailureTransient = transient;
+      final short = transient && !(isWeb && e.code == GalleryException.network);
       _retryAt = _clock().add(
-        offline && !isWeb ? retryAfterNetworkError : retryAfterRefusal,
+        short ? retryAfterNetworkError : retryAfterRefusal,
       );
       _available.value = false;
       return false;
     }
+  }
+
+  /// Checks again now, ignoring the back-off (a Retry the user pressed).
+  Future<bool> recheck() {
+    _retryAt = null;
+    return ensureAvailable();
   }
 
   /// The browse categories, in display order. Served from the availability

@@ -303,7 +303,8 @@ void main() {
       clock: () => now,
     );
     expect(await repo.ensureAvailable(), isFalse);
-    now = now.add(const Duration(minutes: 5));
+    // A 5xx is transient: the short back-off.
+    now = now.add(const Duration(seconds: 30));
     expect(await repo.ensureAvailable(), isFalse);
     expect(calls, 1);
   });
@@ -326,5 +327,39 @@ void main() {
     now = now.add(const Duration(minutes: 5));
     expect(await repo.ensureAvailable(), isFalse);
     expect(calls, 1);
+  });
+
+  test('an item with an ID the app cannot route to is left out of a list', () {
+    final page = GalleryPage.fromJson({
+      'items': [
+        {'id': 'ts2', 'name': 'ok'},
+        {'id': '../x', 'name': 'bad'},
+        {'id': 7, 'name': 'bad'},
+      ],
+    });
+    expect(page.items.map((i) => i.id), ['ts2']);
+  });
+
+  test('a busy or failing gallery is a transient failure; the old site is '
+      'not', () async {
+    final busy = GalleryRepository(
+      GalleryClient(
+        httpClient: MockClient(
+          (_) async => _json({
+            'error': {'code': 'rate_limited', 'message': 'Slow down'},
+          }, 429),
+        ),
+      ),
+    );
+    expect(await busy.ensureAvailable(), isFalse);
+    expect(busy.lastFailureTransient, isTrue);
+
+    final old = GalleryRepository(
+      GalleryClient(
+        httpClient: MockClient((_) async => http.Response('<html>', 404)),
+      ),
+    );
+    expect(await old.ensureAvailable(), isFalse);
+    expect(old.lastFailureTransient, isFalse);
   });
 }

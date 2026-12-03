@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/data/models/gallery/gallery_models.dart';
+import 'package:admin/data/services/gallery/gallery_client.dart';
 import 'package:admin/utils/url_safety.dart';
 
 /// One official preview image from the gallery's media host, top-aligned and
@@ -28,7 +29,7 @@ class GalleryPreviewImage extends StatelessWidget {
     final t = context.inTheme;
     final url = preview?.url;
     final placeholder = ColoredBox(color: t.surfaceAlt);
-    if (url == null || !isSafeWebUrl(url)) {
+    if (url == null || !galleryImageUrlAllowed(url)) {
       return Stack(
         fit: StackFit.expand,
         children: [
@@ -58,4 +59,14 @@ class GalleryPreviewImage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A preview may come over https from anywhere the gallery says, or over
+/// plain http only from the gallery's own host (a local User Portal).
+bool galleryImageUrlAllowed(String url) {
+  if (!isSafeWebUrl(url)) return false;
+  final uri = Uri.tryParse(url);
+  if (uri == null) return false;
+  if (uri.scheme == 'https') return true;
+  return uri.host == Uri.tryParse(kGalleryApiUrl)?.host;
 }

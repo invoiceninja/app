@@ -76,20 +76,24 @@ class ServerGalleryImportRepository implements GalleryImportRepository {
     } on PlanRequiredException {
       // Refused for the plan: the endpoint exists, and the dialog says so.
       return _supported = true;
+    } on ValidationException {
+      // It checked the (empty) request: the endpoint exists.
+      return _supported = true;
     } on NotFoundException {
       return _supported = false;
-    } on ServerRedirectException {
-      // Answered by the web client: no such API route.
-      return _supported = false;
-    } on UnexpectedResponseException {
-      return _supported = false;
     } on ServerException catch (e) {
-      if (e.statusCode == 403) return _supported = true;
-      if (e.statusCode == 404 || e.statusCode == 405) {
+      final status = e.statusCode;
+      // Redirected (to the web client) or not found: no such API route.
+      if ((status >= 300 && status < 400) || status == 404 || status == 405) {
         return _supported = false;
       }
+      // Any other refusal is the route answering.
+      if (status >= 400 && status < 500) return _supported = true;
       // A 5xx is a bad moment, not an answer: asked again next time.
       return null;
+    } on FormatException {
+      // An HTML page where JSON belongs: a web client answered.
+      return _supported = false;
     } on ApiException {
       // Offline, rate-limited, a password or sign-in prompt: no answer.
       return null;

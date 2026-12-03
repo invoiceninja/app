@@ -290,4 +290,63 @@ void main() {
       await tester.pump();
     });
   }
+
+  group('GalleryGate', () {
+    Future<void> pumpGate(
+      WidgetTester tester,
+      http.Response Function() answer,
+    ) async {
+      final repo = GalleryRepository(
+        GalleryClient(httpClient: MockClient((_) async => answer())),
+      );
+      final router = GoRouter(
+        initialLocation: '/gallery',
+        routes: [
+          GoRoute(
+            path: '/gallery',
+            builder: (_, _) => const GalleryGate(child: Text('the gallery')),
+          ),
+          GoRoute(path: '/clients', builder: (_, _) => const Text('home')),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        Provider<GalleryRepository>.value(
+          value: repo,
+          child: MaterialApp.router(
+            theme: buildInTheme(InTheme.light),
+            localizationsDelegates: kTestLocalizationsDelegates,
+            supportedLocales: kTestSupportedLocales,
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('no answer: says offline, with Retry, and keeps the link', (
+      tester,
+    ) async {
+      await pumpGate(
+        tester,
+        () => http.Response(
+          jsonEncode({
+            'error': {'code': 'unavailable', 'message': 'Maintenance'},
+          }),
+          503,
+        ),
+      );
+      expect(find.text("Can't reach the template gallery"), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+      expect(find.text('home'), findsNothing);
+    });
+
+    testWidgets("the old website: not live, so home", (tester) async {
+      await pumpGate(
+        tester,
+        () => http.Response('<html>WordPress</html>', 404),
+      );
+      expect(find.text('home'), findsOneWidget);
+    });
+  });
 }

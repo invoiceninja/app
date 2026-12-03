@@ -98,7 +98,22 @@ class _GalleryScreenState extends State<GalleryScreen> {
     );
   }
 
+  /// A first page that fits the screen gives nothing to scroll, so the next
+  /// one is asked for here rather than by the scroll listener.
+  void _fillScreen() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      if (_vm.hasMore &&
+          !_vm.loading &&
+          !_vm.loadingMore &&
+          _scroll.position.maxScrollExtent <= 0) {
+        unawaited(_vm.loadMore());
+      }
+    });
+  }
+
   Widget _body(BuildContext context, {required bool wide}) {
+    _fillScreen();
     final t = context.inTheme;
     final pad = EdgeInsetsDirectional.fromSTEB(
       wide ? 24 : 16,
@@ -176,12 +191,14 @@ class _GalleryScreenState extends State<GalleryScreen> {
             icon: error == GalleryException.network
                 ? Icons.cloud_off_outlined
                 : Icons.error_outline,
-            title: context.tr(
-              error == GalleryException.network
-                  ? 'gallery_offline_title'
-                  : 'gallery_error_title',
-            ),
-            subtitle: context.tr('gallery_offline_body'),
+            title: context.tr(switch (error) {
+              GalleryException.network => 'gallery_offline_title',
+              'rate_limited' => 'gallery_rate_limited',
+              _ => 'gallery_error_title',
+            }),
+            subtitle: error == 'rate_limited'
+                ? null
+                : context.tr('gallery_offline_body'),
             action: OutlinedButton.icon(
               style: OutlinedButton.styleFrom(minimumSize: const Size(64, 40)),
               onPressed: _vm.retry,
@@ -313,7 +330,8 @@ class _CardGridDelegate extends SliverGridDelegate {
       crossAxisStride: cell + spacing,
       childMainAxisExtent: height,
       childCrossAxisExtent: cell,
-      reverseCrossAxis: false,
+      // Mirrors in a right-to-left language, as Flutter's own delegates do.
+      reverseCrossAxis: axisDirectionIsReversed(constraints.crossAxisDirection),
     );
   }
 

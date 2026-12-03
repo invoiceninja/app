@@ -131,12 +131,14 @@ class GalleryErrorState extends StatelessWidget {
         icon: code == GalleryException.network
             ? Icons.cloud_off_outlined
             : Icons.error_outline,
-        title: context.tr(
-          code == GalleryException.network
-              ? 'gallery_offline_title'
-              : 'gallery_error_title',
-        ),
-        subtitle: context.tr('gallery_offline_body'),
+        title: context.tr(switch (code) {
+          GalleryException.network => 'gallery_offline_title',
+          'rate_limited' => 'gallery_rate_limited',
+          _ => 'gallery_error_title',
+        }),
+        subtitle: code == 'rate_limited'
+            ? null
+            : context.tr('gallery_offline_body'),
         action: OutlinedButton.icon(
           style: OutlinedButton.styleFrom(minimumSize: const Size(64, 40)),
           onPressed: onRetry,
@@ -361,12 +363,12 @@ class _GalleryPreviewPaneState extends State<GalleryPreviewPane> {
           style: TextStyle(fontSize: 12.5, color: t.ink3, height: 1.45),
         ),
         if (item.samplePdfUrl != null)
-          InkWell(
-            onTap: () => openExternalUrl(context, item.samplePdfUrl!),
-            child: Text(
-              context.tr('gallery_view_sample_pdf'),
-              style: TextStyle(fontSize: 12.5, color: t.accentInk),
+          TextButton(
+            style: TextButton.styleFrom(
+              textStyle: const TextStyle(fontSize: 12.5),
             ),
+            onPressed: () => openExternalUrl(context, item.samplePdfUrl!),
+            child: Text(context.tr('gallery_view_sample_pdf')),
           ),
       ],
     );

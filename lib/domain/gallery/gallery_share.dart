@@ -63,6 +63,8 @@ class GalleryShareDraft {
       }
     }
 
+    // The name is sent too ("Acme Ltd invoice").
+    if (name.isNotEmpty) out['name'] = name;
     for (final e in content.entries) {
       // `entities` is the records a template runs on, not text.
       if (e.key != 'entities') walk(e.value, e.key);
@@ -93,7 +95,7 @@ class GalleryShareDraft {
 
     return GalleryShareDraft(
       kind: kind,
-      name: name,
+      name: sections['name'] ?? name,
       content: {
         for (final e in content.entries) e.key: rebuild(e.value, e.key),
       },
@@ -222,6 +224,8 @@ List<(String key, String? value, String placeholder)> _detailsOf(
   ('gallery_privacy_custom_field', s.customValue2, r'$company.custom2'),
   ('gallery_privacy_custom_field', s.customValue3, r'$company.custom3'),
   ('gallery_privacy_custom_field', s.customValue4, r'$company.custom4'),
+  // The logo hosted on the server, as an `<img src>` or a CSS `url()`.
+  ('gallery_privacy_logo_url', s.companyLogo, r'$company.logo'),
 ];
 
 /// An email address: a letters-only top-level domain, and not a retina file
@@ -245,8 +249,9 @@ final RegExp _bigImage = RegExp(
 /// sheet offers Fix / Keep, and moderation checks again.
 List<PrivacyFinding> checkPrivacy(
   GalleryShareDraft draft,
-  CompanySettings company,
-) {
+  CompanySettings company, {
+  String? serverHost,
+}) {
   final sections = draft.sections;
   final code = draft.kind.isCode;
   final css = draft.kind == GalleryShareKind.portalStyle;
@@ -297,7 +302,12 @@ List<PrivacyFinding> checkPrivacy(
     add(
       'detail_${i++}',
       key,
-      _exact(value),
+      switch (key) {
+        'gallery_privacy_website' => _websitePattern(value),
+        'gallery_privacy_phone' => _phonePattern(value),
+        _ when _linkable.contains(key) => _inLink(value),
+        _ => _exact(value),
+      },
       PrivacyFix.placeholder,
       placeholder: placeholder,
     );
@@ -316,9 +326,17 @@ List<PrivacyFinding> checkPrivacy(
     add(
       'email_${i++}',
       'gallery_privacy_other_email',
-      _exact(address),
+      _inLink(address),
       PrivacyFix.remove,
     );
+  }
+
+  // This server's own address (a self-hosted install's domain in a link or
+  // an asset URL): pointed at, never rewritten — removing a host from a URL
+  // would leave a broken one.
+  final host = serverHost?.trim().toLowerCase() ?? '';
+  if (host.length >= 4 && !_sharedHosts.contains(host)) {
+    add('server', 'gallery_privacy_server', _inLink(host), PrivacyFix.none);
   }
 
   add('iban', 'gallery_privacy_bank_account', _ibanShape, PrivacyFix.remove);
@@ -367,6 +385,52 @@ GalleryShareDraft applyPrivacyFix(
 /// it as the name would break the link.
 RegExp _exact(String value) => RegExp(
   '(?<![\\w@./:-])${RegExp.escape(value)}(?![\\w@]|\\.\\w)',
+  caseSensitive: false,
+);
+
+/// The hosted service's own hosts: every hosted design may name them.
+const Set<String> _sharedHosts = {'invoicing.co', 'app.invoicing.co'};
+
+/// The website by its host, with or without a scheme or `www.`: `acme.com`
+/// is found in `https://www.acme.com/about` and the other way round.
+RegExp _websitePattern(String website) {
+  var host = website.trim().toLowerCase();
+  host = host.replaceFirst(RegExp(r'^[a-z]+://'), '');
+  host = host.replaceFirst(RegExp(r'^www\.'), '');
+  host = host.split('/').first;
+  return RegExp(
+    '(?<![\\w@.-])(?:https?://)?(?:www\\.)?${RegExp.escape(host)}(?![\\w@]|\\.\\w)',
+    caseSensitive: false,
+  );
+}
+
+/// The phone by its digits, whatever the separators (`+1 (206) 555-0142`,
+/// `206.555.0142`, `tel:+12065550142`): its last ten digits (all, when
+/// fewer), each allowed a space, dot, dash or bracket between, with an
+/// optional `+country` in front.
+RegExp _phonePattern(String phone) {
+  final digits = phone.replaceAll(RegExp(r'\D'), '');
+  final core = digits.length > 10
+      ? digits.substring(digits.length - 10)
+      : digits;
+  if (core.length < 7) return _inLink(phone.trim());
+  final body = core.split('').join(r'[\s().-]*');
+  return RegExp('(?<![\\w@.-])(?:\\+\\d{1,3}[\\s.-]*)?\\(?$body(?!\\d)');
+}
+
+/// Details that live inside links too — `mailto:`, `tel:`, `https://` — so
+/// may follow a `:` or `/`, which [_exact] refuses.
+const Set<String> _linkable = {
+  'gallery_privacy_email',
+  'gallery_privacy_phone',
+  'gallery_privacy_website',
+  'gallery_privacy_logo_url',
+};
+
+/// [value] on its own or inside a link: may follow `:` or `/` (`mailto:`,
+/// `tel:`, `//`), never another word or address character.
+RegExp _inLink(String value) => RegExp(
+  '(?<![\\w@.-])${RegExp.escape(value)}(?![\\w@]|\\.\\w)',
   caseSensitive: false,
 );
 

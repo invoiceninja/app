@@ -64,6 +64,20 @@ void main() {
       expect(await probe(() => const PlanRequiredException()), (true, 1));
     });
 
+    test('a 4xx that checks the request proves the endpoint; a redirect or '
+        'an HTML page is no endpoint', () async {
+      expect(await probe(() => const ValidationException('ids required', {})), (
+        true,
+        1,
+      ));
+      expect(await probe(() => const ServerException(400, 'Bad')), (true, 1));
+      expect(await probe(() => const ServerException(302, 'Found')), (
+        false,
+        1,
+      ));
+      expect(await probe(() => const FormatException('<html>')), (false, 1));
+    });
+
     test('the rest waits for the endpoints', () async {
       final repo = ServerGalleryImportRepository.withGet((_, _) async => null);
       expect(() => repo.undo('x'), throwsA(isA<GalleryImportException>()));

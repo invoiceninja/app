@@ -244,15 +244,19 @@ class EmailSettingsBody extends StatelessWidget {
                       value: host.settings.emailStyleCustom ?? '',
                     ),
                   ),
-                  GalleryShareLink(
-                    labelKey: 'gallery_share_email_style',
-                    draft: () {
-                      final html = host.settings.emailStyleCustom?.trim() ?? '';
-                      return html.isEmpty
-                          ? null
-                          : shareDraftFromEmailStyle(html);
-                    },
-                  ),
+                  // Company scope only: a group's or client's own wrapper
+                  // would hold their details, which the check doesn't know.
+                  if (!host.isCascadeScope)
+                    GalleryShareLink(
+                      labelKey: 'gallery_share_email_style',
+                      draft: () {
+                        final html =
+                            host.settings.emailStyleCustom?.trim() ?? '';
+                        return html.isEmpty
+                            ? null
+                            : shareDraftFromEmailStyle(html);
+                      },
+                    ),
                 ],
               ),
             ],

@@ -2839,5 +2839,11 @@
   "gallery_add_undone": "Undone. The copy was archived and your settings are back as they were.",
   "gallery_add_offline": "Your server didn't answer. Check your connection and try again.",
   "gallery_add_failed": "Something went wrong adding it. Try again.",
-  "gallery_add_no_groups": "This company has no client groups yet"
+  "gallery_add_no_groups": "This company has no client groups yet",
+  "gallery_add_undo_failed": "Undo didn't finish: what's listed below is still added. Try again.",
+  "gallery_privacy_logo_url": "Your logo's address",
+  "gallery_privacy_server": "Your server's address",
+  "gallery_rate_limited": "The template gallery is busy. Try again in a minute.",
+  "gallery_portal_hosted_unavailable": "Client portal styles can't be added on invoicing.co yet. They work on self-hosted Invoice Ninja now.",
+  "gallery_gate_checking": "Opening the template gallery…"
 }

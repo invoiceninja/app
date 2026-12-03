@@ -56,6 +56,9 @@ class GalleryAddViewModel extends ChangeNotifier {
   String? _failure;
   Map<String, GalleryAddInfo> _info = const {};
   GalleryLevel _level = const GalleryCompanyLevel();
+
+  /// The level [_info]'s current values describe.
+  GalleryLevel? _infoLevel;
   final Set<String> _selected = {};
   final Map<String, Set<GalleryUseTarget>> _useFor = {};
   bool _restyleExisting = false;
@@ -86,6 +89,11 @@ class GalleryAddViewModel extends ChangeNotifier {
   bool get undone => _undone;
 
   GalleryAddInfo? infoOf(String id) => _info[id];
+
+  /// What [target] uses now at the current level, or null while that
+  /// level's values aren't known — never the previous level's.
+  String? currentValueOf(String id, GalleryUseTarget target) =>
+      _infoLevel == _level ? _info[id]?.currentValues[target] : null;
   bool isSelected(String id) => _selected.contains(id);
   Set<GalleryUseTarget> useForOf(String id) => _useFor[id] ?? const {};
 
@@ -211,6 +219,7 @@ class GalleryAddViewModel extends ChangeNotifier {
       final info = await _repo.info([for (final i in items) i.id], _level);
       if (generation != _generation) return;
       _info = info;
+      _infoLevel = _level;
       _phase = GalleryAddPhase.ready;
     } on GalleryImportException catch (e) {
       if (generation != _generation) return;
@@ -260,8 +269,9 @@ class GalleryAddViewModel extends ChangeNotifier {
       final info = await _repo.info([for (final i in items) i.id], _level);
       if (generation != _generation) return;
       _info = info;
+      _infoLevel = _level;
     } catch (_) {
-      // The previous level's values stay; Add re-checks on the server.
+      // No current values for this level; Add re-checks on the server.
     }
     _notify();
   }
@@ -334,6 +344,13 @@ class GalleryAddViewModel extends ChangeNotifier {
   }
 
   final Set<String> _undoneImports = {};
+  bool _undoFailed = false;
+
+  /// The last Undo didn't finish: some items are still added.
+  bool get undoFailed => _undoFailed;
+
+  /// Something added can still be undone.
+  bool get canUndo => added.any((r) => r.importId != null);
 
   /// Undoes every item this dialog added. One that fails stays added; a
   /// retry undoes only what's left.
@@ -347,12 +364,14 @@ class GalleryAddViewModel extends ChangeNotifier {
     ];
     if (pending.isEmpty || _undoing) return;
     _undoing = true;
+    _undoFailed = false;
     _notify();
     for (final id in pending) {
       try {
         await _repo.undo(id);
         _undoneImports.add(id);
       } catch (_) {
+        _undoFailed = true;
         break;
       }
     }

@@ -72,20 +72,39 @@ Future<void> startGalleryAdd(
           services.apiClient,
         );
   _starting = true;
-  bool? supported;
   try {
-    // The server is asked once per server; the first time can take a
-    // moment, so say so.
-    supported = await _withProgress(
+    await _start(
       context,
-      repo.isSupported().timeout(
-        const Duration(seconds: 10),
-        onTimeout: () => null,
-      ),
+      services,
+      repo,
+      items: items,
+      set: set,
+      byHand: byHand,
     );
   } finally {
+    // Held until the dialog is gone, so a second tap never opens another.
     _starting = false;
   }
+}
+
+Future<void> _start(
+  BuildContext context,
+  Services services,
+  GalleryImportRepository repo, {
+  required List<GalleryItem> items,
+  required GallerySet? set,
+  required Future<void> Function() byHand,
+}) async {
+  final session = services.auth.session.value;
+  // The server is asked once per server; the first time can take a moment,
+  // so say so.
+  final supported = await _withProgress(
+    context,
+    repo.isSupported().timeout(
+      const Duration(seconds: 10),
+      onTimeout: () => null,
+    ),
+  );
   if (!context.mounted) return;
   if (supported == null) {
     // No answer is not "can't": say the server didn't answer.
@@ -129,7 +148,7 @@ Future<void> startGalleryAdd(
       isHosted: session?.isHosted ?? false,
       formatDate: formatter == null
           ? _isoDate
-          : (d) => formatter.date(d.toIso8601String()),
+          : (d) => formatter.date(d.toLocal().toIso8601String()),
     ),
   );
   vm.dispose();
@@ -238,7 +257,7 @@ Future<Map<String, dynamic>?> _groupSettings(
   return null;
 }
 
-String _isoDate(DateTime d) => d.toIso8601String().substring(0, 10);
+String _isoDate(DateTime d) => d.toLocal().toIso8601String().substring(0, 10);
 
 /// The confirm dialog (PLAN 3h).
 class GalleryAddDialog extends StatelessWidget {
@@ -378,7 +397,7 @@ class GalleryAddDialog extends StatelessWidget {
           PrimaryDialogAction(label: context.tr('retry'), onPressed: vm.load),
         ]);
       case GalleryAddPhase.done:
-        final canUndo = vm.added.isNotEmpty && !vm.undone;
+        final canUndo = vm.canUndo && !vm.undone;
         return row([
           if (canUndo)
             OutlinedButton.icon(
@@ -487,12 +506,20 @@ class GalleryAddDialog extends StatelessWidget {
 /// Where the copy can be seen: Custom Designs, Email Settings, or the
 /// portal's Customize tab.
 void _openWhereAdded(BuildContext context, GalleryAddViewModel vm) {
-  final first = vm.items.first;
-  final route = switch (first.kind) {
-    GalleryKind.emailStyle => '/settings/email_settings',
-    GalleryKind.portalStyle => '/settings/client_portal/customize',
-    _ => '/settings/invoice_design/custom_designs',
+  // What was added, not what was offered: a set's first item may have been
+  // refused. Designs first — they're what Custom Designs shows.
+  final kinds = {
+    for (final r in vm.added.isEmpty ? vm.results : vm.added)
+      ?vm.itemOf(r.id)?.kind,
   };
+  final route =
+      kinds.any((k) => k == GalleryKind.design || k == GalleryKind.template)
+      ? '/settings/invoice_design/custom_designs'
+      : kinds.contains(GalleryKind.emailStyle)
+      ? '/settings/email_settings'
+      : kinds.contains(GalleryKind.portalStyle)
+      ? '/settings/client_portal/customize'
+      : '/settings/invoice_design/custom_designs';
   Navigator.of(context).pop();
   context.go(route);
 }
@@ -766,7 +793,7 @@ class _Form extends StatelessWidget {
 
 /// One "Where" row (PLAN 3h): the company, then All clients / Clients in a
 /// group / One client.
-class _WhereRow extends StatelessWidget {
+class _WhereRow extends StatefulWidget {
   const _WhereRow({
     required this.vm,
     required this.companyName,
@@ -776,6 +803,21 @@ class _WhereRow extends StatelessWidget {
   final GalleryAddViewModel vm;
   final String companyName;
   final String companyId;
+
+  @override
+  State<_WhereRow> createState() => _WhereRowState();
+}
+
+class _WhereRowState extends State<_WhereRow> {
+  /// Made once: a stream created in build is a new query on every rebuild.
+  Stream<List<GroupSetting>>? _groups;
+
+  Stream<List<GroupSetting>> _groupsOf(Services services) =>
+      _groups ??= services.groupSettings.watchAll(companyId: widget.companyId);
+
+  GalleryAddViewModel get vm => widget.vm;
+  String get companyName => widget.companyName;
+  String get companyId => widget.companyId;
 
   @override
   Widget build(BuildContext context) {
@@ -821,7 +863,7 @@ class _WhereRow extends StatelessWidget {
         if (level is GalleryGroupLevel && services != null) ...[
           const SizedBox(height: 10),
           StreamBuilder<List<GroupSetting>>(
-            stream: services.groupSettings.watchAll(companyId: companyId),
+            stream: _groupsOf(services),
             builder: (context, snap) {
               final groups = snap.data ?? const <GroupSetting>[];
               GroupSetting? selected;
@@ -922,7 +964,7 @@ class _ItemUses extends StatelessWidget {
                       text: context.tr(target.labelKey),
                       note: _nowLabel(
                         context,
-                        info?.currentValues[target],
+                        vm.currentValueOf(item.id, target),
                         target,
                       ),
                     ),
@@ -1066,6 +1108,12 @@ class _Outcome extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (vm.undoFailed)
+          _Line(
+            icon: Icons.error_outline,
+            tone: _Tone.warn,
+            text: context.tr('gallery_add_undo_failed'),
+          ),
         if (vm.isSet && added.isNotEmpty && notAdded.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),

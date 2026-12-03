@@ -7,6 +7,9 @@ import 'package:provider/provider.dart';
 import 'package:admin/app/router.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/repositories/gallery_repository.dart';
+import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/widgets/empty_state.dart';
+import 'package:admin/ui/features/gallery/widgets/gallery_scaffold.dart';
 
 /// Shows [child] only once the gallery is live (docs/template-gallery.md
 /// § Nothing shows until the gallery is live): a gallery page reached
@@ -23,20 +26,37 @@ class GalleryGate extends StatefulWidget {
 
 class _GalleryGateState extends State<GalleryGate> {
   GalleryRepository? _repo;
+  bool _checking = false;
+  bool _offline = false;
 
   @override
   void initState() {
     super.initState();
     _repo = context.read<GalleryRepository?>();
-    final repo = _repo;
-    if (repo == null) {
+    if (_repo == null) {
       _leave();
-    } else if (repo.available.value != true) {
-      unawaited(
-        repo.ensureAvailable().then((ok) {
-          if (!ok) _leave();
-        }),
-      );
+    } else if (_repo!.available.value != true) {
+      unawaited(_check(force: false));
+    }
+  }
+
+  Future<void> _check({required bool force}) async {
+    final repo = _repo!;
+    setState(() {
+      _checking = true;
+      _offline = false;
+    });
+    final ok = force ? await repo.recheck() : await repo.ensureAvailable();
+    if (!mounted) return;
+    setState(() => _checking = false);
+    if (ok) return;
+    // No answer (offline, busy): say so and let them retry — the link they
+    // followed isn't lost. An answer that isn't the gallery's: not live, so
+    // home.
+    if (repo.lastFailureTransient) {
+      setState(() => _offline = true);
+    } else {
+      _leave();
     }
   }
 
@@ -54,9 +74,33 @@ class _GalleryGateState extends State<GalleryGate> {
     if (repo == null) return const SizedBox.shrink();
     return ValueListenableBuilder<bool?>(
       valueListenable: repo.available,
-      builder: (context, available, _) => available == true
-          ? widget.child
-          : const Scaffold(body: Center(child: CircularProgressIndicator())),
+      builder: (context, available, _) {
+        if (available == true) return widget.child;
+        return GalleryScaffold(
+          title: context.tr('templates'),
+          isRoot: true,
+          body: _offline && !_checking
+              ? EmptyState(
+                  icon: Icons.cloud_off_outlined,
+                  title: context.tr('gallery_offline_title'),
+                  subtitle: context.tr('gallery_offline_body'),
+                  action: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(64, 40),
+                    ),
+                    onPressed: () => _check(force: true),
+                    icon: const Icon(Icons.refresh),
+                    label: Text(context.tr('retry')),
+                  ),
+                )
+              : Center(
+                  child: Semantics(
+                    label: context.tr('gallery_gate_checking'),
+                    child: const CircularProgressIndicator(),
+                  ),
+                ),
+        );
+      },
     );
   }
 }

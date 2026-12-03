@@ -141,6 +141,7 @@ Repositories never call mutation endpoints directly. The accepted exceptions are
 - `TerminalRepository` (a card is taken live; the server records every charge itself);
 - `SupportApi` (Contact Us);
 - `PortalAccessApi` (View Portal's five-minute signed login link, wanted at the tap or not at all — docs/viewing-the-portal-as-a-contact.md).
+- `GalleryImportRepository` (Add from the template gallery: the server fetches, checks and applies the item and keeps the backup for Undo, so the dialog needs its answer — added, refused, partial — at the tap; docs/template-gallery.md) and `GalleryRepository.createDraft` (Share to gallery, to invoiceninja.org, not the user's server).
 
 ## Strict-rule evidence
 

@@ -69,6 +69,7 @@ Future<void> showGalleryShareSheet(
       company: company ?? const CompanySettings(),
       repository: repo,
       email: email,
+      serverHost: session == null ? null : Uri.tryParse(session.baseUrl)?.host,
       onOpenEditor: onOpenEditor,
     ),
   );
@@ -85,6 +86,7 @@ class GalleryShareSheet extends StatefulWidget {
     required this.repository,
     required this.email,
     required this.onOpenEditor,
+    this.serverHost,
     this.openUrl,
   });
 
@@ -93,6 +95,9 @@ class GalleryShareSheet extends StatefulWidget {
   final GalleryRepository repository;
   final String? email;
   final VoidCallback? onOpenEditor;
+
+  /// This server's host, looked for in the content too.
+  final String? serverHost;
 
   /// Opens the website; the platform browser when null.
   final Future<void> Function(String url)? openUrl;
@@ -106,6 +111,7 @@ class _ShareSheetState extends State<GalleryShareSheet> {
   late final List<PrivacyFinding> _findings = checkPrivacy(
     widget.draft,
     widget.company,
+    serverHost: widget.serverHost,
   );
 
   /// Findings fixed, in the order they were fixed; the shared draft is the
@@ -131,8 +137,12 @@ class _ShareSheetState extends State<GalleryShareSheet> {
       if (!mounted) return;
       final email = widget.email?.trim() ?? '';
       // The fragment pre-fills the website's sign-in and never reaches a
-      // server (gallery-api.md, POST /drafts).
-      _url = email.isEmpty
+      // server (gallery-api.md, POST /drafts) — and is added only to a link
+      // on the gallery's own site.
+      final ours =
+          Uri.tryParse(link.url)?.host ==
+          Uri.tryParse(galleryWebsiteUrl())?.host;
+      _url = email.isEmpty || !ours
           ? link.url
           : '${link.url}#email=${Uri.encodeComponent(email)}';
       setState(() => _step = _Step.done);
@@ -414,6 +424,7 @@ String _sectionLabel(BuildContext context, String field) => switch (field) {
   'design.task' => context.tr('tasks'),
   'email_style_custom' => context.tr('email_style'),
   'portal_custom_css' => context.tr('custom_css'),
+  'name' => context.tr('name'),
   _ when field.startsWith('blocks.') => context.tr('visual_designer'),
   _ => field,
 };

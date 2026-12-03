@@ -33,6 +33,11 @@ enum GalleryKind {
   };
 }
 
+/// An item ID the app can route to (gallery-api.md: 2-12 `[a-z0-9]`, any
+/// case). Anything else is dropped from a list rather than linked to.
+bool _validItemId(Object? v) =>
+    v is String && RegExp(r'^[a-zA-Z0-9]{2,12}$').hasMatch(v);
+
 String _str(Object? v) => v is String ? v : (v == null ? '' : '$v');
 String? _strOrNull(Object? v) {
   final s = v is String ? v.trim() : null;
@@ -323,7 +328,10 @@ class GallerySet {
     url: _str(j['url']),
     creator: GalleryCreator.fromJson(_map(j['creator'])),
     description: _strOrNull(j['description']),
-    items: [for (final i in _maps(j['items'])) GalleryItem.fromJson(i)],
+    items: [
+      for (final i in _maps(j['items']))
+        if (_validItemId(i['id'])) GalleryItem.fromJson(i),
+    ],
   );
 
   final String id;
@@ -341,7 +349,10 @@ class GalleryPage {
   const GalleryPage({required this.items, this.nextCursor});
 
   factory GalleryPage.fromJson(Map<String, Object?> j) => GalleryPage(
-    items: [for (final i in _maps(j['items'])) GalleryItem.fromJson(i)],
+    items: [
+      for (final i in _maps(j['items']))
+        if (_validItemId(i['id'])) GalleryItem.fromJson(i),
+    ],
     nextCursor: _strOrNull(j['next_cursor']),
   );
 

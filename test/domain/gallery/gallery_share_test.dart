@@ -264,4 +264,101 @@ void main() {
       isEmpty,
     );
   });
+
+  test('details inside links are found: mailto, tel, https', () {
+    final draft = shareDraftFromEmailStyle(
+      '<a href="mailto:hello@brightline.example">Write</a> '
+      '<a href="tel:+1 (206) 555-0142">Call</a> '
+      '<a href="https://brightline.example">Site</a> '
+      '<a href="mailto:bob@client.example">Bob</a> \$body',
+    );
+    final labels = checkPrivacy(draft, _company).map((f) => f.labelKey).toSet();
+    expect(
+      labels,
+      containsAll(<String>[
+        'gallery_privacy_email',
+        'gallery_privacy_phone',
+        'gallery_privacy_website',
+        'gallery_privacy_other_email',
+      ]),
+    );
+  });
+
+  group('details in their other forms', () {
+    test('the website by its host, any scheme or www', () {
+      const c = CompanySettings(website: 'brightline.example');
+      final draft = shareDraftFromEmailStyle(
+        '<a href="https://www.brightline.example/about">Site</a> \$body',
+      );
+      expect(checkPrivacy(draft, c).single.labelKey, 'gallery_privacy_website');
+    });
+
+    test('the phone by its digits, whatever the separators', () {
+      const c = CompanySettings(phone: '+1 (206) 555-0142');
+      for (final written in [
+        '206-555-0142',
+        '206.555.0142',
+        'tel:+12065550142',
+        '(206) 555 0142',
+      ]) {
+        final draft = shareDraftFromEmailStyle('$written \$body');
+        expect(checkPrivacy(draft, c).map((f) => f.labelKey), [
+          'gallery_privacy_phone',
+        ], reason: written);
+      }
+      // Not inside a longer number.
+      expect(
+        checkPrivacy(shareDraftFromEmailStyle('12065550142999 \$body'), c),
+        isEmpty,
+      );
+    });
+
+    test('the logo hosted on the server is offered the logo placeholder', () {
+      const c = CompanySettings(
+        companyLogo: 'https://billing.acme.test/storage/logo.png',
+      );
+      final draft = shareDraftFromDesign(
+        _design(body: '<img src="https://billing.acme.test/storage/logo.png">'),
+      );
+      final f = checkPrivacy(draft, c).single;
+      expect(f.labelKey, 'gallery_privacy_logo_url');
+      expect(
+        (applyPrivacyFix(draft, f).content['design']! as Map)['body'],
+        r'<img src="$company.logo">',
+      );
+    });
+
+    test("the server's own host is pointed at, never rewritten", () {
+      final draft = shareDraftFromDesign(
+        _design(body: '<a href="https://billing.acme.test/x">x</a>'),
+      );
+      final f = checkPrivacy(
+        draft,
+        const CompanySettings(),
+        serverHost: 'billing.acme.test',
+      ).single;
+      expect(f.labelKey, 'gallery_privacy_server');
+      expect(f.fix, PrivacyFix.none);
+      // The hosted service's own host is not a detail.
+      expect(
+        checkPrivacy(
+          shareDraftFromDesign(_design(body: 'https://invoicing.co')),
+          const CompanySettings(),
+          serverHost: 'invoicing.co',
+        ),
+        isEmpty,
+      );
+    });
+
+    test('the name is checked and fixed too', () {
+      final draft = GalleryShareDraft(
+        kind: GalleryShareKind.emailStyle,
+        name: 'Brightline Studio email',
+        content: const {'email_style_custom': r'$body'},
+      );
+      final f = checkPrivacy(draft, _company).single;
+      expect(f.locations.single.section, 'name');
+      expect(applyPrivacyFix(draft, f).name, r'$company.name email');
+    });
+  });
 }
