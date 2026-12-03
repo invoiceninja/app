@@ -60,6 +60,11 @@ class Companies extends Table {
   // rewritten from the login / refresh envelope like every other column.
   BoolColumn get enableModules =>
       boolean().named('enable_modules').withDefault(const Constant(false))();
+  // The AI assistant's availability for this user here (`data[N].assistant`
+  // on login / refresh), verbatim JSON; null from a server without it.
+  // Server-set and per company user, rewritten like `is_admin`
+  // (docs/ai-assistant.md).
+  TextColumn get assistantJson => text().named('assistant_json').nullable()();
   BoolColumn get hasEInvoiceCertificate => boolean()
       .named('has_e_invoice_certificate')
       .withDefault(const Constant(false))();

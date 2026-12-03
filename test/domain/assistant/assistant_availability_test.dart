@@ -1,0 +1,161 @@
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:admin/domain/assistant/assistant_availability.dart';
+
+AssistantEntry _entry(
+  Map<String, Object?>? json, {
+  bool isAdmin = false,
+  bool isHosted = true,
+  bool isDemo = false,
+  bool selfHostedEnabled = false,
+}) => assistantEntryFor(
+  AssistantAvailability.fromJson(json),
+  isAdmin: isAdmin,
+  isHosted: isHosted,
+  isDemo: isDemo,
+  selfHostedEnabled: selfHostedEnabled,
+);
+
+Map<String, Object?> _off(String reason) => {
+  'available': false,
+  'reason': reason,
+  'consent_version': 1,
+};
+
+const _on = {
+  'available': true,
+  'consent_version': 1,
+  'consented_version': 1,
+  'tools_hash': 'h1',
+};
+
+void main() {
+  group('parsing', () {
+    test('reads the full answer', () {
+      final a = AssistantAvailability.fromJson(_on);
+      expect(a.available, isTrue);
+      expect(a.reason, isNull);
+      expect(a.hasConsent, isTrue);
+      expect(a.toolsHash, 'h1');
+    });
+
+    test('an unknown reason is kept as other', () {
+      final a = AssistantAvailability.fromJson(_off('solar_flare'));
+      expect(a.reason, AssistantUnavailableReason.other);
+    });
+
+    test('anything unreadable is missing, never a throw', () {
+      for (final raw in <Object?>[null, 'x', 3, <Object?>[]]) {
+        expect(
+          AssistantAvailability.fromJson(raw),
+          AssistantAvailability.missing,
+        );
+      }
+      expect(
+        AssistantAvailability.fromStored('{'),
+        AssistantAvailability.missing,
+      );
+      expect(
+        AssistantAvailability.fromStored(null),
+        AssistantAvailability.missing,
+      );
+    });
+
+    test('numbers may arrive as strings', () {
+      final a = AssistantAvailability.fromJson({
+        'available': true,
+        'consent_version': '2',
+        'consented_version': 2.0,
+      });
+      expect(a.consentVersion, 2);
+      expect(a.hasConsent, isTrue);
+    });
+
+    test('round-trips through the stored column', () {
+      for (final json in [_on, _off('plan')]) {
+        final a = AssistantAvailability.fromJson(json);
+        expect(AssistantAvailability.fromStored(a.toStored()), a);
+      }
+    });
+
+    test('an older consent than the server needs is no consent', () {
+      final a = AssistantAvailability.fromJson({
+        ..._on,
+        'consent_version': 2,
+        'consented_version': 1,
+      });
+      expect(a.hasConsent, isFalse);
+      expect(a.withConsent(2).hasConsent, isTrue);
+      expect(a.withConsent(null).consentedVersion, isNull);
+    });
+  });
+
+  group('the availability table', () {
+    test('available and agreed opens the chat with the shortcut', () {
+      final e = _entry(_on);
+      expect(e, AssistantEntry.chat);
+      expect(e.showsEntry, isTrue);
+      expect(e.offersShortcut, isTrue);
+    });
+
+    test('available without consent asks first', () {
+      final e = _entry({..._on, 'consented_version': null});
+      expect(e, AssistantEntry.consent);
+      expect(e.offersShortcut, isTrue);
+    });
+
+    test('a newer consent text than this build carries asks for an update', () {
+      final e = _entry({
+        ..._on,
+        'consent_version': kAssistantConsentVersion + 1,
+      });
+      expect(e, AssistantEntry.updateApp);
+      expect(e.offersShortcut, isFalse);
+    });
+
+    test('plan shows the upsell without a shortcut', () {
+      final e = _entry(_off('plan'));
+      expect(e, AssistantEntry.upsell);
+      expect(e.offersShortcut, isFalse);
+    });
+
+    test('company off opens the opt-in for an admin only', () {
+      expect(_entry(_off('company_off'), isAdmin: true), AssistantEntry.optIn);
+      expect(_entry(_off('company_off')), AssistantEntry.hidden);
+    });
+
+    for (final reason in [
+      'not_in_beta',
+      'mcp_off',
+      'no_key',
+      'flagged',
+      'unverified',
+      'solar_flare',
+    ]) {
+      test('$reason hides everything, even for an admin', () {
+        expect(_entry(_off(reason), isAdmin: true), AssistantEntry.hidden);
+      });
+    }
+
+    test('an older server with no field hides everything', () {
+      expect(_entry(null, isAdmin: true), AssistantEntry.hidden);
+    });
+
+    test('demo mode hides everything', () {
+      expect(_entry(_on, isDemo: true), AssistantEntry.hidden);
+    });
+
+    test('self-hosted is hidden until the debug toggle opens it', () {
+      expect(_entry(_on, isHosted: false), AssistantEntry.hidden);
+      expect(
+        _entry(_on, isHosted: false, selfHostedEnabled: true),
+        AssistantEntry.chat,
+      );
+      // No upsell on self-hosted: there is no plan to buy.
+      expect(
+        _entry(_off('plan'), isHosted: false, selfHostedEnabled: true),
+        AssistantEntry.hidden,
+      );
+    });
+  });
+}

@@ -1,0 +1,389 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:admin/domain/assistant/assistant_tools.dart';
+import 'package:admin/domain/assistant/result_projector.dart';
+
+const _invoicesIndex = McpCall(tool: 'invoices', operation: 'index');
+const _paymentsIndex = McpCall(tool: 'payments', operation: 'index');
+const _productsIndex = McpCall(tool: 'products', operation: 'index');
+const _clientsIndex = McpCall(tool: 'clients', operation: 'index');
+
+AssistantResultProjector _projector() => AssistantResultProjector(
+  clientLookup: (id) => switch (id) {
+    'c1' => const AssistantClientInfo(
+      name: 'Pinecrest Hotels',
+      currencyId: '1',
+    ),
+    'c2' => const AssistantClientInfo(name: 'Lumen GmbH', currencyId: '3'),
+    _ => null,
+  },
+);
+
+Map<String, Object?> _invoice(String id, String client, num balance) => {
+  'id': id,
+  'number': '000$id',
+  'client_id': client,
+  'status_id': '2',
+  'date': '2026-10-10',
+  'due_date': '2026-10-25',
+  'amount': balance,
+  'balance': balance,
+  'private_notes': 'secret',
+  'custom_value1': 'x',
+  'invitations': [
+    {'link': 'https://portal/x/abc', 'key': 'abc'},
+  ],
+  'documents': [
+    {'url': 'https://files/x'},
+  ],
+};
+
+Map<String, Object?> _page(List<Object?> data, {int? total, int page = 1}) => {
+  'data': data,
+  'meta': {
+    'pagination': {
+      'total': total ?? data.length,
+      'count': data.length,
+      'per_page': 25,
+      'current_page': page,
+      'total_pages': 1,
+    },
+  },
+};
+
+void main() {
+  test('keeps only allowlisted fields and strips secrets', () {
+    final p = _projector().project(
+      _invoicesIndex,
+      _page([_invoice('1', 'c1', 1520)]),
+    );
+    expect(p.modelJson, isNot(contains('portal')));
+    expect(p.modelJson, isNot(contains('secret')));
+    expect(p.modelJson, isNot(contains('custom_value1')));
+    expect(p.modelJson, isNot(contains('files/')));
+    final row = p.rows.single;
+    expect(row['client_name'], 'Pinecrest Hotels');
+    expect(row['currency_id'], '1');
+    expect(row.containsKey('invitations'), isFalse);
+  });
+
+  test('a complete read carries per-currency totals', () {
+    final p = _projector().project(
+      _invoicesIndex,
+      _page([
+        _invoice('1', 'c1', 1520.10),
+        _invoice('2', 'c1', 0.2),
+        _invoice('3', 'c2', 99),
+      ]),
+    );
+    expect(p.complete, isTrue);
+    expect(p.totals, {
+      '1': {'amount': '1520.3', 'balance': '1520.3'},
+      '3': {'amount': '99', 'balance': '99'},
+    });
+    final meta = (jsonDecode(p.modelJson) as Map)['meta'] as Map;
+    expect(meta['complete'], isTrue);
+    expect(meta['totals_by_currency'], isNotNull);
+  });
+
+  test('a partial read gives no totals and says so', () {
+    final p = _projector().project(
+      _invoicesIndex,
+      _page([_invoice('1', 'c1', 10)], total: 183),
+    );
+    expect(p.complete, isFalse);
+    expect(p.totals, isNull);
+    final meta = (jsonDecode(p.modelJson) as Map)['meta'] as Map;
+    expect(meta['total'], 183);
+    expect(meta['returned'], 1);
+    expect(meta['note'], contains('Do not total'));
+    expect(meta.containsKey('totals_by_currency'), isFalse);
+  });
+
+  test('page 2 is never complete', () {
+    final p = _projector().project(
+      _invoicesIndex,
+      _page([_invoice('1', 'c1', 10)], total: 1, page: 2),
+    );
+    expect(p.complete, isFalse);
+  });
+
+  test('an uncached client means no total rather than a mixed one', () {
+    final p = _projector().project(
+      _invoicesIndex,
+      _page([_invoice('1', 'c1', 10), _invoice('2', 'unknown', 5)]),
+    );
+    expect(p.complete, isTrue);
+    expect(p.totals, isNull);
+  });
+
+  test('payments total amount minus refunds in their own currency', () {
+    final p = _projector().project(
+      _paymentsIndex,
+      _page([
+        {
+          'id': 'p1',
+          'client_id': 'c2',
+          'amount': 100,
+          'refunded': 25.5,
+          'status_id': '5',
+          'currency_id': '1',
+          'private_notes': 'x',
+          'transaction_reference': 'ch_123',
+        },
+      ]),
+    );
+    expect(p.rows.single['currency_id'], '1');
+    expect(p.rows.single['client_name'], 'Lumen GmbH');
+    expect(p.totals, {
+      '1': {'net': '74.5'},
+    });
+    expect(p.modelJson, isNot(contains('ch_123')));
+  });
+
+  test('invoice totals leave out cancelled, reversed and mixed-in drafts', () {
+    Map<String, Object?> withStatus(String id, String status, num v) => {
+      ..._invoice(id, 'c1', v),
+      'status_id': status,
+    };
+    final p = _projector().project(
+      _invoicesIndex,
+      _page([
+        withStatus('1', '2', 100),
+        withStatus('2', '4', 50),
+        withStatus('3', '1', 1000),
+        withStatus('4', '5', 2000),
+        withStatus('5', '6', 3000),
+      ]),
+    );
+    expect(p.totals, {
+      '1': {'amount': '150', 'balance': '150'},
+    });
+    final meta = (jsonDecode(p.modelJson) as Map)['meta'] as Map;
+    expect(meta['note'], contains('leave out 3 of 5'));
+  });
+
+  test('a read of drafts only totals the drafts', () {
+    final p = _projector().project(
+      _invoicesIndex,
+      _page([
+        {..._invoice('1', 'c1', 10), 'status_id': '1'},
+        {..._invoice('2', 'c1', 5), 'status_id': '1'},
+      ]),
+    );
+    expect(p.totals, {
+      '1': {'amount': '15', 'balance': '15'},
+    });
+  });
+
+  test('payment totals count only payments that went through', () {
+    Map<String, Object?> payment(String id, String status, num amount) => {
+      'id': id,
+      'client_id': 'c1',
+      'amount': amount,
+      'refunded': 0,
+      'currency_id': '1',
+      'status_id': status,
+    };
+    final p = _projector().project(
+      _paymentsIndex,
+      _page([
+        payment('a', '4', 100),
+        payment('b', '3', 500),
+        payment('c', '1', 70),
+        payment('d', '2', 30),
+        payment('e', '5', 20),
+      ]),
+    );
+    expect(p.totals, {
+      '1': {'net': '120'},
+    });
+  });
+
+  test('a complete read with no totals tells the model not to total', () {
+    final p = _projector().project(
+      _invoicesIndex,
+      _page([_invoice('1', 'c1', 10), _invoice('2', 'unknown', 5)]),
+    );
+    final meta = (jsonDecode(p.modelJson) as Map)['meta'] as Map;
+    expect(meta['complete'], isTrue);
+    expect(meta['note'], contains('Do not total'));
+  });
+
+  test('a client display name never reaches the model', () {
+    // `display_name` falls back to the primary contact's email on the server.
+    final p = _projector().project(
+      _clientsIndex,
+      _page([
+        {'id': 'c9', 'name': 'A', 'display_name': 'secret@contact.example'},
+      ]),
+    );
+    expect(p.modelJson, isNot(contains('secret@contact.example')));
+  });
+
+  test('a client without its own currency bills in the company\'s', () {
+    final p = AssistantResultProjector(
+      clientLookup: (id) => const AssistantClientInfo(name: 'Acme'),
+      companyCurrencyId: '2',
+    );
+    final clients = p.project(
+      _clientsIndex,
+      _page([
+        {'id': 'c9', 'name': 'Acme', 'balance': 10},
+      ]),
+    );
+    expect(clients.totals, {
+      '2': {'balance': '10'},
+    });
+    final invoices = p.project(_invoicesIndex, _page([_invoice('1', 'c9', 5)]));
+    expect(invoices.rows.single['currency_id'], '2');
+  });
+
+  test('a large invoice keeps its fields and trims line items', () {
+    final p = _projector().project(
+      const McpCall(tool: 'invoices', operation: 'show'),
+      {
+        'data': {
+          ..._invoice('1', 'c1', 10),
+          'line_items': [
+            for (var i = 0; i < 60; i++)
+              {'product_key': 'P$i', 'notes': 'n' * 300, 'cost': 1},
+          ],
+        },
+      },
+    );
+    final row = p.rows.single;
+    expect(row['number'], '0001');
+    expect((row['line_items'] as List).length, lessThan(60));
+    expect(row['line_items_note'], contains('of 60 line items'));
+    expect(utf8.encode(p.modelJson).length, lessThanOrEqualTo(8 * 1024));
+  });
+
+  test('products show price, never cost', () {
+    final p = _projector().project(
+      _productsIndex,
+      _page([
+        {'id': 'x', 'product_key': 'Consulting', 'price': 150, 'cost': 60},
+      ]),
+    );
+    expect(p.rows.single, {
+      'id': 'x',
+      'product_key': 'Consulting',
+      'price': 150,
+    });
+  });
+
+  test('clients take their currency from settings', () {
+    final p = _projector().project(
+      _clientsIndex,
+      _page([
+        {
+          'id': 'c9',
+          'name': 'Acme',
+          'balance': 10,
+          'settings': {'currency_id': '2'},
+          'contacts': [
+            {'email': 'a@b.c', 'phone': '555'},
+          ],
+          'address1': '1 Road',
+        },
+      ]),
+    );
+    expect(p.rows.single, {
+      'id': 'c9',
+      'name': 'Acme',
+      'balance': 10,
+      'currency_id': '2',
+    });
+  });
+
+  test('a single invoice keeps its line items, minimised', () {
+    final p = _projector().project(
+      const McpCall(tool: 'invoices', operation: 'show'),
+      {
+        'data': {
+          ..._invoice('1', 'c1', 10),
+          'line_items': [
+            {
+              'product_key': 'X',
+              'cost': 10,
+              'quantity': 1,
+              'custom_value1': 'y',
+              'product_cost': 3,
+            },
+          ],
+        },
+      },
+    );
+    expect(p.rows.single['line_items'], [
+      {'product_key': 'X', 'cost': 10, 'quantity': 1},
+    ]);
+  });
+
+  test('aging skips the 999 aggregate and non-currency keys', () {
+    final p = _projector().project(
+      const McpCall(tool: 'charts', operation: 'analytics_totals'),
+      {
+        'currencies': {'1': 'USD'},
+        'start_date': '2026-01-01',
+        '1': {
+          'aging': {
+            'total': '16870.000000',
+            'current_amount': '1000.000000',
+            'age_0_30': '870.000000',
+            'outstanding_count': 7,
+          },
+          'mrr': {'x': 1},
+        },
+        '2': {'aging': <String, Object?>{}},
+        '999': {
+          'aging': {'total': '99999', 'current_amount': '0'},
+        },
+      },
+    );
+    expect(p.rows, hasLength(1));
+    expect(p.rows.single['currency_id'], '1');
+    expect(p.rows.single['overdue'], '15870');
+    expect(p.rows.single['age_0_30'], '870');
+  });
+
+  test('caps the result at 8 KB and marks it truncated', () {
+    final many = [
+      for (var i = 0; i < 25; i++)
+        {..._invoice('$i', 'c1', 10), 'po_number': 'P' * 400},
+    ];
+    final p = _projector().project(_invoicesIndex, _page(many));
+    expect(utf8.encode(p.modelJson).length, lessThanOrEqualTo(8 * 1024));
+    expect(p.truncated, isTrue);
+    expect(p.complete, isFalse);
+    expect(p.totals, isNull);
+    expect(p.rows.length, lessThan(25));
+    expect(
+      ((jsonDecode(p.modelJson) as Map)['meta'] as Map)['note'],
+      contains('Narrow the query'),
+    );
+  });
+
+  test('refs are unique per projector', () {
+    final proj = _projector();
+    final a = proj.project(_invoicesIndex, _page([]));
+    final b = proj.project(_invoicesIndex, _page([]));
+    expect(a.ref, isNot(b.ref));
+  });
+
+  test('an unexpected shape throws', () {
+    expect(
+      () => _projector().project(_invoicesIndex, {'data': 'nope'}),
+      throwsFormatException,
+    );
+    expect(
+      () => _projector().project(
+        const McpCall(tool: 'webhooks', operation: 'index'),
+        _page([]),
+      ),
+      throwsFormatException,
+    );
+  });
+}

@@ -7214,6 +7214,17 @@ class $CompaniesTable extends Companies
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _assistantJsonMeta = const VerificationMeta(
+    'assistantJson',
+  );
+  @override
+  late final GeneratedColumn<String> assistantJson = GeneratedColumn<String>(
+    'assistant_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _hasEInvoiceCertificateMeta =
       const VerificationMeta('hasEInvoiceCertificate');
   @override
@@ -8410,6 +8421,7 @@ class $CompaniesTable extends Companies
     useCommaAsDecimalPlace,
     legalEntityId,
     enableModules,
+    assistantJson,
     hasEInvoiceCertificate,
     eInvoiceCertificatePassphrase,
     hasEInvoiceCertificatePassphrase,
@@ -8635,6 +8647,15 @@ class $CompaniesTable extends Companies
         enableModules.isAcceptableOrUnknown(
           data['enable_modules']!,
           _enableModulesMeta,
+        ),
+      );
+    }
+    if (data.containsKey('assistant_json')) {
+      context.handle(
+        _assistantJsonMeta,
+        assistantJson.isAcceptableOrUnknown(
+          data['assistant_json']!,
+          _assistantJsonMeta,
         ),
       );
     }
@@ -9451,6 +9472,10 @@ class $CompaniesTable extends Companies
         DriftSqlType.bool,
         data['${effectivePrefix}enable_modules'],
       )!,
+      assistantJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}assistant_json'],
+      ),
       hasEInvoiceCertificate: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}has_e_invoice_certificate'],
@@ -9821,6 +9846,7 @@ class CompanyRow extends DataClass implements Insertable<CompanyRow> {
   final bool useCommaAsDecimalPlace;
   final int legalEntityId;
   final bool enableModules;
+  final String? assistantJson;
   final bool hasEInvoiceCertificate;
   final String eInvoiceCertificatePassphrase;
   final bool hasEInvoiceCertificatePassphrase;
@@ -9931,6 +9957,7 @@ class CompanyRow extends DataClass implements Insertable<CompanyRow> {
     required this.useCommaAsDecimalPlace,
     required this.legalEntityId,
     required this.enableModules,
+    this.assistantJson,
     required this.hasEInvoiceCertificate,
     required this.eInvoiceCertificatePassphrase,
     required this.hasEInvoiceCertificatePassphrase,
@@ -10041,6 +10068,9 @@ class CompanyRow extends DataClass implements Insertable<CompanyRow> {
     map['use_comma_as_decimal_place'] = Variable<bool>(useCommaAsDecimalPlace);
     map['legal_entity_id'] = Variable<int>(legalEntityId);
     map['enable_modules'] = Variable<bool>(enableModules);
+    if (!nullToAbsent || assistantJson != null) {
+      map['assistant_json'] = Variable<String>(assistantJson);
+    }
     map['has_e_invoice_certificate'] = Variable<bool>(hasEInvoiceCertificate);
     map['e_invoice_certificate_passphrase'] = Variable<String>(
       eInvoiceCertificatePassphrase,
@@ -10188,6 +10218,9 @@ class CompanyRow extends DataClass implements Insertable<CompanyRow> {
       useCommaAsDecimalPlace: Value(useCommaAsDecimalPlace),
       legalEntityId: Value(legalEntityId),
       enableModules: Value(enableModules),
+      assistantJson: assistantJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(assistantJson),
       hasEInvoiceCertificate: Value(hasEInvoiceCertificate),
       eInvoiceCertificatePassphrase: Value(eInvoiceCertificatePassphrase),
       hasEInvoiceCertificatePassphrase: Value(hasEInvoiceCertificatePassphrase),
@@ -10309,6 +10342,7 @@ class CompanyRow extends DataClass implements Insertable<CompanyRow> {
       ),
       legalEntityId: serializer.fromJson<int>(json['legalEntityId']),
       enableModules: serializer.fromJson<bool>(json['enableModules']),
+      assistantJson: serializer.fromJson<String?>(json['assistantJson']),
       hasEInvoiceCertificate: serializer.fromJson<bool>(
         json['hasEInvoiceCertificate'],
       ),
@@ -10497,6 +10531,7 @@ class CompanyRow extends DataClass implements Insertable<CompanyRow> {
       'useCommaAsDecimalPlace': serializer.toJson<bool>(useCommaAsDecimalPlace),
       'legalEntityId': serializer.toJson<int>(legalEntityId),
       'enableModules': serializer.toJson<bool>(enableModules),
+      'assistantJson': serializer.toJson<String?>(assistantJson),
       'hasEInvoiceCertificate': serializer.toJson<bool>(hasEInvoiceCertificate),
       'eInvoiceCertificatePassphrase': serializer.toJson<String>(
         eInvoiceCertificatePassphrase,
@@ -10635,6 +10670,7 @@ class CompanyRow extends DataClass implements Insertable<CompanyRow> {
     bool? useCommaAsDecimalPlace,
     int? legalEntityId,
     bool? enableModules,
+    Value<String?> assistantJson = const Value.absent(),
     bool? hasEInvoiceCertificate,
     String? eInvoiceCertificatePassphrase,
     bool? hasEInvoiceCertificatePassphrase,
@@ -10739,6 +10775,9 @@ class CompanyRow extends DataClass implements Insertable<CompanyRow> {
         useCommaAsDecimalPlace ?? this.useCommaAsDecimalPlace,
     legalEntityId: legalEntityId ?? this.legalEntityId,
     enableModules: enableModules ?? this.enableModules,
+    assistantJson: assistantJson.present
+        ? assistantJson.value
+        : this.assistantJson,
     hasEInvoiceCertificate:
         hasEInvoiceCertificate ?? this.hasEInvoiceCertificate,
     eInvoiceCertificatePassphrase:
@@ -10887,6 +10926,9 @@ class CompanyRow extends DataClass implements Insertable<CompanyRow> {
       enableModules: data.enableModules.present
           ? data.enableModules.value
           : this.enableModules,
+      assistantJson: data.assistantJson.present
+          ? data.assistantJson.value
+          : this.assistantJson,
       hasEInvoiceCertificate: data.hasEInvoiceCertificate.present
           ? data.hasEInvoiceCertificate.value
           : this.hasEInvoiceCertificate,
@@ -11152,6 +11194,7 @@ class CompanyRow extends DataClass implements Insertable<CompanyRow> {
           ..write('useCommaAsDecimalPlace: $useCommaAsDecimalPlace, ')
           ..write('legalEntityId: $legalEntityId, ')
           ..write('enableModules: $enableModules, ')
+          ..write('assistantJson: $assistantJson, ')
           ..write('hasEInvoiceCertificate: $hasEInvoiceCertificate, ')
           ..write(
             'eInvoiceCertificatePassphrase: $eInvoiceCertificatePassphrase, ',
@@ -11268,6 +11311,7 @@ class CompanyRow extends DataClass implements Insertable<CompanyRow> {
     useCommaAsDecimalPlace,
     legalEntityId,
     enableModules,
+    assistantJson,
     hasEInvoiceCertificate,
     eInvoiceCertificatePassphrase,
     hasEInvoiceCertificatePassphrase,
@@ -11375,6 +11419,7 @@ class CompanyRow extends DataClass implements Insertable<CompanyRow> {
           other.useCommaAsDecimalPlace == this.useCommaAsDecimalPlace &&
           other.legalEntityId == this.legalEntityId &&
           other.enableModules == this.enableModules &&
+          other.assistantJson == this.assistantJson &&
           other.hasEInvoiceCertificate == this.hasEInvoiceCertificate &&
           other.eInvoiceCertificatePassphrase ==
               this.eInvoiceCertificatePassphrase &&
@@ -11485,6 +11530,7 @@ class CompaniesCompanion extends UpdateCompanion<CompanyRow> {
   final Value<bool> useCommaAsDecimalPlace;
   final Value<int> legalEntityId;
   final Value<bool> enableModules;
+  final Value<String?> assistantJson;
   final Value<bool> hasEInvoiceCertificate;
   final Value<String> eInvoiceCertificatePassphrase;
   final Value<bool> hasEInvoiceCertificatePassphrase;
@@ -11589,6 +11635,7 @@ class CompaniesCompanion extends UpdateCompanion<CompanyRow> {
     this.useCommaAsDecimalPlace = const Value.absent(),
     this.legalEntityId = const Value.absent(),
     this.enableModules = const Value.absent(),
+    this.assistantJson = const Value.absent(),
     this.hasEInvoiceCertificate = const Value.absent(),
     this.eInvoiceCertificatePassphrase = const Value.absent(),
     this.hasEInvoiceCertificatePassphrase = const Value.absent(),
@@ -11694,6 +11741,7 @@ class CompaniesCompanion extends UpdateCompanion<CompanyRow> {
     this.useCommaAsDecimalPlace = const Value.absent(),
     this.legalEntityId = const Value.absent(),
     this.enableModules = const Value.absent(),
+    this.assistantJson = const Value.absent(),
     this.hasEInvoiceCertificate = const Value.absent(),
     this.eInvoiceCertificatePassphrase = const Value.absent(),
     this.hasEInvoiceCertificatePassphrase = const Value.absent(),
@@ -11805,6 +11853,7 @@ class CompaniesCompanion extends UpdateCompanion<CompanyRow> {
     Expression<bool>? useCommaAsDecimalPlace,
     Expression<int>? legalEntityId,
     Expression<bool>? enableModules,
+    Expression<String>? assistantJson,
     Expression<bool>? hasEInvoiceCertificate,
     Expression<String>? eInvoiceCertificatePassphrase,
     Expression<bool>? hasEInvoiceCertificatePassphrase,
@@ -11911,6 +11960,7 @@ class CompaniesCompanion extends UpdateCompanion<CompanyRow> {
         'use_comma_as_decimal_place': useCommaAsDecimalPlace,
       if (legalEntityId != null) 'legal_entity_id': legalEntityId,
       if (enableModules != null) 'enable_modules': enableModules,
+      if (assistantJson != null) 'assistant_json': assistantJson,
       if (hasEInvoiceCertificate != null)
         'has_e_invoice_certificate': hasEInvoiceCertificate,
       if (eInvoiceCertificatePassphrase != null)
@@ -12063,6 +12113,7 @@ class CompaniesCompanion extends UpdateCompanion<CompanyRow> {
     Value<bool>? useCommaAsDecimalPlace,
     Value<int>? legalEntityId,
     Value<bool>? enableModules,
+    Value<String?>? assistantJson,
     Value<bool>? hasEInvoiceCertificate,
     Value<String>? eInvoiceCertificatePassphrase,
     Value<bool>? hasEInvoiceCertificatePassphrase,
@@ -12169,6 +12220,7 @@ class CompaniesCompanion extends UpdateCompanion<CompanyRow> {
           useCommaAsDecimalPlace ?? this.useCommaAsDecimalPlace,
       legalEntityId: legalEntityId ?? this.legalEntityId,
       enableModules: enableModules ?? this.enableModules,
+      assistantJson: assistantJson ?? this.assistantJson,
       hasEInvoiceCertificate:
           hasEInvoiceCertificate ?? this.hasEInvoiceCertificate,
       eInvoiceCertificatePassphrase:
@@ -12344,6 +12396,9 @@ class CompaniesCompanion extends UpdateCompanion<CompanyRow> {
     }
     if (enableModules.present) {
       map['enable_modules'] = Variable<bool>(enableModules.value);
+    }
+    if (assistantJson.present) {
+      map['assistant_json'] = Variable<String>(assistantJson.value);
     }
     if (hasEInvoiceCertificate.present) {
       map['has_e_invoice_certificate'] = Variable<bool>(
@@ -12700,6 +12755,7 @@ class CompaniesCompanion extends UpdateCompanion<CompanyRow> {
           ..write('useCommaAsDecimalPlace: $useCommaAsDecimalPlace, ')
           ..write('legalEntityId: $legalEntityId, ')
           ..write('enableModules: $enableModules, ')
+          ..write('assistantJson: $assistantJson, ')
           ..write('hasEInvoiceCertificate: $hasEInvoiceCertificate, ')
           ..write(
             'eInvoiceCertificatePassphrase: $eInvoiceCertificatePassphrase, ',
@@ -51004,6 +51060,7 @@ typedef $$CompaniesTableCreateCompanionBuilder =
       Value<bool> useCommaAsDecimalPlace,
       Value<int> legalEntityId,
       Value<bool> enableModules,
+      Value<String?> assistantJson,
       Value<bool> hasEInvoiceCertificate,
       Value<String> eInvoiceCertificatePassphrase,
       Value<bool> hasEInvoiceCertificatePassphrase,
@@ -51110,6 +51167,7 @@ typedef $$CompaniesTableUpdateCompanionBuilder =
       Value<bool> useCommaAsDecimalPlace,
       Value<int> legalEntityId,
       Value<bool> enableModules,
+      Value<String?> assistantJson,
       Value<bool> hasEInvoiceCertificate,
       Value<String> eInvoiceCertificatePassphrase,
       Value<bool> hasEInvoiceCertificatePassphrase,
@@ -51285,6 +51343,11 @@ class $$CompaniesTableFilterComposer
 
   ColumnFilters<bool> get enableModules => $composableBuilder(
     column: $table.enableModules,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get assistantJson => $composableBuilder(
+    column: $table.assistantJson,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -51809,6 +51872,11 @@ class $$CompaniesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get assistantJson => $composableBuilder(
+    column: $table.assistantJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get hasEInvoiceCertificate => $composableBuilder(
     column: $table.hasEInvoiceCertificate,
     builder: (column) => ColumnOrderings(column),
@@ -52318,6 +52386,11 @@ class $$CompaniesTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get assistantJson => $composableBuilder(
+    column: $table.assistantJson,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<bool> get hasEInvoiceCertificate => $composableBuilder(
     column: $table.hasEInvoiceCertificate,
     builder: (column) => column,
@@ -52781,6 +52854,7 @@ class $$CompaniesTableTableManager
                 Value<bool> useCommaAsDecimalPlace = const Value.absent(),
                 Value<int> legalEntityId = const Value.absent(),
                 Value<bool> enableModules = const Value.absent(),
+                Value<String?> assistantJson = const Value.absent(),
                 Value<bool> hasEInvoiceCertificate = const Value.absent(),
                 Value<String> eInvoiceCertificatePassphrase =
                     const Value.absent(),
@@ -52889,6 +52963,7 @@ class $$CompaniesTableTableManager
                 useCommaAsDecimalPlace: useCommaAsDecimalPlace,
                 legalEntityId: legalEntityId,
                 enableModules: enableModules,
+                assistantJson: assistantJson,
                 hasEInvoiceCertificate: hasEInvoiceCertificate,
                 eInvoiceCertificatePassphrase: eInvoiceCertificatePassphrase,
                 hasEInvoiceCertificatePassphrase:
@@ -52997,6 +53072,7 @@ class $$CompaniesTableTableManager
                 Value<bool> useCommaAsDecimalPlace = const Value.absent(),
                 Value<int> legalEntityId = const Value.absent(),
                 Value<bool> enableModules = const Value.absent(),
+                Value<String?> assistantJson = const Value.absent(),
                 Value<bool> hasEInvoiceCertificate = const Value.absent(),
                 Value<String> eInvoiceCertificatePassphrase =
                     const Value.absent(),
@@ -53105,6 +53181,7 @@ class $$CompaniesTableTableManager
                 useCommaAsDecimalPlace: useCommaAsDecimalPlace,
                 legalEntityId: legalEntityId,
                 enableModules: enableModules,
+                assistantJson: assistantJson,
                 hasEInvoiceCertificate: hasEInvoiceCertificate,
                 eInvoiceCertificatePassphrase: eInvoiceCertificatePassphrase,
                 hasEInvoiceCertificatePassphrase:

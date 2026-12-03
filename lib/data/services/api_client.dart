@@ -330,6 +330,220 @@ class ApiClient {
     return _send(method: 'POST', path: path, body: body, timeout: timeout);
   }
 
+  /// POST a JSON body and hand back every answer the session survives, 2xx
+  /// or not, as an [ApiRawResponse] — for a caller whose errors carry their
+  /// own `error_type` (the AI assistant's routes, the MCP endpoint's
+  /// JSON-RPC errors), which [postJson]'s exception mapping would flatten.
+  ///
+  /// Still thrown, as everywhere: a transport failure, a redirect, a 401 or
+  /// dead-token 403 ([_postFlight]: permission denial, forced logout) and
+  /// [ClientTooOldException]. Nothing is written to the debug capture store,
+  /// because the assistant's bodies hold what the user typed and what the
+  /// model read.
+  Future<ApiRawResponse> postJsonRaw(
+    String path, {
+    required Object body,
+    String method = 'POST',
+    Map<String, String> headers = const {},
+    bool readOnly = false,
+    Duration? timeout,
+  }) async {
+    if (!readOnly && Env.demoMode) throw const DemoModeException();
+    final creds = _requireCreds();
+    final uri = apiUri(creds.baseUrl, path);
+    final response = await _sendNoRedirect(
+      method: method,
+      uri: uri,
+      headers: {
+        ..._buildHeaders(creds: creds, contentTypeJson: true),
+        ...headers,
+      },
+      body: _encodeBody(body),
+      timeout: timeout,
+    );
+    await _postFlight(response, creds, method: method, uri: uri);
+    return ApiRawResponse._(
+      response.statusCode,
+      response.headers,
+      response.body,
+    );
+  }
+
+  /// POST a JSON body and open the response as a byte stream (Server-Sent
+  /// Events, read with `SseParser`). A non-2xx is buffered and returned as
+  /// [ApiStreamRefused], exactly as [postJsonRaw] would return it, after the
+  /// same [_postFlight]; a 2xx is [ApiStreamOpened], whose body stream:
+  ///
+  /// * fails with [NetworkException] after [idleTimeout] without a byte (the
+  ///   server sends a `: ping` every 15 s, so silence means a dead link), and
+  ///   aborts the request;
+  /// * fails with [NetworkException] on a transport error mid-stream;
+  /// * stops when [ApiStreamOpened.cancel] is called, which aborts the
+  ///   request so the server sees the disconnect.
+  ///
+  /// Sent on the injected client, so certificate pinning, the Cloudflare
+  /// clearance and the web's `fetch` streaming all apply. Not captured in
+  /// the debug store (see [postJsonRaw]).
+  Future<ApiStreamResult> openStream(
+    String path, {
+    required Object body,
+    Map<String, String> headers = const {},
+    Duration connectTimeout = const Duration(seconds: 30),
+    Duration idleTimeout = const Duration(seconds: 60),
+  }) async {
+    if (Env.demoMode) throw const DemoModeException();
+    final creds = _requireCreds();
+    final uri = apiUri(creds.baseUrl, path);
+    final abort = Completer<void>();
+    void abortNow() {
+      if (!abort.isCompleted) abort.complete();
+    }
+
+    final request =
+        _ProbedRequest(
+            'POST',
+            uri,
+            utf8.encode(_encodeBody(body)),
+            abort.future,
+          )
+          ..followRedirects = false
+          ..headers.addAll({
+            ..._buildHeaders(creds: creds, contentTypeJson: true),
+            'Accept': 'text/event-stream',
+            ...headers,
+          });
+    final ticket = _trust?.rejectionSerial ?? 0;
+    final http.StreamedResponse streamed;
+    try {
+      streamed = await _http.send(request).timeout(connectTimeout);
+    } on TimeoutException {
+      abortNow();
+      throw _transportFailure(
+        request,
+        'Request timed out after ${connectTimeout.inSeconds}s',
+      );
+    } on http.ClientException catch (e) {
+      throw _transportFailure(request, e.message);
+    } on CloudflareChallengeException {
+      rethrow;
+    } catch (e) {
+      if (!request.bodyRead) {
+        final certificate = untrustedCertificateFrom(
+          e,
+          uri: uri,
+          trust: _trust,
+          ticket: ticket,
+        );
+        if (certificate != null) throw certificate;
+      }
+      throw _transportFailure(request, e.toString());
+    }
+
+    final status = streamed.statusCode;
+    if (status < 200 || status >= 300) {
+      final http.Response response;
+      try {
+        response = await http.Response.fromStream(
+          streamed,
+        ).timeout(connectTimeout);
+      } on TimeoutException {
+        abortNow();
+        throw _transportFailure(request, 'Error body timed out');
+      } on http.ClientException catch (e) {
+        throw _transportFailure(request, e.message);
+      }
+      if (status >= 300 && status < 400) {
+        throw ServerException(
+          status,
+          'Unexpected redirect (Location: ${response.headers['location'] ?? '<none>'})',
+        );
+      }
+      await _postFlight(response, creds, method: 'POST', uri: uri);
+      return ApiStreamRefused(
+        ApiRawResponse._(status, response.headers, response.body),
+      );
+    }
+
+    // `IOClient` acts on an abort only once the body has a listener, so a
+    // body nobody will read is listened to and dropped: that closes the
+    // socket, and the server sees the disconnect and stops the turn.
+    var listened = false;
+    var cancelled = false;
+    void dropUnread() {
+      if (listened) return;
+      listened = true;
+      streamed.stream.listen(null, onError: (Object _) {}).cancel();
+    }
+
+    try {
+      _postFlightHeaders(streamed, creds, method: 'POST', uri: uri);
+    } catch (_) {
+      abortNow();
+      dropUnread();
+      rethrow;
+    }
+
+    final bytes = StreamController<List<int>>();
+    bytes.onListen = () {
+      if (listened) {
+        // Cancelled before anyone listened: an empty body.
+        bytes.close();
+        return;
+      }
+      listened = true;
+      var ended = false;
+      final sub = streamed.stream
+          .timeout(
+            idleTimeout,
+            onTimeout: (sink) {
+              abortNow();
+              sink
+                ..addError(
+                  NetworkException(
+                    'No data for ${idleTimeout.inSeconds}s; connection lost',
+                  ),
+                )
+                ..close();
+            },
+          )
+          .listen(
+            (chunk) {
+              if (!bytes.isClosed) bytes.add(chunk);
+            },
+            onError: (Object e) {
+              // Our own cancel ends the body; it is not a failure.
+              if (cancelled || bytes.isClosed) return;
+              bytes.addError(
+                e is ApiException
+                    ? e
+                    : NetworkException(
+                        e is http.ClientException ? e.message : e.toString(),
+                      ),
+              );
+            },
+            onDone: () {
+              ended = true;
+              bytes.close();
+            },
+          );
+      bytes
+        ..onPause = sub.pause
+        ..onResume = sub.resume
+        ..onCancel = () {
+          // A listener that stops early aborts; a body that ended needs none.
+          if (!ended) abortNow();
+          return sub.cancel();
+        };
+    };
+    return ApiStreamOpened._(streamed.headers, bytes.stream, () {
+      if (cancelled) return;
+      cancelled = true;
+      abortNow();
+      dropUnread();
+      if (!bytes.isClosed) bytes.close();
+    });
+  }
+
   /// POST a JSON body and return the raw response bytes. For endpoints that
   /// reply with binary content (e.g. `/api/v1/client_statement` → PDF). Sniffs
   /// the response `Content-Type` against [expectedContentType] (defaults to
@@ -915,6 +1129,26 @@ class ApiClient {
     required Uri uri,
     bool unauthorizedIsAnswer = false,
   }) async {
+    _postFlightHeaders(response, creds, method: method, uri: uri);
+    await _postFlightRejections(
+      response,
+      creds,
+      method: method,
+      uri: uri,
+      unauthorizedIsAnswer: unauthorizedIsAnswer,
+    );
+  }
+
+  /// The part of [_postFlight] that reads only the status and headers, so a
+  /// response whose body is still streaming ([openStream]) gets it too. A
+  /// non-2xx is always buffered first and goes through the whole
+  /// [_postFlight]: the rejection checks read its body.
+  void _postFlightHeaders(
+    http.BaseResponse response,
+    ApiCredentials creds, {
+    required String method,
+    required Uri uri,
+  }) {
     // Any response at all means the TLS handshake with this server passed.
     _trust?.noteReached(uri.host, uri.port);
     // First, before anything below can throw: from here on the server has
@@ -948,6 +1182,16 @@ class ApiClient {
         statusCode: response.statusCode,
       );
     }
+  }
+
+  /// The 401 / dead-token 403 half of [_postFlight]; reads the body.
+  Future<void> _postFlightRejections(
+    http.Response response,
+    ApiCredentials creds, {
+    required String method,
+    required Uri uri,
+    required bool unauthorizedIsAnswer,
+  }) async {
     if (response.statusCode == 401 && !unauthorizedIsAnswer) {
       // Defensive: a 401 carrying `error_type: "plan_required"` is a
       // plan-gating signal, not a logged-out signal. Surface it as such
@@ -1552,6 +1796,93 @@ class RawOrPending {
   /// when [bytes] is.
   final String? contentType;
   final bool isPending;
+}
+
+/// A request body that is already JSON text, sent as it is. The assistant's
+/// conversation is spliced from the model's blocks exactly as they arrived,
+/// and encoding it again would rebuild them.
+class RawJson {
+  const RawJson(this.text);
+  final String text;
+}
+
+String _encodeBody(Object body) =>
+    body is RawJson ? body.text : jsonEncode(body);
+
+/// A response handed back whole by [ApiClient.postJsonRaw], 2xx or not.
+class ApiRawResponse {
+  ApiRawResponse._(this.statusCode, this.headers, this.text);
+
+  final int statusCode;
+  final Map<String, String> headers;
+
+  /// The body as text, undecoded.
+  final String text;
+
+  bool get isSuccess => statusCode >= 200 && statusCode < 300;
+
+  /// The body decoded as JSON, or null when it is empty or not JSON (an HTML
+  /// error page from a proxy).
+  late final Object? json = () {
+    if (text.isEmpty) return null;
+    try {
+      return jsonDecode(text);
+    } on FormatException {
+      return null;
+    }
+  }();
+
+  /// The server's machine-readable reason (`{"error_type": "..."}`),
+  /// lower-cased, or null.
+  String? get errorType {
+    final body = json;
+    if (body is! Map) return null;
+    return body['error_type']?.toString().toLowerCase();
+  }
+
+  /// The server's `message`, or null.
+  String? get message {
+    final body = json;
+    if (body is! Map) return null;
+    return body['message']?.toString();
+  }
+
+  /// `Retry-After` in seconds, when the server sent one.
+  Duration? get retryAfter {
+    final secs = int.tryParse(headers['retry-after'] ?? '');
+    return secs == null ? null : Duration(seconds: secs);
+  }
+}
+
+/// What [ApiClient.openStream] got back.
+sealed class ApiStreamResult {
+  const ApiStreamResult();
+}
+
+/// A 2xx: the body is streaming.
+final class ApiStreamOpened extends ApiStreamResult {
+  const ApiStreamOpened._(this.headers, this.body, this._cancel);
+
+  final Map<String, String> headers;
+
+  /// The body's bytes. Fails with [NetworkException] on silence or a broken
+  /// link.
+  final Stream<List<int>> body;
+
+  final void Function() _cancel;
+
+  /// Abort the request; the body then ends without an error. Safe to call
+  /// before anyone listens to [body], more than once, and after it ended.
+  /// Cancelling a subscription to [body] aborts the request too.
+  void cancel() => _cancel();
+}
+
+/// A non-2xx the session survived; [response] carries the status, the
+/// `error_type` and `Retry-After`.
+final class ApiStreamRefused extends ApiStreamResult {
+  const ApiStreamRefused(this.response);
+
+  final ApiRawResponse response;
 }
 
 /// Records whether the transport has started reading a request's body.

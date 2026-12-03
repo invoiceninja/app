@@ -158,11 +158,14 @@ void main() {
         isAdmin: true,
         isOwner: true,
         enableModules: true,
+        assistantJson: '{"available":true}',
       );
 
       final row = (await db.companiesDao.byId('co_a'))!;
       // DocuNinja's flag is server-owned, so a parked edit can't hold it back.
       expect(row.enableModules, isTrue);
+      // So is the AI assistant's availability.
+      expect(row.assistantJson, '{"available":true}');
       expect(row.permissions, 'view_client,edit_client');
       expect(row.accountId, 'acct_2');
       expect(row.isAdmin, isTrue);
@@ -183,6 +186,7 @@ void main() {
         isAdmin: false,
         isOwner: false,
         enableModules: false,
+        assistantJson: null,
       );
 
       final row = (await db.companiesDao.byId('co_a'))!;

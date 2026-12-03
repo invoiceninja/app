@@ -311,6 +311,7 @@ void main() {
         isAdmin: false,
         isOwner: false,
         enableModules: false,
+        assistantJson: null,
       );
       await _pumpFrames(tester);
       expect(

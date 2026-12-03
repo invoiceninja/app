@@ -264,7 +264,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 22;
+  int get schemaVersion => 23;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -518,6 +518,11 @@ class AppDatabase extends _$AppDatabase {
               "AND name = 'edit_drafts'",
             ).get();
             if (exists.isEmpty) await m.createTable(editDrafts);
+          }
+          if (from < 23) {
+            // The AI assistant's availability. Added null (hidden); the next
+            // login / refresh writes it.
+            await _addColumnIfMissing(m, companies, companies.assistantJson);
           }
           // Create any declared table this database is missing, before the
           // index pass below touches it.

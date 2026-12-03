@@ -8,6 +8,7 @@ import 'package:admin/data/models/api/login_response_api_model.dart';
 import 'package:admin/data/models/api/user_api_model.dart';
 import 'package:admin/data/repositories/auth/auth_helpers.dart';
 import 'package:admin/data/repositories/auth_repository.dart';
+import 'package:admin/domain/assistant/assistant_availability.dart';
 import 'package:admin/data/repositories/local_data_disposer.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/data/prefs/device_prefs_store.dart';
@@ -177,6 +178,7 @@ LoginResponseApi _envelope({
   bool isDocker = false,
   bool disableAutoUpdate = false,
   Map<String, dynamic> staticData = const <String, dynamic>{},
+  Map<String, dynamic>? assistant,
 }) {
   return LoginResponseApi(
     staticData: staticData,
@@ -186,6 +188,7 @@ LoginResponseApi _envelope({
           permissions: 'view_client,edit_client',
           isAdmin: c.isAdmin,
           isOwner: c.isOwner,
+          assistant: assistant,
           user: user,
           company:
               companyOverrideById?[c.id] ??
@@ -1033,6 +1036,57 @@ void main() {
       );
       final row = await db.companiesDao.byId('co_a');
       expect(row!.enableModules, isTrue);
+    });
+
+    test('carries the AI assistant availability onto the session and '
+        'through a restore', () async {
+      authService.queueLogin(
+        _envelope(
+          assistant: const {
+            'available': true,
+            'consent_version': 1,
+            'consented_version': 1,
+            'tools_hash': 'h1',
+          },
+        ),
+      );
+      await repo.login(
+        baseUrl: 'https://test',
+        isHosted: true,
+        email: 'a@b',
+        password: 'pw',
+      );
+      void expectAvailable(AuthSession s) {
+        final a = s.companies.single.assistant;
+        expect(a.available, isTrue);
+        expect(a.hasConsent, isTrue);
+        expect(a.toolsHash, 'h1');
+      }
+
+      expectAvailable(repo.session.value!);
+      final restoreRepo = AuthRepository(
+        db: db,
+        authService: _FakeAuthService(),
+        tokenStorage: storage,
+        passwordCache: passwordCache,
+      );
+      await restoreRepo.restore();
+      expectAvailable(restoreRepo.session.value!);
+    });
+
+    test('a server without the assistant field hides it', () async {
+      authService.queueLogin(_envelope());
+      await repo.login(
+        baseUrl: 'https://test',
+        isHosted: true,
+        email: 'a@b',
+        password: 'pw',
+      );
+      expect((await db.companiesDao.byId('co_a'))!.assistantJson, isNull);
+      expect(
+        repo.session.value!.companies.single.assistant,
+        AssistantAvailability.missing,
+      );
     });
 
     test(

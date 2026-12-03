@@ -910,6 +910,75 @@ class Statics extends Table with TableInfo {
   bool get dontWriteConstraints => true;
 }
 
+class Drafts extends Table with TableInfo {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  Drafts(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<String> entityType = GeneratedColumn<String>(
+    'entity_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> entityId = GeneratedColumn<String>(
+    'entity_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> payload = GeneratedColumn<String>(
+    'payload',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    entityType,
+    entityId,
+    payload,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'drafts';
+  @override
+  Set<GeneratedColumn> get $primaryKey => {entityType, entityId};
+  @override
+  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
+    throw UnsupportedError('TableInfo.map in schema verification code');
+  }
+
+  @override
+  Drafts createAlias(String alias) {
+    return Drafts(attachedDatabase, alias);
+  }
+
+  @override
+  List<String> get customConstraints => const [
+    'PRIMARY KEY(entity_type, entity_id)',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
 class EditDrafts extends Table with TableInfo {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -9689,6 +9758,7 @@ class DatabaseAtV22 extends GeneratedDatabase {
   late final IdRemap idRemap = IdRemap(this);
   late final SyncStateRows syncStateRows = SyncStateRows(this);
   late final Statics statics = Statics(this);
+  late final Drafts drafts = Drafts(this);
   late final EditDrafts editDrafts = EditDrafts(this);
   late final NavState navState = NavState(this);
   late final Companies companies = Companies(this);
@@ -9739,6 +9809,7 @@ class DatabaseAtV22 extends GeneratedDatabase {
     idRemap,
     syncStateRows,
     statics,
+    drafts,
     editDrafts,
     navState,
     companies,

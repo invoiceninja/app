@@ -81,6 +81,7 @@ void main() {
     21: '91cd86b73bcf3648b9b620b95d62c04746f7b05e3532106edda111bcb53ab94c',
     // v22 adds `edit_drafts` (an editor's unsaved changes).
     22: '0e15b14af7a9d0954dbf1c03399379965637fa8fe1827f77622a508ca446e59f',
+    23: '27e3dad5490290619f6fc8eef55da4a7b8ea0ec61a5f1a702bad7d8bf19cee00',
   };
 
   // The live schema version the Dart code declares. (Building one throwaway DB

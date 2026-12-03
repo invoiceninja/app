@@ -1,0 +1,218 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:admin/domain/assistant/assistant_tools.dart';
+
+/// The model fills tool calls from the server's schemas
+/// (`App\Services\Assistant\AssistantTools::definitions()`, exported to
+/// `fixtures/server_tools.json`), and this app's mapper decides what it
+/// accepts. The two are written on two sides of the API, so this pins them
+/// together: the same tool names, and every input the mapper's fixture
+/// accepts is one the server's strict schema lets the model produce.
+///
+/// Re-export the fixture when the server's definitions change:
+/// `php -r 'require "vendor/autoload.php"; echo json_encode(
+/// App\Services\Assistant\AssistantTools::definitions(true),
+/// JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);'`
+void main() {
+  final server =
+      (jsonDecode(
+                File(
+                  'test/domain/assistant/fixtures/server_tools.json',
+                ).readAsStringSync(),
+              )
+              as List)
+          .cast<Map<String, dynamic>>();
+  final cases =
+      (jsonDecode(
+                File(
+                  'test/domain/assistant/fixtures/tool_cases.json',
+                ).readAsStringSync(),
+              )
+              as Map<String, dynamic>)['cases']
+          as List;
+  final schemas = {
+    for (final t in server)
+      t['name'] as String: t['input_schema'] as Map<String, dynamic>,
+  };
+
+  test('the server offers exactly the tools this app maps', () {
+    expect(schemas.keys.toSet(), kAssistantTools.map((t) => t.name).toSet());
+  });
+
+  test('the server marks exactly the write tools as writes', () {
+    // A read-only tool set is the server's definitions without these.
+    expect(kAssistantTools.where((t) => t.isWrite).map((t) => t.name).toSet(), {
+      'create_invoice',
+      'mark_invoices_paid',
+      'email_invoices',
+    });
+  });
+
+  test('every tool schema is strict', () {
+    for (final t in server) {
+      expect(t['strict'], isTrue, reason: t['name'] as String);
+      expect(
+        _violations(
+          t['input_schema'],
+          const <String, Object?>{},
+          '',
+        ).where((v) => v.contains('additionalProperties')),
+        isEmpty,
+      );
+    }
+  });
+
+  group('every value the server schema allows, the mapper accepts', () {
+    // The other direction: a property or enum value the server adds that the
+    // mapper refuses would have the model make calls this app turns down.
+    for (final entry in schemas.entries) {
+      test(entry.key, () {
+        final schema = entry.value;
+        final base = _sampleObject(schema);
+        final props = (schema['properties'] as Map).cast<String, dynamic>();
+        for (final p in props.entries) {
+          for (final value in _samples(p.value as Map)) {
+            final input = {...base, p.key: value, ..._partner(p.key)};
+            expect(
+              () => mapAssistantToolCall(
+                entry.key,
+                input,
+                phase: AssistantPhase.pitchWrites,
+              ),
+              returnsNormally,
+              reason: '${entry.key}.${p.key} = $value',
+            );
+          }
+        }
+        // And every property of a line item.
+        final lines = props['line_items'] as Map?;
+        if (lines != null) {
+          final item = lines['items'] as Map;
+          final baseLine = _sampleObject(item);
+          for (final q in (item['properties'] as Map).entries) {
+            for (final value in _samples(q.value as Map)) {
+              final line = {
+                ...baseLine,
+                q.key as String: value,
+                ..._partner(q.key as String),
+              };
+              expect(
+                () => mapAssistantToolCall(entry.key, {
+                  ...base,
+                  'line_items': [line],
+                }, phase: AssistantPhase.pitchWrites),
+                returnsNormally,
+                reason: '${entry.key}.line_items.${q.key} = $value',
+              );
+            }
+          }
+        }
+      });
+    }
+  });
+
+  group('every input the mapper accepts fits the server schema', () {
+    for (final raw in cases) {
+      final c = raw as Map<String, dynamic>;
+      if (!c.containsKey('expect')) continue;
+      test(c['name'] as String, () {
+        final schema = schemas[c['tool']];
+        expect(schema, isNotNull);
+        expect(_violations(schema, c['input'], 'input'), isEmpty);
+      });
+    }
+  });
+}
+
+final _date = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+
+/// A small JSON Schema check covering what strict tool schemas use.
+List<String> _violations(Object? schema, Object? value, String path) {
+  if (schema is! Map) return ['$path: no schema'];
+  final out = <String>[];
+  switch (schema['type']) {
+    case 'object':
+      if (schema['additionalProperties'] != false) {
+        out.add('$path: additionalProperties must be false');
+      }
+      if (value is! Map) return [...out, '$path: not an object'];
+      final props = (schema['properties'] as Map?) ?? const {};
+      for (final key in value.keys) {
+        if (!props.containsKey(key)) out.add('$path.$key: not in the schema');
+      }
+      for (final key in (schema['required'] as List? ?? const [])) {
+        if (!value.containsKey(key)) out.add('$path.$key: required');
+      }
+      for (final e in value.entries) {
+        if (props.containsKey(e.key)) {
+          out.addAll(_violations(props[e.key], e.value, '$path.${e.key}'));
+        }
+      }
+    case 'array':
+      if (value is! List) return ['$path: not an array'];
+      for (final (i, item) in value.indexed) {
+        out.addAll(_violations(schema['items'], item, '$path[$i]'));
+      }
+    case 'string':
+      if (value is! String) return ['$path: not a string'];
+      final allowed = schema['enum'] as List?;
+      if (allowed != null && !allowed.contains(value)) {
+        out.add('$path: $value not in ${allowed.join(', ')}');
+      }
+      if (schema['format'] == 'date' && !_date.hasMatch(value)) {
+        out.add('$path: not a date');
+      }
+    case 'number':
+      if (value is! num) out.add('$path: not a number');
+    case 'integer':
+      if (value is! int) out.add('$path: not an integer');
+    case 'boolean':
+      if (value is! bool) out.add('$path: not a boolean');
+    default:
+      out.add('$path: unknown type ${schema['type']}');
+  }
+  return out;
+}
+
+/// Values that must go together in a valid input.
+Map<String, Object?> _partner(String key) {
+  if (key == 'date_from') return {'date_to': '2026-12-31'};
+  if (key == 'date_to') return {'date_from': '2026-12-01'};
+  final tax = RegExp(r'^tax_(name|rate)(\d)$').firstMatch(key);
+  if (tax != null) {
+    return tax.group(1) == 'name'
+        ? {'tax_rate${tax.group(2)}': 10}
+        : {'tax_name${tax.group(2)}': 'VAT'};
+  }
+  return const {};
+}
+
+/// The required properties of an object schema, each with a valid value.
+Map<String, Object?> _sampleObject(Map<dynamic, dynamic> schema) {
+  final props = (schema['properties'] as Map?) ?? const {};
+  return {
+    for (final key in (schema['required'] as List? ?? const []))
+      key as String: _samples(props[key] as Map).first,
+  };
+}
+
+/// Valid values for a property schema: every enum value, or one per type.
+List<Object?> _samples(Map<dynamic, dynamic> schema) {
+  final enumValues = schema['enum'] as List?;
+  if (enumValues != null) return enumValues;
+  return switch (schema['type']) {
+    'string' when schema['format'] == 'date' => ['2026-12-01'],
+    'string' => ['A1'],
+    'integer' => [1],
+    'number' => [1],
+    'boolean' => [true],
+    'array' => [
+      [_samples(schema['items'] as Map).first],
+    ],
+    'object' => [_sampleObject(schema)],
+    _ => [null],
+  };
+}

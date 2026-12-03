@@ -68,7 +68,8 @@ class CompaniesDao extends DatabaseAccessor<AppDatabase>
   /// `CompanyRepository.updateCompany` never touches them — they carry no
   /// local edit that could be clobbered — `enableModules` (DocuNinja's flag,
   /// set by the hosted service and never by the app) among them, so turning
-  /// DocuNinja on or off reaches a device with a parked edit. Two deliberate
+  /// DocuNinja on or off reaches a device with a parked edit, and `assistantJson`
+  /// (the AI assistant's availability, also server-set). Two deliberate
   /// omissions:
   /// `enabledModules`, which Settings → Account Management → Enabled Modules
   /// writes (so it belongs to the skipped set alongside `settings` and the
@@ -84,6 +85,7 @@ class CompaniesDao extends DatabaseAccessor<AppDatabase>
     required bool isAdmin,
     required bool isOwner,
     required bool enableModules,
+    required String? assistantJson,
   }) async {
     await (update(companies)..where((c) => c.id.equals(companyId))).write(
       CompaniesCompanion(
@@ -93,7 +95,17 @@ class CompaniesDao extends DatabaseAccessor<AppDatabase>
         isAdmin: Value(isAdmin),
         isOwner: Value(isOwner),
         enableModules: Value(enableModules),
+        assistantJson: Value(assistantJson),
       ),
+    );
+  }
+
+  /// Rewrites one company's stored assistant availability — after this user
+  /// gave or withdrew consent, so the chat opens without waiting for the
+  /// next `/refresh` (which would otherwise be the only writer).
+  Future<void> setAssistantJson(String companyId, String json) async {
+    await (update(companies)..where((c) => c.id.equals(companyId))).write(
+      CompaniesCompanion(assistantJson: Value(json)),
     );
   }
 

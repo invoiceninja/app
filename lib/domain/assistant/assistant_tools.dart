@@ -1,0 +1,850 @@
+/// The AI assistant's curated tools and how each maps onto exactly one MCP
+/// call (docs/ai-assistant.md § Curated tools).
+///
+/// The model never sees the server's generic MCP domain tools — their
+/// compacted OpenAPI schemas lose every description and enum. It sees the
+/// curated tools the proxy serves from `config/assistant.php`; the app runs a
+/// call by validating the model's input here, mapping it to an [McpCall], and
+/// re-checking that call against [checkMcpFloor] before anything is sent.
+///
+/// The same cases live in `test/domain/assistant/fixtures/tool_cases.json`,
+/// which the server PR's tests load too, so the two ends cannot drift.
+///
+/// Every value is sent as a string: MCP's dispatcher builds the query with
+/// `http_build_query`, which turns JSON `true` into `"1"`, and
+/// `filter_deleted_clients` only matches the string `"true"`.
+library;
+
+import 'package:admin/domain/assistant/assistant_tlds.dart';
+
+/// How far the rollout has got. Writes are offered only from
+/// [AssistantPhase.pitchWrites]; an earlier build refuses them even if the
+/// server offers them.
+enum AssistantPhase { readOnly, pitchWrites }
+
+enum AssistantToolKind { read, write }
+
+class AssistantTool {
+  const AssistantTool(this.name, this.kind, this.phase);
+
+  final String name;
+  final AssistantToolKind kind;
+  final AssistantPhase phase;
+
+  bool get isWrite => kind == AssistantToolKind.write;
+}
+
+const List<AssistantTool> kAssistantTools = [
+  AssistantTool(
+    'find_invoices',
+    AssistantToolKind.read,
+    AssistantPhase.readOnly,
+  ),
+  AssistantTool('get_invoice', AssistantToolKind.read, AssistantPhase.readOnly),
+  AssistantTool(
+    'find_clients',
+    AssistantToolKind.read,
+    AssistantPhase.readOnly,
+  ),
+  AssistantTool('get_client', AssistantToolKind.read, AssistantPhase.readOnly),
+  AssistantTool(
+    'find_payments',
+    AssistantToolKind.read,
+    AssistantPhase.readOnly,
+  ),
+  AssistantTool(
+    'find_products',
+    AssistantToolKind.read,
+    AssistantPhase.readOnly,
+  ),
+  AssistantTool(
+    'list_tax_rates',
+    AssistantToolKind.read,
+    AssistantPhase.readOnly,
+  ),
+  AssistantTool(
+    'list_payment_terms',
+    AssistantToolKind.read,
+    AssistantPhase.readOnly,
+  ),
+  AssistantTool(
+    'get_aging_totals',
+    AssistantToolKind.read,
+    AssistantPhase.readOnly,
+  ),
+  AssistantTool(
+    'create_invoice',
+    AssistantToolKind.write,
+    AssistantPhase.pitchWrites,
+  ),
+  AssistantTool(
+    'mark_invoices_paid',
+    AssistantToolKind.write,
+    AssistantPhase.pitchWrites,
+  ),
+  AssistantTool(
+    'email_invoices',
+    AssistantToolKind.write,
+    AssistantPhase.pitchWrites,
+  ),
+];
+
+AssistantTool? assistantTool(String name) {
+  for (final t in kAssistantTools) {
+    if (t.name == name) return t;
+  }
+  return null;
+}
+
+/// The tools a build at [phase] will run.
+List<AssistantTool> assistantToolsFor(AssistantPhase phase) => [
+  for (final t in kAssistantTools)
+    if (t.phase.index <= phase.index) t,
+];
+
+/// The most ids one bulk card may carry, and the page size of every list.
+/// Enforced here rather than as `maxItems`, which strict tool schemas don't
+/// support.
+const int kAssistantMaxIds = 25;
+const String kAssistantPageSize = '25';
+
+/// One MCP `tools/call`: the domain tool and its
+/// `{operation, parameters, query, data}` arguments.
+class McpCall {
+  const McpCall({
+    required this.tool,
+    required this.operation,
+    this.parameters = const {},
+    this.query = const {},
+    this.data = const {},
+  });
+
+  final String tool;
+  final String operation;
+  final Map<String, String> parameters;
+  final Map<String, String> query;
+  final Map<String, Object?> data;
+
+  /// The JSON-RPC `params` of `tools/call`.
+  Map<String, Object?> toToolsCallParams() => {
+    'name': tool,
+    'arguments': {
+      'operation': operation,
+      if (parameters.isNotEmpty) 'parameters': parameters,
+      if (query.isNotEmpty) 'query': query,
+      if (data.isNotEmpty) 'data': data,
+    },
+  };
+
+  Map<String, Object?> toJson() => {
+    'tool': tool,
+    'operation': operation,
+    'parameters': parameters,
+    'query': query,
+    'data': data,
+  };
+
+  @override
+  String toString() => 'McpCall(${toJson()})';
+}
+
+enum AssistantRefusalCode {
+  /// The model named a tool this app doesn't know — a newer server. The UI
+  /// says "Update the app to do this here".
+  unknownTool,
+
+  /// A tool this build's phase doesn't run yet.
+  notInPhase,
+
+  /// The input failed validation; [AssistantToolRefusal.message] tells the
+  /// model what to fix.
+  invalidInput,
+
+  /// The mapped call fell outside the floor allowlist — a mapping bug.
+  floor,
+}
+
+class AssistantToolRefusal implements Exception {
+  const AssistantToolRefusal(this.code, this.message);
+  final AssistantRefusalCode code;
+
+  /// English text for the `tool_result` the model reads.
+  final String message;
+
+  @override
+  String toString() => 'AssistantToolRefusal(${code.name}: $message)';
+}
+
+/// Validates [input] for the curated tool [name] and maps it to the one MCP
+/// call it stands for. Throws [AssistantToolRefusal].
+McpCall mapAssistantToolCall(
+  String name,
+  Object? input, {
+  required AssistantPhase phase,
+}) {
+  final tool = assistantTool(name);
+  if (tool == null) {
+    throw AssistantToolRefusal(
+      AssistantRefusalCode.unknownTool,
+      'Unknown tool "$name". This app version cannot run it.',
+    );
+  }
+  if (tool.phase.index > phase.index) {
+    throw AssistantToolRefusal(
+      AssistantRefusalCode.notInPhase,
+      'The tool "$name" is not available yet.',
+    );
+  }
+  if (input is! Map) {
+    throw const AssistantToolRefusal(
+      AssistantRefusalCode.invalidInput,
+      'Tool input must be an object.',
+    );
+  }
+  final args = _Args(name, Map<String, Object?>.from(input));
+  final call = switch (name) {
+    'find_invoices' => _findInvoices(args),
+    'get_invoice' => McpCall(
+      tool: 'invoices',
+      operation: 'show',
+      parameters: {'invoice': args.requiredId('id')},
+    ),
+    'find_clients' => _findClients(args),
+    'get_client' => McpCall(
+      tool: 'clients',
+      operation: 'show',
+      parameters: {'client': args.requiredId('id')},
+    ),
+    'find_payments' => _findPayments(args),
+    'find_products' => _findProducts(args),
+    'list_tax_rates' => _simpleList(args, 'tax_rates'),
+    'list_payment_terms' => _simpleList(args, 'payment_terms'),
+    'get_aging_totals' => _aging(args),
+    'create_invoice' => _createInvoice(args),
+    'mark_invoices_paid' => _bulk(args, 'mark_paid'),
+    'email_invoices' => _bulk(args, 'email'),
+    _ => throw StateError('unmapped tool $name'),
+  };
+  args.rejectUnknownKeys();
+
+  final floor = checkMcpFloor(call);
+  if (floor != null) {
+    throw AssistantToolRefusal(AssistantRefusalCode.floor, floor);
+  }
+  return call;
+}
+
+// ---------------------------------------------------------------------------
+// Reads
+
+const _invoiceStatuses = {'draft', 'unpaid', 'overdue', 'paid', 'cancelled'};
+const _invoiceSorts = {
+  'date_desc': 'date|desc',
+  'due_date_asc': 'due_date|asc',
+  'balance_desc': 'balance|desc',
+};
+const _clientSorts = {
+  'balance_desc': 'balance|desc',
+  'name_asc': 'name|asc',
+  'paid_to_date_desc': 'paid_to_date|desc',
+};
+
+Map<String, String> _listDefaults({String status = 'active'}) => {
+  'per_page': kAssistantPageSize,
+  'status': status,
+};
+
+McpCall _findInvoices(_Args a) {
+  final query = _listDefaults(status: 'active,archived')
+    ..['filter_deleted_clients'] = 'true';
+  final status = a.optionalEnum('status', _invoiceStatuses);
+  if (status == 'overdue') {
+    query['overdue'] = 'true';
+  } else if (status != null) {
+    query['client_status'] = status;
+  }
+  final clientId = a.optionalId('client_id');
+  if (clientId != null) query['client_id'] = clientId;
+  final number = a.optionalText('number', max: 64);
+  if (number != null) query['number'] = number;
+  final search = a.optionalText('search', max: 100);
+  if (search != null) query['filter'] = search;
+
+  final field = a.optionalEnum('date_field', {'date', 'due_date'}) ?? 'date';
+  final range = a.optionalDateRange();
+  if (range != null) query['date_range'] = '$field,${range.$1},${range.$2}';
+
+  final sort = a.optionalEnum('sort', _invoiceSorts.keys.toSet());
+  // `overdue`'s own ordering is ignored server-side, so it is always explicit.
+  query['sort'] = sort != null
+      ? _invoiceSorts[sort]!
+      : (status == 'overdue' ? 'due_date|asc' : 'date|desc');
+  a.page(query);
+  return McpCall(tool: 'invoices', operation: 'index', query: query);
+}
+
+McpCall _findClients(_Args a) {
+  final query = _listDefaults(status: 'active,archived');
+  final search = a.optionalText('search', max: 100);
+  if (search != null) query['filter'] = search;
+  final number = a.optionalText('number', max: 64);
+  if (number != null) query['number'] = number;
+  final sort = a.optionalEnum('sort', _clientSorts.keys.toSet());
+  query['sort'] = _clientSorts[sort ?? 'name_asc']!;
+  a.page(query);
+  return McpCall(tool: 'clients', operation: 'index', query: query);
+}
+
+McpCall _findPayments(_Args a) {
+  final query = _listDefaults();
+  final clientId = a.optionalId('client_id');
+  if (clientId != null) query['client_id'] = clientId;
+  final range = a.optionalDateRange();
+  if (range != null) query['date_range'] = 'date,${range.$1},${range.$2}';
+  query['sort'] = 'date|desc';
+  a.page(query);
+  return McpCall(tool: 'payments', operation: 'index', query: query);
+}
+
+McpCall _findProducts(_Args a) {
+  final query = _listDefaults();
+  final search = a.optionalText('search', max: 100);
+  if (search != null) query['filter'] = search;
+  final key = a.optionalText('product_key', max: 255);
+  if (key != null) query['product_key'] = key;
+  a.page(query);
+  return McpCall(tool: 'products', operation: 'index', query: query);
+}
+
+McpCall _simpleList(_Args a, String tool) {
+  final query = _listDefaults();
+  a.page(query);
+  return McpCall(tool: tool, operation: 'index', query: query);
+}
+
+McpCall _aging(_Args a) =>
+    const McpCall(tool: 'charts', operation: 'analytics_totals');
+
+// ---------------------------------------------------------------------------
+// Writes
+
+const _lineItemKeys = {
+  'product_key',
+  'notes',
+  'cost',
+  'quantity',
+  'discount',
+  'type_id',
+  'tax_name1',
+  'tax_rate1',
+  'tax_name2',
+  'tax_rate2',
+  'tax_name3',
+  'tax_rate3',
+};
+
+McpCall _createInvoice(_Args a) {
+  final data = <String, Object?>{'client_id': a.requiredId('client_id')};
+  // Read first: it decides how every line's discount is read.
+  final isAmount = a.optionalBool('is_amount_discount');
+  if (isAmount != null) data['is_amount_discount'] = isAmount;
+  final amountDiscount = isAmount ?? false;
+  final rawLines = a.take('line_items');
+  if (rawLines is! List || rawLines.isEmpty || rawLines.length > 50) {
+    throw a.invalid('line_items must list 1 to 50 lines.');
+  }
+  data['line_items'] = [
+    for (final (i, raw) in rawLines.indexed)
+      _lineItem(a, raw, i, amountDiscount: amountDiscount),
+  ];
+  final date = a.optionalDate('date');
+  if (date != null) data['date'] = date;
+  final due = a.optionalDate('due_date');
+  if (due != null) data['due_date'] = due;
+  if (date != null && due != null && due.compareTo(date) < 0) {
+    throw a.invalid('due_date must not be before date.');
+  }
+  final po = a.optionalText('po_number', max: 100);
+  if (po != null) data['po_number'] = po;
+  final notes = a.optionalText('public_notes', max: 5000, multiline: true);
+  if (notes != null) data['public_notes'] = notes;
+  final discount = a.optionalNumber(
+    'discount',
+    min: 0,
+    max: amountDiscount ? null : 100,
+  );
+  if (discount != null) data['discount'] = discount;
+  return McpCall(tool: 'invoices', operation: 'store', data: data);
+}
+
+Map<String, Object?> _lineItem(
+  _Args a,
+  Object? raw,
+  int index, {
+  required bool amountDiscount,
+}) {
+  if (raw is! Map) throw a.invalid('line_items[$index] must be an object.');
+  final line = _Args('${a.tool}.line_items[$index]', Map.from(raw));
+  final out = <String, Object?>{};
+  final key = line.optionalText('product_key', max: 255);
+  if (key != null) out['product_key'] = key;
+  final notes = line.optionalText('notes', max: 2000, multiline: true);
+  if (notes != null) out['notes'] = notes;
+  final cost = line.optionalNumber('cost');
+  if (cost == null) throw line.invalid('cost is required.');
+  out['cost'] = cost;
+  final qty = line.optionalNumber('quantity');
+  if (qty == null || qty == 0) throw line.invalid('quantity must be non-zero.');
+  out['quantity'] = qty;
+  // A line has no discount kind of its own: the server applies the
+  // invoice's `is_amount_discount` to every line (`InvoiceItemSum`), so a
+  // percentage is capped at 100 unless the invoice says amounts.
+  final discount = line.optionalNumber(
+    'discount',
+    min: 0,
+    max: amountDiscount ? null : 100,
+  );
+  if (discount != null) out['discount'] = discount;
+  final type = line.optionalEnum('type_id', {'1', '2'});
+  out['type_id'] = type ?? '1';
+  for (final n in [1, 2, 3]) {
+    final name = line.optionalText('tax_name$n', max: 100);
+    final rate = line.optionalNumber('tax_rate$n', min: 0, max: 100);
+    if ((name == null) != (rate == null)) {
+      throw line.invalid('tax_name$n and tax_rate$n go together.');
+    }
+    if (name != null) {
+      out['tax_name$n'] = name;
+      out['tax_rate$n'] = rate;
+    }
+  }
+  line.rejectUnknownKeys();
+  return out;
+}
+
+McpCall _bulk(_Args a, String action) {
+  final raw = a.take('invoice_ids');
+  if (raw is! List || raw.isEmpty) {
+    throw a.invalid('invoice_ids must list at least one invoice.');
+  }
+  final ids = <String>[];
+  for (final id in raw) {
+    if (id is! String || !_hashedId.hasMatch(id)) {
+      throw a.invalid('invoice_ids must be invoice ids from a lookup.');
+    }
+    if (!ids.contains(id)) ids.add(id);
+  }
+  if (ids.length > kAssistantMaxIds) {
+    throw a.invalid('At most $kAssistantMaxIds invoices at a time.');
+  }
+  return McpCall(
+    tool: 'invoices',
+    operation: 'bulk',
+    data: {
+      'action': action,
+      'ids': ids,
+      // Without it the server picks a reminder template for an overdue
+      // invoice (`calculateTemplate`).
+      if (action == 'email') 'email_type': 'invoice',
+    },
+  );
+}
+
+// ---------------------------------------------------------------------------
+// The floor: what any MCP call from the assistant may look like, whatever
+// the mapping above produced.
+
+const Map<String, Set<String>> _floorQueryKeys = {
+  'invoices.index': {
+    'per_page',
+    'status',
+    'filter_deleted_clients',
+    'overdue',
+    'client_status',
+    'client_id',
+    'number',
+    'filter',
+    'date_range',
+    'sort',
+    'page',
+  },
+  'clients.index': {'per_page', 'status', 'filter', 'number', 'sort', 'page'},
+  'payments.index': {
+    'per_page',
+    'status',
+    'client_id',
+    'date_range',
+    'sort',
+    'page',
+  },
+  'products.index': {'per_page', 'status', 'filter', 'product_key', 'page'},
+  'tax_rates.index': {'per_page', 'status', 'page'},
+  'payment_terms.index': {'per_page', 'status', 'page'},
+  'invoices.show': {},
+  'clients.show': {},
+  'charts.analytics_totals': {},
+  'invoices.store': {},
+  'invoices.bulk': {},
+};
+
+const Map<String, Set<String>> _floorDataKeys = {
+  'invoices.store': {
+    'client_id',
+    'line_items',
+    'date',
+    'due_date',
+    'po_number',
+    'public_notes',
+    'discount',
+    'is_amount_discount',
+  },
+  'invoices.bulk': {'action', 'ids', 'email_type'},
+};
+
+const Map<String, Set<String>> _floorParameters = {
+  'invoices.show': {'invoice'},
+  'clients.show': {'client'},
+};
+
+const Set<String> _floorBulkActions = {'mark_paid', 'email'};
+
+/// Null when [call] is inside the allowlist; otherwise why not. Never trust a
+/// mapping alone — this is the second, independent gate.
+String? checkMcpFloor(McpCall call) {
+  final key = '${call.tool}.${call.operation}';
+  final queryKeys = _floorQueryKeys[key];
+  if (queryKeys == null) return 'MCP call $key is not allowed.';
+
+  final badQuery = call.query.keys.where((k) => !queryKeys.contains(k));
+  if (badQuery.isNotEmpty) {
+    return 'Query keys not allowed: ${badQuery.join(', ')}';
+  }
+  if (call.query['per_page'] != null &&
+      (int.tryParse(call.query['per_page']!) ?? 999) > kAssistantMaxIds) {
+    return 'per_page above $kAssistantMaxIds.';
+  }
+
+  final params = _floorParameters[key] ?? const <String>{};
+  if (call.parameters.keys.toSet().difference(params).isNotEmpty ||
+      params.difference(call.parameters.keys.toSet()).isNotEmpty) {
+    return 'Path parameters must be exactly: ${params.join(', ')}';
+  }
+
+  final dataKeys = _floorDataKeys[key] ?? const <String>{};
+  final badData = call.data.keys.where((k) => !dataKeys.contains(k));
+  if (badData.isNotEmpty) return 'Data keys not allowed: ${badData.join(', ')}';
+
+  if (key == 'invoices.bulk') {
+    if (!_floorBulkActions.contains(call.data['action'])) {
+      return 'Bulk action ${call.data['action']} is not allowed.';
+    }
+    final ids = call.data['ids'];
+    if (ids is! List || ids.isEmpty || ids.length > kAssistantMaxIds) {
+      return 'Bulk ids must list 1 to $kAssistantMaxIds records.';
+    }
+    if (call.data.containsKey('email_type') &&
+        (call.data['action'] != 'email' ||
+            call.data['email_type'] != 'invoice')) {
+      return 'email_type must be "invoice" on an email action.';
+    }
+  }
+  if (key == 'invoices.store') {
+    final lines = call.data['line_items'];
+    if (lines is! List) return 'line_items missing.';
+    for (final line in lines) {
+      if (line is! Map) return 'line_items entries must be objects.';
+      final bad = line.keys.where((k) => !_lineItemKeys.contains(k));
+      if (bad.isNotEmpty) {
+        return 'Line item keys not allowed: ${bad.join(', ')}';
+      }
+    }
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Taint: contact details in a write or a reply that the user never typed.
+//
+// The rule is "not typed by the user", not "seen in a record": matching
+// against what the records held missed an address the model had read through
+// an escape, re-punctuated or written without its scheme, and an address the
+// model made up is no safer than one a record planted.
+
+// Every pattern starts only where its run starts (a lookbehind), so a long
+// unbroken string is scanned in linear time and nothing has to be dropped
+// unread to stay fast.
+
+final RegExp _emailPattern = RegExp(
+  r'(?<![A-Za-z0-9._%+\-])[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9.\-]{1,253}\.[A-Za-z]{2,24}',
+);
+
+/// A URL with a scheme or `www.`: always a link, whatever its domain.
+final RegExp _schemeUrlPattern = RegExp(
+  r'(?<![A-Za-z0-9])(?:(?:https?|ftp)://|www\.)[^\s<>"]+',
+  caseSensitive: false,
+);
+
+/// A bare domain with an optional path. It counts only under a delegated
+/// top-level domain ([kIanaTlds]), so `report.pdf` and `mr.smith` stay text;
+/// a link only works under one, so an attacker gains nothing outside it.
+final RegExp _bareDomainPattern = RegExp(
+  r'(?<![A-Za-z0-9.\-@])[A-Za-z0-9](?:[A-Za-z0-9\-]{0,61}[A-Za-z0-9])?'
+  r'(?:\.[A-Za-z0-9](?:[A-Za-z0-9\-]{0,61}[A-Za-z0-9])?)*'
+  r'\.([A-Za-z]{2,24})\b(/[^\s<>"]*)?',
+);
+
+/// Top-level domains that are also file extensions, abbreviations or short
+/// words run into a sentence (`setup.sh`, `Ref.No`, `done.It`): one of these
+/// counts as a link only with a path.
+const _ambiguousTlds = {
+  'ai',
+  'at',
+  'be',
+  'do',
+  'in',
+  'is',
+  'it',
+  'md',
+  'me',
+  'mov',
+  'ms',
+  'no',
+  'nr',
+  'pl',
+  'ps',
+  'py',
+  'rs',
+  'sh',
+  'so',
+  'to',
+  'us',
+  'zip',
+};
+
+/// An IBAN candidate, upper or lower case, grouped by spaces, non-breaking
+/// spaces, hyphens or dots, or not at all; [_isIban] decides.
+final RegExp _ibanPattern = RegExp(
+  r'(?<![A-Za-z0-9])[A-Za-z]{2}\d{2}(?:[ \-\u00A0.]?[A-Za-z0-9]{4}){2,7}(?:[ \-\u00A0.]?[A-Za-z0-9]{1,3})?(?![A-Za-z0-9])',
+);
+
+final RegExp _separators = RegExp(r'[ \-\u00A0.]');
+
+/// Characters that hide inside a value without showing: zero-width spaces
+/// and joiners, the word joiner, the BOM and the soft hyphen.
+final RegExp _invisible = RegExp('[\u200B-\u200D\u2060\uFEFF\u00AD]');
+
+final RegExp _trailingPunctuation = RegExp(r'''[.,;:!?)\]}'"]+$''');
+
+/// Email addresses, URLs and IBANs in [text], each normalised so the same
+/// value written two ways compares equal: lower case, no trailing
+/// punctuation, a URL without its scheme, `www.` or final `/`, an IBAN in
+/// upper case without separators. A domain inside an email or a link is not
+/// counted again as a bare domain.
+Set<String> sensitiveValuesIn(String text) {
+  final out = <String>{};
+  var rest = text.replaceAll(_invisible, '');
+  for (final m in _emailPattern.allMatches(rest)) {
+    out.add(_trim(m.group(0)!.toLowerCase()));
+  }
+  rest = rest.replaceAll(_emailPattern, ' ');
+  for (final m in _ibanPattern.allMatches(rest)) {
+    final iban = _ibanIn(m.group(0)!);
+    if (iban != null) out.add(iban);
+  }
+  for (final m in _schemeUrlPattern.allMatches(rest)) {
+    out.add(_normalUrl(m.group(0)!));
+  }
+  rest = rest.replaceAll(_schemeUrlPattern, ' ');
+  for (final m in _bareDomainPattern.allMatches(rest)) {
+    final tld = m.group(1)!.toLowerCase();
+    final hasPath = (m.group(2) ?? '').length > 1;
+    if (!kIanaTlds.contains(tld)) continue;
+    if (_ambiguousTlds.contains(tld) && !hasPath) continue;
+    out.add(_normalUrl(m.group(0)!));
+  }
+  out.remove('');
+  return out;
+}
+
+/// The IBAN in a candidate match, or null. The match may have taken words
+/// after the IBAN as groups ("... 1332 with ING"), so the longest prefix of
+/// its parts that is a valid IBAN wins.
+String? _ibanIn(String match) {
+  final whole = match.replaceAll(_separators, '').toUpperCase();
+  if (_isIban(whole)) return whole;
+  final parts = match.split(_separators);
+  for (var n = parts.length - 1; n >= 2; n--) {
+    final prefix = parts.sublist(0, n).join().toUpperCase();
+    if (_isIban(prefix)) return prefix;
+  }
+  return null;
+}
+
+/// ISO 13616: 15 to 34 characters, and mod 97 of the rearranged number is 1.
+bool _isIban(String iban) {
+  if (iban.length < 15 || iban.length > 34) return false;
+  if (!RegExp(r'^[A-Z]{2}\d{2}[A-Z0-9]+$').hasMatch(iban)) return false;
+  var remainder = 0;
+  for (final unit in (iban.substring(4) + iban.substring(0, 4)).codeUnits) {
+    final value = unit >= 65 ? unit - 55 : unit - 48;
+    remainder = value >= 10
+        ? (remainder * 100 + value) % 97
+        : (remainder * 10 + value) % 97;
+  }
+  return remainder == 1;
+}
+
+String _normalUrl(String raw) {
+  var url = _trim(raw.toLowerCase());
+  url = url.replaceFirst(RegExp(r'^(?:https?|ftp)://'), '');
+  url = url.replaceFirst(RegExp(r'^www\.'), '');
+  while (url.endsWith('/')) {
+    url = url.substring(0, url.length - 1);
+  }
+  return url;
+}
+
+String _trim(String v) => v.replaceFirst(_trailingPunctuation, '');
+
+/// The email addresses, URLs and IBANs in [candidate] that the user never
+/// typed ([userText]: their own messages, never context or tool results).
+/// The UI marks these "Found in a record, not typed by you".
+Set<String> taintedValues({
+  required String candidate,
+  required String userText,
+}) {
+  final typed = sensitiveValuesIn(userText);
+  return sensitiveValuesIn(candidate).difference(typed);
+}
+
+// ---------------------------------------------------------------------------
+// Input validation
+
+final RegExp _hashedId = RegExp(r'^[A-Za-z0-9]{1,32}$');
+final RegExp _isoDate = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+final RegExp _controlChars = RegExp(r'[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]');
+final RegExp _newline = RegExp(r'[\r\n]');
+
+class _Args {
+  _Args(this.tool, this._input);
+
+  final String tool;
+  final Map<String, Object?> _input;
+  final Set<String> _read = {};
+
+  AssistantToolRefusal invalid(String message) => AssistantToolRefusal(
+    AssistantRefusalCode.invalidInput,
+    '$tool: $message',
+  );
+
+  Object? take(String key) {
+    _read.add(key);
+    return _input[key];
+  }
+
+  void rejectUnknownKeys() {
+    final unknown = _input.keys.where((k) => !_read.contains(k)).toList();
+    if (unknown.isNotEmpty) {
+      throw invalid('unknown fields: ${unknown.join(', ')}.');
+    }
+  }
+
+  String requiredId(String key) {
+    final id = optionalId(key);
+    if (id == null) throw invalid('$key is required.');
+    return id;
+  }
+
+  String? optionalId(String key) {
+    final v = take(key);
+    if (v == null) return null;
+    if (v is! String || !_hashedId.hasMatch(v)) {
+      throw invalid('$key must be an id from a lookup.');
+    }
+    return v;
+  }
+
+  String? optionalText(String key, {required int max, bool multiline = false}) {
+    final v = take(key);
+    if (v == null) return null;
+    if (v is! String) throw invalid('$key must be text.');
+    final s = v.trim();
+    if (s.isEmpty) return null;
+    if (s.length > max) throw invalid('$key is longer than $max characters.');
+    if (_controlChars.hasMatch(s) || (!multiline && _newline.hasMatch(s))) {
+      throw invalid('$key contains control characters.');
+    }
+    return s;
+  }
+
+  String? optionalEnum(String key, Set<String> allowed) {
+    final v = take(key);
+    if (v == null) return null;
+    if (v is! String || !allowed.contains(v)) {
+      throw invalid('$key must be one of ${allowed.join(', ')}.');
+    }
+    return v;
+  }
+
+  bool? optionalBool(String key) {
+    final v = take(key);
+    if (v == null) return null;
+    if (v is! bool) throw invalid('$key must be true or false.');
+    return v;
+  }
+
+  /// A finite number, returned as the JSON number the model sent.
+  num? optionalNumber(String key, {num? min, num? max}) {
+    final v = take(key);
+    if (v == null) return null;
+    if (v is! num || v.isNaN || v.isInfinite) {
+      throw invalid('$key must be a number.');
+    }
+    if (v.abs() >= 1e12) throw invalid('$key is out of range.');
+    if (min != null && v < min) throw invalid('$key must be at least $min.');
+    if (max != null && v > max) throw invalid('$key must be at most $max.');
+    return v;
+  }
+
+  String? optionalDate(String key) {
+    final v = take(key);
+    if (v == null) return null;
+    if (v is! String || !_isoDate.hasMatch(v) || !_realDate(v)) {
+      throw invalid('$key must be a date written YYYY-MM-DD.');
+    }
+    return v;
+  }
+
+  /// `date_from` / `date_to` as `(start, end)` for the server's `date_range`.
+  /// The end carries `23:59:59`: the server compares with `whereBetween`
+  /// against a parsed timestamp, so a bare end date would drop rows stored
+  /// with a time on that day.
+  (String, String)? optionalDateRange() {
+    final from = optionalDate('date_from');
+    final to = optionalDate('date_to');
+    if (from == null && to == null) return null;
+    if (from == null || to == null) {
+      throw invalid('date_from and date_to go together.');
+    }
+    if (from.compareTo(to) > 0) throw invalid('date_from is after date_to.');
+    return (from, '$to 23:59:59');
+  }
+
+  void page(Map<String, String> query) {
+    final v = take('page');
+    if (v == null) return;
+    if (v is! int || v < 1 || v > 1000) {
+      throw invalid('page must be a whole number from 1.');
+    }
+    if (v > 1) query['page'] = '$v';
+  }
+}
+
+bool _realDate(String iso) {
+  final y = int.parse(iso.substring(0, 4));
+  final m = int.parse(iso.substring(5, 7));
+  final d = int.parse(iso.substring(8, 10));
+  if (m < 1 || m > 12 || d < 1) return false;
+  final dt = DateTime.utc(y, m, d);
+  return dt.month == m && dt.day == d;
+}

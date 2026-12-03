@@ -33,6 +33,7 @@ _UserCompanyApi _$UserCompanyApiFromJson(
   settings:
       json['settings'] as Map<String, dynamic>? ?? const <String, dynamic>{},
   notifications: _reactSettingsFromJson(json['notifications']),
+  assistant: _reactSettingsFromJson(json['assistant']),
   reactSettings: _reactSettingsFromJson(json['react_settings']),
   user: json['user'] == null
       ? const UserSummaryApi()
@@ -51,6 +52,7 @@ Map<String, dynamic> _$UserCompanyApiToJson(_UserCompanyApi instance) =>
       'account': instance.account,
       'settings': instance.settings,
       'notifications': instance.notifications,
+      'assistant': instance.assistant,
       'react_settings': instance.reactSettings,
       'user': instance.user,
       'ninja_portal_url': instance.ninjaPortalUrl,

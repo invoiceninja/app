@@ -1,0 +1,237 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+import 'package:admin/data/services/api_client.dart';
+import 'package:admin/data/services/api_credentials.dart';
+import 'package:admin/data/services/assistant/assistant_api.dart';
+import 'package:admin/data/services/assistant/assistant_ports.dart';
+import 'package:admin/data/services/mcp/mcp_client.dart';
+import 'package:admin/data/services/password_cache.dart';
+import 'package:admin/domain/assistant/assistant_loop.dart';
+import 'package:admin/domain/assistant/assistant_tools.dart';
+import 'package:admin/domain/assistant/result_projector.dart';
+
+String _sse(List<Map<String, Object?>> events) => [
+  for (final e in events) 'event: ${e['type']}\ndata: ${jsonEncode(e)}\n\n',
+].join();
+
+List<Map<String, Object?>> _toolTurn(
+  String name,
+  Map<String, Object?> input,
+) => [
+  {
+    'type': 'message_start',
+    'message': {'model': 'claude-opus-5-5'},
+  },
+  {
+    'type': 'content_block_start',
+    'index': 0,
+    'content_block': {'type': 'thinking', 'thinking': '', 'signature': ''},
+  },
+  {
+    'type': 'content_block_delta',
+    'index': 0,
+    'delta': {'type': 'signature_delta', 'signature': 'sig/1'},
+  },
+  {'type': 'content_block_stop', 'index': 0},
+  {
+    'type': 'content_block_start',
+    'index': 1,
+    'content_block': {
+      'type': 'tool_use',
+      'id': 'tu_1',
+      'name': name,
+      'input': <String, Object?>{},
+    },
+  },
+  {
+    'type': 'content_block_delta',
+    'index': 1,
+    'delta': {'type': 'input_json_delta', 'partial_json': jsonEncode(input)},
+  },
+  {'type': 'content_block_stop', 'index': 1},
+  {
+    'type': 'message_delta',
+    'delta': {'stop_reason': 'tool_use'},
+  },
+  {'type': 'message_stop'},
+];
+
+List<Map<String, Object?>> _textTurn(String text) => [
+  {
+    'type': 'message_start',
+    'message': {'model': 'claude-opus-5-5'},
+  },
+  {
+    'type': 'content_block_start',
+    'index': 0,
+    'content_block': {'type': 'text', 'text': ''},
+  },
+  {
+    'type': 'content_block_delta',
+    'index': 0,
+    'delta': {'type': 'text_delta', 'text': text},
+  },
+  {'type': 'content_block_stop', 'index': 0},
+  {
+    'type': 'message_delta',
+    'delta': {'stop_reason': 'end_turn'},
+  },
+  {'type': 'message_stop'},
+];
+
+ApiClient _api(Future<http.Response> Function(http.Request) handler) =>
+    ApiClient(
+      credentials: ValueNotifier<ApiCredentials?>(
+        const ApiCredentials(baseUrl: 'https://test', token: 't'),
+      ),
+      passwordCache: PasswordCache(),
+      onUnauthorized: () async {},
+      httpClient: MockClient(handler),
+    );
+
+void main() {
+  test(
+    'the whole chain: proxy turn, MCP read, projected result, answer',
+    () async {
+      final proxyBodies = <String>[];
+      final mcpCalls = <Map<String, dynamic>>[];
+      final turns = [
+        _toolTurn('find_invoices', {'status': 'overdue'}),
+        _textTurn('One invoice is overdue: [[invoice:Inv1]].'),
+      ];
+
+      final api = _api((req) async {
+        if (req.url.path == AssistantApi.messagesPath) {
+          proxyBodies.add(req.body);
+          return http.Response(
+            _sse(turns.removeAt(0)),
+            200,
+            headers: {'content-type': 'text/event-stream'},
+          );
+        }
+        if (req.url.path == McpClient.path) {
+          mcpCalls.add(jsonDecode(req.body) as Map<String, dynamic>);
+          return http.Response(
+            jsonEncode({
+              'jsonrpc': '2.0',
+              'id': 1,
+              'result': {
+                'structuredContent': {
+                  'status': 200,
+                  'body': {
+                    'data': [
+                      {
+                        'id': 'Inv1',
+                        'number': '0001',
+                        'client_id': 'c1',
+                        'balance': 1520,
+                        'private_notes': 'never sent to the model',
+                      },
+                    ],
+                    'meta': {
+                      'pagination': {'total': 1, 'current_page': 1},
+                    },
+                  },
+                },
+              },
+            }),
+            200,
+          );
+        }
+        return http.Response('', 404);
+      });
+
+      final loop = AssistantLoop(
+        model: AssistantApiModelPort(AssistantApi(api, sessionId: 's1')),
+        tools: McpToolPort(McpClient(api)),
+        projector: AssistantResultProjector(
+          clientLookup: (_) =>
+              const AssistantClientInfo(name: 'Pinecrest', currencyId: '1'),
+        ),
+        toolsHash: 'h1',
+        phase: AssistantPhase.readOnly,
+      );
+
+      final end = await loop.send('What is overdue?', onEvent: (_) {});
+
+      expect(end, AssistantLoopEnd.answered);
+      // The MCP call is the mapped one.
+      final args = (mcpCalls.single['params'] as Map)['arguments'] as Map;
+      expect((args['query'] as Map)['overdue'], 'true');
+      // The second proxy body replays the signed thinking block exactly and
+      // carries the projected result, without the private notes.
+      final second = proxyBodies[1];
+      expect(jsonDecode(second)['tools_hash'], 'h1');
+      expect(second, contains('"signature":"sig/1"'));
+      expect(second, contains('Pinecrest'));
+      expect(second, isNot(contains('never sent to the model')));
+      expect(loop.transcript.messages, hasLength(4));
+    },
+  );
+
+  test('a proxy refusal reaches the loop as its code', () async {
+    final api = _api(
+      (_) async =>
+          http.Response('{"error_type":"consent_required","message":"x"}', 403),
+    );
+    final port = AssistantApiModelPort(AssistantApi(api, sessionId: 's'));
+    await expectLater(
+      port.open(messagesJson: '[]', toolsHash: 'h'),
+      throwsA(
+        isA<AssistantModelRefused>().having(
+          (e) => e.code,
+          'code',
+          'consent_required',
+        ),
+      ),
+    );
+  });
+
+  test('an unreachable server is offline, not a crash', () async {
+    final api = _api(
+      (req) async => throw http.ClientException('down', req.url),
+    );
+    final port = AssistantApiModelPort(AssistantApi(api, sessionId: 's'));
+    await expectLater(
+      port.open(messagesJson: '[]', toolsHash: 'h'),
+      throwsA(
+        isA<AssistantModelRefused>().having((e) => e.code, 'code', 'offline'),
+      ),
+    );
+  });
+
+  test('MCP failures read as sentences the model can explain', () async {
+    Future<AssistantToolOutcome> run(http.Response response) => McpToolPort(
+      McpClient(_api((_) async => response)),
+    ).run(const McpCall(tool: 'clients', operation: 'show'));
+
+    final forbidden = await run(
+      http.Response(
+        jsonEncode({
+          'jsonrpc': '2.0',
+          'id': 1,
+          'result': {
+            'isError': true,
+            'structuredContent': {
+              'status': 403,
+              'body': {'message': 'This action is unauthorized.'},
+            },
+          },
+        }),
+        200,
+      ),
+    );
+    expect(
+      (forbidden as AssistantToolFailed).message,
+      'The user is not allowed to see this.',
+    );
+
+    final off = await run(http.Response('{"message":"x"}', 404));
+    expect((off as AssistantToolFailed).message, contains('can not be read'));
+  });
+}

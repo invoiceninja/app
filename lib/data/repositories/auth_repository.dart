@@ -23,6 +23,7 @@ import 'package:admin/data/services/auth_service.dart';
 import 'package:admin/data/services/google_oauth.dart';
 import 'package:admin/data/services/password_cache.dart';
 import 'package:admin/data/services/token_storage.dart';
+import 'package:admin/domain/assistant/assistant_availability.dart';
 import 'package:admin/domain/sync/refresh_sync_constants.dart';
 import 'package:admin/domain/welcome.dart';
 import 'package:admin/utils/perf_trace.dart';
@@ -569,6 +570,11 @@ class AuthRepository {
   /// that keeps the raw id and URL out of a plain-text row. The server is part
   /// of it for the reason [_wipeIfIdentityChanged] compares it: self-hosted
   /// user ids collide across servers.
+  /// `data[N].assistant` as the `companies.assistant_json` column holds it:
+  /// null from a server without the field, which hides the assistant.
+  static String? _assistantJson(UserCompanyApi uc) =>
+      uc.assistant == null ? null : jsonEncode(uc.assistant);
+
   static String _identityOf(String userId, String baseUrl) => sha256
       .convert(utf8.encode('$userId\n${canonicalBaseUrl(baseUrl)}'))
       .toString();
@@ -1920,6 +1926,7 @@ class AuthRepository {
               isAdmin: c.isAdmin,
               isOwner: c.isOwner,
               oauthPasswordRequired: c.oauthPasswordRequired,
+              assistant: AssistantAvailability.fromStored(c.assistantJson),
             );
           })
           .toList(growable: false),
@@ -2270,6 +2277,7 @@ class AuthRepository {
           isAdmin: uc.isAdmin,
           isOwner: uc.isOwner,
           enableModules: uc.company.enableModules,
+          assistantJson: _assistantJson(uc),
         );
       }
       await _db.companiesDao.upsertAll([
@@ -2304,6 +2312,7 @@ class AuthRepository {
               legalEntityId: Value(uc.company.legalEntityId),
               enabledModules: Value(uc.company.enabledModules),
               enableModules: Value(uc.company.enableModules),
+              assistantJson: Value(_assistantJson(uc)),
               googleAnalyticsKey: Value(uc.company.googleAnalyticsKey),
               matomoId: Value(uc.company.matomoId),
               matomoUrl: Value(uc.company.matomoUrl),
@@ -2808,6 +2817,7 @@ class AuthRepository {
               isAdmin: uc.isAdmin,
               isOwner: uc.isOwner,
               oauthPasswordRequired: uc.company.oauthPasswordRequired,
+              assistant: AssistantAvailability.fromJson(uc.assistant),
             ),
           )
           .toList(growable: false);
@@ -2990,6 +3000,7 @@ class AuthRepository {
       isAdmin: c.isAdmin,
       isOwner: c.isOwner,
       oauthPasswordRequired: c.oauthPasswordRequired,
+      assistant: AssistantAvailability.fromStored(c.assistantJson),
     );
   }
 
@@ -3029,6 +3040,7 @@ class AuthRepository {
         displayName: row.displayName ?? '',
         name: row.name,
       );
+      final assistant = AssistantAvailability.fromStored(row.assistantJson);
       if (existing.name != row.name ||
           existing.displayName != displayName ||
           existing.logoUrl != logoUrl ||
@@ -3036,7 +3048,8 @@ class AuthRepository {
           existing.enabledModules != row.enabledModules ||
           existing.isAdmin != row.isAdmin ||
           existing.isOwner != row.isOwner ||
-          existing.oauthPasswordRequired != row.oauthPasswordRequired) {
+          existing.oauthPasswordRequired != row.oauthPasswordRequired ||
+          existing.assistant != assistant) {
         changed = true;
       }
       rebuilt.add(
@@ -3050,6 +3063,7 @@ class AuthRepository {
           isAdmin: row.isAdmin,
           isOwner: row.isOwner,
           oauthPasswordRequired: row.oauthPasswordRequired,
+          assistant: assistant,
         ),
       );
     }

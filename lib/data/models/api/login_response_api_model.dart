@@ -117,6 +117,10 @@ abstract class UserCompanyApi with _$UserCompanyApi {
     // Loose for the same reason as `reactSettings`.
     @JsonKey(fromJson: _reactSettingsFromJson)
     Map<String, dynamic>? notifications,
+    // `assistant` — the AI assistant's availability for this company user
+    // (`AssistantAvailability`); absent on an older server. Loose for the
+    // same reason as `reactSettings`.
+    @JsonKey(fromJson: _reactSettingsFromJson) Map<String, dynamic>? assistant,
     // `company_user.react_settings` — the React client's preferences. Read
     // only to tell whether an earlier build welcomed this user
     // (`SignInFacts`); this app stores and writes nothing there. Loose on

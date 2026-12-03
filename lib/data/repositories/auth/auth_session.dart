@@ -5,6 +5,7 @@ import 'package:admin/data/models/api/login_response_api_model.dart'
     show AccountEnvelopeApi;
 import 'package:admin/data/models/domain/enabled_modules.dart';
 import 'package:admin/data/services/password_cache.dart';
+import 'package:admin/domain/assistant/assistant_availability.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/permissions.dart'
     show kPermissionNegative, kPermissionSpecial;
@@ -668,6 +669,7 @@ class AuthCompany {
     this.logoUrl,
     this.enabledModules = 0,
     this.oauthPasswordRequired = false,
+    this.assistant = AssistantAvailability.missing,
   });
 
   final String id;
@@ -693,6 +695,10 @@ class AuthCompany {
 
   final bool isAdmin;
   final bool isOwner;
+
+  /// What the server said about the AI assistant for this user here;
+  /// [AssistantAvailability.missing] from a server without the field.
+  final AssistantAvailability assistant;
 
   /// Whether the active company-user holds [permission].
   ///
