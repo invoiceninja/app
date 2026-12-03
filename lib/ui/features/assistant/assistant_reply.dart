@@ -90,7 +90,7 @@ class AssistantReplyView extends StatelessWidget {
       spans.clear();
     }
 
-    for (final span in parseAssistantMarkup(text)) {
+    for (final span in _trimmedAroundResults(parseAssistantMarkup(text))) {
       if (span is AssistantResultsSpan) {
         flush();
         final projection = results(span.ref);
@@ -110,6 +110,29 @@ class AssistantReplyView extends StatelessWidget {
     flush();
     return out;
   }
+}
+
+/// The text next to a result set loses the spaces that joined it to the
+/// token, which would otherwise indent the paragraph after the rows.
+List<AssistantSpan> _trimmedAroundResults(List<AssistantSpan> spans) => [
+  for (final (i, span) in spans.indexed)
+    if (span is AssistantTextSpan)
+      AssistantTextSpan(
+        _trimEdges(
+          span.text,
+          start: i > 0 && spans[i - 1] is AssistantResultsSpan,
+          end: i < spans.length - 1 && spans[i + 1] is AssistantResultsSpan,
+        ),
+      )
+    else
+      span,
+];
+
+String _trimEdges(String text, {required bool start, required bool end}) {
+  var out = text;
+  if (start) out = out.trimLeft();
+  if (end) out = out.trimRight();
+  return out;
 }
 
 class _ReplyText extends StatelessWidget {
@@ -223,11 +246,21 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        DashboardRecordRows(rows: shown),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border.all(color: theme.border),
+            borderRadius: BorderRadius.circular(InRadii.r2),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(InRadii.r2),
+            child: DashboardRecordRows(rows: shown),
+          ),
+        ),
         if (!_all && rows.length > 5)
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton(
+              style: TextButton.styleFrom(foregroundColor: theme.accentInk),
               onPressed: () => setState(() => _all = true),
               child: Text(
                 context.tr('assistant_show_all', {'count': '${rows.length}'}),

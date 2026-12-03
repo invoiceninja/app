@@ -498,8 +498,12 @@ class _ComposerState extends State<_Composer> {
       textCapitalization: TextCapitalization.sentences,
       decoration: InputDecoration(
         hintText: context.tr('assistant_hint'),
+        filled: false,
         border: InputBorder.none,
+        enabledBorder: InputBorder.none,
+        focusedBorder: InputBorder.none,
         isDense: true,
+        contentPadding: const EdgeInsets.symmetric(vertical: 8),
       ),
     );
     return Padding(
