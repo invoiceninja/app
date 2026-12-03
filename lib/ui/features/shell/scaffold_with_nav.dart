@@ -433,6 +433,7 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
   static final Map<String, Intent> _globalIntents = <String, Intent>{
     ShortcutActionIds.openCompanyPicker: const _OpenCompanyPickerIntent(),
     ShortcutActionIds.openCommandPalette: const _OpenCommandPaletteIntent(),
+    ShortcutActionIds.openAssistant: const _OpenAssistantIntent(),
     ShortcutActionIds.toggleSidebar: const _ToggleSidebarIntent(),
     ShortcutActionIds.openSettings: const _OpenSettingsIntent(),
     ShortcutActionIds.openKeyboardShortcuts:
@@ -621,6 +622,27 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
           // The palette is the one action that also fires from inside a
           // text field — on its ⌘/Ctrl chord only, which types nothing; a
           // bare-key rebind keeps the guard (`docs/keyboard.md`).
+          // The AI assistant: the panel on a wide window, its page on a
+          // phone; nothing for a user it is not offered to.
+          _OpenAssistantIntent: GuardedShortcutAction<_OpenAssistantIntent>(
+            firesInTextInput: () => chordFiresInTextInput(
+              shortcutsController.resolvedBinding(
+                ShortcutActionIds.openAssistant,
+              ),
+            ),
+            onInvoke: (_) {
+              final assistant = context.read<AssistantController?>();
+              if (assistant == null || !assistant.entry.offersShortcut) {
+                return null;
+              }
+              if (Breakpoints.isGlobalNavVisible(context)) {
+                assistant.toggle();
+              } else if (!assistant.isOnPage) {
+                AssistantPhonePage.open(context, assistant);
+              }
+              return null;
+            },
+          ),
           _OpenCommandPaletteIntent:
               GuardedShortcutAction<_OpenCommandPaletteIntent>(
                 firesInTextInput: () => chordFiresInTextInput(
@@ -1018,6 +1040,10 @@ class _OpenCompanyPickerIntent extends Intent {
 
 class _OpenCommandPaletteIntent extends Intent {
   const _OpenCommandPaletteIntent();
+}
+
+class _OpenAssistantIntent extends Intent {
+  const _OpenAssistantIntent();
 }
 
 class _OpenKeyboardShortcutsIntent extends Intent {

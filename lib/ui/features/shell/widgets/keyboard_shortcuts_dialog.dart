@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/app/shortcuts/shortcut_catalog.dart';
@@ -44,9 +45,12 @@ class _KeyboardShortcutsDialog extends StatelessWidget {
     // shortcuts and unbound create actions are omitted.
     final controller = context.read<Services>().keyboardShortcuts;
     final session = _sessionOf(context);
+    final assistantOffered =
+        context.read<AssistantController?>()?.entry.offersShortcut ?? false;
     List<_RowSpec> rowsFor(ShortcutGroup group) => [
       for (final def in kShortcutCatalog)
-        if (def.group == group)
+        if (def.group == group &&
+            (def.id != ShortcutActionIds.openAssistant || assistantOffered))
           // Focus search keeps its row with `/` cleared: the shell's fixed
           // ⌘F fallback (`ScaffoldWithNav`) still focuses the field.
           if (controller.effectiveBinding(def.id) case final b?)

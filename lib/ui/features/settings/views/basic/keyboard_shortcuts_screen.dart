@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/app/shortcuts/key_binding.dart';
@@ -46,8 +47,16 @@ class KeyboardShortcutsScreen extends StatelessWidget {
         listenable: controller,
         builder: (context, _) {
           final conflicts = controller.conflictingIds();
+          final assistantOffered =
+              context.read<AssistantController?>()?.entry.offersShortcut ??
+              false;
           final general = kShortcutCatalog
-              .where((d) => d.group == ShortcutGroup.general)
+              .where(
+                (d) =>
+                    d.group == ShortcutGroup.general &&
+                    (d.id != ShortcutActionIds.openAssistant ||
+                        assistantOffered),
+              )
               .toList(growable: false);
           final create = kShortcutCatalog
               .where((d) => d.group == ShortcutGroup.create)

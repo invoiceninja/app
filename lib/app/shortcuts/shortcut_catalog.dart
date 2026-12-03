@@ -59,6 +59,7 @@ class ShortcutActionIds {
   static const openSettings = 'open_settings';
   static const openKeyboardShortcuts = 'open_keyboard_shortcuts';
   static const focusSearch = 'focus_search';
+  static const openAssistant = 'open_assistant';
 
   /// Stable snake-cased id for a create action (e.g. `create_recurring_invoice`,
   /// `create_transaction`). Snake-cased so it matches the app's wire/l10n
@@ -97,8 +98,9 @@ const List<EntityType> kCreateShortcutEntities = <EntityType>[
 /// `new_recurring_invoice`, `new_transaction`, …).
 String _createLabelKey(EntityType type) => 'new_${_snakeEntityName(type)}';
 
-/// The full catalog. Five of the 6 general shortcuts carry a default binding
+/// The full catalog. Six of the 7 general shortcuts carry a default binding
 /// (Switch company ships unbound); the create actions ship unbound (`defaultBinding: null`).
+/// Open AI assistant is listed only where the assistant is offered.
 final List<ShortcutDef> kShortcutCatalog = <ShortcutDef>[
   // ⌘K / Ctrl+K is the convention for "search / jump to anything" (Slack,
   // Linear, GitHub, Notion, Discord), so it opens the palette. Switch company
@@ -111,6 +113,19 @@ final List<ShortcutDef> kShortcutCatalog = <ShortcutDef>[
     scope: ShortcutScope.global,
     defaultBinding: KeyBinding.logical(
       LogicalKeyboardKey.keyK.keyId,
+      usesPrimary: true,
+    ),
+  ),
+  // ⌘J / Ctrl+J opens the AI assistant (docs/ai-assistant.md). Chrome and
+  // Firefox on Windows and Linux keep Ctrl+J for their downloads page; it is
+  // rebindable, and the sidebar row always opens the panel.
+  ShortcutDef(
+    id: ShortcutActionIds.openAssistant,
+    labelKey: 'assistant',
+    group: ShortcutGroup.general,
+    scope: ShortcutScope.global,
+    defaultBinding: KeyBinding.logical(
+      LogicalKeyboardKey.keyJ.keyId,
       usesPrimary: true,
     ),
   ),

@@ -126,6 +126,11 @@ void main() {
       ),
       ShortcutActionIds.openKeyboardShortcuts: const KeyBinding.character('?'),
       ShortcutActionIds.focusSearch: const KeyBinding.character('/'),
+      // The AI assistant (December 2026, docs/ai-assistant.md).
+      ShortcutActionIds.openAssistant: KeyBinding.logical(
+        LogicalKeyboardKey.keyJ.keyId,
+        usesPrimary: true,
+      ),
     };
 
     test('each general shortcut resolves to its historical default', () {
@@ -140,11 +145,11 @@ void main() {
       expect(c.resolvedBinding(ShortcutActionIds.openCompanyPicker), isNull);
     });
 
-    test('the global activator set is exactly 8 entries', () {
+    test('the global activator set is exactly 10 entries', () {
       final c = KeyboardShortcutsController();
       final map = c.activatorsFor(ShortcutScope.global, _allIntents());
-      // 3 primary chords (×2 = meta+control) + 2 character triggers = 8.
-      expect(map.length, 8);
+      // 4 primary chords (×2 = meta+control) + 2 character triggers = 10.
+      expect(map.length, 10);
     });
 
     test('create actions ship unbound → contribute no activators', () {
@@ -206,7 +211,7 @@ void main() {
       final map = c.activatorsFor(ShortcutScope.global, intents);
       final search = intents[ShortcutActionIds.focusSearch];
       expect(map.values.where((v) => identical(v, search)), isEmpty);
-      expect(map.length, 7); // 8 minus the cleared '/'
+      expect(map.length, 9); // 10 minus the cleared '/'
     });
 
     test('resetAll clears every override', () {
