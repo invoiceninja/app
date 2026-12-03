@@ -14,6 +14,8 @@ import 'package:admin/domain/assistant/assistant_record_in_view.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
+import 'package:admin/ui/core/fold_geometry.dart';
+import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/features/assistant/assistant_motion.dart';
 import 'package:admin/ui/features/assistant/assistant_reply.dart';
 import 'package:admin/ui/features/assistant/assistant_write_card.dart';
@@ -32,7 +34,12 @@ class AssistantPanel extends StatelessWidget {
     this.showClose = true,
     this.onEditInvoice,
     this.onBack,
+    this.onDeleteDraft,
   });
+
+  /// Deletes a draft the assistant created, from its receipt; true once
+  /// deleted.
+  final Future<bool> Function(String invoiceId)? onDeleteDraft;
 
   /// The phone page's back, shown in the header.
   final VoidCallback? onBack;
@@ -76,6 +83,7 @@ class AssistantPanel extends StatelessWidget {
                     formatter: formatter,
                     onOpenRecord: onOpenRecord,
                     onEditInvoice: onEditInvoice,
+                    onDeleteDraft: onDeleteDraft,
                   ),
                   AssistantEntry.updateApp => _Message(
                     context.tr('assistant_update_app'),
@@ -177,6 +185,13 @@ class _Header extends StatelessWidget {
             PopupMenuButton<String>(
               icon: const Icon(Icons.more_vert),
               onSelected: (value) async {
+                if (value == 'what') {
+                  await _showWhatItCanDo(
+                    context,
+                    changes: controller.conversation.proposesChanges,
+                  );
+                  return;
+                }
                 if (value != 'off') return;
                 try {
                   await controller.withdrawConsent();
@@ -191,6 +206,10 @@ class _Header extends StatelessWidget {
                 }
               },
               itemBuilder: (context) => [
+                PopupMenuItem(
+                  value: 'what',
+                  child: Text(context.tr('assistant_what_can')),
+                ),
                 PopupMenuItem(
                   value: 'off',
                   child: Text(context.tr('assistant_turn_off_me')),
@@ -355,12 +374,14 @@ class _ChatView extends StatelessWidget {
     required this.formatter,
     required this.onOpenRecord,
     this.onEditInvoice,
+    this.onDeleteDraft,
   });
 
   final AssistantController controller;
   final Formatter? formatter;
   final AssistantOpenRecord onOpenRecord;
   final void Function(Invoice invoice)? onEditInvoice;
+  final Future<bool> Function(String invoiceId)? onDeleteDraft;
 
   @override
   Widget build(BuildContext context) {
@@ -371,6 +392,7 @@ class _ChatView extends StatelessWidget {
       builder: (context, _) {
         final items = vm.items;
         final labels = _labels(vm);
+        final clientsRead = _clientsRead(vm);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -379,6 +401,11 @@ class _ChatView extends StatelessWidget {
                   ? _EmptyState(
                       // Nothing is sent offline.
                       onAsk: controller.isOnline ? vm.send : null,
+                      // A change needs its details: the starter is filled
+                      // in for the user to finish, never sent.
+                      onStartChange: vm.proposesChanges
+                          ? (text) => vm.fillComposer?.call(text)
+                          : null,
                     )
                   : _FollowingList(
                       waiting: vm.hasWaitingChange,
@@ -455,6 +482,7 @@ class _ChatView extends StatelessWidget {
                                           vm.latestWaitingCard,
                                         ),
                                         companyLabel: controller.companyLabel,
+                                        otherClients: clientsRead,
                                         // An email can't be unsent: on a
                                         // keyboard, focus goes to Cancel,
                                         // only from an empty composer, never
@@ -477,6 +505,10 @@ class _ChatView extends StatelessWidget {
                                                 vm.openedInEditor(card);
                                                 onEditInvoice!(invoice);
                                               },
+                                        onDeleteDraft: controller.isOnline
+                                            ? onDeleteDraft
+                                            : null,
+                                        onChanged: vm.cardChanged,
                                       ),
                                     ),
                                   ),
@@ -547,6 +579,32 @@ class _ChatView extends StatelessWidget {
         Notify.error(context, context.tr('assistant_error'), error: e);
       }
     }
+  }
+
+  /// The clients this conversation read — their names, and their emails
+  /// where a row carries one — by client id.
+  static Map<String, Set<String>> _clientsRead(AssistantViewModel vm) {
+    final out = <String, Set<String>>{};
+    void add(Object? id, Object? value) {
+      if (id is String && value is String && value.trim().isNotEmpty) {
+        out.putIfAbsent(id, () => {}).add(value);
+      }
+    }
+
+    for (final item in vm.items) {
+      if (item is! AssistantReplyItem) continue;
+      for (final p in item.results.values) {
+        for (final r in p.rows) {
+          switch (p.entity) {
+            case 'clients':
+              add(r['id'], r['name']);
+            case 'invoices' || 'payments':
+              add(r['client_id'], r['client_name']);
+          }
+        }
+      }
+    }
+    return out;
   }
 
   /// Record labels from the rows read in this conversation, keyed
@@ -625,7 +683,11 @@ class _UserBubble extends StatelessWidget {
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.onAsk});
+  const _EmptyState({required this.onAsk, this.onStartChange});
+
+  /// Fills the composer with a change's opening words; null where this
+  /// conversation proposes no changes.
+  final void Function(String text)? onStartChange;
 
   /// Null offline: the starters wait for a connection.
   final Future<void> Function(String)? onAsk;
@@ -653,42 +715,26 @@ class _EmptyState extends StatelessWidget {
           ),
           const SizedBox(height: InSpacing.sm),
           Text(
-            context.tr('assistant_empty_body_read'),
+            context.tr(
+              onStartChange == null
+                  ? 'assistant_empty_body_read'
+                  : 'assistant_empty_body',
+            ),
             style: TextStyle(color: theme.ink2, height: 1.5),
           ),
           SizedBox(height: InSpacing.lg(context)),
           for (final (icon, starter) in starters)
-            Padding(
-              padding: const EdgeInsets.only(bottom: InSpacing.sm),
-              child: Material(
-                color: theme.surfaceAlt,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(InRadii.r2),
-                  side: BorderSide(color: theme.border),
-                ),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(InRadii.r2),
-                  onTap: onAsk == null ? null : () => onAsk!(starter),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(icon, size: 18, color: theme.accentInk),
-                        const SizedBox(width: InSpacing.sm + 2),
-                        Expanded(
-                          child: Text(
-                            starter,
-                            style: TextStyle(color: theme.ink),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+            _Starter(
+              icon: icon,
+              text: starter,
+              onTap: onAsk == null ? null : () => onAsk!(starter),
+            ),
+          if (onStartChange case final start?)
+            _Starter(
+              icon: Icons.add_circle_outline,
+              text: context.tr('assistant_starter_create'),
+              onTap: () =>
+                  start('${context.tr('assistant_starter_create_prefix')} '),
             ),
           // On a phone the disclaimer is here rather than under the
           // composer, where it would cost the transcript a line.
@@ -745,7 +791,9 @@ class _ComposerState extends State<_Composer> {
   @override
   void initState() {
     super.initState();
-    widget.vm.focusComposer = _focusField;
+    widget.vm
+      ..focusComposer = _focusField
+      ..fillComposer = _fill;
     _focus.addListener(_trackIdle);
     _text.addListener(_trackIdle);
   }
@@ -757,6 +805,15 @@ class _ComposerState extends State<_Composer> {
     if (mounted) _focus.requestFocus();
   }
 
+  void _fill(String text) {
+    if (!mounted) return;
+    _text.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    _focus.requestFocus();
+  }
+
   @override
   void didUpdateWidget(_Composer old) {
     super.didUpdateWidget(old);
@@ -766,7 +823,10 @@ class _ComposerState extends State<_Composer> {
       if (identical(old.vm.focusComposer, _focusField)) {
         old.vm.focusComposer = null;
       }
-      widget.vm.focusComposer = _focusField;
+      if (identical(old.vm.fillComposer, _fill)) old.vm.fillComposer = null;
+      widget.vm
+        ..focusComposer = _focusField
+        ..fillComposer = _fill;
       _text.value = TextEditingValue(
         text: widget.vm.draft,
         selection: TextSelection.collapsed(offset: widget.vm.draft.length),
@@ -792,6 +852,9 @@ class _ComposerState extends State<_Composer> {
   void dispose() {
     if (identical(widget.vm.focusComposer, _focusField)) {
       widget.vm.focusComposer = null;
+    }
+    if (identical(widget.vm.fillComposer, _fill)) {
+      widget.vm.fillComposer = null;
     }
     _route?.removeListener(_onRoute);
     _text.dispose();
@@ -1139,3 +1202,92 @@ class _AnnouncedReplyState extends State<_AnnouncedReply> {
     return widget.child;
   }
 }
+
+/// One starter question in the empty state.
+class _Starter extends StatelessWidget {
+  const _Starter({required this.icon, required this.text, this.onTap});
+
+  final IconData icon;
+  final String text;
+
+  /// Null offline.
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.inTheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: InSpacing.sm),
+      child: Material(
+        color: theme.surfaceAlt,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(InRadii.r2),
+          side: BorderSide(color: theme.border),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(InRadii.r2),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                Icon(icon, size: 18, color: theme.accentInk),
+                const SizedBox(width: InSpacing.sm + 2),
+                Expanded(
+                  child: Text(text, style: TextStyle(color: theme.ink)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What the assistant can and can't do, in this conversation's phase.
+Future<void> _showWhatItCanDo(BuildContext context, {required bool changes}) =>
+    showDialog<void>(
+      context: context,
+      anchorPoint: foldAnchorPoint(context),
+      builder: (ctx) {
+        final theme = ctx.inTheme;
+        final style = TextStyle(color: theme.ink, height: 1.5);
+        return AlertDialog(
+          // Large text on a phone outgrows the screen: the content scrolls.
+          scrollable: true,
+          title: Semantics(
+            header: true,
+            headingLevel: 1,
+            child: Text(ctx.tr('assistant_what_can')),
+          ),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(ctx.tr('assistant_what_can_read'), style: style),
+                if (changes) ...[
+                  const SizedBox(height: InSpacing.sm),
+                  Text(ctx.tr('assistant_what_can_writes'), style: style),
+                ],
+                const SizedBox(height: InSpacing.sm),
+                Text(ctx.tr('assistant_what_cant'), style: style),
+                const SizedBox(height: InSpacing.sm),
+                Text(
+                  ctx.tr('assistant_disclaimer'),
+                  style: TextStyle(color: theme.ink3, fontSize: 12.5),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            PrimaryDialogAction(
+              label: ctx.tr('ok'),
+              onPressed: () => Navigator.of(ctx).pop(),
+            ),
+          ],
+        );
+      },
+    );

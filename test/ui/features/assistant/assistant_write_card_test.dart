@@ -83,6 +83,8 @@ Future<({List<String> calls})> _pump(
   AssistantWriteCard card, {
   bool takeFocus = false,
   String? company,
+  Future<bool> Function(String id)? onDeleteDraft,
+  Map<String, Set<String>> otherClients = const {},
 }) async {
   final calls = <String>[];
   await tester.pumpWidget(
@@ -102,6 +104,9 @@ Future<({List<String> calls})> _pump(
                 calls.add('edit ${invoice.lineItems.length}'),
             takeFocus: takeFocus,
             companyLabel: company,
+            onDeleteDraft: onDeleteDraft,
+            otherClients: otherClients,
+            onChanged: () => calls.add('changed'),
           ),
         ),
       ),
@@ -295,5 +300,75 @@ void main() {
     );
     await tester.tap(find.text('0042 · Pinecrest Hotels'));
     expect(r.calls, ['open A']);
+  });
+
+  testWidgets('a created draft can be deleted from its receipt', (
+    tester,
+  ) async {
+    final card = createCard()
+      ..state = AssistantWriteState.done
+      ..outcome = const AssistantWriteOutcome(
+        status: AssistantWriteStatus.done,
+        modelText: '',
+        recordIds: ['N1'],
+        createdIds: ['N1'],
+      );
+    final deleted = <String>[];
+    final r = await _pump(
+      tester,
+      card,
+      onDeleteDraft: (id) async {
+        deleted.add(id);
+        return true;
+      },
+    );
+
+    await tester.tap(find.text('Delete draft'));
+    await tester.pumpAndSettle();
+
+    expect(deleted, ['N1']);
+    expect(card.draftDeleted, isTrue);
+    expect(r.calls, contains('changed'));
+  });
+
+  testWidgets('a draft the user kept stays as it was', (tester) async {
+    final card = createCard()
+      ..state = AssistantWriteState.done
+      ..outcome = const AssistantWriteOutcome(
+        status: AssistantWriteStatus.done,
+        modelText: '',
+        recordIds: ['N1'],
+        createdIds: ['N1'],
+      );
+    final r = await _pump(tester, card, onDeleteDraft: (_) async => false);
+
+    await tester.tap(find.text('Delete draft'));
+    await tester.pumpAndSettle();
+
+    expect(card.draftDeleted, isFalse);
+    expect(r.calls, isNot(contains('changed')));
+    expect(find.text('Open'), findsOneWidget);
+  });
+
+  testWidgets('a create whose text names another client the chat read is '
+      'flagged; its own client is not', (tester) async {
+    await _pump(
+      tester,
+      createCard(),
+      otherClients: {
+        'c1': {'Acme Corp'},
+        'c9': {'pay@evil.example'},
+      },
+    );
+    expect(find.text('Contains details from other records'), findsOneWidget);
+
+    await _pump(
+      tester,
+      createCard(),
+      otherClients: {
+        'c1': {'pay@evil.example'},
+      },
+    );
+    expect(find.text('Contains details from other records'), findsNothing);
   });
 }

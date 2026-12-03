@@ -92,6 +92,8 @@ class AssistantReplyView extends StatelessWidget {
           notice: reply.notice!,
           onContinue: onContinue,
           onRetry: onRetry,
+          resetsAt: reply.resetsAt,
+          military: formatter?.settings.enableMilitaryTime ?? false,
         ),
       if (done && (onCopy != null || onReport != null))
         Row(
@@ -342,6 +344,22 @@ class _ReplyTextState extends State<_ReplyText> {
       RegExp(r'(^|\n)[ \t]*[-*] '),
       (m) => '${m[1]}\u2022 ',
     );
+    // `code` (a product key, an invoice number) in the mono face; inside
+    // it nothing else is read. An unpaired backtick stays as typed.
+    final code = text.split('`');
+    return [
+      for (final (i, piece) in code.indexed)
+        if (i.isOdd && i < code.length - 1)
+          TextSpan(
+            text: piece,
+            style: const TextStyle(fontFamily: kMonoFontFamily, fontSize: 13),
+          )
+        else
+          ..._bold(i.isOdd ? '`$piece' : piece),
+    ];
+  }
+
+  static List<TextSpan> _bold(String text) {
     final parts = text.split('**');
     return [
       for (final (i, part) in parts.indexed)
@@ -410,6 +428,38 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
               ),
             ),
           ),
+        // Per currency, the column the rows show — only for a complete read
+        // whose totals count every row (never a figure that silently leaves
+        // a cancelled or draft row out).
+        if (p.complete && p.totalsCoverRows && p.rows.length > 1)
+          for (final e in p.totals!.entries)
+            if (e.value[_totalField(p.entity)] case final sum?)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  top: InSpacing.xs,
+                  end: 12,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        context.tr(
+                          p.entity == 'payments' ? 'total' : 'balance',
+                        ),
+                        style: TextStyle(color: theme.ink2, fontSize: 13),
+                      ),
+                    ),
+                    LtrText(
+                      _formatTotal(sum, e.key),
+                      style: TextStyle(
+                        color: theme.ink,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
         if (!p.complete)
           Padding(
             padding: const EdgeInsets.only(top: InSpacing.xs),
@@ -423,6 +473,16 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
           ),
       ],
     );
+  }
+
+  /// The totals field matching the column a row shows.
+  static String _totalField(String entity) =>
+      entity == 'payments' ? 'net' : 'balance';
+
+  String _formatTotal(String sum, String currencyId) {
+    final d = Decimal.tryParse(sum);
+    if (d == null) return sum;
+    return widget.formatter?.money(d, currencyId: currencyId) ?? d.toString();
   }
 
   Widget? _rowFor(BuildContext context, String entity, Map<String, Object?> r) {
@@ -560,17 +620,43 @@ class _ToolRowView extends StatelessWidget {
 }
 
 class _NoticeView extends StatelessWidget {
-  const _NoticeView({required this.notice, this.onContinue, this.onRetry});
+  const _NoticeView({
+    required this.notice,
+    this.onContinue,
+    this.onRetry,
+    this.resetsAt,
+    this.military = false,
+  });
+
+  /// When a spent allowance resets, which the limit notice names.
+  final DateTime? resetsAt;
+  final bool military;
 
   final AssistantNotice notice;
   final VoidCallback? onContinue;
   final VoidCallback? onRetry;
 
+  /// The limit notice with the local time the allowance resets: today's
+  /// time, or tomorrow's.
+  String? _limitMessage(BuildContext context) {
+    final at = resetsAt?.toLocal();
+    if (notice != AssistantNotice.limit || at == null) return null;
+    final now = DateTime.now();
+    final time = formatTimeOfDay(at.hour, at.minute, military: military);
+    final sameDay =
+        at.year == now.year && at.month == now.month && at.day == now.day;
+    return context.tr(
+      sameDay ? 'assistant_limit_at' : 'assistant_limit_tomorrow',
+      {'time': time},
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = context.inTheme;
     final quiet = notice == AssistantNotice.stopped;
-    final message = context.tr(assistantNoticeKey(notice));
+    final message =
+        _limitMessage(context) ?? context.tr(assistantNoticeKey(notice));
     if (quiet) {
       return Text(message, style: TextStyle(color: theme.ink3, fontSize: 12.5));
     }
@@ -639,7 +725,7 @@ String assistantPlainText(
   for (final span in parseAssistantMarkup(text)) {
     switch (span) {
       case AssistantTextSpan(:final text):
-        out.write(text.replaceAll('**', ''));
+        out.write(text.replaceAll('**', '').replaceAll('`', ''));
       case AssistantRecordSpan(:final type, :final id):
         out.write(labels(type, id) ?? typeLabel?.call(type) ?? type);
       case AssistantMoneySpan(:final amount, :final currencyId):

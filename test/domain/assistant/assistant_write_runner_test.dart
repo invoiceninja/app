@@ -22,6 +22,11 @@ class _Reads implements AssistantToolPort {
   _Reads(this.records, {this.unreadable = const {}});
   final Map<String, Map<String, Object?>> records;
 
+  /// The client's draft invoice ids an index read lists, in turn (the last
+  /// repeats).
+  List<List<String>> drafts = const [[]];
+  var _draftReads = 0;
+
   /// Ids whose read fails for a reason other than not existing.
   final Set<String> unreadable;
   final calls = <McpCall>[];
@@ -29,6 +34,15 @@ class _Reads implements AssistantToolPort {
   @override
   Future<AssistantToolOutcome> run(McpCall call) async {
     calls.add(call);
+    if (call.operation == 'index') {
+      final ids = drafts[_draftReads.clamp(0, drafts.length - 1)];
+      _draftReads++;
+      return AssistantToolSucceeded({
+        'data': [
+          for (final id in ids) {'id': id, 'status_id': 1},
+        ],
+      });
+    }
     final id = call.parameters.values.single;
     if (unreadable.contains(id)) {
       return const AssistantToolFailed('The server could not be reached.');
@@ -562,6 +576,58 @@ void main() {
       expect(out.recordIds, ['NEW']);
       expect(s.log.finished.single.$2, ['NEW']);
       expect(s.refreshed, hasLength(1));
+    });
+
+    test(
+      'a lost answer is settled by the one new draft the client has',
+      () async {
+        final reads =
+            _Reads({
+                'c1': {'id': 'c1', 'is_deleted': false},
+              })
+              ..drafts = [
+                ['OLD'],
+                ['NEW', 'OLD'],
+              ];
+        final s = _service(
+          reads: reads,
+          answer: (_) => const AssistantWriteCallUnknown(),
+        );
+
+        final out = await s.service.run(_create());
+
+        expect(out.status, AssistantWriteStatus.done);
+        expect(out.recordIds, ['NEW']);
+        expect(s.log.finished.single.$2, ['NEW']);
+        // Only the client's drafts, through the same checked port.
+        final index = reads.calls.where((c) => c.operation == 'index').first;
+        expect(index.query['client_id'], 'c1');
+        expect(index.query['client_status'], 'draft');
+      },
+    );
+
+    test('a lost answer with no new draft, or two, stays unknown', () async {
+      for (final after in [
+        ['OLD'],
+        ['A', 'B', 'OLD'],
+      ]) {
+        final reads =
+            _Reads({
+                'c1': {'id': 'c1', 'is_deleted': false},
+              })
+              ..drafts = [
+                ['OLD'],
+                after,
+              ];
+        final s = _service(
+          reads: reads,
+          answer: (_) => const AssistantWriteCallUnknown(),
+        );
+        final out = await s.service.run(_create());
+        expect(out.status, AssistantWriteStatus.unknown);
+        expect(out.reasonKey, 'assistant_unknown_create');
+        expect(out.recordIds, isEmpty);
+      }
     });
   });
 }

@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,6 +19,7 @@ import 'package:admin/data/services/api_credentials.dart';
 import 'package:admin/data/services/password_cache.dart';
 import 'package:admin/domain/assistant/assistant_availability.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
+import 'package:admin/ui/features/assistant/assistant_host.dart';
 import 'package:admin/ui/features/assistant/assistant_panel.dart';
 
 import '../../../_localization_helper.dart';
@@ -435,6 +438,8 @@ void main() {
     await _settleReply(tester, controller);
     await tester.pumpAndSettle();
     expect(find.text('Mark paid'), findsWidgets);
+    // Seen from outside the panel (the sidebar row's dot), a change waits.
+    expect(controller.activity, AssistantActivity.waiting);
 
     // A follow-up half typed, then the chord.
     await tester.enterText(find.byType(TextField), 'and also');
@@ -445,6 +450,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(sent, contains('bulk'));
+    expect(controller.activity, AssistantActivity.idle);
     // The typed text was not sent: two model turns, both for the change.
     expect(messages, 2);
     expect(
@@ -452,4 +458,158 @@ void main() {
       'and also',
     );
   }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
+
+  testWidgets('with changes on, the empty chat says so and its create '
+      'starter is filled in for the user to finish, never sent', (
+    tester,
+  ) async {
+    var messages = 0;
+    final controller = _controller(_agreed, writes: true, (req) async {
+      if (req.url.path.endsWith('/assistant/messages')) messages++;
+      return http.Response('{}', 200);
+    });
+    await _pump(tester, controller);
+
+    expect(
+      find.text(
+        'I can look things up and prepare changes. Nothing changes until '
+        'you approve it.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Create an invoice for…'));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      'Create an invoice for ',
+    );
+    expect(messages, 0);
+  });
+
+  testWidgets('read-only, the empty chat offers no change and What can it '
+      'do? says only what it reads', (tester) async {
+    final controller = _controller(
+      _agreed,
+      (req) async => http.Response('{}', 200),
+    );
+    await _pump(tester, controller);
+    expect(find.text('Create an invoice for…'), findsNothing);
+
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('What can the assistant do?'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('It answers questions'), findsOneWidget);
+    expect(find.textContaining('It can also create'), findsNothing);
+    expect(find.textContaining("It can't delete"), findsOneWidget);
+  });
+
+  testWidgets('an admin whose company has it off is taken to the opt-in '
+      'page, from the phone app bar as from the row', (tester) async {
+    final controller = _controller(
+      const AssistantAvailability(
+        available: false,
+        reason: AssistantUnavailableReason.companyOff,
+        consentVersion: 1,
+        toolsHash: 'h',
+      ),
+      (req) async => http.Response('{}', 200),
+    );
+    expect(controller.entry, AssistantEntry.optIn);
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, _) => ChangeNotifierProvider.value(
+            value: controller,
+            child: Scaffold(
+              appBar: AppBar(actions: const [AssistantAppBarButton()]),
+            ),
+          ),
+        ),
+        GoRoute(
+          path: kAssistantOptInPath,
+          builder: (_, _) => const Text('opt-in page'),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      MaterialApp.router(
+        theme: buildInTheme(InTheme.light),
+        localizationsDelegates: kTestLocalizationsDelegates,
+        routerConfig: router,
+      ),
+    );
+    await tester.tap(find.byTooltip('AI assistant'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('opt-in page'), findsOneWidget);
+  });
+
+  test('the panel docks from 1424 px and floats as a sheet below; closed or '
+      'on the phone page there is none', () {
+    final controller = _controller(
+      _agreed,
+      (req) async => http.Response('{}', 200),
+    );
+    expect(assistantPanelMode(controller, 1440), isNull);
+
+    controller.open();
+    expect(assistantPanelMode(controller, 1440), AssistantPanelMode.docked);
+    expect(assistantPanelMode(controller, 1424), AssistantPanelMode.docked);
+    expect(assistantPanelMode(controller, 1423), AssistantPanelMode.sheet);
+    expect(assistantPanelMode(controller, 1280), AssistantPanelMode.sheet);
+    expect(assistantPanelMode(controller, 900), AssistantPanelMode.sheet);
+    expect(assistantPanelMode(null, 1440), isNull);
+
+    controller.close();
+    expect(assistantPanelMode(controller, 1440), isNull);
+  });
+
+  testWidgets('right to left at twice the text size on a narrow phone, the '
+      'empty chat and its menu lay out without overflowing', (tester) async {
+    final controller = _controller(
+      _agreed,
+      writes: true,
+      (req) async => http.Response('{}', 200),
+    );
+    await tester.binding.setSurfaceSize(const Size(360, 780));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildInTheme(InTheme.light),
+        localizationsDelegates: kTestLocalizationsDelegates,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: const TextScaler.linear(2)),
+          child: Directionality(
+            textDirection: TextDirection.rtl,
+            child: child!,
+          ),
+        ),
+        home: Scaffold(
+          body: AssistantPanel(
+            controller: controller,
+            formatter: null,
+            onOpenRecord: (_, _) {},
+            onClose: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Create an invoice for…'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('What can the assistant do?'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('It can also create'), findsOneWidget);
+  });
 }

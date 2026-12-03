@@ -57,12 +57,21 @@ replay; the server replays with `drop_block`).
 
 ## Result projection
 
+Results are projected before the model sees them — the rule CLAUDE.md's one
+assistant bullet leaves to this doc, as it leaves "the transcript is
+append-only, with exactly one `tool_result` per `tool_use`" (§ Transcript):
+CLAUDE.md is at its size cap, and both are enforced by the domain tests.
+
 `AssistantResultProjector` decides what the model reads: an allowlist of
 fields per entity (never portal links, keys, notes, custom values, contact
 details), client names and currencies from this device's records, an 8 KB
 cap, and per-currency totals only for a complete read — invoices without
 cancelled, reversed or mixed-in drafts; payments that went through. A
-complete read with no totals says "Do not total".
+complete read with no totals says "Do not total". Under a result list the UI
+draws those totals only when they cover every row shown
+(`AssistantProjection.totalsCoverRows`), per currency, in the column the
+rows show (balance; a payment's net) — never a figure that silently leaves
+a cancelled or draft row on screen out of it.
 
 ## Streaming
 
@@ -93,6 +102,17 @@ messages, and each reply with its streamed text, tool rows and result sets
   crossing the breakpoint never rebuilds the panel. Phones open `AssistantPhonePage`, its own
   route, so the system back closes it; while it shows, the dock stays away
   (`isOnPage`), so one conversation never has two composers.
+- What tapping the entry does follows its state (`openAssistantEntry`): an
+  admin whose company hasn't turned it on goes to the opt-in page, a plan
+  without it to the upgrade (the row shows a lock), otherwise the panel or
+  the phone page. On a phone the dashboard's app bar carries the same entry
+  (`AssistantAppBarButton`) beside Search — the drawer row alone is easy to
+  miss.
+- While the panel is closed, the row (and the phone icon) shows what the
+  conversation is doing (`AssistantController.activity`): an accent dot
+  while a change waits for approval, a neutral one while it works.
+- The panel fades in over `kPaneRouteFade` (90 ms) when it opens; the
+  content's width never animates.
 - The Debug Panel's ✦ toggle shows the assistant on a self-hosted server,
   which it skips until phase 4.
 
@@ -118,6 +138,21 @@ text. Offline, nothing can be sent or approved — the composer says so —
 while the transcript stays readable and its records still open. A user with
 more than one company sees the company's name under the panel's title: a
 conversation belongs to one company.
+
+The list is reversed — the newest message at the bottom, the list anchored
+there — rather than the plan's "user message pinned to the top by a trailing
+spacer": it follows a streaming reply with no measuring, and scrolling up
+more than a little stops the following (a chip offers the way back: "Jump to
+latest", or "Waiting for your approval · Review" while a card waits).
+
+The empty state offers three starter questions; with changes on it says so
+("Nothing changes until you approve it") and adds "Create an invoice for…",
+which fills the composer for the user to finish rather than sending. The ⋮
+menu's **What can the assistant do?** says what this conversation can read,
+change (only with changes on) and never do. A model's `` `code` `` reads in
+the mono face, its `- ` lists as bullets, `**bold**` as bold; nothing else
+of markdown is rendered (no links, images or HTML). A spent allowance names
+the local time it resets (`Retry-After`), today's or tomorrow's.
 
 Nothing the user says to the assistant, and nothing it reads, reaches a log,
 Sentry, the diagnostics log or the Debug Panel's request capture: the
@@ -224,7 +259,25 @@ flagged. Enter never approves, not even on the focused button: Cmd/Ctrl+Enter
 does while the card has focus (the button shows it, dimmed, with a
 keyboard), and Esc cancels. Once settled, the card becomes the app's receipt
 (never the model's): what was done, links to the records, what was skipped
-and why.
+and why. Every card can show the exact request it sends (**Show request**,
+default taxes included), and a mark-paid card of more than one invoice
+totals what it records per currency. Receipts: a create's offers **Open**
+and **Delete draft** (the invoice menu's own queued delete, confirmed, and
+only while it is still an undeleted draft the user may edit — otherwise the
+invoice opens); a mark paid's says how to reverse it; an email's names who
+it went to and that it can't be unsent.
+
+A mark paid skips a locked invoice (a filed VeriFactu invoice), as the
+invoice menu does. A create whose answer was lost is settled the way a bulk
+change is: the client's drafts are listed before the call and again after,
+and exactly one new draft is the invoice it made; none, or two (someone else
+invoicing the same client), stays unknown and asks the user to check that
+client's invoices.
+
+On a phone, a reply still streaming when the app goes to the background
+ends as **Interrupted**, with Retry (`AssistantLifecycleObserver`, which
+`main.dart` registers): the OS is about to cut the connection. A change
+being made carries on.
 
 ## Motion and feel
 
@@ -302,6 +355,17 @@ turns one back; read through a 60-second cache, cleared on every change):
 - A bad app version, for one change: `ninja:assistant block-version
   --tool=<tool> --client-version=<x.y.z>` (`unblock-version` undoes it).
 - `ninja:assistant status` prints them all.
+- Limits per account in `config/assistant.php`: `requests_per_minute`,
+  `input_tokens_per_minute` (0 turns it off; the first turn of a minute
+  always passes), the daily budgets and breakers.
+- A tool an older app can't handle: `tools.<name>.min_client_version` in
+  `config/assistant.php` — an app below it never sees the tool (its tool
+  set and hash leave it out; `/refresh` hashes for the requesting app's
+  version, so the two agree).
+- Conversations never reach Sentry: `AssistantSentryScrubber`
+  (`before_send` / `before_send_transaction`) strips request bodies and
+  breadcrumb data from events on `/api/v1/assistant/*` and drops their
+  transactions.
 - Writes are offered at all only with `ASSISTANT_OFFER_WRITES`; turning it
   off refuses conversations already pinned to the write tools
   (`tools_changed`), and the app starts a new one.
@@ -322,7 +386,11 @@ turns one back; read through a 60-second cache, cleared on every change):
 **The turn log line** (`assistant turn`, no message content): account,
 a hashed user, client version and platform, status, `error_type`,
 `stop_reason`, how the stream ended, model, cost in micro dollars, input
-and cache-read tokens, Anthropic's `request-id`, seconds. Useful alerts:
+and cache-read tokens, `cache_read_percent`, `ttfb_ms` (first byte
+relayed), `reads_proposed` / writes proposed, Anthropic's `request-id`,
+seconds. Every refusal writes it too — with `error_type`, and
+`input_tokens_estimate` on a 413 or a token-limit 429 — so a spike of
+refusals shows in the same place. Useful alerts:
 spend per hour above twice the week's usual; a spend breaker tripping;
 `upstream_*` errors above 5% for 5 minutes; streams near `max_streams`;
 writes `failed` or `unknown` above 2% an hour.
@@ -339,3 +407,25 @@ writes `failed` or `unknown` above 2% an hour.
 - *Turning it off:* "For yourself: the assistant's ⋮ menu → Turn off for me.
   For the whole company (admins): Settings → Account Management →
   Integrations → AI assistant."
+
+## Not built yet, on purpose
+
+- **Translations.** The assistant's strings are in `_app_pending.json`
+  (English) only; the 44 `_app_pending_<locale>.json` overlays get them with
+  the consent text's legal sign-off, before launch.
+- **The upsell.** A plan without the assistant shows a locked row that opens
+  the upgrade; the plan's upsell sheet (`assistant_upsell_*`) waits for the
+  beta to end, since most Pro accounts can't get it yet.
+- **"New chat for :company".** The header already names the company for a
+  user with more than one, so the empty state doesn't repeat it.
+- **Payment chips on a mark-paid receipt** (the bulk answer carries the
+  invoices, not the payments it created); the receipt says how to reverse
+  it instead.
+- **Taint markers in reply text.** Cards flag what the user never typed;
+  reply text is read, never acted on, so it carries no marker.
+- **Server placement.** The flagged / unverified refusal lives in
+  `AssistantGate` (with the beta and the runtime switches), not in
+  `Account::hasFeature`; a non-429/529 upstream error is 502
+  `upstream_unavailable` (the app treats 502–504 alike); `web_origin` is a
+  reason the plan didn't have, for a browser the server's MCP refuses.
+

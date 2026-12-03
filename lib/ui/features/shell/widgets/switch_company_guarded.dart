@@ -47,6 +47,7 @@ Future<bool> assistantBlocksSessionChange(BuildContext context) async {
     context: context,
     anchorPoint: foldAnchorPoint(context),
     builder: (ctx) => AlertDialog(
+      scrollable: true,
       content: Text(ctx.tr('assistant_writing_blocked')),
       actions: [
         PrimaryDialogAction(

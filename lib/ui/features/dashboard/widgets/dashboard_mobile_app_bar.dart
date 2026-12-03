@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/data/repositories/dashboard_repository.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/features/assistant/assistant_host.dart';
 import 'package:admin/ui/features/dashboard/view_models/dashboard_view_model.dart';
 import 'package:admin/ui/features/dashboard/widgets/freshness.dart';
 import 'package:admin/ui/features/dashboard/widgets/manage_dashboard_cards_sheet.dart';
@@ -156,6 +157,7 @@ class DashboardMobileAppBar extends StatelessWidget
         ],
       ),
       actions: [
+        const AssistantAppBarButton(),
         IconButton(
           tooltip: context.tr('search'),
           icon: const Icon(Icons.search),

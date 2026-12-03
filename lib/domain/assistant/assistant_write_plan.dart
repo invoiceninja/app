@@ -18,6 +18,7 @@ class AssistantInvoiceFacts {
     required this.userId,
     required this.assignedUserId,
     this.contactIds = const [],
+    this.isLocked = false,
   });
 
   /// Reads `invoices.show`'s `data` (or one row of an index).
@@ -33,6 +34,7 @@ class AssistantInvoiceFacts {
       amount: '${json['amount'] ?? 0}',
       balance: '${json['balance'] ?? 0}',
       isDeleted: json['is_deleted'] == true,
+      isLocked: json['is_locked'] == true,
       filedGuid: guid is String && guid.isNotEmpty ? guid : null,
       userId: '${json['user_id'] ?? ''}',
       assignedUserId: '${json['assigned_user_id'] ?? ''}',
@@ -56,6 +58,10 @@ class AssistantInvoiceFacts {
   final String amount;
   final String balance;
   final bool isDeleted;
+
+  /// Locked against edits (a filed VeriFactu invoice): the app's own Mark
+  /// paid refuses it, since the payment it records is an edit.
+  final bool isLocked;
 
   /// The e-invoice filing's guid; null until the invoice was filed.
   final String? filedGuid;
@@ -254,6 +260,7 @@ String? _skip(
       if (c.isVerifactu && i.isNegative) return 'assistant_einvoice_skip';
       if (i.statusId < 1 || i.statusId > 3) return 'assistant_skip_paid';
       if (!c.mayEdit(i)) return 'assistant_skip_no_permission';
+      if (i.isLocked) return 'assistant_skip_locked';
       // Marking a draft paid sends it without filing it.
       if (c.filesEInvoices && i.isDraft) return 'assistant_einvoice_skip';
     case AssistantBulkKind.email:

@@ -7,8 +7,10 @@ AssistantInvoiceFacts _inv(
   int status = 2,
   String amount = '100',
   bool deleted = false,
+  bool locked = false,
   String? guid,
 }) => AssistantInvoiceFacts.fromJson({
+  'is_locked': locked,
   'id': id,
   'number': '00$id',
   'client_id': 'c1',
@@ -44,6 +46,26 @@ Map<String, String?> _reasons(AssistantBulkPlan plan) => {
 };
 
 void main() {
+  test('mark paid skips a locked invoice, as the invoice menu does; an email '
+      'still goes', () {
+    final invoices = _by([_inv('L', locked: true)]);
+    expect(
+      _reasons(
+        planBulk(AssistantBulkKind.markPaid, ['L'], invoices, _checks()),
+      ),
+      {'L': 'assistant_skip_locked'},
+    );
+    expect(
+      planBulk(
+        AssistantBulkKind.email,
+        ['L'],
+        invoices,
+        _checks(),
+      ).rows.single.skipReasonKey,
+      isNot('assistant_skip_locked'),
+    );
+  });
+
   test('mark paid skips exactly what the server would refuse', () {
     final plan = planBulk(
       AssistantBulkKind.markPaid,

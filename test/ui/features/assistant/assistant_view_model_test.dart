@@ -443,6 +443,35 @@ void main() {
     expect(vm.isWorking, isFalse);
   });
 
+  test('a reply ended because the app went to the background reads '
+      'interrupted, and can be tried again', () async {
+    final model = _Model([
+      [
+        {'type': 'message_start', 'message': <String, Object?>{}},
+        {'type': '__hang'},
+      ],
+      _turn(text: 'Two are overdue.'),
+    ]);
+    final vm = _vm(model);
+    final run = vm.send('q');
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    vm.interrupt();
+    await run;
+
+    expect(
+      (vm.items.last as AssistantReplyItem).notice,
+      AssistantNotice.interrupted,
+    );
+    expect(vm.canRetry, isTrue);
+    await vm.retry();
+    expect(
+      (vm.items.last as AssistantReplyItem).text.toString(),
+      'Two are overdue.',
+    );
+    // A later Stop is a stop again.
+    vm.interrupt();
+  });
+
   test('a new chat forgets the conversation', () async {
     final vm = _vm(_Model([_turn(text: 'a'), _turn(text: 'b')]));
     await vm.send('first');

@@ -5,19 +5,37 @@
 // debug (JIT, asserts on) build; rasterising is not part of it. So read these
 // as "how much Dart work a frame does", which is what a code change moves.
 //
+// The AI assistant's panel is the exception: it needs no `Services`, only its
+// controller over a mocked HTTP client, the way its widget tests build it.
+//
 // docs/performance-tracking.md. Run through `dart tools/perf/main.dart run`.
+
+import 'dart:async';
+import 'dart:convert';
 
 import 'package:decimal/decimal.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/app/theme.dart';
 import 'package:admin/data/models/api/client_api_model.dart';
 import 'package:admin/data/models/api/invoice_api_model.dart';
+import 'package:admin/data/prefs/device_pref_keys.dart';
+import 'package:admin/data/prefs/device_prefs_store.dart';
+import 'package:admin/data/repositories/auth/auth_session.dart';
+import 'package:admin/data/services/api_client.dart';
+import 'package:admin/data/services/api_credentials.dart';
+import 'package:admin/data/services/password_cache.dart';
+import 'package:admin/domain/assistant/assistant_availability.dart';
+import 'package:admin/domain/assistant/result_projector.dart';
+import 'package:admin/ui/features/assistant/assistant_panel.dart';
 import 'package:admin/ui/features/payments/view_models/payment_edit_view_model.dart'
     show emptyPayment;
 import 'package:admin/ui/core/detail/standing_card.dart';
@@ -206,6 +224,268 @@ Future<void> _typeAndSettle(
     await tester.pump();
   }
 });
+
+/// The AI assistant's panel over a mocked server, built as
+/// `test/ui/features/assistant/assistant_panel_test.dart` builds it: the
+/// controller's real loop, transcript, projector and view model, an
+/// `ApiClient` whose HTTP client answers the model's turns from [_turns] and
+/// every MCP read with five invoices.
+class _AssistantChat {
+  _AssistantChat() {
+    final session = ValueNotifier<AuthSession?>(_assistantSession);
+    controller = AssistantController(
+      session: session,
+      prefs: DevicePrefsStore(null)
+        ..write(DevicePrefKeys.assistantInstallConsent, '1'),
+      api: ApiClient(
+        credentials: ValueNotifier<ApiCredentials?>(
+          const ApiCredentials(
+            baseUrl: 'https://example.com',
+            token: 't',
+            companyId: 'co1',
+          ),
+        ),
+        passwordCache: PasswordCache(),
+        onUnauthorized: () async {},
+        httpClient: MockClient(_answer),
+      ),
+      loadClients: (_, ids) async => {
+        for (final id in ids)
+          id: AssistantClientInfo(
+            name: 'Pinecrest Hotels $id',
+            currencyId: '1',
+          ),
+      },
+      saveAvailability: (_, _) async {},
+      companyCurrencyId: (_) => '1',
+      companyCurrencyCode: (_) => 'USD',
+      locale: ValueNotifier(null),
+      writesEnabled: ValueNotifier(false),
+      deviceChecks: (_, _) async => const AssistantDeviceChecks(
+        filesEInvoices: false,
+        isVerifactu: false,
+      ),
+      refreshAfterWrite: (_, _) async {},
+    );
+  }
+
+  late final AssistantController controller;
+
+  /// The model's next turns, as SSE bodies, oldest first.
+  final List<String> _turns = [];
+
+  /// Tool calls answered so far: the projector names each result `r<n>`.
+  int _results = 0;
+
+  Future<http.Response> _answer(http.Request req) async {
+    // UTF-8 bodies: the invoices' notes carry an em dash, which the
+    // `http.Response` string constructor's latin1 default cannot encode.
+    if (req.url.path.endsWith('/assistant/messages')) {
+      return http.Response.bytes(
+        utf8.encode(_turns.removeAt(0)),
+        200,
+        headers: {'content-type': 'text/event-stream; charset=utf-8'},
+      );
+    }
+    return http.Response.bytes(
+      utf8.encode(
+        jsonEncode({
+          'jsonrpc': '2.0',
+          'id': 1,
+          'result': {
+            'isError': false,
+            'structuredContent': {
+              'status': 200,
+              'body': {
+                'data': [
+                  for (var i = 0; i < 5; i++)
+                    {
+                      ...invoiceJson(i + _results * 5, clients: 3),
+                      'documents': const <Object?>[],
+                    },
+                ],
+                'meta': {
+                  'pagination': {'total': 5, 'current_page': 1},
+                },
+              },
+            },
+          },
+        }),
+      ),
+      200,
+      headers: {'content-type': 'application/json; charset=utf-8'},
+    );
+  }
+
+  Widget app() => MaterialApp(
+    theme: buildInTheme(InTheme.light),
+    localizationsDelegates: kTestLocalizationsDelegates,
+    supportedLocales: kTestSupportedLocales,
+    home: Scaffold(
+      body: AssistantPanel(
+        controller: controller,
+        formatter: null,
+        onOpenRecord: (_, _) {},
+        onClose: () {},
+      ),
+    ),
+  );
+
+  /// Asks question [n] and draws the answer. Every third answer in the
+  /// history ([withTool]) looks invoices up first and shows them as result
+  /// rows; the timed ones are a plain answer — two paragraphs, a list, money,
+  /// dates and record chips.
+  ///
+  /// Only the frames that have something new to draw are timed: the question
+  /// and its empty reply appearing, then the answer — the mock hands over a
+  /// turn's whole stream at once, so a plain answer lands in one frame, with
+  /// every delta applied and the reply finished. How many event-loop turns
+  /// the mocked reply takes varies with the machine; a round where the
+  /// conversation did not change pumps untimed, so the figure does not move
+  /// with the round count. The rows' fade-ins settle afterwards, untimed.
+  Future<void> ask(
+    WidgetTester tester,
+    PerfTimer timer,
+    int n, {
+    bool withTool = false,
+  }) async {
+    if (withTool) {
+      _turns
+        ..add(_assistantSse(text: 'Let me look those up. ', tool: true))
+        ..add(
+          _assistantSse(
+            text:
+                'Five invoices are open for this client: '
+                '[[results:r${++_results}]]\n\n${_assistantAnswer(n)}',
+          ),
+        );
+    } else {
+      _turns.add(_assistantSse(text: _assistantAnswer(n)));
+    }
+    final vm = controller.conversation;
+    var changed = false;
+    void mark() => changed = true;
+    vm.addListener(mark);
+    try {
+      unawaited(
+        vm.send('Question $n: which invoices are overdue, and by how much?'),
+      );
+      await timer.time(() => tester.pump());
+      changed = false;
+      for (var i = 0; i < 200 && (vm.isWorking || changed); i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 2)),
+        );
+        if (changed) {
+          changed = false;
+          await timer.time(() => tester.pump());
+        } else {
+          await tester.pump();
+        }
+      }
+    } finally {
+      vm.removeListener(mark);
+    }
+    expect(vm.isWorking, isFalse, reason: 'reply $n never finished');
+    expect(_turns, isEmpty, reason: 'reply $n left a model turn unasked');
+    await tester.pumpAndSettle();
+  }
+}
+
+final _assistantSession = AuthSession(
+  baseUrl: 'https://example.com',
+  isHosted: true,
+  accountId: 'acc',
+  userId: 'u1',
+  currentCompanyId: 'co1',
+  companies: [
+    AuthCompany(
+      id: 'co1',
+      name: 'Acme Ltd',
+      displayName: 'Acme Ltd',
+      permissions: '',
+      isAdmin: true,
+      isOwner: false,
+      assistant: const AssistantAvailability(
+        available: true,
+        consentVersion: 1,
+        consentedVersion: 1,
+        toolsHash: 'h',
+      ),
+    ),
+  ],
+);
+
+/// A reply of the length and markup the assistant writes for a question
+/// about a client's invoices.
+String _assistantAnswer(int n) =>
+    'Pinecrest Hotels has three overdue invoices, '
+    '[[money:${1520 + n}.00|1]] in all. The oldest, [[invoice:inv_$n]], was '
+    'due on [[date:2026-10-25]] and has been reminded twice.\n\n'
+    '- [[invoice:inv_${n + 1}]]: [[money:640.00|1]], due '
+    '[[date:2026-11-02]]\n'
+    '- [[invoice:inv_${n + 2}]]: [[money:480.00|1]], due '
+    '[[date:2026-11-09]]\n'
+    '- [[invoice:inv_${n + 3}]]: [[money:400.00|1]], due '
+    '[[date:2026-11-16]]\n\n'
+    'Would you like me to look at their payments this year as well?';
+
+/// One model turn as the proxy relays it: [text] in deltas of a few words,
+/// then — with [tool] — a `find_invoices` call.
+String _assistantSse({required String text, bool tool = false}) {
+  final out = StringBuffer();
+  void event(Map<String, Object?> data) => out
+    ..write('event: ${data['type']}\n')
+    ..write('data: ${jsonEncode(data)}\n\n');
+  event({
+    'type': 'message_start',
+    'message': {'model': 'claude-opus-5-5'},
+  });
+  event({
+    'type': 'content_block_start',
+    'index': 0,
+    'content_block': {'type': 'text', 'text': ''},
+  });
+  final words = text.split(' ');
+  for (var i = 0; i < words.length; i += 3) {
+    event({
+      'type': 'content_block_delta',
+      'index': 0,
+      'delta': {
+        'type': 'text_delta',
+        'text': '${words.skip(i).take(3).join(' ')} ',
+      },
+    });
+  }
+  event({'type': 'content_block_stop', 'index': 0});
+  if (tool) {
+    event({
+      'type': 'content_block_start',
+      'index': 1,
+      'content_block': {
+        'type': 'tool_use',
+        'id': 'toolu_${out.length}',
+        'name': 'find_invoices',
+        'input': <String, Object?>{},
+      },
+    });
+    event({
+      'type': 'content_block_delta',
+      'index': 1,
+      'delta': {
+        'type': 'input_json_delta',
+        'partial_json': jsonEncode({'status': 'overdue'}),
+      },
+    });
+    event({'type': 'content_block_stop', 'index': 1});
+  }
+  event({
+    'type': 'message_delta',
+    'delta': {'stop_reason': tool ? 'tool_use' : 'end_turn'},
+  });
+  event({'type': 'message_stop'});
+  return out.toString();
+}
 
 void main() {
   perfCalibration();
@@ -588,5 +868,50 @@ void main() {
     warmup: 3,
     samples: 15,
     timeout: const Timeout(Duration(minutes: 6)),
+  );
+
+  // The AI assistant's panel, at its docked width, 30 answers into a
+  // conversation (every third with five result rows): one more question and
+  // its streamed answer. The transcript grows by one exchange a sample, from
+  // 30 to 48 — the reversed list builds only what is on screen, so the cost
+  // should not climb with it; if it does, that is the regression to catch.
+  late _AssistantChat chat;
+  var question = 0;
+  widgetBenchmark(
+    'screens.assistant_transcript_append',
+    title:
+        'AI assistant — one more question and its streamed answer drawn, '
+        '30 answers in',
+    setUp: (tester) async {
+      tester.view.physicalSize = const Size(420, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      chat = _AssistantChat();
+      await tester.pumpWidget(chat.app());
+      await tester.pumpAndSettle();
+      for (; question < 30; question++) {
+        await chat.ask(
+          tester,
+          PerfTimer(),
+          question,
+          withTool: question % 3 == 0,
+        );
+      }
+      expect(
+        chat.controller.conversation.items,
+        hasLength(60),
+        reason: 'thirty questions and thirty answers',
+      );
+      // Every third answer read invoices: its result rows are in the history
+      // (a failed lookup would leave the ref unresolved).
+      expect(chat.controller.conversation.result('r10'), isNotNull);
+      expect(find.textContaining('payments this year'), findsWidgets);
+    },
+    run: (tester, timer) => chat.ask(tester, timer, question++),
+    tearDown: (tester) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 10));
+    },
+    samples: 15,
   );
 }

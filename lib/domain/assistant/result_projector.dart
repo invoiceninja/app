@@ -316,6 +316,7 @@ class AssistantProjection {
     required this.totals,
     required this.truncated,
     required this.modelJson,
+    this.totalsNote,
   });
 
   factory AssistantProjection._fit({
@@ -358,6 +359,7 @@ class AssistantProjection {
           totals: isComplete ? totals : null,
           truncated: truncated,
           modelJson: json,
+          totalsNote: isComplete ? totalsNote : null,
         );
       }
       truncated = true;
@@ -373,6 +375,13 @@ class AssistantProjection {
   final Map<String, Map<String, String>>? totals;
   final bool truncated;
   final String modelJson;
+
+  /// Why [totals] leave rows out, or are absent; null when they cover every
+  /// row — the only case the UI draws them under the rows.
+  final String? totalsNote;
+
+  /// [totals] cover every row shown.
+  bool get totalsCoverRows => totals != null && totalsNote == null;
 }
 
 const Map<String, List<String>> _fields = {

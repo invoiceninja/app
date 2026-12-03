@@ -2845,5 +2845,22 @@
   "gallery_privacy_server": "Your server's address",
   "gallery_rate_limited": "The template gallery is busy. Try again in a minute.",
   "gallery_portal_hosted_unavailable": "Client portal styles can't be added on invoicing.co yet. They work on self-hosted Invoice Ninja now.",
-  "gallery_gate_checking": "Opening the template gallery…"
+  "gallery_gate_checking": "Opening the template gallery…",
+  "assistant_delete_draft": "Delete draft",
+  "assistant_draft_deleted": "Draft deleted.",
+  "assistant_what_can": "What can the assistant do?",
+  "assistant_what_can_read": "It answers questions about your invoices, clients, payments and products, like what is overdue, who owes you the most or what came in this month, and links you to the records.",
+  "assistant_what_can_writes": "It can also create an invoice, mark invoices paid and email invoices. Each change shows a card first, and nothing happens until you approve it.",
+  "assistant_what_cant": "It can't delete anything, refund, charge cards or change settings, and it can only see and do what you can.",
+  "assistant_starter_create": "Create an invoice for…",
+  "assistant_starter_create_prefix": "Create an invoice for",
+  "assistant_empty_body": "I can look things up and prepare changes. Nothing changes until you approve it.",
+  "assistant_skip_locked": "Locked",
+  "assistant_unknown_create": "Couldn't confirm whether the invoice was saved. Check :client's invoices before trying again.",
+  "assistant_limit_at": "You've used today's assistant allowance. It resets at :time.",
+  "assistant_limit_tomorrow": "You've used today's assistant allowance. It resets tomorrow at :time.",
+  "assistant_emailed_to": "Sent to :recipients. Emails can't be unsent.",
+  "assistant_and_more": ":names and :count more",
+  "assistant_show_request": "Show request",
+  "assistant_other_records": "Contains details from other records"
 }

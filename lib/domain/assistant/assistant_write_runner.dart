@@ -432,6 +432,10 @@ class AssistantWriteService {
       data: {...write.call.data, ...?defaults?.taxData},
     );
 
+    // The client's drafts before the create: a lost answer is settled by
+    // the one that is new afterwards.
+    final draftsBefore = await _clientDraftIds(clientId);
+
     final String writeId;
     try {
       writeId = await _log.begin(
@@ -453,9 +457,29 @@ class AssistantWriteService {
         await _log.finish(writeId, outcome: 'failed');
         return _refusedByServer(message);
       case AssistantWriteCallUnknown():
+        // The answer was lost: look for the draft it would have made.
+        final after = draftsBefore == null
+            ? null
+            : await _clientDraftIds(clientId);
+        final fresh = after?.difference(draftsBefore!).toList() ?? const [];
+        if (fresh.length == 1) {
+          await _log.finish(writeId, outcome: 'done', executedIds: fresh);
+          return AssistantWriteOutcome(
+            status: AssistantWriteStatus.done,
+            recordIds: fresh,
+            modelText:
+                'The server\'s answer was lost, but a new draft invoice for '
+                'this client appeared right after it (${fresh.single}): it '
+                'was created. Do not create it again.',
+          );
+        }
         await _log.finish(writeId, outcome: 'unknown');
-        return const AssistantWriteOutcome(
+        return AssistantWriteOutcome(
           status: AssistantWriteStatus.unknown,
+          // More than one new draft: someone else is invoicing this client
+          // too, so the user picks which is theirs.
+          unknownIds: fresh,
+          reasonKey: 'assistant_unknown_create',
           modelText:
               'The server\'s answer was lost, so whether the invoice was '
               'created is not confirmed. Do not retry; ask the user to check '
@@ -549,6 +573,27 @@ class AssistantWriteService {
       for (var w = 0; w < maxParallelReads && w < ids.length; w++) worker(),
     ]);
     return (found: out, failed: failed);
+  }
+
+  /// The client's newest draft invoices (one page); null when they could not
+  /// be read, and then a lost answer stays unknown.
+  Future<Set<String>?> _clientDraftIds(String clientId) async {
+    final result = await _reads.run(
+      McpCall(
+        tool: 'invoices',
+        operation: 'index',
+        query: {
+          'client_id': clientId,
+          'client_status': 'draft',
+          'status': 'active',
+          'filter_deleted_clients': 'true',
+          'sort': 'date|desc',
+          'per_page': '25',
+        },
+      ),
+    );
+    if (result is! AssistantToolSucceeded) return null;
+    return _invoicesIn(result.body).keys.toSet();
   }
 
   static Map<String, AssistantInvoiceFacts> _invoicesIn(Object? body) {

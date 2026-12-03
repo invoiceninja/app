@@ -92,6 +92,14 @@ class AssistantViewModel extends ChangeNotifier {
   /// Set by the mounted composer: puts the caret in it (Cmd/Ctrl+J).
   VoidCallback? focusComposer;
 
+  /// Set by the mounted composer: puts [text] in it, caret at the end, for
+  /// the user to finish (the "Create an invoice for…" starter).
+  void Function(String text)? fillComposer;
+
+  /// Whether this conversation can propose changes (create, mark paid,
+  /// email) — what the empty state and "What can it do?" describe.
+  bool get proposesChanges => runWrite != null;
+
   /// Messages sent; the transcript scrolls to the newest on each.
   int get sends => _sends;
   int _sends = 0;
@@ -343,6 +351,17 @@ class AssistantViewModel extends ChangeNotifier {
   /// Stops the reply in flight. Closing the panel does not call this.
   void stop() => _loop.stop();
 
+  /// Set while a reply is ended from outside (the app went to the
+  /// background): it reads Interrupted, with Retry, not Stopped.
+  bool _interrupting = false;
+
+  /// Ends a streaming reply as Interrupted; nothing when none streams.
+  void interrupt() {
+    if (!_loop.isRunning) return;
+    _interrupting = true;
+    _loop.stop();
+  }
+
   /// Starts over: the old conversation is stopped and forgotten.
   void newChat() {
     if (_writing > 0) return;
@@ -366,6 +385,10 @@ class AssistantViewModel extends ChangeNotifier {
     } catch (_) {
       end = AssistantLoopEnd.interrupted;
     }
+    if (_interrupting && end == AssistantLoopEnd.stopped) {
+      end = AssistantLoopEnd.interrupted;
+    }
+    _interrupting = false;
     if (_disposed || !identical(loop, _loop)) return;
     if (end == AssistantLoopEnd.refused) {
       final code = loop.lastRefusal?.code;
@@ -374,6 +397,12 @@ class AssistantViewModel extends ChangeNotifier {
     reply
       ..streaming = false
       ..notice = _noticeFor(end);
+    final refusal = loop.lastRefusal;
+    if (end == AssistantLoopEnd.refused &&
+        refusal?.code == 'budget_exhausted' &&
+        refusal?.retryAfter != null) {
+      reply.resetsAt = DateTime.now().add(refusal!.retryAfter!);
+    }
     for (final tool in reply.tools) {
       if (tool.state == AssistantToolState.running) {
         tool.state = AssistantToolState.failed;
@@ -448,6 +477,9 @@ class AssistantViewModel extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
+  /// A card changed outside the run (its draft deleted from the receipt).
+  void cardChanged() => _changed();
+
   @override
   void dispose() {
     _disposed = true;
@@ -480,6 +512,9 @@ class AssistantReplyItem extends AssistantItem {
 
   /// Set when the run ended any way but answered.
   AssistantNotice? notice;
+
+  /// When the allowance this reply ran out of resets (its `Retry-After`).
+  DateTime? resetsAt;
 }
 
 enum AssistantToolState { running, done, failed }
@@ -514,6 +549,9 @@ class AssistantWriteCard {
 
   /// Whether it was offered focus on arrival (once, ever).
   bool focusOffered = false;
+
+  /// The invoice it created was deleted from its receipt.
+  bool draftDeleted = false;
   final AssistantPendingWrite write;
   AssistantWriteState state = AssistantWriteState.waiting;
 

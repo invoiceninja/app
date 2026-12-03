@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:decimal/decimal.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -31,6 +33,8 @@ class AssistantWriteCardView extends StatelessWidget {
     required this.card,
     required this.formatter,
     required this.onOpenRecord,
+    this.onDeleteDraft,
+    this.onChanged,
     required this.onApprove,
     required this.onDecline,
     this.onEditInForm,
@@ -39,7 +43,13 @@ class AssistantWriteCardView extends StatelessWidget {
     this.chordTarget = false,
     this.companyLabel,
     this.takeFocus = false,
+    this.otherClients = const {},
   });
+
+  /// Names and emails of the other clients this conversation read, by
+  /// client id: a create whose free text mentions one of them is flagged
+  /// (text planted in one client's records steering another's invoice).
+  final Map<String, Set<String>> otherClients;
 
   /// The company it changes, for a user with more than one.
   final String? companyLabel;
@@ -66,6 +76,13 @@ class AssistantWriteCardView extends StatelessWidget {
 
   /// Opens a new invoice in the editor, pre-filled; create cards only.
   final void Function(Invoice invoice)? onEditInForm;
+
+  /// Deletes the draft a create made, with the app's own delete and its
+  /// confirmation; true once it is deleted. Null where it can't be offered.
+  final Future<bool> Function(String invoiceId)? onDeleteDraft;
+
+  /// Redraws the card after its draft is deleted.
+  final VoidCallback? onChanged;
 
   /// Reads a bulk card's invoices again after a failed read.
   final VoidCallback? onRetry;
@@ -200,6 +217,7 @@ class _Proposal extends StatefulWidget {
 
 class _ProposalState extends State<_Proposal> {
   final _cancel = FocusNode(debugLabel: 'assistant card cancel');
+  bool _showRequest = false;
 
   AssistantWriteCardView get view => widget.view;
   AssistantWriteCard get card => view.card;
@@ -219,6 +237,31 @@ class _ProposalState extends State<_Proposal> {
   void dispose() {
     _cancel.dispose();
     super.dispose();
+  }
+
+  /// Whether the create's free text (notes, PO number, each line's
+  /// description) names another client this conversation read, or one of
+  /// its emails. Names under four letters are skipped: too many false hits.
+  bool _mentionsOtherClient() {
+    final data = card.write.call.data;
+    final own = '${data['client_id'] ?? ''}';
+    final lines = data['line_items'];
+    final text = [
+      data['public_notes'],
+      data['po_number'],
+      if (lines is List)
+        for (final l in lines)
+          if (l is Map) ...[l['notes'], l['product_key']],
+    ].whereType<String>().join('\n').toLowerCase();
+    if (text.isEmpty) return false;
+    for (final e in view.otherClients.entries) {
+      if (e.key == own) continue;
+      for (final v in e.value) {
+        final needle = v.trim().toLowerCase();
+        if (needle.length >= 4 && text.contains(needle)) return true;
+      }
+    }
+    return false;
   }
 
   @override
@@ -319,6 +362,57 @@ class _ProposalState extends State<_Proposal> {
             _Flag(text: context.tr('assistant_email_note')),
           if (nothingLeft) _Flag(text: context.tr('assistant_nothing_left')),
           if (clientGone) _Flag(text: context.tr('assistant_client_archived')),
+          if (kind == _Kind.create && _mentionsOtherClient())
+            _Flag(text: context.tr('assistant_other_records')),
+          // The exact request the change sends, for anyone who wants to
+          // check it (ids as the server knows them).
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(6, 0, 14, 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor: theme.ink3,
+                    minimumSize: Size(0, Env.isTouchPrimary ? 44 : 32),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: () => setState(() => _showRequest = !_showRequest),
+                  child: Text(context.tr('assistant_show_request')),
+                ),
+                if (_showRequest)
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsetsDirectional.only(start: 8),
+                    padding: const EdgeInsets.all(InSpacing.sm),
+                    decoration: BoxDecoration(
+                      color: theme.surfaceAlt,
+                      borderRadius: BorderRadius.circular(InRadii.r1),
+                    ),
+                    child: SelectableText(
+                      const JsonEncoder.withIndent('  ').convert({
+                        'tool': card.write.call.tool,
+                        'operation': card.write.call.operation,
+                        if (card.write.call.parameters.isNotEmpty)
+                          'parameters': card.write.call.parameters,
+                        if (card.write.call.data.isNotEmpty)
+                          // With the default taxes a create adds, as sent.
+                          'data': {
+                            ...card.write.call.data,
+                            ...?card.data?.create?.taxData,
+                          },
+                      }),
+                      textDirection: TextDirection.ltr,
+                      style: TextStyle(
+                        fontFamily: kMonoFontFamily,
+                        fontSize: 12,
+                        color: theme.ink2,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
           Container(
             decoration: BoxDecoration(
               border: Border(top: BorderSide(color: theme.border)),
@@ -574,16 +668,29 @@ class _BulkBody extends StatelessWidget {
       );
     }
 
-    String money(AssistantInvoiceFacts i) {
-      final clientCurrency = data!.clients[i.clientId]?.currencyId;
-      final amount =
-          Decimal.tryParse(
-            kind == _Kind.markPaid && !i.isDraft ? i.balance : i.amount,
-          ) ??
-          Decimal.zero;
-      return formatter?.money(amount, clientCurrencyId: clientCurrency) ??
-          amount.toString();
+    Decimal amountOf(AssistantInvoiceFacts i) =>
+        Decimal.tryParse(
+          kind == _Kind.markPaid && !i.isDraft ? i.balance : i.amount,
+        ) ??
+        Decimal.zero;
+    String format(Decimal amount, String? clientCurrency) =>
+        formatter?.money(amount, clientCurrencyId: clientCurrency) ??
+        amount.toString();
+    String money(AssistantInvoiceFacts i) =>
+        format(amountOf(i), data!.clients[i.clientId]?.currencyId);
+
+    // What marking them paid records, per currency — never added across
+    // currencies. One row needs no total.
+    final totals = <String?, Decimal>{};
+    if (kind == _Kind.markPaid) {
+      for (final r in plan.rows) {
+        if (!r.isSent) continue;
+        final currency = data!.clients[r.invoice.clientId]?.currencyId;
+        totals[currency] =
+            (totals[currency] ?? Decimal.zero) + amountOf(r.invoice);
+      }
     }
+    final sentCount = plan.rows.where((r) => r.isSent).length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -635,6 +742,13 @@ class _BulkBody extends StatelessWidget {
               text: context.tr('assistant_receipt_to', {
                 'client': _clientLabel(context, data.clients[clientId]?.label),
               }),
+            ),
+        if (sentCount > 1)
+          for (final total in totals.entries)
+            _Sum(
+              label: context.tr('total'),
+              value: format(total.value, total.key),
+              strong: true,
             ),
       ],
     );
@@ -884,6 +998,13 @@ class _Receipt extends StatelessWidget {
         _Kind.markPaid => context.tr('assistant_marked_paid'),
         _Kind.email => context.tr('assistant_emailed'),
       },
+      AssistantWriteState.unknown when kind == _Kind.create =>
+        context.tr('assistant_unknown_create', {
+          'client': _clientLabel(
+            context,
+            data?.clients['${card.write.call.data['client_id']}']?.label,
+          ),
+        }),
       AssistantWriteState.unknown => context.tr('assistant_unknown'),
       // Already a sentence of its own.
       _ when outcome?.reasonKey == 'assistant_nothing_left' => context.tr(
@@ -895,8 +1016,34 @@ class _Receipt extends StatelessWidget {
             context.tr(outcome?.reasonKey ?? 'assistant_error'),
       }),
     };
+    // Who the emails went to, as the card showed them, and that they can't
+    // be taken back.
+    String? sentTo() {
+      final plan = data?.plan;
+      if (plan == null || outcome == null) return null;
+      final emails = <String>{
+        for (final r in plan.rows)
+          if (outcome.recordIds.contains(r.invoice.id))
+            for (final c
+                in assistantRecipients(r.invoice, plan.contacts) ??
+                    const <AssistantContact>[])
+              if (c.email.isNotEmpty) c.email,
+      }.toList();
+      if (emails.isEmpty) return null;
+      return emails.length <= 3
+          ? emails.join(', ')
+          : context.tr('assistant_and_more', {
+              'names': emails.take(3).join(', '),
+              'count': '${emails.length - 3}',
+            });
+    }
+
     final note = switch (kind) {
       _Kind.markPaid when done => context.tr('assistant_reverse_payment'),
+      _Kind.email when done => switch (sentTo()) {
+        final to? => context.tr('assistant_emailed_to', {'recipients': to}),
+        null => context.tr('assistant_email_note'),
+      },
       _Kind.create when done && outcome?.createdAmount != null => context.tr(
         'assistant_created_total',
         {'amount': _money(view, card, outcome!.createdAmount!)},
@@ -932,7 +1079,15 @@ class _Receipt extends StatelessWidget {
               ),
             ],
           ),
-          if (outcome != null && outcome.recordIds.isNotEmpty)
+          if (card.draftDeleted)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 26, top: 6),
+              child: Text(
+                context.tr('assistant_draft_deleted'),
+                style: TextStyle(fontSize: 12.5, color: theme.ink3),
+              ),
+            )
+          else if (outcome != null && outcome.recordIds.isNotEmpty)
             Padding(
               padding: const EdgeInsetsDirectional.only(start: 26, top: 6),
               child: Wrap(
@@ -959,6 +1114,30 @@ class _Receipt extends StatelessWidget {
                           ),
                         ),
                       ),
+                    ),
+                  // A draft the user didn't want goes the way it came:
+                  // the normal delete, confirmed, while it is still a draft.
+                  if (kind == _Kind.create &&
+                      done &&
+                      view.onDeleteDraft != null &&
+                      outcome.recordIds.length == 1)
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        minimumSize: Size(0, Env.isTouchPrimary ? 44 : 32),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        foregroundColor: theme.overdue,
+                      ),
+                      onPressed: () async {
+                        final deleted = await view.onDeleteDraft!(
+                          outcome.recordIds.single,
+                        );
+                        if (deleted) {
+                          card.draftDeleted = true;
+                          view.onChanged?.call();
+                        }
+                      },
+                      child: Text(context.tr('assistant_delete_draft')),
                     ),
                 ],
               ),

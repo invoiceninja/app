@@ -193,6 +193,10 @@ class AssistantController extends ChangeNotifier {
 
   bool get isConsentBusy => _consentBusy;
 
+  /// Ends a reply still streaming as Interrupted (the app went to the
+  /// background on a phone); a change being made carries on.
+  void interruptReply() => _conversation?.interrupt();
+
   /// The active company's conversation; created on first use.
   AssistantViewModel get conversation =>
       _conversation ??= _newConversation(_companyId)
@@ -548,9 +552,23 @@ class AssistantController extends ChangeNotifier {
 
   void _onConversation() {
     final writing = isWriting;
-    if (writing == _wasWriting) return;
+    final now = activity;
+    if (writing == _wasWriting && now == _lastActivity) return;
     _wasWriting = writing;
+    _lastActivity = now;
     notifyListeners();
+  }
+
+  AssistantActivity _lastActivity = AssistantActivity.idle;
+
+  /// What the conversation is doing, for the dot on its entry while the
+  /// panel is closed: a change waiting for approval outranks working.
+  AssistantActivity get activity {
+    final c = _conversation;
+    if (c == null) return AssistantActivity.idle;
+    if (c.latestWaitingCard != null) return AssistantActivity.waiting;
+    if (c.isWorking) return AssistantActivity.working;
+    return AssistantActivity.idle;
   }
 
   bool _isAdmin = false;
@@ -652,4 +670,15 @@ class AssistantDeviceChecks {
   final bool isVerifactu;
   final Set<String> unsynced;
   final Set<String> openInEditor;
+}
+
+/// What the assistant's conversation is doing, seen from outside the panel.
+enum AssistantActivity {
+  idle,
+
+  /// A reply is streaming, or a change is being made.
+  working,
+
+  /// A proposed change waits for the user's approval.
+  waiting,
 }

@@ -61,6 +61,7 @@ import 'package:admin/app/always_show_scrollbars_controller.dart';
 import 'package:admin/app/document_thumbnails_controller.dart';
 import 'package:admin/app/spell_check_controller.dart';
 import 'package:admin/app/terminal_lifecycle_observer.dart';
+import 'package:admin/app/assistant_lifecycle_observer.dart';
 import 'package:admin/app/text_scale_controller.dart';
 import 'package:admin/app/theme.dart';
 import 'package:admin/app/soft_lock_controller.dart';
@@ -883,6 +884,10 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
   );
 
   // Tap to Pay on iPhone warms up again on every return to the foreground.
+  // A phone sent to the background mid-reply ends the reply as Interrupted.
+  late final AssistantLifecycleObserver _assistantObserver =
+      AssistantLifecycleObserver(widget.services.assistant);
+
   late final TerminalLifecycleObserver _terminalObserver =
       TerminalLifecycleObserver(
         terminal: widget.services.terminal,
@@ -1002,6 +1007,7 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
     WidgetsBinding.instance.addObserver(_softLock);
     WidgetsBinding.instance.addObserver(_memoryPressureObserver);
     WidgetsBinding.instance.addObserver(_terminalObserver);
+    WidgetsBinding.instance.addObserver(_assistantObserver);
     if (_purchaseResume case final observer?) {
       WidgetsBinding.instance.addObserver(observer);
     }
@@ -1048,6 +1054,7 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
       WidgetsBinding.instance.removeObserver(observer);
     }
     WidgetsBinding.instance.removeObserver(_terminalObserver);
+    WidgetsBinding.instance.removeObserver(_assistantObserver);
     WidgetsBinding.instance.removeObserver(_memoryPressureObserver);
     WidgetsBinding.instance.removeObserver(_softLock);
     WidgetsBinding.instance.removeObserver(_idleTimeout);

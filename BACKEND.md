@@ -3796,3 +3796,18 @@ But neither can go in Settings → Invoice Design → Invoice Details, the list 
 5. **Nordigen (existing):** `TransactionTransformer` joins the description lines with a single-quoted `'\n'`, which is a literal backslash and `n`, not a newline. Enable Banking's transformer uses a real `"\n"`.
 
 **Client status:** done and inert until a server sends `enablebanking_enabled: true`. The app mints `{context: 'enablebanking'}`, opens `/enablebanking/connect/{hash}`, offers Enable Banking on self-hosted only (React parity), never calls `refresh_accounts` after a connect, and confirms the result itself on return by re-reading `/bank_integrations`.
+
+## AI assistant — server asks beyond the open PR — **O (2026-12-04; the PR is [invoiceninja#13549](https://github.com/invoiceninja/invoiceninja/pull/13549))**
+
+The app's assistant (`docs/ai-assistant.md`) runs its tool calls itself, through MCP with the user's token, and reaches Anthropic through the PR's relay. Hosted needs, before the beta:
+
+1. **`MCP_ENABLED=true`** on invoicing.co (MCP answers 404 otherwise; the app hides the assistant, reason `mcp_off`).
+2. **`https://admin.invoicing.co` in `MCP_ALLOWED_ORIGINS`**, or the web app's MCP calls are refused (reason `web_origin`).
+3. **`ANTHROPIC_API_KEY`** in the hosted env, and a runtime that holds a 10–60 s streamed reply (`X-Accel-Buffering: no`, `fastcgi_read_timeout` / `proxy_read_timeout` ≥ 200 s).
+
+Phase 4 (not asked yet):
+
+- **Self-hosted:** the same three env vars on the customer's server (`ANTHROPIC_API_KEY`, `MCP_ENABLED`, `MCP_ALLOWED_ORIGINS`), and a default `MCP_ALLOWED_ORIGINS` that includes `APP_URL`, so a self-hosted web app works without editing it.
+- **`_meta.read_only_operations`** on MCP's tool list, so a client can tell reads from writes without hard-coding the operations.
+
+**Client status:** done and inert until `/refresh` reports `assistant.available`.

@@ -1,15 +1,22 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'package:admin/app/router.dart';
+import 'package:admin/domain/upgrade/upgrade_launcher.dart';
+import 'package:admin/domain/assistant/assistant_availability.dart';
 import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/features/assistant/assistant_panel.dart';
+import 'package:admin/ui/features/invoices/widgets/invoice_actions.dart';
+import 'package:admin/data/models/domain/invoice.dart';
+import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
 import 'package:admin/ui/features/shell/widgets/sidebar_nav_item.dart';
 
 /// How the panel sits on a wide window.
@@ -57,7 +64,11 @@ class AssistantPanelHost extends StatelessWidget {
       onClose: controller.close,
       onOpenRecord: (path, id) {
         // Docked, the record opens beside the chat; as a sheet, the chat
-        // gets out of its way and reopens where it was.
+        // gets out of its way and reopens where it was. Either way the
+        // keyboard goes with the record: focus leaves the panel, and the
+        // shell's focus keepers put it back in the pane, so its shortcuts
+        // answer (docs/keyboard.md).
+        FocusManager.instance.primaryFocus?.unfocus();
         if (mode == AssistantPanelMode.sheet) controller.close();
         context.go('/$path/$id');
       },
@@ -65,6 +76,7 @@ class AssistantPanelHost extends StatelessWidget {
         if (mode == AssistantPanelMode.sheet) controller.close();
         goEntityCreateFullWidth(context, '/invoices', extra: invoice);
       },
+      onDeleteDraft: (id) => deleteAssistantDraft(context, id),
     );
     final framed = DecoratedBox(
       decoration: BoxDecoration(
@@ -109,7 +121,15 @@ class AssistantPanelHost extends StatelessWidget {
           controller.close();
           return KeyEventResult.handled;
         },
-        child: framed,
+        // Opening, the panel fades in as a pane's record does
+        // (kPaneRouteFade); the content's width never animates.
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: InMotion.of(context)(kPaneRouteFade),
+          curve: InMotion.out,
+          builder: (context, t, child) => Opacity(opacity: t, child: child),
+          child: framed,
+        ),
       ),
     );
   }
@@ -163,6 +183,7 @@ class AssistantPhonePage extends StatelessWidget {
                   Navigator.of(context).pop();
                   goEntityCreateFullWidth(context, '/invoices', extra: invoice);
                 },
+                onDeleteDraft: (id) => deleteAssistantDraft(context, id),
               ),
             ),
           ],
@@ -175,6 +196,76 @@ class AssistantPhonePage extends StatelessWidget {
 /// The sidebar's "AI assistant" row, pinned with Comments, Outbox and
 /// Settings; shown only where the assistant is available, upsold or can be
 /// turned on.
+/// The company opt-in page (admins), where the sidebar row of a company
+/// that hasn't turned the assistant on leads.
+const kAssistantOptInPath =
+    '/settings/account_management/integrations/assistant';
+
+/// What tapping the assistant's entry (the sidebar row, the phone app-bar
+/// icon) does, by its state: the opt-in page for an admin whose company
+/// hasn't turned it on, the upgrade for a plan without it, else the panel
+/// (wide) or the phone page.
+void openAssistantEntry(
+  BuildContext context,
+  AssistantController controller, {
+  VoidCallback? onBeforeModal,
+}) {
+  switch (controller.entry) {
+    // An admin whose company hasn't turned it on goes to the switch, not
+    // to a panel that can only say it is off.
+    case AssistantEntry.optIn:
+      onBeforeModal?.call();
+      context.go(kAssistantOptInPath);
+      return;
+    case AssistantEntry.upsell:
+      onBeforeModal?.call();
+      unawaited(launchUpgrade(context));
+      return;
+    default:
+  }
+  if (Breakpoints.isGlobalNavVisible(context)) {
+    controller.toggle();
+  } else {
+    // The phone drawer: resolve the root first, close the drawer, then open
+    // the page on the root navigator.
+    final root = Navigator.of(context, rootNavigator: true).context;
+    onBeforeModal?.call();
+    AssistantPhonePage.open(root, controller);
+  }
+}
+
+/// The assistant on a phone's dashboard app bar, beside Search: the drawer
+/// row alone is easy to miss. Shows the same dot as the row.
+class AssistantAppBarButton extends StatelessWidget {
+  const AssistantAppBarButton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.watch<AssistantController?>();
+    if (controller == null || !controller.entry.showsEntry) {
+      return const SizedBox.shrink();
+    }
+    final activity = controller.activity;
+    final theme = context.inTheme;
+    return IconButton(
+      tooltip: context.tr('assistant'),
+      icon: Badge(
+        isLabelVisible: activity != AssistantActivity.idle,
+        smallSize: 8,
+        backgroundColor: activity == AssistantActivity.waiting
+            ? theme.accentInk
+            : theme.ink3,
+        child: Icon(
+          controller.entry == AssistantEntry.upsell
+              ? Icons.lock_outline
+              : Icons.auto_awesome_outlined,
+        ),
+      ),
+      onPressed: () => openAssistantEntry(context, controller),
+    );
+  }
+}
+
 class AssistantSidebarRow extends StatelessWidget {
   const AssistantSidebarRow({
     super.key,
@@ -202,18 +293,49 @@ class AssistantSidebarRow extends StatelessWidget {
       selection: SidebarNavSelection.neutral,
       compact: compact,
       touch: touch,
-      trailing: controller.isNew ? const _NewDot() : null,
-      onTap: () {
-        if (Breakpoints.isGlobalNavVisible(context)) {
-          controller.toggle();
-        } else {
-          // The phone drawer: resolve the root first, close the drawer,
-          // then open the page on the root navigator.
-          final root = Navigator.of(context, rootNavigator: true).context;
-          onBeforeModal?.call();
-          AssistantPhonePage.open(root, controller);
-        }
+      // Closed, the row says what the conversation is doing; open, the
+      // panel says it.
+      trailing: switch (controller.activity) {
+        AssistantActivity.waiting when !controller.isOpen => const _Dot(
+          waiting: true,
+        ),
+        AssistantActivity.working when !controller.isOpen => const _Dot(
+          waiting: false,
+        ),
+        _ when controller.entry == AssistantEntry.upsell => Icon(
+          Icons.lock_outline,
+          size: 14,
+          color: context.inTheme.ink3,
+          semanticLabel: context.tr('pro'),
+        ),
+        _ => controller.isNew ? const _NewDot() : null,
       },
+      onTap: () =>
+          openAssistantEntry(context, controller, onBeforeModal: onBeforeModal),
+    );
+  }
+}
+
+/// The conversation's state on the sidebar row while the panel is closed:
+/// accent while a change waits for approval, neutral while it works.
+class _Dot extends StatelessWidget {
+  const _Dot({required this.waiting});
+
+  final bool waiting;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.inTheme;
+    return Semantics(
+      label: context.tr(waiting ? 'assistant_awaiting' : 'assistant_working'),
+      child: Container(
+        width: 8,
+        height: 8,
+        decoration: BoxDecoration(
+          color: waiting ? theme.accentInk : theme.ink3,
+          shape: BoxShape.circle,
+        ),
+      ),
     );
   }
 }
@@ -234,4 +356,36 @@ class _NewDot extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Deletes a draft the assistant created, from its receipt: the same delete
+/// the invoice's own menu runs (queued, undoable by Restore), confirmed
+/// first, and only while it is still an undeleted draft the user may edit —
+/// otherwise the invoice opens, where its own actions say what is possible.
+/// True once deleted.
+Future<bool> deleteAssistantDraft(BuildContext context, String id) async {
+  final services = context.read<Services>();
+  final session = services.auth.session.value;
+  final companyId = session?.currentCompanyId;
+  if (companyId == null) return false;
+  final invoice = await services.invoices
+      .watch(companyId: companyId, id: id)
+      .first;
+  if (!context.mounted) return false;
+  if (invoice == null ||
+      !invoice.isDraft ||
+      invoice.isDeleted ||
+      !mayEditInvoice(session, invoice)) {
+    context.go('/invoices/$id');
+    return false;
+  }
+  final confirmed = await showConfirmActionDialog(
+    context,
+    title: context.tr('delete_invoice'),
+    subject: invoice.number.isEmpty ? null : invoice.number,
+    destructive: true,
+  );
+  if (!confirmed || !context.mounted) return false;
+  await services.invoices.delete(companyId: companyId, id: id);
+  return true;
 }

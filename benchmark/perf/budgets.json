@@ -23,6 +23,12 @@
     "clients.list_search_folded": {
       "budgetMs": 7.1
     },
+    "compute.assistant_project_index": {
+      "budgetMs": 0.91
+    },
+    "compute.assistant_sse_parse": {
+      "budgetMs": 18
+    },
     "db.commit_small": {
       "budgetMs": 2.0,
       "since": "2026-11-30"
@@ -125,6 +131,10 @@
     "search.palette_rank_fallback": {
       "budgetMs": 9,
       "since": "2026-11-20"
+    },
+    "screens.assistant_transcript_append": {
+      "budgetMs": 32,
+      "regression": 0.3
     },
     "screens.client_record_open": {
       "regression": 0.3,
