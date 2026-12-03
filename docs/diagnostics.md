@@ -25,6 +25,8 @@ File layout:
 
 Once you have the path, `Read <path>` (or `Read <path>.1` for the rotated backup) ingests it. Lines are pre-redacted, but the file still contains real company/entity ids — treat as user data.
 
+**Release builds do have one native capture: Windows freezes.** The runner's watchdog writes a minidump and a JSON sidecar to `%LOCALAPPDATA%\InvoiceNinja\hangs\` when the app stops responding, and they are sent to Sentry under the crash-report opt-in — see `docs/windows-hang-reports.md`.
+
 ## A widget that throws in a release build shows its error, not a grey box
 
 Outside debug, `main.dart` sets `ErrorWidget.builder = releaseErrorWidgetBuilder` (`lib/ui/core/widgets/release_error_widget.dart`). A widget that throws while building draws "An error occurred", the exception, and **Copy Error** (version, platform, exception, top 40 stack lines) instead of Flutter's plain light-grey box. Debug keeps the red screen.

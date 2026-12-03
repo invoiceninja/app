@@ -426,7 +426,7 @@ Every surface calls `guardedOnTap(context, item)`, never `item.onTap`; surfaces 
 - **A discard abandons the *row*, not the *entity*.** → `docs/sync.md`
 - Destructive ops (delete, purge, password change) need `X-API-PASSWORD-BASE64`, captured by `ConfirmPasswordSheet` into a 5-min cache; **an OAuth user is never asked when the company leaves `oauth_password_required` off** (`PasswordCache.isExempt`). → `docs/sync.md`
 - **412 Precondition Failed = password-required.** → `docs/sync.md`
-- 401 forces `AuthRepository.logout()` and a redirect to `/login` — **unless it is a permission denial** (Laravel's message, or `/ping` still answers → `PermissionDeniedException`, which ends nothing → `docs/sync.md` § A permission denial is a 401 too). **Single-flight**: parallel 401s wait on the same logout future. **An involuntary 401's logout keeps local data (`LocalDataPolicy.keep`); only a deliberate sign-out wipes.** → `docs/sync.md`
+- 401 forces `AuthRepository.logout()` and a redirect to `/login` — **unless it is a permission denial** (Laravel's message, or `/ping` still answers → `PermissionDeniedException`, which ends nothing). **Single-flight**: parallel 401s wait on the same logout future. **An involuntary 401's logout keeps local data (`LocalDataPolicy.keep`); only a deliberate sign-out wipes.** → `docs/sync.md`
 - **A rejected *company* token fails the switch, not the session.** → `docs/sync.md`
 - **A dead token is a 403 ("Invalid token", any case) and ends the session like a 401 — veto, single-flight, `LocalDataPolicy.keep`; every other 403 is a refusal.** → `docs/sync.md`
 - **A forced logout logs a WARNING naming the request.** → `docs/sync.md`
@@ -683,9 +683,10 @@ The block designer (`invoice_design/wysiwyg/`) is a picture of what the server p
 
 ## Diagnostics log
 
-Debug-only (not web) capture of uncaught errors and `WARNING`+ `Logger` records to `getApplicationSupportDirectory()/claude-diagnostics.log`, in Settings → Advanced → System Logs; for *"read the diagnostics log"*, use that path or the boot log. → `docs/diagnostics.md`
+Debug-only (not web) capture of uncaught errors and `WARNING`+ `Logger` records to `claude-diagnostics.log` in the app-support dir; for *"read the diagnostics log"*, the path is in Settings → Advanced → System Logs. → `docs/diagnostics.md`
 
 - **A widget that throws in a release build shows its error, not a grey box.** → `docs/diagnostics.md`
+- **A Windows freeze reports itself (native watchdog, child-process minidump), sent only under the crash-report opt-in.** → `docs/windows-hang-reports.md`
 
 ## Deep links
 

@@ -1889,6 +1889,7 @@ Field-level breakdown of every option under each advanced settings panel. Source
 | In-app PDF preview / viewer | ✅ | ✅ | ✅ | ✅ | |
 | CSV export | ✅ | ✅ | ✅ | ✅ | |
 | Sentry / error-tracking integration | ✅ | ✅ | ✅ | ✅ | |
+| Windows freeze (app hang) reports — a native heartbeat watchdog writes a minidump, sent to Sentry under the crash-report opt-in | — | — | 🟡 | | Unverified on a Windows build until CI's `build-windows` runs it (`docs/windows-hang-reports.md`) |
 | Per-entity activity / audit feed | ✅ | ✅ | ✅ | ✅ | |
 | Per-entity comments / internal notes | ✅ | ✅ | ✅ | ✅ | |
 | Per-entity logged phone calls (a call-shaped activity note, with a Calls lens on the activity feed) | ❌ | ❌ | ✅ | | |
