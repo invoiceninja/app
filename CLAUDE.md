@@ -673,6 +673,10 @@ The block designer (`invoice_design/wysiwyg/`) is a picture of what the server p
 - **Every markdown field guards `$variables` from linkify.** → `docs/template-variables.md`
 - **No new editor instances** — reuse `MarkdownTextField`, never `TextField` + markdown post-processing. → `docs/rich-text-editing.md`
 
+## AI assistant
+
+- **The app runs each assistant tool call itself, through MCP with the user's token; no write runs before the user taps its card.** → `docs/ai-assistant.md`
+
 ## Widget previews
 
 `@Preview` goes on design-system widgets only, through `appPreviewTheme()` (`flutter widget-preview start`); feature screens need `Services`.
