@@ -324,6 +324,17 @@ final Map<PrefKey<Object>, _Probe> _probes = {
     ),
     (s) => s.devicePrefs.read(DevicePrefKeys.commentReads) == null,
   ),
+  // The AI assistant: this install's session id stays with the device;
+  // whether the user opened it is theirs, so the next person sees the "new"
+  // dot.
+  DevicePrefKeys.assistantSession: _Probe(
+    (s) => s.devicePrefs.write(DevicePrefKeys.assistantSession, 'abc123'),
+    (s) => s.devicePrefs.read(DevicePrefKeys.assistantSession) == null,
+  ),
+  DevicePrefKeys.assistantSeen: _Probe(
+    (s) => s.devicePrefs.write(DevicePrefKeys.assistantSeen, true),
+    (s) => s.devicePrefs.read(DevicePrefKeys.assistantSeen) == null,
+  ),
 };
 
 final _certificate = CertificateFacts(
