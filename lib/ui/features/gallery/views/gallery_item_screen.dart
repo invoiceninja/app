@@ -15,7 +15,7 @@ import 'package:admin/ui/core/utils/external_url.dart';
 import 'package:admin/ui/core/widgets/copyable_value.dart';
 import 'package:admin/ui/core/widgets/empty_state.dart';
 import 'package:admin/ui/features/gallery/view_models/gallery_browse_view_model.dart';
-import 'package:admin/ui/features/gallery/widgets/gallery_add_by_hand_dialog.dart';
+import 'package:admin/ui/features/gallery/widgets/gallery_add_dialog.dart';
 import 'package:admin/ui/features/gallery/widgets/gallery_card.dart';
 import 'package:admin/ui/features/gallery/widgets/gallery_preview_image.dart';
 import 'package:admin/ui/features/gallery/widgets/gallery_scaffold.dart';
@@ -520,7 +520,7 @@ class _Details extends StatelessWidget {
               style: FilledButton.styleFrom(minimumSize: const Size(64, 44)),
               onPressed: item.kind == GalleryKind.unknown
                   ? null
-                  : () => showGalleryAddByHandDialog(context, item: item),
+                  : () => startGalleryAdd(context, items: [item]),
               icon: const Icon(Icons.add),
               label: Text(context.tr('add')),
             ),

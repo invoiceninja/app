@@ -1482,7 +1482,8 @@ Shown only once the new invoiceninja.org serves the gallery API (docs/template-g
 | Gallery — Sets category | ❌ | — | 🟡 | | Needs `GET /sets` on the gallery API |
 | Gallery — item detail: previews, Works for (with where in the app), Adapts to you, About, version, Requires, set, report a problem | ❌ | — | ✅ | | About and Fields show once the API serves them |
 | Gallery — set page | ❌ | — | ✅ | | |
-| Gallery — Add | ❌ | — | 🟡 | | By-hand steps with Copy design code until the server's gallery endpoints (PR A) |
+| Gallery — Add: by-hand steps with Copy design code on a server without the gallery endpoints | ❌ | — | ✅ | | Every server until PR A |
+| Gallery — Add: confirm dialog (preview, Where: company / group / client, Use it for with current values, consequences, Pro / version / permission blocks, already added, partial set results, Undo) | ❌ | — | 🟡 | | Built against a fake (`IN_GALLERY_FAKE_IMPORT`); goes live with PR A |
 | Gallery — entry points: Custom Designs (intro row, New design chooser, empty list), Find more under each design picker, Email Design, Client Portal › Customize | ❌ | — | ✅ | | |
 | Gallery — deep links `/app/gallery/<id>` and `/app/gallery/set/<s-id>` (the website's Add) open the item or set behind the auth and company gate | ❌ | — | ✅ | | docs/deep-links.md |
 | Gallery — Import design takes a template ID, a gallery link (parsed, never fetched) or the website's design code | ❌ | — | ✅ | | |

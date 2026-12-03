@@ -12,7 +12,7 @@ import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/copyable_value.dart';
 import 'package:admin/ui/features/gallery/view_models/gallery_browse_view_model.dart';
 import 'package:admin/ui/features/gallery/views/gallery_item_screen.dart';
-import 'package:admin/ui/features/gallery/widgets/gallery_add_by_hand_dialog.dart';
+import 'package:admin/ui/features/gallery/widgets/gallery_add_dialog.dart';
 import 'package:admin/ui/features/gallery/widgets/gallery_card.dart';
 import 'package:admin/ui/features/gallery/widgets/gallery_scaffold.dart';
 
@@ -147,7 +147,11 @@ class _SetBody extends StatelessWidget {
                     ),
                     onPressed: set.items.isEmpty
                         ? null
-                        : () => showGallerySetByHandDialog(context, set: set),
+                        : () => startGalleryAdd(
+                            context,
+                            items: set.items,
+                            set: set,
+                          ),
                     icon: const Icon(Icons.add),
                     label: Text(context.tr('gallery_add_set')),
                   ),
