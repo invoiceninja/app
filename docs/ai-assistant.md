@@ -109,7 +109,8 @@ reach the list's shortcuts.
 
 Phase 2: the pitch's three changes — create an invoice, mark invoices paid,
 email invoices. Off in every build until launch; the Debug Panel's
-edit-note toggle (`Services.assistantWrites`) turns it on for new chats.
+edit-note toggle (`Services.assistantWrites`) turns it on, starting a new
+conversation — whether one makes changes is decided when it starts.
 
 - **The loop never runs a write.** A write `tool_use` is validated and
   mapped, then waits in `AssistantLoop.pendingWrites`; its turn's reads run
@@ -117,12 +118,25 @@ edit-note toggle (`Services.assistantWrites`) turns it on for new chats.
   the model hears the outcome in a new reply), declined (no model call; the
   result rides with the next message), opened in the editor, or declined by
   a new message the user sends while it waits.
-- **The card is re-checked at tap time.** `AssistantWriteService.run` reads
-  the invoices again, re-plans (`planBulk`), logs the write with the server
-  (`/assistant/writes`, which can refuse it: `write_disabled`), sends only
-  what still passes, and compares the server's answer with what was asked —
-  the bulk route answers 200 even when it silently skipped an invoice the
-  user can't edit (`settleBulk`).
+- **The card is re-checked at tap time, and only narrows.**
+  `AssistantWriteService.run` reads the invoices again, re-plans
+  (`planBulk`), logs the write with the server (`/assistant/writes`, which
+  can refuse it: `write_disabled`), and sends what the approved card showed
+  going ahead *and* still passes — never an invoice the card skipped or
+  didn't list. A card whose invoices could not be read can't be approved; a
+  failed read is never taken as "deleted" (only the server's "no query
+  results" is).
+- **The answer is checked, invoice by invoice** (`settleBulk`): the bulk
+  route answers 200 even when it silently skipped an invoice the user can't
+  edit, and it lists only its first page (20) — an invoice missing from it
+  is read again, never called skipped. After a lost answer an email is
+  confirmed only where a draft is now sent; an invoice that was already
+  sent reads the same either way, so it stays unknown.
+- **A line discount is always stated.** The server's new invoice defaults
+  to amount discounts (`InvoiceFactory`), so the mapper always sends
+  `is_amount_discount`. A create card computes with the client's
+  inclusive-tax mode and shows the client's own public notes, which the
+  server puts over the request's (`Client::setCompanyDefaults`).
 - **Mark paid mirrors the server's payable rule exactly**
   (`ActionsInvoice::invoicePayable`): one invoice failing it makes the server
   refuse the whole request.
@@ -134,6 +148,8 @@ edit-note toggle (`Services.assistantWrites`) turns it on for new chats.
   one included — or named in a queued payment or credit
   (`OutboxDao.unsyncedIdsAmong`), open in an editor, or with an unsaved draft,
   is skipped.
+- **One change at a time**, and New chat waits for it (the server locks a
+  bulk action per company). Stop stops a reply, never a change.
 - **A lost answer is never retried.** An error after the write call is
   `unknown`: the invoices are read again to settle it, and if that can't
   confirm it the user is told to check. An error before the call is

@@ -55,7 +55,13 @@ class AssistantController extends ChangeNotifier {
     Future<void> Function(String companyId, AssistantWriteOutcome outcome)?
     refreshAfterWrite,
     ValueListenable<bool>? writesEnabled,
+    Future<({bool inclusiveTaxes, String clientNotes})> Function(
+      String companyId,
+      String clientId,
+    )?
+    createDefaults,
   }) : _session = session,
+       _createDefaults = createDefaults,
        _deviceChecks = deviceChecks,
        _refreshAfterWrite = refreshAfterWrite,
        _writesEnabled = writesEnabled,
@@ -71,6 +77,7 @@ class AssistantController extends ChangeNotifier {
        _now = now ?? DateTime.now {
     _session.addListener(_onSession);
     _selfHosted?.addListener(_onSession);
+    _writesEnabled?.addListener(_onWritesToggled);
     _onSession();
   }
 
@@ -93,6 +100,21 @@ class AssistantController extends ChangeNotifier {
 
   /// Phase 2: the assistant proposes changes (Debug Panel until launch).
   final ValueListenable<bool>? _writesEnabled;
+  final Future<({bool inclusiveTaxes, String clientNotes})> Function(
+    String companyId,
+    String clientId,
+  )?
+  _createDefaults;
+
+  /// The toggle starts a new conversation, unless a change is being made:
+  /// whether a conversation makes changes is decided once, when it starts.
+  void _onWritesToggled() {
+    final current = _conversation;
+    if (current == null || current.isWriting) return;
+    current.dispose();
+    _conversation = null;
+    notifyListeners();
+  }
 
   bool get _writes =>
       (_writesEnabled?.value ?? false) &&
@@ -141,7 +163,9 @@ class AssistantController extends ChangeNotifier {
   AssistantViewModel _newConversation(String companyId) {
     final writes = _writes ? _writeService(companyId) : null;
     return AssistantViewModel(
-      newLoop: _newLoop,
+      // Every loop of this conversation, New chat's included, has the phase
+      // its runner was made for.
+      newLoop: () => _newLoop(writes: writes != null),
       contextBlock: _contextBlock,
       onRefused: _onRefused,
       runWrite: writes?.run,
@@ -149,14 +173,22 @@ class AssistantController extends ChangeNotifier {
           ? null
           : (write) async {
               final plan = await writes.planFor(write);
+              final createFor = plan == null
+                  ? '${write.call.data['client_id'] ?? ''}'
+                  : '';
               final clientIds = {
                 for (final r in plan?.rows ?? const <AssistantPlanRow>[])
                   r.invoice.clientId,
-                if (plan == null) '${write.call.data['client_id'] ?? ''}',
+                createFor,
               }..remove('');
+              final defaults = createFor.isEmpty || _createDefaults == null
+                  ? null
+                  : await _createDefaults(companyId, createFor);
               return AssistantCardData(
                 plan: plan,
                 clients: await _loadClients(companyId, clientIds),
+                inclusiveTaxes: defaults?.inclusiveTaxes ?? false,
+                clientNotes: defaults?.clientNotes ?? '',
               );
             },
     );
@@ -394,7 +426,7 @@ class AssistantController extends ChangeNotifier {
 
   AssistantApi _apiFor() => AssistantApi(_api, sessionId: _sessionId());
 
-  AssistantLoop _newLoop() {
+  AssistantLoop _newLoop({required bool writes}) {
     final companyId = _companyId;
     final clients = AssistantClientCache((ids) => _loadClients(companyId, ids));
     return AssistantLoop(
@@ -409,7 +441,7 @@ class AssistantController extends ChangeNotifier {
       ),
       toolsHash: _availability.toolsHash,
       // Reads only unless writes are on, whatever the server offers.
-      phase: _writes ? AssistantPhase.pitchWrites : AssistantPhase.readOnly,
+      phase: writes ? AssistantPhase.pitchWrites : AssistantPhase.readOnly,
     );
   }
 
@@ -433,6 +465,7 @@ class AssistantController extends ChangeNotifier {
   void dispose() {
     _session.removeListener(_onSession);
     _selfHosted?.removeListener(_onSession);
+    _writesEnabled?.removeListener(_onWritesToggled);
     _conversation?.dispose();
     super.dispose();
   }

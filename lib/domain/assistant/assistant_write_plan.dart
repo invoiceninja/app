@@ -17,7 +17,6 @@ class AssistantInvoiceFacts {
     required this.filedGuid,
     required this.userId,
     required this.assignedUserId,
-    required this.isLocked,
   });
 
   /// Reads `invoices.show`'s `data` (or one row of an index).
@@ -35,7 +34,6 @@ class AssistantInvoiceFacts {
       filedGuid: guid is String && guid.isNotEmpty ? guid : null,
       userId: '${json['user_id'] ?? ''}',
       assignedUserId: '${json['assigned_user_id'] ?? ''}',
-      isLocked: json['is_locked'] == true,
     );
   }
 
@@ -55,9 +53,6 @@ class AssistantInvoiceFacts {
   final String? filedGuid;
   final String userId;
   final String assignedUserId;
-
-  /// VeriFactu lock: no edits (a mark paid's payment is one).
-  final bool isLocked;
 
   bool get isDraft => statusId == 1;
   bool get isNegative => amount.trimLeft().startsWith('-');
@@ -163,7 +158,6 @@ String? _skip(
       if (c.isVerifactu && i.isNegative) return 'assistant_einvoice_skip';
       if (i.statusId < 1 || i.statusId > 3) return 'assistant_skip_paid';
       if (!c.mayEdit(i)) return 'assistant_skip_no_permission';
-      if (i.isLocked) return 'assistant_skip_locked';
       // Marking a draft paid sends it without filing it.
       if (c.filesEInvoices && i.isDraft) return 'assistant_einvoice_skip';
     case AssistantBulkKind.email:
@@ -178,24 +172,57 @@ String? _skip(
   return null;
 }
 
-/// After the server answered a bulk [plan]: the invoices it changed, read
-/// from the invoices it returned. The server answers 200 even when it
-/// skipped an invoice the user can't edit, so each is checked.
-({List<String> executed, List<String> skipped}) settleBulk(
+/// How each invoice a bulk change sent came out.
+typedef AssistantBulkSettlement = ({
+  List<String> executed,
+  List<String> skipped,
+  List<String> unknown,
+});
+
+/// Settles the invoices [sent] for [plan] from how they read now
+/// ([after]; an invoice missing from it is unknown).
+///
+/// [answered] is true when the server answered the request: it answers 200
+/// even when it silently skipped an invoice the user can't edit, so one that
+/// still reads unchanged was skipped. When the answer was lost, nothing
+/// unchanged is called skipped (the request may still be running), and an
+/// email is confirmed only where it left a mark — a draft that is now sent;
+/// an invoice that was already sent reads the same either way.
+AssistantBulkSettlement settleBulk(
   AssistantBulkPlan plan,
-  Map<String, AssistantInvoiceFacts> returned,
-) {
+  List<String> sent,
+  Map<String, AssistantInvoiceFacts> after, {
+  required bool answered,
+}) {
+  final before = {for (final r in plan.rows) r.invoice.id: r.invoice};
   final executed = <String>[];
   final skipped = <String>[];
-  for (final id in plan.sendIds) {
-    final after = returned[id];
-    final done = switch (plan.kind) {
-      AssistantBulkKind.markPaid => after?.statusId == 4,
-      // An email marks a draft sent first; a sent invoice keeps its status.
-      AssistantBulkKind.email =>
-        after != null && !after.isDraft && !after.isDeleted,
-    };
-    (done ? executed : skipped).add(id);
+  final unknown = <String>[];
+  for (final id in sent) {
+    final now = after[id];
+    if (now == null) {
+      unknown.add(id);
+      continue;
+    }
+    final bool done;
+    final bool provable;
+    switch (plan.kind) {
+      case AssistantBulkKind.markPaid:
+        done = now.statusId == 4;
+        provable = true;
+      case AssistantBulkKind.email:
+        final wasDraft = before[id]?.isDraft ?? false;
+        // An email marks a draft sent first.
+        done = !now.isDeleted && (wasDraft ? !now.isDraft : answered);
+        provable = wasDraft || answered;
+    }
+    if (done) {
+      executed.add(id);
+    } else if (answered && provable) {
+      skipped.add(id);
+    } else {
+      unknown.add(id);
+    }
   }
-  return (executed: executed, skipped: skipped);
+  return (executed: executed, skipped: skipped, unknown: unknown);
 }

@@ -2617,14 +2617,19 @@
   "assistant_skip_reversed": "Reversed",
   "assistant_skip_deleted": "Deleted",
   "assistant_skip_no_permission": "You can't edit this invoice",
-  "assistant_skip_locked": "Locked",
   "assistant_einvoice_skip": "This files an e-invoice with the tax authority, so send it from the invoice screen",
   "assistant_unsynced": "Has changes on this device that haven't synced yet",
   "assistant_open_editor": "Open in an editor. Save or close it first",
   "assistant_emails_disabled": "Emails are turned off for this company",
-  "assistant_phone_unverified": "Verify your phone number to send emails",
+  "assistant_phone_unverified": "Verify your account to send emails",
   "assistant_email_quota": "You've reached today's email limit",
   "assistant_client_archived": "The client is archived or deleted",
   "assistant_action_off": "This action is turned off right now",
-  "assistant_writes_debug": "AI assistant: propose changes (new chats)"
+  "assistant_writes_debug": "AI assistant: propose changes (new chats)",
+  "assistant_hint_pending": "Or tell me what to change…",
+  "assistant_pending_note": "Sending this cancels the change above",
+  "assistant_read_failed": "Couldn't read the invoices just now",
+  "assistant_skip_not_found": "Not found",
+  "assistant_skip_not_approved": "Wasn't on the card you approved",
+  "assistant_client_notes": "Uses :client's own public notes"
 }

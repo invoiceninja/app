@@ -29,6 +29,7 @@ class AssistantWriteCardView extends StatelessWidget {
     required this.onApprove,
     required this.onDecline,
     this.onEditInForm,
+    this.onRetry,
   });
 
   final AssistantWriteCard card;
@@ -39,6 +40,9 @@ class AssistantWriteCardView extends StatelessWidget {
 
   /// Opens a new invoice in the editor, pre-filled; create cards only.
   final void Function(Invoice invoice)? onEditInForm;
+
+  /// Reads a bulk card's invoices again after a failed read.
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) => switch (card.state) {
@@ -63,8 +67,14 @@ _Kind _kindOf(AssistantWriteCard card) => switch (card.write.name) {
   _ => _Kind.create,
 };
 
-/// The invoice a create card describes — the same one Edit in form opens.
-Invoice assistantInvoiceSeed(Map<String, Object?> data) {
+/// The invoice a create card describes — the same one Edit in form opens,
+/// with what the server applies on create: the client's inclusive-tax mode,
+/// and the client's own public notes over the request's.
+Invoice assistantInvoiceSeed(
+  Map<String, Object?> data, {
+  bool inclusiveTaxes = false,
+  String clientNotes = '',
+}) {
   final lines = [
     for (final raw in (data['line_items'] as List? ?? const []))
       LineItem.fromApi(
@@ -78,9 +88,12 @@ Invoice assistantInvoiceSeed(Map<String, Object?> data) {
     date: Date.tryParse(data['date'] as String?) ?? base.date,
     dueDate: Date.tryParse(data['due_date'] as String?),
     poNumber: '${data['po_number'] ?? ''}',
-    publicNotes: '${data['public_notes'] ?? ''}',
+    publicNotes: clientNotes.isNotEmpty
+        ? clientNotes
+        : '${data['public_notes'] ?? ''}',
     discount: Decimal.tryParse('${data['discount'] ?? 0}') ?? Decimal.zero,
     isAmountDiscount: data['is_amount_discount'] == true,
+    usesInclusiveTaxes: inclusiveTaxes,
   );
 }
 
@@ -96,14 +109,19 @@ class _Proposal extends StatelessWidget {
     final kind = _kindOf(card);
     final running = card.state == AssistantWriteState.running;
     final seed = kind == _Kind.create
-        ? assistantInvoiceSeed(card.write.call.data)
+        ? assistantInvoiceSeed(
+            card.write.call.data,
+            inclusiveTaxes: card.data?.inclusiveTaxes ?? false,
+            clientNotes: card.data?.clientNotes ?? '',
+          )
         : null;
     final body = switch (kind) {
       _Kind.create => _CreateBody(card: card, invoice: seed!, view: view),
       _ => _BulkBody(card: card, kind: kind, view: view),
     };
-    final waitingForData =
-        kind != _Kind.create && card.data == null && !card.dataFailed;
+    // A card runs only what it shows, so nothing is approved before its
+    // data is read — a create card waits for the client's tax mode too.
+    final waitingForData = card.data == null;
     final plan = card.data?.plan;
     final count = plan?.sendIds.length;
     final primary = switch (kind) {
@@ -180,26 +198,46 @@ class _Proposal extends StatelessWidget {
                     child: Text(context.tr('assistant_edit_in_form')),
                   ),
                 ],
+                if (card.dataFailed && view.onRetry != null) ...[
+                  SizedBox(width: InSpacing.md(context)),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: theme.accentInk,
+                    ),
+                    onPressed: view.onRetry,
+                    child: Text(context.tr('retry')),
+                  ),
+                ],
                 SizedBox(width: InSpacing.md(context)),
                 Expanded(
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(64, 44),
-                    ),
-                    onPressed: canApprove ? view.onApprove : null,
-                    child: running
-                        ? SizedBox.square(
-                            dimension: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: theme.ink3,
+                  child: Shortcuts(
+                    shortcuts: const {
+                      SingleActivator(LogicalKeyboardKey.enter):
+                          DoNothingAndStopPropagationIntent(),
+                      SingleActivator(LogicalKeyboardKey.numpadEnter):
+                          DoNothingAndStopPropagationIntent(),
+                    },
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(64, 44),
+                      ),
+                      onPressed: canApprove ? view.onApprove : null,
+                      // Enter on a focused button would approve too: only
+                      // Cmd/Ctrl+Enter (above) and a tap do.
+                      child: running
+                          ? SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: theme.ink3,
+                              ),
+                            )
+                          : Text(
+                              primary,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                          )
-                        : Text(
-                            primary,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                    ),
                   ),
                 ),
               ],
@@ -260,9 +298,9 @@ class _CreateBody extends StatelessWidget {
     final sub = [
       context.tr('assistant_draft'),
       context.tr('assistant_number_on_save'),
-      if (due != null)
-        '${context.tr('due_date')} ${formatter?.date(due.toIso()) ?? due.toIso()}'
-      else
+      if (due != null && formatter != null)
+        '${context.tr('due_date')} ${formatter.date(due.toIso())}'
+      else if (due == null)
         context.tr('assistant_due_from_terms'),
     ].join(' · ');
 
@@ -276,7 +314,7 @@ class _CreateBody extends StatelessWidget {
             detail:
                 '${formatter?.decimal(line.quantity.toDouble()) ?? line.quantity} × '
                 '${money(line.cost)}',
-            amount: money(line.quantity * line.cost),
+            amount: money(_lineAmount(line, invoice.isAmountDiscount)),
           ),
         _Sum(label: context.tr('subtotal'), value: money(totals.subtotal)),
         for (final tax in totals.taxBreakdown.entries)
@@ -290,6 +328,12 @@ class _CreateBody extends StatelessWidget {
           _Note(text: '${context.tr('po_number')}: ${invoice.poNumber}'),
         if (invoice.publicNotes.isNotEmpty)
           _Note(text: invoice.publicNotes, color: theme.ink2),
+        if ((card.data?.clientNotes ?? '').isNotEmpty)
+          _Note(
+            text: context.tr('assistant_client_notes', {
+              'client': client?.name ?? context.tr('client'),
+            }),
+          ),
       ],
     );
   }
@@ -357,6 +401,16 @@ class _BulkBody extends StatelessWidget {
             detailIsWarning: row.skipReasonKey != null,
             amount: money(row.invoice),
             muted: !row.isSent,
+          ),
+        for (final id in plan.missing)
+          _Line(
+            title: id,
+            detail: context.tr('assistant_skipped', {
+              'reason': context.tr('assistant_skip_not_found'),
+            }),
+            detailIsWarning: true,
+            amount: '',
+            muted: true,
           ),
         if (kind == _Kind.markPaid)
           _Note(text: context.tr('assistant_receipt_note')),
@@ -571,7 +625,9 @@ class _Receipt extends StatelessWidget {
         'assistant_nothing_left',
       ),
       _ => context.tr('assistant_not_done', {
-        'reason': context.tr(outcome?.reasonKey ?? 'assistant_error'),
+        'reason':
+            outcome?.serverMessage ??
+            context.tr(outcome?.reasonKey ?? 'assistant_error'),
       }),
     };
     final note = switch (kind) {
@@ -657,4 +713,13 @@ class _Receipt extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A line's amount before document discounts and taxes: quantity × cost,
+/// less its discount (an amount or a percentage, as the invoice says).
+Decimal _lineAmount(LineItem line, bool amountDiscount) {
+  final gross = line.quantity * line.cost;
+  if (line.discount == Decimal.zero) return gross;
+  if (amountDiscount) return gross - line.discount;
+  return gross - (gross * line.discount / Decimal.fromInt(100)).toDecimal();
 }

@@ -48,7 +48,7 @@
     {"name": "create invoice", "tool": "create_invoice", "phase": "pitchWrites",
      "input": {"client_id": "Xrtq1oa8Aq", "line_items": [{"product_key": "Consulting", "notes": "October work", "cost": 150, "quantity": 10, "tax_name1": "VAT", "tax_rate1": 20}], "due_date": "2027-01-02"},
      "expect": {"tool": "invoices", "operation": "store", "parameters": {}, "query": {},
-       "data": {"client_id": "Xrtq1oa8Aq", "line_items": [{"product_key": "Consulting", "notes": "October work", "cost": 150, "quantity": 10, "type_id": "1", "tax_name1": "VAT", "tax_rate1": 20}], "due_date": "2027-01-02"}}},
+       "data": {"client_id": "Xrtq1oa8Aq", "is_amount_discount": false, "line_items": [{"product_key": "Consulting", "notes": "October work", "cost": 150, "quantity": 10, "type_id": "1", "tax_name1": "VAT", "tax_rate1": 20}], "due_date": "2027-01-02"}}},
     {"name": "mark paid dedupes ids", "tool": "mark_invoices_paid", "phase": "pitchWrites",
      "input": {"invoice_ids": ["Wpmbk5ezJn", "Wpmbk5ezJn", "Abc123"]},
      "expect": {"tool": "invoices", "operation": "bulk", "parameters": {}, "query": {},

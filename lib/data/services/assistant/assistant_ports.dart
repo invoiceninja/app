@@ -109,7 +109,7 @@ class McpToolPort implements AssistantToolPort {
     }
     if (status == 400 &&
         (message ?? '').toLowerCase().contains('no query results')) {
-      return 'No such record.';
+      return kAssistantNoSuchRecord;
     }
     if (message != null && message.isNotEmpty) return message;
     return status == null
@@ -146,6 +146,11 @@ class McpWritePort implements AssistantWriteCallPort {
       return AssistantWriteCallDone(result.body);
     } on RequestNotSentException {
       return const AssistantWriteCallFailed('The server could not be reached.');
+    } on UnauthorizedException {
+      // Refused before it ran (no credentials, or a 401).
+      return const AssistantWriteCallFailed('The session has ended.');
+    } on DemoModeException {
+      return const AssistantWriteCallFailed('Changes are off in demo mode.');
     } on McpException catch (e) {
       // Refused before it ran (disabled, origin, protocol); a failure that
       // may have run comes back as outcomeUnknown instead.

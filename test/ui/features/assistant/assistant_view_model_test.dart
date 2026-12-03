@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/domain/assistant/assistant_loop.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
+import 'package:admin/domain/assistant/assistant_write_plan.dart';
 import 'package:admin/domain/assistant/assistant_writes.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/ui/features/assistant/assistant_view_model.dart';
@@ -119,6 +120,25 @@ AssistantViewModel _vm(
   AssistantWriteRunner? runWrite,
 }) => AssistantViewModel(
   runWrite: runWrite,
+  // The card for invoice A, read: mark paid sends A.
+  loadCard: (write) async => AssistantCardData(
+    plan: planBulk(
+      AssistantBulkKind.markPaid,
+      ['A'],
+      {
+        'A': AssistantInvoiceFacts.fromJson({
+          'id': 'A',
+          'number': '0001',
+          'status_id': 2,
+        }),
+      },
+      AssistantPlanChecks(
+        mayEdit: (_) => true,
+        filesEInvoices: false,
+        isVerifactu: false,
+      ),
+    ),
+  ),
   newLoop: () => AssistantLoop(
     model: model,
     tools: _Tools(),
@@ -146,7 +166,7 @@ void main() {
       final vm = _vm(
         model,
         phase: AssistantPhase.pitchWrites,
-        runWrite: (w) async {
+        runWrite: (w, {approvedIds}) async {
           ran.add(w);
           return const AssistantWriteOutcome(
             status: AssistantWriteStatus.done,
@@ -158,6 +178,8 @@ void main() {
 
       await vm.send('mark A paid');
       final card = (vm.items.last as AssistantReplyItem).writes.single;
+      // Its invoices are read before it can be approved.
+      await Future<void>.delayed(Duration.zero);
       expect(card.state, AssistantWriteState.waiting);
       expect(vm.hasWaitingChange, isTrue);
       expect(ran, isEmpty);
@@ -171,6 +193,43 @@ void main() {
       expect(model.turns, isEmpty);
     });
 
+    test('a change being made blocks a second approval and New chat, and '
+        'Stop is not offered for it', () async {
+      final model = _Model([
+        _turn(tool: 'mark_invoices_paid', input: _markPaid),
+        _turn(text: 'Done.'),
+      ]);
+      final release = Completer<void>();
+      var runs = 0;
+      final vm = _vm(
+        model,
+        phase: AssistantPhase.pitchWrites,
+        runWrite: (_, {approvedIds}) async {
+          runs++;
+          await release.future;
+          return const AssistantWriteOutcome(
+            status: AssistantWriteStatus.done,
+            modelText: 'ok',
+          );
+        },
+      );
+      await vm.send('mark A paid');
+      final card = (vm.items.last as AssistantReplyItem).writes.single;
+      await Future<void>.delayed(Duration.zero);
+
+      final first = vm.approve(card);
+      expect(vm.isWriting, isTrue);
+      expect(vm.isStreaming, isFalse);
+      unawaited(vm.approve(card));
+      vm.newChat();
+      expect(vm.items, isNotEmpty);
+
+      release.complete();
+      await first;
+      expect(runs, 1);
+      expect(card.state, AssistantWriteState.done);
+    });
+
     test('declined, it runs nothing and calls no model', () async {
       final model = _Model([
         _turn(tool: 'mark_invoices_paid', input: _markPaid),
@@ -180,7 +239,7 @@ void main() {
       final vm = _vm(
         model,
         phase: AssistantPhase.pitchWrites,
-        runWrite: (_) async {
+        runWrite: (_, {approvedIds}) async {
           ran = true;
           return const AssistantWriteOutcome(
             status: AssistantWriteStatus.done,
@@ -191,6 +250,8 @@ void main() {
 
       await vm.send('mark A paid');
       final card = (vm.items.last as AssistantReplyItem).writes.single;
+      // Its invoices are read before it can be approved.
+      await Future<void>.delayed(Duration.zero);
       await vm.decline(card);
 
       expect(card.state, AssistantWriteState.declined);
@@ -207,6 +268,8 @@ void main() {
 
       await vm.send('mark A paid');
       final card = (vm.items.last as AssistantReplyItem).writes.single;
+      // Its invoices are read before it can be approved.
+      await Future<void>.delayed(Duration.zero);
       await vm.send('no, wait');
 
       expect(card.state, AssistantWriteState.declined);
@@ -223,7 +286,7 @@ void main() {
       final vm = _vm(
         model,
         phase: AssistantPhase.pitchWrites,
-        runWrite: (_) async {
+        runWrite: (_, {approvedIds}) async {
           runs++;
           throw StateError('lost');
         },
@@ -231,6 +294,8 @@ void main() {
 
       await vm.send('mark A paid');
       final card = (vm.items.last as AssistantReplyItem).writes.single;
+      // Its invoices are read before it can be approved.
+      await Future<void>.delayed(Duration.zero);
       await vm.approve(card);
       await vm.approve(card);
 

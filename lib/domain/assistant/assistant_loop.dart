@@ -32,6 +32,10 @@ class AssistantModelRefused implements Exception {
   String toString() => 'AssistantModelRefused($code)';
 }
 
+/// What a read port says for a record that does not exist (the server
+/// answers 400 "No query results"), as opposed to one it could not read.
+const String kAssistantNoSuchRecord = 'No such record.';
+
 /// Runs one read through MCP. Implemented over `McpClient`.
 abstract interface class AssistantToolPort {
   Future<AssistantToolOutcome> run(McpCall call);

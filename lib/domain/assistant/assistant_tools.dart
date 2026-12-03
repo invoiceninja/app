@@ -346,9 +346,11 @@ const _lineItemKeys = {
 McpCall _createInvoice(_Args a) {
   final data = <String, Object?>{'client_id': a.requiredId('client_id')};
   // Read first: it decides how every line's discount is read.
-  final isAmount = a.optionalBool('is_amount_discount');
-  if (isAmount != null) data['is_amount_discount'] = isAmount;
-  final amountDiscount = isAmount ?? false;
+  // Always sent: a new invoice defaults to amount discounts on the server
+  // (`InvoiceFactory`), so a percentage the card showed would otherwise be
+  // taken as money.
+  final amountDiscount = a.optionalBool('is_amount_discount') ?? false;
+  data['is_amount_discount'] = amountDiscount;
   final rawLines = a.take('line_items');
   if (rawLines is! List || rawLines.isEmpty || rawLines.length > 50) {
     throw a.invalid('line_items must list 1 to 50 lines.');

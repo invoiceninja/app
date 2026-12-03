@@ -48,6 +48,14 @@ class AssistantViewModel extends ChangeNotifier {
   /// composer waits either way.
   bool get isWorking => _loop.isRunning || _writing > 0;
 
+  /// A reply is streaming — the one thing Stop stops. A change being made
+  /// can't be stopped.
+  bool get isStreaming => _loop.isRunning;
+
+  /// An approved change is being made: New chat waits for it, so its
+  /// outcome is never dropped.
+  bool get isWriting => _writing > 0;
+
   int _writing = 0;
 
   /// A change waits for the user: sending a message now declines it.
@@ -123,7 +131,17 @@ class AssistantViewModel extends ChangeNotifier {
 
   /// Makes the change on [card], which the user approved.
   Future<void> approve(AssistantWriteCard card) async {
-    if (card.state != AssistantWriteState.waiting || _loop.isRunning) return;
+    // One change at a time: the server locks a bulk action per company.
+    if (card.state != AssistantWriteState.waiting ||
+        _loop.isRunning ||
+        _writing > 0) {
+      return;
+    }
+    // A bulk card runs only what it showed going ahead, so it can't be
+    // approved before its invoices were read.
+    final isBulk = card.write.call.operation == 'bulk';
+    final approvedIds = isBulk ? card.data?.plan?.sendIds : null;
+    if (isBulk && approvedIds == null) return;
     final loop = _loop;
     final runner = runWrite;
     card.state = AssistantWriteState.running;
@@ -137,7 +155,7 @@ class AssistantViewModel extends ChangeNotifier {
               modelText: 'This change is not available here.',
               reasonKey: 'assistant_update_app',
             )
-          : await runner(card.write);
+          : await runner(card.write, approvedIds: approvedIds);
     } catch (_) {
       // The runner reports failures as outcomes; anything it throws came
       // after the request may have left, so it is settled as unknown.
@@ -163,6 +181,14 @@ class AssistantViewModel extends ChangeNotifier {
     );
     _changed();
     await _continueAfterWrites(loop);
+  }
+
+  /// Reads a card's invoices again after they could not be read.
+  Future<void> reloadCard(AssistantWriteCard card) async {
+    if (!card.dataFailed || card.state != AssistantWriteState.waiting) return;
+    card.dataFailed = false;
+    _changed();
+    await _load(card);
   }
 
   Future<void> _load(AssistantWriteCard card) async {
@@ -234,6 +260,7 @@ class AssistantViewModel extends ChangeNotifier {
 
   /// Starts over: the old conversation is stopped and forgotten.
   void newChat() {
+    if (_writing > 0) return;
     _loop.stop();
     _loop = _newLoop();
     _items.clear();

@@ -114,24 +114,36 @@ class AssistantWriteService {
   final int maxParallelReads;
 
   /// The bulk change's plan from a fresh read: the card's rows, and what a
-  /// run would send. Null for a change that is not a bulk one.
+  /// run would send. Null for a change that is not a bulk one. Throws
+  /// [AssistantReadFailed] when an invoice could not be read (as opposed to
+  /// not found).
   Future<AssistantBulkPlan?> planFor(AssistantPendingWrite write) async {
     final kind = _bulkKind(write);
     if (kind == null) return null;
     final ids = [for (final id in write.call.data['ids'] as List) '$id'];
-    final fresh = await _readInvoices(ids);
+    final read = await _readInvoices(ids);
+    if (read.failed.isNotEmpty) throw const AssistantReadFailed();
+    final fresh = read.found;
     return planBulk(kind, ids, fresh, await _checks(fresh.values.toList()));
   }
 
   /// Makes the approved [write]. Never throws.
-  Future<AssistantWriteOutcome> run(AssistantPendingWrite write) async {
+  Future<AssistantWriteOutcome> run(
+    AssistantPendingWrite write, {
+    List<String>? approvedIds,
+  }) async {
     final attempt = _Attempt();
     AssistantWriteOutcome outcome;
     try {
       outcome = switch (_bulkKind(write)) {
-        final kind? => await _runBulk(write, kind, attempt),
+        final kind? => await _runBulk(write, kind, approvedIds, attempt),
         null => await _runCreate(write, attempt),
       };
+    } on AssistantReadFailed {
+      outcome = _notDone(
+        'assistant_read_failed',
+        'Not done: the invoices could not be read just now.',
+      );
     } catch (_) {
       // Before the write call nothing can have changed; after it, the
       // answer may simply have been lost.
@@ -143,6 +155,18 @@ class AssistantWriteService {
                   'not retry; ask the user to check.',
             )
           : _notDone('assistant_error', 'Not done: something went wrong.');
+    }
+    // A write logged but never closed (an error on the way) is closed now.
+    final open = attempt.writeId;
+    if (open != null && !attempt.finished) {
+      await _log.finish(
+        open,
+        outcome: switch (outcome.status) {
+          AssistantWriteStatus.done => 'done',
+          AssistantWriteStatus.notDone => 'failed',
+          AssistantWriteStatus.unknown => 'unknown',
+        },
+      );
     }
     if (outcome.status != AssistantWriteStatus.notDone) {
       try {
@@ -165,8 +189,15 @@ class AssistantWriteService {
   Future<AssistantWriteOutcome> _runBulk(
     AssistantPendingWrite write,
     AssistantBulkKind kind,
+    List<String>? approvedIds,
     _Attempt attempt,
   ) async {
+    if (approvedIds == null) {
+      return _notDone(
+        'assistant_read_failed',
+        'Not done: the invoices could not be read, so nothing was approved.',
+      );
+    }
     final gates = _gates();
     if (kind == AssistantBulkKind.markPaid && !gates.canCreatePayment) {
       return _notDone(
@@ -182,17 +213,27 @@ class AssistantWriteService {
     }
 
     final plan = (await planFor(write))!;
-    final skipped = {
+    // Only what the approved card showed going ahead, and still passes.
+    final approved = approvedIds.toSet();
+    final send = [
+      for (final id in plan.sendIds)
+        if (approved.contains(id)) id,
+    ];
+    final skipped = <String, String>{
       for (final r in plan.rows)
-        if (!r.isSent) r.invoice.id: r.skipReasonKey!,
-      for (final id in plan.missing) id: 'assistant_skip_deleted',
+        if (!r.isSent)
+          r.invoice.id: r.skipReasonKey!
+        else if (!approved.contains(r.invoice.id))
+          r.invoice.id: 'assistant_skip_not_approved',
+      for (final id in plan.missing) id: 'assistant_skip_not_found',
     };
-    if (plan.isEmpty) {
+    final numbers = {for (final r in plan.rows) r.invoice.id: r.invoice.number};
+    if (send.isEmpty) {
       return AssistantWriteOutcome(
         status: AssistantWriteStatus.notDone,
         reasonKey: 'assistant_nothing_left',
         skipped: skipped,
-        modelText: 'Nothing was done: ${_describeSkips(plan)}.',
+        modelText: 'Nothing was done: ${_describe(skipped, numbers)}.',
       );
     }
 
@@ -200,85 +241,94 @@ class AssistantWriteService {
     try {
       writeId = await _log.begin(
         tool: write.name,
-        ids: plan.sendIds,
+        ids: send,
         toolUseId: write.toolUseId,
         argsHash: _hash(write.call),
       );
     } on AssistantWriteLogRefused catch (e) {
       return _refusedByLog(e.code);
     }
+    attempt.writeId = writeId;
 
     final call = McpCall(
       tool: write.call.tool,
       operation: write.call.operation,
-      data: {...write.call.data, 'ids': plan.sendIds},
+      data: {...write.call.data, 'ids': send},
     );
     attempt.sent = true;
     final result = await _writes.run(call);
+    final AssistantBulkSettlement settled;
     switch (result) {
       case AssistantWriteCallFailed(:final message):
+        attempt.finished = true;
         await _log.finish(writeId, outcome: 'failed');
-        return _notDone(_reasonFor(message), 'Not done: $message');
+        return _refusedByServer(message, kind: kind);
       case AssistantWriteCallUnknown():
         // The answer was lost: read the invoices again to settle it.
-        final settled = settleBulk(plan, await _readInvoices(plan.sendIds));
-        if (settled.skipped.isEmpty) {
-          return _bulkDone(writeId, plan, settled, skipped);
-        }
-        await _log.finish(writeId, outcome: 'unknown');
-        return AssistantWriteOutcome(
-          status: AssistantWriteStatus.unknown,
-          recordIds: plan.sendIds,
-          skipped: skipped,
-          modelText:
-              'The server\'s answer was lost, so whether this change was '
-              'made is not confirmed. Do not retry; ask the user to check '
-              'the invoices.',
-        );
+        final read = await _readInvoices(send);
+        settled = settleBulk(plan, send, read.found, answered: false);
       case AssistantWriteCallDone(:final body):
-        return _bulkDone(
-          writeId,
-          plan,
-          settleBulk(plan, _invoicesIn(body)),
-          skipped,
-        );
+        // The answer lists one page (20) of the invoices: read the rest.
+        final returned = _invoicesIn(body);
+        final absent = [
+          for (final id in send)
+            if (!returned.containsKey(id)) id,
+        ];
+        if (absent.isNotEmpty) {
+          returned.addAll((await _readInvoices(absent)).found);
+        }
+        settled = settleBulk(plan, send, returned, answered: true);
     }
+    return _bulkOutcome(writeId, attempt, plan, settled, skipped, numbers);
   }
 
-  Future<AssistantWriteOutcome> _bulkDone(
+  Future<AssistantWriteOutcome> _bulkOutcome(
     String writeId,
+    _Attempt attempt,
     AssistantBulkPlan plan,
-    ({List<String> executed, List<String> skipped}) settled,
+    AssistantBulkSettlement settled,
     Map<String, String> skipped,
+    Map<String, String> numbers,
   ) async {
     final all = {
       ...skipped,
       for (final id in settled.skipped) id: 'assistant_skip_no_permission',
     };
+    final status = settled.unknown.isNotEmpty
+        ? AssistantWriteStatus.unknown
+        : settled.executed.isEmpty
+        ? AssistantWriteStatus.notDone
+        : AssistantWriteStatus.done;
+    attempt.finished = true;
     await _log.finish(
       writeId,
-      outcome: settled.executed.isEmpty ? 'failed' : 'done',
+      outcome: switch (status) {
+        AssistantWriteStatus.done => 'done',
+        AssistantWriteStatus.notDone => 'failed',
+        AssistantWriteStatus.unknown => 'unknown',
+      },
       executedIds: settled.executed,
       skippedIds: all.keys.toList(),
     );
-    final numbers = {for (final r in plan.rows) r.invoice.id: r.invoice.number};
     final verb = plan.kind == AssistantBulkKind.markPaid
         ? 'Marked paid'
         : 'Emailed';
-    final done = settled.executed.map((id) => numbers[id] ?? id).join(', ');
-    final left = all.entries
-        .map((e) => '${numbers[e.key] ?? e.key} (${_english(e.value)})')
-        .join(', ');
+    String list(List<String> ids) =>
+        ids.map((id) => numbers[id] ?? id).join(', ');
     return AssistantWriteOutcome(
-      status: settled.executed.isEmpty
-          ? AssistantWriteStatus.notDone
-          : AssistantWriteStatus.done,
-      reasonKey: settled.executed.isEmpty ? 'assistant_nothing_left' : null,
+      status: status,
+      reasonKey: status == AssistantWriteStatus.notDone
+          ? 'assistant_nothing_left'
+          : null,
       recordIds: settled.executed,
+      unknownIds: settled.unknown,
       skipped: all,
       modelText: [
-        if (done.isNotEmpty) '$verb: $done.',
-        if (left.isNotEmpty) 'Not done: $left.',
+        if (settled.executed.isNotEmpty) '$verb: ${list(settled.executed)}.',
+        if (settled.unknown.isNotEmpty)
+          'Not confirmed (the server\'s answer was lost; do not retry, ask '
+              'the user to check): ${list(settled.unknown)}.',
+        if (all.isNotEmpty) 'Not done: ${_describe(all, numbers)}.',
       ].join(' '),
     );
   }
@@ -325,13 +375,15 @@ class AssistantWriteService {
     } on AssistantWriteLogRefused catch (e) {
       return _refusedByLog(e.code);
     }
+    attempt.writeId = writeId;
 
     attempt.sent = true;
     final result = await _writes.run(write.call);
+    attempt.finished = true;
     switch (result) {
       case AssistantWriteCallFailed(:final message):
         await _log.finish(writeId, outcome: 'failed');
-        return _notDone(_reasonFor(message), 'Not created: $message');
+        return _refusedByServer(message);
       case AssistantWriteCallUnknown():
         await _log.finish(writeId, outcome: 'unknown');
         return const AssistantWriteOutcome(
@@ -359,10 +411,12 @@ class AssistantWriteService {
     }
   }
 
-  Future<Map<String, AssistantInvoiceFacts>> _readInvoices(
-    List<String> ids,
-  ) async {
+  /// Reads [ids]: those found, and those whose read failed for any reason
+  /// but not existing (offline, a server error) — never taken as deleted.
+  Future<({Map<String, AssistantInvoiceFacts> found, Set<String> failed})>
+  _readInvoices(List<String> ids) async {
     final out = <String, AssistantInvoiceFacts>{};
+    final failed = <String>{};
     var next = 0;
     Future<void> worker() async {
       while (next < ids.length) {
@@ -374,17 +428,24 @@ class AssistantWriteService {
             parameters: {'invoice': id},
           ),
         );
-        final data = result is AssistantToolSucceeded
-            ? _dataOf(result.body)
-            : null;
-        if (data != null) out[id] = AssistantInvoiceFacts.fromJson(data);
+        switch (result) {
+          case AssistantToolSucceeded(:final body):
+            final data = _dataOf(body);
+            if (data == null) {
+              failed.add(id);
+            } else {
+              out[id] = AssistantInvoiceFacts.fromJson(data);
+            }
+          case AssistantToolFailed(:final message):
+            if (message != kAssistantNoSuchRecord) failed.add(id);
+        }
       }
     }
 
     await Future.wait([
       for (var w = 0; w < maxParallelReads && w < ids.length; w++) worker(),
     ]);
-    return out;
+    return (found: out, failed: failed);
   }
 
   static Map<String, AssistantInvoiceFacts> _invoicesIn(Object? body) {
@@ -422,24 +483,34 @@ class AssistantWriteService {
         _ => 'assistant_error',
       }, 'Not done: this change is not available right now.');
 
-  /// The hosted email refusals, by the server's message.
-  static String _reasonFor(String message) {
+  /// The server refused the change: its own words, and for an email the
+  /// hosted refusals by their message (`InvoiceController::bulk`).
+  static AssistantWriteOutcome _refusedByServer(
+    String message, {
+    AssistantBulkKind? kind,
+  }) {
     final m = message.toLowerCase();
-    if (m.contains('verify') && m.contains('phone')) {
-      return 'assistant_phone_unverified';
-    }
-    if (m.contains('quota') || m.contains('limit')) {
-      return 'assistant_email_quota';
-    }
-    if (m.contains('disabled')) return 'assistant_emails_disabled';
-    return 'assistant_error';
+    final key = kind != AssistantBulkKind.email
+        ? null
+        : m.contains('verify your account')
+        ? 'assistant_phone_unverified'
+        : m.contains('not authorized to send emails')
+        ? 'assistant_emails_disabled'
+        : m.contains('quota') || m.contains('limit')
+        ? 'assistant_email_quota'
+        : null;
+    return AssistantWriteOutcome(
+      status: AssistantWriteStatus.notDone,
+      reasonKey: key,
+      serverMessage: key == null ? message : null,
+      modelText: 'Not done: $message',
+    );
   }
 
-  static String _describeSkips(AssistantBulkPlan plan) => [
-    for (final r in plan.rows)
-      '${r.invoice.number} (${_english(r.skipReasonKey!)})',
-    for (final id in plan.missing) '$id (not found)',
-  ].join(', ');
+  static String _describe(Map<String, String> skipped, Map<String, String> n) =>
+      skipped.entries
+          .map((e) => '${n[e.key] ?? e.key} (${_english(e.value)})')
+          .join(', ');
 
   /// The model reads English; the card shows the translated key.
   static String _english(String key) => switch (key) {
@@ -448,12 +519,13 @@ class AssistantWriteService {
     'assistant_skip_reversed' => 'reversed',
     'assistant_skip_deleted' => 'deleted',
     'assistant_skip_no_permission' => 'the user cannot edit it',
-    'assistant_skip_locked' => 'locked',
     'assistant_einvoice_skip' =>
       'it files an e-invoice, so the user must send it from the invoice '
           'screen',
     'assistant_unsynced' => 'it has unsynced changes on this device',
     'assistant_open_editor' => 'it is open in an editor',
+    'assistant_skip_not_found' => 'not found',
+    'assistant_skip_not_approved' => 'it was not on the card the user approved',
     _ => 'skipped',
   };
 }
@@ -462,4 +534,14 @@ class AssistantWriteService {
 /// unknown outcome, never a failure.
 class _Attempt {
   bool sent = false;
+
+  /// The logged write, and whether its outcome was recorded.
+  String? writeId;
+  bool finished = false;
+}
+
+/// An invoice could not be read (offline, a server error): a change is
+/// never planned on a guess.
+class AssistantReadFailed implements Exception {
+  const AssistantReadFailed();
 }

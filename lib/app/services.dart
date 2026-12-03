@@ -203,6 +203,7 @@ import 'package:admin/domain/upgrade/purchase_delivery.dart';
 import 'package:admin/ui/features/docuninja/widgets/docuninja_embed_surface.dart';
 import 'package:admin/ui/core/detail/related_tab_counts.dart';
 import 'package:admin/ui/features/billing_shared/pdf/pdf_render_cache.dart';
+import 'package:admin/ui/features/billing_shared/seed_billing_create_defaults.dart';
 import 'package:admin/ui/core/unsaved_changes/unsaved_changes_guard.dart';
 import 'package:admin/ui/core/widgets/toast_controller.dart';
 import 'package:admin/ui/features/expenses/view_models/expense_edit_view_model.dart';
@@ -2963,6 +2964,20 @@ class Services implements SidebarBadgeContext {
       locale: appLocale,
       selfHostedEnabled: assistantSelfHosted,
       writesEnabled: assistantWrites,
+      createDefaults: (companyId, clientId) async {
+        final clients = await entities.clients.getByIds(
+          companyId: companyId,
+          ids: {clientId},
+        );
+        return (
+          inclusiveTaxes: await resolveCreateInclusiveTaxes(
+            services.settings,
+            companyId: companyId,
+            clientId: clientId,
+          ),
+          clientNotes: clients.isEmpty ? '' : clients.first.publicNotes,
+        );
+      },
       deviceChecks: (companyId, invoiceIds) async {
         final company = await companyRepo.get(companyId);
         final type = company?.settings.eInvoiceType ?? '';

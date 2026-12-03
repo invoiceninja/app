@@ -19,14 +19,20 @@ Map<String, Object?> _invoice(String id, {int status = 2}) => {
 /// Answers `show` reads from [records], which a test can change between
 /// reads (the server's state after a write).
 class _Reads implements AssistantToolPort {
-  _Reads(this.records);
+  _Reads(this.records, {this.unreadable = const {}});
   final Map<String, Map<String, Object?>> records;
+
+  /// Ids whose read fails for a reason other than not existing.
+  final Set<String> unreadable;
   final calls = <McpCall>[];
 
   @override
   Future<AssistantToolOutcome> run(McpCall call) async {
     calls.add(call);
     final id = call.parameters.values.single;
+    if (unreadable.contains(id)) {
+      return const AssistantToolFailed('The server could not be reached.');
+    }
     final record = records[id];
     return record == null
         ? const AssistantToolFailed('No such record.')
@@ -150,7 +156,10 @@ void main() {
         }),
       );
 
-      final out = await s.service.run(_markPaid(['A', 'B', 'P']));
+      final out = await s.service.run(
+        _markPaid(['A', 'B', 'P']),
+        approvedIds: ['A', 'B'],
+      );
 
       expect(s.log.begun.single, ['A', 'B']);
       expect(s.writes.calls.single.data['ids'], ['A', 'B']);
@@ -171,7 +180,7 @@ void main() {
         answer: (_) => throw StateError('must not run'),
       );
 
-      final out = await s.service.run(_markPaid(['P']));
+      final out = await s.service.run(_markPaid(['P']), approvedIds: []);
 
       expect(out.status, AssistantWriteStatus.notDone);
       expect(out.reasonKey, 'assistant_nothing_left');
@@ -186,7 +195,7 @@ void main() {
         log: _Log(refuse: 'write_disabled'),
       );
 
-      final out = await s.service.run(_markPaid(['A']));
+      final out = await s.service.run(_markPaid(['A']), approvedIds: ['A']);
 
       expect(out.reasonKey, 'assistant_action_off');
       expect(s.writes.calls, isEmpty);
@@ -204,7 +213,7 @@ void main() {
         ),
       );
 
-      final out = await s.service.run(_markPaid(['A']));
+      final out = await s.service.run(_markPaid(['A']), approvedIds: ['A']);
 
       expect(out.reasonKey, 'assistant_skip_no_permission');
       expect(reads.calls, isEmpty);
@@ -220,7 +229,7 @@ void main() {
         },
       );
 
-      final out = await s.service.run(_markPaid(['A']));
+      final out = await s.service.run(_markPaid(['A']), approvedIds: ['A']);
 
       expect(out.status, AssistantWriteStatus.done);
       expect(s.writes.calls, hasLength(1));
@@ -233,7 +242,7 @@ void main() {
         answer: (_) => const AssistantWriteCallUnknown(),
       );
 
-      final out = await s.service.run(_markPaid(['A']));
+      final out = await s.service.run(_markPaid(['A']), approvedIds: ['A']);
 
       expect(out.status, AssistantWriteStatus.unknown);
       expect(s.writes.calls, hasLength(1));
@@ -246,7 +255,7 @@ void main() {
         answer: (_) => throw StateError('socket'),
       );
       expect(
-        (await after.service.run(_markPaid(['A']))).status,
+        (await after.service.run(_markPaid(['A']), approvedIds: ['A'])).status,
         AssistantWriteStatus.unknown,
       );
 
@@ -255,9 +264,97 @@ void main() {
         answer: (_) => const AssistantWriteCallDone(null),
         mayEdit: (_) => throw StateError('checks'),
       );
-      final out = await before.service.run(_markPaid(['A']));
+      final out = await before.service.run(
+        _markPaid(['A']),
+        approvedIds: ['A'],
+      );
       expect(out.status, AssistantWriteStatus.notDone);
       expect(before.writes.calls, isEmpty);
+    });
+  });
+
+  group('only what the card showed', () {
+    test('an invoice the approved card skipped is not sent, even when it '
+        'passes now', () async {
+      final s = _service(
+        reads: _Reads({'A': _invoice('A'), 'B': _invoice('B')}),
+        answer: (_) => AssistantWriteCallDone({
+          'data': [_invoice('A', status: 4), _invoice('B')],
+        }),
+      );
+
+      final out = await s.service.run(
+        _markPaid(['A', 'B']),
+        approvedIds: ['A'],
+      );
+
+      expect(s.writes.calls.single.data['ids'], ['A']);
+      expect(out.skipped, {'B': 'assistant_skip_not_approved'});
+    });
+
+    test('a card whose invoices were never read sends nothing', () async {
+      final s = _service(
+        reads: _Reads({'A': _invoice('A')}),
+        answer: (_) => throw StateError('must not run'),
+      );
+
+      final out = await s.service.run(_markPaid(['A']));
+
+      expect(out.reasonKey, 'assistant_read_failed');
+      expect(s.writes.calls, isEmpty);
+    });
+
+    test('a failed read stops the change; it is never taken as deleted', () {
+      final s = _service(
+        reads: _Reads({'A': _invoice('A')}, unreadable: {'B'}),
+        answer: (_) => throw StateError('must not run'),
+      );
+
+      return s.service.run(_markPaid(['A', 'B']), approvedIds: ['A', 'B']).then(
+        (out) {
+          expect(out.reasonKey, 'assistant_read_failed');
+          expect(s.log.begun, isEmpty);
+        },
+      );
+    });
+
+    test('an invoice past the answer\'s first page is read again, not '
+        'called skipped', () async {
+      final records = {'A': _invoice('A'), 'B': _invoice('B')};
+      final s = _service(
+        reads: _Reads(records),
+        answer: (_) {
+          records['B'] = _invoice('B', status: 4);
+          return AssistantWriteCallDone({
+            'data': [_invoice('A', status: 4)],
+          });
+        },
+      );
+
+      final out = await s.service.run(
+        _markPaid(['A', 'B']),
+        approvedIds: ['A', 'B'],
+      );
+
+      expect(out.status, AssistantWriteStatus.done);
+      expect(out.recordIds, ['A', 'B']);
+      expect(out.skipped, isEmpty);
+    });
+
+    test('a refusal carries the server\'s own words', () async {
+      final s = _service(
+        reads: _Reads({'A': _invoice('A')}),
+        answer: (_) => const AssistantWriteCallFailed(
+          'This invoice cannot be marked as paid',
+          status: 422,
+        ),
+      );
+
+      final out = await s.service.run(_markPaid(['A']), approvedIds: ['A']);
+
+      expect(out.status, AssistantWriteStatus.notDone);
+      expect(out.serverMessage, 'This invoice cannot be marked as paid');
+      expect(s.log.finished.single.$1, 'failed');
     });
   });
 

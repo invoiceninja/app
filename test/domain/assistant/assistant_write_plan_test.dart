@@ -8,7 +8,6 @@ AssistantInvoiceFacts _inv(
   String amount = '100',
   bool deleted = false,
   String? guid,
-  bool locked = false,
 }) => AssistantInvoiceFacts.fromJson({
   'id': id,
   'number': '00$id',
@@ -20,7 +19,6 @@ AssistantInvoiceFacts _inv(
   'backup': {'guid': guid ?? ''},
   'user_id': 'u1',
   'assigned_user_id': '',
-  'is_locked': locked,
 });
 
 AssistantPlanChecks _checks({
@@ -106,16 +104,15 @@ void main() {
     expect(plan.isEmpty, isTrue);
   });
 
-  test('permission, lock, unsynced changes and open editors each skip', () {
+  test('permission, unsynced changes and open editors each skip', () {
     final plan = planBulk(
       AssistantBulkKind.markPaid,
-      ['A', 'L', 'U', 'E'],
-      _by([_inv('A'), _inv('L', locked: true), _inv('U'), _inv('E')]),
+      ['A', 'U', 'E'],
+      _by([_inv('A'), _inv('U'), _inv('E')]),
       _checks(mayEdit: (i) => i.id != 'A', unsynced: {'U'}, open: {'E'}),
     );
     expect(_reasons(plan), {
       'A': 'assistant_skip_no_permission',
-      'L': 'assistant_skip_locked',
       'U': 'assistant_unsynced',
       'E': 'assistant_open_editor',
     });
@@ -128,9 +125,31 @@ void main() {
       _by([_inv('A'), _inv('B')]),
       _checks(),
     );
-    final settled = settleBulk(plan, _by([_inv('A', status: 4), _inv('B')]));
+    final settled = settleBulk(
+      plan,
+      ['A', 'B'],
+      _by([_inv('A', status: 4), _inv('B')]),
+      answered: true,
+    );
     expect(settled.executed, ['A']);
     expect(settled.skipped, ['B']);
+    expect(settled.unknown, isEmpty);
+  });
+
+  test('an invoice the server did not return is unknown, never skipped', () {
+    final plan = planBulk(
+      AssistantBulkKind.markPaid,
+      ['A', 'B'],
+      _by([_inv('A'), _inv('B')]),
+      _checks(),
+    );
+    final settled = settleBulk(
+      plan,
+      ['A', 'B'],
+      _by([_inv('A', status: 4)]),
+      answered: true,
+    );
+    expect(settled.unknown, ['B']);
   });
 
   test('an emailed draft counts once the server marked it sent', () {
@@ -142,9 +161,30 @@ void main() {
     );
     final settled = settleBulk(
       plan,
+      ['D', 'E'],
       _by([_inv('D', status: 2), _inv('E', status: 1)]),
+      answered: true,
     );
     expect(settled.executed, ['D']);
     expect(settled.skipped, ['E']);
+  });
+
+  test('after a lost answer, an email to an invoice already sent is '
+      'unknown: it reads the same either way', () {
+    final plan = planBulk(
+      AssistantBulkKind.email,
+      ['S', 'D'],
+      _by([_inv('S'), _inv('D', status: 1)]),
+      _checks(),
+    );
+    final settled = settleBulk(
+      plan,
+      ['S', 'D'],
+      _by([_inv('S'), _inv('D', status: 2)]),
+      answered: false,
+    );
+    expect(settled.executed, ['D']);
+    expect(settled.unknown, ['S']);
+    expect(settled.skipped, isEmpty);
   });
 }

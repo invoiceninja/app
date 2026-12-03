@@ -151,6 +151,24 @@ void main() {
     expect(r.calls, ['approve', 'decline']);
   });
 
+  testWidgets('Enter on the focused approve button does nothing', (
+    tester,
+  ) async {
+    final r = await _pump(tester, markPaidCard());
+    final button = find.widgetWithText(FilledButton, 'Mark 2 invoices paid');
+    Focus.of(tester.element(find.text('Mark 2 invoices paid'))).requestFocus();
+    await tester.pump();
+    expect(
+      Focus.of(tester.element(find.text('Mark 2 invoices paid'))).hasFocus,
+      isTrue,
+    );
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(r.calls, isEmpty);
+    expect(button, findsOneWidget);
+  });
+
   testWidgets('a new invoice shows its lines, total and flagged text, and '
       'opens in the editor', (tester) async {
     final r = await _pump(tester, createCard());

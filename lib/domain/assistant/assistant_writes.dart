@@ -7,8 +7,15 @@ import 'package:admin/domain/assistant/result_projector.dart';
 /// app's guard re-checks it, the server logs it (`/writes`), MCP runs it
 /// with the user's token, and the lists refresh. Never throws: a failure is
 /// an outcome.
+///
+/// [approvedIds] are the invoices the approved bulk card showed as going
+/// ahead: nothing outside them is ever sent. Null for a create, and for a
+/// bulk card whose invoices could not be read (which is refused).
 typedef AssistantWriteRunner =
-    Future<AssistantWriteOutcome> Function(AssistantPendingWrite write);
+    Future<AssistantWriteOutcome> Function(
+      AssistantPendingWrite write, {
+      List<String>? approvedIds,
+    });
 
 enum AssistantWriteStatus {
   /// The server confirmed the change (for a bulk action, for at least one
@@ -33,6 +40,8 @@ class AssistantWriteOutcome {
     this.recordIds = const [],
     this.skipped = const {},
     this.createdIds = const [],
+    this.unknownIds = const [],
+    this.serverMessage,
   });
 
   final AssistantWriteStatus status;
@@ -55,6 +64,12 @@ class AssistantWriteOutcome {
   /// recorded), for the receipt's chips.
   final List<String> createdIds;
 
+  /// Records whose result could not be confirmed.
+  final List<String> unknownIds;
+
+  /// The server's own words when it refused the change.
+  final String? serverMessage;
+
   AssistantToolResult resultFor(String toolUseId) => AssistantToolResult(
     toolUseId: toolUseId,
     content: modelText,
@@ -75,9 +90,20 @@ const String kAssistantOpenedInEditor =
 /// the bulk plan from a fresh read, and the clients involved (name and
 /// currency, from this device's records).
 class AssistantCardData {
-  const AssistantCardData({this.plan, this.clients = const {}});
+  const AssistantCardData({
+    this.plan,
+    this.clients = const {},
+    this.inclusiveTaxes = false,
+    this.clientNotes = '',
+  });
   final AssistantBulkPlan? plan;
   final Map<String, AssistantClientInfo> clients;
+
+  /// A create card's client: its inclusive-tax mode (client → group →
+  /// company), and its own public notes, which the server puts over the
+  /// request's.
+  final bool inclusiveTaxes;
+  final String clientNotes;
 }
 
 /// Loads a proposed change's [AssistantCardData].

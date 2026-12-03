@@ -132,7 +132,9 @@ class _Header extends StatelessWidget {
             IconButton(
               tooltip: context.tr('assistant_new_chat'),
               icon: const Icon(Icons.add),
-              onPressed: controller.conversation.newChat,
+              onPressed: controller.conversation.isWriting
+                  ? null
+                  : controller.conversation.newChat,
             ),
           if (chat)
             PopupMenuButton<String>(
@@ -364,6 +366,7 @@ class _ChatView extends StatelessWidget {
                                 onOpenRecord: onOpenRecord,
                                 onApprove: () => vm.approve(card),
                                 onDecline: () => vm.decline(card),
+                                onRetry: () => vm.reloadCard(card),
                                 onEditInForm: onEditInvoice == null
                                     ? null
                                     : (invoice) {
@@ -634,6 +637,8 @@ class _ComposerState extends State<_Composer> {
   Widget build(BuildContext context) {
     final theme = context.inTheme;
     final working = widget.vm.isWorking;
+    final streaming = widget.vm.isStreaming;
+    final pending = widget.vm.hasWaitingChange;
     // On a hardware keyboard Enter sends and Shift+Enter is a new line; on
     // touch Enter is a new line and the button sends.
     final field = TextField(
@@ -643,7 +648,9 @@ class _ComposerState extends State<_Composer> {
       maxLines: 6,
       textCapitalization: TextCapitalization.sentences,
       decoration: InputDecoration(
-        hintText: context.tr('assistant_hint_read'),
+        hintText: context.tr(
+          pending ? 'assistant_hint_pending' : 'assistant_hint_read',
+        ),
         filled: false,
         border: InputBorder.none,
         enabledBorder: InputBorder.none,
@@ -680,6 +687,14 @@ class _ComposerState extends State<_Composer> {
                 ),
               ),
             ),
+          if (pending)
+            Padding(
+              padding: const EdgeInsets.only(bottom: InSpacing.xs),
+              child: Text(
+                context.tr('assistant_pending_note'),
+                style: TextStyle(fontSize: 12, color: theme.ink3),
+              ),
+            ),
           Container(
             padding: const EdgeInsetsDirectional.only(
               start: 12,
@@ -707,7 +722,7 @@ class _ComposerState extends State<_Composer> {
                 ),
                 const SizedBox(width: InSpacing.sm),
                 TextFieldTapRegion(
-                  child: working
+                  child: streaming
                       ? IconButton.outlined(
                           tooltip: context.tr('assistant_stop'),
                           icon: const Icon(Icons.stop_rounded, size: 18),
@@ -716,7 +731,9 @@ class _ComposerState extends State<_Composer> {
                       : IconButton.filled(
                           tooltip: context.tr('assistant_send'),
                           icon: const Icon(Icons.arrow_upward, size: 18),
-                          onPressed: _send,
+                          // A change being made can't be stopped; the
+                          // composer waits for it.
+                          onPressed: working ? null : _send,
                         ),
                 ),
               ],
