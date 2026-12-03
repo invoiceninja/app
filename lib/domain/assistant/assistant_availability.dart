@@ -41,6 +41,7 @@ class AssistantAvailability {
     this.consentVersion = 0,
     this.consentedVersion,
     this.toolsHash = '',
+    this.toolsHashRead = '',
   });
 
   /// An older server, with no `assistant` field: the assistant is hidden.
@@ -60,6 +61,9 @@ class AssistantAvailability {
       consentVersion: _int(raw['consent_version']) ?? 0,
       consentedVersion: _int(raw['consented_version']),
       toolsHash: raw['tools_hash'] is String ? raw['tools_hash'] as String : '',
+      toolsHashRead: raw['tools_hash_read'] is String
+          ? raw['tools_hash_read'] as String
+          : '',
     );
   }
 
@@ -87,6 +91,16 @@ class AssistantAvailability {
   /// The curated tool set the server offers; pinned for a conversation.
   final String toolsHash;
 
+  /// Its reads-only subset, pinned by a conversation that makes no changes,
+  /// so the model is never offered one the app would refuse. Empty from an
+  /// older server.
+  final String toolsHashRead;
+
+  /// The tool set a conversation pins: the reads-only one unless it makes
+  /// changes (falling back to [toolsHash] where the server sent none).
+  String toolsHashFor({required bool writes}) =>
+      writes || toolsHashRead.isEmpty ? toolsHash : toolsHashRead;
+
   bool get hasConsent =>
       consentedVersion != null && consentedVersion! >= consentVersion;
 
@@ -96,6 +110,7 @@ class AssistantAvailability {
     'consent_version': consentVersion,
     if (consentedVersion != null) 'consented_version': consentedVersion,
     'tools_hash': toolsHash,
+    if (toolsHashRead.isNotEmpty) 'tools_hash_read': toolsHashRead,
   };
 
   String toStored() => jsonEncode(toJson());
@@ -108,6 +123,7 @@ class AssistantAvailability {
     consentVersion: consentVersion,
     consentedVersion: version,
     toolsHash: toolsHash,
+    toolsHashRead: toolsHashRead,
   );
 
   @override
@@ -117,7 +133,8 @@ class AssistantAvailability {
       other.reason == reason &&
       other.consentVersion == consentVersion &&
       other.consentedVersion == consentedVersion &&
-      other.toolsHash == toolsHash;
+      other.toolsHash == toolsHash &&
+      other.toolsHashRead == toolsHashRead;
 
   @override
   int get hashCode => Object.hash(
@@ -126,6 +143,7 @@ class AssistantAvailability {
     consentVersion,
     consentedVersion,
     toolsHash,
+    toolsHashRead,
   );
 
   static int? _int(Object? v) => switch (v) {

@@ -158,4 +158,22 @@ void main() {
       );
     });
   });
+
+  test('a conversation that makes no changes pins the reads-only tools', () {
+    final a = AssistantAvailability.fromJson({
+      'available': true,
+      'tools_hash': 'all',
+      'tools_hash_read': 'reads',
+    });
+    expect(a.toolsHashFor(writes: false), 'reads');
+    expect(a.toolsHashFor(writes: true), 'all');
+    expect(AssistantAvailability.fromStored(a.toStored()), a);
+
+    // An older server sent one set: it is used either way.
+    final old = AssistantAvailability.fromJson({
+      'available': true,
+      'tools_hash': 'all',
+    });
+    expect(old.toolsHashFor(writes: false), 'all');
+  });
 }

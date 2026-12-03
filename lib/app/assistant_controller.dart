@@ -290,6 +290,7 @@ class AssistantController extends ChangeNotifier {
           consentVersion: _availability.consentVersion,
           consentedVersion: _availability.consentedVersion,
           toolsHash: _availability.toolsHash,
+          toolsHashRead: _availability.toolsHashRead,
         );
       case 'plan_required':
         next = AssistantAvailability(
@@ -298,6 +299,7 @@ class AssistantController extends ChangeNotifier {
           consentVersion: _availability.consentVersion,
           consentedVersion: _availability.consentedVersion,
           toolsHash: _availability.toolsHash,
+          toolsHashRead: _availability.toolsHashRead,
         );
       default:
         return;
@@ -351,6 +353,7 @@ class AssistantController extends ChangeNotifier {
         consentVersion: _availability.consentVersion,
         consentedVersion: _availability.consentedVersion,
         toolsHash: _availability.toolsHash,
+        toolsHashRead: _availability.toolsHashRead,
       );
     } else if (!on && _availability.available) {
       next = AssistantAvailability(
@@ -359,6 +362,7 @@ class AssistantController extends ChangeNotifier {
         consentVersion: _availability.consentVersion,
         consentedVersion: _availability.consentedVersion,
         toolsHash: _availability.toolsHash,
+        toolsHashRead: _availability.toolsHashRead,
       );
     } else {
       return;
@@ -467,7 +471,7 @@ class AssistantController extends ChangeNotifier {
         clientLookup: clients.lookup,
         companyCurrencyId: _companyCurrencyId(companyId),
       ),
-      toolsHash: _availability.toolsHash,
+      toolsHash: _availability.toolsHashFor(writes: writes),
       // Reads only unless writes are on, whatever the server offers.
       phase: writes ? AssistantPhase.pitchWrites : AssistantPhase.readOnly,
     );
