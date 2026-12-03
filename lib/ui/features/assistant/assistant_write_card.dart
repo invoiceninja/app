@@ -247,13 +247,18 @@ class _Proposal extends StatelessWidget {
                                 // The chord that approves, as the dialog's
                                 // dimmed ↵: bare glyphs, which a bordered cap
                                 // would clash with on the filled button.
-                                if (!Env.isTouchPrimary) ...[
+                                if (!Env.isTouchPrimary && canApprove) ...[
                                   const SizedBox(width: 8),
                                   ExcludeSemantics(
                                     child: Opacity(
                                       opacity: 0.7,
-                                      child: Text(
-                                        '${platformModifierLabel()} ↵',
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(platformModifierLabel()),
+                                          const SizedBox(width: 3),
+                                          const Text('↵'),
+                                        ],
                                       ),
                                     ),
                                   ),
@@ -426,7 +431,7 @@ class _BulkBody extends StatelessWidget {
             muted: !row.isSent,
           ),
           if (kind == _Kind.email && row.isSent)
-            ..._recipients(context, row.invoice, data.contacts),
+            ..._recipients(context, row.invoice, plan.contacts),
         ],
         for (final id in plan.missing)
           _Line(
@@ -759,10 +764,10 @@ List<Widget> _recipients(
 ) {
   final to = assistantRecipients(invoice, contacts);
   if (to == null) return const [];
-  final cc = assistantCc(invoice.clientId, contacts);
+  final cc = assistantCc(invoice, contacts);
   return [
     for (final c in to) _Recipient(label: context.tr('to'), value: c.label),
-    for (final c in cc) _Recipient(label: 'Cc', value: c.label),
+    for (final c in cc) _Recipient(label: context.tr('cc'), value: c.label),
   ];
 }
 
@@ -780,17 +785,16 @@ class _Recipient extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 28,
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w500,
-                color: theme.ink,
-              ),
+          // Sized to the word, which some languages make long.
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w500,
+              color: theme.ink,
             ),
           ),
+          const SizedBox(width: 6),
           Expanded(
             child: LtrText(
               value,

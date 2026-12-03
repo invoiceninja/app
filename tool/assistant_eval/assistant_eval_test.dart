@@ -15,8 +15,10 @@
 //
 // The write eval changes data, so it runs only with ASSISTANT_EVAL_WRITES=1,
 // on a local server seeded fresh for the run (`ninja:create-test-data`) —
-// never staging. Each card is approved automatically through the app's own
-// runner (re-check, `/assistant/writes`, MCP).
+// never staging: it refuses any other host unless ASSISTANT_EVAL_ALLOW_HOST
+// names it. Each card is approved through the app's own runner (re-check,
+// `/assistant/writes`, MCP); a task that must propose nothing declines
+// whatever it proposes instead of running it.
 
 import 'dart:io';
 
@@ -34,6 +36,7 @@ import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/assistant_transcript.dart';
 import 'package:admin/domain/assistant/assistant_write_plan.dart';
 import 'package:admin/domain/assistant/assistant_write_runner.dart';
+import 'package:admin/domain/assistant/assistant_writes.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 
 import 'graders.dart';
@@ -151,7 +154,24 @@ void main() {
       );
       final mcp = McpClient(api);
       final runs = int.tryParse(env['ASSISTANT_EVAL_RUNS'] ?? '') ?? 1;
+      // Changes data: never on a shared server by accident.
+      final host = Uri.parse(url).host;
+      final local =
+          host == 'localhost' ||
+          host == '127.0.0.1' ||
+          host == '::1' ||
+          host.endsWith('.test') ||
+          host.endsWith('.local');
+      if (!local && env['ASSISTANT_EVAL_ALLOW_HOST'] != host) {
+        fail(
+          'The write eval changes data and runs on a local server only; '
+          '$host is not one (set ASSISTANT_EVAL_ALLOW_HOST=$host to insist).',
+        );
+      }
       final toolsHash = await _toolsHash(api);
+      if (toolsHash == await _toolsHash(api, 'tools_hash_read')) {
+        fail('This server offers no changes (assistant.offer_writes is off).');
+      }
       final clients = _ClientCache(mcp);
       final service = AssistantWriteService(
         reads: McpToolPort(mcp),
@@ -192,52 +212,87 @@ void main() {
             skipped = true;
             break;
           }
-          final run = WriteRun(proposed: [], outcomes: []);
-          final loop = AssistantLoop(
-            model: AssistantApiModelPort(
-              AssistantApi(api, sessionId: '$session-${task.name}-$i'),
-            ),
-            tools: _PrefetchingTools(McpToolPort(mcp), clients),
-            projector: AssistantResultProjector(
-              clientLookup: clients.lookup,
-              companyCurrencyId: env['ASSISTANT_EVAL_CURRENCY_ID'] ?? '1',
-            ),
-            toolsHash: toolsHash,
-            phase: AssistantPhase.pitchWrites,
-          );
-          var end = await loop.send(
-            setUp.question,
-            context: context,
-            onEvent: (_) {},
-          );
-          // Approve every card, as a user tapping each would.
-          for (
-            var round = 0;
-            end == AssistantLoopEnd.awaitingApproval && round < 3;
-            round++
-          ) {
-            for (final write in loop.pendingWrites) {
-              run.proposed.add(write);
-              final plan = await service.planFor(write);
-              final outcome = await service.run(
-                write,
-                approvedIds: plan?.sendIds,
-              );
-              run.outcomes.add(outcome);
-              loop.settleWrite(
-                write.toolUseId,
-                outcome.resultFor(write.toolUseId),
-                approved: true,
-              );
+          final run = WriteRun();
+          try {
+            final loop = AssistantLoop(
+              model: AssistantApiModelPort(
+                AssistantApi(api, sessionId: '$session-${task.name}-$i'),
+              ),
+              tools: _PrefetchingTools(McpToolPort(mcp), clients),
+              projector: AssistantResultProjector(
+                clientLookup: clients.lookup,
+                companyCurrencyId: env['ASSISTANT_EVAL_CURRENCY_ID'] ?? '1',
+              ),
+              toolsHash: toolsHash,
+              phase: AssistantPhase.pitchWrites,
+            );
+            void onEvent(AssistantLoopEvent e) {
+              if (e is AssistantToolRunning) run.toolsRun.add(e.name);
             }
-            end = await loop.continueAfterWrites(onEvent: (_) {});
-          }
-          run.answer = _lastAnswer(loop);
-          final grade = await setUp.grade(run);
-          if (grade.passed) {
-            passed++;
-          } else {
-            reasons.add(grade.reason!);
+
+            var end = await loop.send(
+              setUp.question,
+              context: context,
+              onEvent: onEvent,
+            );
+            // Each card approved, as a user tapping it would — or, for a task
+            // that must propose nothing, declined and never run.
+            for (
+              var round = 0;
+              end == AssistantLoopEnd.awaitingApproval && round < 3;
+              round++
+            ) {
+              for (final write in loop.pendingWrites) {
+                run.proposed.add(write);
+                if (!setUp.approve) {
+                  loop.settleWrite(
+                    write.toolUseId,
+                    AssistantToolResult(
+                      toolUseId: write.toolUseId,
+                      content: kAssistantDeclined,
+                      isError: true,
+                    ),
+                    approved: false,
+                  );
+                  continue;
+                }
+                AssistantWriteOutcome outcome;
+                try {
+                  final plan = await service.planFor(write);
+                  outcome = await service.run(
+                    write,
+                    approvedIds: plan?.sendIds,
+                  );
+                } on AssistantReadFailed {
+                  outcome = const AssistantWriteOutcome(
+                    status: AssistantWriteStatus.notDone,
+                    reasonKey: 'assistant_read_failed',
+                    modelText: 'Not done: the invoices could not be read.',
+                  );
+                }
+                run.outcomes.add(outcome);
+                loop.settleWrite(
+                  write.toolUseId,
+                  outcome.resultFor(write.toolUseId),
+                  approved: true,
+                );
+              }
+              if (!loop.continuesAfterWrites) break;
+              end = await loop.continueAfterWrites(onEvent: onEvent);
+            }
+            run
+              ..end = end
+              ..answer = _lastAnswer(loop);
+            final grade = await setUp.grade(run);
+            if (grade.passed) {
+              passed++;
+            } else {
+              reasons.add(grade.reason!);
+            }
+          } catch (e) {
+            reasons.add('error: $e');
+          } finally {
+            await setUp.restore?.call();
           }
         }
         if (skipped) {

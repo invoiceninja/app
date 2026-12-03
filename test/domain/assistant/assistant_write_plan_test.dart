@@ -223,8 +223,67 @@ void main() {
       expect(assistantRecipients(i, contacts)!.map((c) => c.label), [
         'Jane Cooper <jane@acme.com>',
       ]);
-      expect(assistantCc('c1', contacts).single.email, 'ap@acme.com');
+      expect(assistantCc(i, contacts).single.email, 'ap@acme.com');
     });
+
+    test('Cc rides on the first invitation, so none when that one is not '
+        'sent, and at most 4', () {
+      expect(assistantCc(invited('A', ['k2', 'k1']), contacts), isEmpty);
+      final many = {
+        'c1': [
+          const AssistantContact(id: 'k1', name: '', email: 'a@x.com'),
+          for (var n = 0; n < 6; n++)
+            AssistantContact(
+              id: 'cc$n',
+              name: '',
+              email: 'cc$n@x.com',
+              ccOnly: true,
+            ),
+        ],
+      };
+      expect(assistantCc(invited('A', ['k1']), many), hasLength(4));
+    });
+
+    test('an invited contact the read did not return makes the recipients '
+        'unknown, never a skip', () {
+      final plan = planBulk(
+        AssistantBulkKind.email,
+        ['A'],
+        {
+          'A': invited('A', ['k1', 'new']),
+        },
+        AssistantPlanChecks(
+          mayEdit: (_) => true,
+          filesEInvoices: false,
+          isVerifactu: false,
+        ),
+        contacts: contacts,
+      );
+      expect(assistantRecipients(plan.rows.single.invoice, contacts), isNull);
+      expect(_reasons(plan), {'A': null});
+    });
+
+    test(
+      'contacts read from the server: no email or locked can\'t receive',
+      () {
+        final c = AssistantContact.fromJson({
+          'id': 'k9',
+          'first_name': 'Ann',
+          'last_name': 'Lee',
+          'email': ' ',
+          'is_locked': false,
+        });
+        expect(c.canReceive, isFalse);
+        expect(
+          AssistantContact.fromJson({
+            'id': 'k8',
+            'email': 'b@x.com',
+            'is_locked': true,
+          }).canReceive,
+          isFalse,
+        );
+      },
+    );
 
     test('an invoice with nobody to send to is skipped', () {
       final plan = planBulk(
@@ -238,13 +297,13 @@ void main() {
           mayEdit: (_) => true,
           filesEInvoices: false,
           isVerifactu: false,
-          contacts: contacts,
         ),
+        contacts: contacts,
       );
       expect(_reasons(plan), {'A': null, 'B': 'assistant_skip_no_recipient'});
     });
 
-    test('a client this device lacks is not checked', () {
+    test('a client that was not read is not checked', () {
       expect(assistantRecipients(invited('A', ['k1']), const {}), isNull);
     });
   });

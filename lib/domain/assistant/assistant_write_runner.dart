@@ -124,7 +124,38 @@ class AssistantWriteService {
     final read = await _readInvoices(ids);
     if (read.failed.isNotEmpty) throw const AssistantReadFailed();
     final fresh = read.found;
-    return planBulk(kind, ids, fresh, await _checks(fresh.values.toList()));
+    return planBulk(
+      kind,
+      ids,
+      fresh,
+      await _checks(fresh.values.toList()),
+      // Whom an email goes to is read fresh too, never from the device.
+      contacts: kind == AssistantBulkKind.email
+          ? await _readContacts({for (final i in fresh.values) i.clientId})
+          : const {},
+    );
+  }
+
+  /// The clients' contacts, by client; throws [AssistantReadFailed] when a
+  /// client could not be read.
+  Future<Map<String, List<AssistantContact>>> _readContacts(
+    Set<String> clientIds,
+  ) async {
+    final out = <String, List<AssistantContact>>{};
+    for (final id in clientIds..remove('')) {
+      final result = await _reads.run(
+        McpCall(tool: 'clients', operation: 'show', parameters: {'client': id}),
+      );
+      final data = result is AssistantToolSucceeded
+          ? _dataOf(result.body)
+          : null;
+      if (data == null) throw const AssistantReadFailed();
+      out[id] = [
+        for (final c in data['contacts'] as List? ?? const [])
+          if (c is Map) AssistantContact.fromJson(c.cast<String, Object?>()),
+      ];
+    }
+    return out;
   }
 
   /// Makes the approved [write]. Never throws.
@@ -526,7 +557,8 @@ class AssistantWriteService {
     'assistant_open_editor' => 'it is open in an editor',
     'assistant_skip_not_found' => 'not found',
     'assistant_skip_no_recipient' =>
-      'none of its contacts has an email address',
+      'nobody to send it to: no invited contact with an email who can '
+          'receive it',
     'assistant_skip_not_approved' => 'it was not on the card the user approved',
     _ => 'skipped',
   };

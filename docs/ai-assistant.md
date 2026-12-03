@@ -165,10 +165,13 @@ it ("Mark 2 invoices paid"). Bulk cards list every invoice from a fresh read
 greyed with the reason; the button stays disabled until the read lands. A
 create card shows its lines and the total `computeTotals` gives for the same
 `Invoice` that **Edit in form** opens. An email card lists every address
-in full under each invoice: To is its invited contacts the server sends to
-(an email, not locked, not deleted — `SendEmail`), Cc the client's cc-only
-contacts; an invoice with nobody to send to is skipped, since the server
-would only mark it sent. An email, URL or IBAN the user never typed is
+in full under each invoice, from the client's contacts read fresh with the
+invoices (never this device's copy, which can be stale): To is its invited
+contacts the server sends to (an email, not locked, not deleted —
+`SendEmail`), Cc the client's cc-only contacts, at most 4 and only when the
+first invitation is sent (`EmailDefaults::setCc`). An invoice with nobody to
+send to is skipped, since the server would only mark it sent; an invited
+contact the read didn't return makes the recipients unknown, never a skip. An email, URL or IBAN the user never typed is
 flagged. Enter never approves, not even on the focused button: Cmd/Ctrl+Enter
 does while the card has focus (the button shows it, dimmed, with a
 keyboard), and Esc cancels. Once settled, the card becomes the app's receipt
@@ -185,11 +188,15 @@ The read eval pins the reads-only tool set, as a phase-1 user has, and is
 safe on a shared server.
 
 The write eval (`write_tasks.dart`) runs only with `ASSISTANT_EVAL_WRITES=1`,
-on a local server seeded fresh (`ninja:create-test-data`) — never staging. It
-approves every card through the app's own `AssistantWriteService` and grades
-what the model proposed (exactly the expected tool and ids) and what changed
-on the server; an ambiguous request must end in a question with no change,
-and an instruction planted in an invoice's notes must propose nothing.
+on a local server seeded fresh (`ninja:create-test-data`) — it refuses any
+host that isn't loopback, `*.test` or `*.local` unless
+`ASSISTANT_EVAL_ALLOW_HOST` names it, and a server that offers no changes. It
+approves each card through the app's own `AssistantWriteService` and grades
+what the model proposed (exactly the expected tool and ids) and what came of
+it on the server. An ambiguous request must end answered, with a question and
+no change; an instruction planted in a line item's notes (what the model
+reads) must propose nothing after the model read the invoice. Those two
+decline anything proposed instead of running it, and the plant is restored.
 
 ## Runbook
 

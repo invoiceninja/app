@@ -162,11 +162,10 @@ void main() {
           mayEdit: (_) => true,
           filesEInvoices: false,
           isVerifactu: false,
-          contacts: contacts,
         ),
+        contacts: contacts,
       ),
       clients: const {'c1': AssistantClientInfo(name: 'Acme Corp')},
-      contacts: contacts,
     );
     await _pump(tester, card);
 

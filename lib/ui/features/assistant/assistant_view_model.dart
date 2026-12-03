@@ -68,6 +68,9 @@ class AssistantViewModel extends ChangeNotifier {
     }
   }
 
+  /// The tool set this conversation pins, for a support report.
+  String get toolsHash => _loop.toolsHash;
+
   /// The user's last message, which ↑ in an empty composer brings back.
   String? get lastUserText {
     for (final item in _items.reversed) {

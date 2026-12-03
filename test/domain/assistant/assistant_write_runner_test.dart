@@ -358,6 +358,49 @@ void main() {
     });
   });
 
+  test('an email reads the clients\' contacts fresh, and skips an invoice '
+      'with nobody to send to', () async {
+    Map<String, Object?> invited(String id, String contact) => {
+      ..._invoice(id),
+      'invitations': [
+        {'client_contact_id': contact},
+      ],
+    };
+    final reads = _Reads({
+      'A': invited('A', 'k1'),
+      'B': invited('B', 'k2'),
+      'c1': {
+        'id': 'c1',
+        'contacts': [
+          {'id': 'k1', 'email': 'jane@acme.com', 'is_locked': false},
+          {'id': 'k2', 'email': '', 'is_locked': false},
+        ],
+      },
+    });
+    final s = _service(
+      reads: reads,
+      answer: (_) => AssistantWriteCallDone({
+        'data': [_invoice('A')],
+      }),
+    );
+    final write = AssistantPendingWrite(
+      toolUseId: 'tu_1',
+      name: 'email_invoices',
+      call: mapAssistantToolCall('email_invoices', {
+        'invoice_ids': ['A', 'B'],
+      }, phase: AssistantPhase.pitchWrites),
+      tainted: const {},
+    );
+
+    final plan = await s.service.planFor(write);
+    expect(plan!.sendIds, ['A']);
+    expect(plan.rows.last.skipReasonKey, 'assistant_skip_no_recipient');
+    expect(
+      reads.calls.where((c) => c.tool == 'clients').map((c) => c.operation),
+      ['show'],
+    );
+  });
+
   group('create invoice', () {
     test('an archived client is refused before anything is sent', () async {
       final s = _service(

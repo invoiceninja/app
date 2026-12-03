@@ -60,13 +60,7 @@ class AssistantController extends ChangeNotifier {
       String clientId,
     )?
     createDefaults,
-    Future<Map<String, List<AssistantContact>>> Function(
-      String companyId,
-      Set<String> clientIds,
-    )?
-    loadContacts,
   }) : _session = session,
-       _loadContacts = loadContacts,
        _createDefaults = createDefaults,
        _deviceChecks = deviceChecks,
        _refreshAfterWrite = refreshAfterWrite,
@@ -112,12 +106,6 @@ class AssistantController extends ChangeNotifier {
   )?
   _createDefaults;
 
-  final Future<Map<String, List<AssistantContact>>> Function(
-    String companyId,
-    Set<String> clientIds,
-  )?
-  _loadContacts;
-
   /// The toggle starts a new conversation, unless a change is being made:
   /// whether a conversation makes changes is decided once, when it starts.
   void _onWritesToggled() {
@@ -141,7 +129,7 @@ class AssistantController extends ChangeNotifier {
       _sendReport!(
         'AI assistant reply reported from the app.\n\n'
         'Question:\n$question\n\nReply:\n$reply\n\n'
-        'Tools: ${_availability.toolsHash}',
+        'Tools: ${_conversation?.toolsHash ?? _availability.toolsHash}',
       );
 
   String _userId = '';
@@ -201,21 +189,9 @@ class AssistantController extends ChangeNotifier {
                 clients: await _loadClients(companyId, clientIds),
                 inclusiveTaxes: defaults?.inclusiveTaxes ?? false,
                 clientNotes: defaults?.clientNotes ?? '',
-                contacts: write.call.data['action'] == 'email'
-                    ? await _contactsFor(companyId, clientIds)
-                    : const {},
               );
             },
     );
-  }
-
-  Future<Map<String, List<AssistantContact>>> _contactsFor(
-    String companyId,
-    Set<String> clientIds,
-  ) async {
-    final load = _loadContacts;
-    if (load == null) return const {};
-    return load(companyId, clientIds..remove(''));
   }
 
   /// Runs the changes the user approves, for [companyId] only.
@@ -237,9 +213,6 @@ class AssistantController extends ChangeNotifier {
         final device = await _deviceChecks!(companyId, [
           for (final i in invoices) i.id,
         ]);
-        final contacts = await _contactsFor(companyId, {
-          for (final i in invoices) i.clientId,
-        });
         final session = _session.value;
         return AssistantPlanChecks(
           mayEdit: (i) =>
@@ -254,7 +227,6 @@ class AssistantController extends ChangeNotifier {
           isVerifactu: device.isVerifactu,
           unsynced: device.unsynced,
           openInEditor: device.openInEditor,
-          contacts: contacts,
         );
       },
       refresh: (outcome) => _refreshAfterWrite!(companyId, outcome),

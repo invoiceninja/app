@@ -77,7 +77,6 @@ class AssistantPlanChecks {
     required this.isVerifactu,
     this.unsynced = const {},
     this.openInEditor = const {},
-    this.contacts = const {},
   });
 
   /// The server's edit rule for this user (`mayEditInvoice`); the server
@@ -97,10 +96,6 @@ class AssistantPlanChecks {
 
   /// Invoices open in an editor, or with an unsaved draft.
   final Set<String> openInEditor;
-
-  /// The clients' contacts, by client id, from this device's records; a
-  /// client missing here is not checked for recipients.
-  final Map<String, List<AssistantContact>> contacts;
 }
 
 /// A client contact, as an email card shows it.
@@ -117,39 +112,63 @@ class AssistantContact {
   final String name;
   final String email;
 
-  /// Copied on every email to the client (hosted Pro, or self-hosted).
+  /// Copied on an email to the client (`Client::cc_contacts`).
   final bool ccOnly;
 
-  /// Not deleted, not locked, and has an email: the server sends to it.
+  /// Not locked, and has an email: the server sends to it (a deleted
+  /// contact is not among a client's contacts at all).
   final bool canReceive;
 
   String get label => name.isEmpty ? email : '$name <$email>';
+
+  /// Reads one of `clients.show`'s `contacts`.
+  factory AssistantContact.fromJson(Map<String, Object?> json) {
+    final email = '${json['email'] ?? ''}'.trim();
+    return AssistantContact(
+      id: '${json['id'] ?? ''}',
+      name: '${json['first_name'] ?? ''} ${json['last_name'] ?? ''}'.trim(),
+      email: email,
+      ccOnly: json['cc_only'] == true,
+      canReceive: email.isNotEmpty && json['is_locked'] != true,
+    );
+  }
 }
 
 /// Whom an email of [invoice] goes to: its invited contacts the server will
-/// send to (`SendEmail`: an email, not locked, not deleted). Null when this
-/// device doesn't have the client's contacts.
+/// send to (`SendEmail`: an email, not locked, not deleted), from the
+/// client's contacts read with the plan. Null when that is not known — the
+/// client wasn't read, or an invited contact is not among its contacts —
+/// so nothing is ever skipped on a guess.
 List<AssistantContact>? assistantRecipients(
   AssistantInvoiceFacts invoice,
   Map<String, List<AssistantContact>> contacts,
 ) {
   final known = contacts[invoice.clientId];
   if (known == null) return null;
-  final invited = invoice.contactIds.toSet();
+  final byId = {for (final c in known) c.id: c};
+  if (invoice.contactIds.any((id) => !byId.containsKey(id))) return null;
   return [
-    for (final c in known)
-      if (c.canReceive && invited.contains(c.id)) c,
+    for (final id in invoice.contactIds)
+      if (byId[id]!.canReceive) byId[id]!,
   ];
 }
 
-/// The client's cc-only contacts the server copies on an email.
+/// The client's cc-only contacts the server copies on an email of
+/// [invoice] (`EmailDefaults::setCc`): at most 4, on the first invitation
+/// only — so none when that one is not sent.
 List<AssistantContact> assistantCc(
-  String clientId,
+  AssistantInvoiceFacts invoice,
   Map<String, List<AssistantContact>> contacts,
-) => [
-  for (final c in contacts[clientId] ?? const <AssistantContact>[])
-    if (c.ccOnly && c.canReceive) c,
-];
+) {
+  final known = contacts[invoice.clientId] ?? const <AssistantContact>[];
+  final first = invoice.contactIds.firstOrNull;
+  final firstSent = known.any((c) => c.id == first && c.canReceive);
+  if (!firstSent) return const [];
+  return [
+    for (final c in known)
+      if (c.ccOnly && c.canReceive) c,
+  ].take(4).toList();
+}
 
 enum AssistantBulkKind { markPaid, email }
 
@@ -164,8 +183,16 @@ class AssistantPlanRow {
 }
 
 class AssistantBulkPlan {
-  const AssistantBulkPlan(this.kind, this.rows, {this.missing = const []});
+  const AssistantBulkPlan(
+    this.kind,
+    this.rows, {
+    this.missing = const [],
+    this.contacts = const {},
+  });
   final AssistantBulkKind kind;
+
+  /// An email's clients' contacts, read fresh with the invoices, by client.
+  final Map<String, List<AssistantContact>> contacts;
 
   /// In the order the model listed them.
   final List<AssistantPlanRow> rows;
@@ -191,8 +218,9 @@ AssistantBulkPlan planBulk(
   AssistantBulkKind kind,
   List<String> requestedIds,
   Map<String, AssistantInvoiceFacts> fresh,
-  AssistantPlanChecks checks,
-) {
+  AssistantPlanChecks checks, {
+  Map<String, List<AssistantContact>> contacts = const {},
+}) {
   final rows = <AssistantPlanRow>[];
   final missing = <String>[];
   for (final id in requestedIds) {
@@ -202,16 +230,20 @@ AssistantBulkPlan planBulk(
       continue;
     }
     rows.add(
-      AssistantPlanRow(invoice, skipReasonKey: _skip(kind, invoice, checks)),
+      AssistantPlanRow(
+        invoice,
+        skipReasonKey: _skip(kind, invoice, checks, contacts),
+      ),
     );
   }
-  return AssistantBulkPlan(kind, rows, missing: missing);
+  return AssistantBulkPlan(kind, rows, missing: missing, contacts: contacts);
 }
 
 String? _skip(
   AssistantBulkKind kind,
   AssistantInvoiceFacts i,
   AssistantPlanChecks c,
+  Map<String, List<AssistantContact>> contacts,
 ) {
   if (i.isDeleted) return 'assistant_skip_deleted';
   if (i.statusId == 5) return 'assistant_skip_cancelled';
@@ -231,7 +263,7 @@ String? _skip(
         return 'assistant_einvoice_skip';
       }
       // Nobody to send it to: the server would only mark it sent.
-      if (assistantRecipients(i, c.contacts)?.isEmpty ?? false) {
+      if (assistantRecipients(i, contacts)?.isEmpty ?? false) {
         return 'assistant_skip_no_recipient';
       }
   }
