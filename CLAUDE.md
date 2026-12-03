@@ -69,7 +69,7 @@ Plus two non-negotiables carried from admin-portal:
 | Tap targets, row heights, list density, a keyboard over a field | `docs/touch-targets.md` · `docs/list-density.md` · `docs/sidebar-and-shell.md` |
 | An open upstream (Flutter / pub) bug workaround | `docs/upstream-workarounds.md` |
 | What's built vs what's left | `FEATURES.md` |
-| Anything not listed here | `docs/README.md` § Symptom index (the full table) · one line per doc above it |
+| Anything not listed here | `docs/README.md` § Symptom index, the full table |
 
 ## Strict rules
 
@@ -100,7 +100,7 @@ Rules that turn into bugs or CI failures if forgotten. Read this block first.
 - **Imports are `package:admin/...` inside `lib/`, never relative** — `export`s and both branches of an `if (dart.library.io)` seam included; `test/lint/package_imports_test.dart` is the gate. **A test importing a test helper stays relative by design — don't "fix" it**; only a relative path into `lib/` is banned there. → `docs/architecture.md`
 - **`lib/data/**` must not reach `lib/ui/**`, not even transitively.** → `docs/architecture.md`
 - **CI runs in UTC; the dev machines here don't.** A fixture whose expectation depends on a calendar day or wall-clock time sits in the ~11:00–13:00 UTC band (the same local day from UTC−11 to UTC+10); `DateTime.toLocal()` is the trap (grep `_isoDay` for the live case). Check with `TZ=UTC flutter test <file>` before pushing.
-- **Don't run integration tests locally unless the user explicitly asks** — they take over the foreground app and interrupt the session. Never run them proactively or as incidental verification; let CI run them. On-request procedure: `docs/integration-tests.md`.
+- **Don't run integration tests locally unless the user explicitly asks** — they take over the foreground app and interrupt the session. Never run them on your own initiative; CI runs them. On-request procedure: `docs/integration-tests.md`.
 - **`FEATURES.md` is the parity tracker — keep it current, by hand.** It compares React (`/Users/hillel/Code/react`), Flutter v1 (`/Users/hillel/Code/admin-portal`) and this rebuild; a PR that finishes a feature flips its Flutter v2 cell in the same PR (no precedent: `—` / `—` / `✅`; scaffolded: 🟡). Legend: ✅ done, 🟡 partial, ❌ not implemented, — N/A.
 - **Store SDKs (Google Sign-In, in-app purchase, in-app review, Sentry, Stripe Terminal, ML Kit, Credential Manager) are imported only from `packages/store_services`, never from `lib/` or the root pubspec — the F-Droid build swaps that package for its FOSS twin.** → `docs/fdroid.md`
 - **DocuNinja talks only through `DocuNinjaClient` (`api.docuninja.co`, its own token); its IN-side handshake passes `unauthorizedIsAnswer`, so no DocuNinja 401 ever ends the IN session.** → `docs/docuninja.md`
@@ -686,7 +686,7 @@ The block designer (`invoice_design/wysiwyg/`) is a picture of what the server p
 Debug-only (not web) capture of uncaught errors and `WARNING`+ `Logger` records to `claude-diagnostics.log` in the app-support dir; for *"read the diagnostics log"*, the path is in Settings → Advanced → System Logs. → `docs/diagnostics.md`
 
 - **A widget that throws in a release build shows its error, not a grey box.** → `docs/diagnostics.md`
-- **A Windows freeze reports itself (native watchdog, child-process minidump), sent only under the crash-report opt-in.** → `docs/windows-hang-reports.md`
+- **A Windows freeze reports itself through a native watchdog, only under the crash-report opt-in.** → `docs/windows-hang-reports.md`
 
 ## Deep links
 
@@ -729,7 +729,7 @@ Web is a supported target; native behavior stays **byte-identical** — every di
 - **The URL strategy stays hash (`/#/clients`)** — locked, so any static host works; never `PathUrlStrategy`.
 - **`dart:io` compiles on web; guard the call with `kIsWeb`**, and prefer `defaultTargetPlatform` + `kIsWeb` over `Platform.isX`.
 - **Web does not send `Idempotency-Key`** (the CORS allow-list omits it): `ApiClient(sendIdempotencyKey:)` defaults to `!kIsWeb`.
-- The pre-authenticated GitHub Pages demo is `tools/build_demo_web.sh` (a `--wasm` build with a baked demo token); CI builds web with `--wasm`.
+- The GitHub Pages demo is `tools/build_demo_web.sh` (`--wasm`, a baked demo token); CI builds web with `--wasm`.
 
 ## Release Notes
 
