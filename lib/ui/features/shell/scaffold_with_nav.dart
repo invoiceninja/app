@@ -444,6 +444,11 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
       ShortcutActionIds.create(type): _CreateEntityIntent(type),
   };
 
+  static final Map<String, Intent> _globalIntentsWithoutAssistant = {
+    for (final MapEntry(:key, :value) in _globalIntents.entries)
+      if (key != ShortcutActionIds.openAssistant) key: value,
+  };
+
   /// Non-remappable global combos merged in after the catalog map: browser
   /// history back/forward. macOS uses ⌘+Arrow, Windows/Linux Alt+Arrow;
   /// registering all four is harmless (a ⌘ combo won't fire on Windows and
@@ -588,13 +593,19 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
     // and the `G`+letter leader sequence is handled by the Focus below, not
     // here. Full model: `lib/app/shortcuts/`.
     final shortcutsController = context.read<Services>().keyboardShortcuts;
+    final assistant = context.read<AssistantController?>();
     return ListenableBuilder(
-      listenable: shortcutsController,
+      listenable: Listenable.merge([shortcutsController, ?assistant]),
       builder: (context, child) => Shortcuts(
         shortcuts: <ShortcutActivator, Intent>{
           ...shortcutsController.activatorsFor(
             ShortcutScope.global,
-            _globalIntents,
+            // The assistant's chord claims its key only where it is
+            // offered: a disabled binding would stop the key reaching
+            // another action bound to it.
+            assistant?.entry.offersShortcut ?? false
+                ? _globalIntents
+                : _globalIntentsWithoutAssistant,
           ),
           ..._fixedGlobalShortcuts,
           ..._findChordFallback,
@@ -643,6 +654,13 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
                 assistant.toggle();
               } else if (!assistant.isOnPage) {
                 AssistantPhonePage.open(context, assistant);
+              }
+              // Straight into the composer: the panel sits in the shell's
+              // focus scope, where its field's autofocus never fires.
+              if (assistant.isOpen) {
+                WidgetsBinding.instance.addPostFrameCallback(
+                  (_) => assistant.conversation.focusComposer?.call(),
+                );
               }
               return null;
             },

@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/theme.dart';
+import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/data/prefs/device_prefs_store.dart';
 import 'package:admin/data/repositories/auth/auth_session.dart';
 import 'package:admin/data/services/api_client.dart';
@@ -24,7 +25,11 @@ String _sse(List<Map<String, Object?>> events) => [
   for (final e in events) 'event: ${e['type']}\ndata: ${jsonEncode(e)}\n\n',
 ].join();
 
-List<Map<String, Object?>> _turn({String? text, String? tool}) => [
+List<Map<String, Object?>> _turn({
+  String? text,
+  String? tool,
+  Map<String, Object?> input = const {'status': 'overdue'},
+}) => [
   {'type': 'message_start', 'message': <String, Object?>{}},
   if (text != null) ...[
     {
@@ -53,10 +58,7 @@ List<Map<String, Object?>> _turn({String? text, String? tool}) => [
     {
       'type': 'content_block_delta',
       'index': 1,
-      'delta': {
-        'type': 'input_json_delta',
-        'partial_json': '{"status":"overdue"}',
-      },
+      'delta': {'type': 'input_json_delta', 'partial_json': jsonEncode(input)},
     },
     {'type': 'content_block_stop', 'index': 1},
   ],
@@ -95,13 +97,16 @@ const _agreed = AssistantAvailability(
 
 AssistantController _controller(
   AssistantAvailability availability,
-  Future<http.Response> Function(http.Request) handler,
-) {
+  Future<http.Response> Function(http.Request) handler, {
+  bool writes = false,
+}) {
   final session = ValueNotifier<AuthSession?>(_session(availability));
   late final AssistantController controller;
   controller = AssistantController(
     session: session,
-    prefs: DevicePrefsStore(null),
+    // Agreed on this install too (an Apple build asks per install).
+    prefs: DevicePrefsStore(null)
+      ..write(DevicePrefKeys.assistantInstallConsent, '1'),
     api: ApiClient(
       credentials: ValueNotifier<ApiCredentials?>(
         const ApiCredentials(
@@ -124,6 +129,10 @@ AssistantController _controller(
     companyCurrencyId: (_) => '1',
     companyCurrencyCode: (_) => 'USD',
     locale: ValueNotifier(null),
+    writesEnabled: ValueNotifier(writes),
+    deviceChecks: (_, _) async =>
+        const AssistantDeviceChecks(filesEInvoices: false, isVerifactu: false),
+    refreshAfterWrite: (_, _) async {},
   );
   return controller;
 }
@@ -354,6 +363,93 @@ void main() {
     expect(
       tester.widget<TextField>(find.byType(TextField)).controller!.text,
       'And now?',
+    );
+  }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
+
+  testWidgets('Cmd/Ctrl+Enter in the composer approves the waiting change; '
+      'it never sends the text', (tester) async {
+    final sent = <String>[];
+    var messages = 0;
+    String rpc(Map<String, Object?> body) => jsonEncode({
+      'jsonrpc': '2.0',
+      'id': 1,
+      'result': {
+        'isError': false,
+        'structuredContent': {'status': 200, 'body': body},
+      },
+    });
+    final invoice = {
+      'id': 'A1',
+      'number': '0042',
+      'client_id': 'c1',
+      'status_id': '2',
+      'amount': '100',
+      'balance': '100',
+      'is_deleted': false,
+    };
+    final controller = _controller(_agreed, writes: true, (req) async {
+      final path = req.url.path;
+      if (path.endsWith('/assistant/messages')) {
+        messages++;
+        return http.Response(
+          _sse(
+            messages == 1
+                ? _turn(
+                    tool: 'mark_invoices_paid',
+                    input: {
+                      'invoice_ids': ['A1'],
+                    },
+                  )
+                : _turn(text: 'Done.'),
+          ),
+          200,
+          headers: {'content-type': 'text/event-stream'},
+        );
+      }
+      if (path.endsWith('/assistant/writes')) {
+        return http.Response('{"write_id":"w1"}', 200);
+      }
+      if (path.contains('/assistant/writes/')) {
+        return http.Response('{"status":"done"}', 200);
+      }
+      // MCP: a read of the invoice, then the bulk mark paid.
+      final call =
+          ((jsonDecode(req.body) as Map)['params'] as Map)['arguments'] as Map;
+      sent.add('${call['operation']}');
+      return http.Response(
+        rpc(
+          call['operation'] == 'bulk'
+              ? {
+                  'data': [
+                    {...invoice, 'status_id': '4', 'balance': '0'},
+                  ],
+                }
+              : {'data': invoice},
+        ),
+        200,
+      );
+    });
+    await _pump(tester, controller);
+    await tester.enterText(find.byType(TextField), 'Mark 0042 paid');
+    await tester.tap(find.byTooltip('Send'));
+    await _settleReply(tester, controller);
+    await tester.pumpAndSettle();
+    expect(find.text('Mark paid'), findsWidgets);
+
+    // A follow-up half typed, then the chord.
+    await tester.enterText(find.byType(TextField), 'and also');
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await _settleReply(tester, controller);
+    await tester.pumpAndSettle();
+
+    expect(sent, contains('bulk'));
+    // The typed text was not sent: two model turns, both for the change.
+    expect(messages, 2);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      'and also',
     );
   }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
 }

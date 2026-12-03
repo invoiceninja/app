@@ -114,7 +114,16 @@ state (its announcement, a result set's Show all) is never another's; a
 screen reader hears each reply once it is complete, with "Waiting for your
 approval" when it proposed a change. On touch the records a reply links are
 chips under it, not inline links; text direction follows each message's own
-text.
+text. Offline, nothing can be sent or approved — the composer says so —
+while the transcript stays readable and its records still open. A user with
+more than one company sees the company's name under the panel's title: a
+conversation belongs to one company.
+
+Nothing the user says to the assistant, and nothing it reads, reaches a log,
+Sentry, the diagnostics log or the Debug Panel's request capture: the
+assistant's code logs nothing, and it reaches the server only through
+`ApiClient.postJsonRaw` / `openStream`, which record no bodies
+(`test/lint/assistant_content_not_logged_test.dart`).
 
 ## Writes
 
@@ -169,9 +178,11 @@ conversation — whether one makes changes is decided when it starts.
   the calls the runner builds itself are checked.
 - **One change at a time**, and New chat waits for it (the server locks a
   bulk action per company). Stop stops a reply, never a change. A guarded
-  company switch is refused while one runs (`UnsavedChangesGuard`, blocked
-  entry), and on any other session change the conversation finishes the
-  change before it is disposed.
+  company switch is refused while one runs (`switchCompanyGuarded` checks
+  `AssistantController.isWriting`; moving around the same company never
+  waits for it), and on any other session change the conversation is
+  retired: the change finishes and is logged, nothing more is asked of the
+  model, and it is disposed after.
 - **A create card shows the invoice the server will save.** Its client is
   refreshed from the server first, and the card applies what the server
   does on save (`AssistantCreateDefaults`): the client's inclusive-tax
@@ -210,6 +221,20 @@ keyboard), and Esc cancels. Once settled, the card becomes the app's receipt
 (never the model's): what was done, links to the records, what was skipped
 and why.
 
+## Consent
+
+Every user agrees before their first message (the consent sheet), recorded
+on the server per company user, and again whenever the server's
+`consent_version` rises. A consent saves to the company it was given in,
+even if the user switched meanwhile, and one given in this session holds
+for the rest of the session (unless the server reports a newer one), so a
+`/refresh` already in flight can't bring the sheet back. A refusal while consenting (the assistant turned off, a plan
+change, an older app) is followed like any other refusal.
+
+Apple builds (iOS, macOS) also ask on each install, whatever the server
+holds (`DevicePrefKeys.assistantInstallConsent`, per user), until legal says
+the server record is enough; "Turn off for me" clears it.
+
 ## Eval
 
 `tool/assistant_eval/assistant_eval_test.dart` runs the real loop against a
@@ -232,9 +257,55 @@ decline anything proposed instead of running it, and the plant is restored.
 
 ## Runbook
 
-- Turn it off for everyone: `php artisan ninja:assistant off`; one write:
-  `ninja:assistant off --tool=email_invoices`; one account:
-  `ninja:assistant block --account=<key>`; a bad client version:
-  `ninja:assistant block-version --tool=… --client-version=…`.
-- What a user's assistant changed: `php artisan ninja:assistant-writes
-  --account=<key> --since=YYYY-MM-DD`.
+**Switches** (stored in the database, so a deploy's `cache:clear` never
+turns one back; read through a 60-second cache, cleared on every change):
+
+- Everything off: `php artisan ninja:assistant off` (`on` undoes it). Every
+  turn is then refused `assistant_disabled`; the app falls back to "off for
+  the company" until the next refresh.
+- One change kind: `ninja:assistant off --tool=email_invoices` — cards for
+  it are refused at tap time (`write_disabled`, "This action is turned off").
+- One account: `ninja:assistant block --account=<key>` (`allow` lets an
+  account in during the beta, `clear` drops the override).
+- The beta: `ninja:assistant beta-on` / `beta-off`; off opens it to every
+  eligible plan.
+- A bad app version, for one change: `ninja:assistant block-version
+  --tool=<tool> --client-version=<x.y.z>` (`unblock-version` undoes it).
+- `ninja:assistant status` prints them all.
+- Writes are offered at all only with `ASSISTANT_OFFER_WRITES`; turning it
+  off refuses conversations already pinned to the write tools
+  (`tools_changed`), and the app starts a new one.
+
+**A user asks what the assistant changed**
+
+1. `php artisan ninja:assistant-writes --account=<key> --since=YYYY-MM-DD
+   [--tool=…]` lists each logged change: who, when, which records, the
+   outcome (`done`, `failed`, `unknown`, or `pending` if the app never
+   reported back), the app version and platform. No record contents are
+   logged.
+2. The records' activity log at that time shows what the server did (the
+   change ran with the user's own token, so it reads as theirs).
+3. Reversing it is the normal flow: a created invoice is a draft the user
+   can delete; a mark paid created a payment — delete it (the receipt email
+   and the sent status stay); an email can't be unsent.
+
+**The turn log line** (`assistant turn`, no message content): account,
+a hashed user, client version and platform, status, `error_type`,
+`stop_reason`, how the stream ended, model, cost in micro dollars, input
+and cache-read tokens, Anthropic's `request-id`, seconds. Useful alerts:
+spend per hour above twice the week's usual; a spend breaker tripping;
+`upstream_*` errors above 5% for 5 minutes; streams near `max_streams`;
+writes `failed` or `unknown` above 2% an hour.
+
+**Canned replies for support**
+
+- *A wrong answer:* "Thanks for reporting it — the assistant can make
+  mistakes, which is why it links every record it mentions and asks before
+  changing anything. We've passed your report on to improve it."
+- *Undoing a change:* "Open the record from the receipt in the chat. A new
+  invoice is a draft you can delete; to undo a mark paid, delete the payment
+  it recorded (its receipt email, if one went, can't be recalled); an email
+  can't be unsent."
+- *Turning it off:* "For yourself: the assistant's ⋮ menu → Turn off for me.
+  For the whole company (admins): Settings → Account Management →
+  Integrations → AI assistant."

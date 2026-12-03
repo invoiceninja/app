@@ -688,6 +688,13 @@ final RegExp _separators = RegExp(r'[ \-\u00A0.]');
 /// and joiners, the word joiner, the BOM and the soft hyphen.
 final RegExp _invisible = RegExp('[\u200B-\u200D\u2060\uFEFF\u00AD]');
 
+/// Fullwidth ASCII (U+FF01–FF5E), which a browser or mail client folds to
+/// plain ASCII (`ｅｖｉｌ．ｃｏｍ`): read as what it becomes.
+String _foldFullwidth(String text) => String.fromCharCodes([
+  for (final unit in text.codeUnits)
+    unit >= 0xFF01 && unit <= 0xFF5E ? unit - 0xFEE0 : unit,
+]);
+
 /// Look-alike separators a mail client or browser reads as `@` and `.`: the
 /// fullwidth at sign and the ideographic and fullwidth full stops.
 final RegExp _fullwidthAt = RegExp('[\uFF20\uFE6B]');
@@ -706,10 +713,9 @@ final RegExp _trailingPunctuation = RegExp(r'''[.,;:!?)\]}'"]+$''');
 /// to be approved a false flag costs a glance, a missed one a payment.
 Set<String> sensitiveValuesIn(String text, {bool strict = false}) {
   final out = <String>{};
-  var rest = text
-      .replaceAll(_invisible, '')
-      .replaceAll(_fullwidthAt, '@')
-      .replaceAll(_fullwidthDot, '.');
+  var rest = _foldFullwidth(
+    text.replaceAll(_invisible, ''),
+  ).replaceAll(_fullwidthAt, '@').replaceAll(_fullwidthDot, '.');
   for (final m in _emailPattern.allMatches(rest)) {
     out.add(_trim(m.group(0)!.toLowerCase()));
   }

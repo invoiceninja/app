@@ -142,7 +142,11 @@ void main() {
         headers: {'X-Assistant-Session': 's1'},
       );
       expect(result, isA<ApiStreamOpened>());
-      expect(fake.request!.headers['Accept'], 'text/event-stream');
+      // JSON first, so a refusal rendered by the server's handler is JSON.
+      expect(
+        fake.request!.headers['Accept'],
+        'application/json, text/event-stream',
+      );
       expect(fake.request!.headers['X-Assistant-Session'], 's1');
       expect(jsonDecode(fake.sentBody!), {'messages': <Object?>[]});
 

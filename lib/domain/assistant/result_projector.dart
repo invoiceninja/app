@@ -286,9 +286,22 @@ class AssistantResultProjector {
 }
 
 class AssistantClientInfo {
-  const AssistantClientInfo({required this.name, this.currencyId});
+  const AssistantClientInfo({
+    required this.name,
+    this.currencyId,
+    this.displayName,
+  });
+
+  /// The client's own name, which the model reads (never its display name,
+  /// which can fall back to a contact's name or email).
   final String name;
   final String? currencyId;
+
+  /// What this user's own screen calls the client (cards, receipts): the
+  /// display name, for a client with no name of its own.
+  final String? displayName;
+
+  String get label => name.isNotEmpty ? name : (displayName ?? '');
 }
 
 /// A projected MCP result: [modelJson] is the `tool_result` content; the

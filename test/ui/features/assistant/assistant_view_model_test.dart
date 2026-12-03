@@ -482,4 +482,35 @@ void main() {
     vm.dispose();
     await run;
   });
+
+  test('a retired conversation finishes its change but asks the model '
+      'nothing more', () async {
+    final model = _Model([
+      _turn(tool: 'mark_invoices_paid', input: _markPaid),
+      _turn(text: 'must not be asked'),
+    ]);
+    final release = Completer<void>();
+    final vm = _vm(
+      model,
+      phase: AssistantPhase.pitchWrites,
+      runWrite: (_, {card, expectedTotal}) async {
+        await release.future;
+        return const AssistantWriteOutcome(
+          status: AssistantWriteStatus.done,
+          modelText: 'ok',
+        );
+      },
+    );
+    await vm.send('mark A paid');
+    final card = (vm.items.last as AssistantReplyItem).writes.single;
+    await Future<void>.delayed(Duration.zero);
+
+    final approving = vm.approve(card);
+    vm.retire();
+    release.complete();
+    await approving;
+
+    expect(card.state, AssistantWriteState.done);
+    expect(model.turns, hasLength(1));
+  });
 }

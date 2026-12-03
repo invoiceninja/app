@@ -423,25 +423,26 @@ class AssistantWriteService {
       );
     }
 
-    final String writeId;
-    try {
-      writeId = await _log.begin(
-        tool: write.name,
-        ids: [clientId],
-        toolUseId: write.toolUseId,
-        argsHash: _hash(write.call),
-      );
-    } on AssistantWriteLogRefused catch (e) {
-      return _refusedByLog(e.code);
-    }
-    attempt.writeId = writeId;
-
     // The company's default invoice taxes, as the card showed them.
     final call = McpCall(
       tool: write.call.tool,
       operation: write.call.operation,
       data: {...write.call.data, ...?defaults?.taxData},
     );
+
+    final String writeId;
+    try {
+      writeId = await _log.begin(
+        tool: write.name,
+        ids: [clientId],
+        toolUseId: write.toolUseId,
+        // What is sent, default taxes included.
+        argsHash: _hash(call),
+      );
+    } on AssistantWriteLogRefused catch (e) {
+      return _refusedByLog(e.code);
+    }
+    attempt.writeId = writeId;
     attempt.sent = true;
     final result = await _writes.run(call);
     attempt.finished = true;

@@ -181,6 +181,12 @@ void main() {
       );
     });
 
+    test('fullwidth letters are read as what a browser folds them to', () {
+      expect(taintedValues(candidate: 'pay at ｅｖｉｌ．ｃｏｍ/x', userText: ''), {
+        'evil.com/x',
+      });
+    });
+
     test('fullwidth separators and punycode TLDs are caught', () {
       expect(taintedValues(candidate: 'pay＠evil。com', userText: ''), {
         'pay@evil.com',

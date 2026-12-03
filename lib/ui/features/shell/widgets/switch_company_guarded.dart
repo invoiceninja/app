@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
+import 'package:admin/ui/core/fold_geometry.dart';
+import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/repositories/auth_repository.dart';
 import 'package:admin/l10n/localization.dart';
@@ -37,6 +40,25 @@ Future<SwitchCompanyResult?> switchCompanyGuarded(
   VoidCallback? onSwitchEnd,
 }) async {
   final services = context.read<Services>();
+  // A change the user approved in the AI assistant runs under this
+  // company's token: the switch waits for it to settle. Only the switch —
+  // moving around this company never interrupts it.
+  if (context.read<AssistantController?>()?.isWriting ?? false) {
+    await showDialog<void>(
+      context: context,
+      anchorPoint: foldAnchorPoint(context),
+      builder: (ctx) => AlertDialog(
+        content: Text(ctx.tr('assistant_writing_blocked')),
+        actions: [
+          PrimaryDialogAction(
+            label: ctx.tr('ok'),
+            onPressed: () => Navigator.of(ctx).pop(),
+          ),
+        ],
+      ),
+    );
+    return null;
+  }
   // Confirm unsaved / unsynced changes while the caller's surface is still up,
   // so these dialogs resolve against a Services-bearing context and a cancel
   // leaves that surface open.

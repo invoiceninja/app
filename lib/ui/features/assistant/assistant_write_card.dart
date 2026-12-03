@@ -35,6 +35,7 @@ class AssistantWriteCardView extends StatelessWidget {
     this.onEditInForm,
     this.onRetry,
     this.busy = false,
+    this.chordTarget = false,
   });
 
   final AssistantWriteCard card;
@@ -48,6 +49,10 @@ class AssistantWriteCardView extends StatelessWidget {
 
   /// Another change is being made: one at a time, so this one waits.
   final bool busy;
+
+  /// The newest waiting card, which the composer's Cmd/Ctrl+Enter approves:
+  /// only it shows that chord.
+  final bool chordTarget;
 
   /// Opens a new invoice in the editor, pre-filled; create cards only.
   final void Function(Invoice invoice)? onEditInForm;
@@ -171,15 +176,13 @@ class _Proposal extends StatelessWidget {
         seed == null || (card.data?.create?.autoTaxes ?? false)
         ? null
         : _createFigures(card, seed, view.formatter).totals.total.toString();
-    // Kept for the composer's chord, which approves without this widget.
-    card.expectedTotal = expectedTotal;
+    // Kept for the composer's chord, which approves without this widget —
+    // only once drawn from the card's data, never a total from before it.
+    if (card.data != null) card.expectedTotal = expectedTotal;
     final body = switch (kind) {
       _Kind.create => _CreateBody(card: card, invoice: seed!, view: view),
       _ => _BulkBody(card: card, kind: kind, view: view),
     };
-    // A card runs only what it shows, so nothing is approved before its
-    // data is read — a create card waits for the client's tax mode too.
-    final waitingForData = card.data == null;
     final plan = card.data?.plan;
     final count = plan?.sendIds.length;
     final primary = switch (kind) {
@@ -195,12 +198,7 @@ class _Proposal extends StatelessWidget {
     };
     final nothingLeft = plan != null && plan.isEmpty;
     final clientGone = card.data?.create?.clientDeleted ?? false;
-    final canApprove =
-        !running &&
-        !view.busy &&
-        !waitingForData &&
-        !nothingLeft &&
-        !clientGone;
+    final canApprove = !running && !view.busy && card.approvable;
     void approve() => view.onApprove(expectedTotal);
 
     final content = Container(
@@ -308,7 +306,9 @@ class _Proposal extends StatelessWidget {
                                 // The chord that approves, as the dialog's
                                 // dimmed ↵: bare glyphs, which a bordered cap
                                 // would clash with on the filled button.
-                                if (!Env.isTouchPrimary && canApprove) ...[
+                                if (!Env.isTouchPrimary &&
+                                    canApprove &&
+                                    view.chordTarget) ...[
                                   const SizedBox(width: 8),
                                   ExcludeSemantics(
                                     child: Opacity(
@@ -383,10 +383,10 @@ class _CreateBody extends StatelessWidget {
     String money(Decimal v) =>
         formatter?.money(v, clientCurrencyId: currencyId) ?? v.toString();
     String day(Date d) => formatter?.date(d.toIso()) ?? '';
-    final clientName =
-        defaults?.clientName ??
-        card.data?.clients[invoice.clientId]?.name ??
-        context.tr('client');
+    final clientName = _clientLabel(
+      context,
+      defaults?.clientName ?? card.data?.clients[invoice.clientId]?.label,
+    );
     final due = invoice.dueDate;
     final sub = [
       context.tr('assistant_draft'),
@@ -456,7 +456,7 @@ class _CreateBody extends StatelessWidget {
             text: context.tr('assistant_client_notes', {'client': clientName}),
           ),
         if ((defaults?.updatesProducts ?? false) &&
-            !unconverted &&
+            !(defaults?.foreignCurrency ?? false) &&
             productLines.isNotEmpty)
           _Flag(
             text: context.tr('assistant_updates_products', {
@@ -516,7 +516,7 @@ class _BulkBody extends StatelessWidget {
           _Line(
             title: [
               row.invoice.number,
-              data!.clients[row.invoice.clientId]?.name,
+              data!.clients[row.invoice.clientId]?.label,
             ].where((v) => v != null && v.isNotEmpty).join(' · '),
             detail: row.skipReasonKey != null
                 ? context.tr('assistant_skipped', {
@@ -551,7 +551,7 @@ class _BulkBody extends StatelessWidget {
           }.where(data!.receiptClientIds.contains))
             _Flag(
               text: context.tr('assistant_receipt_to', {
-                'client': data.clients[clientId]?.name ?? context.tr('client'),
+                'client': _clientLabel(context, data.clients[clientId]?.label),
               }),
             ),
       ],
@@ -787,7 +787,7 @@ class _Receipt extends StatelessWidget {
     };
     final clientOf = {
       for (final r in data?.plan?.rows ?? const <AssistantPlanRow>[])
-        r.invoice.id: data?.clients[r.invoice.clientId]?.name,
+        r.invoice.id: data?.clients[r.invoice.clientId]?.label,
     };
     String label(String id) =>
         numbers[id]?.isNotEmpty == true ? numbers[id]! : context.tr('invoice');
@@ -997,3 +997,7 @@ String _money(
   final currencyId = card.data?.create?.clientCurrencyId;
   return view.formatter?.money(value, clientCurrencyId: currencyId) ?? raw;
 }
+
+/// A client's name on a card, or "Client" when it has none to show.
+String _clientLabel(BuildContext context, String? label) =>
+    label == null || label.isEmpty ? context.tr('client') : label;

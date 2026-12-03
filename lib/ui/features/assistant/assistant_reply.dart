@@ -169,8 +169,8 @@ class AssistantReplyView extends StatelessWidget {
   }
 }
 
-/// The direction a message reads in, from its own text: the first strong
-/// character decides, whatever the app's locale.
+/// The direction a message reads in, from its own text (the share of
+/// right-to-left words decides), whatever the app's locale.
 TextDirection assistantTextDirection(String text) =>
     intl.Bidi.estimateDirectionOfText(text) == intl.TextDirection.RTL
     ? TextDirection.rtl
@@ -261,14 +261,17 @@ class _ReplyTextState extends State<_ReplyText> {
         return TextSpan(
           // Isolated: a record's number reads left to right in every locale.
           text: '\u2066$label\u2069',
-          style: TextStyle(
-            color: theme.accentInk,
-            fontWeight: FontWeight.w500,
-            decoration: TextDecoration.underline,
-            decorationColor: theme.accentInk.withValues(alpha: 0.4),
-          ),
           // On touch an inline link can't be hit by a finger: the records
-          // are chips under the reply instead.
+          // are chips under the reply, and the name here reads as text — a
+          // link the paint promises and the hit test refuses is worse.
+          style: Env.isTouchPrimary || path == null
+              ? const TextStyle(fontWeight: FontWeight.w500)
+              : TextStyle(
+                  color: theme.accentInk,
+                  fontWeight: FontWeight.w500,
+                  decoration: TextDecoration.underline,
+                  decorationColor: theme.accentInk.withValues(alpha: 0.4),
+                ),
           recognizer: path == null || Env.isTouchPrimary
               ? null
               : _tap(path, id),

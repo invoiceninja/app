@@ -33,7 +33,6 @@ import 'package:admin/app/whats_new_controller.dart';
 import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/version.dart';
 import 'package:admin/data/services/request_scope.dart';
-import 'package:admin/l10n/localization.dart';
 import 'package:admin/domain/assistant/assistant_writes.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/app/comments_inbox_controller.dart';
@@ -2965,6 +2964,7 @@ class Services implements SidebarBadgeContext {
             // The client's own name, never its display name, which falls
             // back to a contact's name or email (projected to the model).
             name: client.name,
+            displayName: client.displayName,
             currencyId: client.currencyId.isEmpty ? null : client.currencyId,
           ),
       },
@@ -2976,6 +2976,7 @@ class Services implements SidebarBadgeContext {
       locale: appLocale,
       selfHostedEnabled: assistantSelfHosted,
       writesEnabled: assistantWrites,
+      online: connectivity.isOnlineStream,
       refreshClients: (companyId, ids) async {
         if (ids.isEmpty) return;
         try {
@@ -3000,23 +3001,28 @@ class Services implements SidebarBadgeContext {
         final clientCurrency = '${resolved['currency_id'] ?? ''}';
         final companyCurrency = company?.settings.currencyId ?? '';
         return AssistantCreateDefaults(
-          clientName: client == null || client.name.isEmpty
+          // The card is the user's own screen: a client with no name of its
+          // own shows by its display name.
+          clientName: client == null
               ? null
-              : client.name,
+              : (client.name.isNotEmpty ? client.name : client.displayName),
           clientCurrencyId: clientCurrency.isEmpty ? null : clientCurrency,
           inclusiveTaxes: inclusiveTaxesSetting(resolved),
           clientNotes: client?.publicNotes ?? '',
+          // By slot, blank ones included: tier 2 stays tier 2.
           taxTiers: [
             for (final tier in defaultTaxTiers(
               resolved,
               enabledTaxRates: company?.enabledTaxRates ?? 0,
               clientTaxExempt: exempt,
             ).values)
-              if (tier.name.isNotEmpty) (tier.name, tier.rate.toString()),
+              (tier.name, tier.rate.toString()),
           ],
           taxExempt: exempt,
           autoTaxes: company?.calculateTaxes ?? false,
           updatesProducts: company?.updateProducts ?? false,
+          foreignCurrency:
+              clientCurrency.isNotEmpty && clientCurrency != companyCurrency,
           unconvertedPrices:
               (company?.convertProducts ?? false) &&
               clientCurrency.isNotEmpty &&
@@ -3027,11 +3033,13 @@ class Services implements SidebarBadgeContext {
       },
       markPaidReceipts: (companyId, clientIds) async => {
         for (final id in clientIds)
-          if ((await services.settings.resolved(
-                companyId: companyId,
-                clientId: id,
-              ))['send_email_on_mark_paid'] ==
-              true)
+          if (switch ((await services.settings.resolved(
+            companyId: companyId,
+            clientId: id,
+          ))['send_email_on_mark_paid']) {
+            true || 1 || '1' || 'true' => true,
+            _ => false,
+          })
             id,
       },
       deviceChecks: (companyId, invoiceIds) async {
@@ -3249,13 +3257,6 @@ class Services implements SidebarBadgeContext {
         repo.clearDecodedRows();
       }
     };
-    // A change the user approved in the AI assistant runs under this
-    // company's token: a company switch waits for it to settle.
-    services.unsavedChangesGuard.register(
-      isDirty: () => assistant.isWriting,
-      source: assistant,
-      blockedMessage: (context) => context.tr('assistant_writing_blocked'),
-    );
     return services;
   }
 }

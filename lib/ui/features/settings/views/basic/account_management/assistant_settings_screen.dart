@@ -38,15 +38,8 @@ class AssistantSettingsScreen extends StatefulWidget {
 class _AssistantSettingsScreenState extends State<AssistantSettingsScreen> {
   bool _saving = false;
 
-  @override
-  void initState() {
-    super.initState();
-    final services = context.read<Services>();
-    final companyId = services.auth.session.value?.currentCompanyId;
-    if (companyId != null && companyId.isNotEmpty) {
-      unawaited(services.company.refresh(companyId));
-    }
-  }
+  /// The company last fetched for the page.
+  String? _fetched;
 
   static bool _isAdmin(Services services) {
     final company = services.auth.session.value?.currentCompany;
@@ -95,12 +88,27 @@ class _AssistantSettingsScreenState extends State<AssistantSettingsScreen> {
     // Where the assistant can't be offered (another plan, not in the beta,
     // the server's setup), the switch would save and change nothing: say
     // so instead.
-    final entry = context.watch<AssistantController?>()?.entry;
+    final assistant = context.watch<AssistantController?>();
+    final entry = assistant?.entry;
+    // Hidden only for this browser or this account's standing, the company
+    // switch still matters (an admin may want it off for everyone).
+    const companyWide = {
+      AssistantUnavailableReason.webOrigin,
+      AssistantUnavailableReason.flagged,
+      AssistantUnavailableReason.unverified,
+    };
     final offered =
         entry == AssistantEntry.optIn ||
         entry == AssistantEntry.consent ||
         entry == AssistantEntry.chat ||
-        entry == AssistantEntry.updateApp;
+        entry == AssistantEntry.updateApp ||
+        companyWide.contains(assistant?.unavailableReason);
+    // The page follows a company switch: fetch the new company once, as
+    // initState did the first.
+    if (companyId != null && companyId.isNotEmpty && companyId != _fetched) {
+      _fetched = companyId;
+      unawaited(services.company.refresh(companyId));
+    }
     if (!offered) {
       return SettingsScreenScaffold(
         titleKey: 'assistant',

@@ -124,25 +124,46 @@ class _Header extends StatelessWidget {
       child: Row(
         children: [
           if (onBack != null) BackButton(onPressed: onBack),
-          Flexible(
-            child: Semantics(
-              header: true,
-              headingLevel: 1,
-              child: Text(
-                context.tr('assistant'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: theme.ink,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
+          // The title and its badge take the free space, so the actions sit
+          // at the end edge (a loose Flexible beside a Spacer split it, and
+          // left a gap after the last action).
+          Expanded(
+            child: Row(
+              children: [
+                Flexible(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Semantics(
+                        header: true,
+                        headingLevel: 1,
+                        child: Text(
+                          context.tr('assistant'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: theme.ink,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      if (controller.companyLabel case final company?)
+                        Text(
+                          company,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: theme.ink3, fontSize: 12),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
+                const SizedBox(width: InSpacing.sm),
+                const AssistantBadge(),
+              ],
             ),
           ),
-          const SizedBox(width: InSpacing.sm),
-          const AssistantBadge(),
-          const Spacer(),
           if (chat)
             IconButton(
               tooltip: context.tr('assistant_new_chat'),
@@ -312,7 +333,10 @@ class _ConsentViewState extends State<_ConsentView> {
                   style: FilledButton.styleFrom(
                     minimumSize: const Size(64, 44),
                   ),
-                  onPressed: busy ? null : _allow,
+                  // Nothing is sent offline.
+                  onPressed: busy || !widget.controller.isOnline
+                      ? null
+                      : _allow,
                   child: Text(context.tr('assistant_consent_allow')),
                 ),
               ),
@@ -351,7 +375,10 @@ class _ChatView extends StatelessWidget {
           children: [
             Expanded(
               child: items.isEmpty
-                  ? _EmptyState(onAsk: vm.send)
+                  ? _EmptyState(
+                      // Nothing is sent offline.
+                      onAsk: controller.isOnline ? vm.send : null,
+                    )
                   : _FollowingList(
                       waiting: vm.hasWaitingChange,
                       sends: vm.sends,
@@ -392,31 +419,38 @@ class _ChatView extends StatelessWidget {
                                     labels: (id) => labels[id],
                                     formatter: formatter,
                                     onOpenRecord: onOpenRecord,
-                                    onContinue: vm.continueRun,
+                                    onContinue: controller.isOnline
+                                        ? vm.continueRun
+                                        : null,
                                     onCopy: () => _copy(context, item, labels),
                                     onReport: controller.canReport
                                         ? () =>
                                               _report(context, vm, item, labels)
                                         : null,
-                                    cardBuilder: (card) =>
-                                        AssistantWriteCardView(
-                                          card: card,
-                                          formatter: formatter,
-                                          onOpenRecord: onOpenRecord,
-                                          onApprove: (total) => vm.approve(
-                                            card,
-                                            expectedTotal: total,
-                                          ),
-                                          busy: vm.isWriting,
-                                          onDecline: () => vm.decline(card),
-                                          onRetry: () => vm.reloadCard(card),
-                                          onEditInForm: onEditInvoice == null
-                                              ? null
-                                              : (invoice) {
-                                                  vm.openedInEditor(card);
-                                                  onEditInvoice!(invoice);
-                                                },
-                                        ),
+                                    cardBuilder: (card) => AssistantWriteCardView(
+                                      card: card,
+                                      formatter: formatter,
+                                      onOpenRecord: onOpenRecord,
+                                      onApprove: (total) => vm.approve(
+                                        card,
+                                        expectedTotal: total,
+                                      ),
+                                      chordTarget: identical(
+                                        card,
+                                        vm.latestWaitingCard,
+                                      ),
+                                      // One change at a time, and none offline.
+                                      busy:
+                                          vm.isWriting || !controller.isOnline,
+                                      onDecline: () => vm.decline(card),
+                                      onRetry: () => vm.reloadCard(card),
+                                      onEditInForm: onEditInvoice == null
+                                          ? null
+                                          : (invoice) {
+                                              vm.openedInEditor(card);
+                                              onEditInvoice!(invoice);
+                                            },
+                                    ),
                                   ),
                                 ),
                               },
@@ -427,7 +461,7 @@ class _ChatView extends StatelessWidget {
                     ),
             ),
             Divider(height: 1, color: theme.border),
-            _Composer(vm: vm),
+            _Composer(vm: vm, offline: !controller.isOnline),
           ],
         );
       },
@@ -496,6 +530,15 @@ class _ChatView extends StatelessWidget {
         for (final r in p.rows) {
           final id = r['id'];
           if (id is! String) continue;
+          // A client the model names only through its invoices or
+          // payments is labelled by the name those rows carry.
+          final clientId = r['client_id'];
+          final clientName = r['client_name'];
+          if (clientId is String &&
+              clientName is String &&
+              clientName.isNotEmpty) {
+            out.putIfAbsent(clientId, () => clientName);
+          }
           final label = switch (p.entity) {
             'invoices' => [
               r['number'],
@@ -547,7 +590,8 @@ class _UserBubble extends StatelessWidget {
 class _EmptyState extends StatelessWidget {
   const _EmptyState({required this.onAsk});
 
-  final Future<void> Function(String) onAsk;
+  /// Null offline: the starters wait for a connection.
+  final Future<void> Function(String)? onAsk;
 
   @override
   Widget build(BuildContext context) {
@@ -587,7 +631,7 @@ class _EmptyState extends StatelessWidget {
                 ),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(InRadii.r2),
-                  onTap: () => onAsk(starter),
+                  onTap: onAsk == null ? null : () => onAsk!(starter),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
@@ -598,6 +642,16 @@ class _EmptyState extends StatelessWidget {
                 ),
               ),
             ),
+          // On a phone the disclaimer is here rather than under the
+          // composer, where it would cost the transcript a line.
+          if (_isPhone(context)) ...[
+            SizedBox(height: InSpacing.lg(context)),
+            Text(
+              context.tr('assistant_disclaimer'),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: theme.ink4, fontSize: 11.5),
+            ),
+          ],
         ],
       ),
     );
@@ -605,9 +659,12 @@ class _EmptyState extends StatelessWidget {
 }
 
 class _Composer extends StatefulWidget {
-  const _Composer({required this.vm});
+  const _Composer({required this.vm, this.offline = false});
 
   final AssistantViewModel vm;
+
+  /// Nothing can be sent offline; what's typed waits.
+  final bool offline;
 
   @override
   State<_Composer> createState() => _ComposerState();
@@ -638,6 +695,33 @@ class _ComposerState extends State<_Composer> {
   Listenable? _route;
 
   @override
+  void initState() {
+    super.initState();
+    widget.vm.focusComposer = _focusField;
+  }
+
+  void _focusField() {
+    if (mounted) _focus.requestFocus();
+  }
+
+  @override
+  void didUpdateWidget(_Composer old) {
+    super.didUpdateWidget(old);
+    // Another conversation (a company switch): its own draft, never the
+    // last one's. The field stays mounted — only its text changes.
+    if (!identical(old.vm, widget.vm)) {
+      if (identical(old.vm.focusComposer, _focusField)) {
+        old.vm.focusComposer = null;
+      }
+      widget.vm.focusComposer = _focusField;
+      _text.value = TextEditingValue(
+        text: widget.vm.draft,
+        selection: TextSelection.collapsed(offset: widget.vm.draft.length),
+      );
+    }
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final route = GoRouter.maybeOf(context)?.routeInformationProvider;
@@ -653,6 +737,9 @@ class _ComposerState extends State<_Composer> {
 
   @override
   void dispose() {
+    if (identical(widget.vm.focusComposer, _focusField)) {
+      widget.vm.focusComposer = null;
+    }
     _route?.removeListener(_onRoute);
     _text.dispose();
     _focus.dispose();
@@ -661,7 +748,7 @@ class _ComposerState extends State<_Composer> {
 
   void _send() {
     final text = _text.text;
-    if (text.trim().isEmpty || widget.vm.isWorking) return;
+    if (text.trim().isEmpty || widget.vm.isWorking || widget.offline) return;
     final record = _inView();
     _text.clear();
     widget.vm.send(
@@ -684,7 +771,13 @@ class _ComposerState extends State<_Composer> {
       // Cmd/Ctrl+Enter approves the waiting change, as its button shows;
       // it never sends the text (which would decline that change).
       final card = widget.vm.latestWaitingCard;
-      if (card != null) unawaited(widget.vm.approve(card));
+      if (card == null) {
+        // Nothing waits: the chord sends, as it does in most chat apps.
+        if (_text.value.composing.isValid) return KeyEventResult.ignored;
+        _send();
+      } else if (!widget.offline) {
+        unawaited(widget.vm.approve(card));
+      }
       return KeyEventResult.handled;
     }
     // ↑ in an empty composer brings the last message back to edit.
@@ -764,11 +857,15 @@ class _ComposerState extends State<_Composer> {
                 ),
               ),
             ),
-          if (pending)
+          if (widget.offline || pending)
             Padding(
               padding: const EdgeInsets.only(bottom: InSpacing.xs),
               child: Text(
-                context.tr('assistant_pending_note'),
+                context.tr(
+                  widget.offline
+                      ? 'assistant_offline'
+                      : 'assistant_pending_note',
+                ),
                 style: TextStyle(fontSize: 12, color: theme.ink3),
               ),
             ),
@@ -810,7 +907,7 @@ class _ComposerState extends State<_Composer> {
                           icon: const Icon(Icons.arrow_upward, size: 18),
                           // A change being made can't be stopped; the
                           // composer waits for it.
-                          onPressed: working ? null : _send,
+                          onPressed: working || widget.offline ? null : _send,
                         ),
                 ),
               ],

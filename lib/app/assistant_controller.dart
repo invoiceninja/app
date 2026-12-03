@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'dart:ui' show Locale;
@@ -61,6 +62,7 @@ class AssistantController extends ChangeNotifier {
     refreshClients,
     Future<Set<String>> Function(String companyId, Set<String> clientIds)?
     markPaidReceipts,
+    Stream<bool>? online,
   }) : _session = session,
        _createDefaults = createDefaults,
        _refreshClients = refreshClients,
@@ -79,6 +81,14 @@ class AssistantController extends ChangeNotifier {
        _selfHosted = selfHostedEnabled,
        _now = now ?? DateTime.now {
     _session.addListener(_onSession);
+    // The per-install consent is read from the store, which may finish
+    // loading after the session is restored.
+    _prefs.addListener(_onPrefs);
+    _onlineSub = online?.listen((value) {
+      if (value == _online) return;
+      _online = value;
+      notifyListeners();
+    });
     _selfHosted?.addListener(_onSession);
     _writesEnabled?.addListener(_onWritesToggled);
     _onSession();
@@ -122,6 +132,25 @@ class AssistantController extends ChangeNotifier {
       (_writesEnabled?.value ?? false) &&
       _deviceChecks != null &&
       _refreshAfterWrite != null;
+
+  StreamSubscription<bool>? _onlineSub;
+  bool _online = true;
+
+  /// Whether the device is online: offline, nothing can be sent or
+  /// approved, though the transcript stays readable.
+  bool get isOnline => _online;
+
+  /// The active company's name, shown under the panel's title for a user
+  /// with more than one company (a conversation is one company's).
+  String? get companyLabel {
+    final s = _session.value;
+    if (s == null || s.companies.length < 2) return null;
+    final name = s.currentCompany?.displayName ?? '';
+    return name.isEmpty ? null : name;
+  }
+
+  /// Why the assistant is unavailable here, when it is.
+  AssistantUnavailableReason? get unavailableReason => _availability.reason;
 
   /// Whether a reply can be reported from here.
   bool get canReport => _sendReport != null;
@@ -396,7 +425,16 @@ class AssistantController extends ChangeNotifier {
         rethrow;
       }
       _consentGiven[companyId] = version;
-      final patched = base.withConsent(version);
+      unawaited(
+        _prefs.write(
+          DevicePrefKeys.assistantInstallConsent,
+          version == null ? null : '$version',
+        ),
+      );
+      // The latest answer for that company: a refresh may have landed
+      // while the request was out.
+      final patched = (companyId == _companyId ? _availability : base)
+          .withConsent(version);
       // The session rebuilds from the companies row, which this rewrites.
       await _saveAvailability(companyId, patched.toStored());
       if (companyId == _companyId) {
@@ -426,8 +464,10 @@ class AssistantController extends ChangeNotifier {
     if (_consentGiven.containsKey(companyId)) {
       final given = _consentGiven[companyId];
       final reported = availability.consentedVersion;
-      if (given == reported || (given != null && (reported ?? -1) > given)) {
-        // The server caught up.
+      // Kept for the session — the row this device wrote reads the same as
+      // a stale refresh's echo — unless the server reports a newer consent
+      // (given on another device).
+      if (given != null && reported != null && reported > given) {
         _consentGiven.remove(companyId);
       } else {
         availability = availability.withConsent(given);
@@ -448,6 +488,8 @@ class AssistantController extends ChangeNotifier {
   void _retire(AssistantViewModel? conversation) {
     if (conversation == null) return;
     conversation.removeListener(_onConversation);
+    _wasWriting = false;
+    conversation.retire();
     if (!conversation.isWriting) {
       conversation.dispose();
       return;
@@ -455,10 +497,33 @@ class AssistantController extends ChangeNotifier {
     void done() {
       if (conversation.isWriting) return;
       conversation.removeListener(done);
-      conversation.dispose();
+      // Not inside its own notification.
+      scheduleMicrotask(conversation.dispose);
     }
 
     conversation.addListener(done);
+  }
+
+  /// iOS and macOS ship only through Apple's stores, which ask for an
+  /// AI-data consent on the install itself (a debug build behaves the same,
+  /// so it can be tested).
+  final bool _asksPerInstall =
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.macOS);
+
+  bool get _consentedOnThisInstall {
+    if (!_asksPerInstall) return true;
+    final agreed = int.tryParse(
+      _prefs.read(DevicePrefKeys.assistantInstallConsent) ?? '',
+    );
+    return agreed != null && agreed >= _availability.consentVersion;
+  }
+
+  void _onPrefs() {
+    final before = _entry;
+    _recompute();
+    if (_entry != before) notifyListeners();
   }
 
   bool _wasWriting = false;
@@ -489,6 +554,10 @@ class AssistantController extends ChangeNotifier {
       isDemo: _isDemo,
       selfHostedEnabled: _selfHosted?.value ?? false,
     );
+    // An Apple build asks on this install too, whatever the server holds.
+    if (_entry == AssistantEntry.chat && !_consentedOnThisInstall) {
+      _entry = AssistantEntry.consent;
+    }
     if (!_entry.showsEntry) _open = false;
   }
 
@@ -544,7 +613,9 @@ class AssistantController extends ChangeNotifier {
   @override
   void dispose() {
     _session.removeListener(_onSession);
+    _prefs.removeListener(_onPrefs);
     _selfHosted?.removeListener(_onSession);
+    unawaited(_onlineSub?.cancel());
     _writesEnabled?.removeListener(_onWritesToggled);
     _conversation?.removeListener(_onConversation);
     _conversation?.dispose();

@@ -2622,7 +2622,7 @@
   "assistant_emails_disabled": "Emails are turned off for this company",
   "assistant_phone_unverified": "Verify your account to send emails",
   "assistant_email_quota": "You've reached today's email limit",
-  "assistant_client_archived": "The client is archived or deleted",
+  "assistant_client_archived": "The client was deleted or can't be found",
   "assistant_action_off": "This action is turned off right now",
   "assistant_writes_debug": "AI assistant: propose changes (new chats)",
   "assistant_hint_pending": "Or tell me what to change…",

@@ -95,11 +95,19 @@ class AssistantPanelHost extends StatelessWidget {
         controller.close();
         return true;
       },
-      child: CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.escape): () {
-            if (sheet) controller.close();
-          },
+      // Esc closes the sheet; docked, it passes on (a key binding would
+      // swallow it even doing nothing).
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: (node, event) {
+          if (!sheet ||
+              event is! KeyDownEvent ||
+              event.logicalKey != LogicalKeyboardKey.escape) {
+            return KeyEventResult.ignored;
+          }
+          controller.close();
+          return KeyEventResult.handled;
         },
         child: framed,
       ),

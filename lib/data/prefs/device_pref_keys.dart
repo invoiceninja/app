@@ -542,6 +542,16 @@ abstract final class DevicePrefKeys {
     PrefScope.account,
   );
 
+  /// The consent text version this user agreed to on this install. Apple
+  /// builds ask on each install as well as recording consent on the server,
+  /// until legal says the server record is enough (docs/ai-assistant.md
+  /// § Consent); per user, so the next person here is asked themselves.
+  static const assistantInstallConsent = PrefKey<String>(
+    'assistant_install_consent',
+    PrefCodec.string,
+    PrefScope.account,
+  );
+
   /// In the order they were added; append new keys at the end.
   static const List<PrefKey<Object>> all = [
     locale,
@@ -596,6 +606,7 @@ abstract final class DevicePrefKeys {
     privateNotesTone,
     assistantSession,
     assistantSeen,
+    assistantInstallConsent,
   ];
 
   /// The account preferences a sign-out keeps aside for the SAME user's

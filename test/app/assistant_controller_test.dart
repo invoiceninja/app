@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -44,7 +45,7 @@ AuthSession _session({
 );
 
 class _Harness {
-  _Harness({AuthSession? session, this.status = 200}) {
+  _Harness({AuthSession? session, this.status = 200, this.hold}) {
     this.session.value = session ?? _session();
     controller = AssistantController(
       session: this.session,
@@ -61,6 +62,7 @@ class _Harness {
         onUnauthorized: () async {},
         httpClient: MockClient((req) async {
           requests.add('${req.method} ${req.url.path} ${req.body}');
+          await hold?.future;
           return http.Response('{}', status);
         }),
       ),
@@ -75,6 +77,9 @@ class _Harness {
   }
 
   final int status;
+
+  /// Holds every response until completed.
+  final Completer<void>? hold;
   final session = ValueNotifier<AuthSession?>(null);
   final prefs = DevicePrefsStore(null);
   final selfHosted = ValueNotifier(false);
@@ -179,5 +184,91 @@ void main() {
     h.session.value = null;
     expect(h.controller.isOpen, isFalse);
     expect(h.controller.entry, AssistantEntry.hidden);
+  });
+
+  test(
+    'an Apple build asks on this install too, whatever the server holds',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      try {
+        final h = _Harness();
+        // Agreed on the server (another device), not here.
+        expect(h.controller.entry, AssistantEntry.consent);
+
+        await h.controller.giveConsent();
+
+        expect(h.controller.entry, AssistantEntry.chat);
+        expect(h.prefs.read(DevicePrefKeys.assistantInstallConsent), '1');
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    },
+  );
+
+  test(
+    'a consent saves to the company it was given in, even after a switch',
+    () async {
+      final hold = Completer<void>();
+      const offered = AssistantAvailability(
+        available: true,
+        consentVersion: 1,
+        toolsHash: 'h',
+      );
+      final h = _Harness(
+        hold: hold,
+        session: _session(assistant: offered),
+      );
+      final consent = h.controller.giveConsent();
+
+      // The user moves to another company while the request is out.
+      h.session.value = AuthSession(
+        baseUrl: 'https://example.com',
+        isHosted: true,
+        accountId: 'acc',
+        userId: 'u1',
+        currentCompanyId: 'co2',
+        companies: [
+          const AuthCompany(
+            id: 'co2',
+            name: 'Other',
+            displayName: 'Other',
+            permissions: '',
+            isAdmin: true,
+            isOwner: false,
+            assistant: AssistantAvailability(
+              available: false,
+              reason: AssistantUnavailableReason.companyOff,
+            ),
+          ),
+        ],
+      );
+      hold.complete();
+      await consent;
+
+      expect(h.saved.keys, ['co1']);
+      final stored = jsonDecode(h.saved['co1']!) as Map;
+      expect(stored['available'], isTrue);
+      expect(stored['consented_version'], 1);
+      // The company on screen keeps its own state.
+      expect(h.controller.entry, isNot(AssistantEntry.chat));
+    },
+  );
+
+  test('a stale refresh that lands after a consent does not undo it', () async {
+    const offered = AssistantAvailability(
+      available: true,
+      consentVersion: 1,
+      toolsHash: 'h',
+    );
+    final h = _Harness(session: _session(assistant: offered));
+    await h.controller.giveConsent();
+    expect(h.controller.entry, AssistantEntry.chat);
+
+    // The row this device wrote echoes back, then a /refresh that left
+    // before the consent writes the old answer over it.
+    h.session.value = _session(assistant: offered.withConsent(1));
+    h.session.value = _session(assistant: offered);
+
+    expect(h.controller.entry, AssistantEntry.chat);
   });
 }

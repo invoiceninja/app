@@ -131,6 +131,7 @@ class AssistantCreateDefaults {
     this.autoTaxes = false,
     this.updatesProducts = false,
     this.unconvertedPrices = false,
+    this.foreignCurrency = false,
     this.numberWhenSent = false,
     this.clientDeleted = false,
   });
@@ -162,6 +163,10 @@ class AssistantCreateDefaults {
   /// product prices, which the assistant does not do.
   final bool unconvertedPrices;
 
+  /// The client is billed in another currency than the company's: the
+  /// server then updates no products from the invoice.
+  final bool foreignCurrency;
+
   /// The invoice number is assigned when it is sent, not on save.
   final bool numberWhenSent;
   final bool clientDeleted;
@@ -170,7 +175,7 @@ class AssistantCreateDefaults {
   Map<String, Object?> get taxData => {
     for (final (i, (name, rate)) in taxTiers.indexed) ...{
       'tax_name${i + 1}': name,
-      'tax_rate${i + 1}': num.parse(rate),
+      'tax_rate${i + 1}': num.tryParse(rate) ?? 0,
     },
   };
 }

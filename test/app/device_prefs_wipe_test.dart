@@ -335,6 +335,11 @@ final Map<PrefKey<Object>, _Probe> _probes = {
     (s) => s.devicePrefs.write(DevicePrefKeys.assistantSeen, true),
     (s) => s.devicePrefs.read(DevicePrefKeys.assistantSeen) == null,
   ),
+  // An Apple install's own consent is the user's: the next person is asked.
+  DevicePrefKeys.assistantInstallConsent: _Probe(
+    (s) => s.devicePrefs.write(DevicePrefKeys.assistantInstallConsent, '1'),
+    (s) => s.devicePrefs.read(DevicePrefKeys.assistantInstallConsent) == null,
+  ),
 };
 
 final _certificate = CertificateFacts(

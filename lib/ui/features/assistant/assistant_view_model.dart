@@ -75,6 +75,19 @@ class AssistantViewModel extends ChangeNotifier {
   /// rebuilds (dock ↔ sheet, the sheet closed and opened, the phone page).
   String draft = '';
 
+  bool _retired = false;
+
+  /// This conversation is going (a company switch, a sign-out) once the
+  /// change it is making settles: that change finishes and is logged, but
+  /// nothing more is asked of the model.
+  void retire() {
+    _retired = true;
+    _loop.stop();
+  }
+
+  /// Set by the mounted composer: puts the caret in it (Cmd/Ctrl+J).
+  VoidCallback? focusComposer;
+
   /// Messages sent; the transcript scrolls to the newest on each.
   int get sends => _sends;
   int _sends = 0;
@@ -170,9 +183,9 @@ class AssistantViewModel extends ChangeNotifier {
         _writing > 0) {
       return;
     }
-    // A card runs only what it showed, so it can't be approved before its
-    // data was read.
-    if (card.data == null) return;
+    // What the card's button allows, whatever approves it (the button or
+    // the composer's chord).
+    if (!card.approvable) return;
     final loop = _loop;
     final runner = runWrite;
     card.state = AssistantWriteState.running;
@@ -282,6 +295,7 @@ class AssistantViewModel extends ChangeNotifier {
   /// Once every change of a turn is settled and one was approved, the model
   /// hears the results and answers in a sentence.
   Future<void> _continueAfterWrites(AssistantLoop loop) async {
+    if (_retired || _disposed) return;
     if (!loop.continuesAfterWrites || loop.isRunning) return;
     final reply = AssistantReplyItem();
     _items.add(reply);
@@ -466,9 +480,21 @@ class AssistantWriteCard {
   /// What the card shows besides the change; null while it loads.
   AssistantCardData? data;
 
-  /// A create card's total as drawn, which the receipt checks the saved
-  /// one against (whatever approves it: the button or the chord).
+  /// A create card's total as drawn from its data, which the receipt checks
+  /// the saved one against (whatever approves it: the button or the chord).
   String? expectedTotal;
+
+  /// Whether the card's own state allows approving it: its data read, not
+  /// everything skipped, the client not deleted. (One change at a time and
+  /// being online are the view's and the view model's to add.)
+  bool get approvable {
+    final d = data;
+    if (state != AssistantWriteState.waiting || d == null) return false;
+    if (d.plan != null && d.plan!.isEmpty) return false;
+    if (d.create?.clientDeleted ?? false) return false;
+    return true;
+  }
+
   bool dataFailed = false;
 }
 
