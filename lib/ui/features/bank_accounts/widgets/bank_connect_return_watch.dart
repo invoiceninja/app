@@ -100,8 +100,10 @@ class BankConnectReturnWatch with WidgetsBindingObserver {
   /// Starts watching, replacing any watch already running.
   ///
   /// [refresh] re-reads the bank accounts from the server; [readAccounts]
-  /// reads them from the local store afterwards. [leaveToastId] is the
-  /// "finish in your browser" toast, dismissed with the result or when the
+  /// reads them from the local store afterwards. [leaveMessage] is shown as
+  /// the "finish in your browser" toast — after the previous watch has ended,
+  /// since the queue dedups an identical toast to the same id, which ending
+  /// the old watch would then dismiss — and goes with the result or when the
   /// watch ends. [onView] backs the connected toast's button.
   static void start({
     required String companyId,
@@ -113,11 +115,14 @@ class BankConnectReturnWatch with WidgetsBindingObserver {
     required ValueListenable<AuthSession?> session,
     required ValueListenable<bool> appLocked,
     required ToastController toasts,
-    int? leaveToastId,
+    String? leaveMessage,
     VoidCallback? onView,
     Duration window = const Duration(minutes: 30),
   }) {
     _current?._end();
+    final leaveToastId = leaveMessage == null
+        ? null
+        : toasts.show(variant: NotifyVariant.info, message: leaveMessage);
     final watch = BankConnectReturnWatch._(
       companyId: companyId,
       userId: userId,
@@ -139,9 +144,12 @@ class BankConnectReturnWatch with WidgetsBindingObserver {
   @visibleForTesting
   static BankConnectReturnWatch? get current => _current;
 
+  /// Ends any running watch — a launch that failed after it started.
+  static void stop() => _current?._end();
+
   /// Ends any running watch — between tests.
   @visibleForTesting
-  static void reset() => _current?._end();
+  static void reset() => stop();
 
   final String companyId;
   final String userId;

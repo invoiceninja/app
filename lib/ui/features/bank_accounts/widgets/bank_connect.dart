@@ -21,6 +21,10 @@ import 'package:admin/ui/features/bank_accounts/widgets/bank_connect_return_watc
 /// this the tab is closed rather than left blank for the client's default.
 const Duration _kTokenTimeout = Duration(seconds: 20);
 
+/// How long the baseline waits for its server re-read before settling for
+/// the store as it is.
+const Duration _kBaselineRefreshTimeout = Duration(seconds: 10);
+
 /// True from the tap until the browser has opened (or the flow has failed),
 /// so a second tap on a slow server mints no second token and opens no
 /// second tab.
@@ -56,14 +60,31 @@ Future<bool> startBankConnect(
   if (_connecting) return false;
   final services = context.read<Services>();
   final session = services.auth.session.value;
+  final offered = bankFeedProvidersFor(session);
+  // A reconnect names its provider; a self-hosted server that has since lost
+  // that provider's credentials would only fail on its own page.
+  if (provider != null &&
+      (session?.isSelfHosted ?? false) &&
+      !offered.contains(provider)) {
+    await showBankProviderNotConfiguredDialog(context);
+    return false;
+  }
+  // The choice runs outside the in-flight guard: it is modal, so no second
+  // tap reaches a button behind it, and a dialog a forced sign-out tears
+  // down must not leave the guard held for the rest of the process. Without
+  // a dialog nothing is awaited before the guard is taken (a double tap
+  // lands in the same frame) or before a web tab opens (it must open from
+  // the tap).
+  final resolved =
+      provider ??
+      (offered.length == 1
+          ? offered.single
+          : await _pickProvider(context, offered));
+  if (resolved == null || !context.mounted || _connecting) return false;
   _connecting = true;
   PendingBrowserTab? tab;
   var tabInUse = false;
   try {
-    final resolved =
-        provider ?? await _pickProvider(context, bankFeedProvidersFor(session));
-    if (resolved == null || !context.mounted) return false;
-
     // From the tap, before any await that could outlast the browser's
     // allowance for opening a tab (`pending_browser_tab.dart`). Picking in
     // the dialog still counts: its pop completes synchronously, so this runs
@@ -95,12 +116,22 @@ Future<bool> startBankConnect(
     final userId = session?.userId ?? '';
 
     try {
+      // The baseline is read after the same server re-read the return's
+      // check makes, beside the token request, so an account the store
+      // simply hadn't fetched yet (a deep-linked record, another device's
+      // connect) is not "new" on return. A failed or slow re-read leaves the
+      // store as it is.
+      final refreshed = services.bankAccounts
+          .refreshAll(companyId: companyId)
+          .timeout(_kBaselineRefreshTimeout)
+          .then<void>((_) {}, onError: (Object _) {});
       final hash = await services.bankAccounts.api.oneTimeToken(
         context: resolved.tokenContext,
         institutionId: institutionId,
         timeout: isWeb ? _kTokenTimeout : null,
       );
       final url = resolved.connectUrl(hash, baseUrl);
+      await refreshed;
       // Before the browser opens, so the comparison on return is against
       // what the user had, whatever a resume refresh lands meanwhile.
       final baseline = BankConnectBaseline.of(
@@ -118,22 +149,22 @@ Future<bool> startBankConnect(
         session: services.auth.session,
         appLocked: services.auth.appLocked,
         toasts: services.toasts,
-        leaveToastId: services.toasts.show(
-          variant: NotifyVariant.info,
-          message: leaveText,
-        ),
+        leaveMessage: leaveText,
         onView: router == null
             ? null
             : () => router.go('/settings/bank_accounts'),
       );
 
       if (!isWeb) {
+        // Watching before the launch, so a return that beats the launch
+        // call's reply (it can arrive after the app was suspended) is seen.
+        watch();
         final opened = await launchExternalUri(Uri.parse(url));
         if (!opened) {
+          BankConnectReturnWatch.stop();
           toasts?.error(failedToOpen);
           return false;
         }
-        watch();
         return true;
       }
 

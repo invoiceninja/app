@@ -8,7 +8,6 @@ import 'package:admin/ui/core/detail/record_profile_layout.dart';
 import 'package:admin/ui/core/detail/record_timestamps.dart';
 import 'package:admin/ui/core/widgets/detail_info_row.dart';
 import 'package:admin/ui/core/widgets/detail_row_columns.dart';
-import 'package:admin/ui/features/bank_accounts/widgets/bank_connect.dart';
 import 'package:admin/ui/features/dashboard/widgets/card_shell.dart';
 import 'package:admin/utils/formatting.dart';
 
@@ -52,10 +51,13 @@ class BankAccountDetailProfile extends StatelessWidget {
   }) {
     final statusKey = labelKeyForBankStatus(account);
     return [
-      if (account.provider.trim().isNotEmpty)
+      // The institution — not when the server only had the provider's own
+      // name for it (`EnableBanking`), which Integration type says below.
+      if (account.provider.trim().isNotEmpty &&
+          BankFeedProvider.fromWire(account.provider) == null)
         DetailInfoRow(
           label: context.tr('provider'),
-          value: bankProviderLabel(context, account),
+          value: account.provider.trim(),
           copyable: false,
         ),
       if (account.type.trim().isNotEmpty)

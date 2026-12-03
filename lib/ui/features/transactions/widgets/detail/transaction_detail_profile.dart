@@ -170,7 +170,7 @@ abstract final class TransactionDetailsCard {
       // shows flattened (`oneLine`), so the lines as the bank sent them
       // are only here.
       if (tx.description.trim().length > _kHeaderDescriptionChars ||
-          tx.description.trim().contains('\n'))
+          tx.description.trim().contains(RegExp(r'[\r\n]')))
         DetailInfoRow(
           label: context.tr('description'),
           value: tx.description.trim(),

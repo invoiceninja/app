@@ -226,7 +226,9 @@ class AuthSession {
 
   /// `account.nordigen_enabled`: the server has GoCardless (Nordigen)
   /// credentials. Null when the server is too old to say (pre-v5.8.10), which
-  /// [availableBankFeedProviders] reads as "offer it, as before".
+  /// [availableBankFeedProviders] reads as "offer it, as before". Set only
+  /// from the account envelope ([withAccount] on a fresh session):
+  /// [copyWith] cannot put it back to null.
   final bool? nordigenEnabled;
 
   /// `account.enablebanking_enabled`: the server has Enable Banking

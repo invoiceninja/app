@@ -84,7 +84,12 @@ class _ReconnectBannerState extends State<ReconnectBanner> {
         context,
         provider: args.provider,
         institutionId: args.institutionId,
-        reconnectBankName: bankProviderLabel(context, account),
+        // The bank's own name only: when the server had none for it (blank,
+        // or Enable Banking's fallback `EnableBanking`) the generic "finish
+        // in your browser" reads right, and "choose Enable Banking" would not.
+        reconnectBankName: BankFeedProvider.fromWire(account.provider) == null
+            ? account.provider
+            : null,
       );
     } finally {
       if (mounted) setState(() => _busy = false);

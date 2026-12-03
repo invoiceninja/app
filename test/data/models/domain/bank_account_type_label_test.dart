@@ -34,6 +34,10 @@ void main() {
     expect(label('CASH'), 'Cash');
     expect(label('LOAN'), 'Loan');
     expect(label('OTHR'), 'Other');
+    expect(label('TRAN'), 'Checking');
+    // Any other four-capital ISO code reads Other, never the code.
+    expect(label('SLRY'), 'Other');
+    expect(label('MOMA'), 'Other');
   });
 
   group('labelKeyForProvider', () {

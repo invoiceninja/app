@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/app/theme.dart';
+import 'package:admin/data/models/domain/bank_feed_provider.dart';
 import 'package:admin/ui/core/utils/pending_browser_tab.dart';
 import 'package:admin/ui/core/widgets/toast_controller.dart';
 import 'package:admin/ui/features/bank_accounts/widgets/bank_connect.dart';
@@ -44,12 +45,22 @@ class _Flow {
   bool failToken = false;
   int tabsOpened = 0;
 
+  /// What `GET /bank_integrations` returns.
+  List<Map<String, dynamic>> serverAccounts = const [];
+
   Services get services => fixture.services;
 
   List<String> get toasts =>
       services.toasts.toasts.map((t) => t.message).toList();
 
   late final http.Client _server = MockClient((req) async {
+    if (req.url.path.endsWith('/bank_integrations')) {
+      return http.Response(
+        jsonEncode({'data': serverAccounts}),
+        200,
+        headers: const {'content-type': 'application/json'},
+      );
+    }
     if (req.url.path.endsWith('/one_time_token')) {
       tokenBodies.add(jsonDecode(req.body) as Map<String, dynamic>);
       if (failToken) {
@@ -79,6 +90,7 @@ class _Flow {
     bool? nordigenEnabled,
     bool enableBankingEnabled = false,
     PendingBrowserTab? tab,
+    BankFeedProvider? provider,
   }) async {
     await tester.runAsync(() async {
       fixture = await buildFixture(
@@ -110,6 +122,7 @@ class _Flow {
               builder: (context) => TextButton(
                 onPressed: () => startBankConnect(
                   context,
+                  provider: provider,
                   isWeb: true,
                   openTab: () {
                     tabsOpened++;
@@ -278,6 +291,48 @@ void main() {
     expect(tab.closed, isTrue);
     expect(flow.services.toasts.toasts.single.variant, NotifyVariant.error);
     expect(BankConnectReturnWatch.current, isNull);
+  });
+
+  testWidgets('an account the store had not fetched yet is not "new" on '
+      'return: the baseline is read after the same server re-read', (
+    tester,
+  ) async {
+    final flow = _Flow(tester)
+      ..serverAccounts = [
+        {
+          'id': 'other-device',
+          'bank_account_name': 'Linked elsewhere',
+          'integration_type': 'NORDIGEN',
+        },
+      ];
+    await flow.pump(isHosted: false, tab: _FakeTab());
+    await flow.tap();
+    await tester.runAsync(BankConnectReturnWatch.current!.check);
+    await flow.settle();
+
+    expect(
+      flow.toasts,
+      isNot(contains('Bank accounts connected successfully')),
+    );
+    expect(BankConnectReturnWatch.current, isNotNull);
+  });
+
+  testWidgets('a reconnect through a provider the server no longer has '
+      'explains instead of minting', (tester) async {
+    final flow = _Flow(tester);
+    await flow.pump(
+      isHosted: false,
+      enableBankingEnabled: false,
+      provider: BankFeedProvider.enableBanking,
+      tab: _FakeTab(),
+    );
+    await tester.tap(find.text('Connect'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('No bank account provider is configured'), findsOneWidget);
+    expect(flow.tokenBodies, isEmpty);
+    expect(flow.tabsOpened, 0);
   });
 
   testWidgets('a second tap while the first is in flight mints nothing', (

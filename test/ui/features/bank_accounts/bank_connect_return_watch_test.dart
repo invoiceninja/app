@@ -57,10 +57,6 @@ class _Harness {
   final session = ValueNotifier<AuthSession?>(_session());
   final locked = ValueNotifier<bool>(false);
   final toasts = ToastController();
-  late final int? leaveId = toasts.show(
-    variant: NotifyVariant.info,
-    message: 'Finish in your browser',
-  );
 
   void start({Duration window = const Duration(minutes: 30)}) =>
       BankConnectReturnWatch.start(
@@ -76,7 +72,7 @@ class _Harness {
         session: session,
         appLocked: locked,
         toasts: toasts,
-        leaveToastId: leaveId,
+        leaveMessage: 'Finish in your browser',
         onView: () => views++,
         window: window,
       );
@@ -218,6 +214,15 @@ void main() {
     await _resume(tester);
     expect(h.refreshes, 0);
     expect(h.messages, isEmpty);
+  });
+
+  testWidgets('a second connect keeps its own leave toast — the queue dedups '
+      'the identical one, which ending the first watch must not take', (
+    tester,
+  ) async {
+    final h = _Harness(const [])..start();
+    h.start();
+    expect(h.messages, ['Finish in your browser']);
   });
 
   testWidgets('a second connect replaces the running watch', (tester) async {

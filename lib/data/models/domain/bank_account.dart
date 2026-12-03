@@ -57,6 +57,7 @@ String labelKeyForAccountType(String wireValue) {
       return 'bank_account_type_other_liabilities';
     // Enable Banking (ISO 20022 `CashAccountType`).
     case 'cacc':
+    case 'tran': // a transacting account — a current account by another name
       return 'checking';
     case 'svgs':
       return 'savings';
@@ -67,9 +68,16 @@ String labelKeyForAccountType(String wireValue) {
     case 'othr':
       return 'other';
     default:
-      return wireValue;
+      // Any other ISO 20022 code a bank sends (`SLRY`, `MOMA`, `ODFT`, …):
+      // four capitals are never a Yodlee container or Nordigen's `bank`, and
+      // "Other" reads better than the code.
+      return _kIsoAccountTypeCode.hasMatch(wireValue.trim())
+          ? 'other'
+          : wireValue;
   }
 }
+
+final RegExp _kIsoAccountTypeCode = RegExp(r'^[A-Z]{4}$');
 
 /// User-facing label key for a linked account's `bank_account_status`, or
 /// null when there is nothing to say (a manual account, a blank status).
