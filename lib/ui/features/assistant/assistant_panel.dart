@@ -798,6 +798,19 @@ class _FollowingListState extends State<_FollowingList> {
     _scroll.addListener(_onScroll);
   }
 
+  @override
+  void didUpdateWidget(_FollowingList old) {
+    super.didUpdateWidget(old);
+    // On a phone a card arrives under the keyboard: close it and bring the
+    // card into view, so its buttons can be reached.
+    if (!old.waiting && widget.waiting && Env.isTouchPrimary) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _toLatest();
+      });
+    }
+  }
+
   void _onScroll() {
     // Reversed: offset 0 is the newest message.
     final away = _scroll.hasClients && _scroll.offset > 48;
