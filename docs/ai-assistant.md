@@ -423,6 +423,34 @@ turns one back; read through a 60-second cache, cleared on every change):
   off refuses conversations already pinned to the write tools
   (`tools_changed`), and the app starts a new one.
 
+**Hosting** (hosted and self-hosted, PHP-FPM behind nginx):
+
+- `request_terminate_timeout` at least `stream_seconds` + 60 (240 s by
+  default); nginx `fastcgi_read_timeout` above the 15 s keepalive.
+- Stream locks and spend reservations live on a 90 s heartbeat
+  (`BEAT_SECONDS`, `AssistantMeter::RESERVATION_SECONDS`), which assumes
+  nginx `send_timeout` of 60 s or less — raise both if it is raised.
+- A killed worker (a reload, a timeout, OOM) still bills its turn's input,
+  recorded when the turn is admitted; its reservation and locks free
+  themselves within about 90 s.
+- nginx `client_max_body_size` / PHP `post_max_size` for
+  `/api/v1/assistant/messages` at least 4 × `max_input_tokens` bytes (600 KB
+  at 150k): bodies past it are refused 413 `too_long` before validation.
+- Spend breakers: with `ASSISTANT_GLOBAL_HOURLY_CENTS` /
+  `ASSISTANT_GLOBAL_DAILY_CENTS` unset, hosted defaults to 5000 / 50000
+  cents ($50 an hour, $500 a day); 0 turns one off; self-hosted is
+  unlimited unless set.
+- `ended_by` in the turn log: `upstream_cut` (the connection ended mid-reply,
+  billed what was relayed) vs `upstream_error` (Anthropic's own error event,
+  billed what it reported).
+- A conversation pinned to a tools hash the server doesn't recognise gets
+  409 `tools_changed` with the current hashes, never the current tool set.
+- Consent changes are limited to 10 a minute per user (429
+  `rate_limited`); only the user can record their consent —
+  `POST/PUT /users` never sets it.
+- `AssistantSentryScrubber` covers `/api/v1/mcp` too, which carries
+  model-written queries and whole records.
+
 **A user asks what the assistant changed**
 
 1. `php artisan ninja:assistant-writes --account=<key> --since=YYYY-MM-DD
