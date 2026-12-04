@@ -1,20 +1,23 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 
 import 'package:admin/data/services/api_client.dart';
 import 'package:admin/data/services/api_credentials.dart';
 import 'package:admin/data/services/assistant/assistant_api.dart';
 import 'package:admin/data/services/assistant/assistant_ports.dart';
+import 'package:admin/data/services/assistant/assistant_turn_stream.dart';
 import 'package:admin/data/services/mcp/mcp_client.dart';
 import 'package:admin/data/services/password_cache.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/assistant_write_runner.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
+
+import '../../../_assistant_turn_harness.dart';
 
 String _sse(List<Map<String, Object?>> events) => [
   for (final e in events) 'event: ${e['type']}\ndata: ${jsonEncode(e)}\n\n',
@@ -96,7 +99,7 @@ ApiClient _api(Future<http.Response> Function(http.Request) handler) =>
       ),
       passwordCache: PasswordCache(),
       onUnauthorized: () async {},
-      httpClient: MockClient(handler),
+      httpClient: assistantTurnClient(handler),
     );
 
 void main() {
@@ -195,6 +198,108 @@ void main() {
         ),
       ),
     );
+  });
+
+  test('a turn refused upstream after its 202 ends the loop refused, with '
+      'the server\'s reason and wait', () async {
+    final api = _api((req) async {
+      if (req.url.path == AssistantApi.messagesPath) {
+        return http.Response('{"turn_id":"t9","channel":"","event":"x"}', 202);
+      }
+      return http.Response(
+        jsonEncode({
+          'turn_id': 't9',
+          'messages': [
+            {
+              'turn_id': 't9',
+              'seq': 1,
+              'events': <Object?>[],
+              'done': true,
+              'status': 'refused',
+              'error_type': 'upstream_busy',
+              'retry_after': 15,
+            },
+          ],
+          'done': true,
+        }),
+        200,
+      );
+    });
+    final loop = AssistantLoop(
+      model: AssistantApiModelPort(AssistantApi(api, sessionId: 's')),
+      tools: McpToolPort(McpClient(api)),
+      projector: AssistantResultProjector(clientLookup: (_) => null),
+      toolsHash: 'h',
+      phase: AssistantPhase.readOnly,
+    );
+    final end = await loop.send('Hi', onEvent: (_) {});
+    expect(end, AssistantLoopEnd.refused);
+    expect(loop.lastRefusal?.code, 'upstream_busy');
+    expect(loop.lastRefusal?.retryAfter, const Duration(seconds: 15));
+  });
+
+  test('over a joined socket, the turn arrives there and is never fetched; '
+      'a stop is a DELETE in the turn\'s company', () async {
+    final seen = <String>[];
+    final api = _api((req) async {
+      seen.add('${req.method} ${req.url.path}');
+      if (req.url.path == AssistantApi.messagesPath) {
+        return http.Response(
+          '{"turn_id":"t2","channel":"private-user-a-u","event":"assistant.turn"}',
+          202,
+        );
+      }
+      return http.Response('', 204);
+    });
+    final socket = _FakeSocket(joined: 'private-user-a-u');
+    final port = AssistantApiModelPort(
+      AssistantApi(api, sessionId: 's'),
+      companyId: 'co1',
+      socket: socket,
+    );
+    final stream = await port.open(messagesJson: '[]', toolsHash: 'h');
+    final events = <String?>[];
+    final read = stream.events.forEach((e) => events.add(e.event));
+    socket.add(
+      const AssistantTurnMessage(
+        turnId: 't2',
+        seq: 1,
+        events: [(event: 'message_start', data: '{}')],
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+    stream.cancel();
+    await read;
+    await Future<void>.delayed(Duration.zero);
+    expect(events, ['message_start']);
+    expect(seen, [
+      'POST ${AssistantApi.messagesPath}',
+      'DELETE ${AssistantApi.turnsPath}/t2',
+    ]);
+  });
+
+  test('a socket joined on another channel is not trusted: polled', () async {
+    final seen = <String>[];
+    final api = _api((req) async {
+      seen.add('${req.method} ${req.url.path}');
+      return http.Response(
+        '{"turn_id":"t3","channel":"private-user-b-u","event":"assistant.turn"}',
+        202,
+      );
+    });
+    final port = AssistantApiModelPort(
+      AssistantApi(api, sessionId: 's'),
+      companyId: 'co1',
+      socket: _FakeSocket(joined: 'private-user-a-u'),
+    );
+    final stream = await port.open(messagesJson: '[]', toolsHash: 'h');
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    stream.cancel();
+    // Fetched at once, not after the socket's two seconds.
+    expect(seen.take(2), [
+      'POST ${AssistantApi.messagesPath}',
+      'GET ${AssistantApi.turnsPath}/t3',
+    ]);
   });
 
   test('a request after a company switch is refused, not sent', () async {
@@ -352,4 +457,20 @@ void main() {
       expect((out as AssistantWriteCallUnknown).entityId, 'NEW1');
     });
   });
+}
+
+/// A user channel, joined on [joined].
+class _FakeSocket implements AssistantTurnSocket {
+  _FakeSocket({required this.joined});
+
+  final String joined;
+  final _messages = StreamController<AssistantTurnMessage>.broadcast();
+
+  void add(AssistantTurnMessage m) => _messages.add(m);
+
+  @override
+  Stream<AssistantTurnMessage> get assistantTurns => _messages.stream;
+
+  @override
+  bool carries(String channel) => channel.isEmpty || channel == joined;
 }

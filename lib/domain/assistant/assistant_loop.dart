@@ -15,7 +15,10 @@ abstract interface class AssistantModelPort {
   });
 }
 
-/// One turn's events (`event`, `data`), and the way to stop it.
+/// One turn's events (`event`, `data`), and the way to stop it. The events
+/// may fail with [AssistantModelRefused] (refused after it was accepted, read
+/// like a refused [AssistantModelPort.open]); any other error interrupts the
+/// turn.
 abstract interface class AssistantModelStream {
   Stream<({String? event, String data})> get events;
   void cancel();
@@ -315,6 +318,12 @@ class AssistantLoop {
                 break;
             }
           }
+        } on AssistantModelRefused catch (e) {
+          // The turn was accepted, then refused upstream before it streamed
+          // (the server's `refused` outcome): the same as a refused open.
+          if (_stopRequested) return AssistantLoopEnd.stopped;
+          lastRefusal = e;
+          return AssistantLoopEnd.refused;
         } catch (_) {
           if (_stopRequested) return AssistantLoopEnd.stopped;
           return AssistantLoopEnd.interrupted;

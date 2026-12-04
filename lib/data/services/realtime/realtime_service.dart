@@ -8,6 +8,7 @@ import 'package:admin/app/version.dart';
 import 'package:admin/data/repositories/auth_repository.dart';
 import 'package:admin/data/services/api_client.dart';
 import 'package:admin/data/services/api_credentials.dart';
+import 'package:admin/data/services/assistant/assistant_turn_stream.dart';
 import 'package:admin/data/services/realtime/pusher_connection.dart';
 import 'package:admin/data/services/refresh_scheduler.dart';
 import 'package:admin/data/services/request_scope.dart';
@@ -50,9 +51,11 @@ const String kUserChannelSlot = 'user';
 ///
 /// It also listens on the signed-in user's own channel
 /// (`private-user-{account_key}-{user_id}`), which is where the server says a
-/// requested download is ready (React #3340). That event is the one exception
-/// to the doorbell rule below: it changes no entity, so it triggers no
-/// refresh — it is surfaced on [downloads] for the shell to show.
+/// requested download is ready (React #3340) and where an AI assistant turn's
+/// messages arrive (`assistant.turn`, docs/ai-assistant.md § Streaming).
+/// Those two are the exceptions to the doorbell rule below: they change no
+/// entity, so they trigger no refresh — a download is surfaced on
+/// [downloads] for the shell to show, a turn's messages on [assistantTurns].
 ///
 /// **A push never writes an entity.** The events carry full records, but
 /// applying them would be a second write path around every guard the delta
@@ -68,7 +71,7 @@ const String kUserChannelSlot = 'user';
 /// Driven by `auth.credentials`, which changes on login, company switch, a
 /// switch's 401 rollback and logout — one listener instead of three chained
 /// callbacks, and the rollback is the case the callbacks don't see.
-class RealtimeService {
+class RealtimeService implements AssistantTurnSocket {
   RealtimeService({
     required AuthRepository auth,
     required ApiClient api,
@@ -132,6 +135,22 @@ class RealtimeService {
   /// show a toast; the shell listens.
   Stream<DownloadReady> get downloads => _downloads.stream;
 
+  final StreamController<AssistantTurnMessage> _assistantTurns =
+      StreamController<AssistantTurnMessage>.broadcast();
+
+  /// The AI assistant's turn messages on the user channel, every turn; the
+  /// turn reader picks out its own by `turn_id`.
+  @override
+  Stream<AssistantTurnMessage> get assistantTurns => _assistantTurns.stream;
+
+  /// Whether the user channel is joined on a live socket right now.
+  bool get userChannelJoined =>
+      _userChannel != null && _connection.isSubscribedTo(kUserChannelSlot);
+
+  @override
+  bool carries(String channel) =>
+      userChannelJoined && (channel.isEmpty || channel == _userChannel);
+
   /// Bumped after each push-driven delta refresh lands cleanly.
   ValueListenable<RealtimeRefresh?> get lastRefresh => _lastRefresh;
 
@@ -165,6 +184,7 @@ class RealtimeService {
     _connection.dispose();
     _lastRefresh.dispose();
     unawaited(_downloads.close());
+    unawaited(_assistantTurns.close());
   }
 
   bool _eligible(ApiCredentials? creds) =>
@@ -284,6 +304,14 @@ class RealtimeService {
           DownloadReady(message: message is String ? message : '', url: url),
         );
       }
+      return;
+    }
+    if (event.event == kAssistantTurnEvent) {
+      // A reply being written, not a change to any record: never a refresh.
+      // Only the user's own channel carries the user's turns.
+      if (event.channel != _userChannel || _assistantTurns.isClosed) return;
+      final message = AssistantTurnMessage.fromJson(event.data);
+      if (message != null) _assistantTurns.add(message);
       return;
     }
     final pending = _scheduler.requestSoon();

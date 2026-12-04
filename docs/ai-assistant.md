@@ -11,14 +11,16 @@ invoice, mark paid, email) are phase 2 and go through an approval card.
 AssistantController (lib/app)       entry, panel open, one conversation per company
  └─ AssistantViewModel (ui)         the transcript the panel draws
      └─ AssistantLoop (domain)      model turns → tool calls → results → model
-         ├─ AssistantModelPort      AssistantApiModelPort → AssistantApi → POST /api/v1/assistant/messages (SSE)
+         ├─ AssistantModelPort      AssistantApiModelPort → AssistantApi → POST /api/v1/assistant/messages (202)
+         │                            └─ AssistantTurnStream ← socket `assistant.turn` + GET /api/v1/assistant/turns/{id}
          └─ AssistantToolPort       ClientPrefetchingToolPort → McpToolPort → McpClient → POST /api/v1/mcp
 ```
 
 - The **server** (invoiceninja/invoiceninja#13549) holds the Anthropic key,
-  adds the model, system prompt and tools to each turn, relays the stream
-  byte for byte, meters it and enforces consent and the switches. It never
-  runs a tool.
+  adds the model, system prompt and tools to each turn, runs the turn in a
+  queued job that relays the stream byte for byte over the user's socket
+  channel (and into a cache the app can fetch), meters it and enforces
+  consent and the switches. It never runs a tool.
 - The **app** runs every tool call itself through the MCP endpoint, with the
   user's own token, so the assistant can see and do only what the user can,
   and a write can only happen after the user taps its card.
@@ -91,12 +93,72 @@ at 100 characters, notes at 500, each cut marked `…`.
 
 ## Streaming
 
-`ApiClient.openStream` opens the SSE response; `SseParser` splits it;
-`AssistantStreamAssembler` rebuilds each content block from its deltas. A
-turn is stored only after `message_stop`. Cancelling a stream nobody has
-listened to yet still closes the socket (`IOClient` acts on an abort only
-once its body has a listener). The server's curl relay writes a keepalive
-every 15 s and its header wait (20 s) is shorter than the app's (45 s).
+A reply is not the response to a request. Holding a PHP-FPM worker open for a
+whole streamed reply didn't scale, so the server answers the turn's POST at
+once and a queued job makes the one streaming call to Anthropic, broadcasting
+its events on the user's existing socket channel and appending them to a
+cache the app can read (agreed with the server maintainer on #13549).
+
+- **Start.** `AssistantApi.send` posts the turn (`postJsonRaw`) and gets
+  **202** `{turn_id, channel, event}`. Every refusal the server can decide
+  before queueing — consent, plan, limits, `tools_changed`, `too_long`,
+  `stream_in_progress`, the server's stream cap — still comes back on the
+  POST, mapped by `AssistantRefusal.from` exactly as before. A 2xx without a
+  `turn_id` (an older server answering with SSE) is a refusal, not a turn.
+- **Messages.** Each socket message (event `assistant.turn` on
+  `private-user-{account_key}-{user_id}`) is `{turn_id, seq, events, done}`:
+  `seq` counts 1, 2, 3… per turn with no gaps, and `events` are the upstream
+  `{event, data}` pairs with `data` the raw JSON text of the SSE data line —
+  never re-encoded, so thinking signatures and tool input arrive byte for
+  byte. A message too big for the socket arrives as
+  `{events: [], overflow: true}` and is fetched. The last has `done: true`
+  and a `status`.
+- **Fetch.** `GET /assistant/turns/{id}?after={seq}` returns every stored
+  message after `seq` (overflow ones with their events) and `done`; 404
+  `turn_not_found` for an expired turn or another user's.
+- **Stop.** `DELETE /assistant/turns/{id}` (204; 404 when already gone). The
+  job ends the turn `cancelled`.
+
+`AssistantTurnStream` (`lib/data/services/assistant/assistant_turn_stream.dart`)
+is one turn as the loop's `AssistantModelStream`:
+
+- It merges socket messages and fetched ones **by `seq`**: a duplicate is
+  dropped; a gap, or an overflow message, is fetched `after` the last
+  contiguous one. A fetched copy replaces an overflow placeholder.
+- It **polls** the fetch every 1 s, until the turn ends, when there is no
+  socket (self-hosted, the channel not joined, the connection down), when no
+  message arrives within 2 s of the 202, or after 10 s of silence mid-turn.
+  A socket message that lands meanwhile is merged. A fetch that fails on the
+  link, a 429 or a 5xx is tried again on the next poll; anything else (404,
+  the session ending, a company switch) interrupts the turn. All timings are
+  `AssistantTurnTimings`, injectable for tests.
+- **How it ends** is the last message's `status`: `completed` and `cancelled`
+  close the stream; `refused` (upstream answered non-200 before streaming)
+  fails it with `AssistantModelRefused(error_type, retryAfter)`, which the
+  loop reads exactly as a refused POST (an unnamed reason is
+  `upstream_unavailable`, as an unreadable 502–504 was); `failed` and
+  `replaced` fail it with `AssistantTurnInterrupted`, which the loop reads as
+  interrupted. So does a turn still open after **200 s**, which is also
+  stopped on the server.
+- **Stop** (`cancel`) ends the stream at once and sends the DELETE, best
+  effort. Every request runs in the conversation company's `RequestScope`.
+- **Socket wiring.** `RealtimeService` implements `AssistantTurnSocket`: it
+  decodes user-channel events named `assistant.turn` onto `assistantTurns`
+  (and, like the download notice, never schedules the `/refresh` doorbell —
+  docs/realtime-updates.md), and `carries(channel)` says whether the channel
+  the 202 named is the user channel and joined right now; if not, the turn is
+  polled from the start. The port listens **before** the POST
+  (`AssistantTurnInbox`), since a fast turn's first messages can beat the 202
+  back, and drops other turns' messages by `turn_id`.
+
+`AssistantStreamAssembler` then rebuilds each content block from the events,
+exactly as it did from the SSE body; a turn is stored only after
+`message_stop`. Tests: `assistant_turn_stream_test.dart` (socket only,
+polling, gaps / duplicates / overflow, each ending, deadline, stop, other
+turns), `assistant_api_test.dart`, `assistant_ports_test.dart` and
+`realtime_service_test.dart`. Widget and controller tests script a turn as
+an SSE body through `test/_assistant_turn_harness.dart`, which serves it as a
+202 plus a fetch.
 
 ## ViewModel
 
@@ -185,8 +247,9 @@ the local time it resets (`Retry-After`), today's or tomorrow's.
 Nothing the user says to the assistant, and nothing it reads, reaches a log,
 Sentry, the diagnostics log or the Debug Panel's request capture: the
 assistant's code logs nothing, and it reaches the server only through
-`ApiClient.postJsonRaw` / `openStream`, which record no bodies — "Report
-this reply" included, through `SupportApi.sendMessageRaw`
+`ApiClient.postJsonRaw`, which records no bodies — "Report this reply"
+included, through `SupportApi.sendMessageRaw` — and the socket logs an
+event by its name, never its payload
 (`test/lint/assistant_content_not_logged_test.dart`).
 
 ## Writes
@@ -332,8 +395,9 @@ as the client's.
 
 On a phone, a reply still streaming when the app goes to the background
 ends as **Interrupted**, with Retry (`AssistantLifecycleObserver`, which
-`main.dart` registers): the OS is about to cut the connection. A change
-being made carries on.
+`main.dart` registers): the OS is about to suspend the app and close its
+socket, so the turn is stopped on the server too (its DELETE, best effort).
+A change being made carries on.
 
 ## Motion and feel
 
@@ -430,19 +494,46 @@ turns one back; read through a 60-second cache, cleared on every change):
   off refuses conversations already pinned to the write tools
   (`tools_changed`), and the app starts a new one.
 
-**Hosting** (hosted and self-hosted, PHP-FPM behind nginx):
+**Hosting** (hosted and self-hosted):
 
-- `request_terminate_timeout` at least `stream_seconds` + 60 (240 s by
-  default); nginx `fastcgi_read_timeout` above the 15 s keepalive.
+- A turn runs in a queued job (`StreamAssistantTurn`, `tries` 1, `timeout`
+  `stream_seconds` + 30): the POST answers 202 at once, and no PHP-FPM or
+  nginx timeout bounds a reply any more. Run a dedicated worker for it —
+  `ASSISTANT_QUEUE=assistant` and a Horizon supervisor (or
+  `queue:work --queue=assistant`) with `timeout` ≥ 210 s and `tries` 1 —
+  sized to `ASSISTANT_MAX_STREAMS` across all servers (each turn holds a
+  worker for its whole reply; `max_streams` is global now). The queue
+  connection's `retry_after` must exceed the job timeout, or a turn is
+  handed out twice.
+- A turn that waits more than 60 s for a worker is not sent: it ends
+  `refused` / `upstream_busy` (retry after 10 s), unbilled. A self-hosted
+  install that only runs jobs from cron hits this — it needs a running
+  worker. The deadline counts from the request, so queue time comes out of
+  the 180 s.
+- Live delivery needs a real broadcaster (`BROADCAST_DRIVER=pusher` on
+  hosted); with `log` or `null` nothing is broadcast (the log broadcaster
+  would write the conversation to the log) and the app polls the turn once
+  a second. Socket messages stay under `message_max_bytes` (8192), below
+  Pusher's 10 KB cap.
+- The cache must be shared by web and worker hosts (Redis): the job
+  restores the POST's locks by owner token. Each turn keeps up to
+  `turn_cache_max_bytes` (2 MB) for `turn_cache_seconds` (900); the
+  conversation itself waits in the cache (`assistant:turn:{id}:body`), never
+  in the queue payload or a `failed_jobs` row.
+- The turn log line of a served turn has `status` 202, `outcome` and
+  `queue_ms`; `ended_by` adds `client` (the app's DELETE), `too_long`,
+  `queue_wait`, `unreachable`, `refused`, `body_lost` and `job_failed`.
 - Stream locks live on a 90 s heartbeat (`BEAT_SECONDS`, beat every 5 s)
   and spend reservations on 150 s (`AssistantMeter::RESERVATION_SECONDS`,
-  extended at the start and every 30 s, put back if one lapsed), both
-  assuming nginx `send_timeout` of 60 s or less — raise them with it; the
-  comments carry the arithmetic.
+  extended at the start and every 30 s, put back if one lapsed). The POST
+  takes both and hands them to the job, which restores them by owner token,
+  beats them and releases them in its `finally` (the controller releases and
+  refunds them when the dispatch fails); the comments carry the arithmetic.
 - A killed worker (a reload, a timeout, OOM) still bills its turn's input,
   recorded when the turn is admitted; its locks free themselves within
   about 90 s, its reservation within 150 s.
-- A cut turn (deadline, client gone, replaced, `upstream_cut`) is billed
+- A cut turn (deadline, stopped by the app's DELETE, replaced,
+  `upstream_cut`) is billed
   the output it ran, hidden thinking included: per model attempt, the
   larger of the relayed characters and the seconds run ×
   `cut_output_tokens_per_second` (default 60), capped at `max_tokens`. A

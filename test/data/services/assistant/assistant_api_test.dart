@@ -24,24 +24,136 @@ AssistantApi _api(Future<http.Response> Function(http.Request) handler) =>
     );
 
 void main() {
-  test('a turn streams SSE events and carries the session header', () async {
+  test('a turn starts with a 202 naming it, with the session header and '
+      'the body as written', () async {
     late http.Request req;
     final api = _api((r) async {
       req = r;
       return http.Response(
-        'event: message_start\ndata: {"type":"message_start"}\n\n'
-        ': ping\n\n'
-        'event: message_stop\ndata: {"type":"message_stop"}\n\n',
-        200,
-        headers: {'content-type': 'text/event-stream'},
+        jsonEncode({
+          'turn_id': 't-1',
+          'channel': 'private-user-acc-u1',
+          'event': 'assistant.turn',
+        }),
+        202,
       );
     });
-    final stream = await api.send({'messages': <Object?>[], 'tools_hash': 'h'});
-    final events = await stream.events.toList();
-    expect(events.map((e) => e.event), ['message_start', 'message_stop']);
+    final ticket = await api.send(
+      const RawJson('{"tools_hash":"h","messages":[]}'),
+    );
+    expect(ticket.turnId, 't-1');
+    expect(ticket.channel, 'private-user-acc-u1');
+    expect(ticket.event, 'assistant.turn');
+    expect(req.method, 'POST');
     expect(req.url.path, AssistantApi.messagesPath);
     expect(req.headers['X-Assistant-Session'], 'install-1');
-    expect(jsonDecode(req.body), {'messages': <Object?>[], 'tools_hash': 'h'});
+    expect(req.body, '{"tools_hash":"h","messages":[]}');
+  });
+
+  test('a 2xx without a turn id is a refusal, never a turn', () async {
+    // An older server answers with the reply itself (SSE).
+    final api = _api(
+      (_) async => http.Response(
+        'event: message_start\ndata: {}\n\n',
+        200,
+        headers: {'content-type': 'text/event-stream'},
+      ),
+    );
+    await expectLater(
+      api.send(const {}),
+      throwsA(
+        isA<AssistantRefusal>().having(
+          (r) => r.type,
+          'type',
+          AssistantErrorType.unknown,
+        ),
+      ),
+    );
+  });
+
+  test('a turn is fetched after a sequence, its events kept as text', () async {
+    late http.Request req;
+    const data = '{"type":"content_block_delta","delta":{"text":"€ 1,0"}}';
+    final api = _api((r) async {
+      req = r;
+      return http.Response.bytes(
+        utf8.encode(
+          jsonEncode({
+            'turn_id': 't/1',
+            'messages': [
+              {
+                'turn_id': 't/1',
+                'seq': 3,
+                'events': [
+                  {'event': 'content_block_delta', 'data': data},
+                ],
+                'done': false,
+              },
+              {
+                'turn_id': 't/1',
+                'seq': 4,
+                'events': <Object?>[],
+                'done': true,
+                'status': 'refused',
+                'error_type': 'UPSTREAM_BUSY',
+                'retry_after': 20,
+              },
+              {'seq': 5},
+            ],
+            'done': true,
+          }),
+        ),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+    final page = await api.fetchTurn('t/1', after: 2);
+    expect(req.method, 'GET');
+    expect(req.url.path, '${AssistantApi.turnsPath}/t%2F1');
+    expect(req.url.queryParameters, {'after': '2'});
+    expect(req.headers['X-Assistant-Session'], 'install-1');
+    expect(req.body, isEmpty);
+    expect(page.done, isTrue);
+    // The malformed one is dropped.
+    expect(page.messages.map((m) => m.seq), [3, 4]);
+    expect(page.messages.first.events.single.event, 'content_block_delta');
+    expect(page.messages.first.events.single.data, data);
+    final last = page.messages.last;
+    expect(last.done, isTrue);
+    expect(last.status, 'refused');
+    expect(last.errorType, 'upstream_busy');
+    expect(last.retryAfter, const Duration(seconds: 20));
+  });
+
+  test('an expired turn is turn_not_found', () async {
+    final api = _api(
+      (_) async => http.Response('{"error_type":"turn_not_found"}', 404),
+    );
+    await expectLater(
+      api.fetchTurn('t1'),
+      throwsA(
+        isA<AssistantRefusal>().having(
+          (r) => r.type,
+          'type',
+          AssistantErrorType.turnNotFound,
+        ),
+      ),
+    );
+  });
+
+  test('a stop sends DELETE; a turn already gone is stopped too', () async {
+    final seen = <String>[];
+    var status = 204;
+    final api = _api((r) async {
+      seen.add('${r.method} ${r.url.path} ${r.body}');
+      return http.Response('', status);
+    });
+    await api.cancelTurn('t1');
+    status = 404;
+    await api.cancelTurn('t1');
+    status = 500;
+    await expectLater(api.cancelTurn('t1'), throwsA(isA<AssistantRefusal>()));
+    expect(seen.first, 'DELETE ${AssistantApi.turnsPath}/t1 ');
   });
 
   for (final (status, wire, type) in [

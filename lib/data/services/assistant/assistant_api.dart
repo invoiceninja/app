@@ -1,52 +1,95 @@
-import 'dart:async';
-
 import 'package:admin/data/services/api_client.dart';
-import 'package:admin/data/services/assistant/sse_parser.dart';
+import 'package:admin/data/services/assistant/assistant_turn_stream.dart';
 
-/// The server's AI assistant routes (docs/ai-assistant.md): the streaming
-/// proxy to Anthropic, the per-user consent record and the write log.
+/// The server's AI assistant routes (docs/ai-assistant.md): a model turn
+/// (started here, delivered on the socket and fetched from the turn's
+/// cache), the per-user consent record and the write log.
 ///
 /// Like [McpClient]'s writes, these are accepted exceptions to the outbox
-/// and Drift-only rules: a chat is online by nature, its stream is shown as
+/// and Drift-only rules: a chat is online by nature, its reply is shown as
 /// it arrives, and nothing here is a record the app stores.
 class AssistantApi {
   AssistantApi(this._api, {required this.sessionId});
 
   final ApiClient _api;
 
-  /// One per install, sent as `X-Assistant-Session`: a new stream with the
+  /// One per install, sent as `X-Assistant-Session`: a new turn with the
   /// same id replaces the old one on the server, so a restarted app is never
-  /// locked out by its own abandoned stream.
+  /// locked out by its own abandoned turn.
   final String sessionId;
 
   static const messagesPath = '/api/v1/assistant/messages';
+  static const turnsPath = '/api/v1/assistant/turns';
   static const consentPath = '/api/v1/assistant/consent';
   static const writesPath = '/api/v1/assistant/writes';
 
   Map<String, String> get _headers => {'X-Assistant-Session': sessionId};
 
-  /// Opens one model turn. [body] is `{messages, tools_hash}`; the server
-  /// adds the model, system prompt and tools. Throws [AssistantRefusal] when
-  /// the server will not start the turn.
-  Future<AssistantStream> send(Object body) async {
-    final result = await _api.openStream(
+  /// Starts one model turn. [body] is `{messages, tools_hash}`; the server
+  /// adds the model, system prompt and tools, queues the turn and answers
+  /// 202 with its id. Throws [AssistantRefusal] when the server will not
+  /// start the turn — every refusal it can decide before queueing comes
+  /// back here, as it did when the reply was the response.
+  Future<AssistantTurnTicket> send(Object body) async {
+    final res = await _api.postJsonRaw(
       messagesPath,
       body: body,
       headers: _headers,
-      // Longer than the server's own wait for the model's first bytes (20 s)
-      // plus its locks: the app never gives up on a turn the server goes on
-      // with, streaming into a closed socket.
-      connectTimeout: const Duration(seconds: 45),
     );
-    return switch (result) {
-      ApiStreamOpened(:final body, :final cancel) => AssistantStream._(
-        body.transform(const SseParser()),
-        cancel,
-      ),
-      ApiStreamRefused(:final response) => throw AssistantRefusal.from(
-        response,
-      ),
-    };
+    if (!res.isSuccess) throw AssistantRefusal.from(res);
+    final json = res.json;
+    final turnId = json is Map ? json['turn_id'] : null;
+    if (turnId is! String || turnId.isEmpty) {
+      throw AssistantRefusal(
+        AssistantErrorType.unknown,
+        statusCode: res.statusCode,
+        message: 'No turn_id',
+      );
+    }
+    final channel = (json as Map)['channel'];
+    final event = json['event'];
+    return AssistantTurnTicket(
+      turnId: turnId,
+      channel: channel is String ? channel : '',
+      event: event is String && event.isNotEmpty ? event : kAssistantTurnEvent,
+    );
+  }
+
+  /// The turn's stored messages after [after], from the server's cache: the
+  /// way to fill a gap in what the socket delivered, and the whole delivery
+  /// where there is no socket. Throws [AssistantRefusal] on a non-2xx (a 404
+  /// `turn_not_found` for a turn that expired or isn't this user's).
+  Future<AssistantTurnPage> fetchTurn(String turnId, {int after = 0}) async {
+    final res = await _api.postJsonRaw(
+      '$turnsPath/${Uri.encodeComponent(turnId)}?after=$after',
+      method: 'GET',
+      headers: _headers,
+      readOnly: true,
+    );
+    if (!res.isSuccess) throw AssistantRefusal.from(res);
+    final json = res.json;
+    final raw = json is Map ? json['messages'] : null;
+    return AssistantTurnPage(
+      messages: [
+        if (raw is List)
+          for (final m in raw)
+            if (AssistantTurnMessage.fromJson(m) case final message?) message,
+      ],
+      done: json is Map && json['done'] == true,
+    );
+  }
+
+  /// Asks the server to stop the turn (the user's Stop). It ends
+  /// `cancelled`; a turn already gone (404) is stopped too.
+  Future<void> cancelTurn(String turnId) async {
+    final res = await _api.postJsonRaw(
+      '$turnsPath/${Uri.encodeComponent(turnId)}',
+      method: 'DELETE',
+      headers: _headers,
+    );
+    if (!res.isSuccess && res.statusCode != 404) {
+      throw AssistantRefusal.from(res);
+    }
   }
 
   /// Records this user's consent to [version] of the consent text. Only the
@@ -132,19 +175,18 @@ class AssistantApi {
   }
 }
 
-/// One model turn's events, and the way to stop it.
-class AssistantStream {
-  AssistantStream._(this.events, this._cancel);
+/// A started turn: its id, and the socket channel and event its messages
+/// are broadcast on.
+class AssistantTurnTicket {
+  const AssistantTurnTicket({
+    required this.turnId,
+    required this.channel,
+    required this.event,
+  });
 
-  /// The Anthropic stream events as relayed (`message_start`,
-  /// `content_block_delta`, …). Fails with a `NetworkException` on silence
-  /// or a broken link.
-  final Stream<SseEvent> events;
-
-  final void Function() _cancel;
-
-  /// Aborts the request; the server sees the disconnect and stops the turn.
-  void cancel() => _cancel();
+  final String turnId;
+  final String channel;
+  final String event;
 }
 
 /// Every `error_type` the assistant routes answer with
@@ -162,11 +204,20 @@ enum AssistantErrorType {
   rateLimited('rate_limited'),
   upstreamBusy('upstream_busy'),
   upstreamUnavailable('upstream_unavailable'),
+
+  /// The turn fetch or stop named a turn that expired or isn't this user's.
+  turnNotFound('turn_not_found'),
   unknown('');
 
   const AssistantErrorType(this.wire);
 
   final String wire;
+
+  /// The type an `error_type` names, or [unknown].
+  static AssistantErrorType fromWire(String? wire) => values.firstWhere(
+    (t) => t != unknown && t.wire == wire,
+    orElse: () => unknown,
+  );
 }
 
 /// The server would not do what was asked; nothing ran.
@@ -181,11 +232,7 @@ class AssistantRefusal implements Exception {
   /// Reads a refusal from its `error_type`, falling back on the status for
   /// a proxy's bare error page.
   factory AssistantRefusal.from(ApiRawResponse res) {
-    final wire = res.errorType;
-    var type = AssistantErrorType.values.firstWhere(
-      (t) => t != AssistantErrorType.unknown && t.wire == wire,
-      orElse: () => AssistantErrorType.unknown,
-    );
+    var type = AssistantErrorType.fromWire(res.errorType);
     if (type == AssistantErrorType.unknown) {
       type = switch (res.statusCode) {
         402 => AssistantErrorType.planRequired,

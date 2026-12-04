@@ -23,14 +23,18 @@ Probed against production on 2026-09-28 with a throwaway `dart:io` script (scrat
   - The route is **registered twice**: once by `BroadcastServiceProvider::boot` (token_auth only) and once in `routes/web.php:69`, *inside the `web` group, which runs `VerifyCsrfToken`*. The probe got a 200 from a non-browser client, so today the provider's registration is the one answering. If a server change ever flips that, the symptom is a 419 and a `realtime channel auth failed` warning in the diagnostics log, and the app quietly falls back to the poll.
 - **Channels** (`routes/channels.php`):
   - `private-company-{company_key}`: the token's company must own the key. **This is the one the app joins.**
-  - `private-user-{account_key}-{user_id}` (`user_id` is the hashed id): carries `RefetchEntity {entity, entity_id}` from the recurring-invoice update job, and **`App\Events\Socket\DownloadAvailable {message, url}`** when a bulk PDF / ZIP download or a company export the user requested is ready (React #3340). **Joined** since the download notice landed: `PusherConnection` now carries one channel per named *slot* (`subscribe(…, slot:)` replaces only its own slot), the company channel in the default slot and this one in `kUserChannelSlot`, signed in the active company's scope. `account.key` arrives on the account envelope (`AccountEnvelopeApi.key` → `AuthSession.accountKey`); until it does, only the company channel is carried.
+  - `private-user-{account_key}-{user_id}` (`user_id` is the hashed id): carries `RefetchEntity {entity, entity_id}` from the recurring-invoice update job, and **`App\Events\Socket\DownloadAvailable {message, url}`** when a bulk PDF / ZIP download or a company export the user requested is ready (React #3340), and **`assistant.turn`** (the event's `broadcastAs`) carrying an AI assistant turn's messages (docs/ai-assistant.md § Streaming). **Joined** since the download notice landed: `PusherConnection` now carries one channel per named *slot* (`subscribe(…, slot:)` replaces only its own slot), the company channel in the default slot and this one in `kUserChannelSlot`, signed in the active company's scope. `account.key` arrives on the account envelope (`AccountEnvelopeApi.key` → `AuthSession.accountKey`); until it does, only the company channel is carried.
 - **Events on the company channel:**
   - `InvoiceWasPaid`, `InvoiceWasViewed`, `InvoiceWasCreated`
   - `PaymentWasUpdated`
   - `CreditWasCreated`, `CreditWasUpdated`
   - `ClientWasArchived`
 
-  Each arrives under its class name (`App\Events\Invoice\InvoiceWasPaid`). The app switches on the name for one event only: **`DownloadAvailable` refreshes nothing** — it changes no entity — and is surfaced on `RealtimeService.downloads`, which the shell's `SyncEventListener` turns into a long-lived success toast with a Download action (the URL is checked by `openExternalUrl` / `isSafeWebUrl`). Every other non-protocol event, on either channel, is a reason to refresh.
+  Each arrives under its class name (`App\Events\Invoice\InvoiceWasPaid`). The app switches on the name for two events, and **neither refreshes anything** — neither changes an entity:
+  - `DownloadAvailable` is surfaced on `RealtimeService.downloads`, which the shell's `SyncEventListener` turns into a long-lived success toast with a Download action (the URL is checked by `openExternalUrl` / `isSafeWebUrl`).
+  - `assistant.turn`, only from the user channel, is decoded (`AssistantTurnMessage`) onto `RealtimeService.assistantTurns` for the assistant's turn reader; from any other channel it is dropped. `RealtimeService.carries(channel)` tells the reader whether the channel a turn named is joined right now (`userChannelJoined`), so it knows whether to wait for the socket or poll. A turn's content is never logged: the service logs an event by its name only (`test/lint/assistant_content_not_logged_test.dart`).
+
+  Every other non-protocol event, on either channel, is a reason to refresh.
 - **Hosted only**, like React (`isHosted()` gates its private subscription). A self-hosted server may run no socket at all, and the app has no way to know where one would be.
 
 ## Who opens the socket
@@ -69,7 +73,7 @@ Probed against production on 2026-09-28 with a throwaway `dart:io` script (scrat
 ## Tests
 
 - `test/data/services/realtime/pusher_connection_test.dart` (fake socket): handshake and signed subscribe, event filtering, ping/pong, the stall watchdog, each close-code range, resubscribe after a drop, channel switch, and the bounded subscribe retry (transient failure, persistent refusal, `connect()` after giving up, `subscription_error`, no double subscribe).
-- `test/data/services/realtime/realtime_service_test.dart`: the hosted / enabled gate, the key wait, `/broadcasting/auth` scoped to the company, switch and rollback, sign-out, one announcement per refresh, and pause / online / resume.
+- `test/data/services/realtime/realtime_service_test.dart`: the hosted / enabled gate, the key wait, `/broadcasting/auth` scoped to the company, switch and rollback, sign-out, one announcement per refresh, pause / online / resume, the download notice, and `assistant.turn` decoded onto `assistantTurns` without a refresh (and `carries` only while the user channel is joined).
 - `test/data/services/refresh_scheduler_test.dart` (group `requestSoon`), `test/data/services/sync_lifecycle_observer_test.dart`, and `test/ui/features/dashboard/dashboard_view_model_test.dart` (group `a pushed server change`).
 
 Two fake-time traps these tests step around:

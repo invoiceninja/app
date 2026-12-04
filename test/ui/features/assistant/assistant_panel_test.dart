@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/assistant_controller.dart';
@@ -23,6 +22,7 @@ import 'package:admin/ui/features/assistant/assistant_host.dart';
 import 'package:admin/ui/features/assistant/assistant_panel.dart';
 import 'package:admin/ui/features/assistant/assistant_view_model.dart';
 
+import '../../../_assistant_turn_harness.dart';
 import '../../../_localization_helper.dart';
 
 String _sse(List<Map<String, Object?>> events) => [
@@ -103,6 +103,7 @@ AssistantController _controller(
   AssistantAvailability availability,
   Future<http.Response> Function(http.Request) handler, {
   bool writes = false,
+  bool firstFetchEmpty = false,
 }) {
   final session = ValueNotifier<AuthSession?>(_session(availability));
   late final AssistantController controller;
@@ -121,7 +122,10 @@ AssistantController _controller(
       ),
       passwordCache: PasswordCache(),
       onUnauthorized: () async {},
-      httpClient: MockClient(handler),
+      httpClient: assistantTurnClient(
+        handler,
+        firstFetchEmpty: firstFetchEmpty,
+      ),
     ),
     loadClients: (_, ids) async => {
       for (final id in ids)
@@ -165,8 +169,8 @@ Future<void> _pump(
   await tester.pumpAndSettle();
 }
 
-/// Lets the reply's real async work (the HTTP mock, the stream's idle timer)
-/// finish, then draws the result.
+/// Lets the reply's async work (the HTTP mock, the turn's poll) finish,
+/// then draws the result.
 Future<void> _settleReply(
   WidgetTester tester,
   AssistantController controller,
@@ -175,7 +179,8 @@ Future<void> _settleReply(
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 20)),
     );
-    await tester.pump();
+    // Time, too: a turn the fetch didn't bring yet is polled a second later.
+    await tester.pump(const Duration(milliseconds: 100));
   }
   await tester.pumpAndSettle();
 }
@@ -370,6 +375,8 @@ void main() {
         200,
         headers: {'content-type': 'text/event-stream'},
       ),
+      // The reply is still being written at the first frame.
+      firstFetchEmpty: true,
     );
     await _pump(tester, controller);
     await tester.enterText(find.byType(TextField), 'What is overdue?');

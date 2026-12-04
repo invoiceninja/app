@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 
 import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
@@ -14,6 +13,8 @@ import 'package:admin/data/services/api_client.dart';
 import 'package:admin/data/services/api_credentials.dart';
 import 'package:admin/data/services/password_cache.dart';
 import 'package:admin/domain/assistant/assistant_availability.dart';
+
+import '../_assistant_turn_harness.dart';
 
 AuthSession _session({
   String companyId = 'co1',
@@ -60,7 +61,7 @@ class _Harness {
         ),
         passwordCache: PasswordCache(),
         onUnauthorized: () async {},
-        httpClient: MockClient((req) async {
+        httpClient: assistantTurnClient((req) async {
           requests.add('${req.method} ${req.url.path} ${req.body}');
           await hold?.future;
           return http.Response(body, status);

@@ -2997,6 +2997,7 @@ class Services implements SidebarBadgeContext {
       selfHostedEnabled: assistantSelfHosted,
       writesEnabled: assistantWrites,
       online: connectivity.isOnlineStream,
+      turnSocket: realtime,
       refreshClients: (companyId, ids) async {
         if (ids.isEmpty) return;
         try {

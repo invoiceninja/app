@@ -14,7 +14,7 @@ import 'package:admin/data/models/api/invoice_api_model.dart';
 import 'package:admin/data/models/api/login_response_api_model.dart';
 import 'package:admin/data/models/domain/search_result.dart';
 import 'package:admin/data/models/value/date.dart';
-import 'package:admin/data/services/assistant/sse_parser.dart';
+import 'package:admin/data/services/assistant/assistant_turn_stream.dart';
 import 'package:admin/domain/assistant/assistant_stream_assembler.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/assistant_transcript.dart';
@@ -205,18 +205,18 @@ void main() {
     ).total,
   );
 
-  // One model turn of the AI assistant as the proxy relays it
-  // (docs/ai-assistant.md § Streaming): bytes in network-sized chunks, cut
-  // inside lines and UTF-8 sequences, through the SSE parser and the stream
-  // assembler, then stored in the transcript and re-encoded for the next
-  // request — everything between the socket and the tool call, minus the
-  // widgets.
-  final sseChunks = _assistantTurnChunks();
+  // One model turn of the AI assistant as the server broadcasts it
+  // (docs/ai-assistant.md § Streaming): socket frames of batched events,
+  // each decoded as the Pusher client and the turn reader do, through the
+  // stream assembler, then stored in the transcript and re-encoded for the
+  // next request — everything between the socket and the tool call, minus
+  // the widgets. (The id predates the socket: the turn was an SSE response.)
+  final sseChunks = _assistantTurnFrames();
   benchmark(
     'compute.assistant_sse_parse',
     title:
-        'AI assistant — one streamed turn (300 text deltas, a thinking block '
-        'and a tool call) parsed and assembled',
+        'AI assistant — one turn (300 text deltas, a thinking block and a '
+        'tool call) decoded from its socket frames and assembled',
     setUp: () async {
       final turn = await _assembleAssistantTurn(sseChunks);
       expect(turn.toolUses, hasLength(1));
@@ -401,16 +401,15 @@ List<SearchResult> _fallbackSearchAnswer() {
   ];
 }
 
-/// One assistant turn as the proxy relays Anthropic's stream: a thinking
-/// block, a 300-delta answer, a `find_invoices` call whose input arrives in
-/// pieces, keepalive comments and `ping` events — encoded and cut into
-/// 1,400-byte chunks, the way a socket hands them over (the cuts land inside
-/// lines and inside multi-byte characters).
-List<List<int>> _assistantTurnChunks() {
-  final out = StringBuffer();
-  void event(Map<String, Object?> data) => out
-    ..write('event: ${data['type']}\n')
-    ..write('data: ${jsonEncode(data)}\n\n');
+/// One assistant turn as the server broadcasts Anthropic's stream: a
+/// thinking block, a 300-delta answer and a `find_invoices` call whose input
+/// arrives in pieces, batched into `assistant.turn` messages of at most 8 KB
+/// and wrapped in Pusher frames (the message JSON-encoded again as the
+/// frame's `data`), the way the socket hands them over.
+List<String> _assistantTurnFrames() {
+  final out = <Map<String, Object?>>[];
+  void event(Map<String, Object?> data) =>
+      out.add({'event': data['type'], 'data': jsonEncode(data)});
   void delta(int index, Map<String, Object?> d) =>
       event({'type': 'content_block_delta', 'index': index, 'delta': d});
 
@@ -490,11 +489,7 @@ List<List<int>> _assistantTurnChunks() {
     '[[date:2026-10-25]]. ',
   ];
   for (var i = 0; i < 300; i++) {
-    if (i % 50 == 0) {
-      // The proxy's keepalive comment, and the API's own ping.
-      out.write(': ping\n\n');
-      event({'type': 'ping'});
-    }
+    if (i % 50 == 0) event({'type': 'ping'});
     // Two tokens a delta, as the API sends them.
     delta(1, {
       'type': 'text_delta',
@@ -533,24 +528,55 @@ List<List<int>> _assistantTurnChunks() {
   });
   event({'type': 'message_stop'});
 
-  final bytes = utf8.encode(out.toString());
-  return [
-    for (var i = 0; i < bytes.length; i += 1400)
-      bytes.sublist(i, min(i + 1400, bytes.length)),
-  ];
+  final frames = <String>[];
+  var batch = <Map<String, Object?>>[];
+  var size = 0;
+  void flush({bool done = false}) {
+    final message = {
+      'turn_id': '6f1c2d4e-0b7a-4c39-9d2e-5a8b1f0c3e77',
+      'seq': frames.length + 1,
+      'events': batch,
+      'done': done,
+      if (done) ...{'status': 'completed', 'error_type': null},
+    };
+    frames.add(
+      jsonEncode({
+        'event': kAssistantTurnEvent,
+        'channel': 'private-user-acc-u1',
+        'data': jsonEncode(message),
+      }),
+    );
+    batch = [];
+    size = 0;
+  }
+
+  for (final e in out) {
+    final length = jsonEncode(e).length;
+    if (size + length > 7800 && batch.isNotEmpty) flush();
+    batch.add(e);
+    size += length;
+  }
+  flush(done: true);
+  return frames;
 }
 
-/// What the assistant loop does with one turn's bytes: parse, assemble
-/// (counting the text the UI is shown as it streams), store the finished turn
-/// and encode the transcript for the next request.
+/// What the app does with one turn's socket frames: decode each (the frame,
+/// then its message), assemble (counting the text the UI is shown as it
+/// streams), store the finished turn and encode the transcript for the next
+/// request.
 Future<({List<AssistantToolUse> toolUses, int textLength})>
-_assembleAssistantTurn(List<List<int>> chunks) async {
+_assembleAssistantTurn(List<String> frames) async {
   final assembler = AssistantStreamAssembler();
   var shown = 0;
-  final events = Stream.fromIterable(chunks).transform(const SseParser());
-  await for (final e in events) {
-    if (assembler.add(e.event, e.data) case AssistantTextDelta(:final delta)) {
-      shown += delta.length;
+  for (final frame in frames) {
+    final data = (jsonDecode(frame) as Map)['data'] as String;
+    final message = AssistantTurnMessage.fromJson(jsonDecode(data))!;
+    for (final e in message.events) {
+      if (assembler.add(e.event, e.data) case AssistantTextDelta(
+        :final delta,
+      )) {
+        shown += delta.length;
+      }
     }
   }
   final transcript = AssistantTranscript()

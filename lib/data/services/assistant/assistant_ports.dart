@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:admin/data/services/api_client.dart';
 import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/data/services/assistant/assistant_api.dart';
+import 'package:admin/data/services/assistant/assistant_turn_stream.dart';
 import 'package:admin/data/services/company_switched_exception.dart';
 import 'package:admin/data/services/mcp/mcp_client.dart';
 import 'package:admin/data/services/request_scope.dart';
@@ -11,32 +12,61 @@ import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/assistant_write_runner.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 
-/// The loop's model port over the server's proxy.
+/// The loop's model port over the server's proxy: a turn is started with a
+/// POST (202), and its events arrive on the user's socket channel, with the
+/// turn fetch as the fallback ([AssistantTurnStream]).
 ///
 /// Each request runs in a fresh [RequestScope] for [companyId], so one sent
 /// after a company switch is refused rather than sent with the other
 /// company's token, and a scope's write flags never mix two requests.
 class AssistantApiModelPort implements AssistantModelPort {
-  AssistantApiModelPort(this._api, {this.companyId = ''});
+  AssistantApiModelPort(
+    this._api, {
+    this.companyId = '',
+    this.socket,
+    this.timings = const AssistantTurnTimings(),
+  });
 
   final AssistantApi _api;
   final String companyId;
+
+  /// Where the turn's messages are broadcast; null polls every turn.
+  final AssistantTurnSocket? socket;
+  final AssistantTurnTimings timings;
 
   @override
   Future<AssistantModelStream> open({
     required String messagesJson,
     required String toolsHash,
   }) async {
+    // Listening before the POST: a fast turn's first messages can beat the
+    // 202 back.
+    final socket = this.socket;
+    final inbox = socket == null
+        ? null
+        : AssistantTurnInbox(socket.assistantTurns);
+    var handedOver = false;
     try {
       // Spliced, never re-encoded: the blocks replay exactly as they came.
-      final stream = await RequestScope(companyId).run(
+      final ticket = await RequestScope(companyId).run(
         () => _api.send(
           RawJson(
             '{"tools_hash":${jsonEncode(toolsHash)},"messages":$messagesJson}',
           ),
         ),
       );
-      return _ModelStream(stream);
+      final turnId = ticket.turnId;
+      handedOver = true;
+      return AssistantTurnStream(
+        turnId: turnId,
+        fetch: (after) => RequestScope(
+          companyId,
+        ).run(() => _api.fetchTurn(turnId, after: after)),
+        stop: () => RequestScope(companyId).run(() => _api.cancelTurn(turnId)),
+        inbox: inbox,
+        socketLive: socket?.carries(ticket.channel) ?? false,
+        timings: timings,
+      );
     } on AssistantRefusal catch (e) {
       throw AssistantModelRefused(
         e.type == AssistantErrorType.unknown ? 'unknown' : e.type.wire,
@@ -48,21 +78,10 @@ class AssistantApiModelPort implements AssistantModelPort {
       throw const AssistantModelRefused('offline');
     } on CompanySwitchedException {
       throw const AssistantModelRefused('company_switched');
+    } finally {
+      if (!handedOver) inbox?.close();
     }
   }
-}
-
-class _ModelStream implements AssistantModelStream {
-  _ModelStream(this._stream);
-
-  final AssistantStream _stream;
-
-  @override
-  Stream<({String? event, String data})> get events =>
-      _stream.events.map((e) => (event: e.event, data: e.data));
-
-  @override
-  void cancel() => _stream.cancel();
 }
 
 /// The loop's tool port over the MCP endpoint, for reads. Writes go

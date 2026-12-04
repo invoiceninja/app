@@ -1,0 +1,82 @@
+# AI assistant — the changes it can make
+
+Companion to CLAUDE.md § AI assistant and `docs/ai-assistant.md`. The list of changes (writes) the
+assistant offers at launch, in the order they are built, and the rules every one of them follows.
+Each row is one curated tool: its server definition (`AssistantTools.php`), its MCP mapping and floor
+entry in the app (`assistant_tools.dart` + the shared fixture), its plan and outcome on the device
+(`assistant_write_plan.dart` / `assistant_write_runner.dart`), its card and receipt, its tests and an
+eval task.
+
+## Rules for every change
+
+- **Nothing changes without a tap**, on a card that names the action and shows exactly what it does.
+- **Only what MCP exposes** (`app/Mcp/ReviewedOperations.php`, `InputGuard::BULK_ACTIONS` /
+  `ENTITY_ACTIONS`), and never:
+  - delete, purge or merge;
+  - refunds;
+  - `auto_bill` (it charges a card);
+  - `set_payment_link`;
+  - recurring start/stop/`send_now` or price changes;
+  - settings, users, tokens, gateways, webhooks or designs;
+  - `cancel`, because the server has no undo for it.
+- **The app's floor pins each one** — tool, operation, bulk action, data keys — so a wrong mapping
+  can't reach anything else.
+- **Card read at tap time:** a bulk card re-reads its records when tapped, skips what no longer
+  qualifies (permissions, status, e-invoice filing), and sends only what it showed.
+- **Create cards show the record the server will save**, defaults included.
+- **Unknown outcomes** are settled by reading back, never by retrying.
+- **E-invoicing:** anything that marks an invoice sent (email, mark sent, mark paid on a draft)
+  files it with the tax authority on a VeriFactu company or a Peppol sender. An unfiled invoice is
+  skipped there with "send it from the invoice screen".
+- **A reversible change says how to reverse it** on its receipt; one that can't be reversed says so
+  (emails).
+
+## The list
+
+Status: ✅ built · 🔨 in progress · ⬜ to do. Order is the build order: most asked-for first, and each
+group reuses the one before it.
+
+| # | Change (curated tool) | MCP call | Card | Notes |
+|---|---|---|---|---|
+| 1 | Create an invoice (`create_invoice`) | `invoices.store` | create | ✅ |
+| 2 | Mark invoices paid (`mark_invoices_paid`) | `invoices.bulk` mark_paid | bulk | ✅ |
+| 3 | Email invoices (`email_invoices`) | `invoices.bulk` email, `email_type: invoice` | bulk + recipients | ✅ |
+| 4 | Send a reminder (`send_invoice_reminders`) | `invoices.bulk` email, `email_type: reminder1-3` | bulk + recipients | ⬜ the next reminder by the invoice's own count; never one past `reminder3` (an endless reminder is a setting) |
+| 5 | Mark invoices sent (`mark_invoices_sent`) | `invoices.bulk` mark_sent | bulk | ⬜ drafts only; e-invoice skip |
+| 6 | Duplicate an invoice (`clone_invoice`) | `invoices.bulk` clone_to_invoice | bulk (one) | ⬜ a new draft; receipt opens it |
+| 7 | Create a quote (`create_quote`) | `quotes.store` | create | ⬜ the invoice create card, for a quote |
+| 8 | Email quotes (`email_quotes`) | `quotes.bulk` email | bulk + recipients | ⬜ |
+| 9 | Mark quotes sent (`mark_quotes_sent`) | `quotes.bulk` mark_sent | bulk | ⬜ |
+| 10 | Convert quotes to invoices (`convert_quotes`) | `quotes.bulk` convert_to_invoice | bulk | ⬜ approved / sent quotes; receipt links the invoices |
+| 11 | Enter a payment (`enter_payment`) | `payments.store` | create (payment) | ⬜ client, amount, date, type, invoices it pays (≤ balance); never a gateway charge |
+| 12 | Email payment receipts (`email_payment_receipts`) | `payments.bulk` email | bulk + recipients | ⬜ the bulk `email` action sends a receipt; `email_receipt` only rides a create (docs/entering-a-payment.md) |
+| 13 | Create a client (`create_client`) | `clients.store` | create (client) | ⬜ name, contact name / email / phone, currency; duplicate-name warning |
+| 14 | Create a product (`create_product`) | `products.store` | create (product) | ⬜ key, notes, price, tax |
+| 15 | Create a task (`create_task`) | `tasks.store` | create (task) | ⬜ description, client, project, rate, a time entry |
+| 16 | Start / stop a task timer (`start_tasks`, `stop_tasks`) | `tasks.bulk` start / stop | bulk | ⬜ |
+| 17 | Create an expense (`create_expense`) | `expenses.store` | create (expense) | ⬜ vendor, category, amount, date, client (billable) |
+| 18 | Create a project (`create_project`) | `projects.store` | create (project) | ⬜ |
+| 19 | Invoice a project's tasks (`invoice_project`) | `projects.bulk` invoice | bulk | ⬜ unbilled tasks → a draft invoice; receipt opens it |
+| 20 | Create a vendor (`create_vendor`) | `vendors.store` | create (vendor) | ⬜ |
+| 21 | Archive / restore records (`archive_records`, `restore_records`) | `<entity>.bulk` archive / restore | bulk | ⬜ invoices, quotes, clients, products, tasks, expenses, projects, vendors; reversible both ways |
+
+Reads added alongside (no card, but each needs a projection with an allowlist):
+
+- **quotes:** `find_quotes`, `get_quote`
+- **tasks:** `find_tasks`
+- **expenses:** `find_expenses`
+- **projects:** `find_projects`
+- **vendors:** `find_vendors`
+- **credits:** `find_credits`
+- **recurring invoices:** `find_recurring_invoices`
+- **figures:** `get_revenue_summary` (`charts.totals_v2`)
+
+## Not offered at launch
+
+| Not offered | Why |
+|---|---|
+| Delete or purge anything | Hard to undo. |
+| Refunds, `auto_bill` | They move money. |
+| `cancel` | It can't be undone through the API. |
+| Updating an existing invoice or quote (lines, dates) | `update` replaces the whole document, so a partial change from a model is easy to get wrong; Edit in form covers it. |
+| Recurring start/stop/send now/price changes; payment links; purchase orders; bank transactions; subscriptions; documents | Lower value now, each with its own review. |

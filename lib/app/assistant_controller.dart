@@ -11,6 +11,7 @@ import 'package:admin/data/repositories/auth/auth_session.dart';
 import 'package:admin/data/services/api_client.dart';
 import 'package:admin/data/services/assistant/assistant_api.dart';
 import 'package:admin/data/services/assistant/assistant_ports.dart';
+import 'package:admin/data/services/assistant/assistant_turn_stream.dart';
 import 'package:admin/data/services/mcp/mcp_client.dart';
 import 'package:admin/domain/assistant/assistant_availability.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
@@ -64,7 +65,9 @@ class AssistantController extends ChangeNotifier {
     Future<Set<String>> Function(String companyId, Set<String> clientIds)?
     markPaidReceipts,
     Stream<bool>? online,
+    AssistantTurnSocket? turnSocket,
   }) : _session = session,
+       _turnSocket = turnSocket,
        _createDefaults = createDefaults,
        _refreshClients = refreshClients,
        _markPaidReceipts = markPaidReceipts,
@@ -97,6 +100,10 @@ class AssistantController extends ChangeNotifier {
   }
 
   final ValueListenable<AuthSession?> _session;
+
+  /// Where a turn's messages arrive (the user's socket channel); without
+  /// one, every turn is polled.
+  final AssistantTurnSocket? _turnSocket;
   final DevicePrefsStore _prefs;
   final ApiClient _api;
   final Future<Map<String, AssistantClientInfo>> Function(String, Set<String>)
@@ -659,7 +666,11 @@ class AssistantController extends ChangeNotifier {
     final companyId = _companyId;
     final clients = AssistantClientCache((ids) => _loadClients(companyId, ids));
     return AssistantLoop(
-      model: AssistantApiModelPort(_apiFor(), companyId: companyId),
+      model: AssistantApiModelPort(
+        _apiFor(),
+        companyId: companyId,
+        socket: _turnSocket,
+      ),
       tools: ClientPrefetchingToolPort(
         McpToolPort(McpClient(_api), companyId: companyId),
         clients,

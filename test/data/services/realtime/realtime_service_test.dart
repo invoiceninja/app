@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:admin/data/repositories/auth_repository.dart';
 import 'package:admin/data/services/api_client.dart';
 import 'package:admin/data/services/api_credentials.dart';
+import 'package:admin/data/services/assistant/assistant_turn_stream.dart';
 import 'package:admin/data/services/realtime/pusher_connection.dart';
 import 'package:admin/data/services/realtime/realtime_service.dart';
 import 'package:admin/data/services/refresh_scheduler.dart';
@@ -123,6 +124,12 @@ class _FakeConnection implements PusherConnection {
       userUnsubscribes++;
     }
   }
+
+  /// The slots the server has confirmed.
+  final Set<String> joined = {};
+
+  @override
+  bool isSubscribedTo(String slot) => joined.contains(slot);
 
   @override
   void dispose() {}
@@ -394,6 +401,83 @@ void main() {
       expect(got.single.url, 'https://invoicing.co/download/x');
       expect(got.single.message, contains('Invoices'));
       expect(scheduler.requests, 0);
+    });
+
+    test('an assistant turn message is decoded and passed on, and refreshes '
+        'nothing', () async {
+      final service = build();
+      auth.sess.value = session();
+      auth.creds.value = _hosted('co1');
+      final got = <AssistantTurnMessage>[];
+      final sub = service.assistantTurns.listen(got.add);
+      addTearDown(sub.cancel);
+
+      const data = '{"type":"content_block_delta","delta":{"text":"Hi"}}';
+      conn.pushEvent(
+        const PusherEvent(
+          channel: 'private-user-ACCT-u1',
+          event: kAssistantTurnEvent,
+          data: {
+            'turn_id': 't1',
+            'seq': 2,
+            'events': [
+              {'event': 'content_block_delta', 'data': data},
+            ],
+            'done': true,
+            'status': 'refused',
+            'error_type': 'upstream_busy',
+            'retry_after': 9,
+            'overflow': false,
+          },
+        ),
+      );
+      // On another channel (the company's), or malformed: dropped, and still
+      // no refresh.
+      conn.pushEvent(
+        const PusherEvent(
+          channel: 'private-company-k',
+          event: kAssistantTurnEvent,
+          data: {'turn_id': 't1', 'seq': 3, 'events': <Object?>[]},
+        ),
+      );
+      conn.pushEvent(
+        const PusherEvent(
+          channel: 'private-user-ACCT-u1',
+          event: kAssistantTurnEvent,
+          data: 'junk',
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      final m = got.single;
+      expect(m.turnId, 't1');
+      expect(m.seq, 2);
+      expect(m.events.single.event, 'content_block_delta');
+      expect(m.events.single.data, data);
+      expect(m.done, isTrue);
+      expect(m.status, 'refused');
+      expect(m.errorType, 'upstream_busy');
+      expect(m.retryAfter, const Duration(seconds: 9));
+      expect(scheduler.requests, 0);
+    });
+
+    test('carries a turn only while the user channel is joined, and only '
+        'the channel the turn named', () {
+      final service = build();
+      auth.sess.value = session();
+      auth.creds.value = _hosted('co1');
+      expect(service.userChannelJoined, isFalse);
+      expect(service.carries('private-user-ACCT-u1'), isFalse);
+
+      conn.joined.add(kUserChannelSlot);
+      expect(service.userChannelJoined, isTrue);
+      expect(service.carries('private-user-ACCT-u1'), isTrue);
+      expect(service.carries(''), isTrue);
+      expect(service.carries('private-user-OTHER-u1'), isFalse);
+
+      // Signed out: nothing is carried, whatever the socket last said.
+      auth.creds.value = null;
+      expect(service.carries('private-user-ACCT-u1'), isFalse);
     });
 
     test('a company switch keeps it, signed by the new company', () async {
