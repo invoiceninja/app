@@ -69,9 +69,15 @@ class GalleryRepository {
   bool _lastFailureTransient = false;
 
   /// The last failed check got no real answer (offline, rate-limited, a
-  /// server error) rather than one that wasn't the gallery's. A gallery page
-  /// then says it's offline instead of leaving.
+  /// server error) rather than one that wasn't the gallery's.
   bool get lastFailureTransient => _lastFailureTransient;
+
+  bool _seenLive = false;
+
+  /// The gallery answered at some point this session. Until it has, nothing
+  /// of it may show — not even an offline page — because before the new
+  /// website launches there is no gallery to be offline from.
+  bool get seenLive => _seenLive;
 
   Future<bool> _probe() async {
     try {
@@ -82,6 +88,7 @@ class GalleryRepository {
       _categories = categories;
       _retryAt = null;
       _lastFailureTransient = false;
+      _seenLive = true;
       _available.value = true;
       return true;
     } catch (e) {
@@ -121,7 +128,10 @@ class GalleryRepository {
     if (cached != null && !refresh) return cached;
     final fresh = await _client.categories();
     _categories = fresh;
-    if (fresh.isNotEmpty) _available.value = true;
+    if (fresh.isNotEmpty) {
+      _seenLive = true;
+      _available.value = true;
+    }
     return fresh;
   }
 
