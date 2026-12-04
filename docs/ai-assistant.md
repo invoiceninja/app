@@ -30,11 +30,18 @@ AssistantController (lib/app)       entry, panel open, one conversation per comp
 
 ## Curated tools
 
-The model sees 12 curated tools (`App\Services\Assistant\AssistantTools`),
+The model sees 14 curated tools (`App\Services\Assistant\AssistantTools`),
 not MCP's generic ones, whose compacted schemas lose every description and
 enum. `mapAssistantToolCall` (`lib/domain/assistant/assistant_tools.dart`)
 validates a call's input and maps it to exactly one MCP `(tool, operation)`;
-`checkMcpFloor` is a second, independent allowlist over the mapped call.
+`checkMcpFloor` is a second, independent allowlist over the mapped call;
+given the curated tool's name (the mapper and the write runner pass it) it
+also pins that tool's one call, bulk action and `email_type` included, so
+`email_invoices` (`email_type: invoice`) and `send_invoice_reminders`
+(`reminder1-3`) can't stand in for each other, and `mark_invoices_sent`
+(`mark_sent`, never an `email_type`) can't email. An email always names its
+template when sent; only a reminder *proposal* may leave its level to the
+card (`proposal: true`).
 
 - `test/domain/assistant/fixtures/tool_cases.json` pins the mapping and the
   refusals; `fixtures/server_tools.json` is the server's exported schemas, and
@@ -106,11 +113,16 @@ cache the app can read (agreed with the server maintainer on #13549).
   POST, mapped by `AssistantRefusal.from` exactly as before. A 2xx without a
   `turn_id` (an older server answering with SSE) is a refusal, not a turn.
 - **Messages.** Each socket message (event `assistant.turn` on
-  `private-user-{account_key}-{user_id}`) is `{turn_id, seq, events, done}`:
+  `private-user-{account_key}-{user_id}`, the **user's own** account key —
+  the one `routes/channels.php` authorizes — never the company's, which
+  differs for a user invited from another account) is
+  `{turn_id, seq, events, done}`:
   `seq` counts 1, 2, 3… per turn with no gaps, and `events` are the upstream
   `{event, data}` pairs with `data` the raw JSON text of the SSE data line —
   never re-encoded, so thinking signatures and tool input arrive byte for
-  byte. A message too big for the socket arrives as
+  byte. A turn sent upstream starts with an empty **started** message
+  (`seq` 1, `events: []`): the job picked it up and is asking Anthropic. A
+  message too big for the socket arrives as
   `{events: [], overflow: true}` and is fetched. The last has `done: true`
   and a `status`.
 - **Fetch.** `GET /assistant/turns/{id}?after={seq}` returns every stored
@@ -125,10 +137,13 @@ is one turn as the loop's `AssistantModelStream`:
 - It merges socket messages and fetched ones **by `seq`**: a duplicate is
   dropped; a gap, or an overflow message, is fetched `after` the last
   contiguous one. A fetched copy replaces an overflow placeholder.
-- It **polls** the fetch every 1 s, until the turn ends, when there is no
-  socket (self-hosted, the channel not joined, the connection down), when no
-  message arrives within 2 s of the 202, or after 10 s of silence mid-turn.
-  A socket message that lands meanwhile is merged. A fetch that fails on the
+- It **polls** the fetch every 1 s when there is no socket (self-hosted, the
+  channel not joined, the connection down) — then until the turn ends — and
+  when no message arrives within 4 s of the 202 or after 10 s of silence
+  mid-turn (the wait for the reply's first byte is often one). A socket
+  message that lands meanwhile is merged, and one that leaves no gap hands
+  the turn back to the socket: the poll stops and the silence watch re-arms,
+  so a turn that fell back once doesn't poll to its end. A fetch that fails on the
   link, a 429 or a 5xx is tried again on the next poll; anything else (404,
   the session ending, a company switch) interrupts the turn. All timings are
   `AssistantTurnTimings`, injectable for tests.
@@ -141,7 +156,10 @@ is one turn as the loop's `AssistantModelStream`:
   interrupted. So does a turn still open after **200 s**, which is also
   stopped on the server.
 - **Stop** (`cancel`) ends the stream at once and sends the DELETE, best
-  effort. Every request runs in the conversation company's `RequestScope`.
+  effort. Every request runs in the conversation company's `RequestScope`,
+  so after a company switch the DELETE is refused before it is sent
+  (`ApiClient` sends only with the live company's token, and the server
+  finds a turn only for its own company): that turn runs to its end, billed.
 - **Socket wiring.** `RealtimeService` implements `AssistantTurnSocket`: it
   decodes user-channel events named `assistant.turn` onto `assistantTurns`
   (and, like the download notice, never schedules the `/refresh` doorbell —
@@ -154,8 +172,9 @@ is one turn as the loop's `AssistantModelStream`:
 `AssistantStreamAssembler` then rebuilds each content block from the events,
 exactly as it did from the SSE body; a turn is stored only after
 `message_stop`. Tests: `assistant_turn_stream_test.dart` (socket only,
-polling, gaps / duplicates / overflow, each ending, deadline, stop, other
-turns), `assistant_api_test.dart`, `assistant_ports_test.dart` and
+polling, back to the socket after polling, gaps / duplicates / overflow,
+each ending, deadline, stop, other turns), `assistant_api_test.dart`,
+`assistant_ports_test.dart` and
 `realtime_service_test.dart`. Widget and controller tests script a turn as
 an SSE body through `test/_assistant_turn_harness.dart`, which serves it as a
 202 plus a fetch.
@@ -255,7 +274,8 @@ event by its name, never its payload
 ## Writes
 
 Phase 2: the pitch's three changes — create an invoice, mark invoices paid,
-email invoices. Off in every build until launch; the Debug Panel's
+email invoices — and the rest of `docs/ai-assistant-actions.md` as each is
+built (send a reminder is the fourth, mark sent the fifth). Off in every build until launch; the Debug Panel's
 edit-note toggle (`Services.assistantWrites`) turns it on, starting a new
 conversation — whether one makes changes is decided when it starts.
 
@@ -290,8 +310,10 @@ conversation — whether one makes changes is decided when it starts.
   refuse the whole request.
 - **On an e-invoicing company** (VeriFactu, Peppol, or a bound legal entity —
   over-approximated from the company) a draft is not marked paid (it would be
-  sent without being filed) and an invoice not yet filed is not emailed
-  (every email files it); the user sends it from the invoice screen.
+  sent without being filed), an invoice not yet filed is not emailed
+  (every email files it), and a draft is not marked sent (`MarkSent` fires
+  `EVENT_SENT_INVOICE`, which files it); the user sends it from the invoice
+  screen.
 - **Unsynced work is never raced.** An invoice with any outbox row — a failed
   one included — or named (`invoice_id`) in a queued payment or credit
   (`OutboxDao.unsyncedIdsAmong`), open in an editor, or with an unsaved draft,
@@ -371,6 +393,38 @@ and **Delete draft** (the invoice menu's own queued delete, confirmed, and
 only while it is still an undeleted draft the user may edit — otherwise the
 invoice opens); a mark paid's says how to reverse it; an email's names who
 it went to and that it can't be unsent.
+
+A reminder card is an email card that sends one reminder template to all
+its invoices (`email_type: reminderN`, one bulk call), named in its header
+("Second Reminder"). The server sends an explicit template whatever the
+company's reminder schedule, which most companies never set up, so it is
+never left to `calculateTemplate`. The level is the one the user named;
+otherwise the card picks it from the invoices it read
+(`AssistantBulkPlan.reminderLevel`): for each invoice going ahead, the first
+of `reminder1_sent..reminder3_sent` still empty (capped at 3), and the
+lowest of those across the card. Those dates are the schedule's own count:
+the server sets them only on its own runs (`touchReminder`), so a reminder
+sent by hand leaves no mark, and only the answer confirms it. A row says
+"Already had this reminder" when the schedule sent it, and "Not due yet"
+when the invoice (or its partial) falls due after today, which is a flag,
+not a skip. A draft is skipped: it was never sent, so it is emailed
+instead. The run sends the level the approved card showed; an invoice whose
+count changed since (the schedule sent one) is skipped as changed.
+
+A mark sent card is for an invoice the user delivered some other way: it
+sends no email, so it needs no email gate and lists no recipients. Only a
+draft goes ahead, as in the invoice menu: the server's `MarkSent` changes
+only a draft and answers 200 for the rest, so a sent, partial or paid one is
+skipped "Already sent" (a locked draft still goes, as in the menu). Each row
+shows the draft's number, or "Number assigned when sent" where it has none
+yet (`counter_number_applied: when_sent`), its client and amount, with a
+total per currency, and the card says that marking sent assigns the number
+and the due date where missing and adds the amount to the client's
+balance. It is settled from `status_id`, a lost answer too (a draft that no
+longer reads as one was marked sent), and the receipt names each invoice by
+the number it read back with (`AssistantWriteOutcome.numbers`). There is no
+way back to draft on the server, so the receipt says so and points at
+cancel or delete on the invoice screen.
 
 A mark paid skips an invoice the server reports locked (`is_locked`), as
 the invoice menu does on the same flag. The device's own edit lock
@@ -498,18 +552,46 @@ turns one back; read through a 60-second cache, cleared on every change):
 
 - A turn runs in a queued job (`StreamAssistantTurn`, `tries` 1, `timeout`
   `stream_seconds` + 30): the POST answers 202 at once, and no PHP-FPM or
-  nginx timeout bounds a reply any more. Run a dedicated worker for it —
-  `ASSISTANT_QUEUE=assistant` and a Horizon supervisor (or
+  nginx timeout bounds a reply any more. **On hosted, give it a dedicated
+  queue** — `ASSISTANT_QUEUE=assistant` and a Horizon supervisor (or
   `queue:work --queue=assistant`) with `timeout` ≥ 210 s and `tries` 1 —
-  sized to `ASSISTANT_MAX_STREAMS` across all servers (each turn holds a
-  worker for its whole reply; `max_streams` is global now). The queue
+  sized to `ASSISTANT_MAX_STREAMS` across all servers: each turn holds its
+  worker for up to 210 s, so on the shared default queue a handful of
+  replies would starve every other job (`max_streams` is global). The queue
   connection's `retry_after` must exceed the job timeout, or a turn is
-  handed out twice.
-- A turn that waits more than 60 s for a worker is not sent: it ends
-  `refused` / `upstream_busy` (retry after 10 s), unbilled. A self-hosted
-  install that only runs jobs from cron hits this — it needs a running
-  worker. The deadline counts from the request, so queue time comes out of
-  the 180 s.
+  handed out twice (a job delivered twice still runs once: the first to
+  claim `assistant:turn:{id}:claimed` wins).
+- **Streaming as it is written needs a real worker.** On the `sync`
+  connection (upstream's default, a self-hosted server with no worker) the
+  controller runs the job *after* the 202 is sent
+  (`dispatch()->afterResponse()`, with `ignore_user_abort` and a raised time
+  limit), in the request's own PHP-FPM process: it works, but the reply
+  arrives by polling, and that process is held for the reply. That needs
+  FastCGI (PHP-FPM) to send the 202 first; under mod_php the client waits
+  for the whole turn.
+- The **started** message: a picked-up turn's first message is empty
+  (`seq` 1, `events: []`), sent before Anthropic is asked. The app waits 4 s
+  for a first message on a joined channel, then polls; a later socket
+  message with no gap returns it to the socket.
+- A turn that waits longer than `queue_wait_seconds` for a worker
+  (`ASSISTANT_QUEUE_WAIT_SECONDS`; unset, 60 s hosted and 180 s
+  self-hosted, where the worker may be a cron `queue:work --stop-when-empty`
+  that starts once a minute) is not sent: it ends `refused` /
+  `upstream_busy` (retry after 10 s), unbilled. The locks' first heartbeat
+  and the reservation outlast that wait. The deadline counts from the
+  request, so queue time comes out of the 180 s (and the app gives up at
+  200 s).
+- **A job that never runs** (its queue lost it, its process died before it
+  started) is ended by `SweepAssistantTurns`, scheduled every five minutes:
+  a turn still on `assistant:turns:pending` (written at dispatch, cleared at
+  pickup) past the wait + 60 s ends `refused` / `upstream_busy`, its
+  provisional charge refunded, its reservation and locks released
+  (`ended_by` `never_run`). A turn whose user left the company before its
+  job started ends `refused` / `assistant_disabled`, unbilled
+  (`ended_by` `user_left`).
+- A same-session replacement that can't take the old turn's lock within 8 s
+  (its job hasn't started) is refused 409, but the old turn stays asked to
+  stop: its job ends it `replaced` on pickup, never sent, never billed.
 - Live delivery needs a real broadcaster (`BROADCAST_DRIVER=pusher` on
   hosted); with `log` or `null` nothing is broadcast (the log broadcaster
   would write the conversation to the log) and the app polls the turn once
@@ -522,10 +604,13 @@ turns one back; read through a 60-second cache, cleared on every change):
   in the queue payload or a `failed_jobs` row.
 - The turn log line of a served turn has `status` 202, `outcome` and
   `queue_ms`; `ended_by` adds `client` (the app's DELETE), `too_long`,
-  `queue_wait`, `unreachable`, `refused`, `body_lost` and `job_failed`.
-- Stream locks live on a 90 s heartbeat (`BEAT_SECONDS`, beat every 5 s)
-  and spend reservations on 150 s (`AssistantMeter::RESERVATION_SECONDS`,
-  extended at the start and every 30 s, put back if one lapsed). The POST
+  `queue_wait`, `unreachable`, `refused`, `body_lost`, `job_failed`,
+  `user_left` and `never_run`.
+- Stream locks live on a 90 s heartbeat (`BEAT_SECONDS`, beat every 5 s;
+  the first one at least the queue wait + 30 s) and spend reservations on
+  150 s (`AssistantMeter::RESERVATION_SECONDS`, at least the queue wait +
+  60 s when new; extended at the start and every 30 s, put back if one
+  lapsed). The POST
   takes both and hands them to the job, which restores them by owner token,
   beats them and releases them in its `finally` (the controller releases and
   refunds them when the dispatch fails); the comments carry the arithmetic.

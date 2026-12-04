@@ -118,13 +118,15 @@ abstract interface class AssistantTurnSocket {
 /// deadline. Injectable for tests.
 class AssistantTurnTimings {
   const AssistantTurnTimings({
-    this.firstMessage = const Duration(seconds: 2),
+    this.firstMessage = const Duration(seconds: 4),
     this.silence = const Duration(seconds: 10),
     this.pollEvery = const Duration(seconds: 1),
     this.deadline = const Duration(seconds: 200),
   });
 
-  /// No message this long after the turn started: poll.
+  /// No message this long after the turn started, with the channel joined:
+  /// poll. The job's empty first message says it picked the turn up; the
+  /// wait covers a queue that takes a moment to start it.
   final Duration firstMessage;
 
   /// No message this long mid-turn: poll.
@@ -186,7 +188,9 @@ class AssistantTurnInbox {
 /// overflow message is fetched (`after` the last contiguous one). With no
 /// socket, no first message within [AssistantTurnTimings.firstMessage] or
 /// silence for [AssistantTurnTimings.silence], the turn is polled every
-/// [AssistantTurnTimings.pollEvery] until it ends.
+/// [AssistantTurnTimings.pollEvery] — until it ends, or until a socket
+/// message arrives that leaves no gap, which hands the turn back to the
+/// socket (and its silence watch). Without a socket it is polled to the end.
 ///
 /// The last message decides how the stream ends: `completed` and
 /// `cancelled` close it; `refused` fails it with [AssistantModelRefused],
@@ -266,14 +270,23 @@ class AssistantTurnStream implements AssistantModelStream {
 
   void _onSocket(AssistantTurnMessage m) {
     if (_finished || m.turnId != turnId) return;
+    _take(m, fetched: false);
+    _drain();
+    if (_finished) return;
+    if (_polling && !_hasGap) {
+      // The socket is delivering again, in order (a long silence, such as
+      // the wait for the reply's first byte, had sent the turn to polling):
+      // trust it again rather than poll to the end.
+      _polling = false;
+      _poll?.cancel();
+      _poll = null;
+    }
     if (!_polling) {
       // Each message re-arms the silence watch.
       _watchdog?.cancel();
       _watchdog = Timer(_timings.silence, _startPolling);
     }
-    _take(m, fetched: false);
-    _drain();
-    if (_finished || !_hasGap) return;
+    if (!_hasGap) return;
     // A message went missing on the socket, or one was too big for it.
     if (_fetching) {
       _fetchAgain = true;

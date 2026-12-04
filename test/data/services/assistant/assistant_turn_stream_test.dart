@@ -207,6 +207,83 @@ void main() {
     expect(t.afters, [1]);
   });
 
+  test('with the channel joined, the first message is waited for four '
+      'seconds by default', () {
+    // The job's empty "started" message, after a queue that may take a
+    // moment to start it.
+    expect(
+      const AssistantTurnTimings().firstMessage,
+      const Duration(seconds: 4),
+    );
+  });
+
+  test('polling hands back to the socket once it delivers in order, and '
+      'polls again on the next silence', () async {
+    final t = _Turn();
+    final read = t.read();
+    // The job's "started" message, then a long wait for the first byte.
+    t.push(_msg(1));
+    await _wait(200);
+    expect(t.afters, isNotEmpty, reason: 'polled after the silence');
+    expect(t.afters.toSet(), {1});
+    // The reply starts on the socket: no more polls.
+    t.push(_msg(2, events: ['message_start']));
+    await _wait(10);
+    final polls = t.afters.length;
+    await _wait(80);
+    expect(t.afters.length, polls, reason: 'back on the socket');
+    // Silent again past the watch: polled again, after the last message.
+    await _wait(120);
+    expect(t.afters.length, greaterThan(polls));
+    expect(t.afters.last, 2);
+    t.push(_msg(3, events: ['message_stop'], done: true));
+    final (names, error) = await read;
+    expect(names, ['message_start', 'message_stop']);
+    expect(error, isNull);
+  });
+
+  test('a socket message that leaves a gap keeps the turn polling', () async {
+    final t = _Turn();
+    final read = t.read();
+    t.push(_msg(1));
+    await _wait(200);
+    final before = t.afters.length;
+    expect(before, greaterThan(0));
+    // 2 never came on the socket, so 3 can't be trusted to be all of it.
+    t.push(_msg(3, events: ['c']));
+    await _wait(80);
+    expect(t.afters.length, greaterThan(before + 1), reason: 'still polling');
+    t.onFetch = (after) => AssistantTurnPage(
+      messages: [
+        _msg(2, events: ['b']),
+        _msg(3, events: ['c']),
+        _msg(4, events: ['end'], done: true),
+      ],
+      done: true,
+    );
+    final (names, _) = await read;
+    expect(names, ['b', 'c', 'end']);
+  });
+
+  test('with no socket, polled to the end', () async {
+    final t = _Turn(socket: false);
+    var calls = 0;
+    t.onFetch = (after) {
+      calls++;
+      return calls < 4
+          ? const AssistantTurnPage(messages: [], done: false)
+          : AssistantTurnPage(
+              messages: [
+                _msg(1, events: ['message_stop'], done: true),
+              ],
+              done: true,
+            );
+    };
+    final (names, _) = await t.read();
+    expect(names, ['message_stop']);
+    expect(t.afters, [0, 0, 0, 0]);
+  });
+
   test('gaps are fetched, duplicates dropped, an overflow fetched for its '
       'events', () async {
     final t = _Turn();

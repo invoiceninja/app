@@ -62,6 +62,10 @@ class AssistantApiModelPort implements AssistantModelPort {
         fetch: (after) => RequestScope(
           companyId,
         ).run(() => _api.fetchTurn(turnId, after: after)),
+        // After a company switch this is refused before it is sent
+        // (CompanySwitchedException, swallowed by the stream): `ApiClient`
+        // sends only with the live company's token, and the server finds a
+        // turn only for its own company, so such a turn runs to its end.
         stop: () => RequestScope(companyId).run(() => _api.cancelTurn(turnId)),
         inbox: inbox,
         socketLive: socket?.carries(ticket.channel) ?? false,

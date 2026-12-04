@@ -57,9 +57,11 @@ MockClient assistantTurnClient(
         res.statusCode == 200) {
       final id = 'turn-${++started}';
       turns[id] = [
+        // The job's empty first message: it picked the turn up.
+        {'turn_id': id, 'seq': 1, 'events': <Object?>[], 'done': false},
         {
           'turn_id': id,
-          'seq': 1,
+          'seq': 2,
           'events': sseEvents(res.body),
           'done': true,
           'status': 'completed',
