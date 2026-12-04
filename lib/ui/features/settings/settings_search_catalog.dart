@@ -492,7 +492,12 @@ class SettingsSearchTab {
     this.hostedOnly = false,
     this.keyGates = const {},
     this.revealAs = const {},
+    this.shownWhen,
   });
+
+  /// The whole tab is offered only where this holds — its title and keywords
+  /// as well as its fields ([keyGates] gates fields only). Null ⇒ always.
+  final bool Function(SettingsSearchScope? scope)? shownWhen;
 
   /// Route below the section; `''` for the section's own page.
   final String path;
@@ -900,6 +905,8 @@ const kSettingsSearchCatalog = <String, List<SettingsSearchTab>>{
       kAssistantSettingsSearchKeys,
       titleKey: 'assistant',
       // Turning the assistant on is the company's admins' call.
+      // The whole page, title included, until the assistant launches.
+      shownWhen: _assistantOptInShown,
       keyGates: {'assistant': _assistantOptInShown},
     ),
     SettingsSearchTab('integrations/analytics', [
@@ -1569,7 +1576,8 @@ class SettingsSearchScope {
   bool allowsTab(SettingsSearchTab tab) =>
       (!isCascade || tab.clientEditable) &&
       tab.isVisibleFor(enabledModules) &&
-      (isHosted || !tab.hostedOnly);
+      (isHosted || !tab.hostedOnly) &&
+      (tab.shownWhen?.call(this) ?? true);
 }
 
 /// What a [SettingsSearchHit] names.
