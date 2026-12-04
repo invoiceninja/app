@@ -97,6 +97,7 @@ class CloudflarePageState {
     required this.origin,
     required this.challenge,
     required this.loaded,
+    this.empty = false,
   });
 
   /// `location.origin` of the main frame.
@@ -108,6 +109,10 @@ class CloudflarePageState {
   /// `document.readyState == 'complete'`.
   final bool loaded;
 
+  /// The page has no text at all: nothing rendered, not even Cloudflare's
+  /// "Performing security verification" (beta report, #13484).
+  final bool empty;
+
   /// The script that reports it, as JSON. The challenge page names itself
   /// with `window._cf_chl_opt` (and, older, a `#challenge-form`); its title
   /// is translated, so it is only a last resort.
@@ -117,7 +122,8 @@ class CloudflarePageState {
       "c: typeof window._cf_chl_opt !== 'undefined' ||"
       " !!document.getElementById('challenge-form') ||"
       ' /^just a moment/i.test(document.title),'
-      "r: document.readyState === 'complete'"
+      "r: document.readyState === 'complete',"
+      'e: !(document.body && document.body.innerText.trim().length)'
       '}); })()';
 
   /// [raw] as a web view returns [script]'s result: the JSON string, or that
@@ -136,6 +142,7 @@ class CloudflarePageState {
       origin: '${value['o'] ?? ''}',
       challenge: value['c'] == true,
       loaded: value['r'] == true,
+      empty: value['e'] == true,
     );
   }
 }
@@ -217,8 +224,18 @@ class _CloudflareCheckScreenState extends State<CloudflareCheckScreen> {
   /// Retry can't help, so the screen says so.
   bool _unavailable = false;
 
-  /// Until the server's origin has answered once: a bar, not a blank page.
+  /// Until the server's origin has answered with something on the page: a
+  /// spinner over the web view, never a blank screen.
   bool _loading = true;
+
+  /// When the page first sat loaded with nothing on it, and whether it has
+  /// been reloaded for that once already. A first check that stayed blank
+  /// until a refresh is what a beta tester saw (#13484).
+  DateTime? _emptySince;
+  bool _reloadedEmpty = false;
+
+  /// How long a loaded, empty page is given before one automatic reload.
+  static const _emptyReloadAfter = Duration(seconds: 12);
 
   @override
   void initState() {
@@ -250,8 +267,21 @@ class _CloudflareCheckScreenState extends State<CloudflareCheckScreen> {
     _probing = true;
     try {
       final page = await _surface.pageState();
-      if (_loading && page != null && page.origin == widget.url.origin) {
+      final onOrigin = page != null && page.origin == widget.url.origin;
+      if (_loading && onOrigin && !page.empty) {
         if (mounted) setState(() => _loading = false);
+      }
+      if (onOrigin && page.loaded && page.empty) {
+        final since = _emptySince ??= DateTime.now();
+        if (!_reloadedEmpty &&
+            DateTime.now().difference(since) >= _emptyReloadAfter) {
+          _reloadedEmpty = true;
+          _emptySince = null;
+          _log.info('The check page stayed empty; reloading it once');
+          unawaited(_surface.load(widget.url));
+        }
+      } else {
+        _emptySince = null;
       }
       final cookies = page == null || page.challenge
           ? const <String, String>{}
@@ -279,7 +309,11 @@ class _CloudflareCheckScreenState extends State<CloudflareCheckScreen> {
   }
 
   void _retry() {
-    setState(() => _failed = false);
+    setState(() {
+      _failed = false;
+      _loading = true;
+      _emptySince = null;
+    });
     unawaited(_surface.load(widget.url));
   }
 
@@ -291,6 +325,14 @@ class _CloudflareCheckScreenState extends State<CloudflareCheckScreen> {
       appBar: AppBar(
         leading: CloseButton(onPressed: () => Navigator.of(context).pop(false)),
         title: Text(context.tr('cloudflare_check_title')),
+        actions: [
+          if (!_unavailable)
+            IconButton(
+              tooltip: context.tr('refresh'),
+              icon: const Icon(Icons.refresh),
+              onPressed: _retry,
+            ),
+        ],
       ),
       body: SafeArea(
         top: false,
@@ -309,16 +351,38 @@ class _CloudflareCheckScreenState extends State<CloudflareCheckScreen> {
                 style: TextStyle(color: tokens.ink2),
               ),
             ),
-            if (_loading && !_failed && !_unavailable)
-              const LinearProgressIndicator(minHeight: 2)
-            else
-              Divider(height: 1, color: tokens.border),
+            Divider(height: 1, color: tokens.border),
             Expanded(
               child: _unavailable
                   ? _Unavailable(host: widget.url.host)
                   : _failed
                   ? _LoadFailed(onRetry: _retry)
-                  : _surface.build(context),
+                  : Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        _surface.build(context),
+                        // Kept mounted under the web view's spinner, so the
+                        // page loads behind it and shows the moment it has
+                        // something to show.
+                        if (_loading)
+                          ColoredBox(
+                            color: tokens.surface,
+                            child: Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const CircularProgressIndicator(),
+                                  SizedBox(height: InSpacing.md(context)),
+                                  Text(
+                                    context.tr('loading'),
+                                    style: TextStyle(color: tokens.ink2),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
             ),
           ],
         ),
