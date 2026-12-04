@@ -1,0 +1,7 @@
+- Unsaved edits are kept if the app closes or crashes
+- Products can be marked Optional for quotes
+- View Portal signs in with a short-lived link
+- Smoother record transitions on phones
+- The sidebar leaves out what you can't access
+- Lists page in the order you sort them
+- Fixes for bank descriptions and Cloudflare servers

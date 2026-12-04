@@ -294,6 +294,62 @@ List<ReleaseNotes> releasesToShow({
 
 const List<ReleaseNotes> kReleaseNotes = [
   ReleaseNotes(
+    version: '5.1.39',
+    highlights: [
+      ReleaseHighlight(
+        icon: Icons.restore_outlined,
+        title: 'Unsaved edits come back',
+        body:
+            'Changes in an open editor are kept if the app closes or crashes, '
+            'and offered back when you return.',
+      ),
+      ReleaseHighlight(
+        icon: Icons.inventory_2_outlined,
+        title: 'Optional products',
+        body:
+            'Mark a product Optional and it goes onto quotes as an optional '
+            'line.',
+        target: ReleaseHighlightRoute('/products', module: EntityType.product),
+      ),
+      ReleaseHighlight(
+        icon: Icons.lock_outline,
+        title: 'Safer portal links',
+        body:
+            'View Portal signs in with a short-lived link, and Portal Links '
+            'settings choose what a link alone can open.',
+      ),
+    ],
+    items: [
+      ReleaseNoteItem(
+        'Added: Unsaved changes in any editor are kept if the app closes or '
+        'crashes, and offered back when you open the record again',
+      ),
+      ReleaseNoteItem(
+        'Added: Products can be marked Optional, so they go onto quotes as '
+        'optional lines (with server 5.14.2 or later)',
+      ),
+      ReleaseNoteItem(
+        'Updated: View Portal signs in with a short-lived link, and new Portal '
+        'Links settings choose what a link alone can open',
+      ),
+      ReleaseNoteItem(
+        'Updated: On a phone, opening and closing a record slides as one page',
+      ),
+      ReleaseNoteItem(
+        'Updated: The sidebar leaves out what you can\'t view, create or edit, '
+        'and the clients Outstanding tab reads With balance',
+      ),
+      ReleaseNoteItem(
+        'Fixed: Lists page in the order you sort them, and bank transaction '
+        'descriptions on several lines read as one line',
+      ),
+      ReleaseNoteItem(
+        'Fixed: Connecting to a server behind Cloudflare\'s Bot Fight Mode',
+        hiddenOn: {ReleaseNoteSurface.hosted},
+      ),
+    ],
+  ),
+  ReleaseNotes(
     version: '5.1.38',
     highlights: [
       ReleaseHighlight(
