@@ -12,6 +12,7 @@ import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/app/services.dart';
+import 'package:admin/data/services/request_scope.dart';
 import 'package:admin/data/repositories/auth/auth_session.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/l10n/localization.dart';
@@ -190,7 +191,11 @@ class AssistantPhonePage extends StatelessWidget {
                       extra: invoice,
                     );
                   },
-                  onDeleteDraft: (id) => deleteAssistantDraft(context, id),
+                  onDeleteDraft: (id) => deleteAssistantDraft(
+                    context,
+                    id,
+                    beforeOpening: () => Navigator.of(context).pop(),
+                  ),
                 ),
               ),
             ),
@@ -403,19 +408,37 @@ class _NewDot extends StatelessWidget {
 /// first, and only while it is still an undeleted draft the user may edit —
 /// otherwise the invoice opens, where its own actions say what is possible.
 /// True once deleted.
-Future<bool> deleteAssistantDraft(BuildContext context, String id) async {
+Future<bool> deleteAssistantDraft(
+  BuildContext context,
+  String id, {
+  VoidCallback? beforeOpening,
+}) async {
   final services = context.read<Services>();
   final session = services.auth.session.value;
   final companyId = session?.currentCompanyId;
   if (companyId == null) return false;
-  final invoice = await services.invoices
+  var invoice = await services.invoices
       .watch(companyId: companyId, id: id)
       .first;
+  // The receipt can show before the new invoice reaches this device (the
+  // lists refresh after the outcome): fetch it once before deciding.
+  if (invoice == null) {
+    try {
+      await RequestScope(companyId).run(
+        () => services.invoices.refreshByIds(companyId: companyId, ids: [id]),
+      );
+    } catch (_) {
+      // Undecided: the invoice opens below, where its own actions apply.
+    }
+    invoice = await services.invoices.watch(companyId: companyId, id: id).first;
+  }
   if (!context.mounted) return false;
   if (invoice == null ||
       !invoice.isDraft ||
       invoice.isDeleted ||
       !mayEditInvoice(session, invoice)) {
+    // The phone page closes first, or the invoice opens behind it.
+    beforeOpening?.call();
     context.go('/invoices/$id');
     return false;
   }
@@ -434,10 +457,31 @@ Future<bool> deleteAssistantDraft(BuildContext context, String id) async {
 /// formats load after the panel may already show, and a company can change
 /// under an open phone page. One tree throughout — a `FutureBuilder` keyed
 /// on nothing, so the panel is never rebuilt from scratch as they arrive.
-class AssistantCompanyFormatter extends StatelessWidget {
+class AssistantCompanyFormatter extends StatefulWidget {
   const AssistantCompanyFormatter({super.key, required this.builder});
 
   final Widget Function(BuildContext context, Formatter? formatter) builder;
+
+  @override
+  State<AssistantCompanyFormatter> createState() =>
+      _AssistantCompanyFormatterState();
+}
+
+class _AssistantCompanyFormatterState extends State<AssistantCompanyFormatter> {
+  /// One future per company — never a new one per build, which would
+  /// resubscribe and rebuild the panel each time.
+  String? _companyId;
+  Future<Formatter?>? _future;
+
+  Future<Formatter?> _formatterOf(Services services, String companyId) {
+    if (_companyId != companyId || _future == null) {
+      _companyId = companyId;
+      _future = companyId.isEmpty
+          ? Future.value(null)
+          : services.formatterFor(companyId).then<Formatter?>((f) => f);
+    }
+    return _future!;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -447,13 +491,15 @@ class AssistantCompanyFormatter extends StatelessWidget {
       builder: (context, session, _) {
         final companyId = session?.currentCompanyId ?? '';
         return FutureBuilder<Formatter?>(
-          initialData: services.formatterIfReady(companyId),
-          future: companyId.isEmpty
-              ? Future.value(null)
-              : services.formatterFor(companyId).then<Formatter?>((f) => f),
-          builder: (context, snap) => builder(
+          future: _formatterOf(services, companyId),
+          builder: (context, snap) => widget.builder(
             context,
-            snap.data ?? services.formatterIfReady(companyId),
+            // This company's formats as soon as they are known — never the
+            // previous company's while the new ones load.
+            services.formatterIfReady(companyId) ??
+                (snap.connectionState == ConnectionState.done
+                    ? snap.data
+                    : null),
           ),
         );
       },

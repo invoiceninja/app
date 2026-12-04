@@ -309,12 +309,12 @@ only while it is still an undeleted draft the user may edit — otherwise the
 invoice opens); a mark paid's says how to reverse it; an email's names who
 it went to and that it can't be unsent.
 
-A mark paid skips a locked invoice, as the invoice menu does. The show the
-card reads never carries `is_locked` (the server adds it only on
-`?is_locked=true`, which the floor refuses), so the device computes the
-lock with the invoice screen's rule (`assistantLockedAmong` over
-`invoiceLockReason`: the client's resolved `lock_invoices`, VeriFactu
-locking sent invoices when it is off), ORed with the server's flag.
+A mark paid skips an invoice the server reports locked (`is_locked`), as
+the invoice menu does on the same flag. The device's own edit lock
+(`lock_invoices`, VeriFactu's sent lock) is deliberately not applied: the
+server marks a locked invoice paid (the bulk action and `paid=true` both go
+through a lock), and the edit rule would skip every sent invoice wherever
+sent invoices lock — the headline change, dead for those companies.
 
 A create whose answer was lost is settled first by the invoice the server
 named, when it could (MCP's `entity_id`): that invoice is read, and
@@ -498,9 +498,11 @@ writes `failed` or `unknown` above 2% an hour.
 
 ## Not built yet, on purpose
 
-- **Translations.** The assistant's strings are in `_app_pending.json`
-  (English) only; the 44 `_app_pending_<locale>.json` overlays get them with
-  the consent text's legal sign-off, before launch.
+- **Translations of the legal text.** Every assistant string is translated
+  in the 44 `_app_pending_<locale>.json` overlays except the three that say
+  what data goes where (`assistant_consent_body`, `assistant_optin_body`,
+  `assistant_report_body`), which wait for the legal sign-off and read
+  English until then.
 - **The upsell.** A plan without the assistant shows a locked row that opens
   the upgrade; the plan's upsell sheet (`assistant_upsell_*`) waits for the
   beta to end, since most Pro accounts can't get it yet.

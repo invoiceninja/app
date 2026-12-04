@@ -138,7 +138,8 @@ class _AccountManagementSecuritySettingsScreenState
       // Matches React: POST /api/v1/logout with no password gate. The server
       // rotates every token on the account (ending all sessions); we then run
       // the local logout so this device drops to /login.
-      await services.auth.endAllSessions();
+      // No assistant change may start while every token is rotated.
+      await assistantHoldsChangesDuring(context, services.auth.endAllSessions);
       if (!mounted) return;
       Notify.success(context, successMsg, messenger: messenger);
       // Brief delay so the snackbar paints before the forced redirect to

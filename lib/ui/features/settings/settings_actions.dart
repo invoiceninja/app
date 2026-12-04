@@ -20,6 +20,7 @@ import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/features/shell/widgets/confirm_pending_outbox.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 import 'package:admin/ui/features/shell/widgets/switch_company_guarded.dart';
+import 'package:admin/app/assistant_controller.dart';
 
 /// Shared user-flow helpers for settings screens. Keeps the confirmation
 /// dialogs / error toasts consistent across the surfaces that expose them —
@@ -94,8 +95,13 @@ class SettingsActions {
     // Once more, with nothing awaited before the logout: a change running
     // when the guard above began may still be.
     if (await assistantBlocksSessionChange(context)) return false;
+    if (!context.mounted) return false;
     onStart?.call();
-    await services.auth.logout(data: LocalDataPolicy.destroy);
+    // No assistant change may start while the session goes.
+    await assistantHoldsChangesDuring(
+      context,
+      () => services.auth.logout(data: LocalDataPolicy.destroy),
+    );
     return true;
   }
 
@@ -171,6 +177,10 @@ class SettingsActions {
 
     if (!context.mounted) return;
     if (await assistantBlocksSessionChange(context)) return;
+    if (!context.mounted) return;
+    // Held while the company is created and switched to (captured now:
+    // past here `context` may be gone).
+    final assistant = context.read<AssistantController?>();
     // Past here `context` may already be gone — see [onStart].
     final retryable = context.mounted;
     onStart?.call();
@@ -206,7 +216,8 @@ class SettingsActions {
 
     Object? error;
     try {
-      await services.auth.addCompany();
+      await (assistant?.whileSessionChanges(services.auth.addCompany) ??
+          services.auth.addCompany());
     } catch (e) {
       error = e;
     } finally {

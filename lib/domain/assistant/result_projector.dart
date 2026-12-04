@@ -43,8 +43,11 @@ class AssistantResultProjector {
   /// The longest a one-line string (a name, a number, a key) is projected.
   static const int maxLineLength = 100;
 
-  /// The longest a notes field is projected.
-  static const int maxNotesLength = 500;
+  /// The longest a notes field is projected: long enough that the notes the
+  /// model copies into a line item arrive whole (the 8 KB cap on the result
+  /// still bounds the total), short enough that one planted essay can't
+  /// fill it.
+  static const int maxNotesLength = 2000;
 
   int _nextRef = 1;
 
@@ -564,12 +567,20 @@ final RegExp _whitespaceRuns = RegExp(r'\s+');
 /// field's line breaks), no bidi controls or invisible characters
 /// ([kAssistantHiddenChars]), one line unless [multiline], and at most [max]
 /// characters, a cut marked `…`.
+/// [kAssistantHiddenChars] without the zero-width joiners (U+200C, U+200D).
+final RegExp _hiddenExceptJoiners = RegExp(
+  r'[\u00AD\u061C\u180E\u200B\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF\u{E0000}-\u{E007F}]',
+  unicode: true,
+);
+
 String assistantCleanText(
   String value, {
   bool multiline = false,
   required int max,
 }) {
-  var s = value.replaceAll(kAssistantHiddenChars, '');
+  // Joiners (ZWNJ, ZWJ) stay: Persian and Indic names and emoji sequences
+  // need them to spell right. The taint scan drops them on its own.
+  var s = value.replaceAll(_hiddenExceptJoiners, '');
   s = s.replaceAll(_lineBreaks, '\n').replaceAll('\t', ' ');
   if (multiline) {
     s = s

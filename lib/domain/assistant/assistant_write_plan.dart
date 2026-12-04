@@ -4,10 +4,7 @@
 /// sends only [AssistantBulkPlan.sendIds].
 library;
 
-import 'package:admin/data/models/api/invoice_api_model.dart';
-import 'package:admin/data/models/domain/invoice.dart';
 import 'package:admin/data/models/value/date.dart';
-import 'package:admin/domain/billing/invoice_lock.dart';
 
 /// The fields of an invoice a plan reads, from the API's JSON.
 class AssistantInvoiceFacts {
@@ -69,9 +66,11 @@ class AssistantInvoiceFacts {
   final String balance;
   final bool isDeleted;
 
-  /// The server said it is locked against edits. It says so only when asked
-  /// (`?is_locked=true`), so this is usually false; the plan's
-  /// [AssistantPlanChecks.locked] carries the device's own answer.
+  /// The server said it is locked against edits (it says so only when asked,
+  /// `?is_locked=true`). Mark paid skips it, as the invoice menu does on the
+  /// same flag; the device's own edit lock (`lock_invoices`) is deliberately
+  /// not applied — the server marks a locked invoice paid, and that rule
+  /// would skip every sent invoice where sent invoices lock.
   final bool isLocked;
 
   /// The invoice date, which `lock_invoices = end_of_month` reads.
@@ -97,7 +96,6 @@ class AssistantPlanChecks {
     required this.isVerifactu,
     this.unsynced = const {},
     this.openInEditor = const {},
-    this.locked = const {},
   });
 
   /// The server's edit rule for this user (`mayEditInvoice`); the server
@@ -117,63 +115,6 @@ class AssistantPlanChecks {
 
   /// Invoices open in an editor, or with an unsaved draft.
   final Set<String> openInEditor;
-
-  /// Invoices locked against edits by this device's rule
-  /// ([assistantLockedAmong]): the app's own Mark paid refuses them, since
-  /// the payment it records is an edit.
-  final Set<String> locked;
-}
-
-/// Whether [invoice] is locked against edits, by the rule the invoice screen
-/// applies (`invoiceLockReason`): the resolved `lock_invoices` setting, with
-/// VeriFactu locking sent invoices when it is off, ORed with the server's
-/// own flag.
-bool assistantInvoiceLocked(
-  AssistantInvoiceFacts invoice, {
-  required String? lockInvoices,
-  required bool veriFactu,
-  Date? today,
-}) =>
-    invoice.isLocked ||
-    isInvoiceLockedBy(
-      invoice: Invoice.fromApi(
-        InvoiceApi(
-          id: invoice.id,
-          clientId: invoice.clientId,
-          statusId: '${invoice.statusId}',
-          date: invoice.date?.toIso() ?? '',
-        ),
-      ),
-      lockInvoicesSetting: lockInvoices,
-      veriFactuActive: veriFactu,
-      today: today,
-    );
-
-/// The ids among [invoices] that are locked against edits, each by its
-/// client's resolved settings ([resolve]: client → group → company, read
-/// once per client) — the same two keys `resolveInvoiceLockReason` reads.
-Future<Set<String>> assistantLockedAmong(
-  List<AssistantInvoiceFacts> invoices,
-  Future<Map<String, dynamic>> Function(String? clientId) resolve, {
-  Date? today,
-}) async {
-  final settings = <String, Map<String, dynamic>>{};
-  final out = <String>{};
-  for (final i in invoices) {
-    final s = settings[i.clientId] ??= await resolve(
-      i.clientId.isEmpty ? null : i.clientId,
-    );
-    final lock = s['lock_invoices'];
-    if (assistantInvoiceLocked(
-      i,
-      lockInvoices: lock is String ? lock : null,
-      veriFactu: s['e_invoice_type'] == 'VERIFACTU',
-      today: today,
-    )) {
-      out.add(i.id);
-    }
-  }
-  return out;
 }
 
 /// A client contact, as an email card shows it.
@@ -332,7 +273,7 @@ String? _skip(
       if (c.isVerifactu && i.isNegative) return 'assistant_einvoice_skip';
       if (i.statusId < 1 || i.statusId > 3) return 'assistant_skip_paid';
       if (!c.mayEdit(i)) return 'assistant_skip_no_permission';
-      if (i.isLocked || c.locked.contains(i.id)) {
+      if (i.isLocked) {
         return 'assistant_skip_locked';
       }
       // Marking a draft paid sends it without filing it.

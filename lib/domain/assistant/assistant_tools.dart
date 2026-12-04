@@ -716,11 +716,14 @@ final RegExp kAssistantHiddenChars = RegExp(
   unicode: true,
 );
 
-/// Bidi controls, which reorder what a card shows: refused in a tool's
-/// free text.
-final RegExp _bidiControls = RegExp(
-  r'[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]',
-);
+/// Bidi embeddings, overrides and isolates, which reorder what a card
+/// shows: refused in a tool's free text.
+final RegExp _bidiControls = RegExp(r'[\u202A-\u202E\u2066-\u2069]');
+
+/// The bidi marks (LRM, RLM, ALM) a right-to-left keyboard types: dropped
+/// from a tool's free text rather than refused (they reorder nothing on
+/// their own).
+final RegExp _bidiMarks = RegExp(r'[\u061C\u200E\u200F]');
 
 /// Fullwidth ASCII (U+FF01–FF5E), which a browser or mail client folds to
 /// plain ASCII (`ｅｖｉｌ．ｃｏｍ`): read as what it becomes.
@@ -805,8 +808,14 @@ Set<String> sensitiveValuesIn(String text, {bool strict = false}) {
   }
   rest = rest.replaceAll(_schemeUrlPattern, ' ');
   for (final m in _ipv4Pattern.allMatches(rest)) {
-    final octets = m.group(1)!.split('.').map(int.parse);
-    if (octets.every((o) => o <= 255)) out.add(_normalUrl(m.group(0)!));
+    final octets = m.group(1)!.split('.').map(int.parse).toList();
+    if (octets.any((o) => o > 255)) continue;
+    // With a path but no port, a version string ("1.2.3.4/beta") looks the
+    // same: a first octet under 10 (0/8 and 1-9/8 are never a server a
+    // client is sent to) reads as one.
+    final hasPort = m.group(0)!.substring(m.group(1)!.length).startsWith(':');
+    if (!hasPort && octets.first < 10) continue;
+    out.add(_normalUrl(m.group(0)!));
   }
   rest = rest.replaceAll(_ipv4Pattern, ' ');
   for (final m in _bareDomainPattern.allMatches(rest)) {
@@ -818,7 +827,14 @@ Set<String> sensitiveValuesIn(String text, {bool strict = false}) {
       if (!strict && _ambiguousTlds.contains(tld) && path.length <= 1) {
         continue;
       }
-    } else if (!(strict && _nonAscii.hasMatch(host))) {
+    } else if (!(strict &&
+        _nonAscii.hasMatch(host) &&
+        _nonAscii.hasMatch(tld) &&
+        path.length > 1)) {
+      // A non-ASCII domain counts, in a change, only under a non-ASCII
+      // top-level part with a path (`пример.рф/pay`): a sentence in Japanese
+      // or Chinese ends in `。`, read as a dot, and "März.Danke" is a
+      // missing space, not a link.
       continue;
     }
     out.add(_normalUrl(match));
@@ -835,21 +851,22 @@ String? _ibanIn(String match, {required bool strict}) {
   for (var n = parts.length; n >= 1; n--) {
     final prefix = parts.sublist(0, n).join().toUpperCase();
     if (prefix.length > 34) continue;
-    if (_isIban(prefix, strict: strict)) return prefix;
+    if (_isIban(prefix)) return prefix;
   }
   return null;
 }
 
 final RegExp _ibanShape = RegExp(r'^[A-Z]{2}\d{2}[A-Z0-9]+$');
 
-/// ISO 13616: 15 to 34 characters, and mod 97 of the rearranged number is 1
-/// — and, unless [strict], the length the IBAN registry gives its country.
-bool _isIban(String iban, {required bool strict}) {
+/// ISO 13616: 15 to 34 characters, the length the IBAN registry gives its
+/// country, and mod 97 of the rearranged number is 1. The length is required
+/// in every mode: groups of any size across any whitespace let a run of
+/// ordinary words ("GH00 design contract support annual") pass mod 97 about
+/// once in forty tries, never at a country's exact length as well.
+bool _isIban(String iban) {
   if (iban.length < 15 || iban.length > 34) return false;
   if (!_ibanShape.hasMatch(iban)) return false;
-  if (!strict && _ibanLengths[iban.substring(0, 2)] != iban.length) {
-    return false;
-  }
+  if (_ibanLengths[iban.substring(0, 2)] != iban.length) return false;
   var remainder = 0;
   for (final unit in (iban.substring(4) + iban.substring(0, 4)).codeUnits) {
     final value = unit >= 65 ? unit - 55 : unit - 48;
@@ -1048,7 +1065,7 @@ class _Args {
     final v = take(key);
     if (v == null) return null;
     if (v is! String) throw invalid('$key must be text.');
-    final s = v.trim();
+    final s = v.replaceAll(_bidiMarks, '').trim();
     if (s.isEmpty) return null;
     if (s.length > max) throw invalid('$key is longer than $max characters.');
     if (_controlChars.hasMatch(s) ||

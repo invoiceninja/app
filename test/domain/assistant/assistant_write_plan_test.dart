@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/assistant/assistant_write_plan.dart';
 
 AssistantInvoiceFacts _inv(
@@ -47,104 +46,6 @@ Map<String, String?> _reasons(AssistantBulkPlan plan) => {
 };
 
 void main() {
-  group('the device computes the lock (the show never carries is_locked)', () {
-    AssistantInvoiceFacts facts(
-      String id, {
-      int status = 2,
-      String date = '2026-05-10',
-      String client = 'c1',
-    }) => AssistantInvoiceFacts.fromJson({
-      'id': id,
-      'client_id': client,
-      'status_id': status,
-      'date': date,
-      'amount': '100',
-      'balance': '100',
-    });
-
-    test('mark paid skips an invoice the device finds locked', () {
-      final plan = planBulk(
-        AssistantBulkKind.markPaid,
-        ['L', 'O'],
-        _by([facts('L'), facts('O')]),
-        AssistantPlanChecks(
-          mayEdit: (_) => true,
-          filesEInvoices: false,
-          isVerifactu: false,
-          locked: const {'L'},
-        ),
-      );
-      expect(_reasons(plan), {'L': 'assistant_skip_locked', 'O': null});
-    });
-
-    test('the date is read from the show', () {
-      expect(facts('A').date, const Date(2026, 5, 10));
-    });
-
-    test('by each client\'s resolved lock_invoices, VeriFactu locking sent '
-        'invoices when it is off', () async {
-      final asked = <String?>[];
-      Future<Set<String>> lockedWith(
-        Map<String?, Map<String, dynamic>> settings,
-        List<AssistantInvoiceFacts> invoices,
-      ) => assistantLockedAmong(invoices, (client) async {
-        asked.add(client);
-        return settings[client] ?? const {};
-      }, today: const Date(2026, 5, 18));
-
-      final invoices = [
-        facts('draft', status: 1),
-        facts('sent'),
-        facts('partial', status: 3),
-        facts('old', status: 1, date: '2026-04-30'),
-      ];
-      expect(
-        await lockedWith({
-          'c1': {'lock_invoices': 'when_sent'},
-        }, invoices),
-        {'sent', 'partial'},
-      );
-      // One settings read per client.
-      expect(asked, ['c1']);
-      expect(
-        await lockedWith({
-          'c1': {'lock_invoices': 'when_paid'},
-        }, invoices),
-        {'partial'},
-      );
-      expect(
-        await lockedWith({
-          'c1': {'lock_invoices': 'end_of_month'},
-        }, invoices),
-        {'old'},
-      );
-      expect(
-        await lockedWith({
-          'c1': {'lock_invoices': 'off', 'e_invoice_type': 'VERIFACTU'},
-        }, invoices),
-        {'sent', 'partial'},
-      );
-      expect(
-        await lockedWith({
-          'c1': {'lock_invoices': 'off'},
-        }, invoices),
-        isEmpty,
-      );
-      // The server's own flag, when present, still counts.
-      expect(
-        await lockedWith(const {}, [
-          AssistantInvoiceFacts.fromJson({
-            'id': 'S',
-            'client_id': 'c2',
-            'status_id': 2,
-            'is_locked': true,
-          }),
-        ]),
-        {'S'},
-      );
-    });
-  });
-
   test('mark paid skips a locked invoice, as the invoice menu does; an email '
       'still goes', () {
     final invoices = _by([_inv('L', locked: true)]);

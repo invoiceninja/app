@@ -684,8 +684,22 @@ class _BulkBody extends StatelessWidget {
     String format(Decimal amount, String? clientCurrency) =>
         formatter?.money(amount, clientCurrencyId: clientCurrency) ??
         amount.toString();
-    String money(AssistantInvoiceFacts i) =>
-        format(amountOf(i), data!.clients[i.clientId]?.currencyId);
+    // A client whose currency this device can't tell (not read, or its
+    // group's unresolved) shows a plain amount: never the company's symbol
+    // on what may be another currency.
+    bool currencyKnownFor(AssistantInvoiceFacts i) {
+      final client = data!.clients[i.clientId];
+      return client != null && !client.currencyUnknown;
+    }
+
+    String money(AssistantInvoiceFacts i) => currencyKnownFor(i)
+        ? format(amountOf(i), data!.clients[i.clientId]?.currencyId)
+        : formatter?.decimal(
+                amountOf(i).toDouble(),
+                minDecimals: 2,
+                maxDecimals: 2,
+              ) ??
+              amountOf(i).toString();
 
     // What marking them paid records, per currency — never added across
     // currencies. One row needs no total.
@@ -703,9 +717,7 @@ class _BulkBody extends StatelessWidget {
     // no total: it would be added into the company's currency.
     final currencyKnown = plan.rows
         .where((r) => r.isSent)
-        .every(
-          (r) => !(data!.clients[r.invoice.clientId]?.currencyUnknown ?? false),
-        );
+        .every((r) => currencyKnownFor(r.invoice));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

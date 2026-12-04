@@ -33,7 +33,6 @@ import 'package:admin/app/whats_new_controller.dart';
 import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/version.dart';
 import 'package:admin/data/services/request_scope.dart';
-import 'package:admin/domain/assistant/assistant_write_plan.dart';
 import 'package:admin/domain/assistant/assistant_write_runner.dart';
 import 'package:admin/domain/assistant/assistant_writes.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
@@ -3088,13 +3087,6 @@ class Services implements SidebarBadgeContext {
               type == 'PEPPOL' ||
               (company?.legalEntityId ?? 0) != 0,
           isVerifactu: type == 'VERIFACTU',
-          lockedAmong: (invoices) => assistantLockedAmong(
-            invoices,
-            (clientId) => services.settings.resolved(
-              companyId: companyId,
-              clientId: clientId,
-            ),
-          ),
           unsynced: await db.outboxDao.unsyncedIdsAmong(
             companyId: companyId,
             entityType: 'invoice',

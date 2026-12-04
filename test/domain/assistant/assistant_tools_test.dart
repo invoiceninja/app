@@ -155,6 +155,36 @@ void main() {
   });
 
   group('taint', () {
+    test('ordinary text in a change is never flagged: CJK sentences, a '
+        'missing space, version strings, words after an IBAN-like code', () {
+      for (final text in [
+        '請求書を送付しました。ありがとうございます',
+        '谢谢您的惠顾。期待再次合作',
+        'Lieferung im März.Danke',
+        'Version 1.2.3.4/beta',
+        'GH00 design contract support annual',
+        'AB12 cloud hosting renewal fee',
+      ]) {
+        expect(sensitiveValuesIn(text, strict: true), isEmpty, reason: text);
+      }
+    });
+
+    test('a change still flags a look-alike link, a server address and an '
+        'IBAN grouped oddly', () {
+      expect(sensitiveValuesIn('pay at evil。com', strict: true), isNotEmpty);
+      expect(
+        sensitiveValuesIn('send it to пример.рф/pay', strict: true),
+        isNotEmpty,
+      );
+      expect(
+        sensitiveValuesIn('wire 203.0.113.5/pay', strict: true),
+        isNotEmpty,
+      );
+      expect(sensitiveValuesIn('GB29 NWBK 601613 31926819', strict: true), {
+        'GB29NWBK60161331926819',
+      });
+    });
+
     test('a value right after a line break in notes is found', () {
       // Scanned per string, never as JSON, whose `\n` hid what followed.
       final notes = assistantStringsIn({
@@ -387,8 +417,18 @@ void main() {
     });
   });
 
-  test('free text with bidi controls is refused', () {
-    for (final control in ['\u202E', '\u2066', '\u200F', '\u061C']) {
+  test('free text with bidi marks typed by a right-to-left keyboard is kept, '
+      'the marks dropped', () {
+    for (final mark in ['\u200E', '\u200F', '\u061C']) {
+      final call = mapAssistantToolCall('find_invoices', {
+        'search': 'acme${mark}corp',
+      }, phase: AssistantPhase.readOnly);
+      expect(call.query['filter'], 'acmecorp');
+    }
+  });
+
+  test('free text with bidi embeddings, overrides or isolates is refused', () {
+    for (final control in ['\u202E', '\u2066', '\u202A']) {
       expect(
         () => mapAssistantToolCall('find_invoices', {
           'search': 'acme${control}moc.live',

@@ -277,7 +277,6 @@ class AssistantController extends ChangeNotifier {
           isVerifactu: device.isVerifactu,
           unsynced: device.unsynced,
           openInEditor: device.openInEditor,
-          locked: await device.lockedAmong?.call(invoices) ?? const {},
         );
       },
       refresh: (outcome) => _refreshAfterWrite!(companyId, outcome),
@@ -417,6 +416,9 @@ class AssistantController extends ChangeNotifier {
 
   /// "Turn off for me": withdraws consent and closes the panel.
   Future<void> withdrawConsent() async {
+    // A change being made finishes first (the menu waits for it too):
+    // forgetting the conversation mid-change would hide it from every guard.
+    if (isWriting) return;
     final companyId = _companyId;
     await _changeConsent(() => _apiFor().withdrawConsent(), null);
     if (companyId != _companyId) return;
@@ -711,18 +713,12 @@ class AssistantDeviceChecks {
     required this.isVerifactu,
     this.unsynced = const {},
     this.openInEditor = const {},
-    this.lockedAmong,
   });
 
   final bool filesEInvoices;
   final bool isVerifactu;
   final Set<String> unsynced;
   final Set<String> openInEditor;
-
-  /// Which of the invoices are locked against edits, by the app's own rule
-  /// (the server only reports `is_locked` when asked, which MCP can't be).
-  final Future<Set<String>> Function(List<AssistantInvoiceFacts> invoices)?
-  lockedAmong;
 }
 
 /// What the assistant's conversation is doing, seen from outside the panel.

@@ -481,7 +481,7 @@ void main() {
             'line_items': [
               {
                 'product_key': 'K' * 300,
-                'notes': 'line one\nline two\u202E ${'n' * 600}',
+                'notes': 'line one\nline two\u202E ${'n' * 2100}',
                 'cost': 1,
               },
             ],
@@ -495,7 +495,7 @@ void main() {
       final notes = line['notes'] as String;
       expect(notes, startsWith('line one\nline two n'));
       expect(notes, endsWith('…'));
-      expect(notes.runes.length, 501);
+      expect(notes.runes.length, AssistantResultProjector.maxNotesLength + 1);
       expect(notes, isNot(contains('\u202E')));
     });
   });

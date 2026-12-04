@@ -212,7 +212,11 @@ class _Header extends StatelessWidget {
                   value: 'what',
                   child: Text(context.tr('assistant_what_can')),
                 ),
+                // Not while a change is being made: turning off forgets the
+                // conversation, and the change must finish and be logged
+                // under its session first.
                 PopupMenuItem(
+                  enabled: !controller.conversation.isWriting,
                   value: 'off',
                   child: Text(context.tr('assistant_turn_off_me')),
                 ),
