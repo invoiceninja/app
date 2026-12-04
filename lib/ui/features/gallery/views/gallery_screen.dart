@@ -10,6 +10,7 @@ import 'package:admin/data/models/gallery/gallery_models.dart';
 import 'package:admin/data/repositories/gallery_repository.dart';
 import 'package:admin/data/services/gallery/gallery_client.dart';
 import 'package:admin/domain/gallery/gallery_links.dart';
+import 'package:admin/domain/gallery/gallery_presentation.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/empty_state.dart';
 import 'package:admin/ui/features/gallery/view_models/gallery_browse_view_model.dart';
@@ -518,7 +519,11 @@ class _CategoryStripState extends State<_CategoryStrip>
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(c.short),
+                  Text(
+                    kGalleryCategoryLabelKeys[c.slug] == null
+                        ? c.short
+                        : context.tr(kGalleryCategoryLabelKeys[c.slug]!),
+                  ),
                   if (c.count != null && c.slug != kGallerySetsCategory) ...[
                     const SizedBox(width: 6),
                     Text(
