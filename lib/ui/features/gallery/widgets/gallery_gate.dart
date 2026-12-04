@@ -50,10 +50,12 @@ class _GalleryGateState extends State<GalleryGate> {
     if (!mounted) return;
     setState(() => _checking = false);
     if (ok) return;
-    // No answer (offline, busy): say so and let them retry — the link they
-    // followed isn't lost. An answer that isn't the gallery's: not live, so
-    // home.
-    if (repo.lastFailureTransient) {
+    // No answer (offline, busy) from a gallery seen live this session: say
+    // so and let them retry — the link they followed isn't lost. Anything
+    // else goes home: an answer that isn't the gallery's means it isn't live,
+    // and a gallery never seen live (before launch) never shows, offline
+    // page included.
+    if (repo.lastFailureTransient && repo.seenLive) {
       setState(() => _offline = true);
     } else {
       _leave();
