@@ -188,6 +188,39 @@ void main() {
     });
   });
 
+  group('mark_invoices_sent', () {
+    final markSent = mapAssistantToolCall('mark_invoices_sent', {
+      'invoice_ids': ['A1'],
+    }, phase: AssistantPhase.pitchWrites);
+
+    test('is the bulk mark_sent, with no email and nothing else', () {
+      expect(markSent.data, {
+        'action': 'mark_sent',
+        'ids': ['A1'],
+      });
+      expect(checkMcpFloor(markSent, tool: 'mark_invoices_sent'), isNull);
+      expect(checkMcpFloor(markSent), isNull);
+      // Another write tool can't make it, nor it another's call.
+      expect(checkMcpFloor(markSent, tool: 'mark_invoices_paid'), isNotNull);
+      expect(checkMcpFloor(markSent, tool: 'email_invoices'), isNotNull);
+      expect(
+        checkMcpFloor(
+          McpCall(
+            tool: 'invoices',
+            operation: 'bulk',
+            data: {...markSent.data, 'email_type': 'invoice'},
+          ),
+          tool: 'mark_invoices_sent',
+        ),
+        isNotNull,
+      );
+    });
+
+    test('sends no email, so the composer may approve it', () {
+      expect(kAssistantEmailTools, isNot(contains('mark_invoices_sent')));
+    });
+  });
+
   test('every tool has at least one fixture case', () {
     final covered = {
       for (final c in fixture['cases'] as List) (c as Map)['tool'] as String,
@@ -209,6 +242,7 @@ void main() {
         'mark_invoices_paid',
         'email_invoices',
         'send_invoice_reminders',
+        'mark_invoices_sent',
       ]),
     );
   });

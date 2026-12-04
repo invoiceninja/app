@@ -491,4 +491,82 @@ void main() {
       );
     });
   });
+
+  group('mark sent', () {
+    AssistantBulkPlan plan(
+      List<AssistantInvoiceFacts> invoices, {
+      AssistantPlanChecks? checks,
+    }) => planBulk(
+      AssistantBulkKind.markSent,
+      [for (final i in invoices) i.id],
+      _by(invoices),
+      checks ?? _checks(),
+    );
+
+    test('only a draft goes ahead, as the invoice menu offers it', () {
+      final p = plan(
+        [
+          _inv('Draft', status: 1),
+          _inv('Sent', status: 2),
+          _inv('Partial', status: 3),
+          _inv('Paid', status: 4),
+          _inv('Cancelled', status: 5),
+          _inv('Reversed', status: 6),
+          _inv('Deleted', status: 1, deleted: true),
+          _inv('Theirs', status: 1),
+          _inv('Unsynced', status: 1),
+          _inv('Open', status: 1),
+        ],
+        checks: _checks(
+          mayEdit: (i) => i.id != 'Theirs',
+          unsynced: {'Unsynced'},
+          open: {'Open'},
+        ),
+      );
+      expect(_reasons(p), {
+        'Draft': null,
+        'Sent': 'assistant_skip_already_sent',
+        'Partial': 'assistant_skip_already_sent',
+        'Paid': 'assistant_skip_already_sent',
+        'Cancelled': 'assistant_skip_cancelled',
+        'Reversed': 'assistant_skip_reversed',
+        'Deleted': 'assistant_skip_deleted',
+        'Theirs': 'assistant_skip_no_permission',
+        'Unsynced': 'assistant_unsynced',
+        'Open': 'assistant_open_editor',
+      });
+      expect(p.sendIds, ['Draft']);
+    });
+
+    test('a locked draft still goes, as the invoice menu allows', () {
+      expect(_reasons(plan([_inv('L', status: 1, locked: true)])), {'L': null});
+    });
+
+    test('on an e-invoicing company a draft is skipped: marking it sent '
+        'files it', () {
+      expect(
+        _reasons(plan([_inv('D', status: 1)], checks: _checks(einvoice: true))),
+        {'D': 'assistant_einvoice_skip'},
+      );
+    });
+
+    test('sends no email', () {
+      expect(AssistantBulkKind.markSent.sendsEmail, isFalse);
+    });
+
+    test('settles from the read: a draft no longer a draft was marked sent, '
+        'even when the answer was lost', () {
+      final p = plan([_inv('A', status: 1), _inv('B', status: 1)]);
+      final after = {'A': _inv('A'), 'B': _inv('B', status: 1)};
+      final answered = settleBulk(p, ['A', 'B'], after, answered: true);
+      expect(answered.executed, ['A']);
+      expect(answered.skipped, ['B']);
+      expect(answered.unknown, isEmpty);
+      // Unanswered, the one still a draft may yet change.
+      final lost = settleBulk(p, ['A', 'B'], after, answered: false);
+      expect(lost.executed, ['A']);
+      expect(lost.skipped, isEmpty);
+      expect(lost.unknown, ['B']);
+    });
+  });
 }

@@ -185,6 +185,93 @@ void main() {
     expect(find.text('Send email'), findsOneWidget);
   });
 
+  group('a mark sent card', () {
+    AssistantWriteCard markSentCard() {
+      final card = AssistantWriteCard(
+        AssistantPendingWrite(
+          toolUseId: 'tu_1',
+          name: 'mark_invoices_sent',
+          call: mapAssistantToolCall('mark_invoices_sent', {
+            'invoice_ids': ['A', 'B', 'S'],
+          }, phase: AssistantPhase.pitchWrites),
+          tainted: const {},
+        ),
+      );
+      card.data = AssistantCardData(
+        plan: planBulk(
+          AssistantBulkKind.markSent,
+          ['A', 'B', 'S'],
+          {
+            'A': _inv('A', '0042', status: 1),
+            // No number yet: it is assigned when sent.
+            'B': _inv('B', '', status: 1),
+            'S': _inv('S', '0039'),
+          },
+          AssistantPlanChecks(
+            mayEdit: (_) => true,
+            filesEInvoices: false,
+            isVerifactu: false,
+          ),
+        ),
+        clients: const {'c1': AssistantClientInfo(name: 'Pinecrest Hotels')},
+      );
+      return card;
+    }
+
+    testWidgets('lists each draft with its number or that one comes, says '
+        'what marking sent does, and skips one already sent', (tester) async {
+      await _pump(tester, markSentCard());
+
+      expect(find.text('MARK SENT'), findsOneWidget);
+      expect(find.text('0042 · Pinecrest Hotels'), findsOneWidget);
+      expect(find.text('Number assigned when sent'), findsOneWidget);
+      expect(find.text('Skipped: Already sent'), findsOneWidget);
+      expect(
+        find.text(
+          'Marking sent assigns the number and due date where missing and '
+          "adds the amount to the client's balance. No email is sent.",
+        ),
+        findsOneWidget,
+      );
+      expect(find.text("This can't be unsent."), findsNothing);
+      // The two drafts' amounts, and what they add to the balance.
+      expect(find.text('6200'), findsNWidgets(3));
+      expect(find.text('12400'), findsOneWidget);
+      expect(find.text('Mark 2 invoices sent'), findsOneWidget);
+
+      await tester.tap(find.text('Show request'));
+      await tester.pump();
+      expect(find.textContaining('"action": "mark_sent"'), findsOneWidget);
+      expect(find.textContaining('email_type'), findsNothing);
+    });
+
+    testWidgets('its receipt names each invoice by the number it got, links '
+        'it, and says how to undo it', (tester) async {
+      final card = markSentCard()
+        ..state = AssistantWriteState.done
+        ..outcome = const AssistantWriteOutcome(
+          status: AssistantWriteStatus.done,
+          modelText: '',
+          recordIds: ['A', 'B'],
+          numbers: {'A': '0042', 'B': '0043'},
+          skipped: {'S': 'assistant_skip_already_sent'},
+        );
+      final pumped = await _pump(tester, card);
+
+      expect(find.text('Marked sent'), findsOneWidget);
+      expect(find.text('0043 · Pinecrest Hotels'), findsOneWidget);
+      expect(
+        find.text(
+          "An invoice marked sent can't be turned back into a draft. To undo "
+          'it, cancel or delete it from the invoice screen.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('0043 · Pinecrest Hotels'));
+      expect(pumped.calls, ['open B']);
+    });
+  });
+
   group('a reminder card', () {
     AssistantWriteCard reminderCard() {
       final card = AssistantWriteCard(

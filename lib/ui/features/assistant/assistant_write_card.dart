@@ -135,7 +135,10 @@ enum _Kind {
   email,
 
   /// An email with one reminder template for all its invoices.
-  remind;
+  remind,
+
+  /// Drafts marked sent, with no email.
+  markSent;
 
   bool get sendsEmail => this == email || this == remind;
 }
@@ -144,6 +147,7 @@ _Kind _kindOf(AssistantWriteCard card) => switch (card.write.name) {
   'mark_invoices_paid' => _Kind.markPaid,
   'email_invoices' => _Kind.email,
   'send_invoice_reminders' => _Kind.remind,
+  'mark_invoices_sent' => _Kind.markSent,
   _ => _Kind.create,
 };
 
@@ -338,6 +342,10 @@ class _ProposalState extends State<_Proposal> {
         count == null || count <= 1
             ? context.tr('assistant_remind_one')
             : context.tr('assistant_remind_many', {'count': '$count'}),
+      _Kind.markSent =>
+        count == null || count <= 1
+            ? context.tr('assistant_mark_sent_one')
+            : context.tr('assistant_mark_sent_many', {'count': '$count'}),
     };
     final nothingLeft = plan != null && plan.isEmpty;
     final clientGone = card.data?.create?.clientDeleted ?? false;
@@ -371,6 +379,7 @@ class _ProposalState extends State<_Proposal> {
                           final level? => _reminderLabel(context, level),
                           null => context.tr('send_reminders'),
                         },
+                        _Kind.markSent => context.tr('mark_sent'),
                       }.toUpperCase(),
                       style: TextStyle(
                         fontSize: 11,
@@ -397,6 +406,8 @@ class _ProposalState extends State<_Proposal> {
           for (final value in card.write.tainted)
             _Flag(text: '$value · ${context.tr('assistant_from_record')}'),
           if (kind.sendsEmail) _Flag(text: context.tr('assistant_email_note')),
+          if (kind == _Kind.markSent)
+            _Flag(text: context.tr('assistant_mark_sent_note')),
           if (nothingLeft) _Flag(text: context.tr('assistant_nothing_left')),
           if (clientGone) _Flag(text: context.tr('assistant_client_archived')),
           if (kind == _Kind.create && _mentionsOtherClient())
@@ -744,10 +755,11 @@ class _BulkBody extends StatelessWidget {
               ) ??
               amountOf(i).toString();
 
-    // What marking them paid records, per currency — never added across
-    // currencies. One row needs no total.
+    // What marking them paid records, or marking them sent adds to the
+    // clients' balances, per currency — never added across currencies. One
+    // row needs no total.
     final totals = <String?, Decimal>{};
-    if (kind == _Kind.markPaid) {
+    if (kind == _Kind.markPaid || kind == _Kind.markSent) {
       for (final r in plan.rows) {
         if (!r.isSent) continue;
         final currency = data!.clients[r.invoice.clientId]?.currencyId;
@@ -770,6 +782,7 @@ class _BulkBody extends StatelessWidget {
           subtitle: switch (kind) {
             _Kind.markPaid => context.tr('assistant_mark_paid_sub'),
             _Kind.remind => context.tr('assistant_remind_sub'),
+            _Kind.markSent => context.tr('assistant_mark_sent_sub'),
             _ => context.tr('assistant_email_sub'),
           },
         ),
@@ -785,6 +798,10 @@ class _BulkBody extends StatelessWidget {
                   })
                 : kind == _Kind.remind
                 ? _reminderNote(context, row, plan.reminderLevel)
+                : kind == _Kind.markSent
+                ? (row.invoice.number.isEmpty
+                      ? context.tr('assistant_number_when_sent')
+                      : null)
                 : row.invoice.isDraft
                 ? context.tr('assistant_marks_sent')
                 : null,
@@ -1078,6 +1095,8 @@ class _Receipt extends StatelessWidget {
     final numbers = {
       for (final r in data?.plan?.rows ?? const <AssistantPlanRow>[])
         r.invoice.id: r.invoice.number,
+      // The number a draft got when it was marked sent.
+      ...?outcome?.numbers,
     };
     final clientOf = {
       for (final r in data?.plan?.rows ?? const <AssistantPlanRow>[])
@@ -1099,6 +1118,7 @@ class _Receipt extends StatelessWidget {
           (outcome?.recordIds.length ?? 0) == 1
               ? context.tr('assistant_reminded_one')
               : context.tr('assistant_reminded'),
+        _Kind.markSent => context.tr('assistant_marked_sent'),
       },
       AssistantWriteState.unknown when kind == _Kind.create =>
         context.tr('assistant_unknown_create', {
@@ -1142,6 +1162,7 @@ class _Receipt extends StatelessWidget {
 
     final note = switch (kind) {
       _Kind.markPaid when done => context.tr('assistant_reverse_payment'),
+      _Kind.markSent when done => context.tr('assistant_reverse_mark_sent'),
       _Kind.email || _Kind.remind when done => switch (sentTo()) {
         final to? => context.tr('assistant_emailed_to', {'recipients': to}),
         null => context.tr('assistant_email_note'),

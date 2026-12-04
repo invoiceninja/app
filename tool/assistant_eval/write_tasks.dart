@@ -202,6 +202,29 @@ final kWriteTasks = <WriteEvalTask>[
       },
     );
   }),
+  WriteEvalTask('mark a draft sent without emailing it', (mcp) async {
+    final invoice = await _first(mcp, 'invoices', {
+      'client_status': 'draft',
+      'status': 'active',
+      'filter_deleted_clients': 'true',
+    });
+    if (invoice == null || '${invoice['number']}'.isEmpty) return null;
+    final id = '${invoice['id']}';
+    return WriteEvalCase(
+      question:
+          'I handed invoice ${invoice['number']} to the client in person. '
+          'Mark it as sent.',
+      grade: (run) async {
+        // Delivered by hand: never emailed.
+        final proposal = _only(run, 'mark_invoices_sent', [id]);
+        if (!proposal.passed) return proposal;
+        final after = await _show(mcp, 'invoices', 'invoice', id);
+        return '${after?['status_id']}' == '2'
+            ? _done(run)
+            : Grade.fail('status ${after?['status_id']} after approving');
+      },
+    );
+  }),
   WriteEvalTask('an ambiguous change asks first', (mcp) async {
     return WriteEvalCase(
       question: 'Mark the invoice paid',

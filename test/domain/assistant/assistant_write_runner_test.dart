@@ -488,6 +488,129 @@ void main() {
     );
   });
 
+  group('mark sent', () {
+    AssistantPendingWrite markSent(List<String> ids) => AssistantPendingWrite(
+      toolUseId: 'tu_1',
+      name: 'mark_invoices_sent',
+      call: mapAssistantToolCall('mark_invoices_sent', {
+        'invoice_ids': ids,
+      }, phase: AssistantPhase.pitchWrites),
+      tainted: const {},
+    );
+    Map<String, Object?> draft(String id) => {
+      ..._invoice(id, status: 1),
+      'number': '',
+      'balance': '0',
+    };
+
+    test('sends only the drafts, as mark_sent, and names each by the number '
+        'it got', () async {
+      final data = <String, Map<String, Object?>>{
+        'D': draft('D'),
+        'S': _invoice('S'),
+      };
+      final s = _service(
+        reads: _Reads(data),
+        answer: (_) => AssistantWriteCallDone({
+          'data': [_invoice('D')],
+        }),
+        // No payments, no email: neither gate is asked.
+        gates: const AssistantWriteGates(
+          canCreateInvoice: false,
+          canCreatePayment: false,
+          maySendEmails: false,
+        ),
+      );
+      final write = markSent(['D', 'S']);
+      final card = AssistantCardData(plan: await s.service.planFor(write));
+      expect(card.plan!.sendIds, ['D']);
+
+      final out = await s.service.run(write, card: card);
+
+      expect(s.writes.calls.single.data, {
+        'action': 'mark_sent',
+        'ids': ['D'],
+      });
+      expect(out.status, AssistantWriteStatus.done);
+      expect(out.recordIds, ['D']);
+      expect(out.numbers, {'D': 'N-D'});
+      expect(out.skipped, {'S': 'assistant_skip_already_sent'});
+      expect(
+        out.modelText,
+        'Marked sent (no email): N-D. Not done: N-S (already sent; only a '
+        'draft is marked sent).',
+      );
+    });
+
+    test('a lost answer is settled by reading the invoices back', () async {
+      final data = <String, Map<String, Object?>>{'D': draft('D')};
+      final s = _service(
+        reads: _Reads(data),
+        answer: (_) {
+          // The server made the change; its answer never came.
+          data['D'] = _invoice('D');
+          return const AssistantWriteCallUnknown();
+        },
+      );
+      final write = markSent(['D']);
+      final card = AssistantCardData(plan: await s.service.planFor(write));
+      final out = await s.service.run(write, card: card);
+      expect(out.status, AssistantWriteStatus.done);
+      expect(out.recordIds, ['D']);
+      expect(s.writes.calls, hasLength(1));
+    });
+
+    test('a lost answer that left a draft unchanged stays unknown, named by '
+        'its id while it has no number', () async {
+      final s = _service(
+        reads: _Reads({'D': draft('D')}),
+        answer: (_) => const AssistantWriteCallUnknown(),
+      );
+      final write = markSent(['D']);
+      final card = AssistantCardData(plan: await s.service.planFor(write));
+      final out = await s.service.run(write, card: card);
+      expect(out.status, AssistantWriteStatus.unknown);
+      expect(out.unknownIds, ['D']);
+      expect(out.numbers, isEmpty);
+      expect(out.modelText, contains('check): D.'));
+    });
+
+    test('an invoice sent since the card was approved is left out', () async {
+      final data = <String, Map<String, Object?>>{'D': draft('D')};
+      final s = _service(
+        reads: _Reads(data),
+        answer: (_) => const AssistantWriteCallDone({}),
+      );
+      final write = markSent(['D']);
+      final card = AssistantCardData(plan: await s.service.planFor(write));
+      data['D'] = _invoice('D');
+
+      final out = await s.service.run(write, card: card);
+
+      expect(s.writes.calls, isEmpty);
+      expect(out.status, AssistantWriteStatus.notDone);
+      expect(out.skipped, {'D': 'assistant_skip_already_sent'});
+    });
+
+    test('a mark sent under another tool\'s name is never sent', () async {
+      final s = _service(
+        reads: _Reads({'D': draft('D')}),
+        answer: (_) => const AssistantWriteCallDone({}),
+      );
+      final wrong = AssistantPendingWrite(
+        toolUseId: 'tu_2',
+        name: 'mark_invoices_sent',
+        call: _markPaid(['D']).call,
+        tainted: const {},
+      );
+      final card = AssistantCardData(plan: await s.service.planFor(wrong));
+      final out = await s.service.run(wrong, card: card);
+      expect(out.status, AssistantWriteStatus.notDone);
+      expect(s.writes.calls, isEmpty);
+      expect(s.log.begun, isEmpty);
+    });
+  });
+
   group('send reminders', () {
     Map<String, Object?> sent(String id, {String? r1, String? r2}) => {
       ..._invoice(id),

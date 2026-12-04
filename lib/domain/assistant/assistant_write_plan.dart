@@ -1,7 +1,7 @@
-/// What a bulk change (mark paid, email, reminder) will do to each invoice, decided
-/// from a fresh read (docs/ai-assistant.md § Writes). Pure: the app supplies
-/// the facts and its own checks; the card shows the plan and the runner
-/// sends only [AssistantBulkPlan.sendIds].
+/// What a bulk change (mark paid, email, reminder, mark sent) will do to
+/// each invoice, decided from a fresh read (docs/ai-assistant.md § Writes).
+/// Pure: the app supplies the facts and its own checks; the card shows the
+/// plan and the runner sends only [AssistantBulkPlan.sendIds].
 library;
 
 import 'package:admin/data/models/value/date.dart';
@@ -241,10 +241,14 @@ enum AssistantBulkKind {
 
   /// An email with a reminder template (`email_type: reminderN`), one
   /// level for the whole card ([AssistantBulkPlan.reminderLevel]).
-  remind;
+  remind,
+
+  /// A draft marked sent without an email (`mark_sent`): it gets its number
+  /// and due date, and its amount joins the client's balance.
+  markSent;
 
   /// Whether it emails the client's contacts.
-  bool get sendsEmail => this != markPaid;
+  bool get sendsEmail => this == email || this == remind;
 }
 
 class AssistantPlanRow {
@@ -407,6 +411,17 @@ String? _skip(
       if (assistantRecipients(i, contacts)?.isEmpty ?? false) {
         return 'assistant_skip_no_recipient';
       }
+    case AssistantBulkKind.markSent:
+      // The server changes only a draft (`MarkSent` claims `status_id = 1`)
+      // and answers 200 for the rest, as the invoice menu offers it only
+      // on a draft.
+      if (!i.isDraft) return 'assistant_skip_already_sent';
+      if (!c.mayEdit(i)) return 'assistant_skip_no_permission';
+      // Marking sent files an unfiled invoice (`EVENT_SENT_INVOICE`), and
+      // a draft never is.
+      if (c.filesEInvoices && i.filedGuid == null) {
+        return 'assistant_einvoice_skip';
+      }
   }
   if (c.unsynced.contains(i.id)) return 'assistant_unsynced';
   if (c.openInEditor.contains(i.id)) return 'assistant_open_editor';
@@ -450,6 +465,11 @@ AssistantBulkSettlement settleBulk(
     switch (plan.kind) {
       case AssistantBulkKind.markPaid:
         done = now.statusId == 4;
+        provable = true;
+      case AssistantBulkKind.markSent:
+        // Only drafts are sent, and one marked sent is no longer a draft:
+        // a lost answer settles from the read too.
+        done = !now.isDraft && !now.isDeleted;
         provable = true;
       case AssistantBulkKind.email || AssistantBulkKind.remind:
         // A reminder sent by hand leaves no mark on the invoice (the server

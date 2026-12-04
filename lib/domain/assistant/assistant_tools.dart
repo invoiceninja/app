@@ -95,6 +95,11 @@ const List<AssistantTool> kAssistantTools = [
     AssistantToolKind.write,
     AssistantPhase.pitchWrites,
   ),
+  AssistantTool(
+    'mark_invoices_sent',
+    AssistantToolKind.write,
+    AssistantPhase.pitchWrites,
+  ),
 ];
 
 /// The changes that send email: they can't be unsent, so nothing approves
@@ -239,6 +244,7 @@ McpCall mapAssistantToolCall(
     'mark_invoices_paid' => _bulk(args, 'mark_paid'),
     'email_invoices' => _bulk(args, 'email', emailType: 'invoice'),
     'send_invoice_reminders' => _reminders(args),
+    'mark_invoices_sent' => _bulk(args, 'mark_sent'),
     _ => throw StateError('unmapped tool $name'),
   };
   args.rejectUnknownKeys();
@@ -561,7 +567,7 @@ const Map<String, Set<String>> _floorParameters = {
   'clients.show': {'client'},
 };
 
-const Set<String> _floorBulkActions = {'mark_paid', 'email'};
+const Set<String> _floorBulkActions = {'mark_paid', 'email', 'mark_sent'};
 
 /// The email templates the assistant may send: the invoice email, and the
 /// three reminders. Never the endless reminder, a custom template, or none
@@ -594,6 +600,7 @@ const Map<String, (String, String?, Set<String>?)> _floorToolCalls = {
     'email',
     {'reminder1', 'reminder2', 'reminder3'},
   ),
+  'mark_invoices_sent': ('invoices.bulk', 'mark_sent', null),
 };
 
 /// Null when [call] is inside the allowlist; otherwise why not. Never trust a

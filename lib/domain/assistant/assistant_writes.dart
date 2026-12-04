@@ -44,6 +44,7 @@ class AssistantWriteOutcome {
     this.skipped = const {},
     this.createdIds = const [],
     this.unknownIds = const [],
+    this.numbers = const {},
     this.serverMessage,
     this.createdAmount,
     this.expectedAmount,
@@ -71,6 +72,10 @@ class AssistantWriteOutcome {
 
   /// Records whose result could not be confirmed.
   final List<String> unknownIds;
+
+  /// A changed record's number as it read after the change, by id: a draft
+  /// marked sent may get its number only then.
+  final Map<String, String> numbers;
 
   /// The server's own words when it refused the change.
   final String? serverMessage;

@@ -242,6 +242,7 @@ class AssistantWriteService {
           'mark_invoices_paid' => AssistantBulkKind.markPaid,
           'email_invoices' => AssistantBulkKind.email,
           'send_invoice_reminders' => AssistantBulkKind.remind,
+          'mark_invoices_sent' => AssistantBulkKind.markSent,
           _ => null,
         };
 
@@ -353,6 +354,7 @@ class AssistantWriteService {
     attempt.sent = true;
     final result = await _writes.run(call);
     final AssistantBulkSettlement settled;
+    final Map<String, AssistantInvoiceFacts> after;
     switch (result) {
       case AssistantWriteCallFailed(:final message):
         attempt.finished = true;
@@ -360,8 +362,8 @@ class AssistantWriteService {
         return _refusedByServer(message, kind: kind);
       case AssistantWriteCallUnknown():
         // The answer was lost: read the invoices again to settle it.
-        final read = await _readInvoices(send);
-        settled = settleBulk(plan, send, read.found, answered: false);
+        after = (await _readInvoices(send)).found;
+        settled = settleBulk(plan, send, after, answered: false);
       case AssistantWriteCallDone(:final body):
         // The answer lists one page (20) of the invoices: read the rest.
         final returned = _invoicesIn(body);
@@ -374,7 +376,13 @@ class AssistantWriteService {
         if (absent.isNotEmpty) {
           returned.addAll((await _readInvoices(absent)).found);
         }
+        after = returned;
         settled = settleBulk(plan, send, returned, answered: true);
+    }
+    // A draft marked sent (or paid) gets its number now: the receipt and the
+    // model name it by that one.
+    for (final e in after.entries) {
+      if (e.value.number.isNotEmpty) numbers[e.key] = e.value.number;
     }
     return _bulkOutcome(
       writeId,
@@ -420,9 +428,11 @@ class AssistantWriteService {
       AssistantBulkKind.markPaid => 'Marked paid',
       AssistantBulkKind.email => 'Emailed',
       AssistantBulkKind.remind => 'Sent the ${_levelName(level)} for',
+      AssistantBulkKind.markSent => 'Marked sent (no email)',
     };
+    // A draft may have no number yet: the model then reads its id.
     String list(List<String> ids) =>
-        ids.map((id) => numbers[id] ?? id).join(', ');
+        ids.map((id) => _name(numbers, id)).join(', ');
     return AssistantWriteOutcome(
       status: status,
       reasonKey: status == AssistantWriteStatus.notDone
@@ -431,6 +441,10 @@ class AssistantWriteService {
       recordIds: settled.executed,
       unknownIds: settled.unknown,
       skipped: all,
+      numbers: {
+        for (final id in [...settled.executed, ...settled.unknown])
+          if (numbers[id]?.isNotEmpty ?? false) id: numbers[id]!,
+      },
       modelText: [
         if (settled.executed.isNotEmpty) '$verb: ${list(settled.executed)}.',
         if (settled.unknown.isNotEmpty)
@@ -761,8 +775,15 @@ class AssistantWriteService {
 
   static String _describe(Map<String, String> skipped, Map<String, String> n) =>
       skipped.entries
-          .map((e) => '${n[e.key] ?? e.key} (${_english(e.value)})')
+          .map((e) => '${_name(n, e.key)} (${_english(e.value)})')
           .join(', ');
+
+  /// An invoice as the model reads it: its number, or its id while it has
+  /// none (a draft whose number is assigned when sent).
+  static String _name(Map<String, String> numbers, String id) {
+    final number = numbers[id] ?? '';
+    return number.isEmpty ? id : number;
+  }
 
   /// The model reads English; the card shows the translated key.
   static String _english(String key) => switch (key) {
@@ -786,6 +807,8 @@ class AssistantWriteService {
     'assistant_skip_not_approved' => 'it was not on the card the user approved',
     'assistant_skip_reminder_draft' =>
       'a draft that was never sent; send it with email_invoices',
+    'assistant_skip_already_sent' =>
+      'already sent; only a draft is marked sent',
     _ => 'skipped',
   };
 
