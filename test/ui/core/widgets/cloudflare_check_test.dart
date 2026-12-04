@@ -22,6 +22,22 @@ void main() {
       expect(CloudflarePageState.parse(null), isNull);
     });
 
+    test('says when the page has nothing on it, which an older script '
+        'never reported', () {
+      final blank = CloudflarePageState.parse(
+        '{"o":"https://invoice.example.com","c":false,"r":true,"e":true}',
+      )!;
+      expect(blank.empty, isTrue);
+      final shown = CloudflarePageState.parse(
+        '{"o":"https://invoice.example.com","c":true,"r":true,"e":false}',
+      )!;
+      expect(shown.empty, isFalse);
+      final legacy = CloudflarePageState.parse(
+        '{"o":"https://invoice.example.com","c":false,"r":true}',
+      )!;
+      expect(legacy.empty, isFalse);
+    });
+
     test('unquotes the User-Agent Android returns JSON-encoded', () {
       expect(
         unquoteJavaScriptString('"Mozilla/5.0 \\"x\\""'),

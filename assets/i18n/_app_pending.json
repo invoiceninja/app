@@ -2881,5 +2881,15 @@
   "assistant_other_records": "Contains details from other records",
   "assistant_update_app_panel": "Update the app to use the assistant.",
   "assistant_you_said": "You said",
-  "product_optional_help": "Added to quotes as an optional item the client can choose to include"
+  "product_optional_help": "Added to quotes as an optional item the client can choose to include",
+  "gallery_category_invoices": "Invoices",
+  "gallery_category_purchase_orders": "Purchase orders",
+  "gallery_category_statements": "Statements",
+  "gallery_category_delivery_notes": "Delivery notes",
+  "gallery_category_receipts": "Receipts",
+  "gallery_category_run_on_demand": "Run on demand",
+  "gallery_category_reports": "Reports",
+  "gallery_category_email_styles": "Email styles",
+  "gallery_category_portal_styles": "Portal styles",
+  "gallery_category_sets": "Sets"
 }

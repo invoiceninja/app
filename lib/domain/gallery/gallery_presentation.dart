@@ -234,3 +234,20 @@ String? galleryPreviewLabelKey(String? label) => switch (label) {
   'credit' => 'credit',
   _ => null,
 };
+
+/// The app's own words for the browse categories it knows, by slug — so the
+/// tab strip reads in the user's language. The gallery still decides which
+/// categories exist, their order and counts (`GET /categories`); a slug not
+/// listed here shows the gallery's own (English) label.
+const Map<String, String> kGalleryCategoryLabelKeys = {
+  'invoices': 'gallery_category_invoices',
+  'purchase-orders': 'gallery_category_purchase_orders',
+  'statements': 'gallery_category_statements',
+  'delivery-notes': 'gallery_category_delivery_notes',
+  'receipts': 'gallery_category_receipts',
+  'run-on-demand': 'gallery_category_run_on_demand',
+  'reports': 'gallery_category_reports',
+  'email-styles': 'gallery_category_email_styles',
+  'client-portal-styles': 'gallery_category_portal_styles',
+  'sets': 'gallery_category_sets',
+};

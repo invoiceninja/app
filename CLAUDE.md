@@ -8,6 +8,7 @@ This is a clean-room rebuild of `/Users/hillel/Code/admin-portal`. Read this fil
 - **The evidence goes in that doc**, under that heading — the mechanism, the SDK/server source that explains it, the measured numbers, the failure it shipped as, the test that pins it.
 - **Nothing here runs past ~4 lines** (the lint caps a line at 800 characters). A paragraph that is neither a rule nor a recipe carrying a value you need while typing belongs in a doc, leaving its rule behind as one sentence.
 - **If no doc fits, create one named for the question it answers** (`docs/touch-targets.md` — never a grab-bag name, never just the section's name). Open it with `Companion to CLAUDE.md § <Section>. <what lives where>` and add its line to `docs/README.md`.
+- **A topic line here ("Picker behaviour (...) → `docs/pickers.md`") stands for several rules: that doc's `##` headings are the rules, one each. Read the doc before working in that area.**
 - **The Quick Index is short on purpose.** Add a row only for a symptom no row covers; the full table is `docs/README.md` § Symptom index.
 
 Citations elsewhere in this repo read `CLAUDE.md § <Section>` or a bare `§ <Section>`. **Never rename a heading** — the lint resolves every citation against the headings in CLAUDE.md, `docs/` and the root `*.md` files. Every `##` section here still exists, even where its body is one line and a pointer.
@@ -83,13 +84,8 @@ Rules that turn into bugs or CI failures if forgotten. Read this block first.
 - **Schema changes need a forward Drift migration.** Bump `AppDatabase.schemaVersion`, add an `onUpgrade` step, re-dump and re-generate the schema, extend the matrix test — and **never re-squash or overwrite a shipped `drift_schemas/drift_schema_v*.json`**. → `docs/migrations.md`
 - **A device preference is a `DevicePrefKeys` entry, never a `nav_state` column or a schema change — its `PrefScope` decides whether a sign-out forgets it, and its controller follows `DevicePrefsStore`, so there is no reset hook to wire.** → `docs/device-preferences.md`
 - **Every `onUpgrade` step runs inside its one `transaction()` and must be safe to run twice — `_addColumnIfMissing`, never a bare `m.addColumn`.** → `docs/migrations.md`
-- **A failed database open destroys the store only when a fresh store fixes it** (corrupt, or drift / a failed upgrade that `repairSchema` can't fix); a lock, a full disk or an unrecognised error leaves it untouched. → `docs/migrations.md`
+- **Opening, resetting and recovering the store** (a failed open destroys it only when a fresh store fixes it; a reset quarantines and salvages once; one process per store via `holdStoreLock`; WAL and `AppDatabase.durably`; a cipher bump must open an old store) → `docs/migrations.md`
 - **Every new table is classified durable / anchor / cache in `kTableRetention`** — repair may drop only cache tables. → `docs/migrations.md`
-- **A cipher-library bump must still open a store the old one wrote — `encrypted_fixture_compat_test` opens a fixture an older `sqlite3` wrote, and the fixture is never regenerated as part of a bump.** → `docs/migrations.md`
-- **The native store runs in WAL: a copy is three files (`-wal`, `-shm`), and a write that must survive a power cut uses `AppDatabase.durably`.** → `docs/migrations.md`
-- **A reset quarantines the store and an open imports its non-cache tables, once — the `.salvage` marker is taken *before* the import, because a second import resends delivered outbox rows — reading the snapshot with the key the open used, never a second keychain read.** → `docs/migrations.md`
-- **A reset's outcome reaches the user once per launch, never over the lock screen — a toast when everything came across, a dialog when unsynced work may not have — and a copy it keeps leaves the device only through Device Settings → Data.** → `docs/migrations.md`
-- **One process per store: `holdStoreLock` runs before the key is read and before any reset moves the store, and refuses only a lock another process holds — `inUse` gets no Reset.** → `docs/migrations.md`
 - **Auth user data flows in through `/refresh`, not `GET /users/{id}`** (412-gated). `_persistAndActivate` upserts each `data[N].user` into `users` on every login/refresh; `auth.refresh()` is a full session snapshot, not for incidental work — never call `UsersApi.get` from incidental paths.
 - **A synced preference lives only in `company_user.settings`, under a `flutter_` key (`patchSettings`) — never in React's `react_settings`.** → `docs/user-settings-storage.md`
 - **Every write goes through the outbox; the few synchronous UI flows that can't queue are listed, each with its reason.** Repositories never call mutation endpoints directly. → `docs/architecture.md`
@@ -107,8 +103,7 @@ Rules that turn into bugs or CI failures if forgotten. Read this block first.
 - **A passkey is offered only where `PasskeyReadiness` has proven it works on this device against this server, and no OS sheet opens on options `allowsCeremony` refuses — a failed ceremony costs a lockout strike or orphans the credential, and the app ships before the server and hosting changes it needs.** → `docs/passkeys.md`
 - **ML Kit lives only in `packages/store_services/android`, which `prepare_foss.sh` removes before F-Droid's scan.** → `docs/receipt-ocr.md`
 - **The F-Droid APK is built only by `fdroid build` running `tools/foss/com.invoiceninja.admin.yml` in F-Droid's digest-pinned image, signed only by the dedicated F-Droid key, and published only after a varied rebuild matches it.** → `docs/fdroid.md`
-- **The Flatpak is built by Flathub from the release tag — the FOSS graph, every build-time download a pinned source (the registry's sqlite3 entry overridden) — and its release notes are the metainfo `<releases>` entry the bump script commits.** → `docs/flatpak.md`
-- **The Linux app ID is v1's Flathub ID, `com.invoiceninja.InvoiceNinja`, while every other platform stays `com.invoiceninja.admin` — and the plugins still see `KEYRING_APPLICATION_ID` (`com.invoiceninja.admin`), because the database key lives under it.** → `docs/flatpak.md`
+- **Flatpak: built by Flathub from the release tag on the FOSS graph; the Linux app ID is `com.invoiceninja.InvoiceNinja` but the keyring ID stays `com.invoiceninja.admin`.** → `docs/flatpak.md`
 - **No agent writes Flathub packaging or a Flathub PR: no manifest, `foreign.json`, `flathub.json` or file in a `flathub/*` repo, and no Flathub PR text, commit or review reply — Flathub's AI policy; Hillel does those by hand.** → `docs/flatpak.md`
 - **The mobile-app promo never shows Android or Google Play on native macOS, nor the desktop-app promo more than the Mac on iOS; neither gates anything or carries purchase copy.** → `docs/mobile-app-promo.md` · `docs/desktop-app-promo.md`
 - **The WordPress plugin and Chrome extension links never open on their own, never show Chrome on native Apple builds, and appear only where usable.** → `docs/companion-apps.md`
@@ -181,18 +176,10 @@ Token-based visual language.
 5. **A fixed-width slot holding `IconButton`s is sized from the touch branch, and the buttons pinned.**
 
 - **A `MenuAnchor` is not a route, so Android's back has to be wired by hand — use `BackDismissibleMenuAnchor`** → `docs/popup-dismissal.md`
-- **The company switcher is a control, not a label — never gate it out of existence.** → `docs/sidebar-and-shell.md`
-- **A filter surface too tall for its pane becomes an icon, and the chip strip that replaces it renders nothing at all when nothing is filtered.** → `docs/pane-width-and-overflow.md`
-- **The three time-oriented Tasks headers take the screen's pane bool, and the calendar one had no width branch at all.** → `docs/pane-width-and-overflow.md`
-- **A tab strip is a width budget, and Material spends 52 px of it before you write a line.** → `docs/pane-width-and-overflow.md`
-- **A `Stack` mounted for a FAB loosens what is under it, and that is what left an empty state in the corner.** → `docs/pane-width-and-overflow.md`
-- **A floating button is a bottom inset every scrollable under it has to pay, and passing that padding means owning the safe inset too.** → `docs/pane-width-and-overflow.md`
+- **Shell and sidebar** (the company switcher is always a control, one safe-area owner and it is the last, short viewports, the main-menu preference, Settings and Outbox as pinned chrome) → `docs/sidebar-and-shell.md`
+- **Content too wide for its pane** (a filter surface that becomes an icon, tab-strip budgets, the Tasks headers, a FAB's `Stack` and bottom inset) → `docs/pane-width-and-overflow.md`
 - **A landscape phone is not a small desktop.** → `docs/touch-targets.md`
-- **One surface, one safe-area owner — and the owner has to be the *last* thing, not the first.** → `docs/sidebar-and-shell.md`
 - **`Ink` is banned (`test/lint/no_ink_widget_test.dart`) — paint a tappable surface on a *local* `Material`.** → `docs/sidebar-and-shell.md`
-- **A viewport can be too *short* for optional chrome, and `Breakpoints` cannot answer that.** → `docs/sidebar-and-shell.md`
-- **The main menu is a *preference*, and the two halves of that fail in opposite directions.** → `docs/sidebar-and-shell.md`
-- **Settings and Outbox are chrome, not destinations — they are pinned below the nav list, and their selected state drops the accent.** → `docs/sidebar-and-shell.md`
 
 - **On a narrow viewport nothing above a screen owns a `Scaffold`, so every full-page host must bring its own — and a missing one costs keyboard avoidance, silently.** → `docs/sidebar-and-shell.md`
 - **A scroll-controlled bottom sheet passes `useSafeArea: true`.** → `docs/bottom-sheet-safe-area.md`
@@ -207,38 +194,13 @@ Token-based visual language.
 - **`InSpacing.md` / `InSpacing.lg` are responsive and take a context** (`md` 8 / 12 px, `lg` 12 / 16 px, split at 600): `EdgeInsets.all(InSpacing.lg(context))`, so drop `const` from the wrapping `EdgeInsets` / `SizedBox` / `Padding`. `sm` (8), `xs`, `xl`, `xxl` stay const.
 - **Bordered-card form sections pad with `InSpacing.lg(context)`** (`FormSection`, `DashboardCardShell`); column-aligned interiors use it horizontally so cells line up with the section title.
 
-- **Keyboard-shortcut discoverability.** → `docs/keyboard.md`
-- **The whole keyboard layer hangs off one focus node, and every framework recovery path drops it somewhere that node cannot see.** → `docs/keyboard.md`
-- **A keeper reclaims focus only when it escaped *upward* — never from a surface beside it, and a route check cannot tell the difference.** → `docs/keyboard.md`
-- **The `G`-leader table has one copy, and it is not in the shell.** → `docs/keyboard.md`
-- **A chord is one cap per glyph, never a concatenated label.** → `docs/keyboard.md`
-- **Inside a cap a key gets its printed name** → `docs/keyboard.md`
+- **Keyboard shortcuts** (discoverability, the one focus node and its keepers, the `G`-leader table, one cap per glyph with the key's printed name) → `docs/keyboard.md`
 
 - **Task status colours resolve through `taskStatusColors`, never an inline parse of `TaskStatus.color`** — `''`, `#fff` and `#ffffff` all mean unset. → `docs/tasks-views.md`
-- **Initials avatars go through `InitialsAvatar` + `initialsFor`, seeded on the entity id (never the name), solid only on a wide list row; a row's badge keeps its 32×32 slot even when empty, except a narrow touch list lays it out only while selecting or where some row can show one.** → `docs/row-actions-and-values.md`
+- **List rows and values: one destination per narrow row, a navigation action never reaches an edit screen, an em dash only in a labelled slot, KPI zeros and count-agnostic KPI layouts.** → `docs/row-actions-and-values.md`
 
-- **A narrow list row has exactly one destination, and a link's at-rest affordance is gated on the input device.** → `docs/row-actions-and-values.md`
-- **A pure navigation action must never reach an edit screen.** → `docs/row-actions-and-values.md`
-- **An empty value is an em dash in a *labelled* slot and nothing at all in an unlabelled one.** → `docs/row-actions-and-values.md`
-- **A zero in a detail KPI cell has three possible renderings, and picking the wrong one is invisible in review.** → `docs/row-actions-and-values.md`
-- **A conditional KPI cell means the layout must be count-agnostic — which is now a solved problem, so don't re-solve it.** → `docs/row-actions-and-values.md`
-- **The server seeds one all-blank contact per client and per vendor, so `contacts.isNotEmpty` is never the question — `isBlank` per row is.** → `docs/contacts-and-invitations.md`
-- **An invitation is created when the DOCUMENT is saved, so `invitations.isNotEmpty` is never the question — `hasSendHistory` per row is.** → `docs/contacts-and-invitations.md`
-- **A save sends an invitation's `key` only with its `can_sign` — on a DocuNinja company the server applies a matched `key` as `can_sign ?? false`, so `Invitation.canSign` is tri-state and the stored row keeps invitations whole (`toPayloadJson`).** → `docs/contacts-and-invitations.md`
-- **A contact's email can be one the *server* typed, and it is indistinguishable from the user's except by shape.** → `docs/contacts-and-invitations.md`
-- **A row that prints the same name twice is the *normal* state for an individual, and the only usable tell is string equality against the title the row is already rendering.** → `docs/contacts-and-invitations.md`
-- **A card that hides itself still costs a gap.** → `docs/comments-and-activity.md`
-- **A record's comments live above the fold, and the card that shows them is the one place the gap rule inverts.** → `docs/comments-and-activity.md`
-- **The record's own history leads every detail strip, and the strip now scrolls itself.** → `docs/comments-and-activity.md`
-- **A note is not a sentence — the bypass is keyed on `isComment`, not `isCallNote`.** → `docs/comments-and-activity.md`
-- **A client's comment feed is *mixed*, and the source record has to be named.** → `docs/comments-and-activity.md`
-- **A comment cannot be edited or deleted, so the row offers what it honestly can and the dialog says so once.** → `docs/comments-and-activity.md`
-- **An inline link inside a sentence cannot be hit by a finger, so the activity row itself is the target.** → `docs/comments-and-activity.md`
-- **The per-entity activity fetch is eager, shared, debounced and stale-while-revalidate — and its cache is user-scoped.** → `docs/comments-and-activity.md`
-- **A `Viewed` pill is the way into the activity that recorded the view, and the caption beside it is what survives the status moving on.** → `docs/comments-and-activity.md`
-- **A status pill that leads somewhere paints its ink inside its own tint, and on touch it says so with an underline.** → `docs/comments-and-activity.md`
-- **A one-shot reveal outlives its consumer, and the row scrolls itself.** → `docs/comments-and-activity.md`
-- **The `activity_type_id` → tone map is the server's catalog, not a guess — and the bundled template is the test.** → `docs/comments-and-activity.md`
+- **Never ask `contacts.isNotEmpty` or `invitations.isNotEmpty`; ask `isBlank` / `hasSendHistory` per row** (invitation `key` + `can_sign`, server-typed emails, repeated names) → `docs/contacts-and-invitations.md`
+- **Record comments and activity rows** (card gaps, the comments card, the history strip, notes vs comments, Viewed pills, linked rows, the shared activity fetch, tones) → `docs/comments-and-activity.md`
 
 - **A money list's totals line reads `ListTotalsRepository` (server first, a Drift sum where the server lacks the route), never on an embedded or scoped list, never a zero.** → `docs/entity-lists.md`
 - **The `/activity` timeline charts only the loaded window, and each count leaves out its own filter (the bars the date range, the chips the categories).** → `docs/activity-timeline.md`
@@ -284,47 +246,28 @@ Any dropdown past ~20 options **must** support type-to-search.
 
 A `DropdownButtonFormField` is only for a short fixed enum (~10 items).
 
-- **Opening a picker that already has a value shows the whole list, and that takes two cooperating rules — don't remove either.** → `docs/pickers.md`
-- **The options popover must not wrap itself in an `Align`.** → `docs/pickers.md`
-- **Touch gets a different picker without a different widget.** → `docs/pickers.md`
+- **Picker behaviour** (the whole list on reopen, no `Align` around the popover, the touch variant, the ▾ as a button, empty states, the assignee roster, the create-task sheet, re-picks, locked Client / Vendor rows) → `docs/pickers.md`
 - **On native touch nothing closes the options popover but a pick — so every `RawAutocomplete` field sets `onTapOutside`.** → `docs/popup-dismissal.md`
 - **Android's back is the other dismissal, and a picker popover is not a route either — wrap it in `BackDismissiblePickerOverlay`** → `docs/popup-dismissal.md`
-- **The ▾ is the only *visible* way to close a picker, so it has to be a button.** → `docs/pickers.md`
-- **A picker's empty state has to say something, and its selection must not be resolved by scanning the list.** → `docs/pickers.md`
-- **The assignee roster has one home now, and the five rules it enforces are each invisible at a call site.** → `docs/pickers.md`
-- **The create-task-from-a-line sheet seeds the Status and deliberately does not seed the assignee.** → `docs/pickers.md`
-- **A re-pick of the value the field already holds is a real command, not a no-op.** → `docs/pickers.md`
 - **A payment type's name goes through `paymentTypeLabel`.** → `docs/payment-types.md`
 - **Inline create goes through `SearchableDropdownField.onCreateRequested` (via the shared `VendorPickerField` / `ExpenseCategoryPickerField` / `ClientPickerFieldWithCreate`), never `footerBuilder` — the footer is unreachable on an empty match.** → `docs/pickers.md`
-- **A field the server freezes on UPDATE is a locked row, not a disabled picker, and the reason sits outside its tap surface.** → `docs/pickers.md`
 
 ### Input types
 
 Every text input declares the keyboard, capitalization and autofill its data needs. A soft keyboard never renders under `flutter test`, so `test/lint/field_input_types_test.dart` pins it (`// lint: allow-input-type <reason>` opts out). → `docs/form-fields.md`
 
 - **`signed:` is checked before `decimal:`, so `decimal: true` alone means no minus key.** → `docs/form-fields.md`
-- **Autofill hints go only on the signed-in user's own identity or their own company.** → `docs/form-fields.md`
-- **`TextInputType.multiline` is derived — never add it.** → `docs/form-fields.md`
+- **More input rules** (autofill only on the user's own identity or company, `multiline` is derived, credentials hardened, `autocorrect: false` on identifiers, the shared widgets' parameters) → `docs/form-fields.md`
 - **Spell check goes through `LineItemSpellCheck` — a raw `SpellCheckConfiguration()` on a platform with no service throws in debug and draws nothing, and one held from the first build never checks the saved text.** → `docs/spell-check.md`
 
 **Postal code is `text` + `TextCapitalization.characters`, never `number`** — UK / CA / NL / PL codes aren't numeric.
 
-- **A credential is obscured and keyboard-hardened; whether it also gets autofill depends on whose credential it is.** → `docs/form-fields.md`
-- **`autocorrect: false` on identifier-shaped values** → `docs/form-fields.md`
-- **The three shared widgets take these as plain parameters** → `docs/form-fields.md`
 
 ### Template variable fields
 
 Email-template `$variables` render as chips wherever a template is edited, because users read raw tokens as code to replace (invoiceninja/flutter#139). → `docs/template-variables.md`
 
-- **Which variables a template supports is a property of the server engine, not of a list.** → `docs/template-variables.md`
-- **A single-line field can't hold chips and be edited as text,** → `docs/template-variables.md`
-- **The default template is shown, never silently saved.** → `docs/template-variables.md`
-- **Values come from the server, exactly, or not at all.** → `docs/template-variables.md`
-- **A rendered `raw_subject` / `raw_body` is the request echoed back, so a default is adopted only from a render that asked for it — and never survives a template switch.** → `docs/template-variables.md`
-- **A markdown field reports both edges of "is this dirty", and the false one is what an edit that round-trips needs.** → `docs/template-variables.md`
-- **A field action is a labelled `FieldActionButton` outside the field — Insert variable above-right, Reset below-right — never a bare glyph in the suffix.** → `docs/template-variables.md`
-- **A `defaultValue` that lands late is adopted only when the document is pristine and no editor is mounted over it.** → `docs/template-variables.md`
+- **Template variable rules** (supported variables come from the server engine, chips only where the field can hold them, defaults shown never saved, values exactly from the server, dirty edges, labelled field actions, late defaults) → `docs/template-variables.md`
 
 - **A phone number is reformatted for display only (`formatPhoneForDisplay`); dial, SMS and copy keep the stored text, and any doubt shows it verbatim.** → `docs/tap-to-call.md`
 - **A bulk action queues one outbox row per selected record; a field it sets, and any status verb, is written locally first.** → `docs/bulk-actions.md`
@@ -437,13 +380,7 @@ Every surface calls `guardedOnTap(context, item)`, never `item.onTap`; surfaces 
 - **This server does not 404 for a missing entity — it 400s.** → `docs/sync.md`
 - **A soft-deleted record can't be edited; an archived one can.** → `docs/sync.md`
 - **A rejected save must never be a dead end.** → `docs/sync.md`
-- **Server-side list ordering / cursor.** → `docs/sync.md`
-- **A narrowed fetch neither reads nor advances the cursor** → `docs/sync.md`
-- **A delta asks for every state and pages to its end.** → `docs/sync.md`
-- **A `/refresh` delta that did not fully land keeps its watermark.** → `docs/sync.md`
-- **`hasMore` is not the gate for widening the Drift window.** → `docs/sync.md`
-- **A bulk re-download re-arms mounted lists.** → `docs/sync.md`
-- **Lists sort newest-first where the sort key is monotonic.** → `docs/sync.md`
+- **List paging and the cursor** (the server pages `id DESC` by offset; a narrowed fetch neither reads nor advances the cursor; a delta asks every state and pages to its end; a `/refresh` that did not land keeps its watermark; `hasMore` is not the widening gate; a re-download re-arms lists; newest-first defaults; a sort the user picks goes on the wire) → `docs/sync.md`
 - **Every local search predicate goes through `searchLike` (a contact through `contactSearchMatches`) — SQLite folds case for ASCII only, so a raw `.like()` or `.lower()` hides every capital umlaut the server matched.** → `docs/local-search-matching.md`
 - **Every list and picker search matches each word on its own, in any field (`everyWordMatches` in SQL, `containsEveryWord` in Dart), and a server whose filter matches a phrase — all but clients — is sent `serverSearchTerms(...).first`, never the whole text.** → `docs/local-search-matching.md`
 - **A search-scoped fetch the cache can already answer makes no request — `SearchFetchMemo` skips a page of the same wire term and any search one of whose words holds a term paged to the end — so a new search filter must reach the wire through `ensurePageLoadedTemplate`'s `filters`, or two views share one answer.** → `docs/local-search-matching.md`
@@ -466,14 +403,9 @@ Every surface calls `guardedOnTap(context, item)`, never `item.onTap`; surfaces 
 The five billing documents list their saved versions on a **History** tab, each opening that
 version's PDF (invoiceninja/flutter#168). Every rule below is invisible at the call site.
 
-- **A backup exists only for invoice / quote / credit / recurring invoice / purchase order, and it is a rendered HTML document — not a data snapshot, so nothing can diff or restore it.** → `docs/document-version-history.md`
-- **`?include=activities.history` is the only include that works; `?include=history` is dropped and `POST /activities/entity` calls `->without('backup')`.** → `docs/document-version-history.md`
+- **Backups, the activities include, the 50-row cap, `download_entity` 404s and the wide / narrow PDF swap** → `docs/document-version-history.md`
 - **The `history` object is serialized even when there is no backup, so `history.id` non-empty is the gate — never `history != null`.** → `docs/document-version-history.md`
-- **The list is capped at 50 activities with no pagination, free/trialing hosted accounts get no backups at all, and the UI says so rather than implying an empty or complete list.** → `docs/document-version-history.md`
-- **`download_entity` is the one call on this API where a 404 is a real data condition, not a bad URL.** → `docs/document-version-history.md`
 - **A version label is legal on screen and illegal in a file name, so every name handed to `printing` goes through `sanitizeFileName` (`lib/utils/file_names.dart`) — the native share swallows the write error, so an illegal one is a Share button that does nothing.** → `docs/upstream-workarounds.md`
-- **Wide swaps the detail screen's existing PDF pane; only narrow routes to `/:id/pdf?activity_id=` — and that screen must never be re-keyed on the selection.** → `docs/document-version-history.md`
-- **`no_history` is unusable (Greek in `fr.json`), and no bundle has a plural `versions` key — so the tab is `tr('history')` with `Icons.layers_outlined`, never the Activity tab's clock.** → `docs/document-version-history.md`
 
 ## Data loading — bundled vs per-entity
 
@@ -503,12 +435,9 @@ Rule of thumb: small / mostly-read / company-shared (≲ a few hundred rows) →
 
 `lib/domain/columns/<entity>_columns.dart` is one registry per entity. The user's selection lives in `user_settings.table_columns` in admin-portal's format, so **renaming a column id silently drops a saved layout** — don't. → `docs/entity-lists.md`
 
-- **Every field the entity's edit screen can set earns a column** → `docs/entity-lists.md`
+- **Column coverage, saved widths, embedded lists and the Client / Vendor id lists** → `docs/entity-lists.md`
 - **Real Drift column ⇒ `sortable: true` plus a `_sortExpression` case in the DAO. Derived or payload-only ⇒ `sortable: false` plus an entry in `sortable_columns_test`'s `displayOnly` map.** → `docs/entity-lists.md`
-- **A dragged column width is a device preference.** → `docs/entity-lists.md`
 - **Custom-field slots go through `customFieldColumns` (`custom_field_columns.dart`), never a hand-written `custom1` column.** → `docs/entity-lists.md`
-- **A list embedded in a record's tab reads the standalone list's saved columns, never writes them, and drops the column naming its parent.** → `docs/entity-lists.md`
-- **Client and Vendor ids must also join `k<Entity>ColumnIds`** (`column_ids_match_registry_test`); hiding a column is never destructive; label created-by with `user`, never `created_by`. → `docs/entity-lists.md`
 
 ## List status tabs
 
@@ -516,62 +445,31 @@ A one-tap status strip above every entity list (invoiceninja/flutter#98) — a *
 
 - **The count and the rows are one predicate** — `list_status_tab_filter_test` asserts `rows == count` for every entity × mode; that test is the feature.
 - **The whole state is `extraFilters['badge_mode'] = {modeId}`, and it never reaches the wire.**
-- **A server mapping must return a SUPERSET of the local predicate.** → `docs/entity-lists.md`
-- **A widened mapping MUST be marked `widened: true`, and that flag is not bookkeeping.** → `docs/entity-lists.md`
+- **Server mappings (a superset, `widened: true`), cross-table tabs, edge fades, the wrapped dashboard strip, the Status chip and Quote `rejected`** → `docs/entity-lists.md`
 - **Don't map a mode whose only superset is nearly the whole table.**
-- **A tab whose predicate reads another entity's table has to fetch that table too, or it reads zero.** → `docs/entity-lists.md`
 - **An embedded list gets count-free segments, not the strip; the strip shows while a tab is active, even with the setting off** (`DevicePrefKeys.statusTabs`, default on).
 - **Counts are active-only, and a zero renders in the neutral palette.**
-- **The strip's edge fades are gated on the scroll position, like `EntityDetailTabs`'.** → `docs/entity-lists.md`
 - **The strip has a second, wrapped layout, used only by the dashboard's Invoices and Quotes panels — and selection there is a fill, not the underline.** → `docs/dashboard-panels.md`
-- **A status tab and the Status chip are one filter — picking a tab drops the chip, setting the chip moves the strip to All, and a stored slot holding both keeps the tab (`exclusiveStatusFilters`, `kStatusChipServerKeys`, healed by `normalizeSnapshot`).** → `docs/entity-lists.md`
-- **Quote `rejected` is a tab but not a chip, and the difference is what reaches the wire.** → `docs/entity-lists.md`
 
 ## List state filter
 
 The lifecycle filter (`is:` / `state:` — active / archived / deleted) is a **`Set<EntityState>` that is never empty**: `normalizeListStates` (`lib/domain/entity_state.dart`) runs at all three writers (`setStates`, `_applyDecoded`, `_applyIntentState`) — keep them in step. → `docs/entity-lists.md`
 
-- **The empty set looked like the *absence* of a decision while being the widest possible one — three ordinary gestures reached it and nothing could get back out.** → `docs/entity-lists.md`
-- **Normalize on the list VM only — never at the DAO or repository seam.** → `docs/entity-lists.md`
-- **A key at its default renders no chip, and that guard must live in `TokenSearchController`, not in `tokensFrom`.** → `docs/entity-lists.md`
-- **Two consequences that are the rule rather than bugs: this reverses the old Sentry-style removable-chip choice, and the State picker's Active row goes inert on a default list.** → `docs/entity-lists.md`
-- **A snapshot already on disk needs healing at every site that reads one — three that compare, and one that writes.** → `docs/entity-lists.md`
+- **Why the empty set is banned, where to normalize (the list VM only), the default-chip guard and healing stored snapshots** → `docs/entity-lists.md`
 
 ## Tasks layout view
 
 Five layouts (list / daily / weekly / calendar / kanban). **`?view=` on the URL is the override, `DevicePrefKeys.tasksView` the fallback** — `tasksViewModeFromQuery` + `resolveTasksViewMode` in `lib/domain/tasks/tasks_view_mode.dart`, a leaf that imports nothing. → `docs/tasks-views.md`
 
-- **The `view` key is overloaded, so `'full'` must parse to null.** → `docs/tasks-views.md`
-- **The fallback is suppressed whenever the screen can only be the plain list** → `docs/tasks-views.md`
-- **The toggle emits no `?view=` at all — a view switch is not a history step.** → `docs/tasks-views.md`
-- **`_RememberedTasksView` is the second writer, it writes post-frame, and its `ValueListenableBuilder` is unconditional.** → `docs/tasks-views.md`
-- **`stripTransientQuery`'s carve-out for a non-`full` `view` must stay** → `docs/tasks-views.md`
-- **The kanban board is the one Tasks view with no create FAB, and the gate that makes that safe is not the one it looks like.** → `docs/tasks-views.md`
+- **View-mode plumbing** (`'full'` parses to null, the suppressed fallback, no `?view=` from the toggle, `_RememberedTasksView`, `stripTransientQuery`, kanban without a FAB, seconds) → `docs/tasks-views.md`
 - **A booked block and a finished session are the same four wire slots, so "start the timer" is a decision, not an append.** → `docs/task-scheduling.md`
-- **Seconds are an opt-in device preference read through `watchShowSeconds`, a running timer's day form gains them only where its caller passes `secondsPastDay`, and the editable start / end fields stay minute-grained.** → `docs/tasks-views.md`
 
 ## Dashboard panels
 
 Panels are ordered and hidden per user — `DashboardKind.panelKinds` is the registry, `DashboardPanelPref` the stored `"<kind>|<1|0>"` entry — and a kind missing from a saved arrangement goes at its canonical rank, visible (no migration). **The module gate lives only in `enabledPanelKinds`.** → `docs/dashboard-panels.md`
 
-- **The cards, the chart's legend and grouping, and the panel arrangement sync under `flutter_dashboard` in `company_user.settings`.** → `docs/dashboard-panels.md`
-- **The needs-attention band leads a phone, trails the chart when wide; one list child.** → `docs/dashboard-panels.md`
-- **A row's action runs on a re-read record, never on the cached row.** → `docs/dashboard-panels.md`
+- **Panel internals** (synced arrangement, band placement, re-read before acting, Outstanding windows, refetch on outbox drain, `DashboardRecordRow`, no `LayoutBuilder` under `IntrinsicHeight`, the task-calendar panel, per-entry load, the Invoices / Quotes strips, Most recent ties, Hide empty panels) → `docs/dashboard-panels.md`
 - **Unknown is not zero (`ValueSectionState`): placeholder, dash + Retry, or the value.** → `docs/dashboard-panels.md`
-- **Outstanding is as of today (a `custom` window; `all_time` ends today); trends compare like with like.** → `docs/dashboard-panels.md`
-- **The figures refetch when a change leaves the outbox.** → `docs/dashboard-panels.md`
-- **Every dashboard list draws `DashboardRecordRow`; `layoutPanelRows` pairs the panels.** → `docs/dashboard-panels.md`
-- **Nothing under an `IntrinsicHeight` row may be measured through a `LayoutBuilder`.** → `docs/dashboard-panels.md`
-- **The task-calendar panel is the first Drift-backed one; what holds it up is invisible at the call site.** → `docs/dashboard-panels.md`
-- **Per-day load is one rule in one leaf, and it buckets per time ENTRY.** → `docs/dashboard-panels.md`
-- **The month window is fetched by the view model, month-aligned.** → `docs/dashboard-panels.md`
-- **`hasLoaded` is not enough to claim availability, and the gate is not `Opacity`.** → `docs/dashboard-panels.md`
-- **The "today" marker takes `onAccent`, never `accentInk`.** → `docs/dashboard-panels.md`
-- **The Invoices and Quotes panels are a *view* over the badge catalogs, and both DAO seams fail OPEN on a mode they don't recognise.** → `docs/dashboard-panels.md`
-- **A strip whose items carry counts wraps; one that carries navigation scrolls.** → `docs/dashboard-panels.md`
-- **"Most recent" needs a tie-break, and `created_at == 0` means *newest*.** → `docs/dashboard-panels.md`
-- **A tabbed card is the one panel whose empty state may be the generic string.** → `docs/dashboard-panels.md`
-- **"Hide empty panels" is a device preference (null = on for a phone); a panel is empty only once loaded with no rows, the two Drift-backed ones never are, and the list drops it through `HiddenEmptyPanelsBuilder` — the card never hides itself.** → `docs/dashboard-panels.md`
 - **The narrow `+` is a FAB opening a create sheet on the root navigator; the wide bar draws the same creates as buttons; `quickCreateEntities` gates both — create route, module (payments ride the invoices bit), `create_<entity>` (transactions are `bank_transaction`).** → `docs/dashboard-panels.md`
 
 ## Detail screens
@@ -590,33 +488,14 @@ Panels are ordered and hidden per user — `DashboardKind.panelKinds` is the reg
 
 Tapping a phone number opens the dialer (invoiceninja/flutter#109), behind a device-local preference blob (`DevicePrefKeys.phoneActions`). → `docs/tap-to-call.md`
 
-- **`tapToCall` defaults off everywhere; the record's Call ignores it** → `docs/tap-to-call.md`
-- **`tel:` / `sms:` deliberately bypass `isSafeWebUrl`.** → `docs/tap-to-call.md`
-- **`cleanPhoneNumber` is where a wrong number comes from.** → `docs/tap-to-call.md`
-- **Every phone surface listens via `PhoneActionsScope`.** → `docs/tap-to-call.md`
-- **The billing-doc header call button is sized on the axis that has room** → `docs/tap-to-call.md`
-- **The list-row call button reclaims the touch target on the axis the *row* has** → `docs/tap-to-call.md`
-- **A logged call is an activity *note*, and the note is the only storage there is** → `docs/tap-to-call.md`
-- **The post-call offer is gated on `Env.isMobile`, not `Env.isTouchPrimary`** → `docs/tap-to-call.md`
+- **Phone actions** (`tapToCall` defaults, `tel:` / `sms:` bypass `isSafeWebUrl`, `cleanPhoneNumber`, `PhoneActionsScope`, call-button sizing, call notes, the post-call offer on `Env.isMobile`) → `docs/tap-to-call.md`
 
 ## Reports
 
 `/reports` is a gallery; `/reports/:report` runs itself on opening. A report is one `const ReportDefinition` (`report_registry.dart`); rows come from `<endpoint>?output=json` — or, for Task Items, from the device — and the rest — filter, sort, group, total, chart — is local `ReportEngine` work.
 
-- **The date range filters a column the report never names, not always one you can group by.** → `docs/reports.md`
-- **A column the server omits can still be asked for ("new clients per month").** → `docs/reports.md`
-- **A period with no rows has no bucket; `GroupTotals.count` is a series and bucket keys are identity.** → `docs/reports.md`
-- **A non-date grouping splits by period through a composite key only `_rowGroupKeyFn` derives.** → `docs/reports.md`
-- **The view model lives above the routes (`ReportsHost`); a run is debounced, superseding, never offline or plan-gated.** → `docs/reports.md`
+- **Engine details** (date-range columns, missing periods, composite group keys, `ReportsHost` runs, row links and totals, file-only reports, comparisons, device-built reports, merged task rows, durations, related columns) → `docs/reports.md`
 - **Every report request states `send_email`; the server takes a missing one for true and emails the report.** → `docs/reports.md`
-- **A cell's `id` is its field name, so a row links only through `rowIdKey`; totals never cross currencies or a parent's repeated lines.** → `docs/reports.md`
-- **A file-only report is read back as a `ReportDocument`: nothing matches a header's text, and an unreadable file is a download.** → `docs/reports.md`
-- **A comparison pairs periods by position, never by index; a saved view is a `saved_views` row of type `report`, not an `EntityType`.** → `docs/reports.md`
-- **Task Items is built on the device — `/tasks?activity_dates` into Drift, a row per time entry on the day it started, and no server file, email or schedule.** → `docs/reports.md`
-- **Credit Items, Recurring Expenses and Transactions are built on the device too — a `RecordReportSource` each: the list route narrowed by `date_range` into Drift, every filter applied on the device, each row's currency named by its `*.currency_id` column.** → `docs/reports.md`
-- **The Tasks report merges the server's per-entry rows into one per task (`collapsesToRecord`) — each of them carries the task's whole duration.** → `docs/reports.md`
-- **A duration is hours — decimal or `H:MM` as the device's hours-format preference says — never a day count.** → `docs/reports.md`
-- **A related record's column (a payment's client city) is fetched on pick as the known set plus `addedColumnIds`, never totalled, and never names the row currency — the catalog is `kReportRelatedColumns`.** → `docs/reports.md`
 
 ## Visual invoice designer
 
@@ -624,13 +503,7 @@ The block designer (`invoice_design/wysiwyg/`) is a picture of what the server p
 
 - **`blocks` is sent only when there are blocks — the server takes the key's presence, `[]` included, as a block design and ignores the Twig.** → `docs/invoice-designer.md`
 - **A row is the blocks sharing an integer `y`; `x` is never a position and `h` is never read — go through `rowsOf` / `blocksFromRows`, never grid arithmetic.** → `docs/invoice-designer.md`
-- **Empty space in a row is a gap cell (a zero-height spacer), so a row the user edits always totals 12 columns.** → `docs/invoice-designer.md`
-- **A table `header` / info `title` prints verbatim (store `$…_label` tokens, not translation keys), and a block never ships without `properties`.** → `docs/invoice-designer.md`
-- **Fields this app does not model ride in `extra` and are written back.** → `docs/invoice-designer.md`
-- **Every key the workspace binds is a `GuardedShortcutAction`, and a bare key (arrows, Enter, Delete, Esc) acts only while the workspace's own node has focus — else Backspace on a focused panel control deletes the block.** → `docs/invoice-designer.md`
-- **The designer's layout measures its pane (`DesignerPane`), never `MediaQuery` — the sidebar has 232px of the window — and every `showMenu` anchor goes through `menuAnchor`.** → `docs/invoice-designer.md`
-- **The page, the panel's example values and the preview are filled from one document (`DesignerDocumentController`, `DesignerRenderScope.sampleOf`).** → `docs/invoice-designer.md`
-- **The page is a physical document: it is laid out left-to-right in every locale, and only the designer's chrome mirrors.** → `docs/invoice-designer.md`
+- **Gap cells, verbatim labels, `extra` round-trips, `GuardedShortcutAction` keys, `DesignerPane` sizing, one document for page and preview, a left-to-right page** → `docs/invoice-designer.md`
 
 ## Localization
 
@@ -656,20 +529,11 @@ The block designer (`invoice_design/wysiwyg/`) is a picture of what the server p
 `lib/ui/core/widgets/markdown_text_field.dart` (`super_editor`, pinned by SHA) is the shared WYSIWYG editor for every markdown-bearing field. → `docs/rich-text-editing.md`
 
 - **One-way data flow:** the parent owns the stored string (`initialValue` + `externalValueKey`); the widget emits HTML via `onChanged`. → `docs/rich-text-editing.md`
-- **A value the document cannot hold — a table, or text the fold would delete — is shown as its own HTML source, verbatim.** → `docs/rich-text-editing.md`
-- **Server content is safe by construction** — no HTML/JS execution context. → `docs/rich-text-editing.md`
+- **Editor internals** (values shown as source, safe server content, report flattening, break handling, read-only pointer blocking, scroll hosts, caret reveal and colour, `height` as a floor) → `docs/rich-text-editing.md`
 - **These fields are HTML on the wire, so the editor emits HTML — and that HTML must carry no newline characters.** → `docs/rich-text-editing.md`
 - **A read-only render of a notes field goes through `plainTextFromHtml`, and so does every "is it empty" gate in front of one.** → `docs/rich-text-editing.md`
 - **A field with no editor converts at its seams: seeded from a stored value ⇒ `htmlFromEditableValue`; always typed ⇒ `htmlFromPlainText`.** → `docs/rich-text-editing.md`
-- **A report's string cells are flattened at the parse, not at the widget — five surfaces read the same string.** → `docs/rich-text-editing.md`
 - **Inbound HTML is folded to markdown by `markdownFromLegacyHtml` (`lib/utils/legacy_html_markdown.dart`) — never handed to the deserializer raw, and never with a hand-rolled `replaceAll`.** → `docs/rich-text-editing.md`
-- **A break the author typed accumulates, a break that two block tags both ask for merges, and inside a list both clamp to one.** → `docs/rich-text-editing.md`
-- **A marker construct that closes with no text in it must release the break hold, or it swallows the rest of the document.** → `docs/rich-text-editing.md`
-- **A read-only editor blocks pointers at the *sliver*, never around the scroll host.** → `docs/rich-text-editing.md`
-- **The editor's own scroll host is `primary: false`, or the form around it cannot be dragged.** → `docs/rich-text-editing.md`
-- **The editor reveals its caret in the enclosing form itself (`_revealCaret`) — super_editor scrolls only the field's own scroll view, so a field low in a form opened the keyboard over itself.** → `docs/rich-text-editing.md`
-- **The mobile caret is themed through `Theme.of(context).primaryColor`, and the `DefaultCaretOverlayBuilder` sitting right next to it is desktop-only.** → `docs/rich-text-editing.md`
-- **`height` is a floor, not a size** — the field grows to `maxHeight`, then scrolls; `expand: true` opts out. → `docs/rich-text-editing.md`
 - **Template variables are inline placeholders the markdown never sees.** → `docs/template-variables.md`
 - **Every markdown field guards `$variables` from linkify.** → `docs/template-variables.md`
 - **No new editor instances** — reuse `MarkdownTextField`, never `TextField` + markdown post-processing. → `docs/rich-text-editing.md`
@@ -704,18 +568,10 @@ invoiceninja://app/clients/Wpmbk5ezJn?company=Xrtq1oa8Aq     <- fallback, still 
 ```
 
 - **The link is https because a custom scheme is not a link.** → `docs/deep-links.md`
-- **The two links are named for who can open them — the Internal Link (sign-in) and the Client / Vendor Portal Link (the customer's own, `portalLinkActionItem` directly above it) — and no surface offers a bare "Link".** → `docs/deep-links.md`
+- **Link plumbing** (Internal vs Portal link names, the one verifiable host, refusing other instances, the path-only route, the four files, `hydrate:` / `emptyAction:`, registry notes, web, the Android trampoline) → `docs/deep-links.md`
 - **An admin opens a portal only through a signed `temporary_url` (`openPortalAsContact`), never with `client_hash`; `silent=true` is built only in `legacySilentLink`, reached only on a 404/405 from an older server.** → `docs/viewing-the-portal-as-a-contact.md`
-- **Only `kHostedAppLinkHost` can ever be OS-verified, and the `/app/` prefix is what keeps that claim narrow.** → `docs/deep-links.md`
 - **Flutter's own deep linking must stay off, and on iOS the `app_links` plugin's own scene delegate (7.x) is what still delivers the cold start.** → `docs/deep-links.md`
-- **A link that names another instance is refused, not followed.** → `docs/deep-links.md`
-- **The whole route lives in the URI path, behind a constant `app` host.** → `docs/deep-links.md`
-- **Four pieces, deliberately split — `entity_links.dart` (a leaf), `deep_link_router.dart` (arrival choreography), `app_deep_links.dart` (the platform bridge), and `switch_company_guarded.dart`.** → `docs/deep-links.md`
 - **Five things fail silently if you change this: double cold-start delivery, the dropped query string, the auth + biometric gate, the guarded company switch, and validating a path before `go()`.** → `docs/deep-links.md`
-- **Every detail screen passes `hydrate:` to `EntityDetailScaffold`, and `emptyAction:` gives a genuinely missing record a way onward — landing on an unopened record is the normal case.** → `docs/deep-links.md`
-- **Two registry notes: a settings-hosted entity must still declare `detailBuilder`, and a settings `:id` route needs its own id-keyed subtree.** → `docs/deep-links.md`
-- **On web nothing delivers the link — it *is* the page URL, so `?company=` is honoured once at boot and stripped before it can persist.** → `docs/deep-links.md`
-- **On Android a share or a link reaches MainActivity only through an engine-free trampoline carrying a one-time token, and MainActivity strips every extra before Flutter reads one.** → `docs/deep-links.md`
 - **A shared file reaches Flutter only as a native copy in `shared_intake/`, and only `SharedIntakeFiles` deletes one.** → `docs/sharing-files-into-the-app.md`
 - **A camera or gallery capture is adopted into `shared_intake/` before it reaches `onFiles` — a temp path dies before an offline upload is sent.** → `docs/sharing-files-into-the-app.md`
 

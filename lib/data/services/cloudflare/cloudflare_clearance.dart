@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'package:admin/app/env.dart';
+import 'package:admin/data/services/cloudflare/cloudflare_tunnel.dart';
 import 'package:admin/data/services/tls/certificate_problems.dart';
 import 'package:admin/data/services/tls/certificate_trust_store.dart';
 
@@ -163,6 +164,64 @@ class CloudflareClearanceStore extends ChangeNotifier {
   final Map<String, CloudflareClearance> _clearances = {};
   final Map<String, CloudflareChallenge> _outstanding = {};
   final Map<String, DateTime> _lastProbe = {};
+  final Map<String, CloudflareTunnel> _tunnels = {};
+
+  /// Opens a web view that sends requests itself, for a zone that refuses the
+  /// replayed clearance ([CloudflareTunnel]). Set by the app on a device that
+  /// has one; null (the web, Linux, Windows, tests) leaves such a zone
+  /// [CloudflareWait.refused].
+  CloudflareTunnelOpener? tunnelOpener;
+
+  /// The tunnel requests to [url]'s origin go through, once the zone refused
+  /// the replay this run.
+  CloudflareTunnel? tunnelFor(Uri url) => _tunnels[cloudflareOrigin(url)];
+
+  /// Every open tunnel, for the widget that keeps their web views mounted.
+  Iterable<CloudflareTunnel> get tunnels => _tunnels.values;
+
+  /// Whether a refused zone can be served through a tunnel on this device.
+  bool get canTunnel => tunnelOpener != null;
+
+  /// Opens the tunnel for [url]'s origin, if there isn't one, and stops the
+  /// origin waiting: the zone refused the replayed clearance, and the web
+  /// view that passed the check is what it accepts. Null when this device
+  /// has none; the wait then stays [CloudflareWait.refused].
+  CloudflareTunnel? openTunnel(Uri url) {
+    final origin = cloudflareOrigin(url);
+    final open = _tunnels[origin];
+    if (open != null) return open;
+    final tunnel = tunnelOpener?.call(url);
+    if (tunnel == null) return null;
+    _tunnels[origin] = tunnel;
+    // Replaying no longer: the tunnel's web view sends its own cookies.
+    _clearances.remove(origin);
+    _proven.remove(origin);
+    _outstanding.remove(origin);
+    _lastProbe.remove(origin);
+    notifyListeners();
+    return tunnel;
+  }
+
+  /// The tunnel's own web view was challenged: its clearance expired, or the
+  /// device moved to another network. The user passes the check again
+  /// ([adopt] then reloads the tunnel); until then requests fail at once.
+  void noteTunnelChallenge(Uri url, {String? rayId}) {
+    final origin = cloudflareOrigin(url);
+    if (_outstanding.containsKey(origin)) return;
+    _lastProbe[origin] = _now();
+    _outstanding[origin] = CloudflareChallenge(
+      url: Uri(
+        scheme: url.scheme,
+        host: url.host,
+        port: url.hasPort ? url.port : null,
+        path: url.path,
+      ),
+      seenAt: _now(),
+      wait: CloudflareWait.expired,
+      rayId: rayId,
+    );
+    notifyListeners();
+  }
 
   /// Origins whose current clearance has carried at least one request
   /// Cloudflare let through — what tells [CloudflareWait.expired] from
@@ -265,9 +324,19 @@ class CloudflareClearanceStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The check at [url]'s origin passed: send [clearance] from now on.
+  /// The check at [url]'s origin passed: send [clearance] from now on — or,
+  /// where the origin goes through a tunnel, reload the tunnel's page, whose
+  /// web view shares the check's cookie store.
   void adopt(Uri url, CloudflareClearance clearance) {
     final origin = cloudflareOrigin(url);
+    final tunnel = _tunnels[origin];
+    if (tunnel != null) {
+      tunnel.reload();
+      _outstanding.remove(origin);
+      _lastProbe.remove(origin);
+      notifyListeners();
+      return;
+    }
     _clearances[origin] = clearance;
     _proven.remove(origin);
     _outstanding.remove(origin);

@@ -109,9 +109,10 @@ class AuthService {
       );
     } on http.ClientException catch (e) {
       throw NetworkException(e.message);
-    } on CloudflareChallengeException {
+    } on RequestNotSentException {
       // Cloudflare's "Verify you are human" (`CloudflareClearanceClient`):
-      // the login screen opens the check and signs in again.
+      // the login screen opens the check and signs in again. Or its tunnel
+      // page did not load: not sent either.
       rethrow;
     } catch (e) {
       // Everything else `post` can throw is transport too: `IOClient` wraps

@@ -206,4 +206,21 @@ void main() {
       expect(galleryByHandCode(_item()), isNull);
     });
   });
+
+  test('every category the gallery serves today has the app\'s own words', () {
+    for (final slug in [
+      'invoices',
+      'purchase-orders',
+      'statements',
+      'delivery-notes',
+      'receipts',
+      'run-on-demand',
+      'reports',
+      'email-styles',
+      'client-portal-styles',
+      'sets',
+    ]) {
+      expect(kGalleryCategoryLabelKeys[slug], isNotNull, reason: slug);
+    }
+  });
 }

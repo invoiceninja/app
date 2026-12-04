@@ -98,6 +98,7 @@ import 'package:admin/ui/features/shell/widgets/window_frame.dart';
 import 'package:admin/ui/core/list/list_column_widths.dart';
 import 'package:admin/ui/core/list/list_density_scope.dart';
 import 'package:admin/ui/core/widgets/call_log_prompter.dart';
+import 'package:admin/ui/core/widgets/cloudflare_tunnel_view.dart';
 import 'package:admin/ui/core/widgets/in_scrollbar.dart';
 import 'package:admin/ui/core/widgets/laid_out_traversal_policy.dart';
 import 'package:admin/ui/core/widgets/release_error_widget.dart';
@@ -344,6 +345,9 @@ Future<void> _bootstrap() async {
     storePurchases: isStoreBillingBuild,
     signupAttribution: signupAttribution,
   );
+  // A Cloudflare zone that refuses the replayed clearance is served through a
+  // hidden web view where this device has one (docs/cloudflare-challenge.md).
+  services.cloudflare.tunnelOpener = cloudflareTunnelOpener();
   // Subscribe to the desktop runner's window pushes (fullscreen enter/exit) and
   // seed the current state. No-op off desktop; nothing downstream awaits it, so
   // it never gates the first frame.
@@ -1392,6 +1396,16 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
                           // a transient toast shouldn't bleed into store captures.
                           child: Stack(
                             children: [
+                              // The hidden web views that send a refused
+                              // Cloudflare zone's requests (a pixel, under
+                              // everything; docs/cloudflare-challenge.md).
+                              PositionedDirectional(
+                                start: 0,
+                                top: 0,
+                                child: CloudflareTunnelLayer(
+                                  store: widget.services.cloudflare,
+                                ),
+                              ),
                               // Root capture boundary for the Debug Panel's screenshot
                               // button: snapshotting this yields the full window at
                               // exactly `physicalSize`. Inside `NativeSplash.wrap` so

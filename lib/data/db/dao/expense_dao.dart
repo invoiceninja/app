@@ -47,6 +47,22 @@ class ExpenseFieldIds {
   static const String customValue2 = 'custom_value2';
   static const String customValue3 = 'custom_value3';
   static const String customValue4 = 'custom_value4';
+
+  // admin-portal's `ExpenseFields` ids, so a layout saved there round-trips.
+  // All but `should_be_invoiced` (a real column) and `net_amount` (sorted by
+  // the stored `amount`, as React's `net_amount` column sorts) live only in
+  // the payload and sort through `json_extract`.
+  static const String transactionReference = 'transaction_reference';
+  static const String paymentType = 'payment_type';
+  static const String netAmount = 'net_amount';
+  static const String exchangeRate = 'exchange_rate';
+  static const String shouldBeInvoiced = 'should_be_invoiced';
+  static const String taxName1 = 'tax_name1';
+  static const String taxName2 = 'tax_name2';
+  static const String taxName3 = 'tax_name3';
+  static const String taxRate1 = 'tax_rate1';
+  static const String taxRate2 = 'tax_rate2';
+  static const String taxRate3 = 'tax_rate3';
   // Display-only (tags live in the payload) — never add to sortOptions.
   static const String tagIds = 'expense_tag_ids';
 
@@ -303,7 +319,34 @@ class ExpenseDao extends BaseEntityDao<$ExpensesTable, ExpenseRow>
       case ExpenseFieldIds.paymentDate:
         return e.paymentDate;
       case ExpenseFieldIds.amount:
+      // Net sorts by the stored amount too, as React's `net_amount` column
+      // (`id: 'amount'`) is sorted by the server.
+      case ExpenseFieldIds.netAmount:
         return e.amount.cast<double>();
+      case ExpenseFieldIds.shouldBeInvoiced:
+        return e.shouldBeInvoiced;
+      // Payload-only columns: without a case the header tap would throw (see
+      // `default`).
+      case ExpenseFieldIds.transactionReference:
+      case ExpenseFieldIds.taxName1:
+      case ExpenseFieldIds.taxName2:
+      case ExpenseFieldIds.taxName3:
+        return CustomExpression<String>(
+          "LOWER(COALESCE(json_extract(payload, '\$.$field'), ''))",
+        );
+      case ExpenseFieldIds.exchangeRate:
+      case ExpenseFieldIds.taxRate1:
+      case ExpenseFieldIds.taxRate2:
+      case ExpenseFieldIds.taxRate3:
+        return CustomExpression<double>(
+          "CAST(COALESCE(json_extract(payload, '\$.$field'), 0) AS REAL)",
+        );
+      // NOT the `$field` shape: the column id is `payment_type`, the payload
+      // key `payment_type_id`. By id, numerically, as the server sorts it.
+      case ExpenseFieldIds.paymentType:
+        return CustomExpression<int>(
+          "CAST(COALESCE(NULLIF(json_extract(payload, '\$.payment_type_id'), ''), 0) AS INTEGER)",
+        );
       case ExpenseFieldIds.vendorId:
         return e.vendorId;
       case ExpenseFieldIds.clientId:
