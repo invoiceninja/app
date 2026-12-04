@@ -313,4 +313,41 @@ void main() {
       expect((li.taxName1, li.taxRate1), ('', Decimal.zero));
     });
   });
+
+  group('an optional product (is_optional)', () {
+    final optional = makeProduct().copyWith(isOptional: true);
+
+    test('is an optional line where the document takes them', () {
+      expect(
+        lineItemFromProduct(optional, allowOptional: true).isOptional,
+        isTrue,
+      );
+      expect(
+        lineItemForProduct(optional, allowOptional: true).isOptional,
+        isTrue,
+      );
+    });
+
+    test('is an ordinary line anywhere else', () {
+      expect(lineItemFromProduct(optional).isOptional, isFalse);
+      expect(lineItemForProduct(optional).isOptional, isFalse);
+    });
+
+    test('a product that is not optional leaves a ticked line ticked', () {
+      final ticked = emptyLineItem().copyWith(isOptional: true);
+      final li = lineItemFromProduct(
+        makeProduct(),
+        base: ticked,
+        allowOptional: true,
+      );
+      expect(li.isOptional, isTrue);
+    });
+
+    test('and a plain product makes a plain line', () {
+      expect(
+        lineItemFromProduct(makeProduct(), allowOptional: true).isOptional,
+        isFalse,
+      );
+    });
+  });
 }

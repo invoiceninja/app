@@ -148,6 +148,15 @@ class ServerFeatures {
   /// the safe direction; pass `isHosted` through once hosted carries it.
   static const String defaultTaskDescriptionOverride = '5.14.2';
 
+  /// A product's `is_optional`: picked onto a quote, the line is optional.
+  /// An older server drops the key on save (it is not in `Product::$fillable`),
+  /// so the product form offers the switch only from this release.
+  ///
+  /// **Not exempt on hosted**, like [defaultTaskDescriptionOverride]: the
+  /// field was announced on 2026-12-04, after 5.14.1, and hosted may not run
+  /// it yet. Confirm the release that carries it before relying on this.
+  static const String productIsOptional = '5.14.2';
+
   /// `POST /charts/project_analytics/{id}` and `/charts/project_burnup/{id}`
   /// (`0f649ea6dc`). Before it, the project's Analytics tab has nothing to ask.
   static const String projectAnalytics = '5.13.27';

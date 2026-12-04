@@ -2864,5 +2864,6 @@
   "assistant_show_request": "Show request",
   "assistant_other_records": "Contains details from other records",
   "assistant_update_app_panel": "Update the app to use the assistant.",
-  "assistant_you_said": "You said"
+  "assistant_you_said": "You said",
+  "product_optional_help": "Added to quotes as an optional item the client can choose to include"
 }

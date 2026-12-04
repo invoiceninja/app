@@ -56,4 +56,29 @@ void main() {
       expect(p.toApiJson()['tags'], isEmpty);
     });
   });
+
+  group('Product is_optional wire round-trip', () {
+    test('reads the server flag, and a server without it as false', () {
+      final on = ProductApi.fromJson({'id': 'p1', 'is_optional': true});
+      final absent = ProductApi.fromJson({'id': 'p1'});
+      expect(Product.fromApi(on).isOptional, isTrue);
+      expect(Product.fromApi(absent).isOptional, isFalse);
+    });
+
+    test('is always sent, so switching it off reaches the server', () {
+      final p = Product.fromApi(ProductApi.fromJson({'id': 'p1'}));
+      expect(p.toApiJson()['is_optional'], isFalse);
+      expect(p.copyWith(isOptional: true).toApiJson()['is_optional'], isTrue);
+    });
+
+    test('survives the local payload round-trip', () {
+      final p = Product.fromApi(
+        ProductApi.fromJson({'id': 'p1', 'is_optional': true}),
+      );
+      final back = Product.fromApi(
+        ProductApi.fromJson(p.toApiJson(preserveTempId: true)),
+      );
+      expect(back.isOptional, isTrue);
+    });
+  });
 }

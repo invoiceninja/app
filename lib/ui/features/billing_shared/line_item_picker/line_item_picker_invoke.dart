@@ -56,6 +56,7 @@ Future<void> openLineItemPicker(
   bool showStockQuantity = false,
   String vendorId = '',
   bool vendorDoc = false,
+  bool allowOptional = false,
 }) async {
   final services = context.read<Services>();
   // What to exclude is decided now; what to append to is read again once the
@@ -104,6 +105,7 @@ Future<void> openLineItemPicker(
     showStockQuantity: showStockQuantity,
     partyTaxExempt: partyTaxExempt,
     vendorDoc: vendorDoc,
+    allowOptional: allowOptional,
   );
   if (result == null || result.lineItems.isEmpty) return;
 

@@ -46,6 +46,9 @@ abstract class ProductApi with _$ProductApi {
     @JsonKey(name: 'max_quantity') @Default(0) num maxQuantity,
     @JsonKey(name: 'product_image') @Default('') String productImage,
     @JsonKey(name: 'income_account_id') @Default('') String incomeAccountId,
+    // Added to a quote as an optional line (the client ticks it to accept).
+    // Absent on a server older than the field, which reads as false.
+    @JsonKey(name: 'is_optional') @Default(false) bool isOptional,
     // Attached tags — `[{id, name, color}]` from the server (or bare ids on the
     // Drift-payload round-trip). The domain keeps just the ids.
     @JsonKey(name: 'tags')

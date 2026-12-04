@@ -347,7 +347,15 @@ class ProductActions {
           '/quotes',
           extra: emptyQuote().copyWith(
             usesInclusiveTaxes: inclusive,
-            lineItems: [lineItemForProduct(product, company: company)],
+            // Only a server that models optional lines sends a product's
+            // `is_optional`, so an optional product needs no further gate.
+            lineItems: [
+              lineItemForProduct(
+                product,
+                company: company,
+                allowOptional: true,
+              ),
+            ],
           ),
         );
       case ProductAction.newPurchaseOrder:

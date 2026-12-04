@@ -1501,6 +1501,7 @@ class _LineItemTableDesktopState extends State<LineItemTableDesktop> {
                                         widget.productConversionRate,
                                     partyTaxExempt: widget.partyTaxExempt,
                                     vendorDoc: widget.vendorDoc,
+                                    allowOptional: widget.allowOptionalLines,
                                   )
                                 : base.copyWith(productKey: product.productKey);
                             _applyRow(index, merged);
@@ -1561,6 +1562,8 @@ class _LineItemTableDesktopState extends State<LineItemTableDesktop> {
                                             widget.productConversionRate,
                                         partyTaxExempt: widget.partyTaxExempt,
                                         vendorDoc: widget.vendorDoc,
+                                        allowOptional:
+                                            widget.allowOptionalLines,
                                       )
                                     : base.copyWith(
                                         productKey: created.productKey,
@@ -1660,6 +1663,7 @@ LineItem _mergeProductInto(
   required Decimal? conversionRate,
   required bool partyTaxExempt,
   required bool vendorDoc,
+  required bool allowOptional,
 }) => lineItemFromProduct(
   product,
   base: base,
@@ -1669,6 +1673,7 @@ LineItem _mergeProductInto(
   company: company,
   partyTaxExempt: partyTaxExempt,
   vendorDoc: vendorDoc,
+  allowOptional: allowOptional,
 );
 
 /// A column's slot in a placeholder row, laid out as the drawn row lays it

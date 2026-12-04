@@ -165,6 +165,11 @@ final List<ProductColumn> kAllProductColumns = <ProductColumn>[
     cellBuilder: (p, _) => _decCell(p.maxQuantity),
     valueBuilder: (p) => _decValue(p.maxQuantity),
   ),
+  colFlag<Product>(
+    ProductFieldIds.isOptional,
+    (p) => p.isOptional,
+    labelKey: 'optional',
+  ),
   // Computed inventory value: on-hand stock × price. Opt-in (not a default
   // column); formats through the company Formatter like price/cost.
   ProductColumn(

@@ -36,6 +36,7 @@ _ProductApi _$ProductApiFromJson(Map<String, dynamic> json) => _ProductApi(
   maxQuantity: json['max_quantity'] as num? ?? 0,
   productImage: json['product_image'] as String? ?? '',
   incomeAccountId: json['income_account_id'] as String? ?? '',
+  isOptional: json['is_optional'] as bool? ?? false,
   tags: json['tags'] == null
       ? const <TagRefApi>[]
       : const EmbeddedTagsConverter().fromJson(json['tags']),
@@ -75,6 +76,7 @@ Map<String, dynamic> _$ProductApiToJson(_ProductApi instance) =>
       'max_quantity': instance.maxQuantity,
       'product_image': instance.productImage,
       'income_account_id': instance.incomeAccountId,
+      'is_optional': instance.isOptional,
       'tags': const EmbeddedTagsConverter().toJson(instance.tags),
       'documents': instance.documents,
     };

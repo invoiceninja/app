@@ -494,6 +494,7 @@ class _BillingDocEditLayoutState<T extends BillingDocFields>
       showStockQuantity: _type.showsProductStock,
       vendorId: client ? '' : vm.draft.vendorId,
       vendorDoc: !client,
+      allowOptional: _offersOptionalLines,
     );
   }
 

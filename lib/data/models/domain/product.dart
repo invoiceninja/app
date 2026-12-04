@@ -47,6 +47,9 @@ abstract class Product with _$Product {
     @Default('') String userId,
     @Default('') String assignedUserId,
     @Default('') String incomeAccountId,
+    // Picked onto a quote, the line is optional (`LineItem.isOptional`);
+    // never on any other document. See `lineItemFromProduct`.
+    @Default(false) bool isOptional,
     @Default(<Document>[]) List<Document> documents,
     @Default(<String>[]) List<String> tagIds,
     @Default(false) bool isDirty,
@@ -82,6 +85,7 @@ abstract class Product with _$Product {
     userId: a.userId,
     assignedUserId: a.assignedUserId,
     incomeAccountId: a.incomeAccountId,
+    isOptional: a.isOptional,
     documents: mapDocuments(a.documents),
     tagIds: [
       for (final t in a.tags)
@@ -171,6 +175,9 @@ extension ProductPayload on Product {
       'assigned_user_id': assignedUserId,
       if (userId.isNotEmpty) 'user_id': userId,
       if (incomeAccountId.isNotEmpty) 'income_account_id': incomeAccountId,
+      // Always sent, so unticking it clears it. A server older than the field
+      // ignores the key (it is not in the product's fillable list).
+      'is_optional': isOptional,
       // Full-set replace: the server syncs attached tags to exactly this list.
       'tags': tagIds,
     };

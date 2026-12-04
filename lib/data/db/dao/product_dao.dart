@@ -36,6 +36,8 @@ class ProductFieldIds {
   static const String stockNotificationThreshold =
       'stock_notification_threshold';
   static const String maxQuantity = 'max_quantity';
+  // Payload-only flag: picked onto a quote, the line is optional.
+  static const String isOptional = 'is_optional';
   // Computed (not persisted): in_stock_quantity × price. Opt-in column only;
   // never a sort/DAO field.
   static const String stockValue = 'stock_value';
@@ -338,6 +340,12 @@ class ProductDao extends BaseEntityDao<$ProductsTable, ProductRow>
       case ProductFieldIds.taxName3:
         return CustomExpression<String>(
           "LOWER(COALESCE(json_extract(payload, '\$.$field'), ''))",
+        );
+      // A JSON boolean extracts as 1 / 0; a row saved before the field read
+      // as not optional.
+      case ProductFieldIds.isOptional:
+        return CustomExpression<int>(
+          "COALESCE(json_extract(payload, '\$.is_optional'), 0)",
         );
       case ProductFieldIds.isDeleted:
         return p.isDeleted;

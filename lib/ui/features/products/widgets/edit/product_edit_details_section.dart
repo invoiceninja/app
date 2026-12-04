@@ -3,7 +3,10 @@ import 'package:provider/provider.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
+import 'package:admin/app/version.dart';
 import 'package:admin/data/models/domain/company.dart';
+import 'package:admin/data/models/domain/enabled_modules.dart';
+import 'package:admin/domain/entity_type.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/edit/entity_edit_field.dart';
 import 'package:admin/ui/core/widgets/entity_tags_field.dart';
@@ -20,6 +23,10 @@ import 'package:admin/utils/formatting.dart';
 /// `enable_product_cost` / `enable_product_quantity` (NOT under `.settings`) —
 /// matches the React (`ProductForm.tsx`) and legacy edit forms, which hide
 /// those inputs entirely when the company disables them.
+///
+/// Optional (`is_optional`, a quote line's default) shows where the server
+/// stores it ([productIsOptionalSupported]) and the company uses quotes — or
+/// whenever the product already has it, so it can always be switched off.
 class ProductEditDetailsSection extends StatelessWidget {
   const ProductEditDetailsSection({super.key, required this.vm});
 
@@ -33,6 +40,13 @@ class ProductEditDetailsSection extends StatelessWidget {
       builder: (context, snap) {
         final showCost = snap.data?.enableProductCost ?? false;
         final showQuantity = snap.data?.enableProductQuantity ?? false;
+        final showOptional =
+            vm.draft.isOptional ||
+            (productIsOptionalSupported(services) &&
+                isEntityModuleEnabledForCompany(
+                  EntityType.quote,
+                  snap.data?.enabledModules ?? 0,
+                ));
         // The eye lands on the currency mark before the digits, which is what
         // stops Price / Cost reading as just two more numbers next to Quantity
         // and Stock Quantity (invoiceninja/flutter#90). Empty until the
@@ -111,6 +125,17 @@ class ProductEditDetailsSection extends StatelessWidget {
                 selectedIds: vm.draft.tagIds,
                 onChanged: vm.setTagIds,
               ),
+              if (showOptional)
+                Padding(
+                  padding: const EdgeInsets.only(top: InSpacing.xs),
+                  child: SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(context.tr('optional')),
+                    subtitle: Text(context.tr('product_optional_help')),
+                    value: vm.draft.isOptional,
+                    onChanged: vm.setIsOptional,
+                  ),
+                ),
             ],
           ),
         );
@@ -118,3 +143,10 @@ class ProductEditDetailsSection extends StatelessWidget {
     );
   }
 }
+
+/// Whether this server keeps a product's `is_optional`
+/// ([ServerFeatures.productIsOptional]; hosted not exempt yet, see there).
+bool productIsOptionalSupported(Services services) => ServerFeatures.supports(
+  services.serverVersion.value,
+  ServerFeatures.productIsOptional,
+);

@@ -65,6 +65,7 @@ class LineItemPickerBody extends StatefulWidget {
     this.showStockQuantity = false,
     this.partyTaxExempt = false,
     this.vendorDoc = false,
+    this.allowOptional = false,
     this.maxHeight,
     this.filterAtBottom = false,
   });
@@ -96,6 +97,10 @@ class LineItemPickerBody extends StatefulWidget {
   /// The document buys from a vendor (a purchase order): each product is
   /// listed and filled at its cost, not its sale price ([productUnitPrice]).
   final bool vendorDoc;
+
+  /// The document takes optional lines (a quote), so a product marked
+  /// optional is added as one ([lineItemFromProduct]).
+  final bool allowOptional;
 
   /// Caps the body's overall height — non-null inside a bottom sheet so the
   /// modal honors the standard 0.85·screen cap; null inside a Dialog whose
@@ -629,6 +634,7 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
           company: company,
           partyTaxExempt: widget.partyTaxExempt,
           vendorDoc: widget.vendorDoc,
+          allowOptional: widget.allowOptional,
         ),
       );
     }

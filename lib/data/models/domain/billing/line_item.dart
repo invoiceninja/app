@@ -201,6 +201,12 @@ LineItem textLineItem() => emptyLineItem().copyWith(quantity: Decimal.zero);
 /// row's own discount / task / expense links are preserved; otherwise the row
 /// starts from [emptyLineItem].
 ///
+/// A product marked optional (`Product.isOptional`) makes the line optional
+/// only where the document takes optional lines ([allowOptional]: a quote on
+/// a server that models them). Anywhere else the line stays as it was, since
+/// the server leaves an optional line out of any document's total. A product
+/// that isn't optional leaves a line the user already ticked alone.
+///
 /// **An hourly [base] (`type_id` 2) is the Service for work already
 /// measured**, so a pick fills the product key, taxes and customs but:
 ///   * the **hours** always stay (admin-portal) — for a billed task they are
@@ -223,6 +229,7 @@ LineItem lineItemFromProduct(
   Company? company,
   bool partyTaxExempt = false,
   bool vendorDoc = false,
+  bool allowOptional = false,
 }) {
   final rate = conversionRate ?? Decimal.one;
   final defaults = partyTaxExempt
@@ -271,6 +278,8 @@ LineItem lineItemFromProduct(
     customValue2: product.customValue2,
     customValue3: product.customValue3,
     customValue4: product.customValue4,
+    isOptional:
+        (allowOptional && product.isOptional) || (base?.isOptional ?? false),
     // The fields this app doesn't model describe the line's PRODUCT as much
     // as the line — React fills `income_account_id` from the picked product —
     // so a different product starts them fresh rather than carrying the old
@@ -324,7 +333,13 @@ LineItem lineItemForProduct(
   Product product, {
   Company? company,
   bool vendorDoc = false,
-}) => lineItemFromProduct(product, company: company, vendorDoc: vendorDoc);
+  bool allowOptional = false,
+}) => lineItemFromProduct(
+  product,
+  company: company,
+  vendorDoc: vendorDoc,
+  allowOptional: allowOptional,
+);
 
 /// Tolerant `Decimal` parser for the `quantity` wire field. Same shape as
 /// `parseMoney` but returns null for unparseable/empty input so the domain

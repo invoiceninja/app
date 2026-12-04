@@ -136,6 +136,13 @@ class ProductDetailProfile extends StatelessWidget {
           value: '${p.stockNotificationThreshold}',
           monospace: true,
         ),
+      // Only when on: off is every product's default, so "No" is not news.
+      if (p.isOptional)
+        DetailInfoRow(
+          label: context.tr('optional'),
+          value: context.tr('yes'),
+          copyable: false,
+        ),
     ];
   }
 

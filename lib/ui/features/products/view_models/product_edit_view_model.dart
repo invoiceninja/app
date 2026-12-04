@@ -101,6 +101,7 @@ class ProductEditViewModel extends GenericEditViewModel<Product> {
       setDec((d, n) => d.copyWith(inStockQuantity: n), v);
   void setStockNotification(bool v) =>
       setBool((d, n) => d.copyWith(stockNotification: n), v);
+  void setIsOptional(bool v) => setBool((d, n) => d.copyWith(isOptional: n), v);
   void setStockNotificationThreshold(String v) =>
       setDec((d, n) => d.copyWith(stockNotificationThreshold: n), v);
   void setTaxId(String v) => setStr((d, n) => d.copyWith(taxId: n), v);
