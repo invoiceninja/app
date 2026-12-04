@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
+import 'package:admin/data/models/value/date.dart';
+
 import 'package:admin/domain/assistant/assistant_loop.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/assistant_write_plan.dart';
@@ -102,13 +104,15 @@ class AssistantWriteService {
     )
     checks,
     required Future<void> Function(AssistantWriteOutcome outcome) refresh,
+    Date Function()? today,
     this.maxParallelReads = 4,
   }) : _reads = reads,
        _writes = writes,
        _log = log,
        _gates = gates,
        _checks = checks,
-       _refresh = refresh;
+       _refresh = refresh,
+       _today = today ?? Date.today;
 
   final AssistantToolPort _reads;
   final AssistantWriteCallPort _writes;
@@ -117,6 +121,9 @@ class AssistantWriteService {
   final Future<AssistantPlanChecks> Function(List<AssistantInvoiceFacts>)
   _checks;
   final Future<void> Function(AssistantWriteOutcome) _refresh;
+
+  /// The day a reminder card flags invoices not yet due against.
+  final Date Function() _today;
   final int maxParallelReads;
 
   /// The bulk change's plan from a fresh read: the card's rows, and what a
@@ -130,15 +137,21 @@ class AssistantWriteService {
     final read = await _readInvoices(ids);
     if (read.failed.isNotEmpty) throw const AssistantReadFailed();
     final fresh = read.found;
+    // The level the user named (`reminderN`); otherwise the plan picks it.
+    final named = RegExp(
+      r'^reminder([123])$',
+    ).firstMatch('${write.call.data['email_type'] ?? ''}');
     return planBulk(
       kind,
       ids,
       fresh,
       await _checks(fresh.values.toList()),
       // Whom an email goes to is read fresh too, never from the device.
-      contacts: kind == AssistantBulkKind.email
+      contacts: kind.sendsEmail
           ? await _readContacts({for (final i in fresh.values) i.clientId})
           : const {},
+      reminderLevel: named == null ? null : int.parse(named.group(1)!),
+      today: _today(),
     );
   }
 
@@ -223,12 +236,14 @@ class AssistantWriteService {
   }
 
   static AssistantBulkKind? _bulkKind(AssistantPendingWrite write) =>
-      switch (write.call.data['action']) {
-        'mark_paid' when write.call.operation == 'bulk' =>
-          AssistantBulkKind.markPaid,
-        'email' when write.call.operation == 'bulk' => AssistantBulkKind.email,
-        _ => null,
-      };
+      write.call.operation != 'bulk'
+      ? null
+      : switch (write.name) {
+          'mark_invoices_paid' => AssistantBulkKind.markPaid,
+          'email_invoices' => AssistantBulkKind.email,
+          'send_invoice_reminders' => AssistantBulkKind.remind,
+          _ => null,
+        };
 
   Future<AssistantWriteOutcome> _runBulk(
     AssistantPendingWrite write,
@@ -249,7 +264,7 @@ class AssistantWriteService {
         'Not done: the user is not allowed to record payments.',
       );
     }
-    if (kind == AssistantBulkKind.email && !gates.maySendEmails) {
+    if (kind.sendsEmail && !gates.maySendEmails) {
       return _notDone(
         'assistant_emails_disabled',
         'Not done: emails are turned off for this company.',
@@ -271,8 +286,13 @@ class AssistantWriteService {
           a.amount != b.amount) {
         return 'assistant_skip_changed';
       }
-      if (kind == AssistantBulkKind.email &&
-          !_sameRecipients(a, approvedPlan, b, plan)) {
+      if (kind.sendsEmail && !_sameRecipients(a, approvedPlan, b, plan)) {
+        return 'assistant_skip_changed';
+      }
+      // A reminder the server's own run sent since: the card's count of
+      // what this invoice had is out of date.
+      if (kind == AssistantBulkKind.remind &&
+          a.nextReminder != b.nextReminder) {
         return 'assistant_skip_changed';
       }
       return null;
@@ -303,8 +323,18 @@ class AssistantWriteService {
     final call = McpCall(
       tool: write.call.tool,
       operation: write.call.operation,
-      data: {...write.call.data, 'ids': send},
+      data: {
+        ...write.call.data,
+        'ids': send,
+        // The reminder the approved card showed, for every invoice.
+        if (kind == AssistantBulkKind.remind)
+          'email_type': ?approvedPlan.emailType,
+      },
     );
+    // The call this tool may make, and no other (an email's `email_type`
+    // decides whether it is the invoice or a reminder).
+    final floor = checkMcpFloor(call, tool: write.name);
+    if (floor != null) return _notDone('assistant_error', 'Not done: $floor');
 
     final String writeId;
     try {
@@ -346,7 +376,15 @@ class AssistantWriteService {
         }
         settled = settleBulk(plan, send, returned, answered: true);
     }
-    return _bulkOutcome(writeId, attempt, plan, settled, skipped, numbers);
+    return _bulkOutcome(
+      writeId,
+      attempt,
+      plan,
+      settled,
+      skipped,
+      numbers,
+      level: approvedPlan.reminderLevel,
+    );
   }
 
   Future<AssistantWriteOutcome> _bulkOutcome(
@@ -355,8 +393,9 @@ class AssistantWriteService {
     AssistantBulkPlan plan,
     AssistantBulkSettlement settled,
     Map<String, String> skipped,
-    Map<String, String> numbers,
-  ) async {
+    Map<String, String> numbers, {
+    int? level,
+  }) async {
     final all = {
       ...skipped,
       for (final id in settled.skipped) id: 'assistant_skip_no_permission',
@@ -377,9 +416,11 @@ class AssistantWriteService {
       executedIds: settled.executed,
       skippedIds: all.keys.toList(),
     );
-    final verb = plan.kind == AssistantBulkKind.markPaid
-        ? 'Marked paid'
-        : 'Emailed';
+    final verb = switch (plan.kind) {
+      AssistantBulkKind.markPaid => 'Marked paid',
+      AssistantBulkKind.email => 'Emailed',
+      AssistantBulkKind.remind => 'Sent the ${_levelName(level)} for',
+    };
     String list(List<String> ids) =>
         ids.map((id) => numbers[id] ?? id).join(', ');
     return AssistantWriteOutcome(
@@ -701,7 +742,7 @@ class AssistantWriteService {
     AssistantBulkKind? kind,
   }) {
     final m = message.toLowerCase();
-    final key = kind != AssistantBulkKind.email
+    final key = !(kind?.sendsEmail ?? false)
         ? null
         : m.contains('verify your account')
         ? 'assistant_phone_unverified'
@@ -743,7 +784,16 @@ class AssistantWriteService {
       'nobody to send it to: no invited contact with an email who can '
           'receive it',
     'assistant_skip_not_approved' => 'it was not on the card the user approved',
+    'assistant_skip_reminder_draft' =>
+      'a draft that was never sent; send it with email_invoices',
     _ => 'skipped',
+  };
+
+  /// A reminder level as the model reads it.
+  static String _levelName(int? level) => switch (level) {
+    1 => 'first reminder',
+    2 => 'second reminder',
+    _ => 'third reminder',
   };
 }
 

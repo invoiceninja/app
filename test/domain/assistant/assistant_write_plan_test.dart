@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/assistant/assistant_write_plan.dart';
 
 AssistantInvoiceFacts _inv(
@@ -327,6 +328,167 @@ void main() {
 
     test('a client that was not read is not checked', () {
       expect(assistantRecipients(invited('A', ['k1']), const {}), isNull);
+    });
+  });
+
+  group('reminders', () {
+    const today = Date(2026, 12, 4);
+
+    AssistantInvoiceFacts sent(
+      String id, {
+      String due = '2026-11-01',
+      int status = 2,
+      String? r1,
+      String? r2,
+      String? r3,
+      String partial = '0',
+      String? partialDue,
+    }) => AssistantInvoiceFacts.fromJson({
+      'id': id,
+      'number': id,
+      'client_id': 'c1',
+      'status_id': status,
+      'amount': '100',
+      'balance': '100',
+      'due_date': due,
+      'partial': partial,
+      'partial_due_date': partialDue ?? '',
+      'reminder1_sent': r1 ?? '',
+      'reminder2_sent': r2 ?? '',
+      'reminder3_sent': r3 ?? '',
+    });
+
+    AssistantBulkPlan plan(
+      List<AssistantInvoiceFacts> invoices, {
+      AssistantPlanChecks? checks,
+      int? level,
+    }) => planBulk(
+      AssistantBulkKind.remind,
+      [for (final i in invoices) i.id],
+      _by(invoices),
+      checks ?? _checks(),
+      reminderLevel: level,
+      today: today,
+    );
+
+    test('the next reminder is the first the schedule has not sent, never '
+        'past the third', () {
+      expect(sent('A').nextReminder, 1);
+      expect(sent('A', r1: '2026-11-08').nextReminder, 2);
+      expect(sent('A', r1: '2026-11-08', r2: '2026-11-15').nextReminder, 3);
+      expect(
+        sent(
+          'A',
+          r1: '2026-11-08',
+          r2: '2026-11-15',
+          r3: '2026-11-30',
+        ).nextReminder,
+        3,
+      );
+    });
+
+    test('one level for the card: the one each invoice is due, or the lowest '
+        'when they differ', () {
+      expect(plan([sent('A', r1: '2026-11-08')]).reminderLevel, 2);
+      expect(plan([sent('A', r1: '2026-11-08')]).emailType, 'reminder2');
+      final mixed = plan([
+        sent('A', r1: '2026-11-08', r2: '2026-11-15'),
+        sent('B', r1: '2026-11-08'),
+        sent('C', r1: '2026-11-08', r2: '2026-11-15', r3: '2026-11-30'),
+      ]);
+      expect(mixed.reminderLevel, 2);
+    });
+
+    test('an invoice left out does not lower the level', () {
+      expect(
+        plan([
+          sent('Draft', status: 1),
+          sent('A', r1: '2026-11-08'),
+        ]).reminderLevel,
+        2,
+      );
+      // Nothing going ahead: the first.
+      expect(plan([sent('Draft', status: 1)]).reminderLevel, 1);
+    });
+
+    test('the level the user named is sent, whatever each invoice had', () {
+      final p = plan([sent('A'), sent('B', r1: '2026-11-08')], level: 3);
+      expect(p.emailType, 'reminder3');
+      expect(p.sendIds, ['A', 'B']);
+    });
+
+    test('an invoice not yet due is flagged, not skipped (a partial falls due '
+        'on its own date)', () {
+      final p = plan([
+        sent('Late'),
+        sent('Today', due: '2026-12-04'),
+        sent('Soon', due: '2026-12-20'),
+        sent(
+          'Partial',
+          due: '2026-12-20',
+          partial: '10',
+          partialDue: '2026-11-01',
+        ),
+      ]);
+      expect(
+        {for (final r in p.rows) r.invoice.id: r.notDue},
+        {'Late': false, 'Today': false, 'Soon': true, 'Partial': false},
+      );
+      expect(p.sendIds, ['Late', 'Today', 'Soon', 'Partial']);
+    });
+
+    test('mirrors the email rules, and never reminds about a draft', () {
+      final p = plan(
+        [
+          sent('Draft', status: 1),
+          sent('Paid', status: 4),
+          sent('Cancelled', status: 5),
+          sent('Reversed', status: 6),
+          sent('Mine'),
+          sent('Theirs'),
+          sent('Unsynced'),
+          sent('Open'),
+          sent('Partial', status: 3),
+        ],
+        checks: _checks(
+          mayEdit: (i) => i.id != 'Theirs',
+          unsynced: {'Unsynced'},
+          open: {'Open'},
+        ),
+      );
+      expect(_reasons(p), {
+        'Draft': 'assistant_skip_reminder_draft',
+        'Paid': 'assistant_skip_paid',
+        'Cancelled': 'assistant_skip_cancelled',
+        'Reversed': 'assistant_skip_reversed',
+        'Mine': null,
+        'Theirs': 'assistant_skip_no_permission',
+        'Unsynced': 'assistant_unsynced',
+        'Open': 'assistant_open_editor',
+        'Partial': null,
+      });
+      expect(_reasons(plan([sent('A')], checks: _checks(einvoice: true))), {
+        'A': 'assistant_einvoice_skip',
+      });
+    });
+
+    test('a reminder is confirmed by the answer alone: it leaves no mark', () {
+      final p = plan([sent('A')]);
+      final after = {'A': sent('A')};
+      expect(settleBulk(p, ['A'], after, answered: true).executed, ['A']);
+      expect(settleBulk(p, ['A'], after, answered: false).unknown, ['A']);
+    });
+
+    test('other kinds have no level', () {
+      expect(
+        planBulk(
+          AssistantBulkKind.email,
+          ['A'],
+          {'A': sent('A')},
+          _checks(),
+        ).reminderLevel,
+        isNull,
+      );
     });
   });
 }

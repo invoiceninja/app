@@ -1,4 +1,4 @@
-/// What a bulk change (mark paid, email) will do to each invoice, decided
+/// What a bulk change (mark paid, email, reminder) will do to each invoice, decided
 /// from a fresh read (docs/ai-assistant.md § Writes). Pure: the app supplies
 /// the facts and its own checks; the card shows the plan and the runner
 /// sends only [AssistantBulkPlan.sendIds].
@@ -22,6 +22,12 @@ class AssistantInvoiceFacts {
     this.contactIds = const [],
     this.isLocked = false,
     this.date,
+    this.dueDate,
+    this.partial = '0',
+    this.partialDueDate,
+    this.reminder1Sent,
+    this.reminder2Sent,
+    this.reminder3Sent,
   });
 
   /// Reads `invoices.show`'s `data` (or one row of an index).
@@ -42,6 +48,12 @@ class AssistantInvoiceFacts {
       // ([assistantLockedAmong]), and this is ORed with it.
       isLocked: json['is_locked'] == true,
       date: Date.tryParse('${json['date'] ?? ''}'),
+      dueDate: Date.tryParse('${json['due_date'] ?? ''}'),
+      partial: '${json['partial'] ?? 0}',
+      partialDueDate: Date.tryParse('${json['partial_due_date'] ?? ''}'),
+      reminder1Sent: Date.tryParse('${json['reminder1_sent'] ?? ''}'),
+      reminder2Sent: Date.tryParse('${json['reminder2_sent'] ?? ''}'),
+      reminder3Sent: Date.tryParse('${json['reminder3_sent'] ?? ''}'),
       filedGuid: guid is String && guid.isNotEmpty ? guid : null,
       userId: '${json['user_id'] ?? ''}',
       assignedUserId: '${json['assigned_user_id'] ?? ''}',
@@ -76,6 +88,20 @@ class AssistantInvoiceFacts {
   /// The invoice date, which `lock_invoices = end_of_month` reads.
   final Date? date;
 
+  /// When it falls due: a reminder before then is flagged.
+  final Date? dueDate;
+
+  /// A decimal string, as the API sends it.
+  final String partial;
+  final Date? partialDueDate;
+
+  /// When each reminder went out. Set by the server's own reminder runs
+  /// only (`touchReminder`), never by an email sent by hand, so this is the
+  /// scheduler's count.
+  final Date? reminder1Sent;
+  final Date? reminder2Sent;
+  final Date? reminder3Sent;
+
   /// The e-invoice filing's guid; null until the invoice was filed.
   final String? filedGuid;
   final String userId;
@@ -86,6 +112,26 @@ class AssistantInvoiceFacts {
 
   bool get isDraft => statusId == 1;
   bool get isNegative => amount.trimLeft().startsWith('-');
+
+  /// When what is owed now falls due: the partial's due date while a
+  /// partial is set and dated (as the server's reminders read it), else the
+  /// due date.
+  Date? get payableBy =>
+      (double.tryParse(partial) ?? 0) > 0 && partialDueDate != null
+      ? partialDueDate
+      : dueDate;
+
+  /// The reminder it is due next by the scheduler's count: the first of 1 to
+  /// 3 not yet sent, and never past 3.
+  int get nextReminder => reminder1Sent == null
+      ? 1
+      : reminder2Sent == null
+      ? 2
+      : 3;
+
+  /// Whether reminder [level] (1 to 3) already went out.
+  bool hadReminder(int level) =>
+      [reminder1Sent, reminder2Sent, reminder3Sent][level - 1] != null;
 }
 
 /// The company and device facts a plan checks per invoice.
@@ -189,14 +235,32 @@ List<AssistantContact> assistantCc(
   ].take(4).toList();
 }
 
-enum AssistantBulkKind { markPaid, email }
+enum AssistantBulkKind {
+  markPaid,
+  email,
+
+  /// An email with a reminder template (`email_type: reminderN`), one
+  /// level for the whole card ([AssistantBulkPlan.reminderLevel]).
+  remind;
+
+  /// Whether it emails the client's contacts.
+  bool get sendsEmail => this != markPaid;
+}
 
 class AssistantPlanRow {
-  const AssistantPlanRow(this.invoice, {this.skipReasonKey});
+  const AssistantPlanRow(
+    this.invoice, {
+    this.skipReasonKey,
+    this.notDue = false,
+  });
   final AssistantInvoiceFacts invoice;
 
   /// Why it is left out, as a copy-deck key; null when it will be sent.
   final String? skipReasonKey;
+
+  /// A reminder for an invoice that falls due after today: flagged, not
+  /// skipped (a reminder before the due date is the user's call).
+  final bool notDue;
 
   bool get isSent => skipReasonKey == null;
 }
@@ -207,8 +271,19 @@ class AssistantBulkPlan {
     this.rows, {
     this.missing = const [],
     this.contacts = const {},
+    this.reminderLevel,
   });
   final AssistantBulkKind kind;
+
+  /// The reminder (1 to 3) a reminder card sends every invoice: the one the
+  /// user asked for, else the lowest any invoice going ahead is due next
+  /// ([AssistantInvoiceFacts.nextReminder]); one bulk call sends one
+  /// template. Null for the other kinds.
+  final int? reminderLevel;
+
+  /// The `email_type` a reminder card sends.
+  String? get emailType =>
+      reminderLevel == null ? null : 'reminder$reminderLevel';
 
   /// An email's clients' contacts, read fresh with the invoices, by client.
   final Map<String, List<AssistantContact>> contacts;
@@ -233,12 +308,18 @@ class AssistantBulkPlan {
 /// Mark paid mirrors the server's payable rule exactly
 /// (`ActionsInvoice::invoicePayable`), because one invoice failing it makes
 /// the server refuse the whole request.
+///
+/// A reminder sends [reminderLevel] when the user named one; otherwise the
+/// lowest level an invoice going ahead is due next. [today] decides which
+/// are flagged not yet due.
 AssistantBulkPlan planBulk(
   AssistantBulkKind kind,
   List<String> requestedIds,
   Map<String, AssistantInvoiceFacts> fresh,
   AssistantPlanChecks checks, {
   Map<String, List<AssistantContact>> contacts = const {},
+  int? reminderLevel,
+  Date? today,
 }) {
   final rows = <AssistantPlanRow>[];
   final missing = <String>[];
@@ -248,14 +329,38 @@ AssistantBulkPlan planBulk(
       missing.add(id);
       continue;
     }
+    final due = invoice.payableBy;
     rows.add(
       AssistantPlanRow(
         invoice,
         skipReasonKey: _skip(kind, invoice, checks, contacts),
+        notDue:
+            kind == AssistantBulkKind.remind &&
+            today != null &&
+            due != null &&
+            due.compareTo(today) > 0,
       ),
     );
   }
-  return AssistantBulkPlan(kind, rows, missing: missing, contacts: contacts);
+  int? level;
+  if (kind == AssistantBulkKind.remind) {
+    level = reminderLevel;
+    if (level == null) {
+      for (final r in rows) {
+        if (!r.isSent) continue;
+        final next = r.invoice.nextReminder;
+        if (level == null || next < level) level = next;
+      }
+      level ??= 1;
+    }
+  }
+  return AssistantBulkPlan(
+    kind,
+    rows,
+    missing: missing,
+    contacts: contacts,
+    reminderLevel: level,
+  );
 }
 
 String? _skip(
@@ -285,6 +390,20 @@ String? _skip(
         return 'assistant_einvoice_skip';
       }
       // Nobody to send it to: the server would only mark it sent.
+      if (assistantRecipients(i, contacts)?.isEmpty ?? false) {
+        return 'assistant_skip_no_recipient';
+      }
+    case AssistantBulkKind.remind:
+      if (i.statusId == 4) return 'assistant_skip_paid';
+      // Never sent: there is nothing to remind about yet (the server would
+      // mark it sent and send a reminder for an invoice the client never
+      // got). It is emailed instead.
+      if (i.isDraft) return 'assistant_skip_reminder_draft';
+      if (i.statusId < 2 || i.statusId > 3) return 'assistant_skip_paid';
+      if (!c.mayEdit(i)) return 'assistant_skip_no_permission';
+      if (c.filesEInvoices && i.filedGuid == null) {
+        return 'assistant_einvoice_skip';
+      }
       if (assistantRecipients(i, contacts)?.isEmpty ?? false) {
         return 'assistant_skip_no_recipient';
       }
@@ -332,7 +451,10 @@ AssistantBulkSettlement settleBulk(
       case AssistantBulkKind.markPaid:
         done = now.statusId == 4;
         provable = true;
-      case AssistantBulkKind.email:
+      case AssistantBulkKind.email || AssistantBulkKind.remind:
+        // A reminder sent by hand leaves no mark on the invoice (the server
+        // records `reminderN_sent` only on its own runs), and none goes to
+        // a draft: only the answer confirms it.
         final wasDraft = before[id]?.isDraft ?? false;
         // An email marks a draft sent first.
         done = !now.isDeleted && (wasDraft ? !now.isDraft : answered);

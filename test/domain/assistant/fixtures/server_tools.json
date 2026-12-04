@@ -365,7 +365,7 @@
     },
     {
         "name": "email_invoices",
-        "description": "Email invoices to the client's contacts with the invoice email template. A draft is marked sent first. The user sees the recipients and approves it first; an email cannot be unsent. Example: {\"invoice_ids\": [\"Wpmbk5ezJn\"]}.",
+        "description": "Email invoices to the client's contacts with the invoice email template: to send an invoice for the first time, or again as the invoice itself. A draft is marked sent first. To chase an unpaid invoice, use send_invoice_reminders. The user sees the recipients and approves it first; an email cannot be unsent. Example: {\"invoice_ids\": [\"Wpmbk5ezJn\"]}.",
         "strict": true,
         "input_schema": {
             "type": "object",
@@ -376,6 +376,36 @@
                         "type": "string"
                     },
                     "description": "The invoice ids, from find_invoices; 1 to 25."
+                }
+            },
+            "required": [
+                "invoice_ids"
+            ],
+            "additionalProperties": false
+        }
+    },
+    {
+        "name": "send_invoice_reminders",
+        "description": "Send a payment reminder email for invoices that were already sent. Use to chase, remind or nudge a client about invoices they have not paid, usually overdue ones (find_invoices with status overdue); to send an invoice for the first time, use email_invoices. reminder: 1, 2 or 3 if the user names which; omit to send the next one each invoice is due. One change sends one reminder to all its invoices: the lowest any of them is due next. Drafts are left out. The user sees each invoice, the reminder and the recipients and approves it first; an email cannot be unsent. Example: {\"invoice_ids\": [\"Wpmbk5ezJn\"]}.",
+        "strict": true,
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "invoice_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "The invoice ids, from find_invoices; 1 to 25."
+                },
+                "reminder": {
+                    "type": "integer",
+                    "enum": [
+                        1,
+                        2,
+                        3
+                    ],
+                    "description": "Which reminder to send (1 = first, 2 = second, 3 = third), only when the user names one."
                 }
             },
             "required": [

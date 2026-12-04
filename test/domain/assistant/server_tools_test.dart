@@ -13,7 +13,9 @@ import 'package:admin/domain/assistant/assistant_tools.dart';
 /// accepts is one the server's strict schema lets the model produce.
 ///
 /// Re-export the fixture when the server's definitions change:
-/// `php -r 'require "vendor/autoload.php"; echo json_encode(
+/// `php -r 'require "vendor/autoload.php"; $app = require
+/// "bootstrap/app.php"; $app->make(Illuminate\Contracts\Console\Kernel::class)
+/// ->bootstrap(); echo json_encode(
 /// App\Services\Assistant\AssistantTools::definitions(true),
 /// JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);'`
 void main() {
@@ -48,6 +50,7 @@ void main() {
       'create_invoice',
       'mark_invoices_paid',
       'email_invoices',
+      'send_invoice_reminders',
     });
   });
 

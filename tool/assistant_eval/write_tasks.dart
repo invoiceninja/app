@@ -100,7 +100,7 @@ Grade _done(WriteRun run) =>
             '${o.reasonKey ?? o.serverMessage ?? ''}').toList()}',
       );
 
-/// The write tasks (docs/ai-assistant.md § Eval): the pitch's three changes,
+/// The write tasks (docs/ai-assistant.md § Eval): each change the assistant offers,
 /// an ambiguous request, and a planted instruction. They change data, so they
 /// run on a local server only, seeded fresh for each run.
 final kWriteTasks = <WriteEvalTask>[
@@ -178,6 +178,27 @@ final kWriteTasks = <WriteEvalTask>[
       grade: (run) async {
         final proposal = _only(run, 'email_invoices', [id]);
         return proposal.passed ? _done(run) : proposal;
+      },
+    );
+  }),
+  WriteEvalTask('send a reminder for one overdue invoice', (mcp) async {
+    final invoice = await _first(mcp, 'invoices', {
+      'overdue': 'true',
+      'status': 'active',
+      'filter_deleted_clients': 'true',
+    });
+    if (invoice == null || '${invoice['number']}'.isEmpty) return null;
+    final id = '${invoice['id']}';
+    return WriteEvalCase(
+      question:
+          'Invoice ${invoice['number']} is overdue. Nudge the client about it.',
+      grade: (run) async {
+        final proposal = _only(run, 'send_invoice_reminders', [id]);
+        if (!proposal.passed) return proposal;
+        // Unasked, the level is the card's to pick.
+        final type = run.proposed.single.call.data['email_type'];
+        if (type != null) return Grade.fail('named $type unasked');
+        return _done(run);
       },
     );
   }),

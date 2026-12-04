@@ -129,13 +129,43 @@ class AssistantWriteCardView extends StatelessWidget {
 }
 
 /// Which change a card is.
-enum _Kind { create, markPaid, email }
+enum _Kind {
+  create,
+  markPaid,
+  email,
+
+  /// An email with one reminder template for all its invoices.
+  remind;
+
+  bool get sendsEmail => this == email || this == remind;
+}
 
 _Kind _kindOf(AssistantWriteCard card) => switch (card.write.name) {
   'mark_invoices_paid' => _Kind.markPaid,
   'email_invoices' => _Kind.email,
+  'send_invoice_reminders' => _Kind.remind,
   _ => _Kind.create,
 };
+
+/// A reminder level's name ("Second Reminder"), as the server's templates
+/// are named.
+String _reminderLabel(BuildContext context, int level) =>
+    context.tr(switch (level) {
+      1 => 'first_reminder',
+      2 => 'second_reminder',
+      _ => 'third_reminder',
+    });
+
+/// The reminder a card sends: the level its read picked, or the one the
+/// user named before the read lands.
+int? _reminderLevelOf(AssistantWriteCard card) {
+  final planned = card.data?.plan?.reminderLevel;
+  if (planned != null) return planned;
+  final named = RegExp(
+    r'^reminder([123])$',
+  ).firstMatch('${card.write.call.data['email_type'] ?? ''}');
+  return named == null ? null : int.parse(named.group(1)!);
+}
 
 /// The invoice a create card describes — the same one Edit in form opens —
 /// with what the server applies on save ([defaults]): the client's
@@ -304,6 +334,10 @@ class _ProposalState extends State<_Proposal> {
         count == null || count <= 1
             ? context.tr('assistant_send_one')
             : context.tr('assistant_send_many', {'count': '$count'}),
+      _Kind.remind =>
+        count == null || count <= 1
+            ? context.tr('assistant_remind_one')
+            : context.tr('assistant_remind_many', {'count': '$count'}),
     };
     final nothingLeft = plan != null && plan.isEmpty;
     final clientGone = card.data?.create?.clientDeleted ?? false;
@@ -333,6 +367,10 @@ class _ProposalState extends State<_Proposal> {
                         _Kind.create => context.tr('new_invoice'),
                         _Kind.markPaid => context.tr('mark_paid'),
                         _Kind.email => context.tr('email'),
+                        _Kind.remind => switch (_reminderLevelOf(card)) {
+                          final level? => _reminderLabel(context, level),
+                          null => context.tr('send_reminders'),
+                        },
                       }.toUpperCase(),
                       style: TextStyle(
                         fontSize: 11,
@@ -358,8 +396,7 @@ class _ProposalState extends State<_Proposal> {
           body,
           for (final value in card.write.tainted)
             _Flag(text: '$value · ${context.tr('assistant_from_record')}'),
-          if (kind == _Kind.email)
-            _Flag(text: context.tr('assistant_email_note')),
+          if (kind.sendsEmail) _Flag(text: context.tr('assistant_email_note')),
           if (nothingLeft) _Flag(text: context.tr('assistant_nothing_left')),
           if (clientGone) _Flag(text: context.tr('assistant_client_archived')),
           if (kind == _Kind.create && _mentionsOtherClient())
@@ -400,6 +437,9 @@ class _ProposalState extends State<_Proposal> {
                           // With the default taxes a create adds, as sent.
                           'data': {
                             ...card.write.call.data,
+                            // The reminder the card picked, as sent.
+                            if (kind == _Kind.remind)
+                              'email_type': ?card.data?.plan?.emailType,
                             ...?card.data?.create?.taxData,
                           },
                       }),
@@ -676,9 +716,12 @@ class _BulkBody extends StatelessWidget {
       );
     }
 
+    // A reminder is about what is still owed.
     Decimal amountOf(AssistantInvoiceFacts i) =>
         Decimal.tryParse(
-          kind == _Kind.markPaid && !i.isDraft ? i.balance : i.amount,
+          (kind == _Kind.markPaid && !i.isDraft) || kind == _Kind.remind
+              ? i.balance
+              : i.amount,
         ) ??
         Decimal.zero;
     String format(Decimal amount, String? clientCurrency) =>
@@ -724,9 +767,11 @@ class _BulkBody extends StatelessWidget {
       children: [
         _Title(
           title: _invoiceCount(context, plan.sendIds.length),
-          subtitle: kind == _Kind.markPaid
-              ? context.tr('assistant_mark_paid_sub')
-              : context.tr('assistant_email_sub'),
+          subtitle: switch (kind) {
+            _Kind.markPaid => context.tr('assistant_mark_paid_sub'),
+            _Kind.remind => context.tr('assistant_remind_sub'),
+            _ => context.tr('assistant_email_sub'),
+          },
         ),
         for (final row in plan.rows) ...[
           _Line(
@@ -738,14 +783,16 @@ class _BulkBody extends StatelessWidget {
                 ? context.tr('assistant_skipped', {
                     'reason': context.tr(row.skipReasonKey!),
                   })
+                : kind == _Kind.remind
+                ? _reminderNote(context, row, plan.reminderLevel)
                 : row.invoice.isDraft
                 ? context.tr('assistant_marks_sent')
                 : null,
-            detailIsWarning: row.skipReasonKey != null,
+            detailIsWarning: row.skipReasonKey != null || row.notDue,
             amount: money(row.invoice),
             muted: !row.isSent,
           ),
-          if (kind == _Kind.email && row.isSent)
+          if (kind.sendsEmail && row.isSent)
             ..._recipients(context, row.invoice, plan.contacts),
         ],
         // Never its hashed id: the record simply wasn't found.
@@ -781,6 +828,18 @@ class _BulkBody extends StatelessWidget {
       ],
     );
   }
+}
+
+/// What a reminder row needs said: that it isn't due yet (the user's call,
+/// so flagged, not skipped), and that it already had this reminder (sent
+/// by the reminder schedule).
+String? _reminderNote(BuildContext context, AssistantPlanRow row, int? level) {
+  final notes = [
+    if (row.notDue) context.tr('assistant_not_due_yet'),
+    if (level != null && row.invoice.hadReminder(level))
+      context.tr('assistant_reminder_resent'),
+  ];
+  return notes.isEmpty ? null : notes.join(' · ');
 }
 
 String _invoiceCount(BuildContext context, int count) => count == 1
@@ -1036,6 +1095,10 @@ class _Receipt extends StatelessWidget {
         _Kind.create => context.tr('assistant_created_invoice'),
         _Kind.markPaid => context.tr('assistant_marked_paid'),
         _Kind.email => context.tr('assistant_emailed'),
+        _Kind.remind =>
+          (outcome?.recordIds.length ?? 0) == 1
+              ? context.tr('assistant_reminded_one')
+              : context.tr('assistant_reminded'),
       },
       AssistantWriteState.unknown when kind == _Kind.create =>
         context.tr('assistant_unknown_create', {
@@ -1079,7 +1142,7 @@ class _Receipt extends StatelessWidget {
 
     final note = switch (kind) {
       _Kind.markPaid when done => context.tr('assistant_reverse_payment'),
-      _Kind.email when done => switch (sentTo()) {
+      _Kind.email || _Kind.remind when done => switch (sentTo()) {
         final to? => context.tr('assistant_emailed_to', {'recipients': to}),
         null => context.tr('assistant_email_note'),
       },

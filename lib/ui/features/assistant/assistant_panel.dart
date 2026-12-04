@@ -11,6 +11,7 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/domain/assistant/assistant_availability.dart';
 import 'package:admin/domain/assistant/assistant_record_in_view.dart';
+import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
@@ -511,8 +512,9 @@ class _ChatView extends StatelessWidget {
                                                 card,
                                                 vm.latestWaitingCard,
                                               ) &&
-                                              card.write.name !=
-                                                  'email_invoices',
+                                              !kAssistantEmailTools.contains(
+                                                card.write.name,
+                                              ),
                                           companyLabel: controller.companyLabel,
                                           otherClients: clientsRead,
                                           // Focus stays where the user left
@@ -858,7 +860,7 @@ class _ComposerState extends State<_Composer> {
       !widget.offline &&
       card.drawnAsLoaded &&
       _text.text.trim().isEmpty &&
-      card.write.name != 'email_invoices';
+      !kAssistantEmailTools.contains(card.write.name);
 
   void _fill(String text) {
     if (!mounted) return;

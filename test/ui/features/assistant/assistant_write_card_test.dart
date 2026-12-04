@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/theme.dart';
+import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/assistant_write_plan.dart';
@@ -182,6 +183,114 @@ void main() {
     expect(find.text('Accounts <ap@acme.com>'), findsOneWidget);
     expect(find.text("This can't be unsent."), findsOneWidget);
     expect(find.text('Send email'), findsOneWidget);
+  });
+
+  group('a reminder card', () {
+    AssistantWriteCard reminderCard() {
+      final card = AssistantWriteCard(
+        AssistantPendingWrite(
+          toolUseId: 'tu_1',
+          name: 'send_invoice_reminders',
+          call: mapAssistantToolCall('send_invoice_reminders', {
+            'invoice_ids': ['A', 'B', 'N', 'D'],
+          }, phase: AssistantPhase.pitchWrites),
+          tainted: const {},
+        ),
+      );
+      AssistantInvoiceFacts inv(
+        String id,
+        String due, {
+        String? r1,
+        String? r2,
+        int status = 2,
+      }) => AssistantInvoiceFacts.fromJson({
+        'id': id,
+        'number': '00$id',
+        'client_id': 'c1',
+        'status_id': status,
+        'amount': '500',
+        'balance': '300',
+        'due_date': due,
+        'reminder1_sent': r1 ?? '',
+        'reminder2_sent': r2 ?? '',
+        'invitations': [
+          {'client_contact_id': 'k1'},
+        ],
+      });
+      card.data = AssistantCardData(
+        plan: planBulk(
+          AssistantBulkKind.remind,
+          ['A', 'B', 'N', 'D'],
+          {
+            // Due the second; B already had it, N isn't due yet.
+            'A': inv('A', '2026-11-01', r1: '2026-11-08'),
+            'B': inv('B', '2026-11-01', r1: '2026-11-08', r2: '2026-11-15'),
+            'N': inv('N', '2026-12-30', r1: '2026-11-08'),
+            'D': inv('D', '2026-11-01', status: 1),
+          },
+          AssistantPlanChecks(
+            mayEdit: (_) => true,
+            filesEInvoices: false,
+            isVerifactu: false,
+          ),
+          contacts: const {
+            'c1': [
+              AssistantContact(
+                id: 'k1',
+                name: 'Jane Cooper',
+                email: 'jane@acme.com',
+              ),
+            ],
+          },
+          today: const Date(2026, 12, 4),
+        ),
+        clients: const {'c1': AssistantClientInfo(name: 'Acme Corp')},
+      );
+      return card;
+    }
+
+    testWidgets('names the one reminder it sends, flags what is useful per '
+        'invoice, skips a draft, and shows the recipients', (tester) async {
+      await _pump(tester, reminderCard());
+
+      expect(find.text('SECOND REMINDER'), findsOneWidget);
+      expect(find.text('Already had this reminder'), findsOneWidget);
+      expect(find.text('Not due yet'), findsOneWidget);
+      expect(
+        find.text('Skipped: A draft, never sent. Ask to email it instead.'),
+        findsOneWidget,
+      );
+      // Under each invoice going ahead, never the skipped one.
+      expect(find.text('Jane Cooper <jane@acme.com>'), findsNWidgets(3));
+      // What is still owed.
+      expect(find.text('300'), findsNWidgets(4));
+      expect(find.text("This can't be unsent."), findsOneWidget);
+      expect(find.text('Send 3 reminders'), findsOneWidget);
+
+      // The request shows the template it sends.
+      await tester.tap(find.text('Show request'));
+      await tester.pump();
+      expect(find.textContaining('"email_type": "reminder2"'), findsOneWidget);
+    });
+
+    testWidgets('its receipt says who it went to and that it can\'t be '
+        'unsent', (tester) async {
+      final card = reminderCard()
+        ..state = AssistantWriteState.done
+        ..outcome = const AssistantWriteOutcome(
+          status: AssistantWriteStatus.done,
+          modelText: '',
+          recordIds: ['A', 'B'],
+          skipped: {'D': 'assistant_skip_reminder_draft'},
+        );
+      await _pump(tester, card);
+
+      expect(find.text('Reminders sent'), findsOneWidget);
+      expect(
+        find.text("Sent to jane@acme.com. Emails can't be unsent."),
+        findsOneWidget,
+      );
+    });
   });
 
   testWidgets('on a narrow phone at large text the buttons fit', (

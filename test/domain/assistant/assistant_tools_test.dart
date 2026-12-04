@@ -66,7 +66,7 @@ void main() {
             (m['data'] ?? const <String, Object?>{}) as Map,
           ),
         );
-        expect(checkMcpFloor(call), isNotNull);
+        expect(checkMcpFloor(call, tool: c['via'] as String?), isNotNull);
       });
     }
   });
@@ -80,8 +80,112 @@ void main() {
         c['input'],
         phase: AssistantPhase.values.byName(c['phase'] as String),
       );
-      expect(checkMcpFloor(call), isNull, reason: c['name'] as String);
+      // As its own tool's proposal: a reminder may leave its level to the
+      // card.
+      expect(
+        checkMcpFloor(call, tool: c['tool'] as String, proposal: true),
+        isNull,
+        reason: c['name'] as String,
+      );
+      // Sent, with the level the card picked where it had none.
+      final sent = c['tool'] == 'send_invoice_reminders'
+          ? McpCall(
+              tool: call.tool,
+              operation: call.operation,
+              data: {'email_type': 'reminder1', ...call.data},
+            )
+          : call;
+      expect(checkMcpFloor(sent), isNull, reason: c['name'] as String);
+      expect(
+        checkMcpFloor(sent, tool: c['tool'] as String),
+        isNull,
+        reason: c['name'] as String,
+      );
     }
+  });
+
+  group('send_invoice_reminders', () {
+    McpCall remind([Object? level]) =>
+        mapAssistantToolCall('send_invoice_reminders', {
+          'invoice_ids': ['A1'],
+          'reminder': ?level,
+        }, phase: AssistantPhase.pitchWrites);
+    final email = mapAssistantToolCall('email_invoices', {
+      'invoice_ids': ['A1'],
+    }, phase: AssistantPhase.pitchWrites);
+    McpCall withType(McpCall c, String type) => McpCall(
+      tool: c.tool,
+      operation: c.operation,
+      data: {...c.data, 'email_type': type},
+    );
+
+    test('a named reminder is its template; none named is left to the card, '
+        'and nothing is sent without one', () {
+      expect(remind(3).data['email_type'], 'reminder3');
+      expect(remind().data.containsKey('email_type'), isFalse);
+      expect(
+        checkMcpFloor(remind(), tool: 'send_invoice_reminders', proposal: true),
+        isNull,
+      );
+      // As sent: never without a template, through the ports either.
+      expect(
+        checkMcpFloor(remind(), tool: 'send_invoice_reminders'),
+        isNotNull,
+      );
+      expect(checkMcpFloor(remind()), isNotNull);
+      for (final level in ['reminder1', 'reminder2', 'reminder3']) {
+        expect(
+          checkMcpFloor(
+            withType(remind(), level),
+            tool: 'send_invoice_reminders',
+          ),
+          isNull,
+        );
+      }
+    });
+
+    test('each email tool may make only its own call', () {
+      expect(email.data['email_type'], 'invoice');
+      expect(checkMcpFloor(remind(2), tool: 'email_invoices'), isNotNull);
+      expect(checkMcpFloor(email, tool: 'send_invoice_reminders'), isNotNull);
+      expect(
+        checkMcpFloor(
+          withType(remind(), 'reminder_endless'),
+          tool: 'send_invoice_reminders',
+        ),
+        isNotNull,
+      );
+      // An invoice email is never a proposal waiting for its template.
+      expect(
+        checkMcpFloor(
+          McpCall(
+            tool: 'invoices',
+            operation: 'bulk',
+            data: {
+              'action': 'email',
+              'ids': ['A1'],
+            },
+          ),
+          tool: 'email_invoices',
+          proposal: true,
+        ),
+        isNotNull,
+      );
+      // Without the tool (the MCP ports) both are allowed calls.
+      expect(checkMcpFloor(remind(2)), isNull);
+      expect(checkMcpFloor(email), isNull);
+    });
+
+    test('an unknown tool has no allowed call', () {
+      expect(checkMcpFloor(email, tool: 'delete_invoices'), isNotNull);
+    });
+
+    test('is an email: the composer never approves it', () {
+      expect(kAssistantEmailTools, {
+        'email_invoices',
+        'send_invoice_reminders',
+      });
+    });
   });
 
   test('every tool has at least one fixture case', () {
@@ -100,7 +204,12 @@ void main() {
     );
     expect(
       assistantToolsFor(AssistantPhase.pitchWrites).map((t) => t.name),
-      containsAll(['create_invoice', 'mark_invoices_paid', 'email_invoices']),
+      containsAll([
+        'create_invoice',
+        'mark_invoices_paid',
+        'email_invoices',
+        'send_invoice_reminders',
+      ]),
     );
   });
 

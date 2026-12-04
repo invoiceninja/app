@@ -90,7 +90,19 @@ const List<AssistantTool> kAssistantTools = [
     AssistantToolKind.write,
     AssistantPhase.pitchWrites,
   ),
+  AssistantTool(
+    'send_invoice_reminders',
+    AssistantToolKind.write,
+    AssistantPhase.pitchWrites,
+  ),
 ];
+
+/// The changes that send email: they can't be unsent, so nothing approves
+/// them from the composer.
+const Set<String> kAssistantEmailTools = {
+  'email_invoices',
+  'send_invoice_reminders',
+};
 
 AssistantTool? assistantTool(String name) {
   for (final t in kAssistantTools) {
@@ -225,12 +237,15 @@ McpCall mapAssistantToolCall(
     'get_aging_totals' => _aging(args),
     'create_invoice' => _createInvoice(args),
     'mark_invoices_paid' => _bulk(args, 'mark_paid'),
-    'email_invoices' => _bulk(args, 'email'),
+    'email_invoices' => _bulk(args, 'email', emailType: 'invoice'),
+    'send_invoice_reminders' => _reminders(args),
     _ => throw StateError('unmapped tool $name'),
   };
   args.rejectUnknownKeys();
 
-  final floor = checkMcpFloor(call);
+  // A proposal: a reminder whose level the model left to the app gets it
+  // on the card, and the call that is sent is checked again with it.
+  final floor = checkMcpFloor(call, tool: name, proposal: true);
   if (floor != null) {
     throw AssistantToolRefusal(AssistantRefusalCode.floor, floor);
   }
@@ -429,7 +444,22 @@ Map<String, Object?> _lineItem(
   return out;
 }
 
-McpCall _bulk(_Args a, String action) {
+/// A reminder: `email_type: reminderN` when the user named the level; left
+/// out when not, and the card picks it from the invoices it reads
+/// ([AssistantBulkPlan.reminderLevel]) before anything is sent.
+McpCall _reminders(_Args a) {
+  final level = a.optionalNumber('reminder', min: 1, max: 3);
+  if (level != null && level != level.roundToDouble()) {
+    throw a.invalid('reminder must be 1, 2 or 3.');
+  }
+  return _bulk(
+    a,
+    'email',
+    emailType: level == null ? null : 'reminder${level.toInt()}',
+  );
+}
+
+McpCall _bulk(_Args a, String action, {String? emailType}) {
   final raw = a.take('invoice_ids');
   if (raw is! List || raw.isEmpty) {
     throw a.invalid('invoice_ids must list at least one invoice.');
@@ -450,9 +480,9 @@ McpCall _bulk(_Args a, String action) {
     data: {
       'action': action,
       'ids': ids,
-      // Without it the server picks a reminder template for an overdue
-      // invoice (`calculateTemplate`).
-      if (action == 'email') 'email_type': 'invoice',
+      // Always named when sent: without it the server picks a template
+      // from the reminder schedule (`calculateTemplate`).
+      'email_type': ?emailType,
     },
   );
 }
@@ -533,12 +563,74 @@ const Map<String, Set<String>> _floorParameters = {
 
 const Set<String> _floorBulkActions = {'mark_paid', 'email'};
 
+/// The email templates the assistant may send: the invoice email, and the
+/// three reminders. Never the endless reminder, a custom template, or none
+/// (the server would then pick one from the reminder schedule).
+const Set<String> _floorEmailTypes = {
+  'invoice',
+  'reminder1',
+  'reminder2',
+  'reminder3',
+};
+
+/// The one MCP call each curated tool may make: `(tool.operation, bulk
+/// action, email_type)`. An email's template is pinned per tool, so the
+/// invoice email and a reminder can't stand in for each other.
+const Map<String, (String, String?, Set<String>?)> _floorToolCalls = {
+  'find_invoices': ('invoices.index', null, null),
+  'get_invoice': ('invoices.show', null, null),
+  'find_clients': ('clients.index', null, null),
+  'get_client': ('clients.show', null, null),
+  'find_payments': ('payments.index', null, null),
+  'find_products': ('products.index', null, null),
+  'list_tax_rates': ('tax_rates.index', null, null),
+  'list_payment_terms': ('payment_terms.index', null, null),
+  'get_aging_totals': ('charts.analytics_totals', null, null),
+  'create_invoice': ('invoices.store', null, null),
+  'mark_invoices_paid': ('invoices.bulk', 'mark_paid', null),
+  'email_invoices': ('invoices.bulk', 'email', {'invoice'}),
+  'send_invoice_reminders': (
+    'invoices.bulk',
+    'email',
+    {'reminder1', 'reminder2', 'reminder3'},
+  ),
+};
+
 /// Null when [call] is inside the allowlist; otherwise why not. Never trust a
 /// mapping alone — this is the second, independent gate.
-String? checkMcpFloor(McpCall call) {
+///
+/// With [tool], the curated tool the call stands for, it must also be that
+/// tool's one call ([_floorToolCalls]); without it (the MCP ports, which
+/// see only the call) any allowed call passes.
+///
+/// [proposal] is the model's call before its card: a reminder may leave its
+/// level out there, for the card to pick. Nothing is sent without one.
+String? checkMcpFloor(McpCall call, {String? tool, bool proposal = false}) {
   final key = '${call.tool}.${call.operation}';
   final queryKeys = _floorQueryKeys[key];
   if (queryKeys == null) return 'MCP call $key is not allowed.';
+  final levelPending =
+      proposal &&
+      tool == 'send_invoice_reminders' &&
+      !call.data.containsKey('email_type');
+  if (tool != null) {
+    final pinned = _floorToolCalls[tool];
+    if (pinned == null) return 'Tool $tool has no allowed call.';
+    final (pinnedKey, action, emailTypes) = pinned;
+    if (key != pinnedKey) return '$tool may only call $pinnedKey.';
+    if (action != null && call.data['action'] != action) {
+      return '$tool may only run the bulk action $action.';
+    }
+    final emailType = call.data['email_type'];
+    if (emailTypes == null && call.data.containsKey('email_type')) {
+      return '$tool must not send an email_type.';
+    }
+    if (emailTypes != null &&
+        !levelPending &&
+        !emailTypes.contains(emailType)) {
+      return '$tool must send email_type ${emailTypes.join(' or ')}.';
+    }
+  }
 
   final badQuery = call.query.keys.where((k) => !queryKeys.contains(k));
   if (badQuery.isNotEmpty) {
@@ -596,10 +688,13 @@ String? checkMcpFloor(McpCall call) {
     if (ids.any((id) => id is! String || !_hashedId.hasMatch(id))) {
       return 'Bulk ids must be ids.';
     }
-    if (call.data.containsKey('email_type') &&
-        (call.data['action'] != 'email' ||
-            call.data['email_type'] != 'invoice')) {
-      return 'email_type must be "invoice" on an email action.';
+    final isEmail = call.data['action'] == 'email';
+    final emailType = call.data['email_type'];
+    if (!isEmail && call.data.containsKey('email_type')) {
+      return 'email_type goes only on an email action.';
+    }
+    if (isEmail && !levelPending && !_floorEmailTypes.contains(emailType)) {
+      return 'An email must name its template: ${_floorEmailTypes.join(', ')}.';
     }
   }
   if (key == 'invoices.store') {

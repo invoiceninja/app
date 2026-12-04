@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/assistant_write_plan.dart';
@@ -159,6 +160,7 @@ _service({
         refreshed.add(o);
         await refresh?.call(o);
       },
+      today: () => const Date(2026, 12, 4),
     ),
     writes: writes,
     log: theLog,
@@ -484,6 +486,132 @@ void main() {
       reads.calls.where((c) => c.tool == 'clients').map((c) => c.operation),
       ['show'],
     );
+  });
+
+  group('send reminders', () {
+    Map<String, Object?> sent(String id, {String? r1, String? r2}) => {
+      ..._invoice(id),
+      'due_date': '2026-11-01',
+      'reminder1_sent': r1 ?? '',
+      'reminder2_sent': r2 ?? '',
+      'invitations': [
+        {'client_contact_id': 'k1'},
+      ],
+    };
+    Map<String, Map<String, Object?>> records() => {
+      'A': sent('A', r1: '2026-11-08'),
+      'B': sent('B', r1: '2026-11-08', r2: '2026-11-15'),
+      'c1': {
+        'id': 'c1',
+        'contacts': [
+          {'id': 'k1', 'email': 'jane@acme.com', 'is_locked': false},
+        ],
+      },
+    };
+    AssistantPendingWrite remind(List<String> ids, {int? level}) =>
+        AssistantPendingWrite(
+          toolUseId: 'tu_1',
+          name: 'send_invoice_reminders',
+          call: mapAssistantToolCall('send_invoice_reminders', {
+            'invoice_ids': ids,
+            'reminder': ?level,
+          }, phase: AssistantPhase.pitchWrites),
+          tainted: const {},
+        );
+
+    test('sends the level the card picked, the lowest its invoices are due, '
+        'to every invoice', () async {
+      final s = _service(
+        reads: _Reads(records()),
+        answer: (_) => AssistantWriteCallDone({
+          'data': [_invoice('A'), _invoice('B')],
+        }),
+      );
+      final write = remind(['A', 'B']);
+      final card = AssistantCardData(plan: await s.service.planFor(write));
+      expect(card.plan!.reminderLevel, 2);
+
+      final out = await s.service.run(write, card: card);
+
+      expect(s.writes.calls.single.data, {
+        'action': 'email',
+        'ids': ['A', 'B'],
+        'email_type': 'reminder2',
+      });
+      expect(out.status, AssistantWriteStatus.done);
+      expect(out.recordIds, ['A', 'B']);
+      expect(out.modelText, 'Sent the second reminder for: N-A, N-B.');
+    });
+
+    test('a level the user named is sent as named', () async {
+      final s = _service(
+        reads: _Reads(records()),
+        answer: (_) => AssistantWriteCallDone({
+          'data': [_invoice('A')],
+        }),
+      );
+      final write = remind(['A'], level: 1);
+      final card = AssistantCardData(plan: await s.service.planFor(write));
+      await s.service.run(write, card: card);
+      expect(s.writes.calls.single.data['email_type'], 'reminder1');
+    });
+
+    test('the approved card\'s level is sent even when the read at the tap '
+        'would pick another', () async {
+      final data = records();
+      final s = _service(
+        reads: _Reads(data),
+        answer: (_) => AssistantWriteCallDone({
+          'data': [_invoice('B')],
+        }),
+      );
+      final write = remind(['A', 'B']);
+      final card = AssistantCardData(plan: await s.service.planFor(write));
+      // The schedule's own run sent A its second reminder since.
+      data['A'] = sent('A', r1: '2026-11-08', r2: '2026-12-04');
+
+      final out = await s.service.run(write, card: card);
+
+      expect(s.writes.calls.single.data['ids'], ['B']);
+      expect(s.writes.calls.single.data['email_type'], 'reminder2');
+      expect(out.skipped, {'A': 'assistant_skip_changed'});
+    });
+
+    test('is refused where emails are off', () async {
+      final s = _service(
+        reads: _Reads(records()),
+        gates: const AssistantWriteGates(
+          canCreateInvoice: true,
+          canCreatePayment: true,
+          maySendEmails: false,
+        ),
+        answer: (_) => const AssistantWriteCallDone({}),
+      );
+      final write = remind(['A']);
+      final card = AssistantCardData(plan: await s.service.planFor(write));
+      final out = await s.service.run(write, card: card);
+      expect(out.reasonKey, 'assistant_emails_disabled');
+      expect(s.writes.calls, isEmpty);
+    });
+
+    test('a call that is not the tool\'s own is never sent', () async {
+      final s = _service(
+        reads: _Reads(records()),
+        answer: (_) => const AssistantWriteCallDone({}),
+      );
+      // A reminder's call under the invoice-email tool's name.
+      final wrong = AssistantPendingWrite(
+        toolUseId: 'tu_2',
+        name: 'email_invoices',
+        call: remind(['A'], level: 2).call,
+        tainted: const {},
+      );
+      final card = AssistantCardData(plan: await s.service.planFor(wrong));
+      final out = await s.service.run(wrong, card: card);
+      expect(out.status, AssistantWriteStatus.notDone);
+      expect(s.writes.calls, isEmpty);
+      expect(s.log.begun, isEmpty);
+    });
   });
 
   test(

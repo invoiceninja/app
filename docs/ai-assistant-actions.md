@@ -41,7 +41,7 @@ group reuses the one before it.
 | 1 | Create an invoice (`create_invoice`) | `invoices.store` | create | ✅ |
 | 2 | Mark invoices paid (`mark_invoices_paid`) | `invoices.bulk` mark_paid | bulk | ✅ |
 | 3 | Email invoices (`email_invoices`) | `invoices.bulk` email, `email_type: invoice` | bulk + recipients | ✅ |
-| 4 | Send a reminder (`send_invoice_reminders`) | `invoices.bulk` email, `email_type: reminder1-3` | bulk + recipients | ⬜ the next reminder by the invoice's own count; never one past `reminder3` (an endless reminder is a setting) |
+| 4 | Send a reminder (`send_invoice_reminders`) | `invoices.bulk` email, `email_type: reminder1-3` | bulk + recipients | ✅ the level the user names (`reminder` 1-3), else the card picks it: the first of `reminderN_sent` still empty on each invoice (the scheduler's count; manual sends leave no mark), capped at 3, and the lowest across the card (one bulk call, one template), shown in its header. The explicit template is sent whatever the reminder schedule (most companies have none). A draft is skipped (email it instead); one not yet due is flagged, not skipped. The floor pins `email_type` to `reminder1-3` here (never `reminder_endless`, never absent when sent) and to `invoice` for `email_invoices` |
 | 5 | Mark invoices sent (`mark_invoices_sent`) | `invoices.bulk` mark_sent | bulk | ⬜ drafts only; e-invoice skip |
 | 6 | Duplicate an invoice (`clone_invoice`) | `invoices.bulk` clone_to_invoice | bulk (one) | ⬜ a new draft; receipt opens it |
 | 7 | Create a quote (`create_quote`) | `quotes.store` | create | ⬜ the invoice create card, for a quote |
