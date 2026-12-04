@@ -360,6 +360,26 @@ void main() {
       );
     });
 
+    // Until the server reports the AI assistant for a company, a search never
+    // leads to its opt-in page — not even for an admin.
+    test('the AI assistant opt-in only where the assistant shows', () {
+      final l10n = bundledLocalization();
+      bool offered(SettingsSearchScope scope) => searchSettings(
+        l10n.lookup('assistant'),
+        l10n,
+        scope: scope,
+      ).any((h) => h.fieldKey == 'assistant');
+      SettingsSearchScope admin({required bool shows}) => SettingsSearchScope(
+        enabledModules: _allModules,
+        isAdminOrOwner: true,
+        isCascade: false,
+        isHosted: true,
+        showsAssistant: shows,
+      );
+      expect(offered(admin(shows: false)), isFalse);
+      expect(offered(admin(shows: true)), isTrue);
+    });
+
     group('Device Settings cards that render only somewhere', () {
       final l10n = bundledLocalization();
       // Every label of [keys] that reaches Device Settings under [scope].

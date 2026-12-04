@@ -9,6 +9,7 @@ export 'package:admin/domain/plan_gate.dart'
 import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/data/models/domain/enabled_modules.dart';
 import 'package:admin/data/repositories/auth/auth_session.dart';
+import 'package:admin/domain/assistant/assistant_availability.dart';
 import 'package:admin/domain/companion_apps.dart';
 import 'package:admin/domain/file_name_pattern.dart';
 import 'package:admin/domain/terminal/terminal_eligibility.dart';
@@ -899,7 +900,7 @@ const kSettingsSearchCatalog = <String, List<SettingsSearchTab>>{
       kAssistantSettingsSearchKeys,
       titleKey: 'assistant',
       // Turning the assistant on is the company's admins' call.
-      keyGates: {'assistant': _adminOrOwner},
+      keyGates: {'assistant': _assistantOptInShown},
     ),
     SettingsSearchTab('integrations/analytics', [
       'analytics',
@@ -1427,6 +1428,7 @@ class SettingsSearchScope {
     this.showsChangePlan = true,
     this.showsCardReaders = true,
     this.supportsPortalLinks = false,
+    this.showsAssistant = false,
   });
 
   /// [session] null (not loaded yet) fails open on hosted, matching
@@ -1473,6 +1475,18 @@ class SettingsSearchScope {
       showsChangePlan: showsChangePlan,
       showsCardReaders: showsCardReaders,
       supportsPortalLinks: supportsPortalLinks,
+      // The AI assistant's opt-in is found only where the assistant itself
+      // shows (the server reports it for this company): until it launches,
+      // a search never leads to it.
+      showsAssistant:
+          me != null &&
+          session != null &&
+          assistantEntryFor(
+            me.assistant,
+            isAdmin: me.isAdmin || me.isOwner,
+            isHosted: session.isHosted,
+            isDemo: session.isDemo,
+          ).showsEntry,
     );
   }
 
@@ -1492,6 +1506,11 @@ class SettingsSearchScope {
   /// flags this defaults to false: the section is hidden until the server has
   /// answered, so a hit before then would open a page without its field.
   final bool supportsPortalLinks;
+
+  /// Whether the AI assistant shows for this company (its entry's own gate,
+  /// `assistantEntryFor`). False until the server reports it, so the opt-in
+  /// page is never a search hit before launch.
+  final bool showsAssistant;
 
   /// Editing a client's or a group's settings. A company-only page opened
   /// from there renders under the "editing client X" banner with override
@@ -1859,3 +1878,7 @@ bool _isWordChar(int c) =>
 /// The AI assistant's company switch is the company's admins' call.
 bool _adminOrOwner(SettingsSearchScope? scope) =>
     scope?.isAdminOrOwner ?? false;
+
+/// The assistant's opt-in: an admin's, and only where the assistant shows.
+bool _assistantOptInShown(SettingsSearchScope? scope) =>
+    _adminOrOwner(scope) && (scope?.showsAssistant ?? false);
