@@ -1,3 +1,6 @@
+import 'package:decimal/decimal.dart';
+import 'package:material_ui/material_ui.dart';
+
 import 'package:admin/app/router.dart';
 import 'package:admin/data/db/dao/expense_dao.dart';
 import 'package:admin/data/models/domain/expense.dart';
@@ -109,6 +112,22 @@ final List<ExpenseColumn> kAllExpenseColumns = <ExpenseColumn>[
         : cellDate(e.paymentDate!.toDateTime(), ctx),
     valueBuilder: (e) => e.paymentDate?.toIso(),
   ),
+  // The type's name, through the company's own names for types
+  // (`paymentTypeLabel`), as the payment list's Type column shows it.
+  ExpenseColumn(
+    id: ExpenseFieldIds.paymentType,
+    labelKey: 'payment_type',
+    width: 140,
+    cellBuilder: (e, ctx) => cellPaymentType(ctx, e.paymentTypeId),
+    valueBuilder: (e) => cellNonZeroString(e.paymentTypeId),
+  ),
+  ExpenseColumn(
+    id: ExpenseFieldIds.transactionReference,
+    labelKey: 'transaction_reference',
+    width: 180,
+    cellBuilder: (e, _) => cellText(e.transactionReference),
+    valueBuilder: (e) => cellNonZeroString(e.transactionReference),
+  ),
   ExpenseColumn(
     id: ExpenseFieldIds.amount,
     labelKey: 'amount',
@@ -117,6 +136,16 @@ final List<ExpenseColumn> kAllExpenseColumns = <ExpenseColumn>[
     cellBuilder: (e, context) =>
         cellMoney(e.grossAmount, context, currencyId: e.currencyId),
     valueBuilder: (e) => cellMoneyValue(e.grossAmount),
+  ),
+  // Before tax: React's `calculateExpenseExclusiveAmount`.
+  ExpenseColumn(
+    id: ExpenseFieldIds.netAmount,
+    labelKey: 'net_amount',
+    width: 130,
+    align: ColumnAlign.end,
+    cellBuilder: (e, context) =>
+        cellMoney(e.netAmount, context, currencyId: e.currencyId),
+    valueBuilder: (e) => cellMoneyValue(e.netAmount),
   ),
   ExpenseColumn(
     id: ExpenseFieldIds.invoiceId,
@@ -152,6 +181,22 @@ final List<ExpenseColumn> kAllExpenseColumns = <ExpenseColumn>[
     cellBuilder: (e, ctx) => cellCurrency(ctx, e.currencyId),
     valueBuilder: (e) => cellNonZeroString(e.currencyId),
   ),
+  // Zero is the legacy "no conversion" value, so it reads as nothing.
+  ExpenseColumn(
+    id: ExpenseFieldIds.exchangeRate,
+    labelKey: 'exchange_rate',
+    width: 120,
+    align: ColumnAlign.end,
+    cellBuilder: (e, _) => _decCell(e.exchangeRate),
+    valueBuilder: (e) => _decValue(e.exchangeRate),
+  ),
+  colFlag<Expense>(
+    ExpenseFieldIds.shouldBeInvoiced,
+    (e) => e.shouldBeInvoiced,
+    labelKey: 'should_be_invoiced',
+    width: 150,
+  ),
+  ..._taxColumns,
   // Display-only columns. `public_notes` / `private_notes` live only in the
   // `payload` JSON — they aren't denormalized Drift columns. Adding them to
   // the list screen's `sortOptions` would make `ExpenseDao._sortExpression`
@@ -233,3 +278,61 @@ final List<ExpenseColumn> kAllExpenseColumns = <ExpenseColumn>[
 final Map<String, ExpenseColumn> expenseColumnsById = {
   for (final c in kAllExpenseColumns) c.id: c,
 };
+
+/// Tax Name / Rate 1-3, as the product list shows them.
+final List<ExpenseColumn> _taxColumns = [
+  for (final (n, nameId, rateId, name, rate)
+      in <
+        (
+          int,
+          String,
+          String,
+          String Function(Expense),
+          Decimal Function(Expense),
+        )
+      >[
+        (
+          1,
+          ExpenseFieldIds.taxName1,
+          ExpenseFieldIds.taxRate1,
+          (e) => e.taxName1,
+          (e) => e.taxRate1,
+        ),
+        (
+          2,
+          ExpenseFieldIds.taxName2,
+          ExpenseFieldIds.taxRate2,
+          (e) => e.taxName2,
+          (e) => e.taxRate2,
+        ),
+        (
+          3,
+          ExpenseFieldIds.taxName3,
+          ExpenseFieldIds.taxRate3,
+          (e) => e.taxName3,
+          (e) => e.taxRate3,
+        ),
+      ]) ...[
+    ExpenseColumn(
+      id: nameId,
+      labelKey: 'tax_name$n',
+      width: 130,
+      cellBuilder: (e, _) => cellText(name(e)),
+      valueBuilder: (e) => cellNonZeroString(name(e)),
+    ),
+    ExpenseColumn(
+      id: rateId,
+      labelKey: 'tax_rate$n',
+      width: 90,
+      align: ColumnAlign.end,
+      cellBuilder: (e, _) =>
+          rate(e) == Decimal.zero ? cellEmpty() : cellText('${rate(e)}%'),
+      valueBuilder: (e) => _decValue(rate(e)),
+    ),
+  ],
+];
+
+Widget _decCell(Decimal v) =>
+    v == Decimal.zero ? cellEmpty() : cellText(v.toString());
+
+String? _decValue(Decimal v) => v == Decimal.zero ? null : v.toString();

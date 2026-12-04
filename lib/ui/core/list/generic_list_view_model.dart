@@ -17,6 +17,7 @@ import 'package:admin/domain/columns/custom_field_columns.dart';
 import 'package:admin/domain/entity_state.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/list_status_tabs.dart';
+import 'package:admin/domain/server_list_sort.dart';
 import 'package:admin/ui/core/list/deep_link_filter_intent.dart';
 import 'package:admin/ui/core/widgets/notify.dart' show formatNotifyError;
 import 'package:admin/utils/pause_while_offstage.dart';
@@ -531,8 +532,12 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
   /// unmodified `_extraFilters` when there are no custom filters.
   Map<String, Set<String>> _serverExtraFilters() {
     final mode = activeBadgeModeId;
-    if (_customFilters.isEmpty && mode == null) return _extraFilters;
+    final sort = serverSort;
+    if (_customFilters.isEmpty && mode == null && sort.isEmpty) {
+      return _extraFilters;
+    }
     final merged = Map<String, Set<String>>.from(_extraFilters);
+    sort.forEach((key, value) => merged[key] = {value});
     _customFilters.forEach((slot, values) {
       if (values.length == 1) {
         merged['custom_value$slot'] = values;
@@ -560,6 +565,23 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
       }
     }
     return merged;
+  }
+
+  /// The `sort[]` parameters this list's pages are fetched in
+  /// ([serverSortParams]), or empty to page in the server's own order.
+  ///
+  /// Only a sort the user picked: the default sort keeps the server's order,
+  /// so a default list stays an un-narrowed fetch and keeps its delta cursor
+  /// (docs/sync.md). And not while grouped: the window is ordered by the
+  /// group first, which no server sort can match.
+  @visibleForTesting
+  Map<String, String> get serverSort {
+    if (_groupField != null) return const {};
+    final field = sortField;
+    if (field == defaultSortField && _sortAscending == defaultSortAscending) {
+      return const {};
+    }
+    return serverSortParams(entityType, field, ascending: _sortAscending);
   }
 
   /// Open-ended filter slots keyed by the server param name

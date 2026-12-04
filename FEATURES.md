@@ -655,6 +655,7 @@ the honest default.
 | Expense — bulk update (mass-edit taxes, custom fields, notes, invoiceable, inclusive taxes, client, project) | ✅ | ❌ | ✅ | | Fields are the server's own whitelist (`statics.bulk_updates`) |
 | Expense — import (CSV) | ✅ | 🟡 | ✅ | ✅ | |
 | Expense — tags (attach via picker, list `tag_ids` filter + column, detail chips) | ✅ | — | ✅ | | |
+| Expense — list columns Payment Type, Transaction Reference, Net Amount, Exchange Rate, Should Be Invoiced and Tax Name / Rate 1-3, each sortable (admin-portal's column ids) | ✅ | ✅ | ✅ | | Beta-user request |
 
 ---
 
