@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -421,7 +421,7 @@ class _ChatView extends StatelessWidget {
                   : _FollowingList(
                       waiting: vm.hasWaitingChange,
                       sends: vm.sends,
-                      builder: (scroll) => ListView.builder(
+                      builder: (scroll, newestGrew) => ListView.builder(
                         controller: scroll,
                         // Each row keeps its own state (announcements, a
                         // result set's Show all) when a message is added
@@ -441,98 +441,104 @@ class _ChatView extends StatelessWidget {
                           final item = items[items.length - 1 - i];
                           return KeyedSubtree(
                             key: ObjectKey(item),
-                            child: AssistantAppear(
-                              seen: item.shown,
-                              onShown: () => item.shown = true,
-                              child: Padding(
-                                padding: const EdgeInsets.only(
-                                  top: InSpacing.sm + 4,
-                                ),
-                                child: switch (item) {
-                                  AssistantUserItem(:final text) => _UserBubble(
-                                    text,
+                            // Every row measured, only the newest reported:
+                            // the same tree whichever row is newest.
+                            child: _OnHeightChange(
+                              onChange: i == 0 ? newestGrew : null,
+                              child: AssistantAppear(
+                                seen: item.shown,
+                                onShown: () => item.shown = true,
+                                child: Padding(
+                                  padding: const EdgeInsets.only(
+                                    top: InSpacing.sm + 4,
                                   ),
-                                  AssistantReplyItem() => _AnnouncedReply(
-                                    reply: item,
-                                    military:
-                                        formatter
-                                            ?.settings
-                                            .enableMilitaryTime ??
-                                        false,
-                                    text: () => _plain(context, item, labels),
-                                    child: AssistantReplyView(
+                                  child: switch (item) {
+                                    AssistantUserItem(:final text) =>
+                                      _UserBubble(text),
+                                    AssistantReplyItem() => _AnnouncedReply(
                                       reply: item,
-                                      results: vm.result,
-                                      labels: (type, id) => labels['$type:$id'],
-                                      formatter: formatter,
-                                      onOpenRecord: onOpenRecord,
-                                      onContinue:
-                                          controller.isOnline &&
-                                              identical(item, items.last)
-                                          ? vm.continueRun
-                                          : null,
-                                      onRetry:
-                                          controller.isOnline &&
-                                              vm.canRetry &&
-                                              identical(item, items.last)
-                                          ? vm.retry
-                                          : null,
-                                      onCopy: () =>
-                                          _copy(context, item, labels),
-                                      onReport: controller.canReport
-                                          ? () => _report(
-                                              context,
-                                              vm,
-                                              item,
-                                              labels,
-                                            )
-                                          : null,
-                                      cardBuilder: (card) => AssistantWriteCardView(
-                                        card: card,
+                                      military:
+                                          formatter
+                                              ?.settings
+                                              .enableMilitaryTime ??
+                                          false,
+                                      text: () => _plain(context, item, labels),
+                                      child: AssistantReplyView(
+                                        reply: item,
+                                        results: vm.result,
+                                        labels: (type, id) =>
+                                            labels['$type:$id'],
                                         formatter: formatter,
                                         onOpenRecord: onOpenRecord,
-                                        onApprove: (total) => vm.approve(
-                                          card,
-                                          expectedTotal: total,
-                                        ),
-                                        // The composer's chord never approves
-                                        // an email, so its card doesn't show
-                                        // the hint.
-                                        chordTarget:
-                                            identical(
-                                              card,
-                                              vm.latestWaitingCard,
-                                            ) &&
-                                            card.write.name != 'email_invoices',
-                                        companyLabel: controller.companyLabel,
-                                        otherClients: clientsRead,
-                                        // Focus stays where the user left
-                                        // it: a card that took it would turn
-                                        // the next typed space into Cancel.
-                                        // The arrival is announced instead.
-                                        // One change at a time, and none offline.
-                                        // A company switch or sign-out under
-                                        // way holds changes back too.
-                                        busy:
-                                            vm.isWriting ||
-                                            !controller.isOnline ||
-                                            controller.sessionChanging,
-                                        onDecline: () => vm.decline(card),
-                                        onRetry: () => vm.reloadCard(card),
-                                        onEditInForm: onEditInvoice == null
-                                            ? null
-                                            : (invoice) {
-                                                vm.openedInEditor(card);
-                                                onEditInvoice!(invoice);
-                                              },
-                                        onDeleteDraft: controller.isOnline
-                                            ? onDeleteDraft
+                                        onContinue:
+                                            controller.isOnline &&
+                                                identical(item, items.last)
+                                            ? vm.continueRun
                                             : null,
-                                        onChanged: vm.cardChanged,
+                                        onRetry:
+                                            controller.isOnline &&
+                                                vm.canRetry &&
+                                                identical(item, items.last)
+                                            ? vm.retry
+                                            : null,
+                                        onCopy: () =>
+                                            _copy(context, item, labels),
+                                        onReport: controller.canReport
+                                            ? () => _report(
+                                                context,
+                                                vm,
+                                                item,
+                                                labels,
+                                              )
+                                            : null,
+                                        cardBuilder: (card) => AssistantWriteCardView(
+                                          card: card,
+                                          formatter: formatter,
+                                          onOpenRecord: onOpenRecord,
+                                          onApprove: (total) => vm.approve(
+                                            card,
+                                            expectedTotal: total,
+                                          ),
+                                          // The composer's chord never approves
+                                          // an email, so its card doesn't show
+                                          // the hint.
+                                          chordTarget:
+                                              identical(
+                                                card,
+                                                vm.latestWaitingCard,
+                                              ) &&
+                                              card.write.name !=
+                                                  'email_invoices',
+                                          companyLabel: controller.companyLabel,
+                                          otherClients: clientsRead,
+                                          // Focus stays where the user left
+                                          // it: a card that took it would turn
+                                          // the next typed space into Cancel.
+                                          // The arrival is announced instead.
+                                          // One change at a time, and none offline.
+                                          // A company switch or sign-out under
+                                          // way holds changes back too.
+                                          busy:
+                                              vm.isWriting ||
+                                              !controller.isOnline ||
+                                              controller.sessionChanging,
+                                          onDecline: () => vm.decline(card),
+                                          onRetry: () => vm.reloadCard(card),
+                                          onEditInForm: onEditInvoice == null
+                                              ? null
+                                              : (invoice) {
+                                                  vm.openedInEditor(card);
+                                                  onEditInvoice!(invoice);
+                                                },
+                                          onDeleteDraft: controller.isOnline
+                                              ? onDeleteDraft
+                                              : null,
+                                          onChanged: vm.cardChanged,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                },
+                                  },
+                                ),
                               ),
                             ),
                           );
@@ -1111,7 +1117,14 @@ class _FollowingList extends StatefulWidget {
   /// Messages sent: each brings the newest into view, the user's own
   /// message with it.
   final int sends;
-  final Widget Function(ScrollController scroll) builder;
+
+  /// Builds the list; [newestGrew] goes on the newest row, which reports
+  /// how much it grew.
+  final Widget Function(
+    ScrollController scroll,
+    ValueChanged<double> newestGrew,
+  )
+  builder;
 
   @override
   State<_FollowingList> createState() => _FollowingListState();
@@ -1156,6 +1169,21 @@ class _FollowingListState extends State<_FollowingList> {
     }
   }
 
+  /// The newest row grew (a reply streaming, a card folding into its
+  /// receipt). Following, the list stays at the bottom by itself; scrolled
+  /// up, the offset (measured from the bottom) moves by the same amount, so
+  /// what the user went back to read stays where it is.
+  void _newestGrew(double delta) {
+    if (!_away || !mounted || !_scroll.hasClients) return;
+    final position = _scroll.position;
+    _scroll.jumpTo(
+      (position.pixels + delta).clamp(
+        position.minScrollExtent,
+        position.maxScrollExtent + delta.abs(),
+      ),
+    );
+  }
+
   void _onScroll() {
     // Reversed: offset 0 is the newest message.
     final away = _scroll.hasClients && _scroll.offset > 48;
@@ -1184,7 +1212,7 @@ class _FollowingListState extends State<_FollowingList> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        widget.builder(_scroll),
+        widget.builder(_scroll, _newestGrew),
         if (_away)
           PositionedDirectional(
             start: 0,
@@ -1371,3 +1399,41 @@ Future<void> _showWhatItCanDo(BuildContext context, {required bool changes}) =>
         );
       },
     );
+
+/// Measures its child and reports how much its height changed, after the
+/// frame that changed it (never during layout). [onChange] null: measures
+/// only, so a row keeps the same tree whether or not it is reported.
+class _OnHeightChange extends SingleChildRenderObjectWidget {
+  const _OnHeightChange({required this.onChange, required super.child});
+
+  final ValueChanged<double>? onChange;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderOnHeightChange(onChange);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderOnHeightChange renderObject,
+  ) => renderObject.onChange = onChange;
+}
+
+class _RenderOnHeightChange extends RenderProxyBox {
+  _RenderOnHeightChange(this.onChange);
+
+  ValueChanged<double>? onChange;
+  double? _last;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    final height = size.height;
+    final last = _last;
+    _last = height;
+    final report = onChange;
+    if (last == null || report == null || height == last) return;
+    final delta = height - last;
+    WidgetsBinding.instance.addPostFrameCallback((_) => report(delta));
+  }
+}

@@ -21,6 +21,7 @@ import 'package:admin/domain/assistant/assistant_availability.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/ui/features/assistant/assistant_host.dart';
 import 'package:admin/ui/features/assistant/assistant_panel.dart';
+import 'package:admin/ui/features/assistant/assistant_view_model.dart';
 
 import '../../../_localization_helper.dart';
 
@@ -308,6 +309,41 @@ void main() {
     await tester.tap(find.text('Jump to latest'));
     await tester.pumpAndSettle();
     expect(find.text('Jump to latest'), findsNothing);
+  });
+
+  testWidgets('scrolled up to read, the text stays put while the newest '
+      'reply grows', (tester) async {
+    final long = [for (var i = 0; i < 60; i++) 'Line $i.'].join('\n\n');
+    final controller = _controller(
+      _agreed,
+      (_) async => http.Response(
+        _sse(_turn(text: long)),
+        200,
+        headers: {'content-type': 'text/event-stream'},
+      ),
+    );
+    await _pump(tester, controller);
+    await tester.enterText(find.byType(TextField), 'Tell me a lot');
+    await tester.tap(find.byTooltip('Send'));
+    await _settleReply(tester, controller);
+
+    // Back up to the question, above the long reply.
+    await tester.drag(find.byType(ListView), const Offset(0, 5000));
+    await tester.pumpAndSettle();
+    final question = find.text('Tell me a lot');
+    final before = tester.getTopLeft(question).dy;
+
+    // The newest reply grows (as a streaming one does).
+    final reply = controller.conversation.items.last as AssistantReplyItem;
+    reply.text.write('\n\nOne more line.\n\nAnd another.');
+    controller.conversation.cardChanged();
+    await tester.pump();
+    await tester.pump();
+
+    expect(
+      tester.getTopLeft(question).dy,
+      moreOrLessEquals(before, epsilon: 1),
+    );
   });
 
   testWidgets('a reply is announced once, when it is complete, and up in an '

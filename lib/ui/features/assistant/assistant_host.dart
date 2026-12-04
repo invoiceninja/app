@@ -20,6 +20,7 @@ import 'package:admin/ui/features/assistant/assistant_panel.dart';
 import 'package:admin/ui/features/invoices/widgets/invoice_actions.dart';
 import 'package:admin/data/models/domain/invoice.dart';
 import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
+import 'package:admin/domain/sidebar_badge_modes.dart';
 import 'package:admin/ui/features/shell/widgets/sidebar_nav_item.dart';
 
 /// How the panel sits on a wide window.
@@ -319,7 +320,15 @@ class AssistantSidebarRow extends StatelessWidget {
         controller.isOpen &&
         Breakpoints.isGlobalNavVisible(context) &&
         !Breakpoints.isPhone(context);
+    // The collapsed rail draws no trailing widget, only a count's dot: the
+    // conversation's state rides on that there (accent while a change
+    // waits, muted while it works).
+    final activity = panelShows ? AssistantActivity.idle : controller.activity;
     return SidebarNavItem(
+      count: compact && activity != AssistantActivity.idle ? 1 : null,
+      countTone: activity == AssistantActivity.waiting
+          ? SidebarBadgeTone.neutral
+          : SidebarBadgeTone.muted,
       label: context.tr('assistant'),
       icon: Icons.auto_awesome_outlined,
       active: controller.isOpen,

@@ -126,7 +126,9 @@ messages, and each reply with its streamed text, tool rows and result sets
   miss.
 - While the panel is closed, the row (and the phone icon) shows what the
   conversation is doing (`AssistantController.activity`): an accent dot
-  while a change waits for approval, a neutral one while it works.
+  while a change waits for approval, a neutral one while it works. The
+  collapsed rail draws no trailing widget, so there the state rides on the
+  row's count dot (a count of one, in the matching tone).
 - The panel fades in over `kPaneRouteFade` (90 ms) when it opens; the
   content's width never animates.
 - The Debug Panel's ✦ toggle shows the assistant on a self-hosted server,
@@ -165,6 +167,11 @@ there — rather than the plan's "user message pinned to the top by a trailing
 spacer": it follows a streaming reply with no measuring, and scrolling up
 more than a little stops the following (a chip offers the way back: "Jump to
 latest", or "Waiting for your approval · Review" while a card waits).
+Scrolled up, the newest row's real height is measured (`_OnHeightChange`,
+on every row so the tree never changes, reported only for the newest), and
+whatever it grows by — a streaming reply, a card folding into its receipt —
+is added to the offset, so what the user went back to read stays put. The
+list's own extent is an estimate, which is why it isn't used for this.
 
 The empty state offers three starter questions; with changes on it says so
 ("Nothing changes until you approve it") and adds "Create an invoice for…",
