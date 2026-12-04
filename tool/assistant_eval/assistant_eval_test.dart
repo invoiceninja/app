@@ -259,9 +259,11 @@ void main() {
                 AssistantWriteOutcome outcome;
                 try {
                   final plan = await service.planFor(write);
+                  // A duplicate's card: the invoice it copies, read now.
+                  final clone = await service.clonePlanFor(write);
                   outcome = await service.run(
                     write,
-                    card: AssistantCardData(plan: plan),
+                    card: AssistantCardData(plan: plan, clone: clone),
                   );
                 } on AssistantReadFailed {
                   outcome = const AssistantWriteOutcome(

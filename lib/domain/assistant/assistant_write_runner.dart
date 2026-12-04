@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 
 import 'package:admin/data/models/value/date.dart';
 
+import 'package:admin/domain/assistant/assistant_clone.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/assistant_write_plan.dart';
@@ -155,6 +156,34 @@ class AssistantWriteService {
     );
   }
 
+  /// A duplicate's plan from a fresh read of the invoice it copies: what
+  /// the card shows, and the copy a run would send. Null for any other
+  /// change. Throws [AssistantReadFailed] when the invoice could not be read
+  /// (as opposed to not found).
+  Future<AssistantClonePlan?> clonePlanFor(AssistantPendingWrite write) async {
+    if (write.name != 'clone_invoice' || write.call.operation != 'show') {
+      return null;
+    }
+    final id = write.call.parameters['invoice'] ?? '';
+    final AssistantToolOutcome result;
+    try {
+      result = await _reads.run(write.call);
+    } catch (_) {
+      throw const AssistantReadFailed();
+    }
+    switch (result) {
+      case AssistantToolSucceeded(:final body):
+        final data = _dataOf(body);
+        if (data == null) throw const AssistantReadFailed();
+        return planClone(data, canCreateInvoice: _gates().canCreateInvoice);
+      case AssistantToolFailed(:final message):
+        if (message != kAssistantNoSuchRecord) {
+          throw const AssistantReadFailed();
+        }
+        return AssistantClonePlan.notFound(id);
+    }
+  }
+
   /// The clients' contacts, by client; throws [AssistantReadFailed] when a
   /// client could not be read.
   Future<Map<String, List<AssistantContact>>> _readContacts(
@@ -186,10 +215,17 @@ class AssistantWriteService {
     final attempt = _Attempt();
     AssistantWriteOutcome outcome;
     try {
-      outcome = switch (_bulkKind(write)) {
-        final kind? => await _runBulk(write, kind, card?.plan, attempt),
-        null => await _runCreate(write, card?.create, expectedTotal, attempt),
-      };
+      outcome = write.name == 'clone_invoice'
+          ? await _runClone(write, card?.clone, expectedTotal, attempt)
+          : switch (_bulkKind(write)) {
+              final kind? => await _runBulk(write, kind, card?.plan, attempt),
+              null => await _runCreate(
+                write,
+                card?.create,
+                expectedTotal,
+                attempt,
+              ),
+            };
     } on AssistantReadFailed {
       outcome = _notDone(
         'assistant_read_failed',
@@ -471,6 +507,90 @@ class AssistantWriteService {
       );
     }
     final clientId = '${write.call.data['client_id']}';
+    final clientRefused = await _clientRefused(clientId);
+    if (clientRefused != null) return clientRefused;
+
+    // The company's default invoice taxes, as the card showed them: what is
+    // sent, and hashed.
+    final call = McpCall(
+      tool: write.call.tool,
+      operation: write.call.operation,
+      data: {...write.call.data, ...?defaults?.taxData},
+    );
+    return _store(
+      write,
+      call,
+      clientId: clientId,
+      logIds: [clientId],
+      expectedTotal: expectedTotal,
+      attempt: attempt,
+      describe: (id, number, total) =>
+          'Created draft invoice $id (number $number, total $total)',
+    );
+  }
+
+  /// A duplicate: the copy the approved card showed, sent only while the
+  /// invoice it copies still reads the same (a copy of anything else is not
+  /// what the user approved).
+  Future<AssistantWriteOutcome> _runClone(
+    AssistantPendingWrite write,
+    AssistantClonePlan? approved,
+    String? expectedTotal,
+    _Attempt attempt,
+  ) async {
+    if (approved == null || approved.isSkipped) {
+      return _notDone(
+        'assistant_read_failed',
+        'Not done: the invoice could not be read, so nothing was approved.',
+      );
+    }
+    if (!_gates().canCreateInvoice) {
+      return _notDone(
+        'assistant_no_create_permission',
+        'Not done: the user is not allowed to create invoices.',
+      );
+    }
+    final now = await clonePlanFor(write);
+    if (now == null) {
+      return _notDone('assistant_update_app', 'Not done: unknown change.');
+    }
+    if (now.skipReasonKey case final key?) {
+      return _notDone(key, 'Not done: ${_english(key)}.');
+    }
+    if (now.source.id != approved.source.id || !now.sameCopyAs(approved)) {
+      return _notDone(
+        'assistant_skip_changed',
+        'Not done: the invoice changed after the user approved the copy. '
+            'Nothing was saved; ask them to look at it again.',
+      );
+    }
+    final clientId = now.source.clientId;
+    final clientRefused = await _clientRefused(clientId);
+    if (clientRefused != null) return clientRefused;
+
+    final call = now.call;
+    final floor = checkMcpFloor(call, tool: write.name);
+    if (floor != null) return _notDone('assistant_error', 'Not done: $floor');
+    final source = now.source.number.isEmpty
+        ? 'the draft ${now.source.id}'
+        : 'invoice ${now.source.number}';
+    return _store(
+      write,
+      call,
+      clientId: clientId,
+      // The invoice it copies.
+      logIds: [now.source.id],
+      expectedTotal: expectedTotal,
+      attempt: attempt,
+      describe: (id, number, total) =>
+          'Duplicated $source as a new draft invoice $id (number $number, '
+          'total $total); the original is unchanged',
+    );
+  }
+
+  /// Why a new invoice for [clientId] can't be saved: the client is deleted
+  /// or gone, or could not be read. Null when it can.
+  Future<AssistantWriteOutcome?> _clientRefused(String clientId) async {
     final client = await _reads.run(
       McpCall(
         tool: 'clients',
@@ -493,14 +613,22 @@ class AssistantWriteService {
         'Not done: the client is deleted or could not be found.',
       );
     }
+    return null;
+  }
 
-    // The company's default invoice taxes, as the card showed them.
-    final call = McpCall(
-      tool: write.call.tool,
-      operation: write.call.operation,
-      data: {...write.call.data, ...?defaults?.taxData},
-    );
-
+  /// Saves a new draft invoice for [clientId] with [call], and settles it:
+  /// from the answer, or after a lost one from the invoice the server named
+  /// or the one new draft the client has. [describe] words a saved one for
+  /// the model.
+  Future<AssistantWriteOutcome> _store(
+    AssistantPendingWrite write,
+    McpCall call, {
+    required String clientId,
+    required List<String> logIds,
+    required String? expectedTotal,
+    required _Attempt attempt,
+    required String Function(String id, String number, String total) describe,
+  }) async {
     // The client's drafts before the create: a lost answer is settled by
     // the one that is new afterwards.
     final draftsBefore = await _clientDrafts(clientId);
@@ -509,9 +637,8 @@ class AssistantWriteService {
     try {
       writeId = await _log.begin(
         tool: write.name,
-        ids: [clientId],
+        ids: logIds,
         toolUseId: write.toolUseId,
-        // What is sent, default taxes included.
         argsHash: _hash(call),
       );
     } on AssistantWriteLogRefused catch (e) {
@@ -595,9 +722,7 @@ class AssistantWriteService {
           createdAmount: saved,
           expectedAmount: differs ? expectedTotal : null,
           modelText:
-              'Created draft invoice ${created?['id'] ?? ''} '
-              '(number ${created?['number'] ?? 'assigned later'}, total '
-              '${saved ?? 'unknown'})'
+              '${describe('${created?['id'] ?? ''}', _numberOf(created), saved ?? 'unknown')}'
               '${differs ? '; the card showed $expectedTotal' : ''}.',
         );
     }
@@ -726,6 +851,13 @@ class AssistantWriteService {
     };
   }
 
+  /// A saved invoice's number for the model; a draft numbered when sent
+  /// has none yet.
+  static String _numberOf(Map<String, Object?>? invoice) {
+    final number = '${invoice?['number'] ?? ''}';
+    return number.isEmpty ? 'assigned later' : number;
+  }
+
   static Map<String, Object?>? _dataOf(Object? body) {
     final data = body is Map ? body['data'] : null;
     return data is Map ? Map<String, Object?>.from(data) : null;
@@ -809,6 +941,8 @@ class AssistantWriteService {
       'a draft that was never sent; send it with email_invoices',
     'assistant_skip_already_sent' =>
       'already sent; only a draft is marked sent',
+    'assistant_no_create_permission' =>
+      'the user is not allowed to create invoices',
     _ => 'skipped',
   };
 

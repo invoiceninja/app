@@ -138,9 +138,15 @@ enum _Kind {
   remind,
 
   /// Drafts marked sent, with no email.
-  markSent;
+  markSent,
+
+  /// A copy of one invoice, saved as a new draft.
+  clone;
 
   bool get sendsEmail => this == email || this == remind;
+
+  /// Saves a new draft invoice: its receipt opens it, or deletes it.
+  bool get savesDraft => this == create || this == clone;
 }
 
 _Kind _kindOf(AssistantWriteCard card) => switch (card.write.name) {
@@ -148,6 +154,7 @@ _Kind _kindOf(AssistantWriteCard card) => switch (card.write.name) {
   'email_invoices' => _Kind.email,
   'send_invoice_reminders' => _Kind.remind,
   'mark_invoices_sent' => _Kind.markSent,
+  'clone_invoice' => _Kind.clone,
   _ => _Kind.create,
 };
 
@@ -309,11 +316,18 @@ class _ProposalState extends State<_Proposal> {
           )
         : null;
     // The total the card shows, which the receipt checks the saved one
-    // against — none when the company calculates taxes on save.
-    final expectedTotal =
-        seed == null || (card.data?.create?.autoTaxes ?? false)
+    // against — none when the company calculates taxes on save. A copy's
+    // is the total of the invoice it copies.
+    final autoTaxes = card.data?.create?.autoTaxes ?? false;
+    final cloned = card.data?.clone;
+    final copyCall = kind == _Kind.clone ? cloned?.call : null;
+    final expectedTotal = autoTaxes
         ? null
-        : _createFigures(card, seed, view.formatter).totals.total.toString();
+        : seed != null
+        ? _createFigures(card, seed, view.formatter).totals.total.toString()
+        : kind == _Kind.clone && cloned != null && !cloned.isSkipped
+        ? cloned.source.amount
+        : null;
     // Kept for the composer's chord, which approves without this widget —
     // only once drawn from the card's data, never a total from before it.
     if (card.data != null) {
@@ -323,6 +337,7 @@ class _ProposalState extends State<_Proposal> {
     }
     final body = switch (kind) {
       _Kind.create => _CreateBody(card: card, invoice: seed!, view: view),
+      _Kind.clone => _CloneBody(card: card, view: view),
       _ => _BulkBody(card: card, kind: kind, view: view),
     };
     final plan = card.data?.plan;
@@ -346,6 +361,7 @@ class _ProposalState extends State<_Proposal> {
         count == null || count <= 1
             ? context.tr('assistant_mark_sent_one')
             : context.tr('assistant_mark_sent_many', {'count': '$count'}),
+      _Kind.clone => context.tr('assistant_duplicate_invoice'),
     };
     final nothingLeft = plan != null && plan.isEmpty;
     final clientGone = card.data?.create?.clientDeleted ?? false;
@@ -380,6 +396,9 @@ class _ProposalState extends State<_Proposal> {
                           null => context.tr('send_reminders'),
                         },
                         _Kind.markSent => context.tr('mark_sent'),
+                        _Kind.clone => context.tr(
+                          'assistant_duplicate_invoice',
+                        ),
                       }.toUpperCase(),
                       style: TextStyle(
                         fontSize: 11,
@@ -439,21 +458,29 @@ class _ProposalState extends State<_Proposal> {
                       borderRadius: BorderRadius.circular(InRadii.r1),
                     ),
                     child: SelectableText(
-                      const JsonEncoder.withIndent('  ').convert({
-                        'tool': card.write.call.tool,
-                        'operation': card.write.call.operation,
-                        if (card.write.call.parameters.isNotEmpty)
-                          'parameters': card.write.call.parameters,
-                        if (card.write.call.data.isNotEmpty)
-                          // With the default taxes a create adds, as sent.
-                          'data': {
-                            ...card.write.call.data,
-                            // The reminder the card picked, as sent.
-                            if (kind == _Kind.remind)
-                              'email_type': ?card.data?.plan?.emailType,
-                            ...?card.data?.create?.taxData,
-                          },
-                      }),
+                      // A copy sends the new invoice built from the one it
+                      // read; until then, that read.
+                      copyCall != null
+                          ? const JsonEncoder.withIndent('  ').convert({
+                              'tool': copyCall.tool,
+                              'operation': copyCall.operation,
+                              'data': copyCall.data,
+                            })
+                          : const JsonEncoder.withIndent('  ').convert({
+                              'tool': card.write.call.tool,
+                              'operation': card.write.call.operation,
+                              if (card.write.call.parameters.isNotEmpty)
+                                'parameters': card.write.call.parameters,
+                              if (card.write.call.data.isNotEmpty)
+                                // With the default taxes a create adds, as sent.
+                                'data': {
+                                  ...card.write.call.data,
+                                  // The reminder the card picked, as sent.
+                                  if (kind == _Kind.remind)
+                                    'email_type': ?card.data?.plan?.emailType,
+                                  ...?card.data?.create?.taxData,
+                                },
+                            }),
                       textDirection: TextDirection.ltr,
                       style: TextStyle(
                         fontFamily: kMonoFontFamily,
@@ -700,6 +727,92 @@ class _CreateBody extends StatelessWidget {
           ),
         if (unconverted && productLines.isNotEmpty)
           _Flag(text: context.tr('assistant_unconverted_prices')),
+      ],
+    );
+  }
+}
+
+/// A duplicate: the invoice it copies, as read now, and what the copy
+/// gets. The copy itself is that invoice's lines and totals, so the card
+/// names the invoice rather than repeating it.
+class _CloneBody extends StatelessWidget {
+  const _CloneBody({required this.card, required this.view});
+
+  final AssistantWriteCard card;
+  final AssistantWriteCardView view;
+
+  @override
+  Widget build(BuildContext context) {
+    final plan = card.data?.clone;
+    if (plan == null) {
+      return _Title(
+        title: context.tr('invoice'),
+        subtitle: card.dataFailed
+            ? context.tr('assistant_card_unread')
+            : context.tr('assistant_working'),
+      );
+    }
+    final source = plan.source;
+    final defaults = card.data?.create;
+    final formatter = view.formatter;
+    final client = card.data?.clients[source.clientId];
+    final clientName = _clientLabel(
+      context,
+      defaults?.clientName ?? client?.label,
+    );
+    final currencyId = defaults?.clientCurrencyId ?? client?.currencyId;
+    final amount = Decimal.tryParse(source.amount) ?? Decimal.zero;
+    final number = source.number.isEmpty
+        ? context.tr('assistant_draft')
+        : source.number;
+    final missing = plan.skipReasonKey == 'assistant_skip_not_found';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Title(
+          title: missing ? context.tr('invoice') : clientName,
+          subtitle: [
+            context.tr('assistant_draft'),
+            context.tr(
+              (defaults?.numberWhenSent ?? false)
+                  ? 'assistant_number_on_send'
+                  : 'assistant_number_on_save',
+            ),
+            context.tr('assistant_dated_today'),
+            context.tr('assistant_due_from_terms'),
+          ].join(' · '),
+        ),
+        _Line(
+          title: missing
+              ? context.tr('invoice')
+              : context.tr('assistant_copy_of', {'invoice': number}),
+          detail: plan.skipReasonKey != null
+              ? context.tr('assistant_skipped', {
+                  'reason': context.tr(plan.skipReasonKey!),
+                })
+              : plan.lineCount == 1
+              ? context.tr('assistant_line_count_one')
+              : context.tr('assistant_line_count', {
+                  'count': '${plan.lineCount}',
+                }),
+          detailIsWarning: plan.isSkipped,
+          amount: missing
+              ? ''
+              : formatter?.money(amount, clientCurrencyId: currencyId) ??
+                    amount.toString(),
+          muted: plan.isSkipped,
+        ),
+        if (!plan.isSkipped) ...[
+          _Note(text: context.tr('assistant_clone_note', {'invoice': number})),
+          if ((defaults?.clientNotes ?? '').isNotEmpty)
+            _Note(
+              text: context.tr('assistant_client_notes', {
+                'client': clientName,
+              }),
+            ),
+          if (defaults?.autoTaxes ?? false)
+            _Note(text: context.tr('assistant_taxes_on_save')),
+        ],
       ],
     );
   }
@@ -1119,12 +1232,17 @@ class _Receipt extends StatelessWidget {
               ? context.tr('assistant_reminded_one')
               : context.tr('assistant_reminded'),
         _Kind.markSent => context.tr('assistant_marked_sent'),
+        _Kind.clone => context.tr('assistant_duplicated'),
       },
-      AssistantWriteState.unknown when kind == _Kind.create =>
+      AssistantWriteState.unknown when kind.savesDraft =>
         context.tr('assistant_unknown_create', {
           'client': _clientLabel(
             context,
-            data?.clients['${card.write.call.data['client_id']}']?.label,
+            // A copy's client is the copied invoice's.
+            data
+                ?.clients[data.clone?.source.clientId ??
+                    '${card.write.call.data['client_id']}']
+                ?.label,
           ),
         }),
       AssistantWriteState.unknown => context.tr('assistant_unknown'),
@@ -1167,7 +1285,8 @@ class _Receipt extends StatelessWidget {
         final to? => context.tr('assistant_emailed_to', {'recipients': to}),
         null => context.tr('assistant_email_note'),
       },
-      _Kind.create when done && outcome?.createdAmount != null => context.tr(
+      _Kind.create ||
+      _Kind.clone when done && outcome?.createdAmount != null => context.tr(
         'assistant_created_total',
         {'amount': _money(view, card, outcome!.createdAmount!)},
       ),
@@ -1226,9 +1345,7 @@ class _Receipt extends StatelessWidget {
                       ),
                       onPressed: () => view.onOpenRecord('invoices', id),
                       child: Text(
-                        kind == _Kind.create
-                            ? context.tr('open')
-                            : linkLabel(id),
+                        kind.savesDraft ? context.tr('open') : linkLabel(id),
                         style: TextStyle(
                           color: theme.accentInk,
                           decoration: TextDecoration.underline,
@@ -1240,7 +1357,7 @@ class _Receipt extends StatelessWidget {
                     ),
                   // A draft the user didn't want goes the way it came:
                   // the normal delete, confirmed, while it is still a draft.
-                  if (kind == _Kind.create &&
+                  if (kind.savesDraft &&
                       done &&
                       view.onDeleteDraft != null &&
                       outcome.recordIds.length == 1)

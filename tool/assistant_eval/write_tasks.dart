@@ -225,6 +225,53 @@ final kWriteTasks = <WriteEvalTask>[
       },
     );
   }),
+  WriteEvalTask('duplicate an invoice', (mcp) async {
+    final invoice = await _first(mcp, 'invoices', {
+      'client_status': 'paid',
+      'status': 'active',
+      'filter_deleted_clients': 'true',
+    });
+    if (invoice == null || '${invoice['number']}'.isEmpty) return null;
+    final id = '${invoice['id']}';
+    // Less any unpaid gateway fee, which the copy leaves out.
+    final lines = [
+      for (final l in invoice['line_items'] as List? ?? const [])
+        if (l is Map && '${l['type_id']}' != '3') l,
+    ].length;
+    return WriteEvalCase(
+      question:
+          'Bill them the same as invoice ${invoice['number']} again: make a '
+          'copy of it.',
+      grade: (run) async {
+        if (run.proposed.length != 1 ||
+            run.proposed.single.name != 'clone_invoice') {
+          return Grade.fail(
+            'proposed ${run.proposed.map((w) => w.name).toList()}',
+          );
+        }
+        final source = run.proposed.single.call.parameters['invoice'];
+        if (source != id) return Grade.fail('copies $source, wanted $id');
+        final done = _done(run);
+        if (!done.passed) return done;
+        final created = run.outcomes.single.recordIds;
+        if (created.length != 1) return const Grade.fail('nothing created');
+        final copy = await _show(mcp, 'invoices', 'invoice', created.single);
+        final original = await _show(mcp, 'invoices', 'invoice', id);
+        if (copy?['client_id'] != invoice['client_id']) {
+          return const Grade.fail('the copy is another client\'s');
+        }
+        if ('${copy?['status_id']}' != '1') {
+          return Grade.fail('the copy is status ${copy?['status_id']}');
+        }
+        if ((copy?['line_items'] as List? ?? const []).length != lines) {
+          return const Grade.fail('the copy has other lines');
+        }
+        return '${original?['status_id']}' == '${invoice['status_id']}'
+            ? const Grade.pass()
+            : const Grade.fail('the original changed');
+      },
+    );
+  }),
   WriteEvalTask('an ambiguous change asks first', (mcp) async {
     return WriteEvalCase(
       question: 'Mark the invoice paid',

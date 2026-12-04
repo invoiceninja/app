@@ -954,6 +954,197 @@ void main() {
     );
   });
 
+  group('duplicate an invoice', () {
+    Map<String, Object?> source({
+      String terms = 'Net 14',
+      bool deleted = false,
+    }) => {
+      ..._invoice('A1', status: 4),
+      'client_id': 'c1',
+      'is_deleted': deleted,
+      'terms': terms,
+      'line_items': [
+        {'notes': 'Work', 'cost': 50, 'quantity': 2, 'task_id': 'T1'},
+      ],
+    };
+    AssistantPendingWrite clone() => AssistantPendingWrite(
+      toolUseId: 'tu_1',
+      name: 'clone_invoice',
+      call: mapAssistantToolCall('clone_invoice', {
+        'invoice_id': 'A1',
+      }, phase: AssistantPhase.pitchWrites),
+      tainted: const {},
+    );
+    _Reads reads({Map<String, Object?>? invoice}) =>
+        _Reads({
+            'A1': invoice ?? source(),
+            'c1': {'id': 'c1', 'is_deleted': false},
+          })
+          ..drafts = [
+            ['OLD'],
+            ['NEW', 'OLD'],
+          ];
+
+    test('sends the copy the card showed, as a create, and names the new '
+        'draft', () async {
+      final r = reads();
+      final s = _service(
+        reads: r,
+        answer: (_) => const AssistantWriteCallDone({
+          'data': {'id': 'NEW', 'number': '', 'amount': 100},
+        }),
+      );
+      final write = clone();
+      final plan = (await s.service.clonePlanFor(write))!;
+      expect(plan.source.number, 'N-A1');
+      expect(plan.lineCount, 1);
+
+      final out = await s.service.run(
+        write,
+        card: AssistantCardData(clone: plan),
+        expectedTotal: '100',
+      );
+
+      expect(out.status, AssistantWriteStatus.done);
+      expect(out.recordIds, ['NEW']);
+      expect(out.createdAmount, '100');
+      expect(out.expectedAmount, isNull);
+      final sent = s.writes.calls.single;
+      expect(sent.operation, 'store');
+      expect(sent.data, plan.data);
+      // Its task stays on the original.
+      expect(
+        (sent.data['line_items'] as List).single,
+        isNot(contains('task_id')),
+      );
+      // Logged against the invoice it copies.
+      expect(s.log.begun.single, ['A1']);
+      expect(out.modelText, contains('Duplicated invoice N-A1'));
+      expect(out.modelText, contains('NEW'));
+    });
+
+    test(
+      'an invoice changed since the card was approved is not copied',
+      () async {
+        final r = reads();
+        final s = _service(
+          reads: r,
+          answer: (_) => throw StateError('must not run'),
+        );
+        final write = clone();
+        final plan = (await s.service.clonePlanFor(write))!;
+        r.records['A1'] = source(terms: 'Net 30');
+
+        final out = await s.service.run(
+          write,
+          card: AssistantCardData(clone: plan),
+        );
+
+        expect(out.status, AssistantWriteStatus.notDone);
+        expect(out.reasonKey, 'assistant_skip_changed');
+        expect(s.log.begun, isEmpty);
+      },
+    );
+
+    test('a deleted invoice, or one that is gone, is not copied', () async {
+      final r = reads(invoice: source(deleted: true));
+      final s = _service(
+        reads: r,
+        answer: (_) => throw StateError('must not run'),
+      );
+      final write = clone();
+      final deleted = (await s.service.clonePlanFor(write))!;
+      expect(deleted.skipReasonKey, 'assistant_skip_deleted');
+
+      r.records.remove('A1');
+      final gone = (await s.service.clonePlanFor(write))!;
+      expect(gone.skipReasonKey, 'assistant_skip_not_found');
+
+      // Approved while it read fine, deleted by the tap.
+      r.records['A1'] = source();
+      final plan = (await s.service.clonePlanFor(write))!;
+      r.records['A1'] = source(deleted: true);
+      final out = await s.service.run(
+        write,
+        card: AssistantCardData(clone: plan),
+      );
+      expect(out.reasonKey, 'assistant_skip_deleted');
+      expect(s.log.begun, isEmpty);
+    });
+
+    test(
+      'a card that was never read, or a failed read, sends nothing',
+      () async {
+        final s = _service(
+          reads: _Reads(const {}, unreadable: {'A1'}),
+          answer: (_) => throw StateError('must not run'),
+        );
+        expect(
+          () => s.service.clonePlanFor(clone()),
+          throwsA(isA<AssistantReadFailed>()),
+        );
+        final out = await s.service.run(clone());
+        expect(out.reasonKey, 'assistant_read_failed');
+        expect(s.writes.calls, isEmpty);
+      },
+    );
+
+    test(
+      'without create_invoice it is refused before anything is sent',
+      () async {
+        final s = _service(
+          reads: reads(),
+          gates: const AssistantWriteGates(
+            canCreateInvoice: false,
+            canCreatePayment: true,
+            maySendEmails: true,
+          ),
+          answer: (_) => throw StateError('must not run'),
+        );
+        final plan = (await s.service.clonePlanFor(clone()))!;
+        expect(plan.skipReasonKey, 'assistant_no_create_permission');
+        final out = await s.service.run(
+          clone(),
+          card: AssistantCardData(clone: plan),
+        );
+        expect(out.status, AssistantWriteStatus.notDone);
+        expect(s.log.begun, isEmpty);
+      },
+    );
+
+    test('a deleted client is refused', () async {
+      final r = reads()..records['c1'] = {'id': 'c1', 'is_deleted': true};
+      final s = _service(
+        reads: r,
+        answer: (_) => throw StateError('must not run'),
+      );
+      final plan = (await s.service.clonePlanFor(clone()))!;
+      final out = await s.service.run(
+        clone(),
+        card: AssistantCardData(clone: plan),
+      );
+      expect(out.reasonKey, 'assistant_client_archived');
+    });
+
+    test(
+      'a lost answer is settled by the one new draft the client has',
+      () async {
+        final s = _service(
+          reads: reads(),
+          answer: (_) => const AssistantWriteCallUnknown(),
+        );
+        final plan = (await s.service.clonePlanFor(clone()))!;
+        final out = await s.service.run(
+          clone(),
+          card: AssistantCardData(clone: plan),
+        );
+        expect(out.status, AssistantWriteStatus.done);
+        expect(out.recordIds, ['NEW']);
+        expect(s.log.finished.single.$2, ['NEW']);
+      },
+    );
+  });
+
   test('a confirmed bulk change stays confirmed when the follow-up read '
       'throws; only the unread invoices are unknown', () async {
     final reads = _Reads({'A': _invoice('A'), 'B': _invoice('B')});

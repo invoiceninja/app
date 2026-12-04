@@ -2850,7 +2850,7 @@
   "assistant_draft_deleted": "Draft deleted.",
   "assistant_what_can": "What can the assistant do?",
   "assistant_what_can_read": "It answers questions about your invoices, clients, payments and products, like what is overdue, who owes you the most or what came in this month, and links you to the records.",
-  "assistant_what_can_writes": "It can also create an invoice, mark invoices paid or sent, email invoices and send payment reminders. Each change shows a card first, and nothing happens until you approve it.",
+  "assistant_what_can_writes": "It can also create or duplicate an invoice, mark invoices paid or sent, email invoices and send payment reminders. Each change shows a card first, and nothing happens until you approve it.",
   "assistant_what_cant": "It can't delete anything, refund, charge cards or change settings, and it can only see and do what you can.",
   "assistant_starter_create": "Create an invoice for…",
   "assistant_starter_create_prefix": "Create an invoice for",
@@ -2891,5 +2891,13 @@
   "gallery_category_reports": "Reports",
   "gallery_category_email_styles": "Email styles",
   "gallery_category_portal_styles": "Portal styles",
-  "gallery_category_sets": "Sets"
+  "gallery_category_sets": "Sets",
+  "assistant_duplicate_invoice": "Duplicate invoice",
+  "assistant_copy_of": "Copy of :invoice",
+  "assistant_dated_today": "Dated today",
+  "assistant_line_count_one": "1 line",
+  "assistant_line_count": ":count lines",
+  "assistant_clone_note": "A new draft with the same lines, notes, terms, discount and taxes. Documents and payments aren't copied, and :invoice isn't changed.",
+  "assistant_duplicated": "Duplicated as a new draft",
+  "assistant_no_create_permission": "You aren't allowed to create invoices"
 }

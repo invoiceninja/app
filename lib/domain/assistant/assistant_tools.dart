@@ -100,6 +100,11 @@ const List<AssistantTool> kAssistantTools = [
     AssistantToolKind.write,
     AssistantPhase.pitchWrites,
   ),
+  AssistantTool(
+    'clone_invoice',
+    AssistantToolKind.write,
+    AssistantPhase.pitchWrites,
+  ),
 ];
 
 /// The changes that send email: they can't be unsent, so nothing approves
@@ -245,12 +250,20 @@ McpCall mapAssistantToolCall(
     'email_invoices' => _bulk(args, 'email', emailType: 'invoice'),
     'send_invoice_reminders' => _reminders(args),
     'mark_invoices_sent' => _bulk(args, 'mark_sent'),
+    // The invoice to copy: the card reads it, and the copy the app builds
+    // from that read is what is sent (`invoices.store`, [assistantCloneData]).
+    'clone_invoice' => McpCall(
+      tool: 'invoices',
+      operation: 'show',
+      parameters: {'invoice': args.requiredId('invoice_id')},
+    ),
     _ => throw StateError('unmapped tool $name'),
   };
   args.rejectUnknownKeys();
 
   // A proposal: a reminder whose level the model left to the app gets it
-  // on the card, and the call that is sent is checked again with it.
+  // on the card, and a copy is built from the invoice the card reads; the
+  // call that is sent is checked again.
   final floor = checkMcpFloor(call, tool: name, proposal: true);
   if (floor != null) {
     throw AssistantToolRefusal(AssistantRefusalCode.floor, floor);
@@ -530,26 +543,88 @@ const Map<String, Set<String>> _floorQueryKeys = {
   'invoices.bulk': {},
 };
 
-const Map<String, Set<String>> _floorDataKeys = {
-  'invoices.store': {
-    'client_id',
-    'line_items',
-    'date',
-    'due_date',
-    'po_number',
-    'public_notes',
-    'discount',
-    'is_amount_discount',
-    // The company's default tax tiers, which the app adds (as its own New
-    // Invoice does); never from the model.
-    'tax_name1',
-    'tax_rate1',
-    'tax_name2',
-    'tax_rate2',
-    'tax_name3',
-    'tax_rate3',
-  },
+/// What a new invoice may send (`create_invoice`).
+const Set<String> _createKeys = {
+  'client_id',
+  'line_items',
+  'date',
+  'due_date',
+  'po_number',
+  'public_notes',
+  'discount',
+  'is_amount_discount',
+  // The company's default tax tiers, which the app adds (as its own New
+  // Invoice does); never from the model.
+  'tax_name1',
+  'tax_rate1',
+  'tax_name2',
+  'tax_rate2',
+  'tax_name3',
+  'tax_rate3',
+};
+
+/// What a copy of an invoice carries (`clone_invoice`), read by the app
+/// from the invoice it copies, never written by the model: what the invoice
+/// menu's Clone keeps. Never its number, dates, partial, status, payments,
+/// project, subscription, auto-bill flag, exchange rate (the server sets
+/// it), surcharge tax flags (the company's), documents or e-invoice.
+const Set<String> kAssistantCloneKeys = {
+  'client_id',
+  'line_items',
+  'public_notes',
+  'private_notes',
+  'terms',
+  'footer',
+  'po_number',
+  'discount',
+  'is_amount_discount',
+  'uses_inclusive_taxes',
+  'tax_name1',
+  'tax_rate1',
+  'tax_name2',
+  'tax_rate2',
+  'tax_name3',
+  'tax_rate3',
+  'custom_value1',
+  'custom_value2',
+  'custom_value3',
+  'custom_value4',
+  'custom_surcharge1',
+  'custom_surcharge2',
+  'custom_surcharge3',
+  'custom_surcharge4',
+  'design_id',
+  'assigned_user_id',
+  'location_id',
+  // The contacts the invoice was for: `{client_contact_id}` each.
+  'invitations',
+};
+
+/// A copied line's keys: never its link to a task or expense (the server
+/// would link that record to the copy), nor anything the server computes.
+const Set<String> kAssistantCloneLineKeys = {
+  ..._lineItemKeys,
+  'product_cost',
+  'tax_id',
+  'custom_value1',
+  'custom_value2',
+  'custom_value3',
+  'custom_value4',
+  'unit_code',
+};
+
+// Not const: a constant set may not repeat an element, and the two share
+// keys.
+final Map<String, Set<String>> _floorDataKeys = {
+  'invoices.store': {..._createKeys, ...kAssistantCloneKeys},
   'invoices.bulk': {'action', 'ids', 'email_type'},
+};
+
+/// The keys each tool's create may send, and its lines': a new invoice
+/// only what the model may say, a copy what the app read.
+const Map<String, (Set<String>, Set<String>)> _floorStoreKeys = {
+  'create_invoice': (_createKeys, _lineItemKeys),
+  'clone_invoice': (kAssistantCloneKeys, kAssistantCloneLineKeys),
 };
 
 /// The values a few keys may take, whatever the mapping produced.
@@ -601,6 +676,13 @@ const Map<String, (String, String?, Set<String>?)> _floorToolCalls = {
     {'reminder1', 'reminder2', 'reminder3'},
   ),
   'mark_invoices_sent': ('invoices.bulk', 'mark_sent', null),
+  'clone_invoice': ('invoices.store', null, null),
+};
+
+/// A tool whose sent call the app builds from a read: its proposal is only
+/// that read (a copy is built from the invoice it copies).
+const Map<String, String> _floorProposalCalls = {
+  'clone_invoice': 'invoices.show',
 };
 
 /// Null when [call] is inside the allowlist; otherwise why not. Never trust a
@@ -623,7 +705,8 @@ String? checkMcpFloor(McpCall call, {String? tool, bool proposal = false}) {
   if (tool != null) {
     final pinned = _floorToolCalls[tool];
     if (pinned == null) return 'Tool $tool has no allowed call.';
-    final (pinnedKey, action, emailTypes) = pinned;
+    final (sentKey, action, emailTypes) = pinned;
+    final pinnedKey = proposal ? _floorProposalCalls[tool] ?? sentKey : sentKey;
     if (key != pinnedKey) return '$tool may only call $pinnedKey.';
     if (action != null && call.data['action'] != action) {
       return '$tool may only run the bulk action $action.';
@@ -680,7 +763,8 @@ String? checkMcpFloor(McpCall call, {String? tool, bool proposal = false}) {
     return 'Path parameters must be ids.';
   }
 
-  final dataKeys = _floorDataKeys[key] ?? const <String>{};
+  final storeKeys = key == 'invoices.store' ? _floorStoreKeys[tool] : null;
+  final dataKeys = storeKeys?.$1 ?? _floorDataKeys[key] ?? const <String>{};
   final badData = call.data.keys.where((k) => !dataKeys.contains(k));
   if (badData.isNotEmpty) return 'Data keys not allowed: ${badData.join(', ')}';
 
@@ -711,11 +795,26 @@ String? checkMcpFloor(McpCall call, {String? tool, bool proposal = false}) {
     }
     final lines = call.data['line_items'];
     if (lines is! List) return 'line_items missing.';
+    final lineKeys =
+        storeKeys?.$2 ?? {..._lineItemKeys, ...kAssistantCloneLineKeys};
     for (final line in lines) {
       if (line is! Map) return 'line_items entries must be objects.';
-      final bad = line.keys.where((k) => !_lineItemKeys.contains(k));
+      final bad = line.keys.where((k) => !lineKeys.contains(k));
       if (bad.isNotEmpty) {
         return 'Line item keys not allowed: ${bad.join(', ')}';
+      }
+    }
+    // A contact to invite, by id, and nothing else about it.
+    final invitations = call.data['invitations'];
+    if (invitations != null) {
+      if (invitations is! List) return 'invitations must be a list.';
+      for (final i in invitations) {
+        if (i is! Map ||
+            i.length != 1 ||
+            i['client_contact_id'] is! String ||
+            !_hashedId.hasMatch(i['client_contact_id'] as String)) {
+          return 'invitations entries must be {client_contact_id: id}.';
+        }
       }
     }
   }

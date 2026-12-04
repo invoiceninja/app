@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:admin/domain/assistant/assistant_clone.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 
 /// The curated-tool → MCP mapping, driven by the fixture the server PR's
@@ -87,6 +88,17 @@ void main() {
         isNull,
         reason: c['name'] as String,
       );
+      // A duplicate's proposal is only the read of the invoice it copies;
+      // what is sent is built from that read (its own group below).
+      if (c['tool'] == 'clone_invoice') {
+        expect(checkMcpFloor(call), isNull, reason: c['name'] as String);
+        expect(
+          checkMcpFloor(call, tool: 'clone_invoice'),
+          isNotNull,
+          reason: c['name'] as String,
+        );
+        continue;
+      }
       // Sent, with the level the card picked where it had none.
       final sent = c['tool'] == 'send_invoice_reminders'
           ? McpCall(
@@ -221,6 +233,76 @@ void main() {
     });
   });
 
+  group('clone_invoice', () {
+    final proposal = mapAssistantToolCall('clone_invoice', {
+      'invoice_id': 'A1',
+    }, phase: AssistantPhase.pitchWrites);
+    final copy = McpCall(
+      tool: 'invoices',
+      operation: 'store',
+      data: assistantCloneData({
+        'id': 'A1',
+        'number': '0042',
+        'client_id': 'C1',
+        'status_id': '4',
+        'date': '2026-11-01',
+        'due_date': '2026-11-15',
+        'auto_bill_enabled': true,
+        'private_notes': 'Owner only',
+        'terms': 'Net 14',
+        'custom_value1': 'Ref 7',
+        'line_items': [
+          {'notes': 'Work', 'cost': 10, 'quantity': 2, 'task_id': 'T1'},
+        ],
+        'invitations': [
+          {'id': 'I1', 'key': 'abc', 'client_contact_id': 'K1'},
+        ],
+      }),
+    );
+
+    test('is proposed as the read of the invoice it copies, never sent so', () {
+      expect(proposal.tool, 'invoices');
+      expect(proposal.operation, 'show');
+      expect(proposal.parameters, {'invoice': 'A1'});
+      expect(
+        checkMcpFloor(proposal, tool: 'clone_invoice', proposal: true),
+        isNull,
+      );
+      expect(checkMcpFloor(proposal, tool: 'clone_invoice'), isNotNull);
+      // No other write's proposal is a read.
+      expect(
+        checkMcpFloor(proposal, tool: 'create_invoice', proposal: true),
+        isNotNull,
+      );
+    });
+
+    test('sends the copy as a create, with a copy\'s keys only', () {
+      expect(checkMcpFloor(copy, tool: 'clone_invoice'), isNull);
+      expect(checkMcpFloor(copy), isNull);
+      // A new invoice from the model can't carry what a copy reads.
+      expect(checkMcpFloor(copy, tool: 'create_invoice'), isNotNull);
+      // And a copy is never a bulk action.
+      expect(
+        checkMcpFloor(
+          const McpCall(
+            tool: 'invoices',
+            operation: 'bulk',
+            data: {
+              'action': 'mark_sent',
+              'ids': ['A1'],
+            },
+          ),
+          tool: 'clone_invoice',
+        ),
+        isNotNull,
+      );
+    });
+
+    test('sends no email, so the composer may approve it', () {
+      expect(kAssistantEmailTools, isNot(contains('clone_invoice')));
+    });
+  });
+
   test('every tool has at least one fixture case', () {
     final covered = {
       for (final c in fixture['cases'] as List) (c as Map)['tool'] as String,
@@ -243,6 +325,7 @@ void main() {
         'email_invoices',
         'send_invoice_reminders',
         'mark_invoices_sent',
+        'clone_invoice',
       ]),
     );
   });

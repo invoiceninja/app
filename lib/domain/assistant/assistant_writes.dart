@@ -1,3 +1,4 @@
+import 'package:admin/domain/assistant/assistant_clone.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
 import 'package:admin/domain/assistant/assistant_write_plan.dart';
 import 'package:admin/domain/assistant/assistant_transcript.dart';
@@ -109,13 +110,18 @@ class AssistantCardData {
     this.plan,
     this.clients = const {},
     this.create,
+    this.clone,
     this.receiptClientIds = const {},
   });
   final AssistantBulkPlan? plan;
   final Map<String, AssistantClientInfo> clients;
 
-  /// What the server applies to a new invoice for its client.
+  /// What the server applies to a new invoice for its client (a copy's
+  /// too: the client of the invoice it copies).
   final AssistantCreateDefaults? create;
+
+  /// A duplicate: the invoice it copies, and the copy it sends.
+  final AssistantClonePlan? clone;
 
   /// Clients whose settings email a payment receipt when an invoice is
   /// marked paid (`send_email_on_mark_paid`).

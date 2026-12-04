@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/theme.dart';
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/domain/assistant/assistant_clone.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/assistant_write_plan.dart';
@@ -269,6 +270,156 @@ void main() {
       );
       await tester.tap(find.text('0043 · Pinecrest Hotels'));
       expect(pumped.calls, ['open B']);
+    });
+  });
+
+  group('a duplicate card', () {
+    AssistantWriteCard cloneCard({
+      bool deleted = false,
+      String clientNotes = '',
+    }) =>
+        AssistantWriteCard(
+            AssistantPendingWrite(
+              toolUseId: 'tu_1',
+              name: 'clone_invoice',
+              call: mapAssistantToolCall('clone_invoice', {
+                'invoice_id': 'A',
+              }, phase: AssistantPhase.pitchWrites),
+              tainted: const {},
+            ),
+          )
+          ..data = AssistantCardData(
+            clone: planClone({
+              'id': 'A',
+              'number': '0042',
+              'client_id': 'c1',
+              'status_id': 4,
+              'amount': '6200',
+              'is_deleted': deleted,
+              'terms': 'Net 14',
+              'line_items': [
+                {'notes': 'Consulting', 'cost': 6000, 'quantity': 1},
+                {'notes': 'Hosting', 'cost': 200, 'quantity': 1},
+              ],
+            }, canCreateInvoice: true),
+            clients: const {'c1': AssistantClientInfo(name: 'Acme Corp')},
+            create: AssistantCreateDefaults(
+              clientName: 'Acme Corp',
+              clientNotes: clientNotes,
+            ),
+          );
+
+    testWidgets('names the invoice it copies and what the copy gets', (
+      tester,
+    ) async {
+      final card = cloneCard();
+      final pumped = await _pump(tester, card);
+
+      expect(find.text('DUPLICATE INVOICE'), findsOneWidget);
+      expect(find.text('Acme Corp'), findsOneWidget);
+      expect(
+        find.text(
+          'Draft · Number assigned on save · Dated today · Due date from the '
+          "client's terms",
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Copy of 0042'), findsOneWidget);
+      expect(find.text('2 lines'), findsOneWidget);
+      expect(find.text('6200'), findsOneWidget);
+      expect(
+        find.text(
+          'A new draft with the same lines, notes, terms, discount and taxes. '
+          "Documents and payments aren't copied, and 0042 isn't changed.",
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Duplicate invoice'), findsOneWidget);
+      // Not an editor's draft: the copy is made as it is.
+      expect(find.text('Edit in form'), findsNothing);
+      // The total the receipt checks the saved one against.
+      expect(card.expectedTotal, '6200');
+
+      await tester.tap(find.text('Show request'));
+      await tester.pump();
+      expect(find.textContaining('"operation": "store"'), findsOneWidget);
+      expect(find.textContaining('"terms": "Net 14"'), findsOneWidget);
+
+      final button = tester.widget<FilledButton>(
+        find.ancestor(
+          of: find.text('Duplicate invoice'),
+          matching: find.byType(FilledButton),
+        ),
+      );
+      expect(button.onPressed, isNotNull, reason: 'approvable');
+      button.onPressed!();
+      expect(pumped.calls, ['approve']);
+    });
+
+    testWidgets('says when the client\'s own notes replace the copied ones', (
+      tester,
+    ) async {
+      await _pump(tester, cloneCard(clientNotes: 'Wire to account 1'));
+      expect(find.text("Uses Acme Corp's own public notes"), findsOneWidget);
+    });
+
+    testWidgets('a deleted invoice can\'t be copied', (tester) async {
+      final card = cloneCard(deleted: true);
+      await _pump(tester, card);
+      expect(find.text('Skipped: Deleted'), findsOneWidget);
+      expect(card.approvable, isFalse);
+    });
+
+    testWidgets('its receipt opens the new draft, or deletes it', (
+      tester,
+    ) async {
+      final card = cloneCard()
+        ..state = AssistantWriteState.done
+        ..outcome = const AssistantWriteOutcome(
+          status: AssistantWriteStatus.done,
+          modelText: '',
+          recordIds: ['N1'],
+          createdAmount: '6200',
+        );
+      final deleted = <String>[];
+      final pumped = await _pump(
+        tester,
+        card,
+        onDeleteDraft: (id) async {
+          deleted.add(id);
+          return true;
+        },
+      );
+
+      expect(find.text('Duplicated as a new draft'), findsOneWidget);
+      expect(find.text('Saved with a total of 6200'), findsOneWidget);
+      await tester.tap(find.text('Open'));
+      expect(pumped.calls, ['open N1']);
+
+      await tester.tap(find.text('Delete draft'));
+      await tester.pumpAndSettle();
+      expect(deleted, ['N1']);
+      expect(card.draftDeleted, isTrue);
+    });
+
+    testWidgets('an unconfirmed copy points at the client\'s invoices', (
+      tester,
+    ) async {
+      final card = cloneCard()
+        ..state = AssistantWriteState.unknown
+        ..outcome = const AssistantWriteOutcome(
+          status: AssistantWriteStatus.unknown,
+          modelText: '',
+          reasonKey: 'assistant_unknown_create',
+        );
+      await _pump(tester, card);
+      expect(
+        find.text(
+          "Couldn't confirm whether the invoice was saved. Check Acme Corp's "
+          'invoices before trying again.',
+        ),
+        findsOneWidget,
+      );
     });
   });
 

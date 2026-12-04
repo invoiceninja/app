@@ -617,6 +617,10 @@ class AssistantWriteCard {
     if (state != AssistantWriteState.waiting || d == null) return false;
     if (d.plan != null && d.plan!.isEmpty) return false;
     if (d.create?.clientDeleted ?? false) return false;
+    // A duplicate whose invoice wasn't read, is gone, or may not be copied.
+    if (write.name == 'clone_invoice' && (d.clone?.isSkipped ?? true)) {
+      return false;
+    }
     return true;
   }
 

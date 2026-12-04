@@ -434,5 +434,23 @@
             ],
             "additionalProperties": false
         }
+    },
+    {
+        "name": "clone_invoice",
+        "description": "Duplicate one invoice as a new draft for the same client: the same lines, notes, terms, PO number, discount and taxes, dated today, with a number of its own and nothing paid; documents and payments are not copied, and the original is not changed. Use when the user wants a copy of an existing invoice, for example \"the same as last month's invoice for Acme\" (find the invoice with find_invoices first). To change the copy, the user edits it on the invoice screen afterwards; to make a new invoice from scratch, use create_invoice. The user sees the invoice to be copied and approves it first. Example: {\"invoice_id\": \"Wpmbk5ezJn\"}.",
+        "strict": true,
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "invoice_id": {
+                    "type": "string",
+                    "description": "The id of the invoice to copy, from find_invoices."
+                }
+            },
+            "required": [
+                "invoice_id"
+            ],
+            "additionalProperties": false
+        }
     }
 ]

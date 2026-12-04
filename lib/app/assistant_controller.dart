@@ -223,7 +223,12 @@ class AssistantController extends ChangeNotifier {
           ? null
           : (write) async {
               final plan = await writes.planFor(write);
-              final createFor = plan == null
+              // A copy is a new invoice for the client of the one it
+              // copies: the card shows that client's defaults too.
+              final clone = await writes.clonePlanFor(write);
+              final createFor = clone != null
+                  ? clone.source.clientId
+                  : plan == null
                   ? '${write.call.data['client_id'] ?? ''}'
                   : '';
               final clientIds = {
@@ -243,6 +248,7 @@ class AssistantController extends ChangeNotifier {
                 plan: plan,
                 clients: await _loadClients(companyId, clientIds),
                 create: defaults,
+                clone: clone,
                 receiptClientIds: markPaid && _markPaidReceipts != null
                     ? await _markPaidReceipts(companyId, clientIds)
                     : const {},

@@ -2199,6 +2199,19 @@ longer blocks the client.
 > Server-side ask, unchanged in spirit: make the bulk allowlists match what the
 > controllers actually implement, so `/bulk` and `/{id}/{action}` agree.
 
+> **UPDATE 2026-12-04 — the same-type bulk `clone_to_invoice` saves nothing.**
+> Measured on the assistant server branch: `POST /invoices/bulk
+> {action: clone_to_invoice}` answers 200 with the **source** invoice and the
+> company's invoice count is unchanged. `performAction` returns
+> `itemResponse(CloneInvoiceFactory::create(...))`, the factory only
+> `replicate()`s (never saves), and the bulk loop discards the return value.
+> `GET /invoices/{id}/clone_to_invoice` likewise answers an unsaved template
+> (`id: ""`). So the AI assistant's `clone_invoice` builds the copy on the
+> device and saves it with `invoices.store` (`docs/ai-assistant-actions.md`
+> row 6); a server test (`testTheBulkCloneSavesNothingSoTheAppStoresTheCopy`)
+> pins the behaviour. Server-side ask: either save the clone in the bulk path
+> and answer with it, or drop `clone_to_invoice` from `BulkInvoiceRequest`.
+
 ### `payment_schedule` scheduler update ignores row edits (review #13)
 `UpdateSchedulerRequest` for `template == 'payment_schedule'` overwrites
 `parameters.schedule` with the existing stored value (only name + auto_bill are

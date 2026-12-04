@@ -30,7 +30,7 @@ AssistantController (lib/app)       entry, panel open, one conversation per comp
 
 ## Curated tools
 
-The model sees 14 curated tools (`App\Services\Assistant\AssistantTools`),
+The model sees 15 curated tools (`App\Services\Assistant\AssistantTools`),
 not MCP's generic ones, whose compacted schemas lose every description and
 enum. `mapAssistantToolCall` (`lib/domain/assistant/assistant_tools.dart`)
 validates a call's input and maps it to exactly one MCP `(tool, operation)`;
@@ -41,7 +41,10 @@ also pins that tool's one call, bulk action and `email_type` included, so
 (`reminder1-3`) can't stand in for each other, and `mark_invoices_sent`
 (`mark_sent`, never an `email_type`) can't email. An email always names its
 template when sent; only a reminder *proposal* may leave its level to the
-card (`proposal: true`).
+card (`proposal: true`). A `clone_invoice` proposal is only the read of the
+invoice it copies (`invoices.show`); what is sent is the `invoices.store`
+the app builds from that read, whose keys the floor pins per tool (a copy's
+are not a new invoice's).
 
 - `test/domain/assistant/fixtures/tool_cases.json` pins the mapping and the
   refusals; `fixtures/server_tools.json` is the server's exported schemas, and
@@ -275,7 +278,8 @@ event by its name, never its payload
 
 Phase 2: the pitch's three changes — create an invoice, mark invoices paid,
 email invoices — and the rest of `docs/ai-assistant-actions.md` as each is
-built (send a reminder is the fourth, mark sent the fifth). Off in every build until launch; the Debug Panel's
+built (send a reminder is the fourth, mark sent the fifth, duplicate an
+invoice the sixth). Off in every build until launch; the Debug Panel's
 edit-note toggle (`Services.assistantWrites`) turns it on, starting a new
 conversation — whether one makes changes is decided when it starts.
 
@@ -425,6 +429,24 @@ longer reads as one was marked sent), and the receipt names each invoice by
 the number it read back with (`AssistantWriteOutcome.numbers`). There is no
 way back to draft on the server, so the receipt says so and points at
 cancel or delete on the invoice screen.
+
+A duplicate card is for a copy of one invoice (`clone_invoice`), saved as
+a new draft with `invoices.store`: the server's bulk `clone_to_invoice`
+saves nothing (`CloneInvoiceFactory` replicates without saving, and the bulk
+answer lists the source), so the copy is the invoice menu's Clone, saved,
+built on the device from a fresh read of the invoice (`assistantCloneData`,
+`lib/domain/assistant/assistant_clone.dart`). The card names the invoice it
+copies ("Copy of 0042", the client, its amount and line count), says the copy
+is a draft dated today, numbered on save or when sent, due from the client's
+terms, with the same lines, notes, terms, discount and taxes, and that
+documents and payments aren't copied and the original isn't changed; it
+flags the client's own public notes, which the server puts over the copy's.
+A deleted or missing invoice, a deleted client, or a user without
+`create_invoice` can't be approved. **Show request** shows the store it
+sends. At the tap the invoice is read again, and a copy that would differ
+from the one approved is not sent. It is settled as a create, and its
+receipt is a create's: **Open**, **Delete draft**, and the saved total,
+flagged where it differs from the original's.
 
 A mark paid skips an invoice the server reports locked (`is_locked`), as
 the invoice menu does on the same flag. The device's own edit lock
