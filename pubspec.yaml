@@ -1,7 +1,7 @@
 name: admin
 description: 'Client for Invoice Ninja'
 publish_to: 'none'
-version: 5.1.38+41
+version: 5.1.39+42
 
 environment:
   sdk: ^3.11.5

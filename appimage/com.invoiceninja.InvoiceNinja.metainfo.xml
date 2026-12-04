@@ -89,6 +89,19 @@
     <control>touch</control>
   </supports>
   <releases>
+    <release version="5.1.39" date="2026-12-04">
+      <description>
+        <ul>
+          <li>Unsaved edits are kept if the app closes or crashes</li>
+          <li>Products can be marked Optional for quotes</li>
+          <li>View Portal signs in with a short-lived link</li>
+          <li>Smoother record transitions on phones</li>
+          <li>The sidebar leaves out what you can't access</li>
+          <li>Lists page in the order you sort them</li>
+          <li>Fixes for bank descriptions and Cloudflare servers</li>
+        </ul>
+      </description>
+    </release>
     <release version="5.1.38" date="2026-12-02">
       <description>
         <ul>
