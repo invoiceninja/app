@@ -434,12 +434,27 @@ turns one back; read through a 60-second cache, cleared on every change):
 
 - `request_terminate_timeout` at least `stream_seconds` + 60 (240 s by
   default); nginx `fastcgi_read_timeout` above the 15 s keepalive.
-- Stream locks and spend reservations live on a 90 s heartbeat
-  (`BEAT_SECONDS`, `AssistantMeter::RESERVATION_SECONDS`), which assumes
-  nginx `send_timeout` of 60 s or less — raise both if it is raised.
+- Stream locks live on a 90 s heartbeat (`BEAT_SECONDS`, beat every 5 s)
+  and spend reservations on 150 s (`AssistantMeter::RESERVATION_SECONDS`,
+  extended at the start and every 30 s, put back if one lapsed), both
+  assuming nginx `send_timeout` of 60 s or less — raise them with it; the
+  comments carry the arithmetic.
 - A killed worker (a reload, a timeout, OOM) still bills its turn's input,
-  recorded when the turn is admitted; its reservation and locks free
-  themselves within about 90 s.
+  recorded when the turn is admitted; its locks free themselves within
+  about 90 s, its reservation within 150 s.
+- A cut turn (deadline, client gone, replaced, `upstream_cut`) is billed
+  the output it ran, hidden thinking included: per model attempt, the
+  larger of the relayed characters and the seconds run ×
+  `cut_output_tokens_per_second` (default 60), capped at `max_tokens`. A
+  turn stopped before it started is billed its input estimate at the
+  account's 7-day cache-read share (`assumed_cache_read_share`, default
+  0.8, below 20k tokens of history).
+- The per-minute request and input-token limits count only admitted turns:
+  a 409, 503 or budget 429 spends none of them.
+- Sentry filters the `X-API-TOKEN`, `X-API-PASSWORD(-BASE64)` and
+  `X-API-SECRET` headers on every route (the scrubber; the installed SDK
+  can't take `pii_sanitize_headers` from config). The turn log's `model` is
+  the latest attempt's, the fallback model after a mid-stream fallback.
 - nginx `client_max_body_size` / PHP `post_max_size` for
   `/api/v1/assistant/messages` at least 4 × `max_input_tokens` bytes (600 KB
   at 150k): bodies past it are refused 413 `too_long` before validation.
