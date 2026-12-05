@@ -19,10 +19,13 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/design_tokens.dart';
+import 'package:admin/app/nav_history_controller.dart';
+import 'package:admin/app/router.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/app/theme.dart';
 import 'package:admin/data/models/api/client_api_model.dart';
@@ -40,6 +43,7 @@ import 'package:admin/ui/features/payments/view_models/payment_edit_view_model.d
     show emptyPayment;
 import 'package:admin/ui/core/detail/standing_card.dart';
 import 'package:admin/ui/features/clients/views/client_detail_screen.dart';
+import 'package:admin/ui/features/clients/widgets/client_list_tile.dart';
 import 'package:admin/ui/features/invoices/views/invoice_edit_screen.dart';
 import 'package:admin/ui/features/invoices/views/invoice_list_screen.dart';
 import 'package:admin/ui/features/invoices/widgets/invoice_list_tile.dart';
@@ -205,6 +209,85 @@ Future<void> _seedPayments(Services services) async {
       .getSingle();
   expect(clients.read<int>('n'), _payClients);
   expect(invoices.read<int>('n'), _payInvoices);
+}
+
+/// The whole app's shell — the real router, sidebar and every branch — over
+/// the large account [_seedPayments] stores, mounted the way `main.dart`
+/// mounts it. What a user moving around a big account waits on: a branch
+/// switch, a record opening in the list's side pane.
+class _Shell {
+  _Shell(this.screen, this.router, this.history);
+
+  final _Screen screen;
+  final GoRouter router;
+  final NavHistoryController history;
+
+  WidgetTester get tester => screen.tester;
+
+  /// Pumps — timing only the frames — until [finder] matches on stage
+  /// (`find` skips offstage widgets, so a hidden branch's rows never count).
+  Future<void> until(PerfTimer timer, Finder finder) async {
+    for (var i = 0; i < 200; i++) {
+      if (finder.evaluate().isNotEmpty) return;
+      await screen.settleData();
+      await timer.time(() => tester.pump());
+    }
+    fail('the shell never showed $finder');
+  }
+
+  /// Lets a navigation finish and its data land, untimed.
+  Future<void> settle() async {
+    for (var i = 0; i < 6; i++) {
+      await screen.settleData();
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  Future<void> dispose() async {
+    await screen.unmount();
+    router.dispose();
+    history.dispose();
+  }
+}
+
+_Shell? _shell;
+
+Future<_Shell> _mountShell(WidgetTester tester, String location) async {
+  final screen = await _mount(tester, seed: _seedPayments);
+  final services = screen.services;
+  final router = buildRouter(
+    isAuthenticated: () => true,
+    postLoginRoute: () => location,
+    refreshListenable: ValueNotifier<int>(0),
+    registry: services.entityRegistry,
+    initialLocation: location,
+  );
+  final history = NavHistoryController.fromRouter(
+    router: router,
+    session: services.auth.session,
+  );
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: [
+        Provider<Services>.value(value: services),
+        ChangeNotifierProvider<NavHistoryController>.value(value: history),
+      ],
+      child: MaterialApp.router(
+        theme: buildInTheme(InTheme.light),
+        localizationsDelegates: kTestLocalizationsDelegates,
+        supportedLocales: kTestSupportedLocales,
+        routerConfig: router,
+      ),
+    ),
+  );
+  return _shell = _Shell(screen, router, history);
+}
+
+Future<void> _releaseShell(WidgetTester tester) async {
+  final shell = _shell;
+  _shell = null;
+  await shell?.dispose();
+  await _release(tester);
 }
 
 /// One keystroke in a mounted form's [field], and everything it sets off —
@@ -790,6 +873,130 @@ void main() {
     },
     tearDown: _release,
     samples: 9,
+  );
+
+  // The wide invoice list over 10,000 invoices, its pane closed: one row
+  // opened in the side pane, until the record's standing card draws. Each
+  // sample opens a different row, then closes the pane untimed.
+  var openRow = 0;
+  widgetBenchmark(
+    'screens.invoice_record_open_large',
+    title:
+        'Invoice record — open a row of the wide list in its side pane, until '
+        'the standing card is drawn (5,000 clients, 10,000 invoices)',
+    setUp: (tester) async {
+      final shell = await _mountShell(tester, '/invoices');
+      await shell.until(PerfTimer(), tiles);
+      await shell.settle();
+      expect(find.byType(StandingCard), findsNothing);
+    },
+    run: (tester, timer) async {
+      final shell = _shell!;
+      // The row's own tap handler, as a click on its number runs it — a
+      // tap at the row's centre can land on a link cell (the client).
+      final row = tester.widget<InvoiceListTile>(tiles.at(1 + openRow++ % 5));
+      final id = row.invoice.id;
+      await timer.time(() async {
+        row.onTap();
+        await tester.pump();
+      });
+      await shell.until(
+        timer,
+        find.descendant(
+          of: find.byKey(ValueKey('detail:/invoices:$id')),
+          matching: find.byType(StandingCard),
+        ),
+      );
+      shell.router.go('/invoices');
+      await shell.settle();
+      expect(find.byType(StandingCard), findsNothing);
+    },
+    tearDown: _releaseShell,
+    warmup: 2,
+    samples: 9,
+    timeout: const Timeout(Duration(minutes: 6)),
+  );
+
+  // The same list with a record already open beside it: the next row
+  // opened in its place (a click on another row, or J), until that record's
+  // standing card draws. The list does not change width, so nothing in it
+  // should rebuild but the selection highlight.
+  var stepRow = 0;
+  widgetBenchmark(
+    'screens.invoice_record_step_large',
+    title:
+        'Invoice record — with one open beside the wide list, open another '
+        'row in its place, until its standing card is drawn (5,000 clients, '
+        '10,000 invoices)',
+    setUp: (tester) async {
+      final shell = await _mountShell(tester, '/invoices');
+      await shell.until(PerfTimer(), tiles);
+      tester.widget<InvoiceListTile>(tiles.at(0)).onTap();
+      await shell.until(PerfTimer(), find.byType(StandingCard));
+      await shell.settle();
+    },
+    run: (tester, timer) async {
+      final shell = _shell!;
+      // The row's own tap handler, as a click on its number would run it:
+      // with the pane open the narrower row's centre can fall on a link
+      // cell (the client), which opens another record.
+      final row = tester.widget<InvoiceListTile>(tiles.at(1 + stepRow++ % 5));
+      final id = row.invoice.id;
+      await timer.time(() async {
+        row.onTap();
+        await tester.pump();
+      });
+      await shell.until(
+        timer,
+        find.descendant(
+          of: find.byKey(ValueKey('detail:/invoices:$id')),
+          matching: find.byType(StandingCard),
+        ),
+      );
+      await shell.settle();
+    },
+    tearDown: _releaseShell,
+    warmup: 2,
+    samples: 9,
+    timeout: const Timeout(Duration(minutes: 6)),
+  );
+
+  // Two lists already visited and kept mounted by the shell — Invoices and
+  // Clients — and a switch between them from the sidebar, until the
+  // destination's rows are drawn on stage.
+  var toClients = true;
+  widgetBenchmark(
+    'screens.branch_switch_large',
+    title:
+        'Sidebar — switch between the Invoices and Clients lists, both '
+        'already open, until the rows are drawn (5,000 clients, 10,000 '
+        'invoices)',
+    setUp: (tester) async {
+      final shell = await _mountShell(tester, '/invoices');
+      await shell.until(PerfTimer(), tiles);
+      shell.router.go('/clients');
+      await shell.until(PerfTimer(), find.byType(ClientListTile));
+      await shell.settle();
+      shell.router.go('/invoices');
+      await shell.until(PerfTimer(), tiles);
+      await shell.settle();
+    },
+    run: (tester, timer) async {
+      final shell = _shell!;
+      final location = toClients ? '/clients' : '/invoices';
+      final rows = toClients ? find.byType(ClientListTile) : tiles;
+      toClients = !toClients;
+      await timer.time(() async {
+        shell.router.go(location);
+        await tester.pump();
+      });
+      await shell.until(timer, rows);
+      await shell.settle();
+    },
+    tearDown: _releaseShell,
+    warmup: 2,
+    samples: 10,
+    timeout: const Timeout(Duration(minutes: 6)),
   );
 
   // New payment, no client chosen yet: the Client picker and the invoice

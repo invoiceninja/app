@@ -507,6 +507,7 @@ the honest default.
 | Task — starting a booked job claims the booking instead of overlapping it | ❌ | ❌ | ✅ |  | The server rejects a running entry beside a future block |
 | Task — `Upcoming` status tab + sidebar counter | ❌ | ❌ | ✅ |  | flutter#149 |
 | Task — "Due now" on the shell timer pill | ❌ | ❌ | ✅ |  | flutter#149 |
+| Task — the shell's floating timer minimizes (duration and Stop only) and moves to the other bottom corner by its grip, both remembered on the device | — | — | ✅ | | Beta request: it covered a side pane's last field on desktop |
 | Task — kanban drag-to-reorder within status | ✅ | ✅ | ✅ | ✅ | |
 | Task — kanban filter by project / client / assignee | ✅ | ✅ | ✅ | ✅ | |
 | Task — kanban card names the client and the project | ❌ | ✅ | ✅ |  | app#195 |

@@ -29,6 +29,8 @@ import 'package:admin/ui/core/utils/undo_chord.dart';
 import 'package:admin/ui/core/utils/platform_modifier.dart';
 import 'package:admin/ui/core/utils/text_input_focus.dart';
 import 'package:admin/ui/core/widgets/cloudflare_banner.dart';
+import 'package:admin/data/prefs/device_pref.dart';
+import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/ui/core/widgets/certificate_banner.dart';
 import 'package:admin/ui/core/widgets/focus_owner_keeper.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
@@ -127,9 +129,19 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
   late final KeyboardShortcutsController _keyboardShortcuts;
   late final ShellMountedNotifier _shellMounted;
 
+  /// Which bottom corner of the content the floating timer pill sits in — the
+  /// user moves it (`RunningTimerPill`'s grip), and the pill writes the same
+  /// device preference.
+  late final DevicePref<bool> _timerPillAtStart;
+
   @override
   void initState() {
     super.initState();
+    _timerPillAtStart = DevicePref<bool>(
+      context.read<Services>().devicePrefs,
+      DevicePrefKeys.timerPillAtStart,
+      fallback: false,
+    );
     // Stamp every branch with the mount-time company so branches first
     // entered outside _goBranch (the boot branch, cross-branch go()) still
     // reset correctly on their first re-entry after a company switch.
@@ -239,6 +251,7 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
 
   @override
   void dispose() {
+    _timerPillAtStart.dispose();
     _leaderTimer?.cancel();
     // Clear the global latch if the shell unmounts mid-sequence (e.g. logout
     // during the leader window) so it can't strand single-key shortcuts off.
@@ -827,6 +840,8 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
                                         hiddenTaskId: taskIdBeingEdited(
                                           routerUriOf(context),
                                         ),
+                                        // The one the shell places it by.
+                                        atStart: _timerPillAtStart,
                                       ),
                                       builder: (context, remembered, pill) {
                                         final alwaysHasFab =
@@ -843,14 +858,19 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
                                           listenable: Listenable.merge([
                                             services.sidebar.effective,
                                             services.toasts.bottomInset,
+                                            _timerPillAtStart,
                                           ]),
                                           child: pill,
                                           builder: (context, inner) {
                                             final collapsed =
                                                 services.sidebar.effectiveValue;
+                                            final atStart =
+                                                _timerPillAtStart.value;
                                             return PositionedDirectional(
-                                              end: 16,
+                                              start: atStart ? 16 : null,
+                                              end: atStart ? null : 16,
                                               bottom: runningTimerPillBottom(
+                                                atStart: atStart,
                                                 paneWidth:
                                                     constraints.maxWidth -
                                                     (collapsed

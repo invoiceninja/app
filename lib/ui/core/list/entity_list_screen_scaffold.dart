@@ -6,12 +6,14 @@ import 'package:admin/app/router.dart'
     show
         entityRecordPath,
         goEntityRecord,
+        peekSelectedIdFromRoute,
         highlightSelectedIdFromRoute,
         paneIsOpenForList,
         selectedIdFromRoute,
         settingsFoldStartHalf,
         settingsIndexRedirect;
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -589,8 +591,8 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
   /// Whether this embedded list is the visible tab. Several tabs stay
   /// mounted (alive for state), but only the active one should consume the
   /// shared page-scroll "load next page" signal. Tracked from
-  /// `TickerMode.of` during build (the detail tab strip disables the ticker
-  /// for off-screen tabs).
+  /// the ancestor `TickerMode` (the detail tab strip disables the ticker for
+  /// off-screen tabs), through [_tickerMode].
   bool _tickerActive = true;
 
   /// One-shot: after the first embedded build, prime pagination once so a
@@ -614,6 +616,10 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
       {};
   int _rowCacheNotifyCount = -1;
   int _rowCacheRevision = -1;
+
+  /// The selection the cache's last pass saw — what tells a pass that only
+  /// moved the highlight from one an inherited change forced.
+  String? _rowCacheSelectedId;
 
   @override
   void didUpdateWidget(covariant EntityListScreenScaffold<T, VM> oldWidget) {
@@ -768,12 +774,45 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
   /// paused (`GenericListViewModel.setOnStage`, docs/offstage-watches.md).
   bool _onStage = true;
 
+  /// The ancestor `TickerMode`'s values, listened to rather than depended on.
+  /// A branch switch flips it on two lists at once — the one leaving and the
+  /// one arriving — and a dependency rebuilt both whole, every row too (a
+  /// State rebuild clears [_rowCache]): ~11,000 widgets for a switch between
+  /// two lists already mounted (docs/performance-tracking.md § A branch
+  /// switch rebuilt both lists). Nothing the list draws depends on it but the
+  /// focus keeper, which listens on its own.
+  ValueListenable<TickerModeData>? _tickerMode;
+
+  /// Subscribes to the `TickerMode` above this list — again after a move,
+  /// which a listener (unlike a dependency) is not told of.
+  void _listenTickerMode() {
+    final next = TickerMode.getValuesNotifier(context);
+    if (!identical(next, _tickerMode)) {
+      _tickerMode?.removeListener(_onTickerModeChanged);
+      _tickerMode = next..addListener(_onTickerModeChanged);
+    }
+    _onTickerModeChanged();
+  }
+
+  void _onTickerModeChanged() {
+    final enabled = _tickerMode?.value.enabled ?? true;
+    if (widget.embedded) _tickerActive = enabled;
+    if (enabled == _onStage) return;
+    _onStage = enabled;
+    _vm.setOnStage(enabled);
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    _listenTickerMode();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _rowCache.clear();
-    // Read here, so a flip calls this again.
-    _onStage = TickerMode.valuesOf(context).enabled;
+    _listenTickerMode();
     _vm.setOnStage(_onStage);
     if (!widget.embedded) return;
     final refresh = DetailRefreshScope.maybeOf(context);
@@ -877,6 +916,7 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
     _outerScroll?.removeListener(_onOuterScroll);
     _parentRefresh?.removeListener(_onParentRefresh);
     _parentIntents?.removeListener(_onParentIntent);
+    _tickerMode?.removeListener(_onTickerModeChanged);
     _hScroll.dispose();
     _columnDrag.dispose();
     _bodyFocus.dispose();
@@ -1196,7 +1236,6 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
   @override
   Widget build(BuildContext context) {
     _rowCache.clear();
-    _maybeApplyListIntent(context);
     final selectionShortcuts = widget.selectionShortcuts;
     assert(
       selectionShortcuts == null ||
@@ -1209,7 +1248,7 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
       'selectionShortcuts must not reuse the built-in keyN / arrow '
       'activators — a duplicate map key would silently override them.',
     );
-    return Shortcuts(
+    final tree = Shortcuts(
       shortcuts: <ShortcutActivator, Intent>{
         const SingleActivator(LogicalKeyboardKey.keyN):
             const _NewRecordIntent(),
@@ -1264,7 +1303,8 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
                   onInvoke: (intent) {
                     final cb = selectionShortcuts[intent.tag];
                     if (cb == null) return null;
-                    final id = selectedIdFromRoute(context);
+                    // A key press: read, don't depend (`peek…`).
+                    final id = peekSelectedIdFromRoute(context);
                     T? item;
                     if (id != null) {
                       for (final e in _vm.items) {
@@ -1310,13 +1350,32 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
         // *upward* while the pane is up: the pane, not the list, should get it
         // back. It reads `hasPane` rather than "a record is selected", because
         // `/<entity>/new` carries no `:id` and a create form is very much a pane.
-        child: FocusOwnerKeeper(
-          node: _bodyFocus,
-          enabled: !widget.embedded && TickerMode.valuesOf(context).enabled,
-          canClaim: () => !paneIsOpenForList(context),
+        // Listens to the ticker mode itself, so going off or on stage
+        // rebuilds the keeper and not the list under it ([_tickerMode]).
+        child: ValueListenableBuilder<TickerModeData>(
+          valueListenable: _tickerMode ?? TickerMode.getValuesNotifier(context),
+          builder: (context, ticker, body) => FocusOwnerKeeper(
+            node: _bodyFocus,
+            enabled: !widget.embedded && ticker.enabled,
+            canClaim: () => !paneIsOpenForList(context),
+            child: body!,
+          ),
           child: Focus(focusNode: _bodyFocus, child: _buildBody(context)),
         ),
       ),
+    );
+    // The route's intent is read from a context of its own. Reading it here
+    // made this State depend on go_router's page state, which changes with
+    // every navigation inside the entity's route block — so opening a record
+    // rebuilt the list and cleared its row cache, every row redrawn beside a
+    // pane that only moved the highlight (docs/performance-tracking.md
+    // § Opening a record rebuilt the whole list). Now only this Builder
+    // rebuilds, and hands back the same [tree].
+    return Builder(
+      builder: (context) {
+        _maybeApplyListIntent(context);
+        return tree;
+      },
     );
   }
 
@@ -1375,7 +1434,8 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
         if (!_vm.isRowHidden(i)) _vm.idOf(_vm.items[i]),
     ];
     if (ids.isEmpty) return const Object();
-    final cur = selectedIdFromRoute(context);
+    // A key press: read, don't depend, or every later step rebuilds the list.
+    final cur = peekSelectedIdFromRoute(context);
     final String? target;
     if (cur == null) {
       target = forward ? ids.first : ids.last;
@@ -1406,7 +1466,7 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
     // MasterDetailLayout._navigateRelative): an `/edit` route steps to
     // the next row's edit form, not its read-only detail. `uri.replace`
     // carries query params (e.g. `?view=full`).
-    final uri = routerStateOf(context).uri;
+    final uri = routerUriForEvent(context);
     final newPath = uri.path.endsWith('/edit')
         ? '$routePath/$target/edit'
         : entityRecordPath(
@@ -1423,13 +1483,23 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
       listenable: _vm,
       builder: (context, _) {
         // A rebuild the VM did not ask for (no notify since the last one), or
-        // one after a notify that may change what a row draws: start afresh.
-        if (_vm.notifyCount == _rowCacheNotifyCount ||
-            _vm.rowRevision != _rowCacheRevision) {
+        // one after a notify that may change what a row draws: start afresh —
+        // except a pass that only moved the selection, which the rows' cache
+        // key already carries (the `id == selId` option below): opening the
+        // next record must not redraw the whole list beside it.
+        final selectedId = selectedIdFromRoute(context);
+        final selectionOnly =
+            _vm.notifyCount == _rowCacheNotifyCount &&
+            _vm.rowRevision == _rowCacheRevision &&
+            selectedId != _rowCacheSelectedId;
+        if (!selectionOnly &&
+            (_vm.notifyCount == _rowCacheNotifyCount ||
+                _vm.rowRevision != _rowCacheRevision)) {
           _rowCache.clear();
         }
         _rowCacheNotifyCount = _vm.notifyCount;
         _rowCacheRevision = _vm.rowRevision;
+        _rowCacheSelectedId = selectedId;
         // One-shot transient notices (e.g. "Showing active" after the user
         // unchecks the last state) flow through here. Schedule the
         // SnackBar for the next frame so the rebuild that surfaced the
@@ -1482,7 +1552,6 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
         // its rows overwrites the outer list's snapshot with ids of a
         // different entity: the pane's J/K then routes those under the outer
         // basePath (`/clients/<invoiceId>`), and the seed lookup misses.
-        final selectedId = selectedIdFromRoute(context);
         final navController = MasterDetailNavScope.maybeOf(context);
         if (navController != null && !widget.embedded) {
           navController.update(
@@ -1530,7 +1599,6 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
         // shared page scroll) and prime pagination once so a short list
         // still loads page 2.
         if (widget.embedded) {
-          _tickerActive = TickerMode.valuesOf(context).enabled;
           if (!_embeddedPrimed) {
             _embeddedPrimed = true;
             WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -2205,12 +2273,16 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
         // `rowRevision`. A header row is never reused — it reads its
         // neighbours.
         final cacheable = header == null && !hidden;
+        // Whether THIS row is the selected one, not which row is: a tile
+        // reads `selectedId` only to compare it with its own id, so a new
+        // selection redraws the two rows it moved between (and the dividers
+        // above them, `bottomDividerHidden`), not every row on screen.
         final options = (
           wide,
           isLast,
           selecting,
           widget.wantsFormatter ? formatter : null,
-          selId,
+          id == selId,
           bottomDividerHidden || nextStartsGroup,
         );
         if (cacheable) {

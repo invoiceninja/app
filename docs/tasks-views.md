@@ -129,6 +129,18 @@ The kanban board has no panel: its lanes are already `surfaceAlt` cards on the p
 
 `running_timer_dock_test.dart` pins the fill, the inks, the mono duration and the due-now cue.
 
+## The floating timer minimizes and moves to the other bottom corner, and remembers both on the device
+
+**On the wide shell `RunningTimerPill` has a grip at its start and a Minimize / Expand button at its end. Minimized, it keeps the live duration, Stop and (with several timers) Stop all as a badged icon, and drops the description. The grip drags it to the content's other bottom corner on release (64 px toward it, or a fling), and a tap or Enter on it sends it across. Both are device preferences, `DevicePrefKeys.timerPillMinimized` and `timerPillAtStart`.** A beta tester's desktop payment editor had the pill over its side pane's Transaction Reference field, and stopping the timer was the only way to reach it (2026-12-05).
+
+- **The shell places it from the same key.** `ScaffoldWithNav` holds its own `DevicePref` on `timerPillAtStart` and switches the `PositionedDirectional` between `start: 16` and `end: 16`; both follow the store, so a move from the grip reaches the shell without wiring. `runningTimerPillBottom(atStart: true)` is 16 plus any published bottom bar, whatever the width: no screen puts a FAB in the start corner.
+- **A drag never moves the `Positioned`.** The pill follows the finger through a `Transform.translate` and the corner changes on release, so the shell does not rebuild per pointer event. The direction is read from `Directionality`: toward the other corner is right from the start corner left-to-right, mirrored right-to-left.
+- **Minimized, the body keeps a semantics label** with the task's name, so a screen reader still hears which task a tap opens.
+- **"Due now" gets the same two controls** in the same slot.
+- **Nothing pays a bottom inset for the floating pill.** Each edit layout owns its scroll padding (the payment editor's is a plain `InSpacing.lg`), so a form's last field can sit under the pill at the end of its scroll; moving or minimizing it is the user's way out. The phone dock (`RunningTimerDock`) is layout, not overlay, so it covers nothing and needs neither control.
+
+Pinned by `running_timer_pill_placement_test.dart` (the corner rule, minimize and its kept choice, Stop all as an icon, the grip's tap and drag).
+
 ## The shell's running timer leaves out the task whose edit screen is open
 
 **While `/tasks/<id>/edit` is on screen, `RunningTimerPill` and `RunningTimerDock` leave that task out of both modes — running and "Due now" — and out of "Stop all"; any other running or due task still shows.** The shell reads the id off the route with `taskIdBeingEdited` (`running_timer_pill.dart`) and passes it as `hiddenTaskId`; the repository streams take it as `exceptTaskId` (`watchRunning`, `watchRunningCount`, `watchDueNow`).

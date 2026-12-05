@@ -23,6 +23,10 @@
     "clients.list_search_folded": {
       "budgetMs": 7.1
     },
+    "clients.list_search_typing": {
+      "budgetMs": 51,
+      "since": "2026-12-05"
+    },
     "compute.assistant_project_index": {
       "budgetMs": 0.91
     },
@@ -127,6 +131,25 @@
     },
     "rich_text.notes_plain_text": {
       "budgetMs": 11
+    },
+    "screens.branch_switch_large": {
+      "budgetMs": 51,
+      "regression": 0.3,
+      "since": "2026-12-05"
+    },
+    "screens.invoice_record_open_large": {
+      "budgetMs": 250,
+      "regression": 0.3,
+      "since": "2026-12-05"
+    },
+    "screens.invoice_record_step_large": {
+      "budgetMs": 290,
+      "regression": 0.3,
+      "since": "2026-12-05"
+    },
+    "search.palette_first_answer": {
+      "budgetMs": 95,
+      "since": "2026-12-05"
     },
     "search.palette_rank_fallback": {
       "budgetMs": 9,

@@ -57,10 +57,22 @@ final Map<int, String> _kFoldByRune = {
   for (final (from, to) in kSearchFoldMap) from.runes.single: to,
 };
 
+/// Whether [s] holds nothing past `~` (U+007E): no letter to fold and no bidi
+/// control to strip, both of which sit above it. One pass over the code
+/// units — a rune iterator per string cost the search palette most of its
+/// first answer (docs/performance-tracking.md § The palette's first answer
+/// folded every hit twice over).
+bool _isAscii(String s) {
+  for (var i = 0; i < s.length; i++) {
+    if (s.codeUnitAt(i) > 0x7e) return false;
+  }
+  return true;
+}
+
 /// [s] with every character in [kSearchFoldMap] replaced — no case change.
 String foldSearchChars(String s) {
   // Fast path: nothing outside printable ASCII, nothing to fold.
-  if (!s.runes.any((r) => r > 0x7e)) return s;
+  if (_isAscii(s)) return s;
   final out = StringBuffer();
   for (final rune in s.runes) {
     out.write(_kFoldByRune[rune] ?? String.fromCharCode(rune));
@@ -72,8 +84,9 @@ String foldSearchChars(String s) {
 /// `foldSearchText(haystack).contains(foldSearchText(needle))`. Bidi controls
 /// go too — a `tr()` label carries isolates in a right-to-left locale, and a
 /// prefix match must not trip over one.
-String foldSearchText(String s) =>
-    foldSearchChars(stripBidiControls(s)).toLowerCase();
+String foldSearchText(String s) => _isAscii(s)
+    ? s.toLowerCase()
+    : foldSearchChars(stripBidiControls(s)).toLowerCase();
 
 /// [values] folded, blank ones dropped, one per line — a stored text that a
 /// folded search matches with a plain substring test, and that no search can

@@ -21,6 +21,14 @@ void main() {
     expect(foldSearchText('Δ'), 'δ');
   });
 
+  test('bidi controls go, on the ASCII fast path and off it', () {
+    // A right-to-left `tr()` label wraps ASCII in isolates: the controls sit
+    // above U+007E, so the string takes the slow path and loses them.
+    expect(foldSearchText('\u2068Acme\u2069'), 'acme');
+    expect(foldSearchText('\u200FMüller'), 'muller');
+    expect(foldSearchChars('Acme\tCorp'), 'Acme\tCorp');
+  });
+
   test('every map entry is one character to ASCII', () {
     for (final (from, to) in kSearchFoldMap) {
       expect(from.runes, hasLength(1), reason: from);

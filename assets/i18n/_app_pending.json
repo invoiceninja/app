@@ -2903,5 +2903,6 @@
   "assistant_line_count": ":count lines",
   "assistant_clone_note": "A new draft with the same lines, notes, terms, discount and taxes. Documents and payments aren't copied, and :invoice isn't changed.",
   "assistant_duplicated": "Duplicated as a new draft",
-  "assistant_no_create_permission": "You aren't allowed to create invoices"
+  "assistant_no_create_permission": "You aren't allowed to create invoices",
+  "move_to_other_side": "Move to the other side"
 }

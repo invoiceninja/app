@@ -42,6 +42,7 @@ Six files, by layer. Every id is `<area>.<what>`; the title is what a person rea
 | | `screens.invoice_list_scroll_phone`, `screens.invoice_edit_items_tab_phone` | The same list at 390 × 844 (touch, narrow rows), and the phone editor's Items tab opening on a 50-line invoice — its lines are cards, built when the tab opens |
 | | `screens.invoice_edit_open` / `_all_lines` / `_typing` | The invoice editor on a 50-line invoice: mounting it until its first lines are drawn (the first screenful, docs/line-item-table-staged-mount.md), until all fifty are, and one keystroke in a line cell through the 250 ms debounce and the totals recompute |
 | | `screens.client_record_open` | The client record screen until its standing card draws |
+| | `screens.invoice_record_open_large` / `screens.branch_switch_large` | The whole app — real router, sidebar, every branch — over 5,000 clients and 10,000 invoices: a row of the wide invoice list opened in its side pane, until its standing card draws; a sidebar switch between the Invoices and Clients lists, both already open, until the rows draw (§ A branch switch rebuilt both lists, § Opening a record rebuilt the whole list) |
 | | `screens.payment_edit_typing` / `_typing_client` | A new payment over 5,000 clients and 10,000 invoices: one keystroke in Amount — no client chosen (Client + invoice pickers mounted), and with one (the Apply table) — with a few event-loop turns inside the timing, so a Drift stream the rebuild re-made is paid for (§ A payment keystroke re-read every client) |
 | | `screens.assistant_transcript_append` | The AI assistant's panel at 420 × 900, 30 answers into a conversation (every third with five result rows), over its real controller and a mocked server: one more question and its answer — the frame the question appears in and the one the finished answer lands in; event-loop rounds that change nothing pump untimed. The transcript grows by one exchange a sample (30 → 48), which the reversed lazy list should not feel |
 | Database | `invoices.list_first_page` / `_deep_scroll` / `_search` / `_status_tab` | The invoice list's Drift query over 5,000 rows, its rows already decoded (see the note below): page 1, ten loaded pages, a search, the Overdue tab. Fixture dates are all in the past, so "overdue" is the same rows every run |
@@ -59,6 +60,7 @@ Six files, by layer. Every id is `<area>.<what>`; the title is what a person rea
 | | `db.read_during_write` | A list page read sent while a 200-invoice write transaction is open: what a list opened mid-sync waits for |
 | | `db.open_10k` | Opening that store: the isolates, the key, the pragmas, the probe |
 | Large account | `invoices.write_fanout` / `invoices.list_search_typing` / `invoices.list_search_no_match` / `_no_match_ascii` | 10,000 invoices and 5,000 clients in a SQLite file on a background isolate, driven through the real list view models (`large_account_perf_test.dart`): one offline save with the invoice list on screen and three invoice watchers offstage, until every live query has answered; three search keystrokes landing back to back for a word no invoice holds; that search's query alone, and over a second company whose payloads are all ASCII (docs/offstage-watches.md) |
+| | `clients.list_search_typing` | The same three keystrokes on the client list over its 5,000 clients |
 | Compute | `billing.invoice_totals` | `computeTotals` for one 50-line invoice |
 | | `reports.group_and_sort` | `ReportEngine.compute` over 5,000 rows |
 | | `reports.task_items_build` | Task Items built on the device: "this month" from 600 tasks of 15 time entries (`buildTaskItemsPreview`) |
@@ -66,6 +68,7 @@ Six files, by layer. Every id is `<area>.<what>`; the title is what a person rea
 | | `startup.snapshot_load` | `jsonDecode` + `fromFullSnapshot` of a 3.4 MB cold-start `/refresh`. Nearly all SDK `jsonDecode`, which the calibration scales away — what it guards is that the full snapshot keeps dropping its 4,200 browsable rows before typing |
 | | `sync.refresh_delta_parse`, `sync.invoice_page_parse` | Typing a delta `/refresh` (50 rows × 14 entities), and one list page |
 | | `search.palette_rank_fallback` | The search palette re-ranking the largest query-blind fallback answer (~9,000 rows) on one keystroke: every row tiered and grouped, its parse and fold already cached (docs/search-palette.md) |
+| | `search.palette_first_answer` | The same answer arriving fresh — every hit parsed and folded for the first time, then ranked and grouped: what the first keystroke after a search response costs (§ The palette's first answer folded every hit twice over) |
 | | `compute.assistant_sse_parse` | One AI-assistant model turn as the server broadcasts it — a thinking block, 300 text deltas, a `find_invoices` call in input-JSON pieces — from its `assistant.turn` socket frames (≤ 8 KB batches, each message JSON-encoded inside the Pusher frame) through `AssistantTurnMessage.fromJson`, `AssistantStreamAssembler` and the transcript, re-encoded for the next request (docs/ai-assistant.md § Streaming). The id predates the socket: it measured `SseParser` over an SSE body until Dec 2026, so its history steps there |
 | | `compute.assistant_project_index` | `AssistantResultProjector` on a 25-row `invoices.index` answer — full invoices with invitations, line items and documents — cut to the allowlist, named from the client cache, and over 8 KB, so the cap drops rows until it fits |
 | Startup | `startup.restore_session` | What `main()` awaits after the database opens: `Services.build`, restoring the session, preferences and recently viewed, warming the statics from their stored row, reading the saved route. The open itself is left out — an in-memory store is nothing like the encrypted file a device opens |
@@ -575,3 +578,73 @@ records paint but never rasterises, and recording ~150 objects is cheap next to 
 230-element row, so `screens.invoice_list_scroll*` moved inside their run-to-run noise (the machine
 was at load 20–40 when it was measured). What the repaint costs a user — re-recording the screen's
 pictures and rasterising them, in skwasm or CanvasKit on web — is what the paint counts stand for.
+
+## A branch switch rebuilt both lists
+
+**A list follows `TickerMode` through its notifier, never a dependency on it.** Beta feedback
+(2026-12-05, 5,000 clients and 10,000 invoices): switching screens felt slower than v1. A sidebar
+switch between two lists already open ran no SQL to speak of, but rebuilt ~11,000 widgets in one
+frame. go_router flips `TickerMode` on the branch leaving and the branch arriving, and
+`EntityListScreenScaffold` read it with `TickerMode.valuesOf` — so both lists rebuilt whole, and
+their rebuilds cleared the row cache (docs/offstage-watches.md § A row is rebuilt only when it
+changed), every row too. Nothing the list draws depends on it but the focus keeper, which now has
+its own `ValueListenableBuilder`; `setOnStage` is driven by a listener subscribed in
+`didChangeDependencies` and `activate`, as Flutter's `TickerProviderStateMixin` does.
+
+| `screens.branch_switch_large`, median of a pass (this Mac, debug) | Before | After |
+|---|---|---|
+| Pass 1 | 93.2 ms | 16.4 ms |
+| Pass 2 | 104.9 ms | 16.5 ms |
+
+Pinned by `test/ui/core/list/list_stage_flip_rebuild_test.dart`: off stage and back rebuilds no
+row, and a write made while hidden still lands once the list is shown.
+
+## Opening a record rebuilt the whole list
+
+**Opening a record redraws the rows whose highlight moved, never the list beside it.** Three
+things each redrew every row on every navigation inside an entity's route block (a row opened,
+J / K, the editor shut), and any one of them undid the other two fixes:
+
+1. **A new list widget.** The block's page rebuilds, and a list builder returns a fresh screen
+   (`InvoiceListScreen(clientId: ...)` cannot be `const`). `ListWidgetMemo` (`router.dart`) hands
+   back the same widget while nothing a builder reads has changed: the query string, the `extra`,
+   and — Tasks alone — whether a pane is open. A builder that starts reading anything else must
+   join the key.
+2. **A dependency on go_router's page state.** The scaffold read the route's `ListFilterIntent`
+   in `build`, through `GoRouterState.of`, whose registry notifies on every navigation; each
+   rebuild of the State clears the row cache. The read now sits in a `Builder` of its own around
+   the finished tree, which hands back the same subtree.
+3. **A row cache keyed on which row was selected.** The key now holds whether *this* row is, and
+   a pass that only moved the selection keeps the cache (docs/offstage-watches.md § A row is
+   rebuilt only when it changed).
+
+Pinned by `test/ui/core/list/list_record_step_rebuild_test.dart` (stepping redraws at most the
+four rows the highlight and its dividers moved between) and `test/app/list_widget_memo_test.dart`.
+
+| Median, this Mac, debug | Before | After |
+|---|---|---|
+| `screens.invoice_record_open_large` | 114.6 ms | 90.2 ms |
+| `screens.invoice_record_step_large` | 112.5 ms | 105.1 ms |
+
+The step moves little because what is left is the record screen itself, built afresh for each
+row (the `KeyedSubtree` on `:id`): its header, standing card, profile and tab strip, most of the frame
+(not measured apart yet). An open from the bare list also redraws every row once, because the list narrows
+as the pane appears and a builder pass after a width change clears the row cache.
+
+## The palette's first answer folded every hit twice over
+
+**`foldSearchText` lowercases an all-ASCII string and returns, one pass over its code units.**
+The first keystroke after a search response parses and folds every hit once (later keystrokes
+re-rank the cache, `search.palette_rank_fallback`), and for the self-hosted fallback that is up
+to ~9,000 hits, five or six folds each. Each fold scanned the string twice before lowercasing
+it — a bidi-control `RegExp`, then a rune iterator — though nothing in printable ASCII needs
+either: every foldable letter and every bidi control sits above U+007E. Folding was ~80 of the
+answer's ~90 ms.
+
+| `search.palette_first_answer` (this Mac, debug) | Before | After |
+|---|---|---|
+| Median | 90.6 ms | 34.8 ms |
+
+The same fast path serves every Dart-side search match (`containsEveryWord`, the pickers).
+Pinned by `test/utils/search_fold_test.dart` (bidi controls still go, on both paths).
+

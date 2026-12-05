@@ -340,6 +340,15 @@ final Map<PrefKey<Object>, _Probe> _probes = {
     (s) => s.devicePrefs.write(DevicePrefKeys.assistantInstallConsent, '1'),
     (s) => s.devicePrefs.read(DevicePrefKeys.assistantInstallConsent) == null,
   ),
+  // Where the floating timer sits on this screen, like list density.
+  DevicePrefKeys.timerPillMinimized: _Probe(
+    (s) => s.devicePrefs.write(DevicePrefKeys.timerPillMinimized, true),
+    (s) => s.devicePrefs.read(DevicePrefKeys.timerPillMinimized) == null,
+  ),
+  DevicePrefKeys.timerPillAtStart: _Probe(
+    (s) => s.devicePrefs.write(DevicePrefKeys.timerPillAtStart, true),
+    (s) => s.devicePrefs.read(DevicePrefKeys.timerPillAtStart) == null,
+  ),
   // How this device is used: the next person to sign in keeps it downloaded
   // too. Probed through the store, so turning it on starts no Sync pass.
   DevicePrefKeys.keepAllData: _Probe(

@@ -356,6 +356,43 @@ void main() {
     samples: 10,
   );
 
+  // The client list, the same three keystrokes: the list a user types a
+  // name into most (5,000 clients, each with its contacts).
+  late ClientListViewModel clientSearching;
+  var clientRound = 0;
+  benchmark(
+    'clients.list_search_typing',
+    title:
+        'Clients list — three search keystrokes landing back to back, for a '
+        'word no client holds, until the last one is answered (5,000)',
+    setUp: () async {
+      clientSearching = ClientListViewModel(
+        repo: clients,
+        companyId: _co,
+        navStateDao: db.navStateDao,
+        userSettings: UserSettingsRepository(db: db),
+      );
+      await _settle();
+      expect(clientSearching.items, isNotEmpty, reason: 'never loaded');
+    },
+    run: () async {
+      final suffix = '${clientRound++}';
+      for (final term in terms) {
+        clientSearching.setSearch('$term$suffix', immediate: true);
+      }
+      await _settle();
+      expect(clientSearching.search, '${terms.last}$suffix');
+      expect(clientSearching.items, isEmpty);
+      return clientSearching.items.length;
+    },
+    reset: () async {
+      clientSearching.setSearch('', immediate: true);
+      await _settle();
+    },
+    tearDown: () async => clientSearching.dispose(),
+    samples: 10,
+  );
+
   // The same search's query alone: what one keystroke's scan costs.
   benchmark(
     'invoices.list_search_no_match',

@@ -137,8 +137,12 @@ void main() {
 
     test('all three gates that keep two keepers off one focus are present', () {
       expect(list.contains('widget.embedded'), isTrue);
+      // Through the ticker mode's notifier, not a dependency: a dependency
+      // rebuilt both lists whole on every branch switch
+      // (docs/performance-tracking.md § A branch switch rebuilt both lists).
       expect(
-        list.contains('TickerMode.valuesOf(context).enabled'),
+        list.contains('TickerMode.getValuesNotifier(context)') &&
+            list.contains('ticker.enabled'),
         isTrue,
         reason:
             'go_router keeps every visited branch mounted, so without this the '

@@ -552,6 +552,22 @@ abstract final class DevicePrefKeys {
     PrefScope.account,
   );
 
+  /// The wide shell's floating running-timer pill, drawn minimized: the live
+  /// duration, Stop and Stop all only (docs/tasks-views.md). Where it sits
+  /// on this screen, so it stays with the device.
+  static const timerPillMinimized = PrefKey<bool>(
+    'timer_pill_minimized',
+    PrefCodec.boolean,
+    PrefScope.device,
+  );
+
+  /// The same pill moved to the content's bottom-start corner (the
+  /// bottom-end one when unset), out of the way of what the user is editing.
+  static const timerPillAtStart = PrefKey<bool>(
+    'timer_pill_at_start',
+    PrefCodec.boolean,
+    PrefScope.device,
+  );
 
   /// Keep every browsable record of the active company on this device: a
   /// full Sync pass runs on its own whenever the company has not had one for
@@ -627,6 +643,8 @@ abstract final class DevicePrefKeys {
     assistantSession,
     assistantSeen,
     assistantInstallConsent,
+    timerPillMinimized,
+    timerPillAtStart,
     keepAllData,
     fullDownloadAt,
   ];

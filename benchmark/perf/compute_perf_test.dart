@@ -205,6 +205,22 @@ void main() {
     ).total,
   );
 
+  // The first keystroke's answer from the same fallback: every hit parsed
+  // and folded for the first time (a fresh answer each sample, as a new
+  // search response is), then ranked and grouped.
+  benchmark(
+    'search.palette_first_answer',
+    title:
+        'Search palette — the first answer to a search: the largest fallback '
+        'answer parsed, folded, ranked and grouped (9,000 hits)',
+    samples: 9,
+    run: () => buildPaletteResults(
+      query: 'acme 12',
+      hits: _fallbackSearchAnswer(),
+      serverFiltered: false,
+    ).total,
+  );
+
   // One model turn of the AI assistant as the server broadcasts it
   // (docs/ai-assistant.md § Streaming): socket frames of batched events,
   // each decoded as the Pusher client and the turn reader do, through the

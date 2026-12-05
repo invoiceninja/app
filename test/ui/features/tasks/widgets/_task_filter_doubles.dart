@@ -154,6 +154,10 @@ class FakeServices implements Services {
   @override
   final HideUnverifiedUsersController hideUnverifiedUsers;
 
+  /// Memory-only: the running-timer pill reads where it sits from here.
+  @override
+  final DevicePrefsStore devicePrefs = DevicePrefsStore(null);
+
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }

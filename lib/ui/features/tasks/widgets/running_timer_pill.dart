@@ -6,6 +6,8 @@ import 'package:provider/provider.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
+import 'package:admin/data/prefs/device_pref.dart';
+import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/features/tasks/widgets/task_actions.dart';
 import 'package:admin/domain/tasks/task_day.dart';
@@ -47,9 +49,14 @@ import 'package:admin/utils/formatting.dart';
 /// beside a form that said the timer had stopped, and its own Stop wrote a
 /// second, different stop time under the draft (invoiceninja/app#204).
 class RunningTimerPill extends StatefulWidget {
-  const RunningTimerPill({this.hiddenTaskId, super.key});
+  const RunningTimerPill({this.hiddenTaskId, this.atStart, super.key});
 
   final String? hiddenTaskId;
+
+  /// The shell's own "which corner" preference, which places the pill: shared
+  /// so a move redraws it at once (a `DevicePrefsStore` write notifies no
+  /// other `DevicePref`). The pill opens its own only where none is passed.
+  final DevicePref<bool>? atStart;
 
   @override
   State<RunningTimerPill> createState() => _RunningTimerPillState();
@@ -82,14 +89,74 @@ class RunningTimerPill extends StatefulWidget {
 /// top of either offset: a FAB floats above a `bottomNavigationBar`, and with
 /// no FAB the pill would otherwise sit on the bar's trailing figure (the
 /// invoice Total, on a desktop editor).
+///
+/// [atStart]: the user moved the pill to the bottom-start corner
+/// (`DevicePrefKeys.timerPillAtStart`), where no screen puts a FAB, so it
+/// sits 16 up there whatever the width — clear of a bottom bar still.
 double runningTimerPillBottom({
   required double paneWidth,
   required bool isPhone,
   bool screenAlwaysHasFab = false,
   double bottomBar = 0,
+  bool atStart = false,
 }) =>
-    (isPhone || screenAlwaysHasFab || paneWidth < Breakpoints.wide ? 112 : 16) +
+    (!atStart && (isPhone || screenAlwaysHasFab || paneWidth < Breakpoints.wide)
+        ? 112
+        : 16) +
     bottomBar;
+
+/// What the user can do to get the floating pill out of the way
+/// (a beta report: it sat over the side pane's last field on a desktop
+/// editor). Both choices are device preferences.
+///
+/// * **Minimize** — the duration, Stop and Stop all only, no description
+///   ([DevicePrefKeys.timerPillMinimized]).
+/// * **Move** — to the content's other bottom corner
+///   ([DevicePrefKeys.timerPillAtStart]); the shell reads the same key to
+///   place it. The grip at the pill's start drags it there, or a tap (and
+///   Enter / Space, for a keyboard or a screen reader) sends it across.
+@immutable
+class _PillControls {
+  const _PillControls({
+    required this.minimized,
+    required this.atStart,
+    required this.onToggleMinimized,
+    required this.onMove,
+    required this.onDragUpdate,
+    required this.onDragEnd,
+    required this.onDragCancel,
+  });
+
+  final bool minimized;
+  final bool atStart;
+  final VoidCallback onToggleMinimized;
+  final VoidCallback onMove;
+  final ValueChanged<double> onDragUpdate;
+  final ValueChanged<double> onDragEnd;
+
+  /// A drag the system took away: the pill goes back, never across.
+  final VoidCallback onDragCancel;
+}
+
+/// How far the grip has to be dragged toward the other corner, or how fast,
+/// for the pill to go there on release.
+const double _kMoveDragDistance = 64;
+
+/// The pill's icon buttons: compact for a pointer; on a touch platform a full
+/// 44 px target with no compact density (it takes 8 px off the constraints)
+/// and `shrinkWrap`, so the padded tap size does not grow the layout past it
+/// (docs/touch-targets.md, traps 2 and 3).
+VisualDensity get _pillButtonDensity =>
+    Env.isTouchPrimary ? VisualDensity.standard : VisualDensity.compact;
+BoxConstraints get _pillButtonConstraints => Env.isTouchPrimary
+    ? const BoxConstraints.tightFor(
+        width: InSizes.touchTarget,
+        height: InSizes.touchTarget,
+      )
+    : const BoxConstraints(minWidth: 28, minHeight: 28);
+ButtonStyle get _pillButtonStyle =>
+    const ButtonStyle(tapTargetSize: MaterialTapTargetSize.shrinkWrap);
+const double _kMoveFlingVelocity = 600;
 
 /// The task whose edit screen [uri] shows (`/tasks/<id>/edit`), or null — the
 /// one task [RunningTimerPill] and [RunningTimerDock] leave out. Not the create
@@ -117,7 +184,60 @@ class _RunningTimerPillState extends State<RunningTimerPill>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _minimized?.dispose();
+    if (widget.atStart == null) _atStart?.dispose();
+    _dragDx.dispose();
     super.dispose();
+  }
+
+  /// The two placement choices ([_PillControls]). Opened on the first
+  /// `didChangeDependencies`, when `Services` can be read.
+  DevicePref<bool>? _minimized;
+  DevicePref<bool>? _atStart;
+
+  /// How far the grip is being dragged, in physical pixels (positive is
+  /// right); the pill follows it, and snaps on release.
+  final ValueNotifier<double> _dragDx = ValueNotifier(0);
+
+  void _openPrefs() {
+    if (_minimized != null) return;
+    final prefs = context.read<Services>().devicePrefs;
+    _minimized = DevicePref<bool>(
+      prefs,
+      DevicePrefKeys.timerPillMinimized,
+      fallback: false,
+    );
+    _atStart =
+        widget.atStart ??
+        DevicePref<bool>(
+          prefs,
+          DevicePrefKeys.timerPillAtStart,
+          fallback: false,
+        );
+  }
+
+  _PillControls _controls() {
+    final atStart = _atStart!.value;
+    return _PillControls(
+      minimized: _minimized!.value,
+      atStart: atStart,
+      onToggleMinimized: () => _minimized!.set(!_minimized!.value),
+      onMove: () => _atStart!.set(!atStart),
+      onDragUpdate: (dx) => _dragDx.value += dx,
+      onDragCancel: () => _dragDx.value = 0,
+      onDragEnd: (velocity) {
+        // Toward the other corner: right from the start in a left-to-right
+        // layout, left from the end; mirrored right-to-left.
+        final ltr = Directionality.of(context) == TextDirection.ltr;
+        final toward = (atStart == ltr) ? 1.0 : -1.0;
+        final moved = _dragDx.value * toward;
+        _dragDx.value = 0;
+        if (moved >= _kMoveDragDistance ||
+            velocity * toward >= _kMoveFlingVelocity) {
+          _atStart!.set(!atStart);
+        }
+      },
+    );
   }
 
   /// The running streams, held so a rebuild — the shell rebuilds this widget
@@ -185,6 +305,7 @@ class _RunningTimerPillState extends State<RunningTimerPill>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _keyboardUp = _readKeyboardUp();
+    _openPrefs();
   }
 
   @override
@@ -197,10 +318,23 @@ class _RunningTimerPillState extends State<RunningTimerPill>
   @override
   Widget build(BuildContext context) {
     // Offstage, not removed: the streams below keep their subscriptions.
-    return Offstage(offstage: _keyboardUp, child: _buildPill(context));
+    return Offstage(
+      offstage: _keyboardUp,
+      child: ListenableBuilder(
+        listenable: Listenable.merge([_minimized, _atStart]),
+        builder: (context, _) => ValueListenableBuilder<double>(
+          valueListenable: _dragDx,
+          // A drag moves the pill under the finger; the corner changes on
+          // release, so the shell's `Positioned` never chases the pointer.
+          builder: (context, dx, pill) =>
+              Transform.translate(offset: Offset(dx, 0), child: pill),
+          child: _buildPill(context, _controls()),
+        ),
+      ),
+    );
   }
 
-  Widget _buildPill(BuildContext context) {
+  Widget _buildPill(BuildContext context, _PillControls controls) {
     final services = context.read<Services>();
     // Listen to the session so the pill REBUILDS + re-subscribes when the
     // active company changes. `Provider<Services>.value` never notifies and
@@ -239,6 +373,7 @@ class _RunningTimerPillState extends State<RunningTimerPill>
                 services: services,
                 companyId: session.currentCompanyId,
                 hiddenTaskId: widget.hiddenTaskId,
+                controls: controls,
               );
             }
             return StreamBuilder<int>(
@@ -248,6 +383,7 @@ class _RunningTimerPillState extends State<RunningTimerPill>
                 services: services,
                 runningCount: countSnap.data ?? 1,
                 hiddenTaskId: widget.hiddenTaskId,
+                controls: controls,
               ),
             );
           },
@@ -262,11 +398,13 @@ class _Pill extends StatelessWidget {
     required this.task,
     required this.services,
     required this.runningCount,
+    required this.controls,
     this.hiddenTaskId,
   });
 
   final Task task;
   final Services services;
+  final _PillControls controls;
 
   /// Left out of "Stop all" as well as the count: its form holds the draft.
   final String? hiddenTaskId;
@@ -288,8 +426,13 @@ class _Pill extends StatelessWidget {
     // user may not edit (`TaskActions.canTimeTask`).
     final canStop = TaskActions.canEditTask(services.auth.session.value, task);
     final label = _runningLabel(context, task);
+    final minimized = controls.minimized;
     return _FloatingBarShell(
       onTap: () => context.go('/tasks/${task.id}/edit'),
+      controls: controls,
+      // Minimized, the description leaves the row, so the screen reader
+      // still hears which task the pill opens.
+      semanticsLabel: minimized ? label : null,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -298,16 +441,18 @@ class _Pill extends StatelessWidget {
             dotSize: 6,
             style: _durationStyle(tokens, fontSize: 13),
           ),
-          const SizedBox(width: 10),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 200),
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 13, color: tokens.onInverseMuted),
+          if (!minimized) ...[
+            const SizedBox(width: 10),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 200),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 13, color: tokens.onInverseMuted),
+              ),
             ),
-          ),
+          ],
           if (canStop) ...[
             const SizedBox(width: 6),
             IconButton(
@@ -315,15 +460,31 @@ class _Pill extends StatelessWidget {
               icon: const Icon(Icons.stop_circle_outlined, size: 20),
               color: tokens.onInverse,
               onPressed: () => _stop(context),
-              visualDensity: VisualDensity.compact,
-              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+              visualDensity: _pillButtonDensity,
+              constraints: _pillButtonConstraints,
+              style: _pillButtonStyle,
               padding: EdgeInsets.zero,
             ),
           ],
           // Concurrent timers stay visible + clearable: this pill only
           // renders the newest running task, so surface a count + a
-          // one-tap "stop them all".
-          if (runningCount > 1) ...[
+          // one-tap "stop them all" — an icon with the count when minimized.
+          if (runningCount > 1 && minimized)
+            IconButton(
+              tooltip: '${context.tr('stop_all')} ($runningCount)',
+              icon: _badged(
+                const Icon(Icons.stop_circle, size: 20),
+                runningCount,
+                tokens,
+              ),
+              color: tokens.onInverse,
+              onPressed: () => _stopAll(context),
+              visualDensity: _pillButtonDensity,
+              constraints: _pillButtonConstraints,
+              style: _pillButtonStyle,
+              padding: EdgeInsets.zero,
+            )
+          else if (runningCount > 1) ...[
             const SizedBox(width: 2),
             TextButton(
               onPressed: () => _stopAll(context),
@@ -359,12 +520,14 @@ class _DueNowPill extends StatefulWidget {
     super.key,
     required this.services,
     required this.companyId,
+    required this.controls,
     this.hiddenTaskId,
   });
 
   final Services services;
   final String companyId;
   final String? hiddenTaskId;
+  final _PillControls controls;
 
   @override
   State<_DueNowPill> createState() => _DueNowPillState();
@@ -409,22 +572,30 @@ class _DueNowPillState extends State<_DueNowPill> {
           return const SizedBox.shrink();
         }
         final label = taskPrimaryLabel(task);
+        final minimized = widget.controls.minimized;
         return _FloatingBarShell(
           onTap: () => context.go('/tasks/${task.id}/edit'),
+          controls: widget.controls,
+          semanticsLabel: minimized ? label : null,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               _DueNowLabel(fontSize: 13, dotSize: 6),
-              const SizedBox(width: 10),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 200),
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 13, color: tokens.onInverseMuted),
+              if (!minimized) ...[
+                const SizedBox(width: 10),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 200),
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: tokens.onInverseMuted,
+                    ),
+                  ),
                 ),
-              ),
+              ],
               // The whole point: start the job without leaving the screen
               // you are on. Routed through `TaskActions.toggleTimer` so it
               // claims the booking, moves the status and offers Undo
@@ -450,11 +621,9 @@ class _DueNowPillState extends State<_DueNowPill> {
                     companyId,
                     task,
                   ),
-                  visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints(
-                    minWidth: 28,
-                    minHeight: 28,
-                  ),
+                  visualDensity: _pillButtonDensity,
+                  constraints: _pillButtonConstraints,
+                  style: _pillButtonStyle,
                 ),
               ],
             ],
@@ -539,15 +708,38 @@ class _DueNowLabel extends StatelessWidget {
 /// corners, never a stadium (CLAUDE.md § Design system (v2)), and `shadow2`,
 /// since it floats over the content.
 class _FloatingBarShell extends StatelessWidget {
-  const _FloatingBarShell({required this.onTap, required this.child});
+  const _FloatingBarShell({
+    required this.onTap,
+    required this.controls,
+    required this.child,
+    this.semanticsLabel,
+  });
 
   final VoidCallback onTap;
+  final _PillControls controls;
   final Widget child;
+
+  /// What the body says to a screen reader when the row no longer shows the
+  /// task's name (minimized).
+  final String? semanticsLabel;
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.inTheme;
     final radius = BorderRadius.circular(InRadii.r3);
+    final body = InkWell(
+      onTap: onTap,
+      overlayColor: _inverseOverlay(tokens),
+      child: Padding(
+        padding: EdgeInsetsDirectional.only(
+          start: InSpacing.xs,
+          end: InSpacing.xs,
+          top: InSpacing.xs,
+          bottom: InSpacing.xs,
+        ),
+        child: child,
+      ),
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
@@ -557,23 +749,125 @@ class _FloatingBarShell extends StatelessWidget {
         color: tokens.inverseSurface,
         borderRadius: radius,
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          overlayColor: _inverseOverlay(tokens),
-          child: Padding(
-            padding: EdgeInsetsDirectional.only(
-              start: InSpacing.md(context),
-              end: InSpacing.xs,
-              top: InSpacing.xs,
-              bottom: InSpacing.xs,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _MoveGrip(controls: controls),
+            if (semanticsLabel == null)
+              body
+            else
+              Semantics(label: semanticsLabel, child: body),
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: InSpacing.xs),
+              child: IconButton(
+                tooltip: context.tr(controls.minimized ? 'expand' : 'minimize'),
+                icon: Icon(
+                  controls.minimized
+                      ? Icons.open_in_full
+                      : Icons.close_fullscreen,
+                  size: 16,
+                ),
+                color: tokens.onInverseMuted,
+                onPressed: controls.onToggleMinimized,
+                visualDensity: _pillButtonDensity,
+                constraints: _pillButtonConstraints,
+                style: _pillButtonStyle,
+                padding: EdgeInsets.zero,
+              ),
             ),
-            child: child,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The grip at the pill's start: drag it toward the content's other bottom
+/// corner and the pill goes there on release; tap it (or Enter / Space) and
+/// it goes at once. Its own gesture, apart from the body's tap that opens the
+/// task.
+class _MoveGrip extends StatelessWidget {
+  const _MoveGrip({required this.controls});
+
+  final _PillControls controls;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    return Tooltip(
+      message: context.tr('move_to_other_side'),
+      waitDuration: InTooltip.labelDelay,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.grab,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onHorizontalDragUpdate: (d) => controls.onDragUpdate(d.delta.dx),
+          onHorizontalDragEnd: (d) =>
+              controls.onDragEnd(d.velocity.pixelsPerSecond.dx),
+          onHorizontalDragCancel: controls.onDragCancel,
+          child: InkWell(
+            onTap: controls.onMove,
+            overlayColor: _inverseOverlay(tokens),
+            child: Semantics(
+              button: true,
+              label: context.tr('move_to_other_side'),
+              // The InkWell's tap lives in the subtree this excludes, so a
+              // screen reader activates the button through this node.
+              onTap: controls.onMove,
+              excludeSemantics: true,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(start: InSpacing.xs),
+                // A full touch target on a touch platform.
+                child: SizedBox(
+                  width: Env.isTouchPrimary
+                      ? InSizes.touchTarget - InSpacing.xs
+                      : 20,
+                  height: Env.isTouchPrimary ? InSizes.touchTarget : 36,
+                  child: Icon(
+                    Icons.drag_indicator,
+                    size: 16,
+                    color: tokens.onInverseMuted,
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ),
     );
   }
 }
+
+/// [icon] with [count] over its top-end corner — "Stop all" shown as an icon.
+Widget _badged(Widget icon, int count, InTheme tokens) => Stack(
+  clipBehavior: Clip.none,
+  children: [
+    icon,
+    PositionedDirectional(
+      top: -6,
+      end: -8,
+      // Clamped: a count past 1.3x would cover the icon it labels.
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.3,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          decoration: BoxDecoration(
+            color: tokens.accent,
+            borderRadius: BorderRadius.circular(InRadii.r1),
+          ),
+          child: LtrText(
+            '$count',
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: tokens.onAccent,
+            ),
+          ),
+        ),
+      ),
+    ),
+  ],
+);
 
 /// The running task's one-line name, shared by the pill and the dock.
 String _runningLabel(BuildContext context, Task task) =>
@@ -1111,35 +1405,7 @@ class _DockIconButton extends StatelessWidget {
       tooltip: tooltip,
       icon: count == null
           ? Icon(icon, size: 24)
-          : Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Icon(icon, size: 24),
-                PositionedDirectional(
-                  top: -6,
-                  end: -8,
-                  // Clamped: a count past 1.3x would cover the icon it labels.
-                  child: MediaQuery.withClampedTextScaling(
-                    maxScaleFactor: 1.3,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      decoration: BoxDecoration(
-                        color: tokens.accent,
-                        borderRadius: BorderRadius.circular(InRadii.r1),
-                      ),
-                      child: LtrText(
-                        '$count',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          color: tokens.onAccent,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+          : _badged(Icon(icon, size: 24), count, tokens),
       color: color,
       onPressed: onPressed,
       padding: EdgeInsets.zero,

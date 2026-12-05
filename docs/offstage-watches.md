@@ -63,8 +63,13 @@ any other view model — and a new Drift watch on one of those surfaces uses one
   (`ClientNameLabel`, `VendorNameLabel`, `InvoiceNameLabel`, …), `PartyCurrencyBuilder`,
   `UserAvatar`, `EntityTagsView`, the status-tab counts, the list totals line and the dashboard's
   attention slot and recent-payments rows.
-- `GenericListViewModel.setOnStage` — the scaffold sets it from `didChangeDependencies`, so every
-  list, embedded ones included, is covered with no per-entity code. It pauses the page, the
+- `GenericListViewModel.setOnStage` — the scaffold sets it from a listener on the `TickerMode`
+  notifier (subscribed in `didChangeDependencies` and again in `activate`), so every list,
+  embedded ones included, is covered with no per-entity code. A listener, not a dependency: a
+  sidebar branch switch flips `TickerMode` on the list leaving and the list arriving, and a
+  dependency rebuilt both whole, rows and all — the only thing the list draws from it is its
+  focus keeper, which has a `ValueListenableBuilder` of its own (docs/performance-tracking.md
+  § A branch switch rebuilt both lists). It pauses the page, the
   column layout, the custom-value lists, nav_state and the company. `whileOnStage(stream)` gates a
   subclass's own watch.
 - `OnStageGate` (`lib/utils/pause_while_offstage.dart`) for a view model the widget owns:
@@ -118,6 +123,17 @@ visible row's tile builder. Unchanged rows already keep their decoded object
   `didChangeDependencies`, `didUpdateWidget`, and a builder pass with no VM notify since the last
   (a theme or locale change reaching the builder). A tile builder that reads an inherited value
   through the item builder's context is therefore never served a row built under the old one.
+- **Except a pass that only moved the selection** (no notify, same `rowRevision`, a different
+  selected id): the key carries `id == selectedId` — whether *this* row is the open record — and
+  the divider flag above it, so opening the next record redraws the two rows it moved between and
+  their dividers, not the list. A tile reads `EntityListTileOptions.selectedId` only to compare it
+  with its own id; one that reads it any other way must join the key. Known residue: an inherited
+  change landing in the very frame the selection moves is served cached rows until the next
+  notify.
+- The route's `ListFilterIntent` is read in a `Builder` of its own around the scaffold's tree, so
+  go_router's page state — which changes with every navigation inside the route block — rebuilds
+  that `Builder`, never the State (docs/performance-tracking.md § Opening a record rebuilt the
+  whole list).
 - A row under a group header is never reused: the header reads its neighbours.
 
 ## Search keystrokes

@@ -405,7 +405,9 @@ ShellRoute buildEntityRouteBlock({
   required GoRouterWidgetBuilder edit,
   List<RouteBase> extraChildRoutes = const [],
   EntityType? entityType,
+  bool listReadsPane = false,
 }) {
+  final listMemo = ListWidgetMemo(readsPane: listReadsPane);
   return ShellRoute(
     pageBuilder: (context, state, child) => NoTransitionPage<void>(
       key: ValueKey('master_detail:$basePath'),
@@ -446,7 +448,16 @@ ShellRoute buildEntityRouteBlock({
               selectedId: selectedId,
               hasPane: hasPane,
               editorCoversList: editorCoversList,
-              child: list(ctx, state),
+              // The same list widget while nothing it reads changed, so
+              // opening a row, stepping J / K or closing the editor does not
+              // rebuild every row of the list (docs/performance-tracking.md
+              // § Opening a record rebuilt the whole list).
+              child: listMemo.of(
+                query: state.uri.query,
+                extra: state.extra,
+                hasPane: hasPane,
+                build: () => list(ctx, state),
+              ),
             ),
             // `child` is this ShellRoute's Navigator and is handed over
             // unconditionally — `hasPane` decides visibility. Keeping it
@@ -555,6 +566,54 @@ ShellRoute buildEntityRouteBlock({
       ),
     ],
   );
+}
+
+/// The list screen of one entity route block, built again only when
+/// something a list builder reads has changed.
+///
+/// Every navigation inside the block — a row opened, J / K, the editor shut —
+/// rebuilds the block's page, and a list builder returns a new screen widget
+/// each call (`InvoiceListScreen(clientId: ...)` cannot be `const`). A new
+/// widget rebuilds the list screen's whole subtree: every row, ~4,000 widgets
+/// on a wide invoice list, for a change that only moved the selection
+/// highlight, which [_SelectedIdScope] carries without a rebuild.
+///
+/// What a list builder may read (entity_modules.dart): the query string, the
+/// `extra` it was navigated with, and — Tasks alone, [readsPane] — whether a
+/// pane is open over it. Those are the key: the same key hands back the same
+/// widget, so Flutter skips the subtree. A list builder that starts reading
+/// anything else must join the key.
+@visibleForTesting
+class ListWidgetMemo {
+  ListWidgetMemo({this.readsPane = false});
+
+  /// The list builder reads whether a pane is open (Tasks); for the rest
+  /// opening the first record must not rebuild the list.
+  final bool readsPane;
+
+  Widget? _widget;
+  String? _query;
+  bool? _hasPane;
+  Object? _extra;
+
+  Widget of({
+    required String query,
+    required Object? extra,
+    required bool hasPane,
+    required Widget Function() build,
+  }) {
+    final cached = _widget;
+    if (cached != null &&
+        query == _query &&
+        (!readsPane || hasPane == _hasPane) &&
+        identical(extra, _extra)) {
+      return cached;
+    }
+    _query = query;
+    _hasPane = hasPane;
+    _extra = extra;
+    return _widget = build();
+  }
 }
 
 /// How long a record or its editor takes to appear in an entity pane with a
@@ -790,6 +849,14 @@ class _SelectedIdScope extends InheritedWidget {
 /// auto-scroll — always the raw id, regardless of editor mode.
 String? selectedIdFromRoute(BuildContext context) =>
     _SelectedIdScope._maybeOf(context)?.selectedId;
+
+/// [selectedIdFromRoute] for an event handler — a key press, a menu action —
+/// read without making [context] depend on the scope. A handler that depends
+/// rebuilds its whole State on every later selection change: the entity list
+/// then redrew every row on each J / K step after the first
+/// (docs/performance-tracking.md § Opening a record rebuilt the whole list).
+String? peekSelectedIdFromRoute(BuildContext context) =>
+    _SelectedIdScope._peek(context)?.selectedId;
 
 /// Whether the master-detail pane is showing **anything** over/beside this list
 /// — a record, an editor, or a create form.
@@ -1197,6 +1264,9 @@ StatefulShellBranch _buildBranch(BranchSpec spec, EntityRegistry registry) {
             detail: h.detailBuilder!,
             edit: h.editBuilder!,
             extraChildRoutes: h.extraChildRoutes,
+            // The Tasks list pins itself to the plain list under a pane
+            // (`hasPane` in its builder, entity_modules.dart).
+            listReadsPane: spec.type == EntityType.task,
             entityType: spec.type,
           ),
         ],

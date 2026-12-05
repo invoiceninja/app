@@ -36,6 +36,13 @@ Uri routerUriOf(BuildContext context) =>
     _pageState(context)?.uri ??
     _router(context).routerDelegate.currentConfiguration.uri;
 
+/// Where the app is, for an event handler (a key press, a tap): the router's
+/// current location, read without making [context] depend on the page's
+/// route or state, so the handler's State is not rebuilt by every later
+/// navigation. Inside `build` use [routerUriOf].
+Uri routerUriForEvent(BuildContext context) =>
+    _router(context).routerDelegate.currentConfiguration.uri;
+
 /// go_router's answer, asked only where it is certain to come at once (see
 /// [routerStateOf]); null everywhere else.
 GoRouterState? _pageState(BuildContext context) {
