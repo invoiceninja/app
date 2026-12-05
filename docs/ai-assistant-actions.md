@@ -45,20 +45,27 @@ group reuses the one before it.
 | 5 | Mark invoices sent (`mark_invoices_sent`) | `invoices.bulk` mark_sent | bulk | ✅ for an invoice delivered some other way: no email. Drafts only (the server's `MarkSent` changes only a draft and answers 200 for the rest; the invoice menu offers it only on a draft); a sent, partial or paid one is skipped "Already sent". A locked draft still goes, as in the menu. On an e-invoicing company every draft is skipped (marking sent files it). The card shows each draft's number, or "Number assigned when sent", its client and amount, a total per currency, and a note that it assigns the number and due date where missing and adds the amount to the client's balance; no email gate. Settled from `status_id` (a lost answer too: a draft that is no longer one was marked sent); the receipt names each invoice by the number it got and says it can't go back to draft, only be cancelled or deleted |
 | 6 | Duplicate an invoice (`clone_invoice`) | `invoices.store`, built from `invoices.show` of the invoice it copies | create (copy) | ✅ not the bulk `clone_to_invoice`, which saves nothing (`CloneInvoiceFactory` replicates without saving and the bulk answer lists the source; pinned by a server test). The model sends one `invoice_id`; its proposal is the read of that invoice (the floor's `proposal` exception), and the app builds the copy from it (`assistantCloneData`): the menu's Clone, saved. It carries the client, lines (less an unpaid gateway fee, a task or expense link; an expense line becomes a product line), public and private notes, terms, footer, PO number, discount, taxes and inclusive mode, custom values and surcharges, design, assigned user, location and the invited contacts; never the number, dates, partial, status, payments, project, subscription, auto-bill flag, exchange rate, e-invoice or documents. The floor pins the copy's keys per tool, so `create_invoice` can't send them. Skipped: a deleted (or missing) invoice, no `create_invoice` permission, a deleted client. The card names the invoice ("Copy of 0042", client, amount, line count), says the copy is a draft dated today, numbered on save or when sent, due from the client's terms, that documents and payments aren't copied and the original isn't changed, and flags the client's own public notes (the server puts them over the copy's). At the tap the invoice is read again and a copy that would differ is not sent (`assistant_skip_changed`). Settled as a create (its answer, the id MCP names, or the one new draft); the receipt opens the new draft and offers Delete draft, and flags a saved total that differs from the original's. No Edit in form |
 | 7 | Create a quote (`create_quote`) | `quotes.store` | create | ⬜ the invoice create card, for a quote |
-| 8 | Email quotes (`email_quotes`) | `quotes.bulk` email | bulk + recipients | ⬜ |
-| 9 | Mark quotes sent (`mark_quotes_sent`) | `quotes.bulk` mark_sent | bulk | ⬜ |
-| 10 | Convert quotes to invoices (`convert_quotes`) | `quotes.bulk` convert_to_invoice | bulk | ⬜ approved / sent quotes; receipt links the invoices |
-| 11 | Enter a payment (`enter_payment`) | `payments.store` | create (payment) | ⬜ client, amount, date, type, invoices it pays (≤ balance); never a gateway charge |
-| 12 | Email payment receipts (`email_payment_receipts`) | `payments.bulk` email | bulk + recipients | ⬜ the bulk `email` action sends a receipt; `email_receipt` only rides a create (docs/entering-a-payment.md) |
-| 13 | Create a client (`create_client`) | `clients.store` | create (client) | ⬜ name, contact name / email / phone, currency; duplicate-name warning |
-| 14 | Create a product (`create_product`) | `products.store` | create (product) | ⬜ key, notes, price, tax |
-| 15 | Create a task (`create_task`) | `tasks.store` | create (task) | ⬜ description, client, project, rate, a time entry |
-| 16 | Start / stop a task timer (`start_tasks`, `stop_tasks`) | `tasks.bulk` start / stop | bulk | ⬜ |
-| 17 | Create an expense (`create_expense`) | `expenses.store` | create (expense) | ⬜ vendor, category, amount, date, client (billable) |
-| 18 | Create a project (`create_project`) | `projects.store` | create (project) | ⬜ |
-| 19 | Invoice a project's tasks (`invoice_project`) | `projects.bulk` invoice | bulk | ⬜ unbilled tasks → a draft invoice; receipt opens it |
-| 20 | Create a vendor (`create_vendor`) | `vendors.store` | create (vendor) | ⬜ |
-| 21 | Archive / restore records (`archive_records`, `restore_records`) | `<entity>.bulk` archive / restore | bulk | ⬜ invoices, quotes, clients, products, tasks, expenses, projects, vendors; reversible both ways |
+| 8 | Find a setting, open a screen (`find_setting`, `open_screen`) | the app's settings search catalog (`kSettingsSearchCatalog`, localized, test-pinned) and its routes, run on the device | none (navigation) | ⬜ "where do I change the footer?" → a link that opens the page and flashes the field; "take me to recurring invoices" opens it. Changes nothing, so no card |
+| 9 | Read settings (`get_settings`) | the company's settings already on the device | none (read) | ⬜ an allowlist of what a user would see on the settings pages (terms, footers, numbering, reminder schedule, default due days, currency, taxes); never secrets, gateway or email credentials |
+| 10 | Review my account (`review_account`) | fixed checks the app runs on the device over Drift and settings | findings list (read) | ⬜ overdue with reminders off, drafts never sent, clients without email, bounced emails, unsynced/failed device changes, no payment gateway, missing logo / address / tax id, EU company without e-invoicing, uninvoiced tasks and billable expenses, paused recurring, quotes about to expire; each finding offers a fix (an existing action, or `open_screen`) |
+| 11 | Am I using what I should? (`feature_usage`) | the account's own counts and settings vs what the app offers | suggestions (read) | ⬜ recurring, online payments, reminders, client portal, tasks/time, expenses, quotes, multi-currency, bank feeds, custom designs, mobile app; each tied to the user's own data ("you send Acme the same invoice every month"), with a link to set it up; plan-gated features say so, never an upsell |
+| 12 | Custom reports (`build_report`) | the app's report engine (`ReportDefinition`, filters, grouping, charts, comparisons) | opens the report pre-configured; "Save this view" card | ⬜ numbers come from the engine, never added up by the model; saving is a small card writing a `saved_views` row |
+| 13 | Cash-flow outlook, who pays late (`cashflow_outlook`, `late_payers`) | `charts.cashflow_forecast`; days late per client from invoices and payments read | read | ⬜ late payers offer the reminder action |
+| 14 | Explain an invoice; "Ask about this" (`explain_invoice`, record-menu entry) | the app's own totals code (`computeTotals`) over a fresh read; a menu item on invoice / client / quote screens opening the assistant with the record attached | read | ⬜ why the total is what it is (taxes, inclusive tax, discounts, partials) |
+| 15 | Email quotes (`email_quotes`) | `quotes.bulk` email | bulk + recipients | ⬜ |
+| 16 | Mark quotes sent (`mark_quotes_sent`) | `quotes.bulk` mark_sent | bulk | ⬜ |
+| 17 | Convert quotes to invoices (`convert_quotes`) | `quotes.bulk` convert_to_invoice | bulk | ⬜ approved / sent quotes; receipt links the invoices |
+| 18 | Enter a payment (`enter_payment`) | `payments.store` | create (payment) | ⬜ client, amount, date, type, invoices it pays (≤ balance); never a gateway charge |
+| 19 | Email payment receipts (`email_payment_receipts`) | `payments.bulk` email | bulk + recipients | ⬜ the bulk `email` action sends a receipt; `email_receipt` only rides a create (docs/entering-a-payment.md) |
+| 20 | Create a client (`create_client`) | `clients.store` | create (client) | ⬜ name, contact name / email / phone, currency; duplicate-name warning |
+| 21 | Create a product (`create_product`) | `products.store` | create (product) | ⬜ key, notes, price, tax |
+| 22 | Create a task (`create_task`) | `tasks.store` | create (task) | ⬜ description, client, project, rate, a time entry |
+| 23 | Start / stop a task timer (`start_tasks`, `stop_tasks`) | `tasks.bulk` start / stop | bulk | ⬜ |
+| 24 | Create an expense (`create_expense`) | `expenses.store` | create (expense) | ⬜ vendor, category, amount, date, client (billable) |
+| 25 | Create a project (`create_project`) | `projects.store` | create (project) | ⬜ |
+| 26 | Invoice a project's tasks (`invoice_project`) | `projects.bulk` invoice | bulk | ⬜ unbilled tasks → a draft invoice; receipt opens it |
+| 27 | Create a vendor (`create_vendor`) | `vendors.store` | create (vendor) | ⬜ |
+| 28 | Archive / restore records (`archive_records`, `restore_records`) | `<entity>.bulk` archive / restore | bulk | ⬜ invoices, quotes, clients, products, tasks, expenses, projects, vendors; reversible both ways |
 
 Reads added alongside (no card, but each needs a projection with an allowlist):
 
@@ -70,6 +77,16 @@ Reads added alongside (no card, but each needs a projection with an allowlist):
 - **credits:** `find_credits`
 - **recurring invoices:** `find_recurring_invoices`
 - **figures:** `get_revenue_summary` (`charts.totals_v2`)
+
+## After launch
+
+| Change or feature | How | Notes |
+|---|---|---|
+| Change a setting (`update_settings`) | the app's own settings save path (MCP doesn't reach company settings), behind a card showing old → new | admins only; a curated set of safe fields (terms, footers, default due days, number formats, reminder schedule); never gateways, email setup, users, tokens, security or e-invoicing |
+| First-run setup guide | `open_screen` + the create actions, one step at a time | company details, logo, payment gateway, first invoice |
+| Daily digest | a notification ("3 invoices became overdue") | needs background delivery and a per-user opt-in |
+| Voice input on phones | the platform's dictation into the composer | |
+| A supplier's invoice PDF into an expense | builds on the device receipt OCR | |
 
 ## Not offered at launch
 
