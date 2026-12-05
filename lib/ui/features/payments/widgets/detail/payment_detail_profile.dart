@@ -12,6 +12,7 @@ import 'package:admin/ui/core/detail/custom_field_detail_rows.dart';
 import 'package:admin/ui/core/detail/record_details_cards.dart';
 import 'package:admin/ui/core/detail/record_profile_layout.dart';
 import 'package:admin/ui/core/detail/record_timestamps.dart';
+import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/core/widgets/clamped_text.dart';
 import 'package:admin/ui/core/widgets/detail_info_row.dart';
 import 'package:admin/ui/core/widgets/user_name_label.dart';
@@ -21,6 +22,10 @@ import 'package:admin/ui/features/projects/widgets/project_name_label.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/utils/notes_html.dart';
 import 'package:admin/domain/payment_types.dart';
+import 'package:admin/domain/entity_type.dart';
+import 'package:admin/ui/core/widgets/invoice_name_label.dart';
+import 'package:admin/ui/features/payments/widgets/detail/payment_detail_allocations_tab.dart';
+import 'package:admin/ui/features/payments/widgets/payment_applied_to.dart';
 
 /// A payment's reference fields — how and when it was paid, where it came
 /// from, the user's own note. Always shown, between the comments card and the
@@ -140,6 +145,7 @@ abstract final class PaymentDetailRows {
     return [
       if (p.number.isNotEmpty)
         DetailInfoRow(label: context.tr('number'), value: p.number),
+      ..._appliedTo(context, p, f),
       if (date != null && f != null)
         DetailInfoRow(
           label: context.tr('payment_date'),
@@ -185,6 +191,77 @@ abstract final class PaymentDetailRows {
       ],
     ];
   }
+
+  /// The invoices and credits the payment paid, each a link to its record
+  /// with the amount beside it — on the record itself, as admin-portal showed
+  /// "Invoice: 12707", not only behind the Invoices tab (beta feedback,
+  /// 2026-12-05). Past [maxAppliedRows] it is one count row; the tab lists
+  /// them all.
+  static List<Widget> _appliedTo(
+    BuildContext context,
+    Payment payment,
+    Formatter? f,
+  ) {
+    final rows = paymentAllocationsOf(payment);
+    if (rows.isEmpty) return const [];
+    if (rows.length > maxAppliedRows) {
+      return [
+        DetailInfoRow(
+          label: context.tr('invoices'),
+          value: '${rows.length}',
+          copyable: false,
+        ),
+      ];
+    }
+    return [for (final a in rows) _appliedRow(context, payment, a, f)];
+  }
+
+  static Widget _appliedRow(
+    BuildContext context,
+    Payment payment,
+    PaymentAllocation a,
+    Formatter? f,
+  ) {
+    final canOpen = canOpenPaymentAllocation(context, a.type);
+    final amountStyle = Theme.of(
+      context,
+    ).textTheme.bodySmall?.copyWith(color: context.inTheme.ink2);
+    final amount = f == null
+        ? null
+        : LtrText(
+            ' · ${f.money(a.amount, clientCurrencyId: payment.currencyId)}',
+            style: amountStyle,
+          );
+    final label = context.tr(
+      a.type == EntityType.invoice ? 'invoice' : 'credit',
+    );
+    // A number the payment's payload leaves out is resolved from the cache
+    // (`InvoiceNameLabel` is its own link); a credit's is always named.
+    if (a.number.isEmpty && a.type == EntityType.invoice) {
+      return DetailInfoRow(
+        label: label,
+        value: '',
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: InvoiceNameLabel(invoiceId: a.id, link: canOpen),
+            ),
+            ?amount,
+          ],
+        ),
+      );
+    }
+    return DetailInfoRow(
+      label: label,
+      value: a.number,
+      onTap: canOpen ? () => openPaymentAllocation(context, a) : null,
+      trailing: amount,
+    );
+  }
+
+  /// How many invoices and credits the Details card lists by name.
+  static const int maxAppliedRows = 3;
 
   /// What is kept about the payment — the project it is filed under, who it
   /// is assigned to, the custom fields, created and updated. The Additional

@@ -11,6 +11,7 @@ import 'package:admin/ui/features/settings/widgets/overridable_field.dart';
 import 'package:admin/ui/features/settings/widgets/settings_field_bindings.dart';
 import 'package:admin/utils/search_fold.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
+import 'package:admin/ui/core/widgets/reorder_edge_auto_scroll.dart';
 
 /// Cascade-aware multi-select list with drag-to-reorder, backing one slice
 /// of `company.settings.pdf_variables` (e.g. `pdf_variables.client_details`).
@@ -154,21 +155,25 @@ class _ReorderableSelected extends StatelessWidget {
   Widget build(BuildContext context) {
     // ReorderableListView needs a bounded height; we wrap with
     // shrinkWrap+NeverScroll so the surrounding ListView owns the scrollable.
-    return ReorderableListView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      buildDefaultDragHandles: false,
-      itemCount: keys.length,
-      onReorderItem: onReorder,
-      itemBuilder: (context, index) {
-        final key = keys[index];
-        return _VariableRow(
-          key: ValueKey(key),
-          index: index,
-          variable: key,
-          onRemove: () => onRemove(key),
-        );
-      },
+    return ReorderEdgeAutoScroll(
+      builder: (_, scroll) => ReorderableListView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        buildDefaultDragHandles: false,
+        itemCount: keys.length,
+        onReorderItem: onReorder,
+        onReorderStart: scroll.start,
+        onReorderEnd: scroll.end,
+        itemBuilder: (context, index) {
+          final key = keys[index];
+          return _VariableRow(
+            key: ValueKey(key),
+            index: index,
+            variable: key,
+            onRemove: () => onRemove(key),
+          );
+        },
+      ),
     );
   }
 }

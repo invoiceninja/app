@@ -552,6 +552,26 @@ abstract final class DevicePrefKeys {
     PrefScope.account,
   );
 
+
+  /// Keep every browsable record of the active company on this device: a
+  /// full Sync pass runs on its own whenever the company has not had one for
+  /// a day ([FullDownloadScheduler], docs/sync.md). How this device is used,
+  /// so it stays with the device.
+  static const keepAllData = PrefKey<bool>(
+    'keep_all_data',
+    PrefCodec.boolean,
+    PrefScope.device,
+  );
+
+  /// When each company last finished a clean full Sync pass on this device,
+  /// as JSON `{companyId: epochMs}` — what [keepAllData] compares against.
+  /// It names the account's companies, so it goes with the account's data.
+  static const fullDownloadAt = PrefKey<String>(
+    'full_download_at_json',
+    PrefCodec.string,
+    PrefScope.account,
+  );
+
   /// In the order they were added; append new keys at the end.
   static const List<PrefKey<Object>> all = [
     locale,
@@ -607,6 +627,8 @@ abstract final class DevicePrefKeys {
     assistantSession,
     assistantSeen,
     assistantInstallConsent,
+    keepAllData,
+    fullDownloadAt,
   ];
 
   /// The account preferences a sign-out keeps aside for the SAME user's

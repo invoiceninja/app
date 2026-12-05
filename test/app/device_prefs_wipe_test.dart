@@ -340,6 +340,17 @@ final Map<PrefKey<Object>, _Probe> _probes = {
     (s) => s.devicePrefs.write(DevicePrefKeys.assistantInstallConsent, '1'),
     (s) => s.devicePrefs.read(DevicePrefKeys.assistantInstallConsent) == null,
   ),
+  // How this device is used: the next person to sign in keeps it downloaded
+  // too. Probed through the store, so turning it on starts no Sync pass.
+  DevicePrefKeys.keepAllData: _Probe(
+    (s) => s.devicePrefs.write(DevicePrefKeys.keepAllData, true),
+    (s) => s.devicePrefs.read(DevicePrefKeys.keepAllData) == null,
+  ),
+  // Names the account's companies: forgotten with its data.
+  DevicePrefKeys.fullDownloadAt: _Probe(
+    (s) => s.devicePrefs.write(DevicePrefKeys.fullDownloadAt, '{"co":1}'),
+    (s) => s.devicePrefs.read(DevicePrefKeys.fullDownloadAt) == null,
+  ),
 };
 
 final _certificate = CertificateFacts(

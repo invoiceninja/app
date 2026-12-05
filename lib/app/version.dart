@@ -157,6 +157,13 @@ class ServerFeatures {
   /// it yet. Confirm the release that carries it before relying on this.
   static const String productIsOptional = '5.14.2';
 
+  /// `company.settings.show_is_optional_in_quotes` (default `false`): a
+  /// company opts into the Optional checkbox on quote line items. The key is
+  /// not proof on its own — the server sends the company's stored settings,
+  /// not its defaults, so a company that has not saved them since the upgrade
+  /// lacks it. Shipped with [productIsOptional]; confirm the release.
+  static const String optionalQuoteItemsSetting = '5.14.2';
+
   /// `POST /charts/project_analytics/{id}` and `/charts/project_burnup/{id}`
   /// (`0f649ea6dc`). Before it, the project's Analytics tab has nothing to ask.
   static const String projectAnalytics = '5.13.27';

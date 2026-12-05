@@ -46,6 +46,7 @@ import 'package:admin/utils/formatting.dart';
 import 'package:admin/utils/search_fold.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/core/utils/session_permissions.dart';
+import 'package:admin/ui/core/widgets/reorder_edge_auto_scroll.dart';
 
 // Cell-level layout constants. These are sub-token (smaller than
 // `InSpacing.sm`) and apply only inside the items-table grid; outer
@@ -1335,299 +1336,306 @@ class _LineItemTableDesktopState extends State<LineItemTableDesktop> {
                       onOpenSettings: _openColumnsSettings(context),
                     ),
                     Divider(height: 1, color: tokens.border),
-                    ReorderableListView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      buildDefaultDragHandles: false,
-                      itemCount: itemCount,
-                      onReorderItem: _onReorder,
-                      onReorderStart: (_) {
-                        // Close any open product/tax dropdown before the drag
-                        // so it doesn't float over the proxy. This is the
-                        // normal supported focus-loss path (RawAutocomplete
-                        // hides its overlay via its own lifecycle) — no
-                        // re-entrant widget swap.
-                        FocusManager.instance.primaryFocus?.unfocus();
-                      },
-                      proxyDecorator: (child, index, animation) {
-                        // Deliberately ignore `child` (the live, autocomplete-
-                        // bearing row subtree). ReorderableListView would
-                        // otherwise inflate it a second time into the drag
-                        // overlay while it still exists in the list, duplicating
-                        // RawAutocomplete's internal Overlay/GlobalKey and
-                        // tripping `_retakeInactiveElement`. A self-contained
-                        // static snapshot has no overlay/GlobalKey, so no
-                        // duplication is possible. (The original row renders as
-                        // a SizedBox while dragging — see Flutter
-                        // reorderable_list.dart _ReorderableItem.build.)
-                        return AnimatedBuilder(
-                          animation: animation,
-                          builder: (context, _) {
-                            final t = Curves.easeInOut.transform(
-                              animation.value,
-                            );
-                            return Material(
-                              elevation: lerpDouble(0, 6, t)!,
-                              color: tokens.surface,
-                              shadowColor: Colors.black26,
-                              borderRadius: BorderRadius.circular(InRadii.r2),
-                              child: _dragSnapshot(context, index, tokens),
-                            );
-                          },
-                        );
-                      },
-                      itemBuilder: (context, index) {
-                        // `_items`, not the props: `_emit` reconciles `_rows`
-                        // (which drives `itemCount`) against the list it just
-                        // emitted, and the parent's rebuild lands a frame later.
-                        // Reading the props here left the two disagreeing for
-                        // that frame, so a just-promoted row rendered as the
-                        // ghost — wrong `current`, suppressed row errors and an
-                        // off-by-one `lastRealIndex`.
-                        final items = _items;
-                        final isGhost = index >= items.length;
-                        final row = _rows[index];
-                        if (row.deferred && !isGhost) {
-                          return marked(
-                            row,
-                            index,
-                            isGhost,
-                            _DeferredRow(
-                              key: ValueKey(row.id),
-                              height:
-                                  placeholderHeight!(items[index]) -
-                                  (index == itemCount - 1 ? 1 : 0),
-                              isLast: index == itemCount - 1,
-                              slots: placeholderSlots!,
-                              index: index,
-                              lines: _noteLines(items[index].notes),
-                              onPressed: (at) => _pressedPlaceholder(row, at),
-                            ),
-                          );
-                        }
-                        final current = isGhost
-                            ? widget.newItemFactory()
-                            : items[index];
-                        final errors = isGhost
-                            ? null
-                            : widget.rowErrors?[index];
-                        // A row is rebuilt only when something it shows — or
-                        // a value its callbacks below capture — has changed.
-                        // Every VM notification rebuilds this table, and before
-                        // this one keystroke's commit rebuilt all fifty rows of
-                        // a fifty-line invoice to change one
-                        // (docs/performance-tracking.md, the
-                        // `screens.invoice_edit_typing` benchmark).
-                        final inputs = _RowInputs(
-                          index: index,
-                          // The last RENDERED row: with no ghost row under it,
-                          // the last item's own bottom border would double the
-                          // divider below the list.
-                          isLast: index == itemCount - 1,
-                          isGhost: isGhost,
-                          lastRealIndex: items.length - 1,
-                          allowNewRows: widget.allowNewRows,
-                          config: _config,
-                          companyId: widget.companyId,
-                          company: company,
-                          showStockQuantity: widget.showStockQuantity,
-                          useComma: _useComma,
-                          formatter: _formatter,
-                          currencyId: widget.currencyId,
-                          currentItem: current,
-                          errors: errors,
-                          amounts: isGhost ? null : amountsCalc?.of(current),
-                          canCreateTask:
-                              !isGhost &&
-                              widget.onCreateTaskFromLineItem != null &&
-                              (current.taskId ?? '').isEmpty,
-                          // A line already optional keeps the toggle on any
-                          // document, so a flag that arrived some other way
-                          // (a clone, the API) can still be cleared.
-                          canToggleOptional:
-                              !isGhost &&
-                              (widget.allowOptionalLines || current.isOptional),
-                          // In the inputs, not derived in the row: on a
-                          // per-kind tab they read the whole document, which
-                          // can change while this table's lines don't.
-                          canMoveTop:
-                              !isGhost &&
-                              (index > 0 ||
-                                  !(widget.documentMoves?.isFirst(index) ??
-                                      true)),
-                          canMoveBottom:
-                              !isGhost &&
-                              (index < items.length - 1 ||
-                                  !(widget.documentMoves?.isLast(index) ??
-                                      true)),
-                        );
-                        final cached = row.built;
-                        if (cached != null && cached.inputs == inputs) {
-                          return marked(row, index, isGhost, cached.widget);
-                        }
-                        final built = _Row(
-                          key: ValueKey(row.id),
-                          index: index,
-                          isLast: inputs.isLast,
-                          isGhost: isGhost,
-                          lastRealIndex: inputs.lastRealIndex,
-                          allowNewRows: inputs.allowNewRows,
-                          config: _config,
-                          companyId: widget.companyId,
-                          company: company,
-                          showStockQuantity: widget.showStockQuantity,
-                          useComma: _useComma,
-                          formatter: _formatter,
-                          currencyId: widget.currencyId,
-                          row: row,
-                          currentItem: current,
-                          errors: errors,
-                          amounts: inputs.amounts,
-                          services: services,
-                          onCellCommit: (next) {
-                            if (isGhost && next.isBlank) return;
-                            _applyRow(index, next);
-                          },
-                          onProductSelected: (product) {
-                            final base = isGhost
-                                ? widget.newItemFactory()
-                                : items[index];
-                            final merged = (company?.fillProducts ?? false)
-                                ? _mergeProductInto(
-                                    base,
-                                    product,
-                                    company: company,
-                                    conversionRate:
-                                        widget.productConversionRate,
-                                    partyTaxExempt: widget.partyTaxExempt,
-                                    vendorDoc: widget.vendorDoc,
-                                    allowOptional: widget.allowOptionalLines,
-                                  )
-                                : base.copyWith(productKey: product.productKey);
-                            _applyRow(index, merged);
-                            // Advance focus to the description cell so the
-                            // user can immediately add notes after picking
-                            // a product (otherwise focus stays in the
-                            // autocomplete and the user has to Tab manually).
-                            // Not when the company's columns leave the
-                            // description off the table: its node is in no
-                            // tree to take focus.
-                            WidgetsBinding.instance.addPostFrameCallback((_) {
-                              if (!mounted) return;
-                              final drawn = _config.desktopColumns.contains(
-                                LineItemTableColumn.description,
+                    ReorderEdgeAutoScroll(
+                      builder: (_, scroll) => ReorderableListView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        buildDefaultDragHandles: false,
+                        itemCount: itemCount,
+                        onReorderItem: _onReorder,
+                        onReorderEnd: scroll.end,
+                        onReorderStart: (index) {
+                          scroll.start(index);
+                          // Close any open product/tax dropdown before the drag
+                          // so it doesn't float over the proxy. This is the
+                          // normal supported focus-loss path (RawAutocomplete
+                          // hides its overlay via its own lifecycle) — no
+                          // re-entrant widget swap.
+                          FocusManager.instance.primaryFocus?.unfocus();
+                        },
+                        proxyDecorator: (child, index, animation) {
+                          // Deliberately ignore `child` (the live, autocomplete-
+                          // bearing row subtree). ReorderableListView would
+                          // otherwise inflate it a second time into the drag
+                          // overlay while it still exists in the list, duplicating
+                          // RawAutocomplete's internal Overlay/GlobalKey and
+                          // tripping `_retakeInactiveElement`. A self-contained
+                          // static snapshot has no overlay/GlobalKey, so no
+                          // duplication is possible. (The original row renders as
+                          // a SizedBox while dragging — see Flutter
+                          // reorderable_list.dart _ReorderableItem.build.)
+                          return AnimatedBuilder(
+                            animation: animation,
+                            builder: (context, _) {
+                              final t = Curves.easeInOut.transform(
+                                animation.value,
                               );
-                              if (drawn && index < _rows.length) {
-                                _rows[index].notesFocus.requestFocus();
-                              }
-                            });
-                          },
-                          onCreateProduct: (query) async {
-                            // The same few fields the Add-items picker asks
-                            // for (beta feedback): a key-only create left a
-                            // $0 line here and a priceless product in the
-                            // catalog, to be fixed up on the product screen.
-                            final draft = await showQuickProductDialog(
-                              context,
-                              initialKey: query,
-                              companyId: widget.companyId,
-                              useCommaAsDecimalPlace: _useComma,
-                              vendorDoc: widget.vendorDoc,
+                              return Material(
+                                elevation: lerpDouble(0, 6, t)!,
+                                color: tokens.surface,
+                                shadowColor: Colors.black26,
+                                borderRadius: BorderRadius.circular(InRadii.r2),
+                                child: _dragSnapshot(context, index, tokens),
+                              );
+                            },
+                          );
+                        },
+                        itemBuilder: (context, index) {
+                          // `_items`, not the props: `_emit` reconciles `_rows`
+                          // (which drives `itemCount`) against the list it just
+                          // emitted, and the parent's rebuild lands a frame later.
+                          // Reading the props here left the two disagreeing for
+                          // that frame, so a just-promoted row rendered as the
+                          // ghost — wrong `current`, suppressed row errors and an
+                          // off-by-one `lastRealIndex`.
+                          final items = _items;
+                          final isGhost = index >= items.length;
+                          final row = _rows[index];
+                          if (row.deferred && !isGhost) {
+                            return marked(
+                              row,
+                              index,
+                              isGhost,
+                              _DeferredRow(
+                                key: ValueKey(row.id),
+                                height:
+                                    placeholderHeight!(items[index]) -
+                                    (index == itemCount - 1 ? 1 : 0),
+                                isLast: index == itemCount - 1,
+                                slots: placeholderSlots!,
+                                index: index,
+                                lines: _noteLines(items[index].notes),
+                                onPressed: (at) => _pressedPlaceholder(row, at),
+                              ),
                             );
-                            if (!context.mounted) return;
-                            if (draft == null) {
-                              // Cancelled: back in the cell, text as typed.
-                              if (index < _rows.length) {
-                                _rows[index].productFocus.requestFocus();
-                              }
-                              return;
-                            }
-                            try {
-                              final created = (await services.products.create(
-                                companyId: widget.companyId,
-                                draft: draft,
-                              )).entity;
-                              if (!context.mounted) return;
+                          }
+                          final current = isGhost
+                              ? widget.newItemFactory()
+                              : items[index];
+                          final errors = isGhost
+                              ? null
+                              : widget.rowErrors?[index];
+                          // A row is rebuilt only when something it shows — or
+                          // a value its callbacks below capture — has changed.
+                          // Every VM notification rebuilds this table, and before
+                          // this one keystroke's commit rebuilt all fifty rows of
+                          // a fifty-line invoice to change one
+                          // (docs/performance-tracking.md, the
+                          // `screens.invoice_edit_typing` benchmark).
+                          final inputs = _RowInputs(
+                            index: index,
+                            // The last RENDERED row: with no ghost row under it,
+                            // the last item's own bottom border would double the
+                            // divider below the list.
+                            isLast: index == itemCount - 1,
+                            isGhost: isGhost,
+                            lastRealIndex: items.length - 1,
+                            allowNewRows: widget.allowNewRows,
+                            config: _config,
+                            companyId: widget.companyId,
+                            company: company,
+                            showStockQuantity: widget.showStockQuantity,
+                            useComma: _useComma,
+                            formatter: _formatter,
+                            currencyId: widget.currencyId,
+                            currentItem: current,
+                            errors: errors,
+                            amounts: isGhost ? null : amountsCalc?.of(current),
+                            canCreateTask:
+                                !isGhost &&
+                                widget.onCreateTaskFromLineItem != null &&
+                                (current.taskId ?? '').isEmpty,
+                            // A line already optional keeps the toggle on any
+                            // document, so a flag that arrived some other way
+                            // (a clone, the API) can still be cleared.
+                            canToggleOptional:
+                                !isGhost &&
+                                (widget.allowOptionalLines ||
+                                    current.isOptional),
+                            // In the inputs, not derived in the row: on a
+                            // per-kind tab they read the whole document, which
+                            // can change while this table's lines don't.
+                            canMoveTop:
+                                !isGhost &&
+                                (index > 0 ||
+                                    !(widget.documentMoves?.isFirst(index) ??
+                                        true)),
+                            canMoveBottom:
+                                !isGhost &&
+                                (index < items.length - 1 ||
+                                    !(widget.documentMoves?.isLast(index) ??
+                                        true)),
+                          );
+                          final cached = row.built;
+                          if (cached != null && cached.inputs == inputs) {
+                            return marked(row, index, isGhost, cached.widget);
+                          }
+                          final built = _Row(
+                            key: ValueKey(row.id),
+                            index: index,
+                            isLast: inputs.isLast,
+                            isGhost: isGhost,
+                            lastRealIndex: inputs.lastRealIndex,
+                            allowNewRows: inputs.allowNewRows,
+                            config: _config,
+                            companyId: widget.companyId,
+                            company: company,
+                            showStockQuantity: widget.showStockQuantity,
+                            useComma: _useComma,
+                            formatter: _formatter,
+                            currencyId: widget.currencyId,
+                            row: row,
+                            currentItem: current,
+                            errors: errors,
+                            amounts: inputs.amounts,
+                            services: services,
+                            onCellCommit: (next) {
+                              if (isGhost && next.isBlank) return;
+                              _applyRow(index, next);
+                            },
+                            onProductSelected: (product) {
                               final base = isGhost
                                   ? widget.newItemFactory()
                                   : items[index];
-                              _applyRow(
-                                index,
-                                (company?.fillProducts ?? false)
-                                    ? _mergeProductInto(
-                                        base,
-                                        created,
-                                        company: company,
-                                        conversionRate:
-                                            widget.productConversionRate,
-                                        partyTaxExempt: widget.partyTaxExempt,
-                                        vendorDoc: widget.vendorDoc,
-                                        allowOptional:
-                                            widget.allowOptionalLines,
-                                      )
-                                    : base.copyWith(
-                                        productKey: created.productKey,
-                                      ),
-                              );
-                            } catch (e) {
-                              if (!context.mounted) return;
-                              Notify.error(
+                              final merged = (company?.fillProducts ?? false)
+                                  ? _mergeProductInto(
+                                      base,
+                                      product,
+                                      company: company,
+                                      conversionRate:
+                                          widget.productConversionRate,
+                                      partyTaxExempt: widget.partyTaxExempt,
+                                      vendorDoc: widget.vendorDoc,
+                                      allowOptional: widget.allowOptionalLines,
+                                    )
+                                  : base.copyWith(
+                                      productKey: product.productKey,
+                                    );
+                              _applyRow(index, merged);
+                              // Advance focus to the description cell so the
+                              // user can immediately add notes after picking
+                              // a product (otherwise focus stays in the
+                              // autocomplete and the user has to Tab manually).
+                              // Not when the company's columns leave the
+                              // description off the table: its node is in no
+                              // tree to take focus.
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                if (!mounted) return;
+                                final drawn = _config.desktopColumns.contains(
+                                  LineItemTableColumn.description,
+                                );
+                                if (drawn && index < _rows.length) {
+                                  _rows[index].notesFocus.requestFocus();
+                                }
+                              });
+                            },
+                            onCreateProduct: (query) async {
+                              // The same few fields the Add-items picker asks
+                              // for (beta feedback): a key-only create left a
+                              // $0 line here and a priceless product in the
+                              // catalog, to be fixed up on the product screen.
+                              final draft = await showQuickProductDialog(
                                 context,
-                                context.tr('could_not_save'),
-                                error: e,
+                                initialKey: query,
+                                companyId: widget.companyId,
+                                useCommaAsDecimalPlace: _useComma,
+                                vendorDoc: widget.vendorDoc,
                               );
-                            }
-                          },
-                          onMenuAction: (action) {
-                            switch (action) {
-                              case _RowAction.moreFields:
-                                unawaited(_editInDialog(index));
-                              case _RowAction.createTask:
-                                _createTask(index);
-                              case _RowAction.clone:
-                                _clone(index);
-                              case _RowAction.toggleOptional:
-                                _toggleOptional(index);
-                              case _RowAction.insertBelow:
-                                _insertBelow(index);
-                              case _RowAction.moveUp:
-                                _move(index, index - 1);
-                              case _RowAction.moveDown:
-                                _move(index, index + 1);
-                              case _RowAction.moveTop:
-                                _moveToEdge(index, toEnd: false);
-                              case _RowAction.moveBottom:
-                                _moveToEdge(index, toEnd: true);
-                              case _RowAction.remove:
-                                _remove(index);
-                            }
-                          },
-                          // A row that already IS a task can't be scheduled
-                          // again. Deliberately NOT gated on `isBlank`: that
-                          // reads the debounce-stale props and would hide the
-                          // action from the row the user just typed into.
-                          // `!isGhost` is belt-and-braces — the menu isn't
-                          // rendered for the ghost row and its right-click is
-                          // disabled — but `_createTask` would no-op on it, so
-                          // keep the intent local rather than load-bearing at a
-                          // distance.
-                          canCreateTask: inputs.canCreateTask,
-                          canToggleOptional: inputs.canToggleOptional,
-                          canMoveTop: inputs.canMoveTop,
-                          canMoveBottom: inputs.canMoveBottom,
-                          onTabFromLastCell: () {
-                            if (isGhost) {
-                              _addBlankRow();
-                            } else if (index == items.length - 1 &&
-                                items.last.isBlank == false) {
-                              // Falling through into the ghost row — its
-                              // first cell receives focus naturally. No-op.
-                            }
-                          },
-                        );
-                        row.built = _BuiltRow(inputs, built);
-                        return marked(row, index, isGhost, built);
-                      },
+                              if (!context.mounted) return;
+                              if (draft == null) {
+                                // Cancelled: back in the cell, text as typed.
+                                if (index < _rows.length) {
+                                  _rows[index].productFocus.requestFocus();
+                                }
+                                return;
+                              }
+                              try {
+                                final created = (await services.products.create(
+                                  companyId: widget.companyId,
+                                  draft: draft,
+                                )).entity;
+                                if (!context.mounted) return;
+                                final base = isGhost
+                                    ? widget.newItemFactory()
+                                    : items[index];
+                                _applyRow(
+                                  index,
+                                  (company?.fillProducts ?? false)
+                                      ? _mergeProductInto(
+                                          base,
+                                          created,
+                                          company: company,
+                                          conversionRate:
+                                              widget.productConversionRate,
+                                          partyTaxExempt: widget.partyTaxExempt,
+                                          vendorDoc: widget.vendorDoc,
+                                          allowOptional:
+                                              widget.allowOptionalLines,
+                                        )
+                                      : base.copyWith(
+                                          productKey: created.productKey,
+                                        ),
+                                );
+                              } catch (e) {
+                                if (!context.mounted) return;
+                                Notify.error(
+                                  context,
+                                  context.tr('could_not_save'),
+                                  error: e,
+                                );
+                              }
+                            },
+                            onMenuAction: (action) {
+                              switch (action) {
+                                case _RowAction.moreFields:
+                                  unawaited(_editInDialog(index));
+                                case _RowAction.createTask:
+                                  _createTask(index);
+                                case _RowAction.clone:
+                                  _clone(index);
+                                case _RowAction.toggleOptional:
+                                  _toggleOptional(index);
+                                case _RowAction.insertBelow:
+                                  _insertBelow(index);
+                                case _RowAction.moveUp:
+                                  _move(index, index - 1);
+                                case _RowAction.moveDown:
+                                  _move(index, index + 1);
+                                case _RowAction.moveTop:
+                                  _moveToEdge(index, toEnd: false);
+                                case _RowAction.moveBottom:
+                                  _moveToEdge(index, toEnd: true);
+                                case _RowAction.remove:
+                                  _remove(index);
+                              }
+                            },
+                            // A row that already IS a task can't be scheduled
+                            // again. Deliberately NOT gated on `isBlank`: that
+                            // reads the debounce-stale props and would hide the
+                            // action from the row the user just typed into.
+                            // `!isGhost` is belt-and-braces — the menu isn't
+                            // rendered for the ghost row and its right-click is
+                            // disabled — but `_createTask` would no-op on it, so
+                            // keep the intent local rather than load-bearing at a
+                            // distance.
+                            canCreateTask: inputs.canCreateTask,
+                            canToggleOptional: inputs.canToggleOptional,
+                            canMoveTop: inputs.canMoveTop,
+                            canMoveBottom: inputs.canMoveBottom,
+                            onTabFromLastCell: () {
+                              if (isGhost) {
+                                _addBlankRow();
+                              } else if (index == items.length - 1 &&
+                                  items.last.isBlank == false) {
+                                // Falling through into the ghost row — its
+                                // first cell receives focus naturally. No-op.
+                              }
+                            },
+                          );
+                          row.built = _BuiltRow(inputs, built);
+                          return marked(row, index, isGhost, built);
+                        },
+                      ),
                     ),
                     Divider(height: 1, color: tokens.border),
                     // The redundant "+ Add item" button was removed — the

@@ -381,6 +381,10 @@ const Map<String, SettingOverrideSpec> kSettingOverrideSpecs = {
     'auto_archive_quote',
     'workflow_settings',
   ),
+  'show_is_optional_in_quotes': SettingOverrideSpec(
+    'show_is_optional_in_quotes',
+    'workflow_settings',
+  ),
 
   // Invoice Design
   'invoice_design_id': SettingOverrideSpec(

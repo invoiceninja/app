@@ -220,6 +220,14 @@ What the design showed and was **not** taken, each because it runs into a decisi
 - **A collapsible Contacts card.** Nothing on a record screen sits behind a disclosure (§ The record layout).
 - **Pill-shaped status badges, an address that opens a mail client, Overview as the first tab.** Rounded rectangles only; email is text that copies (§ Every value is an action); the leading tabs' order is pinned by `comments_surface_wiring_test`.
 
+## A payment's invoices are on its record and its editor, not only behind a tab
+
+**A payment names what it paid where the user already is: the record's Details card lists its invoices and credits (`PaymentDetailRows._appliedTo`, up to `maxAppliedRows` = 3 by name, each a link with the amount; past that one count row) and a saved payment's editor has an Invoices card (`PaymentAppliedToList`, `lib/ui/features/payments/widgets/payment_applied_to.dart`) under Received From.** The Invoices tab still lists them all. A beta tester with thousands of payments asked for admin-portal's "Invoice: 12707" back (2026-12-05): on a tablet or a desktop After Saving keeps the editor open (`docs/after-saving.md`), so a payment just entered never showed its record, and the invoice it paid was a search away.
+
+- **Both read the payment's own `paymentables`** (`paymentAllocationsOf`), so an unsynced payment lists what it will apply. The editor resolves each number and date from the record in Drift (hydrated on a miss by `ensureLoaded`, which skips a `tmp_` record), falling back to the number the payment's `invoices` / `credits` include names; the Details card uses that number, or `InvoiceNameLabel` where the payload leaves it out.
+- **A tap opens the record, never its editor** (`openPaymentAllocation`, § Every value is an action), and only where the user may view it (`canOpenPaymentAllocation`: module on and `view_invoice` / `view_credit`); otherwise the row is plain text.
+- **Pinned by** `payment_detail_screen_test` (`profile` group: the two rows as links with their amounts; four invoices as a count) and `payment_edit_applied_to_test` (the rows, and a number and date resolved from the device).
+
 ## Every value is an action
 
 A value the user can act on does the obvious thing when tapped, and stays copyable:

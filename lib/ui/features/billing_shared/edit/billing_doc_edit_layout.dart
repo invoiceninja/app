@@ -59,6 +59,7 @@ import 'package:admin/ui/features/billing_shared/line_item_editor/line_item_colu
 import 'package:admin/ui/features/billing_shared/line_item_editor/line_item_editor.dart';
 import 'package:admin/ui/features/billing_shared/line_item_editor/line_item_table_desktop.dart';
 import 'package:admin/ui/features/billing_shared/line_item_picker/line_item_picker_invoke.dart';
+import 'package:admin/ui/features/settings/views/basic/workflow_settings/workflow_settings_quotes_body.dart';
 import 'package:admin/ui/features/billing_shared/markdown_notes_section.dart';
 import 'package:admin/ui/features/billing_shared/pdf/billing_doc_draft_preview.dart';
 import 'package:admin/ui/features/billing_shared/pdf/billing_doc_pdf_view.dart';
@@ -370,13 +371,36 @@ class _BillingDocEditLayoutState<T extends BillingDocFields>
   /// Offer optional lines once the server is known to model them
   /// (`QuoteRepository.serverModelsOptionalLines`). Until it does, an optional
   /// line would count in the server's total and the PDF, and not in the app's.
+  ///
+  /// And only where the company opted in (`show_is_optional_in_quotes`,
+  /// server default off) — on a server that has that setting, which sends it
+  /// with every company's settings. A server from before it offers the
+  /// toggle as it always did.
   Future<void> _resolveOptionalLinesGate() async {
     final bool supported;
     try {
-      supported = await context
-          .read<Services>()
-          .quotes
-          .serverModelsOptionalLines(companyId: _vm.companyId);
+      final services = context.read<Services>();
+      final companyId = _vm.companyId;
+      final modelled = await services.quotes.serverModelsOptionalLines(
+        companyId: companyId,
+      );
+      var optedIn = true;
+      if (modelled) {
+        final company = await services.company.get(companyId);
+        if (optionalQuoteItemsSettingSupported(
+          company,
+          serverVersion: services.serverVersion.value,
+        )) {
+          // The quote's client and group may override the company's choice.
+          final clientId = _vm.draft.clientId;
+          final resolved = await services.settings.resolved(
+            companyId: companyId,
+            clientId: clientId.isEmpty ? null : clientId,
+          );
+          optedIn = optionalQuoteItemsOptedIn(resolved);
+        }
+      }
+      supported = modelled && optedIn;
     } catch (e, st) {
       // A probe, not a save: a failed read (the database closing under a
       // company switch) leaves the toggle off rather than crashing the zone.

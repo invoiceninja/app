@@ -637,6 +637,9 @@ bool _peppolStatusShown(SettingsSearchScope? scope) =>
 bool _documentsPublicByDefaultShown(SettingsSearchScope? scope) =>
     scope?.supportsDocumentsPublicByDefault ?? true;
 
+bool _optionalQuoteItemsShown(SettingsSearchScope? scope) =>
+    scope?.supportsOptionalQuoteItems ?? true;
+
 /// Generated Numbers → File Names: a field shows when the server supports
 /// file names and its document's module is on; the purchase order one at
 /// company scope only, like `GeneratedNumbersFileNamesBody`.
@@ -856,6 +859,7 @@ const kSettingsSearchCatalog = <String, List<SettingsSearchTab>>{
       kWorkflowSettingsQuotesSearchKeys,
       titleKey: 'quotes',
       enabledBy: [EnabledModule.quotes],
+      keyGates: {'show_is_optional_in_quotes': _optionalQuoteItemsShown},
     ),
   ],
   'account_management': [
@@ -1429,6 +1433,7 @@ class SettingsSearchScope {
     this.showsWordPressPlugin = true,
     this.showsChromeExtension = true,
     this.supportsDocumentsPublicByDefault = true,
+    this.supportsOptionalQuoteItems = true,
     this.supportsDefaultTaskDescriptionOverride = true,
     this.supportsFileNamePatterns = true,
     this.activeGatewayCount,
@@ -1469,6 +1474,11 @@ class SettingsSearchScope {
       supportsDocumentsPublicByDefault: documentsPublicByDefaultSupportedOn(
         serverVersion,
         isHosted: session?.isHosted ?? false,
+      ),
+      // As Workflow Settings → Quotes shows the switch.
+      supportsOptionalQuoteItems: optionalQuoteItemsSettingSupported(
+        company,
+        serverVersion: serverVersion,
       ),
       supportsDefaultTaskDescriptionOverride:
           defaultTaskDescriptionOverrideSupportedOn(
@@ -1551,6 +1561,10 @@ class SettingsSearchScope {
   /// Whether the server applies `documents_public_by_default`, the one case
   /// the Documents tab shows its toggle (`documentsPublicByDefaultSupported`).
   final bool supportsDocumentsPublicByDefault;
+
+  /// Whether Workflow Settings → Quotes shows "Optional items on quotes"
+  /// (`optionalQuoteItemsSettingSupported`).
+  final bool supportsOptionalQuoteItems;
 
   /// Whether the server keeps a client's or a group's
   /// `default_task_description`, the one case Task Settings shows the field

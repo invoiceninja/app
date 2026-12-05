@@ -132,6 +132,7 @@ const kDeviceSettingsDataSearchKeys = <String>[
   // Data card firing the same action (invoiceninja/flutter#71). Kept
   // searchable under the old name so "force full sync" still finds it.
   'force_full_sync',
+  'keep_all_data',
   ...kLocalDataCopiesSearchKeys,
   ...kDownloadsFolderSearchKeys,
 ];
@@ -919,6 +920,18 @@ class _DataSectionState extends State<_DataSection> {
                 ),
               );
             },
+          ),
+        ),
+        // "Keep all data on this device" (docs/sync.md § Keeping all data on
+        // the device): the same pass as the button above, run on its own.
+        ValueListenableBuilder<bool>(
+          valueListenable: context.read<Services>().fullDownload.enabled,
+          builder: (context, on, _) => SettingRow.toggle(
+            icon: const Icon(Icons.download_for_offline_outlined),
+            title: context.tr('keep_all_data'),
+            subtitle: context.tr('keep_all_data_help'),
+            value: on,
+            onChanged: context.read<Services>().fullDownload.enabled.set,
           ),
         ),
         // Last, and inside this card: it renders nothing when there are no

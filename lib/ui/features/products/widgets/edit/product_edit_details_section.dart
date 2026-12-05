@@ -13,6 +13,7 @@ import 'package:admin/ui/core/widgets/entity_tags_field.dart';
 import 'package:admin/ui/core/widgets/form_field_pair.dart';
 import 'package:admin/ui/features/dashboard/widgets/card_shell.dart';
 import 'package:admin/ui/features/products/view_models/product_edit_view_model.dart';
+import 'package:admin/ui/features/settings/views/basic/workflow_settings/workflow_settings_quotes_body.dart';
 import 'package:admin/utils/formatting.dart';
 
 /// Core product fields — product key, price, cost, quantity, notes. The
@@ -25,8 +26,10 @@ import 'package:admin/utils/formatting.dart';
 /// those inputs entirely when the company disables them.
 ///
 /// Optional (`is_optional`, a quote line's default) shows where the server
-/// stores it ([productIsOptionalSupported]) and the company uses quotes — or
-/// whenever the product already has it, so it can always be switched off.
+/// stores it ([productIsOptionalSupported], or the server sends
+/// `show_is_optional_in_quotes`), the company opted into optional quote items
+/// (that setting) and uses quotes — or whenever the product already has it,
+/// so it can always be switched off.
 class ProductEditDetailsSection extends StatelessWidget {
   const ProductEditDetailsSection({super.key, required this.vm});
 
@@ -40,12 +43,23 @@ class ProductEditDetailsSection extends StatelessWidget {
       builder: (context, snap) {
         final showCost = snap.data?.enableProductCost ?? false;
         final showQuantity = snap.data?.enableProductQuantity ?? false;
+        final company = snap.data;
+        final settingKnown = optionalQuoteItemsSettingSupported(
+          company,
+          serverVersion: services.serverVersion.value,
+        );
         final showOptional =
             vm.draft.isOptional ||
-            (productIsOptionalSupported(services) &&
+            ((settingKnown || productIsOptionalSupported(services)) &&
+                // A server with the setting offers optional quote items
+                // only to a company that opted in.
+                (!settingKnown ||
+                    optionalQuoteItemsOptedIn(
+                      company?.rawSettings ?? const {},
+                    )) &&
                 isEntityModuleEnabledForCompany(
                   EntityType.quote,
-                  snap.data?.enabledModules ?? 0,
+                  company?.enabledModules ?? 0,
                 ));
         // The eye lands on the currency mark before the digits, which is what
         // stops Price / Cost reading as just two more numbers next to Quantity

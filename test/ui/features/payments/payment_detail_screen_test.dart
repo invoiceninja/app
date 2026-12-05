@@ -16,6 +16,7 @@ import 'package:admin/ui/core/detail/record_details_cards.dart';
 import 'package:admin/ui/features/dashboard/widgets/card_shell.dart';
 import 'package:admin/ui/core/detail/entity_quick_actions.dart';
 import 'package:admin/ui/core/detail/standing_card.dart';
+import 'package:admin/ui/core/widgets/detail_info_row.dart';
 import 'package:admin/ui/features/payments/views/payment_detail_screen.dart';
 import 'package:admin/ui/features/payments/widgets/detail/payment_detail_header.dart';
 import 'package:admin/ui/features/payments/widgets/payment_actions.dart';
@@ -405,6 +406,44 @@ void main() {
         expect(find.text('Date Created'), findsNothing);
       },
       size: const Size(390, 2000),
+    );
+
+    _screenTest(
+      'the invoices it paid are on the record itself, each a link to the '
+      'invoice with its amount, as admin-portal showed them (beta feedback)',
+      _json(),
+      (tester, screen) async {
+        await screen.untilFound(_inCard('Details', '0031'), 'the invoice rows');
+        expect(_inCard('Details', 'Invoice'), findsNWidgets(2));
+        expect(_inCard('Details', '0032'), findsOneWidget);
+        expect(_inCard('Details', r' · $600.00'), findsOneWidget);
+        expect(_inCard('Details', r' · $400.00'), findsOneWidget);
+        final row = tester.widget<DetailInfoRow>(
+          find
+              .ancestor(
+                of: _inCard('Details', '0031'),
+                matching: find.byType(DetailInfoRow),
+              )
+              .first,
+        );
+        expect(row.onTap, isNotNull, reason: 'the way to the invoice');
+      },
+    );
+
+    _screenTest(
+      'past three, the Details card counts them and the tab lists them',
+      {
+        ..._json(),
+        'paymentables': [
+          for (var i = 1; i <= 4; i++)
+            {'id': 'pa$i', 'invoice_id': 'i$i', 'amount': '100.00'},
+        ],
+      },
+      (tester, screen) async {
+        await screen.untilFound(_inCard('Details', 'Invoices'), 'the count');
+        expect(_inCard('Details', '4'), findsOneWidget);
+        expect(_inCard('Details', 'Invoice'), findsNothing);
+      },
     );
 
     _screenTest(

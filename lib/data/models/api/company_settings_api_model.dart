@@ -274,6 +274,9 @@ abstract class CompanySettingsApi with _$CompanySettingsApi {
     @JsonKey(name: 'auto_archive_invoice_cancelled')
     bool? autoArchiveInvoiceCancelled,
     @JsonKey(name: 'auto_archive_quote') bool? autoArchiveQuote,
+    // Opts the company into the Optional checkbox on quote line items
+    // (server default false). A server without it never sends the key.
+    @JsonKey(name: 'show_is_optional_in_quotes') bool? showIsOptionalInQuotes,
     @JsonKey(name: 'auto_convert_quote') bool? autoConvertQuote,
     @JsonKey(name: 'auto_email_invoice') bool? autoEmailInvoice,
     // Server-side tag cascade on create (BaseRepository); the client only
@@ -527,6 +530,7 @@ const Set<String> _settingsBoolKeys = {
   'auto_archive_invoice',
   'auto_archive_invoice_cancelled',
   'auto_archive_quote',
+  'show_is_optional_in_quotes',
   'auto_convert_quote',
   'auto_email_invoice',
   'global_tag_inheritance',

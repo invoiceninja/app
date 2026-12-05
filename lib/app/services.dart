@@ -55,6 +55,7 @@ import 'package:admin/app/locale_controller.dart';
 import 'package:admin/app/pending_call_controller.dart';
 import 'package:admin/app/phone_actions_controller.dart';
 import 'package:admin/app/recently_viewed_controller.dart';
+import 'package:admin/app/full_download_scheduler.dart';
 import 'package:admin/app/resync_controller.dart';
 import 'package:admin/app/home_widgets/home_widget_commands.dart';
 import 'package:admin/data/repositories/gallery_repository.dart';
@@ -478,6 +479,7 @@ class Services implements SidebarBadgeContext {
     required this.sidebarBadgeModes,
     required this.sidebarMenu,
     required this.resync,
+    required this.fullDownload,
     required this.recentlyViewed,
     required this.settingsLevel,
     required this.serverVersion,
@@ -1082,6 +1084,11 @@ class Services implements SidebarBadgeContext {
   /// [ResyncController.lastCompletion], not to this notifier going idle — idle
   /// also follows a cancelled pass (invoiceninja/flutter#162).
   final ResyncController resync;
+
+  /// "Keep all data on this device": runs [resync] on its own so the active
+  /// company stays downloaded in full (docs/sync.md § Keeping all data on
+  /// the device).
+  final FullDownloadScheduler fullDownload;
 
   /// Recently-viewed entities backing the command palette's "Recent" group.
   /// Company-scoped (clears on company switch / logout).
@@ -2618,6 +2625,11 @@ class Services implements SidebarBadgeContext {
         return failed;
       },
     );
+    final fullDownload = FullDownloadScheduler(
+      prefs: devicePrefs,
+      resync: resync,
+      activeCompanyId: () => auth.session.value?.currentCompanyId,
+    );
     // Company-scoped — clears itself off `auth.session` changes, same as the
     // nav history. No `onActiveCompanyChanged` hook needed here.
     final recentlyViewed = RecentlyViewedController(
@@ -2671,6 +2683,10 @@ class Services implements SidebarBadgeContext {
       // this stops the *next* entity, not the one already paging, so it
       // narrows the window rather than closing it.
       resync.cancel();
+      // And no new full download may start while the logout drains the
+      // outbox: the session is still set then, so a scheduled check would see
+      // the same company and an idle controller.
+      fullDownload.stop();
       // Same cooperative stop for a reconcile in flight — it writes to the
       // link table, which is about to be wiped.
       contactsSync.cancel();
@@ -2784,6 +2800,9 @@ class Services implements SidebarBadgeContext {
       // scoped)"; being company_id-scoped is exactly what made the corruption
       // silent.
       resync.cancel();
+      // "Keep all data on this device": the company just activated is
+      // downloaded in full once launch's own fetches have gone out.
+      fullDownload.companyActivated(companyId);
       // Likewise abandon a prefetch sweep for the company we just left. The
       // 401-rollback path makes this reachable with no user action at all:
       // switching A→B starts sweep B, B's token 401s, the rollback re-activates
@@ -3265,6 +3284,7 @@ class Services implements SidebarBadgeContext {
       sidebarBadgeModes: sidebarBadgeModes,
       sidebarMenu: sidebarMenu,
       resync: resync,
+      fullDownload: fullDownload,
       recentlyViewed: recentlyViewed,
       settingsLevel: settingsLevel,
       serverVersion: serverVersion,

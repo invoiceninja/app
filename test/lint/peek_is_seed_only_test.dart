@@ -38,6 +38,10 @@ void main() {
     // first event on, which is the same contract as `initialData:`.
     'lib/ui/features/billing_shared/items/billing_doc_items_tabs.dart':
         '_showTasksTable =',
+    // A payment's invoice or credit row stashes the record's number and date
+    // in `_initial`, which `build` hands to `initialData:` on the
+    // StreamBuilder over `watch()` for the same record.
+    'lib/ui/features/payments/widgets/payment_applied_to.dart': 'final peek =',
   };
 
   test('lib/ only uses repository peek() as a StreamBuilder seed', () {

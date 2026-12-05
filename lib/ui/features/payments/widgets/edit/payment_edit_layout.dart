@@ -31,6 +31,8 @@ import 'package:admin/ui/features/payments/widgets/edit/payment_allocations_sect
 import 'package:admin/ui/features/payments/widgets/edit/payment_apply_invoices.dart';
 import 'package:admin/ui/features/payments/widgets/edit/payment_invoice_picker.dart';
 import 'package:admin/ui/features/payments/widgets/payment_type_picker_field.dart';
+import 'package:admin/ui/features/payments/widgets/detail/payment_detail_allocations_tab.dart';
+import 'package:admin/ui/features/payments/widgets/payment_applied_to.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/ui/core/edit/create_form_documents.dart';
 import 'package:admin/ui/features/billing_shared/email/recipient_email_fix.dart';
@@ -166,6 +168,26 @@ class _PaymentEditLayoutState extends State<PaymentEditLayout>
       mainAxisSize: MainAxisSize.min,
       children: [
         _ReceivedFromSection(vm: vm, formatter: formatter),
+        // A saved payment's invoices and credits, each the way into its
+        // record: on a desktop Save keeps the editor open, so without it the
+        // invoice a payment just paid was a search away (beta feedback,
+        // 2026-12-05).
+        if (!vm.isCreate && paymentAllocationsOf(vm.draft).isNotEmpty) ...[
+          SizedBox(height: InSpacing.lg(context)),
+          KeyedSubtree(
+            key: const ValueKey('payment-applied-to'),
+            child: _Section(
+              title: context.tr('invoices'),
+              children: [
+                PaymentAppliedToList(
+                  payment: vm.draft,
+                  companyId: vm.companyId,
+                  formatter: formatter,
+                ),
+              ],
+            ),
+          ),
+        ],
         if (applyFirst) ...[
           SizedBox(height: InSpacing.lg(context)),
           applyBlock,

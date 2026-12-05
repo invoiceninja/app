@@ -7,6 +7,7 @@ import 'package:admin/ui/core/widgets/field_label.dart';
 import 'package:admin/ui/features/settings/widgets/form_section.dart';
 import 'package:admin/ui/features/settings/widgets/settings_form_shell.dart';
 import 'package:admin/ui/features/payment_links/view_models/payment_link_edit_view_model.dart';
+import 'package:admin/ui/core/widgets/reorder_edge_auto_scroll.dart';
 
 /// Fourth tab — configurable checkout step order. Two dropdowns (auth +
 /// other) feed into a single reorderable list; per-row red markers
@@ -192,25 +193,29 @@ class _StepList extends StatelessWidget {
       );
     }
     final byId = {for (final s in catalog) s.id: s};
-    return ReorderableListView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      buildDefaultDragHandles: false,
-      itemCount: ids.length,
-      onReorderItem: vm.reorderStep,
-      itemBuilder: (context, index) {
-        final id = ids[index];
-        final step = byId[id];
-        final missingDep = vm.missingDependencyAt(index);
-        return _StepRow(
-          key: ValueKey(id),
-          index: index,
-          id: id,
-          label: step == null ? context.tr(id) : stepLabel(context, step),
-          missingDependency: missingDep,
-          onRemove: () => vm.removeStep(index),
-        );
-      },
+    return ReorderEdgeAutoScroll(
+      builder: (_, scroll) => ReorderableListView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        buildDefaultDragHandles: false,
+        itemCount: ids.length,
+        onReorderItem: vm.reorderStep,
+        onReorderStart: scroll.start,
+        onReorderEnd: scroll.end,
+        itemBuilder: (context, index) {
+          final id = ids[index];
+          final step = byId[id];
+          final missingDep = vm.missingDependencyAt(index);
+          return _StepRow(
+            key: ValueKey(id),
+            index: index,
+            id: id,
+            label: step == null ? context.tr(id) : stepLabel(context, step),
+            missingDependency: missingDep,
+            onRemove: () => vm.removeStep(index),
+          );
+        },
+      ),
     );
   }
 }

@@ -185,6 +185,7 @@ Token-based visual language.
 - **A scroll-controlled bottom sheet passes `useSafeArea: true`.** → `docs/bottom-sheet-safe-area.md`
 - **A scroll view under a `RefreshIndicator` that is handed a `controller:` must ask for `physics: const AlwaysScrollableScrollPhysics()`, or a list shorter than its viewport can never be pulled.** → `docs/pull-to-refresh.md`
 - **Every lazy list sets `addAutomaticKeepAlives: false`, a fixed `itemExtent`, or `// lint: allow-keep-alives <reason>`.** → `docs/lazy-list-keep-alives.md`
+- **A `ReorderableListView` inside an outer scroll view is wrapped in `ReorderEdgeAutoScroll`, its `onReorderStart` / `onReorderEnd` wired to the handle, or a drag to the edge scrolls nothing.** → `docs/reordering-long-lists.md`
 
 **Buttons and spacing** (evidence: `docs/buttons-and-spacing.md`):
 

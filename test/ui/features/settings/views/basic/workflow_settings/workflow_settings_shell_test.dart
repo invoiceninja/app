@@ -94,6 +94,10 @@ class _FakeServices implements Services {
   @override
   final UnsavedChangesGuard unsavedChangesGuard;
 
+  // Read by the Quotes tab's optional-items switch (unknown: hidden).
+  @override
+  final ValueNotifier<String?> serverVersion = ValueNotifier(null);
+
   @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw UnimplementedError(invocation.memberName.toString());

@@ -390,6 +390,10 @@ final Map<String, SettingsBinding> _bindings = <String, SettingsBinding>{
     read: (s) => s.autoArchiveQuote?.toString(),
     write: (s, v) => s.copyWith(autoArchiveQuote: _parseBool(v)),
   ),
+  'show_is_optional_in_quotes': (
+    read: (s) => s.showIsOptionalInQuotes?.toString(),
+    write: (s, v) => s.copyWith(showIsOptionalInQuotes: _parseBool(v)),
+  ),
   'lock_invoices': (
     read: (s) => s.lockInvoices,
     write: (s, v) => s.copyWith(lockInvoices: v),

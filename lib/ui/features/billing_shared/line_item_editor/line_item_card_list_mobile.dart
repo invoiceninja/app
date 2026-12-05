@@ -17,6 +17,7 @@ import 'package:admin/ui/features/billing_shared/line_item_editor/line_item_text
 import 'package:admin/ui/features/billing_shared/line_item_find.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
+import 'package:admin/ui/core/widgets/reorder_edge_auto_scroll.dart';
 
 /// Mobile-friendly line-item list. Each row is a tap-to-edit card showing
 /// the identity (product key / first line of notes), qty × cost, and the
@@ -221,43 +222,47 @@ class LineItemCardListMobile extends StatelessWidget {
     // has a find, so the list's shape never depends on the query.
     final find = LineItemFindScope.maybeOf(context);
     final findRows = LineItemFindRows.of(context);
-    return ReorderableListView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      buildDefaultDragHandles: false,
-      itemCount: items.length,
-      onReorderItem: _onReorder,
-      itemBuilder: (context, index) {
-        final item = items[index];
-        Widget card(LineItemFindMark mark, {Key? key}) => _ItemCard(
-          key: key,
-          findMark: mark,
-          item: item,
-          index: index,
-          companyId: companyId,
-          currencyId: currencyId,
-          customFields: config.customFields,
-          errors: rowErrors?[index],
-          onTap: () => _openEditor(context, index),
-          onRemove: () => _remove(index),
-          // A row that already IS a task can't be scheduled again.
-          // Nor is a line of text work to schedule.
-          onCreateTask:
-              onCreateTaskFromLineItem == null ||
-                  (item.taskId ?? '').isNotEmpty ||
-                  item.isTextOnly
-              ? null
-              : () => onCreateTaskFromLineItem!(item),
-        );
-        final key = ValueKey('line_item_$index');
-        if (find == null) return card(LineItemFindMark.none, key: key);
-        return LineItemFindRowMarker(
-          key: key,
-          controller: find,
-          row: draftIndexFor(findRows, index),
-          builder: (context, mark) => card(mark),
-        );
-      },
+    return ReorderEdgeAutoScroll(
+      builder: (_, scroll) => ReorderableListView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        buildDefaultDragHandles: false,
+        itemCount: items.length,
+        onReorderItem: _onReorder,
+        onReorderStart: scroll.start,
+        onReorderEnd: scroll.end,
+        itemBuilder: (context, index) {
+          final item = items[index];
+          Widget card(LineItemFindMark mark, {Key? key}) => _ItemCard(
+            key: key,
+            findMark: mark,
+            item: item,
+            index: index,
+            companyId: companyId,
+            currencyId: currencyId,
+            customFields: config.customFields,
+            errors: rowErrors?[index],
+            onTap: () => _openEditor(context, index),
+            onRemove: () => _remove(index),
+            // A row that already IS a task can't be scheduled again.
+            // Nor is a line of text work to schedule.
+            onCreateTask:
+                onCreateTaskFromLineItem == null ||
+                    (item.taskId ?? '').isNotEmpty ||
+                    item.isTextOnly
+                ? null
+                : () => onCreateTaskFromLineItem!(item),
+          );
+          final key = ValueKey('line_item_$index');
+          if (find == null) return card(LineItemFindMark.none, key: key);
+          return LineItemFindRowMarker(
+            key: key,
+            controller: find,
+            row: draftIndexFor(findRows, index),
+            builder: (context, mark) => card(mark),
+          );
+        },
+      ),
     );
   }
 }
