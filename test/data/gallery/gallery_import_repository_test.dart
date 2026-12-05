@@ -4,7 +4,7 @@ import 'package:admin/data/repositories/gallery_import_repository.dart';
 import 'package:admin/data/services/api_exception.dart';
 
 void main() {
-  group('ServerGalleryImportRepository.isSupported', () {
+  group('ServerGalleryImportRepository', () {
     Future<(bool?, int)> probe(
       Object? Function() answer, {
       int times = 1,
@@ -19,7 +19,7 @@ void main() {
       });
       bool? last;
       for (var i = 0; i < times; i++) {
-        last = await repo.isSupported();
+        last = await repo.probe();
       }
       return (last, calls);
     }
@@ -76,6 +76,18 @@ void main() {
         1,
       ));
       expect(await probe(() => const FormatException('<html>')), (false, 1));
+    });
+
+    test('until the app talks to the endpoints, every server gets the '
+        'by-hand steps — even one that has them', () async {
+      var asked = false;
+      final repo = ServerGalleryImportRepository.withGet((_, _) async {
+        asked = true;
+        return {'items': <Object>[]};
+      });
+      expect(ServerGalleryImportRepository.talksToGalleryEndpoints, isFalse);
+      expect(await repo.isSupported(), isFalse);
+      expect(asked, isFalse, reason: 'nothing is sent to the server');
     });
 
     test('the rest waits for the endpoints', () async {

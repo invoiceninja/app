@@ -63,8 +63,20 @@ class ServerGalleryImportRepository implements GalleryImportRepository {
   final Future<dynamic> Function(String path, Map<String, String> query) _get;
   bool? _supported;
 
+  /// Whether this app can talk to the server's gallery endpoints. False
+  /// until [info], [preview], [add] and [undo] are wired to PR A: a build
+  /// that only knew the endpoints exist would open the confirm dialog on a
+  /// server that has them and fail every call, with no way to the by-hand
+  /// steps. Flip it in the same change that implements them.
+  static const bool talksToGalleryEndpoints = false;
+
   @override
-  Future<bool?> isSupported() async {
+  Future<bool?> isSupported() async =>
+      talksToGalleryEndpoints ? probe() : false;
+
+  /// Asks the server whether it has the gallery endpoints, and keeps the
+  /// answer (true, false, or null when it couldn't tell).
+  Future<bool?> probe() async {
     final known = _supported;
     if (known != null) return known;
     try {
