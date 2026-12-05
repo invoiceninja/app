@@ -166,12 +166,16 @@ Settings → Generated Numbers → **File Names** edits `invoice_filename_patter
 invoiceninja/invoiceninja#13474, discussion #12610).
 
 **When it shows.** `fileNamePatternsSupported` (`lib/domain/file_name_pattern.dart`):
-the company's raw settings carry `invoice_filename_pattern`. The server's
-`CompanySettingsSaver` rebuilds settings from `CompanySettings::defaults()` plus
-the input on every company save, so a server with the feature has the keys after
-the company's next settings save, and a server without it never does. No version
-check: hosted reports a version that lags, and `ServerFeatures.supports` is
-always true there. The settings search gates the fields on the same fact
+the company's raw settings carry `invoice_filename_pattern`, or the server is a
+release with the feature (`ServerFeatures.fileNamePatterns`, passed in as
+`fromRelease`). The server's `CompanySettingsSaver` rebuilds settings from
+`CompanySettings::defaults()` plus the input on every company save, and
+`CompanyTransformer` sends the *stored* settings, so after the upgrade a company
+has the keys only once it saves its settings again (#13474, merged 2026-12-05,
+adds no backfill); the release check shows the tab before that on a self-hosted
+server. Hosted is not exempt (its reported version lags, and exempting it would
+show the tab before hosted runs the code): there the keys decide. The settings
+search gates the fields on the same fact
 (`SettingsSearchScope.supportsFileNamePatterns`).
 
 **The field is the email-template one.** Each pattern is an

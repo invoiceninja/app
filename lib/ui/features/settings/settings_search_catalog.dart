@@ -87,6 +87,7 @@ import 'package:admin/ui/features/settings/widgets/mobile_app_section.dart';
 import 'package:admin/ui/features/settings/widgets/home_widgets_section.dart';
 import 'package:admin/ui/features/settings/widgets/sidebar_counters_section.dart';
 import 'package:admin/utils/search_fold.dart';
+import 'package:admin/app/version.dart';
 
 // Single source of truth for the settings sidebar layout and the in-app
 // settings search. `SettingsListSidebar` reads `kSettingsSections` to render
@@ -1487,7 +1488,14 @@ class SettingsSearchScope {
           ),
       // Null (not loaded yet) hides the File Names fields, as their tab is.
       supportsFileNamePatterns:
-          company != null && fileNamePatternsSupported(company.rawSettings),
+          company != null &&
+          fileNamePatternsSupported(
+            company.rawSettings,
+            fromRelease: ServerFeatures.supports(
+              serverVersion,
+              ServerFeatures.fileNamePatterns,
+            ),
+          ),
       activeGatewayCount: activeGatewayCount,
       showsChangePlan: showsChangePlan,
       showsCardReaders: showsCardReaders,

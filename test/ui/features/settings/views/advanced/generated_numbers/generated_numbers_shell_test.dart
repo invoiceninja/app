@@ -123,6 +123,10 @@ class _FakeServices implements Services {
   @override
   final UnsavedChangesGuard unsavedChangesGuard;
 
+  // Read by the File Names gate (unknown: the company's keys decide).
+  @override
+  final ValueNotifier<String?> serverVersion = ValueNotifier(null);
+
   // The Settings tab body calls `services.formatterFor` in initState (with an
   // `onError` handler) so the `Next Reset` date field can render in the
   // user's date format. Returning a failed future here exercises the

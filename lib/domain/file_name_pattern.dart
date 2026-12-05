@@ -21,10 +21,16 @@ const List<String> kFileNamePatternKeys = [
 const String kFileNameSlugKey = 'filename_slug';
 
 /// Whether the server supports file name patterns: its company settings carry
-/// the keys. The server writes every known key into a company's settings on
-/// its next save, so a server without the feature never has them.
-bool fileNamePatternsSupported(Map<String, dynamic> rawCompanySettings) =>
-    rawCompanySettings.containsKey(kFileNamePatternKeys.first);
+/// the keys, or [fromRelease] — the server is a release that has them
+/// (`ServerFeatures.fileNamePatterns`, worked out by the caller: this file
+/// imports nothing). The keys alone are not enough: the server sends a
+/// company's *stored* settings and writes every known key only on its next
+/// save, so after the upgrade a company that has not saved them since lacks
+/// them (invoiceninja/invoiceninja#13474 adds no backfill).
+bool fileNamePatternsSupported(
+  Map<String, dynamic> rawCompanySettings, {
+  bool fromRelease = false,
+}) => fromRelease || rawCompanySettings.containsKey(kFileNamePatternKeys.first);
 
 /// A pattern the server would ignore: one without `$number`, which is what
 /// keeps two documents from sharing a name. Blank is fine (the default name).

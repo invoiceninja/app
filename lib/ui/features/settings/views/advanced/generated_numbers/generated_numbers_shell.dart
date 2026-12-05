@@ -14,6 +14,7 @@ import 'package:admin/ui/features/settings/views/advanced/generated_numbers/bodi
 import 'package:admin/ui/features/settings/widgets/cascade_tabbed_settings_shell.dart';
 import 'package:admin/ui/features/settings/widgets/plan_gate_banner.dart';
 import 'package:admin/ui/features/settings/widgets/tabbed_settings_shell.dart';
+import 'package:admin/app/version.dart';
 
 /// Generated Numbers settings page — cascade-aware tabbed shell.
 ///
@@ -98,9 +99,16 @@ class GeneratedNumbersShell extends StatelessWidget {
         ),
       ),
       // File names appear once the server supports them: its company settings
-      // carry the keys (`fileNamePatternsSupported`). The purchase order one
+      // carry the keys, or it is a release with them
+      // (`fileNamePatternsSupported`). The purchase order one
       // is company-only, so at group / client scope it alone is no tab.
-      if (fileNamePatternsSupported(company.rawSettings) &&
+      if (fileNamePatternsSupported(
+            company.rawSettings,
+            fromRelease: ServerFeatures.supports(
+              context.read<Services>().serverVersion.value,
+              ServerFeatures.fileNamePatterns,
+            ),
+          ) &&
           (isOn(EnabledModule.invoices) ||
               isOn(EnabledModule.quotes) ||
               isOn(EnabledModule.credits) ||

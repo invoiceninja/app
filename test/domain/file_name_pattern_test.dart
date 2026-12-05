@@ -106,4 +106,9 @@ void main() {
       isTrue,
     );
   });
+
+  test('supported on a release with them, though the company has not saved '
+      'its settings since and so lacks the keys (#13474 adds no backfill)', () {
+    expect(fileNamePatternsSupported(const {}, fromRelease: true), isTrue);
+  });
 }

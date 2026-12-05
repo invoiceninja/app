@@ -164,6 +164,16 @@ class ServerFeatures {
   /// lacks it. Shipped with [productIsOptional]; confirm the release.
   static const String optionalQuoteItemsSetting = '5.14.2';
 
+  /// File name patterns (`invoice_filename_pattern` and the rest,
+  /// invoiceninja/invoiceninja#13474, merged 2026-12-05 after 5.14.1). The
+  /// keys are proof where present (`fileNamePatternsSupported`), but a company
+  /// that has not saved its settings since the upgrade lacks them.
+  ///
+  /// **Not exempt on hosted**, like [defaultTaskDescriptionOverride]: hosted
+  /// shows File Names once its company settings carry the keys, or its
+  /// reported version reaches this release.
+  static const String fileNamePatterns = '5.14.2';
+
   /// `POST /charts/project_analytics/{id}` and `/charts/project_burnup/{id}`
   /// (`0f649ea6dc`). Before it, the project's Analytics tab has nothing to ask.
   static const String projectAnalytics = '5.13.27';
