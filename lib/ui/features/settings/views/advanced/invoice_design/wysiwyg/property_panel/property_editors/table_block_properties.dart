@@ -545,6 +545,8 @@ class _ExpandedColumnEditor extends StatelessWidget {
             label: context.tr('header'),
             child: TextFormField(
               initialValue: (column['header'] as String?) ?? '',
+              // "Unit Cost" — a `$…_label` token starts with `$`, unchanged.
+              textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(
                 labelText: context.tr('header'),
                 border: const InFieldOutlineBorder(),

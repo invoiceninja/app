@@ -169,6 +169,7 @@ class _ConvertEventSheetState extends State<_ConvertEventSheet> {
           LabeledField(
             label: context.tr('description'),
             child: TextField(
+              textCapitalization: TextCapitalization.sentences,
               controller: _description,
               minLines: 2,
               maxLines: 5,

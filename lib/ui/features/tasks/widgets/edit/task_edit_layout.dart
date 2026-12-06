@@ -230,6 +230,7 @@ class _DescriptionFieldState extends State<_DescriptionField> {
   Widget build(BuildContext context) => LabeledField(
     label: context.tr('description'),
     child: TextFormField(
+      textCapitalization: TextCapitalization.sentences,
       controller: _controller,
       enabled: widget.enabled,
       maxLines: 3,

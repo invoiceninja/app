@@ -36,6 +36,7 @@ class ProjectEditDetailsSection extends StatelessWidget {
           // Surfaced read-only on existing projects so users can copy it.
           ...pairFields([
             EntityEditField(
+              textCapitalization: TextCapitalization.sentences,
               label: context.tr('name'),
               initial: vm.draft.name,
               onChanged: vm.setName,

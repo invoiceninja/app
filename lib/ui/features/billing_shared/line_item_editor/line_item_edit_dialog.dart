@@ -228,6 +228,7 @@ class _LineItemEditDialogState extends State<_LineItemEditDialog> {
                   label: label('product'),
                   child: TextField(
                     controller: _productKey,
+                    textCapitalization: TextCapitalization.sentences,
                     decoration: InputDecoration(labelText: label('product')),
                     textInputAction: TextInputAction.next,
                     autofocus: widget.autofocusProduct,

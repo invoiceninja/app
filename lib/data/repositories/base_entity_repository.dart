@@ -1395,10 +1395,26 @@ abstract class BaseEntityRepository<TDomain, TApi> {
       if (cancelled || resolved == currentId) return;
       currentId = resolved;
       rowSub?.cancel();
-      rowSub = watchByRealId(
-        companyId: companyId,
-        id: resolved,
-      ).listen(controller.add, onError: controller.addError);
+      rowSub = watchByRealId(companyId: companyId, id: resolved).listen((
+        value,
+      ) async {
+        // The swap deletes the tmp row and writes the real one and its
+        // `id_remap` in one commit, but the two watches report in no set
+        // order. Passing on the tmp row's "gone" before the remap watch moved
+        // us made the open record flash "not found" right after a create
+        // (Hillel, 2026-12-06). So a vanished tmp row asks the remap first.
+        if (value == null && resolved == tempId) {
+          final real = await resolveId(tempId);
+          if (cancelled) return;
+          if (real != tempId) {
+            subscribeToRow(real);
+            return;
+          }
+          // Still unmapped: a real deletion, or a create the server refused.
+          if (currentId != tempId) return;
+        }
+        controller.add(value);
+      }, onError: controller.addError);
     }
 
     controller.onListen = () async {

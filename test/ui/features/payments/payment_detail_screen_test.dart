@@ -20,6 +20,7 @@ import 'package:admin/ui/core/widgets/detail_info_row.dart';
 import 'package:admin/ui/features/payments/views/payment_detail_screen.dart';
 import 'package:admin/ui/features/payments/widgets/detail/payment_detail_header.dart';
 import 'package:admin/ui/features/payments/widgets/payment_actions.dart';
+import 'package:admin/ui/core/widgets/sync_first_banner.dart';
 
 import '../../../_support/record_screen_harness.dart';
 import '../shell/_shell_test_helpers.dart';
@@ -328,6 +329,8 @@ void main() {
     'asked of a server that has never seen it',
     _json(id: 'tmp_1'),
     (tester, screen) async {
+      // The strip waits before it shows (SyncFirstBanner.appearAfter).
+      await tester.pump(SyncFirstBanner.appearAfter);
       expect(find.textContaining("hasn't synced"), findsOneWidget);
       expect(_tiles(), findsOneWidget, reason: 'mounted, and empty');
       expect(_tile('Email'), findsNothing);

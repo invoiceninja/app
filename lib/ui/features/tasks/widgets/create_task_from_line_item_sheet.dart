@@ -453,6 +453,7 @@ class _CreateTaskFromLineItemSheetState
               LabeledField(
                 label: context.tr('description'),
                 child: TextField(
+                  textCapitalization: TextCapitalization.sentences,
                   controller: _description,
                   minLines: 2,
                   maxLines: 5,

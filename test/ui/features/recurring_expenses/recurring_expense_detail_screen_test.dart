@@ -24,6 +24,7 @@ import 'package:admin/ui/features/dashboard/widgets/card_shell.dart';
 import 'package:admin/ui/features/recurring_expenses/views/recurring_expense_detail_screen.dart';
 import 'package:admin/ui/features/recurring_expenses/widgets/detail/recurring_expense_detail_header.dart';
 import 'package:admin/ui/features/recurring_expenses/widgets/recurring_expense_actions.dart';
+import 'package:admin/ui/core/widgets/sync_first_banner.dart';
 
 import '../../../_support/record_screen_harness.dart';
 import '../shell/_shell_test_helpers.dart';
@@ -397,6 +398,8 @@ void main() {
     'asked of a server that has never seen it',
     _recurring(id: 'tmp_1'),
     (tester, screen) async {
+      // The strip waits before it shows (SyncFirstBanner.appearAfter).
+      await tester.pump(SyncFirstBanner.appearAfter);
       expect(find.textContaining("hasn't synced"), findsOneWidget);
       expect(find.text('Stop'), findsNothing);
       expect(find.text('Clone'), findsNothing);

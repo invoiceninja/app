@@ -19,6 +19,7 @@ import 'package:admin/ui/features/transactions/views/transaction_detail_screen.d
 import 'package:admin/ui/features/transactions/widgets/detail/transaction_detail_header.dart';
 import 'package:admin/ui/features/transactions/widgets/transaction_actions.dart';
 import 'package:admin/ui/features/transactions/widgets/transaction_match_panel.dart';
+import 'package:admin/ui/core/widgets/sync_first_banner.dart';
 
 import '../../../_support/record_screen_harness.dart';
 import '../shell/_shell_test_helpers.dart';
@@ -317,6 +318,8 @@ void main() {
     'an unsynced, converted transaction gets the sync banner and no tiles',
     _tx(id: 'tmp_1', status: _converted),
     (tester, screen) async {
+      // The strip waits before it shows (SyncFirstBanner.appearAfter).
+      await tester.pump(SyncFirstBanner.appearAfter);
       expect(find.textContaining("hasn't synced"), findsOneWidget);
       expect(_tile('Unlink'), findsNothing);
     },

@@ -69,6 +69,7 @@ class _WeeklyCellNoteDialogState extends State<_WeeklyCellNoteDialog> {
             LabeledField(
               label: context.tr('description'),
               child: TextField(
+                textCapitalization: TextCapitalization.sentences,
                 controller: _controller,
                 maxLines: 3,
                 autofocus: true,

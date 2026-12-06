@@ -83,6 +83,7 @@ class ProductEditDetailsSection extends StatelessWidget {
                 autofocus: vm.isCreate,
                 errorText: vm.fieldErrorFor('product_key'),
                 autocorrect: false,
+                textCapitalization: TextCapitalization.sentences,
               ),
               // The figures two to a row: Price beside Cost, Quantity beside
               // them where the company shows it.

@@ -217,6 +217,7 @@ class _TransactionEditBody extends StatelessWidget {
               LabeledField(
                 label: context.tr('description'),
                 child: TextFormField(
+                  textCapitalization: TextCapitalization.sentences,
                   initialValue: vm.draft.description,
                   decoration: InputDecoration(
                     labelText: context.tr('description'),

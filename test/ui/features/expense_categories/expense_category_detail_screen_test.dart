@@ -17,6 +17,7 @@ import 'package:admin/ui/features/expense_categories/widgets/detail/expense_cate
 import 'package:admin/ui/features/expense_categories/widgets/detail/expense_category_detail_header.dart';
 import 'package:admin/ui/features/expense_categories/widgets/expense_category_actions.dart';
 import 'package:admin/ui/features/settings/widgets/settings_form_shell.dart';
+import 'package:admin/ui/core/widgets/sync_first_banner.dart';
 
 import '../../../_support/record_screen_harness.dart';
 import '../shell/_shell_test_helpers.dart';
@@ -155,6 +156,8 @@ void main() {
     'an unsynced category gets the sync banner',
     _category(id: 'tmp_1'),
     (tester, screen) async {
+      // The strip waits before it shows (SyncFirstBanner.appearAfter).
+      await tester.pump(SyncFirstBanner.appearAfter);
       expect(find.textContaining("hasn't synced"), findsOneWidget);
     },
   );

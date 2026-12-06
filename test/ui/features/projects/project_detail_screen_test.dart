@@ -25,6 +25,7 @@ import 'package:admin/ui/features/projects/widgets/detail/project_detail_header.
 import 'package:admin/ui/features/projects/widgets/detail/project_detail_standing.dart';
 import 'package:admin/ui/features/projects/widgets/detail/project_progress_card.dart';
 import 'package:admin/ui/features/projects/widgets/project_actions.dart';
+import 'package:admin/ui/core/widgets/sync_first_banner.dart';
 
 import '../../../_support/record_screen_harness.dart';
 import '../shell/_shell_test_helpers.dart';
@@ -356,6 +357,8 @@ void main() {
     'asked of a server that has never seen it',
     _project(id: 'tmp_1'),
     (tester, screen) async {
+      // The strip waits before it shows (SyncFirstBanner.appearAfter).
+      await tester.pump(SyncFirstBanner.appearAfter);
       expect(find.textContaining("hasn't synced"), findsOneWidget);
       expect(find.text('+ Task'), findsNothing);
       expect(find.byKey(const Key('project_quick_add_task')), findsNothing);

@@ -20,6 +20,7 @@ import 'package:admin/ui/features/clients/widgets/detail/client_detail_header.da
 import 'package:admin/ui/features/clients/widgets/detail/client_past_due_line.dart';
 import 'package:admin/ui/core/list/entity_list_status_tabs.dart';
 import 'package:admin/ui/core/list/search/filter_token_chip.dart';
+import 'package:admin/ui/core/widgets/sync_first_banner.dart';
 
 import '../../../_support/record_screen_harness.dart';
 import '../shell/_shell_test_helpers.dart';
@@ -294,6 +295,8 @@ void main() {
     'asked of a server that has never seen it',
     _client(id: 'tmp_1'),
     (tester, screen) async {
+      // The strip waits before it shows (SyncFirstBanner.appearAfter).
+      await tester.pump(SyncFirstBanner.appearAfter);
       expect(find.textContaining("hasn't synced"), findsOneWidget);
       expect(find.text('+ Invoice'), findsNothing);
       await screen.quiet();

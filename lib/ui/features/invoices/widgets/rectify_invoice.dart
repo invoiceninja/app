@@ -151,6 +151,7 @@ class _RectifyReasonDialogState extends State<_RectifyReasonDialog> {
           LabeledField(
             label: context.tr('reason'),
             child: TextField(
+              textCapitalization: TextCapitalization.sentences,
               controller: _controller,
               autofocus: true,
               maxLines: 2,

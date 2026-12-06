@@ -2999,6 +2999,7 @@ class _RowStateW extends State<_Row> {
                 errorText: errors?['notes'],
                 maxLines: _kDescriptionMaxLines,
                 spellCheck: true,
+                textCapitalization: TextCapitalization.sentences,
               ),
             ),
           );
@@ -3318,6 +3319,7 @@ class _TextCell extends StatelessWidget {
     this.errorText,
     this.maxLines = 1,
     this.spellCheck = false,
+    this.textCapitalization = TextCapitalization.none,
   });
   final TextEditingController controller;
   final FocusNode focusNode;
@@ -3340,6 +3342,9 @@ class _TextCell extends StatelessWidget {
   /// only; a custom field may hold anything.
   final bool spellCheck;
 
+  /// The description starts a sentence; a custom field may hold a code.
+  final TextCapitalization textCapitalization;
+
   @override
   Widget build(BuildContext context) {
     final tokens = context.inTheme;
@@ -3348,6 +3353,7 @@ class _TextCell extends StatelessWidget {
       builder: (context, config) => TextField(
         controller: controller,
         focusNode: focusNode,
+        textCapitalization: textCapitalization,
         onChanged: (_) => onChanged(),
         spellCheckConfiguration: config,
         contextMenuBuilder: spellCheckContextMenuBuilder,
@@ -3958,6 +3964,8 @@ class _ProductCellState extends State<_ProductCell> {
               builder: (context, config) => TextField(
                 controller: controller,
                 focusNode: focusNode,
+                // An item's name starts with a capital, as it prints.
+                textCapitalization: TextCapitalization.sentences,
                 // On native touch nothing else can close the popover — see
                 // `picker_dismissal.dart`. On desktop this is the SDK default.
                 onTapOutside: dismissPickerOnTapOutside(focusNode),

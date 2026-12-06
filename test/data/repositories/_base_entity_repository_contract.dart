@@ -876,6 +876,44 @@ void runEntityRepositoryContract<TDomain, TApi>(
       },
     );
 
+    test('an open watch(tmpId) never reports the record gone while its create '
+        'lands — the open record flashed "not found" (2026-12-06)', () async {
+      final draft = fixture.fromApi(
+        fixture.buildApiModel(id: '', displayValue: 'A'),
+      );
+      final created = await fixture.create(repo, companyId: 'co', draft: draft);
+      final tmpId = fixture.idOf(created.entity);
+
+      final seen = <Object?>[];
+      final sub = fixture
+          .watch(repo, companyId: 'co', id: tmpId)
+          .listen(seen.add);
+      addTearDown(sub.cancel);
+      // The record is on screen before the create comes back.
+      for (var i = 0; i < 20 && seen.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(seen, isNotEmpty);
+
+      await repo.applyCreateResponse(
+        companyId: 'co',
+        tempId: tmpId,
+        serverResponse: fixture.buildApiModel(id: 'real_2', displayValue: 'A'),
+      );
+      for (
+        var i = 0;
+        i < 40 &&
+            (seen.last == null ||
+                fixture.idOf(seen.last as TDomain) != 'real_2');
+        i++
+      ) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+
+      expect(seen, isNot(contains(null)), reason: '$seen');
+      expect(fixture.idOf(seen.last as TDomain), 'real_2');
+    });
+
     // -- /refresh delta top-up (invoiceninja/flutter#170) --------------------
     //
     // Only the fourteen browsable tables wire this; a bundled entity leaves

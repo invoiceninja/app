@@ -184,6 +184,8 @@ class _InfoBlockPropertiesState extends State<InfoBlockProperties> {
               label: context.tr('title'),
               child: TextFormField(
                 initialValue: title,
+                // "Bill To" — a `$…_label` token starts with `$`, unchanged.
+                textCapitalization: TextCapitalization.sentences,
                 decoration: InputDecoration(
                   labelText: context.tr('title'),
                   border: const InFieldOutlineBorder(),

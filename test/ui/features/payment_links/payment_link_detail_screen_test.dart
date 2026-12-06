@@ -16,6 +16,7 @@ import 'package:admin/ui/features/payment_links/views/payment_link_detail_screen
 import 'package:admin/ui/features/payment_links/widgets/detail/payment_link_detail_header.dart';
 import 'package:admin/ui/features/payment_links/widgets/payment_link_actions.dart';
 import 'package:admin/ui/features/settings/widgets/settings_form_shell.dart';
+import 'package:admin/ui/core/widgets/sync_first_banner.dart';
 
 import '../../../_support/record_screen_harness.dart';
 import '../shell/_shell_test_helpers.dart';
@@ -231,6 +232,8 @@ void main() {
     'an unsynced link gets the sync banner and no tiles',
     _link(id: 'tmp_1'),
     (tester, screen) async {
+      // The strip waits before it shows (SyncFirstBanner.appearAfter).
+      await tester.pump(SyncFirstBanner.appearAfter);
       expect(find.textContaining("hasn't synced"), findsOneWidget);
       expect(_tile('Copy Link'), findsNothing);
     },

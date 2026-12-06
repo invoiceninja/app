@@ -23,6 +23,7 @@ import 'package:admin/ui/features/dashboard/widgets/card_shell.dart';
 import 'package:admin/ui/features/expenses/views/expense_detail_screen.dart';
 import 'package:admin/ui/features/expenses/widgets/detail/expense_detail_header.dart';
 import 'package:admin/ui/features/expenses/widgets/expense_actions.dart';
+import 'package:admin/ui/core/widgets/sync_first_banner.dart';
 
 import '../../../_support/record_screen_harness.dart';
 import '../shell/_shell_test_helpers.dart';
@@ -409,6 +410,8 @@ void main() {
     'asked of a server that has never seen it',
     _expense(id: 'tmp_1'),
     (tester, screen) async {
+      // The strip waits before it shows (SyncFirstBanner.appearAfter).
+      await tester.pump(SyncFirstBanner.appearAfter);
       expect(find.textContaining("hasn't synced"), findsOneWidget);
       expect(find.text('+ Invoice'), findsNothing);
       expect(find.text('Clone'), findsNothing);

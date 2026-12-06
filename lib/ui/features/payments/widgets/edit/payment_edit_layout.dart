@@ -393,6 +393,7 @@ class _NotesSection extends StatelessWidget {
         LabeledField(
           label: context.tr('private_notes'),
           child: TextFormField(
+            textCapitalization: TextCapitalization.sentences,
             initialValue: vm.draft.privateNotes,
             decoration: InputDecoration(
               labelText: context.tr('private_notes'),

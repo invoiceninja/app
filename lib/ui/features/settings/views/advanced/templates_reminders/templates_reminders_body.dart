@@ -396,6 +396,9 @@ class _Editor extends StatelessWidget {
         OverridableTextField(
           label: context.tr('subject'),
           apiKey: template.subjectKey,
+          // A typed subject starts a sentence; one starting with a
+          // `$variable` is unchanged.
+          textCapitalization: TextCapitalization.sentences,
           enabled: isProOrEnterprise,
           templateVariables: scope,
           defaultValue: defaultSubject.isEmpty ? null : defaultSubject,

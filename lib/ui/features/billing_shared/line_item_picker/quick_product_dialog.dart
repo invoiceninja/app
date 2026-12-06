@@ -185,6 +185,7 @@ class _QuickProductDialogState extends State<_QuickProductDialog> {
                 child: TextField(
                   controller: _key,
                   autocorrect: false,
+                  textCapitalization: TextCapitalization.sentences,
                   textInputAction: TextInputAction.next,
                   decoration: InputDecoration(labelText: context.tr('item')),
                   onChanged: (_) => setState(() {}),
@@ -197,6 +198,7 @@ class _QuickProductDialogState extends State<_QuickProductDialog> {
                 label: context.tr('description'),
                 child: TextField(
                   controller: _notes,
+                  textCapitalization: TextCapitalization.sentences,
                   minLines: 2,
                   maxLines: 4,
                   decoration: InputDecoration(

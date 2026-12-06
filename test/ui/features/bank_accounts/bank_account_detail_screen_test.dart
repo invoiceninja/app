@@ -20,6 +20,7 @@ import 'package:admin/ui/features/bank_accounts/widgets/bank_account_actions.dar
 import 'package:admin/ui/features/bank_accounts/widgets/detail/bank_account_detail_header.dart';
 import 'package:admin/ui/features/bank_accounts/widgets/reconnect_banner.dart';
 import 'package:admin/ui/features/dashboard/widgets/card_shell.dart';
+import 'package:admin/ui/core/widgets/sync_first_banner.dart';
 
 import '../../../_support/record_screen_harness.dart';
 import '../shell/_shell_test_helpers.dart';
@@ -368,6 +369,8 @@ void main() {
     'counted on a server that has never seen it',
     _account(id: 'tmp_1'),
     (tester, screen) async {
+      // The strip waits before it shows (SyncFirstBanner.appearAfter).
+      await tester.pump(SyncFirstBanner.appearAfter);
       expect(find.textContaining("hasn't synced"), findsOneWidget);
       expect(_tile('View All'), findsNothing);
       await screen.quiet();
