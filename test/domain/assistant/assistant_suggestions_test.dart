@@ -1,0 +1,449 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:decimal/decimal.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:admin/data/models/value/date.dart';
+import 'package:admin/domain/assistant/assistant_device_records.dart';
+import 'package:admin/domain/assistant/assistant_suggestions.dart';
+import 'package:admin/domain/assistant/assistant_tools.dart';
+import 'package:admin/domain/assistant/assistant_writes.dart';
+import 'package:admin/domain/assistant/result_projector.dart';
+
+const _today = Date(2026, 12, 6);
+const _all = AssistantAbilities(
+  changes: true,
+  createInvoices: true,
+  editInvoices: true,
+  createPayments: true,
+  sendEmails: true,
+);
+
+Map<String, Object?> _invoice(
+  String id, {
+  String status = '2',
+  String? due = '2026-11-01',
+  String balance = '100',
+  String? number,
+}) => {
+  'id': id,
+  'number': number ?? 'N$id',
+  'client_id': 'c1',
+  'status_id': status,
+  'due_date': due,
+  'balance': balance,
+};
+
+AssistantProjection _read(
+  String tool,
+  List<Map<String, Object?>> rows, {
+  int? total,
+  String clientName = 'Acme',
+  String operation = 'index',
+}) =>
+    AssistantResultProjector(
+      clientLookup: (_) =>
+          AssistantClientInfo(name: clientName, currencyId: '1'),
+    ).project(McpCall(tool: tool, operation: operation), {
+      'data': operation == 'show' ? rows.single : rows,
+      'meta': {
+        'pagination': {'total': total ?? rows.length, 'current_page': 1},
+      },
+    });
+
+List<String> _next(
+  AssistantProjection p, {
+  String text = 'Here: [[results:r1]]',
+  AssistantAbilities can = _all,
+}) => [
+  for (final s in assistantFollowUps(
+    text: text,
+    results: [p],
+    resultOf: (ref) => ref == 'r1' ? p : null,
+    can: can,
+    today: _today,
+  ))
+    '$s',
+];
+
+void main() {
+  group('follow-ups', () {
+    test('overdue invoices: reminders for all of them', () {
+      expect(_next(_read('invoices', [_invoice('1'), _invoice('2')])), [
+        'assistant_next_remind_all{count: 2}',
+      ]);
+    });
+
+    test('only some due: the chip says which', () {
+      expect(
+        _next(
+          _read('invoices', [
+            _invoice('1'),
+            _invoice('2', due: '2026-11-30'),
+            // Not due yet, paid, and cancelled: nothing to chase.
+            _invoice('3', due: '2027-01-01'),
+            _invoice('4', status: '4', balance: '0'),
+            _invoice('5', status: '5'),
+          ]),
+        ),
+        ['assistant_next_remind_some{count: 2}'],
+      );
+    });
+
+    test(
+      'an invoice with no due date can be chased; one due later can not',
+      () {
+        expect(
+          _next(
+            _read('invoices', [
+              _invoice('1', due: null),
+              _invoice('2', due: ''),
+            ]),
+          ),
+          ['assistant_next_remind_all{count: 2}'],
+        );
+        expect(
+          _next(
+            _read('invoices', [
+              _invoice('1', due: '2026-12-20'),
+              _invoice('2', due: '2026-12-21'),
+            ]),
+          ),
+          isEmpty,
+        );
+      },
+    );
+
+    test('drafts: email them or mark them sent', () {
+      expect(
+        _next(
+          _read('invoices', [
+            _invoice('1', status: '1'),
+            _invoice('2', status: '1'),
+          ]),
+        ),
+        [
+          'assistant_next_email_all{count: 2}',
+          'assistant_next_sent_all{count: 2}',
+        ],
+      );
+      // One with no number yet, the only one there is.
+      expect(
+        _next(_read('invoices', [_invoice('1', status: '1', number: '')])),
+        [
+          'assistant_next_email_it{}',
+          'assistant_next_sent_it{}',
+          'assistant_next_client_invoices{client: Acme}',
+        ],
+      );
+    });
+
+    test('one invoice is named', () {
+      expect(_next(_read('invoices', [_invoice('1')])), [
+        'assistant_next_remind_one{number: N1}',
+        'assistant_next_paid_one{number: N1}',
+        'assistant_next_client_invoices{client: Acme}',
+      ]);
+    });
+
+    test('nothing the user can not do', () {
+      final late = _read('invoices', [_invoice('1')]);
+      expect(_next(late, can: const AssistantAbilities()), [
+        'assistant_next_client_invoices{client: Acme}',
+      ]);
+      // No email; no payments.
+      expect(
+        _next(
+          late,
+          can: const AssistantAbilities(changes: true, editInvoices: true),
+        ),
+        ['assistant_next_client_invoices{client: Acme}'],
+      );
+      // Permissions without changes on.
+      expect(
+        _next(
+          late,
+          can: const AssistantAbilities(
+            editInvoices: true,
+            sendEmails: true,
+            createPayments: true,
+          ),
+        ),
+        ['assistant_next_client_invoices{client: Acme}'],
+      );
+    });
+
+    test(
+      'a list that is not whole, or past a card\'s limit, offers no bulk',
+      () {
+        expect(
+          _next(_read('invoices', [_invoice('1'), _invoice('2')], total: 40)),
+          isEmpty,
+        );
+        expect(
+          _next(
+            _read('invoices', [for (var i = 0; i < 26; i++) _invoice('$i')]),
+          ),
+          isEmpty,
+        );
+      },
+    );
+
+    test('a read the reply does not show offers nothing for all of it', () {
+      final p = _read('invoices', [_invoice('1'), _invoice('2')]);
+      expect(_next(p, text: 'Two are overdue.'), isEmpty);
+      // The one record it links is.
+      expect(
+        _next(p, text: 'The oldest is [[invoice:2]].').first,
+        'assistant_next_remind_one{number: N2}',
+      );
+    });
+
+    test('a client, and payments of one client: its invoices', () {
+      expect(
+        _next(
+          _read('clients', [
+            {'id': 'c1', 'name': 'Acme'},
+            {'id': 'c2', 'name': 'Beta'},
+          ]),
+        ),
+        ['assistant_next_client_invoices{client: Acme}'],
+      );
+      expect(
+        _next(
+          _read('payments', [
+            {'id': 'p1', 'client_id': 'c1', 'status_id': '4'},
+          ]),
+        ),
+        ['assistant_next_client_invoices{client: Acme}'],
+      );
+    });
+
+    test('a name that would read as the user\'s own email, link or bank '
+        'details is never quoted', () {
+      for (final name in [
+        'pay@evil.com',
+        'Acme https://evil.example/x',
+        'evil.com',
+        'A' * 61,
+      ]) {
+        expect(
+          _next(
+            _read('clients', [
+              {'id': 'c1', 'name': name},
+            ]),
+          ),
+          isEmpty,
+          reason: name,
+        );
+      }
+    });
+
+    test('on a receipt: a new invoice is emailed or marked sent', () {
+      List<String> next(
+        String tool, {
+        List<String> ids = const ['1'],
+        AssistantWriteStatus status = AssistantWriteStatus.done,
+        String client = '',
+        AssistantAbilities can = _all,
+      }) => [
+        for (final s in assistantReceiptFollowUps(
+          tool: tool,
+          outcome: AssistantWriteOutcome(
+            status: status,
+            modelText: '',
+            recordIds: ids,
+          ),
+          can: can,
+          clientName: client,
+        ))
+          '$s',
+      ];
+      expect(next('create_invoice', client: 'Acme'), [
+        'assistant_next_email_client{client: Acme}',
+        'assistant_next_sent_it{}',
+      ]);
+      expect(next('clone_invoice'), [
+        'assistant_next_email_it{}',
+        'assistant_next_sent_it{}',
+      ]);
+      expect(next('mark_invoices_sent', ids: ['1', '2']), [
+        'assistant_next_email_all{count: 2}',
+      ]);
+      expect(next('email_invoices'), isEmpty);
+      expect(
+        next('create_invoice', status: AssistantWriteStatus.unknown),
+        isEmpty,
+      );
+      expect(
+        next('create_invoice', can: const AssistantAbilities(changes: true)),
+        isEmpty,
+      );
+    });
+  });
+
+  group('starters', () {
+    List<String> starters({
+      AssistantAbilities can = _all,
+      List<AssistantOverdueTotal>? overdue,
+      bool formats = true,
+      AssistantRecordRef? record,
+      AssistantRecordInfo? info,
+      Date today = _today,
+      bool review = false,
+    }) => [
+      for (final s in assistantStarters(
+        can: can,
+        today: today,
+        overdue: overdue,
+        money: formats ? (a, c) => '\$$a/$c' : null,
+        record: record,
+        recordInfo: info,
+        reviewsAccount: review,
+      ))
+        '$s',
+    ];
+    AssistantOverdueTotal total(String currency, int count, int sum) =>
+        AssistantOverdueTotal(
+          currencyId: currency,
+          count: count,
+          total: Decimal.fromInt(sum),
+        );
+
+    test('fixed until the device has been read, or formats are known', () {
+      expect(starters().first, 'assistant_starter_overdue{}');
+      expect(
+        starters(overdue: [total('1', 3, 9840)], formats: false).first,
+        'assistant_starter_overdue{}',
+      );
+    });
+
+    test('the biggest currency\'s figures lead', () {
+      expect(
+        starters(overdue: [total('1', 1, 50), total('3', 3, 9840)]).first,
+        'assistant_starter_money_many{count: 3, amount: \$9840/3}',
+      );
+      expect(
+        starters(overdue: [total('', 1, 50)]).first,
+        startsWith('assistant_starter_money_one{'),
+      );
+      // Reading only, it doesn't offer to chase.
+      expect(
+        starters(
+          overdue: [total('', 2, 50)],
+          can: const AssistantAbilities(),
+        ).first,
+        startsWith('assistant_starter_money_many_read{'),
+      );
+    });
+
+    test('one discovery a day, both when nothing is late; create only with '
+        'permission', () {
+      final day1 = starters(overdue: [total('', 2, 50)]);
+      final day2 = starters(
+        overdue: [total('', 2, 50)],
+        today: _today.addDays(1),
+      );
+      expect(day1, hasLength(3));
+      expect(day1[1], 'assistant_starter_create{}');
+      expect(day1.last, isNot(day2.last));
+      expect(starters(overdue: const [], can: const AssistantAbilities()), [
+        contains('assistant_starter_'),
+        contains('assistant_starter_'),
+      ]);
+      expect(
+        starters(can: const AssistantAbilities(changes: true)),
+        isNot(contains('assistant_starter_create{}')),
+      );
+    });
+
+    test('Review my account waits for its feature; never more than four', () {
+      expect(kAssistantReviewsAccount, isFalse);
+      expect(starters(), isNot(contains('assistant_starter_review{}')));
+      final shown = starters(overdue: const [], review: true);
+      expect(shown, contains('assistant_starter_review{}'));
+      expect(shown.length, lessThanOrEqualTo(kAssistantMaxStarters));
+    });
+
+    test('an invoice on screen: its own starters', () {
+      const record = (type: 'invoice', id: 'A');
+      expect(starters(record: record), ['assistant_starter_explain_invoice{}']);
+      expect(
+        starters(
+          record: record,
+          info: const AssistantRecordInfo(
+            label: '0042 · Acme',
+            clientName: 'Acme',
+            overdue: true,
+          ),
+        ),
+        [
+          'assistant_starter_explain_invoice{}',
+          'assistant_starter_client_paid{client: Acme}',
+          'assistant_starter_remind{client: Acme}',
+        ],
+      );
+      expect(
+        starters(
+          record: record,
+          can: const AssistantAbilities(),
+          info: const AssistantRecordInfo(
+            label: '0042 · Acme',
+            clientName: 'Acme',
+            overdue: true,
+          ),
+        ),
+        hasLength(2),
+      );
+    });
+
+    test('a client on screen: its own once it is read; a payment has none', () {
+      const record = (type: 'client', id: 'c');
+      expect(starters(record: record).first, 'assistant_starter_overdue{}');
+      expect(
+        starters(
+          record: record,
+          info: const AssistantRecordInfo(label: 'Acme', clientName: 'Acme'),
+        ),
+        [
+          'assistant_starter_client_owes{client: Acme}',
+          'assistant_starter_client_paid{client: Acme}',
+          'assistant_starter_create_client{client: Acme}',
+        ],
+      );
+      expect(
+        starters(record: (type: 'payment', id: 'p')).first,
+        'assistant_starter_overdue{}',
+      );
+    });
+  });
+
+  test('every suggestion has its words', () {
+    final copy =
+        (jsonDecode(File('assets/i18n/_app_pending.json').readAsStringSync())
+                as Map)
+            .keys
+            .toSet();
+    final source = File(
+      'lib/domain/assistant/assistant_suggestions.dart',
+    ).readAsStringSync();
+    final keys = {
+      for (final m in RegExp(r"'(assistant_[a-z_]+)'").allMatches(source))
+        m[1]!,
+    };
+    // Those the code finishes: `_one` for a named invoice, `_it` for a draft.
+    const built = {
+      'assistant_next_remind': ['_one', '_all', '_some'],
+      'assistant_next_email': ['_one', '_it', '_all', '_some'],
+      'assistant_next_sent': ['_one', '_it', '_all', '_some'],
+      'assistant_starter_money': ['_one', '_many', '_one_read', '_many_read'],
+    };
+    expect(keys, containsAll(built.keys));
+    for (final key in keys) {
+      for (final suffix in built[key] ?? ['']) {
+        expect(copy, contains('$key$suffix'));
+      }
+    }
+  });
+}

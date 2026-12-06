@@ -28,9 +28,16 @@ void main() {
     );
   });
 
-  test('a label the model writes is dropped — labels come from Drift', () {
+  test('a label the model writes is only an anchor, cleaned', () {
     expect(parseAssistantMarkup('[[invoice:abc123|0002]]'), [
-      const AssistantRecordSpan('invoice', 'abc123'),
+      const AssistantRecordSpan('invoice', 'abc123', anchor: '0002'),
+    ]);
+    // A bidi override can't disguise it, and a blank one is none.
+    expect(parseAssistantMarkup('[[client:c1|Ac\u202Eme ]]'), [
+      const AssistantRecordSpan('client', 'c1', anchor: 'Acme'),
+    ]);
+    expect(parseAssistantMarkup('[[client:c1| ]]'), [
+      const AssistantRecordSpan('client', 'c1'),
     ]);
   });
 

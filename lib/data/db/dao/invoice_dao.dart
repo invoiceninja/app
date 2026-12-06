@@ -1,3 +1,4 @@
+import 'package:decimal/decimal.dart';
 import 'package:drift/drift.dart';
 
 import 'package:admin/data/db/dao/_search_fold.dart';
@@ -8,9 +9,11 @@ import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/db/dao/billing_extra_filters.dart';
 import 'package:admin/data/db/dao/base_entity_dao.dart';
 import 'package:admin/data/db/dao/entity_query_helpers.dart';
+import 'package:admin/data/db/dao/list_totals_query.dart';
 import 'package:admin/data/db/tables/invoices_table.dart';
 import 'package:admin/data/models/domain/invoice_status.dart';
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/data/models/value/money.dart';
 import 'package:admin/domain/entity_state.dart';
 import 'package:admin/domain/sidebar_badge_modes.dart';
 
@@ -386,6 +389,40 @@ class InvoiceDao extends BaseEntityDao<$InvoicesTable, InvoiceRow>
           '_sortExpression or stop exposing it as a sort option.',
         );
     }
+  }
+
+  /// What is past due on this device today, per currency (`''` keys the
+  /// company's): how many invoices, and what is left to pay on them — the
+  /// Overdue tab's own rows ([invoiceOverdueFilter]). Reads two columns, so it
+  /// is cheap on a large cache; summed in `Decimal`, never in SQL.
+  Future<Map<String, ({int count, Decimal total})>> overdueByCurrency({
+    required String companyId,
+  }) async {
+    final overdue = invoiceOverdueFilter(invoices, Date.today().toIso());
+    final currency = listTotalsCurrencyExpression(
+      attachedDatabase,
+      table,
+      ListTotalsQuery(
+        where: overdue,
+        amount: invoices.balance,
+        clientId: invoices.clientId,
+      ),
+    );
+    final rows =
+        await (selectOnly(table)
+              ..addColumns([invoices.balance, currency])
+              ..where(badgeBaseFilter(companyId) & overdue))
+            .get();
+    final out = <String, ({int count, Decimal total})>{};
+    for (final row in rows) {
+      final id = row.read(currency) ?? '';
+      final sum = out[id] ?? (count: 0, total: Decimal.zero);
+      out[id] = (
+        count: sum.count + 1,
+        total: sum.total + parseMoney(row.read(invoices.balance)),
+      );
+    }
+    return out;
   }
 
   /// Cheap stream used by the Client detail page's "Invoices" card. Filters

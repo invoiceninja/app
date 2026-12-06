@@ -315,6 +315,10 @@ void main() {
         'assistant_session',
         'assistant_seen',
         'assistant_install_consent',
+        'timer_pill_minimized',
+        'timer_pill_at_start',
+        'keep_all_data',
+        'full_download_at_json',
       };
       for (final key in DevicePrefKeys.all) {
         if (addedAfterV12.contains(key.name)) {

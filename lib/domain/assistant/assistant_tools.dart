@@ -107,13 +107,6 @@ const List<AssistantTool> kAssistantTools = [
   ),
 ];
 
-/// The changes that send email: they can't be unsent, so nothing approves
-/// them from the composer.
-const Set<String> kAssistantEmailTools = {
-  'email_invoices',
-  'send_invoice_reminders',
-};
-
 AssistantTool? assistantTool(String name) {
   for (final t in kAssistantTools) {
     if (t.name == name) return t;

@@ -3,7 +3,9 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:admin/domain/assistant/assistant_device_records.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
+import 'package:admin/domain/assistant/assistant_suggestions.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/assistant_write_plan.dart';
 import 'package:admin/domain/assistant/assistant_writes.dart';
@@ -118,8 +120,14 @@ AssistantViewModel _vm(
   int maxRounds = 12,
   AssistantPhase phase = AssistantPhase.readOnly,
   AssistantWriteRunner? runWrite,
+  Future<Map<String, AssistantRecordInfo>> Function(
+    Set<AssistantRecordRef> refs, {
+    bool fetchMissing,
+  })?
+  loadRecords,
 }) => AssistantViewModel(
   runWrite: runWrite,
+  loadRecords: loadRecords,
   // The card for invoice A, read: mark paid sends A.
   loadCard: (write) async => AssistantCardData(
     plan: planBulk(
@@ -339,7 +347,8 @@ void main() {
     expect(vm.items, hasLength(2));
     expect((vm.items.first as AssistantUserItem).text, 'What is overdue?');
     final reply = vm.items.last as AssistantReplyItem;
-    expect(reply.text.toString(), 'Looking. Two: [[results:r1]]');
+    // "Looking." only announced the lookup, which the tool row says.
+    expect(reply.text.toString(), 'Two: [[results:r1]]');
     expect(reply.streaming, isFalse);
     expect(reply.notice, isNull);
     expect(reply.tools.single.state, AssistantToolState.done);
@@ -347,6 +356,146 @@ void main() {
     expect(vm.result('r1')!.rows, hasLength(2));
     expect(model.contexts.single, startsWith('<context>'));
     expect(notified, greaterThan(3));
+  });
+
+  test(
+    'words before a lookup are never seen, unless they are an answer',
+    () async {
+      final answer =
+          'You have two overdue invoices, both from Pinecrest Hotels, '
+          'and the oldest is a month late.';
+      final vm = _vm(
+        _Model([
+          _turn(text: 'Checking.', tool: 'find_invoices'),
+          _turn(text: answer, tool: 'find_invoices'),
+          _turn(text: ' Both are sent.'),
+        ]),
+      );
+      final seen = <String>{};
+      vm.addListener(() {
+        final last = vm.items.lastOrNull;
+        if (last is AssistantReplyItem) seen.add(last.text.toString());
+      });
+      await vm.send('q');
+
+      expect(seen.where((t) => t.contains('Checking')), isEmpty);
+      expect(
+        (vm.items.last as AssistantReplyItem).text.toString(),
+        '$answer\n\nBoth are sent.',
+      );
+    },
+  );
+
+  test('words before a change are dropped too', () async {
+    final vm = _vm(
+      _Model([
+        _turn(
+          text: 'Marking it paid.',
+          tool: 'mark_invoices_paid',
+          input: _markPaid,
+        ),
+      ]),
+      phase: AssistantPhase.pitchWrites,
+    );
+    await vm.send('mark A paid');
+    final reply = vm.items.last as AssistantReplyItem;
+    expect(reply.text.toString(), isEmpty);
+    expect(reply.writes, hasLength(1));
+  });
+
+  test('a short reply cut off still shows what arrived', () async {
+    final script = _turn(text: 'Two are ');
+    final vm = _vm(
+      _Model([
+        [
+          ...script.take(3),
+          {'type': '__hang'},
+        ],
+      ]),
+    );
+    final run = vm.send('q');
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    vm.stop();
+    await run;
+    expect((vm.items.last as AssistantReplyItem).text.toString(), 'Two are ');
+  });
+
+  test('a link is named by the rows read, else the device, else the server; '
+      'never its id', () async {
+    final asked = <String>[];
+    final held = Completer<void>();
+    final vm = _vm(
+      _Model([
+        _turn(text: 'See [[client:c9]], [[client:c8]] and [[client:c7]].'),
+      ]),
+      loadRecords: (refs, {fetchMissing = false}) async {
+        asked.add('${[for (final r in refs) r.id]} $fetchMissing');
+        if (!fetchMissing) {
+          return const {'client:c9': AssistantRecordInfo(label: 'Nine')};
+        }
+        await held.future;
+        return const {'client:c8': AssistantRecordInfo(label: 'Eight')};
+      },
+    );
+    await vm.send('q');
+    await Future<void>.delayed(Duration.zero);
+
+    expect(vm.recordLabel('client', 'c9'), 'Nine');
+    // Still being fetched.
+    expect(vm.recordLabel('client', 'c8'), '…');
+    held.complete();
+    await Future<void>.delayed(Duration.zero);
+    expect(vm.recordLabel('client', 'c8'), 'Eight');
+    expect(vm.recordLabel('client', 'c7'), isNull);
+    expect(asked, ['[c9, c8, c7] false', '[c8, c7] true']);
+  });
+
+  test('a lookup that fails leaves the link unnamed', () async {
+    final vm = _vm(
+      _Model([_turn(text: 'See [[client:c9]].')]),
+      loadRecords: (refs, {fetchMissing = false}) async =>
+          throw StateError('db'),
+    );
+    await vm.send('q');
+    await Future<void>.delayed(Duration.zero);
+    expect(vm.recordLabel('client', 'c9'), isNull);
+  });
+
+  test('next steps: under the newest reply, and on the receipt of the newest '
+      'change, never while one waits', () async {
+    const can = AssistantAbilities(
+      changes: true,
+      editInvoices: true,
+      sendEmails: true,
+    );
+    final vm = _vm(
+      _Model([
+        _turn(tool: 'mark_invoices_sent', input: _markPaid),
+        _turn(text: 'Done.'),
+        _turn(text: 'Anything else?'),
+      ]),
+      phase: AssistantPhase.pitchWrites,
+      runWrite: (_, {card, expectedTotal}) async => const AssistantWriteOutcome(
+        status: AssistantWriteStatus.done,
+        modelText: 'ok',
+        recordIds: ['A'],
+      ),
+    );
+    await vm.send('mark A sent');
+    await Future<void>.delayed(Duration.zero);
+    final proposed = vm.items.last as AssistantReplyItem;
+    final card = proposed.writes.single;
+    expect(vm.followUpsFor(proposed, can), isEmpty);
+    expect(vm.receiptFollowUps(card, can), isEmpty);
+
+    await vm.approve(card);
+    expect(vm.receiptFollowUps(card, can).map((s) => s.labelKey), [
+      'assistant_next_email_it',
+    ]);
+
+    // The conversation moved on.
+    await vm.send('thanks');
+    expect(vm.receiptFollowUps(card, can), isEmpty);
   });
 
   test('the record on screen rides in the context', () async {

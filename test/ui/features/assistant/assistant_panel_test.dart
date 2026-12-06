@@ -1,3 +1,4 @@
+import 'package:decimal/decimal.dart';
 import 'package:flutter/services.dart';
 import 'dart:convert';
 
@@ -10,6 +11,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/theme.dart';
+import 'package:admin/data/models/value/company_format_settings.dart';
+import 'package:admin/data/models/value/currency.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/data/prefs/device_prefs_store.dart';
 import 'package:admin/data/repositories/auth/auth_session.dart';
@@ -17,10 +20,12 @@ import 'package:admin/data/services/api_client.dart';
 import 'package:admin/data/services/api_credentials.dart';
 import 'package:admin/data/services/password_cache.dart';
 import 'package:admin/domain/assistant/assistant_availability.dart';
+import 'package:admin/domain/assistant/assistant_device_records.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/ui/features/assistant/assistant_host.dart';
 import 'package:admin/ui/features/assistant/assistant_panel.dart';
 import 'package:admin/ui/features/assistant/assistant_view_model.dart';
+import 'package:admin/utils/formatting.dart';
 
 import '../../../_assistant_turn_harness.dart';
 import '../../../_localization_helper.dart';
@@ -104,6 +109,8 @@ AssistantController _controller(
   Future<http.Response> Function(http.Request) handler, {
   bool writes = false,
   bool firstFetchEmpty = false,
+  List<AssistantOverdueTotal>? overdue,
+  Map<String, AssistantRecordInfo> records = const {},
 }) {
   final session = ValueNotifier<AuthSession?>(_session(availability));
   late final AssistantController controller;
@@ -141,6 +148,12 @@ AssistantController _controller(
     deviceChecks: (_, _) async =>
         const AssistantDeviceChecks(filesEInvoices: false, isVerifactu: false),
     refreshAfterWrite: (_, _) async {},
+    loadOverdue: overdue == null ? null : (_) async => overdue,
+    loadRecords: (_, refs, {fetchMissing = false}) async => {
+      for (final r in refs)
+        if (records['${r.type}:${r.id}'] case final info?)
+          '${r.type}:${r.id}': info,
+    },
   );
   return controller;
 }
@@ -149,6 +162,7 @@ Future<void> _pump(
   WidgetTester tester,
   AssistantController controller, {
   void Function(String, String)? onOpen,
+  Formatter? formatter,
 }) async {
   await tester.binding.setSurfaceSize(const Size(420, 900));
   addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -159,7 +173,7 @@ Future<void> _pump(
       home: Scaffold(
         body: AssistantPanel(
           controller: controller,
-          formatter: null,
+          formatter: formatter,
           onOpenRecord: onOpen ?? (_, _) {},
           onClose: () {},
         ),
@@ -168,6 +182,25 @@ Future<void> _pump(
   );
   await tester.pumpAndSettle();
 }
+
+Formatter _usd() => Formatter(
+  settings: CompanyFormatSettings.fallback,
+  currencies: {
+    '1': Currency(
+      id: '1',
+      name: 'US Dollar',
+      code: 'USD',
+      symbol: r'$',
+      precision: 2,
+      thousandSeparator: ',',
+      decimalSeparator: '.',
+      swapCurrencySymbol: false,
+      exchangeRate: Decimal.one,
+    ),
+  },
+  countries: const {},
+  dateFormats: const {},
+);
 
 /// Lets the reply's async work (the HTTP mock, the turn's poll) finish,
 /// then draws the result.
@@ -208,10 +241,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(requests, ['POST /api/v1/assistant/consent']);
-    expect(
-      find.text('Ask about your invoices, clients and payments'),
-      findsOneWidget,
-    );
+    expect(find.text('Ask, check or get things done'), findsOneWidget);
   });
 
   testWidgets('a starter question streams an answer with result rows', (
@@ -268,6 +298,171 @@ void main() {
 
     await tester.tap(find.textContaining('0042', findRichText: true));
     expect(opened, ['invoices/A']);
+  });
+
+  String mcp(List<Map<String, Object?>> rows) => jsonEncode({
+    'jsonrpc': '2.0',
+    'id': 1,
+    'result': {
+      'structuredContent': {
+        'status': 200,
+        'body': {
+          'data': rows,
+          'meta': {
+            'pagination': {'total': rows.length, 'current_page': 1},
+          },
+        },
+      },
+    },
+  });
+
+  testWidgets('a reply offers the next step, which is sent as the user\'s own '
+      'message', (tester) async {
+    final sent = <String>[];
+    final turns = [
+      _turn(tool: 'find_invoices'),
+      _turn(text: 'Two are overdue: [[results:r1]]'),
+      _turn(text: 'Which of them?'),
+    ];
+    final controller = _controller(_agreed, writes: true, (req) async {
+      if (req.url.path == '/api/v1/assistant/messages') {
+        sent.add(req.body);
+        return http.Response(_sse(turns.removeAt(0)), 200);
+      }
+      return http.Response(
+        mcp([
+          for (final id in ['A', 'B'])
+            {
+              'id': id,
+              'number': id,
+              'client_id': 'c1',
+              'status_id': '2',
+              'due_date': '2020-01-01',
+              'balance': '10',
+            },
+        ]),
+        200,
+      );
+    });
+    await _pump(tester, controller);
+    await tester.enterText(find.byType(TextField), 'What is overdue?');
+    await tester.tap(find.byTooltip('Send'));
+    await _settleReply(tester, controller);
+
+    await tester.tap(find.text('Send reminders for these 2'));
+    await _settleReply(tester, controller);
+
+    expect(sent.last, contains('Send reminders for these 2'));
+    // Said now; the chip went with the reply it was under.
+    expect(find.byType(ActionChip), findsNothing);
+    expect(find.text('Send reminders for these 2'), findsOneWidget);
+  });
+
+  testWidgets('the empty chat leads with what is overdue', (tester) async {
+    final sent = <String>[];
+    final controller = _controller(
+      _agreed,
+      (req) async {
+        if (req.url.path == '/api/v1/assistant/messages') sent.add(req.body);
+        return http.Response(_sse(_turn(text: 'Three.')), 200);
+      },
+      writes: true,
+      overdue: [
+        AssistantOverdueTotal(
+          currencyId: '',
+          count: 3,
+          total: Decimal.parse('9840'),
+        ),
+      ],
+    );
+    await _pump(tester, controller, formatter: _usd());
+    final starter = find.text('3 invoices overdue · \$9,840.00. Chase them?');
+    expect(starter, findsOneWidget);
+    expect(find.text('Create an invoice for…'), findsOneWidget);
+
+    await tester.tap(starter);
+    await _settleReply(tester, controller);
+    expect(sent.single, contains('Which invoices are overdue'));
+  });
+
+  testWidgets('on an invoice, the chip names it and the starters are its own', (
+    tester,
+  ) async {
+    final sent = <String>[];
+    final controller = _controller(
+      _agreed,
+      (req) async {
+        if (req.url.path == '/api/v1/assistant/messages') sent.add(req.body);
+        return http.Response(_sse(_turn(text: 'It is.')), 200);
+      },
+      writes: true,
+      records: const {
+        'invoice:A1': AssistantRecordInfo(
+          label: '0042 · Acme',
+          clientName: 'Acme',
+          overdue: true,
+        ),
+      },
+    );
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    Widget page(_, _) => Scaffold(
+      body: AssistantPanel(
+        controller: controller,
+        formatter: null,
+        onOpenRecord: (_, _) {},
+        onClose: () {},
+      ),
+    );
+    final router = GoRouter(
+      initialLocation: '/invoices/A1',
+      routes: [
+        GoRoute(path: '/invoices/:id', builder: page),
+        GoRoute(path: '/dashboard', builder: page),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      MaterialApp.router(
+        theme: buildInTheme(InTheme.light),
+        localizationsDelegates: kTestLocalizationsDelegates,
+        routerConfig: router,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Invoice \u20680042 · Acme\u2069'), findsOneWidget);
+    expect(find.text('What has Acme paid this year?'), findsOneWidget);
+    expect(find.text('Remind Acme about this invoice'), findsOneWidget);
+    expect(find.text('Create an invoice for…'), findsNothing);
+
+    await tester.tap(find.text('Explain this invoice'));
+    await _settleReply(tester, controller);
+    expect(sent.single, contains('invoice A1'));
+
+    // Dismissed, the record no longer rides along: the usual starters.
+    controller.conversation.newChat();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Remove'));
+    await tester.pumpAndSettle();
+    expect(find.text('Explain this invoice'), findsNothing);
+    expect(find.text('Create an invoice for…'), findsOneWidget);
+  });
+
+  testWidgets('a plan without it still says what it can do', (tester) async {
+    final controller = _controller(
+      const AssistantAvailability(
+        available: false,
+        reason: AssistantUnavailableReason.plan,
+        consentVersion: 1,
+        toolsHash: 'h',
+      ),
+      (req) async => http.Response('{}', 200),
+    );
+    await _pump(tester, controller);
+    await tester.tap(find.text('What can the assistant do?'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('It answers questions'), findsOneWidget);
   });
 
   testWidgets('a server refusal shows its notice', (tester) async {
@@ -510,6 +705,86 @@ void main() {
     expect(controller.activity, AssistantActivity.idle);
     // Two model turns, both for the change.
     expect(messages, 2);
+  }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
+
+  testWidgets('Cmd/Ctrl+Enter in the composer never approves an email', (
+    tester,
+  ) async {
+    final sent = <String>[];
+    final controller = _controller(_agreed, writes: true, (req) async {
+      if (req.url.path.endsWith('/assistant/messages')) {
+        return http.Response(
+          _sse(
+            _turn(
+              tool: 'email_invoices',
+              input: {
+                'invoice_ids': ['A1'],
+              },
+            ),
+          ),
+          200,
+          headers: {'content-type': 'text/event-stream'},
+        );
+      }
+      // MCP: the invoice and its client's contacts.
+      final params = (jsonDecode(req.body) as Map)['params'] as Map;
+      final call = params['arguments'] as Map;
+      sent.add('${call['operation']}');
+      return http.Response(
+        jsonEncode({
+          'jsonrpc': '2.0',
+          'id': 1,
+          'result': {
+            'isError': false,
+            'structuredContent': {
+              'status': 200,
+              'body': {
+                'data': '${params['name']}'.contains('client')
+                    ? {
+                        'id': 'c1',
+                        'contacts': [
+                          {'id': 'k1', 'email': 'jane@acme.com'},
+                        ],
+                      }
+                    : {
+                        'id': 'A1',
+                        'number': '0042',
+                        'client_id': 'c1',
+                        'status_id': '2',
+                        'amount': '100',
+                        'balance': '100',
+                        'is_deleted': false,
+                        'invitations': [
+                          {'client_contact_id': 'k1'},
+                        ],
+                      },
+              },
+            },
+          },
+        }),
+        200,
+      );
+    });
+    await _pump(tester, controller);
+    await tester.enterText(find.byType(TextField), 'Email 0042');
+    await tester.tap(find.byTooltip('Send'));
+    await _settleReply(tester, controller);
+    await tester.pumpAndSettle();
+    // Read, and its own button would send it.
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Send email'))
+          .onPressed,
+      isNotNull,
+    );
+
+    await tester.tap(find.byType(TextField));
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await _settleReply(tester, controller);
+    expect(sent, isNot(contains('bulk')));
+    expect(controller.activity, AssistantActivity.waiting);
   }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
 
   testWidgets('with changes on, the empty chat says so and its create '

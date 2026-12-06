@@ -92,6 +92,15 @@ draws those totals only when they cover every row shown
 rows show (balance; a payment's net) — never a figure that silently leaves
 a cancelled or draft row on screen out of it.
 
+`AssistantResultRows` draws each invoice as the app's lists do: when it is
+due and how late ("Due Oct 31, 2026 · 36 days late", "Due in 12 days") in the
+company's format, and its status pill (`AssistantInvoiceRow` reads a projected
+row the way `Invoice.isPastDueOn` reads an invoice). A draft or a closed
+invoice shows its date, since the pill says the rest and no row carries the
+day it was paid; a payment that came in reads "Paid Oct 2". The total sits
+inside the list's border, under the amounts. Amounts in the rows and
+on the cards are in the app's money face (`moneyTextStyle`).
+
 A client's currency is resolved on the device as the server does — its
 own, its group's, the company's (`AssistantClientInfo.resolve`); a client
 whose group this device doesn't hold has an unknown currency, so its rows
@@ -187,7 +196,51 @@ an SSE body through `test/_assistant_turn_harness.dart`, which serves it as a
 `AssistantViewModel` turns `AssistantLoopEvent`s into items: the user's
 messages, and each reply with its streamed text, tool rows and result sets
 (by `[[results:rN]]` ref). A run that ends any way but answered gets one
-`AssistantNotice`, each one string of the copy deck (`assistant_*`).
+`AssistantNotice`, each one string of the copy deck (`assistant_*`). One that
+leads nowhere (a refusal, off, the plan, an old app) offers **What can the
+assistant do?**, as the panel's own off, plan and update states do.
+
+**Words before a lookup are never shown.** The prompt asks for none, and the
+reply holds a turn's first 80 characters back until they prove to be an
+answer (longer, with markup, or the turn ended): a turn that calls a tool
+drops what it held, so "Checking." neither flashes by nor runs into the
+answer. Longer text is kept as its own paragraph, unless it opens like an
+announcement and states nothing (`isAssistantPreamble`). The transcript sent
+back to the model keeps every block.
+
+**A link reads by what the app knows.** `recordLabel`: the rows this
+conversation read, else this device's record (`AssistantDeviceRecords`: an
+invoice's number and client, a client's name, a payment's number, a product's
+key), `…` while that is read. A record the device lacks is fetched once (lists
+load page by page, so a client a reply links may never have been here); that
+read is for the user's screen and never reaches the model. Failing all, the
+words the model gave it (`[[invoice:id|0042]]`, cleaned), else "this invoice":
+never the id, never a bare "Invoice".
+
+**Follow-ups** (`assistantFollowUps`, `assistant_suggestions.dart`). Under the
+newest reply, once it answered and nothing waits, up to three chips the app
+derives, never the model, from what the reply *shows*: the rows of its result
+lists, else the records it links, else the one record it read. A list that
+isn't whole, or past a card's 25, offers nothing for all of it; a reminder
+only for what is due; nothing the user may not do (`AssistantAbilities`: the
+conversation's changes, the company's permissions). A tap sends the chip's
+words as the user's message, and the normal card follows. A receipt has its
+own (`receiptFollowUps`): a new invoice is emailed or marked sent, one marked
+sent is emailed, until the user says something else.
+
+Because a suggestion's words count as the user's, it never quotes a name that
+`sensitiveValuesIn` finds an email, link or IBAN in, or a very long one: a
+client can rename itself in the portal, and a tap would otherwise make that
+value "typed by you" and switch its warning off (`_quotable`).
+
+## Device coverage
+
+An answer worked out on this device (the account review and the cash-flow
+outlook, when they come) says what it looked at: `invoiceCoverage` counts the
+invoices held and says whether that is all of them, which only a Sync that
+walked the list to its end proves (`sync_state.last_full_sync_at`, as the list
+totals read it), and `AssistantCoverageNote` is the line ("Checked 120
+invoices on this device. Sync for a full check."), nothing once complete.
 
 ## Shell
 
@@ -257,9 +310,19 @@ whatever it grows by — a streaming reply, a card folding into its receipt —
 is added to the offset, so what the user went back to read stays put. The
 list's own extent is an estimate, which is why it isn't used for this.
 
-The empty state offers three starter questions; with changes on it says so
-("Nothing changes until you approve it") and adds "Create an invoice for…",
-which fills the composer for the user to finish rather than sending. The ⋮
+The empty state offers at most four starters (`assistantStarters`): what is
+overdue with its real figures ("3 invoices overdue · $9,840. Chase them?", the
+biggest currency's, from Drift by the Overdue tab's own predicate), "Create an
+invoice for…" with changes on and the permission, which fills the composer
+for the user to finish rather than sending, and one question a day to
+discover; "Review my account" waits behind `kAssistantReviewsAccount`. They
+are the fixed ones until the figures land, which the empty chat reads each
+time it appears (`refreshStarters`). On an invoice or a client they are that
+record's ("Explain this invoice", "What has Acme paid this year?", "Remind
+Acme about this invoice"), and go with the record on screen. The chip above
+the composer names that record ("Invoice 0042 · Acme"); dismissed, neither
+the record nor its starters are offered. With changes on the empty state says
+so ("Nothing changes until you approve it"). The ⋮
 menu's **What can the assistant do?** says what this conversation can read,
 change (only with changes on) and never do. A model's `` `code` `` reads in
 the mono face, its `- ` lists as bullets, `**bold**` as bold; nothing else
@@ -373,6 +436,38 @@ conversation — whether one makes changes is decided when it starts.
 
 ## Confirm cards
 
+One widget draws every card, from one `AssistantCardSpec` per write tool
+(`lib/domain/assistant/assistant_card_spec.dart`): its icon and strings, what
+its body lists, how it is undone, and its **risk tier**. A new change is an
+entry in `kAssistantCardSpecs` plus its strings;
+`test/domain/assistant/assistant_card_spec_test.dart` fails when a write tool
+has none, pins each tier, and checks the strings exist. The anatomy, states
+and copy patterns are docs/ai-assistant-design.md § The card spec.
+
+| Part | Where |
+|---|---|
+| the spec, per tool | `assistant_card_spec.dart` (pure data) |
+| header, subject, exceptions, risk footer, buttons, keys, Technical details | `assistant_write_card.dart` |
+| the body by kind: `rows` (a bulk change's records), `lines` (a new document), `fields` (label and value pairs), `custom` (`kAssistantCustomBodies`, only the duplicate today); the loading skeleton and the failed read | `assistant_card_body.dart` |
+| the receipt, with a `followUps` slot under a change that was made | `assistant_receipt.dart` |
+
+- **The tier decides three things:** the footer's fixed words, the send icon
+  on the button, and whether the composer's Cmd/Ctrl+Enter may approve it
+  (`assistantComposerApproves`: never T3, which a client receives; its card
+  still takes the chord while it has focus). A card with nothing left to
+  approve shows no footer.
+- **A write tool with no spec can't be approved:** its card reads "Update the
+  app to do this here."
+- **What differs by data, not by tool, is read from the data:** a reminder's
+  name and notes from its plan, the receipt-email note from
+  `receiptClientIds`, a total to check from the copy or the lines. No card
+  code names a tool except `kAssistantCustomBodies`.
+- **At most three amber notes show**, the gravest first; "+2 notes" opens the
+  rest. Every value that came from a record is one note, and so is every
+  client sent a receipt, so neither can be pushed behind the fold by others.
+- **Neutral facts are not amber:** how a draft is numbered and dated, what a
+  copy leaves out.
+
 `AssistantWriteCardView` shows the change in full and names its button for
 it ("Mark 2 invoices paid"). Bulk cards list every invoice from a fresh read
 (`AssistantCardData`, loaded when the change is proposed), skipped ones
@@ -390,8 +485,8 @@ flagged. Enter never approves, not even on the focused button: Cmd/Ctrl+Enter
 does while the card has focus (the button shows it, dimmed, with a
 keyboard), and Esc cancels. Once settled, the card becomes the app's receipt
 (never the model's): what was done, links to the records, what was skipped
-and why. Every card can show the exact request it sends (**Show request**,
-default taxes included), and a mark-paid card of more than one invoice
+and why. Every card can show the exact request it sends (its ⋮ →
+**Technical details**, default taxes included), and a mark-paid card of more than one invoice
 totals what it records per currency. Receipts: a create's offers **Open**
 and **Delete draft** (the invoice menu's own queued delete, confirmed, and
 only while it is still an undeleted draft the user may edit — otherwise the
@@ -422,9 +517,9 @@ only a draft and answers 200 for the rest, so a sent, partial or paid one is
 skipped "Already sent" (a locked draft still goes, as in the menu). Each row
 shows the draft's number, or "Number assigned when sent" where it has none
 yet (`counter_number_applied: when_sent`), its client and amount, with a
-total per currency, and the card says that marking sent assigns the number
-and the due date where missing and adds the amount to the client's
-balance. It is settled from `status_id`, a lost answer too (a draft that no
+total per currency. The effect line says that marking sent assigns the
+number and the due date where missing, and the risk footer that it changes
+balances. It is settled from `status_id`, a lost answer too (a draft that no
 longer reads as one was marked sent), and the receipt names each invoice by
 the number it read back with (`AssistantWriteOutcome.numbers`). There is no
 way back to draft on the server, so the receipt says so and points at
@@ -436,13 +531,13 @@ saves nothing (`CloneInvoiceFactory` replicates without saving, and the bulk
 answer lists the source), so the copy is the invoice menu's Clone, saved,
 built on the device from a fresh read of the invoice (`assistantCloneData`,
 `lib/domain/assistant/assistant_clone.dart`). The card names the invoice it
-copies ("Copy of 0042", the client, its amount and line count), says the copy
+copies ("Copy of 0042", then its number, client, amount and line count), says the copy
 is a draft dated today, numbered on save or when sent, due from the client's
 terms, with the same lines, notes, terms, discount and taxes, and that
 documents and payments aren't copied and the original isn't changed; it
 flags the client's own public notes, which the server puts over the copy's.
 A deleted or missing invoice, a deleted client, or a user without
-`create_invoice` can't be approved. **Show request** shows the store it
+`create_invoice` can't be approved. **Technical details** shows the store it
 sends. At the tap the invoice is read again, and a copy that would differ
 from the one approved is not sent. It is settled as a create, and its
 receipt is a create's: **Open**, **Delete draft**, and the saved total,
@@ -498,7 +593,7 @@ motion changes state without moving anything:
 - A card never takes focus when it arrives — one that did would turn the
   user's next typed space into Cancel; its arrival is announced instead.
   A user with more than one company sees the company's name on every card.
-- An expanded result set and a card's Show request are kept on the item, so
+- An expanded result set and a card's opened notes are kept on the item, so
   a row scrolled away and back, or the panel reopened, stays as it was. The
   panel follows the company's formats as they load
   (`AssistantCompanyFormatter`). A phone in landscape opens the phone page,

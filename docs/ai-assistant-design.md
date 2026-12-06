@@ -110,7 +110,7 @@ today:
    #14 lean on.
 5. **Result rows say what they show.**
    - The date row reads "Due Oct 31 · 36 days late", with a status pill.
-   - One money style everywhere: tabular-figure Inter.
+   - One money style everywhere: the app's own (`moneyTextStyle`, the typewriter face).
    - The "Balance" total moves inside the list's border, aligned with the amounts
      (`AssistantResultRows`).
 6. **Card header.**

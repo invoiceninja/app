@@ -7,12 +7,18 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/ui/core/widgets/app_selection_area.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/app/env.dart';
+import 'package:admin/data/models/value/date.dart';
+import 'package:admin/domain/assistant/assistant_invoice_row.dart';
 import 'package:admin/domain/assistant/assistant_markup.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
+import 'package:admin/domain/payment_status.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/assistant/assistant_motion.dart';
 import 'package:admin/ui/features/assistant/assistant_view_model.dart';
+import 'package:admin/ui/features/dashboard/helpers/when_text.dart';
 import 'package:admin/ui/features/dashboard/widgets/dashboard_record_row.dart';
+import 'package:admin/ui/features/invoices/widgets/invoice_status_pill.dart';
+import 'package:admin/ui/features/payments/widgets/payment_status_pill.dart';
 import 'package:admin/utils/formatting.dart';
 
 /// Opens a record: `('invoices', id)`.
@@ -24,6 +30,11 @@ const _entityPaths = {
   'payment': 'payments',
   'product': 'products',
 };
+
+/// What a link reads for a record that nothing names — not the rows read,
+/// not the device, not the model: "this invoice", never the bare type.
+String assistantUnnamedRecord(BuildContext context, String type) =>
+    context.tr('assistant_this_$type');
 
 /// One reply: its tool rows, its text with record chips, result rows and
 /// amounts, and the notice when it ended without an answer.
@@ -40,7 +51,15 @@ class AssistantReplyView extends StatelessWidget {
     this.onReport,
     this.cardBuilder,
     this.onRetry,
+    this.onWhatCan,
+    this.followUps,
   });
+
+  /// Opens "What can the assistant do?", the way on from a refusal.
+  final VoidCallback? onWhatCan;
+
+  /// What to ask next, under the reply (`AssistantFollowUpChips`).
+  final Widget? followUps;
 
   /// Tries the message again after a reply that failed (connection, busy).
   final VoidCallback? onRetry;
@@ -48,7 +67,7 @@ class AssistantReplyView extends StatelessWidget {
   final AssistantReplyItem reply;
   final AssistantProjection? Function(String ref) results;
 
-  /// A record's label by id, from the rows read in this conversation.
+  /// A record's label by id, as the app knows it; null when it doesn't.
   final String? Function(String type, String id) labels;
   final Formatter? formatter;
   final AssistantOpenRecord onOpenRecord;
@@ -92,6 +111,7 @@ class AssistantReplyView extends StatelessWidget {
           notice: reply.notice!,
           onContinue: onContinue,
           onRetry: onRetry,
+          onWhatCan: onWhatCan,
           resetsAt: reply.resetsAt,
           military: formatter?.settings.enableMilitaryTime ?? false,
         ),
@@ -112,6 +132,7 @@ class AssistantReplyView extends StatelessWidget {
               ),
           ],
         ),
+      ?followUps,
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -171,13 +192,14 @@ class AssistantReplyView extends StatelessWidget {
     flush(caret: reply.streaming);
     // On touch the records are chips a finger can hit, under the text.
     if (Env.isTouchPrimary) {
-      final records = <(String, String)>{
+      final records = <(String, String), String?>{
         for (final span in parseAssistantMarkup(text))
           if (span case AssistantRecordSpan(
             :final type,
             :final id,
+            :final anchor,
           ) when _entityPaths.containsKey(type))
-            (type, id),
+            (type, id): anchor,
       };
       if (records.isNotEmpty) {
         out.add(
@@ -185,9 +207,14 @@ class AssistantReplyView extends StatelessWidget {
             spacing: InSpacing.sm,
             runSpacing: InSpacing.sm / 2,
             children: [
-              for (final (type, id) in records)
+              for (final MapEntry(key: (type, id), value: anchor)
+                  in records.entries)
                 ActionChip(
-                  label: LtrText(labels(type, id) ?? context.tr(type)),
+                  label: LtrText(
+                    labels(type, id) ??
+                        anchor ??
+                        assistantUnnamedRecord(context, type),
+                  ),
                   onPressed: () => onOpenRecord(_entityPaths[type]!, id),
                 ),
             ],
@@ -300,9 +327,12 @@ class _ReplyTextState extends State<_ReplyText> {
     switch (span) {
       case AssistantTextSpan(:final text):
         return TextSpan(children: _boldRuns(text));
-      case AssistantRecordSpan(:final type, :final id):
+      case AssistantRecordSpan(:final type, :final id, :final anchor):
         final path = _entityPaths[type];
-        final label = widget.labels(type, id) ?? context.tr(type);
+        final label =
+            widget.labels(type, id) ??
+            anchor ??
+            assistantUnnamedRecord(context, type);
         return TextSpan(
           // Isolated: a record's number reads left to right in every locale.
           text: '\u2066$label\u2069',
@@ -408,8 +438,9 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
   @override
   Widget build(BuildContext context) {
     final p = widget.projection;
+    final today = Date.today();
     final rows = [
-      for (final r in p.rows) _rowFor(context, p.entity, r),
+      for (final r in p.rows) _rowFor(context, p.entity, r, today),
     ].whereType<Widget>().toList();
     if (rows.isEmpty) return const SizedBox.shrink();
     final shown = _all ? rows : rows.take(5).toList();
@@ -418,61 +449,61 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         DecoratedBox(
+          // Over the total's tint, which would otherwise hide the border.
+          position: DecorationPosition.foreground,
           decoration: BoxDecoration(
             border: Border.all(color: theme.border),
             borderRadius: BorderRadius.circular(InRadii.r2),
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(InRadii.r2),
-            child: DashboardRecordRows(rows: shown),
-          ),
-        ),
-        if (!_all && rows.length > 5)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: TextButton(
-              style: TextButton.styleFrom(foregroundColor: theme.accentInk),
-              onPressed: () {
-                widget.onExpand?.call();
-                setState(() => _all = true);
-              },
-              child: Text(
-                context.tr('assistant_show_all', {'count': '${rows.length}'}),
-              ),
+            // The rows, the way to the rest and their total are one list:
+            // the total sits under the amounts it adds up.
+            child: DashboardRecordRows(
+              rows: [
+                ...shown,
+                if (!_all && rows.length > 5)
+                  InkWell(
+                    onTap: () {
+                      widget.onExpand?.call();
+                      setState(() => _all = true);
+                    },
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: Env.isTouchPrimary ? 48 : 36,
+                      ),
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: InSpacing.lg(context),
+                        ),
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          heightFactor: 1,
+                          child: Text(
+                            context.tr('assistant_show_all', {
+                              'count': '${rows.length}',
+                            }),
+                            style: TextStyle(
+                              color: theme.accentInk,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                // Per currency, the column the rows show — only for a
+                // complete read whose totals count every row (never a figure
+                // that silently leaves a cancelled or draft row out).
+                if (p.complete && p.totalsCoverRows && p.rows.length > 1)
+                  for (final e in p.totals!.entries)
+                    if (e.value[_totalField(p.entity)] case final sum?)
+                      _total(context, _formatTotal(sum, e.key)),
+              ],
             ),
           ),
-        // Per currency, the column the rows show — only for a complete read
-        // whose totals count every row (never a figure that silently leaves
-        // a cancelled or draft row out).
-        if (p.complete && p.totalsCoverRows && p.rows.length > 1)
-          for (final e in p.totals!.entries)
-            if (e.value[_totalField(p.entity)] case final sum?)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  top: InSpacing.xs,
-                  end: 12,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        context.tr(
-                          p.entity == 'payments' ? 'total' : 'balance',
-                        ),
-                        style: TextStyle(color: theme.ink2, fontSize: 13),
-                      ),
-                    ),
-                    LtrText(
-                      _formatTotal(sum, e.key),
-                      style: TextStyle(
-                        color: theme.ink,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+        ),
         if (!p.complete)
           Padding(
             padding: const EdgeInsets.only(top: InSpacing.xs),
@@ -488,6 +519,41 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
     );
   }
 
+  Widget _total(BuildContext context, String amount) {
+    final theme = context.inTheme;
+    return ColoredBox(
+      color: theme.surfaceAlt,
+      child: Padding(
+        // The rows' own inset, so the total ends where the amounts do.
+        padding: EdgeInsets.symmetric(
+          horizontal: InSpacing.lg(context),
+          vertical: InSpacing.sm,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                context.tr(
+                  widget.projection.entity == 'payments' ? 'total' : 'balance',
+                ),
+                style: TextStyle(color: theme.ink2, fontSize: 13),
+              ),
+            ),
+            // The app's money face, as the rows above and the cards.
+            LtrText(
+              amount,
+              style: moneyTextStyle(
+                color: theme.ink,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   /// The totals field matching the column a row shows.
   static String _totalField(String entity) =>
       entity == 'payments' ? 'net' : 'balance';
@@ -498,7 +564,48 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
     return widget.formatter?.money(d, currencyId: currencyId) ?? d.toString();
   }
 
-  Widget? _rowFor(BuildContext context, String entity, Map<String, Object?> r) {
+  /// When an invoice is due and how late it is. The pill beside it names the
+  /// status, so a closed or draft invoice only needs its date.
+  ({String lead, String? late}) _when(
+    BuildContext context,
+    AssistantInvoiceRow i,
+    Date today,
+  ) {
+    String date(Date d) => widget.formatter?.date(d.toIso()) ?? d.toIso();
+    final due = i.due;
+    if (due != null && (i.isUnpaid || i.statusId.isEmpty)) {
+      final days = due.differenceInDays(today);
+      if (!i.isUnpaid || days > kRowWhenWindowDays) {
+        return (
+          lead: context.tr('due_on_date_label', {'date': date(due)}),
+          late: null,
+        );
+      }
+      if (days < 0) {
+        return (
+          lead: context.tr('due_on_date_label', {'date': date(due)}),
+          late: lateText(context, -days),
+        );
+      }
+      return (
+        lead: switch (days) {
+          0 => context.tr('assistant_due_today'),
+          1 => context.tr('assistant_due_in_one'),
+          _ => context.tr('assistant_due_in_many', {'count': '$days'}),
+        },
+        late: null,
+      );
+    }
+    final dated = i.date;
+    return (lead: dated == null ? '' : date(dated), late: null);
+  }
+
+  Widget? _rowFor(
+    BuildContext context,
+    String entity,
+    Map<String, Object?> r,
+    Date today,
+  ) {
     final f = widget.formatter;
     final id = r['id'];
     if (id is! String) return null;
@@ -523,16 +630,37 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
         }];
     if (path == null) return null;
     void open() => widget.onOpenRecord(path, id);
+    final pillStyle = TextStyle(color: context.inTheme.ink, fontSize: 11);
 
-    return switch (entity) {
-      'invoices' => DashboardRecordRow(
-        number: '${r['number'] ?? ''}',
-        client: '${r['client_name'] ?? ''}',
-        lead: date(r['due_date'] ?? r['date']),
-        amount: money(r['balance'] ?? r['amount']),
+    if (entity == 'invoices') {
+      final i = AssistantInvoiceRow(r);
+      final when = _when(context, i, today);
+      final status = i.pillStatus(today);
+      return DashboardRecordRow(
+        number: i.number,
+        client: i.clientName,
+        lead: when.lead,
+        subline: when.late,
+        sublineIsLate: when.late != null,
+        // What is owed; a draft or a paid invoice owes nothing, and "$0.00"
+        // would say nothing about it.
+        amount: money(
+          i.balance > Decimal.zero || r['amount'] == null
+              ? r['balance']
+              : r['amount'],
+        ),
+        badge: status == null
+            ? null
+            : InvoiceStatusPill(
+                statusId: status,
+                dotSize: 5,
+                textStyle: pillStyle,
+              ),
         onTap: open,
         compact: true,
-      ),
+      );
+    }
+    return switch (entity) {
       'clients' => DashboardRecordRow(
         number: '${r['number'] ?? ''}',
         client: '${r['name'] ?? ''}',
@@ -544,8 +672,25 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
       'payments' => DashboardRecordRow(
         number: '${r['number'] ?? ''}',
         client: '${r['client_name'] ?? ''}',
-        lead: date(r['date']),
+        lead: switch (date(r['date'])) {
+          '' => '',
+          final d when _received.contains('${r['status_id']}') => context.tr(
+            'paid_on_date_label',
+            {'date': d},
+          ),
+          final d => d,
+        },
         amount: money(r['amount']),
+        // "Paid Oct 2" says a completed one; the rest need their status.
+        badge: switch ('${r['status_id'] ?? ''}') {
+          kPaymentStatusCompleted => null,
+          final s when kPaymentStatusLabels.containsKey(s) => PaymentStatusPill(
+            statusId: s,
+            dotSize: 5,
+            textStyle: pillStyle,
+          ),
+          _ => null,
+        },
         onTap: open,
         compact: true,
       ),
@@ -561,6 +706,13 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
     };
   }
 }
+
+/// The payment statuses of money that came in.
+const _received = {
+  kPaymentStatusCompleted,
+  kPaymentStatusPartiallyRefunded,
+  kPaymentStatusRefunded,
+};
 
 /// The tools whose "done" line counts rows, and so has a singular.
 const _countedTools = {
@@ -637,9 +789,21 @@ class _NoticeView extends StatelessWidget {
     required this.notice,
     this.onContinue,
     this.onRetry,
+    this.onWhatCan,
     this.resetsAt,
     this.military = false,
   });
+
+  /// Opens "What can the assistant do?": the way on from a notice that
+  /// otherwise leads nowhere ([_deadEnds]).
+  final VoidCallback? onWhatCan;
+
+  static const _deadEnds = {
+    AssistantNotice.refusal,
+    AssistantNotice.off,
+    AssistantNotice.planRequired,
+    AssistantNotice.updateApp,
+  };
 
   /// When a spent allowance resets, which the limit notice names.
   final DateTime? resetsAt;
@@ -677,9 +841,13 @@ class _NoticeView extends StatelessWidget {
           Icon(Icons.info_outline, size: 16, color: theme.warning),
           const SizedBox(width: InSpacing.sm),
           Expanded(
-            child: Text(
-              message,
-              style: TextStyle(color: theme.ink, height: 1.4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(message, style: TextStyle(color: theme.ink, height: 1.4)),
+                if (onWhatCan != null && _deadEnds.contains(notice))
+                  AssistantWhatCanButton(onPressed: onWhatCan!),
+              ],
             ),
           ),
           if (notice == AssistantNotice.roundCap && onContinue != null) ...[
@@ -699,7 +867,27 @@ class _NoticeView extends StatelessWidget {
   }
 }
 
-/// The copy deck key for a notice.
+/// "What can the assistant do?": under every answer that otherwise leads
+/// nowhere. (A link to the screen that can do it goes beside it, once the
+/// assistant can open one: docs/ai-assistant-design.md § Answer components,
+/// `LinkChip`.)
+class AssistantWhatCanButton extends StatelessWidget {
+  const AssistantWhatCanButton({super.key, required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+    style: TextButton.styleFrom(
+      foregroundColor: context.inTheme.accentInk,
+      padding: EdgeInsets.zero,
+      minimumSize: Size(0, Env.isTouchPrimary ? 44 : 32),
+    ),
+    onPressed: onPressed,
+    child: Text(context.tr('assistant_what_can')),
+  );
+}
+
 /// What a notice says on screen, and to a screen reader: the limit names
 /// the local time the allowance resets — today's, or tomorrow's.
 String assistantNoticeMessage(
@@ -746,15 +934,15 @@ String assistantPlainText(
   String text, {
   required String? Function(String type, String id) labels,
   required Formatter? formatter,
-  String Function(String type)? typeLabel,
+  String Function(String type)? unnamed,
 }) {
   final out = StringBuffer();
   for (final span in parseAssistantMarkup(text)) {
     switch (span) {
       case AssistantTextSpan(:final text):
         out.write(text.replaceAll('**', '').replaceAll('`', ''));
-      case AssistantRecordSpan(:final type, :final id):
-        out.write(labels(type, id) ?? typeLabel?.call(type) ?? type);
+      case AssistantRecordSpan(:final type, :final id, :final anchor):
+        out.write(labels(type, id) ?? anchor ?? unnamed?.call(type) ?? type);
       case AssistantMoneySpan(:final amount, :final currencyId):
         final value = Decimal.tryParse(amount);
         out.write(

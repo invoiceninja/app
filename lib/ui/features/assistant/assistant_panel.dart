@@ -10,8 +10,11 @@ import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/domain/assistant/assistant_availability.dart';
+import 'package:admin/data/models/value/date.dart';
+import 'package:admin/domain/assistant/assistant_device_records.dart';
 import 'package:admin/domain/assistant/assistant_record_in_view.dart';
-import 'package:admin/domain/assistant/assistant_tools.dart';
+import 'package:admin/domain/assistant/assistant_suggestions.dart';
+import 'package:admin/domain/assistant/assistant_card_spec.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
@@ -21,6 +24,7 @@ import 'package:admin/ui/core/widgets/app_selection_area.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/features/assistant/assistant_motion.dart';
 import 'package:admin/ui/features/assistant/assistant_reply.dart';
+import 'package:admin/ui/features/assistant/assistant_suggestion_chips.dart';
 import 'package:admin/ui/features/assistant/assistant_write_card.dart';
 import 'package:admin/ui/features/assistant/assistant_view_model.dart';
 import 'package:admin/utils/formatting.dart';
@@ -90,12 +94,15 @@ class AssistantPanel extends StatelessWidget {
                   ),
                   AssistantEntry.updateApp => _Message(
                     context.tr('assistant_update_app_panel'),
+                    changes: controller.offersChanges,
                   ),
                   AssistantEntry.upsell => _Message(
                     context.tr('assistant_plan'),
+                    changes: controller.offersChanges,
                   ),
                   AssistantEntry.optIn || AssistantEntry.hidden => _Message(
                     context.tr('assistant_off'),
+                    changes: controller.offersChanges,
                   ),
                 },
               ),
@@ -260,18 +267,32 @@ class AssistantBadge extends StatelessWidget {
   }
 }
 
+/// Why there is no chat here (off, the plan, an old app), never as a dead
+/// end: it says what the assistant could do.
 class _Message extends StatelessWidget {
-  const _Message(this.text);
+  const _Message(this.text, {required this.changes});
   final String text;
+
+  /// Whether the assistant makes changes here, for what it says it can do.
+  final bool changes;
 
   @override
   Widget build(BuildContext context) => Center(
-    child: Padding(
+    child: SingleChildScrollView(
       padding: EdgeInsets.all(InSpacing.lg(context)),
-      child: Text(
-        text,
-        textAlign: TextAlign.center,
-        style: TextStyle(color: context.inTheme.ink2),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            text,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: context.inTheme.ink2),
+          ),
+          const SizedBox(height: InSpacing.sm),
+          AssistantWhatCanButton(
+            onPressed: () => _showWhatItCanDo(context, changes: changes),
+          ),
+        ],
       ),
     ),
   );
@@ -402,12 +423,29 @@ class _ChatView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = controller.conversation;
+    return _RecordInView(
+      vm: vm,
+      builder: (context, record, dismissRecord) =>
+          _chat(context, vm, record, dismissRecord),
+    );
+  }
+
+  /// [record] is the record on screen, unless the user dismissed its chip.
+  Widget _chat(
+    BuildContext context,
+    AssistantViewModel vm,
+    AssistantRecordRef? record,
+    VoidCallback dismissRecord,
+  ) {
     final theme = context.inTheme;
     return ListenableBuilder(
       listenable: vm,
       builder: (context, _) {
         final items = vm.items;
-        final labels = vm.fromResults('labels', () => _labels(vm));
+        final can = controller.abilities;
+        void Function(String)? send = controller.isOnline
+            ? (text) => unawaited(vm.send(text))
+            : null;
         final clientsRead = vm.fromResults('clients', () => _clientsRead(vm));
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -415,13 +453,9 @@ class _ChatView extends StatelessWidget {
             Expanded(
               child: items.isEmpty
                   ? _EmptyState(
-                      // Nothing is sent offline.
-                      onAsk: controller.isOnline ? vm.send : null,
-                      // A change needs its details: the starter is filled
-                      // in for the user to finish, never sent.
-                      onStartChange: vm.proposesChanges
-                          ? (text) => vm.fillComposer?.call(text)
-                          : null,
+                      controller: controller,
+                      formatter: formatter,
+                      record: record,
                     )
                   : _FollowingList(
                       waiting: vm.hasWaitingChange,
@@ -467,12 +501,25 @@ class _ChatView extends StatelessWidget {
                                               ?.settings
                                               .enableMilitaryTime ??
                                           false,
-                                      text: () => _plain(context, item, labels),
+                                      text: () => _plain(context, vm, item),
                                       child: AssistantReplyView(
                                         reply: item,
                                         results: vm.result,
-                                        labels: (type, id) =>
-                                            labels['$type:$id'],
+                                        labels: vm.recordLabel,
+                                        onWhatCan: () => _showWhatItCanDo(
+                                          context,
+                                          changes: vm.proposesChanges,
+                                        ),
+                                        followUps: switch (vm.followUpsFor(
+                                          item,
+                                          can,
+                                        )) {
+                                          [] => null,
+                                          final next => AssistantFollowUpChips(
+                                            suggestions: next,
+                                            onSend: send,
+                                          ),
+                                        },
                                         formatter: formatter,
                                         onOpenRecord: onOpenRecord,
                                         onContinue:
@@ -486,15 +533,9 @@ class _ChatView extends StatelessWidget {
                                                 identical(item, items.last)
                                             ? vm.retry
                                             : null,
-                                        onCopy: () =>
-                                            _copy(context, item, labels),
+                                        onCopy: () => _copy(context, vm, item),
                                         onReport: controller.canReport
-                                            ? () => _report(
-                                                context,
-                                                vm,
-                                                item,
-                                                labels,
-                                              )
+                                            ? () => _report(context, vm, item)
                                             : null,
                                         cardBuilder: (card) => AssistantWriteCardView(
                                           card: card,
@@ -504,19 +545,29 @@ class _ChatView extends StatelessWidget {
                                             card,
                                             expectedTotal: total,
                                           ),
-                                          // The composer's chord never approves
-                                          // an email, so its card doesn't show
-                                          // the hint.
-                                          chordTarget:
-                                              identical(
-                                                card,
-                                                vm.latestWaitingCard,
-                                              ) &&
-                                              !kAssistantEmailTools.contains(
-                                                card.write.name,
-                                              ),
+                                          chordTarget: identical(
+                                            card,
+                                            vm.latestWaitingCard,
+                                          ),
                                           companyLabel: controller.companyLabel,
                                           otherClients: clientsRead,
+                                          followUps: (context, card) =>
+                                              AssistantFollowUpChips(
+                                                padding:
+                                                    const EdgeInsetsDirectional.only(
+                                                      start: 26,
+                                                      top: InSpacing.sm,
+                                                    ),
+                                                suggestions: vm
+                                                    .receiptFollowUps(
+                                                      card,
+                                                      can,
+                                                      clientName: _clientOf(
+                                                        card,
+                                                      ),
+                                                    ),
+                                                onSend: send,
+                                              ),
                                           // Focus stays where the user left
                                           // it: a card that took it would turn
                                           // the next typed space into Cancel.
@@ -553,30 +604,44 @@ class _ChatView extends StatelessWidget {
                     ),
             ),
             Divider(height: 1, color: theme.border),
-            _Composer(vm: vm, offline: !controller.isOnline),
+            _Composer(
+              vm: vm,
+              offline: !controller.isOnline,
+              record: record,
+              onDismissRecord: dismissRecord,
+            ),
           ],
         );
       },
     );
   }
 
+  /// The client a create's new invoice is for (a copy's is the copied
+  /// invoice's), for its receipt's next steps.
+  static String _clientOf(AssistantWriteCard card) {
+    final id =
+        card.data?.clone?.source.clientId ??
+        '${card.write.call.data['client_id'] ?? ''}';
+    return card.data?.clients[id]?.label ?? '';
+  }
+
   String _plain(
     BuildContext context,
+    AssistantViewModel vm,
     AssistantReplyItem item,
-    Map<String, String> labels,
   ) => assistantPlainText(
     item.text.toString(),
-    labels: (type, id) => labels['$type:$id'],
+    labels: vm.recordLabel,
     formatter: formatter,
-    typeLabel: context.tr,
+    unnamed: (type) => assistantUnnamedRecord(context, type),
   );
 
   void _copy(
     BuildContext context,
+    AssistantViewModel vm,
     AssistantReplyItem item,
-    Map<String, String> labels,
   ) {
-    Clipboard.setData(ClipboardData(text: _plain(context, item, labels)));
+    Clipboard.setData(ClipboardData(text: _plain(context, vm, item)));
     Notify.success(context, context.tr('assistant_copied'));
   }
 
@@ -584,7 +649,6 @@ class _ChatView extends StatelessWidget {
     BuildContext context,
     AssistantViewModel vm,
     AssistantReplyItem item,
-    Map<String, String> labels,
   ) async {
     final confirmed = await showConfirmActionDialog(
       context,
@@ -601,7 +665,7 @@ class _ChatView extends StatelessWidget {
     try {
       await controller.report(
         question: question ?? '',
-        reply: _plain(context, item, labels),
+        reply: _plain(context, vm, item),
       );
       if (context.mounted) {
         Notify.success(context, context.tr('assistant_report_sent'));
@@ -633,50 +697,6 @@ class _ChatView extends StatelessWidget {
             case 'invoices' || 'payments':
               add(r['client_id'], r['client_name']);
           }
-        }
-      }
-    }
-    return out;
-  }
-
-  /// Record labels from the rows read in this conversation, keyed
-  /// `type:id` — an id alone is not unique across record types (invoice #1
-  /// and client #1 share a hashed id).
-  static Map<String, String> _labels(AssistantViewModel vm) {
-    final out = <String, String>{};
-    for (final item in vm.items) {
-      if (item is! AssistantReplyItem) continue;
-      for (final p in item.results.values) {
-        for (final r in p.rows) {
-          final id = r['id'];
-          if (id is! String) continue;
-          // A client the model names only through its invoices or
-          // payments is labelled by the name those rows carry.
-          final clientId = r['client_id'];
-          final clientName = r['client_name'];
-          if (clientId is String &&
-              clientName is String &&
-              clientName.isNotEmpty) {
-            out.putIfAbsent('client:$clientId', () => clientName);
-          }
-          final label = switch (p.entity) {
-            'invoices' => [
-              r['number'],
-              r['client_name'],
-            ].where((v) => v != null && '$v'.isNotEmpty).join(' · '),
-            'clients' => '${r['name'] ?? ''}',
-            'payments' => '${r['number'] ?? ''}',
-            'products' => '${r['product_key'] ?? ''}',
-            _ => '',
-          };
-          final type = switch (p.entity) {
-            'invoices' => 'invoice',
-            'clients' => 'client',
-            'payments' => 'payment',
-            'products' => 'product',
-            _ => p.entity,
-          };
-          if (label.isNotEmpty) out['$type:$id'] = label;
         }
       }
     }
@@ -730,24 +750,147 @@ final ButtonStyle _squareish = IconButton.styleFrom(
   ),
 );
 
-class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.onAsk, this.onStartChange});
+/// Follows the record on screen (the route), reading it from the device so
+/// the chip and the starters can name it.
+class _RecordInView extends StatefulWidget {
+  const _RecordInView({required this.vm, required this.builder});
 
-  /// Fills the composer with a change's opening words; null where this
-  /// conversation proposes no changes.
-  final void Function(String text)? onStartChange;
+  final AssistantViewModel vm;
+  final Widget Function(
+    BuildContext context,
+    AssistantRecordRef? record,
+    VoidCallback dismiss,
+  )
+  builder;
 
-  /// Null offline: the starters wait for a connection.
-  final Future<void> Function(String)? onAsk;
+  @override
+  State<_RecordInView> createState() => _RecordInViewState();
+}
+
+class _RecordInViewState extends State<_RecordInView> {
+  /// The router's location, followed so the chip changes with the page.
+  GoRouteInformationProvider? _route;
+  AssistantRecordRef? _record;
+
+  /// The record the user dismissed the chip for; the chip comes back for any
+  /// other.
+  AssistantRecordRef? _dismissed;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = GoRouter.maybeOf(context)?.routeInformationProvider;
+    if (identical(route, _route)) return;
+    _route?.removeListener(_onRoute);
+    _route = route?..addListener(_onRoute);
+    _record = _onScreen();
+    _read();
+  }
+
+  @override
+  void didUpdateWidget(_RecordInView old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.vm, widget.vm)) _read();
+  }
+
+  AssistantRecordRef? _onScreen() {
+    final path = _route?.value.uri.path;
+    return path == null ? null : assistantRecordInView(path);
+  }
+
+  void _read() {
+    final record = _record;
+    if (record != null) unawaited(widget.vm.readRecords({record}));
+  }
+
+  void _onRoute() {
+    final record = _onScreen();
+    if (!mounted || record == _record) return;
+    setState(() => _record = record);
+    _read();
+  }
+
+  @override
+  void dispose() {
+    _route?.removeListener(_onRoute);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(
+    context,
+    _record == _dismissed ? null : _record,
+    () => setState(() => _dismissed = _record),
+  );
+}
+
+class _EmptyState extends StatefulWidget {
+  const _EmptyState({
+    required this.controller,
+    required this.formatter,
+    this.record,
+  });
+
+  final AssistantController controller;
+  final Formatter? formatter;
+
+  /// The record on screen, whose own starters are offered instead.
+  final AssistantRecordRef? record;
+
+  @override
+  State<_EmptyState> createState() => _EmptyStateState();
+}
+
+class _EmptyStateState extends State<_EmptyState> {
+  @override
+  void initState() {
+    super.initState();
+    // After the frame: the read tells the panel above this one.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(widget.controller.refreshStarters());
+    });
+  }
+
+  List<AssistantSuggestion> _starters() {
+    final controller = widget.controller;
+    final record = widget.record;
+    final f = widget.formatter;
+    return assistantStarters(
+      can: controller.abilities,
+      today: Date.today(),
+      overdue: controller.overdue,
+      money: f == null
+          ? null
+          : (amount, currencyId) => f.money(amount, currencyId: currencyId),
+      record: record,
+      recordInfo: record == null
+          ? null
+          : controller.conversation.recordInfo(record),
+    );
+  }
+
+  void _start(AssistantSuggestion s) {
+    final vm = widget.controller.conversation;
+    // A change needs its details: the starter is filled in for the user to
+    // finish, never sent.
+    if (s.fills) {
+      vm.fillComposer?.call('${s.text(context)} ');
+      return;
+    }
+    final record = s.aboutScreen ? widget.record : null;
+    unawaited(
+      vm.send(
+        s.text(context),
+        screen: record == null ? null : '${record.type} ${record.id}',
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = context.inTheme;
-    final starters = [
-      (Icons.schedule, context.tr('assistant_starter_overdue')),
-      (Icons.trending_up, context.tr('assistant_starter_top_debtor')),
-      (Icons.payments_outlined, context.tr('assistant_starter_payments')),
-    ];
+    // Nothing is sent offline.
+    final online = widget.controller.isOnline;
     return SingleChildScrollView(
       padding: EdgeInsets.all(InSpacing.lg(context)),
       child: Column(
@@ -757,7 +900,7 @@ class _EmptyState extends StatelessWidget {
             header: true,
             headingLevel: 2,
             child: Text(
-              context.tr('assistant_empty_title'),
+              context.tr('assistant_empty_heading'),
               style: TextStyle(
                 color: theme.ink,
                 fontSize: 18,
@@ -768,25 +911,18 @@ class _EmptyState extends StatelessWidget {
           const SizedBox(height: InSpacing.sm),
           Text(
             context.tr(
-              onStartChange == null
-                  ? 'assistant_empty_body_read'
-                  : 'assistant_empty_body',
+              widget.controller.offersChanges
+                  ? 'assistant_empty_body'
+                  : 'assistant_empty_body_read',
             ),
             style: TextStyle(color: theme.ink2, height: 1.5),
           ),
           SizedBox(height: InSpacing.lg(context)),
-          for (final (icon, starter) in starters)
+          for (final s in _starters())
             _Starter(
-              icon: icon,
-              text: starter,
-              onTap: onAsk == null ? null : () => onAsk!(starter),
-            ),
-          if (onStartChange case final start?)
-            _Starter(
-              icon: Icons.add_circle_outline,
-              text: context.tr('assistant_starter_create'),
-              onTap: () =>
-                  start('${context.tr('assistant_starter_create_prefix')} '),
+              icon: s.icon,
+              text: s.label(context),
+              onTap: online || s.fills ? () => _start(s) : null,
             ),
           // On a phone the disclaimer is here rather than under the
           // composer, where it would cost the transcript a line.
@@ -805,9 +941,19 @@ class _EmptyState extends StatelessWidget {
 }
 
 class _Composer extends StatefulWidget {
-  const _Composer({required this.vm, this.offline = false});
+  const _Composer({
+    required this.vm,
+    required this.onDismissRecord,
+    this.record,
+    this.offline = false,
+  });
 
   final AssistantViewModel vm;
+
+  /// The record on screen, which goes with the message until its chip is
+  /// dismissed.
+  final AssistantRecordRef? record;
+  final VoidCallback onDismissRecord;
 
   /// Nothing can be sent offline; what's typed waits.
   final bool offline;
@@ -821,24 +967,6 @@ class _ComposerState extends State<_Composer> {
     text: widget.vm.draft,
   )..addListener(() => widget.vm.draft = _text.text);
   final _focus = FocusNode();
-
-  /// The record on screen the user dismissed the chip for; the chip comes
-  /// back for any other record.
-  String? _dismissed;
-
-  ({String type, String id})? _inView() {
-    final path = GoRouter.maybeOf(
-      context,
-    )?.routeInformationProvider.value.uri.path;
-    final record = path == null ? null : assistantRecordInView(path);
-    if (record == null || '${record.type}/${record.id}' == _dismissed) {
-      return null;
-    }
-    return record;
-  }
-
-  /// The router's location, followed so the chip changes with the page.
-  Listenable? _route;
 
   @override
   void initState() {
@@ -860,7 +988,7 @@ class _ComposerState extends State<_Composer> {
       !widget.offline &&
       card.drawnAsLoaded &&
       _text.text.trim().isEmpty &&
-      !kAssistantEmailTools.contains(card.write.name);
+      assistantComposerApproves(card.write.name);
 
   void _fill(String text) {
     if (!mounted) return;
@@ -892,20 +1020,6 @@ class _ComposerState extends State<_Composer> {
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final route = GoRouter.maybeOf(context)?.routeInformationProvider;
-    if (!identical(route, _route)) {
-      _route?.removeListener(_onRoute);
-      _route = route?..addListener(_onRoute);
-    }
-  }
-
-  void _onRoute() {
-    if (mounted) setState(() {});
-  }
-
-  @override
   void dispose() {
     if (identical(widget.vm.focusComposer, _focusField)) {
       widget.vm.focusComposer = null;
@@ -913,7 +1027,6 @@ class _ComposerState extends State<_Composer> {
     if (identical(widget.vm.fillComposer, _fill)) {
       widget.vm.fillComposer = null;
     }
-    _route?.removeListener(_onRoute);
     _text.dispose();
     _focus.dispose();
     super.dispose();
@@ -922,7 +1035,7 @@ class _ComposerState extends State<_Composer> {
   void _send() {
     final text = _text.text;
     if (text.trim().isEmpty || widget.vm.isWorking || widget.offline) return;
-    final record = _inView();
+    final record = widget.record;
     _text.clear();
     widget.vm.send(
       text,
@@ -992,7 +1105,11 @@ class _ComposerState extends State<_Composer> {
       textCapitalization: TextCapitalization.sentences,
       decoration: InputDecoration(
         hintText: context.tr(
-          pending ? 'assistant_hint_pending' : 'assistant_hint_read',
+          pending
+              ? 'assistant_hint_pending'
+              : widget.vm.proposesChanges
+              ? 'assistant_hint_ask_or_do'
+              : 'assistant_hint_ask',
         ),
         filled: false,
         border: InputBorder.none,
@@ -1012,20 +1129,23 @@ class _ComposerState extends State<_Composer> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (_inView() case final record?)
+          if (widget.record case final record?)
             Padding(
               padding: const EdgeInsets.only(bottom: InSpacing.sm),
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: InputChip(
+                  // "Invoice 0042 · Acme": the record's own name follows its
+                  // type, isolated so its digits never reorder the type.
                   label: Text(
-                    context.tr('assistant_viewing', {
-                      'record': context.tr(record.type),
-                    }),
+                    [
+                      context.tr(record.type),
+                      if (widget.vm.recordInfo(record)?.label ?? ''
+                          case final label when label.isNotEmpty)
+                        '\u2068$label\u2069',
+                    ].join(' '),
                   ),
-                  onDeleted: () => setState(
-                    () => _dismissed = '${record.type}/${record.id}',
-                  ),
+                  onDeleted: widget.onDismissRecord,
                   deleteButtonTooltipMessage: context.tr('remove'),
                 ),
               ),
@@ -1037,7 +1157,7 @@ class _ComposerState extends State<_Composer> {
                 context.tr(
                   widget.offline
                       ? 'assistant_offline'
-                      : 'assistant_pending_note',
+                      : 'assistant_pending_replaces',
                 ),
                 style: TextStyle(fontSize: 12, color: theme.ink3),
               ),

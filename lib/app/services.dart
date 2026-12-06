@@ -156,6 +156,7 @@ import 'package:admin/data/repositories/vendor_repository.dart';
 import 'package:admin/data/repositories/webhook_repository.dart';
 import 'package:admin/data/services/activities_api.dart';
 import 'package:admin/data/services/api_client.dart';
+import 'package:admin/data/services/assistant/assistant_device_records.dart';
 import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/data/services/auth_service.dart';
 import 'package:admin/data/services/biometric_service.dart';
@@ -2972,6 +2973,22 @@ class Services implements SidebarBadgeContext {
 
     final assistantSelfHosted = ValueNotifier<bool>(false);
     final assistantWrites = ValueNotifier<bool>(false);
+    final assistantRecords = AssistantDeviceRecords(
+      db,
+      // In the conversation's company's scope: after a switch, nothing is
+      // fetched under the other company's token.
+      refresh: (companyId, type, ids) async {
+        final bring = switch (type) {
+          'invoice' => entities.invoices.refreshByIds,
+          'client' => entities.clients.refreshByIds,
+          _ => null,
+        };
+        if (bring == null || !await connectivity.isOnline) return;
+        await RequestScope(
+          companyId,
+        ).run(() => bring(companyId: companyId, ids: ids));
+      },
+    );
     final assistant = AssistantController(
       session: auth.session,
       prefs: devicePrefs,
@@ -3017,6 +3034,8 @@ class Services implements SidebarBadgeContext {
       writesEnabled: assistantWrites,
       online: connectivity.isOnlineStream,
       turnSocket: realtime,
+      loadRecords: assistantRecords.load,
+      loadOverdue: assistantRecords.overdue,
       refreshClients: (companyId, ids) async {
         if (ids.isEmpty) return;
         try {

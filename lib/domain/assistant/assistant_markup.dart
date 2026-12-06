@@ -2,15 +2,19 @@
 /// (docs/ai-assistant.md), parsed into typed spans the transcript renderer
 /// draws.
 ///
-/// The model never writes a label the app trusts: a record span carries only
-/// the type and id, and the renderer looks the label up in Drift — so text
-/// planted in a record cannot make one invoice read as another. Money and
-/// dates arrive raw and are formatted by the app's `Formatter`.
+/// The model never writes a label the app trusts: a record span carries the
+/// type and id, and the renderer looks the label up in what was read or in
+/// Drift — so text planted in a record cannot make one invoice read as
+/// another. Words the model wrote for a record ([AssistantRecordSpan.anchor])
+/// are the last resort, for one the app knows nothing about. Money and dates
+/// arrive raw and are formatted by the app's `Formatter`.
 ///
 /// Anything that does not parse cleanly stays plain text, exactly as written.
 /// Images, HTML and links are not markup here; the renderer shows them as the
 /// literal characters.
 library;
+
+import 'package:admin/domain/assistant/result_projector.dart';
 
 /// The record types a `[[type:id]]` span may name.
 const Set<String> kAssistantRecordTypes = {
@@ -40,17 +44,24 @@ class AssistantTextSpan extends AssistantSpan {
 
 /// `[[invoice:<id>]]` — a chip that opens the record.
 class AssistantRecordSpan extends AssistantSpan {
-  const AssistantRecordSpan(this.type, this.id);
+  const AssistantRecordSpan(this.type, this.id, {this.anchor});
   final String type;
   final String id;
 
+  /// What the model called it (`[[invoice:id|0042]]`), cleaned: shown only
+  /// when neither the conversation nor the device can name the record.
+  final String? anchor;
+
   @override
   bool operator ==(Object other) =>
-      other is AssistantRecordSpan && other.type == type && other.id == id;
+      other is AssistantRecordSpan &&
+      other.type == type &&
+      other.id == id &&
+      other.anchor == anchor;
   @override
-  int get hashCode => Object.hash(type, id);
+  int get hashCode => Object.hash(type, id, anchor);
   @override
-  String toString() => 'Record($type:$id)';
+  String toString() => 'Record($type:$id${anchor == null ? '' : '|$anchor'})';
 }
 
 /// `[[results:<ref>]]` — the rows of a projected list result.
@@ -137,10 +148,20 @@ List<AssistantSpan> parseAssistantMarkup(String text) {
 
 AssistantSpan? _spanFor(String kind, String body) {
   if (kAssistantRecordTypes.contains(kind)) {
-    // An older `[[invoice:id|label]]` form keeps the id and drops the label:
-    // labels always come from Drift.
-    final id = body.split('|').first;
-    return _hashedId.hasMatch(id) ? AssistantRecordSpan(kind, id) : null;
+    final bar = body.indexOf('|');
+    final id = bar < 0 ? body : body.substring(0, bar);
+    if (!_hashedId.hasMatch(id)) return null;
+    final anchor = bar < 0
+        ? ''
+        : assistantCleanText(
+            body.substring(bar + 1),
+            max: AssistantResultProjector.maxLineLength,
+          );
+    return AssistantRecordSpan(
+      kind,
+      id,
+      anchor: anchor.isEmpty ? null : anchor,
+    );
   }
   switch (kind) {
     case 'results':

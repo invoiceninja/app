@@ -14,7 +14,9 @@ import 'package:admin/data/services/assistant/assistant_ports.dart';
 import 'package:admin/data/services/assistant/assistant_turn_stream.dart';
 import 'package:admin/data/services/mcp/mcp_client.dart';
 import 'package:admin/domain/assistant/assistant_availability.dart';
+import 'package:admin/domain/assistant/assistant_device_records.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
+import 'package:admin/domain/assistant/assistant_suggestions.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/assistant_transcript.dart';
 import 'package:admin/domain/assistant/assistant_write_plan.dart';
@@ -66,7 +68,16 @@ class AssistantController extends ChangeNotifier {
     markPaidReceipts,
     Stream<bool>? online,
     AssistantTurnSocket? turnSocket,
+    Future<Map<String, AssistantRecordInfo>> Function(
+      String companyId,
+      Set<AssistantRecordRef> refs, {
+      bool fetchMissing,
+    })?
+    loadRecords,
+    Future<List<AssistantOverdueTotal>> Function(String companyId)? loadOverdue,
   }) : _session = session,
+       _loadRecords = loadRecords,
+       _loadOverdue = loadOverdue,
        _turnSocket = turnSocket,
        _createDefaults = createDefaults,
        _refreshClients = refreshClients,
@@ -130,6 +141,17 @@ class AssistantController extends ChangeNotifier {
   /// tools changed, so the next conversation pins the new set.
   final void Function()? _requestRefresh;
   final Future<Set<String>> Function(String, Set<String>)? _markPaidReceipts;
+
+  /// Records as this device holds them, to name the ones a reply links.
+  final Future<Map<String, AssistantRecordInfo>> Function(
+    String,
+    Set<AssistantRecordRef>, {
+    bool fetchMissing,
+  })?
+  _loadRecords;
+
+  /// What is past due on this device, for the empty chat's money starter.
+  final Future<List<AssistantOverdueTotal>> Function(String)? _loadOverdue;
 
   /// The toggle starts a new conversation, unless a change is being made:
   /// whether a conversation makes changes is decided once, when it starts.
@@ -219,6 +241,10 @@ class AssistantController extends ChangeNotifier {
       contextBlock: _contextBlock,
       onRefused: _onRefused,
       runWrite: writes?.run,
+      loadRecords: _loadRecords == null
+          ? null
+          : (refs, {fetchMissing = false}) =>
+                _loadRecords(companyId, refs, fetchMissing: fetchMissing),
       loadCard: writes == null
           ? null
           : (write) async {
@@ -294,6 +320,44 @@ class AssistantController extends ChangeNotifier {
       },
       refresh: (outcome) => _refreshAfterWrite!(companyId, outcome),
     );
+  }
+
+  /// Whether conversations here propose changes, without starting one.
+  bool get offersChanges => _conversation?.proposesChanges ?? _writes;
+
+  /// What this user may have the assistant do here: what the starters and
+  /// the follow-ups offer.
+  AssistantAbilities get abilities {
+    final company = _session.value?.currentCompany;
+    bool can(String permission) => company?.can(permission) ?? false;
+    return AssistantAbilities(
+      changes: offersChanges,
+      createInvoices: can('create_invoice'),
+      editInvoices: can('edit_invoice'),
+      createPayments: can('create_payment'),
+      sendEmails: company?.maySendEmails ?? false,
+    );
+  }
+
+  /// What is past due on this device, as last read for the starters; null
+  /// until it is.
+  List<AssistantOverdueTotal>? get overdue => _overdue;
+  List<AssistantOverdueTotal>? _overdue;
+
+  /// Reads what the empty chat's starters show; it calls this each time it
+  /// appears. Until it lands the starters are the fixed ones.
+  Future<void> refreshStarters() async {
+    final load = _loadOverdue;
+    final companyId = _companyId;
+    if (load == null || companyId.isEmpty) return;
+    try {
+      final overdue = await load(companyId);
+      if (_disposed || companyId != _companyId) return;
+      _overdue = overdue;
+      notifyListeners();
+    } catch (_) {
+      // The fixed starters stay.
+    }
   }
 
   bool _onPage = false;
@@ -537,6 +601,7 @@ class AssistantController extends ChangeNotifier {
       _companyId = companyId;
       _retire(_conversation);
       _conversation = null;
+      _overdue = null;
       if (userId.isEmpty) _open = false;
     }
     var availability = company?.assistant ?? AssistantAvailability.missing;

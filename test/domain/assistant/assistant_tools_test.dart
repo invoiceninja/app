@@ -191,13 +191,6 @@ void main() {
     test('an unknown tool has no allowed call', () {
       expect(checkMcpFloor(email, tool: 'delete_invoices'), isNotNull);
     });
-
-    test('is an email: the composer never approves it', () {
-      expect(kAssistantEmailTools, {
-        'email_invoices',
-        'send_invoice_reminders',
-      });
-    });
   });
 
   group('mark_invoices_sent', () {
@@ -226,10 +219,6 @@ void main() {
         ),
         isNotNull,
       );
-    });
-
-    test('sends no email, so the composer may approve it', () {
-      expect(kAssistantEmailTools, isNot(contains('mark_invoices_sent')));
     });
   });
 
@@ -296,10 +285,6 @@ void main() {
         ),
         isNotNull,
       );
-    });
-
-    test('sends no email, so the composer may approve it', () {
-      expect(kAssistantEmailTools, isNot(contains('clone_invoice')));
     });
   });
 

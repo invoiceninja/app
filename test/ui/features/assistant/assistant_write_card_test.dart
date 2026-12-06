@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/theme.dart';
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/domain/assistant/assistant_card_spec.dart';
 import 'package:admin/domain/assistant/assistant_clone.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
@@ -13,6 +15,7 @@ import 'package:admin/domain/assistant/assistant_writes.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/ui/features/assistant/assistant_view_model.dart';
 import 'package:admin/ui/features/assistant/assistant_write_card.dart';
+import 'package:admin/ui/features/dashboard/widgets/dashboard_figures.dart';
 
 import '../../../_localization_helper.dart';
 
@@ -87,6 +90,11 @@ Future<({List<String> calls})> _pump(
   String? company,
   Future<bool> Function(String id)? onDeleteDraft,
   Map<String, Set<String>> otherClients = const {},
+  TextDirection direction = TextDirection.ltr,
+  AssistantCardSpec? spec,
+  bool chordTarget = false,
+  VoidCallback? onRetry,
+  Widget Function(BuildContext, AssistantWriteCard)? followUps,
 }) async {
   final calls = <String>[];
   await tester.pumpWidget(
@@ -94,9 +102,15 @@ Future<({List<String> calls})> _pump(
       theme: buildInTheme(InTheme.light),
       localizationsDelegates: kTestLocalizationsDelegates,
       supportedLocales: kTestSupportedLocales,
+      builder: (_, child) =>
+          Directionality(textDirection: direction, child: child!),
       home: Scaffold(
         body: SingleChildScrollView(
           child: AssistantWriteCardView(
+            spec: spec,
+            chordTarget: chordTarget,
+            onRetry: onRetry,
+            followUps: followUps,
             card: card,
             formatter: null,
             onOpenRecord: (path, id) => calls.add('open $id'),
@@ -118,7 +132,23 @@ Future<({List<String> calls})> _pump(
   return (calls: calls);
 }
 
+/// Opens the card's ⋮ and its Technical details.
+Future<void> _technicalDetails(WidgetTester tester) async {
+  await tester.ensureVisible(find.byIcon(Icons.more_vert));
+  await tester.tap(find.byIcon(Icons.more_vert));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Technical details'));
+  await tester.pumpAndSettle();
+}
+
+Finder _primary(String label) => find.widgetWithText(FilledButton, label);
+
 void main() {
+  _cardTests();
+  _specTests();
+}
+
+void _cardTests() {
   testWidgets('mark paid lists each invoice, skips with the reason, and '
       'names the count it will send', (tester) async {
     await _pump(tester, markPaidCard());
@@ -182,7 +212,10 @@ void main() {
 
     expect(find.text('Jane Cooper <jane@acme.com>'), findsOneWidget);
     expect(find.text('Accounts <ap@acme.com>'), findsOneWidget);
-    expect(find.text("This can't be unsent."), findsOneWidget);
+    expect(
+      find.text("Your client receives this. It can't be unsent."),
+      findsOneWidget,
+    );
     expect(find.text('Send email'), findsOneWidget);
   });
 
@@ -223,25 +256,24 @@ void main() {
         'what marking sent does, and skips one already sent', (tester) async {
       await _pump(tester, markSentCard());
 
-      expect(find.text('MARK SENT'), findsOneWidget);
+      expect(find.text('Mark sent'), findsOneWidget);
       expect(find.text('0042 · Pinecrest Hotels'), findsOneWidget);
       expect(find.text('Number assigned when sent'), findsOneWidget);
       expect(find.text('Skipped: Already sent'), findsOneWidget);
       expect(
         find.text(
-          'Marking sent assigns the number and due date where missing and '
-          "adds the amount to the client's balance. No email is sent.",
+          'Marks each draft sent without emailing it, and assigns its number '
+          'and due date where missing',
         ),
         findsOneWidget,
       );
-      expect(find.text("This can't be unsent."), findsNothing);
+      expect(find.textContaining("can't be unsent"), findsNothing);
       // The two drafts' amounts, and what they add to the balance.
       expect(find.text('6200'), findsNWidgets(3));
       expect(find.text('12400'), findsOneWidget);
       expect(find.text('Mark 2 invoices sent'), findsOneWidget);
 
-      await tester.tap(find.text('Show request'));
-      await tester.pump();
+      await _technicalDetails(tester);
       expect(find.textContaining('"action": "mark_sent"'), findsOneWidget);
       expect(find.textContaining('email_type'), findsNothing);
     });
@@ -259,12 +291,12 @@ void main() {
         );
       final pumped = await _pump(tester, card);
 
-      expect(find.text('Marked sent'), findsOneWidget);
+      expect(find.text('Marked 2 invoices sent'), findsOneWidget);
       expect(find.text('0043 · Pinecrest Hotels'), findsOneWidget);
       expect(
         find.text(
-          "An invoice marked sent can't be turned back into a draft. To undo "
-          'it, cancel or delete it from the invoice screen.',
+          'To undo: cancel or delete the invoice from its own screen. It '
+          "can't go back to draft.",
         ),
         findsOneWidget,
       );
@@ -315,12 +347,11 @@ void main() {
       final card = cloneCard();
       final pumped = await _pump(tester, card);
 
-      expect(find.text('DUPLICATE INVOICE'), findsOneWidget);
-      expect(find.text('Acme Corp'), findsOneWidget);
+      expect(find.text('0042 · Acme Corp'), findsOneWidget);
       expect(
         find.text(
-          'Draft · Number assigned on save · Dated today · Due date from the '
-          "client's terms",
+          "Number assigned on save · Dated today · Due date from the client's "
+          'terms',
         ),
         findsOneWidget,
       );
@@ -329,28 +360,30 @@ void main() {
       expect(find.text('6200'), findsOneWidget);
       expect(
         find.text(
-          'A new draft with the same lines, notes, terms, discount and taxes. '
+          'Saves a new draft with the same lines, notes, terms, discount and '
+          'taxes',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
           "Documents and payments aren't copied, and 0042 isn't changed.",
         ),
         findsOneWidget,
       );
-      expect(find.text('Duplicate invoice'), findsOneWidget);
+      expect(_primary('Duplicate invoice'), findsOneWidget);
       // Not an editor's draft: the copy is made as it is.
       expect(find.text('Edit in form'), findsNothing);
       // The total the receipt checks the saved one against.
       expect(card.expectedTotal, '6200');
 
-      await tester.tap(find.text('Show request'));
-      await tester.pump();
+      await _technicalDetails(tester);
       expect(find.textContaining('"operation": "store"'), findsOneWidget);
       expect(find.textContaining('"terms": "Net 14"'), findsOneWidget);
 
-      final button = tester.widget<FilledButton>(
-        find.ancestor(
-          of: find.text('Duplicate invoice'),
-          matching: find.byType(FilledButton),
-        ),
-      );
+      await tester.tap(find.text('Ok'));
+      await tester.pumpAndSettle();
+      final button = tester.widget<FilledButton>(_primary('Duplicate invoice'));
       expect(button.onPressed, isNotNull, reason: 'approvable');
       button.onPressed!();
       expect(pumped.calls, ['approve']);
@@ -491,7 +524,7 @@ void main() {
         'invoice, skips a draft, and shows the recipients', (tester) async {
       await _pump(tester, reminderCard());
 
-      expect(find.text('SECOND REMINDER'), findsOneWidget);
+      expect(find.text('Second Reminder'), findsOneWidget);
       expect(find.text('Already had this reminder'), findsOneWidget);
       expect(find.text('Not due yet'), findsOneWidget);
       expect(
@@ -502,12 +535,14 @@ void main() {
       expect(find.text('Jane Cooper <jane@acme.com>'), findsNWidgets(3));
       // What is still owed.
       expect(find.text('300'), findsNWidgets(4));
-      expect(find.text("This can't be unsent."), findsOneWidget);
+      expect(
+        find.text("Your client receives this. It can't be unsent."),
+        findsOneWidget,
+      );
       expect(find.text('Send 3 reminders'), findsOneWidget);
 
       // The request shows the template it sends.
-      await tester.tap(find.text('Show request'));
-      await tester.pump();
+      await _technicalDetails(tester);
       expect(find.textContaining('"email_type": "reminder2"'), findsOneWidget);
     });
 
@@ -523,7 +558,7 @@ void main() {
         );
       await _pump(tester, card);
 
-      expect(find.text('Reminders sent'), findsOneWidget);
+      expect(find.text('Sent a reminder for 2 invoices'), findsOneWidget);
       expect(
         find.text("Sent to jane@acme.com. Emails can't be unsent."),
         findsOneWidget,
@@ -542,7 +577,6 @@ void main() {
     await _pump(tester, createCard());
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Create invoice'), findsOneWidget);
     // The primary takes its own full-width line.
     expect(
       tester.getSize(find.widgetWithText(FilledButton, 'Create invoice')).width,
@@ -569,20 +603,28 @@ void main() {
     tester,
   ) async {
     final r = await _pump(tester, markPaidCard(loaded: false));
-    await tester.tap(find.text('Mark paid'));
+    expect(
+      tester.widget<FilledButton>(_primary('Mark paid')).onPressed,
+      isNull,
+    );
+    await tester.tap(_primary('Mark paid'));
     expect(r.calls, isEmpty);
   });
 
   testWidgets('Enter alone never approves; Ctrl+Enter does, and Esc '
       'cancels', (tester) async {
     final r = await _pump(tester, markPaidCard());
-    // Focus within the card (its Show request: the card itself is not a
-    // tab stop, and Enter on Cancel rightly declines), as a keyboard user
-    // reaches it.
-    Focus.of(tester.element(find.text('Show request'))).requestFocus();
+    // Focus within the card (its ⋮: the card itself is not a tab stop, and
+    // Enter on Cancel rightly declines), as a keyboard user reaches it.
+    Focus.of(tester.element(find.byIcon(Icons.more_vert))).requestFocus();
     await tester.pump();
 
+    // It opens the menu, and Esc closes that, not the card.
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('Technical details'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
     expect(r.calls, isEmpty);
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
@@ -639,7 +681,14 @@ void main() {
       );
     final r = await _pump(tester, card);
 
-    expect(find.text('Marked paid'), findsOneWidget);
+    expect(find.text('Marked 1 invoice paid'), findsOneWidget);
+    expect(
+      find.text(
+        'To undo: delete the payment. Any receipt emailed and the sent status '
+        'stay.',
+      ),
+      findsOneWidget,
+    );
     expect(
       find.text("0044 · Skipped: You can't edit this invoice"),
       findsOneWidget,
@@ -717,4 +766,552 @@ void main() {
     );
     expect(find.text('Contains details from other records'), findsNothing);
   });
+}
+
+/// An email of one invoice, its contact and Cc read.
+AssistantWriteCard _emailCard() {
+  const contacts = {
+    'c1': [
+      AssistantContact(id: 'k1', name: 'Jane Cooper', email: 'jane@acme.com'),
+    ],
+  };
+  return AssistantWriteCard(
+      AssistantPendingWrite(
+        toolUseId: 'tu_1',
+        name: 'email_invoices',
+        call: mapAssistantToolCall('email_invoices', {
+          'invoice_ids': ['A'],
+        }, phase: AssistantPhase.pitchWrites),
+        tainted: const {},
+      ),
+    )
+    ..data = AssistantCardData(
+      plan: planBulk(
+        AssistantBulkKind.email,
+        ['A'],
+        {
+          'A': AssistantInvoiceFacts.fromJson({
+            'id': 'A',
+            'number': '0045',
+            'client_id': 'c1',
+            'status_id': 2,
+            'amount': '1858.80',
+            'invitations': [
+              {'client_contact_id': 'k1'},
+            ],
+          }),
+        },
+        AssistantPlanChecks(
+          mayEdit: (_) => true,
+          filesEInvoices: false,
+          isVerifactu: false,
+        ),
+        contacts: contacts,
+      ),
+      clients: const {'c1': AssistantClientInfo(name: 'Acme Corp')},
+    );
+}
+
+/// A duplicate of invoice 0042.
+AssistantWriteCard _copyCard() =>
+    AssistantWriteCard(
+        AssistantPendingWrite(
+          toolUseId: 'tu_1',
+          name: 'clone_invoice',
+          call: mapAssistantToolCall('clone_invoice', {
+            'invoice_id': 'A',
+          }, phase: AssistantPhase.pitchWrites),
+          tainted: const {},
+        ),
+      )
+      ..data = AssistantCardData(
+        clone: planClone({
+          'id': 'A',
+          'number': '0042',
+          'client_id': 'c1',
+          'status_id': 4,
+          'amount': '6200',
+          'line_items': [
+            {'notes': 'Consulting', 'cost': 6200, 'quantity': 1},
+          ],
+        }, canCreateInvoice: true),
+        clients: const {'c1': AssistantClientInfo(name: 'Acme Corp')},
+      );
+
+/// A new client: no change the app makes yet lists fields.
+const _clientSpec = AssistantCardSpec(
+  icon: Icons.person_add_outlined,
+  tier: AssistantRiskTier.internal,
+  body: AssistantCardBody.fields,
+  titleKey: 'new_client',
+  effectKey: 'assistant_create_invoice_effect',
+  primaryOneKey: 'new_client',
+  doneKey: 'assistant_created_invoice',
+  undo: AssistantCardUndo.deleteDraft,
+  subjectPath: 'name',
+  fields: [
+    AssistantCardField('name', 'name'),
+    AssistantCardField('email', 'contacts.0.email'),
+    AssistantCardField('phone', 'contacts.0.phone'),
+  ],
+);
+
+AssistantWriteCard _clientCard() => AssistantWriteCard(
+  const AssistantPendingWrite(
+    toolUseId: 'tu_1',
+    name: 'create_client',
+    call: McpCall(
+      tool: 'clients',
+      operation: 'store',
+      data: {
+        'name': 'Globex Corporation',
+        'contacts': [
+          {'email': 'accounts.payable@globex-corporation.example'},
+        ],
+      },
+    ),
+    tainted: {},
+  ),
+)..data = const AssistantCardData();
+
+void _specTests() {
+  group('the header', () {
+    testWidgets('names the action in sentence case, not capitals', (
+      tester,
+    ) async {
+      await _pump(tester, markPaidCard());
+      final title = tester.widget<Text>(find.text('Mark paid'));
+      expect(title.style?.fontSize, 12);
+      expect(title.style?.fontWeight, FontWeight.w600);
+      expect(find.text('MARK PAID'), findsNothing);
+    });
+
+    for (final direction in TextDirection.values) {
+      testWidgets('keeps the company at the end, at its own width '
+          '(${direction.name})', (tester) async {
+        await tester.binding.setSurfaceSize(const Size(400, 900));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        await _pump(
+          tester,
+          _emailCard(),
+          company: 'Pinecrest Studio',
+          direction: direction,
+        );
+        final ltr = direction == TextDirection.ltr;
+        final company = find.text('Pinecrest Studio');
+        final box = tester.getRect(company);
+        final menu = tester.getRect(find.byType(PopupMenuButton<void>));
+        final title = tester.getRect(find.text('Email'));
+        // Against the ⋮, past the title, and no wider than its text.
+        if (ltr) {
+          expect(box.right, moreOrLessEquals(menu.left, epsilon: 1));
+          expect(box.left, greaterThan(title.right + 40));
+        } else {
+          expect(box.left, moreOrLessEquals(menu.right, epsilon: 1));
+          expect(box.right, lessThan(title.left - 40));
+        }
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.descendant(of: company, matching: find.byType(RichText)),
+        );
+        expect(paragraph.didExceedMaxLines, isFalse);
+        expect(
+          box.width,
+          moreOrLessEquals(
+            paragraph.getMaxIntrinsicWidth(double.infinity),
+            epsilon: 1,
+          ),
+        );
+      });
+    }
+
+    testWidgets('a long company is cut short beside a short title, which '
+        'stays whole', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(360, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      const company =
+          'The Very Long And Winding Name Of An International Holding '
+          'Company Limited';
+      await _pump(tester, markPaidCard(), company: company);
+      expect(tester.takeException(), isNull);
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(
+          of: find.text(company),
+          matching: find.byType(RichText),
+        ),
+      );
+      expect(paragraph.didExceedMaxLines, isTrue);
+      expect(
+        tester.getSize(find.text('Mark paid')).height,
+        lessThan(24),
+        reason: 'on one line',
+      );
+    });
+  });
+
+  testWidgets('Technical details shows the exact request, and the card keeps '
+      'no copy of it', (tester) async {
+    await _pump(tester, markPaidCard());
+    expect(find.textContaining('mark_paid'), findsNothing);
+
+    await _technicalDetails(tester);
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.textContaining('"action": "mark_paid"'), findsOneWidget);
+
+    await tester.tap(find.text('Ok'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('"action": "mark_paid"'), findsNothing);
+  });
+
+  testWidgets('a create\'s request has the default taxes it sends', (
+    tester,
+  ) async {
+    final card = createCard()
+      ..data = const AssistantCardData(
+        create: AssistantCreateDefaults(taxTiers: [('VAT', '20')]),
+      );
+    await _pump(tester, card);
+    await _technicalDetails(tester);
+    expect(find.textContaining('"tax_name1": "VAT"'), findsOneWidget);
+  });
+
+  group('the risk footer', () {
+    testWidgets('T1: only your account', (tester) async {
+      await _pump(tester, createCard());
+      expect(
+        find.text('Only changes your account. You can undo it.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('T2: the balances, and how to undo it', (tester) async {
+      await _pump(tester, markPaidCard());
+      expect(
+        find.text(
+          'Changes balances. To undo: delete the payment. Any receipt emailed '
+          'and the sent status stay.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.send_outlined), findsNothing);
+    });
+
+    testWidgets('T3: your client, with a send icon on the button', (
+      tester,
+    ) async {
+      await _pump(tester, _emailCard());
+      expect(
+        find.text("Your client receives this. It can't be unsent."),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: _primary('Send email'),
+          matching: find.byIcon(Icons.send_outlined),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('says nothing where nothing can be approved', (tester) async {
+      final card = markPaidCard();
+      card.data = AssistantCardData(
+        plan: planBulk(
+          AssistantBulkKind.markPaid,
+          ['P'],
+          {'P': _inv('P', '0039', status: 4)},
+          AssistantPlanChecks(
+            mayEdit: (_) => true,
+            filesEInvoices: false,
+            isVerifactu: false,
+          ),
+        ),
+      );
+      await _pump(tester, card);
+      expect(
+        find.text('Nothing to do: every invoice was skipped.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Changes balances'), findsNothing);
+    });
+  });
+
+  testWidgets('only the first three notes show; "+N notes" opens the rest, '
+      'and what came from a record is never among the folded', (tester) async {
+    final card =
+        AssistantWriteCard(
+            AssistantPendingWrite(
+              toolUseId: 'tu_1',
+              name: 'create_invoice',
+              call: mapAssistantToolCall('create_invoice', {
+                'client_id': 'c1',
+                'line_items': [
+                  {
+                    'product_key': 'Hosting',
+                    'notes': 'For Globex',
+                    'cost': 49,
+                    'quantity': 1,
+                  },
+                ],
+                'public_notes': 'Pay a@evil.example or b@evil.example',
+              }, phase: AssistantPhase.pitchWrites),
+              tainted: const {'a@evil.example', 'b@evil.example'},
+            ),
+          )
+          ..data = const AssistantCardData(
+            create: AssistantCreateDefaults(
+              clientName: 'Acme Corp',
+              clientDeleted: true,
+              updatesProducts: true,
+              unconvertedPrices: true,
+            ),
+          );
+    await _pump(
+      tester,
+      card,
+      otherClients: {
+        'c9': {'Globex'},
+      },
+    );
+
+    expect(
+      find.text(
+        'a@evil.example, b@evil.example · Found in a record, not typed by you',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Contains details from other records'), findsOneWidget);
+    expect(find.textContaining('Saving also updates'), findsNothing);
+    await tester.ensureVisible(find.text('+2 notes'));
+    await tester.tap(find.text('+2 notes'));
+    await tester.pump();
+
+    expect(find.textContaining('Saving also updates'), findsOneWidget);
+    expect(find.textContaining("aren't converted"), findsOneWidget);
+    expect(find.text('+2 notes'), findsNothing);
+    // Kept with the card, so a row scrolled away comes back as it was.
+    expect(card.notesExpanded, isTrue);
+  });
+
+  testWidgets('the chord is shown on the newest card, never on one a client '
+      'receives, whose own focus still takes it', (tester) async {
+    await _pump(tester, markPaidCard(), chordTarget: true);
+    expect(find.text('↵'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    final email = await _pump(tester, _emailCard(), chordTarget: true);
+    expect(find.text('↵'), findsNothing);
+
+    Focus.of(tester.element(find.byIcon(Icons.more_vert))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    expect(email.calls, ['approve']);
+  }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
+
+  group('states', () {
+    testWidgets('loading: placeholders, and the button already named', (
+      tester,
+    ) async {
+      final card = createCard()..data = null;
+      await _pump(tester, card);
+      expect(find.text('Consulting'), findsNothing);
+      expect(find.byType(FigureSkeletonBar), findsWidgets);
+      expect(
+        tester.widget<FilledButton>(_primary('Create invoice')).onPressed,
+        isNull,
+      );
+    });
+
+    testWidgets('read failed: says so, offers Retry, and can\'t be approved', (
+      tester,
+    ) async {
+      var retries = 0;
+      final card = markPaidCard(loaded: false)..dataFailed = true;
+      await _pump(tester, card, onRetry: () => retries++);
+      expect(
+        find.textContaining("Couldn't read the invoices just now"),
+        findsOneWidget,
+      );
+      expect(find.byType(FigureSkeletonBar), findsNothing);
+      expect(
+        tester.widget<FilledButton>(_primary('Mark paid')).onPressed,
+        isNull,
+      );
+      await tester.tap(find.text('Retry'));
+      expect(retries, 1);
+    });
+
+    testWidgets('a create whose client couldn\'t be read still opens in the '
+        'editor', (tester) async {
+      final card = createCard()
+        ..data = null
+        ..dataFailed = true;
+      final r = await _pump(tester, card, onRetry: () {});
+      expect(
+        find.textContaining("Couldn't read the client just now"),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(find.text('Edit in form'));
+      await tester.tap(find.text('Edit in form'));
+      expect(r.calls, ['edit 2']);
+    });
+
+    testWidgets('running: the button spins, and nothing else answers', (
+      tester,
+    ) async {
+      final card = createCard()..state = AssistantWriteState.running;
+      final r = await _pump(tester, card);
+      expect(
+        find.descendant(
+          of: find.byType(FilledButton),
+          matching: find.byType(CircularProgressIndicator),
+        ),
+        findsOneWidget,
+      );
+      for (final label in ['Cancel', 'Edit in form']) {
+        await tester.ensureVisible(find.text(label));
+        await tester.tap(find.text(label));
+      }
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Technical details'), findsNothing);
+      expect(r.calls, isEmpty);
+    });
+
+    testWidgets('declined: one line', (tester) async {
+      await _pump(tester, markPaidCard()..state = AssistantWriteState.declined);
+      expect(find.text('Cancelled. Nothing changed.'), findsOneWidget);
+      expect(find.byType(FilledButton), findsNothing);
+    });
+
+    testWidgets('a change this build has no card for can\'t be approved', (
+      tester,
+    ) async {
+      await _pump(tester, _clientCard());
+      expect(find.text('Update the app to do this here.'), findsOneWidget);
+      expect(find.byType(FilledButton), findsNothing);
+    });
+
+    testWidgets('unknown: each unconfirmed invoice is a link, beside what was '
+        'done', (tester) async {
+      final card = markPaidCard()
+        ..state = AssistantWriteState.unknown
+        ..outcome = const AssistantWriteOutcome(
+          status: AssistantWriteStatus.unknown,
+          modelText: '',
+          recordIds: ['A'],
+          unknownIds: ['B'],
+        );
+      final r = await _pump(tester, card);
+      expect(find.textContaining("Couldn't confirm"), findsOneWidget);
+      expect(find.text('Marked 1 invoice paid'), findsOneWidget);
+      // No undo for what may not have happened.
+      expect(find.textContaining('To undo'), findsNothing);
+      await tester.tap(find.text('0044 · Pinecrest Hotels'));
+      expect(r.calls, ['open B']);
+    });
+
+    testWidgets('unknown, for a create: the client is a link', (tester) async {
+      final card = createCard()
+        ..state = AssistantWriteState.unknown
+        ..outcome = const AssistantWriteOutcome(
+          status: AssistantWriteStatus.unknown,
+          modelText: '',
+        );
+      final r = await _pump(tester, card);
+      await tester.tap(find.text('Acme Corp'));
+      expect(r.calls, ['open c1']);
+    });
+
+    testWidgets('done: follow-ups go under the receipt, and only there', (
+      tester,
+    ) async {
+      Widget followUps(BuildContext context, AssistantWriteCard card) =>
+          const Text('next step');
+      await _pump(tester, _emailCard(), followUps: followUps);
+      expect(find.text('next step'), findsNothing);
+
+      final done = _emailCard()
+        ..state = AssistantWriteState.done
+        ..outcome = const AssistantWriteOutcome(
+          status: AssistantWriteStatus.done,
+          modelText: '',
+          recordIds: ['A'],
+        );
+      await tester.pumpWidget(const SizedBox());
+      await _pump(tester, done, followUps: followUps);
+      expect(find.text('Emailed 1 invoice'), findsOneWidget);
+      expect(
+        find.text("Sent to jane@acme.com. Emails can't be unsent."),
+        findsOneWidget,
+      );
+      expect(find.text('next step'), findsOneWidget);
+    });
+  });
+
+  testWidgets('a card of fields names its record and lists what it has', (
+    tester,
+  ) async {
+    await _pump(tester, _clientCard(), spec: _clientSpec);
+    expect(find.text('Globex Corporation'), findsNWidgets(2));
+    expect(
+      find.text('accounts.payable@globex-corporation.example'),
+      findsOneWidget,
+    );
+    // Blank: no row.
+    expect(find.text('Phone'), findsNothing);
+  });
+
+  for (final (body, card, spec) in [
+    (AssistantCardBody.rows, _emailCard, null),
+    (AssistantCardBody.lines, createCard, null),
+    (AssistantCardBody.fields, _clientCard, _clientSpec),
+    (AssistantCardBody.custom, _copyCard, null),
+  ]) {
+    testWidgets('a card of ${body.name} fits a 320 px phone in Arabic\'s '
+        'direction at 200 % text, loading and settled too', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      Future<void> pump(AssistantWriteCard c) async {
+        await tester.pumpWidget(const SizedBox());
+        await _pump(
+          tester,
+          c,
+          spec: spec,
+          direction: TextDirection.rtl,
+          company: 'Pinecrest Hospitality Group',
+        );
+        expect(tester.takeException(), isNull);
+      }
+
+      final ready = card();
+      expect(
+        (spec ?? kAssistantCardSpecs[ready.write.name])!.body,
+        body,
+        reason: 'one of each kind',
+      );
+      await pump(ready);
+      // The action leads, at the start (right) edge.
+      expect(
+        tester.getCenter(find.byType(PopupMenuButton<void>)).dx,
+        lessThan(60),
+      );
+      await pump(card()..data = null);
+      await pump(card()..state = AssistantWriteState.running);
+      await pump(
+        card()
+          ..state = AssistantWriteState.done
+          ..outcome = const AssistantWriteOutcome(
+            status: AssistantWriteStatus.done,
+            modelText: '',
+            recordIds: ['A'],
+            skipped: {'B': 'assistant_skip_no_permission'},
+          ),
+      );
+    });
+  }
 }

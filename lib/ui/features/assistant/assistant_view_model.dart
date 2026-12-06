@@ -2,9 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'package:admin/domain/assistant/assistant_device_records.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
+import 'package:admin/domain/assistant/assistant_markup.dart';
+import 'package:admin/domain/assistant/assistant_preamble.dart';
+import 'package:admin/domain/assistant/assistant_suggestions.dart';
 import 'package:admin/domain/assistant/assistant_transcript.dart';
 import 'package:admin/domain/assistant/assistant_writes.dart';
+import 'package:admin/data/models/value/date.dart';
 import 'package:admin/ui/core/utils/haptics.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 
@@ -22,6 +27,7 @@ class AssistantViewModel extends ChangeNotifier {
     this.onRefused,
     this.runWrite,
     this.loadCard,
+    this.loadRecords,
   }) : _newLoop = newLoop,
        _loop = newLoop();
 
@@ -34,6 +40,14 @@ class AssistantViewModel extends ChangeNotifier {
 
   /// Reads what a proposed change's card shows.
   final AssistantCardLoader? loadCard;
+
+  /// Reads records from this device (`type:id` to what it knows), to name
+  /// the ones a reply links; `fetchMissing` asks the server for the rest.
+  final Future<Map<String, AssistantRecordInfo>> Function(
+    Set<AssistantRecordRef> refs, {
+    bool fetchMissing,
+  })?
+  loadRecords;
 
   final AssistantLoop Function() _newLoop;
   AssistantLoop _loop;
@@ -371,6 +385,181 @@ class AssistantViewModel extends ChangeNotifier {
     return value;
   }
 
+  // -- Records -------------------------------------------------------------
+
+  /// What the device says of each record asked for, `type:id`; null where it
+  /// knows nothing of it.
+  final Map<String, AssistantRecordInfo?> _records = {};
+  final Set<String> _recordsLoading = {};
+
+  /// What the device knows of a record, once read ([readRecords]).
+  AssistantRecordInfo? recordInfo(AssistantRecordRef ref) =>
+      _records['${ref.type}:${ref.id}'];
+
+  /// What a link to a record reads: its label in the rows this conversation
+  /// read, else the device's, `…` while that is being read; null when
+  /// neither knows it. Never its id.
+  String? recordLabel(String type, String id) {
+    final key = '$type:$id';
+    final read = fromResults('labels', _rowLabels)[key];
+    if (read != null) return read;
+    final label = _records[key]?.label ?? '';
+    if (label.isNotEmpty) return label;
+    return _recordsLoading.contains(key) ? '…' : null;
+  }
+
+  /// Reads [refs] from the device (again, when already read), then asks the
+  /// server once for those it lacks. Best effort, and never blocks a frame.
+  Future<void> readRecords(Set<AssistantRecordRef> refs) async {
+    final load = loadRecords;
+    if (load == null || _closed) return;
+    final wanted = {
+      for (final r in refs)
+        if (!_recordsLoading.contains('${r.type}:${r.id}')) r,
+    };
+    if (wanted.isEmpty) return;
+    final keys = {for (final r in wanted) '${r.type}:${r.id}': r};
+    _recordsLoading.addAll(keys.keys);
+    try {
+      final held = await load(wanted);
+      _records.addAll(held);
+      final missing = {
+        for (final e in keys.entries)
+          if (!held.containsKey(e.key)) e.value,
+      };
+      if (missing.isNotEmpty && !_closed) {
+        _recordsLoading.removeAll(held.keys);
+        _changed();
+        _records.addAll(await load(missing, fetchMissing: true));
+      }
+    } catch (_) {
+      // A name is a nicety: the link falls back to other words.
+    } finally {
+      _recordsLoading.removeAll(keys.keys);
+      for (final key in keys.keys) {
+        _records.putIfAbsent(key, () => null);
+      }
+      _changed();
+    }
+  }
+
+  /// Reads the records [reply] links that nothing can name yet.
+  void _nameRecords(AssistantReplyItem reply) {
+    if (loadRecords == null) return;
+    final read = fromResults('labels', _rowLabels);
+    final refs = {
+      for (final s in parseAssistantMarkup(reply.text.toString()))
+        if (s is AssistantRecordSpan &&
+            !read.containsKey('${s.type}:${s.id}') &&
+            !_records.containsKey('${s.type}:${s.id}'))
+          (type: s.type, id: s.id),
+    };
+    if (refs.isNotEmpty) unawaited(readRecords(refs));
+  }
+
+  /// Record labels from the rows read in this conversation, keyed
+  /// `type:id` — an id alone is not unique across record types (invoice #1
+  /// and client #1 share a hashed id).
+  Map<String, String> _rowLabels() {
+    final out = <String, String>{};
+    for (final item in _items) {
+      if (item is! AssistantReplyItem) continue;
+      for (final p in item.results.values) {
+        for (final r in p.rows) {
+          final id = r['id'];
+          if (id is! String) continue;
+          // A client the model names only through its invoices or
+          // payments is labelled by the name those rows carry.
+          final clientId = r['client_id'];
+          final clientName = r['client_name'];
+          if (clientId is String &&
+              clientName is String &&
+              clientName.isNotEmpty) {
+            out.putIfAbsent('client:$clientId', () => clientName);
+          }
+          final (type, label) = switch (p.entity) {
+            'invoices' => (
+              'invoice',
+              [
+                r['number'],
+                r['client_name'],
+              ].where((v) => v != null && '$v'.isNotEmpty).join(' · '),
+            ),
+            'clients' => ('client', '${r['name'] ?? ''}'),
+            'payments' => ('payment', '${r['number'] ?? ''}'),
+            'products' => ('product', '${r['product_key'] ?? ''}'),
+            _ => (p.entity, ''),
+          };
+          if (label.isNotEmpty) out['$type:$id'] = label;
+        }
+      }
+    }
+    return out;
+  }
+
+  // -- Follow-ups ----------------------------------------------------------
+
+  /// The next steps under [item]: only the newest item, a reply that answered
+  /// and proposed nothing (a change's own next steps are on its receipt).
+  List<AssistantSuggestion> followUpsFor(
+    AssistantItem item,
+    AssistantAbilities can,
+  ) {
+    if (item is! AssistantReplyItem ||
+        !_offersNext(item) ||
+        item.writes.isNotEmpty) {
+      return const [];
+    }
+    return assistantFollowUps(
+      text: item.text.toString(),
+      results: item.results.values.toList(),
+      resultOf: result,
+      can: can,
+      today: Date.today(),
+    );
+  }
+
+  /// The next steps on [card]'s receipt: only the newest change, until the
+  /// user says something else. [clientName] names who a new invoice is for.
+  List<AssistantSuggestion> receiptFollowUps(
+    AssistantWriteCard card,
+    AssistantAbilities can, {
+    String clientName = '',
+  }) {
+    final outcome = card.outcome;
+    if (outcome == null ||
+        card.state != AssistantWriteState.done ||
+        card.draftDeleted ||
+        !identical(card, _cards().lastOrNull)) {
+      return const [];
+    }
+    final reply = _items.lastWhere(
+      (i) => i is AssistantReplyItem && i.writes.contains(card),
+    );
+    // Only the model's own word on it may have come since.
+    final since = _items.skip(_items.indexOf(reply) + 1).toList();
+    if (since.any((i) => i is AssistantUserItem) || !_offersNext(_items.last)) {
+      return const [];
+    }
+    return assistantReceiptFollowUps(
+      tool: card.write.name,
+      outcome: outcome,
+      can: can,
+      clientName: clientName,
+    );
+  }
+
+  /// Whether a suggestion can be tapped under [item] now: it is the newest,
+  /// it ended well, and nothing is running or waiting for the user.
+  bool _offersNext(AssistantItem item) =>
+      identical(item, _items.lastOrNull) &&
+      item is AssistantReplyItem &&
+      !item.streaming &&
+      item.notice == null &&
+      !isWorking &&
+      !hasWaitingChange &&
+      !_closed;
+
   /// Stops the reply in flight. Closing the panel does not call this.
   void stop() => _loop.stop();
 
@@ -421,8 +610,10 @@ class AssistantViewModel extends ChangeNotifier {
       if (code != null) onRefused?.call(code);
     }
     reply
+      ..showHeld()
       ..streaming = false
       ..notice = _noticeFor(end);
+    _nameRecords(reply);
     final refusal = loop.lastRefusal;
     if (end == AssistantLoopEnd.refused &&
         refusal?.code == 'budget_exhausted' &&
@@ -474,18 +665,25 @@ class AssistantViewModel extends ChangeNotifier {
     if (!identical(loop, _loop) || _disposed) return;
     switch (event) {
       case AssistantTurnStarted():
-        reply.streaming = true;
+        reply
+          ..streaming = true
+          ..startTurn();
       case AssistantTextArrived(:final delta):
-        reply.text.write(delta);
+        reply.addText(delta);
+        // A link just closed: find what to call its record.
+        if (delta.contains(']')) _nameRecords(reply);
       case AssistantFellBack():
         break;
       case AssistantWriteProposed(:final write):
+        reply.dropPreamble();
         final card = AssistantWriteCard(write);
         reply.writes.add(card);
         _load(card);
       case AssistantToolRunning(:final id, :final name):
+        reply.dropPreamble();
         reply.tools.add(AssistantToolRow(id: id, name: name));
       case AssistantToolFinished(:final id, :final projection, :final error):
+        reply.dropPreamble();
         final row = reply.tools.where((t) => t.id == id).firstOrNull;
         if (row != null) {
           row
@@ -528,7 +726,64 @@ class AssistantUserItem extends AssistantItem {
 }
 
 class AssistantReplyItem extends AssistantItem {
+  /// The answer as shown.
   final StringBuffer text = StringBuffer();
+
+  /// The current turn's first words, not shown yet: they may turn out to be
+  /// small talk before a lookup ([dropPreamble]), which must never flash by.
+  final StringBuffer _held = StringBuffer();
+
+  /// Where the current turn's shown text starts in [text]; null until it
+  /// shows any.
+  int? _turnStart;
+
+  /// A model turn begins: its text is held until it proves to be an answer.
+  void startTurn() {
+    showHeld();
+    _turnStart = null;
+  }
+
+  void addText(String delta) {
+    if (_turnStart != null) {
+      text.write(delta);
+      return;
+    }
+    _held.write(delta);
+    final held = _held.toString();
+    if (held.length > kAssistantPreambleMax || hasAssistantMarkup(held)) {
+      showHeld();
+    }
+  }
+
+  /// Shows what is held: the turn ended, so it was the answer.
+  void showHeld() {
+    if (_held.isEmpty) return;
+    var held = _held.toString();
+    _held.clear();
+    final before = text.toString();
+    _turnStart = before.length;
+    // What an earlier turn said stays a paragraph of its own.
+    if (before.trim().isNotEmpty) {
+      held = held.trimLeft();
+      if (!before.endsWith('\n\n')) text.write('\n\n');
+    }
+    text.write(held);
+  }
+
+  /// The turn calls a tool: what it said first goes if it only announced the
+  /// lookup ([isAssistantPreamble]); an answer stays.
+  void dropPreamble() {
+    _held.clear();
+    final start = _turnStart;
+    if (start == null) return;
+    final all = text.toString();
+    if (!isAssistantPreamble(all.substring(start))) return;
+    text
+      ..clear()
+      ..write(all.substring(0, start));
+    _turnStart = null;
+  }
+
   final List<AssistantToolRow> tools = [];
   final Map<String, AssistantProjection> results = {};
 
@@ -586,9 +841,9 @@ class AssistantWriteCard {
   /// The invoice it created was deleted from its receipt.
   bool draftDeleted = false;
 
-  /// Whether the exact request is shown (Show request), kept across a
-  /// rebuild of the row.
-  bool showRequest = false;
+  /// Whether its notes past the first few are shown ("+2 notes"), kept
+  /// across a rebuild of the row.
+  bool notesExpanded = false;
   final AssistantPendingWrite write;
   AssistantWriteState state = AssistantWriteState.waiting;
 
