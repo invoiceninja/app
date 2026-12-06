@@ -294,6 +294,68 @@ List<ReleaseNotes> releasesToShow({
 
 const List<ReleaseNotes> kReleaseNotes = [
   ReleaseNotes(
+    version: '5.1.40',
+    highlights: [
+      ReleaseHighlight(
+        icon: Icons.download_for_offline_outlined,
+        title: 'Keep all data on this device',
+        body:
+            'Download everything in the background, so search and records are '
+            'fast on large accounts.',
+        target: ReleaseHighlightRoute('/settings/device_settings'),
+      ),
+      ReleaseHighlight(
+        icon: Icons.place_outlined,
+        title: 'Client locations',
+        body:
+            'Choose which of a client\'s locations an invoice, quote or credit '
+            'is for.',
+        target: ReleaseHighlightRoute('/invoices', module: EntityType.invoice),
+      ),
+      ReleaseHighlight(
+        icon: Icons.label_outline,
+        title: 'Task statuses from the list',
+        body:
+            'Change a task\'s status from its menu, and sort tasks by status, '
+            'date or due date.',
+        target: ReleaseHighlightRoute('/tasks', module: EntityType.task),
+      ),
+    ],
+    items: [
+      ReleaseNoteItem(
+        'Added: Keep all data on this device, in Device Settings, and lists '
+        'and search are faster on large accounts',
+      ),
+      ReleaseNoteItem(
+        'Added: Choose a client\'s location on invoices, quotes, credits and '
+        'recurring invoices '
+        '[#227](https://github.com/invoiceninja/flutter/issues/227)',
+      ),
+      ReleaseNoteItem(
+        'Added: Change a task\'s status from its menu, and sort tasks by '
+        'status, date or due date '
+        '[#229](https://github.com/invoiceninja/flutter/issues/229)',
+      ),
+      ReleaseNoteItem(
+        'Added: Sort Add Items by price or a custom field, and filter reports '
+        'and lists by Yesterday',
+      ),
+      ReleaseNoteItem(
+        'Updated: Invoices and recurring invoices always have a Tasks tab '
+        '[#231](https://github.com/invoiceninja/flutter/issues/231), and the '
+        'floating timer can be minimized and moved',
+      ),
+      ReleaseNoteItem(
+        'Fixed: Typing in the notes, terms and footer fields '
+        '[#230](https://github.com/invoiceninja/flutter/issues/230)',
+      ),
+      ReleaseNoteItem(
+        'Fixed: Line totals in the editor include the discount, long menus '
+        'scroll to their last item, and a crash when quitting the app',
+      ),
+    ],
+  ),
+  ReleaseNotes(
     version: '5.1.39',
     highlights: [
       ReleaseHighlight(

@@ -1,0 +1,8 @@
+- Fixed typing in the notes, terms and footer fields
+- Keep all data on this device for faster search
+- Choose a client's location on documents
+- Change a task's status from its menu
+- Sort tasks by status, date or due date
+- Invoices always have a Tasks tab
+- Line totals in the editor include the discount
+- Fixes for long menus and a crash when quitting
