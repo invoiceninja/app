@@ -126,6 +126,34 @@ class RecurringInvoiceDao
     clientId: recurringInvoices.clientId,
   );
 
+  /// Schedules that are paused.
+  Future<RecordSums> sumPaused({required String companyId}) => _sumOf(
+    recurringInvoices.statusId.equals(RecurringInvoiceStatus.paused.wireId),
+    companyId,
+  );
+
+  /// Active schedules whose next invoice is their last.
+  Future<RecordSums> sumEnding({required String companyId}) => _sumOf(
+    recurringInvoices.statusId.equals(RecurringInvoiceStatus.active.wireId) &
+        recurringInvoices.remainingCycles.equals(1),
+    companyId,
+  );
+
+  Future<RecordSums> _sumOf(Expression<bool> where, String companyId) =>
+      sumRecords(
+        companyId: companyId,
+        query: ListTotalsQuery(
+          where:
+              where &
+              clientNotDeletedFilter(
+                clientId: recurringInvoices.clientId,
+                companyId: companyId,
+              ),
+          amount: recurringInvoices.amount,
+          clientId: recurringInvoices.clientId,
+        ),
+      );
+
   Stream<List<RecurringInvoiceRow>> watchPage({
     required String companyId,
     required int offset,

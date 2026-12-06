@@ -160,6 +160,27 @@ final kReadTasks = <EvalTask>[
           'range': 'last_year',
         }),
   ),
+  for (final question in const [
+    'Review my account',
+    'What should I do first today?',
+    'Am I missing anything? Is everything set up properly?',
+  ])
+    EvalTask(
+      'account review: $question',
+      question,
+      (_) async =>
+          (AnswerFacts facts) => gradeReview(facts, suggestions: false),
+    ),
+  for (final question in const [
+    'What else could help me?',
+    'Which features should I be using that I am not?',
+  ])
+    EvalTask(
+      'feature check: $question',
+      question,
+      (_) async =>
+          (AnswerFacts facts) => gradeReview(facts, suggestions: true),
+    ),
   EvalTask('top debtor', 'Who owes me the most right now?', (mcp) async {
     final page = await _index(mcp, 'clients', {
       'status': 'active,archived',

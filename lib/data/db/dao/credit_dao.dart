@@ -116,6 +116,23 @@ class CreditDao extends BaseEntityDao<$CreditsTable, CreditRow>
     clientId: credits.clientId,
   );
 
+  /// Credit left to apply ([listTotalsQuery]) of clients who still owe
+  /// something.
+  Future<RecordSums> sumOfOwing({required String companyId}) {
+    final query = listTotalsQuery(companyId)!;
+    return sumRecords(
+      companyId: companyId,
+      query: ListTotalsQuery(
+        where:
+            query.where &
+            clientOwesFilter(clientId: credits.clientId, companyId: companyId),
+        amount: query.amount,
+        clientId: query.clientId,
+        positiveOnly: true,
+      ),
+    );
+  }
+
   Stream<List<CreditRow>> watchPage({
     required String companyId,
     required int offset,

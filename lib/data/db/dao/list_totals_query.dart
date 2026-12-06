@@ -57,6 +57,23 @@ typedef ListTotalsFigure = ({
   Decimal Function(TypedResult row) of,
 });
 
+/// Some records, counted and added up by currency (`BaseEntityDao.sumRecords`).
+class RecordSums {
+  const RecordSums(this.byCurrency, {this.onlyId});
+
+  static const none = RecordSums({});
+
+  /// `''` keys the company's currency; null those whose currency this device
+  /// can't tell (their client or its group isn't here), which may not even
+  /// share one.
+  final Map<String?, ({int count, Decimal total})> byCurrency;
+
+  /// The one record's id, where there is one.
+  final String? onlyId;
+
+  int get count => byCurrency.values.fold(0, (n, c) => n + c.count);
+}
+
 /// The currency a row of [table] is in, as SQL: its own [ListTotalsQuery.currency],
 /// else its vendor's, else its client's (the client's own setting, else its
 /// group's), else `''` — the company's.
@@ -124,6 +141,17 @@ Expression<bool> clientCurrencyResolved(
   );
 }
 
+/// What [row] adds: its [ListTotalsQuery.figure], else its amount less its
+/// [ListTotalsQuery.less] columns.
+Decimal listTotalsFigureOf(TypedResult row, ListTotalsQuery query) =>
+    switch (query.figure) {
+      final figure? => figure.of(row),
+      null => query.less.fold(
+        parseMoney(row.read(query.amount)),
+        (sum, column) => sum - parseMoney(row.read(column)),
+      ),
+    };
+
 /// Sums [rows] by currency: each row's amount less its [ListTotalsQuery.less]
 /// columns — or its [ListTotalsQuery.figure] — in `Decimal`, skipping
 /// non-positive figures when [ListTotalsQuery.positiveOnly]. Currencies keep
@@ -135,13 +163,7 @@ Map<String, Decimal> sumListTotalsRows(
 ) {
   final out = <String, Decimal>{};
   for (final row in rows) {
-    final amount = switch (query.figure) {
-      final figure? => figure.of(row),
-      null => query.less.fold(
-        parseMoney(row.read(query.amount)),
-        (sum, column) => sum - parseMoney(row.read(column)),
-      ),
-    };
+    final amount = listTotalsFigureOf(row, query);
     if (query.positiveOnly && amount <= Decimal.zero) continue;
     final id = row.read(currency) ?? '';
     out[id] = (out[id] ?? Decimal.zero) + amount;

@@ -364,7 +364,7 @@
     },
     {
         "name": "get_settings",
-        "description": "Read how the company is set up. Use when the user asks what something is set to (\"what are my payment terms?\", \"when do reminders go out?\", \"is online payment on?\", \"what tax do I charge?\"). Returns the settings of each topic with their values; the app shows them with a link to change each, so do not call find_setting too. These are the company's own settings: not one client's, and never passwords, keys, bank details or email addresses, which you can not read. Only an admin or the owner can have them read. Example: {\"topics\": [\"reminders\"]}.",
+        "description": "Read how the company is set up. Use when the user asks what something is set to (\"what are my payment terms?\", \"when do reminders go out?\", \"is online payment on?\", \"what tax do I charge?\"). Returns the settings of each topic with their values; the app shows them with a link to change each, so do not call find_setting too. These are the company's own settings: not one client's, and never passwords, keys, bank details, email addresses or the wording of terms and footers (only whether there are any), which you can not read. Only an admin or the owner can have them read. Example: {\"topics\": [\"reminders\"]}.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -396,7 +396,7 @@
     },
     {
         "name": "build_report",
-        "description": "Run one of the app's reports and show its chart, its largest groups and its total. Use for figures compared or over time: revenue by month, client or product, payments received, expenses by category, hours by project. To list records use the find_ tools; for what is owed now use get_aging_totals. Revenue and sales mean the invoice report (what was billed) unless the user says money received, which is payment; by product, invoice_item. Every figure is the report's: never add them up yourself. It can take up to a minute. The reports marked (page) have no figures for you: the app shows a link to them. Example: {\"report\": \"invoice\", \"group_by\": \"client\", \"range\": \"this_year\"}.",
+        "description": "Run one of the app's reports and show its chart, its largest groups and its total. Use for figures compared or over time: revenue by month, client or product, payments received, expenses by category, hours by project. To list records use the find_ tools; for what is owed now use get_aging_totals; for what needs doing in the account, review_account. Revenue and sales mean the invoice report (what was billed) unless the user says money received, which is payment (before refunds); by product, invoice_item. Every figure is the report's: never add them up yourself. It can take up to a minute. The reports marked (page) have no figures for you: the app shows a link to them. Example: {\"report\": \"invoice\", \"group_by\": \"client\", \"range\": \"this_year\"}.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -427,7 +427,7 @@
                         "tax_period_report",
                         "project"
                     ],
-                    "description": "invoice_item = invoice lines, by product; task_item = time entries (hours); transaction = bank transactions; client = client balances; product = stock. (page): profitloss = profit and loss, and the rest of the list after it."
+                    "description": "invoice_item = invoice lines, by product; task_item = time entries (hours); transaction = bank transactions; client = client balances now and product = stock now, neither of them of a period. (page): profitloss = profit and loss, and the rest of the list after it."
                 },
                 "group_by": {
                     "type": "string",
@@ -449,7 +449,7 @@
                         "frequency",
                         "country"
                     ],
-                    "description": "What each figure is for. A period works on every report with a date; the rest only where the report has it, else the error says which it has. Omit for the report's usual one."
+                    "description": "What each figure is for. A period works on most reports that have a date; whatever the report does not have comes back as an error with what it has. Omit for the report's usual one."
                 },
                 "measure": {
                     "type": "string",
@@ -488,7 +488,7 @@
                         "last_year",
                         "all_time"
                     ],
-                    "description": "The period. Omit it and the dates for the report's usual one, which the app names."
+                    "description": "The period. Omit it and the dates for the report's usual one, which the app names, and for client and product, which have none."
                 },
                 "date_from": {
                     "type": "string",
@@ -545,6 +545,26 @@
             "required": [
                 "report"
             ],
+            "additionalProperties": false
+        }
+    },
+    {
+        "name": "review_account",
+        "description": "Look the account over for problems and show them as a checklist, each with a button to deal with it: money at risk (overdue, drafts never sent, work not invoiced, failed payments, quotes about to expire), setup left undone, housekeeping. Use when the user asks to review or check their account, what needs attention, what they are missing or what to do first. For one of these on its own (\"what is overdue?\") use its find_ tool; for features worth trying, feature_usage. It takes nothing.",
+        "input_schema": {
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": false
+        }
+    },
+    {
+        "name": "feature_usage",
+        "description": "See which features this account does not use yet and has use for, and show up to three, each with the reason and a link to set it up. Use when the user asks what else the app can do for them, which features they should use, or how to get more out of it. For problems in the account use review_account; for where a feature they name is, find_setting. It takes nothing.",
+        "input_schema": {
+            "type": "object",
+            "properties": {},
+            "required": [],
             "additionalProperties": false
         }
     },

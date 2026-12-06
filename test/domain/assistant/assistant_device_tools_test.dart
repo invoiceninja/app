@@ -146,6 +146,16 @@ void main() {
     }
   });
 
+  test('the account is looked over, nothing to choose', () {
+    for (final tool in ['review_account', 'feature_usage']) {
+      expect(map(tool, const <String, Object?>{}).input, isEmpty);
+      expect(
+        () => map(tool, {'company_id': 'x'}),
+        refused(AssistantRefusalCode.invalidInput),
+      );
+    }
+  });
+
   group('a report is cut only as it can be', () {
     test('every way it can is one its own page offers', () {
       for (final id in kAssistantReports) {

@@ -103,6 +103,65 @@ class ClientDao extends BaseEntityDao<$ClientsTable, ClientRow>
         keys: kClientContactSearchKeys,
       );
 
+  /// Clients there is something to send (a balance, a draft) and no email
+  /// address to send it to, by name.
+  Future<List<({String id, String name})>> withoutEmail({
+    required String companyId,
+  }) async {
+    final invoices = attachedDatabase.invoices;
+    final drafted = selectOnly(invoices)
+      ..addColumns([invoices.clientId])
+      ..where(
+        invoices.companyId.equals(companyId) &
+            invoices.isDeleted.equals(false) &
+            invoices.archivedAt.isNull() &
+            invoices.statusId.equals('1'),
+      );
+    final rows =
+        await (selectOnly(clients)
+              ..addColumns([clients.id, clients.displayName, clients.payload])
+              ..where(
+                badgeBaseFilter(companyId) &
+                    // The main contact's; the others are asked below.
+                    clients.email.equals('') &
+                    (clients.balance.cast<double>().isBiggerThanValue(0) |
+                        clients.id.isInQuery(drafted)) &
+                    const CustomExpression<bool>(
+                      'CASE WHEN json_valid(payload) THEN NOT EXISTS ('
+                      "SELECT 1 FROM json_each(payload, '\$.contacts') AS c "
+                      "WHERE COALESCE(json_extract(c.value, '\$.email'), '') "
+                      "LIKE '%@%') ELSE 0 END",
+                    ),
+              )
+              ..orderBy([OrderingTerm(expression: clients.name)]))
+            .get();
+    return [
+      for (final row in rows)
+        (
+          id: row.read(clients.id) ?? '',
+          name: row.read(clients.displayName) ?? '',
+        ),
+    ];
+  }
+
+  /// How many active clients are businesses in one of [countryIds].
+  Future<int> countBusinessesIn({
+    required String companyId,
+    required Iterable<String> countryIds,
+  }) async {
+    final count = countAll();
+    final row =
+        await (selectOnly(clients)
+              ..addColumns([count])
+              ..where(
+                badgeBaseFilter(companyId) &
+                    clients.classification.equals('business') &
+                    clients.countryId.isIn(countryIds),
+              ))
+            .getSingle();
+    return row.read(count) ?? 0;
+  }
+
   Stream<List<ClientRow>> watchPage({
     required String companyId,
     required int offset,

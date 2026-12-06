@@ -127,12 +127,28 @@ class _ReportScreenState extends State<ReportScreen> {
   @override
   void didUpdateWidget(ReportScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // One that goes is [_settleAddress] taking it off once it is applied:
+    // nothing to open, and opening runs the report and fetches its rows' ids.
+    bool arrives(Object? before, Object? now) => now != null && now != before;
     if (oldWidget.reportId != widget.reportId ||
-        oldWidget.starterIndex != widget.starterIndex ||
-        oldWidget.viewId != widget.viewId ||
-        oldWidget.handoff != widget.handoff) {
+        arrives(oldWidget.starterIndex, widget.starterIndex) ||
+        arrives(oldWidget.viewId, widget.viewId) ||
+        arrives(oldWidget.handoff, widget.handoff)) {
       _scheduleOpen();
     }
+  }
+
+  /// Takes how [id] was to open off the address, in place: a browser's Back
+  /// must not come back to it and be sent forward again, any more than the
+  /// app's own does (`stripTransientQuery`).
+  void _settleAddress(String id) {
+    final path = reportRoutePath(id);
+    // Somewhere else by now: a view can take a moment to load.
+    if (GoRouter.of(context).routerDelegate.currentConfiguration.uri.path !=
+        path) {
+      return;
+    }
+    Router.neglect(context, () => context.go(path));
   }
 
   /// Both callers above run inside a build, and `open` notifies at once when
@@ -159,7 +175,7 @@ class _ReportScreenState extends State<ReportScreen> {
         : context.read<ReportHandoffController?>()?.take(handoff, id);
     // Off the address first, not after the run `open` waits for: it is taken,
     // and means nothing from here on.
-    if (handoff != null) context.go(reportRoutePath(id));
+    if (handoff != null) _settleAddress(id);
     await vm.open(id, view: handed);
     if (!mounted || vm.reportIdentifier != id) return;
     _search.text = vm.search;
@@ -182,7 +198,7 @@ class _ReportScreenState extends State<ReportScreen> {
     // The view is applied once, on arrival; it is not part of where the
     // reader *is*. Left on the address it would be applied again on every
     // restore, over whatever they have since changed.
-    if (mounted) context.go(reportRoutePath(id));
+    if (mounted) _settleAddress(id);
   }
 
   @override

@@ -53,6 +53,7 @@ enum AssistantSuggestionKind {
   review,
   findSetting,
   report,
+  usage,
 }
 
 /// Something the app offers the user to say: a starter in the empty chat, a
@@ -150,6 +151,10 @@ const _report = AssistantSuggestion(
   AssistantSuggestionKind.report,
   'assistant_starter_report',
 );
+const _usage = AssistantSuggestion(
+  AssistantSuggestionKind.usage,
+  'assistant_starter_usage',
+);
 
 /// What the empty chat offers, at most [kAssistantMaxStarters]; [offers] says
 /// which tools the server has, so that none is suggested that nothing answers.
@@ -209,6 +214,7 @@ List<AssistantSuggestion> assistantStarters({
     ..._discoveries,
     if (offers?.call('find_setting') ?? false) _findSetting,
     if (offers?.call('build_report') ?? false) _report,
+    if (offers?.call('feature_usage') ?? false) _usage,
   ];
   final day =
       today.differenceInDays(const Date(2026, 1, 1)) % discoveries.length;

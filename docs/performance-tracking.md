@@ -60,6 +60,7 @@ Six files, by layer. Every id is `<area>.<what>`; the title is what a person rea
 | | `db.read_during_write` | A list page read sent while a 200-invoice write transaction is open: what a list opened mid-sync waits for |
 | | `db.open_10k` | Opening that store: the isolates, the key, the pragmas, the probe |
 | Large account | `invoices.write_fanout` / `invoices.list_search_typing` / `invoices.list_search_no_match` / `_no_match_ascii` | 10,000 invoices and 5,000 clients in a SQLite file on a background isolate, driven through the real list view models (`large_account_perf_test.dart`): one offline save with the invoice list on screen and three invoice watchers offstage, until every live query has answered; three search keystrokes landing back to back for a word no invoice holds; that search's query alone, and over a second company whose payloads are all ASCII (docs/offstage-watches.md) |
+| | `assistant.account_review` | The AI assistant's account review (docs/ai-assistant.md § The account review): every check's query over those 10,000 invoices, half of them overdue, and 5,000 clients, until its findings are in hand. Nearly all on the database's isolate |
 | | `clients.list_search_typing` | The same three keystrokes on the client list over its 5,000 clients |
 | Compute | `billing.invoice_totals` | `computeTotals` for one 50-line invoice |
 | | `reports.group_and_sort` | `ReportEngine.compute` over 5,000 rows |

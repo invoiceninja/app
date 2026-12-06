@@ -165,6 +165,19 @@ List<String> assistantReportStatuses(ReportDefinition report) => [
     if (kAssistantReportStatuses.contains(o.id)) o.id,
 ];
 
+/// Whether what names a report's lines is only for the user's screen: the
+/// company's people, a bank account (often called by its number), and, of an
+/// ungrouped one ([ofRows]), whatever its rows say (a task's description).
+bool assistantReportNamesStayOnScreen({
+  required String? groupBy,
+  required bool ofRows,
+}) => ofRows || const {'user', 'bank_account'}.contains(groupBy);
+
+/// Whether a period of [report] (clients, products) would only be when each
+/// record was added.
+bool assistantReportDatesAreWhenAdded(ReportDefinition report) =>
+    const {'client', 'product'}.contains(report.identifier);
+
 /// Whether [report] can be narrowed to a client.
 bool assistantReportHasClient(ReportDefinition report) => const {
   ReportFilterField.clientIdsMulti,
@@ -198,6 +211,13 @@ String? assistantReportProblem(
     if (status is List && status.any((s) => !statuses.contains(s))) {
       return 'The statuses of the $id report are: ${only(statuses)}.';
     }
+  }
+  // Its dates are when each record was added to the app: "client balances
+  // this year" would be those of this year's new clients.
+  if (assistantReportDatesAreWhenAdded(report) &&
+      (input['range'] ?? input['date_from']) != null &&
+      input['range'] != 'all_time') {
+    return 'The $id report is how things stand now: it has no period.';
   }
   if (input['client_id'] != null && !assistantReportHasClient(report)) {
     return 'The $id report can not be narrowed to one client.';

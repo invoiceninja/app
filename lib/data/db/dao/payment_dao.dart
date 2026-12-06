@@ -15,6 +15,7 @@ import 'package:admin/data/db/dao/entity_query_helpers.dart';
 import 'package:admin/data/db/tables/payments_table.dart';
 import 'package:admin/data/models/api/payment_api_model.dart';
 import 'package:admin/data/models/domain/payment.dart';
+import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/models/value/money.dart';
 import 'package:admin/data/models/value/payment_type.dart';
 import 'package:admin/domain/entity_state.dart';
@@ -155,6 +156,66 @@ class PaymentDao extends BaseEntityDao<$PaymentsTable, PaymentRow>
     currency: payments.currencyId,
     clientId: payments.clientId,
   );
+
+  /// Money received but not applied ([listTotalsQuery]) from clients who still
+  /// owe something.
+  Future<RecordSums> sumUnapplied({required String companyId}) {
+    final query = listTotalsQuery(companyId)!;
+    return sumRecords(
+      companyId: companyId,
+      query: ListTotalsQuery(
+        where:
+            query.where &
+            clientOwesFilter(clientId: payments.clientId, companyId: companyId),
+        amount: query.amount,
+        figure: query.figure,
+        positiveOnly: query.positiveOnly,
+        currency: query.currency,
+        clientId: query.clientId,
+      ),
+    );
+  }
+
+  /// Payments that failed since [since], of clients who still owe something:
+  /// one who has paid since is no one's problem.
+  Future<RecordSums> sumFailed({
+    required String companyId,
+    required Date since,
+  }) => sumRecords(
+    companyId: companyId,
+    query: ListTotalsQuery(
+      where:
+          payments.statusId.equals(kPaymentStatusFailed) &
+          payments.date.isBiggerOrEqualValue(since.toIso()) &
+          clientNotDeletedFilter(
+            clientId: payments.clientId,
+            companyId: companyId,
+          ) &
+          clientOwesFilter(clientId: payments.clientId, companyId: companyId),
+      amount: payments.amount,
+      currency: payments.currencyId,
+      clientId: payments.clientId,
+    ),
+  );
+
+  /// How many payments were entered by hand since [since], archived ones too.
+  Future<int> countManual({
+    required String companyId,
+    required Date since,
+  }) async {
+    final count = countAll();
+    final row =
+        await (selectOnly(payments)
+              ..addColumns([count])
+              ..where(
+                payments.companyId.equals(companyId) &
+                    payments.isDeleted.equals(false) &
+                    payments.isManual.equals(true) &
+                    payments.date.isBiggerOrEqualValue(since.toIso()),
+              ))
+            .getSingle();
+    return row.read(count) ?? 0;
+  }
 
   /// Windowed list watch. Filters: state (active/archived/deleted), free-text
   /// search across number + transaction_reference + private_notes (payload

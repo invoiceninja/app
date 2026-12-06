@@ -244,6 +244,21 @@ void main() {
     },
   );
 
+  test('how a report opens once is not where the user is', () {
+    for (final once in ['handoff=3', 'saved=v1', 'starter=0']) {
+      expect(stripTransientQuery('/reports/invoice?$once'), '/reports/invoice');
+      expect(
+        stripTransientQuery('/reports/invoice?$once&x=1'),
+        '/reports/invoice?x=1',
+      );
+    }
+    // Another page's word for something else.
+    expect(
+      stripTransientQuery('/settings/schedules/new?starter=quarterly_pnl'),
+      '/settings/schedules/new?starter=quarterly_pnl',
+    );
+  });
+
   test('repeated navigation to the same route writes only once', () async {
     final router = _FakeRouter();
     final persister = NavStatePersister(

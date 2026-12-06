@@ -197,6 +197,79 @@ abstract class BaseEntityDao<TableT extends Table, RowT>
     return q.watch().map((rows) => sumListTotalsRows(rows, query, currency));
   }
 
+  /// The active records [query] matches, counted and added up by currency.
+  /// Reads only what it sums, so it is cheap on a large cache; summed in
+  /// `Decimal`, never in SQL, and in slices, so a figure worked out of each
+  /// row's JSON never holds a frame up.
+  Future<RecordSums> sumRecords({
+    required String companyId,
+    required ListTotalsQuery query,
+  }) async {
+    final currency = listTotalsCurrencyExpression(
+      attachedDatabase,
+      table,
+      query,
+    );
+    final resolved = switch (query.clientId) {
+      null => null,
+      final clientId => clientCurrencyResolved(
+        attachedDatabase,
+        table,
+        clientId,
+      ),
+    };
+    final rows =
+        await (selectOnly(table)
+              ..addColumns([
+                idColumn,
+                query.amount,
+                ...query.less,
+                ...?query.figure?.reads,
+                currency,
+                ?resolved,
+              ])
+              ..where(badgeBaseFilter(companyId) & query.where))
+            .get();
+    final out = <String?, ({int count, Decimal total})>{};
+    var counted = 0;
+    String? id;
+    for (final (i, row) in rows.indexed) {
+      if (i > 0 && i % 250 == 0) await Future<void>.delayed(Duration.zero);
+      final amount = listTotalsFigureOf(row, query);
+      if (query.positiveOnly && amount <= Decimal.zero) continue;
+      final own = row.read(currency) ?? '';
+      final key = own.isEmpty && resolved != null && row.read(resolved) != true
+          ? null
+          : own;
+      final sum = out[key] ?? (count: 0, total: Decimal.zero);
+      out[key] = (count: sum.count + 1, total: sum.total + amount);
+      id = row.read(idColumn);
+      counted++;
+    }
+    return RecordSums(out, onlyId: counted == 1 ? id : null);
+  }
+
+  /// Rows whose client still owes something: it has an unpaid invoice on this
+  /// device.
+  @protected
+  Expression<bool> clientOwesFilter({
+    required GeneratedColumn<String> clientId,
+    required String companyId,
+  }) {
+    final invoices = attachedDatabase.invoices;
+    return clientId.isInQuery(
+      selectOnly(invoices)
+        ..addColumns([invoices.clientId])
+        ..where(
+          invoices.companyId.equals(companyId) &
+              invoices.isDeleted.equals(false) &
+              invoices.archivedAt.isNull() &
+              invoices.statusId.isIn(const ['2', '3']) &
+              invoices.balance.cast<double>().isBiggerThanValue(0),
+        ),
+    );
+  }
+
   /// The list-filter form of [badgeModePredicate]: the SAME expression
   /// [watchBadgeCount] counts, packaged for a `watchPage` WHERE clause.
   ///
@@ -300,6 +373,26 @@ abstract class BaseEntityDao<TableT extends Table, RowT>
             ))
             .get(),
     ];
+  }
+
+  /// Those of [names] that are some record's own `name` in [companyId], in any
+  /// state; none on a table without one.
+  Future<Set<String>> namesAmong({
+    required String companyId,
+    required Set<String> names,
+  }) async {
+    final column = table.columnsByName['name'];
+    if (column is! GeneratedColumn<String> || names.isEmpty) return const {};
+    final found = <String>{};
+    for (final chunk in chunkIdsForSqlIn(names.toList())) {
+      final q = selectOnly(table, distinct: true)
+        ..addColumns([column])
+        ..where(companyIdColumn.equals(companyId) & column.isIn(chunk));
+      for (final row in await q.get()) {
+        if (row.read(column) case final name?) found.add(name);
+      }
+    }
+    return found;
   }
 
   /// Whether a record of [companyId] other than those in [excludeIds] holds

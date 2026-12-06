@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:decimal/decimal.dart';
 
 import 'package:admin/domain/assistant/assistant_answer.dart';
+import 'package:admin/domain/assistant/assistant_findings_answer.dart';
 import 'package:admin/domain/assistant/assistant_links_answer.dart';
 import 'package:admin/domain/assistant/assistant_quote_row.dart';
 import 'package:admin/domain/assistant/assistant_report_answer.dart';
@@ -592,7 +593,7 @@ const Map<String, AssistantAnswerFields> kAssistantAnswerFields = {
   AssistantReportAnswer.kKind: (
     row: {'group', 'total', 'previous_total'},
     meta: {
-      ...{'report', 'showing', 'measure', 'unit', 'currency_id'},
+      ...{'report', 'showing', 'client', 'measure', 'unit', 'currency_id'},
       ...{'report_total', 'previous_report_total', 'rows_counted'},
       ...{'other_currencies', 'note'},
     },
@@ -603,6 +604,15 @@ const Map<String, AssistantAnswerFields> kAssistantAnswerFields = {
         'up, work out a percentage or list the groups. Money figures are in '
         'currency_id.',
   ),
+  AssistantFindingsAnswer.kKind: (
+    row: {'section', 'finding', 'count', 'amounts'},
+    meta: {'checks_passed', 'checks_not_proven', 'note'},
+    note:
+        'The app shows this checklist under your reply, each item with why it '
+        'matters and a button to deal with it. Write one calm sentence: where '
+        'to start, or that all is well. Never list the items, repeat their '
+        'figures, give tax or legal advice, or sell a plan.',
+  ),
   AssistantSettingsAnswer.kKind: (
     row: {'setting', 'value', 'where'},
     meta: {'note'},
@@ -610,8 +620,8 @@ const Map<String, AssistantAnswerFields> kAssistantAnswerFields = {
         'The app shows each of these under your reply with its value and a '
         'link to change it. Answer what was asked in a sentence or two and '
         'never list them. They are the company\'s; a client or a group can '
-        'have its own. A value of (hidden) is on the user\'s screen: never '
-        'guess it.',
+        'have its own. A value of (hidden), or one only on the user\'s screen: '
+        'never guess it.',
   ),
 };
 

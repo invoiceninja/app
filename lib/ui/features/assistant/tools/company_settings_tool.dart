@@ -123,6 +123,9 @@ AssistantSettingsAnswer companySettingsAnswer(
             companyOnly: true,
           ),
           value.isEmpty ? l10n.lookup('assistant_not_set') : value,
+          said: spec.staysOnScreen && value.isNotEmpty
+              ? 'Set; its text is only on the user\'s screen.'
+              : null,
         ),
       );
     }
@@ -236,7 +239,12 @@ class AssistantSettingSpec {
     this.key,
     this.titleKeys,
     required this.value,
+    this.staysOnScreen = false,
   });
+
+  /// The company's own words (terms, a footer), which the model is never sent:
+  /// only whether there are any.
+  final bool staysOnScreen;
 
   final Set<AssistantSettingsTopic> topics;
 
@@ -290,6 +298,7 @@ AssistantSettingSpec _of(
   Object? unset,
   bool Function(AssistantSettingsReader read)? when,
   String Function(AssistantSettingsReader read)? value,
+  bool staysOnScreen = false,
 }) => AssistantSettingSpec(
   topics,
   section: section,
@@ -297,6 +306,7 @@ AssistantSettingSpec _of(
   field: field ?? settingOverrideLabelKeys(key)!.last,
   key: key,
   titleKeys: titleKeys,
+  staysOnScreen: staysOnScreen,
   value: (read) => when != null && !when(read)
       ? null
       : value?.call(read) ?? read.setting(key, unset: unset),
@@ -314,7 +324,8 @@ const _portal = {AssistantSettingsTopic.clientPortal};
 const _emails = {AssistantSettingsTopic.emails};
 
 /// What the assistant may read of the company's settings, in the order it is
-/// shown. Nothing that is a secret, a key or a login, a bank detail, a
+/// shown; of one that [AssistantSettingSpec.staysOnScreen], only whether it is
+/// set. Nothing that is a secret, a key or a login, a bank detail, a
 /// person's or the company's own address or email, or code — whatever its
 /// page: one that is in doubt is not here
 /// (`assistant_company_settings_test`).
@@ -342,6 +353,7 @@ final List<AssistantSettingSpec> kAssistantSettings = [
       section: 'company_details',
       path: 'defaults',
       value: (r) => r.notes(key),
+      staysOnScreen: true,
     ),
   _of(
     _invoices,

@@ -1559,6 +1559,7 @@ Future<void> _showWhatItCanDo(
               for (final (tool, key) in const [
                 ('get_settings', 'assistant_what_can_settings'),
                 ('build_report', 'assistant_what_can_reports'),
+                ('review_account', 'assistant_what_can_review'),
               ])
                 if (controller.offers(tool)) ...[
                   const SizedBox(height: InSpacing.sm),

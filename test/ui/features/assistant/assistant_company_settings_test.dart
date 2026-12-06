@@ -356,6 +356,45 @@ void main() {
         ).projectAnswer(answer);
 
     test('a footer with bank details is on screen and never sent', () {
+      for (final secret in [
+        // UK, US, Australia: nothing a pattern could be sure of.
+        'Barclays, sort code 20-00-00, account 55779911',
+        'Chase, routing 021000021, account 000123456789',
+        'BSB 062-000, Acct 1234 5678',
+        'Call Jane on +44 20 7946 0958',
+        'IBAN DE89 3704 0044 0532 0130 00',
+      ]) {
+        final company = Company(
+          settings: CompanySettings(
+            invoiceTerms: '<p>$secret</p>',
+            invoiceFooter: '<p>$secret</p>',
+            quoteTerms: secret,
+            quoteFooter: secret,
+          ),
+        );
+        final answer = read([
+          AssistantSettingsTopic.invoices,
+          AssistantSettingsTopic.quotes,
+        ], company: company);
+        for (final name in [
+          'Invoice Terms',
+          'Invoice Footer',
+          'Quote Terms',
+          'Quote Footer',
+        ]) {
+          expect(values(answer)[name], secret, reason: name);
+        }
+        final json = project(answer).modelJson;
+        for (final word in secret.split(RegExp('[ ,]+'))) {
+          if (word.length < 4) continue;
+          expect(json, isNot(contains(word)), reason: '$word of $secret');
+        }
+        expect(json, contains('Set; its text'));
+      }
+      // Not set is worth knowing, and says nothing.
+      final none = read([AssistantSettingsTopic.invoices]);
+      expect(project(none).modelJson, contains('Not set'));
+
       final answer = read(
         [AssistantSettingsTopic.invoices],
         company: const Company(
@@ -372,9 +411,13 @@ void main() {
         'Pay to DE89 3704 0044 0532 0130 00\n\nbilling@acme.com',
       );
       final p = project(answer);
-      expect(p.modelJson, contains('Payment within 30 days.'));
-      expect(p.modelJson, contains('(hidden)'));
-      for (final leak in ['3704', 'billing', 'acme', '/settings']) {
+      for (final leak in [
+        'Payment within',
+        '3704',
+        'billing',
+        'acme',
+        '/settings',
+      ]) {
         expect(p.modelJson, isNot(contains(leak)), reason: leak);
       }
     });

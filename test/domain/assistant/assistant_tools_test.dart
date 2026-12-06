@@ -669,6 +669,32 @@ void main() {
       expect(sensitiveValuesIn('Pay to billing@пример.рф'), isEmpty);
     });
 
+    test('an IBAN after what only starts like one', () {
+      for (final (text, iban) in [
+        (
+          'USt-IdNr. DE123456789\n\nIBAN DE89 3704 0044 0532 0130 00',
+          'DE89370400440532013000',
+        ),
+        (
+          'BTW NL001234567B01 IBAN NL91 ABNA 0417 1643 00',
+          'NL91ABNA0417164300',
+        ),
+        (
+          'VAT GB123456789, see our terms at the foot of this page for how '
+              'to pay: IBAN GB33 BUKB 2020 1555 5555 55',
+          'GB33BUKB20201555555555',
+        ),
+      ]) {
+        expect(sensitiveValuesIn(text), contains(iban), reason: text);
+        expect(
+          sensitiveValuesIn(text, strict: true),
+          contains(iban),
+          reason: text,
+        );
+      }
+      expect(sensitiveValuesIn('USt-IdNr. DE123456789'), isEmpty);
+    });
+
     test('an IBAN in any grouping is read whole', () {
       for (final candidate in [
         'Wire to GB29 NWBK 601613 31926819',

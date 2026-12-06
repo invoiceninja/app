@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:admin/domain/assistant/assistant_device_records.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
+import 'package:admin/domain/entity_state.dart';
 import 'package:admin/domain/plan_gate.dart';
 
 /// Something the app itself draws in a reply: links, findings, a report
@@ -54,6 +57,7 @@ class AssistantLink {
     this.plan,
     this.companyOnly = false,
     this.report,
+    this.list,
   });
 
   /// What it opens, as the app names it ("Invoice Footer").
@@ -77,11 +81,41 @@ class AssistantLink {
   /// How its report opens, where it is one.
   final AssistantReportView? report;
 
-  /// Where it leads: the page, and the field on it.
-  (String, String?) get place => (route, revealKey);
+  /// What its list shows, where it is one and not all of it.
+  final AssistantListView? list;
+
+  /// Where it leads: the page, and the field on it or, of a report or a list,
+  /// how it opens (this year's and last year's are two places).
+  (String, String?) get place => (
+    route,
+    switch ((report, list)) {
+      (final view?, _) => jsonEncode(view.state),
+      (_, final view?) => '$view',
+      _ => revealKey,
+    },
+  );
 
   @override
   String toString() => 'AssistantLink($title, $route)';
+}
+
+/// What a list opens on: its own filters (`ListFilterIntent`), as the user
+/// could set and can clear them.
+class AssistantListView {
+  const AssistantListView({
+    this.filters = const {},
+    this.states,
+    this.sortField,
+  });
+
+  final Map<String, Set<String>> filters;
+
+  /// Active, archived, deleted; null for the list's usual.
+  final Set<EntityState>? states;
+  final String? sortField;
+
+  @override
+  String toString() => '$filters $states';
 }
 
 /// How a report opens: its identifier, and its arrangement as a saved view

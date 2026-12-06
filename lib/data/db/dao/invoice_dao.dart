@@ -13,7 +13,6 @@ import 'package:admin/data/db/dao/list_totals_query.dart';
 import 'package:admin/data/db/tables/invoices_table.dart';
 import 'package:admin/data/models/domain/invoice_status.dart';
 import 'package:admin/data/models/value/date.dart';
-import 'package:admin/data/models/value/money.dart';
 import 'package:admin/domain/entity_state.dart';
 import 'package:admin/domain/sidebar_badge_modes.dart';
 
@@ -391,46 +390,190 @@ class InvoiceDao extends BaseEntityDao<$InvoicesTable, InvoiceRow>
     }
   }
 
-  /// What is past due on this device today, per currency (`''` keys the
-  /// company's, null those whose client or its group isn't on this device, so
-  /// whose currency is unknown): how many invoices, and what is left to pay on
-  /// them — the Overdue tab's own rows ([invoiceOverdueFilter]). Reads only
-  /// what it sums, so it is cheap on a large cache; summed in `Decimal`, never
-  /// in SQL.
+  /// What is past due on this device today: the Overdue tab's own rows
+  /// ([invoiceOverdueFilter]), each by what is left to pay.
   Future<Map<String?, ({int count, Decimal total})>> overdueByCurrency({
     required String companyId,
-  }) async {
-    final overdue = invoiceOverdueFilter(invoices, Date.today().toIso());
-    final currency = listTotalsCurrencyExpression(
-      attachedDatabase,
-      table,
-      ListTotalsQuery(
-        where: overdue,
-        amount: invoices.balance,
-        clientId: invoices.clientId,
-      ),
-    );
-    final resolved = clientCurrencyResolved(
-      attachedDatabase,
-      table,
-      invoices.clientId,
-    );
-    final rows =
-        await (selectOnly(table)
-              ..addColumns([invoices.balance, currency, resolved])
-              ..where(badgeBaseFilter(companyId) & overdue))
-            .get();
-    final out = <String?, ({int count, Decimal total})>{};
-    for (final row in rows) {
-      final own = row.read(currency) ?? '';
-      final id = own.isEmpty && row.read(resolved) != true ? null : own;
-      final sum = out[id] ?? (count: 0, total: Decimal.zero);
-      out[id] = (
-        count: sum.count + 1,
-        total: sum.total + parseMoney(row.read(invoices.balance)),
+  }) async => (await sumRecords(
+    companyId: companyId,
+    query: _owed(invoiceOverdueFilter(invoices, Date.today().toIso())),
+  )).byCurrency;
+
+  /// Some unpaid invoices, by what is left to pay on them.
+  ListTotalsQuery _owed(Expression<bool> where) => ListTotalsQuery(
+    where: where,
+    amount: invoices.balance,
+    clientId: invoices.clientId,
+  );
+
+  Expression<bool> get _unpaid =>
+      invoices.statusId.isIn([
+        InvoiceStatus.sent.wireId,
+        InvoiceStatus.partial.wireId,
+      ]) &
+      invoices.balance.cast<double>().isBiggerThanValue(0);
+
+  /// [overdueByCurrency], less those of a deleted client: the rows the Overdue
+  /// list shows.
+  Future<RecordSums> sumOverdue({
+    required String companyId,
+    required Date today,
+  }) => sumRecords(
+    companyId: companyId,
+    query: _owed(
+      invoiceOverdueFilter(invoices, today.toIso()) &
+          clientNotDeletedFilter(
+            clientId: invoices.clientId,
+            companyId: companyId,
+          ),
+    ),
+  );
+
+  /// Drafts begun before [createdBefore] (epoch seconds).
+  Future<RecordSums> sumDrafts({
+    required String companyId,
+    required int createdBefore,
+  }) => sumRecords(
+    companyId: companyId,
+    query: ListTotalsQuery(
+      where:
+          invoices.statusId.equals(InvoiceStatus.draft.wireId) &
+          // 0 is one made offline, or not known.
+          invoices.createdAt.isBetweenValues(1, createdBefore) &
+          clientNotDeletedFilter(
+            clientId: invoices.clientId,
+            companyId: companyId,
+          ),
+      amount: invoices.amount,
+      clientId: invoices.clientId,
+    ),
+  );
+
+  /// Unpaid invoices of clients known to be deleted: the lists leave them out
+  /// and no reminder goes out for them, so nobody sees them any more.
+  Future<RecordSums> sumOfDeletedClients({required String companyId}) =>
+      sumRecords(
+        companyId: companyId,
+        query: _owed(
+          _unpaid &
+              clientNotDeletedFilter(
+                clientId: invoices.clientId,
+                companyId: companyId,
+              ).not(),
+        ),
       );
-    }
-    return out;
+
+  /// Unpaid invoices whose last news is that an email of theirs bounced or was
+  /// called spam, and which nobody has looked at in the portal. Only as fresh
+  /// as each invoice's own last sync.
+  Future<RecordSums> sumUndelivered({required String companyId}) => sumRecords(
+    companyId: companyId,
+    query: _owed(
+      _unpaid &
+          clientNotDeletedFilter(
+            clientId: invoices.clientId,
+            companyId: companyId,
+          ) &
+          // The text first: reading every unpaid invoice's JSON is slow, and
+          // hardly any has the word at all.
+          const CustomExpression<bool>(
+            "(instr(payload, 'bounced') > 0 OR instr(payload, 'spam') > 0) "
+            'AND CASE WHEN json_valid(payload) THEN EXISTS ('
+            "SELECT 1 FROM json_each(payload, '\$.invitations') AS i "
+            "WHERE json_extract(i.value, '\$.email_status') "
+            "IN ('bounced', 'spam')) "
+            'AND NOT EXISTS ('
+            "SELECT 1 FROM json_each(payload, '\$.invitations') AS i "
+            "WHERE COALESCE(json_extract(i.value, '\$.viewed_date'), '') "
+            "<> '') ELSE 0 END",
+          ),
+    ),
+  );
+
+  /// The deleted clients that still have unpaid invoices, at most [limit].
+  Future<Set<String>> deletedClientIds({
+    required String companyId,
+    int limit = 10,
+  }) async {
+    final q = selectOnly(invoices, distinct: true)
+      ..addColumns([invoices.clientId])
+      ..where(
+        badgeBaseFilter(companyId) &
+            _unpaid &
+            clientNotDeletedFilter(
+              clientId: invoices.clientId,
+              companyId: companyId,
+            ).not(),
+      )
+      ..limit(limit);
+    return {for (final row in await q.get()) ?row.read(invoices.clientId)};
+  }
+
+  /// How many invoices were billed (sent, partly paid or paid, archived ones
+  /// too) and how many cancelled, dated [since] or later.
+  Future<({int billed, int cancelled})> countSince({
+    required String companyId,
+    required Date since,
+  }) async {
+    final billed = countAll(
+      filter: invoices.statusId.isIn(const ['2', '3', '4']),
+    );
+    final cancelled = countAll(filter: invoices.statusId.equals('5'));
+    final row =
+        await (selectOnly(invoices)
+              ..addColumns([billed, cancelled])
+              ..where(
+                invoices.companyId.equals(companyId) &
+                    invoices.isDeleted.equals(false) &
+                    invoices.date.isBiggerOrEqualValue(since.toIso()),
+              ))
+            .getSingle();
+    return (billed: row.read(billed) ?? 0, cancelled: row.read(cancelled) ?? 0);
+  }
+
+  /// Clients billed the same amount by hand in at least [months] different
+  /// months since [since], most months first; none that has a recurring
+  /// invoice here that is active or paused, nor an invoice of one.
+  Future<List<({String clientId, int months})>> billedAlike({
+    required String companyId,
+    required Date since,
+    required int months,
+  }) async {
+    // Grouped first, then looked into: a recurring invoice's own invoices can
+    // only be told by their JSON.
+    final rows = await customSelect(
+      'WITH alike AS ('
+      'SELECT client_id, amount, COUNT(DISTINCT substr(date, 1, 7)) AS months '
+      'FROM invoices '
+      "WHERE company_id = ?1 AND is_deleted = 0 AND status_id IN ('2', '3', '4') "
+      "AND date >= ?2 AND client_id <> '' AND CAST(amount AS REAL) > 0 "
+      'GROUP BY client_id, amount HAVING months >= ?3) '
+      'SELECT a.client_id AS client_id, MAX(a.months) AS months FROM alike a '
+      'JOIN clients c ON c.company_id = ?1 AND c.id = a.client_id '
+      'AND c.is_deleted = 0 AND c.archived_at IS NULL '
+      'WHERE NOT EXISTS (SELECT 1 FROM recurring_invoices r '
+      'WHERE r.company_id = ?1 AND r.client_id = a.client_id '
+      "AND r.is_deleted = 0 AND r.status_id IN ('2', '3')) "
+      'AND NOT EXISTS (SELECT 1 FROM invoices i '
+      'WHERE i.company_id = ?1 AND i.client_id = a.client_id '
+      'AND i.amount = a.amount AND i.date >= ?2 AND json_valid(i.payload) '
+      "AND COALESCE(json_extract(i.payload, '\$.recurring_id'), '') <> '') "
+      'GROUP BY a.client_id ORDER BY months DESC, a.client_id LIMIT 5',
+      variables: [
+        Variable.withString(companyId),
+        Variable.withString(since.toIso()),
+        Variable.withInt(months),
+      ],
+      readsFrom: {
+        invoices,
+        attachedDatabase.clients,
+        attachedDatabase.recurringInvoices,
+      },
+    ).get();
+    return [
+      for (final r in rows)
+        (clientId: r.read<String>('client_id'), months: r.read<int>('months')),
+    ];
   }
 
   /// Cheap stream used by the Client detail page's "Invoices" card. Filters

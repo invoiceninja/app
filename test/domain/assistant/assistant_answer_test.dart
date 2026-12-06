@@ -36,6 +36,31 @@ void main() {
       jsonDecode(projector().projectAnswer(answer).modelJson)
           as Map<String, dynamic>;
 
+  test('a report of two periods is two places, of one period one', () {
+    AssistantLink report(String range) => AssistantLink(
+      title: 'Profit and Loss',
+      route: '/reports/profitloss',
+      report: AssistantReportView('profitloss', {'range': range}),
+    );
+    expect(report('this_year').place, isNot(report('last_year').place));
+    expect(report('this_year').place, report('this_year').place);
+    final both = [
+      for (final (i, range) in ['this_year', 'last_year'].indexed)
+        AssistantResultProjector(
+          clientLookup: (_) => null,
+        ).projectAnswer(AssistantLinksAnswer([report(range)], note: '$i')),
+    ];
+    expect(
+      assistantUnplacedAnswers(
+        both,
+        turnOf: (_) => 1,
+        toolOf: (_) => 'build_report',
+        placed: const {},
+      ),
+      hasLength(2),
+    );
+  });
+
   group('what the model reads of an answer', () {
     test('links: their names and where they are, never their routes', () {
       const answer = AssistantLinksAnswer([

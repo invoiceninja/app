@@ -94,6 +94,8 @@ AssistantDeviceCall mapAssistantDeviceCall(
       }),
     },
     'build_report' => _buildReport(args),
+    // Nothing to ask: what is looked at is the app's own list.
+    'review_account' || 'feature_usage' => const <String, Object?>{},
     _ => throw StateError('unmapped device tool $name'),
   };
   args.rejectUnknownKeys();

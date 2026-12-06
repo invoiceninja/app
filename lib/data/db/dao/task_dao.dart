@@ -228,6 +228,46 @@ class TaskDao extends BaseEntityDao<$TasksTable, TaskRow> with _$TaskDaoMixin {
     "'\$[0][0]') AS INTEGER) END END",
   );
 
+  /// Tasks for a client with time to bill, worked before [workedBefore] (epoch
+  /// seconds), that are on no invoice and not running: how many, and the one's
+  /// id where there is one.
+  Future<({int count, String? onlyId})> uninvoicedWork({
+    required String companyId,
+    required int workedBefore,
+  }) async {
+    // As [_startsInTheFuture]: guarded, since one malformed log would abort
+    // the query. An entry with no stop is running, one stopped later is
+    // booked ahead, and one marked not billable is nobody's to pay for.
+    final worked = CustomExpression<bool>(
+      'CASE WHEN json_valid(payload) THEN '
+      "CASE WHEN json_valid(json_extract(payload, '\$.time_log')) THEN "
+      "EXISTS (SELECT 1 FROM json_each(json_extract(payload, '\$.time_log')) "
+      "AS e WHERE CAST(json_extract(e.value, '\$[1]') AS INTEGER) "
+      'BETWEEN 1 AND $workedBefore '
+      "AND COALESCE(json_extract(e.value, '\$[3]'), 1) <> 0) "
+      'ELSE 0 END ELSE 0 END',
+    );
+    final rows =
+        await (selectOnly(tasks)
+              ..addColumns([tasks.id])
+              ..where(
+                badgeBaseFilter(companyId) &
+                    tasks.invoiceId.equals('') &
+                    tasks.isRunning.equals(false) &
+                    tasks.clientId.equals('').not() &
+                    clientActiveFilter(
+                      clientId: tasks.clientId,
+                      companyId: companyId,
+                    ) &
+                    worked,
+              ))
+            .get();
+    return (
+      count: rows.length,
+      onlyId: rows.length == 1 ? rows.single.read(tasks.id) : null,
+    );
+  }
+
   Stream<List<TaskRow>> watchPage({
     required String companyId,
     required int offset,

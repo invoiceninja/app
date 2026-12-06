@@ -63,6 +63,13 @@ class ClientRepository extends BaseEntityRepository<Client, ClientApi>
   @override
   String get entityTypeName => 'client';
 
+  /// Those of [names] some client here is itself called, whatever its contacts
+  /// are.
+  Future<Set<String>> namesAmong({
+    required String companyId,
+    required Set<String> names,
+  }) => db.clientDao.namesAmong(companyId: companyId, names: names);
+
   /// Watch the first [loadedPages] pages worth of rows (so an infinite-scroll
   /// list shows everything fetched so far). [loadedPages] is 1-based — 1
   /// means "show page 1," 2 means "show pages 1+2 contiguously," etc.

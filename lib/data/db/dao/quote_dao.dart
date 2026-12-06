@@ -137,6 +137,27 @@ class QuoteDao extends BaseEntityDao<$QuotesTable, QuoteRow>
     return dueNN.isNull() | dueNN.isBiggerOrEqualValue(asOf);
   }
 
+  /// Quotes sent and not answered whose last day is [from] to [to].
+  Future<RecordSums> sumUnanswered({
+    required String companyId,
+    required Date from,
+    required Date to,
+  }) => sumRecords(
+    companyId: companyId,
+    query: ListTotalsQuery(
+      where:
+          quotes.statusId.equals('2') &
+          quotes.invoiceId.equals('') &
+          quotes.dueDate.isBetweenValues(from.toIso(), to.toIso()) &
+          clientNotDeletedFilter(
+            clientId: quotes.clientId,
+            companyId: companyId,
+          ),
+      amount: quotes.amount,
+      clientId: quotes.clientId,
+    ),
+  );
+
   Stream<List<QuoteRow>> watchPage({
     required String companyId,
     required int offset,

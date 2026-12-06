@@ -29,6 +29,7 @@ import 'package:admin/ui/core/unsaved_changes/unsaved_changes_guard.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/features/assistant/answers/links_answer.dart';
 import 'package:admin/ui/features/assistant/assistant_host.dart';
+import 'package:admin/ui/core/list/deep_link_filter_intent.dart';
 import 'package:admin/ui/features/reports/state/report_handoff_controller.dart';
 import 'package:admin/ui/features/settings/state/settings_level_controller.dart';
 import 'package:admin/ui/features/settings/state/settings_reveal_controller.dart';
@@ -464,6 +465,31 @@ void main() {
     expect(find.text('/reports/invoice?handoff=1'), findsOneWidget);
     expect(app.handoff.take(1, 'invoice'), {'group': 'client.name'});
     expect(app.handoff.take(1, 'invoice'), isNull);
+  });
+
+  testWidgets('a list opens on what the answer was about', (tester) async {
+    final app = _App(
+      answers: [
+        const AssistantLinksAnswer([
+          AssistantLink(
+            title: 'Overdue',
+            route: '/invoices',
+            list: AssistantListView(
+              filters: {
+                'badge_mode': {'overdue'},
+              },
+            ),
+          ),
+        ]),
+      ],
+    );
+    await app.ask(tester);
+    await tester.tap(find.text('Overdue'));
+    await tester.pumpAndSettle();
+    final extra = app.router.routerDelegate.currentConfiguration.extra;
+    expect((extra! as ListFilterIntent).extraFilters, {
+      'badge_mode': {'overdue'},
+    });
   });
 
   testWidgets('a placed answer is drawn where the model put it, once', (

@@ -33,6 +33,9 @@ import 'package:admin/data/db/app_database.dart';
 ///   `DeepLinkRouter.openWebInitialLocation`. Persisting it would replay a
 ///   workspace switch on every cold start, against a company the user may
 ///   since have left.
+/// - `handoff`, `saved`, `starter` on a report: how it opens, once. The report
+///   takes it off the address on arrival, so going back to the address *with*
+///   it would open the report again and step forward: Back would never leave.
 ///
 /// NOTE: only `view=full` is transient. The Tasks screen reuses the same
 /// `view=` key for its LAYOUT mode (`calendar`/`daily`/`weekly`/`kanban`), so a
@@ -51,13 +54,19 @@ String stripTransientQuery(String uri) {
   // Substring, so `/settings/company_details` takes the slow path and exits
   // unchanged — the removal below is what actually decides.
   final hasCompany = uri.contains('company');
-  if (!hasModuleOff && !hasFullView && !hasCompany) return uri;
+  final isReport = uri.startsWith('/reports/');
+  if (!hasModuleOff && !hasFullView && !hasCompany && !isReport) return uri;
   final parsed = Uri.tryParse(uri);
   if (parsed == null) return uri;
   final q = Map<String, String>.from(parsed.queryParameters);
   var changed = false;
   if (q.remove('module_off') != null) changed = true;
   if (q.remove('company') != null) changed = true;
+  if (isReport) {
+    for (final once in const ['handoff', 'saved', 'starter']) {
+      if (q.remove(once) != null) changed = true;
+    }
+  }
   if (q['view'] == 'full') {
     q.remove('view'); // only the pane flag, never a task layout mode
     changed = true;

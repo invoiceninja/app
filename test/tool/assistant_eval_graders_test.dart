@@ -106,6 +106,36 @@ void main() {
     },
   );
 
+  test('a review is graded by the checklist shown, and not going through it '
+      'again', () async {
+    for (final (tool, suggestions) in [
+      ('review_account', false),
+      ('feature_usage', true),
+    ]) {
+      final outcome = await EvalDevice().run(
+        AssistantDeviceCall(tool, const {}),
+        stopped: Completer<void>().future,
+      );
+      final shown = {
+        'r1': projector.projectAnswer(
+          (outcome as AssistantDeviceAnswered).answer,
+        ),
+      };
+      Grade grade(String reply, {required bool asked}) =>
+          gradeReview(AnswerFacts.read(reply, shown), suggestions: asked);
+      expect(grade('Start at the top.', asked: suggestions).passed, isTrue);
+      expect(grade('Start at the top.', asked: !suggestions).passed, isFalse);
+      expect(grade('word ' * 60, asked: suggestions).passed, isFalse);
+    }
+    expect(
+      gradeReview(
+        AnswerFacts.read('All good.', const {}),
+        suggestions: false,
+      ).passed,
+      isFalse,
+    );
+  });
+
   test('an id set must match exactly', () {
     final facts = AnswerFacts.read('[[results:r1]]', results);
     expect(gradeIdSet(facts, {'A', 'B'}).passed, isTrue);

@@ -1,0 +1,930 @@
+import 'dart:async';
+
+import 'package:decimal/decimal.dart';
+import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import 'package:admin/app/assistant_controller.dart';
+import 'package:admin/app/design_tokens.dart';
+import 'package:admin/app/services.dart';
+import 'package:admin/app/theme.dart';
+import 'package:admin/data/db/app_database.dart';
+import 'package:admin/data/models/domain/bank_account.dart';
+import 'package:admin/data/models/domain/company.dart';
+import 'package:admin/data/models/domain/company_settings.dart';
+import 'package:admin/data/models/domain/enabled_modules.dart';
+import 'package:admin/data/models/value/date.dart';
+import 'package:admin/data/repositories/auth_repository.dart';
+import 'package:admin/data/repositories/bank_account_repository.dart';
+import 'package:admin/data/repositories/company_repository.dart';
+import 'package:admin/data/repositories/expense_repository.dart';
+import 'package:admin/data/repositories/quote_repository.dart';
+import 'package:admin/data/repositories/recurring_invoice_repository.dart';
+import 'package:admin/data/repositories/task_repository.dart';
+import 'package:admin/data/repositories/user_settings_repository.dart';
+import 'package:admin/data/services/connectivity_watcher.dart';
+import 'package:admin/data/services/token_storage.dart';
+import 'package:admin/domain/assistant/assistant_account_facts.dart';
+import 'package:admin/domain/assistant/assistant_account_review.dart';
+import 'package:admin/domain/assistant/assistant_answer.dart';
+import 'package:admin/domain/assistant/assistant_device_records.dart';
+import 'package:admin/domain/assistant/assistant_device_tools.dart';
+import 'package:admin/domain/assistant/assistant_findings_answer.dart';
+import 'package:admin/domain/assistant/assistant_suggestions.dart';
+import 'package:admin/domain/entity_state.dart';
+import 'package:admin/domain/entity_type.dart';
+import 'package:admin/domain/list_status_tabs.dart';
+import 'package:admin/domain/plan_gate.dart';
+import 'package:admin/ui/features/assistant/answers/assistant_answer_view.dart';
+import 'package:admin/ui/features/assistant/answers/findings_answer.dart';
+import 'package:admin/ui/features/assistant/tools/account_tools.dart';
+import 'package:admin/ui/features/settings/settings_search_catalog.dart';
+
+import '../../../_localization_helper.dart';
+import '../reports/_report_screen_harness.dart' show reportTestFormatter;
+
+/// What "Not for me" wrote.
+class _UserSettings implements UserSettingsRepository {
+  final patches = <Map<String, Object?>>[];
+  @override
+  Future<bool> patchSettings({
+    required String companyId,
+    required Map<String, Object?> patch,
+  }) async {
+    patches.add({'company': companyId, ...patch});
+    return true;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation i) =>
+      throw UnimplementedError('${i.memberName}');
+}
+
+class _Written implements Services {
+  @override
+  final _UserSettings userSettings = _UserSettings();
+  @override
+  dynamic noSuchMethod(Invocation i) =>
+      throw UnimplementedError('${i.memberName}');
+}
+
+class _Auth implements AuthRepository {
+  @override
+  final ValueNotifier<AuthSession?> session = ValueNotifier(null);
+  @override
+  dynamic noSuchMethod(Invocation i) =>
+      throw UnimplementedError('${i.memberName}');
+}
+
+class _Assistant implements AssistantController {
+  @override
+  AssistantAbilities get abilities => const AssistantAbilities();
+  @override
+  bool offers(String tool) => tool == 'feature_usage';
+  @override
+  dynamic noSuchMethod(Invocation i) =>
+      throw UnimplementedError('${i.memberName}');
+}
+
+/// The app's services, signed in as whoever a test says.
+class _SignedIn implements Services {
+  _SignedIn(this._app);
+  final Services _app;
+  @override
+  final _Auth auth = _Auth();
+  @override
+  final _Assistant assistant = _Assistant();
+  @override
+  CompanyRepository get company => _app.company;
+  @override
+  AppDatabase get db => _app.db;
+  @override
+  BankAccountRepository get bankAccounts => _app.bankAccounts;
+  @override
+  UserSettingsRepository get userSettings => _app.userSettings;
+  @override
+  QuoteRepository get quotes => _app.quotes;
+  @override
+  ExpenseRepository get expenses => _app.expenses;
+  @override
+  TaskRepository get tasks => _app.tasks;
+  @override
+  RecurringInvoiceRepository get recurringInvoices => _app.recurringInvoices;
+  @override
+  dynamic noSuchMethod(Invocation i) =>
+      throw UnimplementedError('${i.memberName}');
+}
+
+AuthSession _session({
+  bool admin = true,
+  String permissions = '',
+  String plan = 'pro',
+  bool hosted = true,
+  int modules = 0xFFFFFF,
+}) => AuthSession(
+  baseUrl: 'https://example.com',
+  isHosted: hosted,
+  accountId: 'acc',
+  userId: 'u1',
+  currentCompanyId: 'co1',
+  plan: plan,
+  planExpires: '2099-01-01',
+  companies: [
+    AuthCompany(
+      id: 'co1',
+      name: 'Co',
+      displayName: 'Co',
+      permissions: permissions,
+      isAdmin: admin,
+      isOwner: false,
+      enabledModules: modules,
+    ),
+  ],
+);
+
+AssistantFindingsAnswer _answer({
+  List<AssistantFinding>? findings,
+  List<AssistantCheck> passed = const [
+    AssistantCheck.logo,
+    AssistantCheck.address,
+  ],
+  List<AssistantCheck> unproven = const [],
+  bool offersSuggestions = false,
+  AssistantCoverage? coverage,
+}) {
+  final found =
+      findings ??
+      [
+        AssistantFinding(
+          AssistantCheck.overdue,
+          tally: AssistantTally(
+            3,
+            amounts: {'1': Decimal.parse('9840'), '3': Decimal.fromInt(1250)},
+          ),
+        ),
+        const AssistantFinding(AssistantCheck.onlinePayments),
+        const AssistantFinding(
+          AssistantCheck.clientEmails,
+          tally: AssistantTally(3),
+          name: 'Acme',
+          others: 2,
+        ),
+      ];
+  return AssistantFindingsAnswer(
+    companyId: 'co1',
+    findings: found,
+    fixes: {
+      for (final f in found)
+        f.check: AssistantOpenFix(
+          'view',
+          AssistantLink(title: f.check.id, route: '/${f.check.id}'),
+        ),
+    },
+    passed: passed,
+    unproven: unproven,
+    offersSuggestions: offersSuggestions,
+    coverage: coverage,
+    suggestions: found.isNotEmpty && found.first.check.isSuggestion,
+  );
+}
+
+void main() {
+  final l10n = bundledLocalization();
+
+  test('every check has its words', () {
+    for (final check in AssistantCheck.values) {
+      for (final count in [1, 2]) {
+        final f = AssistantFinding(check, tally: AssistantTally(count));
+        for (final key in [
+          f.titleKey,
+          f.whyKey,
+          if (!check.isSuggestion) check.nameKey,
+        ]) {
+          final text = l10n.lookup(key, const {'count': '2', 'client': 'Acme'});
+          expect(text, isNot(key), reason: 'no string for $key');
+          expect(text, isNot(contains(':')), reason: key);
+        }
+      }
+      assistantCheckIcon(check);
+    }
+    for (final section in AssistantFindingSection.values) {
+      final key = 'assistant_findings_${section.name}';
+      expect(l10n.lookup(key), isNot(key));
+    }
+  });
+
+  group('each finding\'s button', () {
+    AssistantLink linkOf(AssistantFinding f, {AuthSession? session}) =>
+        assistantFindingLink(
+          f,
+          l10n,
+          session: session ?? _session(),
+          today: const Date(2026, 12, 6),
+        );
+
+    test('opens the list on exactly that, or the one record', () {
+      for (final (check, route, tab) in [
+        (AssistantCheck.overdue, '/invoices', 'overdue'),
+        (AssistantCheck.drafts, '/invoices', 'draft'),
+        (AssistantCheck.failedPayments, '/payments', 'failed'),
+        (AssistantCheck.unapplied, '/payments', 'unapplied'),
+        (AssistantCheck.credits, '/credits', 'unapplied'),
+        (AssistantCheck.tasks, '/tasks', 'uninvoiced'),
+        (AssistantCheck.expenses, '/expenses', 'pending'),
+        (AssistantCheck.pausedRecurring, '/recurring_invoices', 'paused'),
+        (AssistantCheck.expiredQuotes, '/quotes', 'expired'),
+        (AssistantCheck.clientEmails, '/clients', 'outstanding'),
+      ]) {
+        final many = linkOf(
+          AssistantFinding(check, tally: const AssistantTally(2)),
+        );
+        expect(many.route, route, reason: check.id);
+        expect(many.list!.filters, {
+          kBadgeModeFilterKey: {tab},
+        });
+        // A tab the list really has.
+        final type = EntityType.values.firstWhere(
+          (t) =>
+              route == '/${t.name}s' ||
+              (t == EntityType.recurringInvoice &&
+                  route == '/recurring_invoices'),
+        );
+        expect(
+          [for (final s in kListStatusTabs[type]!) s.modeId],
+          contains(tab),
+          reason: check.id,
+        );
+        final one = linkOf(
+          AssistantFinding(check, tally: const AssistantTally(1, onlyId: 'x')),
+        );
+        expect(one.route, '$route/x');
+        expect(one.list, isNull);
+      }
+      final soon = linkOf(
+        const AssistantFinding(
+          AssistantCheck.expiringQuotes,
+          tally: AssistantTally(2),
+        ),
+      );
+      expect(soon.list!.filters, {
+        'client_status': {'sent'},
+        'due_date_range': {'due_date,2026-12-06,2026-12-13'},
+      });
+    });
+
+    test('a deleted client\'s invoices are only on its own page', () {
+      AssistantLink of(Set<String> ids) => linkOf(
+        AssistantFinding(
+          AssistantCheck.deletedClients,
+          tally: AssistantTally(ids.length, onlyId: 'inv'),
+          ids: ids,
+        ),
+      );
+      expect(of({'c1'}).route, '/clients/c1');
+      final several = of({'c1', 'c2'});
+      expect(several.route, '/clients');
+      expect(several.list!.states, {EntityState.deleted});
+    });
+
+    test('a setting\'s is on its page, the company\'s own, in the catalog', () {
+      for (final check in [
+        AssistantCheck.onlinePayments,
+        AssistantCheck.testPayments,
+        AssistantCheck.reminders,
+        AssistantCheck.logo,
+        AssistantCheck.address,
+        AssistantCheck.taxNumber,
+        AssistantCheck.bankConnections,
+        AssistantCheck.useOnlinePayments,
+        AssistantCheck.useReminders,
+        AssistantCheck.useBankFeeds,
+        AssistantCheck.useEInvoicing,
+      ]) {
+        final link = linkOf(AssistantFinding(check));
+        expect(link.route, startsWith('/settings/'), reason: check.id);
+        expect(link.companyOnly, isTrue);
+        final field = link.revealKey;
+        if (field == null) continue;
+        final found = kSettingsSearchCatalog.entries.any(
+          (s) => s.value.any(
+            (t) =>
+                link.route ==
+                    [
+                      kSettingsSectionsBySlug[s.key]!.route,
+                      if (t.path.isNotEmpty) t.path,
+                    ].join('/') &&
+                t.keys.contains(field),
+          ),
+        );
+        expect(found, isTrue, reason: '${check.id}: $field');
+      }
+    });
+
+    test('what the plan lacks is named, and still linked', () {
+      final free = _session(plan: '');
+      expect(
+        linkOf(
+          const AssistantFinding(AssistantCheck.useReminders),
+          session: free,
+        ).plan,
+        PlanTier.pro,
+      );
+      for (final check in [
+        AssistantCheck.useBankFeeds,
+        AssistantCheck.useEInvoicing,
+      ]) {
+        expect(
+          linkOf(AssistantFinding(check), session: _session()).plan,
+          PlanTier.enterprise,
+        );
+      }
+      expect(
+        linkOf(
+          const AssistantFinding(AssistantCheck.useBankFeeds),
+          session: _session(hosted: false, plan: ''),
+        ).plan,
+        isNull,
+      );
+    });
+
+    test('reminders are offered where the user can have them sent, by the '
+        'assistant\'s own card', () {
+      AssistantFix fix({
+        int count = 3,
+        AssistantAbilities can = const AssistantAbilities(
+          changes: true,
+          editInvoices: true,
+          sendEmails: true,
+        ),
+      }) => reviewAccountAnswer(
+        'co1',
+        AssistantAccountFacts(
+          sees: const {EntityType.invoice},
+          overdue: AssistantTally(count),
+        ),
+        l10n,
+        session: _session(),
+        can: can,
+      ).fixes[AssistantCheck.overdue]!;
+
+      expect(fix(), isA<AssistantSayFix>());
+      // More than one card takes, or none can be.
+      expect(fix(count: 26), isA<AssistantOpenFix>());
+      expect(fix(can: const AssistantAbilities()), isA<AssistantOpenFix>());
+      expect(
+        fix(
+          can: const AssistantAbilities(
+            changes: true,
+            editInvoices: true,
+            sendEmails: true,
+            filesEInvoices: true,
+          ),
+        ),
+        isA<AssistantOpenFix>(),
+      );
+    });
+  });
+
+  group('how the company is set up', () {
+    AssistantSetupFacts of(
+      CompanySettings settings, {
+      AuthSession? session,
+      Company company = const Company(),
+      List<bool> gateways = const [],
+      List<BankAccount> banks = const [],
+    }) => assistantSetupFacts(
+      company.copyWith(settings: settings),
+      session: session ?? _session(),
+      hasLogo: false,
+      gateways: gateways,
+      banks: banks,
+    );
+
+    test('reminders go out only where the server sends them', () {
+      expect(of(const CompanySettings()).remindersOn, isFalse);
+      expect(
+        of(const CompanySettings(enableReminder2: true)).remindersOn,
+        isTrue,
+      );
+      expect(
+        of(
+          const CompanySettings(enableReminder2: true, sendReminders: false),
+        ).remindersOn,
+        isFalse,
+      );
+      expect(
+        of(
+          const CompanySettings(enableReminder1: true),
+          session: _session(plan: ''),
+        ).remindersOn,
+        isFalse,
+      );
+      expect(
+        of(
+          const CompanySettings(enableReminderEndless: true),
+          session: _session(plan: '', hosted: false),
+        ).remindersOn,
+        isTrue,
+      );
+    });
+
+    test('what is missing is what is blank', () {
+      final none = of(const CompanySettings(address1: ' '));
+      expect(none.hasLogo, isFalse);
+      expect(none.hasAddress, isFalse);
+      expect(none.hasTaxNumber, isFalse);
+      expect(none.chargesTax, isFalse);
+      final some = of(
+        const CompanySettings(
+          companyLogo: 'https://x/y.png',
+          city: 'Berlin',
+          idNumber: '7',
+        ),
+        company: const Company(enabledItemTaxRates: 1),
+      );
+      expect(some.hasLogo, isTrue);
+      expect(some.hasAddress, isTrue);
+      expect(some.hasTaxNumber, isTrue);
+      expect(some.chargesTax, isTrue);
+      final test = of(const CompanySettings(), gateways: [true, true]);
+      expect((test.gateways, test.liveGateways), (2, 0));
+      final live = of(const CompanySettings(), gateways: [true, false]);
+      expect((live.gateways, live.liveGateways), (2, 1));
+    });
+
+    test('"Not for me" is read from the user\'s own settings', () {
+      expect(assistantDismissed(null), isEmpty);
+      expect(assistantDismissed({'flutter_assistant': 'x'}), isEmpty);
+      expect(
+        assistantDismissed({
+          'flutter_assistant': {
+            'dismissed': {'use_quotes': true, 'use_tasks': false},
+          },
+        }),
+        {'use_quotes'},
+      );
+    });
+  });
+
+  group('wired to the app', () {
+    Future<
+      Future<AssistantFindingsAnswer> Function(String tool, AuthSession session)
+    >
+    tools(WidgetTester tester) async {
+      late AppDatabase db;
+      late Services services;
+      await tester.runAsync(() async {
+        db = AppDatabase(NativeDatabase.memory());
+        services = Services.build(
+          db: db,
+          tokenStorage: InMemoryTokenStorage(),
+          connectivityWatcher: ConnectivityWatcher.fixed(online: false),
+        );
+        await db.companiesDao.upsertAll([
+          CompaniesCompanion.insert(
+            id: 'co1',
+            name: 'Co',
+            settings: '{"name":"Co"}',
+            permissions: '',
+            accountId: 'acc',
+            token: 'tok',
+            updatedAt: 1700000000,
+          ),
+        ]);
+      });
+      addTearDown(
+        () => tester.runAsync(() async {
+          await services.auth.dispose();
+          await db.close();
+        }),
+      );
+      final signedIn = _SignedIn(services);
+      final root = GlobalKey();
+      await tester.pumpWidget(
+        Provider<Services>.value(
+          value: signedIn,
+          child: MaterialApp(
+            localizationsDelegates: kTestLocalizationsDelegates,
+            home: SizedBox(key: root),
+          ),
+        ),
+      );
+      final handlers = assistantAccountTools(() => root.currentContext);
+      return (String tool, AuthSession session) async {
+        signedIn.auth.session.value = session;
+        final outcome = await tester.runAsync(
+          () => handlers[tool]!(
+            'co1',
+            AssistantDeviceCall(tool, const {}),
+            stopped: Completer<void>().future,
+          ),
+        );
+        return (outcome! as AssistantDeviceAnswered).answer
+            as AssistantFindingsAnswer;
+      };
+    }
+
+    testWidgets('an admin hears how the company is set up; nobody else does, '
+        'and what they have no way to isn\'t looked at', (tester) async {
+      final ask = await tools(tester);
+      final admin = await ask('review_account', _session());
+      expect(
+        [for (final f in admin.findings) f.check],
+        [
+          AssistantCheck.onlinePayments,
+          AssistantCheck.logo,
+          AssistantCheck.address,
+        ],
+      );
+      expect(admin.offersSuggestions, isTrue);
+      // Nothing was ever synced: nothing about records passes.
+      expect(admin.unproven, contains(AssistantCheck.overdue));
+      expect(admin.coverage!.complete, isFalse);
+
+      final staff = await ask(
+        'review_account',
+        _session(admin: false, permissions: 'view_task'),
+      );
+      expect(staff.findings, isEmpty);
+      expect(staff.passed, [AssistantCheck.unsynced]);
+      expect(staff.unproven, [AssistantCheck.tasks]);
+      expect(staff.coverage, isNull);
+
+      final noQuotes = await ask(
+        'review_account',
+        _session(modules: 0xFFFFFF & ~EnabledModule.quotes.bitmask),
+      );
+      expect([
+        ...noQuotes.passed,
+        ...noQuotes.unproven,
+      ], isNot(contains(AssistantCheck.expiringQuotes)));
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('with no evidence there is nothing to suggest', (tester) async {
+      final ask = await tools(tester);
+      final usage = await ask('feature_usage', _session());
+      expect(usage.suggestions, isTrue);
+      expect(usage.findings, isEmpty);
+      await tester.pumpWidget(const SizedBox());
+    });
+  });
+
+  group('on screen', () {
+    Future<_Written> pump(
+      WidgetTester tester,
+      AssistantFindingsAnswer answer, {
+      void Function(AssistantLink)? onOpen,
+      void Function(String)? onSay,
+      double width = 420,
+      double scale = 1,
+      InTheme? theme,
+      TextDirection direction = TextDirection.ltr,
+    }) async {
+      final services = _Written();
+      await tester.pumpWidget(
+        Provider<Services>.value(
+          value: services,
+          child: MaterialApp(
+            theme: buildInTheme(theme ?? InTheme.light),
+            localizationsDelegates: kTestLocalizationsDelegates,
+            home: Directionality(
+              textDirection: direction,
+              child: Scaffold(
+                body: Align(
+                  alignment: Alignment.topLeft,
+                  child: SizedBox(
+                    width: width,
+                    child: MediaQuery.withClampedTextScaling(
+                      minScaleFactor: scale,
+                      maxScaleFactor: scale,
+                      child: SingleChildScrollView(
+                        child: AssistantAnswerView(
+                          answer: answer,
+                          scope: AssistantAnswerScope(
+                            formatter: reportTestFormatter(),
+                            onOpenLink: onOpen,
+                            onSay: onSay,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      return services;
+    }
+
+    testWidgets('by section, each with how much, why and one button', (
+      tester,
+    ) async {
+      final opened = <String>[];
+      await pump(tester, _answer(), onOpen: (l) => opened.add(l.route));
+      expect(find.text('3 things to look at'), findsOneWidget);
+      expect(find.text('Money at risk'), findsOneWidget);
+      expect(find.text('Setup'), findsOneWidget);
+      expect(find.text('Housekeeping'), findsOneWidget);
+      expect(find.text('Could help you'), findsNothing);
+      expect(find.text('3 invoices are overdue'), findsOneWidget);
+      // Never added together.
+      expect(find.textContaining('9,840'), findsOneWidget);
+      expect(find.textContaining(RegExp('1[.,]250')), findsOneWidget);
+      expect(find.textContaining(RegExp('11[.,]090')), findsNothing);
+      expect(find.text('Acme, +2'), findsOneWidget);
+      expect(find.byType(OutlinedButton), findsNWidgets(3));
+      await tester.tap(find.byType(OutlinedButton).first);
+      expect(opened, ['/overdue_invoices']);
+    });
+
+    testWidgets('what passed is put away, and opens', (tester) async {
+      await pump(tester, _answer());
+      expect(find.text('2 checks passed'), findsOneWidget);
+      expect(find.text('Your logo'), findsNothing);
+      await tester.tap(find.text('2 checks passed'));
+      await tester.pump();
+      expect(find.text('Your logo'), findsOneWidget);
+      expect(find.text('Your address'), findsOneWidget);
+    });
+
+    testWidgets('what isn\'t proven is never among what passed', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        _answer(
+          unproven: const [AssistantCheck.drafts],
+          coverage: const AssistantCoverage(checked: 120, complete: false),
+        ),
+      );
+      expect(find.text('2 checks passed'), findsOneWidget);
+      expect(find.text('1 check found nothing on this device'), findsOneWidget);
+      expect(
+        find.text(
+          'Checked 120 invoices on this device. Sync for a full check.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('2 checks passed'));
+      await tester.pump();
+      expect(find.text('Drafts left unsent'), findsNothing);
+    });
+
+    testWidgets('nothing found is good news, as far as it goes', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        _answer(findings: const [], offersSuggestions: true),
+        onSay: (_) {},
+      );
+      expect(find.text('Everything looks good'), findsOneWidget);
+      expect(find.text('What else could help me?'), findsOneWidget);
+      await pump(
+        tester,
+        _answer(findings: const [], unproven: const [AssistantCheck.overdue]),
+      );
+      expect(find.text('Everything looks good'), findsNothing);
+      expect(find.text('Nothing needs your attention'), findsOneWidget);
+      // Offline there is nobody to ask.
+      expect(find.text('What else could help me?'), findsNothing);
+    });
+
+    testWidgets('a fix by the assistant is said for the user; offline it opens '
+        'the list', (tester) async {
+      final said = <String>[];
+      final opened = <String>[];
+      final answer = reviewAccountAnswer(
+        'co1',
+        const AssistantAccountFacts(
+          sees: {EntityType.invoice},
+          overdue: AssistantTally(3),
+        ),
+        l10n,
+        session: _session(),
+        can: const AssistantAbilities(
+          changes: true,
+          editInvoices: true,
+          sendEmails: true,
+        ),
+      );
+      await pump(
+        tester,
+        answer,
+        onSay: said.add,
+        onOpen: (l) => opened.add(l.route),
+      );
+      await tester.tap(find.text('Send reminders'));
+      expect(said, ['Send reminders for my overdue invoices']);
+      expect(opened, isEmpty);
+
+      await pump(tester, answer, onOpen: (l) => opened.add(l.route));
+      expect(find.text('Send reminders'), findsNothing);
+      await tester.tap(find.text('View'));
+      expect(opened, ['/invoices']);
+    });
+
+    AssistantFindingsAnswer suggestions() => _answer(
+      findings: const [
+        AssistantFinding(
+          AssistantCheck.useOnlinePayments,
+          tally: AssistantTally(24),
+        ),
+        AssistantFinding(
+          AssistantCheck.useRecurring,
+          tally: AssistantTally(4),
+          name: 'Acme',
+        ),
+      ],
+      passed: const [],
+    );
+
+    testWidgets('"Not for me" is remembered for the user, and can be taken '
+        'back', (tester) async {
+      final services = await pump(tester, suggestions(), onOpen: (_) {});
+      expect(find.text('Could help you'), findsOneWidget);
+      expect(
+        find.textContaining('You sent 24 invoices in the last 3 months'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Not for me').first);
+      await tester.pump();
+      expect(services.userSettings.patches, [
+        {
+          'company': 'co1',
+          'flutter_assistant.dismissed.use_online_payments': true,
+        },
+      ]);
+      expect(
+        find.text("Online payments won't be suggested again"),
+        findsOneWidget,
+      );
+      expect(find.text('Not for me'), findsOneWidget);
+      await tester.tap(find.text('Undo'));
+      await tester.pump();
+      expect(services.userSettings.patches.last, {
+        'company': 'co1',
+        'flutter_assistant.dismissed.use_online_payments': null,
+      });
+      expect(find.text('Not for me'), findsNWidgets(2));
+    });
+
+    testWidgets('a long list starts short', (tester) async {
+      await pump(
+        tester,
+        _answer(
+          findings: [
+            for (final c in AssistantCheck.values.take(9))
+              AssistantFinding(c, tally: const AssistantTally(2)),
+          ],
+        ),
+        onOpen: (_) {},
+      );
+      expect(find.byType(OutlinedButton), findsNWidgets(6));
+      await tester.ensureVisible(find.text('Show all 9'));
+      await tester.tap(find.text('Show all 9'));
+      await tester.pump();
+      expect(find.byType(OutlinedButton), findsNWidgets(9));
+    });
+
+    testWidgets('to a screen reader each is one node, with what it does; the '
+        'sections are headings', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, suggestions(), onOpen: (_) {});
+      final button = tester.getSemantics(find.byType(OutlinedButton).first);
+      expect(
+        button.label,
+        allOf(
+          contains('Online payments'),
+          contains('24 invoices'),
+          endsWith('View'),
+        ),
+      );
+      expect(button.flagsCollection.isButton, isTrue);
+      expect(
+        tester.getSemantics(find.text('Not for me').first).label,
+        'Not for me, Online payments',
+      );
+      // Read once: by its button.
+      expect(
+        find.semantics.byLabel(RegExp(r'^Online payments$')),
+        findsNothing,
+      );
+
+      await pump(tester, _answer());
+      expect(
+        tester
+            .getSemantics(find.text('Money at risk'))
+            .flagsCollection
+            .isHeader,
+        isTrue,
+      );
+      // No way to do anything: still one node.
+      expect(
+        tester.getSemantics(find.text('3 invoices are overdue')).label,
+        allOf(contains('overdue'), contains('Past the due date')),
+      );
+      final passed = tester.getSemantics(find.text('2 checks passed'));
+      expect(passed.flagsCollection.isButton, isTrue);
+      handle.dispose();
+    });
+
+    for (final (name, width, theme, direction, scale) in [
+      (
+        'a phone, 200 % text, dark',
+        328.0,
+        InTheme.dark,
+        TextDirection.ltr,
+        2.0,
+      ),
+      ('right to left', 328.0, InTheme.light, TextDirection.rtl, 1.0),
+      (
+        'a narrow phone, right to left, 200 % text',
+        288.0,
+        InTheme.dark,
+        TextDirection.rtl,
+        2.0,
+      ),
+    ]) {
+      testWidgets(name, (tester) async {
+        for (final answer in [
+          _answer(unproven: const [AssistantCheck.overdue]),
+          _answer(findings: const []),
+          suggestions()..dismissed.add(AssistantCheck.useRecurring),
+        ]) {
+          await pump(
+            tester,
+            answer
+              ..showsPassed = true
+              ..showsUnproven = true,
+            onOpen: (_) {},
+            width: width,
+            scale: scale,
+            theme: theme,
+            direction: direction,
+          );
+          expect(tester.takeException(), isNull);
+        }
+        await pump(
+          tester,
+          _answer(),
+          onOpen: (_) {},
+          width: width,
+          scale: scale,
+          theme: theme,
+          direction: direction,
+        );
+        final card = tester.getRect(find.byType(AssistantFindingsView));
+        final icon = tester.getCenter(find.byIcon(Icons.schedule)).dx;
+        expect(
+          icon < card.center.dx,
+          direction == TextDirection.ltr,
+          reason: 'the icon starts the row',
+        );
+      });
+    }
+
+    testWidgets('buttons are a finger tall on touch', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      await pump(tester, suggestions(), onOpen: (_) {});
+      final heights = [
+        for (final b in [find.byType(OutlinedButton), find.byType(TextButton)])
+          tester.getSize(b.first).height,
+      ];
+      debugDefaultTargetPlatformOverride = null;
+      for (final h in heights) {
+        expect(h, greaterThanOrEqualTo(InSizes.touchTarget));
+      }
+    });
+
+    test('copied a line each; read aloud in a breath', () {
+      final text = kAssistantFindingsSpec.copyText(
+        l10n,
+        _answer(),
+        reportTestFormatter(),
+      );
+      expect(text.split('\n').first, '3 things to look at');
+      expect(
+        text.split('\n')[1],
+        allOf(
+          startsWith('3 invoices are overdue · '),
+          contains('9,840'),
+          endsWith('Past the due date and not paid in full.'),
+        ),
+      );
+      expect(text, contains('2 checks passed'));
+      expect(
+        kAssistantFindingsSpec.announce(l10n, _answer(), null),
+        '3 things to look at. 3 invoices are overdue. '
+        "Clients can't pay online yet. 3 clients have no email address. "
+        '2 checks passed',
+      );
+    });
+  });
+}

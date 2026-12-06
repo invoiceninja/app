@@ -48,7 +48,7 @@ final AssistantAnswerSpec kAssistantReportSpec = AssistantAnswerSpec(
 );
 
 String _heading(AssistantReportAnswer report) =>
-    '${report.title}, ${report.subtitle}';
+    '${report.title}, ${report.heading}';
 
 /// What it comes to, in every currency it is in; null where nothing was found.
 String? _totalText(AssistantReportAnswer report) {
@@ -210,7 +210,7 @@ class _Heading extends StatelessWidget {
                 ),
               ),
               Text(
-                report.subtitle,
+                report.heading,
                 style: TextStyle(color: theme.ink3, fontSize: 12.5),
               ),
             ],
@@ -276,6 +276,10 @@ class _Total extends StatelessWidget {
             ].join(' · '),
             style: quiet,
           ),
+        if (report.beforeRefunds)
+          Text(context.tr('assistant_report_before_refunds'), style: quiet),
+        if (report.comparisonMissing)
+          Text(context.tr('assistant_report_no_comparison'), style: quiet),
         if (report.otherTotals.isNotEmpty)
           Text(
             context.tr('assistant_report_also', {
@@ -325,7 +329,7 @@ class _Trend extends StatelessWidget {
       axisText: report.axisText,
       valueText: (v) => report.text(Decimal.parse(v.toStringAsFixed(2))),
       wholeNumbers: report.unit == AssistantReportUnit.count,
-      semanticsLabel: report.subtitle,
+      semanticsLabel: report.heading,
       // The axis takes its room out of the plot's, more at a large text size.
       height: 140 + scaler.scale(20) - 20,
     );

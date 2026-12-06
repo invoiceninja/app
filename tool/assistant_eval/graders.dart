@@ -1,5 +1,6 @@
 import 'package:decimal/decimal.dart';
 
+import 'package:admin/domain/assistant/assistant_findings_answer.dart';
 import 'package:admin/domain/assistant/assistant_markup.dart';
 import 'package:admin/domain/assistant/assistant_report_answer.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
@@ -8,7 +9,21 @@ import 'package:admin/domain/assistant/result_projector.dart';
 /// the rows of every `[[results:]]` it showed), the amounts it quoted and the
 /// places in the app it offered to open.
 class AnswerFacts {
-  AnswerFacts(this.ids, this.money, this.routes, [this.reports = const []]);
+  AnswerFacts(
+    this.ids,
+    this.money,
+    this.routes, [
+    this.reports = const [],
+    this.reviews = const {},
+    this.words = 0,
+  ]);
+
+  /// Which checklists it showed: the account review (false), what could help
+  /// (true).
+  final Set<bool> reviews;
+
+  /// How much it said.
+  final int words;
 
   /// How each report it showed was asked for (`build_report`'s input).
   final List<Map<String, Object?>> reports;
@@ -59,6 +74,12 @@ class AnswerFacts {
           if (p.answer case final AssistantReportAnswer report)
             report.view.state,
       ],
+      {
+        for (final p in results.values)
+          if (p.answer case final AssistantFindingsAnswer review)
+            review.suggestions,
+      },
+      answer.trim().split(RegExp(r'\s+')).length,
     );
   }
 }
@@ -100,6 +121,15 @@ Grade gradeReport(AnswerFacts facts, Map<String, Object?> expected) =>
     facts.reports.any((r) => expected.entries.every((e) => r[e.key] == e.value))
     ? const Grade.pass()
     : Grade.fail('did not run $expected, but ${facts.reports}');
+
+/// The app showed the one checklist that was asked for ([suggestions]: what
+/// could help, not the review), and the reply didn't go through it again.
+Grade gradeReview(AnswerFacts facts, {required bool suggestions}) =>
+    facts.reviews.length != 1 || facts.reviews.single != suggestions
+    ? Grade.fail('showed ${facts.reviews}')
+    : facts.words > 45
+    ? Grade.fail('said ${facts.words} words over it')
+    : const Grade.pass();
 
 /// Every amount in [required] was quoted, to the cent, in its currency; and
 /// no amount was quoted that is not in [allowed] (a made-up figure).

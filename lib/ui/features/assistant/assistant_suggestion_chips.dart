@@ -23,6 +23,7 @@ extension AssistantSuggestionWords on AssistantSuggestion {
     AssistantSuggestionKind.review => Icons.fact_check_outlined,
     AssistantSuggestionKind.findSetting => Icons.settings_outlined,
     AssistantSuggestionKind.report => Icons.bar_chart_outlined,
+    AssistantSuggestionKind.usage => Icons.lightbulb_outline,
   };
 }
 

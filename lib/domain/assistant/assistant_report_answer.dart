@@ -13,6 +13,7 @@ class AssistantReportLine {
     this.axisLabel = '',
     this.previous,
     this.isOther = false,
+    this.staysOnScreen = false,
   });
 
   final String label;
@@ -27,6 +28,19 @@ class AssistantReportLine {
 
   /// What the groups past the first few come to together.
   final bool isOther;
+
+  /// [label] may be a person's name (a client without a name of its own goes
+  /// by its contact's), so the model isn't told it.
+  final bool staysOnScreen;
+
+  AssistantReportLine onScreenOnly() => AssistantReportLine(
+    label,
+    value,
+    axisLabel: axisLabel,
+    previous: previous,
+    isOther: isOther,
+    staysOnScreen: true,
+  );
 }
 
 /// A report the app ran (`build_report`): its figures from the report engine,
@@ -51,7 +65,11 @@ class AssistantReportAnswer extends AssistantAnswer {
     this.comparison = '',
     this.lowerIsBetter = false,
     this.otherTotals = const {},
-    this.peopleAsGroups = false,
+    this.namesStayOnScreen = false,
+    this.clientName = '',
+    this.modelClientName = '',
+    this.beforeRefunds = false,
+    this.comparisonMissing = false,
   });
 
   static const String kKind = 'report';
@@ -61,9 +79,18 @@ class AssistantReportAnswer extends AssistantAnswer {
   /// The report's identifier, as its page and a saved view name it.
   final String report;
 
-  /// "Invoices", and "Amount by Client · This Year · Acme".
+  /// "Invoices", and "Amount by Client · This Year".
   final String title;
   final String subtitle;
+
+  /// The one client it is of, as the app names it and as the model may hear
+  /// it: the client's own name, never a contact's.
+  final String clientName;
+  final String modelClientName;
+
+  /// "Amount by Client · This Year · Acme".
+  String get heading =>
+      [subtitle, clientName].where((s) => s.isNotEmpty).join(' · ');
 
   /// What is added up ("Amount"), in what, and in which currency: '' for
   /// figures that are no money.
@@ -93,8 +120,15 @@ class AssistantReportAnswer extends AssistantAnswer {
   /// By currency, what the report came to in the others.
   final Map<String, Decimal> otherTotals;
 
-  /// The groups are the company's own people: their names stay on screen.
-  final bool peopleAsGroups;
+  /// What names its lines is the company's own people, a bank account, or
+  /// whatever was typed on a row: it stays on screen, all of it.
+  final bool namesStayOnScreen;
+
+  /// Payments as they came in: what was refunded since is still counted.
+  final bool beforeRefunds;
+
+  /// The period before was asked for and couldn't be had.
+  final bool comparisonMissing;
 
   /// A figure in words, in the currency given or its own; and as an axis has
   /// room for.
@@ -106,6 +140,33 @@ class AssistantReportAnswer extends AssistantAnswer {
 
   /// The user saved it from here.
   bool saved = false;
+
+  AssistantReportAnswer withLines(List<AssistantReportLine> lines) =>
+      AssistantReportAnswer(
+        companyId: companyId,
+        report: report,
+        title: title,
+        subtitle: subtitle,
+        measure: measure,
+        unit: unit,
+        currencyId: currencyId,
+        lines: lines,
+        overTime: overTime,
+        rowCount: rowCount,
+        total: total,
+        text: text,
+        axisText: axisText,
+        view: view,
+        previousTotal: previousTotal,
+        comparison: comparison,
+        lowerIsBetter: lowerIsBetter,
+        otherTotals: otherTotals,
+        namesStayOnScreen: namesStayOnScreen,
+        clientName: clientName,
+        modelClientName: modelClientName,
+        beforeRefunds: beforeRefunds,
+        comparisonMissing: comparisonMissing,
+      );
 
   bool get hasPrevious => lines.any((l) => l.previous != null);
 
@@ -120,14 +181,18 @@ class AssistantReportAnswer extends AssistantAnswer {
 
   @override
   List<Map<String, Object?>> get modelRows {
-    if (peopleAsGroups) return const [];
+    if (namesStayOnScreen) return const [];
     final skip = overTime && lines.length > _kModelRows
         ? lines.length - _kModelRows
         : 0;
     return [
       for (final line in lines.skip(skip).take(_kModelRows))
         {
-          'group': line.isOther ? 'Other: ${line.label}' : line.label,
+          'group': line.isOther
+              ? 'Other: ${line.label}'
+              : line.staysOnScreen
+              ? '(a name only on the user\'s screen)'
+              : line.label,
           'total': _figure(line.value),
           if (line.previous case final previous?)
             'previous_total': _figure(previous),
@@ -139,6 +204,7 @@ class AssistantReportAnswer extends AssistantAnswer {
   Map<String, Object?> get modelMeta => {
     'report': title,
     'showing': subtitle,
+    if (modelClientName.isNotEmpty) 'client': modelClientName,
     'measure': measure,
     'unit': unit.name,
     if (currencyId.isNotEmpty) 'currency_id': currencyId,
@@ -159,9 +225,12 @@ class AssistantReportAnswer extends AssistantAnswer {
       if (rowCount == 0) 'Nothing was found for that period and filter.',
       if (overTime && lines.length > _kModelRows)
         'You were given the last $_kModelRows of ${lines.length} periods.',
-      if (peopleAsGroups)
-        'It is grouped by person, and their names are only on the user\'s '
-            'screen.',
+      if (namesStayOnScreen)
+        'What each figure is for is only on the user\'s screen.',
+      if (beforeRefunds)
+        'These are the payments received, before refunds: say so.',
+      if (comparisonMissing)
+        'There was no period before to compare it with: say so.',
     ].join(' ');
     return note.isEmpty ? null : note;
   }

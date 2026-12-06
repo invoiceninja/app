@@ -168,6 +168,16 @@ class CompanyGatewayDao extends DatabaseAccessor<AppDatabase>
         .watchSingle();
   }
 
+  /// The gateways in use: neither archived nor deleted.
+  Future<List<CompanyGatewayRow>> active({required String companyId}) =>
+      (select(companyGateways)..where(
+            (g) =>
+                g.companyId.equals(companyId) &
+                g.isDeleted.equals(false) &
+                g.archivedAt.isNull(),
+          ))
+          .get();
+
   /// Clear the local `is_dirty` flag for one row (mirrors
   /// [BaseEntityDao.clearDirtyById]).
   ///

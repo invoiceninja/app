@@ -1,0 +1,125 @@
+import 'package:admin/domain/assistant/assistant_account_review.dart';
+import 'package:admin/domain/assistant/assistant_answer.dart';
+import 'package:admin/domain/assistant/assistant_device_records.dart';
+
+/// What a finding's button does: goes somewhere, or asks the assistant. Never
+/// a change by itself.
+sealed class AssistantFix {
+  const AssistantFix(this.labelKey);
+
+  /// What the button says.
+  final String labelKey;
+
+  /// Where it goes, or would if nothing could be asked.
+  AssistantLink get link;
+}
+
+class AssistantOpenFix extends AssistantFix {
+  const AssistantOpenFix(super.labelKey, this.link);
+
+  @override
+  final AssistantLink link;
+}
+
+/// Sends [textKey] as the user's own message; what that proposes is a card.
+class AssistantSayFix extends AssistantFix {
+  const AssistantSayFix(
+    super.labelKey,
+    this.textKey, {
+    required this.otherwise,
+  });
+
+  final String textKey;
+
+  /// The button while nothing can be sent.
+  final AssistantOpenFix otherwise;
+
+  @override
+  AssistantLink get link => otherwise.link;
+}
+
+/// The account looked over (`review_account`), or what could help
+/// (`feature_usage`): a checklist the app draws. The model hears which
+/// findings there are, how many and how much; never whose.
+class AssistantFindingsAnswer extends AssistantAnswer {
+  AssistantFindingsAnswer({
+    required this.companyId,
+    required this.findings,
+    this.fixes = const {},
+    this.passed = const [],
+    this.unproven = const [],
+    this.coverage,
+    this.suggestions = false,
+    this.offersSuggestions = false,
+  });
+
+  static const String kKind = 'findings';
+
+  final String companyId;
+  final List<AssistantFinding> findings;
+
+  /// What each finding's button does; one that isn't here has none.
+  final Map<AssistantCheck, AssistantFix> fixes;
+  final List<AssistantCheck> passed;
+  final List<AssistantCheck> unproven;
+
+  @override
+  final AssistantCoverage? coverage;
+
+  /// What could help, rather than what is wrong.
+  final bool suggestions;
+
+  /// The user can ask what could help.
+  final bool offersSuggestions;
+
+  /// What was said here to be not for them, and what was opened: kept with the
+  /// answer, whose reply can scroll away and come back.
+  final Set<AssistantCheck> dismissed = {};
+  bool showsPassed = false;
+  bool showsUnproven = false;
+
+  @override
+  String get kind => kKind;
+
+  // Nothing found is an answer too.
+  @override
+  bool get isEmpty => false;
+
+  @override
+  List<AssistantLink> get links => [for (final fix in fixes.values) fix.link];
+
+  @override
+  List<Map<String, Object?>> get modelRows => [
+    for (final f in findings)
+      {
+        'section': f.check.section.name,
+        'finding': f.check.id,
+        if (f.count > 0) 'count': f.count,
+        if (f.tally.amounts.isNotEmpty)
+          'amounts': [
+            for (final e in f.tally.amounts.entries)
+              '${e.value} in '
+                  '${e.key.isEmpty ? 'the company\'s currency' : 'currency_id ${e.key}'}',
+          ].join('; '),
+      },
+  ];
+
+  @override
+  Map<String, Object?> get modelMeta {
+    final note = [
+      if (findings.isEmpty)
+        suggestions
+            ? 'There is nothing to suggest: say so warmly.'
+            : 'Nothing was found that needs doing: say so warmly.',
+      if (unproven.isNotEmpty)
+        'The ${unproven.length} checks_not_proven found nothing on this '
+            'device, which may not hold every record: never call them passed, '
+            'or the account all clear.',
+    ].join(' ');
+    return {
+      if (!suggestions) 'checks_passed': passed.length,
+      if (unproven.isNotEmpty) 'checks_not_proven': unproven.length,
+      if (note.isNotEmpty) 'note': note,
+    };
+  }
+}

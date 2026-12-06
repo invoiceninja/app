@@ -4,12 +4,14 @@ import 'dart:convert';
 import 'package:decimal/decimal.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/hours_format_controller.dart';
+import 'package:admin/app/nav_history_controller.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/app/theme.dart';
 import 'package:admin/data/db/app_database.dart';
@@ -28,6 +30,7 @@ import 'package:admin/domain/assistant/assistant_answer.dart';
 import 'package:admin/domain/assistant/assistant_device_tools.dart';
 import 'package:admin/domain/assistant/assistant_links_answer.dart';
 import 'package:admin/domain/assistant/assistant_report_answer.dart';
+import 'package:admin/domain/assistant/assistant_reports.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/domain/plan_gate.dart';
@@ -92,6 +95,9 @@ class _Client implements Client {
   _Client(this.displayName);
   @override
   final String displayName;
+  // One with no name of its own goes by its contact's.
+  @override
+  String get name => displayName == 'Jane Doe' ? '' : displayName;
   @override
   dynamic noSuchMethod(Invocation i) =>
       throw UnimplementedError('${i.memberName}');
@@ -114,8 +120,20 @@ class _Clients implements ClientRepository {
     required Iterable<String> ids,
   }) async {
     fetched.addAll(ids);
+    await fetches?.future;
     if (ids.contains('remote')) held['remote'] = 'Remote Co';
   }
+
+  /// Holds the fetch up.
+  Completer<void>? fetches;
+
+  /// The names clients have of their own.
+  Set<String> names = {};
+  @override
+  Future<Set<String>> namesAmong({
+    required String companyId,
+    required Set<String> names,
+  }) async => names.intersection(this.names);
 
   @override
   dynamic noSuchMethod(Invocation i) =>
@@ -183,6 +201,25 @@ AuthSession _session({
       isAdmin: admin,
       isOwner: false,
       enabledModules: modules,
+    ),
+  ],
+);
+
+ReportPreview _payments() => ReportPreview(
+  columns: [
+    reportTestColumn('client.name', 'Client'),
+    reportTestColumn('payment.date', 'Date'),
+    reportTestColumn('payment.amount', 'Amount'),
+    reportTestColumn('payment.refunded', 'Refunded'),
+  ],
+  rows: [
+    ReportRow(
+      cells: [
+        const ReportStringCell(value: 'Acme', displayValue: 'Acme'),
+        const ReportDateCell(value: Date(2026, 3, 1)),
+        ReportNumberCell(value: Decimal.fromInt(100), isMoney: true),
+        ReportNumberCell(value: Decimal.fromInt(40), isMoney: true),
+      ],
     ),
   ],
 );
@@ -432,12 +469,12 @@ void main() {
       final answer = reportOf(
         await t.ask({'report': 'invoice', 'client_id': 'here'}),
       );
-      expect(answer.subtitle, contains(' · Acme · '));
+      expect(answer.heading, endsWith(' · Acme'));
       expect(t.services.reports.payloads.single.clientId, 'here');
       expect(
         reportOf(
           await t.ask({'report': 'invoice', 'client_id': 'remote'}),
-        ).subtitle,
+        ).heading,
         contains('Remote Co'),
       );
       final none = await t.ask({'report': 'invoice', 'client_id': 'gone'});
@@ -481,6 +518,211 @@ void main() {
     });
   });
 
+  group('whose names the model hears', () {
+    testWidgets('a client by its own name, never its contact\'s', (
+      tester,
+    ) async {
+      final t = await tool(tester);
+      t.services.clients.held
+        ..['named'] = 'Acme'
+        ..['unnamed'] = 'Jane Doe';
+      final acme = reportOf(
+        await t.ask({'report': 'invoice', 'client_id': 'named'}),
+      );
+      expect((modelReads(acme)['meta'] as Map)['client'], 'Acme');
+      final jane = reportOf(
+        await t.ask({'report': 'invoice', 'client_id': 'unnamed'}),
+      );
+      expect(jane.heading, contains('Jane Doe'));
+      expect(jsonEncode(modelReads(jane)), isNot(contains('Jane')));
+    });
+
+    testWidgets('by client: only those this device knows are called that', (
+      tester,
+    ) async {
+      final t = await tool(tester);
+      final ask = {'report': 'invoice', 'group_by': 'client'};
+      final all = reportOf(await t.ask(ask));
+      final known = all.lines.first.label;
+      t.services.clients.names = {known};
+      final answer = reportOf(await t.ask(ask));
+      // The screen has them all, as it did.
+      expect(
+        [for (final l in answer.lines) l.label],
+        [for (final l in all.lines) l.label],
+      );
+      final rows = modelReads(answer)['rows'] as List;
+      expect((rows.first as Map)['group'], known);
+      for (final l in answer.lines.skip(1)) {
+        if (l.isOther) continue;
+        expect(jsonEncode(rows), isNot(contains(l.label)));
+      }
+    });
+
+    testWidgets('whatever is typed on a row: none of an ungrouped report\'s', (
+      tester,
+    ) async {
+      final t = await tool(tester);
+      final answer = reportOf(await t.ask({'report': 'product'}));
+      expect(answer.lines, isNotEmpty);
+      final json = modelReads(answer);
+      expect(json['rows'], isEmpty);
+      expect(jsonEncode(json), isNot(contains('INV-')));
+      expect((json['meta'] as Map)['report_total'], isNotNull);
+    });
+
+    test('a person, and a bank account, which is often its number', () {
+      bool stays(String? groupBy, {bool rows = false}) =>
+          assistantReportNamesStayOnScreen(groupBy: groupBy, ofRows: rows);
+      expect(stays('user'), isTrue);
+      expect(stays('bank_account'), isTrue);
+      expect(stays(null, rows: true), isTrue);
+      expect(stays('project'), isFalse);
+      expect(stays(null), isFalse);
+    });
+  });
+
+  testWidgets('payments are said to be before refunds', (tester) async {
+    final t = await tool(tester, preview: _payments());
+    final answer = reportOf(await t.ask({'report': 'payment'}));
+    expect(answer.beforeRefunds, isTrue);
+    expect(
+      (modelReads(answer)['meta'] as Map)['note'],
+      contains('before refunds'),
+    );
+    final refunded = reportOf(
+      await t.ask({'report': 'payment', 'measure': 'refunded'}),
+    );
+    expect(refunded.beforeRefunds, isFalse);
+  });
+
+  testWidgets('a comparison that can\'t be had is not silently left out', (
+    tester,
+  ) async {
+    final t = await tool(tester);
+    final answer = reportOf(
+      await t.ask({'report': 'invoice', 'compare': true, 'range': 'all_time'}),
+    );
+    expect(answer.comparisonMissing, isTrue);
+    expect(
+      (modelReads(answer)['meta'] as Map)['note'],
+      contains('no period before'),
+    );
+    final plain = reportOf(await t.ask({'report': 'invoice'}));
+    expect(plain.comparisonMissing, isFalse);
+  });
+
+  testWidgets('a client that is slow to be found costs no more than its time', (
+    tester,
+  ) async {
+    final t = await tool(tester, timeout: const Duration(milliseconds: 50));
+    t.services.clients.fetches = Completer<void>();
+    expect(
+      await t.ask({'report': 'invoice', 'client_id': 'remote'}),
+      isA<AssistantDeviceRefused>(),
+    );
+    expect(t.services.reports.payloads, isEmpty);
+  });
+
+  testWidgets('how clients or stock stand is not how the year\'s new ones do', (
+    tester,
+  ) async {
+    final t = await tool(tester);
+    for (final bad in [
+      {'report': 'client', 'range': 'this_year'},
+      {'report': 'product', 'date_from': '2026-01-01', 'date_to': '2026-12-31'},
+    ]) {
+      expect(
+        await t.ask(bad),
+        isA<AssistantDeviceRefused>().having(
+          (r) => r.message,
+          'message',
+          contains('no period'),
+        ),
+      );
+    }
+    expect(t.services.reports.payloads, isEmpty);
+    expect(
+      await t.ask({'report': 'client', 'range': 'all_time'}),
+      isA<AssistantDeviceAnswered>(),
+    );
+  });
+
+  testWidgets('a report\'s one-time address is left behind: the report opens '
+      'once, and no Back comes back to it', (tester) async {
+    final reported = <(String, bool)>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.navigation,
+      (call) async {
+        if (call.method == 'routeInformationUpdated') {
+          final args = call.arguments as Map;
+          reported.add(('${args['uri']}', args['replace'] as bool));
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.navigation,
+        null,
+      ),
+    );
+    final handoff = ReportHandoffController();
+    final screen = await pumpReports(
+      tester,
+      preview: invoiceReportFixture(),
+      location: '/reports',
+      handoff: handoff,
+      services: (services) => unawaited(
+        services.savedViews.createReportView(
+          companyId: 'company',
+          name: 'Mine',
+          reportIdentifier: 'invoice',
+          state: const {},
+        ),
+      ),
+    );
+    final session = ValueNotifier<AuthSession?>(_session());
+    final history = NavHistoryController.fromRouter(
+      router: screen.router,
+      session: session,
+    );
+    addTearDown(history.dispose);
+    String here() =>
+        screen.router.routerDelegate.currentConfiguration.uri.toString();
+
+    for (final query in ['handoff=1', 'starter=1', 'saved=view0']) {
+      screen.router.go('/clients/$query');
+      await settleReports(tester);
+      if (query == 'handoff=1') {
+        handoff.offer('invoice', screen.vm.reportViewState());
+      }
+      reported.clear();
+      final before = screen.repo.requests.length;
+      final opens = screen.repo.cacheReads;
+      // Still opening when its address is settled, as off a real disk.
+      screen.repo.cacheHold = Completer<void>();
+      screen.router.go('/reports/invoice?$query');
+      await settleReports(tester);
+      screen.repo.cacheHold!.complete();
+      await settleReports(tester);
+      expect(here(), '/reports/invoice');
+      // The browser's entry for it is replaced, not left to come back to.
+      expect(reported.last, ('/reports/invoice', true), reason: query);
+      // Opened once: one run, and its rows' ids.
+      expect(screen.repo.cacheReads - opens, lessThanOrEqualTo(1));
+      expect(
+        screen.repo.requests.length - before,
+        lessThanOrEqualTo(2),
+        reason: query,
+      );
+      history.back();
+      await settleReports(tester);
+      expect(here(), '/clients/$query', reason: query);
+    }
+    await tester.pumpWidget(const SizedBox());
+  });
+
   group('what the model reads of it', () {
     AssistantReportAnswer answer({
       List<AssistantReportLine> lines = const [],
@@ -501,7 +743,7 @@ void main() {
       total: Decimal.fromInt(7200),
       text: (v, {currencyId}) => '$v',
       axisText: (v) => '$v',
-      peopleAsGroups: people,
+      namesStayOnScreen: people,
       view: const AssistantReportView('invoice', {'secret': 'state'}),
     );
     AssistantReportLine line(String label) =>
@@ -525,7 +767,7 @@ void main() {
       );
       expect(json['rows'], isEmpty);
       expect(jsonEncode(json), isNot(contains('Dana')));
-      expect((json['meta'] as Map)['note'], contains('grouped by person'));
+      expect((json['meta'] as Map)['note'], contains('only on the user'));
     });
 
     test('twelve rows at most, the last of a trend, and it knows', () {

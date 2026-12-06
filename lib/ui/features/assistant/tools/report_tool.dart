@@ -63,12 +63,23 @@ Map<String, AssistantDeviceHandler> assistantReportTools(
     if (assistantReportProblem(run.definition, call.input) case final why?) {
       return AssistantDeviceRefused(why);
     }
-    if (await run.findClient() case final why?) return why;
-    final vm = run.start();
-    if (vm == null) return _notReady;
+    // From here on, the client looked up included, its time runs.
     final gaveUp = Completer<void>();
     final timer = Timer(timeout, gaveUp.complete);
+    ReportsViewModel? vm;
     try {
+      final found = run.findClient();
+      final why = await Future.any<AssistantDeviceRefused?>([
+        found,
+        Future.any([
+          stopped,
+          gaveUp.future,
+        ]).then((_) => const AssistantDeviceRefused('It took too long.')),
+      ]);
+      if (why != null) return why;
+      await run.readFormats();
+      vm = run.start();
+      if (vm == null) return _notReady;
       if (!vm.definition.supportsPreview) {
         return AssistantDeviceAnswered(
           run.linkOnly(
@@ -84,7 +95,7 @@ Map<String, AssistantDeviceHandler> assistantReportTools(
       return await run.answer(vm);
     } finally {
       timer.cancel();
-      vm.dispose();
+      vm?.dispose();
     }
   },
 };
@@ -116,7 +127,10 @@ class _ReportRun {
 
   String get _route => reportRoutePath(definition.identifier);
 
+  /// The client as the app names it, and by its own name alone, which is the
+  /// one the model may hear: a client without one goes by its contact's.
   String _clientName = '';
+  String _clientOwnName = '';
 
   /// Why this user has no such report, as the Reports screen decides; null
   /// when they do.
@@ -167,6 +181,7 @@ class _ReportRun {
       )).firstOrNull;
       if (found == null) return false;
       _clientName = found.displayName;
+      _clientOwnName = found.name;
       return true;
     }
 
@@ -268,10 +283,41 @@ class _ReportRun {
         ),
       };
     }
-    final formatter = await services.formatterFor(companyId);
+    final formatter = _formatter!;
     final context = contextOf();
     if (context == null || !context.mounted) return _notReady;
-    return AssistantDeviceAnswered(_read(context, vm, formatter));
+    final answer = _read(context, vm, formatter);
+    return AssistantDeviceAnswered(await _withKnownNames(vm, answer));
+  }
+
+  /// [answer], telling the model only the clients or vendors this device knows
+  /// to be called that: the server names one that has no name of its own by
+  /// its contact.
+  Future<AssistantReportAnswer> _withKnownNames(
+    ReportsViewModel vm,
+    AssistantReportAnswer answer,
+  ) async {
+    final Future<Set<String>> Function(Set<String> names)? known =
+        switch (vm.groupColumn?.identifier) {
+          'client.name' => (names) => services.clients.namesAmong(
+            companyId: companyId,
+            names: names,
+          ),
+          'vendor.name' => (names) => services.vendors.namesAmong(
+            companyId: companyId,
+            names: names,
+          ),
+          _ => null,
+        };
+    if (known == null || answer.overTime) return answer;
+    final names = await known({
+      for (final l in answer.lines)
+        if (!l.isOther) l.label,
+    });
+    return answer.withLines([
+      for (final l in answer.lines)
+        l.isOther || names.contains(l.label) ? l : l.onScreenOnly(),
+    ]);
   }
 
   /// The report's page, opened as it was asked for, and [note] why it is all
@@ -280,11 +326,31 @@ class _ReportRun {
       AssistantLinksAnswer([
         AssistantLink(
           title: _tr(definition.labelKey),
-          crumb: _tr('reports'),
+          crumb: [
+            _tr('reports'),
+            if (_period(vm) case final period when period.isNotEmpty) period,
+          ].join(' › '),
           route: _route,
           report: AssistantReportView(definition.identifier, _viewState(vm)),
         ),
       ], note: note);
+
+  /// The period it is of, in words; a file's two years are two links.
+  String _period(ReportsViewModel vm) {
+    final context = contextOf();
+    final formatter = _formatter;
+    return context == null ||
+            !context.mounted ||
+            formatter == null ||
+            !definition.honoursDateRange
+        ? ''
+        : reportRangeLabel(context, vm.payload, formatter);
+  }
+
+  /// The company's formats, which the period is written in.
+  Formatter? _formatter;
+  Future<void> readFormats() async =>
+      _formatter = await services.formatterFor(companyId);
 
   /// How the report opens, as its page will itself have it once it has run
   /// there: a view saved from here is not one that has changed when opened.
@@ -358,7 +424,6 @@ class _ReportRun {
           }),
         if (definition.honoursDateRange)
           reportRangeLabel(context, vm.payload, formatter),
-        _clientName,
         _statuses(vm.payload),
       ].where((s) => s.isNotEmpty).join(' · '),
       measure: measure,
@@ -391,7 +456,15 @@ class _ReportRun {
                 if (e.key != view.currencyId && e.value != Decimal.zero)
                   e.key: e.value,
             },
-      peopleAsGroups: input['group_by'] == 'user',
+      namesStayOnScreen: assistantReportNamesStayOnScreen(
+        groupBy: input['group_by'] as String?,
+        ofRows: chart is ReportRankedChart && chart.fromRows,
+      ),
+      clientName: _clientName,
+      modelClientName: _clientOwnName,
+      beforeRefunds:
+          definition.identifier == 'payment' && measureId == 'payment.amount',
+      comparisonMissing: input['compare'] == true && previous == null,
       text: (value, {currencyId}) => reportMeasureText(
         value,
         column: column,

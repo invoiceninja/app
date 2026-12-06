@@ -129,6 +129,18 @@ class SyncStateDao extends DatabaseAccessor<AppDatabase>
           .map((n) => n == entityTypes.length)
           .distinct();
 
+  /// The entity types of [companyId] a Sync has walked to the end
+  /// ([watchLastFullSyncAt] set).
+  Future<Set<String>> fullySynced({required String companyId}) async => {
+    for (final row
+        in await (select(syncStateRows)..where(
+              (s) =>
+                  s.companyId.equals(companyId) & s.lastFullSyncAt.isNotNull(),
+            ))
+            .get())
+      row.entityType,
+  };
+
   /// Clear the cursor — used by "Force full sync".
   Future<void> reset({required String companyId, required String entityType}) =>
       (delete(syncStateRows)..where(

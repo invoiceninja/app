@@ -95,6 +95,12 @@ class FixtureReportsRepo implements ReportsRepository {
   ReportExportFormat exportFormat = ReportExportFormat.csv;
   int exports = 0;
 
+  /// How often the last result was asked for: once each time a report opens.
+  int cacheReads = 0;
+
+  /// Holds that answer up, as a slow disk does.
+  Completer<void>? cacheHold;
+
   @override
   dynamic noSuchMethod(Invocation invocation) {
     if (invocation.memberName == #runPreview) {
@@ -171,7 +177,9 @@ class FixtureReportsRepo implements ReportsRepository {
       );
     }
     if (invocation.memberName == #cachedPreview) {
-      return Future<({ReportPreview preview, DateTime fetchedAt})?>.value();
+      cacheReads++;
+      return (cacheHold?.future ?? Future<void>.value())
+          .then<({ReportPreview preview, DateTime fetchedAt})?>((_) => null);
     }
     return super.noSuchMethod(invocation);
   }

@@ -21,6 +21,7 @@ Hillel's ruling, November 2026: this app must not be able to cause the React tea
 - `flutter_dashboard` — `{cards, grouping, panels, chart_series}` (`docs/dashboard-panels.md`).
 - `flutter_welcome` — `{v, at}`, written when the first-run Welcome closes (`docs/first-run-welcome.md`).
 - `flutter_saved_views` — `{<view id>: {entity_type, name, icon, payload, created_at, updated_at}}`, or `{deleted: true, updated_at}` for a deleted one: every saved list and report view (below).
+- `flutter_assistant` — `{dismissed: {<suggestion id>: true}}`: what the user told the AI assistant is not for them (`docs/ai-assistant.md` § The account review). Safe to lose: it is suggested once more.
 - `flutter_appearance` — `{theme_mode, light_variant, dark_variant, custom: {light, dark}, updated_at}`: the theme, both palettes and the custom colours (below).
 
 A new synced preference takes a new `flutter_<name>` key. `patchSettings` asserts the prefix: the object is shared with the old app, and the prefix is what keeps a key of ours from meeting a field of theirs (`dashboard_fields` is the old app's, in another format).

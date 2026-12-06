@@ -477,6 +477,17 @@ void main() {
       expect(shown.length, lessThanOrEqualTo(kAssistantMaxStarters));
     });
 
+    test('what else could help is asked in its turn, of a server that can '
+        'say', () {
+      Set<String> over(Set<String> tools) => {
+        for (var day = 0; day < 6; day++)
+          ...starters(tools: tools, today: _today.addDays(day)),
+      };
+      const ask = 'assistant_starter_usage{}';
+      expect(over(const {}), isNot(contains(ask)));
+      expect(over({'feature_usage'}), contains(ask));
+    });
+
     test('where a setting is, is asked in its turn, of a server that can '
         'say', () {
       Set<String> over(Set<String> tools) => {

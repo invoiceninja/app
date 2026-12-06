@@ -27,10 +27,13 @@ import 'package:admin/data/repositories/invoice_repository.dart';
 import 'package:admin/data/repositories/quote_repository.dart';
 import 'package:admin/data/repositories/settings_repository.dart';
 import 'package:admin/data/repositories/user_settings_repository.dart';
+import 'package:admin/data/services/assistant/assistant_account_reader.dart';
 import 'package:admin/data/services/clients_api.dart';
 import 'package:admin/data/services/invoices_api.dart';
 import 'package:admin/data/services/quotes_api.dart';
+import 'package:admin/domain/assistant/assistant_account_review.dart';
 import 'package:admin/domain/dashboard/billing_status_tabs.dart';
+import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/sidebar_badge_modes.dart';
 import 'package:admin/ui/features/clients/view_models/client_list_view_model.dart';
 import 'package:admin/ui/features/dashboard/view_models/billing_pipeline_view_model.dart';
@@ -390,6 +393,35 @@ void main() {
       await _settle();
     },
     tearDown: () async => clientSearching.dispose(),
+    samples: 10,
+  );
+
+  // ── The AI assistant's account review ────────────────────────────────
+
+  benchmark(
+    'assistant.account_review',
+    title:
+        'AI assistant — the account review: every check over 10,000 invoices '
+        'and 5,000 clients, until its findings are in hand',
+    run: () async {
+      final facts = await AssistantAccountReader(db).review(
+        _co,
+        sees: const {
+          EntityType.invoice,
+          EntityType.client,
+          EntityType.payment,
+          EntityType.credit,
+          EntityType.quote,
+          EntityType.recurringInvoice,
+          EntityType.task,
+          EntityType.project,
+          EntityType.expense,
+        },
+      );
+      final review = reviewAccount(facts);
+      expect(facts.overdue.count, greaterThan(1000), reason: 'nothing to sum');
+      return review.findings.length;
+    },
     samples: 10,
   );
 

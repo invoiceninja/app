@@ -32,9 +32,9 @@ AssistantController (lib/app)       entry, panel open, one conversation per comp
 
 ## Curated tools
 
-The model sees 22 curated tools (`App\Services\Assistant\AssistantTools`),
+The model sees 24 curated tools (`App\Services\Assistant\AssistantTools`),
 not MCP's generic ones, whose compacted schemas lose every description and
-enum. Four are run on the device (§ Tools run on the device); for the rest
+enum. Six are run on the device (§ Tools run on the device); for the rest
 `mapAssistantToolCall` (`lib/domain/assistant/assistant_tools.dart`)
 validates a call's input and maps it to exactly one MCP `(tool, operation)`;
 `checkMcpFloor` is a second, independent allowlist over the mapped call;
@@ -193,9 +193,11 @@ mostly by what a group's Overview already shows (`settingValueText`).
   (`assistant_company_settings_test` names each key). Nothing secret, no bank
   detail, nobody's address or email, no code; when in doubt, not there. Online
   payments are on or off, never through whom.
-- Long text (terms, footers) is drawn whole and reaches the model only where
-  the projector's scrub leaves it: bank details in a footer are on the user's
-  screen and `(hidden)` to the model.
+- **The company's own wording never leaves the device**
+  (`AssistantSettingSpec.staysOnScreen`: terms and footers). It is drawn whole,
+  and the model is told only that it is set. The scrub is no guard for it: a
+  footer holds sort codes, account numbers and phones, and no pattern tells
+  one from an order number.
 - The values and the links are the company's, whatever the user is editing.
 
 **`build_report`** (`tools/report_tool.dart`) runs one of the app's reports in
@@ -215,8 +217,22 @@ for its view and chart, and throws the view model away.
 - **A client is one the app can name.** An id that is none would quietly be
   everybody's report; the id is looked up, fetched if need be, and its name is
   on the card.
-- **It ends.** Stop, or 68 seconds, disposes the view model, which stops the
-  polling; too slow or failed, the answer is a link that opens the report as it
+- **Whose names the model hears.** A client's own name, never its contact's:
+  the server calls a client or vendor without a name by its contact
+  (`ClientPresenter::name`), so a group's label is sent only where this device
+  holds one called that (`namesAmong`), and the client a report is narrowed to
+  by `Client.name`, not `displayName`. Grouped by person or bank account (often
+  its number), or not grouped at all (a task's description, a bank
+  transaction's), no label is sent (`assistantReportNamesStayOnScreen`). The
+  limit: a client whose own name *is* a person's is sent like any client's
+  name, as `find_clients` sends it.
+- **What a figure isn't is said**, on the card and to the model: payments are
+  before refunds (`find_payments` totals are after), and a comparison that was
+  asked for and couldn't be had.
+- **Clients and products have no period**: theirs is `created_at`, so "client
+  balances this year" would be this year's new clients'. Refused.
+- **It ends.** Stop, or 68 seconds (finding its client included), disposes the
+  view model, which stops the polling; too slow or failed, the answer is a link that opens the report as it
   was asked for and finishes it there. A report that is only a file is that
   link from the start.
 - **Open full report** hands the arrangement over in memory
@@ -225,14 +241,75 @@ for its view and chart, and throws the view model away.
   view** is a tap of the user's on the report's own saved views: no change of
   the assistant's, so no card and no entry in the write log.
 - `send_email` is always false, as in every report request.
-- **Report requests are the one thing the assistant causes that the Debug Panel
-  captures.** They go through the ordinary client, exactly as if the user had
-  opened the report; they hold the report's filters, never the conversation.
+- **Report requests are what the assistant causes that the Debug Panel
+  captures**, with the feature check's counts (§ The account review). They go
+  through the ordinary client, exactly as if the user had opened the report;
+  they hold the report's filters, never the conversation.
+
+## The account review
+
+`review_account` and `feature_usage` (`tools/account_tools.dart`) answer with a
+checklist the app draws; the model writes a sentence. Three pieces, so that
+what is true, what it means and what to do about it are each in one place:
+
+| Piece | Where |
+|---|---|
+| what is true: counts and sums, one query a list | `AssistantAccountReader` (`lib/data/services/assistant`), over the DAOs' own predicates |
+| what it means: the checks, the suggestions, their order | `reviewAccount`, `suggestFeatures` (`assistant_account_review.dart`), pure |
+| what to do: each finding's button | `assistantFindingLink`, `_fix` (`account_tools.dart`) |
+
+A check is an `AssistantCheck` and its strings (`assistant_check_<id>`,
+`assistant_finding_<id>`…; a test holds the two together). Its id is also what
+the model is told and what "Not for me" is kept by, so it is never renamed.
+
+- **Passed means there is nothing, not that nothing was seen.** A check passes
+  only where a Sync has walked every list it reads to the end
+  (`sync_state.last_full_sync_at`); otherwise it is *unproven*, counted on its
+  own line ("5 checks found nothing on this device") and to the model as
+  `checks_not_proven`, and the coverage note says what was looked at. A bounced
+  email is never passed: what became of one is as old as its invoice's last
+  sync. What comes with the company (settings, gateways, banks) and the outbox
+  are always known.
+- **Nobody is told about what they have no way to** (`AssistantCheck.about`):
+  a list whose module is off or that they may not see, and, unless they are an
+  admin, how the company is set up. Their permissions already decide which
+  records this device has.
+- **The list a button opens is the list that was counted.** It uses the status
+  tab's own predicate, less a deleted client's records, which the lists leave
+  out too (their unpaid invoices are a finding of their own: nobody sees them
+  any more). One record opens itself. `AssistantLink.list` carries the filters
+  as the dashboard's "View all" does (`ListFilterIntent`).
+- **Amounts are per currency, or none:** where this device can't tell every
+  record's currency, the count alone is said. A schedule's are never added up
+  (cycles differ).
+- **Off reminders are a finding only with something overdue.** They are judged
+  as `ReminderJob` does: `send_reminders`, a reminder enabled, and a paid plan
+  on hosted; the company's own, not a client's or group's.
+- **The words are calm.** What, how much, one line of why; never what the law
+  or the tax office wants; never a plan sold.
+
+**`feature_usage`** suggests only from evidence: the account's own count is in
+the line under each. Absence can't be read from a device that may not hold
+everything, so where it holds none of a record and isn't fully synced the
+server is asked how many there are (`BaseEntityApi.count`, at most four
+one-row requests, 8 s); unknown is not suggested. "Not for me" patches
+`flutter_assistant.dismissed.<id>` (docs/user-settings-storage.md) and can be
+taken back on the spot.
+
+**Not checked, because the device can't know:** an unverified email (the server
+offers such a user no assistant), a mail setup that fails (the app learns of it
+only from an email that didn't arrive), a recurring invoice that has *ended*
+(nothing says when), one whose date has passed (as likely an old copy as a
+server not running), and whether an expired quote was followed up by hand.
+
+On a large account it is about 120 ms of SQLite on the database's own isolate,
+and the app's holds no frame up for more than 12 ms in debug
+(`assistant.account_review`, docs/performance-tracking.md).
 
 ## Answers
 
 What the app draws in a reply besides rows of records is an `AssistantAnswer`,
-one subclass and file per `kind` (`links`, `settings`, `report`). Three entries
+one subclass and file per `kind` (`links`, `settings`, `report`, `findings`). Three entries
 make one: what
 the model may read of it (`kAssistantAnswerFields`), its view, copy and
 announcement (`kAssistantAnswerSpecs`), and the handler that returns it; tests
@@ -396,8 +473,8 @@ words short.
 
 ## Device coverage
 
-An answer worked out on this device (the account review and the cash-flow
-outlook, when they come) says what it looked at: `invoiceCoverage` counts the
+An answer worked out on this device (the account review; the cash-flow
+outlook, when it comes) says what it looked at: `invoiceCoverage` counts the
 invoices held and says whether that is all of them, which only a Sync that
 walked the list to its end proves (`sync_state.last_full_sync_at`, as the list
 totals read it), and `AssistantCoverageNote` is the line ("Checked 120
@@ -481,7 +558,8 @@ invoice for…" with changes on and the permission, which fills the composer
 for the user to finish rather than sending, and one question a day to
 discover (where a setting is, on a server that can say); "Review my account"
 waits for a server that offers `review_account`, as "Revenue by client this
-year", one of the questions to discover, does for `build_report`. They
+year" and "What else could help me?", two of the questions to discover, do for
+`build_report` and `feature_usage`. They
 are the fixed ones until the figures land, which the empty chat reads each
 time it appears (`refreshStarters`). On an invoice or a client they are that
 record's ("Explain this invoice", "What has Acme paid this year?", "Remind

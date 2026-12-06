@@ -11,6 +11,10 @@
     "since": "2026-10-18"
   },
   "benchmarks": {
+    "assistant.account_review": {
+      "budgetMs": 370,
+      "since": "2026-12-06"
+    },
     "billing.invoice_totals": {
       "budgetMs": 54
     },

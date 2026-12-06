@@ -2,17 +2,23 @@ import 'package:admin/domain/assistant/assistant_answer.dart';
 
 /// One setting as the company has it, and where it is changed.
 class AssistantSetting {
-  const AssistantSetting(this.link, this.value);
+  const AssistantSetting(this.link, this.value, {this.said});
 
   final AssistantLink link;
 
   /// As its page shows it: "Net 30", "Enabled", the whole of a footer.
   final String value;
+
+  /// What the model is told it is, where that isn't [value]: text the company
+  /// wrote itself can hold anything (bank details, a phone, an address), so it
+  /// stays on screen.
+  final String? said;
 }
 
 /// How the company is set up (`get_settings`): each setting with its value,
-/// and a link to where it is changed. The model reads the values the projector
-/// lets through; the app shows them all.
+/// and a link to where it is changed. The app shows every value; the model is
+/// told [AssistantSetting.said] of the ones that stay on screen, and reads the
+/// rest through the projector.
 class AssistantSettingsAnswer extends AssistantAnswer {
   const AssistantSettingsAnswer(this.settings, {this.note});
 
@@ -35,7 +41,11 @@ class AssistantSettingsAnswer extends AssistantAnswer {
   @override
   List<Map<String, Object?>> get modelRows => [
     for (final s in settings)
-      {'setting': s.link.title, 'value': s.value, 'where': s.link.crumb},
+      {
+        'setting': s.link.title,
+        'value': s.said ?? s.value,
+        'where': s.link.crumb,
+      },
   ];
 
   @override

@@ -146,6 +146,27 @@ class ExpenseDao extends BaseEntityDao<$ExpensesTable, ExpenseRow>
     currency: expenses.currencyId,
   );
 
+  /// Expenses waiting to be billed ([listTotalsQuery]), to a client, since
+  /// before [createdBefore] (epoch seconds).
+  Future<RecordSums> sumToInvoice({
+    required String companyId,
+    required int createdBefore,
+  }) {
+    final query = listTotalsQuery(companyId)!;
+    return sumRecords(
+      companyId: companyId,
+      query: ListTotalsQuery(
+        where:
+            query.where &
+            expenses.clientId.equals('').not() &
+            expenses.createdAt.isBetweenValues(1, createdBefore),
+        amount: query.amount,
+        figure: query.figure,
+        currency: query.currency,
+      ),
+    );
+  }
+
   /// Windowed list watch. Filters: state (active/archived/deleted), free-text
   /// search across number + public_notes + private_notes (via payload JSON
   /// extract). Sort field is one of [ExpenseFieldIds].

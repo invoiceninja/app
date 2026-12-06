@@ -105,6 +105,16 @@ const List<AssistantTool> kAssistantTools = [
     AssistantPhase.readOnly,
   ),
   AssistantTool(
+    'review_account',
+    AssistantToolKind.device,
+    AssistantPhase.readOnly,
+  ),
+  AssistantTool(
+    'feature_usage',
+    AssistantToolKind.device,
+    AssistantPhase.readOnly,
+  ),
+  AssistantTool(
     'create_invoice',
     AssistantToolKind.write,
     AssistantPhase.pitchWrites,
@@ -1007,6 +1017,8 @@ final RegExp _ibanPattern = RegExp(
   r'(?<![A-Za-z0-9])[A-Za-z]{2}\d{2}[A-Za-z0-9]{0,30}(?:[\s\-.]{1,4}[A-Za-z0-9]{1,30}){0,10}',
 );
 
+final RegExp _ibanStart = RegExp(r'(?<![A-Za-z0-9])[A-Za-z]{2}\d{2}');
+
 final RegExp _separators = RegExp(r'[\s\-.]+');
 
 /// Characters that hide inside a value without showing, or reorder what
@@ -1102,8 +1114,11 @@ Set<String> sensitiveValuesIn(String text, {bool strict = false}) {
     out.add(_trim(m.group(0)!.toLowerCase()));
   }
   rest = rest.replaceAll(_emailPattern, ' ');
-  for (final m in _ibanPattern.allMatches(rest)) {
-    final iban = _ibanIn(m.group(0)!, strict: strict);
+  // From every place one could start, not only past the last candidate: a VAT
+  // number starts like an IBAN and takes the real one after it as its groups.
+  for (final start in _ibanStart.allMatches(rest)) {
+    final m = _ibanPattern.matchAsPrefix(rest, start.start);
+    final iban = m == null ? null : _ibanIn(m.group(0)!, strict: strict);
     if (iban != null) out.add(iban);
   }
   for (final m in _schemeUrlPattern.allMatches(rest)) {

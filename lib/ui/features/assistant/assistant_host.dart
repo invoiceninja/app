@@ -17,6 +17,7 @@ import 'package:admin/data/repositories/auth/auth_session.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/adaptive.dart';
+import 'package:admin/ui/core/list/deep_link_filter_intent.dart';
 import 'package:admin/ui/features/assistant/assistant_panel.dart';
 import 'package:admin/ui/features/invoices/widgets/invoice_actions.dart';
 import 'package:admin/ui/features/quotes/widgets/quote_actions.dart';
@@ -263,11 +264,22 @@ Future<void> openAssistantLink(
   if (link.revealKey case final key? when l10n != null) {
     reveal?.reveal(route: link.route, label: l10n.lookup(key));
   }
-  router.go(switch (link.report) {
-    null => link.route,
-    // As it was asked for, not as it was last left.
-    final view => _handOver(handoff, link.route, view),
-  });
+  router.go(
+    switch (link.report) {
+      null => link.route,
+      // As it was asked for, not as it was last left.
+      final view => _handOver(handoff, link.route, view),
+    },
+    extra: switch (link.list) {
+      null => null,
+      final view => ListFilterIntent(
+        extraFilters: view.filters,
+        states: view.states,
+        sortField: view.sortField,
+        sortAscending: view.sortField == null ? null : true,
+      ),
+    },
+  );
 }
 
 String _handOver(
