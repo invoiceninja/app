@@ -166,15 +166,11 @@ class _ReportViewsButtonState extends State<ReportViewsButton> {
     final companyId = vm.companyId;
     if (companyId == null || companyId.isEmpty) return;
     final views = context.read<Services>().savedViews;
-    final name = await showDialog<String>(
-      context: context,
-      anchorPoint: foldAnchorPoint(context),
-      builder: (context) => const _NameDialog(),
-    );
-    if (name == null || name.trim().isEmpty) return;
+    final name = await askReportViewName(context);
+    if (name == null) return;
     final created = await views.createReportView(
       companyId: companyId,
-      name: name.trim(),
+      name: name,
       reportIdentifier: vm.reportIdentifier,
       state: vm.reportViewState(),
     );
@@ -203,6 +199,17 @@ class _ReportViewsButtonState extends State<ReportViewsButton> {
     // The report stays as it is; it is just nobody's view now.
     if (widget.vm.viewId == view.id) widget.vm.setViewId(null);
   }
+}
+
+/// Asks what to save a report's view as; null when the reader thinks better of
+/// it.
+Future<String?> askReportViewName(BuildContext context) async {
+  final name = await showDialog<String>(
+    context: context,
+    anchorPoint: foldAnchorPoint(context),
+    builder: (context) => const _NameDialog(),
+  );
+  return name == null || name.trim().isEmpty ? null : name.trim();
 }
 
 /// Name a view. Enter saves.

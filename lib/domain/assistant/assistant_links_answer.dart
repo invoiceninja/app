@@ -13,6 +13,13 @@ class AssistantLinksAnswer extends AssistantAnswer {
 
   static const String kKind = 'links';
 
+  const AssistantLinksAnswer._(
+    this.links, {
+    required this.note,
+    required this.isFallback,
+  });
+
+  @override
   final List<AssistantLink> links;
 
   /// What else the model should know, in a sentence or two.
@@ -20,6 +27,19 @@ class AssistantLinksAnswer extends AssistantAnswer {
 
   @override
   final bool isFallback;
+
+  @override
+  AssistantLinksAnswer without(Set<(String, String?)> places) =>
+      links.any((l) => places.contains(l.place))
+      ? AssistantLinksAnswer._(
+          [
+            for (final l in links)
+              if (!places.contains(l.place)) l,
+          ],
+          note: note,
+          isFallback: isFallback,
+        )
+      : this;
 
   @override
   String get kind => kKind;

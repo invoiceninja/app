@@ -3,20 +3,12 @@ import 'package:provider/provider.dart';
 
 import 'package:admin/app/hours_format_controller.dart';
 import 'package:admin/app/services.dart';
-import 'package:admin/app/version.dart';
-import 'package:admin/data/models/domain/company_custom_fields.dart';
-import 'package:admin/domain/reports/credit_items_source.dart';
-import 'package:admin/domain/reports/local_report_source.dart';
-import 'package:admin/domain/reports/recurring_expenses_source.dart';
-import 'package:admin/domain/reports/task_items_source.dart';
-import 'package:admin/domain/reports/transactions_source.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/formatter_scope.dart';
+import 'package:admin/ui/features/reports/reports_view_model_factory.dart';
 import 'package:admin/ui/features/reports/view_models/reports_view_model.dart';
 import 'package:admin/ui/features/reports/widgets/report_cell_text.dart';
 import 'package:admin/utils/formatting.dart';
-import 'package:admin/domain/payment_types.dart';
-import 'package:admin/data/models/value/payment_type.dart';
 
 /// Owns what every Reports route shares: the [ReportsViewModel] and the
 /// company's [Formatter].
@@ -47,15 +39,6 @@ class _ReportsHostState extends State<ReportsHost> {
   late bool _hadAccess;
   Formatter? _formatter;
 
-  /// The Task Items report's source, made the first time it is asked for —
-  /// a host that never shows the report reads none of the repositories it
-  /// needs. One per view model: a company switch builds both again.
-  TaskItemsReportSource? _taskItems;
-
-  /// The other reports built on the device, by identifier — made the same
-  /// way, the first time each is asked for.
-  final Map<String, LocalReportSource> _recordSources = {};
-
   @override
   void initState() {
     super.initState();
@@ -67,125 +50,13 @@ class _ReportsHostState extends State<ReportsHost> {
     if (_companyId.isNotEmpty) _loadFormatter();
   }
 
-  /// Reports are Pro on hosted; a trial counts. With no session there is
-  /// nothing to gate.
-  bool get _hasAccess => _services.auth.session.value?.hasProAccess ?? true;
+  bool get _hasAccess => ReportsViewModelFactory.hasAccess(_services);
 
-  TaskItemsReportSource _taskItemsSource() =>
-      _taskItems ??= TaskItemsReportSource.from(
-        tasks: _services.tasks,
-        clients: _services.clients,
-        projects: _services.projects,
-        users: _services.user,
-        taskStatuses: _services.taskStatuses,
-        idRemap: _services.db.idRemapDao,
-        supportsActivityDates: () => ServerFeatures.supports(
-          _services.serverVersion.value,
-          ServerFeatures.taskActivityDates,
-          isHosted: _services.auth.session.value?.isHosted ?? false,
-        ),
-      );
-
-  LocalReportSource? _localSourceFor(String identifier) {
-    if (identifier == 'task_item') return _taskItemsSource();
-    final made = _recordSources[identifier];
-    if (made != null) return made;
-    final source = _recordSource(identifier);
-    if (source != null) _recordSources[identifier] = source;
-    return source;
-  }
-
-  LocalReportSource? _recordSource(String identifier) {
-    final s = _services;
-    final companyId = _companyId;
-    // A record with no currency of its own is in the company's.
-    Future<String> companyCurrency() async =>
-        (await s.formatterFor(companyId)).settings.currencyId;
-    return switch (identifier) {
-      'credit_item' => creditItemsReportSource(
-        credits: s.credits,
-        clients: s.clients,
-        groups: s.groupSettings,
-        idRemap: s.db.idRemapDao,
-        currencies: () => s.statics.currencies,
-        companyCurrencyId: companyCurrency,
-      ),
-      'recurring_expense' => recurringExpensesReportSource(
-        recurringExpenses: s.recurringExpenses,
-        clients: s.clients,
-        vendors: s.vendors,
-        categories: s.expenseCategories,
-        users: s.user,
-        idRemap: s.db.idRemapDao,
-        currencies: () => s.statics.currencies,
-        // Under the company's own names (docs/payment-types.md).
-        paymentTypes: () {
-          final l10n = mounted ? Localization.of(context) : null;
-          return {
-            for (final t in s.statics.paymentTypes.values)
-              t.id: PaymentType(id: t.id, name: paymentTypeName(l10n, t)),
-          };
-        },
-        companyCurrencyId: companyCurrency,
-      ),
-      'transaction' => transactionsReportSource(
-        transactions: s.bankTransactions,
-        bankAccounts: s.bankAccounts,
-        vendors: s.vendors,
-        categories: s.expenseCategories,
-        invoices: s.invoices,
-        expenses: s.expenses,
-        payments: s.payments,
-        idRemap: s.db.idRemapDao,
-        currencies: () => s.statics.currencies,
-        companyCurrencyId: companyCurrency,
-      ),
-      _ => null,
-    };
-  }
-
-  ReportsViewModel _buildVm() {
-    final companyId = _companyId;
-    _taskItems = null;
-    _recordSources.clear();
-    return ReportsViewModel(
-      repo: _services.reports,
-      statics: _services.statics,
-      navStateDao: _services.db.navStateDao,
-      companyId: companyId,
-      fetchRowIds: true,
-      autoRun: true,
-      // Read when a run would start, so a plan that lapses or is upgraded
-      // mid-session is honoured without rebuilding anything.
-      canRun: () => _hasAccess,
-      online: _services.connectivity.isOnlineStream,
-      companyCurrencyId: companyId.isEmpty
-          ? null
-          : () async =>
-                (await _services.formatterFor(companyId)).settings.currencyId,
-      companyFormat: companyId.isEmpty
-          ? null
-          : () async {
-              final f = await _services.formatterFor(companyId);
-              return (
-                datePattern: f.dateFormats[f.settings.dateFormatId]?.format,
-                firstMonthOfYear: f.settings.firstMonthOfYear,
-              );
-            },
-      customFieldLabels: companyId.isEmpty
-          ? null
-          : () async {
-              final company = await _services.company.get(companyId);
-              if (company == null) return const {};
-              return {
-                for (final slot in company.customFields.keys)
-                  slot: company.customFieldLabel(slot),
-              };
-            },
-      localSourceFor: _localSourceFor,
-      tasksCrossRange: (query) => _taskItemsSource().crossesRange(query),
-    );
-  }
+  ReportsViewModel _buildVm() => ReportsViewModelFactory(
+    services: _services,
+    companyId: _companyId,
+    l10n: () => mounted ? Localization.of(context) : null,
+  ).forScreens();
 
   void _loadFormatter() {
     final loadingFor = _companyId;
@@ -228,11 +99,6 @@ class _ReportsHostState extends State<ReportsHost> {
 
   @override
   Widget build(BuildContext context) {
-    // The view model has no BuildContext; feed it the localized headers it
-    // can't resolve itself here (re-applied on locale change since build
-    // re-runs). Used only on the next run: the synthetic Product-report
-    // `stock_value` column, and the optional date column, whose header the
-    // server answers with an unresolved `"texts."`.
     // Not while the formatter loads: the view model resolved the year's
     // first month itself before its first run, and a placeholder January
     // here would move a report built on the device to the calendar year.
@@ -240,10 +106,8 @@ class _ReportsHostState extends State<ReportsHost> {
     if (formatter != null) {
       _vm.firstMonthOfYear = formatter.settings.firstMonthOfYear;
     }
-    _vm.stockValueLabel = context.tr('stock_value');
-    _vm.optionalDateColumnLabel = context.tr('created_at');
-    final l10n = Localization.of(context);
-    _vm.localLabel = l10n == null ? _identity : l10n.lookup;
+    // Re-applied on a locale change, since build re-runs.
+    ReportsViewModelFactory.localize(_vm, Localization.of(context));
     return ChangeNotifierProvider<ReportsViewModel>.value(
       value: _vm,
       // Always mounted, formatter or not: switching the scope in when the
@@ -260,5 +124,3 @@ class _ReportsHostState extends State<ReportsHost> {
     );
   }
 }
-
-String _identity(String key) => key;

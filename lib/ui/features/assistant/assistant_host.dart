@@ -26,6 +26,8 @@ import 'package:admin/domain/assistant/assistant_answer.dart';
 import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
 import 'package:admin/domain/sidebar_badge_modes.dart';
+import 'package:admin/ui/features/reports/state/report_handoff_controller.dart';
+import 'package:admin/ui/features/reports/views/reports_gallery_screen.dart';
 import 'package:admin/ui/features/settings/state/settings_reveal_controller.dart';
 import 'package:admin/ui/features/shell/widgets/sidebar_nav_item.dart';
 
@@ -239,22 +241,42 @@ Future<void> openAssistantLink(
   VoidCallback? beforeOpening,
 }) async {
   final here = GoRouter.of(context).routerDelegate.currentConfiguration.uri;
+  final services = context.read<Services>();
+  // The user may have gone on to a client's settings since: a page of the
+  // whole company is left for the company's own, as the app's other links to
+  // one do, or it would change everybody's under that client's name.
+  final level = link.companyOnly ? services.settingsLevel : null;
+  final leavesClient = level != null && !level.isCompany;
   // Already there (the field is further down the page): nothing is left.
-  if (here.path != link.route) {
-    final guard = context.read<Services>().unsavedChangesGuard;
+  if (here.path != link.route || leavesClient) {
+    final guard = services.unsavedChangesGuard;
     if (!await guard.confirmIfDirty(context)) return;
     if (!context.mounted) return;
   }
   final router = GoRouter.of(context);
   final reveal = context.read<SettingsRevealController?>();
+  final handoff = context.read<ReportHandoffController?>();
   final l10n = Localization.of(context);
   beforeOpening?.call();
+  if (leavesClient) level.reset();
   // In before the navigation: the page mounts because of it and finds it.
   if (link.revealKey case final key? when l10n != null) {
     reveal?.reveal(route: link.route, label: l10n.lookup(key));
   }
-  router.go(link.route);
+  router.go(switch (link.report) {
+    null => link.route,
+    // As it was asked for, not as it was last left.
+    final view => _handOver(handoff, link.route, view),
+  });
 }
+
+String _handOver(
+  ReportHandoffController? handoff,
+  String route,
+  AssistantReportView view,
+) => handoff == null
+    ? route
+    : '$route?$kReportHandoffParam=${handoff.offer(view.report, view.state)}';
 
 /// The sidebar's "AI assistant" row, pinned with Comments, Outbox and
 /// Settings; shown only where the assistant is available, upsold or can be

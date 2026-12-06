@@ -52,6 +52,7 @@ enum AssistantSuggestionKind {
   explain,
   review,
   findSetting,
+  report,
 }
 
 /// Something the app offers the user to say: a starter in the empty chat, a
@@ -140,10 +141,14 @@ const _discoveries = [
   ),
 ];
 
-/// The other, where the server can answer it.
+/// The others, where the server can answer them.
 const _findSetting = AssistantSuggestion(
   AssistantSuggestionKind.findSetting,
   'assistant_starter_find_setting',
+);
+const _report = AssistantSuggestion(
+  AssistantSuggestionKind.report,
+  'assistant_starter_report',
 );
 
 /// What the empty chat offers, at most [kAssistantMaxStarters]; [offers] says
@@ -203,6 +208,7 @@ List<AssistantSuggestion> assistantStarters({
   final discoveries = [
     ..._discoveries,
     if (offers?.call('find_setting') ?? false) _findSetting,
+    if (offers?.call('build_report') ?? false) _report,
   ];
   final day =
       today.differenceInDays(const Date(2026, 1, 1)) % discoveries.length;

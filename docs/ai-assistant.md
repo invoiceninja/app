@@ -32,9 +32,9 @@ AssistantController (lib/app)       entry, panel open, one conversation per comp
 
 ## Curated tools
 
-The model sees 20 curated tools (`App\Services\Assistant\AssistantTools`),
+The model sees 22 curated tools (`App\Services\Assistant\AssistantTools`),
 not MCP's generic ones, whose compacted schemas lose every description and
-enum. Two are run on the device (§ Tools run on the device); for the rest
+enum. Four are run on the device (§ Tools run on the device); for the rest
 `mapAssistantToolCall` (`lib/domain/assistant/assistant_tools.dart`)
 validates a call's input and maps it to exactly one MCP `(tool, operation)`;
 `checkMcpFloor` is a second, independent allowlist over the mapped call;
@@ -140,14 +140,17 @@ can explain.
   message.
 - **Stop never waits for a tool.** A stopped reply answers every call it left
   open at once ("The user stopped the reply"), each exactly once; what a lookup
-  finds later is dropped. A handler gets `stopped` so it can give up too.
+  finds later is dropped. A handler gets `stopped` so it can give up too. A
+  reply the app interrupts (a phone put away) says that instead, and to call it
+  again: nobody said no, and Retry reads it.
 - **A handler that answers in the app's own words** reads them from the root
   navigator's context (`AssistantController.contextOf`, set by `main.dart` as
   for `DeepLinkRouter`); before the first frame it refuses.
 - **What the server offers** is named in the availability it sends with each
   company (`tools`; none from an older server). The app suggests only what one
-  of them can answer (`AssistantController.offers`): the find-a-setting
-  starter, its line in What can the assistant do?, "Review my account". A tool
+  of them can answer, that this build runs and this user may use
+  (`AssistantController.offers`): the find-a-setting and report starters, the
+  lines in What can the assistant do?, "Review my account". A tool
   this app doesn't know reads "Working…" while it is refused.
 
 **`find_setting` and `open_screen`** (`lib/ui/features/assistant/tools/`)
@@ -174,28 +177,84 @@ later, when the user may be in the middle of a form.
 - A tap (`openAssistantLink`) asks about unsaved changes first (unless it is
   the page already on screen), gets the chat out of the way (docked, it stays),
   and flashes the field by the settings search's own reveal
-  (docs/settings-screens.md).
+  (docs/settings-screens.md). A page only the whole company has
+  (`AssistantLink.companyOnly`) first leaves a client's or group's settings,
+  which the user may have gone to since: it would change everybody's under that
+  client's name. For the same reason no link to Modules is offered from there.
+
+**`get_settings`** (`tools/company_settings_tool.dart`) says how the company is
+set up, from what this device holds, to its admins and owners only. The model
+names topics (`AssistantSettingsTopic`); what it can learn is
+`kAssistantSettings`, one entry per setting: its place in the settings search's
+catalog, whose gates decide whether it is shown, and how its value reads,
+mostly by what a group's Overview already shows (`settingValueText`).
+
+- **The list is what is sent to Anthropic, so it is short and pinned**
+  (`assistant_company_settings_test` names each key). Nothing secret, no bank
+  detail, nobody's address or email, no code; when in doubt, not there. Online
+  payments are on or off, never through whom.
+- Long text (terms, footers) is drawn whole and reaches the model only where
+  the projector's scrub leaves it: bank details in a footer are on the user's
+  screen and `(hidden)` to the model.
+- The values and the links are the company's, whatever the user is editing.
+
+**`build_report`** (`tools/report_tool.dart`) runs one of the app's reports in
+a `ReportsViewModel` nothing is drawn from (`ReportsViewModelFactory.headless`:
+no remembered state read or written, no automatic run), asks the report engine
+for its view and chart, and throws the view model away.
+
+- **What can be asked is the report's own** (`assistant_reports.dart`): its
+  ready-made views, its headline figures, its statuses, and any period where it
+  has a date. Anything else is refused with what it does have
+  (`assistantReportProblem`).
+- **Figures are the engine's, in one currency.** What came in others is listed
+  beside it, never added. With no status named, invoices are what was billed
+  and payments what came in (`kAssistantReportDefaultStatus`), which the card
+  says; the report's own default counts drafts, cancelled invoices and failed
+  payments.
+- **A client is one the app can name.** An id that is none would quietly be
+  everybody's report; the id is looked up, fetched if need be, and its name is
+  on the card.
+- **It ends.** Stop, or 68 seconds, disposes the view model, which stops the
+  polling; too slow or failed, the answer is a link that opens the report as it
+  was asked for and finishes it there. A report that is only a file is that
+  link from the start.
+- **Open full report** hands the arrangement over in memory
+  (`ReportHandoffController`, docs/reports.md § The assistant's report); the
+  result itself is already on disk, so the page shows it at once. **Save this
+  view** is a tap of the user's on the report's own saved views: no change of
+  the assistant's, so no card and no entry in the write log.
+- `send_email` is always false, as in every report request.
+- **Report requests are the one thing the assistant causes that the Debug Panel
+  captures.** They go through the ordinary client, exactly as if the user had
+  opened the report; they hold the report's filters, never the conversation.
 
 ## Answers
 
 What the app draws in a reply besides rows of records is an `AssistantAnswer`,
-one subclass and file per `kind` (`links` today). Three entries make one: what
+one subclass and file per `kind` (`links`, `settings`, `report`). Three entries
+make one: what
 the model may read of it (`kAssistantAnswerFields`), its view, copy and
 announcement (`kAssistantAnswerSpecs`), and the handler that returns it; tests
 hold the first two together.
 
 - **It has the model's ref, not the model's markup.** An answer is placed by
   `[[results:rN]]` like any result. One the model didn't place is drawn under
-  the words once the reply is whole (`assistantUnplacedAnswers`): of each kind,
-  what the last turn that found any came back with, so a second search replaces
-  the first and two asked at once both show; "nothing found, here is Settings"
+  the words once the reply is whole (`assistantUnplacedAnswers`): of each tool's,
+  what its last turn that found any came back with, so a second search replaces
+  the first, two asked at once both show and a screen never replaces a setting;
+  a place already linked is not linked again; "nothing found, here is Settings"
   (`isFallback`) only where nothing better was. So an answer shows whether or
   not the model cooperates, and a follow-up chip is never derived from one.
 - **The model reads it through two gates** (`projectAnswer`), since an answer
-  can hold the company's own free text: only the kind's listed fields, and a
-  string holding an email, a link or an IBAN becomes `(hidden)`, whole. The
-  8 KB cap is the same; the app draws the answer whole however much of it was
-  sent. Routes are never sent: they come from the app's registries only.
+  can hold the company's own free text: only the kind's listed fields, each one
+  plain value (a map or a list in one would hold what nobody listed, so it is
+  refused), and a string holding an email, a link or an IBAN becomes
+  `(hidden)`, whole. A handler's refusal is scrubbed the same way. The 8 KB cap
+  is the same; the app draws the answer whole however much of it was sent, so a
+  long one is cut short for the model and never called partial. An answer with
+  nothing to draw is never said to be on screen. Routes are never sent: they
+  come from the app's registries only.
 - **Copy** takes a line per row, **a screen reader** hears one sentence, and
   **Report this reply leaves answers out**: they show the user's own settings
   and figures, which support was not asked about.
@@ -421,7 +480,8 @@ with nothing else overdue, the fixed question), "Create an
 invoice for…" with changes on and the permission, which fills the composer
 for the user to finish rather than sending, and one question a day to
 discover (where a setting is, on a server that can say); "Review my account"
-waits for a server that offers `review_account`. They
+waits for a server that offers `review_account`, as "Revenue by client this
+year", one of the questions to discover, does for `build_report`. They
 are the fixed ones until the figures land, which the empty chat reads each
 time it appears (`refreshStarters`). On an invoice or a client they are that
 record's ("Explain this invoice", "What has Acme paid this year?", "Remind
@@ -748,7 +808,7 @@ real server and grades each answer against the truth read from that server
 The read eval pins the reads-only tool set, as a phase-1 user has, and is
 safe on a shared server. Its device tools (`device.dart`) answer as the app
 would for an English admin with every module, and a question about the app is
-graded by the route its links open.
+graded by the route its links open; a report, by how it was asked for.
 
 The write eval (`write_tasks.dart`) runs only with `ASSISTANT_EVAL_WRITES=1`,
 on a local server seeded fresh (`ninja:create-test-data`) — it refuses any
@@ -781,9 +841,11 @@ turns one back; read through a 60-second cache, cleared on every change):
 - Limits per account in `config/assistant.php`: `requests_per_minute`,
   `input_tokens_per_minute` (0 turns it off; the first turn of a minute
   always passes), the daily budgets and breakers.
-- Every app too old for the tools at launch: raise `consent_version` with the
-  release that carries them (`kAssistantConsentVersion`); an older app then
-  asks to be updated.
+- **At launch, raise `consent_version` to 2 on both sides** (the server's
+  `config/assistant.php`, the app's `kAssistantConsentVersion`), in the release
+  that carries the tools. It asks everyone again with the text that now covers
+  company settings and reports, and an app from before that release, which has
+  neither the text nor the tools, asks to be updated.
 - A tool an older app can't handle: `tools.<name>.min_client_version` in
   `config/assistant.php` — an app below it never sees the tool (its tool
   set and hash leave it out; `/refresh` hashes for the requesting app's

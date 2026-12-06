@@ -1,5 +1,6 @@
 import 'package:decimal/decimal.dart';
 import 'package:flutter/widgets.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 import 'package:provider/provider.dart';
 
 import 'package:admin/app/services.dart';
@@ -119,6 +120,46 @@ String reportValueText(
       if (formatter == null) return value.toString();
       return formatter.decimal(value.toDouble());
   }
+}
+
+/// A report's figure as text: a total of [column], or a count of rows where
+/// it is null.
+String reportMeasureText(
+  Decimal value, {
+  required ReportColumn? column,
+  required Formatter? formatter,
+  String? currencyId,
+  bool hoursMinutes = false,
+}) => column == null
+    ? formatter?.integer(value.toBigInt().toInt()) ??
+          value.toBigInt().toString()
+    : reportValueText(
+        value,
+        column: column,
+        formatter: formatter,
+        currencyId: currencyId,
+        hoursMinutes: hoursMinutes,
+      );
+
+/// [reportMeasureText] as an axis label: short enough to sit in the margin.
+String reportAxisText(
+  double value, {
+  required ReportColumn? column,
+  required Formatter? formatter,
+  String currencyId = '',
+}) {
+  if (column?.type == ReportColumnType.money && formatter != null) {
+    return formatter.money(
+      Decimal.parse(value.toStringAsFixed(0)),
+      currencyId: currencyId.isEmpty ? null : currencyId,
+      compact: true,
+    );
+  }
+  if (column?.type == ReportColumnType.duration) {
+    final hours = value / 3600;
+    return '${hours.toStringAsFixed(hours >= 10 || hours == 0 ? 0 : 1)}h';
+  }
+  return NumberFormat.compact().format(value);
 }
 
 /// [seconds] of worked time as the weekly timesheet prints it — decimal hours

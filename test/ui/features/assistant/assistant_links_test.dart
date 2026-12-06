@@ -29,6 +29,8 @@ import 'package:admin/ui/core/unsaved_changes/unsaved_changes_guard.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/features/assistant/answers/links_answer.dart';
 import 'package:admin/ui/features/assistant/assistant_host.dart';
+import 'package:admin/ui/features/reports/state/report_handoff_controller.dart';
+import 'package:admin/ui/features/settings/state/settings_level_controller.dart';
 import 'package:admin/ui/features/settings/state/settings_reveal_controller.dart';
 import 'package:admin/ui/features/settings/widgets/settings_form_shell.dart';
 import 'package:admin/utils/formatting.dart';
@@ -60,6 +62,8 @@ class _Services implements Services {
   final AuthRepository auth;
   @override
   final UnsavedChangesGuard unsavedChangesGuard = UnsavedChangesGuard();
+  @override
+  final SettingsLevelController settingsLevel = SettingsLevelController();
   @override
   Formatter? formatterIfReady(String companyId) => null;
   @override
@@ -164,6 +168,7 @@ class _App {
   );
   late final services = _Services(session);
   final reveal = SettingsRevealController();
+  final handoff = ReportHandoffController();
   final reports = <String>[];
 
   late final AssistantController controller = () {
@@ -237,6 +242,10 @@ class _App {
             ),
           ),
           GoRoute(
+            path: '/reports/invoice',
+            builder: (_, state) => Text('${state.uri}'),
+          ),
+          GoRoute(
             path: _route,
             builder: (_, _) => SettingsFormShell(
               sections: [
@@ -266,6 +275,7 @@ class _App {
         providers: [
           Provider<Services>.value(value: services),
           ChangeNotifierProvider<SettingsRevealController>.value(value: reveal),
+          Provider<ReportHandoffController>.value(value: handoff),
         ],
         child: MaterialApp.router(
           theme: buildInTheme(InTheme.light),
@@ -394,6 +404,66 @@ void main() {
     }
     expect(_flashing(tester), isTrue);
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('a page of the whole company leaves the client\'s settings the '
+      'user has since gone to, once their edits there are settled', (
+    tester,
+  ) async {
+    for (final companyOnly in [true, false]) {
+      final app = _App(
+        answers: [
+          AssistantLinksAnswer([
+            AssistantLink(
+              title: 'Modules',
+              route: _route,
+              companyOnly: companyOnly,
+            ),
+          ]),
+        ],
+      );
+      await app.ask(tester);
+      app.router.go(_route);
+      await tester.pumpAndSettle();
+      final level = app.services.settingsLevel
+        ..setLevel(SettingsLevel.client, targetId: 'c1', targetName: 'Acme');
+      final dirty = ValueNotifier(true);
+      app.services.unsavedChangesGuard.register(
+        isDirty: () => dirty.value,
+        source: dirty,
+        onDiscard: () => dirty.value = false,
+      );
+      await tester.tap(find.text('Modules'));
+      await tester.pumpAndSettle();
+      if (companyOnly) {
+        // The same address, but not the same page.
+        await tester.tap(find.text('Discard'));
+        await tester.pumpAndSettle();
+      }
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(level.isCompany, companyOnly);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('a report opens as it was asked for, once', (tester) async {
+    final app = _App(
+      answers: [
+        const AssistantLinksAnswer([
+          AssistantLink(
+            title: 'Invoices',
+            route: '/reports/invoice',
+            report: AssistantReportView('invoice', {'group': 'client.name'}),
+          ),
+        ]),
+      ],
+    );
+    await app.ask(tester);
+    await tester.tap(find.text('Invoices'));
+    await tester.pumpAndSettle();
+    expect(find.text('/reports/invoice?handoff=1'), findsOneWidget);
+    expect(app.handoff.take(1, 'invoice'), {'group': 'client.name'});
+    expect(app.handoff.take(1, 'invoice'), isNull);
   });
 
   testWidgets('a placed answer is drawn where the model put it, once', (

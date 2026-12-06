@@ -1,7 +1,6 @@
 import 'package:decimal/decimal.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
@@ -255,28 +254,27 @@ String _valueText(
   Decimal value, {
   required Formatter? formatter,
   required String currencyId,
-}) {
-  final column = measure.column;
-  if (column == null) {
-    return formatter?.integer(value.toBigInt().toInt()) ??
-        value.toBigInt().toString();
-  }
-  return reportValueText(
-    value,
-    column: column,
-    formatter: formatter,
-    currencyId: currencyId,
-    hoursMinutes: ReportHoursFormat.of(context),
-  );
-}
+}) => reportMeasureText(
+  value,
+  column: measure.column,
+  formatter: formatter,
+  currencyId: currencyId,
+  hoursMinutes: ReportHoursFormat.of(context),
+);
 
 /// Which way is good news for [measure] on this report. Money coming in is
 /// better when it rises; money going out, and money still owed, when it
 /// falls. A trend drawn green for a rising unpaid balance would be telling
 /// the reader the opposite of what happened.
-GoodDirection _goodDirection(ReportsViewModel vm, _Measure measure) {
-  final spending = vm.definition.category == ReportCategory.expenses;
-  final owed = measure.id.split('.').last == 'balance';
+GoodDirection _goodDirection(ReportsViewModel vm, _Measure measure) =>
+    reportGoodDirection(vm.definition, measure.id);
+
+GoodDirection reportGoodDirection(
+  ReportDefinition definition,
+  String measureId,
+) {
+  final spending = definition.category == ReportCategory.expenses;
+  final owed = measureId.split('.').last == 'balance';
   return spending || owed ? GoodDirection.down : GoodDirection.up;
 }
 
@@ -897,21 +895,12 @@ class _ChartBody extends StatelessWidget {
   }
 
   /// A value as an axis label: short enough to sit in the margin.
-  String _axis(double value) {
-    final column = measure.column;
-    if (column?.type == ReportColumnType.money && formatter != null) {
-      return formatter!.money(
-        Decimal.parse(value.toStringAsFixed(0)),
-        currencyId: model.currencyId.isEmpty ? null : model.currencyId,
-        compact: true,
-      );
-    }
-    if (column?.type == ReportColumnType.duration) {
-      final hours = value / 3600;
-      return '${hours.toStringAsFixed(hours >= 10 || hours == 0 ? 0 : 1)}h';
-    }
-    return NumberFormat.compact().format(value);
-  }
+  String _axis(double value) => reportAxisText(
+    value,
+    column: measure.column,
+    formatter: formatter,
+    currencyId: model.currencyId,
+  );
 
   String _groupLabel(String key) {
     final text = reportGroupDisplayLabel(
@@ -1050,7 +1039,13 @@ class _ChartBody extends StatelessWidget {
                         'count': '${item.count}',
                       })
                     : (model.fromRows
-                          ? _rowLabel(context, model, item)
+                          ? reportRankedRowLabel(
+                              context,
+                              view,
+                              model,
+                              item,
+                              formatter,
+                            )
                           : _groupLabel(item.key)),
                 valueText: _full(context, item.value),
                 shareText: _share(item.share),
@@ -1153,28 +1148,6 @@ class _ChartBody extends StatelessWidget {
     }
   }
 
-  String _rowLabel(
-    BuildContext context,
-    ReportRankedChart model,
-    ReportRankedItem item,
-  ) {
-    final row = item.row;
-    if (row == null) return '—';
-    String cellAt(int index) {
-      if (index < 0 || index >= row.cells.length) return '';
-      final column = view.visibleColumns.firstWhere(
-        (c) => view.cellIndexByColumn[c.identifier] == index,
-        orElse: () => view.visibleColumns.first,
-      );
-      return reportCellText(context, row.cells[index], column, formatter);
-    }
-
-    final name = cellAt(model.labelCellIndex);
-    final detail = cellAt(model.detailCellIndex);
-    if (name.isEmpty) return detail.isEmpty ? '—' : detail;
-    return detail.isEmpty ? name : '$name · $detail';
-  }
-
   VoidCallback? _rankedTap(
     BuildContext context,
     ReportRankedChart model,
@@ -1189,6 +1162,31 @@ class _ChartBody extends StatelessWidget {
     }
     return () => vm.setSelectedGroup(item.key);
   }
+}
+
+/// What names a row of an ungrouped report's ranking.
+String reportRankedRowLabel(
+  BuildContext context,
+  ReportView view,
+  ReportRankedChart model,
+  ReportRankedItem item,
+  Formatter? formatter,
+) {
+  final row = item.row;
+  if (row == null) return '—';
+  String cellAt(int index) {
+    if (index < 0 || index >= row.cells.length) return '';
+    final column = view.visibleColumns.firstWhere(
+      (c) => view.cellIndexByColumn[c.identifier] == index,
+      orElse: () => view.visibleColumns.first,
+    );
+    return reportCellText(context, row.cells[index], column, formatter);
+  }
+
+  final name = cellAt(model.labelCellIndex);
+  final detail = cellAt(model.detailCellIndex);
+  if (name.isEmpty) return detail.isEmpty ? '—' : detail;
+  return detail.isEmpty ? name : '$name · $detail';
 }
 
 /// On a report that is not grouped: its ready-made views, one tap each.

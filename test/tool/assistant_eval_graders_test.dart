@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:decimal/decimal.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/domain/assistant/assistant_answer.dart';
+import 'package:admin/domain/assistant/assistant_device_tools.dart';
 import 'package:admin/domain/assistant/assistant_links_answer.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 
+import '../../tool/assistant_eval/device.dart';
 import '../../tool/assistant_eval/graders.dart';
 
 Decimal _d(String s) => Decimal.parse(s);
@@ -53,6 +57,54 @@ void main() {
     expect(gradeOpens(facts, '/settings/a').passed, isTrue);
     expect(gradeOpens(facts, '/settings').passed, isFalse);
   });
+
+  test('reads the report it ran, by how it was asked for; what the app would '
+      'not run is no report', () async {
+    Future<AssistantDeviceOutcome> run(Map<String, Object?> input) =>
+        EvalDevice().run(
+          mapAssistantDeviceCall(
+            'build_report',
+            input,
+            phase: AssistantPhase.readOnly,
+          ),
+          stopped: Completer<void>().future,
+        );
+    final outcome = await run({'report': 'invoice', 'group_by': 'client'});
+    final facts = AnswerFacts.read('There.', {
+      'r1': projector.projectAnswer(
+        (outcome as AssistantDeviceAnswered).answer,
+      ),
+    });
+    expect(gradeReport(facts, {'report': 'invoice'}).passed, isTrue);
+    expect(
+      gradeReport(facts, {'report': 'invoice', 'group_by': 'month'}).reason,
+      contains('client'),
+    );
+    expect(
+      await run({'report': 'invoice', 'group_by': 'vendor'}),
+      isA<AssistantDeviceRefused>(),
+    );
+  });
+
+  test(
+    'a settings question is graded by where its answer is changed',
+    () async {
+      final outcome = await EvalDevice().run(
+        const AssistantDeviceCall('get_settings', {
+          'topics': ['payment_terms'],
+        }),
+        stopped: Completer<void>().future,
+      );
+      final answer = (outcome as AssistantDeviceAnswered).answer;
+      final facts = AnswerFacts.read('30 days.', {
+        'r1': projector.projectAnswer(answer),
+      });
+      expect(
+        gradeOpens(facts, '/settings/online_payments/defaults').passed,
+        isTrue,
+      );
+    },
+  );
 
   test('an id set must match exactly', () {
     final facts = AnswerFacts.read('[[results:r1]]', results);

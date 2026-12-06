@@ -105,6 +105,7 @@ import 'package:admin/ui/core/widgets/release_error_widget.dart';
 import 'package:admin/ui/core/widgets/shortcut_hint_overlay.dart';
 import 'package:admin/ui/core/widgets/toast_host.dart';
 import 'package:admin/ui/features/settings/state/settings_level_controller.dart';
+import 'package:admin/ui/features/reports/state/report_handoff_controller.dart';
 import 'package:admin/ui/features/settings/state/settings_reveal_controller.dart';
 import 'package:admin/ui/features/boot/local_data_unavailable_app.dart';
 import 'package:admin/ui/features/boot/local_data_recovery_notice.dart';
@@ -859,6 +860,10 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
   /// [SettingsRevealController], provided at the root below.
   final SettingsRevealController _settingsReveal = SettingsRevealController();
 
+  /// Carries how a report should open to its screen — see
+  /// [ReportHandoffController], provided at the root below.
+  final ReportHandoffController _reportHandoff = ReportHandoffController();
+
   // Bridges deep links (shared record links + the calendar-OAuth return) into
   // `services.deepLinks`: from the OS natively, and on web from the URL the
   // page was loaded with — there nothing delivers a link, it *is* the address.
@@ -1115,6 +1120,7 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
         ChangeNotifierProvider<SettingsRevealController>.value(
           value: _settingsReveal,
         ),
+        Provider<ReportHandoffController>.value(value: _reportHandoff),
         // Its own provider, read as `context.read<CertificateTrustStore?>()`,
         // so the login screen, the shell banner and Device Settings need no
         // new `Services` member — the test fakes of `Services` throw on one.

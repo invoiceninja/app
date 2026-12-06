@@ -1368,6 +1368,9 @@ StatefulShellBranch _buildFixedBranch(FixedBranchKind kind) {
                             '',
                       ),
                       viewId: state.uri.queryParameters[kReportSavedViewParam],
+                      handoff: int.tryParse(
+                        state.uri.queryParameters[kReportHandoffParam] ?? '',
+                      ),
                     ),
                   ),
                 ],

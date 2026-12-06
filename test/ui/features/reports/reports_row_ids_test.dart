@@ -64,6 +64,22 @@ class _EchoRepo implements ReportsRepository {
     );
   }
 
+  /// What is kept on disk for any request.
+  ReportPreview? kept;
+  DateTime? keptAt;
+
+  @override
+  Future<({ReportPreview preview, DateTime fetchedAt})?> cachedPreview({
+    required String companyId,
+    required String reportIdentifier,
+    required ReportPayload payload,
+    List<String> addedColumns = const [],
+    FormattedNumberStyle? numberStyle,
+  }) async => switch (kept) {
+    null => null,
+    final preview => (preview: preview, fetchedAt: keptAt!),
+  };
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -113,6 +129,71 @@ void main() {
     final row = vm.run.preview!.rows.single;
     expect(row.recordId, 'VolejRejNm');
     expect(row.recordWire, 'invoice');
+    vm.dispose();
+  });
+
+  test('a fresh result read back from disk without its ids is given them, '
+      'once, and one with them is left alone', () async {
+    for (final withIds in [false, true]) {
+      repo = _EchoRepo()..keptAt = now.subtract(const Duration(minutes: 1));
+      repo.kept = await repo.runPreview(
+        reportIdentifier: 'invoice',
+        endpoint: '',
+        payload: const ReportPayload(),
+        reportKeys: withIds ? [..._EchoRepo.defaults, 'invoice.id'] : const [],
+      );
+      repo.requests.clear();
+      final vm = ReportsViewModel(
+        repo: repo,
+        statics: statics,
+        initialReport: 'invoice',
+        companyId: 'co1',
+        fetchRowIds: true,
+        autoRun: true,
+        now: () => now,
+      );
+      // As a run that learnt the columns a minute ago left it.
+      await vm.open(
+        'invoice',
+        view: {
+          'serverColumns': _EchoRepo.defaults,
+          'serverColumnsAt': repo.keptAt!.millisecondsSinceEpoch,
+        },
+      );
+      await settle();
+      await vm.open('invoice');
+      await settle();
+      expect(repo.requests, [
+        if (!withIds) ['client.name', 'invoice.number', 'invoice.id'],
+      ]);
+      expect(vm.run.preview!.rows.single.recordId, 'VolejRejNm');
+      vm.dispose();
+    }
+  });
+
+  test('opened in a view, it is run as that has it, never first as it was '
+      'left', () async {
+    final vm = ReportsViewModel(
+      repo: repo,
+      statics: statics,
+      initialReport: 'payment',
+      companyId: 'co1',
+      autoRun: true,
+      now: () => now,
+    );
+    await vm.open(
+      'invoice',
+      view: {
+        'payload': {'datePreset': 'lastYear', 'clientId': 'c1'},
+        'group': 'client.name',
+      },
+    );
+    await settle();
+    expect(repo.requests, hasLength(1));
+    expect(vm.payload.datePreset, ReportDatePreset.lastYear);
+    expect(vm.payload.clientId, 'c1');
+    expect(vm.group, 'client.name');
+    expect(vm.viewId, isNull);
     vm.dispose();
   });
 

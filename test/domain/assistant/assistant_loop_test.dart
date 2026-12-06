@@ -589,6 +589,59 @@ void main() {
     expect(results, ['tu_1', 'tu_2']);
   });
 
+  test('a refusal that quotes what it read is hidden from the model', () async {
+    final model = _Model([
+      _turn(
+        tools: [
+          ('tu_1', 'find_setting', {'query': 'logo'}),
+        ],
+      ),
+      _turn(text: 'Sorry.'),
+    ]);
+    final errors = <String?>[];
+    await _loop(
+      model,
+      _Tools((_) async => const AssistantToolSucceeded(null)),
+      device: _Device(
+        (_) async =>
+            const AssistantDeviceRefused('Nothing for jane@acme.com\u202E.'),
+      ),
+    ).send(
+      'q',
+      onEvent: (e) {
+        if (e is AssistantToolFinished) errors.add(e.error);
+      },
+    );
+    expect(_resultsSent(model.sent.last).single['content'], '(hidden)');
+    expect(errors, ['(hidden)']);
+  });
+
+  test('what interrupted it, not the user, is why a call is open', () async {
+    final answer = Completer<AssistantDeviceOutcome>();
+    final device = _Device((_) => answer.future);
+    final model = _Model([
+      _turn(
+        tools: [
+          ('tu_1', 'find_setting', {'query': 'logo'}),
+        ],
+      ),
+      _turn(text: 'Sure.'),
+    ]);
+    final loop = _loop(
+      model,
+      _Tools((_) async => const AssistantToolSucceeded(null)),
+      device: device,
+    );
+    final run = loop.send('q', onEvent: (_) {});
+    while (device.calls.isEmpty) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    loop.stop(reason: 'Interrupted.');
+    expect(await run, AssistantLoopEnd.stopped);
+    await loop.resume(onEvent: (_) {});
+    expect(_resultsSent(model.sent.last).single['content'], 'Interrupted.');
+  });
+
   test('a failed read is explained to the model', () async {
     final model = _Model([
       _turn(

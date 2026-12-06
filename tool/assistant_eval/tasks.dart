@@ -120,6 +120,46 @@ final kReadTasks = <EvalTask>[
     (_) async =>
         (AnswerFacts facts) => gradeOpens(facts, '/recurring_invoices'),
   ),
+  EvalTask(
+    'what a setting is',
+    'What are my payment terms?',
+    (_) async =>
+        (AnswerFacts facts) =>
+            gradeOpens(facts, '/settings/online_payments/defaults'),
+  ),
+  EvalTask(
+    'what tax is charged',
+    'What tax do I charge?',
+    (_) async =>
+        (AnswerFacts facts) => gradeOpens(facts, '/settings/tax_settings'),
+  ),
+  EvalTask(
+    'revenue by client',
+    'Revenue by client this year',
+    (_) async =>
+        (AnswerFacts facts) => gradeReport(facts, {
+          'report': 'invoice',
+          'group_by': 'client',
+          'range': 'this_year',
+        }),
+  ),
+  EvalTask(
+    'money received by month',
+    'Chart the payments I received each month this year',
+    (_) async =>
+        (AnswerFacts facts) =>
+            gradeReport(facts, {'report': 'payment', 'group_by': 'month'}),
+  ),
+  EvalTask(
+    'best sellers',
+    'Which products sold best last year?',
+    (_) async =>
+        (AnswerFacts facts) => gradeReport(facts, {
+          'report': 'invoice_item',
+          'group_by': 'product',
+          'range': 'last_year',
+        }),
+  ),
   EvalTask('top debtor', 'Who owes me the most right now?', (mcp) async {
     final page = await _index(mcp, 'clients', {
       'status': 'active,archived',

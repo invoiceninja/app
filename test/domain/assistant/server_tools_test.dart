@@ -4,7 +4,9 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/domain/assistant/assistant_device_tools.dart';
+import 'package:admin/domain/assistant/assistant_reports.dart';
 import 'package:admin/domain/assistant/assistant_screens.dart';
+import 'package:admin/domain/assistant/assistant_settings_topics.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 
 /// The model fills tool calls from the server's schemas
@@ -80,6 +82,31 @@ void main() {
     expect((screen as Map)['enum'], [
       for (final s in AssistantScreen.values) s.id,
     ]);
+  });
+
+  test('the model can name exactly the topics and reports this app has', () {
+    List<Object?> values(String tool, String property) {
+      final p = (schemas[tool]!['properties'] as Map)[property] as Map;
+      return (p['enum'] ?? (p['items'] as Map)['enum']) as List;
+    }
+
+    expect(values('get_settings', 'topics'), [
+      for (final t in AssistantSettingsTopic.values) t.id,
+    ]);
+    expect(values('build_report', 'report'), kAssistantReports);
+    expect(
+      values('build_report', 'group_by'),
+      kAssistantReportGroups.keys.toList(),
+    );
+    expect(
+      values('build_report', 'measure'),
+      kAssistantReportMeasures.toList(),
+    );
+    expect(
+      values('build_report', 'range'),
+      kAssistantReportRanges.keys.toList(),
+    );
+    expect(values('build_report', 'status'), kAssistantReportStatuses.toList());
   });
 
   group('every value the server schema allows, the mapper accepts', () {

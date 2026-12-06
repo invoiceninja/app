@@ -1556,6 +1556,14 @@ Future<void> _showWhatItCanDo(
                 const SizedBox(height: InSpacing.sm),
                 Text(ctx.tr('assistant_what_can_find'), style: style),
               ],
+              for (final (tool, key) in const [
+                ('get_settings', 'assistant_what_can_settings'),
+                ('build_report', 'assistant_what_can_reports'),
+              ])
+                if (controller.offers(tool)) ...[
+                  const SizedBox(height: InSpacing.sm),
+                  Text(ctx.tr(key), style: style),
+                ],
               const SizedBox(height: InSpacing.sm),
               Text(ctx.tr('assistant_what_cant'), style: style),
               const SizedBox(height: InSpacing.sm),

@@ -20,6 +20,7 @@ class _Model implements AssistantModelPort {
   _Model(this.turns);
   final List<Object> turns;
   final contexts = <String>[];
+  final sent = <String>[];
   _Stream? current;
 
   @override
@@ -27,6 +28,7 @@ class _Model implements AssistantModelPort {
     required String messagesJson,
     required String toolsHash,
   }) async {
+    sent.add(messagesJson);
     final messages = jsonDecode(messagesJson) as List;
     final first = ((messages.last as Map)['content'] as List).first as Map;
     if (first['type'] == 'text') contexts.add(first['text'] as String);
@@ -84,6 +86,20 @@ class _OneInvoice implements AssistantToolPort {
           'balance': 10,
         },
       });
+}
+
+/// Looks and never finds.
+class _Slow implements AssistantDevicePort {
+  _Slow(this.looking);
+  final Completer<void> looking;
+  @override
+  Future<AssistantDeviceOutcome> run(
+    AssistantDeviceCall call, {
+    required Future<void> stopped,
+  }) {
+    looking.complete();
+    return Completer<AssistantDeviceOutcome>().future;
+  }
 }
 
 class _Links implements AssistantDevicePort {
@@ -754,6 +770,38 @@ void main() {
     );
     // A later Stop is a stop again.
     vm.interrupt();
+  });
+
+  test('interrupted in the middle of a lookup, Retry says so: nobody told the '
+      'model to stop', () async {
+    final model = _Model([
+      _turn(tool: 'find_setting', input: {'query': 'logo'}),
+      _turn(text: 'In Company Details.'),
+    ]);
+    final looking = Completer<void>();
+    final vm = AssistantViewModel(
+      contextBlock: (_) => '',
+      newLoop: () => AssistantLoop(
+        model: model,
+        tools: _Tools(),
+        device: _Slow(looking),
+        projector: AssistantResultProjector(clientLookup: (_) => null),
+        toolsHash: 'h',
+        phase: AssistantPhase.readOnly,
+      ),
+    );
+    final run = vm.send('q');
+    await looking.future;
+    vm.interrupt();
+    await run;
+    expect(
+      (vm.items.last as AssistantReplyItem).notice,
+      AssistantNotice.interrupted,
+    );
+    await vm.retry();
+    expect(model.sent.last, contains('Interrupted before it finished'));
+    expect(model.sent.last, isNot(contains('user stopped')));
+    vm.dispose();
   });
 
   test('a new chat forgets the conversation', () async {

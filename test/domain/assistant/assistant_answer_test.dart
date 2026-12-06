@@ -125,22 +125,79 @@ void main() {
       }
     });
 
-    test('nested or not, text is cleaned, capped and fits 8 KB', () {
+    test('a field is one value: what a map or a list in one holds, nobody '
+        'listed', () {
+      for (final nested in <Object>[
+        {'email': 'x'},
+        ['x'],
+      ]) {
+        expect(
+          () => projector().projectAnswer(
+            _Hostile(
+              modelRows: [
+                {'title': nested},
+              ],
+            ),
+          ),
+          throwsFormatException,
+        );
+        expect(
+          () =>
+              projector().projectAnswer(_Hostile(modelMeta: {'note': nested})),
+          throwsFormatException,
+        );
+      }
+    });
+
+    test('of an empty answer nothing is drawn, and nothing says so', () {
+      final meta =
+          read(
+                const AssistantLinksAnswer.notFound(
+                  [],
+                  note: 'May not see it.',
+                ),
+              )['meta']
+              as Map;
+      expect(meta['note'], 'May not see it.');
+      expect(meta.containsKey('shown_by_app'), isFalse);
+      final silent = read(const AssistantLinksAnswer([]))['meta'] as Map;
+      expect(silent.containsKey('note'), isFalse);
+    });
+
+    test(
+      'cut short for the model, it is still whole: the app draws it all',
+      () {
+        final p = projector().projectAnswer(
+          _Hostile(
+            modelRows: [
+              for (var i = 0; i < 200; i++) {'title': '$i ${'word ' * 30}'},
+            ],
+          ),
+        );
+        expect(p.truncated, isTrue);
+        expect(p.complete, isTrue);
+        final meta = (jsonDecode(p.modelJson) as Map)['meta'] as Map;
+        expect(meta['complete'], isTrue);
+        expect(
+          meta['note'],
+          allOf(
+            startsWith('You were given ${p.rows.length} of its 200 rows.'),
+            contains('The app shows them all.'),
+            contains('links the user taps'),
+          ),
+        );
+      },
+    );
+
+    test('text is cleaned, capped and fits 8 KB', () {
       final huge = 'word ' * 10000;
       final p = projector().projectAnswer(
         _Hostile(
           modelRows: [
             for (var i = 0; i < 200; i++)
-              {
-                'title': 'a\u202Eb\x07 $huge',
-                'where': {
-                  'deep': ['mail@acme.com', huge],
-                },
-              },
+              {'title': 'a\u202Eb\x07 $huge', 'where': '$huge mail@acme.com'},
           ],
-          modelMeta: {
-            'note': [for (var i = 0; i < 100; i++) huge],
-          },
+          modelMeta: {'note': huge},
         ),
       );
       expect(utf8.encode(p.modelJson).length, lessThanOrEqualTo(8 * 1024));
@@ -148,7 +205,6 @@ void main() {
       expect(p.modelJson, isNot(contains('\u202E')));
       expect(p.rows, isNotEmpty);
       expect('${p.rows.first['title']}'.length, lessThanOrEqualTo(101));
-      // What it meant to say is too long to say: the app's own note stays.
       final meta = (jsonDecode(p.modelJson) as Map)['meta'] as Map;
       expect(meta['shown_by_app'], isTrue);
     });
@@ -175,7 +231,9 @@ void main() {
   group('the answers a finished reply draws', () {
     final p = projector();
     AssistantProjection links(String title) => p.projectAnswer(
-      AssistantLinksAnswer([AssistantLink(title: title, route: '/$title')]),
+      AssistantLinksAnswer([
+        for (final t in title.split(' ')) AssistantLink(title: t, route: '/$t'),
+      ]),
     );
     final a = links('a');
     final b = links('b');
@@ -190,8 +248,12 @@ void main() {
     List<AssistantProjection> drawn(
       Map<AssistantProjection, int> results, {
       Set<AssistantProjection> placed = const {},
+      Map<AssistantProjection, String> tools = const {},
     }) => assistantUnplacedAnswers(
       results.keys,
+      toolOf: (ref) =>
+          tools.entries.where((e) => e.key.ref == ref).firstOrNull?.value ??
+          'find_setting',
       turnOf: (ref) =>
           results.entries.firstWhere((e) => e.key.ref == ref).value,
       placed: {for (final p in placed) p.ref},
@@ -201,6 +263,33 @@ void main() {
       expect(drawn({a: 1}), [a]);
       expect(drawn({a: 1, b: 2}), [b]);
       expect(drawn({a: 1, b: 2, c: 2}), [b, c]);
+    });
+
+    test('one tool\'s answer never replaces another\'s', () {
+      final tools = {b: 'open_screen'};
+      expect(drawn({a: 1, b: 2}, tools: tools), [a, b]);
+      expect(drawn({a: 1, b: 2, c: 3}, tools: tools), [c, b]);
+    });
+
+    test('a place already shown is not shown again', () {
+      final ab = links('a b');
+      final shown = drawn({a: 1, ab: 2}, tools: {ab: 'open_screen'});
+      expect(
+        [
+          for (final p in shown)
+            [for (final l in p.answer!.links) l.title].join(','),
+        ],
+        ['a', 'b'],
+      );
+      expect(shown.last.ref, ab.ref);
+      expect(drawn({a: 1, ab: 2}, tools: {ab: 'x'}, placed: {ab}), isEmpty);
+      // Two fields of one page are two places.
+      final fields = p.projectAnswer(
+        const AssistantLinksAnswer([
+          AssistantLink(title: 'x', route: '/a', revealKey: 'x'),
+        ]),
+      );
+      expect(drawn({a: 1, fields: 2}, tools: {fields: 'x'}), [a, fields]);
     });
 
     test('never again what the model placed, nor what that replaced', () {

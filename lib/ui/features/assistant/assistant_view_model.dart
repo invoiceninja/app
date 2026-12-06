@@ -582,7 +582,12 @@ class AssistantViewModel extends ChangeNotifier {
   void interrupt() {
     if (!_loop.isRunning) return;
     _interrupted = _loop;
-    _loop.stop();
+    // Retry asks again: nobody said no to what it was looking up.
+    _loop.stop(
+      reason:
+          'Interrupted before it finished; call it again if it is still '
+          'needed.',
+    );
   }
 
   /// Starts over: the old conversation is stopped and forgotten.
@@ -691,7 +696,12 @@ class AssistantViewModel extends ChangeNotifier {
         _load(card);
       case AssistantToolRunning(:final id, :final name):
         reply.tools.add(AssistantToolRow(id: id, name: name));
-      case AssistantToolFinished(:final id, :final projection, :final error):
+      case AssistantToolFinished(
+        :final id,
+        :final name,
+        :final projection,
+        :final error,
+      ):
         final row = reply.tools.where((t) => t.id == id).firstOrNull;
         if (row != null) {
           row
@@ -701,7 +711,7 @@ class AssistantViewModel extends ChangeNotifier {
             ..count = projection?.rows.length;
         }
         if (projection != null) {
-          reply.addResult(projection);
+          reply.addResult(projection, tool: name);
           _resultsStamp++;
         }
     }
@@ -805,9 +815,13 @@ class AssistantReplyItem extends AssistantItem {
   int _turn = 0;
   final Map<String, int> _turnOf = {};
 
-  void addResult(AssistantProjection projection) {
+  /// The tool each result is of.
+  final Map<String, String> _toolOf = {};
+
+  void addResult(AssistantProjection projection, {required String tool}) {
     results[projection.ref] = projection;
     _turnOf[projection.ref] = _turn;
+    _toolOf[projection.ref] = tool;
   }
 
   /// The answers drawn under the words, once those are all there.
@@ -816,6 +830,7 @@ class AssistantReplyItem extends AssistantItem {
       : assistantUnplacedAnswers(
           results.values,
           turnOf: (ref) => _turnOf[ref] ?? 0,
+          toolOf: (ref) => _toolOf[ref] ?? '',
           placed: {
             for (final span in parseAssistantMarkup(text.toString()))
               if (span is AssistantResultsSpan) span.ref,

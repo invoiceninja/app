@@ -106,6 +106,65 @@ void main() {
     expect(h.controller.isOpen, isFalse);
   });
 
+  test('only what both the server and this app have is suggested', () {
+    final h = _Harness(
+      session: _session(
+        assistant: const AssistantAvailability(
+          available: true,
+          consentVersion: 1,
+          consentedVersion: 1,
+          toolsHash: 'h',
+          tools: ['find_setting', 'a_newer_apps_tool'],
+        ),
+      ),
+    );
+    expect(h.controller.offers('find_setting'), isTrue);
+    expect(h.controller.offers('open_screen'), isFalse);
+    expect(h.controller.offers('a_newer_apps_tool'), isFalse);
+  });
+
+  test('what a user may not use is not suggested to them', () {
+    bool offers(String tool, {bool admin = false, String permissions = ''}) {
+      final session = _session(
+        admin: admin,
+        assistant: const AssistantAvailability(
+          available: true,
+          consentVersion: 1,
+          consentedVersion: 1,
+          toolsHash: 'h',
+          tools: ['get_settings', 'build_report', 'find_setting'],
+        ),
+      );
+      final me = session.companies.single;
+      return _Harness(
+        session: AuthSession(
+          baseUrl: session.baseUrl,
+          isHosted: false,
+          accountId: 'acc',
+          userId: 'u1',
+          currentCompanyId: me.id,
+          companies: [
+            AuthCompany(
+              id: me.id,
+              name: 'Co',
+              displayName: 'Co',
+              permissions: permissions,
+              isAdmin: admin,
+              isOwner: false,
+              assistant: me.assistant,
+            ),
+          ],
+        ),
+      ).controller.offers(tool);
+    }
+
+    expect(offers('get_settings'), isFalse);
+    expect(offers('get_settings', admin: true), isTrue);
+    expect(offers('build_report'), isFalse);
+    expect(offers('build_report', permissions: 'view_reports'), isTrue);
+    expect(offers('find_setting'), isTrue);
+  });
+
   test('hidden means it never opens', () {
     final h = _Harness(
       session: _session(assistant: AssistantAvailability.missing),

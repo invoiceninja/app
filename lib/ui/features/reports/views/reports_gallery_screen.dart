@@ -29,6 +29,10 @@ const String kReportStarterViewParam = 'starter';
 /// every list, and `stripTransientQuery` treats it accordingly.
 const String kReportSavedViewParam = 'saved';
 
+/// The query parameter that opens a report as [ReportHandoffController] says,
+/// by the number it was offered under.
+const String kReportHandoffParam = 'handoff';
+
 /// `/reports` — every report the company may open, grouped by what it is
 /// for.
 ///

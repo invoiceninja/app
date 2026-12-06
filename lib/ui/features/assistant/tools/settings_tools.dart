@@ -51,11 +51,13 @@ Map<String, AssistantDeviceHandler> assistantSettingsTools(
     final l10n = context == null ? null : Localization.of(context);
     final screen = AssistantScreen.byId(call.input['screen']);
     if (context == null || l10n == null || screen == null) return _notReady;
+    final services = context.read<Services>();
     return AssistantDeviceAnswered(
       openScreenAnswer(
         screen,
         l10n,
-        session: context.read<Services>().auth.session.value,
+        session: services.auth.session.value,
+        editingCompany: services.settingsLevel.isCompany,
       ),
     );
   },
@@ -120,16 +122,27 @@ AssistantLink _linkTo(
   route: hit.route,
   revealKey: hit.revealsField ? hit.revealKey : null,
   plan: planGateFor(session, settingsSlug: hit.section.slug),
+  companyOnly: !hit.clientEditable,
 );
+
+extension on SettingsSearchHit {
+  /// Whether a client's or a group's own settings have it.
+  bool get clientEditable =>
+      section.clientEditable && (tab?.clientEditable ?? true);
+}
 
 AssistantLink _settingsHome(Localization l10n) => AssistantLink(
   title: l10n.lookup('settings'),
   route: AssistantScreen.settings.route,
 );
 
-/// Where a part of the app is turned on, for a user who can.
-AssistantLink? _modulesLink(Localization l10n, AuthSession? session) =>
-    _mayChangeCompany(session)
+/// Where a part of the app is turned on, for a user who can, and who isn't
+/// editing a client's or a group's settings: those switches are everybody's.
+AssistantLink? _modulesLink(
+  Localization l10n,
+  AuthSession? session, {
+  required bool editingCompany,
+}) => editingCompany && _mayChangeCompany(session)
     ? AssistantLink(
         title: l10n.lookup('modules'),
         crumb: [
@@ -137,6 +150,7 @@ AssistantLink? _modulesLink(Localization l10n, AuthSession? session) =>
           l10n.lookup('account_management'),
         ].join(' › '),
         route: '/settings/account_management/enabled_modules',
+        companyOnly: true,
       )
     : null;
 
@@ -164,40 +178,49 @@ AssistantLinksAnswer _noSetting(
       home,
     ], note: 'Only an admin of this company can open that setting.');
   }
+  // First: a module is turned on for the whole company too.
+  if (scope.isCascade && !hidden.clientEditable) {
+    return AssistantLinksAnswer.notFound([home], note: _companysOwn);
+  }
   if (!section.isVisibleFor(scope.enabledModules) ||
       !(tab?.isVisibleFor(scope.enabledModules) ?? true)) {
-    final modules = _modulesLink(l10n, session);
+    final modules = _modulesLink(
+      l10n,
+      session,
+      editingCompany: !scope.isCascade,
+    );
     return AssistantLinksAnswer.notFound([
       modules ?? home,
     ], note: _moduleOff(canTurnOn: modules != null));
-  }
-  if (scope.isCascade &&
-      !(section.clientEditable && (tab?.clientEditable ?? true))) {
-    return AssistantLinksAnswer.notFound(
-      [home],
-      note:
-          'That is a setting of the whole company, and the user is editing '
-          "one client's or group's settings: they leave those first.",
-    );
   }
   return AssistantLinksAnswer.notFound([
     home,
   ], note: 'That setting is not available on this device or server.');
 }
 
+const _companysOwn =
+    'That is a setting of the whole company, and the user is editing one '
+    "client's or group's settings: they leave those first.";
+
 String _moduleOff({required bool canTurnOn}) =>
     'That part of the app is turned off for this company. '
     '${canTurnOn ? 'The link opens where it is turned on.' : 'An admin can turn it on.'}';
 
-/// The link to [screen], or why this user has none.
+/// The link to [screen], or why this user has none. [editingCompany] is false
+/// while they edit a client's or a group's settings.
 AssistantLinksAnswer openScreenAnswer(
   AssistantScreen screen,
   Localization l10n, {
   AuthSession? session,
+  bool editingCompany = true,
 }) {
   switch (screen.blockFor(session?.currentCompany)) {
     case AssistantScreenBlock.moduleOff:
-      final modules = _modulesLink(l10n, session);
+      final modules = _modulesLink(
+        l10n,
+        session,
+        editingCompany: editingCompany,
+      );
       return AssistantLinksAnswer.notFound([
         ?modules,
       ], note: _moduleOff(canTurnOn: modules != null));

@@ -5,6 +5,8 @@ import 'package:decimal/decimal.dart';
 import 'package:admin/domain/assistant/assistant_answer.dart';
 import 'package:admin/domain/assistant/assistant_links_answer.dart';
 import 'package:admin/domain/assistant/assistant_quote_row.dart';
+import 'package:admin/domain/assistant/assistant_report_answer.dart';
+import 'package:admin/domain/assistant/assistant_settings_answer.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 
 /// Turns an MCP result into what the model is allowed to read and what the
@@ -95,10 +97,11 @@ class AssistantResultProjector {
 
   /// Projects what the app answered itself ([answer]): its rows and meta for
   /// the model, past two gates of their own — the kind's fields
-  /// ([kAssistantAnswerFields], so nothing is sent that nobody listed) and a
-  /// scrub, where a string holding an email, a link or an IBAN is hidden whole
-  /// (a label can be one: a group of a report, a company's own words).
-  /// Throws [FormatException] on a kind it doesn't know.
+  /// ([kAssistantAnswerFields], each a plain value, so nothing is sent that
+  /// nobody listed) and a scrub, where a string holding an email, a link or an
+  /// IBAN is hidden whole (a label can be one: a group of a report, a
+  /// company's own words). Throws [FormatException] on a kind it doesn't know
+  /// and on a field that holds more than one value.
   AssistantProjection projectAnswer(AssistantAnswer answer) {
     final fields = kAssistantAnswerFields[answer.kind];
     if (fields == null) {
@@ -121,6 +124,15 @@ class AssistantResultProjector {
     if (utf8.encode(jsonEncode(meta)).length > maxBytes ~/ 2) meta = const {};
     final coverage = answer.coverage;
     final partial = coverage != null && !coverage.complete;
+    // Nothing is drawn of an empty one: never say something was.
+    final drawn = !answer.isEmpty;
+    final note = [
+      if (drawn) fields.note,
+      if (partial)
+        'Worked out from the ${coverage.checked} invoices on this device, '
+            'which may not be all. Say so.',
+      if (meta['note'] case final String note) note,
+    ].join(' ');
     return AssistantProjection._fit(
       ref: 'r${_nextRef++}',
       entity: answer.kind,
@@ -132,14 +144,8 @@ class AssistantResultProjector {
       answerMeta: {
         ...meta,
         if (partial) 'complete': false,
-        'shown_by_app': true,
-        'note': [
-          fields.note,
-          if (partial)
-            'Worked out from the ${coverage.checked} invoices on this device, '
-                'which may not be all. Say so.',
-          if (meta['note'] case final String note) note,
-        ].join(' '),
+        if (drawn) 'shown_by_app': true,
+        if (note.isNotEmpty) 'note': note,
       },
     );
   }
@@ -484,7 +490,10 @@ class AssistantProjection {
     var kept = rows;
     var truncated = false;
     while (true) {
-      final isComplete = complete && !truncated;
+      // The app draws an answer whole, however much of it the model read: it
+      // is cut short for the model, never partial.
+      final cut = answer != null && truncated;
+      final isComplete = complete && (!truncated || cut);
       final json = jsonEncode({
         'ref': ref,
         'entity': entity,
@@ -498,8 +507,13 @@ class AssistantProjection {
             'note': truncated
                 ? 'Truncated: ${kept.length} of $total shown. Narrow the query.'
                 : 'Partial: ${kept.length} of $total shown. Do not total.',
-          // The app draws an answer whole, however much of it the model read.
           ...answerMeta,
+          if (cut)
+            'note': [
+              'You were given ${kept.length} of its $total rows.',
+              if (answerMeta['shown_by_app'] == true) 'The app shows them all.',
+              ?answerMeta['note'],
+            ].join(' '),
         },
         'rows': kept,
       });
@@ -540,6 +554,20 @@ class AssistantProjection {
   /// then only what the model read of it.
   final AssistantAnswer? answer;
 
+  /// This, drawing [answer] instead: the model has read what it read.
+  AssistantProjection showing(AssistantAnswer answer) => AssistantProjection._(
+    ref: ref,
+    entity: entity,
+    rows: rows,
+    total: total,
+    complete: complete,
+    totals: totals,
+    truncated: truncated,
+    modelJson: modelJson,
+    totalsNote: totalsNote,
+    answer: answer,
+  );
+
   /// [totals] cover every row shown.
   bool get totalsCoverRows => totals != null && totalsNote == null;
 }
@@ -561,22 +589,45 @@ const Map<String, AssistantAnswerFields> kAssistantAnswerFields = {
         'there. Say in a sentence where it is; never write a path or a URL, '
         'and never say you opened it.',
   ),
+  AssistantReportAnswer.kKind: (
+    row: {'group', 'total', 'previous_total'},
+    meta: {
+      ...{'report', 'showing', 'measure', 'unit', 'currency_id'},
+      ...{'report_total', 'previous_report_total', 'rows_counted'},
+      ...{'other_currencies', 'note'},
+    },
+    note:
+        'The app shows this report under your reply: its chart, its largest '
+        'groups, its total and a button for the full report. Say what stands '
+        'out in a sentence or two. Use only the figures given: never add them '
+        'up, work out a percentage or list the groups. Money figures are in '
+        'currency_id.',
+  ),
+  AssistantSettingsAnswer.kKind: (
+    row: {'setting', 'value', 'where'},
+    meta: {'note'},
+    note:
+        'The app shows each of these under your reply with its value and a '
+        'link to change it. Answer what was asked in a sentence or two and '
+        'never list them. They are the company\'s; a client or a group can '
+        'have its own. A value of (hidden) is on the user\'s screen: never '
+        'guess it.',
+  ),
 };
 
-/// [value] as the model may read it: text cleaned, and hidden whole where it
-/// holds an email, a link or an IBAN; nothing but JSON.
+/// A field of an answer as the model may read it ([assistantScrubText]). One
+/// value: the fields are listed by name, which says nothing of what a map or a
+/// list inside one holds.
 Object? _scrub(Object? value, int max) => switch (value) {
   null || num() || bool() => value,
-  String() => _scrubText(value, max),
-  List() => [for (final v in value) _scrub(v, max)],
-  Map() => {
-    for (final e in value.entries)
-      _scrubText('${e.key}', max): _scrub(e.value, max),
-  },
-  _ => throw FormatException('Not JSON: ${value.runtimeType}'),
+  String() => assistantScrubText(value, max: max),
+  _ => throw FormatException('Not one value: ${value.runtimeType}'),
 };
 
-String _scrubText(String value, int max) {
+/// Text the app wrote or read, as the model may read it: cleaned, at most
+/// [max] characters, and hidden whole where it holds an email, a link or an
+/// IBAN.
+String assistantScrubText(String value, {required int max}) {
   // Read whole: a cut could leave half of what it holds.
   if (sensitiveValuesIn(value, strict: true).isNotEmpty) return '(hidden)';
   return assistantCleanText(value, max: max);

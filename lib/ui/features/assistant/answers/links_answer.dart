@@ -111,7 +111,7 @@ class _LinkRow extends StatelessWidget {
                   ),
                   if (link.plan case final plan?) ...[
                     const SizedBox(width: InSpacing.sm),
-                    _PlanBadge(plan),
+                    AssistantPlanBadge(plan),
                   ],
                   const SizedBox(width: InSpacing.xs),
                   Icon(Icons.chevron_right, size: 18, color: theme.ink3),
@@ -127,8 +127,8 @@ class _LinkRow extends StatelessWidget {
 
 /// The plan a page needs and the user lacks. Only ever a fact: the page itself
 /// says what there is to do about it.
-class _PlanBadge extends StatelessWidget {
-  const _PlanBadge(this.plan);
+class AssistantPlanBadge extends StatelessWidget {
+  const AssistantPlanBadge(this.plan, {super.key});
 
   final PlanTier plan;
 

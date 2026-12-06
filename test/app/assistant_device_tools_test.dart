@@ -9,7 +9,7 @@ import 'package:admin/domain/assistant/assistant_links_answer.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/ui/features/assistant/answers/assistant_answer_view.dart';
-import 'package:admin/ui/features/assistant/tools/settings_tools.dart';
+import 'package:admin/ui/features/assistant/tools/assistant_device_handlers.dart';
 
 void main() {
   const call = AssistantDeviceCall('find_setting', {'query': 'logo'});
@@ -91,7 +91,7 @@ void main() {
 
   test('every device tool has a handler, and every kind of answer a view and '
       'a list of what the model may read', () {
-    final handlers = assistantSettingsTools(() => null);
+    final handlers = assistantDeviceHandlers(() => null);
     expect(handlers.keys.toSet(), {
       for (final t in kAssistantTools)
         if (t.isDevice) t.name,
@@ -103,7 +103,7 @@ void main() {
   });
 
   test('before the app has drawn anything there is nothing to read', () async {
-    for (final e in assistantSettingsTools(() => null).entries) {
+    for (final e in assistantDeviceHandlers(() => null).entries) {
       expect(
         await e.value(
           'co1',

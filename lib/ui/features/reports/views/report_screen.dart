@@ -27,6 +27,7 @@ import 'package:admin/ui/core/widgets/copyable_value.dart';
 import 'package:admin/ui/core/widgets/focus_owner_keeper.dart';
 import 'package:admin/ui/core/widgets/formatter_scope.dart';
 import 'package:admin/ui/features/dashboard/widgets/freshness.dart';
+import 'package:admin/ui/features/reports/state/report_handoff_controller.dart';
 import 'package:admin/ui/features/reports/view_models/reports_view_model.dart';
 import 'package:admin/ui/features/reports/views/reports_gallery_screen.dart';
 import 'package:admin/ui/features/reports/widgets/report_cell_text.dart';
@@ -60,6 +61,7 @@ class ReportScreen extends StatefulWidget {
     required this.reportId,
     this.starterIndex,
     this.viewId,
+    this.handoff,
   });
 
   /// The report the route names — already checked to be one this company
@@ -71,6 +73,9 @@ class ReportScreen extends StatefulWidget {
 
   /// A saved view to open the report in, by id.
   final String? viewId;
+
+  /// What to open it as, by its number in [ReportHandoffController].
+  final int? handoff;
 
   @override
   State<ReportScreen> createState() => _ReportScreenState();
@@ -124,7 +129,8 @@ class _ReportScreenState extends State<ReportScreen> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.reportId != widget.reportId ||
         oldWidget.starterIndex != widget.starterIndex ||
-        oldWidget.viewId != widget.viewId) {
+        oldWidget.viewId != widget.viewId ||
+        oldWidget.handoff != widget.handoff) {
       _scheduleOpen();
     }
   }
@@ -146,8 +152,15 @@ class _ReportScreenState extends State<ReportScreen> {
     final id = widget.reportId;
     final starter = widget.starterIndex;
     final viewId = widget.viewId;
+    final handoff = widget.handoff;
     final saved = context.read<Services>().savedViews;
-    await vm.open(id);
+    final handed = handoff == null
+        ? null
+        : context.read<ReportHandoffController?>()?.take(handoff, id);
+    // Off the address first, not after the run `open` waits for: it is taken,
+    // and means nothing from here on.
+    if (handoff != null) context.go(reportRoutePath(id));
+    await vm.open(id, view: handed);
     if (!mounted || vm.reportIdentifier != id) return;
     _search.text = vm.search;
     if (viewId != null) {

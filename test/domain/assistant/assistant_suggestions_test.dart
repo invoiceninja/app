@@ -435,6 +435,20 @@ void main() {
       );
     });
 
+    test('a report is one of the days\', where it can be run', () {
+      final days = {
+        for (var d = 0; d < 8; d++)
+          ...starters(
+            today: _today.addDays(d),
+            tools: {'find_setting', 'build_report'},
+          ),
+      };
+      expect(days, contains('assistant_starter_report{}'));
+      expect({
+        for (var d = 0; d < 8; d++) ...starters(today: _today.addDays(d)),
+      }, isNot(contains('assistant_starter_report{}')));
+    });
+
     test('one discovery a day, both when nothing is late; create only with '
         'permission', () {
       final day1 = starters(overdue: [total('', 2, 50)]);

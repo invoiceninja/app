@@ -39,6 +39,7 @@ import 'package:admin/domain/entity_registry.dart';
 import 'package:admin/domain/reports/local_report_source.dart';
 import 'package:admin/domain/reports/report_column_types.dart';
 import 'package:admin/ui/core/widgets/formatter_scope.dart';
+import 'package:admin/ui/features/reports/state/report_handoff_controller.dart';
 import 'package:admin/ui/features/reports/view_models/reports_view_model.dart';
 import 'package:admin/ui/features/reports/views/report_screen.dart';
 import 'package:admin/ui/features/reports/views/reports_gallery_screen.dart';
@@ -296,6 +297,9 @@ class FakeSavedViews implements SavedViewsRepository {
 }
 
 class FakeReportServices implements Services {
+  // Read by a status filter that is on.
+  @override
+  final ValueNotifier<String?> serverVersion = ValueNotifier(null);
   @override
   final AuthRepository auth = _FakeAuth();
   @override
@@ -509,6 +513,7 @@ Future<ReportScreenHarness> pumpReports(
   void Function(FakeReportServices services)? services,
   LocalReportSource? Function(String identifier)? localSourceFor,
   Future<bool> Function(ReportQuery query)? tasksCrossRange,
+  ReportHandoffController? handoff,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -561,6 +566,9 @@ Future<ReportScreenHarness> pumpReports(
                     state.uri.queryParameters[kReportStarterViewParam] ?? '',
                   ),
                   viewId: state.uri.queryParameters[kReportSavedViewParam],
+                  handoff: int.tryParse(
+                    state.uri.queryParameters[kReportHandoffParam] ?? '',
+                  ),
                 ),
               ),
             ],
@@ -580,8 +588,12 @@ Future<ReportScreenHarness> pumpReports(
   final fakeServices = FakeReportServices();
   services?.call(fakeServices);
   await tester.pumpWidget(
-    Provider<Services>.value(
-      value: fakeServices,
+    MultiProvider(
+      providers: [
+        Provider<Services>.value(value: fakeServices),
+        if (handoff != null)
+          Provider<ReportHandoffController>.value(value: handoff),
+      ],
       child: MaterialApp.router(
         routerConfig: router,
         theme: buildInTheme(

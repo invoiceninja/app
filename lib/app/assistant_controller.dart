@@ -347,8 +347,21 @@ class AssistantController extends ChangeNotifier {
     );
   }
 
-  /// Whether the server offers [tool], so the app may suggest what it does.
-  bool offers(String tool) => _availability.offers(tool);
+  /// Whether the app may suggest what [tool] does: the server offers it, this
+  /// build runs it, and this user may use it.
+  bool offers(String tool) =>
+      assistantTool(tool) != null && _availability.offers(tool) && _may(tool);
+
+  bool _may(String tool) {
+    final session = _session.value;
+    final me = session?.currentCompany;
+    if (session == null || me == null) return false;
+    return switch (tool) {
+      'get_settings' => me.isAdmin || me.isOwner,
+      'build_report' => me.can('view_reports') && session.hasProAccess,
+      _ => true,
+    };
+  }
 
   /// Whether conversations here propose changes, without starting one.
   bool get offersChanges => _conversation?.proposesChanges ?? _writes;

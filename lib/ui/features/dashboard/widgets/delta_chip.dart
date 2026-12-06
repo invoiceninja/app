@@ -67,6 +67,8 @@ class DeltaChip extends StatelessWidget {
         if (!isZero) Icon(arrow, size: 14, color: color),
         Text(
           formatted,
+          // An LTR run, as in the filled chip.
+          textDirection: TextDirection.ltr,
           style: TextStyle(
             fontSize: 11.5,
             fontWeight: FontWeight.w600,

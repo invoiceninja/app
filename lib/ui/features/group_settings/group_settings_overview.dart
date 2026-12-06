@@ -7,6 +7,7 @@ import 'package:admin/data/models/domain/company_gateway.dart';
 import 'package:admin/data/models/domain/design.dart';
 import 'package:admin/data/models/domain/group_setting.dart';
 import 'package:admin/data/models/domain/payment_term.dart';
+import 'package:admin/data/repositories/statics_repository.dart';
 import 'package:admin/domain/entity_state.dart';
 import 'package:admin/domain/payment_types.dart';
 import 'package:admin/l10n/localization.dart';
@@ -92,7 +93,7 @@ class _GroupSettingsOverviewState extends State<GroupSettingsOverview> {
             keys: keys,
             settings: widget.group.settings ?? const <String, dynamic>{},
             lookups: SettingOverrideLookups(
-              services: context.read<Services>(),
+              statics: context.read<Services>().statics,
               designs: designs.data,
               terms: terms.data,
               gateways: gateways.data,
@@ -275,11 +276,11 @@ String _worded(String key) {
   return words[0].toUpperCase() + words.substring(1);
 }
 
-/// What the Overview's rows look values up in. [services] supplies the
-/// statics; the lists are null until their watch first emits.
+/// What the Overview's rows look values up in; the lists are null until their
+/// watch first emits.
 class SettingOverrideLookups {
   const SettingOverrideLookups({
-    required this.services,
+    required this.statics,
     required this.designs,
     required this.terms,
     required this.gateways,
@@ -287,7 +288,7 @@ class SettingOverrideLookups {
     required this.groupSettings,
   });
 
-  final Services services;
+  final StaticsRepository? statics;
   final List<Design>? designs;
   final List<PaymentTerm>? terms;
   final List<CompanyGateway>? gateways;
@@ -303,7 +304,22 @@ String settingOverrideValueText(
   String key,
   Object? raw,
   SettingOverrideLookups? l,
+) => settingValueText(Localization.of(context), key, raw, l);
+
+/// [settingOverrideValueText] where there is no context, only its words: what
+/// the AI assistant shows of a setting too.
+String settingValueText(
+  Localization? l10n,
+  String key,
+  Object? raw,
+  SettingOverrideLookups? l,
 ) {
+  String tr(String key) => l10n?.lookup(key) ?? key;
+  String? trIfDefined(String key) {
+    final text = tr(key);
+    return text == key ? null : text;
+  }
+
   final kind = settingOverrideKind(key);
   if (raw == null) return '—';
   switch (kind) {
@@ -311,21 +327,19 @@ String settingOverrideValueText(
       return '••••••••';
     case OverrideValueKind.code:
     case OverrideValueKind.custom:
-      return context.tr('custom');
+      return tr('custom');
     default:
       break;
   }
-  if (raw is Map || raw is List) return context.tr('custom');
+  if (raw is Map || raw is List) return tr('custom');
   if (raw is bool) {
     return switch (kind) {
-      OverrideValueKind.currencyFormat => context.tr(raw ? 'code' : 'symbol'),
-      OverrideValueKind.roundDirection => context.tr(
-        raw ? 'round_up' : 'round_down',
-      ),
-      OverrideValueKind.emailRecipients => context.tr(
+      OverrideValueKind.currencyFormat => tr(raw ? 'code' : 'symbol'),
+      OverrideValueKind.roundDirection => tr(raw ? 'round_up' : 'round_down'),
+      OverrideValueKind.emailRecipients => tr(
         raw ? 'all_contacts' : 'primary_contact',
       ),
-      _ => context.tr(raw ? 'enabled' : 'disabled'),
+      _ => tr(raw ? 'enabled' : 'disabled'),
     };
   }
   final s = raw is double && raw == raw.truncateToDouble()
@@ -333,8 +347,8 @@ String settingOverrideValueText(
       : '$raw'.trim();
   // Overridden to blank: the group sets the field to nothing on purpose.
   if (s.isEmpty) return '—';
-  final unknown = context.tr('unknown');
-  final statics = l?.services.statics;
+  final unknown = tr('unknown');
+  final statics = l?.statics;
   switch (kind) {
     case OverrideValueKind.currency:
       final c = statics?.currency(s);
@@ -351,7 +365,6 @@ String settingOverrideValueText(
       return dateFormatSample(f.format, locale: l?.formatter?.settings.locale);
     case OverrideValueKind.paymentType:
       // One id, or — `hidden_payment_types` — a comma-separated list.
-      final l10n = Localization.of(context);
       return [
         for (final id in s.split(','))
           if (id.trim().isNotEmpty)
@@ -375,22 +388,22 @@ String settingOverrideValueText(
           if (t.numDays == n && t.name.trim().isNotEmpty) return t.name.trim();
         }
       }
-      return dayCountLabel(context, n);
+      return dayCountText(l10n, n);
     case OverrideValueKind.frequency:
-      if (s == '0') return context.tr('never');
+      if (s == '0') return tr('never');
       for (final (id, labelKey) in kEndlessReminderFrequencies) {
-        if (id == s) return context.tr(labelKey);
+        if (id == s) return tr(labelKey);
       }
       return unknown;
     case OverrideValueKind.emailProvider:
       return _emailProviders[s] != null
-          ? context.trIfDefined(_emailProviders[s]!) ?? _emailProviders[s]!
+          ? trIfDefined(_emailProviders[s]!) ?? _emailProviders[s]!
           : unknown;
     case OverrideValueKind.alignment:
       return switch (s.toUpperCase()) {
-        'C' => context.tr('center'),
-        'R' => context.tr('right'),
-        'L' => context.tr('left'),
+        'C' => tr('center'),
+        'R' => tr('right'),
+        'L' => tr('left'),
         _ => unknown,
       };
     case OverrideValueKind.hour:
@@ -417,9 +430,7 @@ String settingOverrideValueText(
       ];
       return names.isEmpty ? '—' : names.join(', ');
     case OverrideValueKind.word:
-      return context.trIfDefined(s) ??
-          context.trIfDefined(s.toLowerCase()) ??
-          s;
+      return trIfDefined(s) ?? trIfDefined(s.toLowerCase()) ?? s;
     case OverrideValueKind.html:
       final text = plainTextFromHtml(s, singleLine: true).trim();
       return text.isEmpty ? '—' : text;

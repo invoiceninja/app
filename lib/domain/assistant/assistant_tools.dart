@@ -95,6 +95,16 @@ const List<AssistantTool> kAssistantTools = [
     AssistantPhase.readOnly,
   ),
   AssistantTool(
+    'get_settings',
+    AssistantToolKind.device,
+    AssistantPhase.readOnly,
+  ),
+  AssistantTool(
+    'build_report',
+    AssistantToolKind.device,
+    AssistantPhase.readOnly,
+  ),
+  AssistantTool(
     'create_invoice',
     AssistantToolKind.write,
     AssistantPhase.pitchWrites,
@@ -1382,6 +1392,21 @@ class AssistantToolArgs {
     return v;
   }
 
+  /// As [requiredEnums], or null for none.
+  List<String>? optionalEnums(String key, Set<String> allowed) =>
+      take(key) == null ? null : requiredEnums(key, allowed);
+
+  /// One or more of [allowed], each once.
+  List<String> requiredEnums(String key, Set<String> allowed) {
+    final v = take(key);
+    if (v is! List || v.isEmpty || v.any((e) => !allowed.contains(e))) {
+      throw invalid('$key must be one or more of ${allowed.join(', ')}.');
+    }
+    return [
+      ...{for (final e in v) e as String},
+    ];
+  }
+
   bool? optionalBool(String key) {
     final v = take(key);
     if (v == null) return null;
@@ -1416,6 +1441,12 @@ class AssistantToolArgs {
   /// against a parsed timestamp, so a bare end date would drop rows stored
   /// with a time on that day.
   (String, String)? optionalDateRange() {
+    final days = optionalDays();
+    return days == null ? null : (days.$1, '${days.$2} 23:59:59');
+  }
+
+  /// `date_from` / `date_to`, both or neither.
+  (String, String)? optionalDays() {
     final from = optionalDate('date_from');
     final to = optionalDate('date_to');
     if (from == null && to == null) return null;
@@ -1423,7 +1454,7 @@ class AssistantToolArgs {
       throw invalid('date_from and date_to go together.');
     }
     if (from.compareTo(to) > 0) throw invalid('date_from is after date_to.');
-    return (from, '$to 23:59:59');
+    return (from, to);
   }
 
   void page(Map<String, String> query) {

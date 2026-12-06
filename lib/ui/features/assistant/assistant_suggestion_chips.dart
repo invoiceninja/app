@@ -22,6 +22,7 @@ extension AssistantSuggestionWords on AssistantSuggestion {
     AssistantSuggestionKind.explain => Icons.help_outline,
     AssistantSuggestionKind.review => Icons.fact_check_outlined,
     AssistantSuggestionKind.findSetting => Icons.settings_outlined,
+    AssistantSuggestionKind.report => Icons.bar_chart_outlined,
   };
 }
 

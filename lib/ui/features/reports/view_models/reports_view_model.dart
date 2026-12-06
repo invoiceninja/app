@@ -109,7 +109,7 @@ class ReportsViewModel extends ChangeNotifier {
   ReportsViewModel({
     required this.repo,
     required this.statics,
-    String initialReport = kDefaultReportIdentifier,
+    String? initialReport,
     this.navStateDao,
     this.companyId,
     this.companyCurrencyId,
@@ -125,8 +125,8 @@ class ReportsViewModel extends ChangeNotifier {
     Duration persistDebounce = const Duration(milliseconds: 600),
     this.autoRunDebounce = const Duration(milliseconds: 400),
     this.freshFor = const Duration(minutes: 5),
-  }) : _reportIdentifier = initialReport,
-       _payload = _openingPayload(initialReport),
+  }) : _reportIdentifier = initialReport ?? kDefaultReportIdentifier,
+       _payload = _openingPayload(initialReport ?? kDefaultReportIdentifier),
        _now = now ?? DateTime.now,
        _persistDebounce = persistDebounce,
        // Nothing to wait for when no loader was given — and the run must not
@@ -403,6 +403,14 @@ class ReportsViewModel extends ChangeNotifier {
   /// Put a saved view's [state] on screen and mark the report as showing
   /// [viewId]. Runs the report when the view asks for different rows.
   void applyReportView(String viewId, Map<String, dynamic> state) {
+    _putView(viewId, state);
+    // (Every notification schedules a write of the remembered state.)
+    notifyListeners();
+    if (autoRun) unawaited(_showOrRun());
+  }
+
+  /// The report as [state] has it, a saved view's or nobody's ([viewId] null).
+  void _putView(String? viewId, Map<String, dynamic> state) {
     _userTouched = true;
     _runEpoch++;
     final widths = _columnWidths;
@@ -413,9 +421,6 @@ class ReportsViewModel extends ChangeNotifier {
     _viewId = viewId;
     _syncRanking();
     _invalidateMemo();
-    // (Every notification schedules a write of the remembered state.)
-    notifyListeners();
-    if (autoRun) unawaited(_showOrRun());
   }
 
   /// Say which saved view the report now is — after saving it as one — or,
@@ -544,7 +549,13 @@ class ReportsViewModel extends ChangeNotifier {
   /// Against the result on screen ([_lastRunPayload]), not the payload as it
   /// now stands: the two differ while a change is waiting to run, and the
   /// figures being compared are the ones on screen.
-  Future<void> _runCompare() async {
+  Future<void> _runCompare() => _comparison = _fetchComparison();
+
+  /// Completes once the comparison last asked for is in, or can't be had.
+  Future<void> get comparison => _comparison;
+  Future<void> _comparison = Future.value();
+
+  Future<void> _fetchComparison() async {
     final epoch = ++_compareEpoch;
     final shown = _lastRunPayload;
     final base = shown == null
@@ -1545,10 +1556,13 @@ class ReportsViewModel extends ChangeNotifier {
   /// under [autoRun] — put its last result on screen and refresh it if that
   /// is stale. What the screen calls when its route names a report.
   ///
+  /// [view] shows it as that has it (`reportViewState`) rather than as it was
+  /// left, before anything is run.
+  ///
   /// Waits for the restore first. The route decides which report is shown;
   /// the restore only supplies what each report remembers, and applied after
   /// this it would swap the report out from under the route.
-  Future<void> open(String identifier) async {
+  Future<void> open(String identifier, {Map<String, dynamic>? view}) async {
     if (!_hydrated) await _hydration;
     if (_disposed) return;
     if (identifier != _reportIdentifier) {
@@ -1576,6 +1590,10 @@ class ReportsViewModel extends ChangeNotifier {
         projects: () => null,
         includeDeleted: from.includeDeleted,
       );
+      notifyListeners();
+    }
+    if (view != null) {
+      _putView(null, view);
       notifyListeners();
     }
     if (autoRun) await _showOrRun();
@@ -2605,6 +2623,17 @@ class ReportsViewModel extends ChangeNotifier {
           fetchedAt: hit.fetchedAt,
         );
         notifyListeners();
+        // Fetched without them (the app was closed before they came, or the
+        // AI assistant ran it): nothing else would ask while it is fresh.
+        if (_wantsRowIds &&
+            !_resultIsStale &&
+            _mayRun &&
+            hit.preview.rows.isNotEmpty &&
+            !hit.preview.columns.any(
+              (c) => c.identifier == definition.rowIdKey,
+            )) {
+          unawaited(_fetchRowIds(_runEpoch, request));
+        }
       }
     }
     if (_runningThisRequest()) return;

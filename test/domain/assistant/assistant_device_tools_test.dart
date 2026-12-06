@@ -2,8 +2,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/data/repositories/auth/auth_session.dart';
 import 'package:admin/domain/assistant/assistant_device_tools.dart';
+import 'package:admin/domain/assistant/assistant_reports.dart';
 import 'package:admin/domain/assistant/assistant_screens.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
+import 'package:admin/domain/reports/report_registry.dart';
 
 AuthCompany _company({
   String permissions = '',
@@ -63,6 +65,185 @@ void main() {
         reason: '$bad',
       );
     }
+  });
+
+  test('settings are asked about by topic', () {
+    expect(
+      map('get_settings', {
+        'topics': ['taxes', 'reminders', 'taxes'],
+      }).input,
+      {
+        'topics': ['taxes', 'reminders'],
+      },
+    );
+    for (final bad in <Object?>[
+      <String, Object?>{},
+      {'topics': <String>[]},
+      {'topics': 'taxes'},
+      {
+        'topics': ['smtp_password'],
+      },
+      {
+        'topics': ['taxes', 7],
+      },
+      {
+        'topics': ['taxes'],
+        'key': 'tax_rate1',
+      },
+    ]) {
+      expect(
+        () => map('get_settings', bad),
+        refused(AssistantRefusalCode.invalidInput),
+        reason: '$bad',
+      );
+    }
+  });
+
+  test('a report is named, and cut by the app\'s own words', () {
+    expect(map('build_report', {'report': 'invoice'}).input, {
+      'report': 'invoice',
+      'compare': false,
+    });
+    expect(
+      map('build_report', {
+        'report': 'payment',
+        'group_by': 'month',
+        'measure': 'amount',
+        'date_from': '2026-01-01',
+        'date_to': '2026-03-31',
+        'client_id': 'Wpmbk5ezJn',
+        'status': ['completed', 'completed'],
+        'compare': true,
+      }).input,
+      {
+        'report': 'payment',
+        'group_by': 'month',
+        'measure': 'amount',
+        'date_from': '2026-01-01',
+        'date_to': '2026-03-31',
+        'client_id': 'Wpmbk5ezJn',
+        'status': ['completed'],
+        'compare': true,
+      },
+    );
+    for (final bad in <Map<String, Object?>>[
+      {},
+      {'report': 'contact'},
+      {'report': 'invoice', 'group_by': 'client.name'},
+      {'report': 'invoice', 'measure': 'invoice.amount'},
+      {'report': 'invoice', 'range': '2026'},
+      {'report': 'invoice', 'date_from': '2026-01-01'},
+      {'report': 'invoice', 'date_from': '2026-02-01', 'date_to': '2026-01-01'},
+      {'report': 'invoice', 'client_id': 'Acme, Inc.'},
+      {'report': 'invoice', 'status': 'paid'},
+      {'report': 'invoice', 'send_email': true},
+    ]) {
+      expect(
+        () => map('build_report', bad),
+        refused(AssistantRefusalCode.invalidInput),
+        reason: '$bad',
+      );
+    }
+  });
+
+  group('a report is cut only as it can be', () {
+    test('every way it can is one its own page offers', () {
+      for (final id in kAssistantReports) {
+        final report = reportDefinitionFor(id);
+        for (final groupBy in kAssistantReportGroups.keys) {
+          final view = assistantReportView(report, groupBy);
+          if (!report.supportsPreview) continue;
+          expect(
+            assistantReportProblem(report, {'group_by': groupBy}),
+            view == null ? isNotNull : isNull,
+            reason: '$id by $groupBy',
+          );
+          if (view == null) continue;
+          expect(
+            report.starterViews.map((v) => v.group),
+            contains(view.group),
+            reason: '$id by $groupBy',
+          );
+        }
+        for (final measure in kAssistantReportMeasures) {
+          final column = assistantReportMeasure(report, measure);
+          if (column == null || measure == 'count') continue;
+          expect(report.headlineMeasureIds, contains(column));
+        }
+      }
+    });
+
+    test('everything the model can say works on some report, and everything '
+        'a report can be cut by, it can say', () {
+      final shown = [
+        for (final id in kAssistantReports)
+          if (reportDefinitionFor(id).supportsPreview) reportDefinitionFor(id),
+      ];
+      for (final group in kAssistantReportGroups.keys) {
+        expect(
+          shown.any((r) => assistantReportView(r, group) != null),
+          isTrue,
+          reason: group,
+        );
+      }
+      for (final measure in kAssistantReportMeasures) {
+        expect(
+          shown.any((r) => assistantReportMeasure(r, measure) != null),
+          isTrue,
+          reason: measure,
+        );
+      }
+      for (final status in kAssistantReportStatuses) {
+        expect(
+          shown.any((r) => assistantReportStatuses(r).contains(status)),
+          isTrue,
+          reason: status,
+        );
+      }
+      for (final report in shown) {
+        for (final view in report.starterViews) {
+          expect(
+            view.subgroup != null ||
+                kAssistantReportGroups.containsValue(view.labelKey),
+            isTrue,
+            reason: '${report.identifier} by ${view.labelKey}',
+          );
+        }
+        for (final id in report.headlineMeasureIds) {
+          expect(kAssistantReportMeasures, contains(id.split('.').last));
+        }
+      }
+      for (final e in kAssistantReportDefaultStatus.entries) {
+        expect(
+          assistantReportStatuses(reportDefinitionFor(e.key)),
+          containsAll(e.value),
+        );
+      }
+    });
+
+    test('what it can\'t, the model hears with what it can', () {
+      String? problem(String report, Map<String, Object?> input) =>
+          assistantReportProblem(reportDefinitionFor(report), input);
+      expect(
+        problem('invoice', {'group_by': 'product'}),
+        'The invoice report can be grouped by: day, week, month, quarter, '
+        'year, client, status.',
+      );
+      expect(
+        problem('quote', {'measure': 'balance'}),
+        'The measures of the quote report are: amount, count.',
+      );
+      expect(
+        problem('invoice', {
+          'status': ['approved'],
+        }),
+        contains('draft, sent, paid, unpaid, overdue, cancelled'),
+      );
+      expect(problem('transaction', {'client_id': 'x'}), contains('client'));
+      expect(problem('invoice', {'client_id': 'x'}), isNull);
+      // A file's page shows it as it is.
+      expect(problem('profitloss', {'group_by': 'month'}), isNull);
+    });
   });
 
   test('only a device tool is run on the device, and it is no MCP call', () {

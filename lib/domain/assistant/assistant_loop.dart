@@ -212,6 +212,10 @@ class AssistantLoop {
   List<AssistantPendingWrite> get pendingWrites => List.unmodifiable(_pending);
   bool _stopRequested = false;
 
+  /// Why, as the calls it left open are answered.
+  String _stopReason = _userStopped;
+  static const String _userStopped = 'The user stopped the reply.';
+
   /// Completes when the user stops the run: a tool still at work is no longer
   /// waited for.
   Completer<void> _stopped = Completer<void>();
@@ -293,8 +297,11 @@ class AssistantLoop {
   }
 
   /// Stops the run: the stream is cancelled and no further call starts.
-  void stop() {
+  /// [reason] is what the model reads of the calls it leaves open, the user's
+  /// own stop unless given.
+  void stop({String? reason}) {
     _stopRequested = true;
+    _stopReason = reason ?? _userStopped;
     if (!_stopped.isCompleted) _stopped.complete();
     _stream?.cancel();
   }
@@ -381,7 +388,7 @@ class AssistantLoop {
             _pending.clear();
             transcript.addUserTurn(
               results: results,
-              unansweredReason: 'Not done: the user stopped the reply.',
+              unansweredReason: 'Not done. $_stopReason',
             );
             return AssistantLoopEnd.stopped;
           }
@@ -483,7 +490,7 @@ class AssistantLoop {
       );
     }
 
-    if (_stopRequested) return fail('The user stopped the reply.');
+    if (_stopRequested) return fail(_stopReason);
     emit(AssistantToolRunning(use.id, use.name));
 
     // A stopped reply answers at once, whatever its tools are still doing: a
@@ -491,7 +498,7 @@ class AssistantLoop {
     final stopped = _stopped.future;
     final (projection, error) = await Future.any([
       _answer(use, stopped),
-      stopped.then((_) => (null, 'The user stopped the reply.')),
+      stopped.then((_) => (null, _stopReason)),
     ]);
     if (projection == null) return fail(error!);
     emit(AssistantToolFinished(use.id, use.name, projection: projection));
@@ -511,7 +518,14 @@ class AssistantLoop {
         final call = mapAssistantDeviceCall(use.name, use.input, phase: phase);
         return switch (await device?.run(call, stopped: stopped)) {
           null => (null, 'This app version cannot run it.'),
-          AssistantDeviceRefused(:final message) => (null, message),
+          // Like an answer's: it may quote what it read.
+          AssistantDeviceRefused(:final message) => (
+            null,
+            assistantScrubText(
+              message,
+              max: AssistantResultProjector.maxMetaLength,
+            ),
+          ),
           AssistantDeviceAnswered(:final answer) => _project(
             () => projector.projectAnswer(answer),
           ),

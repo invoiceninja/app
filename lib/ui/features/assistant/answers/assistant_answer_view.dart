@@ -3,8 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/domain/assistant/assistant_answer.dart';
 import 'package:admin/domain/assistant/assistant_links_answer.dart';
+import 'package:admin/domain/assistant/assistant_report_answer.dart';
+import 'package:admin/domain/assistant/assistant_settings_answer.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/assistant/answers/links_answer.dart';
+import 'package:admin/ui/features/assistant/answers/report_answer.dart';
+import 'package:admin/ui/features/assistant/answers/settings_answer.dart';
 import 'package:admin/ui/features/assistant/assistant_coverage_note.dart';
 import 'package:admin/ui/features/assistant/assistant_reply.dart';
 import 'package:admin/utils/formatting.dart';
@@ -71,6 +75,8 @@ class AssistantAnswerSpec {
 /// One entry per [AssistantAnswer.kind].
 final Map<String, AssistantAnswerSpec> kAssistantAnswerSpecs = {
   AssistantLinksAnswer.kKind: kAssistantLinksSpec,
+  AssistantSettingsAnswer.kKind: kAssistantSettingsSpec,
+  AssistantReportAnswer.kKind: kAssistantReportSpec,
 };
 
 /// Draws [answer] by its kind, and what it covers when that isn't everything.

@@ -1,14 +1,17 @@
 import 'package:decimal/decimal.dart';
 
-import 'package:admin/domain/assistant/assistant_links_answer.dart';
 import 'package:admin/domain/assistant/assistant_markup.dart';
+import 'package:admin/domain/assistant/assistant_report_answer.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 
 /// What an answer pointed at: the record ids it linked (single records and
 /// the rows of every `[[results:]]` it showed), the amounts it quoted and the
 /// places in the app it offered to open.
 class AnswerFacts {
-  AnswerFacts(this.ids, this.money, this.routes);
+  AnswerFacts(this.ids, this.money, this.routes, [this.reports = const []]);
+
+  /// How each report it showed was asked for (`build_report`'s input).
+  final List<Map<String, Object?>> reports;
 
   final Set<String> ids;
 
@@ -43,12 +46,20 @@ class AnswerFacts {
           break;
       }
     }
-    return AnswerFacts(ids, money, {
-      for (final p in results.values)
-        if (p.answer case final AssistantLinksAnswer links
-            when !links.isFallback)
-          for (final link in links.links) link.route,
-    });
+    return AnswerFacts(
+      ids,
+      money,
+      {
+        for (final p in results.values)
+          if (p.answer case final answer? when !answer.isFallback)
+            for (final link in answer.links) link.route,
+      },
+      [
+        for (final p in results.values)
+          if (p.answer case final AssistantReportAnswer report)
+            report.view.state,
+      ],
+    );
   }
 }
 
@@ -83,6 +94,12 @@ Grade gradeOpens(AnswerFacts facts, String route) =>
     facts.routes.contains(route)
     ? const Grade.pass()
     : Grade.fail('did not link $route, but ${facts.routes.toList()}');
+
+/// The answer showed a report asked for as [expected] (and may say more).
+Grade gradeReport(AnswerFacts facts, Map<String, Object?> expected) =>
+    facts.reports.any((r) => expected.entries.every((e) => r[e.key] == e.value))
+    ? const Grade.pass()
+    : Grade.fail('did not run $expected, but ${facts.reports}');
 
 /// Every amount in [required] was quoted, to the cent, in its currency; and
 /// no amount was quoted that is not in [allowed] (a made-up figure).

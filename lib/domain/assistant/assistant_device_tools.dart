@@ -6,7 +6,9 @@
 library;
 
 import 'package:admin/domain/assistant/assistant_answer.dart';
+import 'package:admin/domain/assistant/assistant_reports.dart';
 import 'package:admin/domain/assistant/assistant_screens.dart';
+import 'package:admin/domain/assistant/assistant_settings_topics.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 
 /// A device tool's call, its [input] checked.
@@ -86,8 +88,36 @@ AssistantDeviceCall mapAssistantDeviceCall(
           }) ??
           (throw args.invalid('screen is required.')),
     },
+    'get_settings' => {
+      'topics': args.requiredEnums('topics', {
+        for (final t in AssistantSettingsTopic.values) t.id,
+      }),
+    },
+    'build_report' => _buildReport(args),
     _ => throw StateError('unmapped device tool $name'),
   };
   args.rejectUnknownKeys();
   return AssistantDeviceCall(name, checked);
+}
+
+/// Each value one of the app's; whether the report has it is the report's to
+/// say ([assistantReportProblem]).
+Map<String, Object?> _buildReport(AssistantToolArgs args) {
+  final days = args.optionalDays();
+  return {
+    'report':
+        args.optionalEnum('report', kAssistantReports.toSet()) ??
+        (throw args.invalid('report is required.')),
+    'group_by': ?args.optionalEnum(
+      'group_by',
+      kAssistantReportGroups.keys.toSet(),
+    ),
+    'measure': ?args.optionalEnum('measure', kAssistantReportMeasures),
+    'range': ?args.optionalEnum('range', kAssistantReportRanges.keys.toSet()),
+    'date_from': ?days?.$1,
+    'date_to': ?days?.$2,
+    'client_id': ?args.optionalId('client_id'),
+    'status': ?args.optionalEnums('status', kAssistantReportStatuses),
+    'compare': args.optionalBool('compare') ?? false,
+  };
 }

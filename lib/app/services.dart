@@ -159,7 +159,7 @@ import 'package:admin/data/repositories/webhook_repository.dart';
 import 'package:admin/data/services/activities_api.dart';
 import 'package:admin/data/services/api_client.dart';
 import 'package:admin/data/services/assistant/assistant_device_records.dart';
-import 'package:admin/ui/features/assistant/tools/settings_tools.dart';
+import 'package:admin/ui/features/assistant/tools/assistant_device_handlers.dart';
 import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/data/services/auth_service.dart';
 import 'package:admin/data/services/biometric_service.dart';
@@ -3043,7 +3043,7 @@ class Services implements SidebarBadgeContext {
       deviceTools: (companyId) => AssistantDeviceTools(
         companyId: companyId,
         isActive: () => auth.session.value?.currentCompanyId == companyId,
-        handlers: assistantSettingsTools(
+        handlers: assistantDeviceHandlers(
           () => services.assistant.contextOf?.call(),
         ),
       ),

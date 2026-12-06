@@ -60,17 +60,40 @@ class BarListItem {
 /// bar's length already says. Colour appears only when the lines are the
 /// series of a chart next to the list ([BarListItem.color]).
 class BarList extends StatelessWidget {
-  const BarList({super.key, required this.items, this.barColor});
+  const BarList({
+    super.key,
+    required this.items,
+    this.barColor,
+    this.stacked = false,
+  });
 
   final List<BarListItem> items;
 
   /// The bars' colour when an item names none.
   final Color? barColor;
 
+  /// Each bar under its name and figure, for a column too narrow to hold the
+  /// three side by side (the AI assistant's panel). No shares or trailing
+  /// widgets.
+  final bool stacked;
+
   @override
   Widget build(BuildContext context) {
     final tokens = context.inTheme;
     final single = barColor ?? tokens.series.first;
+    if (stacked) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final item in items)
+            _StackedLine(
+              item: item,
+              barColor: item.muted ? tokens.seriesOther : item.color ?? single,
+            ),
+        ],
+      );
+    }
     return LayoutBuilder(
       builder: (context, constraints) {
         // The name takes about a third, within limits: enough for a company
@@ -93,6 +116,84 @@ class BarList extends StatelessWidget {
       },
     );
   }
+}
+
+class _StackedLine extends StatelessWidget {
+  const _StackedLine({required this.item, required this.barColor});
+
+  final BarListItem item;
+  final Color barColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    return Semantics(
+      label: '${item.label}, ${item.valueText}',
+      child: ExcludeSemantics(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Expanded(
+                    child: Text(
+                      item.label,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: item.muted ? tokens.ink2 : tokens.ink,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: InSpacing.sm),
+                  LtrText(
+                    item.valueText,
+                    style: moneyTextStyle(fontSize: 13, color: tokens.ink),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 3),
+              _Bar(fraction: item.fraction, color: barColor, height: 6),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A line's bar: rounded at the data end, square at the baseline.
+class _Bar extends StatelessWidget {
+  const _Bar({required this.fraction, required this.color, this.height = 8});
+
+  final double fraction;
+  final Color color;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    heightFactor: 1,
+    child: FractionallySizedBox(
+      // Never nothing: a line that is on the list has a value, and a bar of no
+      // length says it has none.
+      widthFactor: fraction.clamp(0.012, 1.0),
+      child: Container(
+        height: height,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: const BorderRadiusDirectional.horizontal(
+            end: Radius.circular(4),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _Line extends StatelessWidget {
@@ -144,25 +245,11 @@ class _Line extends StatelessWidget {
             ),
             const SizedBox(width: InSpacing.sm),
             Expanded(
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: FractionallySizedBox(
-                  // Never nothing: a line that is on the list has a value,
-                  // and a bar of no length says it has none.
-                  widthFactor: item.fraction.clamp(0.012, 1.0),
-                  child: Container(
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: item.dimmed
-                          ? barColor.withValues(alpha: 0.35)
-                          : barColor,
-                      // Rounded at the data end, square at the baseline.
-                      borderRadius: const BorderRadiusDirectional.horizontal(
-                        end: Radius.circular(4),
-                      ),
-                    ),
-                  ),
-                ),
+              child: _Bar(
+                fraction: item.fraction,
+                color: item.dimmed
+                    ? barColor.withValues(alpha: 0.35)
+                    : barColor,
               ),
             ),
             const SizedBox(width: InSpacing.sm),

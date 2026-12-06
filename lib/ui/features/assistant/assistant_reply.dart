@@ -494,39 +494,12 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
               rows: [
                 ...shown,
                 if (!_all && rows.length > 5)
-                  // An InkWell is no button to a screen reader on its own.
-                  Semantics(
-                    button: true,
-                    child: InkWell(
-                      onTap: () {
-                        widget.onExpand?.call();
-                        setState(() => _all = true);
-                      },
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minHeight: Env.isTouchPrimary ? 48 : 36,
-                        ),
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: InSpacing.lg(context),
-                          ),
-                          child: Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            heightFactor: 1,
-                            child: Text(
-                              context.tr('assistant_show_all', {
-                                'count': '${rows.length}',
-                              }),
-                              style: TextStyle(
-                                color: theme.accentInk,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
+                  AssistantShowAllRow(
+                    count: rows.length,
+                    onTap: () {
+                      widget.onExpand?.call();
+                      setState(() => _all = true);
+                    },
                   ),
                 // Per currency, the column the rows show — only for a
                 // complete read whose totals count every row (never a figure
@@ -784,6 +757,45 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
       _ => null,
     };
   }
+}
+
+/// The last row of a list cut short: the rest of it.
+class AssistantShowAllRow extends StatelessWidget {
+  const AssistantShowAllRow({
+    super.key,
+    required this.count,
+    required this.onTap,
+  });
+
+  final int count;
+  final VoidCallback onTap;
+
+  // An InkWell is no button to a screen reader on its own.
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: Env.isTouchPrimary ? 48 : 36),
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: InSpacing.lg(context)),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            heightFactor: 1,
+            child: Text(
+              context.tr('assistant_show_all', {'count': '$count'}),
+              style: TextStyle(
+                color: context.inTheme.accentInk,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 /// The payment statuses of money that came in.

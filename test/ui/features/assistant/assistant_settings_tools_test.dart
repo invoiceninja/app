@@ -181,6 +181,39 @@ void main() {
       expect(first('email settings').plan, isNull);
     });
 
+    test('a page only the company has is marked, so that opening it leaves a '
+        'client\'s settings', () {
+      expect(first('danger zone').companyOnly, isTrue);
+      expect(first('invoice footer').companyOnly, isFalse);
+      final off = find('kanban', session: _session(modules: 0));
+      expect(off.links.single.companyOnly, isTrue);
+    });
+
+    test('while a client\'s settings are edited, a module that is off is not '
+        'turned on for everybody', () {
+      for (final query in ['kanban', 'should be invoiced']) {
+        final off = find(query, session: _session(modules: 0), cascade: true);
+        expect(off.isFallback, isTrue, reason: query);
+        expect([for (final l in off.links) l.route], ['/settings']);
+      }
+      // The company's own page, before why it is off.
+      expect(
+        find(
+          'should be invoiced',
+          session: _session(modules: 0),
+          cascade: true,
+        ).note,
+        contains('whole company'),
+      );
+      final screen = openScreenAnswer(
+        AssistantScreen.quotes,
+        l10n,
+        session: _session(modules: 0),
+        editingCompany: false,
+      );
+      expect(screen.links, isEmpty);
+    });
+
     test('while a client\'s settings are edited, a company page is not one of '
         'them', () {
       final answer = find('danger zone', cascade: true);
