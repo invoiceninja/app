@@ -1266,7 +1266,24 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && !_editing) {
         setState(() => _editing = true);
+        _takeFocusOnMount();
         _applyPendingCaret();
+      }
+    });
+  }
+
+  /// Ask for the focus the mounting `SuperEditor` is meant to take.
+  ///
+  /// Its `autofocus` alone is not enough: that is dropped when the scope
+  /// already remembers a focused child, and the unfocus in [_enterEditing] is
+  /// exactly what a `FocusOwnerKeeper` repairs, in the same frame. A billing
+  /// document's editor has one (find in line items, 5.1.35), so its notes
+  /// showed a caret with no keyboard behind it: nothing typed went in (forum
+  /// 23690). Below the keeper's node, so it does not take it back.
+  void _takeFocusOnMount() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _editing && !_htmlMode && !_focusNode.hasFocus) {
+        _focusNode.requestFocus();
       }
     });
   }
@@ -1463,7 +1480,7 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
                     focusNode: _focusNode,
                     documentLayoutKey: _editorLayoutKey,
                     // The reader had no editing focus to hand over, so grab focus on
-                    // mount. Caret lands at the document edge rather than the exact
+                    // mount ([_takeFocusOnMount] where this is dropped). Caret lands at the document edge rather than the exact
                     // tap offset — an accepted tradeoff for never colliding IME
                     // registrations across the many-editor screens.
                     autofocus: true,

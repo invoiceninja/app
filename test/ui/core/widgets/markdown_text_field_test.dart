@@ -8,6 +8,7 @@ import 'package:super_editor/super_editor.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/theme.dart';
+import 'package:admin/ui/core/widgets/focus_owner_keeper.dart';
 import 'package:admin/ui/core/widgets/markdown_text_field.dart';
 
 import '../../../_localization_helper.dart';
@@ -70,6 +71,66 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+  // Forum 23690: on a billing document the keeper took the focus the tap's
+  // unfocus dropped, the editor's autofocus was refused for it, and the notes
+  // showed a caret that no key reached.
+  for (final fromAnotherField in [false, true]) {
+    testWidgets(
+      'a tap under a FocusOwnerKeeper opens the keyboard on the field'
+      '${fromAnotherField ? ', from another field' : ''}',
+      (tester) async {
+        final node = FocusNode();
+        addTearDown(node.dispose);
+        await tester.pumpWidget(
+          wrap(
+            FocusOwnerKeeper(
+              node: node,
+              child: Focus(
+                focusNode: node,
+                child: Column(
+                  children: [
+                    const TextField(key: Key('other')),
+                    MarkdownTextField(
+                      label: 'Notes',
+                      initialValue: '',
+                      height: 120,
+                      onChanged: (_) {},
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        if (fromAnotherField) {
+          await tester.tap(find.byKey(const Key('other')));
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+
+        await tester.tap(find.byType(MarkdownTextField));
+        for (var i = 0; i < 6; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        final focused = FocusManager.instance.primaryFocus!.context!;
+        expect(focused.findAncestorWidgetOfExactType<SuperEditor>(), isNotNull);
+        expect(tester.testTextInput.isVisible, isTrue);
+
+        // Unmount first: the caret blinks and a double-tap timer may be live.
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pump();
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(seconds: 1));
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.android,
+        TargetPlatform.iOS,
+        TargetPlatform.macOS,
+        TargetPlatform.windows,
+      }),
+    );
+  }
+
   testWidgets('reseeds the document when externalValueKey changes', (
     tester,
   ) async {
