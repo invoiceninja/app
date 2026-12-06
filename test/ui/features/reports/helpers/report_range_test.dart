@@ -28,8 +28,23 @@ void main() {
     expect(reportPresetLabelKey(ReportDatePreset.today), 'today');
   });
 
-  test('the reports rail offers Today first', () {
-    expect(kRangePickerPresetsWithToday.first, DashboardDatePreset.today);
+  test('Yesterday stays a preset too', () {
+    final picked = reportPayloadWithRange(
+      const ReportPayload(datePreset: ReportDatePreset.thisYear),
+      const DashboardPresetRange(DashboardDatePreset.yesterday),
+    );
+    expect(picked.datePreset, ReportDatePreset.yesterday);
+    expect(picked.startDate, isNull);
+    expect(picked.endDate, isNull);
+    expect(reportPresetLabelKey(ReportDatePreset.yesterday), 'yesterday');
+  });
+
+  test('the reports rail offers Today, then Yesterday, first', () {
+    expect(kRangePickerPresetsWithToday.take(2), [
+      DashboardDatePreset.today,
+      DashboardDatePreset.yesterday,
+    ]);
     expect(kRangePickerPresets, isNot(contains(DashboardDatePreset.today)));
+    expect(kRangePickerPresets, isNot(contains(DashboardDatePreset.yesterday)));
   });
 }

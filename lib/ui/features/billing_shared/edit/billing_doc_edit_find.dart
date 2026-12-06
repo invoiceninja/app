@@ -2,6 +2,7 @@ import 'package:decimal/decimal.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/domain/billing/totals_calculator.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/billing/billing_doc_fields.dart';
 import 'package:admin/data/models/domain/billing/line_item.dart';
@@ -27,18 +28,27 @@ List<Map<LineFindSegment, String>> editorLineFindTexts(
   List<LineItem> lines, {
   Formatter? formatter,
   String? currencyId,
-}) => [for (final line in lines) _texts(line, formatter, currencyId)];
+  bool isAmountDiscount = false,
+}) => [
+  for (final line in lines)
+    _texts(line, formatter, currencyId, isAmountDiscount),
+];
 
 Map<LineFindSegment, String> _texts(
   LineItem it,
   Formatter? formatter,
   String? currencyId,
+  bool isAmountDiscount,
 ) {
   if (it.isBlank) return const {};
   String field(Decimal v) => v == Decimal.zero ? '' : v.toString();
   String tax(String name, Decimal rate) =>
       name.trim().isEmpty ? '' : '${name.trim()} ${field(rate)}%';
-  final gross = it.gross;
+  final total = computeLineTotal(
+    it,
+    isAmountDiscount: isAmountDiscount,
+    precision: formatter?.precisionFor(currencyId: currencyId) ?? 2,
+  );
   return {
     LineFindSegment.name: it.productKey,
     LineFindSegment.notes: lineItemNotesPlainText(it.notes),
@@ -55,9 +65,9 @@ Map<LineFindSegment, String> _texts(
       tax(it.taxName2, it.taxRate2),
       tax(it.taxName3, it.taxRate3),
     ].where((t) => t.isNotEmpty).join('\n'),
-    LineFindSegment.total: gross == Decimal.zero
+    LineFindSegment.total: total == Decimal.zero
         ? ''
-        : (formatter?.money(gross, currencyId: currencyId) ?? gross.toString()),
+        : (formatter?.money(total, currencyId: currencyId) ?? total.toString()),
   };
 }
 
@@ -114,6 +124,7 @@ class BillingDocEditFindRows extends StatelessWidget {
                     vm.companyId,
                   ),
                   currencyId: currencyId,
+                  isAmountDiscount: draft.isAmountDiscount,
                 ),
               );
               return const SizedBox.shrink();

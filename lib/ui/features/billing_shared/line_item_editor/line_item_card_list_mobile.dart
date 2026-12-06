@@ -2,6 +2,7 @@ import 'package:decimal/decimal.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/domain/billing/totals_calculator.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/billing/line_item.dart';
@@ -21,7 +22,7 @@ import 'package:admin/ui/core/widgets/reorder_edge_auto_scroll.dart';
 
 /// Mobile-friendly line-item list. Each row is a tap-to-edit card showing
 /// the identity (product key / first line of notes), qty × cost, and the
-/// computed gross. Drag-handle on the right enables reorder.
+/// line's total, its discount off. Drag-handle on the right enables reorder.
 ///
 /// The caller manages the [LineItem] list and supplies a fresh-row factory
 /// for the "Add Line" button. Both that button and a card tap open the shared
@@ -46,6 +47,7 @@ class LineItemCardListMobile extends StatelessWidget {
     this.rowErrors,
     this.allowNewRows = true,
     this.allowOptionalLines = false,
+    this.isAmountDiscount = false,
   });
 
   /// Company scope used to look up the active [Formatter] so cost /
@@ -93,6 +95,10 @@ class LineItemCardListMobile extends StatelessWidget {
   /// Offer the edit dialog's Optional switch — see
   /// `LineItemEditor.allowOptionalLines`.
   final bool allowOptionalLines;
+
+  /// Whether a line's discount is an amount rather than a percentage — the
+  /// document's setting.
+  final bool isAmountDiscount;
 
   Future<void> _openEditor(BuildContext context, int index) => editLineItemAt(
     context,
@@ -240,6 +246,7 @@ class LineItemCardListMobile extends StatelessWidget {
             index: index,
             companyId: companyId,
             currencyId: currencyId,
+            isAmountDiscount: isAmountDiscount,
             customFields: config.customFields,
             errors: rowErrors?[index],
             onTap: () => _openEditor(context, index),
@@ -374,6 +381,7 @@ class _ItemCard extends StatelessWidget {
     required this.index,
     required this.companyId,
     required this.currencyId,
+    required this.isAmountDiscount,
     required this.customFields,
     required this.errors,
     required this.onTap,
@@ -390,6 +398,7 @@ class _ItemCard extends StatelessWidget {
   final int index;
   final String companyId;
   final String? currencyId;
+  final bool isAmountDiscount;
 
   /// The company's custom fields for this list — see
   /// `LineItemColumnConfig.customFields`. The ones this line holds a value in
@@ -414,7 +423,11 @@ class _ItemCard extends StatelessWidget {
     String fmt(Decimal d) =>
         formatter?.money(d, zeroIsNull: false, currencyId: currencyId) ??
         d.toString();
-    final gross = item.gross;
+    final total = computeLineTotal(
+      item,
+      isAmountDiscount: isAmountDiscount,
+      precision: formatter?.precisionFor(currencyId: currencyId) ?? 2,
+    );
     // Through the display helper, not `notes.split('\n').first`: a
     // task-generated note opens with the PDF's `<div class="project-header">…`
     // wrapper, so the raw first line is a tag and nothing else.
@@ -534,7 +547,7 @@ class _ItemCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           LtrText(
-                            fmt(gross),
+                            fmt(total),
                             style: moneyTextStyle(color: tokens.ink3),
                           ),
                           Text(
@@ -544,7 +557,7 @@ class _ItemCard extends StatelessWidget {
                         ],
                       )
                     : LtrText(
-                        fmt(gross),
+                        fmt(total),
                         style: moneyTextStyle(color: tokens.ink),
                       ),
               if (onCreateTask != null)

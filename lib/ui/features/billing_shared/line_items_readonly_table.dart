@@ -1,6 +1,7 @@
 import 'package:decimal/decimal.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:admin/domain/billing/totals_calculator.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/data/models/domain/billing/line_item.dart';
@@ -38,9 +39,9 @@ const int kLineItemFindButtonMinLines = 5;
 /// fixed columns would crush the Item/Description flex (narrow detail panel),
 /// the rows reflow into stacked cards.
 ///
-/// Line total renders `gross` (`cost × quantity`, pre-discount/pre-tax) to
-/// match what the edit table shows per row; document-level discount/tax land
-/// in the totals card below.
+/// Line total is the line's own discount off `cost × quantity`
+/// ([computeLineTotal]), before tax, as the edit table shows per row; the
+/// document-level discount and tax land in the totals card below.
 ///
 /// A line's custom values ("Color: Red") read under its description rather
 /// than as columns: product and hourly lines share this table but label their
@@ -73,7 +74,7 @@ class LineItemsReadonlyTable extends StatelessWidget {
   final Formatter? formatter;
   final String? currencyId;
 
-  /// How to render any per-line discount (mirrors the document-level
+  /// How to read any per-line discount (mirrors the document-level
   /// `isAmountDiscount`): currency amount vs. percentage.
   final bool discountIsAmount;
 
@@ -700,19 +701,27 @@ class LineItemsReadonlyTable extends StatelessWidget {
   /// Each drawn text of [it], by the slot find counts it in — what both
   /// layouts render, so a hit is the same hit whichever one is showing. A
   /// slot the line does not draw is empty.
-  Map<LineFindSegment, String> _findTexts(BuildContext context, LineItem it) =>
-      {
-        LineFindSegment.name: it.productKey,
-        LineFindSegment.notes: _notesText(it),
-        LineFindSegment.custom: _customSummary(context, it),
-        LineFindSegment.quantity: _qty(it.quantity),
-        LineFindSegment.cost: _money(it.cost),
-        LineFindSegment.discount: it.discount == Decimal.zero
-            ? ''
-            : _discountLabel(it),
-        LineFindSegment.tax: _hasTax(it) ? _taxLabel(it) : '',
-        LineFindSegment.total: _money(it.gross),
-      };
+  Map<LineFindSegment, String> _findTexts(
+    BuildContext context,
+    LineItem it,
+  ) => {
+    LineFindSegment.name: it.productKey,
+    LineFindSegment.notes: _notesText(it),
+    LineFindSegment.custom: _customSummary(context, it),
+    LineFindSegment.quantity: _qty(it.quantity),
+    LineFindSegment.cost: _money(it.cost),
+    LineFindSegment.discount: it.discount == Decimal.zero
+        ? ''
+        : _discountLabel(it),
+    LineFindSegment.tax: _hasTax(it) ? _taxLabel(it) : '',
+    LineFindSegment.total: _money(
+      computeLineTotal(
+        it,
+        isAmountDiscount: discountIsAmount,
+        precision: formatter?.precisionFor(clientCurrencyId: currencyId) ?? 2,
+      ),
+    ),
+  };
 
   // ── Formatting ───────────────────────────────────────────────────────────
 

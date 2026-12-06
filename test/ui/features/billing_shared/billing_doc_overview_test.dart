@@ -177,6 +177,29 @@ void main() {
       expect(find.text(r'$100.00'), findsOneWidget); // gross = 50 × 2
     });
 
+    for (final (amount, total) in [(false, r'$90.00'), (true, r'$85.00')]) {
+      testWidgets("a line's total has its ${amount ? 'amount' : 'percentage'} "
+          'discount off', (tester) async {
+        await pump(
+          tester,
+          LineItemsReadonlyTable(
+            items: [
+              _item().copyWith(
+                discount: amount ? Decimal.fromInt(15) : Decimal.ten,
+              ),
+            ],
+            formatter: _usdFormatter(),
+            currencyId: '1',
+            discountIsAmount: amount,
+          ),
+        );
+        await tester.pump();
+
+        expect(find.text(total), findsOneWidget);
+        expect(find.text(r'$100.00'), findsNothing);
+      });
+    }
+
     testWidgets('header uses the shipped labels when the company has none', (
       tester,
     ) async {

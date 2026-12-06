@@ -9,6 +9,7 @@ import 'package:admin/utils/formatting.dart';
 String reportPresetLabelKey(ReportDatePreset preset) => switch (preset) {
   ReportDatePreset.allTime => 'all_time',
   ReportDatePreset.today => 'today',
+  ReportDatePreset.yesterday => 'yesterday',
   ReportDatePreset.last7 => 'last_7_days',
   ReportDatePreset.last30 => 'last_30_days',
   ReportDatePreset.last365 => 'last_365_days',
@@ -41,7 +42,7 @@ String reportRangeLabel(
 
 /// The shared range popover speaks [DashboardDateRange]; the report request
 /// speaks [ReportPayload]. The dashboard presets map one-to-one onto the
-/// report presets; the reports' popover adds Today to its rail
+/// report presets; the reports' popover adds Today and Yesterday to its rail
 /// (`kRangePickerPresetsWithToday`).
 DashboardDateRange reportRangeAsPickerValue(ReportPayload payload) {
   final start = payload.startDate;
@@ -53,6 +54,7 @@ DashboardDateRange reportRangeAsPickerValue(ReportPayload payload) {
   }
   return DashboardPresetRange(switch (payload.datePreset) {
     ReportDatePreset.today => DashboardDatePreset.today,
+    ReportDatePreset.yesterday => DashboardDatePreset.yesterday,
     ReportDatePreset.last7 => DashboardDatePreset.last7,
     ReportDatePreset.last30 => DashboardDatePreset.last30,
     ReportDatePreset.last365 => DashboardDatePreset.last365,
@@ -84,6 +86,7 @@ ReportPayload reportPayloadWithRange(
       return payload.copyWith(
         datePreset: switch (range.preset) {
           DashboardDatePreset.today => ReportDatePreset.today,
+          DashboardDatePreset.yesterday => ReportDatePreset.yesterday,
           DashboardDatePreset.last7 => ReportDatePreset.last7,
           DashboardDatePreset.last30 => ReportDatePreset.last30,
           DashboardDatePreset.last365 => ReportDatePreset.last365,

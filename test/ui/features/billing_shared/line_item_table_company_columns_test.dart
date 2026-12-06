@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/domain/billing/totals_calculator.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/app/theme.dart';
@@ -70,12 +71,14 @@ class _Host extends StatefulWidget {
     required this.config,
     required this.onChanged,
     this.controller,
+    this.totalsInput,
   });
 
   final List<LineItem> initial;
   final LineItemColumnConfig config;
   final ValueChanged<List<LineItem>> onChanged;
   final LineItemTableDesktopController? controller;
+  final ValueNotifier<BillingTotalsInput?>? totalsInput;
 
   @override
   State<_Host> createState() => _HostState();
@@ -85,17 +88,23 @@ class _HostState extends State<_Host> {
   late List<LineItem> _items = widget.initial;
 
   @override
-  Widget build(BuildContext context) => LineItemTableDesktop(
-    companyId: 'co1',
-    items: _items,
-    onChanged: (next) {
-      widget.onChanged(next);
-      setState(() => _items = next);
-    },
-    newItemFactory: emptyLineItem,
-    config: widget.config,
-    controller: widget.controller,
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: widget.totalsInput ?? _none,
+    builder: (context, totalsInput, _) => LineItemTableDesktop(
+      companyId: 'co1',
+      items: _items,
+      onChanged: (next) {
+        widget.onChanged(next);
+        setState(() => _items = next);
+      },
+      newItemFactory: emptyLineItem,
+      config: widget.config,
+      controller: widget.controller,
+      totalsInput: totalsInput,
+    ),
   );
+
+  final _none = ValueNotifier<BillingTotalsInput?>(null);
 }
 
 void main() {
@@ -127,6 +136,7 @@ void main() {
     LineItemTableDesktopController? controller,
     bool admin = true,
     Set<int> hidden = const {},
+    ValueNotifier<BillingTotalsInput?>? totalsInput,
   }) async {
     emitted = <List<LineItem>>[];
     tester.view.physicalSize = const Size(1400, 900);
@@ -176,6 +186,7 @@ void main() {
               config: config ?? _narrowed,
               onChanged: emitted.add,
               controller: controller,
+              totalsInput: totalsInput,
             ),
           ),
         ),
@@ -415,6 +426,38 @@ void main() {
       ),
       findsNothing,
     );
+    await teardown(tester);
+  });
+
+  testWidgets("Line Total takes the line's own discount off, a percentage or "
+      'an amount as the document says (beta feedback, 2026-12-06)', (
+    tester,
+  ) async {
+    BillingTotalsInput input({required bool amount}) => BillingTotalsInput(
+      lineItems: [_line()],
+      discount: Decimal.zero,
+      isAmountDiscount: amount,
+      usesInclusiveTaxes: false,
+    );
+    final totals = ValueNotifier<BillingTotalsInput?>(input(amount: false));
+    addTearDown(totals.dispose);
+    await pump(tester, totalsInput: totals);
+
+    Finder total(String text) => find.descendant(
+      of: find.byKey(const ValueKey('lineTotal')).first,
+      matching: find.text(text),
+    );
+    for (var i = 0; i < 15 && total(r'$28.50').evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    // 10 x 3 less 5%, though the table draws neither quantity nor discount.
+    expect(total(r'$28.50'), findsOneWidget);
+
+    // The document switches to amounts: 30 less 5, on a row whose own line
+    // did not change.
+    totals.value = input(amount: true);
+    await tester.pump();
+    expect(total(r'$25.00'), findsOneWidget);
     await teardown(tester);
   });
 }

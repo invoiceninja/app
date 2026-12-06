@@ -200,7 +200,8 @@ List<Widget> reportScopeControls(
             anchor,
             current: reportRangeAsPickerValue(vm.payload),
             formatter: formatter,
-            // Sent as dates, never by name, so Today can be offered here.
+            // Sent as dates, never by name, so Today and Yesterday can be
+            // offered here.
             presets: kRangePickerPresetsWithToday,
             onChange: (range) =>
                 vm.setPayload(reportPayloadWithRange(vm.payload, range)),

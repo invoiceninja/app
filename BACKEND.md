@@ -892,6 +892,10 @@ Open:
 2. **A save that leaves the keys out resets them.** `CompanySettingsSaver::saveSettings` rebuilds from `CompanySettings::defaults()`, and an installed admin-portal build (built_value) drops settings keys it doesn't model — so its company save turns the OTP off and key login off. This app's save carries them through `rawSettings`. **Declined** (Dave, 2026-12-03: "an edge case I can live with"). Asked: keep the stored value of these two when a save omits them, as `pdf_variables` is kept. The updated admin-portal sends both back, so only installs that never update are affected.
 3. **Unverified / optional:** the dashboard target redirects without `silent`, so browsing the portal from it stamps documents Viewed; `loginUsingId(…, true)` remembers the admin's browser as the client; the link is reusable for its five minutes (`Cache::get`, not `pull`); `view` (not `edit`) is enough to act as the contact.
 
+### H9. The client portal's dashboard message is plain text — **O** (feature request, beta feedback 2026-12-06)
+
+`resources/views/portal/ninja2020/dashboard/index.blade.php` prints `custom_message_dashboard` as `<pre>{{ … }}</pre>`, so a link in it is not clickable and nothing can be laid out. The ask: render it as the portal's custom header and footer are (`PortalHtmlSanitizer`), and the three invoice / quote messages with it. It already cascades: the view reads the client's merged settings (`PortalComposer`), so the app offers it at group and client scope (React: company only).
+
 ### R. Reports — what the client works around — **O**
 
 Found while rebuilding the Reports screen (2026-10), from `app/Export/CSV/BaseExport.php`, the

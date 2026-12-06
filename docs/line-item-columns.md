@@ -55,7 +55,7 @@ The table keeps working on the whole line: every row's `_RowState` still seeds a
 
 React draws them as formatted money from the line's own `tax_amount` / `gross_line_total`. This app's `LineItem` doesn't carry those, so the table computes them from the document the way the server stores them (`InvoiceItemSum::calcTaxes`): `computeLineTaxAmount` — the line's share of the line taxes, the tiers the totals card adds up — and the line total plus that tax (the line total alone with inclusive taxes). They need the document's discount and inclusive-tax setting, so the editor passes `totalsInput`; without one the lines are read alone. They follow the committed line, so they move a debounce after a typed figure.
 
-The table's own Line Total still shows quantity × cost, before the line's discount, as it always has; React shows the post-discount `line_total`. Left alone here.
+The table's own Line Total has the line's discount off (`computeLineTotal`, the server's rule: a percentage or an amount, as the document says), as React and admin-portal show it, and so do the phone's cards, the record's read-only table and find in line items. They all showed quantity × cost until a beta user's $11,600 line with a 10% discount read $11,600 (2026-12-06). It follows the row's cells as they are typed; the document's discount type is one of the row's inputs, so switching it redraws every row.
 
 ## Edit Columns sits over the rows' menu
 

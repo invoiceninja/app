@@ -15,6 +15,7 @@ import 'package:admin/utils/date_ranges.dart';
 /// preset by name, and the server has no `today` — its fallback is this month.
 enum DashboardDatePreset {
   today,
+  yesterday,
   last7,
   last30,
   last365,
@@ -30,6 +31,7 @@ enum DashboardDatePreset {
     switch (this) {
       // No server preset spells one day; the dates say it.
       case DashboardDatePreset.today:
+      case DashboardDatePreset.yesterday:
         return 'custom';
       case DashboardDatePreset.last7:
         return 'last7_days';
@@ -56,7 +58,8 @@ enum DashboardDatePreset {
 }
 
 /// The presets the range popover offers unless its caller passes its own:
-/// every one but [DashboardDatePreset.today].
+/// every one but the single days, [DashboardDatePreset.today] and
+/// [DashboardDatePreset.yesterday].
 const List<DashboardDatePreset> kRangePickerPresets = [
   DashboardDatePreset.last7,
   DashboardDatePreset.last30,
@@ -70,10 +73,12 @@ const List<DashboardDatePreset> kRangePickerPresets = [
   DashboardDatePreset.allTime,
 ];
 
-/// [kRangePickerPresets] with Today first — for a picker whose range is sent
-/// as dates, never by preset name (reports, a list's date filter).
+/// [kRangePickerPresets] with Today and Yesterday first — for a picker whose
+/// range is sent as dates, never by preset name (reports, a list's date
+/// filter).
 const List<DashboardDatePreset> kRangePickerPresetsWithToday = [
   DashboardDatePreset.today,
+  DashboardDatePreset.yesterday,
   ...kRangePickerPresets,
 ];
 
@@ -123,6 +128,9 @@ class DashboardPresetRange extends DashboardDateRange {
       // day and resolves the start one calendar day early.
       case DashboardDatePreset.today:
         return (today, today);
+      case DashboardDatePreset.yesterday:
+        final day = today.addDays(-1);
+        return (day, day);
       case DashboardDatePreset.last7:
         return (today.addDays(-6), today);
       case DashboardDatePreset.last30:

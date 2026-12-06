@@ -67,6 +67,7 @@ void main() {
     double minHeight = 0,
     Map<int, Map<String, String>>? rowErrors,
     LineItemColumnConfig config = const LineItemColumnConfig(),
+    bool isAmountDiscount = false,
   }) {
     return tester.pumpWidget(
       MaterialApp(
@@ -89,6 +90,7 @@ void main() {
                     currencyId: '1',
                     onPickItems: withPicker ? () => pickerTaps++ : null,
                     rowErrors: rowErrors,
+                    isAmountDiscount: isAmountDiscount,
                   ),
                 ),
               ),
@@ -411,5 +413,22 @@ void main() {
       await tester.pumpAndSettle();
       expect(items.single.notes, 'Edited');
     });
+  });
+
+  testWidgets("a card's total has the line's discount off, as the document "
+      'reads it', (tester) async {
+    items = [
+      emptyLineItem().copyWith(
+        productKey: 'Widget',
+        cost: Decimal.fromInt(200),
+        quantity: Decimal.fromInt(2),
+        discount: Decimal.fromInt(10),
+      ),
+    ];
+    await pump(tester);
+    expect(find.text('360'), findsOneWidget); // 400 less 10%
+
+    await pump(tester, isAmountDiscount: true);
+    expect(find.text('390'), findsOneWidget); // 400 less 10
   });
 }

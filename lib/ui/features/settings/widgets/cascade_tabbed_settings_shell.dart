@@ -50,8 +50,8 @@ class CascadeTabbedSettingsShell extends StatefulWidget {
     this.sidePane,
     this.sidePaneFullScreenBuilder,
   }) : assert(
-         tabs.length >= 2,
-         'CascadeTabbedSettingsShell needs at least two tabs',
+         tabs.length > 0,
+         'CascadeTabbedSettingsShell needs at least one tab',
        );
 
   /// Localization key for the AppBar title.
@@ -72,7 +72,9 @@ class CascadeTabbedSettingsShell extends StatefulWidget {
   final CompanySettingsVmFactory companyVmFactory;
 
   /// Tab definitions, in display order. First entry should use an empty
-  /// `slug` (the default tab); the rest carry their literal slug.
+  /// `slug` (the default tab); the rest carry their literal slug, which must
+  /// be one its `tabbedSettingsRoutePair` registers: a tab goes to its own
+  /// URL. A single tab (Invoice Design at client scope) draws no strip.
   final List<TabbedSettingsTab> tabs;
 
   /// Additional AppBar action widgets rendered to the right of the Save
@@ -268,22 +270,25 @@ class _CascadeTabbedSettingsShellState extends State<CascadeTabbedSettingsShell>
           viewModel: vm,
           extraActions: widget.extraActions,
           saveVisible: _saveVisible,
-          bottom: SettingsTabStrip(
-            tabBar: TabBar(
-              controller: _tabController,
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              padding: settingsTabBarPadding(),
-              labelColor: tokens.ink,
-              unselectedLabelColor: tokens.ink3,
-              indicatorColor: tokens.accent,
-              indicatorWeight: 2,
-              tabs: [
-                for (final tab in widget.tabs)
-                  Tab(text: context.tr(tab.labelKey)),
-              ],
-            ),
-          ),
+          // One tab is no choice: no strip.
+          bottom: widget.tabs.length < 2
+              ? null
+              : SettingsTabStrip(
+                  tabBar: TabBar(
+                    controller: _tabController,
+                    isScrollable: true,
+                    tabAlignment: TabAlignment.start,
+                    padding: settingsTabBarPadding(),
+                    labelColor: tokens.ink,
+                    unselectedLabelColor: tokens.ink3,
+                    indicatorColor: tokens.accent,
+                    indicatorWeight: 2,
+                    tabs: [
+                      for (final tab in widget.tabs)
+                        Tab(text: context.tr(tab.labelKey)),
+                    ],
+                  ),
+                ),
           body: _buildBody(context, hasSidePane),
         );
       },

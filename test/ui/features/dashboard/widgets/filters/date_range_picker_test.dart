@@ -174,6 +174,23 @@ void main() {
     );
   });
 
+  test('Yesterday resolves to the day before, and rolls as a list filter', () {
+    expect(
+      const DashboardPresetRange(
+        DashboardDatePreset.yesterday,
+      ).resolve(today: const Date(2026, 12, 1)),
+      (const Date(2026, 11, 30), const Date(2026, 11, 30)),
+    );
+    expect(rollingBoundsForPreset(DashboardDatePreset.yesterday, 1), (
+      'rel:d1',
+      'rel:d1',
+    ));
+    expect(
+      dashboardPresetForWindow('rel:d1', 'rel:d1'),
+      DashboardDatePreset.yesterday,
+    );
+  });
+
   testWidgets('tapping two days then Apply pops with a custom range', (
     tester,
   ) async {

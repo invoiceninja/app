@@ -259,6 +259,8 @@ Future<DateWindowPick?> pickDateRangeWindow(
   switch (p) {
     case DashboardDatePreset.today:
       rolling = RollingDatePreset.today;
+    case DashboardDatePreset.yesterday:
+      rolling = RollingDatePreset.yesterday;
     case DashboardDatePreset.last7:
       rolling = RollingDatePreset.last7Days;
     case DashboardDatePreset.last30:
@@ -304,6 +306,7 @@ DashboardDatePreset? dashboardPresetForWindow(String start, String end) {
 
 String _presetKey(DashboardDatePreset p) => switch (p) {
   DashboardDatePreset.today => 'today',
+  DashboardDatePreset.yesterday => 'yesterday',
   DashboardDatePreset.last7 => 'last7_days',
   DashboardDatePreset.last30 => 'last_30_days',
   DashboardDatePreset.last365 => 'last_365_days',

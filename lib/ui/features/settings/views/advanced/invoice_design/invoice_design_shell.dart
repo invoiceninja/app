@@ -197,35 +197,8 @@ class InvoiceDesignShell extends StatelessWidget {
       ],
     ];
 
-    // Cascade tabbed shell requires >=2 tabs. At company scope this is always
-    // true (General + at least Client/Company/Company Address); at client
-    // scope we only have General, so substitute the single-tab cascade
-    // scaffold instead.
-    if (tabs.length < 2) {
-      return CascadeTabbedSettingsShell(
-        titleKey: 'invoice_design',
-        basePath: '/settings/invoice_design',
-        initialTab: initialTab,
-        companyVmFactory: ({required repo, required companyId}) =>
-            InvoiceDesignViewModel(repo: repo, companyId: companyId),
-        banner: const PlanGateBanner(style: PlanGateStyle.stripe),
-        sidePane: sidePane,
-        sidePaneFullScreenBuilder: sidePaneFullScreenBuilder,
-        tabs: [
-          ...tabs,
-          // Hidden filler so the shell's `length >= 2` invariant holds at
-          // client scope. Marked `contributesToSave: false` so the save bar
-          // doesn't fire for it.
-          TabbedSettingsTab(
-            slug: '_filler',
-            labelKey: 'general_settings',
-            contributesToSave: false,
-            body: const SizedBox.shrink(),
-          ),
-        ],
-      );
-    }
-
+    // At group / client scope General is the only tab, and the shell draws no
+    // strip for one.
     return CascadeTabbedSettingsShell(
       titleKey: 'invoice_design',
       basePath: '/settings/invoice_design',

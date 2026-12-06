@@ -45,6 +45,24 @@ void main() {
       expect(json['end_date'], '2026-11-18');
     });
 
+    test('Yesterday is sent as a custom range on the day before, across a '
+        'month too', () {
+      final json = const ReportPayload(
+        datePreset: ReportDatePreset.yesterday,
+      ).toJson(reportIdentifier: 'invoice', today: const Date(2026, 12, 1));
+      expect(json['date_range'], 'custom');
+      expect(json['start_date'], '2026-11-30');
+      expect(json['end_date'], '2026-11-30');
+      // On a timestamp column, to the end of that day.
+      final stamped =
+          const ReportPayload(datePreset: ReportDatePreset.yesterday).toJson(
+            reportIdentifier: 'activity',
+            endsAtTimestamp: true,
+            today: const Date(2026, 12, 1),
+          );
+      expect(stamped['end_date'], '2026-11-30 23:59:59');
+    });
+
     test('a custom range on a timestamp column ends at the end of its day', () {
       // `BaseExport::addDateRange` compares `created_at` with the end date's
       // midnight, so the last day was left out — and Today matched nothing.

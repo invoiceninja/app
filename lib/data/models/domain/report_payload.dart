@@ -9,10 +9,10 @@ import 'package:admin/data/models/value/date.dart';
 /// unrecognized token silently widens to all-time, so we only expose tokens the
 /// server actually honors. The dashboard keeps its own `DashboardDatePreset`.
 ///
-/// [ReportDatePreset.today] is the one preset the server has no name for: it
-/// is stored as itself, so a remembered report still means the day it is
-/// opened, and sent as `custom` with that day's date at both ends
-/// ([ReportPayload.toJson]).
+/// [ReportDatePreset.today] and [ReportDatePreset.yesterday] are the presets
+/// the server has no name for: each is stored as itself, so a remembered
+/// report still means the day it is opened (or the one before), and sent as
+/// `custom` with that day's date at both ends ([ReportPayload.toJson]).
 const String _kProfitLoss = 'profitloss';
 
 /// Reports that must be sent `is_income_billed` whatever its value.
@@ -29,6 +29,7 @@ const Set<String> _kRequiresIncomeBilled = {_kProfitLoss, 'tax_period_report'};
 enum ReportDatePreset {
   allTime,
   today,
+  yesterday,
   last7,
   last30,
   last365,
@@ -40,11 +41,20 @@ enum ReportDatePreset {
   lastYear,
   custom;
 
+  /// The one day this preset stands for, counted from [today]; null for a
+  /// preset that is not a single day.
+  Date? singleDay(Date today) => switch (this) {
+    ReportDatePreset.today => today,
+    ReportDatePreset.yesterday => today.addDays(-1),
+    _ => null,
+  };
+
   String get wire {
     switch (this) {
       case ReportDatePreset.allTime:
         return 'all';
       case ReportDatePreset.today:
+      case ReportDatePreset.yesterday:
         return 'custom';
       case ReportDatePreset.last7:
         return 'last7';
@@ -225,8 +235,9 @@ class ReportPayload {
   ///   serializer knows when to coerce an empty `clientId` to literal `null`
   ///   instead of dropping it.
   ///
-  /// [today] fills in the dates of [ReportDatePreset.today]; it defaults to
-  /// the device's date and is passed only by tests.
+  /// [today] fills in the dates of a single-day preset
+  /// ([ReportDatePreset.singleDay]); it defaults to the device's date and is
+  /// passed only by tests.
   ///
   /// [endsAtTimestamp] says the range filters a timestamp column
   /// (`created_at`), whose custom end date is sent as `<date> 23:59:59`. The
@@ -245,8 +256,7 @@ class ReportPayload {
     bool endsAtTimestamp = false,
     Date? today,
   }) {
-    final isToday = datePreset == ReportDatePreset.today;
-    final day = isToday ? (today ?? Date.today()) : null;
+    final day = datePreset.singleDay(today ?? Date.today());
     final start = day ?? startDate;
     final end = day ?? endDate;
     final endOfDay = endsAtTimestamp && datePreset.wire == 'custom';

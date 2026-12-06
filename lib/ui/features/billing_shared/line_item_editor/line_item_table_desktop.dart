@@ -395,9 +395,10 @@ class LineItemTableDesktop extends StatefulWidget {
   /// `LineItemEditor.allowOptionalLines`.
   final bool allowOptionalLines;
 
-  /// The document's totals input — a line's tax depends on the document's
-  /// discount and inclusive-tax setting — read only when the columns include
-  /// Tax Amount or Gross Line Total. Null reads the lines alone: no
+  /// The document's totals input. Line Total reads whether its discounts are
+  /// amounts; a line's tax also depends on the document's discount and
+  /// inclusive-tax setting, read only when the columns include Tax Amount or
+  /// Gross Line Total. Null reads the lines alone: percentage discounts, no
   /// document discount, exclusive taxes.
   final BillingTotalsInput? totalsInput;
 
@@ -1167,7 +1168,19 @@ class _LineItemTableDesktopState extends State<LineItemTableDesktop> {
         case LineItemTableColumnKind.lineTotal:
           return moneyCell(
             column,
-            money(item == null ? null : item.cost * item.quantity),
+            money(
+              item == null
+                  ? null
+                  : computeLineTotal(
+                      item,
+                      isAmountDiscount: _isAmountDiscount,
+                      precision:
+                          _formatter?.precisionFor(
+                            currencyId: widget.currencyId,
+                          ) ??
+                          2,
+                    ),
+            ),
           );
       }
     }
@@ -1192,6 +1205,10 @@ class _LineItemTableDesktopState extends State<LineItemTableDesktop> {
       ),
     );
   }
+
+  /// Whether a line's discount is an amount rather than a percentage: the
+  /// document's setting, which every Line Total is read with.
+  bool get _isAmountDiscount => widget.totalsInput?.isAmountDiscount ?? false;
 
   /// The per-line Tax Amount / Gross Line Total, when the table draws either
   /// — null otherwise, so a table without them does none of the math.
@@ -1440,6 +1457,7 @@ class _LineItemTableDesktopState extends State<LineItemTableDesktop> {
                             currencyId: widget.currencyId,
                             currentItem: current,
                             errors: errors,
+                            isAmountDiscount: _isAmountDiscount,
                             amounts: isGhost ? null : amountsCalc?.of(current),
                             canCreateTask:
                                 !isGhost &&
@@ -1487,6 +1505,7 @@ class _LineItemTableDesktopState extends State<LineItemTableDesktop> {
                             row: row,
                             currentItem: current,
                             errors: errors,
+                            isAmountDiscount: inputs.isAmountDiscount,
                             amounts: inputs.amounts,
                             services: services,
                             onCellCommit: (next) {
@@ -2252,6 +2271,7 @@ class _RowInputs {
     required this.currencyId,
     required this.currentItem,
     required this.errors,
+    required this.isAmountDiscount,
     required this.amounts,
     required this.canCreateTask,
     required this.canToggleOptional,
@@ -2273,6 +2293,7 @@ class _RowInputs {
   final String? currencyId;
   final LineItem currentItem;
   final Map<String, String>? errors;
+  final bool isAmountDiscount;
   final _LineAmounts? amounts;
   final bool canCreateTask;
   final bool canToggleOptional;
@@ -2298,6 +2319,7 @@ class _RowInputs {
       other.currencyId == currencyId &&
       other.currentItem == currentItem &&
       mapEquals(other.errors, errors) &&
+      other.isAmountDiscount == isAmountDiscount &&
       other.amounts == amounts &&
       other.canCreateTask == canCreateTask &&
       other.canToggleOptional == canToggleOptional &&
@@ -2537,6 +2559,7 @@ class _Row extends StatefulWidget {
     required this.row,
     required this.currentItem,
     required this.errors,
+    required this.isAmountDiscount,
     required this.amounts,
     required this.services,
     required this.onCellCommit,
@@ -2568,6 +2591,9 @@ class _Row extends StatefulWidget {
   final _RowState row;
   final LineItem currentItem;
   final Map<String, String>? errors;
+
+  /// Whether the line's discount is an amount rather than a percentage.
+  final bool isAmountDiscount;
 
   /// This line's Tax Amount / Gross Line Total — null on the ghost row and
   /// when the columns include neither.
@@ -2824,22 +2850,18 @@ class _RowStateW extends State<_Row> {
     }
 
     Widget endTotalCell(LineItemTableColumn column) {
-      final cost =
-          parseDecimal(row.cost.text, useCommaAsDecimalPlace: useComma) ??
-          Decimal.zero;
-      final qty = currentItem.typeId == LineItemType.task
-          ? parseHoursInput(
-                  row.quantity.text,
-                  useCommaAsDecimalPlace: useComma,
-                ) ??
-                currentItem.quantity
-          : parseDecimal(row.quantity.text, useCommaAsDecimalPlace: useComma) ??
-                Decimal.one;
+      // The line as its cells read now, its own discount off, by the rule the
+      // server and the totals card use.
+      final total = computeLineTotal(
+        row.buildItem(currentItem, useComma: useComma),
+        isAmountDiscount: widget.isAmountDiscount,
+        precision: formatter?.precisionFor(currencyId: currencyId) ?? 2,
+      );
       // Display via the company Formatter when available so the line
       // total honors currency, thousands separator, and decimal place
       // count (per CLAUDE.md). Falls back to a raw `Decimal.toString`
       // before the formatter resolves.
-      return moneyCell(column, moneyText(cost * qty));
+      return moneyCell(column, moneyText(total));
     }
 
     // Read-only, as React draws them: what the server will store on the line.

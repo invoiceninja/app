@@ -363,6 +363,7 @@ class _LineItemEditorState extends State<LineItemEditor> {
           rowErrors: widget.rowErrors,
           allowNewRows: widget.allowNewRows,
           allowOptionalLines: widget.allowOptionalLines,
+          isAmountDiscount: widget.totalsInput?.isAmountDiscount ?? false,
         );
       },
     );

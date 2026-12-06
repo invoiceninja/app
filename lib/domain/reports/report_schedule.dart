@@ -23,16 +23,17 @@ Schedule reportEmailSchedule(
 }) {
   final p = seed.payload;
   final runAt = now == null ? Date.today() : Date(now.year, now.month, now.day);
-  final isToday = p.datePreset == ReportDatePreset.today;
+  final day = p.datePreset.singleDay(runAt);
   final base = Schedule.empty().withTemplate(kScheduleTemplateEmailReport);
   final params = Map<String, dynamic>.from(base.parameters)
     ..addAll(<String, dynamic>{
       'report_name': _scheduleReportName(seed.reportIdentifier),
       'date_range': _scheduleDateRange(p.datePreset),
       // The scheduler has no rolling one-day range, so Today seeds the day
-      // the schedule is made, shown as a custom range the user can change.
-      'start_date': (isToday ? runAt : p.startDate)?.toIso() ?? '',
-      'end_date': (isToday ? runAt : p.endDate)?.toIso() ?? '',
+      // the schedule is made (Yesterday the one before), shown as a custom
+      // range the user can change.
+      'start_date': (day ?? p.startDate)?.toIso() ?? '',
+      'end_date': (day ?? p.endDate)?.toIso() ?? '',
       'client_id': p.clientId ?? '',
       'clients': _csv(p.clients),
       'vendors': p.vendors ?? '',

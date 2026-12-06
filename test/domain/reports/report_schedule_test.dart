@@ -117,6 +117,18 @@ void main() {
       expect(s.parameters['start_date'], '2026-05-19');
       expect(s.parameters['end_date'], '2026-05-19');
     });
+
+    test('Yesterday seeds the day before the schedule is made', () {
+      final s = reportEmailSchedule(
+        _seed(
+          payload: const ReportPayload(datePreset: ReportDatePreset.yesterday),
+        ),
+        now: now,
+      );
+      expect(s.parameters['date_range'], 'custom');
+      expect(s.parameters['start_date'], '2026-05-18');
+      expect(s.parameters['end_date'], '2026-05-18');
+    });
   });
 
   test('CSV filters: clients → list, others verbatim string', () {
