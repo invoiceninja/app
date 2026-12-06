@@ -45,6 +45,7 @@ class AssistantAccountFacts {
     this.invoices = 0,
     this.deletedClientsOwe = false,
     this.archivedClientsOwe = false,
+    this.archivedClients = false,
     this.dismissed = const {},
   });
 
@@ -88,6 +89,9 @@ class AssistantAccountFacts {
   /// neither one's records, so finding none of them here proves nothing.
   final bool deletedClientsOwe;
   final bool archivedClientsOwe;
+
+  /// There is an archived client, who may have what no balance tells of.
+  final bool archivedClients;
 
   /// What the user said is not for them, by id.
   final Set<String> dismissed;

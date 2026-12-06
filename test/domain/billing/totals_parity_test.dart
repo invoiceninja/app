@@ -66,6 +66,7 @@ void main() {
     int precision,
     BillingTotalsInput input,
     Map<String, dynamic> spec,
+    bool serverOnly,
   })
   kase({
     required String label,
@@ -80,6 +81,8 @@ void main() {
     String taxRate2 = '0',
     String customSurcharge1 = '0',
     bool customTaxes1 = false,
+    bool peppol = false,
+    bool serverOnly = false,
   }) {
     return (
       label: label,
@@ -110,8 +113,11 @@ void main() {
         customTaxes3: false,
         customTaxes4: false,
       ),
+      // What `computeTotals` doesn't model; the AI assistant's steps do.
+      serverOnly: serverOnly,
       spec: {
         'precision': precision,
+        'peppol': peppol,
         'line_items': [for (final l in lines) l.json],
         'invoice': {
           'discount': num.parse(discount),
@@ -319,6 +325,30 @@ void main() {
       discount: '20',
       isAmountDiscount: true,
     ),
+    // A taxed surcharge where the taxes are on the lines
+    // (`applyTaxedSurchargeTaxes`), and every surcharge of a PEPPOL client.
+    kase(
+      label: 'taxed surcharge, tax on the line',
+      lines: [line(cost: '100', taxName1: 'VAT', taxRate1: '20')],
+      customSurcharge1: '50',
+      customTaxes1: true,
+      serverOnly: true,
+    ),
+    kase(
+      label: 'inclusive, taxed surcharge, tax on the line',
+      lines: [line(cost: '120', taxName1: 'VAT', taxRate1: '20')],
+      usesInclusiveTaxes: true,
+      customSurcharge1: '60',
+      customTaxes1: true,
+      serverOnly: true,
+    ),
+    kase(
+      label: 'a PEPPOL client\'s surcharge',
+      lines: [line(cost: '100', taxName1: 'VAT', taxRate1: '20')],
+      customSurcharge1: '50',
+      peppol: true,
+      serverOnly: true,
+    ),
   ];
 
   List<Map<String, dynamic>>? oracle;
@@ -362,17 +392,22 @@ void main() {
       }
       final expected = oracle![i];
       final result = computeTotals(c.input, c.precision);
+      final taxes = Decimal.parse(expected['total_taxes'] as String);
 
-      expect(
-        result.total.toString(),
-        Decimal.parse(expected['total'] as String).toString(),
-        reason: 'total disagrees with the server for "${c.label}"',
-      );
-      expect(
-        result.taxAmount.toString(),
-        Decimal.parse(expected['total_taxes'] as String).toString(),
-        reason: 'total_taxes disagrees with the server for "${c.label}"',
-      );
+      if (c.serverOnly) {
+        expect(result.taxAmount, isNot(taxes), reason: 'it models it now');
+      } else {
+        expect(
+          result.total.toString(),
+          Decimal.parse(expected['total'] as String).toString(),
+          reason: 'total disagrees with the server for "${c.label}"',
+        );
+        expect(
+          result.taxAmount.toString(),
+          taxes.toString(),
+          reason: 'total_taxes disagrees with the server for "${c.label}"',
+        );
+      }
 
       // The steps the AI assistant explains a total by come to what the server
       // saves, with nothing left over it has no name for.
@@ -382,6 +417,7 @@ void main() {
       final steps = AssistantBreakdownAnswer.read(AssistantDoc.quote, {
         'id': 'q1',
         'amount': '$amount',
+        'total_taxes': '$taxes',
         ...c.spec['invoice'] as Map<String, dynamic>,
         'line_items': c.spec['line_items'],
       }, precision: c.precision).steps;
@@ -398,6 +434,14 @@ void main() {
         isNot(contains(AssistantStepKind.adjustment)),
         reason: c.label,
       );
+      if (c.serverOnly) {
+        final tax = steps.singleWhere(
+          (s) =>
+              s.kind == AssistantStepKind.tax ||
+              s.kind == AssistantStepKind.includedTax,
+        );
+        expect((tax.amount, tax.label, tax.rate), (taxes, '', null));
+      }
     });
   }
 }

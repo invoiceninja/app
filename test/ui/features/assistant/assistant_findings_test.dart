@@ -159,6 +159,7 @@ AssistantFindingsAnswer _answer({
     AssistantCheck.address,
   ],
   List<AssistantCheck> unproven = const [],
+  AssistantGap gap = AssistantGap.sync,
   bool offersSuggestions = false,
   AssistantCoverage? coverage,
   List<AssistantFinding> notForThem = const [],
@@ -193,6 +194,7 @@ AssistantFindingsAnswer _answer({
     },
     passed: passed,
     unproven: unproven,
+    gap: gap,
     notForThem: notForThem,
     offersSuggestions: offersSuggestions,
     coverage: coverage,
@@ -506,11 +508,11 @@ void main() {
   });
 
   group('wired to the app', () {
+    late AppDatabase db;
     Future<
       Future<AssistantFindingsAnswer> Function(String tool, AuthSession session)
     >
     tools(WidgetTester tester) async {
-      late AppDatabase db;
       late Services services;
       await tester.runAsync(() async {
         db = AppDatabase(NativeDatabase.memory());
@@ -602,9 +604,21 @@ void main() {
 
     testWidgets('with no evidence there is nothing to suggest', (tester) async {
       final ask = await tools(tester);
-      final usage = await ask('feature_usage', _session());
+      var usage = await ask('feature_usage', _session());
       expect(usage.suggestions, isTrue);
       expect(usage.findings, isEmpty);
+      // None on a device that never synced isn't none in the account.
+      expect(usage.coverage!.checked, 0);
+      expect(usage.isNew, isFalse);
+      await tester.runAsync(
+        () => db.syncStateDao.markFullSync(
+          companyId: 'co1',
+          entityType: 'invoice',
+          now: 1,
+        ),
+      );
+      usage = await ask('feature_usage', _session());
+      expect(usage.isNew, isTrue);
       await tester.pumpWidget(const SizedBox());
     });
   });
@@ -737,6 +751,56 @@ void main() {
       expect(find.text('What else could help me?'), findsNothing);
     });
 
+    testWidgets('a Sync is advised only where one would help', (tester) async {
+      const sync =
+          'This device may not hold all of your records. Sync for a full '
+          'check.';
+      for (final (gap, why) in const [
+        (AssistantGap.sync, sync),
+        (
+          AssistantGap.owing,
+          'Archived or deleted clients still owe money, and their invoices '
+              "aren't checked.",
+        ),
+        (AssistantGap.archived, "Archived clients' records aren't checked."),
+      ]) {
+        await pump(
+          tester,
+          _answer(
+            findings: const [],
+            unproven: const [AssistantCheck.drafts],
+            gap: gap,
+          ),
+        );
+        expect(find.text('Nothing found on this device'), findsOneWidget);
+        expect(find.text(why), findsOneWidget);
+        expect(
+          find.textContaining('Sync'),
+          gap == AssistantGap.sync ? findsOneWidget : findsNothing,
+        );
+      }
+    });
+
+    testWidgets('nothing to suggest is no praise of a device that may not hold '
+        'everything', (tester) async {
+      for (final complete in [true, false]) {
+        await pump(
+          tester,
+          AssistantFindingsAnswer(
+            companyId: 'co1',
+            findings: const [],
+            suggestions: true,
+            coverage: AssistantCoverage(checked: 0, complete: complete),
+          ),
+        );
+        expect(find.text('Nothing to suggest right now'), findsOneWidget);
+        expect(
+          find.textContaining('Nothing in your account'),
+          complete ? findsOneWidget : findsNothing,
+        );
+      }
+    });
+
     testWidgets('everything can look good though nothing proves an email got '
         'through', (tester) async {
       await pump(
@@ -804,7 +868,7 @@ void main() {
       expect(find.text("Online payments won't be checked again"), findsOne);
 
       expect(find.text('Payment reminders are off'), findsNothing);
-      await tester.tap(find.text("1 thing isn't for you"));
+      await tester.tap(find.text('1 thing hidden'));
       await tester.pump();
       expect(find.text('Payment reminders are off'), findsOneWidget);
       await tester.ensureVisible(find.text('Show again'));

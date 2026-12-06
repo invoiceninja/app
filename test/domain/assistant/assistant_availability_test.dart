@@ -133,6 +133,15 @@ void main() {
       expect(e.offersShortcut, isFalse);
     });
 
+    // The server's `consent_version` is the same: raise them together. Builds
+    // from before the second text (version 1) are then asked to update.
+    test('this build carries the second consent text', () {
+      expect(kAssistantConsentVersion, 2);
+      final raised = {..._on, 'consent_version': 2, 'consented_version': null};
+      expect(_entry(raised), AssistantEntry.consent);
+      expect(_entry({...raised, 'consented_version': 2}), AssistantEntry.chat);
+    });
+
     test('plan shows the upsell without a shortcut', () {
       final e = _entry(_off('plan'));
       expect(e, AssistantEntry.upsell);

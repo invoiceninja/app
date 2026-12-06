@@ -16,7 +16,9 @@ class AssistantPayer {
   /// From an invoice's date to its first payment, on average.
   final int averageDays;
 
-  /// The invoices they paid, and how many of those after the due date.
+  /// The invoices they paid, and how many of those after the due date, by the
+  /// first payment: a deposit on time hides a late balance, and an invoice with
+  /// no due date is never late. So none late isn't proof of paying on time.
   final int paid;
   final int late;
 
@@ -158,11 +160,14 @@ class AssistantPayersAnswer extends AssistantAnswer {
         'This client has no paid invoice to go on yet: say so, and look up '
             'what they owe with find_invoices.'
       else if (payers.isEmpty)
-        'No client with $_kMinPaid or more paid invoices has paid late.',
+        'None found among clients with $_kMinPaid or more paid invoices.',
       if (!oneClient)
         'These are only the clients who paid late most often. Only paid '
             'invoices count, so someone who has paid nothing is not here: '
             'find_invoices with status overdue has those.',
+      if (payers.isNotEmpty || !oneClient)
+        'Late goes by the first payment, and an invoice with no due date is '
+            'never late: never say anyone pays on time.',
       if (ownRecordsOnly)
         'Only the invoices this user created are counted: say so.',
     ].join(' '),

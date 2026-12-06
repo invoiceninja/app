@@ -55,20 +55,16 @@ List<String> _habits(Localization l10n, AssistantPayer p) => [
   p.averageDays <= 1
       ? l10n.lookup('assistant_payers_day')
       : l10n.lookup('assistant_payers_days', {'count': '${p.averageDays}'}),
-  p.paid == 1
-      ? l10n.lookup(
-          p.late == 0
-              ? 'assistant_payers_on_time'
-              : 'assistant_payers_late_one',
-        )
-      : l10n.lookup('assistant_payers_late', {
-          'late': '${p.late}',
-          'count': '${p.paid}',
-        }),
+  l10n.lookup('assistant_payers_late', {
+    'late': '${p.late}',
+    'count': '${p.paid}',
+  }),
 ];
 
 List<String> _how(Localization l10n, AssistantPayersAnswer a) => [
   if (!a.oneClient) l10n.lookup('assistant_payers_how'),
+  if (a.payers.isNotEmpty || !a.oneClient)
+    l10n.lookup('assistant_payers_late_how'),
   if (a.payers.isNotEmpty) l10n.lookup('assistant_payers_days_how'),
   if (a.ownRecordsOnly) l10n.lookup('assistant_own_records'),
 ];

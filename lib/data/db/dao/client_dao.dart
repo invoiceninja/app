@@ -165,28 +165,31 @@ class ClientDao extends BaseEntityDao<$ClientsTable, ClientRow>
     }
   }
 
-  /// Whether a client that was deleted, and one that is archived, still owe
-  /// something: their records are not in what a Sync walks
+  /// Whether there are archived clients, and whether they, or deleted ones,
+  /// still owe something: their records are not in what a Sync walks
   /// (`without_deleted_clients`, which leaves out the archived too), so only
-  /// their balance tells of them.
-  Future<({bool deleted, bool archived})> hiddenOwing({
+  /// the clients themselves tell of them.
+  Future<({bool deletedOwe, bool archivedOwe, bool archived})> hiddenClients({
     required String companyId,
   }) async {
-    final deleted = countAll(filter: clients.isDeleted.equals(true));
-    final archived = countAll(filter: clients.isDeleted.equals(false));
+    final isDeleted = clients.isDeleted.equals(true);
+    final owes = clients.balance.cast<double>().isBiggerThanValue(0);
+    final deletedOwe = countAll(filter: isDeleted & owes);
+    final archivedOwe = countAll(filter: isDeleted.not() & owes);
+    final archived = countAll(filter: isDeleted.not());
     final row =
         await (selectOnly(clients)
-              ..addColumns([deleted, archived])
+              ..addColumns([deletedOwe, archivedOwe, archived])
               ..where(
                 clients.companyId.equals(companyId) &
-                    (clients.isDeleted.equals(true) |
-                        clients.archivedAt.isNotNull()) &
-                    clients.balance.cast<double>().isBiggerThanValue(0),
+                    (isDeleted | clients.archivedAt.isNotNull()),
               ))
             .getSingle();
+    bool any(Expression<int> count) => (row.read(count) ?? 0) > 0;
     return (
-      deleted: (row.read(deleted) ?? 0) > 0,
-      archived: (row.read(archived) ?? 0) > 0,
+      deletedOwe: any(deletedOwe),
+      archivedOwe: any(archivedOwe),
+      archived: any(archived),
     );
   }
 

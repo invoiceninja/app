@@ -141,13 +141,14 @@ class AssistantAccountReader {
           )
         : (count: 0, onlyId: null);
     final seesClients = sees.contains(EntityType.client);
-    final hidden = await _db.clientDao.hiddenOwing(companyId: companyId);
+    final hidden = await _db.clientDao.hiddenClients(companyId: companyId);
     return AssistantAccountFacts(
       sees: sees,
       setup: setup,
       dismissed: dismissed,
-      deletedClientsOwe: hidden.deleted,
-      archivedClientsOwe: hidden.archived,
+      deletedClientsOwe: hidden.deletedOwe,
+      archivedClientsOwe: hidden.archivedOwe,
+      archivedClients: hidden.archived,
       synced: await _synced(companyId),
       overdue: _tally(overdue),
       drafts: _tally(drafts),

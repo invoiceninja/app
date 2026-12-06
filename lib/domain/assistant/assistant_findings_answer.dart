@@ -48,6 +48,7 @@ class AssistantFindingsAnswer extends AssistantAnswer {
     this.fixes = const {},
     this.passed = const [],
     this.unproven = const [],
+    this.gap = AssistantGap.sync,
     this.notForThem = const [],
     this.coverage,
     this.suggestions = false,
@@ -65,6 +66,9 @@ class AssistantFindingsAnswer extends AssistantAnswer {
   final List<AssistantCheck> passed;
   final List<AssistantCheck> unproven;
 
+  /// Why they are [unproven].
+  final AssistantGap gap;
+
   @override
   final AssistantCoverage? coverage;
 
@@ -81,12 +85,15 @@ class AssistantFindingsAnswer extends AssistantAnswer {
   /// the way to have each back.
   final List<AssistantFinding> notForThem;
 
-  /// Found nothing on this device, which a Sync could tell more about. What
-  /// nothing ever proves isn't among them, or nothing could ever look good.
+  /// Found nothing on this device, which isn't all there is. What nothing
+  /// ever proves isn't among them, or nothing could ever look good.
   List<AssistantCheck> get unchecked => [
     for (final check in unproven)
       if (check.provable) check,
   ];
+
+  /// This device may not hold every record.
+  bool get isPartial => !(coverage?.complete ?? true);
 
   /// What is not for them, said here or before, and what was opened: kept with
   /// the answer, whose reply can scroll away and come back.
@@ -132,6 +139,9 @@ class AssistantFindingsAnswer extends AssistantAnswer {
             ? isNew
                   ? 'There is too little in the account yet to suggest '
                         'anything from: say so kindly.'
+                  : isPartial
+                  ? 'Nothing on this device suggests anything: say that, no '
+                        'more.'
                   : 'There is nothing to suggest: say so warmly.'
             : unchecked.isNotEmpty
             ? 'Nothing was found on this device: say that, no more.'
@@ -140,6 +150,9 @@ class AssistantFindingsAnswer extends AssistantAnswer {
         'The ${unproven.length} checks_not_proven found nothing on this '
             'device, which may not hold every record: never call them passed'
             '${unchecked.isEmpty ? '.' : ', or the account all clear.'}',
+      if (unchecked.isNotEmpty && gap != AssistantGap.sync)
+        'Archived or deleted clients\' records are not checked, and a Sync '
+            'does not change that: never suggest one.',
     ].join(' ');
     return {
       if (!suggestions) 'checks_passed': passed.length,

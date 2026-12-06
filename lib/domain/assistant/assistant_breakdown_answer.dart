@@ -147,6 +147,7 @@ class AssistantBreakdownAnswer extends AssistantAnswer {
         fields,
         precision,
         surcharges: surcharges,
+        taxes: Decimal.tryParse('${json['total_taxes']}'),
         paid: invoice?.paidToDate,
         owed: owed,
       ),
@@ -308,11 +309,13 @@ const _kReadOfLine = [
 
 /// The steps from [doc]'s lines to its total and, where money is [owed], on to
 /// its balance. Each is rounded as it is shown, so that the ones that add
-/// always come to the total on the screen.
+/// always come to the total on the screen. [taxes] is what the server says they
+/// come to.
 List<AssistantStep> assistantSteps(
   BillingDocPartialFields doc,
   int precision, {
   List<String> surcharges = const [],
+  Decimal? taxes,
   Decimal? paid,
   bool owed = false,
 }) {
@@ -349,6 +352,27 @@ List<AssistantStep> assistantSteps(
 
   final discount = shown(computeDiscount(input, precision));
   final rates = _taxRates(input);
+  final taxKind = input.usesInclusiveTaxes
+      ? AssistantStepKind.includedTax
+      : AssistantStepKind.tax;
+  var taxSteps = [
+    for (final MapEntry(key: name, value: amount)
+        in totals.taxBreakdown.entries)
+      if (amount != Decimal.zero)
+        AssistantStep(taxKind, shown(amount), label: name, rate: rates[name]),
+  ];
+  // The server taxes surcharges the app's own sums leave alone
+  // (`applyTaxedSurchargeTaxes`): its figure is then the tax, by no name.
+  // [taxes] an old document was never given is no reason to doubt steps that
+  // come to its total.
+  final small = Decimal.fromInt(5).shift(-precision);
+  final ownTaxes = taxSteps.fold(Decimal.zero, (sum, s) => sum + s.amount);
+  final taxed = taxes == null ? ownTaxes : shown(taxes);
+  if ((taxed - ownTaxes).abs() > small &&
+      (input.usesInclusiveTaxes ||
+          (doc.amount - shown(totals.total)).abs() > small)) {
+    taxSteps = [if (taxed != Decimal.zero) AssistantStep(taxKind, taxed)];
+  }
   final steps = <AssistantStep>[
     AssistantStep(AssistantStepKind.items, gross),
     if (net != gross)
@@ -362,17 +386,7 @@ List<AssistantStep> assistantSteps(
         -discount,
         rate: input.isAmountDiscount ? null : input.discount,
       ),
-    for (final MapEntry(key: name, value: amount)
-        in totals.taxBreakdown.entries)
-      if (amount != Decimal.zero)
-        AssistantStep(
-          input.usesInclusiveTaxes
-              ? AssistantStepKind.includedTax
-              : AssistantStepKind.tax,
-          shown(amount),
-          label: name,
-          rate: rates[name],
-        ),
+    ...taxSteps,
     for (final (i, amount) in [
       doc.customSurcharge1,
       doc.customSurcharge2,
@@ -389,7 +403,6 @@ List<AssistantStep> assistantSteps(
 
   // A little of it is rounding (a Swiss invoice to the nearest 0.05, a cent
   // here and there); more is something the app has no name for.
-  final small = Decimal.fromInt(5).shift(-precision);
   void settle(Decimal target, AssistantStepKind more) {
     final sum = steps.fold(
       Decimal.zero,

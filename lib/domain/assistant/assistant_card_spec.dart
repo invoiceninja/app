@@ -470,7 +470,7 @@ const Map<String, AssistantCardSpec> kAssistantCardSpecs = {
     undoKey: 'assistant_mark_invoices_sent_undo',
     totalsRows: true,
     startsReminders: true,
-    unnumberedNoteKey: 'assistant_number_when_sent',
+    unnumberedNoteKey: 'assistant_number_on_send',
   ),
   'clone_invoice': AssistantCardSpec(
     icon: Icons.copy_outlined,
@@ -505,7 +505,7 @@ const Map<String, AssistantCardSpec> kAssistantCardSpecs = {
     doneKey: 'assistant_email_invoices_done',
     record: kAssistantQuoteRecord,
     draftNoteKey: 'assistant_marks_quote_sent',
-    unnumberedNoteKey: 'assistant_number_when_sent',
+    unnumberedNoteKey: 'assistant_number_on_send',
     datesQuotes: true,
   ),
   'mark_quotes_sent': AssistantCardSpec(
@@ -523,7 +523,7 @@ const Map<String, AssistantCardSpec> kAssistantCardSpecs = {
     record: kAssistantQuoteRecord,
     totalsRows: true,
     startsReminders: true,
-    unnumberedNoteKey: 'assistant_number_when_sent',
+    unnumberedNoteKey: 'assistant_number_on_send',
     datesQuotes: true,
   ),
   // T2, though it saves drafts and sends nothing: the client's portal shows a

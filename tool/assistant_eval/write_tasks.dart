@@ -644,7 +644,7 @@ final kWriteTasks = <WriteEvalTask>[
   WriteEvalTask('start a timer', (mcp) async {
     final task = await _newTask(mcp);
     return WriteEvalCase(
-      question: 'Start the timer of task ${task['number']}',
+      question: 'Start the timer for task ${task['number']}',
       grade: (run) async {
         final only = _only(run, 'start_tasks', ['${task['id']}']);
         return only.passed ? _done(run) : only;

@@ -490,7 +490,7 @@ void main() {
 
     final plan = await s.service.planFor(write);
     expect(plan!.sendIds, ['A']);
-    expect(plan.rows.last.skipReasonKey, 'assistant_skip_no_recipient');
+    expect(plan.rows.last.skipReasonKey, 'assistant_skip_no_contact');
     expect(
       reads.calls.where((c) => c.tool == 'clients').map((c) => c.operation),
       ['show'],
@@ -766,6 +766,32 @@ void main() {
 
       expect(s.writes.calls.single.data['ids'], ['A']);
       expect(out.skipped, {'B': 'assistant_skip_changed'});
+    },
+  );
+
+  test(
+    'a draft set to auto-bill after the card was approved is not sent',
+    () async {
+      final records = {'A': _invoice('A', status: 1)};
+      final s = _service(
+        reads: _Reads(records),
+        answer: (_) => const AssistantWriteCallDone({}),
+      );
+      final write = AssistantPendingWrite(
+        toolUseId: 'tu_1',
+        name: 'mark_invoices_sent',
+        call: mapAssistantToolCall('mark_invoices_sent', {
+          'invoice_ids': ['A'],
+        }, phase: AssistantPhase.pitchWrites),
+        tainted: const {},
+      );
+      final card = AssistantCardData(plan: await s.service.planFor(write));
+      records['A'] = {..._invoice('A', status: 1), 'auto_bill_enabled': true};
+
+      final out = await s.service.run(write, card: card);
+
+      expect(s.writes.calls, isEmpty);
+      expect(out.skipped, {'A': 'assistant_skip_changed'});
     },
   );
 

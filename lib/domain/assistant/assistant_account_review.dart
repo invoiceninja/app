@@ -4,6 +4,22 @@ import 'package:admin/domain/entity_type.dart';
 /// Where a finding is listed.
 enum AssistantFindingSection { money, setup, housekeeping, helps }
 
+/// Whose records a Sync doesn't bring in (docs/ai-assistant.md § The account
+/// review): those of the archived clients who owe something, where that is
+/// what is counted, or of any archived client.
+enum AssistantLeftOut { none, owing, archived }
+
+/// Why a check that found nothing doesn't pass.
+enum AssistantGap {
+  /// This device may not hold every record: a Sync could tell.
+  sync,
+
+  /// Clients that are archived or deleted owe something, or there are
+  /// archived ones: no Sync brings in their records.
+  owing,
+  archived,
+}
+
 /// What the account review looks for and, under
 /// [AssistantFindingSection.helps], what could help. Its [id] is what the
 /// model is told, the middle of its strings' keys, and what "Not for me" is
@@ -16,7 +32,7 @@ enum AssistantCheck {
     about: {EntityType.invoice},
     reads: {EntityType.invoice, EntityType.client},
     counted: true,
-    leavesOutArchived: true,
+    leavesOut: AssistantLeftOut.owing,
   ),
   failedPayments(
     'failed_payments',
@@ -24,7 +40,7 @@ enum AssistantCheck {
     about: {EntityType.payment},
     reads: {EntityType.payment, EntityType.invoice, EntityType.client},
     counted: true,
-    leavesOutArchived: true,
+    leavesOut: AssistantLeftOut.owing,
   ),
   undelivered(
     'undelivered_invoices',
@@ -41,14 +57,15 @@ enum AssistantCheck {
     about: {EntityType.invoice},
     reads: {EntityType.invoice, EntityType.client},
     counted: true,
-    leavesOutArchived: true,
+    leavesOut: AssistantLeftOut.archived,
   ),
   expenses(
     'uninvoiced_expenses',
     AssistantFindingSection.money,
     about: {EntityType.expense},
-    reads: {EntityType.expense},
+    reads: {EntityType.expense, EntityType.client},
     counted: true,
+    leavesOut: AssistantLeftOut.archived,
   ),
   expiringQuotes(
     'expiring_quotes',
@@ -56,7 +73,7 @@ enum AssistantCheck {
     about: {EntityType.quote},
     reads: {EntityType.quote, EntityType.client},
     counted: true,
-    leavesOutArchived: true,
+    leavesOut: AssistantLeftOut.archived,
   ),
   deletedClients(
     'deleted_client_invoices',
@@ -98,7 +115,7 @@ enum AssistantCheck {
     about: {EntityType.payment},
     reads: {EntityType.payment, EntityType.invoice, EntityType.client},
     counted: true,
-    leavesOutArchived: true,
+    leavesOut: AssistantLeftOut.owing,
   ),
   credits(
     'unused_credits',
@@ -106,7 +123,7 @@ enum AssistantCheck {
     about: {EntityType.credit, EntityType.invoice},
     reads: {EntityType.credit, EntityType.invoice, EntityType.client},
     counted: true,
-    leavesOutArchived: true,
+    leavesOut: AssistantLeftOut.owing,
   ),
   clientEmails(
     'clients_without_email',
@@ -119,15 +136,17 @@ enum AssistantCheck {
     'paused_recurring',
     AssistantFindingSection.housekeeping,
     about: {EntityType.recurringInvoice},
-    reads: {EntityType.recurringInvoice},
+    reads: {EntityType.recurringInvoice, EntityType.client},
     counted: true,
+    leavesOut: AssistantLeftOut.archived,
   ),
   endingRecurring(
     'ending_recurring',
     AssistantFindingSection.housekeeping,
     about: {EntityType.recurringInvoice},
-    reads: {EntityType.recurringInvoice},
+    reads: {EntityType.recurringInvoice, EntityType.client},
     counted: true,
+    leavesOut: AssistantLeftOut.archived,
   ),
   expiredQuotes(
     'expired_quotes',
@@ -135,7 +154,7 @@ enum AssistantCheck {
     about: {EntityType.quote},
     reads: {EntityType.quote, EntityType.client},
     counted: true,
-    leavesOutArchived: true,
+    leavesOut: AssistantLeftOut.archived,
   ),
 
   // Could help you, the most useful first
@@ -164,7 +183,7 @@ enum AssistantCheck {
     this.counted = false,
     this.countedWhy = false,
     this.provable = true,
-    this.leavesOutArchived = false,
+    this.leavesOut = AssistantLeftOut.none,
   });
 
   final String id;
@@ -184,15 +203,19 @@ enum AssistantCheck {
   /// Finding nothing can ever mean there is nothing.
   final bool provable;
 
-  /// An archived client's records count, and a Sync doesn't bring them in.
-  final bool leavesOutArchived;
+  /// What of an archived client's it would count, and a Sync doesn't bring in.
+  final AssistantLeftOut leavesOut;
 
   bool get isSuggestion => section == AssistantFindingSection.helps;
 
   /// The user can say it is not for them: how they set the company up is
-  /// theirs to choose, money at risk isn't a matter of taste.
+  /// theirs to choose. Money at risk isn't a matter of taste, nor is something
+  /// that stopped working.
   bool get isOptional =>
-      isSuggestion || section == AssistantFindingSection.setup;
+      isSuggestion ||
+      section == AssistantFindingSection.setup &&
+          this != testPayments &&
+          this != bankConnections;
 
   /// The same thing, said by the review and as a suggestion: not for them in
   /// one is not for them in the other.
@@ -261,6 +284,7 @@ class AssistantReview {
     this.passed = const [],
     this.unproven = const [],
     this.notForThem = const [],
+    this.gap,
   });
 
   /// In the order they are listed.
@@ -274,6 +298,9 @@ class AssistantReview {
 
   /// Found nothing, in what this device holds of it.
   final List<AssistantCheck> unproven;
+
+  /// Why; null where nothing ever proves them.
+  final AssistantGap? gap;
 
   /// The lists it looked through.
   static Set<EntityType> readsOf(AssistantAccountFacts f) => {
@@ -306,16 +333,27 @@ AssistantReview reviewAccount(AssistantAccountFacts f) {
     passed: passed,
     unproven: unproven,
     notForThem: notForThem,
+    gap: switch (unproven.where((c) => c.provable)) {
+      final gaps when gaps.isEmpty => null,
+      final gaps when !gaps.every((c) => f.synced.containsAll(c.reads)) =>
+        AssistantGap.sync,
+      _ when f.archivedClientsOwe || f.deletedClientsOwe => AssistantGap.owing,
+      _ => AssistantGap.archived,
+    },
   );
 }
 
 /// Whether finding nothing means there is nothing: every list it reads is all
-/// here, and no client whose records a Sync leaves out still owes.
+/// here, and no client has some of them that a Sync leaves out.
 bool _proven(AssistantCheck check, AssistantAccountFacts f) =>
     check.provable &&
     f.synced.containsAll(check.reads) &&
     !(check == AssistantCheck.deletedClients && f.deletedClientsOwe) &&
-    !(check.leavesOutArchived && f.archivedClientsOwe);
+    !switch (check.leavesOut) {
+      AssistantLeftOut.none => false,
+      AssistantLeftOut.owing => f.archivedClientsOwe,
+      AssistantLeftOut.archived => f.archivedClients,
+    };
 
 /// Whether this user can be told about it.
 bool _applies(AssistantCheck check, AssistantAccountFacts f) {

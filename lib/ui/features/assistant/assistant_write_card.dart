@@ -498,6 +498,10 @@ class _ProposalState extends State<_Proposal> {
                     emailsAgain:
                         data?.plan?.kind == AssistantBulkKind.restore &&
                         assistantArchiveFlag(data!.plan!) != null,
+                    undoMayCharge: switch (data?.plan) {
+                      final plan? => assistantArchiveUndoMayCharge(plan),
+                      null => false,
+                    },
                   ),
                   SizedBox(height: InSpacing.md(context)),
                 ],
@@ -769,6 +773,7 @@ class _RiskFooter extends StatelessWidget {
     required this.tier,
     required this.updatesProducts,
     this.emailsAgain = false,
+    this.undoMayCharge = false,
   });
 
   final AssistantCardSpec spec;
@@ -776,6 +781,9 @@ class _RiskFooter extends StatelessWidget {
 
   /// Automatic emails start again with what is restored.
   final bool emailsAgain;
+
+  /// Undo may refuse what is archived, since a card could be charged.
+  final bool undoMayCharge;
 
   /// Saving the draft changes products too, which deleting it leaves changed:
   /// said wherever the footer says to delete it.
@@ -793,6 +801,12 @@ class _RiskFooter extends StatelessWidget {
       AssistantRiskTier.internal when emailsAgain => (
         Icons.info_outline,
         context.tr('assistant_restore_risk'),
+      ),
+      AssistantRiskTier.internal when undoMayCharge => (
+        Icons.undo,
+        context.tr('assistant_risk_internal_undo', {
+          'undo': context.tr('assistant_archive_undo'),
+        }),
       ),
       AssistantRiskTier.internal when updatesProducts => (
         Icons.inventory_2_outlined,

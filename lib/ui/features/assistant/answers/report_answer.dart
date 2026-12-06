@@ -468,9 +468,7 @@ class _ActionsState extends State<_Actions> {
                 ),
                 label: Text(
                   context.tr(
-                    report.saved
-                        ? 'assistant_report_saved'
-                        : 'assistant_report_save',
+                    report.saved ? 'view_saved' : 'assistant_report_save',
                   ),
                 ),
               ),

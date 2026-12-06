@@ -164,10 +164,7 @@ void main() {
         expect(find.text(span), findsOneWidget);
       }
       // The whole of it, in plain sight.
-      expect(
-        find.textContaining('This is an estimate. It takes the date of each'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('or 14 days if no one has.'), findsOneWidget);
       expect(find.textContaining('converted to USD'), findsOneWidget);
       expect(find.textContaining('you created'), findsNothing);
       expect(find.text('Not included'), findsNothing);
@@ -248,7 +245,12 @@ void main() {
       expect(find.text('Pays in 41 days on average'), findsOneWidget);
       expect(find.text('7 of 12 paid after the due date'), findsOneWidget);
       expect(find.text('Pays within a day on average'), findsOneWidget);
-      expect(find.text('1 invoice paid, after the due date'), findsOneWidget);
+      expect(find.text('1 of 1 paid after the due date'), findsOneWidget);
+      // What "late" doesn't see.
+      expect(
+        find.textContaining('Late goes by the first payment of each invoice'),
+        findsOneWidget,
+      );
       // One the device can't name.
       expect(find.text('Client'), findsOneWidget);
       await tester.tap(find.text(_acme.label));
@@ -276,9 +278,10 @@ void main() {
     ) async {
       await pump(tester, _payers(payers: const []));
       expect(
-        find.text('No client with two or more paid invoices has paid late.'),
+        find.text('None found among clients with two or more paid invoices.'),
         findsOneWidget,
       );
+      expect(find.textContaining('no due date is never late'), findsOneWidget);
       await pump(
         tester,
         _payers(payers: const [], oneClient: true),
@@ -292,6 +295,27 @@ void main() {
       await pump(tester, _payers(payers: const [_acme], oneClient: true));
       expect(find.text('How they pay'), findsOneWidget);
     });
+
+    testWidgets(
+      'nobody is said to have paid on time: the figures can\'t tell',
+      (tester) async {
+        await pump(
+          tester,
+          _payers(
+            payers: const [
+              AssistantPayer(clientId: 'c1', averageDays: 9, paid: 1, late: 0),
+            ],
+            oneClient: true,
+          ),
+        );
+        expect(find.text('0 of 1 paid after the due date'), findsOneWidget);
+        expect(find.textContaining('by the due date'), findsNothing);
+        expect(
+          find.textContaining('no due date is never late'),
+          findsOneWidget,
+        );
+      },
+    );
 
     test('in no word of it is anyone judged', () {
       for (final answer in [

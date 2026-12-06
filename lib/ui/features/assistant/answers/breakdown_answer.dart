@@ -81,7 +81,7 @@ String _label(Localization l10n, AssistantStep step, Formatter? f) {
       'tax': named('tax'),
     }),
     AssistantStepKind.surcharge => named('surcharge'),
-    AssistantStepKind.rounding => l10n.lookup('assistant_step_rounding'),
+    AssistantStepKind.rounding => l10n.lookup('rounding'),
     AssistantStepKind.adjustment ||
     AssistantStepKind.settled => l10n.lookup('adjustment'),
     AssistantStepKind.total => l10n.lookup('total'),

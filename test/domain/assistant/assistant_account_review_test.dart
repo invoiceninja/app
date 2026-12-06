@@ -258,32 +258,99 @@ void main() {
     test(
       'a Sync that leaves a client\'s records out proves nothing of them',
       () {
-        AssistantReview of({bool deleted = false, bool archived = false}) =>
-            reviewAccount(
-              AssistantAccountFacts(
-                sees: _everything,
-                synced: _everything,
-                deletedClientsOwe: deleted,
-                archivedClientsOwe: archived,
-              ),
-            );
+        AssistantReview of({
+          bool deletedOwe = false,
+          bool archivedOwe = false,
+          bool archived = false,
+          Set<EntityType> synced = _everything,
+        }) => reviewAccount(
+          AssistantAccountFacts(
+            sees: _everything,
+            synced: synced,
+            deletedClientsOwe: deletedOwe,
+            archivedClientsOwe: archivedOwe,
+            archivedClients: archived,
+          ),
+        );
         expect(of().unproven, [AssistantCheck.undelivered]);
-        expect(of(deleted: true).unproven, [
+        expect(of().gap, isNull);
+
+        final deleted = of(deletedOwe: true);
+        expect(deleted.unproven, [
           AssistantCheck.undelivered,
           AssistantCheck.deletedClients,
         ]);
-        expect(of(archived: true).unproven, {
+        expect(deleted.gap, AssistantGap.owing);
+
+        // No balance tells of these: any archived client may have one.
+        const noBalance = {
+          AssistantCheck.drafts,
+          AssistantCheck.expenses,
+          AssistantCheck.expiringQuotes,
+          AssistantCheck.pausedRecurring,
+          AssistantCheck.endingRecurring,
+          AssistantCheck.expiredQuotes,
+        };
+        final archived = of(archived: true);
+        expect(archived.unproven.toSet(), {
+          AssistantCheck.undelivered,
+          ...noBalance,
+        });
+        expect(archived.gap, AssistantGap.archived);
+
+        final owing = of(archivedOwe: true, archived: true);
+        expect(owing.unproven.toSet(), {
+          AssistantCheck.undelivered,
+          ...noBalance,
           AssistantCheck.overdue,
           AssistantCheck.failedPayments,
-          AssistantCheck.undelivered,
-          AssistantCheck.drafts,
-          AssistantCheck.expiringQuotes,
           AssistantCheck.unapplied,
           AssistantCheck.credits,
-          AssistantCheck.expiredQuotes,
         });
+        expect(owing.gap, AssistantGap.owing);
+
+        // What a Sync could tell comes first.
+        expect(
+          of(
+            archivedOwe: true,
+            archived: true,
+            synced: _everything.difference({EntityType.task}),
+          ).gap,
+          AssistantGap.sync,
+        );
+        // Which clients are archived is known only of all of them.
+        expect(
+          of(synced: _everything.difference({EntityType.client})).unproven,
+          containsAll([
+            AssistantCheck.expenses,
+            AssistantCheck.pausedRecurring,
+            AssistantCheck.endingRecurring,
+          ]),
+        );
       },
     );
+
+    test('what stopped working is never waved away', () {
+      final review = reviewAccount(
+        AssistantAccountFacts(
+          sees: _everything,
+          setup: const AssistantSetupFacts(
+            liveGateways: 0,
+            bankConnections: 1,
+            lostBankConnections: 1,
+          ),
+          dismissed: {
+            AssistantCheck.testPayments.id,
+            AssistantCheck.bankConnections.id,
+          },
+        ),
+      );
+      expect(
+        [for (final f in review.findings) f.check],
+        [AssistantCheck.testPayments, AssistantCheck.bankConnections],
+      );
+      expect(review.notForThem, isEmpty);
+    });
 
     test(
       'what is set up as they like it is not brought up again; money is',
@@ -598,6 +665,43 @@ void main() {
       expect(meta['checks_not_proven'], 2);
       expect(meta['note'], contains('never call them passed'));
       expect(meta['note'], contains('120 invoices on this device'));
+    });
+
+    test('a Sync that wouldn\'t help is never suggested', () {
+      String note(AssistantGap gap) =>
+          (read(
+                    AssistantFindingsAnswer(
+                      companyId: 'co1',
+                      findings: const [],
+                      unproven: const [AssistantCheck.drafts],
+                      gap: gap,
+                    ),
+                  )['meta']
+                  as Map)['note']
+              as String;
+      for (final gap in [AssistantGap.owing, AssistantGap.archived]) {
+        expect(note(gap), contains('a Sync does not change that'));
+        expect(note(gap), contains('never call them passed'));
+      }
+      expect(note(AssistantGap.sync), isNot(contains('does not change')));
+    });
+
+    test('nothing on a device that may not hold everything isn\'t praised', () {
+      final note =
+          (read(
+                AssistantFindingsAnswer(
+                  companyId: 'co1',
+                  findings: const [],
+                  suggestions: true,
+                  coverage: const AssistantCoverage(
+                    checked: 0,
+                    complete: false,
+                  ),
+                ),
+              )['meta']
+              as Map)['note'];
+      expect(note, isNot(contains('warmly')));
+      expect(note, isNot(contains('too little')));
     });
 
     test('what nothing ever proves doesn\'t keep all from being well', () {

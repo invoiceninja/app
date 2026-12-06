@@ -51,6 +51,7 @@ class AssistantDocFacts {
     this.timeLog = '',
     this.estimatedSeconds = 0,
     this.autoBills = false,
+    this.autoBillOn = false,
   });
 
   /// Reads a `show`'s `data` (or one row of an index).
@@ -126,6 +127,7 @@ class AssistantDocFacts {
               '${p['invoice_id']}',
       ],
       autoBills: _autoBills(json),
+      autoBillOn: assistantIsOn(json['auto_bill_enabled']),
     );
   }
 
@@ -178,6 +180,7 @@ class AssistantDocFacts {
     timeLog: timeLog,
     estimatedSeconds: estimatedSeconds,
     autoBills: autoBills,
+    autoBillOn: autoBillOn,
   );
 
   final String id;
@@ -204,6 +207,9 @@ class AssistantDocFacts {
   /// An invoice the server charges to its client's saved card on its own, so
   /// long as it isn't archived (`AutoBillCron`, `PaymentSchedule`).
   final bool autoBills;
+
+  /// Set to auto-bill, which a draft isn't until it is sent.
+  final bool autoBillOn;
 
   /// A task's, as the server stores it, and how long it is planned to take.
   final String timeLog;
@@ -605,6 +611,13 @@ bool assistantArchiveStopsCharges(AssistantBulkPlan plan) =>
     plan.doc == AssistantDoc.invoice &&
     plan.rows.any((r) => r.isSent && r.record.autoBills);
 
+/// Whether Undo may refuse to take archiving [plan]'s records back, since
+/// restoring one could charge a card: an invoice that auto-bills, and any
+/// client, whose invoices aren't looked through for it.
+bool assistantArchiveUndoMayCharge(AssistantBulkPlan plan) =>
+    assistantArchiveStopsCharges(plan) ||
+    (plan.kind == AssistantBulkKind.archive && plan.doc == AssistantDoc.client);
+
 class AssistantPlanRow {
   const AssistantPlanRow(
     this.record, {
@@ -626,6 +639,9 @@ class AssistantPlanRow {
 
   /// A reminder for an invoice that falls due after today.
   bool get notDue => warnings.contains('assistant_not_due_yet');
+
+  /// Sending it lets the server charge the client's saved card once it is due.
+  bool get chargesOnceDue => warnings.contains('assistant_auto_bill_on');
 
   bool get isSent => skipReasonKey == null;
 }
@@ -886,6 +902,14 @@ String? _skipAny(
           due != null &&
           due.compareTo(today) > 0)
         'assistant_not_due_yet',
+      // A draft is never charged (`AutoBillCron`): sending it is what lets the
+      // server charge it later. One already sent changes nothing.
+      if (doc == AssistantDoc.invoice &&
+          (kind.sendsEmail || kind == AssistantBulkKind.markSent) &&
+          record.isDraft &&
+          record.autoBillOn &&
+          (num.tryParse(record.amount) ?? 0) > 0)
+        'assistant_auto_bill_on',
       // The client turned it down, and can't accept it any more.
       if (quote && record.statusId == 5) 'assistant_quote_rejected',
       if (converts && record.hasOptionalLines) 'assistant_quote_options',
@@ -936,7 +960,7 @@ String? _skipQuote(
   if (!c.mayEdit(q)) return AssistantDoc.quote.noEditKey;
   // Nobody to send it to: the server would only mark it sent.
   if (kind.sendsEmail && (assistantRecipients(q, contacts)?.isEmpty ?? false)) {
-    return 'assistant_skip_no_recipient';
+    return 'assistant_skip_no_contact';
   }
   return null;
 }
@@ -1000,7 +1024,7 @@ String? _skipInvoice(
       }
       // Nobody to send it to: the server would only mark it sent.
       if (assistantRecipients(i, contacts)?.isEmpty ?? false) {
-        return 'assistant_skip_no_recipient';
+        return 'assistant_skip_no_contact';
       }
     case AssistantBulkKind.remind:
       if (i.statusId == 4) return 'assistant_skip_paid';
@@ -1014,7 +1038,7 @@ String? _skipInvoice(
         return 'assistant_einvoice_skip';
       }
       if (assistantRecipients(i, contacts)?.isEmpty ?? false) {
-        return 'assistant_skip_no_recipient';
+        return 'assistant_skip_no_contact';
       }
     case AssistantBulkKind.markSent:
       // The server changes only a draft (`MarkSent` claims `status_id = 1`)

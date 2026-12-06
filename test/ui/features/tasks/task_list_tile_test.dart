@@ -217,16 +217,15 @@ void main() {
     });
 
     testWidgets('a booking whose window is open reads "Now"', (tester) async {
+      final start = DateTime.now().subtract(const Duration(minutes: 20));
       await pumpTile(
         tester,
         task: _task(
           // Anchored: a block spanning `now` is only a booking when the task's
-          // own due date says so — otherwise it is today's timesheet row.
-          dueDate: Date.today(),
-          log: blockAt(
-            DateTime.now().subtract(const Duration(minutes: 20)),
-            const Duration(hours: 2),
-          ),
+          // own due date says so — otherwise it is today's timesheet row. The
+          // day it started, which just past midnight is yesterday.
+          dueDate: Date(start.year, start.month, start.day),
+          log: blockAt(start, const Duration(hours: 2)),
         ),
         wide: false,
       );

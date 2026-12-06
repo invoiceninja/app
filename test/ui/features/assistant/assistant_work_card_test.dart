@@ -404,7 +404,7 @@ void main() {
       final r = await _pump(tester, card);
       await tester.pumpAndSettle();
       _has([
-        'Stopped the timer of 1 task',
+        'Stopped the timer for 1 task',
         '001 · Acme · 1:30',
         'To undo: start it again, or change the time on the task.',
       ]);
@@ -587,13 +587,15 @@ void main() {
         'Its reminders and recurring invoices stop while it is archived. What '
             'it owes stays owed, and its invoices on auto-bill can still '
             'charge its card.',
-        'Only changes your account. You can undo it.',
+        // Undo is refused where that could charge one.
+        'Only changes your account. To undo: restore it from its own screen.',
       ]);
 
       await _pump(tester, card('vendor', ids: const ['A']));
       _has(['1 vendor']);
       expect(find.widgetWithText(FilledButton, 'Archive'), findsOneWidget);
       expect(find.textContaining('reminders'), findsNothing);
+      _has(['Only changes your account. You can undo it.']);
     });
 
     testWidgets('a restore that starts emails again says so', (tester) async {
@@ -689,10 +691,48 @@ void main() {
         tester,
         card('invoice', more: const {'auto_bill_enabled': true}),
       );
-      _has([note]);
+      _has([
+        note,
+        'Only changes your account. To undo: restore it from its own screen.',
+      ]);
       await _pump(tester, card('invoice'));
       expect(find.text(note), findsNothing);
+      _has(['Only changes your account. You can undo it.']);
     });
+  });
+
+  testWidgets('sending a draft on auto-bill says whose card it can charge', (
+    tester,
+  ) async {
+    for (final on in [true, false]) {
+      await _pump(
+        tester,
+        _bulk(
+          'mark_invoices_sent',
+          {
+            'invoice_ids': ['A'],
+          },
+          [
+            {
+              'id': 'A',
+              'number': '0042',
+              'client_id': 'C1',
+              'status_id': '1',
+              'amount': '100',
+              'balance': '0',
+              'auto_bill_enabled': on,
+            },
+          ],
+        ),
+      );
+      final note = find.textContaining(
+        "Auto-bill is on: the client's saved card can be charged when it's due",
+      );
+      expect(note, on ? findsOneWidget : findsNothing);
+      if (!on) continue;
+      // Amber: money is taken without another tap.
+      expect(tester.widget<Text>(note).style!.color, InTheme.light.warning);
+    }
   });
 
   group('the model reads of a task', () {

@@ -299,8 +299,12 @@ the model is told and what "Not for me" is kept by, so it is never renamed.
   `without_deleted_clients`, which on the server drops an *archived* client's
   records too (`QueryFilters`). The clients themselves are all synced, with
   their balances: a deleted one that owes keeps "unpaid invoices of deleted
-  clients" from passing, an archived one that does the checks of invoices,
-  quotes, payments and credits (`AssistantCheck.leavesOutArchived`).
+  clients" from passing, and an archived one that does the checks of what is
+  owed (overdue, failed and unapplied payments, credits). No balance tells of a
+  draft, a quote, a recurring invoice or an expense, so any archived client
+  keeps those from passing (`AssistantCheck.leavesOut`). Where that is the only
+  reason left (`AssistantGap`), the card says whose records aren't checked, and
+  neither it nor the model advises a Sync, which would change nothing.
 - **The card never claims more than was checked.** "Everything looks good" and
   its green tick are only for a review with no unproven check left that a Sync
   could settle; else it is "Nothing found on this device". A check nothing ever
@@ -325,9 +329,10 @@ the model is told and what "Not for me" is kept by, so it is never renamed.
   "View all" does (`ListFilterIntent`).
 - **How the company is set up is the user's to choose**, so a Setup finding has
   "Not for me" as a suggestion does: put away on this review and the next ones,
-  under "1 thing isn't for you", with Show again. What is the same thing in both
+  under "1 thing hidden", with Show again. What is the same thing in both
   (online payments, reminders) is put away in both. Money at risk and
-  housekeeping can't be.
+  housekeeping can't be, nor can what stopped working (a lost bank connection, a
+  gateway left in test mode).
 - **Amounts are per currency, or none:** where this device can't tell every
   record's currency, the count alone is said. A schedule's are never added up
   (cycles differ).
@@ -342,7 +347,9 @@ the line under each. Absence can't be read from a device that may not hold
 everything, so where it holds none of a record and isn't fully synced the
 server is asked how many there are (`BaseEntityApi.count`, at most four
 one-row requests, all at once, 8 s); unknown is not suggested. An account with
-no invoices has "nothing to suggest yet", never praise. "Not for me" patches
+no invoices has "nothing to suggest yet", never praise, and only a Sync proves
+it has none: until then it is "nothing to suggest right now", with the advice to
+Sync. "Not for me" patches
 `flutter_assistant.dismissed.<id>` (docs/user-settings-storage.md) and can be
 taken back on the spot; where it can't be saved, it is put back.
 
@@ -423,6 +430,10 @@ time.
   judges (a test looks).
 - **Only paid invoices count**, by their *first* payment. Who hasn't paid at all
   isn't there, so the card says so and offers what is overdue.
+- **Nobody is said to pay on time.** A deposit on time hides a late balance, and
+  an invoice with no due date counts as paid and never late, so none late proves
+  nothing: it reads "0 of 1 paid after the due date" or "None found", and the
+  card and the model's note say both limits.
 - **Names are this device's**, fetched where it lacks one; the server's fall back
   to a contact's.
 - Past about two thousand clients the answer outgrows MCP's megabyte, and the
@@ -442,6 +453,11 @@ where the sum stood to where it goes; the model explains only the odd one.
   **Adjustment** for more. The same between what was paid and what is owed.
 - **Each step is rounded as it is shown**, so they add up on the screen: in yen a
   tax of 121.5 is a step of 122.
+- **The server's tax is the tax.** It taxes surcharges where the taxes are on the
+  lines (`applyTaxedSurchargeTaxes`; every surcharge of a PEPPOL client), which
+  `computeTotals` doesn't. Where its `total_taxes` is further from the taxes'
+  steps than rounding, they are one step, "Tax", of that figure; unless they come
+  to the total as they are (an old document can have no `total_taxes`).
 - A tax in the prices is "Includes VAT 20%", and adds nothing. One name at two
   rates has no rate. Gateway and late fees are lines nobody wrote, so they are
   steps of their own.
@@ -463,7 +479,8 @@ It opens the assistant with the record attached (`AssistantViewModel.attach`):
 the chip names it and the messages are about it, before the record on screen,
 since a list's menu has none. The empty chat offers the record's starters
 ("Explain this total"); a conversation already under way goes on, with those
-above the composer until something is said. Taking the chip away, New chat, or
+above the composer until something is said (the two scroll together where a
+keyboard or large text leaves them too little room). Taking the chip away, New chat, or
 going on to another record lets go of it; a list, or the record it was asked
 over (an invoice in a client's own list), doesn't.
 
@@ -973,6 +990,16 @@ later: the card says so where the client's settings have it on
 (`send_reminders`, and one of `enable_reminder1-3` / `_endless`, or
 `enable_quote_reminder1`).
 
+**The assistant never charges a card, but sending an invoice can let the server
+do it.** `AutoBillCron` charges a sent invoice with `auto_bill_enabled` once it
+is due, never a draft. So a draft with it that is emailed or marked sent is
+flagged on its row ("Auto-bill is on: the client's saved card can be charged when
+it's due"), and one it was turned on for since the card was drawn isn't sent. A
+reminder takes no draft, so it changes nothing. A new invoice (a copy or a
+project's included) gets the flag from its client's `auto_bill_standard_invoices`
+(`InvoiceService::fillDefaults`), never from the invoice it copies, and is a
+draft: the card that sends it says so.
+
 The changes to quotes follow the quote menu's rules, which are the server's:
 one quote it won't take makes it refuse the whole request
 (`BulkActionQuoteRequest`), so each is left out with its reason. It judges the
@@ -1157,7 +1184,8 @@ screen (`assistant_restore_charges`):
 
 **Undo** on the receipt (`undoAssistantArchive`) is the app's own queued restore
 or archive of each record that still is as the change left it, with the same
-rule about cards. One that took back only some says how many, and names each it
+rule about cards. So a card that archives a client, or an invoice on auto-bill,
+doesn't promise it: "To undo: restore it from its own screen." One that took back only some says how many, and names each it
 left with why.
 
 A duplicate card is for a copy of one invoice (`clone_invoice`), saved as
@@ -1295,11 +1323,11 @@ turns one back; read through a 60-second cache, cleared on every change):
 - Limits per account in `config/assistant.php`: `requests_per_minute`,
   `input_tokens_per_minute` (0 turns it off; the first turn of a minute
   always passes), the daily budgets and breakers.
-- **At launch, raise `consent_version` to 2 on both sides** (the server's
-  `config/assistant.php`, the app's `kAssistantConsentVersion`), in the release
-  that carries the tools. It asks everyone again with the text that now covers
-  company settings and reports, and an app from before that release, which has
-  neither the text nor the tools, asks to be updated.
+- **The consent text is version 2 on both sides** (the server's
+  `config/assistant.php`, the app's `kAssistantConsentVersion`): it covers company
+  settings and reports. Nobody had agreed to version 1; an app that carries only
+  that one, from before these tools, asks to be updated. When the text changes
+  again, raise both, in the release that carries it: everyone is asked again.
 - A tool an older app can't handle: `tools.<name>.min_client_version` in
   `config/assistant.php` — an app below it never sees the tool (its tool
   set and hash leave it out; `/refresh` hashes for the requesting app's
@@ -1453,11 +1481,10 @@ writes `failed` or `unknown` above 2% an hour.
 
 ## Not built yet, on purpose
 
-- **Translations of the legal text.** Every assistant string is translated
-  in the 44 `_app_pending_<locale>.json` overlays except the three that say
-  what data goes where (`assistant_consent_body`, `assistant_optin_body`,
-  `assistant_report_body`), which wait for the legal sign-off and read
-  English until then.
+- **Translations.** The 44 `_app_pending_<locale>.json` overlays have the
+  strings of the first phase; the rest are English until they are translated.
+  The three that say what data goes where (`assistant_consent_body`,
+  `assistant_optin_body`, `assistant_report_body`) wait for the legal sign-off.
 - **The upsell.** A plan without the assistant shows a locked row that opens
   the upgrade; the plan's upsell sheet (`assistant_upsell_*`) waits for the
   beta to end, since most Pro accounts can't get it yet.

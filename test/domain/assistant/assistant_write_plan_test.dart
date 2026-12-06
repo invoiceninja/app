@@ -48,6 +48,45 @@ Map<String, String?> _reasons(AssistantBulkPlan plan) => {
 };
 
 void main() {
+  test('sending a draft that auto-bills is flagged: its client\'s card can be '
+      'charged once it is due', () {
+    Map<String, bool> flagged(AssistantBulkKind kind) {
+      AssistantDocFacts inv(String id, {int status = 1, Object? on = true}) =>
+          AssistantDocFacts.fromJson({
+            'id': id,
+            'status_id': status,
+            'amount': id == 'Nothing' ? '0' : '100',
+            // The server gives a draft none until it is sent.
+            'balance': status == 1 ? '0' : '100',
+            'auto_bill_enabled': on,
+          });
+      final records = [
+        inv('Draft'),
+        inv('Off', on: false),
+        inv('Nothing'),
+        inv('Sent', status: 2),
+      ];
+      final plan = planBulk(
+        kind,
+        [for (final r in records) r.id],
+        _by(records),
+        _checks(),
+      );
+      return {for (final r in plan.rows) r.record.id: r.chargesOnceDue};
+    }
+
+    const draft = {
+      'Draft': true,
+      'Off': false,
+      'Nothing': false,
+      'Sent': false,
+    };
+    expect(flagged(AssistantBulkKind.email), draft);
+    expect(flagged(AssistantBulkKind.markSent), draft);
+    // Paid, there is nothing left to charge.
+    expect(flagged(AssistantBulkKind.markPaid).values, everyElement(isFalse));
+  });
+
   test('mark paid skips a locked invoice, as the invoice menu does; an email '
       'still goes', () {
     final invoices = _by([_inv('L', locked: true)]);
@@ -324,7 +363,7 @@ void main() {
         ),
         contacts: contacts,
       );
-      expect(_reasons(plan), {'A': null, 'B': 'assistant_skip_no_recipient'});
+      expect(_reasons(plan), {'A': null, 'B': 'assistant_skip_no_contact'});
     });
 
     test('a client that was not read is not checked', () {
@@ -704,7 +743,7 @@ void main() {
             },
           ),
         ),
-        {'sent': 'assistant_skip_no_recipient'},
+        {'sent': 'assistant_skip_no_contact'},
       );
       for (final kind in [AssistantBulkKind.email, AssistantBulkKind.convert]) {
         expect(skipped(plan(kind, sent, deletedClients: {'c1'})), {

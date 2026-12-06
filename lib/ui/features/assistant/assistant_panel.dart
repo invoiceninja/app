@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -452,256 +453,266 @@ class _ChatView extends StatelessWidget {
             ? (text) => unawaited(vm.send(text))
             : null;
         final clientsRead = vm.fromResults('clients', () => _clientsRead(vm));
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: items.isEmpty
-                  ? _EmptyState(
-                      // Another conversation (a company switch) reads its
-                      // own starters.
-                      key: ObjectKey(vm),
-                      controller: controller,
-                      formatter: formatter,
-                      record: record,
-                    )
-                  : _FollowingList(
-                      waiting: vm.hasWaitingChange,
-                      sends: vm.sends,
-                      builder: (scroll, newestGrew) => ListView.builder(
-                        controller: scroll,
-                        // Each row keeps its own state (announcements, a
-                        // result set's Show all) when a message is added
-                        // below it, rather than inheriting its neighbour's.
-                        findChildIndexCallback: (key) {
-                          final i = items.indexOf(
-                            (key as ObjectKey).value as AssistantItem,
-                          );
-                          return i < 0 ? null : items.length - 1 - i;
-                        },
-                        // Newest at the bottom, and the list follows it.
-                        reverse: true,
-                        addAutomaticKeepAlives: false,
-                        padding: EdgeInsets.all(InSpacing.lg(context)),
-                        itemCount: items.length,
-                        itemBuilder: (context, i) {
-                          final item = items[items.length - 1 - i];
-                          return KeyedSubtree(
-                            key: ObjectKey(item),
-                            // Every row measured, only the newest reported:
-                            // the same tree whichever row is newest.
-                            child: _OnHeightChange(
-                              onChange: i == 0 ? newestGrew : null,
-                              child: AssistantAppear(
-                                seen: item.shown,
-                                onShown: () => item.shown = true,
-                                child: Padding(
-                                  padding: const EdgeInsets.only(
-                                    top: InSpacing.sm + 4,
-                                  ),
-                                  child: switch (item) {
-                                    AssistantUserItem(:final text) =>
-                                      _UserBubble(text),
-                                    AssistantReplyItem() => _AnnouncedReply(
-                                      reply: item,
-                                      military:
-                                          formatter
-                                              ?.settings
-                                              .enableMilitaryTime ??
-                                          false,
-                                      text: () => _plain(
-                                        context,
-                                        vm,
-                                        item,
-                                        AssistantAnswerWords.heard,
-                                      ),
-                                      child: AssistantReplyView(
-                                        reply: item,
-                                        results: vm.result,
-                                        labels: vm.recordLabel,
-                                        onWhatCan: () => _showWhatItCanDo(
-                                          context,
-                                          controller,
-                                        ),
-                                        onOpenLink: onOpenLink,
-                                        onSay: send,
-                                        followUps: switch (vm.followUpsFor(
-                                          item,
-                                          can,
-                                        )) {
-                                          [] => null,
-                                          final next => AssistantFollowUpChips(
-                                            suggestions: next,
-                                            onSend: send,
-                                          ),
-                                        },
-                                        formatter: formatter,
-                                        onOpenRecord: onOpenRecord,
-                                        onContinue:
-                                            controller.isOnline &&
-                                                identical(item, items.last)
-                                            ? vm.continueRun
-                                            : null,
-                                        onRetry:
-                                            controller.isOnline &&
-                                                vm.canRetry &&
-                                                identical(item, items.last)
-                                            ? vm.retry
-                                            : null,
-                                        onCopy: () => _copy(context, vm, item),
-                                        onReport: controller.canReport
-                                            ? () => _report(context, vm, item)
-                                            : null,
-                                        cardBuilder: (card) => AssistantWriteCardView(
-                                          card: card,
-                                          formatter: formatter,
-                                          onOpenRecord: onOpenRecord,
-                                          onApprove: (total) => vm.approve(
-                                            card,
-                                            expectedTotal: total,
-                                          ),
-                                          chordTarget: identical(
-                                            card,
-                                            vm.latestWaitingCard,
-                                          ),
-                                          companyLabel: controller.companyLabel,
-                                          otherClients: clientsRead,
-                                          followUps: (context, card) =>
-                                              AssistantFollowUpChips(
-                                                padding:
-                                                    const EdgeInsetsDirectional.only(
-                                                      start: 26,
-                                                      top: InSpacing.sm,
-                                                    ),
-                                                suggestions: vm
-                                                    .receiptFollowUps(
-                                                      card,
-                                                      can,
-                                                      clientName: _clientOf(
-                                                        card,
-                                                      ),
-                                                    ),
-                                                onSend: send,
-                                                onFill: vm.fillComposer,
-                                              ),
-                                          // Focus stays where the user left
-                                          // it: a card that took it would turn
-                                          // the next typed space into Cancel.
-                                          // The arrival is announced instead.
-                                          // One change at a time, and none offline.
-                                          // A company switch or sign-out under
-                                          // way holds changes back too.
-                                          busy:
-                                              vm.isWriting ||
-                                              !controller.isOnline ||
-                                              controller.sessionChanging,
-                                          onDecline: () => vm.decline(card),
-                                          onRetry: () => vm.reloadCard(card),
-                                          onEditInForm: onEditDraft == null
-                                              ? null
-                                              : (draft) async {
-                                                  // Kept, where the user
-                                                  // goes on with what they
-                                                  // were editing.
-                                                  final opened =
-                                                      await onEditDraft!(
-                                                        card.doc,
-                                                        draft,
-                                                      );
-                                                  if (opened) {
-                                                    unawaited(
-                                                      vm.openedInEditor(card),
-                                                    );
-                                                  }
-                                                },
-                                          onDeleteDraft:
-                                              controller.isOnline &&
-                                                  onDeleteDraft != null
-                                              ? (id) =>
-                                                    onDeleteDraft!(card.doc, id)
-                                              : null,
-                                          onUndo:
-                                              controller.isOnline &&
-                                                  !controller.sessionChanging
-                                              ? () async {
-                                                  final undone =
-                                                      await controller
-                                                          .undoArchive(card);
-                                                  if (undone != null &&
-                                                      undone.ids.isNotEmpty) {
-                                                    return undone;
-                                                  }
-                                                  if (context.mounted) {
-                                                    // Why, where it is the
-                                                    // same for all.
-                                                    final why = {
-                                                      ...?undone?.left.values,
-                                                    };
-                                                    Notify.info(
-                                                      context,
-                                                      context.tr(
-                                                        why.contains(
-                                                              'assistant_restore_charges',
-                                                            )
-                                                            ? 'assistant_restore_charges'
-                                                            : 'assistant_undo_failed',
-                                                      ),
-                                                    );
-                                                  }
-                                                  return null;
-                                                }
-                                              : null,
-                                          onChanged: vm.cardChanged,
-                                        ),
-                                      ),
+        final transcript = items.isEmpty
+            ? _EmptyState(
+                // Another conversation (a company switch) reads its
+                // own starters.
+                key: ObjectKey(vm),
+                controller: controller,
+                formatter: formatter,
+                record: record,
+              )
+            : _FollowingList(
+                waiting: vm.hasWaitingChange,
+                sends: vm.sends,
+                builder: (scroll, newestGrew) => ListView.builder(
+                  controller: scroll,
+                  // Each row keeps its own state (announcements, a
+                  // result set's Show all) when a message is added
+                  // below it, rather than inheriting its neighbour's.
+                  findChildIndexCallback: (key) {
+                    final i = items.indexOf(
+                      (key as ObjectKey).value as AssistantItem,
+                    );
+                    return i < 0 ? null : items.length - 1 - i;
+                  },
+                  // Newest at the bottom, and the list follows it.
+                  reverse: true,
+                  addAutomaticKeepAlives: false,
+                  padding: EdgeInsets.all(InSpacing.lg(context)),
+                  itemCount: items.length,
+                  itemBuilder: (context, i) {
+                    final item = items[items.length - 1 - i];
+                    return KeyedSubtree(
+                      key: ObjectKey(item),
+                      // Every row measured, only the newest reported:
+                      // the same tree whichever row is newest.
+                      child: _OnHeightChange(
+                        onChange: i == 0 ? newestGrew : null,
+                        child: AssistantAppear(
+                          seen: item.shown,
+                          onShown: () => item.shown = true,
+                          child: Padding(
+                            padding: const EdgeInsets.only(
+                              top: InSpacing.sm + 4,
+                            ),
+                            child: switch (item) {
+                              AssistantUserItem(:final text) => _UserBubble(
+                                text,
+                              ),
+                              AssistantReplyItem() => _AnnouncedReply(
+                                reply: item,
+                                military:
+                                    formatter?.settings.enableMilitaryTime ??
+                                    false,
+                                text: () => _plain(
+                                  context,
+                                  vm,
+                                  item,
+                                  AssistantAnswerWords.heard,
+                                ),
+                                child: AssistantReplyView(
+                                  reply: item,
+                                  results: vm.result,
+                                  labels: vm.recordLabel,
+                                  onWhatCan: () =>
+                                      _showWhatItCanDo(context, controller),
+                                  onOpenLink: onOpenLink,
+                                  onSay: send,
+                                  followUps: switch (vm.followUpsFor(
+                                    item,
+                                    can,
+                                  )) {
+                                    [] => null,
+                                    final next => AssistantFollowUpChips(
+                                      suggestions: next,
+                                      onSend: send,
                                     ),
                                   },
+                                  formatter: formatter,
+                                  onOpenRecord: onOpenRecord,
+                                  onContinue:
+                                      controller.isOnline &&
+                                          identical(item, items.last)
+                                      ? vm.continueRun
+                                      : null,
+                                  onRetry:
+                                      controller.isOnline &&
+                                          vm.canRetry &&
+                                          identical(item, items.last)
+                                      ? vm.retry
+                                      : null,
+                                  onCopy: () => _copy(context, vm, item),
+                                  onReport: controller.canReport
+                                      ? () => _report(context, vm, item)
+                                      : null,
+                                  cardBuilder: (card) => AssistantWriteCardView(
+                                    card: card,
+                                    formatter: formatter,
+                                    onOpenRecord: onOpenRecord,
+                                    onApprove: (total) =>
+                                        vm.approve(card, expectedTotal: total),
+                                    chordTarget: identical(
+                                      card,
+                                      vm.latestWaitingCard,
+                                    ),
+                                    companyLabel: controller.companyLabel,
+                                    otherClients: clientsRead,
+                                    followUps: (context, card) =>
+                                        AssistantFollowUpChips(
+                                          padding:
+                                              const EdgeInsetsDirectional.only(
+                                                start: 26,
+                                                top: InSpacing.sm,
+                                              ),
+                                          suggestions: vm.receiptFollowUps(
+                                            card,
+                                            can,
+                                            clientName: _clientOf(card),
+                                          ),
+                                          onSend: send,
+                                          onFill: vm.fillComposer,
+                                        ),
+                                    // Focus stays where the user left
+                                    // it: a card that took it would turn
+                                    // the next typed space into Cancel.
+                                    // The arrival is announced instead.
+                                    // One change at a time, and none offline.
+                                    // A company switch or sign-out under
+                                    // way holds changes back too.
+                                    busy:
+                                        vm.isWriting ||
+                                        !controller.isOnline ||
+                                        controller.sessionChanging,
+                                    onDecline: () => vm.decline(card),
+                                    onRetry: () => vm.reloadCard(card),
+                                    onEditInForm: onEditDraft == null
+                                        ? null
+                                        : (draft) async {
+                                            // Kept, where the user
+                                            // goes on with what they
+                                            // were editing.
+                                            final opened = await onEditDraft!(
+                                              card.doc,
+                                              draft,
+                                            );
+                                            if (opened) {
+                                              unawaited(
+                                                vm.openedInEditor(card),
+                                              );
+                                            }
+                                          },
+                                    onDeleteDraft:
+                                        controller.isOnline &&
+                                            onDeleteDraft != null
+                                        ? (id) => onDeleteDraft!(card.doc, id)
+                                        : null,
+                                    onUndo:
+                                        controller.isOnline &&
+                                            !controller.sessionChanging
+                                        ? () async {
+                                            final undone = await controller
+                                                .undoArchive(card);
+                                            if (undone != null &&
+                                                undone.ids.isNotEmpty) {
+                                              return undone;
+                                            }
+                                            if (context.mounted) {
+                                              // Why, where it is the
+                                              // same for all.
+                                              final why = {
+                                                ...?undone?.left.values,
+                                              };
+                                              Notify.info(
+                                                context,
+                                                context.tr(
+                                                  why.contains(
+                                                        'assistant_restore_charges',
+                                                      )
+                                                      ? 'assistant_restore_charges'
+                                                      : 'assistant_undo_failed',
+                                                ),
+                                              );
+                                            }
+                                            return null;
+                                          }
+                                        : null,
+                                    onChanged: vm.cardChanged,
+                                  ),
                                 ),
                               ),
-                            ),
-                          );
-                        },
+                            },
+                          ),
+                        ),
                       ),
-                    ),
-            ),
-            Divider(height: 1, color: theme.border),
-            // Asked about from its menu, mid-conversation: what there is to
-            // ask, as the empty chat would offer it.
-            if (record != null &&
-                items.isNotEmpty &&
-                vm.isAttachedNew &&
-                !vm.isWorking &&
-                !vm.hasWaitingChange)
-              AssistantFollowUpChips(
-                padding: EdgeInsetsDirectional.fromSTEB(
-                  InSpacing.lg(context),
-                  InSpacing.sm + 4,
-                  InSpacing.lg(context),
-                  0,
+                    );
+                  },
                 ),
-                suggestions: [
-                  for (final s in assistantRecordStarters(
-                    record,
-                    vm.recordInfo(record),
-                    can,
-                    offers: controller.offers,
-                  ))
-                    // Those that are whole as they are.
-                    if (!s.fills) s,
-                ],
-                onSend: controller.isOnline
-                    ? (text) => unawaited(
-                        vm.send(text, screen: '${record.type} ${record.id}'),
-                      )
-                    : null,
+              );
+        return LayoutBuilder(
+          builder: (context, box) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: transcript),
+              Divider(height: 1, color: theme.border),
+              // A landscape phone with its keyboard up, or very large text, has
+              // less room than these take: they scroll, the composer in view.
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: math.max(0, box.maxHeight - 1),
+                ),
+                child: SingleChildScrollView(
+                  primary: false,
+                  reverse: true,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Asked about from its menu, mid-conversation: what there is to
+                      // ask, as the empty chat would offer it.
+                      if (record != null &&
+                          items.isNotEmpty &&
+                          vm.isAttachedNew &&
+                          !vm.isWorking &&
+                          !vm.hasWaitingChange)
+                        AssistantFollowUpChips(
+                          padding: EdgeInsetsDirectional.fromSTEB(
+                            InSpacing.lg(context),
+                            InSpacing.sm + 4,
+                            InSpacing.lg(context),
+                            0,
+                          ),
+                          suggestions: [
+                            for (final s in assistantRecordStarters(
+                              record,
+                              vm.recordInfo(record),
+                              can,
+                              offers: controller.offers,
+                            ))
+                              // Those that are whole as they are.
+                              if (!s.fills) s,
+                          ],
+                          onSend: controller.isOnline
+                              ? (text) => unawaited(
+                                  vm.send(
+                                    text,
+                                    screen: '${record.type} ${record.id}',
+                                  ),
+                                )
+                              : null,
+                        ),
+                      _Composer(
+                        vm: vm,
+                        offline: !controller.isOnline,
+                        record: record,
+                        onDismissRecord: dismissRecord,
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            _Composer(
-              vm: vm,
-              offline: !controller.isOnline,
-              record: record,
-              onDismissRecord: dismissRecord,
-            ),
-          ],
+            ],
+          ),
         );
       },
     );
@@ -1051,7 +1062,7 @@ class _EmptyStateState extends State<_EmptyState> {
             context.tr(
               widget.controller.offersChanges
                   ? 'assistant_empty_body'
-                  : 'assistant_empty_body_read',
+                  : 'assistant_empty_read',
             ),
             style: TextStyle(color: theme.ink2, height: 1.5),
           ),

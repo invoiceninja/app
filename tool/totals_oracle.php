@@ -78,13 +78,17 @@ namespace App\Models {
         public $precision = 2;
         public $is_tax_exempt = false;
         public $country_id = 840;
+        public $peppol = false;
         public function currency()
         {
             $c = new Currency();
             $c->precision = $this->precision;
             return $c;
         }
-        public function getSetting($key) { return false; }
+        public function getSetting($key)
+        {
+            return $key === 'e_invoice_type' && $this->peppol ? 'PEPPOL' : false;
+        }
     }
 }
 
@@ -150,6 +154,7 @@ namespace {
         }
         $client = new \App\Models\Client();
         $client->precision = $spec['precision'] ?? 2;
+        $client->peppol = $spec['peppol'] ?? false;
         $inv->client = $client;
         $inv->line_items = array_map('oracle_line', $spec['line_items'] ?? []);
 

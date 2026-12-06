@@ -136,7 +136,8 @@ Map<String, AssistantDeviceHandler> assistantAccountTools(
             ),
         },
         suggestions: true,
-        isNew: coverage?.checked == 0,
+        // None here proves nothing of an account that may not all be.
+        isNew: coverage != null && coverage.complete && coverage.checked == 0,
         coverage: coverage,
       ),
     );
@@ -271,6 +272,7 @@ AssistantFindingsAnswer reviewAccountAnswer(
     },
     passed: review.passed,
     unproven: review.unproven,
+    gap: review.gap ?? AssistantGap.sync,
     coverage: facts.coverageOf(AssistantReview.readsOf(facts)),
     offersSuggestions: offersSuggestions,
   );

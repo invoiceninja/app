@@ -896,6 +896,10 @@ class AssistantWriteService {
       if (kind.sendsEmail && !_sameRecipients(a, approvedPlan, b, plan)) {
         return 'assistant_skip_changed';
       }
+      // Set to auto-bill since, which the card didn't say.
+      if (now.chargesOnceDue && !then.chargesOnceDue) {
+        return 'assistant_skip_changed';
+      }
       // A reminder the server's own run sent since: the card's count of
       // what this invoice had is out of date.
       if (kind == AssistantBulkKind.remind &&
@@ -1938,7 +1942,7 @@ class AssistantWriteService {
     'assistant_skip_changed' =>
       'it changed after the user approved it (balance, status or '
           'recipients)',
-    'assistant_skip_no_recipient' =>
+    'assistant_skip_no_contact' =>
       'nobody to send it to: no invited contact with an email who can '
           'receive it',
     'assistant_skip_not_approved' => 'it was not on the card the user approved',

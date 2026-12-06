@@ -774,9 +774,7 @@ void _quoteTests() {
       findsOneWidget,
     );
     final expired = tester.widget<Text>(
-      find.text(
-        'Marks it sent · Already expired when sent: valid until 2020-01-15',
-      ),
+      find.text('Marks it sent · Already expired: valid until 2020-01-15'),
     );
     expect(expired.style!.color, InTheme.light.warning);
     expect(
@@ -1721,10 +1719,7 @@ void _cardTests() {
 
     expect(find.text('Marked 1 invoice paid'), findsOneWidget);
     expect(
-      find.text(
-        'To undo: delete the payment. Any receipt emailed and the sent status '
-        'stay.',
-      ),
+      find.text('To undo: delete the payment. The invoice stays marked sent.'),
       findsOneWidget,
     );
     expect(
@@ -2013,8 +2008,8 @@ void _specTests() {
       await _pump(tester, markPaidCard());
       expect(
         find.text(
-          'Changes balances. To undo: delete the payment. Any receipt emailed '
-          'and the sent status stay.',
+          'Changes balances. To undo: delete the payment. The invoice stays '
+          'marked sent.',
         ),
         findsOneWidget,
       );
@@ -2050,8 +2045,8 @@ void _specTests() {
       expect(
         find.text(
           "Emails your client a receipt, which can't be unsent. Changes "
-          'balances. To undo: delete the payment. Any receipt emailed and the '
-          'sent status stay.',
+          'balances. To undo: delete the payment. The invoice stays marked '
+          'sent.',
         ),
         findsOneWidget,
       );

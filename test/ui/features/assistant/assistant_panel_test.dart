@@ -698,6 +698,45 @@ void main() {
       expect(chip, findsOneWidget);
     });
 
+    for (final (name, size, keyboard, scale) in const [
+      ('a landscape phone', Size(667, 375), 209.0, 1.0),
+      ('a phone with text twice the size', Size(360, 640), 300.0, 2.0),
+    ]) {
+      testWidgets('on $name with its keyboard up, all of it fits or scrolls', (
+        tester,
+      ) async {
+        final (controller, _, _) = await ask(tester);
+        await tester.binding.setSurfaceSize(null);
+        tester.view
+          ..devicePixelRatio = 1
+          ..physicalSize = size;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), 'Hello');
+        await tester.tap(find.byTooltip('Send'));
+        await _settleReply(tester, controller);
+
+        await tester.showKeyboard(find.byType(TextField));
+        tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+        await tester.pumpAndSettle();
+        controller.conversation.attach(invoice);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        // What is being typed is what shows, and the keyboard stays with it.
+        expect(
+          tester.getRect(find.byTooltip('Send')).bottom,
+          lessThanOrEqualTo(size.height - keyboard),
+        );
+        expect(tester.testTextInput.hasAnyClients, isTrue);
+        // The rest is a scroll away.
+        await tester.ensureVisible(find.text('Explain this total'));
+        await tester.pumpAndSettle();
+        expect(find.text('Explain this total').hitTestable(), findsOneWidget);
+      });
+    }
+
     testWidgets('its chip taken away, it goes with nothing', (tester) async {
       final (controller, _, sent) = await ask(tester, at: '/clients/C1');
       controller.conversation.attach(invoice, over: (type: 'client', id: 'C1'));

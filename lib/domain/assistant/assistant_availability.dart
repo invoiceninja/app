@@ -3,7 +3,7 @@ import 'dart:convert';
 /// The version of the consent text this build carries. The server's
 /// `consent_version` above it means the text changed and this build cannot
 /// show the new one, so the user is asked to update instead.
-const kAssistantConsentVersion = 1;
+const kAssistantConsentVersion = 2;
 
 /// Why the server says the assistant is unavailable to this user in this
 /// company (`/refresh` → `data[N].assistant.reason`). When several apply,

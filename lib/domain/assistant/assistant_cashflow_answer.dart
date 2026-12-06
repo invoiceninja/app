@@ -146,7 +146,8 @@ class AssistantCashflowAnswer extends AssistantAnswer {
     if (expenses.count > 0) 'planned_expenses': _figure(expenses.amount),
     'note': [
       'An estimate: each unpaid invoice is expected its client\'s average days '
-          'to pay after its date. Other currencies are converted to the '
+          'to pay after its date (all clients\' where it has paid none, 14 days '
+          'where nobody has). Other currencies are converted to the '
           'company\'s. Recurring invoices still to send, open quotes and '
           'planned expenses are not in expected_total.',
       if (invoices == 0) 'No unpaid invoice is expected by then: say so.',

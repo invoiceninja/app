@@ -150,6 +150,7 @@ void main() {
       expect(meta['currency_id'], '1');
       final note = '${meta['note']}';
       expect(note, contains('An estimate'));
+      expect(note, contains('14 days where nobody has'));
       expect(note, contains('converted'));
       expect(note, contains('this user created'));
       expect(note, isNot(endsWith('…')));
@@ -279,6 +280,7 @@ void main() {
       final meta = json['meta'] as Map;
       expect(meta['company_average_days'], 29);
       expect(meta['note'], contains('someone who has paid nothing'));
+      expect(meta['note'], contains('never say anyone pays on time'));
       expect(meta['note'], contains('this user created'));
       expect('${meta['note']}', isNot(endsWith('…')));
       final text = jsonEncode(json['rows']);
@@ -296,7 +298,7 @@ void main() {
       );
       expect(
         (model(body([]))['meta'] as Map)['note'],
-        contains('No client with 2 or more'),
+        contains('None found among clients with 2 or more'),
       );
     });
 

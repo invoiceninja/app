@@ -61,6 +61,21 @@ String _clearKey(AssistantFindingsAnswer a) => a.suggestions
     ? 'assistant_review_clear'
     : 'assistant_review_clear_here';
 
+/// What it says under that.
+String _clearWhyKey(AssistantFindingsAnswer a) {
+  if (a.suggestions) {
+    return a.isPartial
+        ? 'assistant_review_clear_here_why'
+        : '${_clearKey(a)}_why';
+  }
+  if (a.unchecked.isEmpty) return 'assistant_review_clear_why';
+  return switch (a.gap) {
+    AssistantGap.sync => 'assistant_review_clear_here_why',
+    AssistantGap.owing => 'assistant_review_clear_owing_why',
+    AssistantGap.archived => 'assistant_review_clear_archived_why',
+  };
+}
+
 String _headline(Localization l10n, AssistantFindingsAnswer a) =>
     a.findings.isEmpty
     ? l10n.lookup(_clearKey(a))
@@ -337,7 +352,9 @@ class _AllClear extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.inTheme;
     // Only what was all checked gets the green tick.
-    final clear = answer.suggestions ? !answer.isNew : answer.unchecked.isEmpty;
+    final clear = answer.suggestions
+        ? !answer.isNew && !answer.isPartial
+        : answer.unchecked.isEmpty;
     return Padding(
       padding: EdgeInsets.all(InSpacing.lg(context)),
       child: Row(
@@ -378,7 +395,7 @@ class _AllClear extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  context.tr('${_clearKey(answer)}_why'),
+                  context.tr(_clearWhyKey(answer)),
                   style: TextStyle(color: theme.ink2, fontSize: 13),
                 ),
               ],

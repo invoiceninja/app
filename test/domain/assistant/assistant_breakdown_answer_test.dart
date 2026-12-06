@@ -168,6 +168,64 @@ void main() {
     });
   });
 
+  group('the server\'s tax is the tax', () {
+    Map<String, dynamic> json(
+      num amount, {
+      num? taxes,
+      bool inclusive = false,
+    }) => _invoice(
+      [_line(100, tax: 'VAT', rate: 20), _line(100, tax: 'City', rate: 1)],
+      amount: amount,
+      more: {
+        'total_taxes': ?taxes,
+        'uses_inclusive_taxes': inclusive,
+        'custom_surcharge1': 50,
+        'custom_surcharge_tax1': true,
+      },
+    );
+
+    test('where it taxed a surcharge too: one step, by no name', () {
+      final answer = read(json(281, taxes: 31));
+      expect(
+        [for (final s in answer.steps) (s.kind.name, '${s.amount}', s.label)],
+        [
+          ('items', '200', ''),
+          ('tax', '31', ''),
+          ('surcharge', '50', ''),
+          ('total', '281', ''),
+        ],
+      );
+      expect(
+        [
+          for (final s in read(json(250, taxes: 26, inclusive: true)).steps)
+            if (s.kind == AssistantStepKind.includedTax)
+              ('${s.amount}', s.label),
+        ],
+        [('26', '')],
+      );
+      // All of it, where the client pays none.
+      expect(steps(json(250, taxes: 0)), [
+        ('items', '200'),
+        ('surcharge', '50'),
+        ('total', '250'),
+      ]);
+    });
+
+    test('each keeps its name where they come to the same, to the cent, or to '
+        'the total', () {
+      for (final taxes in [21, 21.04, null, 0]) {
+        expect(
+          [
+            for (final s in read(json(271, taxes: taxes)).steps)
+              if (s.kind == AssistantStepKind.tax) s.label,
+          ],
+          ['VAT', 'City'],
+          reason: '$taxes',
+        );
+      }
+    });
+  });
+
   group('the server\'s total is the total', () {
     test('a little out is rounding: to the nearest 0.05 in Switzerland', () {
       expect(steps(_invoice([_line(99.98)], amount: 100)), [

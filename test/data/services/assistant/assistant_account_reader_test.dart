@@ -277,20 +277,26 @@ void main() {
   });
 
   test('what a Sync leaves out is told of by what its clients owe', () async {
-    Future<(bool, bool)> owe() async {
+    Future<(bool, bool, bool)> owe() async {
       final facts = await review();
-      return (facts.deletedClientsOwe, facts.archivedClientsOwe);
+      return (
+        facts.deletedClientsOwe,
+        facts.archivedClientsOwe,
+        facts.archivedClients,
+      );
     }
 
     await client('c1', balance: '10');
     await client('d0', deleted: true);
-    await client('a0', archived: true);
     await client('d9', deleted: true, balance: '10', company: 'other');
-    expect(await owe(), (false, false));
+    await client('a9', archived: true, balance: '10', company: 'other');
+    expect(await owe(), (false, false, false));
     await client('d1', deleted: true, archived: true, balance: '10');
-    expect(await owe(), (true, false));
+    expect(await owe(), (true, false, false));
+    await client('a0', archived: true);
+    expect(await owe(), (true, false, true));
     await client('a1', archived: true, balance: '0.01');
-    expect(await owe(), (true, true));
+    expect(await owe(), (true, true, true));
   });
 
   test('a credit is unused only if there is something to use it on', () async {
