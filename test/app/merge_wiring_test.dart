@@ -140,6 +140,31 @@ void main() {
     }
   });
 
+  // The usual case on a password sign-in: the merge waits for the password.
+  test('it waits for the password, and then says merged', () async {
+    await start();
+    final services = fixture.services;
+    services.passwordCache.clear();
+    final rowId = await services.clients.merge(
+      companyId: co,
+      mergeIntoId: 'keep',
+      mergeFromId: 'dup',
+    );
+    final confirmed = confirm(rowId);
+    for (var i = 0; i < 100; i++) {
+      final row = await fixture.db.outboxDao.byId(rowId);
+      if (row?.lastStatusCode == 412) break;
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(posts, isEmpty, reason: 'nothing sent without it');
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+
+    services.passwordCache.set('secret');
+    await services.sync.retryPasswordRows(companyId: co);
+    expect(said(await confirmed), ['merged']);
+    expect(posts, ['/api/v1/clients/keep/dup/merge']);
+  });
+
   test('offline, it says the change will sync', () async {
     await start(online: false);
     final rowId = await fixture.services.clients.merge(

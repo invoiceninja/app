@@ -6,6 +6,7 @@ import 'package:admin/data/db/db_open_exception.dart';
 import 'package:admin/data/db/nav_state_prefs_carry.dart';
 import 'package:admin/data/db/open_failure.dart';
 import 'package:admin/data/db/table_retention.dart';
+import 'package:admin/data/prefs/device_pref_keys.dart';
 
 final _log = Logger('Salvage');
 
@@ -209,6 +210,11 @@ importSalvaged(AppDatabase db, QuarantinedStore store) async {
     await db
         .update(db.companies)
         .write(const CompaniesCompanion(lastSyncAt: Value(0)));
+    // "Keep all data on this device" goes by when it last downloaded it all,
+    // and that copy is gone too.
+    await (db.delete(
+      db.devicePrefs,
+    )..where((p) => p.key.equals(DevicePrefKeys.fullDownloadAt.name))).go();
     // A store older than v12 kept its preferences in `nav_state` columns,
     // which came across above; copy them into `device_prefs`. Once per store
     // (a v12 store's marker came across with its rows), and best-effort —

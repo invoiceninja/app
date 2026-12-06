@@ -443,13 +443,16 @@ class _Pill extends StatelessWidget {
           ),
           if (!minimized) ...[
             const SizedBox(width: 10),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 200),
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 13, color: tokens.onInverseMuted),
+            // Gives up its room first when the pane is narrow.
+            Flexible(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 200),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 13, color: tokens.onInverseMuted),
+                ),
               ),
             ),
           ],
@@ -583,15 +586,17 @@ class _DueNowPillState extends State<_DueNowPill> {
               _DueNowLabel(fontSize: 13, dotSize: 6),
               if (!minimized) ...[
                 const SizedBox(width: 10),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 200),
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: tokens.onInverseMuted,
+                Flexible(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 200),
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: tokens.onInverseMuted,
+                      ),
                     ),
                   ),
                 ),
@@ -753,10 +758,11 @@ class _FloatingBarShell extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             _MoveGrip(controls: controls),
-            if (semanticsLabel == null)
-              body
-            else
-              Semantics(label: semanticsLabel, child: body),
+            Flexible(
+              child: semanticsLabel == null
+                  ? body
+                  : Semantics(label: semanticsLabel, child: body),
+            ),
             Padding(
               padding: const EdgeInsetsDirectional.only(end: InSpacing.xs),
               child: IconButton(

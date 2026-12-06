@@ -118,11 +118,10 @@ class _BackDismissibleMenuAnchorState extends State<BackDismissibleMenuAnchor> {
     // of a notched phone, past where it can be scrolled: a quote's Delete.
     // Reserving the safe area and the keyboard sizes it to the room it has
     // (docs/upstream-workarounds.md, entry 33).
-    final media = MediaQuery.of(context);
     final reserved =
         const EdgeInsets.all(_kMenuViewPadding) +
-        media.padding +
-        media.viewInsets;
+        MediaQuery.paddingOf(context) +
+        MediaQuery.viewInsetsOf(context);
     return MenuAnchor(
       reservedPadding: reserved,
       controller: _controller,

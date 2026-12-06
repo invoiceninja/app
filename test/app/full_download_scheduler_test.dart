@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -121,6 +122,31 @@ void main() {
     scheduler.companyActivated('co1');
     await pumpEventQueue();
     expect(runs, ['co1']);
+    scheduler.dispose();
+  });
+
+  test('a company switched to while the last one is still downloading gets '
+      'its turn when that stops', () async {
+    final stuck = Completer<List<String>>();
+    resync = ResyncController(
+      runner: ({required companyId, onProgress, isCancelled}) {
+        runs.add(companyId);
+        return companyId == 'co1' ? stuck.future : Future.value(const []);
+      },
+    );
+    final scheduler = make();
+    await scheduler.enabled.set(true);
+    await pumpEventQueue();
+    expect(runs, ['co1']);
+
+    active = 'co2';
+    scheduler.companyActivated('co2');
+    await pumpEventQueue();
+    expect(runs, ['co1'], reason: 'one pass at a time');
+
+    stuck.complete(const []);
+    await pumpEventQueue();
+    expect(runs, ['co1', 'co2']);
     scheduler.dispose();
   });
 

@@ -114,7 +114,8 @@ Future<void> runQueuedActionWithNotify(
 /// still said once the context is gone. [successMsg] is shown only when the
 /// server has accepted the row [rowId]; offline, [offlineMsg]. A failure is the
 /// shell `SyncEventListener`'s to show, and one still on its way at the timeout
-/// is claimed neither way.
+/// is claimed neither way. The wait covers the password a destructive action
+/// asks for first ([confirmTimeout]).
 Future<void> confirmQueuedAction(
   ToastController? toasts, {
   required Services services,
@@ -127,10 +128,14 @@ Future<void> confirmQueuedAction(
     toasts?.info(offlineMsg);
     return;
   }
-  final result = await services.sync.awaitRow(
+  final result = await services.sync.awaitRowPastPassword(
     rowId: rowId,
     companyId: companyId,
-    callerWillDisplayFailure: false,
+    timeout: confirmTimeout,
   );
   if (result.outcome == SyncRowOutcome.success) toasts?.success(successMsg);
 }
+
+/// How long [confirmQueuedAction] waits for the server's answer: long enough
+/// to type a password into the sheet it may ask for.
+const Duration confirmTimeout = Duration(minutes: 2);

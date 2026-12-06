@@ -64,7 +64,7 @@ void main() {
       // is written on: the wide branch builds the pill first and positions it
       // in a builder below.
       //
-      // The window is wide (35 lines) because the wide branch's offset depends on
+      // The window is wide (42 lines) because the wide branch's offset depends on
       // **two** things that change independently — the rail's width and whether
       // the screen underneath shows a FAB, the latter driven by the Tasks view
       // toggle, which changes no route — so it nests two
@@ -73,8 +73,8 @@ void main() {
       // unrelated widget, which is what keeps the second assertion meaningful at
       // this width.
       final around = lines
-          .sublist((at - 35).clamp(0, lines.length), at)
-          .followedBy(lines.sublist(at, (at + 36).clamp(0, lines.length)))
+          .sublist((at - 42).clamp(0, lines.length), at)
+          .followedBy(lines.sublist(at, (at + 43).clamp(0, lines.length)))
           .join('\n');
       expect(
         around,
@@ -98,7 +98,7 @@ void main() {
     final src = code('lib/ui/features/shell/scaffold_with_nav.dart');
     expect(
       RegExp(
-        r'paneWidth:\s*constraints\.maxWidth\s*-\s*\(\s*collapsed',
+        r'paneWidth\s*=\s*constraints\.maxWidth\s*-\s*\(\s*collapsed',
       ).hasMatch(src),
       isTrue,
     );

@@ -47,15 +47,20 @@ class ExpenseListScreen extends StatelessWidget {
   /// True when this list lives inside another screen's body.
   final bool embedded;
 
+  /// Only where an invoice could be created at all. Asked as the actions are
+  /// drawn, never in [build]: the router keeps this widget across a company
+  /// switch, and `build` does not run again.
+  static bool _canInvoice(BuildContext context) {
+    final me = context.read<Services>().auth.session.value?.currentCompany;
+    return (me?.moduleEnabled(EntityType.invoice) ?? false) &&
+        (me?.can('create_invoice') ?? false);
+  }
+
   @override
   Widget build(BuildContext context) {
     final cid = clientId;
     final vid = vendorId;
     final pid = projectId;
-    final me = context.read<Services>().auth.session.value?.currentCompany;
-    final canInvoice =
-        (me?.moduleEnabled(EntityType.invoice) ?? false) &&
-        (me?.can('create_invoice') ?? false);
     return EntityListScreenScaffold<Expense, ExpenseListViewModel>(
       titleKey: 'expenses',
       newRoute: '/expenses/new',
@@ -192,38 +197,37 @@ class ExpenseListScreen extends StatelessWidget {
           nothingKey: 'nothing_to_update',
           prepare: showChangeCategoryDialog,
         ),
-        // One invoice from the whole selection (React #3382) — only where an
-        // invoice could be created at all.
-        if (canInvoice) ...[
-          EntityListBulkAction(
-            actionId: 'invoice_expense',
-            icon: Icons.outbox_outlined,
-            tooltipKey: 'invoice_expense',
-            // Unused: `onSelection` handlers do their own toasting.
-            singleSuccessKey: 'invoice_expense',
-            pluralSuccessKey: 'invoice_expense',
-            nothingKey: 'nothing_to_invoice',
-            onSelection: (ctx, sel) =>
-                ExpenseActions.invoiceExpenses(ctx, sel.cast<Expense>()),
-          ),
-          EntityListBulkAction(
-            actionId: 'add_to_invoice',
-            icon: Icons.playlist_add,
-            tooltipKey: 'action_add_to_invoice',
-            singleSuccessKey: 'action_add_to_invoice',
-            pluralSuccessKey: 'action_add_to_invoice',
-            nothingKey: 'nothing_to_invoice',
-            onSelection: (ctx, sel) {
-              final services = ctx.read<Services>();
-              return ExpenseActions.addExpensesToInvoice(
-                ctx,
-                services,
-                services.auth.session.value!.currentCompanyId,
-                sel.cast<Expense>(),
-              );
-            },
-          ),
-        ],
+        // One invoice from the whole selection (React #3382).
+        EntityListBulkAction(
+          actionId: 'invoice_expense',
+          icon: Icons.outbox_outlined,
+          tooltipKey: 'invoice_expense',
+          // Unused: `onSelection` handlers do their own toasting.
+          singleSuccessKey: 'invoice_expense',
+          pluralSuccessKey: 'invoice_expense',
+          nothingKey: 'nothing_to_invoice',
+          isAvailable: _canInvoice,
+          onSelection: (ctx, sel) =>
+              ExpenseActions.invoiceExpenses(ctx, sel.cast<Expense>()),
+        ),
+        EntityListBulkAction(
+          actionId: 'add_to_invoice',
+          icon: Icons.playlist_add,
+          tooltipKey: 'action_add_to_invoice',
+          singleSuccessKey: 'action_add_to_invoice',
+          pluralSuccessKey: 'action_add_to_invoice',
+          nothingKey: 'nothing_to_invoice',
+          isAvailable: _canInvoice,
+          onSelection: (ctx, sel) {
+            final services = ctx.read<Services>();
+            return ExpenseActions.addExpensesToInvoice(
+              ctx,
+              services,
+              services.auth.session.value!.currentCompanyId,
+              sel.cast<Expense>(),
+            );
+          },
+        ),
         EntityListBulkAction(
           actionId: 'run_template',
           icon: Icons.dashboard_customize_outlined,

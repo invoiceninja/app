@@ -71,11 +71,16 @@ class BillingCloneData {
     required this.customValue4,
     required this.lineItems,
     required this.invitations,
+    this.locationId = '',
   });
 
   /// Source client. Empty when the source is a PurchaseOrder (vendor-billed:
   /// the user picks the client on the target create screen).
   final String clientId;
+
+  /// Which of the client's locations — blank from a purchase order, whose
+  /// location is its vendor's.
+  final String locationId;
   final String poNumber;
   final String assignedUserId;
   final Decimal discount;
@@ -138,6 +143,7 @@ List<Invitation> _freshInvitations(List<Invitation> src) => [
 
 BillingCloneData billingCloneFromInvoice(Invoice src) => BillingCloneData(
   clientId: src.clientId,
+  locationId: src.locationId,
   poNumber: src.poNumber,
   assignedUserId: src.assignedUserId,
   discount: src.discount,
@@ -171,6 +177,7 @@ BillingCloneData billingCloneFromInvoice(Invoice src) => BillingCloneData(
 
 BillingCloneData billingCloneFromQuote(Quote src) => BillingCloneData(
   clientId: src.clientId,
+  locationId: src.locationId,
   poNumber: src.poNumber,
   assignedUserId: src.assignedUserId,
   discount: src.discount,
@@ -204,6 +211,7 @@ BillingCloneData billingCloneFromQuote(Quote src) => BillingCloneData(
 
 BillingCloneData billingCloneFromCredit(Credit src) => BillingCloneData(
   clientId: src.clientId,
+  locationId: src.locationId,
   poNumber: src.poNumber,
   assignedUserId: src.assignedUserId,
   discount: src.discount,
@@ -275,6 +283,7 @@ BillingCloneData billingCloneFromPurchaseOrder(PurchaseOrder src) =>
 BillingCloneData billingCloneFromRecurringInvoice(RecurringInvoice src) =>
     BillingCloneData(
       clientId: src.clientId,
+      locationId: src.locationId,
       poNumber: src.poNumber,
       assignedUserId: src.assignedUserId,
       discount: src.discount,
@@ -312,6 +321,7 @@ BillingCloneData billingCloneFromRecurringInvoice(RecurringInvoice src) =>
 
 Invoice cloneToInvoice(BillingCloneData data) => emptyInvoice().copyWith(
   clientId: data.clientId,
+  locationId: data.locationId,
   poNumber: data.poNumber,
   assignedUserId: data.assignedUserId,
   discount: data.discount,
@@ -345,6 +355,7 @@ Invoice cloneToInvoice(BillingCloneData data) => emptyInvoice().copyWith(
 
 Quote cloneToQuote(BillingCloneData data) => emptyQuote().copyWith(
   clientId: data.clientId,
+  locationId: data.locationId,
   poNumber: data.poNumber,
   assignedUserId: data.assignedUserId,
   discount: data.discount,
@@ -398,6 +409,7 @@ Map<String, dynamic> peppolCreditBillingReference({
 
 Credit cloneToCredit(BillingCloneData data) => emptyCredit().copyWith(
   clientId: data.clientId,
+  locationId: data.locationId,
   poNumber: data.poNumber,
   assignedUserId: data.assignedUserId,
   discount: data.discount,
@@ -432,6 +444,7 @@ Credit cloneToCredit(BillingCloneData data) => emptyCredit().copyWith(
 RecurringInvoice cloneToRecurringInvoice(BillingCloneData data) =>
     emptyRecurringInvoice().copyWith(
       clientId: data.clientId,
+      locationId: data.locationId,
       poNumber: data.poNumber,
       assignedUserId: data.assignedUserId,
       discount: data.discount,

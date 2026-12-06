@@ -82,8 +82,21 @@ class FullDownloadScheduler {
     _stopped = false;
     _startTimer?.cancel();
     if (!enabled.value) return;
-    _startTimer = Timer(startDelay, () => unawaited(maybeDownload(companyId)));
+    _startAfterDelay(companyId);
     _startHourly();
+  }
+
+  /// [maybeDownload] in [startDelay], and again while another pass is still
+  /// running — the last company's, stopping at its next page. Returning early
+  /// there left the new company to the hourly check.
+  void _startAfterDelay(String companyId) {
+    _startTimer = Timer(startDelay, () {
+      if (resync.isRunning && activeCompanyId() == companyId) {
+        _startAfterDelay(companyId);
+        return;
+      }
+      unawaited(maybeDownload(companyId));
+    });
   }
 
   void _startHourly() {

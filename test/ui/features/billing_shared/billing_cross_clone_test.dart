@@ -53,6 +53,18 @@ void main() {
     },
   );
 
+  test("a clone keeps the client's location, but for a purchase order", () {
+    final data = billingCloneFromInvoice(source.copyWith(locationId: 'loc_1'));
+    expect(cloneToInvoice(data).locationId, 'loc_1');
+    expect(cloneToQuote(data).locationId, 'loc_1');
+    expect(cloneToCredit(data).locationId, 'loc_1');
+    expect(cloneToRecurringInvoice(data).locationId, 'loc_1');
+    // The server checks a purchase order's against its vendor.
+    final po = cloneToPurchaseOrder(data);
+    expect(po.locationId, '');
+    expect(billingCloneFromPurchaseOrder(po).locationId, '');
+  });
+
   test('invoice→purchase_order clone drops the client (vendor-billed)', () {
     final po = cloneToPurchaseOrder(billingCloneFromInvoice(source));
     expect(po.statusId, PurchaseOrderStatus.draft);

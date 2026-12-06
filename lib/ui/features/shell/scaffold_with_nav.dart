@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -866,16 +867,17 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
                                                 services.sidebar.effectiveValue;
                                             final atStart =
                                                 _timerPillAtStart.value;
+                                            final paneWidth =
+                                                constraints.maxWidth -
+                                                (collapsed
+                                                    ? kInSidebarCollapsedWidth
+                                                    : kInSidebarWidth);
                                             return PositionedDirectional(
                                               start: atStart ? 16 : null,
                                               end: atStart ? null : 16,
                                               bottom: runningTimerPillBottom(
                                                 atStart: atStart,
-                                                paneWidth:
-                                                    constraints.maxWidth -
-                                                    (collapsed
-                                                        ? kInSidebarCollapsedWidth
-                                                        : kInSidebarWidth),
+                                                paneWidth: paneWidth,
                                                 isPhone: Breakpoints.isPhone(
                                                   context,
                                                 ),
@@ -886,7 +888,19 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
                                                     .bottomInset
                                                     .value,
                                               ),
-                                              child: inner!,
+                                              // One edge is set, so nothing
+                                              // else bounds it: wider than a
+                                              // narrow pane, the pill's grip
+                                              // or Stop was clipped away.
+                                              child: ConstrainedBox(
+                                                constraints: BoxConstraints(
+                                                  maxWidth: math.max(
+                                                    0,
+                                                    paneWidth - 32,
+                                                  ),
+                                                ),
+                                                child: inner!,
+                                              ),
                                             );
                                           },
                                         );

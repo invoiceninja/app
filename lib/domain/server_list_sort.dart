@@ -124,7 +124,12 @@ const Map<EntityType, Map<String, String>> _byEntity = {
   },
   // `date` is the server's `calculated_start_date`, the first entry's day:
   // the device's order but for the time of day.
-  EntityType.task: {..._common, 'rate': 'rate', 'date': 'date'},
+  EntityType.task: {
+    ..._common,
+    'rate': 'rate',
+    'date': 'date',
+    'due_date': 'due_date',
+  },
   EntityType.project: {
     ..._common,
     'due_date': 'due_date',

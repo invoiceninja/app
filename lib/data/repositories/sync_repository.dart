@@ -1165,6 +1165,38 @@ class SyncRepository {
     Duration timeout = const Duration(seconds: 30),
     Duration pollInterval = const Duration(milliseconds: 200),
     bool callerWillDisplayFailure = true,
+  }) => _awaitRow(
+    rowId: rowId,
+    companyId: companyId,
+    timeout: timeout,
+    pollInterval: pollInterval,
+    callerWillDisplayFailure: callerWillDisplayFailure,
+    waitForPassword: false,
+  );
+
+  /// [awaitRow] for an action the server may want the user's password for: a
+  /// row parked on that keeps being waited for, into [timeout], while they
+  /// type it into the sheet. The shell shows any failure.
+  Future<SyncRowResult> awaitRowPastPassword({
+    required int rowId,
+    required String companyId,
+    required Duration timeout,
+  }) => _awaitRow(
+    rowId: rowId,
+    companyId: companyId,
+    timeout: timeout,
+    pollInterval: const Duration(milliseconds: 200),
+    callerWillDisplayFailure: false,
+    waitForPassword: true,
+  );
+
+  Future<SyncRowResult> _awaitRow({
+    required int rowId,
+    required String companyId,
+    required Duration timeout,
+    required Duration pollInterval,
+    required bool callerWillDisplayFailure,
+    required bool waitForPassword,
   }) async {
     // Use a real wall-clock Stopwatch for the deadline — the injected `_now`
     // is fixed in unit tests (deterministic backoff math) so checking it
@@ -1288,6 +1320,7 @@ class SyncRepository {
         // backoff still lands here.
         if (row.state == 'pending' &&
             row.nextAttemptAt > nowMs &&
+            !(waitForPassword && row.lastStatusCode == 412) &&
             !await _waitsOnLandingParent(row)) {
           // **`row` may be history by now.** It was read by one query and its
           // parent by others, and a discard of the parent — one transaction

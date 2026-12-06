@@ -104,6 +104,7 @@ void main() {
       WidgetTester tester, {
       int count = 1,
       bool sharedCorner = false,
+      double maxWidth = double.infinity,
     }) async {
       tester.view.physicalSize = const Size(1280, 800);
       tester.view.devicePixelRatio = 1;
@@ -141,7 +142,11 @@ void main() {
                   PositionedDirectional(
                     end: 16,
                     bottom: 16,
-                    child: RunningTimerPill(atStart: shellCorner),
+                    // As the shell bounds it, to the pane less its margins.
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: maxWidth),
+                      child: RunningTimerPill(atStart: shellCorner),
+                    ),
                   ),
                 ],
               ),
@@ -182,6 +187,19 @@ void main() {
         false,
       );
       semantics.dispose();
+    });
+
+    testWidgets('in a narrow pane the name gives up its room: the grip, Stop '
+        'and Minimize all stay', (tester) async {
+      await pump(tester, maxWidth: 368);
+      expect(tester.takeException(), isNull);
+      final pill = tester.getRect(find.byType(RunningTimerPill));
+      expect(pill.width, lessThanOrEqualTo(368));
+      for (final tooltip in ['Stop', 'Minimize']) {
+        final button = tester.getRect(find.byTooltip(tooltip));
+        expect(button.left, greaterThanOrEqualTo(pill.left), reason: tooltip);
+        expect(button.right, lessThanOrEqualTo(pill.right), reason: tooltip);
+      }
     });
 
     testWidgets('minimized with several timers, Stop all stays as a badged '
