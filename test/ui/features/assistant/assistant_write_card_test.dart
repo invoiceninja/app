@@ -1,3 +1,4 @@
+import 'package:decimal/decimal.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,11 +9,15 @@ import 'package:admin/app/theme.dart';
 import 'package:admin/data/models/domain/billing/billing_doc_fields.dart';
 import 'package:admin/data/models/domain/quote.dart';
 import 'package:admin/data/models/value/company_format_settings.dart';
+import 'package:admin/data/models/value/currency.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/models/value/datetime_format.dart';
 import 'package:admin/domain/assistant/assistant_card_spec.dart';
 import 'package:admin/domain/assistant/assistant_clone.dart';
+import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
+import 'package:admin/domain/assistant/assistant_payment.dart';
+import 'package:admin/domain/assistant/assistant_record.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/assistant_write_plan.dart';
 import 'package:admin/domain/assistant/assistant_writes.dart';
@@ -40,8 +45,8 @@ final _iso = Formatter(
   dateFormats: const {'X': DatetimeFormat(id: 'X', format: 'yyyy-MM-dd')},
 );
 
-AssistantInvoiceFacts _inv(String id, String number, {int status = 2}) =>
-    AssistantInvoiceFacts.fromJson({
+AssistantDocFacts _inv(String id, String number, {int status = 2}) =>
+    AssistantDocFacts.fromJson({
       'id': id,
       'number': number,
       'client_id': 'c1',
@@ -140,11 +145,10 @@ Future<({List<String> calls, List<String> paths})> _pump(
   Future<bool> Function(String id)? onDeleteDraft,
   Map<String, Set<String>> otherClients = const {},
   TextDirection direction = TextDirection.ltr,
-  AssistantCardSpec? spec,
   bool chordTarget = false,
   VoidCallback? onRetry,
   Widget Function(BuildContext, AssistantWriteCard)? followUps,
-  void Function(BillingDocFields draft)? onEditInForm,
+  void Function(Object draft)? onEditInForm,
   Formatter? formatter,
 }) async {
   final calls = <String>[];
@@ -159,7 +163,6 @@ Future<({List<String> calls, List<String> paths})> _pump(
       home: Scaffold(
         body: SingleChildScrollView(
           child: AssistantWriteCardView(
-            spec: spec,
             chordTarget: chordTarget,
             onRetry: onRetry,
             followUps: followUps,
@@ -173,7 +176,9 @@ Future<({List<String> calls, List<String> paths})> _pump(
             onDecline: () => calls.add('decline'),
             onEditInForm:
                 onEditInForm ??
-                (draft) => calls.add('edit ${draft.lineItems.length}'),
+                (draft) => calls.add(
+                  'edit ${(draft as BillingDocFields).lineItems.length}',
+                ),
             takeFocus: takeFocus,
             companyLabel: company,
             onDeleteDraft: onDeleteDraft,
@@ -201,7 +206,847 @@ Finder _primary(String label) => find.widgetWithText(FilledButton, label);
 
 void main() {
   _cardTests();
+  _quoteTests();
+  _paymentTests();
   _specTests();
+}
+
+/// Payments, and their receipts.
+void _paymentTests() {
+  const jane = AssistantContact(
+    id: 'k1',
+    name: 'Jane',
+    email: 'jane@acme.com',
+    isPrimary: true,
+  );
+  final checks = AssistantPlanChecks(
+    mayEdit: (_) => true,
+    filesEInvoices: false,
+    isVerifactu: false,
+  );
+
+  AssistantWriteCard paymentCard({
+    AssistantContact contact = jane,
+    Map<String, Object?> input = const {},
+    String balance = '6200',
+    List<Map<Object?, Object?>> sameDay = const [],
+    Map<String, AssistantClientInfo> clients = const {
+      'c1': AssistantClientInfo(name: 'Acme Corp'),
+    },
+  }) {
+    final asked = {
+      'client_id': 'c1',
+      'amount': 6200,
+      'date': '2026-11-30',
+      'payment_type': 'Check',
+      'transaction_reference': '1042',
+      'invoices': [
+        {'invoice_id': 'A', 'amount': 6200},
+      ],
+      ...input,
+    };
+    final write = AssistantPendingWrite(
+      toolUseId: 'tu_1',
+      name: 'enter_payment',
+      call: mapAssistantToolCall(
+        'enter_payment',
+        asked,
+        phase: AssistantPhase.pitchWrites,
+        paymentTypes: AssistantPaymentTypes(const {
+          '15': ['Check'],
+        }),
+      ),
+      input: asked,
+      tainted: const {},
+    );
+    return AssistantWriteCard(write)
+      ..data = AssistantCardData(
+        payment: planPayment(
+          write.call.data,
+          date: const Date(2026, 11, 30),
+          invoices: {
+            'A': AssistantDocFacts.fromJson({
+              'id': 'A',
+              'number': '0042',
+              'client_id': 'c1',
+              'status_id': 2,
+              'amount': '6200',
+              'balance': balance,
+            }),
+            'B': AssistantDocFacts.fromJson(const {
+              'id': 'B',
+              'number': '0043',
+              'client_id': 'c1',
+              'status_id': 3,
+              'amount': '500',
+              'balance': '400',
+            }),
+          },
+          checks: checks,
+          defaults: const AssistantPaymentDefaults(
+            currencyCode: 'USD',
+            typeNames: {'15': 'Scheck'},
+          ),
+          contacts: [contact],
+          sameDay: sameDay,
+          currency: asked['currency'] as String?,
+        ),
+        clients: clients,
+      );
+  }
+
+  bool enabled(WidgetTester tester, String label) =>
+      tester.widget<FilledButton>(_primary(label)).onPressed != null;
+
+  testWidgets('a payment card says who, how much, when, how, and what it '
+      'pays', (tester) async {
+    final r = await _pump(tester, paymentCard(), formatter: _iso);
+    expect(find.text('Acme Corp'), findsOneWidget);
+    expect(
+      find.text('Records money you received. Nothing is charged.'),
+      findsOneWidget,
+    );
+    expect(find.text('2026-11-30'), findsOneWidget);
+    expect(find.text('Scheck'), findsOneWidget);
+    expect(find.text('1042'), findsOneWidget);
+    expect(find.text('Invoice 0042'), findsOneWidget);
+    expect(find.text('Paid in full'), findsOneWidget);
+    expect(find.text('Unapplied'), findsNothing);
+    // Not private: the client's portal lists it.
+    expect(
+      find.text(
+        'No receipt is emailed. The client can see the payment in the portal.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'Changes balances. To undo: delete the payment, and its invoices are '
+        'owed again. Any receipt emailed stays sent.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byIcon(Icons.send_outlined), findsNothing);
+    await tester.tap(_primary('Enter Payment'));
+    expect(r.calls, ['approve']);
+  });
+
+  testWidgets('it shows what is left of each invoice, and what pays '
+      'none', (tester) async {
+    await _pump(
+      tester,
+      paymentCard(
+        input: {
+          'amount': 6500,
+          'invoices': [
+            {'invoice_id': 'A', 'amount': 6000},
+            {'invoice_id': 'B', 'amount': 400},
+          ],
+        },
+      ),
+      formatter: _iso,
+    );
+    expect(find.textContaining('Part payment, '), findsOneWidget);
+    expect(find.text('Paid in full'), findsOneWidget);
+    expect(find.text('Unapplied'), findsOneWidget);
+    expect(
+      find.text(
+        "What's unapplied stays on the payment until you apply it to an "
+        'invoice.',
+      ),
+      findsOneWidget,
+    );
+    expect(enabled(tester, 'Enter Payment'), isTrue);
+  });
+
+  testWidgets('a payment like it already there is flagged, not '
+      'refused', (tester) async {
+    await _pump(
+      tester,
+      paymentCard(
+        sameDay: const [
+          {
+            'id': 'P1',
+            'client_id': 'c1',
+            'date': '2026-11-30',
+            'amount': 6200,
+            'status_id': '4',
+          },
+        ],
+      ),
+      formatter: _iso,
+    );
+    expect(find.textContaining('is already recorded'), findsOneWidget);
+    expect(enabled(tester, 'Enter Payment'), isTrue);
+  });
+
+  testWidgets('one that emails a receipt is outward, and says to '
+      'whom', (tester) async {
+    final card = paymentCard(input: {'email_receipt': true});
+    await _pump(tester, card, formatter: _iso, chordTarget: true);
+    expect(find.text('Jane <jane@acme.com>'), findsOneWidget);
+    expect(
+      find.text('Also emails a payment receipt to Acme Corp'),
+      findsOneWidget,
+    );
+    expect(find.textContaining("which can't be unsent"), findsOneWidget);
+    expect(find.byIcon(Icons.send_outlined), findsOneWidget);
+    expect(find.textContaining('No receipt is emailed'), findsNothing);
+    expect(
+      find.text(
+        'The invoices it paid may be attached, by your email settings.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('unsubscribed'), findsNothing);
+    expect(assistantComposerApproves('enter_payment', card.data), isFalse);
+    expect(
+      assistantComposerApproves('enter_payment', paymentCard().data),
+      isTrue,
+    );
+  });
+
+  testWidgets('a receipt to someone who unsubscribed says so, and can still '
+      'be sent', (tester) async {
+    await _pump(
+      tester,
+      paymentCard(
+        input: {'email_receipt': true},
+        contact: const AssistantContact(
+          id: 'k1',
+          name: 'Jane',
+          email: 'jane@acme.com',
+          isPrimary: true,
+          isLocked: true,
+          canReceive: false,
+        ),
+      ),
+      formatter: _iso,
+    );
+    expect(find.text('Jane <jane@acme.com>'), findsOneWidget);
+    expect(
+      find.text(
+        'Jane unsubscribed from your emails, but is still sent payment '
+        'receipts',
+      ),
+      findsOneWidget,
+    );
+    expect(enabled(tester, 'Enter Payment'), isTrue);
+  });
+
+  testWidgets('an invoice\'s price finer than its currency shows as it is '
+      'sent', (tester) async {
+    final euros = Formatter(
+      settings: const CompanyFormatSettings(
+        currencyId: '3',
+        countryId: '840',
+        dateFormatId: 'X',
+        useCommaAsDecimalPlace: false,
+        showCurrencyCode: false,
+        enableMilitaryTime: false,
+        locale: '',
+      ),
+      currencies: {
+        '3': Currency(
+          id: '3',
+          name: 'Euro',
+          code: 'EUR',
+          symbol: '€',
+          precision: 2,
+          thousandSeparator: ',',
+          decimalSeparator: '.',
+          swapCurrencySymbol: false,
+          exchangeRate: Decimal.one,
+        ),
+      },
+      countries: const {},
+      dateFormats: const {},
+    );
+    final card = AssistantWriteCard(
+      AssistantPendingWrite(
+        toolUseId: 'tu_1',
+        name: 'create_invoice',
+        call: mapAssistantToolCall('create_invoice', {
+          'client_id': 'c1',
+          'line_items': [
+            {'notes': 'Bytes', 'cost': 0.0125, 'quantity': 1000},
+          ],
+        }, phase: AssistantPhase.pitchWrites),
+        tainted: const {},
+      ),
+    )..data = const AssistantCardData();
+    await _pump(tester, card, formatter: euros);
+    expect(find.text('1,000 × €0.0125'), findsOneWidget);
+    expect(find.text('€12.50'), findsWidgets);
+  });
+
+  testWidgets('one that can\'t be recorded says why and can\'t be '
+      'approved', (tester) async {
+    await _pump(tester, paymentCard(balance: '40'), formatter: _iso);
+    expect(find.textContaining('is owed'), findsOneWidget);
+    expect(
+      find.text("One of the invoices can't take its part of the payment"),
+      findsOneWidget,
+    );
+    expect(enabled(tester, 'Enter Payment'), isFalse);
+    expect(find.textContaining('Changes balances'), findsNothing);
+
+    await _pump(
+      tester,
+      paymentCard(input: {'currency': 'EUR'}),
+      formatter: _iso,
+    );
+    expect(
+      find.text(
+        "The money isn't in the client's currency. Enter it on the payments "
+        'screen.',
+      ),
+      findsOneWidget,
+    );
+    expect(enabled(tester, 'Enter Payment'), isFalse);
+  });
+
+  testWidgets('its Technical details are what is sent', (tester) async {
+    await _pump(tester, paymentCard(), formatter: _iso);
+    await _technicalDetails(tester);
+    expect(find.textContaining('"email_receipt": "false"'), findsOneWidget);
+    expect(find.textContaining('"type_id": "15"'), findsOneWidget);
+  });
+
+  testWidgets('the receipt opens the payment and says how to undo '
+      'it', (tester) async {
+    final card = paymentCard(input: {'amount': 6300, 'email_receipt': true})
+      ..state = AssistantWriteState.done
+      ..outcome = const AssistantWriteOutcome(
+        status: AssistantWriteStatus.done,
+        modelText: '',
+        recordIds: ['P1'],
+        numbers: {'P1': '0012'},
+        createdAmount: '6300',
+      );
+    final r = await _pump(tester, card, formatter: _iso);
+    expect(find.text('Payment entered'), findsOneWidget);
+    expect(find.textContaining('Acme Corp · '), findsOneWidget);
+    expect(find.textContaining('Unapplied '), findsOneWidget);
+    expect(
+      find.text("Sent to jane@acme.com. Emails can't be unsent."),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'To undo: delete the payment, and its invoices are owed again. Any '
+        'receipt emailed stays sent.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('0012'));
+    expect(r.calls, ['open P1']);
+    expect(r.paths, ['payments']);
+  });
+
+  testWidgets('one not recorded says what changed; one not confirmed says '
+      'where to look', (tester) async {
+    await _pump(
+      tester,
+      paymentCard()
+        ..state = AssistantWriteState.notDone
+        ..outcome = const AssistantWriteOutcome(
+          status: AssistantWriteStatus.notDone,
+          modelText: '',
+          reasonKey: 'assistant_payment_changed',
+          balances: {'A': '40'},
+        ),
+      formatter: _iso,
+    );
+    expect(
+      find.text("Not done: An invoice's balance changed after you approved it"),
+      findsOneWidget,
+    );
+    expect(find.textContaining('0042 · '), findsOneWidget);
+
+    final r = await _pump(
+      tester,
+      paymentCard()
+        ..state = AssistantWriteState.unknown
+        ..outcome = const AssistantWriteOutcome(
+          status: AssistantWriteStatus.unknown,
+          modelText: '',
+        ),
+      formatter: _iso,
+    );
+    expect(
+      find.text(
+        "Couldn't confirm whether the payment was saved. Check Acme Corp's "
+        'payments before trying again.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Acme Corp'));
+    expect(r.paths, ['clients']);
+  });
+
+  testWidgets('a receipts card lists each payment in its own currency, and '
+      'who gets it', (tester) async {
+    AssistantDocFacts payment(String id, {int status = 4}) =>
+        AssistantDocFacts.fromJson({
+          'id': id,
+          'number': 'P-$id',
+          'client_id': 'c1',
+          'status_id': '$status',
+          'amount': 100,
+          'currency_id': '3',
+          'paymentables': [
+            {'invoice_id': 'A'},
+          ],
+        }).withContacts(const ['k1']);
+    final card =
+        AssistantWriteCard(
+            AssistantPendingWrite(
+              toolUseId: 'tu_1',
+              name: 'email_payment_receipts',
+              call: mapAssistantToolCall('email_payment_receipts', {
+                'payment_ids': ['1', '2', '3'],
+              }, phase: AssistantPhase.pitchWrites),
+              tainted: const {},
+            ),
+          )
+          ..data = AssistantCardData(
+            plan: planBulk(
+              AssistantBulkKind.email,
+              ['1', '2', '3'],
+              {
+                '1': payment('1'),
+                '2': payment('2', status: 5),
+                '3': payment('3', status: 3),
+              },
+              checks,
+              doc: AssistantDoc.payment,
+              contacts: const {
+                'c1': [jane],
+              },
+            ),
+            clients: const {'c1': AssistantClientInfo(name: 'Acme Corp')},
+          );
+    // Euros, whatever its client is billed in now.
+    final euros = Formatter(
+      settings: _iso.settings,
+      currencies: {
+        for (final (id, symbol) in [('1', r'$'), ('3', '€')])
+          id: Currency.fromMap({
+            'id': id,
+            'symbol': symbol,
+            'precision': 2,
+            'thousand_separator': ',',
+            'decimal_separator': '.',
+          }),
+      },
+      countries: const {},
+      dateFormats: _iso.dateFormats,
+    );
+    await _pump(tester, card, formatter: euros);
+    expect(find.textContaining('€'), findsNWidgets(3));
+    expect(find.textContaining(r'$'), findsNothing);
+    expect(find.text('2 payments'), findsOneWidget);
+    expect(_primary('Email 2 receipts'), findsOneWidget);
+    expect(find.text('Jane <jane@acme.com>'), findsNWidgets(2));
+    expect(find.text('Partly refunded'), findsOneWidget);
+    expect(find.text('Skipped: The payment failed'), findsOneWidget);
+    expect(
+      find.text(
+        'The invoices it paid may be attached, by your email settings.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text("Your client receives this. It can't be unsent."),
+      findsOneWidget,
+    );
+
+    card
+      ..state = AssistantWriteState.done
+      ..outcome = const AssistantWriteOutcome(
+        status: AssistantWriteStatus.done,
+        modelText: '',
+        recordIds: ['1', '2'],
+      );
+    final r = await _pump(tester, card);
+    await tester.pumpAndSettle();
+    expect(find.text('Emailed a receipt for 2 payments'), findsOneWidget);
+    await tester.tap(find.text('P-1 · Acme Corp'));
+    expect(r.paths, ['payments']);
+  });
+}
+
+/// The changes to quotes.
+void _quoteTests() {
+  AssistantDocFacts quote(
+    String id, {
+    int status = 3,
+    String? number,
+    String date = '2026-12-01',
+    String until = '',
+    List<Map<String, Object?>> lines = const [],
+  }) => AssistantDocFacts.fromJson({
+    'id': id,
+    'number': number ?? 'Q-$id',
+    'client_id': 'c1',
+    'status_id': status,
+    'amount': '6200',
+    'date': date,
+    'due_date': until,
+    'line_items': lines,
+    'invitations': [
+      {'client_contact_id': 'k1'},
+    ],
+  });
+  AssistantWriteCard quotesCard(
+    String tool,
+    List<AssistantDocFacts> quotes, {
+    AssistantCreateDefaults? defaults,
+  }) {
+    final ids = [for (final q in quotes) q.id];
+    return AssistantWriteCard(
+        AssistantPendingWrite(
+          toolUseId: 'tu_1',
+          name: tool,
+          call: mapAssistantToolCall(tool, {
+            'quote_ids': ids,
+          }, phase: AssistantPhase.pitchWrites),
+          tainted: const {},
+        ),
+      )
+      ..data = AssistantCardData(
+        plan: planBulk(
+          kAssistantBulkTools[tool]!.kind,
+          ids,
+          {for (final q in quotes) q.id: q},
+          AssistantPlanChecks(
+            mayEdit: (_) => true,
+            filesEInvoices: false,
+            isVerifactu: false,
+          ),
+          doc: AssistantDoc.quote,
+          contacts: const {
+            'c1': [
+              AssistantContact(id: 'k1', name: 'Jane', email: 'jane@acme.com'),
+            ],
+          },
+          today: Date.today(),
+        ),
+        clients: const {'c1': AssistantClientInfo(name: 'Acme Corp')},
+        defaults: {'c1': ?defaults},
+      );
+  }
+
+  testWidgets('an email card names each quote\'s recipients, and what sending '
+      'does to a draft', (tester) async {
+    final until = Date.today().addDays(9);
+    await _pump(
+      tester,
+      quotesCard('email_quotes', [
+        quote('A', status: 2),
+        quote('B', status: 1, number: '', date: Date.today().toIso()),
+        quote('C', status: 1, until: until.toIso()),
+        // Dated so long ago that sending it now expires it.
+        quote('D', status: 1, date: '2020-01-01'),
+        quote('E', status: 5),
+        quote('X', status: 4),
+      ], defaults: const AssistantCreateDefaults(validDays: 14)),
+      formatter: _iso,
+    );
+
+    expect(find.text('Email 5 quotes'), findsOneWidget);
+    expect(find.text('5 quotes'), findsOneWidget);
+    expect(find.text('Jane <jane@acme.com>'), findsNWidgets(5));
+    expect(
+      find.text("Your client receives this. It can't be unsent."),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'Marks it sent · Number assigned when sent · Valid until '
+        '${Date.today().addDays(14).toIso()}, set when sent',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Marks it sent · Valid Until ${until.toIso()}'),
+      findsOneWidget,
+    );
+    final expired = tester.widget<Text>(
+      find.text(
+        'Marks it sent · Already expired when sent: valid until 2020-01-15',
+      ),
+    );
+    expect(expired.style!.color, InTheme.light.warning);
+    expect(
+      tester.widget<Text>(find.text('The client rejected it')).style!.color,
+      InTheme.light.warning,
+    );
+    expect(
+      find.text('Skipped: Already converted to an invoice'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a mark sent card claims no balance, and says it can\'t go back '
+      'to draft', (tester) async {
+    await _pump(
+      tester,
+      quotesCard('mark_quotes_sent', [
+        quote('A', status: 1),
+        quote('B', status: 1),
+        quote('S', status: 2),
+      ], defaults: const AssistantCreateDefaults()),
+      formatter: _iso,
+    );
+    expect(find.text('Mark 2 quotes sent'), findsOneWidget);
+    expect(find.textContaining('Changes balances'), findsNothing);
+    expect(
+      find.text(
+        'Your client can see it in the portal. To undo: cancel or delete the '
+        "quote from its own screen. It can't go back to draft.",
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('No valid until date'), findsNWidgets(2));
+    expect(find.text('Skipped: Already sent'), findsOneWidget);
+    // Nobody is emailed.
+    expect(find.textContaining('jane@acme.com'), findsNothing);
+    expect(find.textContaining('reminders'), findsNothing);
+  });
+
+  testWidgets('marking sent says the reminder schedule then emails the client, '
+      'where it does', (tester) async {
+    const note =
+        'Automatic reminders are on, so the client may be emailed later';
+    Future<void> quotes(AssistantCreateDefaults defaults) => _pump(
+      tester,
+      quotesCard('mark_quotes_sent', [
+        quote('A', status: 1),
+      ], defaults: defaults),
+    );
+    await quotes(const AssistantCreateDefaults(quoteReminders: true));
+    expect(find.text(note), findsOneWidget);
+    // The invoices' schedule is not the quotes'.
+    await quotes(const AssistantCreateDefaults(invoiceReminders: true));
+    expect(find.text(note), findsNothing);
+
+    Future<void> invoices(int status, {required bool reminders}) => _pump(
+      tester,
+      AssistantWriteCard(
+          AssistantPendingWrite(
+            toolUseId: 'tu_1',
+            name: 'mark_invoices_sent',
+            call: mapAssistantToolCall('mark_invoices_sent', {
+              'invoice_ids': ['A'],
+            }, phase: AssistantPhase.pitchWrites),
+            tainted: const {},
+          ),
+        )
+        ..data = AssistantCardData(
+          plan: planBulk(
+            AssistantBulkKind.markSent,
+            ['A'],
+            {'A': _inv('A', '0042', status: status)},
+            AssistantPlanChecks(
+              mayEdit: (_) => true,
+              filesEInvoices: false,
+              isVerifactu: false,
+            ),
+          ),
+          defaults: {
+            'c1': AssistantCreateDefaults(
+              invoiceReminders: reminders,
+              quoteReminders: !reminders,
+            ),
+          },
+        ),
+    );
+    await invoices(1, reminders: true);
+    expect(find.text(note), findsOneWidget);
+    await invoices(1, reminders: false);
+    expect(find.text(note), findsNothing);
+    // Skipped: nothing starts.
+    await invoices(2, reminders: true);
+    expect(find.text(note), findsNothing);
+  });
+
+  group('a convert card', () {
+    testWidgets('says each quote becomes a draft, what its client made of it, '
+        'and how to take it back', (tester) async {
+      await _pump(
+        tester,
+        quotesCard('convert_quotes', [
+          quote('A'),
+          quote('B', status: 2),
+          quote('C', status: 5),
+          quote('X', status: 4),
+        ], defaults: const AssistantCreateDefaults(archivesQuotes: true)),
+        formatter: _iso,
+      );
+      expect(find.text('Convert 3 quotes to invoices'), findsOneWidget);
+      expect(
+        find.text(
+          'Saves a draft invoice with the same lines for each quote. Nothing '
+          'is sent.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text("Dated today · Due date from the client's terms"),
+        findsOneWidget,
+      );
+      expect(find.text('Not approved yet'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.text('Not approved yet')).style!.color,
+        InTheme.light.ink3,
+      );
+      expect(find.text('The client rejected it'), findsOneWidget);
+      expect(
+        find.text('Each quote is archived once it is converted'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Your client can open and pay the new invoice in the portal. To '
+          'undo: delete the new invoice. Its quote becomes sent, even if it '
+          'was a draft or approved. Restore an archived quote first.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.send_outlined), findsNothing);
+    });
+
+    testWidgets('names the products it updates, which deleting the draft '
+        'doesn\'t restore', (tester) async {
+      AssistantWriteCard card({bool foreign = false}) => quotesCard(
+        'convert_quotes',
+        [
+          quote(
+            'A',
+            lines: [
+              {'product_key': 'Design', 'type_id': '1'},
+            ],
+          ),
+          // Not converted, so not updated.
+          quote(
+            'X',
+            status: 4,
+            lines: [
+              {'product_key': 'Hosting', 'type_id': '1'},
+            ],
+          ),
+        ],
+        defaults: AssistantCreateDefaults(
+          updatesProducts: true,
+          foreignCurrency: foreign,
+        ),
+      );
+      await _pump(tester, card());
+      expect(
+        find.text(
+          'Saving also updates the price and description of Design in your '
+          'products',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Your client can open and pay the new invoice in the portal. To '
+          'undo: delete the new invoice. Its quote becomes sent, even if it '
+          'was a draft or approved. Restore an archived quote first. '
+          "Deleting it doesn't restore product prices.",
+        ),
+        findsOneWidget,
+      );
+      await _pump(tester, card(foreign: true));
+      expect(find.textContaining('in your products'), findsNothing);
+    });
+
+    testWidgets('its receipt opens the new invoices, and flags a total that '
+        'isn\'t the quote\'s', (tester) async {
+      final card =
+          quotesCard('convert_quotes', [quote('A'), quote('B'), quote('C')])
+            ..state = AssistantWriteState.done
+            ..outcome = const AssistantWriteOutcome(
+              status: AssistantWriteStatus.done,
+              modelText: '',
+              recordIds: ['A', 'B', 'C'],
+              created: {
+                'A': AssistantCreatedRecord(
+                  AssistantDoc.invoice,
+                  'I1',
+                  number: '0042',
+                ),
+                // A number of its own only once it is sent.
+                'B': AssistantCreatedRecord(
+                  AssistantDoc.invoice,
+                  'I2',
+                  amount: '5000',
+                  expectedAmount: '6200',
+                ),
+              },
+            );
+      final r = await _pump(tester, card);
+      expect(find.text('Converted 3 quotes'), findsOneWidget);
+      await tester.tap(find.text('Invoice 0042 · Acme Corp'));
+      await tester.tap(find.text('Invoice · Acme Corp'));
+      // One whose invoice isn't known opens itself.
+      await tester.tap(find.text('Q-C · Acme Corp'));
+      expect(r.calls, ['open I1', 'open I2', 'open C']);
+      expect(r.paths, ['invoices', 'invoices', 'quotes']);
+      expect(
+        find.text(
+          'Invoice · Acme Corp · The card showed 6200. Check the invoice.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'To undo: delete the new invoice. Its quote becomes sent, even if '
+          'it was a draft or approved. Restore an archived quote first.',
+        ),
+        findsOneWidget,
+      );
+    });
+  });
+
+  testWidgets('what can\'t be read, done or confirmed is never called an '
+      'invoice', (tester) async {
+    await _pump(tester, quotesCard('mark_quotes_sent', [quote('A')]));
+    expect(find.text('Nothing to do: everything was skipped.'), findsOneWidget);
+
+    final unread = quotesCard('convert_quotes', [quote('A')])
+      ..data = null
+      ..dataFailed = true;
+    await _pump(tester, unread);
+    expect(
+      find.text(
+        "Couldn't read the records just now. Retry to load them before "
+        'approving.',
+      ),
+      findsOneWidget,
+    );
+
+    final unknown = quotesCard('convert_quotes', [quote('A')])
+      ..state = AssistantWriteState.unknown
+      ..outcome = const AssistantWriteOutcome(
+        status: AssistantWriteStatus.unknown,
+        modelText: '',
+        unknownIds: ['A'],
+      );
+    final r = await _pump(tester, unknown);
+    expect(
+      find.text(
+        "Couldn't confirm whether this was done. Check the records before "
+        'trying again.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Q-A · Acme Corp'));
+    expect(r.paths, ['quotes']);
+  });
 }
 
 void _cardTests() {
@@ -240,7 +1085,7 @@ void _cardTests() {
         ),
       ],
     };
-    final invoice = AssistantInvoiceFacts.fromJson({
+    final invoice = AssistantDocFacts.fromJson({
       'id': 'A',
       'number': '0045',
       'client_id': 'c1',
@@ -524,13 +1369,13 @@ void _cardTests() {
           tainted: const {},
         ),
       );
-      AssistantInvoiceFacts inv(
+      AssistantDocFacts inv(
         String id,
         String due, {
         String? r1,
         String? r2,
         int status = 2,
-      }) => AssistantInvoiceFacts.fromJson({
+      }) => AssistantDocFacts.fromJson({
         'id': id,
         'number': '00$id',
         'client_id': 'c1',
@@ -899,7 +1744,6 @@ void _cardTests() {
         status: AssistantWriteStatus.done,
         modelText: '',
         recordIds: ['N1'],
-        createdIds: ['N1'],
       );
     final deleted = <String>[];
     final r = await _pump(
@@ -926,7 +1770,6 @@ void _cardTests() {
         status: AssistantWriteStatus.done,
         modelText: '',
         recordIds: ['N1'],
-        createdIds: ['N1'],
       );
     final r = await _pump(tester, card, onDeleteDraft: (_) async => false);
 
@@ -983,7 +1826,7 @@ AssistantWriteCard _emailCard() {
         AssistantBulkKind.email,
         ['A'],
         {
-          'A': AssistantInvoiceFacts.fromJson({
+          'A': AssistantDocFacts.fromJson({
             'id': 'A',
             'number': '0045',
             'client_id': 'c1',
@@ -1031,41 +1874,31 @@ AssistantWriteCard _copyCard() =>
         clients: const {'c1': AssistantClientInfo(name: 'Acme Corp')},
       );
 
-/// A new client: no change the app makes yet lists fields.
-const _clientSpec = AssistantCardSpec(
-  icon: Icons.person_add_outlined,
-  tier: AssistantRiskTier.internal,
-  body: AssistantCardBody.fields,
-  titleKey: 'new_client',
-  effectKey: 'assistant_create_invoice_effect',
-  primaryOneKey: 'new_client',
-  doneKey: 'assistant_created_invoice',
-  undo: AssistantCardUndo.deleteDraft,
-  subjectPath: 'name',
-  fields: [
-    AssistantCardField('name', 'name'),
-    AssistantCardField('email', 'contacts.0.email'),
-    AssistantCardField('phone', 'contacts.0.phone'),
-  ],
-);
-
-AssistantWriteCard _clientCard() => AssistantWriteCard(
-  const AssistantPendingWrite(
+AssistantWriteCard _clientCard() {
+  final write = AssistantPendingWrite(
     toolUseId: 'tu_1',
     name: 'create_client',
-    call: McpCall(
-      tool: 'clients',
-      operation: 'store',
-      data: {
-        'name': 'Globex Corporation',
-        'contacts': [
-          {'email': 'accounts.payable@globex-corporation.example'},
+    call: mapAssistantToolCall('create_client', const {
+      'name': 'Globex Corporation',
+      'contact_email': 'accounts.payable@globex-corporation.example',
+    }, phase: AssistantPhase.pitchWrites),
+    tainted: const {},
+  );
+  return AssistantWriteCard(write)
+    ..data = AssistantCardData(
+      record: planRecord(
+        kAssistantRecords['create_client']!,
+        AssistantRecordInputs(
+          data: write.call.data,
+          today: const Date(2026, 12, 4),
+          defaults: const AssistantRecordDefaults(),
+        ),
+        rows: const [
+          {'id': 'A', 'name': 'Globex Corporation International'},
         ],
-      },
-    ),
-    tainted: {},
-  ),
-)..data = const AssistantCardData();
+      ),
+    );
+}
 
 void _specTests() {
   group('the header', () {
@@ -1485,7 +2318,17 @@ void _specTests() {
     testWidgets('a change this build has no card for can\'t be approved', (
       tester,
     ) async {
-      await _pump(tester, _clientCard());
+      await _pump(
+        tester,
+        AssistantWriteCard(
+          const AssistantPendingWrite(
+            toolUseId: 'tu_1',
+            name: 'brew_coffee',
+            call: McpCall(tool: 'coffee', operation: 'store'),
+            tainted: {},
+          ),
+        )..data = const AssistantCardData(),
+      );
       expect(find.text('Update the app to do this here.'), findsOneWidget);
       expect(find.byType(FilledButton), findsNothing);
     });
@@ -1550,8 +2393,8 @@ void _specTests() {
   testWidgets('a card of fields names its record and lists what it has', (
     tester,
   ) async {
-    await _pump(tester, _clientCard(), spec: _clientSpec);
-    expect(find.text('Globex Corporation'), findsNWidgets(2));
+    await _pump(tester, _clientCard());
+    expect(find.text('Globex Corporation'), findsOneWidget);
     expect(
       find.text('accounts.payable@globex-corporation.example'),
       findsOneWidget,
@@ -1560,11 +2403,11 @@ void _specTests() {
     expect(find.text('Phone'), findsNothing);
   });
 
-  for (final (body, card, spec) in [
-    (AssistantCardBody.rows, _emailCard, null),
-    (AssistantCardBody.lines, createCard, null),
-    (AssistantCardBody.fields, _clientCard, _clientSpec),
-    (AssistantCardBody.custom, _copyCard, null),
+  for (final (body, card) in [
+    (AssistantCardBody.rows, _emailCard),
+    (AssistantCardBody.lines, createCard),
+    (AssistantCardBody.fields, _clientCard),
+    (AssistantCardBody.custom, _copyCard),
   ]) {
     testWidgets('a card of ${body.name} fits a 320 px phone in Arabic\'s '
         'direction at 200 % text, loading and settled too', (tester) async {
@@ -1578,7 +2421,6 @@ void _specTests() {
         await _pump(
           tester,
           c,
-          spec: spec,
           direction: TextDirection.rtl,
           company: 'Pinecrest Hospitality Group',
         );
@@ -1587,7 +2429,7 @@ void _specTests() {
 
       final ready = card();
       expect(
-        (spec ?? kAssistantCardSpecs[ready.write.name])!.body,
+        kAssistantCardSpecs[ready.write.name]!.body,
         body,
         reason: 'one of each kind',
       );

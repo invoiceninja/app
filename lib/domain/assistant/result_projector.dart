@@ -11,9 +11,12 @@ import 'package:admin/domain/assistant/assistant_findings_answer.dart';
 import 'package:admin/domain/assistant/assistant_links_answer.dart';
 import 'package:admin/domain/assistant/assistant_payers_answer.dart';
 import 'package:admin/domain/assistant/assistant_quote_row.dart';
+import 'package:admin/domain/assistant/assistant_record.dart';
 import 'package:admin/domain/assistant/assistant_report_answer.dart';
 import 'package:admin/domain/assistant/assistant_settings_answer.dart';
+import 'package:admin/domain/assistant/assistant_task_time.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
+import 'package:admin/domain/assistant/assistant_write_plan.dart';
 
 /// Turns an MCP result into what the model is allowed to read and what the
 /// transcript's result rows draw (docs/ai-assistant.md § Result projection).
@@ -39,12 +42,22 @@ import 'package:admin/domain/assistant/assistant_tools.dart';
 class AssistantResultProjector {
   AssistantResultProjector({
     required this.clientLookup,
+    this.nameLookup,
     this.companyCurrencyId,
+    this.userId = '',
     this.precisionOf,
     this.surchargeLabels,
     this.ownRecordsOnly,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
+
+  /// The user themselves: which tasks are theirs is all the model learns of
+  /// whose one is.
+  final String userId;
+
+  /// What this device calls an expense's `vendor` or `expense_category`, or a
+  /// `task_status`; null when it doesn't hold it.
+  final String? Function(String type, String id)? nameLookup;
 
   /// The local cache's view of a client, or null when it isn't cached.
   final AssistantClientInfo? Function(String clientId) clientLookup;
@@ -76,6 +89,9 @@ class AssistantResultProjector {
   /// fill it.
   static const int maxNotesLength = 2000;
 
+  /// The longest what a task is about is projected: enough to tell it by.
+  static const int maxTaskLength = 200;
+
   int _nextRef = 1;
 
   /// Projects [body] (the REST body inside MCP's `structuredContent`) for
@@ -93,6 +109,11 @@ class AssistantResultProjector {
       case 'clients.index':
       case 'payments.index':
       case 'products.index':
+      case 'vendors.index':
+      case 'expenses.index':
+      case 'projects.index':
+      case 'tasks.index':
+      case 'expense_categories.index':
       case 'tax_rates.index':
       case 'payment_terms.index':
         return _list(ref, call.tool, body);
@@ -289,6 +310,53 @@ class AssistantResultProjector {
         if (currency is String && currency.isNotEmpty) {
           row['currency_id'] = currency;
         }
+        final status = _paymentStatuses['${r['status_id']}'];
+        if (status != null) row['status'] = status;
+        // What it paid: the model finds a payment by its invoice, and the
+        // invoice by it.
+        final invoices = [
+          if (r['paymentables'] case final List<Object?> paid)
+            for (final p in paid)
+              if (p is Map && '${p['invoice_id'] ?? ''}'.isNotEmpty)
+                '${p['invoice_id']}',
+        ];
+        if (invoices.isNotEmpty) row['invoice_ids'] = [...invoices.take(10)];
+      case 'expenses':
+        // Its own currency, never its client's.
+        final currency = row['currency_id'];
+        _addClient(row, r['client_id']);
+        row['currency_id'] = currency;
+        _addName(row, 'vendor', r['vendor_id'], 'vendor_name');
+        _addName(row, 'expense_category', r['category_id'], 'category_name');
+        row['total'] = assistantExpenseTotal(r).toString();
+        row.removeWhere(_isBlank);
+      case 'tasks':
+        _addClient(row, r['client_id']);
+        final project = r['project'];
+        if (project is Map && project['name'] is String) {
+          final name = _cleanLine(project['name'] as String);
+          if (name.isNotEmpty) row['project_name'] = name;
+        }
+        _addName(row, 'task_status', r['status_id'], 'status');
+        row['description'] = assistantCleanText(
+          '${r['description'] ?? ''}',
+          max: maxTaskLength,
+        );
+        final task = AssistantDocFacts.fromJson(r.cast<String, Object?>());
+        row['time'] = assistantHours(task.workedBy(_now()));
+        if (task.isRunning) row['running'] = true;
+        if (task.invoiceId.isNotEmpty) row['billed'] = true;
+        // Whom it is for, or, for nobody, who added it.
+        final owner = task.assignedUserId.isEmpty
+            ? task.userId
+            : task.assignedUserId;
+        if (userId.isNotEmpty && owner == userId) row['mine'] = true;
+        row.removeWhere(_isBlank);
+      case 'vendors' || 'projects':
+        if (entity == 'projects') _addClient(row, r['client_id']);
+        // A project is in no currency.
+        if (entity == 'projects') row.remove('currency_id');
+        row.removeWhere(_isBlank);
       case 'clients':
         final settings = r['settings'];
         final own = settings is Map ? '${settings['currency_id'] ?? ''}' : '';
@@ -311,6 +379,22 @@ class AssistantResultProjector {
         }
     }
     return row;
+  }
+
+  /// Left out of a row that has many fields and few of them filled, so that a
+  /// page of them fits.
+  static bool _isBlank(String key, Object? value) =>
+      value == null || value == '' || value == false || value == 0;
+
+  void _addName(
+    Map<String, Object?> row,
+    String type,
+    Object? id,
+    String field,
+  ) {
+    if (id is! String || id.isEmpty) return;
+    final name = _cleanLine(nameLookup?.call(type, id) ?? '');
+    if (name.isNotEmpty) row[field] = name;
   }
 
   void _addClient(Map<String, Object?> row, Object? clientId) {
@@ -383,6 +467,7 @@ class AssistantResultProjector {
       'quotes' => const ['amount'],
       'payments' => const ['net'],
       'clients' => const ['balance'],
+      'expenses' => const ['total'],
       _ => const <String>[],
     };
     if (fields.isEmpty || rows.isEmpty) return null;
@@ -822,9 +907,60 @@ const Map<String, List<String>> _fields = {
     'tax_rate2',
     'tax_name3',
     'tax_rate3',
+    'archived_at',
   ],
+  // Never a contact, a phone number or an address.
+  'vendors': [
+    'id',
+    'name',
+    'number',
+    'currency_id',
+    'archived_at',
+    'is_deleted',
+  ],
+  // With its vendor's, category's and client's names, and its `total` with
+  // taxes (`_row`). Never its notes, its reference or its documents.
+  'expenses': [
+    'id',
+    'number',
+    'date',
+    'amount',
+    'currency_id',
+    'vendor_id',
+    'category_id',
+    'client_id',
+    'project_id',
+    // The invoice it was billed on.
+    'invoice_id',
+    'should_be_invoiced',
+    'payment_date',
+    'archived_at',
+  ],
+  'projects': ['id', 'name', 'number', 'client_id', 'due_date', 'archived_at'],
+  // With its client's and project's names, its status in words, its time, and
+  // whether it is running, billed and the user's own (`_row`). Never its time
+  // log, whose notes may be private, nor whose it is.
+  'tasks': [
+    'id',
+    'number',
+    'client_id',
+    'project_id',
+    'rate',
+    'due_date',
+    'archived_at',
+  ],
+  'expense_categories': ['id', 'name'],
   'tax_rates': ['id', 'name', 'rate'],
   'payment_terms': ['id', 'name', 'num_days'],
+};
+
+const Map<String, String> _paymentStatuses = {
+  '1': 'pending',
+  '2': 'cancelled',
+  '3': 'failed',
+  '4': 'completed',
+  '5': 'partially refunded',
+  '6': 'refunded',
 };
 
 const List<String> _lineItemFields = [

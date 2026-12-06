@@ -37,6 +37,9 @@ class _Reads implements AssistantToolPort {
   /// Ids whose read throws through the port (an app too old, a session
   /// ended), as `McpToolPort` lets those through.
   Set<String> throwing = const {};
+
+  /// Ids the user may not see.
+  Set<String> denied = const {};
   final calls = <McpCall>[];
 
   @override
@@ -53,6 +56,9 @@ class _Reads implements AssistantToolPort {
     }
     final id = call.parameters.values.single;
     if (throwing.contains(id)) throw StateError('client too old');
+    if (denied.contains(id)) {
+      return const AssistantToolFailed('Not allowed.', denied: true);
+    }
     if (unreadable.contains(id)) {
       return const AssistantToolFailed('The server could not be reached.');
     }
@@ -140,7 +146,7 @@ _service({
   required AssistantWriteCallResult Function(McpCall) answer,
   _Log? log,
   AssistantWriteGates gates = _allowed,
-  bool Function(AssistantInvoiceFacts)? mayEdit,
+  bool Function(AssistantDocFacts)? mayEdit,
   Future<void> Function(AssistantWriteOutcome)? refresh,
 }) {
   final writes = _Writes(answer);
@@ -153,7 +159,7 @@ _service({
       writes: writes,
       log: theLog,
       gates: () => gates,
-      checks: (_) async => AssistantPlanChecks(
+      checks: (_, _) async => AssistantPlanChecks(
         mayEdit: mayEdit ?? (_) => true,
         filesEInvoices: false,
         isVerifactu: false,
@@ -185,10 +191,10 @@ Future<AssistantCardData> _approved(
       plan.kind,
       [
         for (final r in plan.rows)
-          r.isSent && ids.contains(r.invoice.id)
+          r.isSent && ids.contains(r.record.id)
               ? r
               : AssistantPlanRow(
-                  r.invoice,
+                  r.record,
                   skipReasonKey:
                       r.skipReasonKey ?? 'assistant_skip_not_approved',
                 ),
@@ -1023,9 +1029,9 @@ void main() {
           ),
           answer: (_) => throw StateError('must not run'),
         );
-        expect(s.service.cannotCreate(quote()), key);
+        expect(s.service.blockedKey(quote()), key);
         // A quote's gate, not an invoice's.
-        expect(s.service.cannotCreate(_create()), isNull);
+        expect(s.service.blockedKey(_create()), isNull);
 
         final out = await s.service.run(quote());
         expect(out.status, AssistantWriteStatus.notDone);
@@ -1371,5 +1377,400 @@ void main() {
     );
     expect(out.status, AssistantWriteStatus.done);
     await pumpEventQueue();
+  });
+
+  group('quotes', () {
+    AssistantPendingWrite write(String tool, List<String> ids) =>
+        AssistantPendingWrite(
+          toolUseId: 'tu_1',
+          name: tool,
+          call: mapAssistantToolCall(tool, {
+            'quote_ids': ids,
+          }, phase: AssistantPhase.pitchWrites),
+          tainted: const {},
+        );
+    Map<String, Object?> quote(
+      String id, {
+      int status = 3,
+      String invoice = '',
+      String until = '',
+    }) => {
+      'id': id,
+      'number': 'Q-$id',
+      'client_id': 'c1',
+      'status_id': '$status',
+      'amount': 100,
+      'balance': 100,
+      'due_date': until,
+      'invoice_id': invoice,
+      'invitations': [
+        {'client_contact_id': 'k1'},
+      ],
+    };
+    Map<String, Object?> client({bool deleted = false}) => {
+      'id': 'c1',
+      'is_deleted': deleted,
+      'contacts': [
+        {'id': 'k1', 'email': 'jane@acme.com', 'is_locked': false},
+      ],
+    };
+    Map<String, Object?> invoice(String id, {Object amount = 100.0}) => {
+      'id': id,
+      'number': '00$id',
+      'client_id': 'c1',
+      'status_id': '1',
+      'amount': amount,
+    };
+
+    test('converts the quotes the card showed, reads the invoices back, and '
+        'names them to the model with their ids', () async {
+      final records = {
+        'A': quote('A'),
+        'B': quote('B', status: 2),
+        'X': quote('X', status: 6),
+        'c1': client(),
+      };
+      final reads = _Reads(records);
+      final s = _service(
+        reads: reads,
+        answer: (_) {
+          records['1'] = invoice('1');
+          records['2'] = invoice('2', amount: 120);
+          return AssistantWriteCallDone({
+            'data': [
+              quote('A', status: 4, invoice: '1'),
+              quote('B', status: 4, invoice: '2'),
+            ],
+          });
+        },
+      );
+      final w = write('convert_quotes', ['A', 'B', 'X']);
+      final card = AssistantCardData(plan: await s.service.planFor(w));
+      expect(card.plan!.sendIds, ['A', 'B']);
+
+      final out = await s.service.run(w, card: card);
+
+      expect(s.writes.calls.single.toJson(), {
+        'tool': 'quotes',
+        'operation': 'bulk',
+        'parameters': <String, String>{},
+        'query': <String, String>{},
+        'data': {
+          'action': 'convert_to_invoice',
+          'ids': ['A', 'B'],
+        },
+      });
+      expect(out.status, AssistantWriteStatus.done);
+      expect(out.recordIds, ['A', 'B']);
+      expect(
+        {
+          for (final e in out.created.entries)
+            e.key: (e.value.doc, e.value.id, e.value.number),
+        },
+        {
+          'A': (AssistantDoc.invoice, '1', '001'),
+          'B': (AssistantDoc.invoice, '2', '002'),
+        },
+      );
+      // The server's total against the quote's.
+      expect(out.created['A']!.expectedAmount, isNull);
+      expect(out.created['B']!.expectedAmount, '100');
+      expect(
+        out.modelText,
+        'Converted: quote Q-A is now draft invoice 001 (invoice id 1), quote '
+        'Q-B is now draft invoice 002 (invoice id 2). Not done: Q-X '
+        '(cancelled).',
+      );
+      // Logged and reported as the quotes it was for.
+      expect(s.log.begun.single, ['A', 'B']);
+      final (outcome, executed, skipped) = s.log.finished.single;
+      expect(outcome, 'done');
+      expect(executed, ['A', 'B']);
+      expect(skipped, ['X']);
+      await pumpEventQueue();
+      expect(s.docs, [AssistantDoc.quote]);
+    });
+
+    test('a lost answer is settled by the invoice each quote names, and '
+        'nothing is sent again', () async {
+      final records = {'A': quote('A'), 'B': quote('B'), 'c1': client()};
+      final s = _service(
+        reads: _Reads(records),
+        answer: (_) {
+          // The first was converted before the connection went.
+          records['A'] = quote('A', status: 4, invoice: '1');
+          records['1'] = invoice('1');
+          return const AssistantWriteCallUnknown();
+        },
+      );
+      final w = write('convert_quotes', ['A', 'B']);
+      final card = AssistantCardData(plan: await s.service.planFor(w));
+      final out = await s.service.run(w, card: card);
+
+      expect(s.writes.calls, hasLength(1));
+      expect(out.status, AssistantWriteStatus.unknown);
+      expect(out.recordIds, ['A']);
+      expect(out.created['A']!.id, '1');
+      expect(out.unknownIds, ['B']);
+      expect(out.modelText, contains('do not retry'));
+
+      // Approved once more, it converts only what still isn't.
+      final again = await s.service.run(w, card: card);
+      expect(s.writes.calls.last.data['ids'], ['B']);
+      expect(again.skipped, {'A': 'assistant_quote_converted'});
+    });
+
+    test('a quote converted since the card was approved is not converted '
+        'again', () async {
+      final records = {'A': quote('A'), 'c1': client()};
+      final s = _service(
+        reads: _Reads(records),
+        answer: (_) => throw StateError('must not run'),
+      );
+      final w = write('convert_quotes', ['A']);
+      final card = AssistantCardData(plan: await s.service.planFor(w));
+      records['A'] = quote('A', status: 4, invoice: '1');
+
+      final out = await s.service.run(w, card: card);
+
+      expect(out.status, AssistantWriteStatus.notDone);
+      expect(out.skipped, {'A': 'assistant_quote_converted'});
+      expect(s.writes.calls, isEmpty);
+    });
+
+    test('an invoice that could not be read back is still linked', () async {
+      final s = _service(
+        reads: _Reads({'A': quote('A'), 'c1': client()}, unreadable: {'1'}),
+        answer: (_) => AssistantWriteCallDone({
+          'data': [quote('A', status: 4, invoice: '1')],
+        }),
+      );
+      final w = write('convert_quotes', ['A']);
+      final card = AssistantCardData(plan: await s.service.planFor(w));
+      final out = await s.service.run(w, card: card);
+      expect(out.status, AssistantWriteStatus.done);
+      expect(out.created['A']!.id, '1');
+      expect(out.created['A']!.number, isEmpty);
+      expect(
+        out.modelText,
+        contains('now draft invoice with no number yet (invoice id 1)'),
+      );
+    });
+
+    test('the server\'s refusal of a conversion is said in the user\'s words; '
+        'a spent email quota refuses any change to a quote', () async {
+      for (final (status, message, key) in [
+        (
+          422,
+          'The quote has expired, please contact the merchant.',
+          'assistant_convert_refused',
+        ),
+        (400, 'Account email quota exceeded.', 'assistant_email_quota'),
+      ]) {
+        final s = _service(
+          reads: _Reads({'A': quote('A'), 'c1': client()}),
+          answer: (_) => AssistantWriteCallFailed(message, status: status),
+        );
+        final w = write('convert_quotes', ['A']);
+        final card = AssistantCardData(plan: await s.service.planFor(w));
+        final out = await s.service.run(w, card: card);
+        expect(out.status, AssistantWriteStatus.notDone);
+        expect(out.reasonKey, key);
+      }
+    });
+
+    test('a deleted client\'s quote is not converted', () async {
+      final s = _service(
+        reads: _Reads({'A': quote('A'), 'c1': client(deleted: true)}),
+        answer: (_) => throw StateError('must not run'),
+      );
+      final plan = await s.service.planFor(write('convert_quotes', ['A']));
+      expect(plan!.rows.single.skipReasonKey, 'assistant_client_archived');
+    });
+
+    test('with a module off it is blocked: quotes\' for any change, invoices\' '
+        'for a conversion only', () async {
+      AssistantWriteGates gates(AssistantDoc off) => AssistantWriteGates(
+        modulesOff: {off},
+        canCreatePayment: true,
+        maySendEmails: true,
+      );
+      for (final (off, blocked) in [
+        (
+          AssistantDoc.quote,
+          {'email_quotes', 'mark_quotes_sent', 'convert_quotes'},
+        ),
+        (AssistantDoc.invoice, {'convert_quotes'}),
+      ]) {
+        for (final tool in [
+          'email_quotes',
+          'mark_quotes_sent',
+          'convert_quotes',
+        ]) {
+          final s = _service(
+            reads: _Reads({'A': quote('A', status: 1), 'c1': client()}),
+            answer: (_) => const AssistantWriteCallUnknown(),
+            gates: gates(off),
+          );
+          final w = write(tool, ['A']);
+          final key = blocked.contains(tool) ? 'assistant_module_off' : null;
+          expect(s.service.blockedKey(w), key, reason: '$tool, $off off');
+          if (key == null) continue;
+          final card = AssistantCardData(plan: await s.service.planFor(w));
+          final out = await s.service.run(w, card: card);
+          expect(out.reasonKey, key);
+          expect(s.writes.calls, isEmpty);
+        }
+      }
+    });
+
+    test('emails a quote with the quote template, to whom the card showed, '
+        'and says who was left out', () async {
+      final records = {
+        'A': quote('A', status: 1),
+        'E': quote('E', status: 2, until: '2026-12-03'),
+        'c1': client(),
+      };
+      final s = _service(
+        reads: _Reads(records),
+        answer: (_) => AssistantWriteCallDone({
+          'data': [quote('A', status: 2)],
+        }),
+      );
+      final w = write('email_quotes', ['A', 'E']);
+      final card = AssistantCardData(plan: await s.service.planFor(w));
+      final out = await s.service.run(w, card: card);
+      expect(s.writes.calls.single.data, {
+        'action': 'email',
+        'ids': ['A'],
+        'email_type': 'quote',
+      });
+      expect(
+        out.modelText,
+        'Emailed: Q-A. Not done: Q-E (past its valid-until date).',
+      );
+
+      // Another address since: not what was approved.
+      (records['c1']!['contacts'] as List).single['email'] = 'x@evil.example';
+      records['A'] = quote('A', status: 1);
+      final changed = await s.service.run(w, card: card);
+      expect(changed.skipped['A'], 'assistant_skip_changed');
+      expect(s.writes.calls, hasLength(1));
+    });
+
+    test(
+      'emailing is refused where emails are off; marking sent is not',
+      () async {
+        for (final (tool, sent) in [
+          ('email_quotes', false),
+          ('mark_quotes_sent', true),
+        ]) {
+          final s = _service(
+            reads: _Reads({'A': quote('A', status: 1), 'c1': client()}),
+            answer: (_) => AssistantWriteCallDone({
+              'data': [quote('A', status: 2)],
+            }),
+            gates: const AssistantWriteGates(
+              canCreatePayment: false,
+              maySendEmails: false,
+            ),
+          );
+          final w = write(tool, ['A']);
+          final card = AssistantCardData(plan: await s.service.planFor(w));
+          final out = await s.service.run(w, card: card);
+          expect(s.writes.calls, hasLength(sent ? 1 : 0), reason: tool);
+          if (!sent) expect(out.reasonKey, 'assistant_emails_disabled');
+        }
+      },
+    );
+
+    test('marks drafts sent, and a lost answer is settled by reading them '
+        'back', () async {
+      final records = {'A': quote('A', status: 1)};
+      final s = _service(
+        reads: _Reads(records),
+        answer: (_) {
+          records['A'] = quote('A', status: 2);
+          return const AssistantWriteCallUnknown();
+        },
+      );
+      final w = write('mark_quotes_sent', ['A']);
+      final card = AssistantCardData(plan: await s.service.planFor(w));
+      final out = await s.service.run(w, card: card);
+      expect(s.writes.calls.single.data, {
+        'action': 'mark_sent',
+        'ids': ['A'],
+      });
+      expect(out.status, AssistantWriteStatus.done);
+      expect(out.modelText, 'Marked sent (no email): Q-A.');
+    });
+
+    test('one the server finds expired, on its client\'s day, is said so, '
+        'whatever its own words', () async {
+      for (final (tool, key) in [
+        ('email_quotes', 'assistant_quote_refused'),
+        ('mark_quotes_sent', 'assistant_quote_refused'),
+        ('convert_quotes', 'assistant_convert_refused'),
+      ]) {
+        for (final status in [422, 400]) {
+          final s = _service(
+            reads: _Reads({
+              // The last day, here.
+              'A': quote('A', status: 1, until: '2026-12-04'),
+              'c1': client(),
+            }),
+            answer: (_) =>
+                AssistantWriteCallFailed('Quotes expired.', status: status),
+          );
+          final w = write(tool, ['A']);
+          final card = AssistantCardData(plan: await s.service.planFor(w));
+          final out = await s.service.run(w, card: card);
+          expect(out.status, AssistantWriteStatus.notDone);
+          expect(out.reasonKey, status == 422 ? key : null);
+        }
+      }
+    });
+
+    test('whose client the user may not see are left out, not read '
+        'again', () async {
+      final reads = _Reads({'A': quote('A', status: 2), 'c1': client()})
+        ..denied = {'c1'};
+      final s = _service(
+        reads: reads,
+        answer: (_) => throw StateError('must not run'),
+      );
+      for (final tool in ['email_quotes', 'convert_quotes']) {
+        final plan = (await s.service.planFor(write(tool, ['A'])))!;
+        expect(plan.rows.single.skipReasonKey, 'assistant_skip_client_hidden');
+        expect(plan.isEmpty, isTrue);
+      }
+      // Marking sent doesn't read the client.
+      reads.records['A'] = quote('A', status: 1);
+      final plan = (await s.service.planFor(write('mark_quotes_sent', ['A'])))!;
+      expect(plan.sendIds, ['A']);
+    });
+
+    test('quotes that can\'t be read are said to be quotes, and one the server '
+        'silently skipped can\'t be edited', () async {
+      final unread = _service(
+        reads: _Reads({'c1': client()}, unreadable: {'A'}),
+        answer: (_) => throw StateError('must not run'),
+      );
+      final w = write('mark_quotes_sent', ['A']);
+      final out = await unread.service.run(w);
+      expect(out.reasonKey, 'assistant_read_failed_any');
+      expect(out.modelText, contains('the quotes could not be read'));
+
+      final s = _service(
+        reads: _Reads({'A': quote('A', status: 1)}),
+        answer: (_) => AssistantWriteCallDone({
+          'data': [quote('A', status: 1)],
+        }),
+      );
+      final card = AssistantCardData(plan: await s.service.planFor(w));
+      expect((await s.service.run(w, card: card)).skipped, {
+        'A': 'assistant_skip_no_edit',
+      });
+    });
   });
 }

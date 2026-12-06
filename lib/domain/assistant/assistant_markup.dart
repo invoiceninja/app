@@ -23,6 +23,10 @@ const Set<String> kAssistantRecordTypes = {
   'client',
   'payment',
   'product',
+  'vendor',
+  'expense',
+  'project',
+  'task',
 };
 
 sealed class AssistantSpan {

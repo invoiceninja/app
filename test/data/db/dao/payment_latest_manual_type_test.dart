@@ -46,6 +46,45 @@ void main() {
   Future<String?> latest({String clientId = 'c1'}) => db.paymentDao
       .latestManualTypeForClient(companyId: co, clientId: clientId);
 
+  test('unsent payments of a client and day are the ones the server doesn\'t '
+      'have', () async {
+    Future<void> paid(
+      String id,
+      String amount, {
+      String companyId = co,
+      String clientId = 'c1',
+      String date = '2026-11-01',
+      bool isDeleted = false,
+    }) => db
+        .into(db.payments)
+        .insert(
+          PaymentsCompanion.insert(
+            id: id,
+            companyId: companyId,
+            updatedAt: 1,
+            payload: '{}',
+            clientId: Value(clientId),
+            date: Value(date),
+            amount: Value(amount),
+            isDeleted: Value(isDeleted),
+          ),
+        );
+    await paid('tmp_1', '100');
+    await paid('p2', '200');
+    await paid('tmp_3', '300', clientId: 'c2');
+    await paid('tmp_4', '400', date: '2026-11-02');
+    await paid('tmp_5', '500', isDeleted: true);
+    await paid('tmp_6', '600', companyId: 'co2');
+    expect(
+      await db.paymentDao.unsentAmounts(
+        companyId: co,
+        clientId: 'c1',
+        date: '2026-11-01',
+      ),
+      ['100'],
+    );
+  });
+
   test('the most recent payment date wins', () async {
     await payment('p1', typeId: '1', date: '2026-10-01');
     await payment('p2', typeId: '6', date: '2026-11-01');

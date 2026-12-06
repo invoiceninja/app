@@ -82,14 +82,14 @@ class AssistantClonePlan {
   /// The invoice to copy no longer exists (the server found no such
   /// record).
   factory AssistantClonePlan.notFound(String id) => AssistantClonePlan(
-    source: AssistantInvoiceFacts.fromJson({'id': id}),
+    source: AssistantDocFacts.fromJson({'id': id}),
     lineCount: 0,
     data: const {},
     skipReasonKey: 'assistant_skip_not_found',
   );
 
   /// The invoice being copied (unchanged by the copy).
-  final AssistantInvoiceFacts source;
+  final AssistantDocFacts source;
 
   /// The lines the copy carries.
   final int lineCount;
@@ -117,7 +117,7 @@ AssistantClonePlan planClone(
   Map<String, Object?> source, {
   required bool canCreateInvoice,
 }) {
-  final facts = AssistantInvoiceFacts.fromJson(source);
+  final facts = AssistantDocFacts.fromJson(source);
   final data = assistantCloneData(source);
   return AssistantClonePlan(
     source: facts,

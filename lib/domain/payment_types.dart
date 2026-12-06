@@ -91,6 +91,23 @@ String paymentTypeLabel(Localization? l10n, String id, String serverName) {
 String paymentTypeName(Localization? l10n, PaymentType type) =>
     paymentTypeLabel(l10n, type.id, type.name);
 
+/// Every name each payment type goes by, by id, for finding one by what the
+/// user calls it: the company's own first ([labels], its Custom Labels), then
+/// the server's, in the user's language, then its English one.
+Map<String, List<String>> paymentTypeNames(
+  Iterable<PaymentType> types,
+  Map<String, String> labels,
+) => {
+  for (final type in types)
+    type.id: {
+      if (labels[kPaymentTypeLabelKeys[type.id]] case final label?
+          when label.trim().isNotEmpty)
+        label.trim(),
+      type.name,
+      ?kPaymentTypeLabelKeys[type.id]?.substring('payment_type_'.length),
+    }.toList(),
+};
+
 /// The ids in the `hidden_payment_types` company setting (comma-separated,
 /// blank entries dropped).
 Set<String> parseHiddenPaymentTypes(String? csv) => {

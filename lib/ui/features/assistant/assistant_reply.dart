@@ -35,6 +35,10 @@ const _entityPaths = {
   'client': 'clients',
   'payment': 'payments',
   'product': 'products',
+  'vendor': 'vendors',
+  'expense': 'expenses',
+  'project': 'projects',
+  'task': 'tasks',
 };
 
 /// What a link reads for a record that nothing names — not the rows read,
@@ -574,6 +578,8 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
         return owed.isEmpty ? 'amount' : null;
       case 'quotes':
         return 'amount';
+      case 'expenses':
+        return 'total';
       case 'payments':
         // A row shows what was paid, the total what wasn't refunded of it.
         bool refunded(Map<String, Object?> r) =>
@@ -653,6 +659,10 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
           'clients' => 'client',
           'payments' => 'payment',
           'products' => 'product',
+          'vendors' => 'vendor',
+          'expenses' => 'expense',
+          'projects' => 'project',
+          'tasks' => 'task',
           _ => '',
         }];
     if (path == null) return null;
@@ -746,6 +756,47 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
         onTap: open,
         compact: true,
       ),
+      // What it came to, taxes included, which is what they are totalled by.
+      'expenses' => DashboardRecordRow(
+        number: '${r['number'] ?? ''}',
+        client: '${r['vendor_name'] ?? r['category_name'] ?? ''}',
+        lead: [
+          date(r['date']),
+          if (r['vendor_name'] != null) '${r['category_name'] ?? ''}',
+        ].where((v) => v.isNotEmpty).join(' · '),
+        amount: money(r['total'] ?? r['amount']),
+        onTap: open,
+        compact: true,
+      ),
+      'vendors' => DashboardRecordRow(
+        number: '${r['number'] ?? ''}',
+        client: '${r['name'] ?? ''}',
+        lead: '',
+        amount: '',
+        onTap: open,
+        compact: true,
+      ),
+      'projects' => DashboardRecordRow(
+        number: '${r['name'] ?? ''}',
+        client: '${r['client_name'] ?? ''}',
+        lead: '',
+        amount: '',
+        onTap: open,
+        compact: true,
+      ),
+      // How long was worked on it, and what that is of.
+      'tasks' => DashboardRecordRow(
+        number: '${r['number'] ?? ''}',
+        client: '${r['description'] ?? ''}',
+        lead: [
+          if (r['running'] == true) context.tr('running'),
+          '${r['client_name'] ?? ''}',
+          '${r['project_name'] ?? ''}',
+        ].where((v) => v.isNotEmpty).join(' · '),
+        amount: '${r['time'] ?? ''}',
+        onTap: open,
+        compact: true,
+      ),
       'products' => DashboardRecordRow(
         number: '${r['product_key'] ?? ''}',
         client: '${r['notes'] ?? ''}',
@@ -812,6 +863,10 @@ const _countedTools = {
   'find_clients',
   'find_payments',
   'find_products',
+  'find_vendors',
+  'find_expenses',
+  'find_projects',
+  'find_tasks',
 };
 
 class _ToolRowView extends StatelessWidget {

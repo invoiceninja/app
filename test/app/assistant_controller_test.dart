@@ -13,6 +13,15 @@ import 'package:admin/data/services/api_client.dart';
 import 'package:admin/data/services/api_credentials.dart';
 import 'package:admin/data/services/password_cache.dart';
 import 'package:admin/domain/assistant/assistant_availability.dart';
+import 'package:admin/domain/assistant/assistant_doc.dart';
+import 'package:admin/domain/assistant/assistant_loop.dart';
+import 'package:admin/domain/assistant/assistant_payment.dart';
+import 'package:admin/ui/features/assistant/assistant_view_model.dart';
+import 'package:admin/domain/assistant/assistant_record.dart';
+import 'package:admin/domain/assistant/result_projector.dart';
+import 'package:admin/domain/assistant/assistant_tools.dart';
+import 'package:admin/domain/assistant/assistant_write_runner.dart';
+import 'package:admin/domain/assistant/assistant_writes.dart';
 
 import '../_assistant_turn_harness.dart';
 
@@ -404,5 +413,395 @@ void main() {
   test('with no change being made, a sign-out waits for nothing', () async {
     final h = _Harness();
     await h.controller.changeSettled(timeout: const Duration(seconds: 1));
+  });
+
+  group('a change to quotes', () {
+    const quote = {
+      'id': 'Q1',
+      'number': 'Q-1',
+      'client_id': 'c1',
+      'status_id': '1',
+      'amount': 100,
+      'user_id': 'someone',
+    };
+    final checked = <(AssistantDoc, List<String>)>[];
+
+    AssistantController controller({
+      String permissions = 'edit_quote',
+      int modules = -1,
+      bool clientUnread = false,
+    }) {
+      final session = ValueNotifier<AuthSession?>(
+        AuthSession(
+          baseUrl: 'https://example.com',
+          isHosted: true,
+          accountId: 'acc',
+          userId: 'u1',
+          currentCompanyId: 'co1',
+          companies: [
+            AuthCompany(
+              id: 'co1',
+              name: 'Co',
+              displayName: 'Co',
+              permissions: permissions,
+              isAdmin: false,
+              isOwner: false,
+              enabledModules: modules,
+              assistant: const AssistantAvailability(
+                available: true,
+                consentVersion: 1,
+                consentedVersion: 1,
+                toolsHash: 'h',
+              ),
+            ),
+          ],
+        ),
+      );
+      return AssistantController(
+        session: session,
+        prefs: DevicePrefsStore(null),
+        api: ApiClient(
+          credentials: ValueNotifier<ApiCredentials?>(
+            const ApiCredentials(
+              baseUrl: 'https://example.com',
+              token: 't',
+              companyId: 'co1',
+            ),
+          ),
+          passwordCache: PasswordCache(),
+          onUnauthorized: () async {},
+          httpClient: assistantTurnClient((req) async {
+            final tool =
+                ((jsonDecode(req.body) as Map)['params'] as Map)['name'];
+            return http.Response(
+              jsonEncode({
+                'jsonrpc': '2.0',
+                'id': 1,
+                'result': {
+                  'isError': false,
+                  'structuredContent': {
+                    'status': 200,
+                    'body': {
+                      'data': tool == 'quotes'
+                          ? quote
+                          : {'id': 'c1', 'contacts': <Object?>[]},
+                    },
+                  },
+                },
+              }),
+              200,
+            );
+          }),
+        ),
+        loadClients: (_, _) async => {},
+        saveAvailability: (_, _) async {},
+        companyCurrencyId: (_) => '1',
+        companyCurrencyCode: (_) => 'USD',
+        locale: ValueNotifier(null),
+        writesEnabled: ValueNotifier(true),
+        deviceChecks: (_, doc, ids) async {
+          checked.add((doc, ids));
+          return const AssistantDeviceChecks(
+            filesEInvoices: true,
+            isVerifactu: true,
+          );
+        },
+        refreshAfterWrite: (_, _, _) async {},
+        createDefaults: (_, id) async => clientUnread
+            ? throw const AssistantReadFailed()
+            : const AssistantCreateDefaults(validDays: 14),
+      );
+    }
+
+    Future<AssistantCardData> card(AssistantController c, String tool) =>
+        c.conversation.loadCard!(
+          AssistantPendingWrite(
+            toolUseId: 'tu_1',
+            name: tool,
+            call: mapAssistantToolCall(tool, {
+              'quote_ids': ['Q1'],
+            }, phase: AssistantPhase.pitchWrites),
+            tainted: const {},
+          ),
+        );
+
+    test('is checked as quotes: this device\'s, and by the quote '
+        'permission', () async {
+      checked.clear();
+      final data = await card(controller(), 'mark_quotes_sent');
+      expect(checked.single.$1, AssistantDoc.quote);
+      expect(checked.single.$2, ['Q1']);
+      expect(data.plan!.sendIds, ['Q1']);
+      expect(data.blockedKey, isNull);
+      expect(data.defaults['c1']!.validDays, 14);
+
+      final invoicesOnly = await card(
+        controller(permissions: 'edit_invoice'),
+        'mark_quotes_sent',
+      );
+      expect(
+        invoicesOnly.plan!.rows.single.skipReasonKey,
+        'assistant_skip_no_edit',
+      );
+
+      final off = await card(controller(modules: 0), 'mark_quotes_sent');
+      expect(off.blockedKey, 'assistant_module_off');
+    });
+
+    test('a conversion whose client this device can\'t load fails, to be '
+        'retried; marking one sent only says less', () async {
+      final c = controller(clientUnread: true);
+      await expectLater(
+        card(c, 'convert_quotes'),
+        throwsA(isA<AssistantReadFailed>()),
+      );
+      final sent = await card(c, 'mark_quotes_sent');
+      expect(sent.defaults, isEmpty);
+      expect(sent.plan!.sendIds, ['Q1']);
+    });
+  });
+
+  group('a payment', () {
+    AssistantController controller({
+      String permissions = 'create_payment',
+      int modules = -1,
+      required List<String> refreshed,
+      bool clientUnread = false,
+      bool clientMissing = false,
+      AssistantCreateDefaults? defaults,
+    }) => AssistantController(
+      session: ValueNotifier<AuthSession?>(
+        AuthSession(
+          baseUrl: 'https://example.com',
+          isHosted: true,
+          accountId: 'acc',
+          userId: 'u1',
+          currentCompanyId: 'co1',
+          companies: [
+            AuthCompany(
+              id: 'co1',
+              name: 'Co',
+              displayName: 'Co',
+              permissions: permissions,
+              isAdmin: false,
+              isOwner: false,
+              enabledModules: modules,
+              assistant: const AssistantAvailability(
+                available: true,
+                consentVersion: 1,
+                consentedVersion: 1,
+                toolsHash: 'h',
+              ),
+            ),
+          ],
+        ),
+      ),
+      prefs: DevicePrefsStore(null),
+      api: ApiClient(
+        credentials: ValueNotifier<ApiCredentials?>(
+          const ApiCredentials(
+            baseUrl: 'https://example.com',
+            token: 't',
+            companyId: 'co1',
+          ),
+        ),
+        passwordCache: PasswordCache(),
+        onUnauthorized: () async {},
+        httpClient: assistantTurnClient((req) async {
+          final params = (jsonDecode(req.body) as Map)['params'] as Map;
+          if (clientMissing && params['name'] == 'clients') {
+            return http.Response(
+              jsonEncode({
+                'jsonrpc': '2.0',
+                'id': 1,
+                'result': {
+                  'isError': true,
+                  'structuredContent': {
+                    'status': 400,
+                    'body': {'message': 'No query results for model'},
+                  },
+                },
+              }),
+              200,
+            );
+          }
+          return http.Response(
+            jsonEncode({
+              'jsonrpc': '2.0',
+              'id': 1,
+              'result': {
+                'isError': false,
+                'structuredContent': {
+                  'status': 200,
+                  'body': {
+                    'data': switch (params['name']) {
+                      'vendors' => [
+                        {'id': 'V1', 'name': 'Staples Inc'},
+                      ],
+                      'invoices' => {
+                        'id': 'A',
+                        'client_id': 'c1',
+                        'status_id': defaults == null ? '2' : '1',
+                        'amount': 100,
+                        'balance': 100,
+                      },
+                      'payments' => <Object?>[],
+                      _ => {'id': 'c1', 'contacts': <Object?>[]},
+                    },
+                  },
+                },
+              },
+            }),
+            200,
+          );
+        }),
+      ),
+      loadClients: (_, ids) async => {
+        for (final id in ids) id: const AssistantClientInfo(name: 'Acme'),
+      },
+      saveAvailability: (_, _) async {},
+      companyCurrencyId: (_) => '1',
+      companyCurrencyCode: (_) => 'USD',
+      locale: ValueNotifier(null),
+      writesEnabled: ValueNotifier(true),
+      deviceChecks: (_, _, _) async => const AssistantDeviceChecks(
+        filesEInvoices: false,
+        isVerifactu: false,
+      ),
+      refreshAfterWrite: (_, _, _) async {},
+      refreshClients: (_, ids) async => refreshed.addAll(ids),
+      // Never asked for a payment, which has no lines or taxes.
+      createDefaults: (_, _) async => clientMissing
+          ? throw const AssistantReadFailed()
+          : defaults ?? (throw StateError('not a document')),
+      recordDefaults: (companyId, doc) async {
+        expect((companyId, doc), ('co1', AssistantDoc.vendor));
+        return const AssistantRecordDefaults(currencyId: '1');
+      },
+      paymentDefaults: (_, clientId, date) async => clientUnread
+          ? throw const AssistantReadFailed()
+          : AssistantPaymentDefaults(
+              currencyCode: refreshed.contains(clientId) ? 'USD' : null,
+            ),
+    );
+
+    Future<AssistantCardData> card(
+      AssistantController c, {
+      bool receipt = false,
+    }) => c.conversation.loadCard!(
+      AssistantPendingWrite(
+        toolUseId: 'tu_1',
+        name: 'enter_payment',
+        call: mapAssistantToolCall('enter_payment', {
+          'client_id': 'c1',
+          'amount': 100,
+          'email_receipt': receipt,
+          'invoices': [
+            {'invoice_id': 'A', 'amount': 100},
+          ],
+        }, phase: AssistantPhase.pitchWrites),
+        tainted: const {},
+      ),
+    );
+
+    test('its card is read with the client as the server has it now', () async {
+      final data = await card(controller(refreshed: []));
+      expect(data.payment!.isBlocked, isFalse);
+      expect(data.clients['c1']!.name, 'Acme');
+      expect(data.create, isNull);
+      expect(data.blockedKey, isNull);
+    });
+
+    test('needs the permission, the module, and emails for a '
+        'receipt', () async {
+      final none = await card(controller(refreshed: [], permissions: ''));
+      expect(none.blockedKey, 'assistant_no_create_payments');
+      final off = await card(controller(refreshed: [], modules: 0));
+      expect(off.blockedKey, 'assistant_module_off');
+      expect(controller(refreshed: []).abilities.mayEnterPayment, isTrue);
+      expect(
+        controller(refreshed: [], modules: 0).abilities.mayEnterPayment,
+        isFalse,
+      );
+    });
+
+    test('marking invoices sent reads whether reminders follow', () async {
+      final c = controller(
+        refreshed: [],
+        permissions: 'edit_invoice',
+        defaults: const AssistantCreateDefaults(invoiceReminders: true),
+      );
+      final data = await c.conversation.loadCard!(
+        AssistantPendingWrite(
+          toolUseId: 'tu_1',
+          name: 'mark_invoices_sent',
+          call: mapAssistantToolCall('mark_invoices_sent', {
+            'invoice_ids': ['A'],
+          }, phase: AssistantPhase.pitchWrites),
+          tainted: const {},
+        ),
+      );
+      expect(data.plan!.sendIds, ['A']);
+      expect(data.defaults['c1']!.invoiceReminders, isTrue);
+    });
+
+    test('a client this device can\'t load fails the card, to be '
+        'retried', () async {
+      await expectLater(
+        card(controller(refreshed: [], clientUnread: true)),
+        throwsA(isA<AssistantReadFailed>()),
+      );
+    });
+
+    test('a client there isn\'t is refused, not retried', () async {
+      final c = controller(refreshed: [], clientMissing: true);
+      final paid = await card(c);
+      expect(paid.payment!.problemKey, 'assistant_client_missing');
+
+      final invoice = AssistantWriteCard(
+        AssistantPendingWrite(
+          toolUseId: 'tu_1',
+          name: 'create_invoice',
+          call: mapAssistantToolCall('create_invoice', {
+            'client_id': 'c9',
+            'line_items': [
+              {'cost': 1, 'quantity': 1},
+            ],
+          }, phase: AssistantPhase.pitchWrites),
+          tainted: const {},
+        ),
+      );
+      invoice.data = await c.conversation.loadCard!(invoice.write);
+      expect(invoice.data!.blockedKey, 'assistant_client_missing');
+      expect(invoice.approvable, isFalse);
+      // The model hears why, and can look again.
+      expect(invoice.blockedText, contains('find_clients'));
+    });
+
+    test('adding a record reads this device\'s defaults and those like it, '
+        'and needs the permission', () async {
+      final write = AssistantPendingWrite(
+        toolUseId: 'tu_1',
+        name: 'create_vendor',
+        call: mapAssistantToolCall('create_vendor', {
+          'name': 'Staples',
+        }, phase: AssistantPhase.pitchWrites),
+        tainted: const {},
+      );
+      final data = await controller(
+        refreshed: [],
+        permissions: 'create_vendor',
+      ).conversation.loadCard!(write);
+      expect(data.record!.draft.currencyId, '1');
+      expect(data.record!.similar.single.label, 'Staples Inc');
+      // No document's client, nor its defaults.
+      expect(data.create, isNull);
+      expect(data.blockedKey, isNull);
+
+      final refused = await controller(refreshed: []).conversation.loadCard!(
+        write,
+      );
+      expect(refused.blockedKey, 'assistant_no_create_vendors');
+    });
   });
 }

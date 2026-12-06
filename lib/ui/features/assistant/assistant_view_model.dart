@@ -8,6 +8,7 @@ import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
 import 'package:admin/domain/assistant/assistant_markup.dart';
 import 'package:admin/domain/assistant/assistant_preamble.dart';
+import 'package:admin/domain/assistant/assistant_record.dart';
 import 'package:admin/domain/assistant/assistant_suggestions.dart';
 import 'package:admin/domain/assistant/assistant_transcript.dart';
 import 'package:admin/domain/assistant/assistant_writes.dart';
@@ -212,10 +213,18 @@ class AssistantViewModel extends ChangeNotifier {
   Future<void> send(String text, {String? screen}) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty || isWorking || _closed) return;
-    // The loop answers a change still waiting as declined by this message.
+    // The loop answers a change still waiting as declined by this message; one
+    // that couldn't be approved is answered with why.
     for (final card in _cards()) {
       if (card.state == AssistantWriteState.waiting) {
         card.state = AssistantWriteState.declined;
+        if (card.blockedText != null) {
+          _loop.settleWrite(
+            card.write.toolUseId,
+            _declined(card),
+            approved: false,
+          );
+        }
       }
     }
     final reply = AssistantReplyItem();
@@ -386,18 +395,21 @@ class AssistantViewModel extends ChangeNotifier {
     if (card.state != AssistantWriteState.waiting) return;
     final loop = _loop;
     card.state = AssistantWriteState.declined;
-    loop.settleWrite(
-      card.write.toolUseId,
-      AssistantToolResult(
-        toolUseId: card.write.toolUseId,
-        content: kAssistantDeclined,
-        isError: true,
-      ),
-      approved: false,
-    );
+    loop.settleWrite(card.write.toolUseId, _declined(card), approved: false);
     _changed();
     await _continueAfterWrites(loop);
   }
+
+  /// What the model reads of a change the user declined.
+  static AssistantToolResult _declined(AssistantWriteCard card) =>
+      AssistantToolResult(
+        toolUseId: card.write.toolUseId,
+        content: switch (card.blockedText) {
+          null => kAssistantDeclined,
+          final why => '$kAssistantDeclined It could not be approved: $why.',
+        },
+        isError: true,
+      );
 
   /// Once every change of a turn is settled and one was approved, the model
   /// hears the results and answers in a sentence.
@@ -521,6 +533,18 @@ class AssistantViewModel extends ChangeNotifier {
               clientName.isNotEmpty) {
             out.putIfAbsent('client:$clientId', () => clientName);
           }
+          if ((r['project_id'], r['project_name']) case (
+            final String id,
+            final String name,
+          ) when name.isNotEmpty) {
+            out.putIfAbsent('project:$id', () => name);
+          }
+          if ((r['vendor_id'], r['vendor_name']) case (
+            final String id,
+            final String name,
+          ) when name.isNotEmpty) {
+            out.putIfAbsent('vendor:$id', () => name);
+          }
           final (type, label) = switch (p.entity) {
             'invoices' || 'quotes' => (
               p.entity == 'quotes' ? 'quote' : 'invoice',
@@ -530,8 +554,34 @@ class AssistantViewModel extends ChangeNotifier {
               ].where((v) => v != null && '$v'.isNotEmpty).join(' · '),
             ),
             'clients' => ('client', '${r['name'] ?? ''}'),
-            'payments' => ('payment', '${r['number'] ?? ''}'),
+            'payments' => (
+              'payment',
+              '${r['number'] ?? ''}'.isEmpty
+                  ? ''
+                  : [
+                      r['number'],
+                      r['client_name'],
+                    ].where((v) => v != null && '$v'.isNotEmpty).join(' · '),
+            ),
             'products' => ('product', '${r['product_key'] ?? ''}'),
+            'tasks' => (
+              'task',
+              [
+                r['number'],
+                r['description'],
+              ].where((v) => v != null && '$v'.isNotEmpty).join(' · '),
+            ),
+            'vendors' => ('vendor', '${r['name'] ?? ''}'),
+            'projects' => ('project', '${r['name'] ?? ''}'),
+            'expenses' => (
+              'expense',
+              '${r['number'] ?? ''}'.isEmpty
+                  ? ''
+                  : [
+                      r['number'],
+                      r['vendor_name'],
+                    ].where((v) => v != null && '$v'.isNotEmpty).join(' · '),
+            ),
             _ => (p.entity, ''),
           };
           if (label.isNotEmpty) out['$type:$id'] = label;
@@ -581,6 +631,7 @@ class AssistantViewModel extends ChangeNotifier {
     if (outcome == null ||
         card.state != AssistantWriteState.done ||
         card.draftDeleted ||
+        card.undone ||
         !identical(card, _cards().lastOrNull)) {
       return const [];
     }
@@ -597,6 +648,8 @@ class AssistantViewModel extends ChangeNotifier {
       outcome: outcome,
       can: can,
       clientName: clientName,
+      receiptEmailed: card.data?.payment?.emailsReceipt ?? false,
+      timerStarted: card.data?.record?.draft.startsTimer ?? false,
     );
   }
 
@@ -932,11 +985,20 @@ class AssistantWriteCard {
   bool focusOffered = false;
 
   /// The document it saves or changes.
-  AssistantDoc get doc =>
-      AssistantDoc.ofTool(write.call.tool) ?? AssistantDoc.invoice;
+  AssistantDoc get doc => write.name == 'invoice_project'
+      ? AssistantDoc.invoice
+      : AssistantDoc.ofTool(write.call.tool) ?? AssistantDoc.invoice;
 
   /// The draft it created was deleted from its receipt.
   bool draftDeleted = false;
+
+  /// What it archived or restored that was taken back from its receipt; null
+  /// until some was.
+  AssistantUndone? undo;
+  bool get undone => undo != null;
+
+  /// It is being taken back.
+  bool undoing = false;
 
   /// Whether its notes past the first few are shown ("+2 notes"), kept
   /// across a rebuild of the row.
@@ -964,6 +1026,18 @@ class AssistantWriteCard {
   /// Whether the card has been drawn from its current data.
   bool get drawnAsLoaded => data != null && identical(drawnData, data);
 
+  /// Why its card can't be approved, for the model, which then proposes
+  /// something that can be; null when it can, or the reason says nothing it
+  /// could act on.
+  String? get blockedText {
+    final payment = data?.payment;
+    if (payment != null && payment.isBlocked) return payment.problemText;
+    if (data?.blockedKey == 'assistant_client_missing') {
+      return 'there is no such client; look it up again with find_clients';
+    }
+    return data?.record?.problem?.text ?? data?.project?.problem?.text;
+  }
+
   bool get approvable {
     final d = data;
     if (state != AssistantWriteState.waiting || d == null) return false;
@@ -972,6 +1046,19 @@ class AssistantWriteCard {
     if (d.create?.clientDeleted ?? false) return false;
     // A duplicate whose invoice wasn't read, is gone, or may not be copied.
     if (write.name == 'clone_invoice' && (d.clone?.isSkipped ?? true)) {
+      return false;
+    }
+    // A payment that wasn't read, or can't be recorded as it is.
+    if (write.name == 'enter_payment' && (d.payment?.isBlocked ?? true)) {
+      return false;
+    }
+    // Nor a project to bill.
+    if (write.name == 'invoice_project' && (d.project?.isBlocked ?? true)) {
+      return false;
+    }
+    // Nor a record to add.
+    if (kAssistantRecords.containsKey(write.name) &&
+        (d.record?.isBlocked ?? true)) {
       return false;
     }
     return true;

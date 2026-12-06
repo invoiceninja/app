@@ -4,10 +4,13 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/domain/assistant/assistant_device_tools.dart';
+import 'package:admin/domain/assistant/assistant_doc.dart';
+import 'package:admin/domain/assistant/assistant_record.dart';
 import 'package:admin/domain/assistant/assistant_reports.dart';
 import 'package:admin/domain/assistant/assistant_screens.dart';
 import 'package:admin/domain/assistant/assistant_settings_topics.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
+import 'package:admin/domain/assistant/assistant_write_plan.dart';
 
 /// The model fills tool calls from the server's schemas
 /// (`App\Services\Assistant\AssistantTools::definitions()`, exported to
@@ -58,6 +61,22 @@ void main() {
       'mark_invoices_sent',
       'clone_invoice',
       'create_quote',
+      'email_quotes',
+      'mark_quotes_sent',
+      'convert_quotes',
+      'enter_payment',
+      'email_payment_receipts',
+      'create_client',
+      'create_product',
+      'create_vendor',
+      'create_expense',
+      'create_task',
+      'start_tasks',
+      'stop_tasks',
+      'create_project',
+      'invoice_project',
+      'archive_records',
+      'restore_records',
     });
   });
 
@@ -74,6 +93,15 @@ void main() {
         ).where((v) => v.contains('additionalProperties')),
         isEmpty,
       );
+    }
+  });
+
+  test('the model can archive exactly the types this app does', () {
+    for (final tool in kAssistantArchiveTools.keys) {
+      final type = (schemas[tool]!['properties'] as Map)['record_type'] as Map;
+      expect((type['enum'] as List).toSet(), {
+        for (final doc in AssistantDoc.values) doc.type,
+      });
     }
   });
 
@@ -131,6 +159,8 @@ void main() {
                       entry.key,
                       input,
                       phase: AssistantPhase.pitchWrites,
+                      paymentTypes: _types,
+                      codes: _codes,
                     ),
               returnsNormally,
               reason: '${entry.key}.${p.key} = $value',
@@ -176,6 +206,17 @@ void main() {
     }
   });
 }
+
+/// The sample text is a payment type's name.
+final _types = AssistantPaymentTypes(const {
+  '1': ['A1'],
+});
+
+/// And a currency's and a country's code.
+final _codes = AssistantCodes(
+  currencies: const {'A1': '1'},
+  countries: const {'A1': '1'},
+);
 
 final _date = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 
@@ -231,6 +272,10 @@ List<String> _violations(Object? schema, Object? value, String path) {
 Map<String, Object?> _partner(String key) {
   if (key == 'date_from') return {'date_to': '2026-12-31'};
   if (key == 'date_to') return {'date_from': '2026-12-01'};
+  // Time worked.
+  if (const {'time_date', 'start_time', 'end_time'}.contains(key)) {
+    return {'minutes': 30};
+  }
   final tax = RegExp(r'^tax_(name|rate)(\d)$').firstMatch(key);
   if (tax != null) {
     return tax.group(1) == 'name'
@@ -255,6 +300,8 @@ List<Object?> _samples(Map<dynamic, dynamic> schema) {
   if (enumValues != null) return enumValues;
   return switch (schema['type']) {
     'string' when schema['format'] == 'date' => ['2026-12-01'],
+    'string' when schema['format'] == 'email' => ['jane@acme.com'],
+    'string' when schema['pattern'] != null => ['09:00'],
     'string' => ['A1'],
     'integer' => [1],
     'number' => [1],

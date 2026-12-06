@@ -32,12 +32,14 @@ import 'package:admin/data/services/assistant/assistant_ports.dart';
 import 'package:admin/data/services/mcp/mcp_client.dart';
 import 'package:admin/data/services/password_cache.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
+import 'package:admin/domain/assistant/assistant_payment.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/assistant_transcript.dart';
 import 'package:admin/domain/assistant/assistant_write_plan.dart';
 import 'package:admin/domain/assistant/assistant_write_runner.dart';
 import 'package:admin/domain/assistant/assistant_writes.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
+import 'package:admin/domain/payment_types.dart';
 
 import 'device.dart';
 import 'graders.dart';
@@ -191,12 +193,35 @@ void main() {
           canCreatePayment: true,
           maySendEmails: true,
         ),
-        checks: (_) async => AssistantPlanChecks(
+        checks: (_, _) async => AssistantPlanChecks(
           mayEdit: (_) => true,
           filesEInvoices: false,
           isVerifactu: false,
         ),
         refresh: (_, _) async {},
+        // Plainer than the app's, which has its own tests: what is graded is
+        // what the model asked for, and what became of the work.
+        projectLines: (_, tasks, expenses) async => [
+          for (final e in expenses)
+            {
+              'notes': '${e['public_notes'] ?? ''}',
+              'cost': '${e['amount'] ?? 0}',
+              'quantity': '1',
+              'type_id': '1',
+              'expense_id': e['id'],
+            },
+          for (final t in tasks)
+            {
+              'notes': '${t['description'] ?? ''}',
+              'cost': '${t['rate'] ?? 0}',
+              'quantity': '1',
+              'type_id': '2',
+              'task_id': t['id'],
+            },
+        ],
+        paymentDefaults: (_, _) async => AssistantPaymentDefaults(
+          currencyCode: env['ASSISTANT_EVAL_CURRENCY_CODE'] ?? 'USD',
+        ),
       );
       final context = assistantContextBlock(
         isoDate: DateTime.now().toIso8601String().substring(0, 10),
@@ -232,6 +257,10 @@ void main() {
               device: EvalDevice(),
               toolsHash: toolsHash,
               phase: AssistantPhase.pitchWrites,
+              paymentTypes: () => AssistantPaymentTypes({
+                for (final e in kPaymentTypeLabelKeys.entries)
+                  e.key: [e.value.substring('payment_type_'.length)],
+              }),
             );
             void onEvent(AssistantLoopEvent e) {
               if (e is AssistantToolRunning) run.toolsRun.add(e.name);
@@ -270,7 +299,13 @@ void main() {
                   final clone = await service.clonePlanFor(write);
                   outcome = await service.run(
                     write,
-                    card: AssistantCardData(plan: plan, clone: clone),
+                    card: AssistantCardData(
+                      plan: plan,
+                      clone: clone,
+                      payment: await service.paymentPlanFor(write),
+                      record: await service.recordPlanFor(write),
+                      project: await service.projectPlanFor(write),
+                    ),
                   );
                 } on AssistantReadFailed {
                   outcome = const AssistantWriteOutcome(

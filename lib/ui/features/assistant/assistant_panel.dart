@@ -9,7 +9,6 @@ import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/domain/assistant/assistant_availability.dart';
-import 'package:admin/data/models/domain/billing/billing_doc_fields.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/assistant/assistant_answer.dart';
 import 'package:admin/domain/assistant/assistant_device_records.dart';
@@ -66,7 +65,7 @@ class AssistantPanel extends StatelessWidget {
   final bool showClose;
 
   /// Opens a new document in its editor, pre-filled from a create card.
-  final void Function(AssistantDoc doc, BillingDocFields draft)? onEditDraft;
+  final Future<bool> Function(AssistantDoc doc, Object draft)? onEditDraft;
 
   @override
   Widget build(BuildContext context) {
@@ -422,7 +421,7 @@ class _ChatView extends StatelessWidget {
   final AssistantController controller;
   final Formatter? formatter;
   final AssistantOpenRecord onOpenRecord;
-  final void Function(AssistantDoc doc, BillingDocFields draft)? onEditDraft;
+  final Future<bool> Function(AssistantDoc doc, Object draft)? onEditDraft;
   final Future<bool> Function(AssistantDoc doc, String id)? onDeleteDraft;
   final void Function(AssistantLink link)? onOpenLink;
 
@@ -583,6 +582,7 @@ class _ChatView extends StatelessWidget {
                                                       ),
                                                     ),
                                                 onSend: send,
+                                                onFill: vm.fillComposer,
                                               ),
                                           // Focus stays where the user left
                                           // it: a card that took it would turn
@@ -599,15 +599,57 @@ class _ChatView extends StatelessWidget {
                                           onRetry: () => vm.reloadCard(card),
                                           onEditInForm: onEditDraft == null
                                               ? null
-                                              : (draft) {
-                                                  vm.openedInEditor(card);
-                                                  onEditDraft!(card.doc, draft);
+                                              : (draft) async {
+                                                  // Kept, where the user
+                                                  // goes on with what they
+                                                  // were editing.
+                                                  final opened =
+                                                      await onEditDraft!(
+                                                        card.doc,
+                                                        draft,
+                                                      );
+                                                  if (opened) {
+                                                    unawaited(
+                                                      vm.openedInEditor(card),
+                                                    );
+                                                  }
                                                 },
                                           onDeleteDraft:
                                               controller.isOnline &&
                                                   onDeleteDraft != null
                                               ? (id) =>
                                                     onDeleteDraft!(card.doc, id)
+                                              : null,
+                                          onUndo:
+                                              controller.isOnline &&
+                                                  !controller.sessionChanging
+                                              ? () async {
+                                                  final undone =
+                                                      await controller
+                                                          .undoArchive(card);
+                                                  if (undone != null &&
+                                                      undone.ids.isNotEmpty) {
+                                                    return undone;
+                                                  }
+                                                  if (context.mounted) {
+                                                    // Why, where it is the
+                                                    // same for all.
+                                                    final why = {
+                                                      ...?undone?.left.values,
+                                                    };
+                                                    Notify.info(
+                                                      context,
+                                                      context.tr(
+                                                        why.contains(
+                                                              'assistant_restore_charges',
+                                                            )
+                                                            ? 'assistant_restore_charges'
+                                                            : 'assistant_undo_failed',
+                                                      ),
+                                                    );
+                                                  }
+                                                  return null;
+                                                }
                                               : null,
                                           onChanged: vm.cardChanged,
                                         ),
@@ -666,10 +708,12 @@ class _ChatView extends StatelessWidget {
   }
 
   /// The client a create's new document is for (a copy's is the copied
-  /// invoice's), for its receipt's next steps.
+  /// invoice's), or the new client or vendor, for its receipt's next steps.
   static String _clientOf(AssistantWriteCard card) {
+    if (card.data?.record case final record?) return record.name;
     final id =
         card.data?.clone?.source.clientId ??
+        card.data?.project?.clientId ??
         '${card.write.call.data['client_id'] ?? ''}';
     return card.data?.clients[id]?.label ?? '';
   }
@@ -1600,38 +1644,50 @@ Future<void> _showWhatItCanDo(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(ctx.tr('assistant_what_can_read'), style: style),
-              if (changes) ...[
-                const SizedBox(height: InSpacing.sm),
-                Text(ctx.tr('assistant_what_can_writes'), style: style),
-              ],
-              const SizedBox(height: InSpacing.sm),
-              Text(
-                ctx.tr(
-                  changes
-                      ? 'assistant_what_can_quotes_writes'
-                      : 'assistant_what_can_quotes',
+              for (final (heading, lines) in [
+                (
+                  'assistant_can_ask',
+                  [
+                    'assistant_can_ask_records',
+                    if (controller.offers('find_setting'))
+                      'assistant_can_ask_find',
+                    if (controller.offers('get_settings'))
+                      'assistant_can_ask_settings',
+                    if (controller.offers('build_report'))
+                      'assistant_can_ask_reports',
+                    if (controller.offers('review_account'))
+                      'assistant_can_ask_review',
+                    if (controller.offers('cashflow_outlook'))
+                      'assistant_can_ask_cashflow',
+                    if (controller.offers('explain_invoice'))
+                      'assistant_can_ask_explain',
+                  ],
                 ),
-                style: style,
-              ),
-              if (controller.offers('find_setting')) ...[
-                const SizedBox(height: InSpacing.sm),
-                Text(ctx.tr('assistant_what_can_find'), style: style),
+                if (changes)
+                  (
+                    'assistant_can_change',
+                    [
+                      'assistant_can_change_invoices',
+                      'assistant_can_change_quotes',
+                      'assistant_can_change_payments',
+                      'assistant_can_change_add',
+                      'assistant_can_change_work',
+                      'assistant_can_change_archive',
+                    ],
+                  ),
+                ('assistant_can_never', ['assistant_can_never_body']),
+              ]) ...[
+                Semantics(
+                  header: true,
+                  headingLevel: 2,
+                  child: Text(
+                    ctx.tr(heading),
+                    style: style.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                ),
+                for (final line in lines) Text(ctx.tr(line), style: style),
+                SizedBox(height: InSpacing.md(ctx)),
               ],
-              for (final (tool, key) in const [
-                ('get_settings', 'assistant_what_can_settings'),
-                ('build_report', 'assistant_what_can_reports'),
-                ('review_account', 'assistant_what_can_review'),
-                ('cashflow_outlook', 'assistant_what_can_cashflow'),
-                ('explain_invoice', 'assistant_what_can_explain'),
-              ])
-                if (controller.offers(tool)) ...[
-                  const SizedBox(height: InSpacing.sm),
-                  Text(ctx.tr(key), style: style),
-                ],
-              const SizedBox(height: InSpacing.sm),
-              Text(ctx.tr('assistant_what_cant'), style: style),
-              const SizedBox(height: InSpacing.sm),
               Text(
                 ctx.tr('assistant_disclaimer'),
                 style: TextStyle(color: theme.ink3, fontSize: 12.5),

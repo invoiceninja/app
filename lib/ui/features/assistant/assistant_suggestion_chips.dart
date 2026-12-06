@@ -15,6 +15,7 @@ extension AssistantSuggestionWords on AssistantSuggestion {
     AssistantSuggestionKind.email => Icons.mail_outline,
     AssistantSuggestionKind.markSent => Icons.outgoing_mail,
     AssistantSuggestionKind.markPaid => Icons.check_circle_outline,
+    AssistantSuggestionKind.convert => Icons.post_add,
     AssistantSuggestionKind.records => Icons.receipt_long_outlined,
     AssistantSuggestionKind.create => Icons.add_circle_outline,
     AssistantSuggestionKind.payments => Icons.payments_outlined,
@@ -23,6 +24,8 @@ extension AssistantSuggestionWords on AssistantSuggestion {
     AssistantSuggestionKind.review => Icons.fact_check_outlined,
     AssistantSuggestionKind.findSetting => Icons.settings_outlined,
     AssistantSuggestionKind.report => Icons.bar_chart_outlined,
+    AssistantSuggestionKind.start => Icons.play_circle_outline,
+    AssistantSuggestionKind.stop => Icons.stop_circle_outlined,
     AssistantSuggestionKind.usage => Icons.lightbulb_outline,
     AssistantSuggestionKind.cashflow => Icons.savings_outlined,
     AssistantSuggestionKind.payers => Icons.event_outlined,
@@ -37,8 +40,12 @@ class AssistantFollowUpChips extends StatelessWidget {
     super.key,
     required this.suggestions,
     required this.onSend,
+    this.onFill,
     this.padding = EdgeInsets.zero,
   });
+
+  /// Puts a suggestion's words in the composer, for the user to finish.
+  final void Function(String text)? onFill;
 
   final List<AssistantSuggestion> suggestions;
   final void Function(String text)? onSend;
@@ -88,7 +95,10 @@ class AssistantFollowUpChips extends StatelessWidget {
               labelStyle: TextStyle(color: theme.ink, fontSize: 13),
               backgroundColor: theme.surface,
               side: BorderSide(color: theme.border),
-              onPressed: () => send(s.text(context)),
+              onPressed: () => switch (onFill) {
+                final fill? when s.fills => fill('${s.text(context)} '),
+                _ => send(s.text(context)),
+              },
             ),
         ],
       ),

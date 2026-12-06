@@ -19,7 +19,7 @@ class ProductEditViewModel extends GenericEditViewModel<Product> {
     super.sync,
     super.connectivity,
   }) : super(
-         initialDraft: cloneFrom ?? existing ?? _emptyProduct(),
+         initialDraft: cloneFrom ?? existing ?? emptyProduct(),
          original: existing,
          companyId: companyId,
        );
@@ -81,7 +81,7 @@ class ProductEditViewModel extends GenericEditViewModel<Product> {
     );
   }
 
-  void resetToEmpty() => reset(emptyDraft: _emptyProduct());
+  void resetToEmpty() => reset(emptyDraft: emptyProduct());
 
   // `setStr` / `setDec` / `setBool` live on the base; each setter just
   // names the `copyWith` projection. Compresses ~50 lines of duplicate
@@ -139,7 +139,7 @@ class ProductEditViewModel extends GenericEditViewModel<Product> {
       setStr((d, n) => d.copyWith(customValue4: n), v);
 }
 
-Product _emptyProduct() => Product(
+Product emptyProduct() => Product(
   id: '',
   productKey: '',
   notes: '',

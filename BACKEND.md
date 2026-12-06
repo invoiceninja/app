@@ -17,6 +17,7 @@ the Flutter app) so they are explicitly **out of scope** here.
 - OIDC sign-in — the callback hardcodes the React SPA, so no Flutter client (native **or** web) can complete it (**O**, blocks self-hosted SSO; same shape as the calendar-connect fix).
 - Sign in with Apple tokens are never revoked when an account is deleted (**O**, § Sign in with Apple tokens; the client already sends the authorization code, a server branch is ready).
 - OAuth re-authentication (`X-API-OAUTH-PASSWORD`) can never pass for a **Google** user — it wants an `id_token` the client can't produce, and its `Hash::check` arguments are swapped (**O**, § OAuth re-authentication; client offers Apple re-auth only).
+- A payment's receipt goes out for a deleted or failed payment, and a client can pay the draft a quote was converted to (**O**, § Payments: receipts and rates, § Quotes; found building the AI assistant's changes, 2026-12-06).
 - The vendor "payment processed" email: about 30 locales print `:payment _date` raw instead of the date, and the subject's bare-key `strtr` doubles a vendor name that contains a variable word (**O**, § The vendor payment email; found preparing the payment-type change, 2026-11-21).
 - The date of service can't be added to a PDF's Invoice Details: `$actual_delivery_date` / `$invoice_period` have no dot, and `genericDetailsBuilder` indexes `explode('.', $variable)[1]` (**O**, § Date of service in Invoice Details; found for invoiceninja/app#224, 2026-12-02).
 - A sign-in anywhere rotates the user's shared 30-day-old `is_system` token, signing out every other client (v1, React, each device), and the 403 it then gets has no `error_type` (**O**, § A sign-in anywhere rotates the token every other client holds; the Flutter app now signs out cleanly on it).
@@ -3828,6 +3829,47 @@ Phase 4 (not asked yet):
 - **`_meta.read_only_operations`** on MCP's tool list, so a client can tell reads from writes without hard-coding the operations.
 
 **Client status:** done and inert until `/refresh` reports `assistant.available`.
+
+## Quotes — what converting and sending one leaves behind — **O (found 2026-12-06 building the AI assistant's quote changes, read against v5-develop; 1 and 2 not reproduced)**
+
+1. **Two requests at once convert a quote twice.** `QuoteController::bulk` loads the quotes, then checks `isConvertable()` on those copies and converts, with no lock: a double tap, or a user and the portal's `auto_convert_quote`, can each pass the check and leave two invoices, the quote naming only the last. **Ask:** lock and re-read the row in `ConvertQuote::run` (`lockForUpdate`), and check `invoice_id` there.
+2. **Deleting the invoice doesn't release an archived quote.** `MarkInvoiceDeleted::triggeredActions` finds the quote through `Invoice::quote()`, a `hasOne` that leaves out soft-deleted rows, so where `auto_archive_quote` archived it the quote stays Converted, naming a deleted invoice, and can't be converted again. **Ask:** `->withTrashed()`. A released quote also always goes back to Sent, even if it was approved.
+3. **A draft can go out already expired.** `BulkActionQuoteRequest` refuses to send a quote past its valid-until, but a blank one passes and `Quote\MarkSent` then dates it from the quote's own date plus the `valid_until` setting, so an old draft is emailed as a quote its client can't accept. **Ask:** count from the day it is sent, or check after dating it.
+4. **A spent email quota blocks every bulk change to quotes** (and to invoices). `QuoteController::bulk` tests `emailQuotaExceeded()` without asking whether the action emails, so on hosted even archiving or converting is refused.
+
+5. **A client can open and pay the draft a quote became.** `portal/ninja2020/quotes/show.blade.php` shows any converted quote as Approved with a View Invoice button, `ShowInvoiceRequest` checks the client but no status, and `Invoice::isPayable()` takes a draft, so an invoice the user is still preparing can be read and paid. A quote never sent shows up too: converting it moves it off Draft, the only status `Livewire/QuotesTable` hides. **Ask:** hide the button, and refuse `invoice.show`, while the invoice is a draft.
+
+**Client status:** the assistant works around 2 (its undo says to restore the quote first) and 3 (it flags the row), warns of 5 on its card, re-reads before it converts, and never retries.
+
+## Payments: receipts and rates — **O (found 2026-12-06 building the AI assistant's payment changes; 1 and 2 are pinned by tests on the assistant branch, 3 and 4 read against it)**
+
+1. **A receipt is emailed whatever became of the payment.** `PaymentController::bulk` with `email` (or `email_receipt`) sends one for any payment the user may edit, loaded `withTrashed()`: deleted, failed, cancelled, pending or refunded in full. **Ask:** skip those.
+2. **Creating a payment emails the client by default.** With no `email_receipt`, `PaymentRepository::applyPayment` follows `client_manual_payment_notification`, which is `true` in `CompanySettings`: an integration that only records money emails people. **Ask:** none, unless it is meant to be opt-in; every client should send the key.
+3. **"Send to all contacts" can email a deleted or locked contact.** `EmailPayment::emailAllContacts` takes the first invoice's invitations, whose `contact` is loaded with trashed ones, and checks `send_email` but neither `deleted_at` nor `is_locked`; which invoice is first has no stated order. **Ask:** the checks `SendEmail` makes, and an order. The other path, to the client's one main contact, doesn't check `is_locked` either, so someone who unsubscribed in the portal is still emailed receipts.
+4. **A payment's exchange rate is always today's.** `processExchangeRates` passes `$payment->date`, still the factory's today (the request isn't filled in yet), and `CurrencyApi::exchangeRate` ignores the date anyway, so a payment entered for last month is converted at this month's rate.
+5. **A receipt over the hosted email quota is dropped silently.** `InvoiceController::bulk` and `QuoteController::bulk` refuse once `emailQuotaExceeded()`; `PaymentController::bulk` and `store` don't, and `NinjaMailerJob::preFlightChecksFail` then drops it: the user is told it was sent. **Ask:** the same refusal for `email` / `email_receipt`.
+6. **Question: does deleting a payment reverse its France e-reporting?** `PaymentRepository` records each application (`FrancePaymentApplicationRecorder::recordMovement`), and the matching reversal in `DeletePaymentV2` is commented out.
+
+**Client status:** the assistant leaves the payments of 1 out, always sends `email_receipt`, shows no recipients it can't tell, and lists and flags the locked contacts of 3.
+
+## Expenses: filters and ids — **O (found 2026-12-06 building the AI assistant's expenses; 1 is pinned by a test on the assistant branch, 2 read against it)**
+
+1. **`client_status=paid` lists nearly every expense.** `ExpenseFilters` ORs `payment_date` not null with `transaction_reference != ''` *and* `transaction_reference` not null, and `ExpenseFactory` saves `''`, so any expense made through the API counts as paid (`unpaid` is right). **Ask:** drop the `orWhereNotNull('transaction_reference')`.
+2. **`vendor_id` is saved unchecked.** `StoreExpenseRequest` checks `client_id`, `category_id` and `project_id` against the company, but fills any `vendor_id`, another company's included. **Ask:** `exists:vendors,id,company_id,…`.
+
+**Client status:** the assistant doesn't offer `paid`, and reads the vendor with the user's own token before it sends its id. The app's own Paid filter still sends `paid`.
+
+## Tasks, projects and archives — **O (found 2026-12-06 building the AI assistant's changes to them; 1, 2 and 4 are pinned by tests on the assistant branch, the rest read against it)**
+
+1. **A task's first start leaves `is_running` off.** `TaskRepository::start` takes a task with no time yet through its first branch, which saves the running entry and never sets the flag (the second branch, which does, is then skipped). So `client_status=is_running` misses it, and so does `activity_dates`, until the task is next saved. React's Start (`PUT …?start=true`) goes through it too. **Ask:** `$task->is_running = true;` in that branch.
+2. **`projects/bulk` with `invoice` saves nothing.** It answers 200 with an invoice that has no id (`ProjectRepository::invoice` builds it and nobody saves it). React opens it in its form; an integration or an AI client reads a success. **Ask:** a description that says so, or a save.
+3. **Deleting an invoice leaves its archived tasks and expenses billed.** `MarkInvoiceDeleted::cleanup` clears `invoice_id` through `tasks()` and `expenses()`, which leave out soft-deleted rows, while the same class and `linkEntities` bill them `withTrashed()`. They can never be billed again. **Ask:** `->withTrashed()`.
+4. **`tasks/bulk` start ignores the rules a save is held to.** It appends a running entry after one booked ahead, or rounded up past now, and from then on every save of that task is refused as an overlap (`Request::checkTimeLog`). **Ask:** the same check, or skip the task.
+5. **`tasks/bulk` stop fails on a task whose `time_log` is empty or null**: `end(null)` is a TypeError (a 500), and it stops the rest of the batch. `Task::isRunning()` has the same.
+6. **The portal links a billed task to its draft.** `livewire/tasks-table.blade.php` shows the link when the invoice is `!= DRAFT || != CANCELLED || !is_deleted`, which is always true, so a client whose portal lists tasks can open a draft (and pay it, `Invoice::isPayable`), or be sent to a deleted invoice. **Ask:** `&&`.
+7. **Restoring a client sends what piled up.** `RecurringInvoicesCron` takes every active recurring invoice whose `next_send_date` has passed, with no lower bound, so one held back for months by its client's archive goes out within the hour, once a run until it has caught up. **Question:** intended?
+
+**Client status:** the assistant finds running tasks by their time log, builds a project's invoice itself, bills no archived work, starts no task of 4, stops only what runs, and flags 6 and 7 on their cards.
 
 ## Cash-flow forecast and client payment analytics — wrong or missing figures — **O (found 2026-12-06 for the AI assistant's outlook; read against v5-develop, not probed)**
 

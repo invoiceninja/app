@@ -1,16 +1,17 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_write_plan.dart';
 
-AssistantInvoiceFacts _inv(
+AssistantDocFacts _inv(
   String id, {
   int status = 2,
   String amount = '100',
   bool deleted = false,
   bool locked = false,
   String? guid,
-}) => AssistantInvoiceFacts.fromJson({
+}) => AssistantDocFacts.fromJson({
   'is_locked': locked,
   'id': id,
   'number': '00$id',
@@ -25,7 +26,7 @@ AssistantInvoiceFacts _inv(
 });
 
 AssistantPlanChecks _checks({
-  bool Function(AssistantInvoiceFacts)? mayEdit,
+  bool Function(AssistantDocFacts)? mayEdit,
   bool einvoice = false,
   bool verifactu = false,
   Set<String> unsynced = const {},
@@ -38,12 +39,12 @@ AssistantPlanChecks _checks({
   openInEditor: open,
 );
 
-Map<String, AssistantInvoiceFacts> _by(List<AssistantInvoiceFacts> l) => {
+Map<String, AssistantDocFacts> _by(List<AssistantDocFacts> l) => {
   for (final i in l) i.id: i,
 };
 
 Map<String, String?> _reasons(AssistantBulkPlan plan) => {
-  for (final r in plan.rows) r.invoice.id: r.skipReasonKey,
+  for (final r in plan.rows) r.record.id: r.skipReasonKey,
 };
 
 void main() {
@@ -229,8 +230,8 @@ void main() {
         ),
       ],
     };
-    AssistantInvoiceFacts invited(String id, List<String> contactIds) =>
-        AssistantInvoiceFacts.fromJson({
+    AssistantDocFacts invited(String id, List<String> contactIds) =>
+        AssistantDocFacts.fromJson({
           'id': id,
           'number': id,
           'client_id': 'c1',
@@ -282,7 +283,7 @@ void main() {
         ),
         contacts: contacts,
       );
-      expect(assistantRecipients(plan.rows.single.invoice, contacts), isNull);
+      expect(assistantRecipients(plan.rows.single.record, contacts), isNull);
       expect(_reasons(plan), {'A': null});
     });
 
@@ -334,7 +335,7 @@ void main() {
   group('reminders', () {
     const today = Date(2026, 12, 4);
 
-    AssistantInvoiceFacts sent(
+    AssistantDocFacts sent(
       String id, {
       String due = '2026-11-01',
       int status = 2,
@@ -343,7 +344,7 @@ void main() {
       String? r3,
       String partial = '0',
       String? partialDue,
-    }) => AssistantInvoiceFacts.fromJson({
+    }) => AssistantDocFacts.fromJson({
       'id': id,
       'number': id,
       'client_id': 'c1',
@@ -359,7 +360,7 @@ void main() {
     });
 
     AssistantBulkPlan plan(
-      List<AssistantInvoiceFacts> invoices, {
+      List<AssistantDocFacts> invoices, {
       AssistantPlanChecks? checks,
       int? level,
     }) => planBulk(
@@ -431,7 +432,7 @@ void main() {
         ),
       ]);
       expect(
-        {for (final r in p.rows) r.invoice.id: r.notDue},
+        {for (final r in p.rows) r.record.id: r.notDue},
         {'Late': false, 'Today': false, 'Soon': true, 'Partial': false},
       );
       expect(p.sendIds, ['Late', 'Today', 'Soon', 'Partial']);
@@ -494,7 +495,7 @@ void main() {
 
   group('mark sent', () {
     AssistantBulkPlan plan(
-      List<AssistantInvoiceFacts> invoices, {
+      List<AssistantDocFacts> invoices, {
       AssistantPlanChecks? checks,
     }) => planBulk(
       AssistantBulkKind.markSent,
@@ -567,6 +568,248 @@ void main() {
       expect(lost.executed, ['A']);
       expect(lost.skipped, isEmpty);
       expect(lost.unknown, ['B']);
+    });
+  });
+
+  group('quotes', () {
+    const today = Date(2026, 12, 6);
+    AssistantDocFacts quote(
+      String id,
+      int status, {
+      String until = '',
+      String invoice = '',
+      bool deleted = false,
+      String client = 'c1',
+      List<Map<String, Object?>> lines = const [],
+    }) => AssistantDocFacts.fromJson({
+      'id': id,
+      'number': 'Q-$id',
+      'client_id': client,
+      'status_id': '$status',
+      'amount': 100,
+      'due_date': until,
+      'invoice_id': invoice,
+      'is_deleted': deleted,
+      'line_items': lines,
+      'invitations': [
+        {'client_contact_id': 'k1'},
+      ],
+    });
+    final all = [
+      quote('draft', 1),
+      quote('sent', 2),
+      quote('approved', 3),
+      quote('rejected', 5),
+      quote('converted', 4, invoice: 'I1'),
+      // Converted, whatever its status says.
+      quote('billed', 3, invoice: 'I2'),
+      quote('cancelled', 6),
+      quote('expired', -1, until: '2026-12-01'),
+      quote('deleted', 2, deleted: true),
+      quote('oldDraft', 1, until: '2026-12-05'),
+      quote('oldApproved', 3, until: '2026-12-05'),
+      quote('oldRejected', 5, until: '2026-12-05'),
+      // Good through today.
+      quote('lastDay', 2, until: '2026-12-06'),
+    ];
+    const jane = {
+      'c1': [AssistantContact(id: 'k1', name: 'Jane', email: 'j@acme.com')],
+    };
+    AssistantBulkPlan plan(
+      AssistantBulkKind kind,
+      List<AssistantDocFacts> quotes, {
+      AssistantPlanChecks? checks,
+      Map<String, List<AssistantContact>> contacts = jane,
+      Set<String> deletedClients = const {},
+    }) => planBulk(
+      kind,
+      [for (final q in quotes) q.id],
+      _by(quotes),
+      checks ?? _checks(),
+      doc: AssistantDoc.quote,
+      contacts: contacts,
+      deletedClients: deletedClients,
+      today: today,
+    );
+    Map<String, String> skipped(AssistantBulkPlan p) => {
+      for (final r in p.rows) r.record.id: ?r.skipReasonKey,
+    };
+    const never = {
+      'converted': 'assistant_quote_converted',
+      'billed': 'assistant_quote_converted',
+      'cancelled': 'assistant_skip_cancelled',
+      'deleted': 'assistant_skip_deleted',
+    };
+
+    test('converting leaves out what the server refuses, which would refuse '
+        'them all, and one already converted', () {
+      final p = plan(AssistantBulkKind.convert, all);
+      expect(p.doc, AssistantDoc.quote);
+      expect(skipped(p), {
+        ...never,
+        'expired': 'assistant_quote_expired',
+        // As the quote menu does.
+        'oldDraft': 'assistant_quote_expired',
+      });
+    });
+
+    test('marking sent takes only drafts that haven\'t expired', () {
+      expect(plan(AssistantBulkKind.markSent, all).sendIds, ['draft']);
+      expect(skipped(plan(AssistantBulkKind.markSent, all)), {
+        ...never,
+        for (final id in [
+          'sent',
+          'approved',
+          'rejected',
+          'expired',
+          'oldApproved',
+          'oldRejected',
+          'lastDay',
+        ])
+          id: 'assistant_skip_already_sent',
+        'oldDraft': 'assistant_quote_expired',
+      });
+    });
+
+    test('emailing leaves out any past its date, whatever its status', () {
+      expect(skipped(plan(AssistantBulkKind.email, all)), {
+        ...never,
+        for (final id in ['expired', 'oldDraft', 'oldApproved', 'oldRejected'])
+          id: 'assistant_quote_expired',
+      });
+    });
+
+    test('a quote is emailed to its contacts, and not with nobody to get it, '
+        'nor to a deleted client', () {
+      final sent = [quote('sent', 2)];
+      final p = plan(AssistantBulkKind.email, sent);
+      expect(
+        assistantRecipients(p.rows.single.record, p.contacts)!.single.email,
+        'j@acme.com',
+      );
+      expect(
+        skipped(
+          plan(
+            AssistantBulkKind.email,
+            sent,
+            contacts: {
+              'c1': const [
+                AssistantContact(
+                  id: 'k1',
+                  name: 'Jane',
+                  email: '',
+                  canReceive: false,
+                ),
+              ],
+            },
+          ),
+        ),
+        {'sent': 'assistant_skip_no_recipient'},
+      );
+      for (final kind in [AssistantBulkKind.email, AssistantBulkKind.convert]) {
+        expect(skipped(plan(kind, sent, deletedClients: {'c1'})), {
+          'sent': 'assistant_client_archived',
+        });
+      }
+    });
+
+    test('a quote the user may not edit, or is changing here, is left out; '
+        'e-invoicing doesn\'t touch one', () {
+      final draft = [quote('draft', 1)];
+      for (final kind in [
+        AssistantBulkKind.email,
+        AssistantBulkKind.markSent,
+        AssistantBulkKind.convert,
+      ]) {
+        expect(
+          skipped(plan(kind, draft, checks: _checks(mayEdit: (_) => false))),
+          {'draft': 'assistant_skip_no_edit'},
+        );
+        expect(
+          skipped(plan(kind, draft, checks: _checks(unsynced: {'draft'}))),
+          {'draft': 'assistant_unsynced'},
+        );
+        expect(skipped(plan(kind, draft, checks: _checks(open: {'draft'}))), {
+          'draft': 'assistant_open_editor',
+        });
+        expect(
+          skipped(
+            plan(kind, draft, checks: _checks(einvoice: true, verifactu: true)),
+          ),
+          isEmpty,
+        );
+      }
+    });
+
+    test('a row says what its client made of it', () {
+      // A warning is marked; a note is not.
+      Map<String, String> remarks(AssistantBulkKind kind) => {
+        for (final r in plan(kind, [
+          quote('draft', 1),
+          quote('sent', 2),
+          quote('approved', 3),
+          quote('rejected', 5),
+          quote(
+            'options',
+            3,
+            lines: [
+              {'product_key': 'Extra', 'type_id': '1', 'is_optional': true},
+            ],
+          ),
+        ]).rows)
+          r.record.id: [for (final w in r.warnings) '!$w', ...r.notes].join(),
+      };
+      expect(remarks(AssistantBulkKind.convert), {
+        'draft': 'assistant_quote_never_sent',
+        'sent': 'assistant_quote_unapproved',
+        'approved': '',
+        'rejected': '!assistant_quote_rejected',
+        'options': '!assistant_quote_options',
+      });
+      expect(remarks(AssistantBulkKind.email), {
+        'draft': '',
+        'sent': '',
+        'approved': 'assistant_quote_approved',
+        'rejected': '!assistant_quote_rejected',
+        'options': 'assistant_quote_approved',
+      });
+    });
+
+    test('a conversion is settled by the invoice each quote names, answered '
+        'or not, and one that names none is never called converted', () {
+      final quotes = [quote('A', 3), quote('B', 3), quote('C', 3)];
+      final p = plan(AssistantBulkKind.convert, quotes);
+      final after = _by([
+        quote('A', 4, invoice: 'I1'),
+        quote('B', 3),
+        // C could not be read.
+      ]);
+      final answered = settleBulk(p, ['A', 'B', 'C'], after, answered: true);
+      expect(answered.executed, ['A']);
+      expect(answered.skipped, ['B']);
+      expect(answered.unknown, ['C']);
+      final lost = settleBulk(p, ['A', 'B', 'C'], after, answered: false);
+      expect(lost.executed, ['A']);
+      expect(lost.skipped, isEmpty);
+      expect(lost.unknown, ['B', 'C']);
+    });
+
+    test('a quote\'s products are those its invoice would update: none once a '
+        'line is a task\'s or an expense\'s', () {
+      final design = {'product_key': 'Design', 'type_id': '1'};
+      final time = {'product_key': 'Time', 'type_id': '2'};
+      expect(quote('A', 3, lines: [design, time]).products, {'Design'});
+      expect(
+        quote(
+          'A',
+          3,
+          lines: [
+            design,
+            {...time, 'task_id': 'T1'},
+          ],
+        ).products,
+        isEmpty,
+      );
     });
   });
 }

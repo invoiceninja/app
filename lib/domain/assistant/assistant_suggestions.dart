@@ -1,9 +1,11 @@
 import 'package:decimal/decimal.dart';
 
+import 'package:admin/data/models/domain/quote_status.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/assistant/assistant_device_records.dart';
 import 'package:admin/domain/assistant/assistant_invoice_row.dart';
 import 'package:admin/domain/assistant/assistant_markup.dart';
+import 'package:admin/domain/assistant/assistant_quote_row.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/assistant_writes.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
@@ -14,8 +16,15 @@ class AssistantAbilities {
   const AssistantAbilities({
     this.changes = false,
     this.createInvoices = false,
+    this.createExpenses = false,
+    this.createTasks = false,
+    this.editTasks = false,
+    this.billProjects = false,
     this.editInvoices = false,
+    this.editQuotes = false,
+    this.convertQuotes = false,
     this.createPayments = false,
+    this.editPayments = false,
     this.sendEmails = false,
     this.filesEInvoices = false,
   });
@@ -23,8 +32,19 @@ class AssistantAbilities {
   /// The conversation proposes changes at all; every other flag needs it.
   final bool changes;
   final bool createInvoices;
+  final bool createExpenses;
+  final bool createTasks;
+  final bool editTasks;
+
+  /// They may create invoices, and the company uses them and projects.
+  final bool billProjects;
   final bool editInvoices;
+  final bool editQuotes;
+
+  /// The company uses invoices, which a quote is converted to.
+  final bool convertQuotes;
   final bool createPayments;
+  final bool editPayments;
   final bool sendEmails;
 
   /// The company files e-invoices, where a card skips emailing or marking
@@ -33,9 +53,26 @@ class AssistantAbilities {
   final bool filesEInvoices;
 
   bool get mayCreate => changes && createInvoices;
+  bool get mayCreateExpenses => changes && createExpenses;
+  bool get mayCreateTasks => changes && createTasks;
+  bool get mayRunTimers => changes && editTasks;
+
+  /// The timer of a task they just added, which is theirs to run.
+  bool get mayRunOwnTimer => mayCreateTasks;
+  bool get mayBillProjects => changes && billProjects;
   bool get mayEmail => mayMarkSent && sendEmails;
   bool get mayMarkSent => changes && editInvoices && !filesEInvoices;
   bool get mayMarkPaid => changes && editInvoices && createPayments;
+  bool get mayEnterPayment => changes && createPayments;
+  bool get mayEmailReceipts => changes && editPayments && sendEmails;
+
+  /// The receipt of a payment they just entered, which is theirs to edit.
+  bool get mayEmailOwnReceipt => mayEnterPayment && sendEmails;
+
+  // A quote is never filed with a tax authority, nor is the draft it becomes.
+  bool get mayMarkQuotesSent => changes && editQuotes;
+  bool get mayEmailQuotes => mayMarkQuotesSent && sendEmails;
+  bool get mayConvert => mayMarkQuotesSent && convertQuotes;
 }
 
 /// What a suggestion is about, for its icon.
@@ -45,6 +82,7 @@ enum AssistantSuggestionKind {
   email,
   markSent,
   markPaid,
+  convert,
   records,
   create,
   payments,
@@ -53,6 +91,8 @@ enum AssistantSuggestionKind {
   review,
   findSetting,
   report,
+  start,
+  stop,
   usage,
   cashflow,
   payers,
@@ -324,6 +364,34 @@ List<AssistantSuggestion> assistantRecordStarters(
             fills: true,
           ),
       ];
+    case 'project':
+      return [
+        if (can.mayBillProjects)
+          const AssistantSuggestion(
+            AssistantSuggestionKind.create,
+            'assistant_starter_bill_project',
+            aboutScreen: true,
+          ),
+        const AssistantSuggestion(
+          AssistantSuggestionKind.records,
+          'assistant_starter_project_tasks',
+          aboutScreen: true,
+        ),
+      ];
+    case 'task' when info != null && !info.billed && can.mayRunTimers:
+      return [
+        info.running
+            ? const AssistantSuggestion(
+                AssistantSuggestionKind.stop,
+                'assistant_starter_stop_task',
+                aboutScreen: true,
+              )
+            : const AssistantSuggestion(
+                AssistantSuggestionKind.start,
+                'assistant_starter_start_task',
+                aboutScreen: true,
+              ),
+      ];
   }
   return const [];
 }
@@ -352,7 +420,17 @@ List<AssistantSuggestion> assistantFollowUps({
   for (final (entity, rows, partial) in _shown(text, results, resultOf)) {
     final chips = switch (entity) {
       'invoices' => _invoiceFollowUps(rows, can, today, partial: partial),
-      'clients' || 'payments' || 'quotes' => _clientFollowUps(entity, rows),
+      'quotes' => [
+        ..._quoteFollowUps(rows, can, today, partial: partial),
+        ..._clientFollowUps(entity, rows),
+      ],
+      'payments' => [
+        ?_receiptFollowUp(rows, can),
+        ..._clientFollowUps(entity, rows),
+      ],
+      'clients' => _clientFollowUps(entity, rows),
+      'tasks' => [?_taskFollowUp(rows, can)],
+      'projects' => [?_projectFollowUp(rows, can)],
       'aging' => _agingFollowUps(rows),
       _ => const <AssistantSuggestion>[],
     };
@@ -422,39 +500,22 @@ List<AssistantSuggestion> _invoiceFollowUps(
     for (final i in invoices)
       if (i.isDraft) i,
   ];
-  // "These 25" of 120 would do less than it says: a list that isn't whole
-  // offers nothing for all of it.
   bool offers(List<AssistantInvoiceRow> some) =>
-      some.isNotEmpty && !partial && some.length <= kAssistantMaxIds;
+      _offersAll(some.length, partial: partial);
 
   AssistantSuggestion? chip(
     AssistantSuggestionKind kind,
     String key,
     List<AssistantInvoiceRow> some,
-  ) {
-    final all = some.length == invoices.length;
-    final one = some.length == 1;
-    // One invoice is named, so the model can't take it for another; a draft
-    // with no number yet is "it", and only when it is all there is.
-    final number = one ? _quotable(some.single.number) : '';
-    if (number.isNotEmpty) {
-      return AssistantSuggestion(
-        kind,
-        '${key}_one',
-        params: {'number': number},
-      );
-    }
-    if (one) {
-      return all && some.single.isDraft
-          ? AssistantSuggestion(kind, '${key}_it')
-          : null;
-    }
-    return AssistantSuggestion(
-      kind,
-      all ? '${key}_all' : '${key}_some',
-      params: {'count': '${some.length}'},
-    );
-  }
+  ) => _recordsChip(
+    kind,
+    key,
+    number: some.length == 1 ? some.single.number : '',
+    // A draft with no number yet is "it".
+    unnamed: some.length == 1 && some.single.isDraft,
+    count: some.length,
+    all: some.length == invoices.length,
+  );
 
   return [
     if (offers(late) && can.mayEmail)
@@ -472,8 +533,162 @@ List<AssistantSuggestion> _invoiceFollowUps(
         'assistant_next_paid_one',
         params: {'number': invoices.single.number},
       ),
+    // Part of what it owes: the model asks how much.
+    if (invoices.length == 1 &&
+        invoices.single.isUnpaid &&
+        _quotable(invoices.single.number).isNotEmpty &&
+        can.mayEnterPayment)
+      AssistantSuggestion(
+        AssistantSuggestionKind.payments,
+        'assistant_next_payment_one',
+        params: {'number': invoices.single.number},
+      ),
     if (invoices.length == 1) ?_clientInvoices(invoices.single.clientName),
   ];
+}
+
+/// The quotes a reply shows: the approved ones are billed, the drafts sent.
+List<AssistantSuggestion> _quoteFollowUps(
+  List<Map<String, Object?>> rows,
+  AssistantAbilities can,
+  Date today, {
+  required bool partial,
+}) {
+  final quotes = [
+    for (final r in rows)
+      if (r['is_deleted'] != true) AssistantQuoteRow(r),
+  ];
+  List<AssistantQuoteRow> of(QuoteStatus status) => [
+    for (final q in quotes)
+      if (q.pillStatus(today) == status.wireId) q,
+  ];
+  AssistantSuggestion? chip(
+    AssistantSuggestionKind kind,
+    String key,
+    List<AssistantQuoteRow> some, {
+    String? oneKey,
+  }) => !_offersAll(some.length, partial: partial)
+      ? null
+      : _recordsChip(
+          kind,
+          key,
+          oneKey: oneKey,
+          number: some.length == 1 ? some.single.number : '',
+          unnamed: some.length == 1,
+          count: some.length,
+          all: some.length == rows.length,
+        );
+
+  return [
+    if (can.mayConvert)
+      ?chip(
+        AssistantSuggestionKind.convert,
+        'assistant_next_convert',
+        of(QuoteStatus.approved),
+      ),
+    if (can.mayEmailQuotes)
+      ?chip(
+        AssistantSuggestionKind.email,
+        'assistant_next_email',
+        of(QuoteStatus.draft),
+        // An invoice can have the same number.
+        oneKey: 'assistant_next_email_quote_one',
+      ),
+  ];
+}
+
+/// The timer of the one task a reply shows: running, it is stopped; else, not
+/// billed yet, started.
+AssistantSuggestion? _taskFollowUp(
+  List<Map<String, Object?>> rows,
+  AssistantAbilities can,
+) {
+  final task = rows.singleOrNull;
+  final number = _quotable('${task?['number'] ?? ''}');
+  if (task == null || number.isEmpty || !can.mayRunTimers) return null;
+  final running = task['running'] == true;
+  if (!running && (task['billed'] == true || task['archived_at'] != null)) {
+    return null;
+  }
+  return AssistantSuggestion(
+    running ? AssistantSuggestionKind.stop : AssistantSuggestionKind.start,
+    running ? 'assistant_next_stop_one' : 'assistant_next_start_one',
+    params: {'number': number},
+  );
+}
+
+/// The one project a reply shows is billed.
+AssistantSuggestion? _projectFollowUp(
+  List<Map<String, Object?>> rows,
+  AssistantAbilities can,
+) {
+  final project = rows.singleOrNull;
+  final name = _quotable('${project?['name'] ?? ''}');
+  return name.isEmpty || !can.mayBillProjects || project!['archived_at'] != null
+      ? null
+      : AssistantSuggestion(
+          AssistantSuggestionKind.create,
+          'assistant_next_bill_project',
+          params: {'project': name},
+        );
+}
+
+/// The receipt of the one payment a reply shows, where the money came in and
+/// stayed.
+AssistantSuggestion? _receiptFollowUp(
+  List<Map<String, Object?>> rows,
+  AssistantAbilities can,
+) {
+  final payment = rows.singleOrNull;
+  if (payment == null ||
+      payment['is_deleted'] == true ||
+      '${payment['status_id']}' != '4' ||
+      !can.mayEmailReceipts) {
+    return null;
+  }
+  final number = _quotable('${payment['number'] ?? ''}');
+  return number.isEmpty
+      ? null
+      : AssistantSuggestion(
+          AssistantSuggestionKind.email,
+          'assistant_next_receipt_one',
+          params: {'number': number},
+        );
+}
+
+/// "These 25" of 120 would do less than it says: a list that isn't whole
+/// offers nothing for all of it.
+bool _offersAll(int count, {required bool partial}) =>
+    count > 0 && !partial && count <= kAssistantMaxIds;
+
+/// A change to [count] of the records shown ([all] of them, or some): one is
+/// named by its [number], so the model can't take it for another; one that
+/// has none to name is "it" ([unnamed]), and only when it is all there is.
+AssistantSuggestion? _recordsChip(
+  AssistantSuggestionKind kind,
+  String key, {
+  required String number,
+  required bool unnamed,
+  required int count,
+  required bool all,
+  String? oneKey,
+}) {
+  if (count != 1) {
+    return AssistantSuggestion(
+      kind,
+      all ? '${key}_all' : '${key}_some',
+      params: {'count': '$count'},
+    );
+  }
+  final quoted = _quotable(number);
+  if (quoted.isNotEmpty) {
+    return AssistantSuggestion(
+      kind,
+      oneKey ?? '${key}_one',
+      params: {'number': quoted},
+    );
+  }
+  return all && unnamed ? AssistantSuggestion(kind, '${key}_it') : null;
 }
 
 List<AssistantSuggestion> _clientFollowUps(
@@ -513,39 +728,39 @@ List<AssistantSuggestion> _agingFollowUps(List<Map<String, Object?>> rows) => [
     ),
 ];
 
-/// The next steps on a change's receipt, at most two: a new invoice is
-/// emailed or marked sent, one marked sent is emailed. [tool] is the curated
-/// tool that made the change; [clientName] names who a new invoice is for.
+/// The next steps on a change's receipt, at most two: a new invoice or quote
+/// is emailed or marked sent, one marked sent is emailed, and so is what a
+/// quote was converted to; a payment recorded without a receipt ([receiptEmailed]
+/// false) has one emailed; a new client is billed, and a new vendor paid; a
+/// timer is stopped ([timerStarted]: a new task's was started with it), or
+/// started.
+/// [tool] is the curated tool that made the change; [clientName] names who a new
+/// document is for, or the new client or vendor itself.
 List<AssistantSuggestion> assistantReceiptFollowUps({
   required String tool,
   required AssistantWriteOutcome outcome,
   required AssistantAbilities can,
   String clientName = '',
+  bool receiptEmailed = false,
+  bool timerStarted = false,
 }) {
   if (outcome.status != AssistantWriteStatus.done) return const [];
   final count = outcome.recordIds.length;
   switch (tool) {
-    case 'create_invoice' || 'clone_invoice':
-      final client = _quotable(clientName);
-      return [
-        if (can.mayEmail)
-          client.isEmpty
-              ? const AssistantSuggestion(
-                  AssistantSuggestionKind.email,
-                  'assistant_next_email_it',
-                )
-              : AssistantSuggestion(
-                  AssistantSuggestionKind.email,
-                  'assistant_next_email_client',
-                  params: {'client': client},
-                ),
-        if (can.mayMarkSent)
-          const AssistantSuggestion(
-            AssistantSuggestionKind.markSent,
-            'assistant_next_sent_it',
-          ),
-      ];
+    case 'create_invoice' || 'clone_invoice' || 'invoice_project':
+      return _newDocument(
+        clientName,
+        mayEmail: can.mayEmail,
+        maySend: can.mayMarkSent,
+      );
+    case 'create_quote':
+      return _newDocument(
+        clientName,
+        mayEmail: can.mayEmailQuotes,
+        maySend: can.mayMarkQuotesSent,
+      );
     case 'mark_invoices_sent' when count > 0 && can.mayEmail:
+    case 'mark_quotes_sent' when count > 0 && can.mayEmailQuotes:
       return [
         count == 1
             ? const AssistantSuggestion(
@@ -558,6 +773,98 @@ List<AssistantSuggestion> assistantReceiptFollowUps({
                 params: {'count': '$count'},
               ),
       ];
+    // Put in the composer: each needs more than its name.
+    case 'create_client' when can.mayCreate && _quotable(clientName).isNotEmpty:
+      return [
+        AssistantSuggestion(
+          AssistantSuggestionKind.create,
+          'assistant_starter_create_client',
+          params: {'client': clientName},
+          fills: true,
+        ),
+      ];
+    case 'create_vendor'
+        when can.mayCreateExpenses && _quotable(clientName).isNotEmpty:
+      return [
+        AssistantSuggestion(
+          AssistantSuggestionKind.create,
+          'assistant_next_vendor_expense',
+          params: {'vendor': clientName},
+          fills: true,
+        ),
+      ];
+    case 'create_task' when can.mayRunOwnTimer:
+      return [timerStarted ? _stopTimer : _startTimer];
+    case 'start_tasks' when count == 1:
+      return const [_stopTimer];
+    case 'stop_tasks' when count == 1:
+      return const [_startTimer];
+    case 'create_project'
+        when can.mayCreateTasks && _quotable(clientName).isNotEmpty:
+      return [
+        AssistantSuggestion(
+          AssistantSuggestionKind.create,
+          'assistant_next_project_task',
+          params: {'project': clientName},
+          fills: true,
+        ),
+      ];
+    case 'enter_payment' when !receiptEmailed && can.mayEmailOwnReceipt:
+      return const [
+        AssistantSuggestion(
+          AssistantSuggestionKind.email,
+          'assistant_next_receipt_it',
+        ),
+      ];
+    // The invoices, said so: "it" could be the quote.
+    case 'convert_quotes' when outcome.created.isNotEmpty && can.mayEmail:
+      return [
+        outcome.created.length == 1
+            ? const AssistantSuggestion(
+                AssistantSuggestionKind.email,
+                'assistant_next_email_new_invoice',
+              )
+            : AssistantSuggestion(
+                AssistantSuggestionKind.email,
+                'assistant_next_email_new_invoices',
+                params: {'count': '${outcome.created.length}'},
+              ),
+      ];
   }
   return const [];
+}
+
+const _startTimer = AssistantSuggestion(
+  AssistantSuggestionKind.start,
+  'assistant_next_start_it',
+);
+const _stopTimer = AssistantSuggestion(
+  AssistantSuggestionKind.stop,
+  'assistant_next_stop_it',
+);
+
+List<AssistantSuggestion> _newDocument(
+  String clientName, {
+  required bool mayEmail,
+  required bool maySend,
+}) {
+  final client = _quotable(clientName);
+  return [
+    if (mayEmail)
+      client.isEmpty
+          ? const AssistantSuggestion(
+              AssistantSuggestionKind.email,
+              'assistant_next_email_it',
+            )
+          : AssistantSuggestion(
+              AssistantSuggestionKind.email,
+              'assistant_next_email_client',
+              params: {'client': client},
+            ),
+    if (maySend)
+      const AssistantSuggestion(
+        AssistantSuggestionKind.markSent,
+        'assistant_next_sent_it',
+      ),
+  ];
 }

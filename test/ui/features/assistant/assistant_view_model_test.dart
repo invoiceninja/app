@@ -3,12 +3,14 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/assistant/assistant_answer.dart';
 import 'package:admin/domain/assistant/assistant_device_records.dart';
 import 'package:admin/domain/assistant/assistant_device_tools.dart';
 import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_links_answer.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
+import 'package:admin/domain/assistant/assistant_payment.dart';
 import 'package:admin/domain/assistant/assistant_suggestions.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/assistant_write_plan.dart';
@@ -23,6 +25,9 @@ class _Model implements AssistantModelPort {
   final sent = <String>[];
   _Stream? current;
 
+  /// What each turn's first tool result said.
+  final results = <String>[];
+
   @override
   Future<AssistantModelStream> open({
     required String messagesJson,
@@ -32,6 +37,9 @@ class _Model implements AssistantModelPort {
     final messages = jsonDecode(messagesJson) as List;
     final first = ((messages.last as Map)['content'] as List).first as Map;
     if (first['type'] == 'text') contexts.add(first['text'] as String);
+    if (first['type'] == 'tool_result') {
+      results.add('${first['content']}');
+    }
     final turn = turns.removeAt(0);
     if (turn is AssistantModelRefused) throw turn;
     return current = _Stream(turn as List<Map<String, Object?>>);
@@ -172,28 +180,31 @@ AssistantViewModel _vm(
     bool fetchMissing,
   })?
   loadRecords,
+  AssistantCardLoader? loadCard,
 }) => AssistantViewModel(
   runWrite: runWrite,
   loadRecords: loadRecords,
   // The card for invoice A, read: mark paid sends A.
-  loadCard: (write) async => AssistantCardData(
-    plan: planBulk(
-      AssistantBulkKind.markPaid,
-      ['A'],
-      {
-        'A': AssistantInvoiceFacts.fromJson({
-          'id': 'A',
-          'number': '0001',
-          'status_id': 2,
-        }),
-      },
-      AssistantPlanChecks(
-        mayEdit: (_) => true,
-        filesEInvoices: false,
-        isVerifactu: false,
+  loadCard:
+      loadCard ??
+      (write) async => AssistantCardData(
+        plan: planBulk(
+          AssistantBulkKind.markPaid,
+          ['A'],
+          {
+            'A': AssistantDocFacts.fromJson({
+              'id': 'A',
+              'number': '0001',
+              'status_id': 2,
+            }),
+          },
+          AssistantPlanChecks(
+            mayEdit: (_) => true,
+            filesEInvoices: false,
+            isVerifactu: false,
+          ),
+        ),
       ),
-    ),
-  ),
   newLoop: () => AssistantLoop(
     model: model,
     tools: _Tools(),
@@ -551,6 +562,72 @@ void main() {
       'The user opened this in the quote editor to finish it; it is not saved '
       'yet.',
     );
+  });
+
+  test('a payment that can\'t be recorded can\'t be approved, and the model '
+      'hears why', () async {
+    Future<(AssistantViewModel, List<String>)> blocked() async {
+      final model = _Model([
+        _turn(
+          tool: 'enter_payment',
+          input: {
+            'client_id': 'c1',
+            'amount': 100,
+            'invoices': [
+              {'invoice_id': 'A', 'amount': 100},
+            ],
+          },
+        ),
+        _turn(text: 'Only 40 is owed. Record 40?'),
+      ]);
+      final vm = _vm(
+        model,
+        phase: AssistantPhase.pitchWrites,
+        runWrite: (_, {card, expectedTotal}) => throw StateError('never run'),
+        loadCard: (write) async => AssistantCardData(
+          payment: planPayment(
+            write.call.data,
+            date: Date.today(),
+            invoices: {
+              'A': AssistantDocFacts.fromJson(const {
+                'id': 'A',
+                'number': '0042',
+                'client_id': 'c1',
+                'status_id': 3,
+                'amount': 100,
+                'balance': 40,
+              }),
+            },
+            checks: AssistantPlanChecks(
+              mayEdit: (_) => true,
+              filesEInvoices: false,
+              isVerifactu: false,
+            ),
+            defaults: const AssistantPaymentDefaults(currencyCode: 'USD'),
+          ),
+        ),
+      );
+      await vm.send('Acme paid 100');
+      await Future<void>.delayed(Duration.zero);
+      return (vm, model.results);
+    }
+
+    const why =
+        'The user declined. Nothing changed. It could not be approved: '
+        'invoice 0042 (owes only 40).';
+    final (vm, results) = await blocked();
+    final card = (vm.items.last as AssistantReplyItem).writes.single;
+    expect(card.approvable, isFalse);
+    await vm.approve(card);
+    expect(card.state, AssistantWriteState.waiting);
+    await vm.decline(card);
+    await vm.send('so?');
+    expect(results, [why]);
+
+    // Or the user just answers.
+    final (other, heard) = await blocked();
+    await other.send('so?');
+    expect(heard, [why]);
   });
 
   test('a lookup that fails leaves the link unnamed', () async {

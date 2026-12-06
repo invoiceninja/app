@@ -17,10 +17,14 @@ library;
 
 import 'dart:convert';
 
+import 'package:decimal/decimal.dart';
+
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/data/models/value/payment_type.dart';
 import 'package:admin/domain/assistant/assistant_cashflow_answer.dart'
     show kAssistantCashflowDays;
 import 'package:admin/domain/assistant/assistant_doc.dart';
+import 'package:admin/domain/assistant/assistant_record.dart';
 import 'package:admin/domain/assistant/assistant_tlds.dart';
 import 'package:admin/l10n/transifex_php_parser.dart' show decodeHtmlEntities;
 
@@ -86,6 +90,27 @@ const List<AssistantTool> kAssistantTools = [
   ),
   AssistantTool('find_quotes', AssistantToolKind.read, AssistantPhase.readOnly),
   AssistantTool('get_quote', AssistantToolKind.read, AssistantPhase.readOnly),
+  AssistantTool(
+    'find_vendors',
+    AssistantToolKind.read,
+    AssistantPhase.readOnly,
+  ),
+  AssistantTool(
+    'find_expenses',
+    AssistantToolKind.read,
+    AssistantPhase.readOnly,
+  ),
+  AssistantTool(
+    'list_expense_categories',
+    AssistantToolKind.read,
+    AssistantPhase.readOnly,
+  ),
+  AssistantTool(
+    'find_projects',
+    AssistantToolKind.read,
+    AssistantPhase.readOnly,
+  ),
+  AssistantTool('find_tasks', AssistantToolKind.read, AssistantPhase.readOnly),
   AssistantTool(
     'cashflow_outlook',
     AssistantToolKind.read,
@@ -164,6 +189,86 @@ const List<AssistantTool> kAssistantTools = [
   ),
   AssistantTool(
     'create_quote',
+    AssistantToolKind.write,
+    AssistantPhase.pitchWrites,
+  ),
+  AssistantTool(
+    'email_quotes',
+    AssistantToolKind.write,
+    AssistantPhase.pitchWrites,
+  ),
+  AssistantTool(
+    'mark_quotes_sent',
+    AssistantToolKind.write,
+    AssistantPhase.pitchWrites,
+  ),
+  AssistantTool(
+    'convert_quotes',
+    AssistantToolKind.write,
+    AssistantPhase.pitchWrites,
+  ),
+  AssistantTool(
+    'enter_payment',
+    AssistantToolKind.write,
+    AssistantPhase.pitchWrites,
+  ),
+  AssistantTool(
+    'email_payment_receipts',
+    AssistantToolKind.write,
+    AssistantPhase.pitchWrites,
+  ),
+  AssistantTool(
+    'create_client',
+    AssistantToolKind.write,
+    AssistantPhase.pitchWrites,
+  ),
+  AssistantTool(
+    'create_product',
+    AssistantToolKind.write,
+    AssistantPhase.pitchWrites,
+  ),
+  AssistantTool(
+    'create_vendor',
+    AssistantToolKind.write,
+    AssistantPhase.pitchWrites,
+  ),
+  AssistantTool(
+    'create_expense',
+    AssistantToolKind.write,
+    AssistantPhase.pitchWrites,
+  ),
+  AssistantTool(
+    'create_task',
+    AssistantToolKind.write,
+    AssistantPhase.pitchWrites,
+  ),
+  AssistantTool(
+    'start_tasks',
+    AssistantToolKind.write,
+    AssistantPhase.pitchWrites,
+  ),
+  AssistantTool(
+    'stop_tasks',
+    AssistantToolKind.write,
+    AssistantPhase.pitchWrites,
+  ),
+  AssistantTool(
+    'create_project',
+    AssistantToolKind.write,
+    AssistantPhase.pitchWrites,
+  ),
+  AssistantTool(
+    'invoice_project',
+    AssistantToolKind.write,
+    AssistantPhase.pitchWrites,
+  ),
+  AssistantTool(
+    'archive_records',
+    AssistantToolKind.write,
+    AssistantPhase.pitchWrites,
+  ),
+  AssistantTool(
+    'restore_records',
     AssistantToolKind.write,
     AssistantPhase.pitchWrites,
   ),
@@ -264,12 +369,16 @@ class AssistantToolRefusal implements Exception {
 /// call it stands for. Throws [AssistantToolRefusal].
 ///
 /// [today] is this device's day: a new quote that would already have expired
-/// is turned back to the model, since the server refuses to save one.
+/// is turned back to the model, since the server refuses to save one, and so
+/// is a payment dated in the future. [paymentTypes] are the ways a payment is
+/// made, by name, and [codes] the currencies and countries.
 McpCall mapAssistantToolCall(
   String name,
   Object? input, {
   required AssistantPhase phase,
   Date? today,
+  AssistantPaymentTypes paymentTypes = AssistantPaymentTypes.none,
+  AssistantCodes codes = AssistantCodes.none,
 }) {
   final tool = assistantTool(name);
   if (tool == null) {
@@ -291,7 +400,20 @@ McpCall mapAssistantToolCall(
     );
   }
   final args = _Args(name, Map<String, Object?>.from(input));
+  final record = kAssistantRecords[name];
   final call = switch (name) {
+    _ when record != null => McpCall(
+      tool: record.doc.path,
+      operation: 'store',
+      data: record.read(
+        args,
+        AssistantRecordContext(
+          today: today,
+          codes: codes,
+          paymentTypes: paymentTypes,
+        ),
+      ),
+    ),
     'find_invoices' => _findInvoices(args),
     'get_invoice' => assistantShowCall(
       AssistantDoc.invoice,
@@ -307,6 +429,11 @@ McpCall mapAssistantToolCall(
     ),
     'find_payments' => _findPayments(args),
     'find_products' => _findProducts(args),
+    'find_vendors' => _findVendors(args),
+    'find_expenses' => _findExpenses(args),
+    'find_projects' => _findProjects(args),
+    'find_tasks' => _findTasks(args),
+    'list_expense_categories' => _listExpenseCategories(args),
     'list_tax_rates' => _simpleList(args, 'tax_rates'),
     'list_payment_terms' => _simpleList(args, 'payment_terms'),
     'get_aging_totals' => _aging(args),
@@ -330,6 +457,30 @@ McpCall mapAssistantToolCall(
     'email_invoices' => _bulk(args, 'email', emailType: 'invoice'),
     'send_invoice_reminders' => _reminders(args),
     'mark_invoices_sent' => _bulk(args, 'mark_sent'),
+    'email_quotes' => _bulk(
+      args,
+      'email',
+      doc: AssistantDoc.quote,
+      emailType: 'quote',
+    ),
+    'mark_quotes_sent' => _bulk(args, 'mark_sent', doc: AssistantDoc.quote),
+    'convert_quotes' => _bulk(
+      args,
+      'convert_to_invoice',
+      doc: AssistantDoc.quote,
+    ),
+    'enter_payment' => _enterPayment(args, today: today, types: paymentTypes),
+    'email_payment_receipts' => _bulk(args, 'email', doc: AssistantDoc.payment),
+    'start_tasks' => _bulk(args, 'start', doc: AssistantDoc.task),
+    'stop_tasks' => _bulk(args, 'stop', doc: AssistantDoc.task),
+    'archive_records' => _archive(args, 'archive'),
+    'restore_records' => _archive(args, 'restore'),
+    // The project to bill: the card reads it and its work, and the invoice the
+    // app builds from those reads is what is sent (`invoices.store`).
+    'invoice_project' => assistantShowCall(
+      AssistantDoc.project,
+      args.requiredId('project_id'),
+    ),
     // The invoice to copy: the card reads it, and the copy the app builds
     // from that read is what is sent (`invoices.store`, [assistantCloneData]).
     'clone_invoice' => assistantShowCall(
@@ -353,9 +504,18 @@ McpCall mapAssistantToolCall(
 // ---------------------------------------------------------------------------
 // Reads
 
-/// The read of one document.
-McpCall assistantShowCall(AssistantDoc doc, String id) =>
-    McpCall(tool: doc.path, operation: 'show', parameters: {doc.type: id});
+/// The read of one document; with [schedule], an invoice's payment schedule
+/// too.
+McpCall assistantShowCall(
+  AssistantDoc doc,
+  String id, {
+  bool schedule = false,
+}) => McpCall(
+  tool: doc.path,
+  operation: 'show',
+  parameters: {doc.type: id},
+  query: {if (schedule) 'show_schedule': 'true'},
+);
 
 const _invoiceStatuses = {'draft', 'unpaid', 'overdue', 'paid', 'cancelled'};
 const _invoiceSorts = {
@@ -406,6 +566,7 @@ McpCall _findInvoices(_Args a) {
   query['sort'] = sort != null
       ? _invoiceSorts[sort]!
       : (status == 'overdue' ? 'due_date|asc' : 'date|desc');
+  a.archived(query);
   a.page(query);
   return McpCall(tool: 'invoices', operation: 'index', query: query);
 }
@@ -418,6 +579,7 @@ McpCall _findQuotes(_Args a) {
   _documentFilters(a, query, dueField: 'valid_until');
   final sort = a.optionalEnum('sort', _quoteSorts.keys.toSet());
   query['sort'] = _quoteSorts[sort ?? 'date_desc']!;
+  a.archived(query);
   a.page(query);
   return McpCall(tool: 'quotes', operation: 'index', query: query);
 }
@@ -449,6 +611,7 @@ McpCall _findClients(_Args a) {
   if (number != null) query['number'] = number;
   final sort = a.optionalEnum('sort', _clientSorts.keys.toSet());
   query['sort'] = _clientSorts[sort ?? 'name_asc']!;
+  a.archived(query);
   a.page(query);
   return McpCall(tool: 'clients', operation: 'index', query: query);
 }
@@ -459,9 +622,12 @@ McpCall _findPayments(_Args a) {
   final query = _listDefaults(status: 'active,archived');
   final clientId = a.optionalId('client_id');
   if (clientId != null) query['client_id'] = clientId;
+  final number = a.optionalText('number', max: 64);
+  if (number != null) query['number'] = number;
   final range = a.optionalDateRange();
   if (range != null) query['date_range'] = 'date,${range.$1},${range.$2}';
   query['sort'] = 'date|desc';
+  a.archived(query);
   a.page(query);
   return McpCall(tool: 'payments', operation: 'index', query: query);
 }
@@ -472,8 +638,108 @@ McpCall _findProducts(_Args a) {
   if (search != null) query['filter'] = search;
   final key = a.optionalText('product_key', max: 255);
   if (key != null) query['product_key'] = key;
+  a.archived(query);
   a.page(query);
   return McpCall(tool: 'products', operation: 'index', query: query);
+}
+
+/// What `ExpenseFilters::client_status` answers, by what the model calls it.
+/// Never `paid`: the server counts any expense whose reference isn't null, and
+/// saves a blank one on most.
+const _expenseStatuses = {
+  'unpaid': 'unpaid',
+  'to_invoice': 'pending',
+  'invoiced': 'invoiced',
+};
+const _expenseSorts = {'date_desc': 'date|desc', 'amount_desc': 'amount|desc'};
+
+McpCall _findVendors(_Args a) {
+  final query = _listDefaults(status: 'active,archived');
+  final search = a.optionalText('search', max: 100);
+  if (search != null) query['filter'] = search;
+  final number = a.optionalText('number', max: 64);
+  if (number != null) query['number'] = number;
+  query['sort'] = 'name|asc';
+  a.archived(query);
+  a.page(query);
+  return McpCall(tool: 'vendors', operation: 'index', query: query);
+}
+
+McpCall _findExpenses(_Args a) {
+  final query = _listDefaults(status: 'active,archived');
+  final status = a.optionalEnum('status', _expenseStatuses.keys.toSet());
+  if (status != null) query['client_status'] = _expenseStatuses[status]!;
+  final vendor = a.optionalId('vendor_id');
+  if (vendor != null) query['vendor_id'] = vendor;
+  final client = a.optionalId('client_id');
+  if (client != null) query['client_id'] = client;
+  final project = a.optionalId('project_id');
+  if (project != null) query['project_id'] = project;
+  final category = a.optionalId('category_id');
+  if (category != null) query['categories'] = category;
+  final number = a.optionalText('number', max: 64);
+  if (number != null) query['number'] = number;
+  final search = a.optionalText('search', max: 100);
+  if (search != null) query['filter'] = search;
+  final range = a.optionalDateRange();
+  if (range != null) query['date_range'] = 'date,${range.$1},${range.$2}';
+  final sort = a.optionalEnum('sort', _expenseSorts.keys.toSet());
+  query['sort'] = _expenseSorts[sort ?? 'date_desc']!;
+  a.archived(query);
+  a.page(query);
+  return McpCall(tool: 'expenses', operation: 'index', query: query);
+}
+
+McpCall _findProjects(_Args a) {
+  final query = _listDefaults();
+  final client = a.optionalId('client_id');
+  if (client != null) query['client_id'] = client;
+  final search = a.optionalText('search', max: 100);
+  if (search != null) query['filter'] = search;
+  query['sort'] = 'name|asc';
+  a.archived(query);
+  a.page(query);
+  return McpCall(tool: 'projects', operation: 'index', query: query);
+}
+
+/// What finds a task whose timer is on: its last entry's end is zero, and the
+/// entry's note a string (`[1733400000,0,"",true]`). Not the server's
+/// `client_status=is_running`, whose flag the first start of a task with no
+/// time yet leaves off (`TaskRepository::start`).
+const String _runningEntry = ',0,"';
+
+McpCall _findTasks(_Args a) {
+  final query = _listDefaults();
+  final status = a.optionalEnum('status', {'running', 'unbilled', 'billed'});
+  final search = a.optionalText('search', max: 100);
+  if (status == 'running') {
+    if (search != null) {
+      throw a.invalid('search can not be used with status running.');
+    }
+    query['filter'] = _runningEntry;
+  } else if (status != null) {
+    query['client_status'] = status == 'billed' ? 'invoiced' : 'uninvoiced';
+  }
+  if (search != null) query['filter'] = search;
+  final client = a.optionalId('client_id');
+  if (client != null) query['client_id'] = client;
+  final project = a.optionalId('project_id');
+  if (project != null) query['project_id'] = project;
+  final number = a.optionalText('number', max: 64);
+  if (number != null) query['number'] = number;
+  query['sort'] = 'date|desc';
+  a.archived(query);
+  a.page(query);
+  return McpCall(tool: 'tasks', operation: 'index', query: query);
+}
+
+McpCall _listExpenseCategories(_Args a) {
+  final query = _listDefaults();
+  final search = a.optionalText('search', max: 100);
+  if (search != null) query['filter'] = search;
+  query['sort'] = 'name|asc';
+  a.page(query);
+  return McpCall(tool: 'expense_categories', operation: 'index', query: query);
 }
 
 McpCall _simpleList(_Args a, String tool) {
@@ -623,23 +889,130 @@ McpCall _reminders(_Args a) {
   );
 }
 
-McpCall _bulk(_Args a, String action, {String? emailType}) {
-  final raw = a.take('invoice_ids');
+/// The ways a payment is made, by the names the user may call them.
+class AssistantPaymentTypes {
+  /// [types] gives each type's id every name it goes by, the one to show
+  /// first. Two types that share a name: the one it is shown as has it.
+  factory AssistantPaymentTypes(Map<String, List<String>> types) {
+    final ids = <String, String>{};
+    for (var i = 0; types.values.any((names) => i < names.length); i++) {
+      for (final MapEntry(key: id, value: names) in types.entries) {
+        if (i < names.length) ids.putIfAbsent(_key(names[i]), () => id);
+      }
+    }
+    return AssistantPaymentTypes._(ids..remove(''), [
+      for (final MapEntry(key: id, value: names) in types.entries)
+        if (names.isNotEmpty && id != kCreditPaymentTypeId) names.first,
+    ]);
+  }
+
+  const AssistantPaymentTypes._(this._ids, this.names);
+
+  static const none = AssistantPaymentTypes._({}, []);
+
+  final Map<String, String> _ids;
+
+  /// What each is called.
+  final List<String> names;
+
+  /// The id of the type called [name]; null for none.
+  String? idOf(String name) => _ids[_key(name)];
+
+  static String _key(String name) => name.toLowerCase().replaceAll(
+    RegExp(r'[^\p{L}\p{M}\p{N}]', unicode: true),
+    '',
+  );
+}
+
+/// A payment the user received (`payments.store`): money recorded, never
+/// charged. What it leaves out (today's date, the client's usual type) the
+/// card fills in before it is sent.
+McpCall _enterPayment(
+  _Args a, {
+  required Date? today,
+  required AssistantPaymentTypes types,
+}) {
+  final amount = a.requiredMoney('amount');
+  final data = <String, Object?>{
+    'client_id': a.requiredId('client_id'),
+    'amount': amount.value,
+  };
+  final raw = a.take('invoices');
+  if (raw != null && raw is! List) throw a.invalid('invoices must be a list.');
+  final invoices = raw as List? ?? const [];
+  if (invoices.length > kAssistantMaxIds) {
+    throw a.invalid('At most $kAssistantMaxIds invoices at a time.');
+  }
+  var applied = Decimal.zero;
+  final seen = <String>{};
+  final lines = <Map<String, Object?>>[];
+  for (final (i, entry) in invoices.indexed) {
+    if (entry is! Map) throw a.invalid('invoices[$i] must be an object.');
+    final line = _Args('${a.tool}.invoices[$i]', Map.from(entry));
+    final id = line.requiredId('invoice_id');
+    final part = line.requiredMoney('amount');
+    line.rejectUnknownKeys();
+    if (!seen.add(id)) throw a.invalid('invoices lists $id twice.');
+    applied += part.decimal;
+    lines.add({'invoice_id': id, 'amount': part.value});
+  }
+  // The server's rule too (`PaymentAmountsBalanceRule`).
+  if (applied > amount.decimal) {
+    throw a.invalid(
+      'the invoices add up to $applied, more than the amount received '
+      '(${amount.decimal}).',
+    );
+  }
+  if (lines.isNotEmpty) data['invoices'] = lines;
+  final date = a.optionalDate('date');
+  // Money already received. A day's grace: the user's day can be ahead.
+  if (date != null &&
+      today != null &&
+      date.compareTo(today.addDays(1).toIso()) > 0) {
+    throw a.invalid('date is in the future.');
+  }
+  if (date != null) data['date'] = date;
+  final type = a.optionalPaymentType('payment_type', types);
+  if (type != null) data['type_id'] = type;
+  final reference = a.optionalText('transaction_reference', max: 100);
+  if (reference != null) data['transaction_reference'] = reference;
+  // Checked against the client's on the card, never sent.
+  a.optionalText('currency', max: 10);
+  // Always stated: left out, the server follows the client's settings, which
+  // may email a receipt nobody asked for.
+  data['email_receipt'] = '${a.optionalBool('email_receipt') ?? false}';
+  return McpCall(
+    tool: AssistantDoc.payment.path,
+    operation: 'store',
+    data: data,
+  );
+}
+
+/// A bulk change to one or more of [doc].
+McpCall _bulk(
+  _Args a,
+  String action, {
+  AssistantDoc doc = AssistantDoc.invoice,
+  String? emailType,
+  String? idsKey,
+}) {
+  final key = idsKey ?? '${doc.type}_ids';
+  final raw = a.take(key);
   if (raw is! List || raw.isEmpty) {
-    throw a.invalid('invoice_ids must list at least one invoice.');
+    throw a.invalid('$key must list at least one ${doc.type}.');
   }
   final ids = <String>[];
   for (final id in raw) {
     if (id is! String || !_hashedId.hasMatch(id)) {
-      throw a.invalid('invoice_ids must be invoice ids from a lookup.');
+      throw a.invalid('$key must be ${doc.type} ids from a lookup.');
     }
     if (!ids.contains(id)) ids.add(id);
   }
   if (ids.length > kAssistantMaxIds) {
-    throw a.invalid('At most $kAssistantMaxIds invoices at a time.');
+    throw a.invalid('At most $kAssistantMaxIds ${doc.path} at a time.');
   }
   return McpCall(
-    tool: 'invoices',
+    tool: doc.path,
     operation: 'bulk',
     data: {
       'action': action,
@@ -648,6 +1021,20 @@ McpCall _bulk(_Args a, String action, {String? emailType}) {
       // from the reminder schedule (`calculateTemplate`).
       'email_type': ?emailType,
     },
+  );
+}
+
+/// An archive or a restore of one type of record.
+McpCall _archive(_Args a, String action) {
+  final type = a.optionalEnum('record_type', {
+    for (final doc in AssistantDoc.values) doc.type,
+  });
+  if (type == null) throw a.invalid('record_type is required.');
+  return _bulk(
+    a,
+    action,
+    doc: AssistantDoc.values.firstWhere((doc) => doc.type == type),
+    idsKey: 'record_ids',
   );
 }
 
@@ -676,22 +1063,91 @@ const Map<String, Set<String>> _floorQueryKeys = {
     'per_page',
     'status',
     'client_id',
+    'number',
     'date_range',
     'sort',
     'page',
   },
   'products.index': {'per_page', 'status', 'filter', 'product_key', 'page'},
+  'vendors.index': {'per_page', 'status', 'filter', 'number', 'sort', 'page'},
+  'expenses.index': {
+    'per_page',
+    'status',
+    'client_status',
+    'vendor_id',
+    'client_id',
+    'project_id',
+    'categories',
+    'number',
+    // Only the app's own, to find an expense entered twice.
+    'amount',
+    'filter',
+    'date_range',
+    'sort',
+    'page',
+  },
+  'projects.index': {
+    'per_page',
+    'status',
+    'client_id',
+    'filter',
+    'sort',
+    'page',
+  },
+  'tasks.index': {
+    'per_page',
+    'status',
+    'client_status',
+    'client_id',
+    'project_id',
+    'number',
+    'filter',
+    'sort',
+    'page',
+  },
+  'expense_categories.index': {'per_page', 'status', 'filter', 'sort', 'page'},
+  // Only the app's own: whether restoring a client could charge its card.
+  'recurring_invoices.index': {
+    'per_page',
+    'status',
+    'client_status',
+    'client_id',
+    'page',
+  },
   'tax_rates.index': {'per_page', 'status', 'page'},
   'payment_terms.index': {'per_page', 'status', 'page'},
-  'invoices.show': {},
+  // Its payment schedule, which can charge its client's card.
+  'invoices.show': {'show_schedule'},
   'quotes.show': {},
+  'payments.show': {},
   'clients.show': {},
+  'products.show': {},
+  'vendors.show': {},
+  'expenses.show': {},
+  'projects.show': {},
+  'tasks.show': {},
+  'expense_categories.show': {},
   'charts.analytics_totals': {},
   'charts.cashflow_forecast': {},
   'charts.client_payment_analytics': {},
   'invoices.store': {},
   'quotes.store': {},
+  'payments.store': {},
+  'clients.store': {},
+  'products.store': {},
+  'vendors.store': {},
+  'expenses.store': {},
+  'tasks.store': {},
+  'projects.store': {},
   'invoices.bulk': {},
+  'quotes.bulk': {},
+  'payments.bulk': {},
+  'clients.bulk': {},
+  'products.bulk': {},
+  'vendors.bulk': {},
+  'expenses.bulk': {},
+  'tasks.bulk': {},
+  'projects.bulk': {},
 };
 
 /// What a new document may send (`create_invoice`, `create_quote`).
@@ -764,18 +1220,73 @@ const Set<String> kAssistantCloneLineKeys = {
   'unit_code',
 };
 
+/// What billing a project sends, all of it read by the app from the project's
+/// tasks and expenses: the model names only the project.
+const Set<String> kAssistantProjectInvoiceKeys = {
+  'client_id',
+  'project_id',
+  'line_items',
+  'is_amount_discount',
+  'tax_name1',
+  'tax_rate1',
+  'tax_name2',
+  'tax_rate2',
+  'tax_name3',
+  'tax_rate3',
+};
+
+/// One of its lines': the task or the expense it bills, which the server then
+/// marks as billed.
+const Set<String> kAssistantProjectInvoiceLineKeys = {
+  ..._lineItemKeys,
+  'tax_id',
+  'custom_value1',
+  'custom_value2',
+  'custom_value3',
+  'custom_value4',
+  'task_id',
+  'expense_id',
+};
+
+/// What recording a payment may send: never a gateway or a token (a charge),
+/// a credit, an idempotency key, a number, a status or a currency (the server
+/// saves it in the client's own).
+const Set<String> _paymentKeys = {
+  'client_id',
+  'amount',
+  'date',
+  'type_id',
+  'transaction_reference',
+  'invoices',
+  'email_receipt',
+};
+
 // Not const: a constant set may not repeat an element, and the two share
 // keys.
 final Map<String, Set<String>> _floorDataKeys = {
-  'invoices.store': {..._createKeys, ...kAssistantCloneKeys},
+  'invoices.store': {
+    ..._createKeys,
+    ...kAssistantCloneKeys,
+    ...kAssistantProjectInvoiceKeys,
+  },
   'quotes.store': _createKeys,
+  'payments.store': _paymentKeys,
+  for (final r in kAssistantRecords.values) '${r.doc.path}.store': r.keys,
   'invoices.bulk': {'action', 'ids', 'email_type'},
+  'quotes.bulk': {'action', 'ids', 'email_type'},
+  for (final doc in AssistantDoc.values)
+    if (doc != AssistantDoc.invoice && doc != AssistantDoc.quote)
+      '${doc.path}.bulk': {'action', 'ids'},
   'charts.cashflow_forecast': {'start_date', 'end_date', 'bucket_type'},
 };
 
 /// The line keys of each create, whichever tool it is for.
 final Map<String, Set<String>> _floorLineKeys = {
-  'invoices.store': {..._lineItemKeys, ...kAssistantCloneLineKeys},
+  'invoices.store': {
+    ..._lineItemKeys,
+    ...kAssistantCloneLineKeys,
+    ...kAssistantProjectInvoiceLineKeys,
+  },
   'quotes.store': _lineItemKeys,
 };
 
@@ -785,10 +1296,14 @@ const Map<String, (Set<String>, Set<String>)> _floorStoreKeys = {
   'create_invoice': (_createKeys, _lineItemKeys),
   'create_quote': (_createKeys, _lineItemKeys),
   'clone_invoice': (kAssistantCloneKeys, kAssistantCloneLineKeys),
+  'invoice_project': (
+    kAssistantProjectInvoiceKeys,
+    kAssistantProjectInvoiceLineKeys,
+  ),
 };
 
 /// The values a few keys may take, whatever the mapping produced.
-const Set<String> _floorStatuses = {'active', 'active,archived'};
+const Set<String> _floorStatuses = {'active', 'active,archived', 'archived'};
 const Set<String> _floorSorts = {
   'date|desc',
   'due_date|asc',
@@ -801,19 +1316,41 @@ const Set<String> _floorSorts = {
 const Map<String, Set<String>> _floorParameters = {
   'invoices.show': {'invoice'},
   'quotes.show': {'quote'},
+  'payments.show': {'payment'},
   'clients.show': {'client'},
+  'products.show': {'product'},
+  'vendors.show': {'vendor'},
+  'expenses.show': {'expense'},
+  'projects.show': {'project'},
+  'tasks.show': {'task'},
+  'expense_categories.show': {'expense_category'},
 };
 
-const Set<String> _floorBulkActions = {'mark_paid', 'email', 'mark_sent'};
-
-/// The email templates the assistant may send: the invoice email, and the
-/// three reminders. Never the endless reminder, a custom template, or none
-/// (the server would then pick one from the reminder schedule).
-const Set<String> _floorEmailTypes = {
-  'invoice',
-  'reminder1',
-  'reminder2',
-  'reminder3',
+/// The bulk actions the assistant may run, by document, and the email
+/// templates it may send: the invoice or quote email, and an invoice's three
+/// reminders. Never the endless reminder, a custom template, or none (the
+/// server would then pick one from the reminder schedule). A payment's receipt
+/// has only its own template, and names none.
+const Map<String, ({Set<String> actions, Set<String> emailTypes})>
+_floorBulk = {
+  'invoices.bulk': (
+    actions: {'mark_paid', 'email', 'mark_sent', 'archive', 'restore'},
+    emailTypes: {'invoice', 'reminder1', 'reminder2', 'reminder3'},
+  ),
+  'quotes.bulk': (
+    actions: {'email', 'mark_sent', 'convert_to_invoice', 'archive', 'restore'},
+    emailTypes: {'quote'},
+  ),
+  'payments.bulk': (actions: {'email', 'archive', 'restore'}, emailTypes: {}),
+  'tasks.bulk': (
+    actions: {'start', 'stop', 'archive', 'restore'},
+    emailTypes: {},
+  ),
+  'clients.bulk': (actions: {'archive', 'restore'}, emailTypes: {}),
+  'products.bulk': (actions: {'archive', 'restore'}, emailTypes: {}),
+  'vendors.bulk': (actions: {'archive', 'restore'}, emailTypes: {}),
+  'expenses.bulk': (actions: {'archive', 'restore'}, emailTypes: {}),
+  'projects.bulk': (actions: {'archive', 'restore'}, emailTypes: {}),
 };
 
 /// The one MCP call each curated tool may make: `(tool.operation, bulk
@@ -828,6 +1365,11 @@ const Map<String, (String, String?, Set<String>?)> _floorToolCalls = {
   'get_client': ('clients.show', null, null),
   'find_payments': ('payments.index', null, null),
   'find_products': ('products.index', null, null),
+  'find_vendors': ('vendors.index', null, null),
+  'find_expenses': ('expenses.index', null, null),
+  'find_projects': ('projects.index', null, null),
+  'find_tasks': ('tasks.index', null, null),
+  'list_expense_categories': ('expense_categories.index', null, null),
   'list_tax_rates': ('tax_rates.index', null, null),
   'list_payment_terms': ('payment_terms.index', null, null),
   'get_aging_totals': ('charts.analytics_totals', null, null),
@@ -845,13 +1387,34 @@ const Map<String, (String, String?, Set<String>?)> _floorToolCalls = {
     {'reminder1', 'reminder2', 'reminder3'},
   ),
   'mark_invoices_sent': ('invoices.bulk', 'mark_sent', null),
+  'email_quotes': ('quotes.bulk', 'email', {'quote'}),
+  'mark_quotes_sent': ('quotes.bulk', 'mark_sent', null),
+  'convert_quotes': ('quotes.bulk', 'convert_to_invoice', null),
   'clone_invoice': ('invoices.store', null, null),
+  'enter_payment': ('payments.store', null, null),
+  'email_payment_receipts': ('payments.bulk', 'email', null),
+  'create_client': ('clients.store', null, null),
+  'create_product': ('products.store', null, null),
+  'create_vendor': ('vendors.store', null, null),
+  'create_expense': ('expenses.store', null, null),
+  'create_task': ('tasks.store', null, null),
+  'start_tasks': ('tasks.bulk', 'start', null),
+  'stop_tasks': ('tasks.bulk', 'stop', null),
+  'create_project': ('projects.store', null, null),
+  'invoice_project': ('invoices.store', null, null),
+  'archive_records': (_anyBulk, 'archive', null),
+  'restore_records': (_anyBulk, 'restore', null),
 };
+
+/// The bulk call of any document, for a change that takes every type: which
+/// actions each allows is [_floorBulk]'s.
+const String _anyBulk = '*.bulk';
 
 /// A tool whose sent call the app builds from a read: its proposal is only
 /// that read (a copy is built from the invoice it copies).
 const Map<String, String> _floorProposalCalls = {
   'clone_invoice': 'invoices.show',
+  'invoice_project': 'projects.show',
 };
 
 /// Null when [call] is inside the allowlist; otherwise why not. Never trust a
@@ -862,7 +1425,8 @@ const Map<String, String> _floorProposalCalls = {
 /// see only the call) any allowed call passes.
 ///
 /// [proposal] is the model's call before its card: a reminder may leave its
-/// level out there, for the card to pick. Nothing is sent without one.
+/// level out there, and a payment its date, for the card to pick. Nothing is
+/// sent without one.
 String? checkMcpFloor(McpCall call, {String? tool, bool proposal = false}) {
   final key = '${call.tool}.${call.operation}';
   final queryKeys = _floorQueryKeys[key];
@@ -876,7 +1440,9 @@ String? checkMcpFloor(McpCall call, {String? tool, bool proposal = false}) {
     if (pinned == null) return 'Tool $tool has no allowed call.';
     final (sentKey, action, emailTypes) = pinned;
     final pinnedKey = proposal ? _floorProposalCalls[tool] ?? sentKey : sentKey;
-    if (key != pinnedKey) return '$tool may only call $pinnedKey.';
+    if (pinnedKey == _anyBulk ? call.operation != 'bulk' : key != pinnedKey) {
+      return '$tool may only call $pinnedKey.';
+    }
     if (action != null && call.data['action'] != action) {
       return '$tool may only run the bulk action $action.';
     }
@@ -914,13 +1480,22 @@ String? checkMcpFloor(McpCall call, {String? tool, bool proposal = false}) {
   if (deleted != null && deleted != 'true') {
     return 'filter_deleted_clients must be "true".';
   }
+  final schedule = call.query['show_schedule'];
+  if (schedule != null && schedule != 'true') {
+    return 'show_schedule must be "true".';
+  }
   final sort = call.query['sort'];
   if (sort != null && !_floorSorts.contains(sort)) {
     return 'sort $sort is not allowed.';
   }
-  final queryClient = call.query['client_id'];
-  if (queryClient != null && !_hashedId.hasMatch(queryClient)) {
-    return 'client_id must be an id.';
+  for (final key in const [
+    'client_id',
+    'vendor_id',
+    'project_id',
+    'categories',
+  ]) {
+    final id = call.query[key];
+    if (id != null && !_hashedId.hasMatch(id)) return '$key must be an id.';
   }
 
   final params = _floorParameters[key] ?? const <String>{};
@@ -951,8 +1526,8 @@ String? checkMcpFloor(McpCall call, {String? tool, bool proposal = false}) {
     }
   }
 
-  if (key == 'invoices.bulk') {
-    if (!_floorBulkActions.contains(call.data['action'])) {
+  if (_floorBulk[key] case (:final actions, :final emailTypes)?) {
+    if (!actions.contains(call.data['action'])) {
       return 'Bulk action ${call.data['action']} is not allowed.';
     }
     final ids = call.data['ids'];
@@ -967,23 +1542,43 @@ String? checkMcpFloor(McpCall call, {String? tool, bool proposal = false}) {
     if (!isEmail && call.data.containsKey('email_type')) {
       return 'email_type goes only on an email action.';
     }
-    if (isEmail && !levelPending && !_floorEmailTypes.contains(emailType)) {
-      return 'An email must name its template: ${_floorEmailTypes.join(', ')}.';
+    if (isEmail &&
+        emailTypes.isNotEmpty &&
+        !levelPending &&
+        !emailTypes.contains(emailType)) {
+      return 'An email must name its template: ${emailTypes.join(', ')}.';
     }
   }
   if (isStore) {
+    if (assistantRecordOf(call.tool) case final record?) {
+      return record.check(call.data, proposal: proposal);
+    }
     final client = call.data['client_id'];
     if (client is! String || !_hashedId.hasMatch(client)) {
       return 'client_id must be an id.';
     }
+    if (call.tool == AssistantDoc.payment.path) {
+      return _checkPayment(call.data, proposal: proposal);
+    }
     final lines = call.data['line_items'];
     if (lines is! List) return 'line_items missing.';
     final lineKeys = storeKeys?.$2 ?? _floorLineKeys[key] ?? const <String>{};
+    final project = call.data['project_id'];
+    if (project != null &&
+        (project is! String || !_hashedId.hasMatch(project))) {
+      return 'project_id must be an id.';
+    }
     for (final line in lines) {
       if (line is! Map) return 'line_items entries must be objects.';
       final bad = line.keys.where((k) => !lineKeys.contains(k));
       if (bad.isNotEmpty) {
         return 'Line item keys not allowed: ${bad.join(', ')}';
+      }
+      for (final link in const ['task_id', 'expense_id']) {
+        final id = line[link];
+        if (id != null && (id is! String || !_hashedId.hasMatch(id))) {
+          return '$link must be an id.';
+        }
       }
     }
     // A contact to invite, by id, and nothing else about it.
@@ -1001,6 +1596,59 @@ String? checkMcpFloor(McpCall call, {String? tool, bool proposal = false}) {
     }
   }
   return null;
+}
+
+/// The floor of a payment's values: money received, what of it each invoice
+/// gets and no more than all of it, and whether a receipt is emailed, which
+/// is never left to the server.
+String? _checkPayment(Map<String, Object?> data, {required bool proposal}) {
+  Decimal? money(Object? v) {
+    final d = v is num && v.isFinite ? Decimal.tryParse('$v') : null;
+    return d != null && d > Decimal.zero ? d : null;
+  }
+
+  final amount = money(data['amount']);
+  if (amount == null) return "A payment's amount must be more than zero.";
+  final receipt = data['email_receipt'];
+  if (receipt != 'true' && receipt != 'false') {
+    return 'A payment must say whether a receipt is emailed.';
+  }
+  final date = data['date'];
+  if (date == null ? !proposal : date is! String || !_isoDate.hasMatch(date)) {
+    return 'A payment must be dated YYYY-MM-DD.';
+  }
+  final type = data['type_id'];
+  if (type != null &&
+      (type is! String ||
+          int.tryParse(type) == null ||
+          type == kCreditPaymentTypeId)) {
+    return 'Payment type $type is not allowed.';
+  }
+  final reference = data['transaction_reference'];
+  if (reference != null && reference is! String) {
+    return 'transaction_reference must be text.';
+  }
+  if (!data.containsKey('invoices')) return null;
+  final invoices = data['invoices'];
+  if (invoices is! List ||
+      invoices.isEmpty ||
+      invoices.length > kAssistantMaxIds) {
+    return "A payment's invoices must list 1 to $kAssistantMaxIds.";
+  }
+  var applied = Decimal.zero;
+  final ids = <Object?>{};
+  for (final line in invoices) {
+    final part = line is Map && line.length == 2 ? money(line['amount']) : null;
+    final id = line is Map ? line['invoice_id'] : null;
+    if (part == null || id is! String || !_hashedId.hasMatch(id)) {
+      return "A payment's invoices must be {invoice_id, amount} each.";
+    }
+    if (!ids.add(id)) return 'A payment lists each invoice once.';
+    applied += part;
+  }
+  return applied > amount
+      ? "A payment can't pay invoices more than its amount."
+      : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -1468,6 +2116,22 @@ class AssistantToolArgs {
     return s;
   }
 
+  /// The id of the payment type named by [key].
+  String? optionalPaymentType(String key, AssistantPaymentTypes types) {
+    final name = optionalText(key, max: 60);
+    if (name == null) return null;
+    final id = types.idOf(name);
+    if (id == null || id == kCreditPaymentTypeId) {
+      throw invalid(
+        types.names.isEmpty
+            ? 'payment types could not be read just now; leave $key out.'
+            : '$key must be one of: ${types.names.join(', ')}. Leave it out '
+                  'if none fits.',
+      );
+    }
+    return id;
+  }
+
   String? optionalEnum(String key, Set<String> allowed) {
     final v = take(key);
     if (v == null) return null;
@@ -1512,6 +2176,17 @@ class AssistantToolArgs {
     return v;
   }
 
+  /// An amount of money above zero: the number the model sent, and the
+  /// [Decimal] it is added up as. No currency has more than three decimals.
+  ({num value, Decimal decimal}) requiredMoney(String key) {
+    final v = optionalNumber(key);
+    final d = v == null ? null : Decimal.tryParse('$v');
+    if (v == null || d == null) throw invalid('$key is required.');
+    if (d <= Decimal.zero) throw invalid('$key must be more than zero.');
+    if (d.scale > 3) throw invalid('$key has too many decimals.');
+    return (value: v, decimal: d);
+  }
+
   String? optionalDate(String key) {
     final v = take(key);
     if (v == null) return null;
@@ -1540,6 +2215,11 @@ class AssistantToolArgs {
     }
     if (from.compareTo(to) > 0) throw invalid('date_from is after date_to.');
     return (from, to);
+  }
+
+  /// `archived`: only those, of a list that otherwise has what it has.
+  void archived(Map<String, String> query) {
+    if (optionalBool('archived') ?? false) query['status'] = 'archived';
   }
 
   void page(Map<String, String> query) {

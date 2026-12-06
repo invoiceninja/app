@@ -32,7 +32,7 @@ AssistantController (lib/app)       entry, panel open, one conversation per comp
 
 ## Curated tools
 
-The model sees 28 curated tools (`App\Services\Assistant\AssistantTools`),
+The model sees 49 curated tools (`App\Services\Assistant\AssistantTools`),
 not MCP's generic ones, whose compacted schemas lose every description and
 enum. Six are run on the device (§ Tools run on the device); for the rest
 `mapAssistantToolCall` (`lib/domain/assistant/assistant_tools.dart`)
@@ -48,7 +48,22 @@ card (`proposal: true`). A `clone_invoice` proposal is only the read of the
 invoice it copies (`invoices.show`); what is sent is the `invoices.store`
 the app builds from that read, whose keys the floor pins per tool (a copy's
 are not a new invoice's). `create_invoice` and `create_quote` send the same
-keys, each to its own document only.
+keys, each to its own document only. A bulk change's actions and templates are
+pinned per document too (`_floorBulk`): quotes only `email` (as `quote`),
+`mark_sent` and `convert_to_invoice`, never `approve`, `cancel` or `delete`;
+payments only `email`, with no template. A payment's store is pinned by value
+too (`_checkPayment`): an amount above zero, invoices of `{invoice_id, amount}`
+adding up to no more than it, a date, and `email_receipt` always stated. So is
+a new client's, product's, vendor's or expense's, by its own entry
+(`AssistantRecordSpec.keys` and `check`): one contact, with a name, an email and
+a phone number and nothing else (never a portal password, a lock or a right to
+sign), a client's currency and payment terms and no other setting, never a
+product's stock or image, never an expense's invoice, bank transaction or
+exchange rate, never more of a task's time log than one entry. An archive may
+be of any type of record (`_anyBulk`), and only that bulk action of it. An
+`invoice_project` proposal is only the read of the project; the `invoices.store`
+the app builds may name the task or expense each line bills, which no other
+create may.
 
 - `test/domain/assistant/fixtures/tool_cases.json` pins the mapping and the
   refusals; `fixtures/server_tools.json` is the server's exported schemas, and
@@ -94,7 +109,17 @@ complete read with no totals says "Do not total". A quote's numeric status
 reads as a word (3 is Approved there, Partial on an invoice) and its due date
 as `valid_until`; its `balance`, which nobody owes, is left out. Quotes of one
 status are totalled whole, a mix without its drafts, rejected, cancelled and
-expired ones. Under a result list the UI
+expired ones. A payment's status reads as a word too, and its `invoice_ids` are
+the invoices it paid, which is how the model finds one by the other. A vendor is
+its name, number and currency: never a contact, a phone number or an address. An
+expense has no notes or reference either; its vendor's and category's names are
+this device's (`nameLookup`), and its `total`, taxes included, is what it is
+totalled by. The server's `paid` filter lists expenses that aren't, so it isn't
+offered. A task's `time` is what was worked on it by now (a booking isn't),
+`running`, `billed` and `mine` are there only when true, and its time log, whose
+notes may be private, and whose it is never are. What is running is found by its
+time log (`_runningEntry`): the server's own flag misses some. Under a
+result list the UI
 draws those totals only when they cover every row shown
 (`AssistantProjection.totalsCoverRows`), per currency, and only of what the
 rows show: an invoice that owes nothing shows its amount, so the list has a
@@ -545,7 +570,8 @@ transcript sent back to the model keeps every block.
 
 **A link reads by what the app knows.** `recordLabel`: the rows this
 conversation read, else this device's record (`AssistantDeviceRecords`: an
-invoice's or a quote's number and client, a client's name, a payment's number,
+invoice's, a quote's or a payment's number and client, an expense's number and
+vendor, a task's number and first words, a client's, vendor's or project's name,
 a product's key), `…` while that is read. A record the device lacks is fetched once (lists
 load page by page, so a client a reply links may never have been here); that
 read is for the user's screen and never reaches the model. Failing all, the
@@ -561,11 +587,16 @@ isn't whole, or past a card's 25, offers nothing for all of it; a reminder
 only for what is due; nothing the user may not do (`AssistantAbilities`: the
 conversation's changes, the company's permissions, and on an e-invoicing
 company no email, reminder or mark sent, since a row doesn't say whether its
-invoice was filed). A tap sends the chip's
+invoice was filed). One unpaid invoice is also offered a payment, one payment
+its receipt, one task its timer (stopped if it runs), one project its invoice.
+Approved quotes are converted and draft ones emailed. A
+tap sends the chip's
 words as the user's message, and the normal card follows. A receipt has its
-own (`receiptFollowUps`): a new invoice is emailed or marked sent, one marked
-sent is emailed, until the user says something else. A new quote has none:
-nothing the assistant does yet takes one further.
+own (`receiptFollowUps`): a new client is billed and a new vendor paid (put in
+the composer, for the user to finish), a new invoice or quote is emailed or marked sent,
+one marked sent is emailed, and so are the invoices quotes were converted to
+("Email the new invoice": "it" could be the quote); a payment recorded without
+a receipt offers one; until the user says something else.
 
 Because a suggestion's words count as the user's, the user must see all of
 what a tap sends. A client can rename itself in the portal, and a number can
@@ -664,7 +695,8 @@ discover (where a setting is, on a server that can say); "Review my account"
 waits for a server that offers `review_account`, as "Revenue by client this
 year" and "What else could help me?", two of the questions to discover, do for
 `build_report` and `feature_usage`, and as the outlook's and late payers' do for
-theirs. They
+theirs. A project's own are to bill it and what is unbilled on it, a task's
+its timer. They
 are the fixed ones until the figures land, which the empty chat reads each
 time it appears (`refreshStarters`). On an invoice or a client they are that
 record's ("Explain this total", "What has Acme paid this year?", "Remind
@@ -691,7 +723,11 @@ event by its name, never its payload
 Phase 2: the pitch's three changes — create an invoice, mark invoices paid,
 email invoices — and the rest of `docs/ai-assistant-actions.md` as each is
 built (send a reminder is the fourth, mark sent the fifth, duplicate an
-invoice the sixth, create a quote the seventh). Off in every build until launch; the Debug Panel's
+invoice the sixth, create a quote the seventh; email quotes, mark quotes sent
+and convert quotes to invoices are #15 to #17 of that list, enter a payment and
+email payment receipts #18 and #19, add a client, a product, an expense or a
+vendor #20, #21, #24 and #27, add a task or a project, run timers and bill a
+project #22, #23, #25 and #26, archive and restore #28). Off in every build until launch; the Debug Panel's
 edit-note toggle (`Services.assistantWrites`) turns it on, starting a new
 conversation — whether one makes changes is decided when it starts.
 
@@ -762,17 +798,53 @@ conversation — whether one makes changes is decided when it starts.
   nothing more is asked of the model, and it is disposed once the change
   settles.
 - **A create is one path over the documents it makes** (`AssistantDoc`:
-  invoice, quote). The entry gives the MCP tool and route, its record type and
+  invoice, quote, payment). The entry gives the MCP tool and route, its record type and
   why a user without its permission can't save one; from it come the mapping
   (`_createDocument`), the save and its settling (`_store`: the client's
   drafts of that document, the id MCP named), what refreshes, the editor Edit
   in form opens and the draft Delete draft deletes. Its words are its card's
   `AssistantCardRecord`. A new document is an entry here and what the compiler
   then asks for.
+- **Adding a record that is no document is one path too**
+  (`lib/domain/assistant/assistant_record.dart`): an `AssistantRecordSpec` per
+  tool in `kAssistantRecords` says what its request may hold, how the model's
+  input becomes it, which records it names, what the card shows, what finds one
+  like it, and how the one it made is told from another. From it come the
+  mapping, the floor, the plan (`recordPlanFor`), the run and its settling. A new
+  one is an entry there, its `AssistantCardSpec` (a `fields` body), its draft for
+  Edit in form (`assistantRecordDraft`), and what the compiler then asks for.
+- **A record it names is never guessed at.** An expense's vendor, category,
+  client and project are read as its card is drawn; one that isn't there, is
+  deleted or isn't the user's to see stops it, and the model hears which
+  (`AssistantRecordProblem.text`). It is no failed read: Retry would never help.
+- **One like it is linked, not refused** (the same or a similar name, or the
+  same contact's email; the same product key; an expense of the same vendor,
+  amount and day, or with no vendor the same notes or category; a task of the
+  same words, client and project; a project of the client's), from the server
+  and from what this device hasn't sent yet. At the tap it is looked for again,
+  and a new one since the card was drawn sends nothing, unless this
+  conversation's own cards added it: two taxis in one day are two expenses.
+- **Edit in form asks about unsaved changes before it stages the draft**
+  (`openAssistantDraft`), the same new form's own included: kept, the card waits
+  as it was and no later New form opens on the draft. Nor does another
+  company's: a switch drops what is staged.
+- **A bulk change is one path over the documents it changes**
+  (`kAssistantBulkTools`: each tool's `AssistantDoc` and `AssistantBulkKind`; an
+  archive's document is in its call, `assistantBulkOf`):
+  the read (`AssistantDocFacts`), the plan, the recipients, the run, its
+  settling, the receipt and the refresh. A document's own part is why one is
+  left out (`_skipInvoice`, `_skipQuote`, `_skipPayment`, `_skipTask`; an
+  archive's, `_skipArchive`, are the same for all), and its words: `AssistantDoc`'s keys
+  for a skip, `AssistantCardRecord`'s for a card, each with a default true of
+  any record.
+- **A record whose client the user may not see is left out**, saying so
+  (`AssistantToolFailed.denied`): the card couldn't say whom it reaches, and
+  reading it again would never help, so it is no failed read to retry.
 - **A document the user can't create is refused on its card**, which says why
   (`AssistantCardData.blockedKey`): no create permission, or its module is off
   for the company, where the server would save what the app then can't show.
-  The run checks it again.
+  A change to several is refused the same way where their module is off, or
+  the invoices' for a conversion. The run checks it again (`blockedKey`).
 - **A create card shows the invoice the server will save.** Its client is
   refreshed from the server first, and the card applies what the server
   does on save (`AssistantCreateDefaults`): the client's inclusive-tax
@@ -792,8 +864,8 @@ conversation — whether one makes changes is decided when it starts.
   `notDone`. After a 200, a follow-up read that fails (even one that
   throws) leaves only the invoices it couldn't read unknown; those the
   answer confirmed stay done.
-- After a change the invoices and their clients refresh (a new quote: the
-  quote alone), and the `/refresh` delta brings the payments. The refresh runs after the outcome is
+- After a change the invoices and their clients refresh (quotes: the quotes,
+  and the invoices they became; a payment: it, and the invoices it paid), and the `/refresh` delta brings the payments. The refresh runs after the outcome is
   returned, not awaited, so the card settles and session changes are free
   at once; it still runs in the change's company's scope and its errors
   are swallowed.
@@ -812,26 +884,29 @@ and copy patterns are docs/ai-assistant-design.md § The card spec.
 |---|---|
 | the spec, per tool | `assistant_card_spec.dart` (pure data) |
 | header, subject, exceptions, risk footer, buttons, keys, Technical details | `assistant_write_card.dart` |
-| the body by kind: `rows` (a bulk change's records), `lines` (a new document), `fields` (label and value pairs), `custom` (`kAssistantCustomBodies`, only the duplicate today); the loading skeleton and the failed read | `assistant_card_body.dart` |
-| the receipt, with a `followUps` slot under a change that was made | `assistant_receipt.dart` |
+| the body by kind: `rows` (a bulk change's records), `lines` (a new document), `fields` (a new record: label and value pairs from what its plan shows, `AssistantRecordDraft.shown`), `custom` (`kAssistantCustomBodies`, the duplicate and a payment); the loading skeleton and the failed read | `assistant_card_body.dart` |
+| the receipt, with a `followUps` slot under a change that was made, and an Undo button for an archive | `assistant_receipt.dart` |
 
 - **The tier decides three things:** the footer's fixed words, the send icon
   on the button, and whether the composer's Cmd/Ctrl+Enter may approve it
   (`assistantComposerApproves`: never T3, which a client receives; its card
   still takes the chord while it has focus). A card with nothing left to
-  approve shows no footer.
+  approve shows no footer. A change its tier's words aren't true of has its
+  own (`riskKey`: a quote marked sent moves no balance, a converted one can be
+  paid), and a T1 with no undo button says how ("Only changes your account. To undo: …").
 - **A write tool with no spec can't be approved:** its card reads "Update the
   app to do this here."
 - **The tier is the card's, not only the tool's** (`assistantCardTier`): a mark
-  paid that emails a client a receipt is T3, and its footer still says how to
-  undo the payment. A draft whose saving updates products (a new invoice or
+  paid, or a payment, that emails a client a receipt is T3, and its footer still
+  says how to undo the payment. A draft whose saving updates products (a new invoice or
   quote, or a copy) says that deleting it doesn't restore their prices, not
   "You can undo it."
 - **What differs by data, not by tool, is read from the data:** a reminder's
   name and notes from its plan, the receipt-email note and the tier from
   `receiptClients`, a total to check from the copy or the lines. No card
   code names a tool except `kAssistantCustomBodies`.
-- **At most three amber notes show**, the gravest first; "+2 notes" opens the
+- **At most three amber notes show**, the gravest first (why it can't be
+  approved, then what nobody typed); "+2 notes" opens the
   rest. Every value that came from a record is one note, and so is every
   client sent a receipt, so neither can be pushed behind the fold by others.
 - **Neutral facts are not amber:** how a draft is numbered and dated, what a
@@ -892,7 +967,198 @@ balances. It is settled from `status_id`, a lost answer too (a draft that no
 longer reads as one was marked sent), and the receipt names each invoice by
 the number it read back with (`AssistantWriteOutcome.numbers`). There is no
 way back to draft on the server, so the receipt says so and points at
-cancel or delete on the invoice screen.
+cancel or delete on the invoice screen. Marking sent, an invoice or a quote,
+also starts the reminder schedule (`setReminder`), which emails the client
+later: the card says so where the client's settings have it on
+(`send_reminders`, and one of `enable_reminder1-3` / `_endless`, or
+`enable_quote_reminder1`).
+
+The changes to quotes follow the quote menu's rules, which are the server's:
+one quote it won't take makes it refuse the whole request
+(`BulkActionQuoteRequest`), so each is left out with its reason. It judges the
+valid-until date by the client's day, which on the last one may not be this
+device's: a 422 reads "past its valid until date" (`assistant_quote_refused`,
+`assistant_convert_refused`). None touches a balance or files anything, so an
+e-invoicing company is no different.
+
+- **Email** sends the quote template to the recipients the card lists, as an
+  invoice's does. Left out: a quote past its valid-until date, whatever its
+  status (the server refuses it); a cancelled one; one already converted, whose
+  client is owed the invoice now. One the client approved says so, and one they
+  rejected is flagged (they can't accept it any more). A draft's row says it is
+  marked sent, numbered, and valid until when: the server dates a blank one from
+  the quote's *own* date as it sends it (`Quote\MarkSent`), so an old draft can
+  go out already expired, which the row flags.
+- **Mark sent** takes drafts only, and shows the same dates. It sends nothing,
+  but the client's portal lists a quote once it is sent and it can't go back to
+  draft, which is what the footer says.
+- **Convert** saves one draft invoice per quote (`convert_to_invoice`): the same
+  lines, dated today, numbered as a new invoice is, nothing emailed or filed.
+  Drafts, sent, approved and rejected quotes convert, as in the menu; the row
+  says which the client hasn't approved and flags a rejected one, and one with
+  optional items nobody chose, which aren't billed. The card names the products
+  saving it updates, a client whose own notes go on the invoice, and that the
+  settings archive a converted quote (`auto_archive_quote`). It is T2: a draft is owed by nobody, but the client's portal shows a converted quote
+  as approved, even one never sent, with a View Invoice button that opens the
+  draft, and paying it there marks it sent (`ShowInvoiceRequest` asks no status,
+  `Invoice::isPayable` takes a draft). Deleting the new invoice puts its quote
+  to sent, whatever it was (`MarkInvoiceDeleted::triggeredActions`), though not
+  while the quote is archived, so the undo says to restore it first.
+- **A quote is never converted twice.** The quotes are re-read at the tap, and
+  one that has an invoice by then is left out; the server refuses one too. A
+  conversion is settled by the `invoice_id` each quote reads back with, after a
+  lost answer as well, and never sent again. The receipt links the invoices
+  (`AssistantWriteOutcome.created`, by quote id: the two types' ids can be
+  equal) and flags one saved with another total; the model is told each new
+  invoice's id.
+
+A payment card (`enter_payment`, `lib/domain/assistant/assistant_payment.dart`)
+records money the user received. It is `payments.store` and nothing more: never
+a charge, a refund or a credit.
+
+- **It shows** the client, the amount, the date, the type, the reference, each
+  invoice with whether it is paid in full or what is left, and what of the
+  payment stays unapplied (the server keeps it on the payment).
+- **One payment is one change.** An invoice that can't take its part (another
+  client's, a draft, paid, cancelled, deleted, owing less than it, or being
+  edited or unsynced here) stops the whole payment: leaving it out would quietly
+  leave its money unapplied. A card that can't be approved says why, and the
+  model hears why when the user declines it or writes back.
+- **A receipt only if asked.** The server emails one by default when
+  `email_receipt` is left out (`client_manual_payment_notification`, on in a new
+  company), so the app always sends it, `false` unless the user asked. Asked,
+  the card is T3 and lists who gets it. Without one it says the client still
+  sees the payment in their portal.
+- **The client's currency, or not at all.** The server saves a payment in the
+  client's currency. One whose currency this device can't tell, or a currency
+  the user named that isn't it, is refused.
+- **Manual Overpayments off** (`enable_applying_payments`) refuses money left
+  over, as the app's own form does. No type named: the client's Default Payment
+  Type, as the server's mark paid takes it. A type is found by the company's,
+  the server's or the English name, and an unknown one goes back to the model.
+- **At the tap everything is read again.** A balance that changed (the receipt
+  says what is owed now), other recipients, or a payment of the same client,
+  amount and day recorded since, and nothing is sent. One already there when the
+  card was drawn, or waiting unsent on this device, is flagged.
+- **A lost answer is settled by what the payment is**
+  (`AssistantPaymentPlan.made`): the client's payments of that day are listed
+  before and after, and exactly one new one, entered by this user by hand with
+  the same amount, type, reference and invoices, is it. Anything else stays
+  unknown, and nothing is sent twice.
+
+- **An amount finer than its currency goes back** (the card would round it, and
+  the server save it as it is), unless it is just what an invoice still owes. A
+  document's prices may be finer, which the server keeps: its card shows them to
+  all their decimals.
+- The check for a payment already there sees what the user may: without
+  `view_payment` the server lists only their own, never a colleague's.
+
+A receipts card (`email_payment_receipts`) is an email card over payments:
+`payments.bulk` `email`, not `email_receipt`, which only rides a create
+(docs/entering-a-payment.md). The server emails the receipt of any payment,
+whatever became of it, so the app leaves out the deleted, cancelled, failed,
+pending and refunded ones; a partly refunded one is flagged. Recipients are
+`EmailPayment`'s (`assistantReceiptContacts`): the client's main contact, or,
+with `payment_email_all_contacts` and an invoice paid, everyone invited to that
+invoice; where that can't be told the card says so. Unlike an invoice's email it
+goes to a contact who unsubscribed (`is_locked`) too, so the card lists them, and
+flags it. The invoices it paid may ride along as PDFs.
+
+The six cards that add a record (`create_client`, `create_product`,
+`create_vendor`, `create_expense`, `create_task`, `create_project`) list what is
+saved and what the server fills in, are T1, offer Edit in form, and say to
+archive or delete the record from its own screen to undo them. None emails
+anyone, but for the teammate a task is assigned to, whom the card flags.
+
+- **A client or a vendor** has at most one contact, whom the server emails
+  invoices (or purchase orders) to from then on. One that names no currency or
+  country gets the company's, which the card shows. Text with a `<` is refused
+  (the server strips a name from there on), and invisible characters are dropped.
+- **A product**: the server takes two with one key, so the card says when there
+  is one. Its price shows all its decimals.
+- **An expense** takes the company's expense settings (inclusive taxes, should be
+  invoiced, invoice documents, mark paid and its payment type), under what the
+  user said. The server applies none of them to an expense it is sent: React and
+  the app's own New Expense do, so this does. Convert currency only opens a
+  section of those forms, and tax by amount only changes how theirs is typed. Its
+  currency is the user's, else its vendor's, else the company's; the exchange rate
+  is the server's. Its client is its project's.
+- **An expense saved as paid can email its vendor** (`notify_vendor_when_paid`).
+  Where it would, it is saved as not paid, and the card says to mark it paid on
+  its own screen.
+- **A task** is added with at most one entry of time worked
+  (`assistant_task_time.dart`), told by this device's clock, as the task editor
+  tells it, and fixed when the card is drawn: approving it an hour later logs
+  the same time. A start with no end is until then ("since 9"): the model is
+  told the day, not the time. The server rounds an entry's end by the client's settings
+  (`roundTimeLog`), so the card shows it rounded, and time rounded down to
+  nothing isn't logged. Only a timer is told by the tap. Its rate, named or not,
+  is the one it would be billed at (task, project, client, group, company).
+
+**Timers** (`start_tasks`, `stop_tasks`) are the server's bulk actions, which
+answer 200 for a task they leave alone, so each is settled by its time log. The
+server starts one whatever its log holds; the app only where its own Start would
+simply add an entry (docs/task-scheduling.md), since over a booking or a rounded
+end the task could not be saved again. It leaves the status alone, where the
+app's Start moves a task to In progress. A colleague's task, which a user with
+the permission may run, is flagged as theirs. The elapsed time on a stop card is as
+of the read, and the card says the clock runs on. The tasks refresh after, so
+the app's own timer, the lists and the home-screen widget follow.
+
+**Billing a project** (`invoice_project`, `assistant_project_invoice.dart`) saves
+the invoice the project's own Invoice Project opens in the editor: the same
+lines, by the same code (`assistantProjectLines`), from a fresh read of its
+unbilled tasks and expenses rather than this device's. Saving it is what bills
+them (`InvoiceService::linkEntities` by each line's `task_id` / `expense_id`),
+and deleting the draft takes that back (`MarkInvoiceDeleted`), though only for
+those not archived, which is why none is billed. T2 for the same reason a
+conversion is: a client whose portal lists tasks (`enable_client_portal_tasks`)
+finds a link to the draft there.
+
+- **Nothing is billed twice.** A task or an expense on a line of an invoice this
+  device hasn't synced (queued, unconfirmed or failed; the project's own Invoice
+  Project, or Add to invoice) is left out as unsynced
+  (`OutboxDao.unsyncedIdsAmong`): the server still lists it as unbilled.
+- **An expense is billed in the client's currency or not at all.** A line has no
+  currency, so one in another, with no conversion the line would take
+  (`invoice_currency_id` and a `foreign_amount`, which the server leaves at zero
+  when it sets the rate itself), would be billed at its face value.
+- **A part of the work is never billed unsaid.** To a user without `view_task`
+  (or `view_expense`) the server lists only what they added or are assigned,
+  with no sign that there is more (`BaseController::listResponse`), so the card
+  says nobody else's is billed (`AssistantWriteGates.ownOnly`).
+- What it billed is refreshed by a page or two of the project's billed work past
+  ten records (`assistantRefresh`), never one request each.
+
+**Archive and restore** (`archive_records`, `restore_records`) are one pair of
+tools for every type. What they do, by the server: the record leaves the lists
+(`BaseRepository::archive`) and nothing else changes. What is owed stays owed
+and can be paid in the portal. But the jobs that email clients leave archived
+records out, and a client's too: reminders and late fees (`ReminderJob`,
+`QuoteReminderJob`) and recurring invoices (`RecurringInvoicesCron`). So
+archiving a client or a sent invoice or quote says those stop, and restoring it
+that they start again, at once for a recurring invoice that fell due meanwhile;
+that card's footer says so too. Auto-bill is another matter: an archived invoice
+isn't charged, but an archived **client's** invoices are (`AutoBillCron` asks only
+about the invoice, and `Invoice::client()` is `withTrashed`), which that card
+says. The server's restore also brings back a deleted record, undoing what
+deleting it did, so a deleted one is never sent.
+
+**A restore never charges a card.** Left out, for the user to do from its own
+screen (`assistant_restore_charges`):
+
+- an invoice still to be paid that auto-bills (`auto_bill_enabled`, something
+  owed), or whose payment schedule charges the card (`PaymentSchedule`, which
+  runs whatever that flag says; the read asks for it with `show_schedule`);
+- a client with an active recurring invoice that auto-bills (none is sent while
+  the client is archived), or an unpaid invoice that does;
+- a client for whom that can't be told: the lists couldn't be read, or hold only
+  the user's own (no `view_recurring_invoice` or `view_invoice`).
+
+**Undo** on the receipt (`undoAssistantArchive`) is the app's own queued restore
+or archive of each record that still is as the change left it, with the same
+rule about cards. One that took back only some says how many, and names each it
+left with why.
 
 A duplicate card is for a copy of one invoice (`clone_invoice`), saved as
 a new draft with `invoices.store`: the server's bulk `clone_to_invoice`
@@ -931,7 +1197,12 @@ client's invoices.
 
 A create card whose client this device can't load even after refreshing it
 fails to load (and offers Retry) instead of showing the company's defaults
-as the client's.
+as the client's. One whose client doesn't exist says so instead: reading it
+again would never help.
+
+A request the server says it just took (429 "Duplicate request") is an unknown
+outcome, settled by reading back. A refused one says why: the first field's
+error, not "The given data was invalid."
 
 On a phone, a reply still streaming when the app goes to the background
 ends as **Interrupted**, with Retry (`AssistantLifecycleObserver`, which
@@ -1152,8 +1423,8 @@ turns one back; read through a 60-second cache, cleared on every change):
 2. The records' activity log at that time shows what the server did (the
    change ran with the user's own token, so it reads as theirs).
 3. Reversing it is the normal flow: a created invoice is a draft the user
-   can delete; a mark paid created a payment — delete it (the receipt email
-   and the sent status stay); an email can't be unsent.
+   can delete; a mark paid created a payment, as entering one did: delete it
+   (the receipt email and the sent status stay); an email can't be unsent.
 
 **The turn log line** (`assistant turn`, no message content): account,
 a hashed user, client version and platform, status, `error_type`,

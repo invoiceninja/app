@@ -1,6 +1,9 @@
 import 'package:admin/domain/assistant/assistant_clone.dart';
 import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
+import 'package:admin/domain/assistant/assistant_payment.dart';
+import 'package:admin/domain/assistant/assistant_project_invoice.dart';
+import 'package:admin/domain/assistant/assistant_record.dart';
 import 'package:admin/domain/assistant/assistant_write_plan.dart';
 import 'package:admin/domain/assistant/assistant_transcript.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
@@ -11,7 +14,7 @@ import 'package:admin/domain/assistant/result_projector.dart';
 /// an outcome.
 ///
 /// [card] is what the approved card showed: a bulk change sends only the
-/// invoices it showed going ahead, still as it showed them, and a create
+/// records it showed going ahead, still as it showed them, and a create
 /// adds the defaults it showed; a bulk card that was never read is refused.
 /// [expectedTotal] is a create card's total, which the receipt checks the
 /// saved one against.
@@ -36,6 +39,27 @@ enum AssistantWriteStatus {
   unknown,
 }
 
+/// A record a change made out of one it changed: the invoice a quote became.
+class AssistantCreatedRecord {
+  const AssistantCreatedRecord(
+    this.doc,
+    this.id, {
+    this.number = '',
+    this.amount,
+    this.expectedAmount,
+  });
+
+  final AssistantDoc doc;
+  final String id;
+
+  /// Empty while it has none, or where it couldn't be read.
+  final String number;
+
+  /// Its total as saved, and the total the card showed when that differs.
+  final String? amount;
+  final String? expectedAmount;
+}
+
 /// What became of an approved change.
 class AssistantWriteOutcome {
   const AssistantWriteOutcome({
@@ -44,9 +68,13 @@ class AssistantWriteOutcome {
     this.reasonKey,
     this.recordIds = const [],
     this.skipped = const {},
-    this.createdIds = const [],
+    this.created = const {},
     this.unknownIds = const [],
     this.numbers = const {},
+    this.invoiceIds = const [],
+    this.balances = const {},
+    this.times = const {},
+    this.touched = const {},
     this.serverMessage,
     this.createdAmount,
     this.expectedAmount,
@@ -61,16 +89,17 @@ class AssistantWriteOutcome {
   /// for the receipt.
   final String? reasonKey;
 
-  /// The records changed (the invoices marked paid or emailed, the document
-  /// created).
+  /// The records changed (the invoices marked paid, the quotes converted), or
+  /// the document created.
   final List<String> recordIds;
 
   /// Records left out, each with its copy-deck reason key.
   final Map<String, String> skipped;
 
-  /// Records the change created as a side effect (the payments a mark paid
-  /// recorded), for the receipt's chips.
-  final List<String> createdIds;
+  /// What each changed record became, by its id: the invoice a quote was
+  /// converted to, which the receipt links in its place. (Ids of two record
+  /// types can be equal, so these are never among [recordIds].)
+  final Map<String, AssistantCreatedRecord> created;
 
   /// Records whose result could not be confirmed.
   final List<String> unknownIds;
@@ -78,6 +107,19 @@ class AssistantWriteOutcome {
   /// A changed record's number as it read after the change, by id: a draft
   /// marked sent may get its number only then.
   final Map<String, String> numbers;
+
+  /// The invoices a payment paid.
+  final List<String> invoiceIds;
+
+  /// Why a payment wasn't recorded: the invoices whose balance changed since
+  /// its card was read, each with what it owes now.
+  final Map<String, String> balances;
+
+  /// How long each timer that was stopped had run, as the server saved it.
+  final Map<String, Duration> times;
+
+  /// Other records it changed, to refresh: the tasks and expenses billed.
+  final Map<AssistantDoc, List<String>> touched;
 
   /// The server's own words when it refused the change.
   final String? serverMessage;
@@ -87,12 +129,36 @@ class AssistantWriteOutcome {
   final String? createdAmount;
   final String? expectedAmount;
 
+  /// This, which also changed [others].
+  AssistantWriteOutcome withTouched(Map<AssistantDoc, List<String>> others) =>
+      AssistantWriteOutcome(
+        status: status,
+        modelText: modelText,
+        reasonKey: reasonKey,
+        recordIds: recordIds,
+        skipped: skipped,
+        created: created,
+        unknownIds: unknownIds,
+        numbers: numbers,
+        invoiceIds: invoiceIds,
+        balances: balances,
+        times: times,
+        touched: others,
+        serverMessage: serverMessage,
+        createdAmount: createdAmount,
+        expectedAmount: expectedAmount,
+      );
+
   AssistantToolResult resultFor(String toolUseId) => AssistantToolResult(
     toolUseId: toolUseId,
     content: modelText,
     isError: status != AssistantWriteStatus.done,
   );
 }
+
+/// What taking an archive or a restore back came to: the records it was taken
+/// back for, and why each of the others was left, as a copy-deck key.
+typedef AssistantUndone = ({List<String> ids, Map<String, String> left});
 
 /// The result the model reads when the user declines a change.
 const String kAssistantDeclined = 'The user declined. Nothing changed.';
@@ -110,8 +176,12 @@ class AssistantCardData {
   const AssistantCardData({
     this.plan,
     this.clients = const {},
+    this.defaults = const {},
     this.create,
     this.clone,
+    this.payment,
+    this.record,
+    this.project,
     this.receiptClientIds = const {},
     this.blockedKey,
   });
@@ -122,6 +192,10 @@ class AssistantCardData {
   final AssistantBulkPlan? plan;
   final Map<String, AssistantClientInfo> clients;
 
+  /// For a change to quotes, what the server applies when it sends one or
+  /// makes an invoice of it, by client ([AssistantCreateDefaults]).
+  final Map<String, AssistantCreateDefaults> defaults;
+
   /// What the server applies to a new document for its client (a copy's
   /// too: the client of the invoice it copies).
   final AssistantCreateDefaults? create;
@@ -129,16 +203,27 @@ class AssistantCardData {
   /// A duplicate: the invoice it copies, and the copy it sends.
   final AssistantClonePlan? clone;
 
+  /// A payment to record: what it pays, and what it sends.
+  final AssistantPaymentPlan? payment;
+
+  /// A client, a product, a vendor, an expense, a task or a project to add:
+  /// what it sends.
+  final AssistantRecordPlan? record;
+
+  /// A project to bill: the invoice it saves.
+  final AssistantProjectInvoicePlan? project;
+
   /// Clients whose settings email a payment receipt when an invoice is
   /// marked paid (`send_email_on_mark_paid`).
   final Set<String> receiptClientIds;
 
-  /// Those of them approving it emails a receipt: one of their invoices goes
-  /// ahead.
+  /// Those approving it emails a receipt: one of their invoices goes ahead, or
+  /// the payment says so.
   Set<String> get receiptClients => {
+    if (payment case final p? when p.emailsReceipt && !p.isBlocked) p.clientId,
     for (final r in plan?.rows ?? const <AssistantPlanRow>[])
-      if (r.isSent && receiptClientIds.contains(r.invoice.clientId))
-        r.invoice.clientId,
+      if (r.isSent && receiptClientIds.contains(r.record.clientId))
+        r.record.clientId,
   };
 }
 
@@ -159,7 +244,11 @@ class AssistantCreateDefaults {
     this.foreignCurrency = false,
     this.numberWhenSent = false,
     this.validDays,
+    this.archivesQuotes = false,
     this.clientDeleted = false,
+    this.invoiceReminders = false,
+    this.quoteReminders = false,
+    this.portalTasks = false,
   });
 
   final String? clientName;
@@ -201,7 +290,20 @@ class AssistantCreateDefaults {
   /// valid-until to, when it is sent (`MarkSent`, the `valid_until` setting);
   /// null where the setting is blank, and it then never expires.
   final int? validDays;
+
+  /// A quote only: the server archives it once it is converted
+  /// (`auto_archive_quote`).
+  final bool archivesQuotes;
   final bool clientDeleted;
+
+  /// The reminder schedule emails the client about an invoice, or a quote,
+  /// once it is sent, however it was.
+  final bool invoiceReminders;
+  final bool quoteReminders;
+
+  /// The client's portal lists their tasks, each billed one with a link to its
+  /// invoice, a draft or not.
+  final bool portalTasks;
 
   /// The default tiers as `tax_nameN` / `tax_rateN` request data.
   Map<String, Object?> get taxData => {

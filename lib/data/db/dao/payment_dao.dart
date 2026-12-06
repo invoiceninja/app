@@ -518,6 +518,26 @@ class PaymentDao extends BaseEntityDao<$PaymentsTable, PaymentRow>
     return row?.typeId;
   }
 
+  /// The amounts of this client's payments dated [date] that were entered on
+  /// this device and never reached the server: what it would list as already
+  /// recorded, it can't.
+  Future<List<String>> unsentAmounts({
+    required String companyId,
+    required String clientId,
+    required String date,
+  }) async {
+    final q = select(payments)
+      ..where(
+        (p) =>
+            p.companyId.equals(companyId) &
+            p.clientId.equals(clientId) &
+            p.date.equals(date) &
+            p.isDeleted.equals(false) &
+            p.id.like('tmp_%'),
+      );
+    return [for (final row in await q.get()) row.amount];
+  }
+
   /// Watch payments that reference a given invoice in their `paymentables`
   /// JSON array. Used by the Invoice detail page's "Payments" card.
   Stream<List<PaymentRow>> watchForInvoice({

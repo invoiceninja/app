@@ -5,7 +5,18 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/domain/assistant/assistant_clone.dart';
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/domain/assistant/assistant_record.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
+
+final _types = AssistantPaymentTypes(const {
+  '15': ['Check'],
+  '32': ['Credit'],
+});
+
+final _codes = AssistantCodes(
+  currencies: const {'EUR': '3'},
+  countries: const {'DE': '276'},
+);
 
 /// The curated-tool → MCP mapping, driven by the fixture the server PR's
 /// tests share (docs/ai-assistant.md § Curated tools).
@@ -29,6 +40,8 @@ void main() {
               c['tool'] as String,
               c['input'],
               phase: phase,
+              paymentTypes: _types,
+              codes: _codes,
             ),
             throwsA(
               isA<AssistantToolRefusal>().having(
@@ -44,6 +57,8 @@ void main() {
           c['tool'] as String,
           c['input'],
           phase: phase,
+          paymentTypes: _types,
+          codes: _codes,
         );
         expect(jsonDecode(jsonEncode(call.toJson())), c['expect']);
       });
@@ -73,6 +88,88 @@ void main() {
     }
   });
 
+  group('a payment', () {
+    McpCall enter(
+      Map<String, Object?> input, {
+      AssistantPaymentTypes? types,
+      Date? today,
+    }) => mapAssistantToolCall(
+      'enter_payment',
+      {'client_id': 'C1', 'amount': 100, ...input},
+      phase: AssistantPhase.pitchWrites,
+      paymentTypes: types ?? _types,
+      today: today,
+    );
+    Matcher refused(String why) => throwsA(
+      isA<AssistantToolRefusal>().having(
+        (r) => r.message,
+        'message',
+        contains(why),
+      ),
+    );
+
+    test('its type goes by any of its names, the company\'s own first', () {
+      final types = AssistantPaymentTypes(const {
+        // Renamed to what another type is called.
+        '2': ['Überweisung', 'Bar', 'Cash'],
+        '1': ['Banküberweisung', 'Überweisung', 'Bank Transfer'],
+        '48': ['Interac E Transfer'],
+      });
+      for (final (name, id) in [
+        ('überweisung', '2'),
+        ('cash', '2'),
+        ('Bank transfer', '1'),
+        ('interac e-transfer', '48'),
+      ]) {
+        expect(enter({'payment_type': name}, types: types).data['type_id'], id);
+      }
+    });
+
+    test('one it can\'t find goes back with those there are', () {
+      expect(
+        () => enter({'payment_type': 'Barter'}),
+        refused('payment_type must be one of: Check.'),
+      );
+      expect(
+        () =>
+            enter({'payment_type': 'Check'}, types: AssistantPaymentTypes.none),
+        refused('leave payment_type out'),
+      );
+    });
+
+    test('is never of tomorrow\'s money', () {
+      const today = Date(2026, 12, 4);
+      expect(
+        () => enter({'date': '2026-12-06'}, today: today),
+        refused('in the future'),
+      );
+      // The user's day can be ahead of this device's.
+      expect(
+        enter({'date': '2026-12-05'}, today: today).data['date'],
+        '2026-12-05',
+      );
+    });
+
+    test('adds up exactly', () {
+      // 0.1 + 0.2 is not 0.3 in a double.
+      expect(
+        enter({
+          'amount': 0.3,
+          'invoices': [
+            {'invoice_id': 'A', 'amount': 0.1},
+            {'invoice_id': 'B', 'amount': 0.2},
+          ],
+        }).data['invoices'],
+        hasLength(2),
+      );
+    });
+
+    test('always says whether a receipt is emailed, and only if asked', () {
+      expect(enter(const {}).data['email_receipt'], 'false');
+      expect(enter({'email_receipt': true}).data['email_receipt'], 'true');
+    });
+  });
+
   test('every expected call passes the floor', () {
     for (final raw in fixture['cases'] as List) {
       final c = raw as Map<String, dynamic>;
@@ -81,6 +178,8 @@ void main() {
         c['tool'] as String,
         c['input'],
         phase: AssistantPhase.values.byName(c['phase'] as String),
+        paymentTypes: _types,
+        codes: _codes,
       );
       // As its own tool's proposal: a reminder may leave its level to the
       // card.
@@ -91,10 +190,10 @@ void main() {
       );
       // A duplicate's proposal is only the read of the invoice it copies;
       // what is sent is built from that read (its own group below).
-      if (c['tool'] == 'clone_invoice') {
+      if (c['tool'] == 'clone_invoice' || c['tool'] == 'invoice_project') {
         expect(checkMcpFloor(call), isNull, reason: c['name'] as String);
         expect(
-          checkMcpFloor(call, tool: 'clone_invoice'),
+          checkMcpFloor(call, tool: c['tool'] as String),
           isNotNull,
           reason: c['name'] as String,
         );
@@ -106,6 +205,41 @@ void main() {
               tool: call.tool,
               operation: call.operation,
               data: {'email_type': 'reminder1', ...call.data},
+            )
+          // Dated by its card where it wasn't.
+          : c['tool'] == 'enter_payment'
+          ? McpCall(
+              tool: call.tool,
+              operation: call.operation,
+              data: {'date': '2026-12-04', ...call.data},
+            )
+          : c['tool'] == 'create_expense'
+          ? McpCall(
+              tool: call.tool,
+              operation: call.operation,
+              data: {
+                'date': '2026-12-04',
+                'should_be_invoiced': false,
+                'uses_inclusive_taxes': false,
+                for (final e in call.data.entries)
+                  if (e.key != 'paid') e.key: e.value,
+              },
+            )
+          // Its time, status and person filled in by its card.
+          : c['tool'] == 'create_task'
+          ? McpCall(
+              tool: call.tool,
+              operation: call.operation,
+              data: {
+                for (final e in call.data.entries)
+                  if (!const {
+                    'time',
+                    'start_timer',
+                    'status',
+                    'assigned_to',
+                  }.contains(e.key))
+                    e.key: e.value,
+              },
             )
           : call;
       expect(checkMcpFloor(sent), isNull, reason: c['name'] as String);

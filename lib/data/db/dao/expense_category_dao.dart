@@ -124,6 +124,17 @@ class ExpenseCategoryDao extends DatabaseAccessor<AppDatabase>
     return q.watch().distinctRows();
   }
 
+  /// Every category's name by its id, less the deleted ones; the archived ones
+  /// still name the expenses that have them.
+  Future<Map<String, String>> namesOf({required String companyId}) async => {
+    for (final row
+        in await (select(expenseCategories)..where(
+              (c) => c.companyId.equals(companyId) & c.isDeleted.equals(false),
+            ))
+            .get())
+      row.id: row.name,
+  };
+
   Stream<ExpenseCategoryRow?> watchById({
     required String companyId,
     required String id,

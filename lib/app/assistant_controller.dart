@@ -6,6 +6,7 @@ import 'dart:ui' show Locale;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show BuildContext;
 
+import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/data/prefs/device_prefs_store.dart';
 import 'package:admin/data/repositories/auth/auth_session.dart';
@@ -19,6 +20,9 @@ import 'package:admin/domain/assistant/assistant_device_records.dart';
 import 'package:admin/domain/assistant/assistant_device_tools.dart';
 import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
+import 'package:admin/domain/assistant/assistant_payment.dart';
+import 'package:admin/domain/assistant/assistant_project_invoice.dart';
+import 'package:admin/domain/assistant/assistant_record.dart';
 import 'package:admin/domain/assistant/assistant_suggestions.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/assistant_transcript.dart';
@@ -58,7 +62,8 @@ class AssistantController extends ChangeNotifier {
     Future<void> Function(String message)? sendReport,
     Future<AssistantDeviceChecks> Function(
       String companyId,
-      List<String> invoiceIds,
+      AssistantDoc doc,
+      List<String> ids,
     )?
     deviceChecks,
     Future<void> Function(
@@ -75,6 +80,32 @@ class AssistantController extends ChangeNotifier {
     refreshClients,
     Future<Set<String>> Function(String companyId, Set<String> clientIds)?
     markPaidReceipts,
+    Future<Set<String>> Function(String companyId, Set<String> clientIds)?
+    receiptsToAll,
+    Future<AssistantPaymentDefaults> Function(
+      String companyId,
+      String clientId,
+      Date date,
+    )?
+    paymentDefaults,
+    AssistantPaymentTypes Function()? paymentTypes,
+    Future<AssistantRecordDefaults> Function(
+      String companyId,
+      AssistantDoc doc,
+    )?
+    recordDefaults,
+    Future<AssistantTaskDefaults> Function(String companyId, String clientId)?
+    taskDefaults,
+    AssistantProjectLines Function(String companyId)? projectLines,
+    Future<AssistantUndone> Function(
+      String companyId,
+      AssistantDoc doc,
+      List<String> ids, {
+      required bool restore,
+      required Set<String> keep,
+    })?
+    undoArchive,
+    AssistantCodes Function()? codes,
     Stream<bool>? online,
     AssistantTurnSocket? turnSocket,
     Future<Map<String, AssistantRecordInfo>> Function(
@@ -97,6 +128,14 @@ class AssistantController extends ChangeNotifier {
        _createDefaults = createDefaults,
        _refreshClients = refreshClients,
        _markPaidReceipts = markPaidReceipts,
+       _receiptsToAll = receiptsToAll,
+       _paymentDefaults = paymentDefaults,
+       _paymentTypes = paymentTypes,
+       _recordDefaults = recordDefaults,
+       _taskDefaults = taskDefaults,
+       _projectLines = projectLines,
+       _undoArchive = undoArchive,
+       _codes = codes,
        _deviceChecks = deviceChecks,
        _refreshAfterWrite = refreshAfterWrite,
        _requestRefresh = requestRefresh,
@@ -141,7 +180,11 @@ class AssistantController extends ChangeNotifier {
   final ValueListenable<bool>? _selfHosted;
   final DateTime Function() _now;
   final Future<void> Function(String message)? _sendReport;
-  final Future<AssistantDeviceChecks> Function(String, List<String>)?
+  final Future<AssistantDeviceChecks> Function(
+    String,
+    AssistantDoc,
+    List<String>,
+  )?
   _deviceChecks;
   final Future<void> Function(String, AssistantDoc, AssistantWriteOutcome)?
   _refreshAfterWrite;
@@ -156,6 +199,32 @@ class AssistantController extends ChangeNotifier {
   /// tools changed, so the next conversation pins the new set.
   final void Function()? _requestRefresh;
   final Future<Set<String>> Function(String, Set<String>)? _markPaidReceipts;
+  final Future<Set<String>> Function(String, Set<String>)? _receiptsToAll;
+
+  /// What recording a client's payment needs from this device, and the ways
+  /// one is made.
+  final Future<AssistantPaymentDefaults> Function(String, String, Date)?
+  _paymentDefaults;
+  final AssistantPaymentTypes Function()? _paymentTypes;
+
+  /// What adding a record of a kind needs from this device, and the currencies
+  /// and countries by their codes.
+  final Future<AssistantRecordDefaults> Function(String, AssistantDoc)?
+  _recordDefaults;
+  final AssistantCodes Function()? _codes;
+
+  /// What adding a task for a client needs, the lines billing a project makes,
+  /// and the way back from an archive.
+  final Future<AssistantTaskDefaults> Function(String, String)? _taskDefaults;
+  final AssistantProjectLines Function(String companyId)? _projectLines;
+  final Future<AssistantUndone> Function(
+    String,
+    AssistantDoc,
+    List<String>, {
+    required bool restore,
+    required Set<String> keep,
+  })?
+  _undoArchive;
 
   /// Records as this device holds them, to name the ones a reply links.
   final Future<Map<String, AssistantRecordInfo>> Function(
@@ -280,36 +349,84 @@ class AssistantController extends ChangeNotifier {
               // A copy is a new invoice for the client of the one it
               // copies: the card shows that client's defaults too.
               final clone = await writes.clonePlanFor(write);
+              final payment = await writes.paymentPlanFor(write);
+              final record = await writes.recordPlanFor(write);
+              final project = await writes.projectPlanFor(write);
               final createFor = clone != null
                   ? clone.source.clientId
-                  : plan == null
+                  : project != null
+                  ? project.clientId
+                  : plan == null && payment == null && record == null
                   ? '${write.call.data['client_id'] ?? ''}'
                   : '';
               final clientIds = {
                 for (final r in plan?.rows ?? const <AssistantPlanRow>[])
-                  r.invoice.clientId,
+                  // A client's own currency is what its balance is in.
+                  plan!.doc == AssistantDoc.client
+                      ? r.record.id
+                      : r.record.clientId,
                 createFor,
+                ?payment?.clientId,
               }..remove('');
               // The card shows the clients as the server has them now: this
               // device may hold a stale copy, or none (large accounts load
               // page by page).
               await _refreshClients?.call(companyId, clientIds);
-              final defaults = createFor.isEmpty || _createDefaults == null
-                  ? null
-                  : await _createDefaults(companyId, createFor);
+              final AssistantCreateDefaults? defaults;
+              try {
+                defaults = createFor.isEmpty || _createDefaults == null
+                    ? null
+                    : await _createDefaults(companyId, createFor);
+              } on AssistantReadFailed {
+                if (!await writes.clientMissing(createFor)) rethrow;
+                return const AssistantCardData(
+                  blockedKey: 'assistant_client_missing',
+                );
+              }
               final markPaid = write.call.data['action'] == 'mark_paid';
               return AssistantCardData(
                 plan: plan,
                 clients: await _loadClients(companyId, clientIds),
+                defaults:
+                    plan != null &&
+                        (plan.doc == AssistantDoc.quote ||
+                            plan.kind == AssistantBulkKind.markSent)
+                    ? await _sentDefaults(companyId, plan)
+                    : const {},
                 create: defaults,
                 clone: clone,
-                blockedKey: writes.cannotCreate(write),
+                payment: payment,
+                record: record,
+                project: project,
+                blockedKey: writes.blockedKey(write),
                 receiptClientIds: markPaid && _markPaidReceipts != null
                     ? await _markPaidReceipts(companyId, clientIds)
                     : const {},
               );
             },
     );
+  }
+
+  /// What the server applies when it sends [plan]'s records or makes invoices
+  /// of them, by client. An invoice is never made on a guess, so a
+  /// conversion's card fails to load without it; sending one only says less.
+  Future<Map<String, AssistantCreateDefaults>> _sentDefaults(
+    String companyId,
+    AssistantBulkPlan plan,
+  ) async {
+    final load = _createDefaults;
+    final out = <String, AssistantCreateDefaults>{};
+    for (final id in {
+      for (final r in plan.rows)
+        if (r.isSent) r.record.clientId,
+    }) {
+      try {
+        if (load != null) out[id] = await load(companyId, id);
+      } on AssistantReadFailed {
+        if (plan.kind == AssistantBulkKind.convert) rethrow;
+      }
+    }
+    return out;
   }
 
   /// Runs the changes the user approves, for [companyId] only.
@@ -329,22 +446,63 @@ class AssistantController extends ChangeNotifier {
               else if (!company!.can(createPermissionFor(doc.entity)))
                 doc: doc.noCreateKey,
           },
+          modulesOff: {
+            for (final doc in AssistantDoc.values)
+              if (!(company?.moduleEnabled(doc.entity) ?? false)) doc,
+          },
+          ownOnly: assistantOwnOnly((p) => company?.can(p) ?? false),
           canCreatePayment: company?.can('create_payment') ?? false,
           maySendEmails: company?.maySendEmails ?? false,
+          userId: _session.value?.userId,
         );
       },
-      checks: (invoices) async {
-        final device = await _deviceChecks!(companyId, [
-          for (final i in invoices) i.id,
+      receiptsToAll: _receiptsToAll == null
+          ? null
+          : (ids) async {
+              await _refreshClients?.call(companyId, ids);
+              return _receiptsToAll(companyId, ids);
+            },
+      recordDefaults: _recordDefaults == null
+          ? null
+          : (doc) => _recordDefaults(companyId, doc),
+      paymentDefaults: _paymentDefaults == null
+          ? null
+          : (clientId, date) async {
+              // As the server has the client now: its currency decides what
+              // the payment is recorded in.
+              await _refreshClients?.call(companyId, {clientId});
+              return _paymentDefaults(companyId, clientId, date);
+            },
+      taskDefaults: _taskDefaults == null
+          ? null
+          : (clientId) async {
+              // Its rate and its rounding are the client's, as the server has
+              // it now.
+              if (clientId.isNotEmpty) {
+                await _refreshClients?.call(companyId, {clientId});
+              }
+              return _taskDefaults(companyId, clientId);
+            },
+      projectLines: _projectLines == null
+          ? null
+          : (project, tasks, expenses) async {
+              await _refreshClients?.call(companyId, {
+                '${project['client_id'] ?? ''}',
+              });
+              return _projectLines(companyId)(project, tasks, expenses);
+            },
+      checks: (doc, records) async {
+        final device = await _deviceChecks!(companyId, doc, [
+          for (final r in records) r.id,
         ]);
         final session = _session.value;
         return AssistantPlanChecks(
-          mayEdit: (i) =>
+          mayEdit: (r) =>
               session?.canEditRecord(
-                'invoice',
-                createdBy: i.userId,
-                assignedTo: i.assignedUserId,
-                recordId: i.id,
+                doc.type,
+                createdBy: r.userId,
+                assignedTo: r.assignedUserId,
+                recordId: r.id,
               ) ??
               false,
           filesEInvoices: device.filesEInvoices,
@@ -385,14 +543,49 @@ class AssistantController extends ChangeNotifier {
   AssistantAbilities get abilities {
     final company = _session.value?.currentCompany;
     bool can(String permission) => company?.can(permission) ?? false;
+    bool uses(AssistantDoc doc) => company?.moduleEnabled(doc.entity) ?? false;
     return AssistantAbilities(
       changes: offersChanges,
       createInvoices: can('create_invoice'),
+      createExpenses: can('create_expense') && uses(AssistantDoc.expense),
+      createTasks: can('create_task') && uses(AssistantDoc.task),
+      editTasks: can('edit_task') && uses(AssistantDoc.task),
+      billProjects:
+          can('create_invoice') &&
+          uses(AssistantDoc.invoice) &&
+          uses(AssistantDoc.project),
       editInvoices: can('edit_invoice'),
-      createPayments: can('create_payment'),
+      editQuotes: can('edit_quote') && uses(AssistantDoc.quote),
+      convertQuotes: uses(AssistantDoc.invoice),
+      createPayments: can('create_payment') && uses(AssistantDoc.payment),
+      editPayments: can('edit_payment') && uses(AssistantDoc.payment),
       sendEmails: company?.maySendEmails ?? false,
       // Until it is read: better to offer less than what is then refused.
       filesEInvoices: _filesEInvoices ?? _deviceChecks != null,
+    );
+  }
+
+  /// Takes back the archive, or the restore, [card] made, of the records it
+  /// can be (queued); null where it can't be at all. Restoring never charges a
+  /// client's card here either.
+  Future<AssistantUndone?> undoArchive(AssistantWriteCard card) async {
+    final undo = _undoArchive;
+    final outcome = card.outcome;
+    final kind = kAssistantArchiveTools[card.write.name];
+    if (undo == null || outcome == null || kind == null) return null;
+    final companyId = _companyId;
+    final restore = kind == AssistantBulkKind.archive;
+    final keep = restore
+        ? await _writeService(companyId).mayCharge(card.doc, outcome.recordIds)
+        : const <String>{};
+    // The user left meanwhile.
+    if (_disposed || sessionChanging || companyId != _companyId) return null;
+    return undo(
+      companyId,
+      card.doc,
+      outcome.recordIds,
+      restore: restore,
+      keep: keep,
     );
   }
 
@@ -427,7 +620,7 @@ class AssistantController extends ChangeNotifier {
     await Future.wait([
       read(_loadOverdue?.call(companyId), (v) => _overdue = v),
       read(
-        _deviceChecks?.call(companyId, const []),
+        _deviceChecks?.call(companyId, AssistantDoc.invoice, const []),
         (v) => _filesEInvoices = v.filesEInvoices,
       ),
     ]);
@@ -814,6 +1007,25 @@ class AssistantController extends ChangeNotifier {
   AssistantLoop _newLoop({required bool writes}) {
     final companyId = _companyId;
     final clients = AssistantClientCache((ids) => _loadClients(companyId, ids));
+    final load = _loadRecords;
+    final names = load == null
+        ? null
+        : AssistantNameCache((refs) async {
+            final held = await load(companyId, refs);
+            // A large account's lists load page by page.
+            final missing = {
+              for (final r in refs)
+                if (!held.containsKey('${r.type}:${r.id}')) r,
+            };
+            return {
+              for (final e in {
+                ...held,
+                if (missing.isNotEmpty)
+                  ...await load(companyId, missing, fetchMissing: true),
+              }.entries)
+                e.key: e.value.label,
+            };
+          });
     var surcharges = const <String>[];
     return AssistantLoop(
       model: AssistantApiModelPort(
@@ -824,6 +1036,7 @@ class AssistantController extends ChangeNotifier {
       tools: ClientPrefetchingToolPort(
         McpToolPort(McpClient(_api), companyId: companyId),
         clients,
+        names: names,
         fetch: switch (_refreshClients) {
           null => null,
           final refresh => (ids) => refresh(companyId, ids),
@@ -833,7 +1046,9 @@ class AssistantController extends ChangeNotifier {
       ),
       projector: AssistantResultProjector(
         clientLookup: clients.lookup,
+        nameLookup: names?.lookup,
         companyCurrencyId: _companyCurrencyId(companyId),
+        userId: _userId,
         precisionOf: switch (_currencyPrecision) {
           null => null,
           final precision => (id) => precision(companyId, id),
@@ -848,6 +1063,8 @@ class AssistantController extends ChangeNotifier {
       toolsHash: _availability.toolsHashFor(writes: writes),
       // Reads only unless writes are on, whatever the server offers.
       phase: writes ? AssistantPhase.pitchWrites : AssistantPhase.readOnly,
+      paymentTypes: _paymentTypes,
+      codes: _codes,
     );
   }
 
@@ -881,8 +1098,8 @@ class AssistantController extends ChangeNotifier {
   }
 }
 
-/// What this device knows about the invoices a change names: whether the
-/// company files e-invoices, and which invoices have unsynced changes or an
+/// What this device knows about the records a change names: whether the
+/// company files e-invoices, and which of them have unsynced changes or an
 /// open editor.
 class AssistantDeviceChecks {
   const AssistantDeviceChecks({

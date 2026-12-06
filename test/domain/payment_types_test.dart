@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:admin/data/models/value/payment_type.dart';
 import 'package:admin/domain/payment_types.dart';
 import 'package:admin/l10n/localization.dart';
 
@@ -29,6 +30,25 @@ void main() {
       expect(kPaymentTypeLabelKeys.containsKey('46'), isFalse);
       expect(kPaymentTypeLabelKeys.containsKey('50'), isFalse);
     });
+  });
+
+  test('a type goes by the company\'s name, the server\'s and the English '
+      'one', () {
+    expect(
+      paymentTypeNames(
+        const [
+          PaymentType(id: '2', name: 'Bar'),
+          PaymentType(id: '15', name: 'Check'),
+          PaymentType(id: '46', name: 'FPX'),
+        ],
+        const {'payment_type_Cash': ' Bargeld ', 'payment_type_Check': ''},
+      ),
+      {
+        '2': ['Bargeld', 'Bar', 'Cash'],
+        '15': ['Check'],
+        '46': ['FPX'],
+      },
+    );
   });
 
   group('paymentTypeLabel', () {

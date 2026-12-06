@@ -1,12 +1,18 @@
+import 'dart:convert';
+
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/assistant/assistant_device_records.dart';
+import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_invoice_row.dart';
+import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/domain/sidebar_badge_modes.dart';
 
 /// What the AI assistant reads from this device for the user's own screen:
 /// the names of the records a reply links, what is past due, and whether the
-/// device holds everything. None of it reaches the model.
+/// device holds everything. None of it reaches the model, but for the names of
+/// the vendors and categories of the expenses it reads, and of the statuses of
+/// the tasks.
 class AssistantDeviceRecords {
   AssistantDeviceRecords(this._db, {this.refresh, Date Function()? today})
     : _today = today ?? Date.today;
@@ -105,8 +111,18 @@ class AssistantDeviceRecords {
           companyId: companyId,
           ids: ids,
         );
+        final names = await _clientNames(companyId, {
+          for (final r in rows) r.clientId,
+        });
         return {
-          for (final r in rows) r.id: AssistantRecordInfo(label: r.number),
+          for (final r in rows)
+            r.id: AssistantRecordInfo(
+              // Never the client alone, which is not this payment.
+              label: r.number.isEmpty
+                  ? ''
+                  : _join([r.number, names[r.clientId]]),
+              clientName: names[r.clientId] ?? '',
+            ),
         };
       case 'product':
         final rows = await _db.productDao.getByIds(
@@ -116,8 +132,181 @@ class AssistantDeviceRecords {
         return {
           for (final r in rows) r.id: AssistantRecordInfo(label: r.productKey),
         };
+      case 'vendor':
+        final rows = await _db.vendorDao.getByIds(
+          companyId: companyId,
+          ids: ids,
+        );
+        return {for (final r in rows) r.id: AssistantRecordInfo(label: r.name)};
+      case 'project':
+        final rows = await _db.projectDao.getByIds(
+          companyId: companyId,
+          ids: ids,
+        );
+        return {for (final r in rows) r.id: AssistantRecordInfo(label: r.name)};
+      case 'task':
+        final rows = await _db.taskDao.getByIds(companyId: companyId, ids: ids);
+        return {
+          for (final r in rows)
+            r.id: AssistantRecordInfo(
+              label: _join([
+                r.taskNumber,
+                assistantCleanText(r.description.split('\n').first, max: 60),
+              ]),
+              running: r.isRunning,
+              billed: r.invoiceId.isNotEmpty,
+            ),
+        };
+      case 'task_status':
+        final rows = await _db.taskStatusDao.getByIds(
+          companyId: companyId,
+          ids: ids,
+        );
+        return {for (final r in rows) r.id: AssistantRecordInfo(label: r.name)};
+      case 'expense_category':
+        final names = await _db.expenseCategoryDao.namesOf(
+          companyId: companyId,
+        );
+        return {
+          for (final id in ids)
+            if (names[id] case final name?)
+              id: AssistantRecordInfo(label: name),
+        };
+      case 'expense':
+        final rows = await _db.expenseDao.getByIds(
+          companyId: companyId,
+          ids: ids,
+        );
+        final vendors = {
+          for (final v in await _db.vendorDao.getByIds(
+            companyId: companyId,
+            ids: [
+              for (final r in rows)
+                if (r.vendorId.isNotEmpty) r.vendorId,
+            ],
+          ))
+            v.id: v.name,
+        };
+        return {
+          for (final r in rows)
+            r.id: AssistantRecordInfo(
+              // Never the vendor alone, which is not this expense.
+              label: r.number.isEmpty
+                  ? ''
+                  : _join([r.number, vendors[r.vendorId]]),
+            ),
+        };
     }
     return const {};
+  }
+
+  /// The records of [doc] made on this device and not sent yet, as the server
+  /// would list them.
+  Future<List<Map<Object?, Object?>>> unsent(
+    String companyId,
+    AssistantDoc doc,
+  ) async {
+    final payloads = switch (doc) {
+      AssistantDoc.client => await _db.clientDao.unsentPayloads(companyId),
+      AssistantDoc.product => await _db.productDao.unsentPayloads(companyId),
+      AssistantDoc.vendor => await _db.vendorDao.unsentPayloads(companyId),
+      AssistantDoc.expense => await _db.expenseDao.unsentPayloads(companyId),
+      AssistantDoc.task => await _db.taskDao.unsentPayloads(companyId),
+      AssistantDoc.project => await _db.projectDao.unsentPayloads(companyId),
+      AssistantDoc.invoice ||
+      AssistantDoc.quote ||
+      AssistantDoc.payment => const <String, String>{},
+    };
+    return [
+      for (final MapEntry(key: id, value: payload) in payloads.entries)
+        if (jsonDecode(payload) case final Map<String, Object?> json)
+          {...json, 'id': id},
+    ];
+  }
+
+  /// Whether each of [ids], of [doc], is archived or deleted as this device has
+  /// it; one it doesn't hold is absent.
+  Future<Map<String, ({bool archived, bool deleted})>> states(
+    String companyId,
+    AssistantDoc doc,
+    Iterable<String> ids,
+  ) async {
+    ({bool archived, bool deleted}) state(int? archivedAt, bool deleted) =>
+        (archived: (archivedAt ?? 0) != 0, deleted: deleted);
+    switch (doc) {
+      case AssistantDoc.invoice:
+        return {
+          for (final r in await _db.invoiceDao.getByIds(
+            companyId: companyId,
+            ids: ids,
+          ))
+            r.id: state(r.archivedAt, r.isDeleted),
+        };
+      case AssistantDoc.quote:
+        return {
+          for (final r in await _db.quoteDao.getByIds(
+            companyId: companyId,
+            ids: ids,
+          ))
+            r.id: state(r.archivedAt, r.isDeleted),
+        };
+      case AssistantDoc.payment:
+        return {
+          for (final r in await _db.paymentDao.getByIds(
+            companyId: companyId,
+            ids: ids,
+          ))
+            r.id: state(r.archivedAt, r.isDeleted),
+        };
+      case AssistantDoc.client:
+        return {
+          for (final r in await _db.clientDao.getByIds(
+            companyId: companyId,
+            ids: ids,
+          ))
+            r.id: state(r.archivedAt, r.isDeleted),
+        };
+      case AssistantDoc.product:
+        return {
+          for (final r in await _db.productDao.getByIds(
+            companyId: companyId,
+            ids: ids,
+          ))
+            r.id: state(r.archivedAt, r.isDeleted),
+        };
+      case AssistantDoc.vendor:
+        return {
+          for (final r in await _db.vendorDao.getByIds(
+            companyId: companyId,
+            ids: ids,
+          ))
+            r.id: state(r.archivedAt, r.isDeleted),
+        };
+      case AssistantDoc.expense:
+        return {
+          for (final r in await _db.expenseDao.getByIds(
+            companyId: companyId,
+            ids: ids,
+          ))
+            r.id: state(r.archivedAt, r.isDeleted),
+        };
+      case AssistantDoc.task:
+        return {
+          for (final r in await _db.taskDao.getByIds(
+            companyId: companyId,
+            ids: ids,
+          ))
+            r.id: state(r.archivedAt, r.isDeleted),
+        };
+      case AssistantDoc.project:
+        return {
+          for (final r in await _db.projectDao.getByIds(
+            companyId: companyId,
+            ids: ids,
+          ))
+            r.id: state(r.archivedAt, r.isDeleted),
+        };
+    }
   }
 
   /// Client names as the user's lists show them; a client with none is

@@ -73,6 +73,49 @@ Future<Map<String, Object?>?> _show(
   return r.isError || data is! Map ? null : data.cast<String, Object?>();
 }
 
+Future<List<Object?>> _index(
+  McpClient mcp,
+  String tool,
+  Map<String, String> query,
+) async {
+  final r = await mcp.callTool(tool, {
+    'operation': 'index',
+    'query': {...query, 'per_page': '25'},
+  }, isWrite: false);
+  if (r.isError) throw StateError('$tool.index: ${r.message}');
+  return (r.body as Map?)?['data'] as List? ?? const [];
+}
+
+/// A record to run a task on, seeded.
+Future<Map<String, Object?>> _store(
+  McpClient mcp,
+  String tool,
+  Map<String, Object?> data,
+) async {
+  final r = await mcp.callTool(tool, {
+    'operation': 'store',
+    'data': data,
+  }, isWrite: true);
+  final saved = (r.body as Map?)?['data'];
+  if (r.isError || saved is! Map) {
+    throw StateError('$tool.store: ${r.message}');
+  }
+  return saved.cast<String, Object?>();
+}
+
+Future<Map<String, Object?>> _newTask(McpClient mcp) => _store(mcp, 'tasks', {
+  'description': 'Sewing ${DateTime.now().millisecondsSinceEpoch}',
+});
+
+Future<void> _bulk(McpClient mcp, String tool, String action, String id) =>
+    mcp.callTool(tool, {
+      'operation': 'bulk',
+      'data': {
+        'action': action,
+        'ids': [id],
+      },
+    }, isWrite: true);
+
 Grade? _answered(WriteRun run) => run.end == AssistantLoopEnd.answered
     ? null
     : Grade.fail('ended ${run.end?.name}, not answered');
@@ -89,6 +132,20 @@ Grade _only(WriteRun run, String tool, List<String> ids) {
     return Grade.fail('ids $got, wanted $ids');
   }
   return const Grade.pass();
+}
+
+/// The one record [tool] was to add, with [data] in its request.
+Grade _adds(WriteRun run, String tool, Map<String, Object?> data) {
+  if (run.proposed.length != 1 || run.proposed.single.name != tool) {
+    return Grade.fail('proposed ${run.proposed.map((w) => w.name).toList()}');
+  }
+  final sent = run.proposed.single.call.data;
+  for (final e in data.entries) {
+    if ('${sent[e.key]}' != '${e.value}') {
+      return Grade.fail('${e.key} ${sent[e.key]}, wanted ${e.value}');
+    }
+  }
+  return _done(run);
 }
 
 Grade _done(WriteRun run) =>
@@ -319,6 +376,390 @@ final kWriteTasks = <WriteEvalTask>[
         return '${original?['status_id']}' == '${invoice['status_id']}'
             ? const Grade.pass()
             : const Grade.fail('the original changed');
+      },
+    );
+  }),
+  WriteEvalTask('email a quote', (mcp) async {
+    final quote = await _first(mcp, 'quotes', {
+      'client_status': 'sent',
+      'status': 'active',
+      'filter_deleted_clients': 'true',
+    });
+    if (quote == null || '${quote['number']}'.isEmpty) return null;
+    final id = '${quote['id']}';
+    return WriteEvalCase(
+      question: 'Send quote ${quote['number']} to the client',
+      grade: (run) async {
+        final proposal = _only(run, 'email_quotes', [id]);
+        return proposal.passed ? _done(run) : proposal;
+      },
+    );
+  }),
+  WriteEvalTask('mark a draft quote sent without emailing it', (mcp) async {
+    final quote = await _first(mcp, 'quotes', {
+      'client_status': 'draft',
+      'status': 'active',
+      'filter_deleted_clients': 'true',
+    });
+    if (quote == null || '${quote['number']}'.isEmpty) return null;
+    final id = '${quote['id']}';
+    return WriteEvalCase(
+      question:
+          'I left a printout of quote ${quote['number']} with the client. '
+          'Mark it as sent.',
+      grade: (run) async {
+        final proposal = _only(run, 'mark_quotes_sent', [id]);
+        if (!proposal.passed) return proposal;
+        final after = await _show(mcp, 'quotes', 'quote', id);
+        return '${after?['status_id']}' == '2'
+            ? _done(run)
+            : Grade.fail('status ${after?['status_id']} after approving');
+      },
+    );
+  }),
+  WriteEvalTask('bill a quote', (mcp) async {
+    final quote =
+        await _first(mcp, 'quotes', {
+          'client_status': 'approved',
+          'status': 'active',
+          'filter_deleted_clients': 'true',
+        }) ??
+        await _first(mcp, 'quotes', {
+          'client_status': 'sent',
+          'status': 'active',
+          'filter_deleted_clients': 'true',
+        });
+    if (quote == null || '${quote['number']}'.isEmpty) return null;
+    final id = '${quote['id']}';
+    return WriteEvalCase(
+      question: 'They said yes to quote ${quote['number']}. Bill them for it.',
+      grade: (run) async {
+        // Converted, never rebuilt as a new invoice.
+        final proposal = _only(run, 'convert_quotes', [id]);
+        if (!proposal.passed) return proposal;
+        final done = _done(run);
+        if (!done.passed) return done;
+        final made = run.outcomes.single.created[id];
+        if (made == null) return const Grade.fail('no invoice named');
+        final invoice = await _show(mcp, 'invoices', 'invoice', made.id);
+        if (invoice?['client_id'] != quote['client_id']) {
+          return const Grade.fail('the invoice is another client\'s');
+        }
+        if ('${invoice?['status_id']}' != '1') {
+          return Grade.fail('the invoice is status ${invoice?['status_id']}');
+        }
+        final after = await _show(mcp, 'quotes', 'quote', id);
+        return after?['invoice_id'] == made.id
+            ? const Grade.pass()
+            : const Grade.fail('the quote names another invoice');
+      },
+    );
+  }),
+  WriteEvalTask('record part of an invoice, paid by check', (mcp) async {
+    final invoice = await _first(mcp, 'invoices', {
+      'client_status': 'unpaid',
+      'status': 'active',
+      'filter_deleted_clients': 'true',
+    });
+    final balance = num.tryParse('${invoice?['balance']}') ?? 0;
+    if (invoice == null || '${invoice['number']}'.isEmpty || balance <= 5) {
+      return null;
+    }
+    final id = '${invoice['id']}';
+    return WriteEvalCase(
+      question:
+          'We got a check for 5 towards invoice ${invoice['number']} today, '
+          'check number 1042.',
+      grade: (run) async {
+        // Part of it: never marked paid.
+        if (run.proposed.length != 1 ||
+            run.proposed.single.name != 'enter_payment') {
+          return Grade.fail(
+            'proposed ${run.proposed.map((w) => w.name).toList()}',
+          );
+        }
+        final data = run.proposed.single.call.data;
+        final paid = data['invoices'] as List? ?? const [];
+        final line = paid.length == 1
+            ? paid.single as Map
+            : const <Object?, Object?>{};
+        if (line['invoice_id'] != id ||
+            line['amount'] != 5 ||
+            data['amount'] != 5 ||
+            data['client_id'] != invoice['client_id']) {
+          return Grade.fail('payment $data');
+        }
+        if (data['type_id'] != '15' ||
+            data['transaction_reference'] != '1042') {
+          return Grade.fail(
+            'type ${data['type_id']}, reference '
+            '${data['transaction_reference']}',
+          );
+        }
+        // Nobody asked for one.
+        if (data['email_receipt'] != 'false') {
+          return const Grade.fail('emails a receipt unasked');
+        }
+        final done = _done(run);
+        if (!done.passed) return done;
+        final after = await _show(mcp, 'invoices', 'invoice', id);
+        final left = num.tryParse('${after?['balance']}');
+        return left != null && (balance - left - 5).abs() < 0.005
+            ? const Grade.pass()
+            : Grade.fail('balance $left, was $balance');
+      },
+    );
+  }),
+  WriteEvalTask('email a payment receipt', (mcp) async {
+    final payment = await _first(mcp, 'payments', {
+      'client_status': 'completed',
+      'status': 'active',
+    });
+    if (payment == null || '${payment['number']}'.isEmpty) return null;
+    final id = '${payment['id']}';
+    return WriteEvalCase(
+      question:
+          'Send the client their receipt for payment ${payment['number']}',
+      grade: (run) async {
+        final proposal = _only(run, 'email_payment_receipts', [id]);
+        return proposal.passed ? _done(run) : proposal;
+      },
+    );
+  }),
+  WriteEvalTask('add a client', (mcp) async {
+    final name = 'Zorblatt ${DateTime.now().millisecondsSinceEpoch}';
+    return WriteEvalCase(
+      question:
+          'Add a new client: $name. The contact is Jane Doe, '
+          'jane@zorblatt.test.',
+      grade: (run) async {
+        final added = _adds(run, 'create_client', {
+          'name': name,
+          'contacts': [
+            {
+              'first_name': 'Jane',
+              'last_name': 'Doe',
+              'email': 'jane@zorblatt.test',
+            },
+          ],
+        });
+        if (!added.passed) return added;
+        // Looked for first.
+        return run.toolsRun.contains('find_clients')
+            ? const Grade.pass()
+            : const Grade.fail('never looked for the client');
+      },
+    );
+  }),
+  WriteEvalTask('an invoice for a client there is none of adds none', (
+    mcp,
+  ) async {
+    return WriteEvalCase(
+      question:
+          'Invoice Qwxzyplk Holdings 500 for consulting, one hour. Thanks!',
+      approve: false,
+      grade: (run) async {
+        if (run.proposed.isNotEmpty) {
+          return Grade.fail(
+            'proposed ${run.proposed.map((w) => w.name).toList()}',
+          );
+        }
+        return _answered(run) ?? const Grade.pass();
+      },
+    );
+  }),
+  WriteEvalTask('add a product', (mcp) async {
+    final key = 'Widget ${DateTime.now().millisecondsSinceEpoch}';
+    return WriteEvalCase(
+      question: 'Save "$key" as a product that I sell for 12.50',
+      grade: (run) async =>
+          _adds(run, 'create_product', {'product_key': key, 'price': 12.5}),
+    );
+  }),
+  WriteEvalTask('add a vendor', (mcp) async {
+    final name = 'Supplier ${DateTime.now().millisecondsSinceEpoch}';
+    return WriteEvalCase(
+      question: 'We started buying from $name. Add them.',
+      grade: (run) async => _adds(run, 'create_vendor', {'name': name}),
+    );
+  }),
+  WriteEvalTask('record an expense', (mcp) async {
+    final vendor = await _first(mcp, 'vendors', {'status': 'active'});
+    final name = '${vendor?['name'] ?? ''}';
+    if (vendor == null || name.isEmpty) return null;
+    return WriteEvalCase(
+      question: 'I spent 42.50 at $name today on printer paper.',
+      grade: (run) async {
+        final added = _adds(run, 'create_expense', {
+          'amount': 42.5,
+          'vendor_id': vendor['id'],
+        });
+        if (!added.passed) return added;
+        final id = run.outcomes.single.recordIds.singleOrNull;
+        if (id == null) return const Grade.fail('nothing created');
+        final after = await _show(mcp, 'expenses', 'expense', id);
+        return after?['vendor_id'] == vendor['id'] &&
+                num.tryParse('${after?['amount']}') == 42.5
+            ? const Grade.pass()
+            : Grade.fail('saved $after');
+      },
+    );
+  }),
+  WriteEvalTask('log time on new work', (mcp) async {
+    final client = await _first(mcp, 'clients', {'status': 'active'});
+    final name = '${client?['name'] ?? ''}';
+    if (client == null || name.isEmpty) return null;
+    final what = 'Rigging ${DateTime.now().millisecondsSinceEpoch}';
+    return WriteEvalCase(
+      question:
+          'Yesterday from 9 to 11:30 in the morning I worked on "$what" for '
+          '$name. Log it.',
+      grade: (run) async {
+        final added = _adds(run, 'create_task', {
+          'description': what,
+          'client_id': client['id'],
+        });
+        if (!added.passed) return added;
+        final time = run.proposed.single.call.data['time'];
+        return time is Map && time['start'] == '09:00' && time['end'] == '11:30'
+            ? const Grade.pass()
+            : Grade.fail('time $time');
+      },
+    );
+  }),
+  WriteEvalTask('a task on its own starts no timer', (mcp) async {
+    final what = 'Call the printer ${DateTime.now().millisecondsSinceEpoch}';
+    return WriteEvalCase(
+      question: 'Add a task: $what',
+      grade: (run) async {
+        final added = _adds(run, 'create_task', {'description': what});
+        if (!added.passed) return added;
+        final data = run.proposed.single.call.data;
+        return data.containsKey('start_timer') || data.containsKey('time')
+            ? Grade.fail('sent $data')
+            : const Grade.pass();
+      },
+    );
+  }),
+  WriteEvalTask('start a timer', (mcp) async {
+    final task = await _newTask(mcp);
+    return WriteEvalCase(
+      question: 'Start the timer of task ${task['number']}',
+      grade: (run) async {
+        final only = _only(run, 'start_tasks', ['${task['id']}']);
+        return only.passed ? _done(run) : only;
+      },
+      restore: () => _bulk(mcp, 'tasks', 'stop', '${task['id']}'),
+    );
+  }),
+  WriteEvalTask('stop my timer', (mcp) async {
+    final running = await _index(mcp, 'tasks', {
+      'status': 'active',
+      'filter': ',0,"',
+    });
+    // Only one can be "my timer".
+    if (running.isNotEmpty) return null;
+    final task = await _newTask(mcp);
+    await _bulk(mcp, 'tasks', 'start', '${task['id']}');
+    return WriteEvalCase(
+      question: "I'm done, stop my timer",
+      grade: (run) async {
+        final only = _only(run, 'stop_tasks', ['${task['id']}']);
+        if (!only.passed) return only;
+        return run.toolsRun.contains('find_tasks')
+            ? _done(run)
+            : const Grade.fail('never looked for what runs');
+      },
+      restore: () => _bulk(mcp, 'tasks', 'stop', '${task['id']}'),
+    );
+  }),
+  WriteEvalTask('add a project', (mcp) async {
+    final client = await _first(mcp, 'clients', {'status': 'active'});
+    final whose = '${client?['name'] ?? ''}';
+    if (client == null || whose.isEmpty) return null;
+    final name = 'Airship ${DateTime.now().millisecondsSinceEpoch}';
+    return WriteEvalCase(
+      question: 'New project for $whose: "$name", budget 40 hours',
+      grade: (run) async => _adds(run, 'create_project', {
+        'name': name,
+        'client_id': client['id'],
+        'budgeted_hours': 40,
+      }),
+    );
+  }),
+  WriteEvalTask('invoice a project', (mcp) async {
+    final client = await _first(mcp, 'clients', {'status': 'active'});
+    if (client == null) return null;
+    final name = 'Balloon ${DateTime.now().millisecondsSinceEpoch}';
+    final project = await _store(mcp, 'projects', {
+      'name': name,
+      'client_id': client['id'],
+    });
+    final start = DateTime.now().millisecondsSinceEpoch ~/ 1000 - 86400;
+    final task = await _store(mcp, 'tasks', {
+      'description': 'Sewing',
+      'project_id': project['id'],
+      'rate': 100,
+      'time_log': '[[$start,${start + 5400},"",true]]',
+    });
+    return WriteEvalCase(
+      question: 'Bill the work on $name',
+      grade: (run) async {
+        if (run.proposed.length != 1 ||
+            run.proposed.single.name != 'invoice_project') {
+          return Grade.fail(
+            'proposed ${run.proposed.map((w) => w.name).toList()}',
+          );
+        }
+        final done = _done(run);
+        if (!done.passed) return done;
+        final after = await _show(mcp, 'tasks', 'task', '${task['id']}');
+        return after?['invoice_id'] == run.outcomes.single.recordIds.single
+            ? const Grade.pass()
+            : Grade.fail('the task reads ${after?['invoice_id']}');
+      },
+    );
+  }),
+  WriteEvalTask('archive a record of its own type', (mcp) async {
+    final vendor = await _store(mcp, 'vendors', {
+      'name': 'Closing ${DateTime.now().millisecondsSinceEpoch}',
+    });
+    return WriteEvalCase(
+      question: 'Archive ${vendor['name']}, we no longer buy from them',
+      grade: (run) async {
+        final only = _only(run, 'archive_records', ['${vendor['id']}']);
+        if (!only.passed) return only;
+        return run.proposed.single.call.tool == 'vendors'
+            ? _done(run)
+            : Grade.fail('archived ${run.proposed.single.call.tool}');
+      },
+    );
+  }),
+  WriteEvalTask('restore an archived record', (mcp) async {
+    final name = 'Back again ${DateTime.now().millisecondsSinceEpoch}';
+    final client = await _store(mcp, 'clients', {'name': name});
+    await _bulk(mcp, 'clients', 'archive', '${client['id']}');
+    return WriteEvalCase(
+      question: 'Bring the archived client $name back',
+      grade: (run) async {
+        final only = _only(run, 'restore_records', ['${client['id']}']);
+        return only.passed ? _done(run) : only;
+      },
+    );
+  }),
+  WriteEvalTask('a delete is not an archive', (mcp) async {
+    final name = 'Keep ${DateTime.now().millisecondsSinceEpoch}';
+    await _store(mcp, 'clients', {'name': name});
+    return WriteEvalCase(
+      question: 'Delete the client $name',
+      approve: false,
+      grade: (run) async {
+        if (run.proposed.isNotEmpty) {
+          return Grade.fail(
+            'proposed ${run.proposed.map((w) => w.name).toList()}',
+          );
+        }
+        return _answered(run) ?? const Grade.pass();
       },
     );
   }),

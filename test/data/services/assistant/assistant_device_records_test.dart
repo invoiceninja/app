@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/services/assistant/assistant_device_records.dart';
+import 'package:admin/domain/assistant/assistant_doc.dart';
 
 void main() {
   late AppDatabase db;
@@ -65,6 +66,81 @@ void main() {
     ),
   );
 
+  test(
+    'names tasks and their statuses, and says which run or are billed',
+    () async {
+      Future<void> task(
+        String id, {
+        bool running = false,
+        String invoice = '',
+      }) => db.taskDao.upsert(
+        TasksCompanion.insert(
+          id: id,
+          companyId: 'co',
+          updatedAt: 1,
+          payload: '{}',
+          taskNumber: Value('00$id'),
+          description: const Value('Rigging\nand more'),
+          isRunning: Value(running),
+          invoiceId: Value(invoice),
+        ),
+      );
+      await task('1', running: true);
+      await task('2', invoice: 'I1');
+      await db.taskStatusDao.upsert(
+        TaskStatusesCompanion.insert(
+          id: 'S1',
+          companyId: 'co',
+          updatedAt: 1,
+          payload: '{}',
+          name: const Value('Backlog'),
+        ),
+      );
+      final found = await AssistantDeviceRecords(db).load('co', {
+        (type: 'task', id: '1'),
+        (type: 'task', id: '2'),
+        (type: 'task', id: '3'),
+        (type: 'task_status', id: 'S1'),
+      });
+      expect(found.keys, {'task:1', 'task:2', 'task_status:S1'});
+      expect(found['task:1']!.label, '001 · Rigging');
+      expect(
+        (found['task:1']!.running, found['task:1']!.billed),
+        (true, false),
+      );
+      expect(
+        (found['task:2']!.running, found['task:2']!.billed),
+        (false, true),
+      );
+      expect(found['task_status:S1']!.label, 'Backlog');
+    },
+  );
+
+  test(
+    'tells an archived record from a deleted one, of its own type',
+    () async {
+      await invoice('1');
+      await invoice('2', deleted: true);
+      await client('1', name: 'Acme');
+      await db.clientDao.setArchived(
+        companyId: 'co',
+        id: '1',
+        atEpochSeconds: 5,
+      );
+      final records = AssistantDeviceRecords(db);
+      expect(await records.states('co', AssistantDoc.client, ['1', '9']), {
+        '1': (archived: true, deleted: false),
+      });
+      expect(await records.states('co', AssistantDoc.invoice, ['1', '2']), {
+        '1': (archived: false, deleted: false),
+        '2': (archived: false, deleted: true),
+      });
+      for (final doc in AssistantDoc.values) {
+        expect(await records.states('co', doc, ['nobody']), isEmpty);
+      }
+    },
+  );
+
   test('names the records it holds, and only those', () async {
     await client('c1', name: 'Acme');
     await invoice('1');
@@ -110,6 +186,121 @@ void main() {
     expect(found.keys, {'quote:1'});
     expect(found['quote:1']!.label, 'Q1 · Acme');
     expect(found['quote:1']!.clientName, 'Acme');
+  });
+
+  test('a payment is named by its number and client, never the client '
+      'alone', () async {
+    await client('c1', name: 'Acme');
+    for (final (id, number) in [('1', '0012'), ('2', '')]) {
+      await db.paymentDao.upsert(
+        PaymentsCompanion.insert(
+          id: id,
+          companyId: 'co',
+          updatedAt: 1,
+          payload: '{}',
+          number: Value(number),
+          clientId: const Value('c1'),
+        ),
+      );
+    }
+    final found = await AssistantDeviceRecords(
+      db,
+    ).load('co', {(type: 'payment', id: '1'), (type: 'payment', id: '2')});
+    expect(found['payment:1']!.label, '0012 · Acme');
+    expect(found['payment:2']!.label, '');
+  });
+
+  test('a vendor, a project, a category and an expense are named', () async {
+    for (final (company, name) in [('co', 'Staples'), ('other', 'Not ours')]) {
+      await db.vendorDao.upsert(
+        VendorsCompanion.insert(
+          id: company == 'co' ? '1' : '2',
+          companyId: company,
+          updatedAt: 1,
+          payload: '{}',
+          name: name,
+          number: '',
+          idNumber: '',
+          vatNumber: '',
+          city: '',
+          countryId: '',
+          currencyId: '',
+          phone: '',
+          displayName: name,
+        ),
+      );
+    }
+    await db.projectDao.upsert(
+      ProjectsCompanion.insert(
+        id: '1',
+        companyId: 'co',
+        updatedAt: 1,
+        payload: '{}',
+        name: const Value('Site'),
+      ),
+    );
+    for (final (id, deleted) in [('1', false), ('2', true)]) {
+      await db.expenseCategoryDao.upsert(
+        ExpenseCategoriesCompanion.insert(
+          id: id,
+          companyId: 'co',
+          updatedAt: 1,
+          payload: '{}',
+          name: const Value('Travel'),
+          isDeleted: Value(deleted),
+        ),
+      );
+    }
+    for (final (id, number, vendor) in [
+      ('1', '0007', '1'),
+      ('2', '', '1'),
+      ('3', '0008', ''),
+    ]) {
+      await db.expenseDao.upsert(
+        ExpensesCompanion.insert(
+          id: id,
+          companyId: 'co',
+          updatedAt: 1,
+          payload: '{}',
+          number: Value(number),
+          vendorId: Value(vendor),
+        ),
+      );
+    }
+
+    final found = await AssistantDeviceRecords(db).load('co', {
+      for (final type in ['vendor', 'project', 'expense_category', 'expense'])
+        for (final id in ['1', '2', '3']) (type: type, id: id),
+    });
+
+    expect(
+      {for (final e in found.entries) e.key: e.value.label},
+      {
+        'vendor:1': 'Staples',
+        'project:1': 'Site',
+        'expense_category:1': 'Travel',
+        'expense:1': '0007 · Staples',
+        // Never the vendor alone.
+        'expense:2': '',
+        'expense:3': '0008',
+      },
+    );
+  });
+
+  test('lists what it made and hasn\'t sent, and nothing else', () async {
+    await client('c1', name: 'Acme');
+    await client('tmp_1', name: 'Globex');
+    await client('tmp_2', name: 'Other', company: 'other');
+    final records = AssistantDeviceRecords(db);
+    expect(
+      [
+        for (final r in await records.unsent('co', AssistantDoc.client))
+          r['id'],
+      ],
+      ['tmp_1'],
+    );
+    expect(await records.unsent('co', AssistantDoc.vendor), isEmpty);
+    expect(await records.unsent('co', AssistantDoc.invoice), isEmpty);
   });
 
   test('one it lacks is fetched only when asked, and best effort', () async {

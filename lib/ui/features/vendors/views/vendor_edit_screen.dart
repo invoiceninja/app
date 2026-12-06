@@ -47,7 +47,11 @@ class VendorEditScreen extends StatelessWidget {
     companyId: companyId,
     nameRequiredMessage: ctx.tr('please_enter_a_name'),
     existing: existing,
-    cloneFrom: cloneFrom,
+    // A route's own draft is lost on a jump from another branch (the AI
+    // assistant's Edit in form); the staged one isn't.
+    cloneFrom: existing == null
+        ? services.takeCreateDraft<Vendor>('/vendors') ?? cloneFrom
+        : cloneFrom,
     sync: services.sync,
     connectivity: services.connectivity,
   );

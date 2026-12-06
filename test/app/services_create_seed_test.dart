@@ -101,6 +101,22 @@ void main() {
     expect(services.takeCreateSeed<Expense>('/expenses'), isNull);
   });
 
+  test('and so does a company switch: the other company\'s New form must not '
+      'open on it', () {
+    services.stageCreateDraft('/expenses', emptyExpense());
+    services.auth.onActiveCompanyChanged!('co2');
+    expect(services.takeCreateSeed<Expense>('/expenses'), isNull);
+
+    // A receipt just shared into the app goes on to its form.
+    services.stageCreateDraft(
+      '/expenses',
+      emptyExpense(),
+      attachments: [fileUploadSource('/x/shared_intake/u1/receipt.pdf')],
+    );
+    services.auth.onActiveCompanyChanged!('co3');
+    expect(services.takeCreateSeed<Expense>('/expenses'), isNotNull);
+  });
+
   // "Add to invoice" (invoiceninja/app#207): an existing record's draft,
   // staged for its edit route. `test/app/edit_draft_handoff_test.dart` covers
   // the route side.

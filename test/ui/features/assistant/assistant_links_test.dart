@@ -573,7 +573,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('What can the assistant do?'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('It can find any setting'), findsOneWidget);
+    expect(find.text('Where any setting or screen is.'), findsOneWidget);
   });
 
   testWidgets('a page the plan lacks says which, and still opens', (

@@ -876,15 +876,16 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
   /// Which of [ids] (records of [entityType]) have a change on this device
   /// the server hasn't confirmed — pending, in flight, unconfirmed, or
   /// failed (`dead` is still unsynced work) — or are named in the payload of
-  /// such a change to a record of [touchingTypes] (a queued payment names
-  /// the invoices it pays). The AI assistant leaves these alone, so it never
-  /// races a change the user made.
+  /// such a change to a record of another type ([_touchedBy]): a queued
+  /// payment names the invoices it pays, a queued invoice the tasks and
+  /// expenses it bills. The AI assistant leaves these alone, so it never races
+  /// a change the user made.
   Future<Set<String>> unsyncedIdsAmong({
     required String companyId,
     required String entityType,
     required Iterable<String> ids,
-    Set<String> touchingTypes = const {},
   }) async {
+    final touching = _touchedBy[entityType] ?? const <String>{};
     final wanted = ids.toSet();
     if (wanted.isEmpty) return const {};
     final rows =
@@ -899,7 +900,7 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
                   ]) &
                   _writesNoRecordField(o).not() &
                   ((o.entityType.equals(entityType) & o.entityId.isIn(wanted)) |
-                      o.entityType.isIn(touchingTypes)),
+                      o.entityType.isIn(touching)),
             ))
             .get();
     final found = <String>{};
@@ -907,24 +908,34 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
       if (row.entityType == entityType && wanted.contains(row.entityId)) {
         found.add(row.entityId);
       } else {
-        // Only where the payload names an invoice: ids are hashed with one
-        // salt across tables, so a payment's client_id can equal an
+        // Only where the payload names one of this type: ids are hashed with
+        // one salt across tables, so a payment's client_id can equal an
         // invoice's id.
-        found.addAll(_invoiceIdsIn(row.payload).intersection(wanted));
+        found.addAll(
+          _idsIn(row.payload, '${entityType}_id').intersection(wanted),
+        );
       }
     }
     return found;
   }
 
-  /// Every `invoice_id` value in [payload] (a payment's `invoices[]`, a
-  /// credit's), at any depth.
-  static Set<String> _invoiceIdsIn(String payload) {
+  /// The types whose changes also change a record of each type: an invoice is
+  /// paid by a payment or a credit, and bills its lines' tasks and expenses.
+  static const Map<String, Set<String>> _touchedBy = {
+    'invoice': {'payment', 'credit'},
+    'task': {'invoice'},
+    'expense': {'invoice'},
+  };
+
+  /// Every value of [name] in [payload] (a payment's `invoices[]`, an
+  /// invoice's `line_items`), at any depth.
+  static Set<String> _idsIn(String payload, String name) {
     final out = <String>{};
     void walk(Object? v) {
       switch (v) {
         case Map():
           for (final MapEntry(:key, :value) in v.entries) {
-            if (key == 'invoice_id' && value is String) out.add(value);
+            if (key == name && value is String) out.add(value);
             walk(value);
           }
         case List():

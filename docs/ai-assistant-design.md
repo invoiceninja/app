@@ -51,8 +51,11 @@ independent UX review on 2026-12-06.
 | Tier | Covers | Footer | Primary | ⌘↵ from composer |
 |---|---|---|---|---|
 | T1 internal, reversible | create draft, archive/restore, timers, save a view | "Only changes your account. You can undo it." | filled | allowed |
-| T2 books | mark paid / sent, payment, convert | "Changes balances. To undo: <inverse>." | filled | allowed |
-| T3 outward | email, reminders, receipts | "Your client receives this. It can't be unsent." | filled + send icon | never (card focus only) |
+| T2 books | mark paid / sent, payment, convert a quote or bill a project (the client can pay the draft in the portal) | "Changes balances. To undo: <inverse>." | filled | allowed |
+| T3 outward | email, reminders, receipts (a payment that emails one too) | "Your client receives this. It can't be unsent." | filled + send icon | never (card focus only) |
+
+A change whose tier's footer isn't true of it has its own words (a quote marked sent moves no
+balance), in the same place; one with no undo button names the way back.
 
 **States:**
 - **Loading:** a skeleton body; the primary disabled, its label already shown.

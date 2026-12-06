@@ -1,9 +1,13 @@
+import 'package:decimal/decimal.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/domain/assistant/assistant_card_spec.dart';
+import 'package:admin/domain/assistant/assistant_payment.dart';
+import 'package:admin/domain/assistant/assistant_task_time.dart';
 import 'package:admin/domain/assistant/assistant_write_plan.dart';
+import 'package:admin/domain/assistant/assistant_writes.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/assistant/assistant_card_body.dart';
 import 'package:admin/ui/features/assistant/assistant_reply.dart';
@@ -24,6 +28,7 @@ class AssistantReceipt extends StatelessWidget {
     required this.formatter,
     required this.onOpenRecord,
     this.onDeleteDraft,
+    this.onUndo,
     this.onChanged,
     this.followUps,
   });
@@ -36,13 +41,20 @@ class AssistantReceipt extends StatelessWidget {
   /// Deletes the draft a change saved; null where it can't be offered.
   final Future<bool> Function(String id)? onDeleteDraft;
 
-  /// Redraws the card after its draft is deleted.
+  /// Takes an archive or a restore back; null where it can't be offered, and
+  /// it answers null where it couldn't be.
+  final Future<AssistantUndone?> Function()? onUndo;
+
+  /// Redraws the card after its draft is deleted, or it was undone.
   final VoidCallback? onChanged;
 
   /// Drawn under a change that was made.
   final AssistantFollowUpsBuilder? followUps;
 
   bool get _savesDraft => spec.undo == AssistantCardUndo.deleteDraft;
+
+  /// Saves one new record, a draft or not.
+  bool get _creates => _savesDraft || card.write.call.operation == 'store';
   bool get _done => card.state == AssistantWriteState.done;
 
   @override
@@ -51,21 +63,36 @@ class AssistantReceipt extends StatelessWidget {
     final outcome = card.outcome;
     final plan = card.data?.plan;
     final recordIds = outcome?.recordIds ?? const <String>[];
+    final payment = card.data?.payment;
     final numbers = {
       for (final r in plan?.rows ?? const <AssistantPlanRow>[])
-        r.invoice.id: r.invoice.number,
+        r.record.id: r.record.label(plan!.doc),
       // The number a draft got when it was marked sent.
       ...?outcome?.numbers,
     };
-    final clientOf = {
+    final clientIdOf = {
       for (final r in plan?.rows ?? const <AssistantPlanRow>[])
-        r.invoice.id: card.data?.clients[r.invoice.clientId]?.label,
+        r.record.id: r.record.clientId,
+    };
+    final clientOf = {
+      for (final e in clientIdOf.entries)
+        e.key: card.data?.clients[e.value]?.label,
     };
     String label(String id) => numbers[id]?.isNotEmpty == true
         ? numbers[id]!
         : context.tr(spec.record.labelKey);
     String linkLabel(String id) => [
       label(id),
+      clientOf[id],
+      // What a timer that was stopped had run.
+      if (outcome?.times[id] case final time?) assistantHours(time),
+    ].where((v) => v != null && v.isNotEmpty).join(' · ');
+    // What a record became (a quote's invoice) is what there is to open now:
+    // its link names it as what it is.
+    String madeLabel(String id, AssistantCreatedRecord made) => [
+      made.number.isEmpty
+          ? context.tr(made.doc.type)
+          : '${context.tr(made.doc.type)} ${made.number}',
       clientOf[id],
     ].where((v) => v != null && v.isNotEmpty).join(' · ');
 
@@ -75,19 +102,76 @@ class AssistantReceipt extends StatelessWidget {
       if (!_done && recordIds.isNotEmpty) _text(context, _doneText(context)),
       if (card.draftDeleted)
         _text(context, context.tr('assistant_draft_deleted'))
-      else if (recordIds.isNotEmpty)
+      else if (card.undo case final undo?) ...[
+        _text(
+          context,
+          undo.left.isEmpty
+              ? context.tr('assistant_undone')
+              : context.tr('assistant_undone_some', {
+                  'count': '${undo.ids.length}',
+                  'total': '${undo.ids.length + undo.left.length}',
+                }),
+        ),
+        for (final MapEntry(key: id, value: reason) in undo.left.entries)
+          Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _link(
+                context,
+                linkLabel(id),
+                () => onOpenRecord(spec.record.path, id),
+              ),
+              _text(
+                context,
+                context.tr('assistant_undo_left', {
+                  'reason': context.tr(reason),
+                }),
+                color: theme.ink2,
+              ),
+            ],
+          ),
+      ] else if (recordIds.isNotEmpty)
         Wrap(
           spacing: 12,
           runSpacing: 4,
           children: [
             for (final id in recordIds)
-              _link(
-                context,
-                _savesDraft ? context.tr('open') : linkLabel(id),
-                () => onOpenRecord(spec.record.path, id),
-              ),
+              if (outcome?.created[id] case final made?)
+                _link(
+                  context,
+                  madeLabel(id, made),
+                  () => onOpenRecord(made.doc.path, made.id),
+                )
+              else
+                _link(
+                  context,
+                  _savesDraft ? context.tr('open') : linkLabel(id),
+                  () => onOpenRecord(spec.record.path, id),
+                ),
           ],
         ),
+      for (final MapEntry(key: id, value: made)
+          in (outcome?.created ?? const <String, AssistantCreatedRecord>{})
+              .entries)
+        if (made.expectedAmount case final expected?)
+          _text(
+            context,
+            '${madeLabel(id, made)} · '
+            '${context.tr('assistant_total_differs', {'amount': assistantClientMoney(card, formatter, clientIdOf[id] ?? '', Decimal.tryParse(expected) ?? Decimal.zero)})}',
+            color: theme.warning,
+          ),
+      // A payment that wasn't recorded: what changed.
+      for (final line in payment?.lines ?? const <AssistantPaymentLine>[])
+        if (outcome?.balances[line.invoiceId] case final balance?)
+          _text(
+            context,
+            context.tr('assistant_balance_now', {
+              'invoice': line.invoice?.number ?? '',
+              'amount': _money(balance),
+            }),
+            color: theme.ink2,
+          ),
       for (final skip in (outcome?.skipped ?? const {}).entries)
         _text(
           context,
@@ -111,9 +195,10 @@ class AssistantReceipt extends StatelessWidget {
             ),
           ],
         ),
-      // Where to look for a draft that may have been saved.
+      // Where to look for what may have been saved.
       if (card.state == AssistantWriteState.unknown &&
-          _savesDraft &&
+          _creates &&
+          card.data?.record == null &&
           _clientId.isNotEmpty)
         Align(
           alignment: AlignmentDirectional.centerStart,
@@ -134,15 +219,37 @@ class AssistantReceipt extends StatelessWidget {
             ),
           }),
         ),
+      if (_done && payment != null) ...[
+        _text(
+          context,
+          [
+            _clientName(context),
+            _money(outcome?.createdAmount ?? '${payment.amount}'),
+            if (payment.unapplied > Decimal.zero)
+              '${context.tr('unapplied')} '
+                  '${_money('${payment.unapplied}')}',
+          ].join(' · '),
+        ),
+        if (payment.emailsReceipt)
+          _text(
+            context,
+            _emailedTo(context, [
+              for (final c in payment.recipients ?? const <AssistantContact>[])
+                if (c.email.isNotEmpty) c.email,
+            ]),
+          ),
+      ],
       if (outcome?.expectedAmount case final expected?)
         _text(
           context,
           context.tr(spec.record.totalDiffersKey, {
-            'amount': assistantCardMoney(card, formatter, expected),
+            'amount': payment == null
+                ? assistantCardMoney(card, formatter, expected)
+                : _money(expected),
           }),
           color: theme.warning,
         ),
-      if (_done && !card.draftDeleted) ?_undoRow(context),
+      if (_done && !card.draftDeleted && !card.undone) ?_undoRow(context),
     ];
 
     return Container(
@@ -183,6 +290,14 @@ class AssistantReceipt extends StatelessWidget {
     );
   }
 
+  /// An amount in the currency of the client a payment is from.
+  String _money(String amount) => assistantClientMoney(
+    card,
+    formatter,
+    _clientId,
+    Decimal.tryParse(amount) ?? Decimal.zero,
+  );
+
   /// "Marked 2 invoices paid".
   String _doneText(BuildContext context) => context.tr(spec.doneKey, {
     'records': assistantCountLabel(
@@ -196,14 +311,14 @@ class AssistantReceipt extends StatelessWidget {
     final outcome = card.outcome;
     return switch (card.state) {
       AssistantWriteState.done => _doneText(context),
-      AssistantWriteState.unknown when _savesDraft => context.tr(
+      AssistantWriteState.unknown when _creates => context.tr(
         spec.record.unknownCreateKey,
-        {'client': _clientName(context)},
+        {'client': _clientName(context), 'name': card.data?.record?.name ?? ''},
       ),
-      AssistantWriteState.unknown => context.tr('assistant_unknown'),
+      AssistantWriteState.unknown => context.tr(spec.record.unknownKey),
       // Already a sentence of its own.
       _ when outcome?.reasonKey == 'assistant_nothing_left' => context.tr(
-        'assistant_nothing_left',
+        spec.record.nothingLeftKey,
       ),
       _ => context.tr('assistant_not_done', {
         'reason':
@@ -216,6 +331,7 @@ class AssistantReceipt extends StatelessWidget {
   /// The client a new draft is for; a copy's is the copied invoice's.
   String get _clientId =>
       card.data?.clone?.source.clientId ??
+      card.data?.project?.clientId ??
       '${card.write.call.data['client_id'] ?? ''}';
 
   String _clientName(BuildContext context) =>
@@ -245,6 +361,31 @@ class AssistantReceipt extends StatelessWidget {
             child: Text(context.tr('assistant_delete_draft')),
           ),
         );
+      case AssistantCardUndo.inverse:
+        final undo = onUndo;
+        if (undo == null) return null;
+        return Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            style: _linkStyle.copyWith(
+              foregroundColor: WidgetStatePropertyAll(theme.accentInk),
+            ),
+            onPressed: () async {
+              // It reads the records first: a second tap waits for nothing.
+              if (card.undoing) return;
+              card.undoing = true;
+              try {
+                final undone = await undo();
+                if (undone == null) return;
+                card.undo = undone;
+              } finally {
+                card.undoing = false;
+              }
+              onChanged?.call();
+            },
+            child: Text(context.tr('undo')),
+          ),
+        );
       case AssistantCardUndo.sentence:
         return _text(
           context,
@@ -252,34 +393,35 @@ class AssistantReceipt extends StatelessWidget {
         );
       case AssistantCardUndo.none:
         if (spec.tier != AssistantRiskTier.outward) return null;
-        return _text(context, switch (_sentTo(context)) {
-          final to? => context.tr('assistant_emailed_to', {'recipients': to}),
-          null => context.tr('assistant_email_note'),
-        });
+        return _text(context, _emailedTo(context, _sentTo));
     }
   }
 
   /// Who the emails went to, as the card showed them.
-  String? _sentTo(BuildContext context) {
+  List<String> get _sentTo {
     final plan = card.data?.plan;
     final outcome = card.outcome;
-    if (plan == null || outcome == null) return null;
-    final emails = <String>{
+    if (plan == null || outcome == null) return const [];
+    return <String>{
       for (final r in plan.rows)
-        if (outcome.recordIds.contains(r.invoice.id))
+        if (outcome.recordIds.contains(r.record.id))
           for (final c
-              in assistantRecipients(r.invoice, plan.contacts) ??
+              in assistantRecipients(r.record, plan.contacts) ??
                   const <AssistantContact>[])
             if (c.email.isNotEmpty) c.email,
     }.toList();
-    if (emails.isEmpty) return null;
-    return emails.length <= 3
-        ? emails.join(', ')
-        : context.tr('assistant_and_more', {
-            'names': emails.take(3).join(', '),
-            'count': '${emails.length - 3}',
-          });
   }
+
+  String _emailedTo(BuildContext context, List<String> emails) => emails.isEmpty
+      ? context.tr('assistant_email_note')
+      : context.tr('assistant_emailed_to', {
+          'recipients': emails.length <= 3
+              ? emails.join(', ')
+              : context.tr('assistant_and_more', {
+                  'names': emails.take(3).join(', '),
+                  'count': '${emails.length - 3}',
+                }),
+        });
 
   Widget _text(BuildContext context, String text, {Color? color}) => Text(
     text,

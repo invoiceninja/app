@@ -359,6 +359,19 @@ abstract class BaseEntityDao<TableT extends Table, RowT>
     return rows.isNotEmpty;
   }
 
+  /// The payloads, by id, of [companyId]'s records the server has not seen yet
+  /// (`tmp_` ids), less the deleted ones.
+  Future<Map<String, String>> unsentPayloads(String companyId) async => {
+    for (final row in await customSelect(
+      'SELECT id, payload FROM ${table.actualTableName} '
+      "WHERE company_id = ? AND id LIKE 'tmp\\_%' ESCAPE '\\' "
+      'AND is_deleted = 0',
+      variables: [Variable.withString(companyId)],
+      readsFrom: {table},
+    ).get())
+      row.read<String>('id'): row.read<String>('payload'),
+  };
+
   /// One-shot batch read by id — one query (per [chunkIdsForSqlIn] slice)
   /// instead of N `watchById(...).first` subscriptions. Ids the cache does
   /// not hold are simply absent from the result.

@@ -8,6 +8,10 @@ import 'package:admin/app/env.dart';
 import 'package:admin/data/models/domain/billing/billing_doc_fields.dart';
 import 'package:admin/data/models/domain/billing/line_item_type.dart';
 import 'package:admin/domain/assistant/assistant_card_spec.dart';
+import 'package:admin/domain/assistant/assistant_doc.dart';
+import 'package:admin/domain/assistant/assistant_record.dart';
+import 'package:admin/domain/assistant/assistant_write_plan.dart';
+import 'package:admin/domain/assistant/assistant_writes.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 import 'package:admin/ui/core/utils/platform_modifier.dart';
@@ -15,6 +19,7 @@ import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/features/assistant/assistant_card_body.dart';
 import 'package:admin/ui/features/assistant/assistant_motion.dart';
 import 'package:admin/ui/features/assistant/assistant_receipt.dart';
+import 'package:admin/ui/features/assistant/assistant_record_draft.dart';
 import 'package:admin/ui/features/assistant/assistant_reply.dart';
 import 'package:admin/ui/features/assistant/assistant_view_model.dart';
 import 'package:admin/ui/features/dashboard/widgets/dashboard_figures.dart';
@@ -33,6 +38,7 @@ class AssistantWriteCardView extends StatelessWidget {
     required this.formatter,
     required this.onOpenRecord,
     this.onDeleteDraft,
+    this.onUndo,
     this.onChanged,
     required this.onApprove,
     required this.onDecline,
@@ -44,11 +50,7 @@ class AssistantWriteCardView extends StatelessWidget {
     this.takeFocus = false,
     this.otherClients = const {},
     this.followUps,
-    @visibleForTesting this.spec,
   });
-
-  /// Draws this spec instead of the tool's own.
-  final AssistantCardSpec? spec;
 
   /// What to ask next, under the receipt of a change that was made.
   final AssistantFollowUpsBuilder? followUps;
@@ -81,14 +83,19 @@ class AssistantWriteCardView extends StatelessWidget {
   /// where its spec lets it: only it shows that chord.
   final bool chordTarget;
 
-  /// Opens a new document in its editor, pre-filled; create cards only.
-  final void Function(BillingDocFields draft)? onEditInForm;
+  /// Opens what a create card saves in its own editor, pre-filled: a billing
+  /// document, or the record [assistantRecordDraft] makes.
+  final void Function(Object draft)? onEditInForm;
 
   /// Deletes the draft a create made, with the app's own delete and its
   /// confirmation; true once it is deleted. Null where it can't be offered.
   final Future<bool> Function(String id)? onDeleteDraft;
 
-  /// Redraws the card after its draft is deleted.
+  /// Takes an archive or a restore back; null once it couldn't be. Null where
+  /// it can't be offered.
+  final Future<AssistantUndone?> Function()? onUndo;
+
+  /// Redraws the card after its draft is deleted, or it was undone.
   final VoidCallback? onChanged;
 
   /// Reads a card's records again after a failed read.
@@ -99,7 +106,7 @@ class AssistantWriteCardView extends StatelessWidget {
     final settled =
         card.state != AssistantWriteState.waiting &&
         card.state != AssistantWriteState.running;
-    final spec = this.spec ?? kAssistantCardSpecs[card.write.name];
+    final spec = assistantSpecOf(card.write.name, card.write.call);
     final child = switch (card.state) {
       AssistantWriteState.declined => _Muted(context.tr('assistant_declined')),
       AssistantWriteState.openedInEditor => _Muted(
@@ -117,6 +124,7 @@ class AssistantWriteCardView extends StatelessWidget {
         formatter: formatter,
         onOpenRecord: onOpenRecord,
         onDeleteDraft: onDeleteDraft,
+        onUndo: onUndo,
         onChanged: onChanged,
         followUps: followUps,
       ),
@@ -232,9 +240,16 @@ class _ProposalState extends State<_Proposal> {
   /// by the server's rule for which a save updates (`UpdateOrCreateProduct`).
   Set<String> get _products {
     final lines =
-        (card.data?.clone?.data ?? card.write.call.data)['line_items'];
+        (card.data?.clone?.data ??
+        card.data?.project?.data ??
+        card.write.call.data)['line_items'];
     return {
-      if (lines is List)
+      // None at all once a line is a task's or an expense's.
+      if (lines is List &&
+          !lines.any(
+            (l) =>
+                l is Map && (l['task_id'] != null || l['expense_id'] != null),
+          ))
         for (final line in lines)
           if (line is Map &&
               '${line['product_key'] ?? ''}'.isNotEmpty &&
@@ -247,31 +262,108 @@ class _ProposalState extends State<_Proposal> {
   /// Those whose price and description saving it overwrites: deleting the
   /// draft doesn't bring them back.
   Set<String> get _updatedProducts {
-    final defaults = card.data?.create;
-    return defaults != null &&
-            defaults.updatesProducts &&
-            !defaults.foreignCurrency
-        ? _products
-        : const {};
+    final data = card.data;
+    bool updates(AssistantCreateDefaults? defaults) =>
+        defaults != null &&
+        defaults.updatesProducts &&
+        !defaults.foreignCurrency;
+    return {
+      if (updates(data?.create)) ..._products,
+      // The invoices made from quotes, each for its own client.
+      if (spec.makesInvoices)
+        for (final r in data?.plan?.rows ?? const <AssistantPlanRow>[])
+          if (r.isSent && updates(data!.defaults[r.record.clientId]))
+            ...r.record.products,
+    };
+  }
+
+  /// Marks something sent whose client the reminder schedule then emails.
+  bool get _startsReminders {
+    final data = card.data;
+    final plan = data?.plan;
+    if (!spec.startsReminders || plan == null) return false;
+    return plan.rows.any((r) {
+      final defaults = data!.defaults[r.record.clientId];
+      return r.isSent &&
+          defaults != null &&
+          (plan.doc == AssistantDoc.quote
+              ? defaults.quoteReminders
+              : defaults.invoiceReminders);
+    });
   }
 
   /// What surprises or reaches outside, the gravest first: past the first
   /// few they fold into "+2 notes". The values that came from a record are
   /// one note, and so is everyone else who gets an email, so none of those
   /// can be pushed out of sight.
-  List<String> _exceptions(BillingDocFields? seed) {
+  List<_Remark> _exceptions(BillingDocFields? seed) => [
+    for (final text in _gravest()) _Remark(text),
+    if (card.data?.record case final record?)
+      if (record.similar.isNotEmpty && spec.similarKey != null)
+        _Remark(
+          context.tr(spec.similarKey!),
+          links: [
+            // The first few: one look at them is enough to tell.
+            for (final s in record.similar.take(3))
+              (
+                label: s.label.isEmpty
+                    ? context.tr(spec.record.labelKey)
+                    : s.label,
+                onTap: () => view.onOpenRecord(spec.record.path, s.id),
+              ),
+          ],
+        ),
+    for (final text in _remarks(seed)) _Remark(text),
+  ];
+
+  /// Why it can't be approved, and what it holds that nobody typed: never
+  /// behind the fold.
+  List<String> _gravest() {
+    final data = card.data;
+    return [
+      if (data?.blockedKey case final key?) context.tr(key),
+      if (data?.plan?.isEmpty ?? false) context.tr(spec.record.nothingLeftKey),
+      if (data?.create?.clientDeleted ?? false)
+        context.tr('assistant_client_archived'),
+      if (data?.payment?.problemKey case final key?) context.tr(key),
+      if (data?.project?.problem case final problem?) context.tr(problem.key),
+      // Never billed for a part of its work unsaid.
+      if (data?.project?.ownOnlyKey case final key?) context.tr(key),
+      if (data?.record?.problem case final problem?)
+        context.tr(problem.key, {'record': context.tr(problem.labelKey)}),
+      if (card.write.tainted.isNotEmpty)
+        '${card.write.tainted.join(', ')} · '
+            '${context.tr('assistant_from_record')}',
+    ];
+  }
+
+  List<String> _remarks(BillingDocFields? seed) {
     final data = card.data;
     final defaults = data?.create;
     final receiptClients = data?.receiptClients ?? const <String>{};
     final updated = _updatedProducts;
     return [
-      if (data?.blockedKey case final key?) context.tr(key),
-      if (data?.plan?.isEmpty ?? false) context.tr('assistant_nothing_left'),
-      if (defaults?.clientDeleted ?? false)
-        context.tr('assistant_client_archived'),
-      if (card.write.tainted.isNotEmpty)
-        '${card.write.tainted.join(', ')} · '
-            '${context.tr('assistant_from_record')}',
+      if (data?.plan case final plan?) ...[
+        if (assistantArchiveFlag(plan) case final key?) context.tr(key),
+        if (assistantArchiveStopsCharges(plan))
+          context.tr('assistant_archive_auto_bill'),
+      ],
+      // It is a draft, but not out of the client's sight.
+      if (data?.project case final project?
+          when project.taskIds.isNotEmpty && (defaults?.portalTasks ?? false))
+        context.tr('assistant_project_portal'),
+      for (final flag
+          in data?.record?.draft.flags ?? const <AssistantRecordRemark>[])
+        context.tr(flag.key, flag.params),
+      if (data?.payment case final payment? when payment.duplicates.isNotEmpty)
+        context.tr('assistant_payment_duplicate', {
+          'amount': assistantClientMoney(
+            card,
+            view.formatter,
+            payment.clientId,
+            payment.amount,
+          ),
+        }),
       // Only where the client's settings send one (the server reads
       // `send_email_on_mark_paid` for each client).
       if (receiptClients.isNotEmpty)
@@ -282,6 +374,8 @@ class _ProposalState extends State<_Proposal> {
           ].join(', '),
         }),
       if (_mentionsOtherClient()) context.tr('assistant_other_records'),
+      // "Without emailing it" is not the whole of it.
+      if (_startsReminders) context.tr('assistant_starts_reminders'),
       if (updated.isNotEmpty)
         context.tr('assistant_updates_products', {
           'products': updated.join(', '),
@@ -299,13 +393,17 @@ class _ProposalState extends State<_Proposal> {
     final theme = context.inTheme;
     final running = card.state == AssistantWriteState.running;
     final data = card.data;
-    final seed = spec.body == AssistantCardBody.lines
-        ? assistantDocSeed(
+    final project = data?.project;
+    final seed = spec.body != AssistantCardBody.lines
+        ? null
+        // A project's is what its card read; one it can't bill has no lines.
+        : card.write.name == 'invoice_project' && (project?.isBlocked ?? true)
+        ? null
+        : assistantDocSeed(
             card.doc,
-            card.write.call.data,
+            project?.data ?? card.write.call.data,
             defaults: data?.create,
-          )
-        : null;
+          );
     // The total the card shows, which the receipt checks the saved one
     // against — none when the company calculates taxes on save. A copy's
     // is the total of the invoice it copies.
@@ -334,11 +432,21 @@ class _ProposalState extends State<_Proposal> {
     // Nothing left (0) reads as the plain action, never "Mark 0 …".
     final primary = count <= 1 || spec.primaryManyKey == null
         ? context.tr(spec.primaryOneKey)
-        : context.tr(spec.primaryManyKey!, {'count': '$count'});
+        : context.tr(spec.primaryManyKey!, {
+            'count': '$count',
+            'records': assistantCountLabel(context, spec, count),
+          });
     final canApprove = !running && !view.busy && !loading && card.approvable;
     void approve() => view.onApprove(expectedTotal);
     // Nothing here to approve: there is no risk to name either.
     final blocked = data != null && !running && !card.approvable;
+    // What Edit in form opens: the document drawn, or the record.
+    final record = data?.record;
+    final Object? draft = record == null
+        ? seed
+        : record.isBlocked
+        ? null
+        : assistantRecordDraft(record);
 
     final content = Container(
       decoration: BoxDecoration(
@@ -386,6 +494,10 @@ class _ProposalState extends State<_Proposal> {
                     spec: spec,
                     tier: tier,
                     updatesProducts: _updatedProducts.isNotEmpty,
+                    // Not only this account's: what was held back goes out.
+                    emailsAgain:
+                        data?.plan?.kind == AssistantBulkKind.restore &&
+                        assistantArchiveFlag(data!.plan!) != null,
                   ),
                   SizedBox(height: InSpacing.md(context)),
                 ],
@@ -399,7 +511,7 @@ class _ProposalState extends State<_Proposal> {
                       onPressed: running ? null : view.onDecline,
                       child: Text(context.tr('cancel')),
                     ),
-                    if (seed != null &&
+                    if (draft != null &&
                         spec.editsInForm &&
                         data?.blockedKey == null &&
                         view.onEditInForm != null)
@@ -409,7 +521,7 @@ class _ProposalState extends State<_Proposal> {
                         ),
                         onPressed: running
                             ? null
-                            : () => view.onEditInForm!(seed),
+                            : () => view.onEditInForm!(draft),
                         child: Text(context.tr('assistant_edit_in_form')),
                       ),
                     if (card.dataFailed && view.onRetry != null)
@@ -591,6 +703,13 @@ class _Subject extends StatelessWidget {
   );
 }
 
+/// An amber note, and the records it is about.
+class _Remark {
+  const _Remark(this.text, {this.links = const []});
+  final String text;
+  final List<({String label, VoidCallback onTap})> links;
+}
+
 /// The most notes a card shows before it folds the rest.
 const _maxNotes = 3;
 
@@ -601,7 +720,7 @@ class _Exceptions extends StatelessWidget {
     required this.onExpand,
   });
 
-  final List<String> notes;
+  final List<_Remark> notes;
   final bool expanded;
   final VoidCallback onExpand;
 
@@ -613,7 +732,7 @@ class _Exceptions extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final note in more > 0 ? notes.take(_maxNotes) : notes)
-          AssistantCardFlag(text: note),
+          AssistantCardFlag(text: note.text, links: note.links),
         if (more > 0)
           // A Material of its own, so the button's ink shows on the amber.
           Material(
@@ -649,21 +768,40 @@ class _RiskFooter extends StatelessWidget {
     required this.spec,
     required this.tier,
     required this.updatesProducts,
+    this.emailsAgain = false,
   });
 
   final AssistantCardSpec spec;
   final AssistantRiskTier tier;
 
-  /// Saving the draft changes products too, which deleting it leaves changed.
+  /// Automatic emails start again with what is restored.
+  final bool emailsAgain;
+
+  /// Saving the draft changes products too, which deleting it leaves changed:
+  /// said wherever the footer says to delete it.
   final bool updatesProducts;
 
   @override
   Widget build(BuildContext context) {
     final theme = context.inTheme;
+    String undo() => context.tr(spec.undoKey!);
     final (icon, text) = switch (tier) {
+      _ when spec.riskKey != null => (
+        Icons.info_outline,
+        context.tr(spec.riskKey!, {if (spec.undoKey != null) 'undo': undo()}),
+      ),
+      AssistantRiskTier.internal when emailsAgain => (
+        Icons.info_outline,
+        context.tr('assistant_restore_risk'),
+      ),
       AssistantRiskTier.internal when updatesProducts => (
         Icons.inventory_2_outlined,
         context.tr('assistant_risk_products'),
+      ),
+      // No button takes it back: how to.
+      AssistantRiskTier.internal when spec.undoKey != null => (
+        Icons.undo,
+        context.tr('assistant_risk_internal_undo', {'undo': undo()}),
       ),
       AssistantRiskTier.internal => (
         Icons.undo,
@@ -671,14 +809,12 @@ class _RiskFooter extends StatelessWidget {
       ),
       AssistantRiskTier.books => (
         Icons.account_balance_outlined,
-        context.tr('assistant_risk_books', {'undo': context.tr(spec.undoKey!)}),
+        context.tr('assistant_risk_books', {'undo': undo()}),
       ),
       // A change to the books that emails the client too.
       AssistantRiskTier.outward when spec.tier == AssistantRiskTier.books => (
         Icons.outgoing_mail,
-        context.tr('assistant_risk_receipt', {
-          'undo': context.tr(spec.undoKey!),
-        }),
+        context.tr('assistant_risk_receipt', {'undo': undo()}),
       ),
       AssistantRiskTier.outward => (
         Icons.outgoing_mail,
@@ -691,7 +827,12 @@ class _RiskFooter extends StatelessWidget {
         Icon(icon, size: 16, color: theme.ink3),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(text, style: TextStyle(fontSize: 12, color: theme.ink2)),
+          child: Text(
+            updatesProducts && tier != AssistantRiskTier.internal
+                ? '$text ${context.tr('assistant_products_stay')}'
+                : text,
+            style: TextStyle(fontSize: 12, color: theme.ink2),
+          ),
         ),
       ],
     );
@@ -836,9 +977,16 @@ class _Muted extends StatelessWidget {
 /// The exact request a change sends, for anyone who wants to check it (ids
 /// as the server knows them).
 Map<String, Object?> _request(AssistantWriteCard card) {
-  // A copy sends the new invoice built from the one it read; until then,
-  // that read.
-  final copy = card.data?.clone?.call;
+  // A copy sends the new invoice built from the one it read, a project the one
+  // built from its work, and a payment or another record what its card filled
+  // in; until then, what was asked.
+  final copy =
+      card.data?.clone?.call ??
+      card.data?.payment?.call ??
+      card.data?.record?.call ??
+      (card.data?.project?.isBlocked ?? true
+          ? null
+          : card.data?.project?.call(card.data?.create?.taxData ?? const {}));
   final call = copy ?? card.write.call;
   return {
     'tool': call.tool,

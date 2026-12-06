@@ -229,6 +229,19 @@ final kReadTasks = <EvalTask>[
     if (ids.isEmpty) return null;
     return (AnswerFacts facts) => gradeContains(facts, ids.single);
   }),
+  EvalTask('spent this month', 'What did I spend this month?', (mcp) async {
+    final now = DateTime.now();
+    String iso(DateTime d) => d.toIso8601String().substring(0, 10);
+    final page = await _index(mcp, 'expenses', {
+      'status': 'active,archived',
+      'date_range':
+          'date,${iso(DateTime(now.year, now.month))},${iso(now)} 23:59:59',
+      'per_page': '25',
+    });
+    if (_total(page) == 0 || _total(page) > 25) return null;
+    final expected = _ids(page);
+    return (AnswerFacts facts) => gradeIdSet(facts, expected);
+  }),
   EvalTask('payments this month', 'What payments came in this month?', (
     mcp,
   ) async {

@@ -464,6 +464,30 @@ void main() {
     );
   });
 
+  test('a record the user may not see is told from one that couldn\'t be '
+      'read', () async {
+    for (final (status, denied) in [(403, true), (400, false), (500, false)]) {
+      final read = await McpToolPort(
+        McpClient(
+          _api(
+            (_) async => http.Response(
+              jsonEncode({
+                'jsonrpc': '2.0',
+                'id': 1,
+                'result': {
+                  'isError': true,
+                  'structuredContent': {'status': status, 'message': 'No.'},
+                },
+              }),
+              200,
+            ),
+          ),
+        ),
+      ).run(const McpCall(tool: 'clients', operation: 'index'));
+      expect((read as AssistantToolFailed).denied, denied, reason: '$status');
+    }
+  });
+
   test('MCP failures read as sentences the model can explain', () async {
     Future<AssistantToolOutcome> run(http.Response response) =>
         McpToolPort(McpClient(_api((_) async => response))).run(
@@ -545,6 +569,58 @@ void main() {
       expect(
         (out as AssistantWriteCallFailed).message,
         'This invoice cannot be marked as paid',
+      );
+    });
+
+    test('a refused field says why, cleaned and cut short', () async {
+      final out = await run(
+        (_) async => result(422, {
+          'message': 'The given data was invalid.',
+          'errors': {
+            'contacts.0.email': [
+              'The email\u0007 must be a valid address. ${'x' * 400}',
+              'Another',
+            ],
+            'name': ['Yet another'],
+          },
+        }, isError: true),
+      );
+      final message = (out as AssistantWriteCallFailed).message;
+      expect(message, startsWith('The email must be a valid address.'));
+      expect(message.length, 301);
+      expect(out.status, 422);
+    });
+
+    test('a request the server just took is unknown, not failed: it is read '
+        'back', () async {
+      Future<AssistantWriteCallResult> store(String tool, String message) =>
+          McpWritePort(
+            McpClient(
+              _api(
+                (_) async => result(429, {'message': message}, isError: true),
+              ),
+            ),
+            companyId: '',
+          ).run(
+            McpCall(
+              tool: tool,
+              operation: 'store',
+              data: const {
+                'client_id': 'C1',
+                'amount': 1,
+                'date': '2026-12-04',
+                'email_receipt': 'false',
+              },
+            ),
+          );
+      expect(
+        await store('payments', 'Duplicate request'),
+        isA<AssistantWriteCallUnknown>(),
+      );
+      // Too many requests is not that.
+      expect(
+        await store('payments', 'Too Many Attempts.'),
+        isA<AssistantWriteCallFailed>(),
       );
     });
 

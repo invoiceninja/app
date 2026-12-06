@@ -305,6 +305,38 @@ void main() {
     });
   });
 
+  test('a payment says its status in words and what it paid, and nothing '
+      'private', () {
+    final p = _projector().project(
+      _paymentsIndex,
+      _page([
+        {
+          'id': 'P1',
+          'number': '0012',
+          'client_id': 'c1',
+          'status_id': '5',
+          'amount': 100,
+          'private_notes': 'secret',
+          'transaction_reference': 'ch_123',
+          'company_gateway_id': 'G1',
+          'paymentables': [
+            {'id': 'x', 'invoice_id': 'A', 'amount': 60},
+            {'id': 'y', 'credit_id': 'C', 'amount': 40},
+            {'id': 'z', 'invoice_id': 'B', 'amount': 40},
+          ],
+        },
+        {'id': 'P2', 'status_id': '4', 'paymentables': <Object?>[]},
+      ]),
+    );
+    expect(p.rows.first['status'], 'partially refunded');
+    expect(p.rows.first['invoice_ids'], ['A', 'B']);
+    expect(p.rows.last['status'], 'completed');
+    expect(p.rows.last.containsKey('invoice_ids'), isFalse);
+    for (final hidden in ['secret', 'ch_123', 'G1', 'credit']) {
+      expect(p.modelJson, isNot(contains(hidden)));
+    }
+  });
+
   test('payment totals count only payments that went through', () {
     Map<String, Object?> payment(String id, String status, num amount) => {
       'id': id,
@@ -624,6 +656,183 @@ void main() {
       expect(notes, endsWith('…'));
       expect(notes.runes.length, AssistantResultProjector.maxNotesLength + 1);
       expect(notes, isNot(contains('\u202E')));
+    });
+  });
+
+  group('what the user spends', () {
+    AssistantResultProjector projector() => AssistantResultProjector(
+      clientLookup: (id) =>
+          const AssistantClientInfo(name: 'Acme', currencyId: '3'),
+      nameLookup: (type, id) => switch ('$type:$id') {
+        'vendor:V1' => 'Corner\nShop',
+        'expense_category:K1' => 'Travel',
+        _ => null,
+      },
+    );
+    Map<String, Object?> expense(
+      String id, {
+      num amount = 100,
+      String currency = '1',
+      Map<String, Object?> more = const {},
+    }) => {
+      'id': id,
+      'number': '000$id',
+      'date': '2026-12-01',
+      'amount': amount,
+      'currency_id': currency,
+      'vendor_id': 'V1',
+      'category_id': 'K1',
+      'client_id': 'c1',
+      'project_id': '',
+      'invoice_id': '',
+      'payment_date': '',
+      'should_be_invoiced': false,
+      'uses_inclusive_taxes': false,
+      'calculate_tax_by_amount': false,
+      'private_notes': 'secret',
+      'public_notes': 'jane@acme.com',
+      'transaction_reference': '4242',
+      'custom_value1': 'x',
+      'archived_at': 0,
+      'is_deleted': false,
+      ...more,
+    };
+    AssistantProjection read(List<Object?> rows) => projector().project(
+      const McpCall(tool: 'expenses', operation: 'index'),
+      _page(rows),
+    );
+
+    test('an expense: whose it is by name, in its own currency, and what it '
+        'comes to; never its notes or its reference', () {
+      expect(read([expense('1')]).rows.single, {
+        'id': '1',
+        'number': '0001',
+        'date': '2026-12-01',
+        'amount': 100,
+        'currency_id': '1',
+        'vendor_id': 'V1',
+        'category_id': 'K1',
+        'client_id': 'c1',
+        'client_name': 'Acme',
+        'vendor_name': 'Corner Shop',
+        'category_name': 'Travel',
+        'total': '100',
+      });
+      // As the server answers it.
+      expect(
+        read([
+          expense('1', more: {'vendor_id': 'V9', 'category_id': ''}),
+        ]).rows.single.keys,
+        isNot(contains('vendor_name')),
+      );
+    });
+
+    test('its total has its taxes, in it or on top', () {
+      String total(Map<String, Object?> more) =>
+          '${read([expense('1', more: more)]).rows.single['total']}';
+      const vat = {'tax_rate1': 20, 'tax_rate2': 5};
+      expect(total(vat), '125');
+      expect(total({...vat, 'uses_inclusive_taxes': true}), '100');
+      expect(
+        total({...vat, 'calculate_tax_by_amount': true, 'tax_amount1': 7}),
+        '107',
+      );
+    });
+
+    test('expenses are totalled per currency, by that', () {
+      final p = read([
+        expense('1', more: {'tax_rate1': 20}),
+        expense('2', amount: 10.1),
+        expense('3', amount: 5, currency: '3'),
+      ]);
+      expect(p.totals, {
+        '1': {'total': '130.1'},
+        '3': {'total': '5'},
+      });
+      expect(p.totalsCoverRows, isTrue);
+    });
+
+    test('a page of them fits', () {
+      final p = read([
+        for (var i = 10; i < 35; i++)
+          expense(
+            'Wpmbk5ez$i',
+            more: {
+              'vendor_id': 'V1',
+              'payment_date': '2026-12-01',
+              'should_be_invoiced': true,
+            },
+          ),
+      ]);
+      expect(p.truncated, isFalse);
+      expect(p.rows, hasLength(25));
+    });
+
+    test('a vendor and a project: never a contact, a phone or an address', () {
+      final vendor = projector()
+          .project(
+            const McpCall(tool: 'vendors', operation: 'index'),
+            _page([
+              {
+                'id': 'V1',
+                'name': 'Corner Shop',
+                'number': '7',
+                'currency_id': '3',
+                'phone': '555-0100',
+                'address1': '1 Main St',
+                'vat_number': 'X1',
+                'private_notes': 'secret',
+                'vendor_hash': 'abc',
+                'contacts': [
+                  {'email': 'till@corner.co', 'link': 'https://portal/x'},
+                ],
+                'archived_at': 0,
+                'is_deleted': false,
+              },
+            ]),
+          )
+          .rows
+          .single;
+      expect(vendor, {
+        'id': 'V1',
+        'name': 'Corner Shop',
+        'number': '7',
+        'currency_id': '3',
+      });
+      final project = projector()
+          .project(
+            const McpCall(tool: 'projects', operation: 'index'),
+            _page([
+              {
+                'id': 'P1',
+                'name': 'Site',
+                'number': '1',
+                'client_id': 'c1',
+                'due_date': '',
+                'private_notes': 'secret',
+                'task_rate': 100,
+              },
+            ]),
+          )
+          .rows
+          .single;
+      expect(project, {
+        'id': 'P1',
+        'name': 'Site',
+        'number': '1',
+        'client_id': 'c1',
+        'client_name': 'Acme',
+      });
+      final category = projector()
+          .project(
+            const McpCall(tool: 'expense_categories', operation: 'index'),
+            _page([
+              {'id': 'K1', 'name': 'Travel', 'color': '#fff', 'user_id': 'u1'},
+            ]),
+          )
+          .rows
+          .single;
+      expect(category, {'id': 'K1', 'name': 'Travel'});
     });
   });
 }

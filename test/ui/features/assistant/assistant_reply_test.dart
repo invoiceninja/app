@@ -138,6 +138,74 @@ void main() {
     expect(find.text('What can the assistant do?'), findsNothing);
   });
 
+  testWidgets('expenses, vendors and projects are listed, linked and '
+      'opened', (tester) async {
+    final opened = <String>[];
+    Future<void> rows(String tool, List<Map<String, Object?>> data) async {
+      await pump(
+        tester,
+        SingleChildScrollView(
+          child: AssistantResultRows(
+            projection: AssistantResultProjector(
+              clientLookup: (_) => const AssistantClientInfo(name: 'Acme'),
+              nameLookup: (type, id) =>
+                  type == 'vendor' ? 'Corner Shop' : 'Travel',
+            ).project(McpCall(tool: tool, operation: 'index'), {'data': data}),
+            formatter: null,
+            onOpenRecord: (path, id) => opened.add('$path/$id'),
+          ),
+        ),
+      );
+    }
+
+    await rows('expenses', const [
+      {
+        'id': 'E1',
+        'number': '0007',
+        'amount': 100,
+        'tax_rate1': 20,
+        'currency_id': '1',
+        'vendor_id': 'V1',
+        'category_id': 'K1',
+      },
+    ]);
+    expect(find.textContaining('Corner Shop'), findsOneWidget);
+    expect(find.textContaining('Travel'), findsOneWidget);
+    expect(find.text('120'), findsOneWidget);
+    await tester.tap(find.textContaining('Corner Shop'));
+
+    await rows('vendors', const [
+      {'id': 'V1', 'name': 'Corner Shop', 'number': '7'},
+    ]);
+    await tester.tap(find.textContaining('Corner Shop'));
+
+    await rows('projects', const [
+      {'id': 'P1', 'name': 'Site', 'client_id': 'c1'},
+    ]);
+    await tester.tap(find.textContaining('Site'));
+    expect(opened, ['expenses/E1', 'vendors/V1', 'projects/P1']);
+
+    await rows('expense_categories', const [
+      {'id': 'K1', 'name': 'Travel'},
+    ]);
+    expect(find.text('Travel'), findsNothing);
+  });
+
+  testWidgets('a vendor, an expense and a project read as links', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      view(answered('[[vendor:v1]], [[expense:e1]] and [[project:p1]].')),
+    );
+    for (final name in ['this vendor', 'this expense', 'this project']) {
+      expect(
+        find.textContaining('\u2066$name\u2069', findRichText: true),
+        findsOneWidget,
+      );
+    }
+  });
+
   group('result rows', () {
     final today = Date.today();
     AssistantProjection read(String tool, List<Map<String, Object?>> rows) =>

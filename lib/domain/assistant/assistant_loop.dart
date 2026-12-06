@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/assistant/assistant_device_tools.dart';
+import 'package:admin/domain/assistant/assistant_record.dart';
 import 'package:admin/domain/assistant/assistant_stream_assembler.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/assistant_transcript.dart';
@@ -57,8 +58,11 @@ class AssistantToolSucceeded extends AssistantToolOutcome {
 
 /// Why the call failed, in a sentence the model can explain.
 class AssistantToolFailed extends AssistantToolOutcome {
-  const AssistantToolFailed(this.message);
+  const AssistantToolFailed(this.message, {this.denied = false});
   final String message;
+
+  /// The user may not see the record: asking again changes nothing.
+  final bool denied;
 }
 
 /// What the loop reports while it runs, for the transcript view.
@@ -108,9 +112,14 @@ class AssistantPendingWrite {
     required this.name,
     required this.call,
     required this.tainted,
+    this.input = const {},
   });
 
   final String toolUseId;
+
+  /// What the model asked for, for what the app checks and never sends (the
+  /// currency a payment came in).
+  final Map<String, Object?> input;
 
   /// The curated tool (`create_invoice`, `mark_invoices_paid`, ...).
   final String name;
@@ -180,8 +189,18 @@ class AssistantLoop {
     this.maxRounds = 12,
     this.maxParallelReads = 4,
     Date Function()? today,
+    AssistantPaymentTypes Function()? paymentTypes,
+    AssistantCodes Function()? codes,
   }) : transcript = transcript ?? AssistantTranscript(),
-       _today = today ?? Date.today;
+       _today = today ?? Date.today,
+       _paymentTypes = paymentTypes,
+       _codes = codes;
+
+  /// The ways a payment is made, by what the user calls them.
+  final AssistantPaymentTypes Function()? _paymentTypes;
+
+  /// Currencies and countries, by their codes.
+  final AssistantCodes Function()? _codes;
 
   /// This device's day, which a change's dates are checked against.
   final Date Function() _today;
@@ -453,6 +472,8 @@ class AssistantLoop {
         use.input,
         phase: phase,
         today: _today(),
+        paymentTypes: _paymentTypes?.call() ?? AssistantPaymentTypes.none,
+        codes: _codes?.call() ?? AssistantCodes.none,
       );
     } on AssistantToolRefusal catch (e) {
       emit(AssistantToolFinished(use.id, use.name, error: e.message));
@@ -467,6 +488,10 @@ class AssistantLoop {
         toolUseId: use.id,
         name: use.name,
         call: call,
+        input: switch (use.input) {
+          final Map<Object?, Object?> map => map.cast<String, Object?>(),
+          _ => const {},
+        },
         tainted: taintedValues(
           candidate: assistantStringsIn(call.data),
           userText: transcript.userTypedText,

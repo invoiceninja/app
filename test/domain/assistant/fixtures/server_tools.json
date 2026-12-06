@@ -55,6 +55,10 @@
                     ],
                     "description": "Order of the rows. Overdue invoices default to due_date_asc, others to date_desc."
                 },
+                "archived": {
+                    "type": "boolean",
+                    "description": "true = only archived ones, when the user asks about those."
+                },
                 "page": {
                     "type": "integer",
                     "description": "Page number, from 1. Ask for the next page only if meta says there are more rows."
@@ -121,6 +125,10 @@
                     ],
                     "description": "Order of the rows. Defaults to name_asc."
                 },
+                "archived": {
+                    "type": "boolean",
+                    "description": "true = only archived ones, when the user asks about those."
+                },
                 "page": {
                     "type": "integer",
                     "description": "Page number, from 1."
@@ -149,13 +157,17 @@
     },
     {
         "name": "find_payments",
-        "description": "Search payments received, newest first. Use for questions about money that came in. Example: {\"date_from\": \"2026-11-01\", \"date_to\": \"2026-11-30\"}.",
+        "description": "Search payments, newest first. Use for questions about money that came in. Each row's `status` is in words (completed = money received), and its `invoice_ids` are the invoices it paid: to find an invoice's payment, search its client's. Example: {\"date_from\": \"2026-11-01\", \"date_to\": \"2026-11-30\"}.",
         "input_schema": {
             "type": "object",
             "properties": {
                 "client_id": {
                     "type": "string",
-                    "description": "Only this client's payments."
+                    "description": "Only this client's payments; the id from find_clients."
+                },
+                "number": {
+                    "type": "string",
+                    "description": "Exact payment number."
                 },
                 "date_from": {
                     "type": "string",
@@ -166,6 +178,10 @@
                     "type": "string",
                     "format": "date",
                     "description": "Last payment date, inclusive. Required with date_from. YYYY-MM-DD."
+                },
+                "archived": {
+                    "type": "boolean",
+                    "description": "true = only archived ones, when the user asks about those."
                 },
                 "page": {
                     "type": "integer",
@@ -189,6 +205,10 @@
                 "product_key": {
                     "type": "string",
                     "description": "Exact product key."
+                },
+                "archived": {
+                    "type": "boolean",
+                    "description": "true = only archived ones, when the user asks about those."
                 },
                 "page": {
                     "type": "integer",
@@ -322,6 +342,10 @@
                     ],
                     "description": "Order of the rows. Defaults to date_desc."
                 },
+                "archived": {
+                    "type": "boolean",
+                    "description": "true = only archived ones, when the user asks about those."
+                },
                 "page": {
                     "type": "integer",
                     "description": "Page number, from 1. Ask for the next page only if meta says there are more rows."
@@ -362,6 +386,193 @@
             "required": [
                 "id"
             ],
+            "additionalProperties": false
+        }
+    },
+    {
+        "name": "find_vendors",
+        "description": "Search vendors: the suppliers the user buys from. Use to find a vendor by name before recording an expense from it (create_expense) or asking what was spent with it (find_expenses); for someone the user bills, use find_clients. Example: {\"search\": \"staples\"}.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "search": {
+                    "type": "string",
+                    "description": "One word of the name, or text matched against the name and the contacts."
+                },
+                "number": {
+                    "type": "string",
+                    "description": "Exact vendor number."
+                },
+                "archived": {
+                    "type": "boolean",
+                    "description": "true = only archived ones, when the user asks about those."
+                },
+                "page": {
+                    "type": "integer",
+                    "description": "Page number, from 1."
+                }
+            },
+            "required": [],
+            "additionalProperties": false
+        }
+    },
+    {
+        "name": "find_expenses",
+        "description": "Search expenses: what the user spent. Use for any question about spending: in a period, with a vendor, in a category, for a client or a project, or what is still to be billed to a client. For money that came in, use find_payments. Each row has its vendor, category and client, its `total` with taxes, and a `payment_date` once it is marked paid. The total of a list comes only with one whole page (25 rows): for a longer one, or by month, category or vendor, use build_report (expense), whose amounts have their taxes too. Example: {\"date_from\": \"2026-11-01\", \"date_to\": \"2026-11-30\"}.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "unpaid",
+                        "to_invoice",
+                        "invoiced"
+                    ],
+                    "description": "unpaid = not marked paid; to_invoice = marked to be billed to a client and not billed yet; invoiced = on an invoice."
+                },
+                "vendor_id": {
+                    "type": "string",
+                    "description": "Only this vendor's; the id from find_vendors."
+                },
+                "category_id": {
+                    "type": "string",
+                    "description": "Only this category's; the id from list_expense_categories."
+                },
+                "client_id": {
+                    "type": "string",
+                    "description": "Only those for this client; the id from find_clients."
+                },
+                "project_id": {
+                    "type": "string",
+                    "description": "Only this project's; the id from find_projects."
+                },
+                "number": {
+                    "type": "string",
+                    "description": "Exact expense number."
+                },
+                "search": {
+                    "type": "string",
+                    "description": "Free text matched against the number, the notes, and the names of the category, vendor and client."
+                },
+                "date_from": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "First expense date, inclusive. YYYY-MM-DD."
+                },
+                "date_to": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "Last expense date, inclusive. Required with date_from. YYYY-MM-DD."
+                },
+                "sort": {
+                    "type": "string",
+                    "enum": [
+                        "date_desc",
+                        "amount_desc"
+                    ],
+                    "description": "Order of the rows. Defaults to date_desc."
+                },
+                "archived": {
+                    "type": "boolean",
+                    "description": "true = only archived ones, when the user asks about those."
+                },
+                "page": {
+                    "type": "integer",
+                    "description": "Page number, from 1. Ask for the next page only if meta says there are more rows."
+                }
+            },
+            "required": [],
+            "additionalProperties": false
+        }
+    },
+    {
+        "name": "list_expense_categories",
+        "description": "List the company's expense categories, to file a new expense under one (create_expense) or to look up the expenses of one (find_expenses). You can not add one.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "search": {
+                    "type": "string",
+                    "description": "Text matched against the name."
+                },
+                "page": {
+                    "type": "integer",
+                    "description": "Page number, from 1."
+                }
+            },
+            "required": [],
+            "additionalProperties": false
+        }
+    },
+    {
+        "name": "find_projects",
+        "description": "Search projects, each with its client: the active ones, or the archived with archived true. Use to find the project a task or an expense is for, to bill one (invoice_project), or to look up its tasks (find_tasks) or expenses (find_expenses).",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "search": {
+                    "type": "string",
+                    "description": "Text matched against the project's name and its client's."
+                },
+                "client_id": {
+                    "type": "string",
+                    "description": "Only this client's; the id from find_clients."
+                },
+                "archived": {
+                    "type": "boolean",
+                    "description": "true = only archived ones, when the user asks about those."
+                },
+                "page": {
+                    "type": "integer",
+                    "description": "Page number, from 1."
+                }
+            },
+            "required": [],
+            "additionalProperties": false
+        }
+    },
+    {
+        "name": "find_tasks",
+        "description": "Search tasks: the work the user tracks time on, the latest begun first. Use for any question about tasks and timers (what is running, what is not billed yet), and to find a task before starting or stopping its timer. For hours added up over a period, use build_report (task_item). Each row has `time`, what was worked on it so far in hours and minutes; its `status` in the company's own words; `running` while its timer is on; `billed` once it is on an invoice; and `mine` when it is the signed-in user's. Example: {\"status\": \"running\"}.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "running",
+                        "unbilled",
+                        "billed"
+                    ],
+                    "description": "running = its timer is on now (not together with search); unbilled = on no invoice yet; billed = on an invoice."
+                },
+                "client_id": {
+                    "type": "string",
+                    "description": "Only this client's; the id from find_clients."
+                },
+                "project_id": {
+                    "type": "string",
+                    "description": "Only this project's; the id from find_projects."
+                },
+                "number": {
+                    "type": "string",
+                    "description": "Exact task number."
+                },
+                "search": {
+                    "type": "string",
+                    "description": "Text matched against the description, the number, and the names of the project and the client."
+                },
+                "archived": {
+                    "type": "boolean",
+                    "description": "true = only archived ones, when the user asks about those."
+                },
+                "page": {
+                    "type": "integer",
+                    "description": "Page number, from 1. Ask for the next page only if meta says there are more rows."
+                }
+            },
+            "required": [],
             "additionalProperties": false
         }
     },
@@ -739,7 +950,7 @@
     },
     {
         "name": "mark_invoices_paid",
-        "description": "Mark invoices paid in full. Records a payment for each balance; a draft is marked sent first. The user sees a card with every invoice and approves it first. Example: {\"invoice_ids\": [\"Wpmbk5ezJn\"]}.",
+        "description": "Mark invoices paid in full. Records a payment for each balance; a draft is marked sent first. Use when all the user says is that invoices were paid; when they say how much, how or when, for part of an invoice, or for one payment of several invoices, use enter_payment. The user sees a card with every invoice and approves it first. Example: {\"invoice_ids\": [\"Wpmbk5ezJn\"]}.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -949,6 +1160,677 @@
             "required": [
                 "client_id",
                 "line_items"
+            ],
+            "additionalProperties": false
+        }
+    },
+    {
+        "name": "email_quotes",
+        "description": "Email quotes to the client's contacts with the quote email template, for the first time or again. A draft is marked sent first. For invoices use email_invoices; to mark a quote sent without emailing it, mark_quotes_sent. Quotes that expired or were cancelled or converted are left out: email a converted one's invoice instead. The user sees the recipients and approves it first; an email cannot be unsent. Example: {\"quote_ids\": [\"Wpmbk5ezJn\"]}.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "quote_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "The quote ids, from find_quotes or a quote just created; 1 to 25. Never invoice ids."
+                }
+            },
+            "required": [
+                "quote_ids"
+            ],
+            "additionalProperties": false
+        }
+    },
+    {
+        "name": "mark_quotes_sent",
+        "description": "Mark draft quotes sent without emailing them. Use when the user delivered a quote themselves (printed, by hand, or a PDF they sent) or asks for it to be marked sent; to send it to the client, use email_quotes. Marking sent assigns the quote number and the valid-until date where they are missing; it cannot be turned back into a draft. Only drafts change: quotes already sent are left out. The user sees a card with every quote and approves it first. Example: {\"quote_ids\": [\"Wpmbk5ezJn\"]}.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "quote_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "The draft quote ids, from find_quotes (status draft); 1 to 25. Never invoice ids."
+                }
+            },
+            "required": [
+                "quote_ids"
+            ],
+            "additionalProperties": false
+        }
+    },
+    {
+        "name": "convert_quotes",
+        "description": "Convert quotes into invoices: each quote becomes one new draft invoice for the same client, with the same lines and dated today, and the quote then reads converted. Use when the user wants to bill, invoice or convert a quote, usually an approved one (find_quotes with status approved); never rebuild a quote with create_invoice. A quote the client has not approved can be converted too, if the user asks for it. Quotes already converted, expired or cancelled are left out. Nothing is sent: the result names each new invoice, to email with email_invoices. The user sees a card with every quote and approves it first. Example: {\"quote_ids\": [\"Wpmbk5ezJn\"]}.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "quote_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "The quote ids, from find_quotes; 1 to 25. Never invoice ids."
+                }
+            },
+            "required": [
+                "quote_ids"
+            ],
+            "additionalProperties": false
+        }
+    },
+    {
+        "name": "enter_payment",
+        "description": "Record a payment the user received from one client: a check, cash, a bank transfer, part of an invoice, or one payment for several invoices. It only records the money; it never charges, refunds or uses a credit. When all the user says is that invoices were paid in full, use mark_invoices_paid instead. Say which invoices it pays and how much of each: sent invoices of this client that still owe (find_invoices with its client_id and status unpaid), each at most its balance, together at most the amount. A draft can not be paid until it is sent or marked sent. Money that pays no invoice stays on the payment, unapplied; never spread it over invoices the user did not mean: if it is not clear which it is for, ask. No receipt is emailed unless the user asks for one. The user sees a card with every invoice and what is left to pay, and approves it first. Example: {\"client_id\": \"Wpmbk5ezJn\", \"amount\": 500, \"payment_type\": \"Check\", \"transaction_reference\": \"1042\", \"invoices\": [{\"invoice_id\": \"Xrtq1oa8Aq\", \"amount\": 500}]}.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "client_id": {
+                    "type": "string",
+                    "description": "The client who paid; the id from find_clients."
+                },
+                "amount": {
+                    "type": "number",
+                    "description": "What was received, in the client's own currency; more than zero. Never guess it."
+                },
+                "invoices": {
+                    "type": "array",
+                    "description": "The invoices it pays, at most 25; leave out when it pays none.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "invoice_id": {
+                                "type": "string",
+                                "description": "The invoice id from find_invoices, of the same client."
+                            },
+                            "amount": {
+                                "type": "number",
+                                "description": "How much of the payment goes to this invoice; at most its balance."
+                            }
+                        },
+                        "required": [
+                            "invoice_id",
+                            "amount"
+                        ],
+                        "additionalProperties": false
+                    }
+                },
+                "date": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "The day it was received; not in the future. Defaults to today. YYYY-MM-DD."
+                },
+                "payment_type": {
+                    "type": "string",
+                    "description": "How it was paid, only when the user says: Bank Transfer, Cash, Check, Credit Card Other, PayPal, Venmo, Zelle. Any other name must be one of the company's payment types."
+                },
+                "transaction_reference": {
+                    "type": "string",
+                    "description": "A check number or bank reference, only when the user gives one."
+                },
+                "currency": {
+                    "type": "string",
+                    "description": "The currency code of the money received (EUR), only when the user names one. A payment in another currency than the client's can not be recorded here."
+                },
+                "email_receipt": {
+                    "type": "boolean",
+                    "description": "true only when the user asks for a receipt to be emailed to the client."
+                }
+            },
+            "required": [
+                "client_id",
+                "amount"
+            ],
+            "additionalProperties": false
+        }
+    },
+    {
+        "name": "email_payment_receipts",
+        "description": "Email the client the receipt of payments already recorded, with the payment email template. Use when the user wants a payment receipt or confirmation sent, for the first time or again; to record a payment, use enter_payment, and to send an invoice, email_invoices. Payments that failed, were refunded in full or have not gone through yet are left out. The user sees the recipients and approves it first; an email cannot be unsent. Example: {\"payment_ids\": [\"Wpmbk5ezJn\"]}.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "payment_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "The payment ids, from find_payments or a payment just recorded; 1 to 25. Never invoice ids."
+                }
+            },
+            "required": [
+                "payment_ids"
+            ],
+            "additionalProperties": false
+        }
+    },
+    {
+        "name": "create_client",
+        "description": "Add a new client: someone the user bills. Use only when the user asks to add a client, or agrees to once find_clients has found none; look for it first. Never add one just because a name in a request for an invoice or a quote was not found: it may be misspelt, so ask. For a supplier the user buys from, use create_vendor. Put in only what the user gave you. Nothing is sent to the client. The user sees a card with every detail, and any client like it, and approves it first. Example: {\"name\": \"Acme Corp\", \"contact_first_name\": \"Jane\", \"contact_last_name\": \"Doe\", \"contact_email\": \"jane@acme.com\"}.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "description": "The client's name: a company's, or a person's own."
+                },
+                "contact_first_name": {
+                    "type": "string",
+                    "description": "The first name of the person at the client."
+                },
+                "contact_last_name": {
+                    "type": "string",
+                    "description": "Their last name."
+                },
+                "contact_email": {
+                    "type": "string",
+                    "format": "email",
+                    "description": "Their email address, exactly as the user gave it."
+                },
+                "phone": {
+                    "type": "string",
+                    "description": "Their phone number."
+                },
+                "address1": {
+                    "type": "string",
+                    "description": "Street address."
+                },
+                "address2": {
+                    "type": "string",
+                    "description": "Apartment, suite or floor."
+                },
+                "city": {
+                    "type": "string",
+                    "description": "City."
+                },
+                "state": {
+                    "type": "string",
+                    "description": "State or province."
+                },
+                "postal_code": {
+                    "type": "string",
+                    "description": "Postal code."
+                },
+                "country": {
+                    "type": "string",
+                    "description": "Two-letter ISO country code (US, DE). Defaults to the company's country."
+                },
+                "vat_number": {
+                    "type": "string",
+                    "description": "VAT number."
+                },
+                "currency": {
+                    "type": "string",
+                    "description": "The currency code they are billed in (EUR), only when the user says. Defaults to the company's."
+                },
+                "payment_terms": {
+                    "type": "integer",
+                    "description": "Days they have to pay, only when the user says; one of list_payment_terms' num_days. 0 = due on receipt."
+                }
+            },
+            "required": [
+                "name"
+            ],
+            "additionalProperties": false
+        }
+    },
+    {
+        "name": "create_product",
+        "description": "Add a product or service to the product list, to put on invoices and quotes later. Use only when the user asks for it to be added or saved as a product; a line on one invoice or quote needs none. It can not change a product that is already there. Never invent a price. The user sees a card with every detail, and any product of the same name, and approves it first. Example: {\"product_key\": \"Logo design\", \"price\": 450, \"notes\": \"Three concepts, two rounds of changes\"}.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "product_key": {
+                    "type": "string",
+                    "description": "Its name or code."
+                },
+                "price": {
+                    "type": "number",
+                    "description": "What the user charges for one, before tax unless their prices include it."
+                },
+                "notes": {
+                    "type": "string",
+                    "description": "The description put on an invoice line."
+                },
+                "cost": {
+                    "type": "number",
+                    "description": "What one costs the user, only when they say. Never the price."
+                },
+                "quantity": {
+                    "type": "number",
+                    "description": "How many go on a line by default, only when the user says."
+                },
+                "tax_name1": {
+                    "type": "string",
+                    "description": "Tax name, with tax_rate1; from list_tax_rates or the user's words."
+                },
+                "tax_rate1": {
+                    "type": "number",
+                    "description": "Tax rate in percent, with tax_name1."
+                },
+                "tax_name2": {
+                    "type": "string",
+                    "description": "Second tax name."
+                },
+                "tax_rate2": {
+                    "type": "number",
+                    "description": "Second tax rate."
+                },
+                "tax_name3": {
+                    "type": "string",
+                    "description": "Third tax name."
+                },
+                "tax_rate3": {
+                    "type": "number",
+                    "description": "Third tax rate."
+                }
+            },
+            "required": [
+                "product_key",
+                "price"
+            ],
+            "additionalProperties": false
+        }
+    },
+    {
+        "name": "create_vendor",
+        "description": "Add a new vendor: a supplier the user buys from. Use only when the user asks to add one, or agrees to once find_vendors has found none; look for it first. For someone the user bills, use create_client. Put in only what the user gave you. Nothing is sent to the vendor. The user sees a card with every detail, and any vendor like it, and approves it first. Example: {\"name\": \"Staples\"}.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "description": "The vendor's name."
+                },
+                "contact_first_name": {
+                    "type": "string",
+                    "description": "The first name of the person at the vendor."
+                },
+                "contact_last_name": {
+                    "type": "string",
+                    "description": "Their last name."
+                },
+                "contact_email": {
+                    "type": "string",
+                    "format": "email",
+                    "description": "Their email address, exactly as the user gave it."
+                },
+                "phone": {
+                    "type": "string",
+                    "description": "Their phone number."
+                },
+                "address1": {
+                    "type": "string",
+                    "description": "Street address."
+                },
+                "address2": {
+                    "type": "string",
+                    "description": "Apartment, suite or floor."
+                },
+                "city": {
+                    "type": "string",
+                    "description": "City."
+                },
+                "state": {
+                    "type": "string",
+                    "description": "State or province."
+                },
+                "postal_code": {
+                    "type": "string",
+                    "description": "Postal code."
+                },
+                "country": {
+                    "type": "string",
+                    "description": "Two-letter ISO country code (US, DE). Defaults to the company's country."
+                },
+                "vat_number": {
+                    "type": "string",
+                    "description": "VAT number."
+                },
+                "currency": {
+                    "type": "string",
+                    "description": "The currency code they charge in (EUR), only when the user says. Defaults to the company's."
+                }
+            },
+            "required": [
+                "name"
+            ],
+            "additionalProperties": false
+        }
+    },
+    {
+        "name": "create_expense",
+        "description": "Record an expense: money the user spent. It pays nobody, bills nobody and sends nothing. For money they received, use enter_payment. Take the vendor from find_vendors and the category from list_expense_categories. If the vendor is not there, ask whether to add it (create_vendor) or leave it out; if no category fits, leave it out. Never invent an amount. The user sees a card with every detail, and an expense like it already recorded, and approves it first. Example: {\"amount\": 42.5, \"vendor_id\": \"Wpmbk5ezJn\", \"category_id\": \"Xrtq1oa8Aq\", \"date\": \"2026-12-01\", \"description\": \"Taxi to the airport\"}.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "number",
+                    "description": "What was spent, more than zero. With taxes added on top unless tax_included is true."
+                },
+                "currency": {
+                    "type": "string",
+                    "description": "The currency code of the amount (EUR), when the user names one. Defaults to the vendor's currency, else the company's."
+                },
+                "date": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "The day it was spent. Defaults to today. YYYY-MM-DD."
+                },
+                "vendor_id": {
+                    "type": "string",
+                    "description": "Who it was bought from; the id from find_vendors."
+                },
+                "category_id": {
+                    "type": "string",
+                    "description": "The id from list_expense_categories."
+                },
+                "client_id": {
+                    "type": "string",
+                    "description": "The client it was for, only when the user says; the id from find_clients."
+                },
+                "billable": {
+                    "type": "boolean",
+                    "description": "true only when the user says to charge it to the client later. Left out, the company's setting applies."
+                },
+                "project_id": {
+                    "type": "string",
+                    "description": "The project it was for, only when the user says; the id from find_projects. Its client goes with it."
+                },
+                "tax_name1": {
+                    "type": "string",
+                    "description": "Tax name, with tax_rate1; from list_tax_rates or the user's words."
+                },
+                "tax_rate1": {
+                    "type": "number",
+                    "description": "Tax rate in percent, with tax_name1."
+                },
+                "tax_name2": {
+                    "type": "string",
+                    "description": "Second tax name."
+                },
+                "tax_rate2": {
+                    "type": "number",
+                    "description": "Second tax rate."
+                },
+                "tax_name3": {
+                    "type": "string",
+                    "description": "Third tax name."
+                },
+                "tax_rate3": {
+                    "type": "number",
+                    "description": "Third tax rate."
+                },
+                "tax_included": {
+                    "type": "boolean",
+                    "description": "Whether the amount already includes the tax, when the user says. Left out, the company's setting applies."
+                },
+                "paid": {
+                    "type": "boolean",
+                    "description": "Whether it is paid, only when the user says it is or is not. Left out, the company's setting applies."
+                },
+                "paid_date": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "The day the user paid it, only when they say. Defaults to the day of the expense if it is paid. YYYY-MM-DD."
+                },
+                "payment_type": {
+                    "type": "string",
+                    "description": "How it was paid, only when the user says: Bank Transfer, Cash, Check, Credit Card Other, PayPal. Any other name must be one of the company's payment types."
+                },
+                "transaction_reference": {
+                    "type": "string",
+                    "description": "A check number or bank reference, only when the user gives one."
+                },
+                "description": {
+                    "type": "string",
+                    "description": "What it was for. It goes on the invoice if the expense is billed."
+                }
+            },
+            "required": [
+                "amount"
+            ],
+            "additionalProperties": false
+        }
+    },
+    {
+        "name": "create_task",
+        "description": "Add a task: work to be done, or time spent on something that has no task yet. Use when the user asks for a task or to log time; for a task that is already there (find_tasks), start_tasks and stop_tasks run its timer, and time is added to it on its own screen. No timer runs unless the user asks for one (start_timer). For time already worked, give start_time and end_time, or minutes, as the user said them; never guess. For work since a time today (\"since 9\"), give only start_time: it is logged until now. The user sees a card with every detail and approves it first. Example: {\"description\": \"Logo sketches\", \"project_id\": \"Wpmbk5ezJn\", \"time_date\": \"2026-12-05\", \"start_time\": \"09:00\", \"end_time\": \"11:30\"}.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string",
+                    "description": "What the work is."
+                },
+                "client_id": {
+                    "type": "string",
+                    "description": "The client it is for; the id from find_clients. Left out with project_id, whose client goes with it."
+                },
+                "project_id": {
+                    "type": "string",
+                    "description": "The project it is part of; the id from find_projects."
+                },
+                "rate": {
+                    "type": "number",
+                    "description": "What an hour is charged at, only when the user says. Left out, the project's, the client's or the company's rate applies."
+                },
+                "status": {
+                    "type": "string",
+                    "description": "The name of one of the company's task statuses, only when the user says."
+                },
+                "assigned_to": {
+                    "type": "string",
+                    "description": "Who is to do it, only when the user says: \"me\", or the teammate's name as the user wrote it. The teammate may be emailed."
+                },
+                "due_date": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "The day it is due. YYYY-MM-DD."
+                },
+                "start_timer": {
+                    "type": "boolean",
+                    "description": "true only when the user asks for its timer to run now. Not together with any time below."
+                },
+                "time_date": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "The day the time was worked. Defaults to today. YYYY-MM-DD."
+                },
+                "start_time": {
+                    "type": "string",
+                    "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                    "description": "When it was begun, in the user's own time. With end_time or minutes; alone, the work is logged until now. HH:MM on a 24-hour clock."
+                },
+                "end_time": {
+                    "type": "string",
+                    "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                    "description": "When it was stopped; not in the future. One before start_time is on the next day. HH:MM on a 24-hour clock."
+                },
+                "minutes": {
+                    "type": "integer",
+                    "description": "How long it took, when the user gives no end time. Without a start_time too, time worked today is logged as ending now, and on another day as starting at 09:00."
+                },
+                "billable": {
+                    "type": "boolean",
+                    "description": "false only when the user says the time is not to be billed."
+                }
+            },
+            "required": [
+                "description"
+            ],
+            "additionalProperties": false
+        }
+    },
+    {
+        "name": "start_tasks",
+        "description": "Start the timer of tasks that are already there. Use when the user wants to start, resume or track time on a task; find it with find_tasks first. For new work with no task yet, use create_task with start_timer. Other timers keep running: to switch from one task to another, stop the other one too. Tasks that are running already, on an invoice or archived are left out. The user sees a card with every task and approves it first. Example: {\"task_ids\": [\"Wpmbk5ezJn\"]}.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "task_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "The task ids, from find_tasks or a task just added; 1 to 25."
+                }
+            },
+            "required": [
+                "task_ids"
+            ],
+            "additionalProperties": false
+        }
+    },
+    {
+        "name": "stop_tasks",
+        "description": "Stop the timer of tasks that are running. Use when the user is done or takes a break: \"stop the timer\" means the running task that is theirs (find_tasks with status running). Tasks that are not running are left out. The user sees a card with the time so far and approves it first; the timer runs until they do. Example: {\"task_ids\": [\"Wpmbk5ezJn\"]}.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "task_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "The running tasks' ids, from find_tasks (status running); 1 to 25."
+                }
+            },
+            "required": [
+                "task_ids"
+            ],
+            "additionalProperties": false
+        }
+    },
+    {
+        "name": "create_project",
+        "description": "Add a project for a client, to file tasks and expenses under and bill together. Use only when the user asks for a project; look for it first (find_projects). The user sees a card with every detail, and any project like it, and approves it first. Example: {\"name\": \"Website redesign\", \"client_id\": \"Wpmbk5ezJn\", \"budgeted_hours\": 40}.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "description": "The project's name."
+                },
+                "client_id": {
+                    "type": "string",
+                    "description": "The client it is for; the id from find_clients."
+                },
+                "due_date": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "The day it is due. YYYY-MM-DD."
+                },
+                "budgeted_hours": {
+                    "type": "number",
+                    "description": "How many hours it is planned to take."
+                },
+                "task_rate": {
+                    "type": "number",
+                    "description": "What an hour of its work is charged at, only when the user says. Left out, the client's or the company's rate applies."
+                },
+                "notes": {
+                    "type": "string",
+                    "description": "Notes for the user's own team; the client never sees them."
+                }
+            },
+            "required": [
+                "name",
+                "client_id"
+            ],
+            "additionalProperties": false
+        }
+    },
+    {
+        "name": "invoice_project",
+        "description": "Bill a project's work: one new draft invoice for its client with every task that has billable time and is on no invoice yet, and every expense marked to be billed, unless it is in another currency than the client is billed in. Use when the user wants to invoice or bill a project; never rebuild its hours with create_invoice, which would leave them to be billed again. A task whose timer is running is left out: offer to stop it first. One project at a time. Nothing is sent: email_invoices does that once it is saved. The user sees a card with every line and the total and approves it first. Example: {\"project_id\": \"Wpmbk5ezJn\"}.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "project_id": {
+                    "type": "string",
+                    "description": "The project id from find_projects."
+                }
+            },
+            "required": [
+                "project_id"
+            ],
+            "additionalProperties": false
+        }
+    },
+    {
+        "name": "archive_records",
+        "description": "Archive records: they leave the lists but nothing is deleted, and restore_records brings them back. Use when the user asks to archive, hide or put away records, and never in place of deleting, cancelling or marking paid: an archived invoice is still owed. Archiving a client also stops its reminders and recurring invoices, but not the automatic card payments of invoices it already has. One type at a time, and the ids must be that type's own: an id can belong to a client and to an invoice as well. The user sees a card with every record and approves it first. Example: {\"record_type\": \"quote\", \"record_ids\": [\"Wpmbk5ezJn\"]}.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "record_type": {
+                    "type": "string",
+                    "enum": [
+                        "invoice",
+                        "quote",
+                        "client",
+                        "product",
+                        "payment",
+                        "task",
+                        "expense",
+                        "project",
+                        "vendor"
+                    ],
+                    "description": "What the records are."
+                },
+                "record_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "Their ids, from the lookup of that type; 1 to 25."
+                }
+            },
+            "required": [
+                "record_type",
+                "record_ids"
+            ],
+            "additionalProperties": false
+        }
+    },
+    {
+        "name": "restore_records",
+        "description": "Bring archived records back to the lists. Find them with the lookup of their type and archived true. It can not bring back deleted records, and leaves out an invoice or a client whose saved card restoring it could charge: the user does that from its own screen. Restoring a client also starts its reminders and recurring invoices again. One type at a time, and the ids must be that type's own. The user sees a card with every record and approves it first. Example: {\"record_type\": \"client\", \"record_ids\": [\"Wpmbk5ezJn\"]}.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "record_type": {
+                    "type": "string",
+                    "enum": [
+                        "invoice",
+                        "quote",
+                        "client",
+                        "product",
+                        "payment",
+                        "task",
+                        "expense",
+                        "project",
+                        "vendor"
+                    ],
+                    "description": "What the records are."
+                },
+                "record_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "Their ids, from the lookup of that type with archived true; 1 to 25."
+                }
+            },
+            "required": [
+                "record_type",
+                "record_ids"
             ],
             "additionalProperties": false
         }

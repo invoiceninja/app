@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/assistant/assistant_device_records.dart';
+import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_suggestions.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/assistant_writes.dart';
@@ -16,7 +17,10 @@ const _all = AssistantAbilities(
   changes: true,
   createInvoices: true,
   editInvoices: true,
+  editQuotes: true,
+  convertQuotes: true,
   createPayments: true,
+  editPayments: true,
   sendEmails: true,
 );
 
@@ -143,8 +147,91 @@ void main() {
       expect(_next(_read('invoices', [_invoice('1')])), [
         'assistant_next_remind_one{number: N1}',
         'assistant_next_paid_one{number: N1}',
+        'assistant_next_payment_one{number: N1}',
+      ]);
+      // One that isn't due yet.
+      expect(_next(_read('invoices', [_invoice('1', due: '2027-01-01')])), [
+        'assistant_next_paid_one{number: N1}',
+        'assistant_next_payment_one{number: N1}',
         'assistant_next_client_invoices{client: Acme}',
       ]);
+    });
+
+    test('one payment that came in: its receipt', () {
+      Map<String, Object?> payment({
+        String status = '4',
+        String number = '0012',
+        bool deleted = false,
+      }) => {
+        'id': 'p1',
+        'number': number,
+        'client_id': 'c1',
+        'status_id': status,
+        'is_deleted': deleted,
+      };
+      List<String> next(
+        List<Map<String, Object?>> rows, {
+        AssistantAbilities can = _all,
+      }) => [
+        for (final s in _next(_read('payments', rows), can: can))
+          if (!s.startsWith('assistant_next_client_invoices')) s,
+      ];
+      expect(next([payment()]), ['assistant_next_receipt_one{number: 0012}']);
+      for (final none in [
+        [payment(), payment()],
+        [payment(status: '3')],
+        [payment(status: '6')],
+        [payment(deleted: true)],
+        [payment(number: 'pay@evil.com')],
+      ]) {
+        expect(next(none), isEmpty);
+      }
+      expect(
+        next([
+          payment(),
+        ], can: const AssistantAbilities(changes: true, sendEmails: true)),
+        isEmpty,
+      );
+    });
+
+    test('a payment recorded without a receipt: one is emailed', () {
+      List<String> next({
+        bool emailed = false,
+        AssistantAbilities can = _all,
+        AssistantWriteStatus status = AssistantWriteStatus.done,
+      }) => [
+        for (final s in assistantReceiptFollowUps(
+          tool: 'enter_payment',
+          outcome: AssistantWriteOutcome(
+            status: status,
+            modelText: '',
+            recordIds: const ['P1'],
+          ),
+          can: can,
+          receiptEmailed: emailed,
+        ))
+          '$s',
+      ];
+      expect(next(), ['assistant_next_receipt_it{}']);
+      expect(next(emailed: true), isEmpty);
+      expect(next(status: AssistantWriteStatus.unknown), isEmpty);
+      // Their own payment is theirs to edit, and to email.
+      expect(
+        next(
+          can: const AssistantAbilities(
+            changes: true,
+            createPayments: true,
+            sendEmails: true,
+          ),
+        ),
+        isNotEmpty,
+      );
+      expect(
+        next(
+          can: const AssistantAbilities(changes: true, createPayments: true),
+        ),
+        isEmpty,
+      );
     });
 
     test('nothing the user can not do', () {
@@ -276,7 +363,7 @@ void main() {
       expect(_next(_read('invoices', [_invoice('1', number: 'INV-0042')])), [
         'assistant_next_remind_one{number: INV-0042}',
         'assistant_next_paid_one{number: INV-0042}',
-        'assistant_next_client_invoices{client: Acme}',
+        'assistant_next_payment_one{number: INV-0042}',
       ]);
       for (final number in ['pay@evil.com', '0042\u{E0101}', '0' * 41]) {
         expect(_next(_read('invoices', [_invoice('1', number: number)])), [
@@ -305,9 +392,10 @@ void main() {
         ),
         isEmpty,
       );
-      // A sent one can still be marked paid.
+      // A sent one can still be paid.
       expect(_next(_read('invoices', [_invoice('1')]), can: can), [
         'assistant_next_paid_one{number: N1}',
+        'assistant_next_payment_one{number: N1}',
         'assistant_next_client_invoices{client: Acme}',
       ]);
       expect(
@@ -356,14 +444,149 @@ void main() {
         'assistant_next_email_all{count: 2}',
       ]);
       expect(next('email_invoices'), isEmpty);
-      // Nothing the assistant can do with a quote yet.
-      expect(next('create_quote', client: 'Acme'), isEmpty);
+      expect(next('create_quote', client: 'Acme'), [
+        'assistant_next_email_client{client: Acme}',
+        'assistant_next_sent_it{}',
+      ]);
+      expect(next('mark_quotes_sent'), ['assistant_next_email_it{}']);
+      expect(next('email_quotes'), isEmpty);
+      // By the quote's permission, not the invoice's.
+      expect(
+        next(
+          'create_quote',
+          can: const AssistantAbilities(
+            changes: true,
+            editInvoices: true,
+            sendEmails: true,
+          ),
+        ),
+        isEmpty,
+      );
       expect(
         next('create_invoice', status: AssistantWriteStatus.unknown),
         isEmpty,
       );
       expect(
         next('create_invoice', can: const AssistantAbilities(changes: true)),
+        isEmpty,
+      );
+    });
+  });
+
+  group('quotes', () {
+    Map<String, Object?> quote(
+      String id, {
+      String status = '3',
+      String until = '',
+      String? number,
+      String invoice = '',
+    }) => {
+      'id': id,
+      'number': number ?? 'Q$id',
+      'client_id': 'c1',
+      'status_id': status,
+      'due_date': until,
+      'invoice_id': invoice,
+    };
+    List<String> next(
+      List<Map<String, Object?>> quotes, {
+      AssistantAbilities can = _all,
+      int? total,
+    }) => [
+      for (final s in _next(_read('quotes', quotes, total: total), can: can))
+        if (!s.startsWith('assistant_next_client_invoices')) s,
+    ];
+
+    test('the approved ones are converted, the drafts emailed', () {
+      expect(next([quote('1')]), ['assistant_next_convert_one{number: Q1}']);
+      expect(next([quote('1'), quote('2')]), [
+        'assistant_next_convert_all{count: 2}',
+      ]);
+      expect(
+        next([
+          quote('1'),
+          quote('2'),
+          quote('3', status: '1'),
+          // Waiting, rejected, or billed already.
+          quote('4', status: '2'),
+          quote('5', status: '5'),
+          quote('6', invoice: 'I1'),
+        ]),
+        [
+          'assistant_next_convert_some{count: 2}',
+          'assistant_next_email_quote_one{number: Q3}',
+        ],
+      );
+      expect(next([quote('1', status: '1', number: '')]), [
+        'assistant_next_email_it{}',
+      ]);
+      // A draft past its date can't go out.
+      expect(next([quote('1', status: '1', until: '2026-12-01')]), isEmpty);
+    });
+
+    test('only what this user may do, and of a list that is whole', () {
+      expect(next([quote('1'), quote('2')], total: 40), isEmpty);
+      expect(
+        next([
+          quote('1'),
+          quote('2', status: '1'),
+        ], can: const AssistantAbilities(changes: true, editInvoices: true)),
+        isEmpty,
+      );
+      // No invoices here to convert to; nor emails to send.
+      expect(
+        next([
+          quote('1'),
+          quote('2', status: '1'),
+        ], can: const AssistantAbilities(changes: true, editQuotes: true)),
+        isEmpty,
+      );
+      // Filing e-invoices is no bar: a quote is never filed.
+      expect(
+        next(
+          [quote('1')],
+          can: const AssistantAbilities(
+            changes: true,
+            editQuotes: true,
+            convertQuotes: true,
+            filesEInvoices: true,
+          ),
+        ),
+        ['assistant_next_convert_one{number: Q1}'],
+      );
+    });
+
+    test('after a conversion, the new invoices are emailed, named as what they '
+        'are', () {
+      List<String> after(int count, {AssistantAbilities can = _all}) => [
+        for (final s in assistantReceiptFollowUps(
+          tool: 'convert_quotes',
+          outcome: AssistantWriteOutcome(
+            status: AssistantWriteStatus.done,
+            modelText: '',
+            recordIds: [for (var i = 0; i < count; i++) 'Q$i'],
+            created: {
+              for (var i = 0; i < count; i++)
+                'Q$i': AssistantCreatedRecord(AssistantDoc.invoice, 'I$i'),
+            },
+          ),
+          can: can,
+        ))
+          '$s',
+      ];
+      expect(after(1), ['assistant_next_email_new_invoice{}']);
+      expect(after(3), ['assistant_next_email_new_invoices{count: 3}']);
+      // Emailing files it there, so it goes out from its own screen.
+      expect(
+        after(
+          1,
+          can: const AssistantAbilities(
+            changes: true,
+            editInvoices: true,
+            sendEmails: true,
+            filesEInvoices: true,
+          ),
+        ),
         isEmpty,
       );
     });
@@ -621,6 +844,7 @@ void main() {
       'assistant_next_remind': ['_one', '_all', '_some'],
       'assistant_next_email': ['_one', '_it', '_all', '_some'],
       'assistant_next_sent': ['_one', '_it', '_all', '_some'],
+      'assistant_next_convert': ['_one', '_it', '_all', '_some'],
       'assistant_starter_money': ['_one', '_many', '_one_read', '_many_read'],
     };
     expect(keys, containsAll(built.keys));

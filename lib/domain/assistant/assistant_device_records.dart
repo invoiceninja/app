@@ -1,7 +1,6 @@
 import 'package:decimal/decimal.dart';
 
-/// A record the assistant names: its type (`invoice`, `quote`, `client`,
-/// `payment`, `product`) and id.
+/// A record the assistant names: its type (`kAssistantRecordTypes`) and id.
 typedef AssistantRecordRef = ({String type, String id});
 
 /// A record as this device holds it: what a link to it reads, and what the
@@ -11,10 +10,12 @@ class AssistantRecordInfo {
     required this.label,
     this.clientName = '',
     this.overdue = false,
+    this.running = false,
+    this.billed = false,
   });
 
-  /// "0042 · Acme", "Acme", a payment's number, a product's key; empty when
-  /// the device holds nothing to call it by.
+  /// "0042 · Acme" (an invoice, a quote, a payment, an expense or a task),
+  /// "Acme", a product's key; empty when the device holds nothing to call it by.
   final String label;
 
   /// Its client's name (its own, for a client).
@@ -22,6 +23,10 @@ class AssistantRecordInfo {
 
   /// An invoice past due today.
   final bool overdue;
+
+  /// A task whose timer is on, and one on an invoice.
+  final bool running;
+  final bool billed;
 }
 
 /// What is past due on this device in one currency.

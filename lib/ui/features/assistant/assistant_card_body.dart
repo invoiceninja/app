@@ -4,6 +4,7 @@ import 'package:decimal/decimal.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/design_tokens.dart';
+import 'package:admin/app/env.dart';
 import 'package:admin/data/models/api/line_item_api_model.dart';
 import 'package:admin/data/models/domain/billing/billing_doc_fields.dart';
 import 'package:admin/data/models/domain/billing/line_item.dart';
@@ -11,10 +12,16 @@ import 'package:admin/data/models/domain/invoice.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/assistant/assistant_card_spec.dart';
 import 'package:admin/domain/assistant/assistant_doc.dart';
+import 'package:admin/domain/assistant/assistant_payment.dart';
+import 'package:admin/domain/assistant/assistant_project_invoice.dart';
+import 'package:admin/domain/assistant/assistant_record.dart';
+import 'package:admin/domain/assistant/assistant_task_time.dart';
 import 'package:admin/domain/assistant/assistant_write_plan.dart';
 import 'package:admin/domain/assistant/assistant_writes.dart';
+import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/domain/billing/billing_doc_totals.dart';
 import 'package:admin/domain/billing/totals_calculator.dart';
+import 'package:admin/domain/payment_types.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/features/assistant/assistant_view_model.dart';
@@ -22,6 +29,7 @@ import 'package:admin/ui/features/billing_shared/billing_cross_clone.dart';
 import 'package:admin/ui/features/dashboard/widgets/dashboard_figures.dart';
 import 'package:admin/ui/features/invoices/view_models/invoice_edit_view_model.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/utils/notes_html.dart';
 
 /// A change the spec can't describe with rows, lines or fields: its subject
 /// (null until read) and its body (null until read, which draws the
@@ -39,6 +47,7 @@ typedef AssistantCustomBody = ({
 /// The body of each [AssistantCardBody.custom] card, by its write tool.
 const Map<String, AssistantCustomBody> kAssistantCustomBodies = {
   'clone_invoice': (subject: _cloneSubject, build: _cloneBody),
+  'enter_payment': (subject: _paymentSubject, build: _paymentBody),
 };
 
 /// Whether [card] still waits for what it shows.
@@ -64,6 +73,9 @@ String? assistantCardSubject(
       );
     case AssistantCardBody.lines:
       if (data == null && !card.dataFailed) return null;
+      if (data?.project case final project?) {
+        return project.name.isEmpty ? context.tr('project') : project.name;
+      }
       return assistantClientLabel(
         context,
         data?.create?.clientName ??
@@ -73,12 +85,17 @@ String? assistantCardSubject(
       final path = spec.subjectPath;
       final value = path == null
           ? ''
-          : assistantFieldValue(card.write.call.data, path);
+          : assistantFieldValue(_fieldsOf(card), path);
       return value.isEmpty ? context.tr(spec.record.labelKey) : value;
     case AssistantCardBody.custom:
       return kAssistantCustomBodies[card.write.name]?.subject(context, card);
   }
 }
+
+/// What a [AssistantCardBody.fields] card reads: the record as it will be
+/// saved, and until that is known what was asked for.
+Map<String, Object?> _fieldsOf(AssistantWriteCard card) =>
+    card.data?.record?.draft.shown ?? card.write.call.data;
 
 /// "2 invoices".
 String assistantCountLabel(
@@ -110,6 +127,14 @@ BillingDocFields assistantDocSeed(
     AssistantDoc.quote => cloneToQuote(
       billingCloneFromInvoice(invoice),
     ).copyWith(date: invoice.date, dueDate: invoice.dueDate),
+    // No lines: never a card of them.
+    AssistantDoc.payment ||
+    AssistantDoc.client ||
+    AssistantDoc.product ||
+    AssistantDoc.vendor ||
+    AssistantDoc.expense ||
+    AssistantDoc.task ||
+    AssistantDoc.project => invoice,
   };
 }
 
@@ -208,6 +233,7 @@ class AssistantCardBodyView extends StatelessWidget {
             : _RowsBody(card: card, spec: spec, formatter: formatter),
       // From the request, so shown (and editable in the form) even when its
       // client couldn't be read.
+      AssistantCardBody.lines when seed == null => const SizedBox.shrink(),
       AssistantCardBody.lines => _LinesBody(
         card: card,
         draft: seed!,
@@ -232,10 +258,9 @@ class AssistantCardBodyView extends StatelessWidget {
         ?body,
         AssistantCardFlag(
           text: context.tr(
-            spec.body == AssistantCardBody.rows ||
-                    spec.body == AssistantCardBody.custom
-                ? 'assistant_card_unread'
-                : 'assistant_card_unread_client',
+            spec.body == AssistantCardBody.lines
+                ? 'assistant_card_unread_client'
+                : spec.record.unreadKey,
           ),
         ),
       ],
@@ -243,12 +268,14 @@ class AssistantCardBodyView extends StatelessWidget {
   }
 
   Widget _skeleton() {
-    final listed = card
-        .write
-        .call
-        .data[spec.body == AssistantCardBody.rows ? 'ids' : 'line_items'];
+    final data = card.write.call.data;
+    final rows = switch (spec.body) {
+      AssistantCardBody.rows => data['ids'],
+      AssistantCardBody.fields => [...data.keys],
+      _ => data['line_items'],
+    };
     return _Skeleton(
-      rows: math.max(1, math.min(3, listed is List ? listed.length : 2)),
+      rows: math.max(1, math.min(3, rows is List ? rows.length : 2)),
     );
   }
 }
@@ -300,8 +327,10 @@ class _RowsBody extends StatelessWidget {
     final data = card.data!;
     final plan = data.plan!;
 
-    Decimal amountOf(AssistantInvoiceFacts i) =>
+    Decimal amountOf(AssistantDocFacts i) =>
         Decimal.tryParse(switch (spec.rowAmount) {
+          // What is shown of a client is what it owes.
+          _ when plan.doc == AssistantDoc.client => i.balance,
           AssistantRowAmount.total => i.amount,
           AssistantRowAmount.balance => i.balance,
           AssistantRowAmount.payable => i.isDraft ? i.amount : i.balance,
@@ -310,29 +339,39 @@ class _RowsBody extends StatelessWidget {
     String format(Decimal amount, String? clientCurrency) =>
         formatter?.money(amount, clientCurrencyId: clientCurrency) ??
         amount.toString();
-    // A client whose currency this device can't tell (not read, or its
-    // group's unresolved) shows a plain amount: never the company's symbol
-    // on what may be another currency.
-    bool currencyKnownFor(AssistantInvoiceFacts i) {
-      final client = data.clients[i.clientId];
-      return client != null && !client.currencyUnknown;
-    }
-
-    String money(AssistantInvoiceFacts i) => currencyKnownFor(i)
-        ? format(amountOf(i), data.clients[i.clientId]?.currencyId)
-        : formatter?.decimal(
-                amountOf(i).toDouble(),
-                minDecimals: 2,
-                maxDecimals: 2,
-              ) ??
-              amountOf(i).toString();
+    bool currencyKnownFor(AssistantDocFacts i) =>
+        _currencyKnown(data, i.clientId);
+    // A payment or an expense says its own currency.
+    String money(AssistantDocFacts i) => switch (plan.doc) {
+      AssistantDoc.vendor || AssistantDoc.project => '',
+      // Until now: a timer's goes on.
+      AssistantDoc.task when plan.kind == AssistantBulkKind.stop =>
+        assistantHours(i.runningBy(plan.now ?? DateTime.now())),
+      AssistantDoc.task => assistantHours(
+        i.workedBy(plan.now ?? DateTime.now()),
+      ),
+      // In the company's own.
+      AssistantDoc.product =>
+        formatter?.money(amountOf(i), roundToPrecision: false) ??
+            amountOf(i).toString(),
+      AssistantDoc.client => assistantClientMoney(
+        card,
+        formatter,
+        i.id,
+        amountOf(i),
+      ),
+      _ when i.currencyId.isNotEmpty =>
+        formatter?.money(amountOf(i), currencyId: i.currencyId) ??
+            amountOf(i).toString(),
+      _ => assistantClientMoney(card, formatter, i.clientId, amountOf(i)),
+    };
 
     // Per currency, never added across currencies. One row needs no total,
     // and a client whose currency this device can't resolve has none: it
     // would be added into the company's.
     final sent = [
       for (final r in plan.rows)
-        if (r.isSent) r.invoice,
+        if (r.isSent) r.record,
     ];
     final totals = <String?, Decimal>{};
     if (spec.totalsRows && sent.length > 1 && sent.every(currencyKnownFor)) {
@@ -345,23 +384,42 @@ class _RowsBody extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (spec.makesInvoices && sent.isNotEmpty)
+          _Meta(
+            [
+              context.tr('assistant_dated_today'),
+              context.tr('assistant_due_from_terms'),
+            ].join(' · '),
+          ),
         for (final row in plan.rows) ...[
           _Line(
             title: [
-              row.invoice.number,
-              data.clients[row.invoice.clientId]?.label,
+              // An id is no name: a record that has neither is what it is.
+              if (row.record.number.isEmpty && row.record.name.isEmpty)
+                context.tr(spec.record.labelKey),
+              row.record.number,
+              row.record.name,
+              data.clients[row.record.clientId]?.label,
             ].where((v) => v != null && v.isNotEmpty).join(' · '),
             detail: row.skipReasonKey != null
                 ? context.tr('assistant_skipped', {
                     'reason': context.tr(row.skipReasonKey!),
                   })
                 : _rowNote(context, row, plan.reminderLevel),
-            detailIsWarning: row.skipReasonKey != null || row.notDue,
-            amount: money(row.invoice),
+            detailIsWarning:
+                row.skipReasonKey != null ||
+                row.warnings.isNotEmpty ||
+                _expiresUnsent(row.record),
+            amount: money(row.record),
             muted: !row.isSent,
           ),
           if (spec.tier == AssistantRiskTier.outward && row.isSent)
-            ..._recipients(context, row.invoice, plan.contacts),
+            ..._recipients(
+              context,
+              spec,
+              assistantRecipients(row.record, plan.contacts),
+              assistantCc(row.record, plan.contacts),
+            ),
         ],
         // Never its hashed id: the record simply wasn't found.
         for (final _ in plan.missing)
@@ -380,27 +438,112 @@ class _RowsBody extends StatelessWidget {
             value: format(total.value, total.key),
             strong: true,
           ),
+        if (spec.makesInvoices) ...[
+          for (final id in {for (final i in sent) i.clientId})
+            if ((data.defaults[id]?.clientNotes ?? '').isNotEmpty)
+              _Note(
+                text: context.tr('assistant_client_notes', {
+                  'client': assistantClientLabel(
+                    context,
+                    data.clients[id]?.label,
+                  ),
+                }),
+              ),
+          if (sent.any(
+            (i) => data.defaults[i.clientId]?.archivesQuotes ?? false,
+          ))
+            _Note(text: context.tr('assistant_archives_quotes')),
+        ],
+        if (plan.kind == AssistantBulkKind.stop && sent.isNotEmpty)
+          _Note(text: context.tr('assistant_timer_runs_on')),
+        if (plan.kind.sendsEmail &&
+            plan.doc == AssistantDoc.payment &&
+            sent.any((p) => p.paidInvoiceIds.isNotEmpty))
+          _Note(text: context.tr('assistant_receipt_attachments')),
       ],
     );
   }
 
-  /// What a row going ahead needs said: that a reminder isn't due yet (the
-  /// user's call, so flagged, not skipped) or already went out (sent by the
-  /// reminder schedule), and what the change also does to it.
+  /// What a row going ahead needs said: what the plan flagged (a reminder not
+  /// due yet, the user's call, so not skipped) or noted, that the reminder
+  /// schedule already sent it, and what the change also does to it.
   String? _rowNote(BuildContext context, AssistantPlanRow row, int? level) {
-    final invoice = row.invoice;
+    final record = row.record;
     final notes = [
-      if (row.notDue) context.tr('assistant_not_due_yet'),
-      if (level != null && invoice.hadReminder(level))
+      for (final key in row.warnings) context.tr(key),
+      for (final key in row.notes) context.tr(key),
+      if (level != null && record.hadReminder(level))
         context.tr('assistant_reminder_resent'),
-      if (invoice.isDraft && spec.draftNoteKey != null)
+      if (record.isDraft && spec.draftNoteKey != null)
         context.tr(spec.draftNoteKey!),
-      if (invoice.number.isEmpty && spec.unnumberedNoteKey != null)
+      if (record.number.isEmpty && spec.unnumberedNoteKey != null)
         context.tr(spec.unnumberedNoteKey!),
+      ?_validity(context, record),
     ];
     return notes.isEmpty ? null : notes.join(' · ');
   }
+
+  /// The last day a draft quote can be accepted once this sends it: its own,
+  /// or the one the server then gives it; null where it has none, or it isn't
+  /// known.
+  Date? _validUntil(AssistantDocFacts quote) {
+    if (!spec.datesQuotes || !quote.isDraft) return null;
+    if (quote.dueDate case final until?) return until;
+    final days = card.data?.defaults[quote.clientId]?.validDays;
+    return days == null ? null : quote.date?.addDays(days);
+  }
+
+  /// A draft whose date, set from its own old one as it is sent, is already
+  /// past: the client gets a quote they can't accept.
+  bool _expiresUnsent(AssistantDocFacts quote) {
+    final until = _validUntil(quote);
+    return until != null && until.compareTo(Date.today()) < 0;
+  }
+
+  /// Until when a draft quote is valid once sent.
+  String? _validity(BuildContext context, AssistantDocFacts quote) {
+    if (!spec.datesQuotes || !quote.isDraft) return null;
+    final until = _validUntil(quote);
+    final day = until == null ? '' : formatter?.date(until.toIso()) ?? '';
+    if (day.isNotEmpty) {
+      if (_expiresUnsent(quote)) {
+        return context.tr('assistant_quote_expires_unsent', {'date': day});
+      }
+      return quote.dueDate != null
+          ? '${context.tr('valid_until')} $day'
+          : context.tr('assistant_valid_when_sent', {'date': day});
+    }
+    final defaults = card.data?.defaults[quote.clientId];
+    return quote.dueDate == null &&
+            defaults != null &&
+            defaults.validDays == null
+        ? context.tr('assistant_no_valid_until')
+        : null;
+  }
 }
+
+/// Whether this device can tell a client's currency: one it hasn't read, or
+/// whose group it doesn't hold, it can't.
+bool _currencyKnown(AssistantCardData? data, String clientId) {
+  final client = data?.clients[clientId];
+  return client != null && !client.currencyUnknown;
+}
+
+/// An amount in a client's currency, and a plain one where that isn't known:
+/// never the company's symbol on what may be another currency.
+String assistantClientMoney(
+  AssistantWriteCard card,
+  Formatter? formatter,
+  String clientId,
+  Decimal amount,
+) => _currencyKnown(card.data, clientId)
+    ? formatter?.money(
+            amount,
+            clientCurrencyId: card.data?.clients[clientId]?.currencyId,
+          ) ??
+          amount.toString()
+    : formatter?.decimal(amount.toDouble(), minDecimals: 2, maxDecimals: 2) ??
+          amount.toString();
 
 /// A new document, as the server will save it: its lines, discount, taxes
 /// and total.
@@ -425,7 +568,22 @@ class _LinesBody extends StatelessWidget {
     );
     String money(Decimal v) =>
         formatter?.money(v, clientCurrencyId: currencyId) ?? v.toString();
+    // What is sent, to all its decimals: the server keeps a price finer than
+    // its currency, and rounds only what it comes to.
+    String exact(Decimal v) =>
+        formatter?.money(
+          v,
+          clientCurrencyId: currencyId,
+          roundToPrecision: false,
+        ) ??
+        v.toString();
+    final project = card.data?.project;
     final meta = [
+      if (project != null)
+        assistantClientLabel(
+          context,
+          defaults?.clientName ?? card.data?.clients[draft.clientId]?.label,
+        ),
       context.tr(
         (defaults?.numberWhenSent ?? false)
             ? 'assistant_number_on_send'
@@ -442,15 +600,25 @@ class _LinesBody extends StatelessWidget {
         _Meta(meta),
         for (final line in draft.lineItems)
           _Line(
-            title: line.notes.isNotEmpty ? line.notes : line.productKey,
+            // A project's are a record's own text, which can be HTML and
+            // long.
+            title: project != null && line.notes.isNotEmpty
+                ? assistantCleanText(
+                    plainTextFromHtml(line.notes),
+                    multiline: true,
+                    max: 200,
+                  )
+                : line.notes.isNotEmpty
+                ? line.notes
+                : line.productKey,
             detail: [
               if (line.notes.isNotEmpty && line.productKey.isNotEmpty)
                 line.productKey,
               '${formatter?.decimal(line.quantity.toDouble()) ?? line.quantity} × '
-                  '${money(line.cost)}',
+                  '${exact(line.cost)}',
               if (line.discount != Decimal.zero)
                 '${context.tr('discount')} '
-                    '${draft.isAmountDiscount ? money(line.discount) : _percent(formatter, line.discount)}',
+                    '${draft.isAmountDiscount ? exact(line.discount) : _percent(formatter, line.discount)}',
             ].join(' · '),
             amount: money(_lineAmount(line, draft.isAmountDiscount)),
           ),
@@ -458,7 +626,7 @@ class _LinesBody extends StatelessWidget {
           _Sum(
             label: context.tr('discount'),
             value: draft.isAmountDiscount
-                ? '−${money(draft.discount)}'
+                ? '−${exact(draft.discount)}'
                 : _percent(formatter, draft.discount),
           ),
         _Sum(label: context.tr('subtotal'), value: money(totals.subtotal)),
@@ -473,6 +641,18 @@ class _LinesBody extends StatelessWidget {
             strong: true,
           ),
         ],
+        for (final work in project?.leftOut ?? const <AssistantUnbilledWork>[])
+          _Line(
+            title: work.label.isEmpty
+                ? context.tr(work.doc.type)
+                : '${context.tr(work.doc.type)} ${work.label}',
+            detail: context.tr('assistant_skipped', {
+              'reason': context.tr(work.reasonKey),
+            }),
+            detailIsWarning: true,
+            amount: '',
+            muted: true,
+          ),
         if (draft.poNumber.isNotEmpty)
           _Note(text: '${context.tr('po_number')}: ${draft.poNumber}'),
         if (draft.publicNotes.isNotEmpty) _Note(text: draft.publicNotes),
@@ -528,54 +708,120 @@ class _FieldsBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final data = card.write.call.data;
+    final data = _fieldsOf(card);
     final rows = [
-      for (final f in spec.fields)
-        (field: f, value: assistantFieldValue(data, f.path)),
+      for (final f in spec.fields) (field: f, value: _value(context, f, data)),
     ].where((r) => r.value.isNotEmpty);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final r in rows)
-          _Ruled(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  flex: 2,
-                  child: Text(
-                    context.tr(r.field.labelKey),
-                    style: TextStyle(fontSize: 13, color: context.inTheme.ink3),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  flex: 3,
-                  // A name or a note in Arabic or Hebrew keeps its own
-                  // direction; an amount, date, email or code doesn't turn.
-                  child: LtrText(
-                    _show(r.field, r.value),
-                    keepRtlScript: r.field.format == AssistantFieldFormat.text,
-                    style: const TextStyle(fontSize: 13),
-                  ),
-                ),
-              ],
-            ),
+          _Field(
+            label: context.tr(r.field.labelKey),
+            value: r.value,
+            isText:
+                r.field.format == AssistantFieldFormat.text ||
+                r.field.format == AssistantFieldFormat.timer ||
+                r.field.format == AssistantFieldFormat.yes,
+            money:
+                r.field.format == AssistantFieldFormat.money ||
+                r.field.format == AssistantFieldFormat.unitPrice,
           ),
+        for (final note
+            in card.data?.record?.draft.notes ??
+                const <AssistantRecordRemark>[])
+          _Note(text: context.tr(note.key, note.params)),
       ],
     );
   }
 
-  String _show(AssistantCardField field, String value) =>
-      switch (field.format) {
-        AssistantFieldFormat.text => value,
-        AssistantFieldFormat.date => formatter?.date(value) ?? value,
-        AssistantFieldFormat.money => assistantCardMoney(
-          card,
-          formatter,
-          value,
-        ),
-      };
+  String _value(
+    BuildContext context,
+    AssistantCardField field,
+    Map<String, Object?> data,
+  ) {
+    switch ((field.format, data[field.path])) {
+      case (
+        AssistantFieldFormat.tax,
+        {'name': final String name, 'rate': final num rate},
+      ):
+        return '$name ${formatter?.percent(rate) ?? '$rate%'}';
+      case (
+        AssistantFieldFormat.paymentType,
+        {'id': final String id, 'name': final String name},
+      ):
+        return paymentTypeLabel(Localization.of(context), id, name);
+      case (
+        AssistantFieldFormat.worked,
+        {'start': final int start, 'end': final int end},
+      ):
+        return _worked(start, end);
+      case (AssistantFieldFormat.timer, true):
+        return context.tr('assistant_timer_starts');
+    }
+    final value = assistantFieldValue(data, field.path);
+    if (value.isEmpty) return '';
+    final record = card.data?.record;
+    return switch (field.format) {
+      AssistantFieldFormat.money ||
+      AssistantFieldFormat.unitPrice when record != null => _amount(
+        value,
+        record.draft.currencyId,
+        exact: field.format == AssistantFieldFormat.unitPrice,
+      ),
+      AssistantFieldFormat.money || AssistantFieldFormat.unitPrice =>
+        assistantCardMoney(card, formatter, value),
+      AssistantFieldFormat.date => formatter?.date(value) ?? value,
+      AssistantFieldFormat.number => switch (num.tryParse(value)) {
+        null => value,
+        final n => formatter?.decimal(n) ?? value,
+      },
+      AssistantFieldFormat.yes => value == 'true' ? context.tr('yes') : '',
+      AssistantFieldFormat.terms =>
+        value == '0'
+            ? context.tr('due_on_receipt')
+            : '${context.tr('net')} $value',
+      AssistantFieldFormat.text ||
+      AssistantFieldFormat.code ||
+      AssistantFieldFormat.paymentType ||
+      AssistantFieldFormat.worked ||
+      AssistantFieldFormat.timer ||
+      AssistantFieldFormat.tax => value,
+    };
+  }
+
+  /// "2:30 · Dec 5, 2026 9:00 AM – 11:30 AM", on this device's clock, as the
+  /// task itself shows it.
+  String _worked(int start, int end) {
+    DateTime at(int seconds) =>
+        DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
+    String write(DateTime t, {required bool day}) =>
+        formatter?.date(
+          t.toUtc().toIso8601String(),
+          showDate: day,
+          showTime: true,
+          showSeconds: false,
+        ) ??
+        '';
+    final from = at(start);
+    final to = at(end);
+    final hours = assistantHours(to.difference(from));
+    if (formatter == null) return hours;
+    final sameDay =
+        from.year == to.year && from.month == to.month && from.day == to.day;
+    return '$hours · ${write(from, day: true)} – ${write(to, day: !sameDay)}';
+  }
+
+  /// [exact]: to all its decimals.
+  String _amount(String value, String currencyId, {required bool exact}) {
+    final amount = Decimal.tryParse(value);
+    final shown = formatter?.money(
+      amount,
+      currencyId: currencyId.isEmpty ? null : currencyId,
+      roundToPrecision: !exact,
+    );
+    return shown == null || shown.isEmpty ? value : shown;
+  }
 }
 
 /// An amount from the request or the server, in the card's client currency.
@@ -593,7 +839,7 @@ String assistantCardMoney(
       raw;
 }
 
-String _cloneNumber(BuildContext context, AssistantInvoiceFacts source) =>
+String _cloneNumber(BuildContext context, AssistantDocFacts source) =>
     source.number.isEmpty ? context.tr('assistant_draft') : source.number;
 
 String? _cloneSubject(BuildContext context, AssistantWriteCard card) {
@@ -673,25 +919,113 @@ Widget? _cloneBody(
   );
 }
 
+String _paymentSubject(BuildContext context, AssistantWriteCard card) =>
+    assistantClientLabel(
+      context,
+      card.data?.clients['${card.write.call.data['client_id']}']?.label,
+    );
+
+/// A payment: how much, when and how, each invoice with how much of it is paid
+/// and what is left, what pays none of them, and who is emailed.
+Widget? _paymentBody(
+  BuildContext context,
+  AssistantWriteCard card,
+  Formatter? formatter,
+) {
+  final plan = card.data?.payment;
+  if (plan == null) return null;
+  String money(Decimal amount) =>
+      assistantClientMoney(card, formatter, plan.clientId, amount);
+  String detail(AssistantPaymentLine line) {
+    if (line.problemKey case final key?) {
+      return context.tr(key, {'amount': money(line.balance)});
+    }
+    return line.left > Decimal.zero
+        ? context.tr('assistant_payment_part', {'amount': money(line.left)})
+        : context.tr('assistant_payment_full');
+  }
+
+  final type = plan.typeId.isEmpty
+      ? ''
+      : paymentTypeLabel(Localization.of(context), plan.typeId, plan.typeName);
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _Field(
+        label: context.tr('amount'),
+        value: money(plan.amount),
+        money: true,
+      ),
+      _Field(
+        label: context.tr('date'),
+        value: formatter?.date(plan.date.toIso()) ?? '',
+        isText: false,
+      ),
+      if (type.isNotEmpty) _Field(label: context.tr('type'), value: type),
+      if (plan.reference.isNotEmpty)
+        _Field(
+          label: context.tr('transaction_reference'),
+          value: plan.reference,
+        ),
+      for (final line in plan.lines)
+        _Line(
+          title: switch (line.invoice?.number ?? '') {
+            '' => context.tr('invoice'),
+            final number => '${context.tr('invoice')} $number',
+          },
+          detail: detail(line),
+          detailIsWarning: line.problemKey != null,
+          amount: money(line.amount),
+          muted: line.problemKey != null,
+        ),
+      if (plan.unapplied > Decimal.zero) ...[
+        _Sum(label: context.tr('unapplied'), value: money(plan.unapplied)),
+        _Note(text: context.tr('assistant_payment_unapplied_note')),
+      ],
+      if (!plan.isBlocked)
+        if (plan.emailsReceipt)
+          ..._recipients(
+            context,
+            kAssistantCardSpecs[card.write.name]!,
+            plan.recipients,
+            plan.cc,
+            attaches: plan.lines.isNotEmpty,
+          )
+        else
+          _Note(text: context.tr('assistant_payment_no_receipt')),
+    ],
+  );
+}
+
 /// An email row's recipients: To, then the client's Cc. Each address in
-/// full, so the user sees exactly where it goes.
+/// full, so the user sees exactly where it goes; [to] is null where they
+/// couldn't be read.
 List<Widget> _recipients(
   BuildContext context,
-  AssistantInvoiceFacts invoice,
-  Map<String, List<AssistantContact>> contacts,
-) {
-  final to = assistantRecipients(invoice, contacts);
+  AssistantCardSpec spec,
+  List<AssistantContact>? to,
+  List<AssistantContact> cc, {
+  bool attaches = false,
+}) {
   // Sent anyway (the server reads its own recipients): say so rather than
   // show nobody.
   if (to == null) {
     return [
-      AssistantCardFlag(text: context.tr('assistant_recipients_unknown')),
+      AssistantCardFlag(text: context.tr(spec.record.recipientsUnknownKey)),
+      if (attaches) _Note(text: context.tr('assistant_receipt_attachments')),
     ];
   }
-  final cc = assistantCc(invoice, contacts);
   return [
     for (final c in to) _Recipient(label: context.tr('to'), value: c.label),
     for (final c in cc) _Recipient(label: context.tr('cc'), value: c.label),
+    for (final c in to)
+      if (c.isLocked)
+        AssistantCardFlag(
+          text: context.tr('assistant_recipient_unsubscribed', {
+            'contact': c.name.isEmpty ? c.email : c.name,
+          }),
+        ),
+    if (attaches) _Note(text: context.tr('assistant_receipt_attachments')),
   ];
 }
 
@@ -729,6 +1063,53 @@ class _Ruled extends StatelessWidget {
     ),
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
     child: child,
+  );
+}
+
+/// A label and its value.
+class _Field extends StatelessWidget {
+  const _Field({
+    required this.label,
+    required this.value,
+    this.isText = true,
+    this.money = false,
+  });
+
+  final String label;
+  final String value;
+
+  /// A name or a note in Arabic or Hebrew keeps its own direction; an amount,
+  /// date, email or code doesn't turn.
+  final bool isText;
+
+  /// The amount a card is about.
+  final bool money;
+
+  @override
+  Widget build(BuildContext context) => _Ruled(
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          flex: 2,
+          child: Text(
+            label,
+            style: TextStyle(fontSize: 13, color: context.inTheme.ink3),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          flex: 3,
+          child: LtrText(
+            value,
+            keepRtlScript: isText && !money,
+            style: money
+                ? _amountStyle(fontSize: 14, fontWeight: FontWeight.w600)
+                : const TextStyle(fontSize: 13),
+          ),
+        ),
+      ],
+    ),
   );
 }
 
@@ -849,10 +1230,16 @@ class _Note extends StatelessWidget {
   }
 }
 
-/// Something that surprises, or reaches outside: amber.
+/// Something that surprises, or reaches outside: amber, with links to the
+/// records it is about.
 class AssistantCardFlag extends StatelessWidget {
-  const AssistantCardFlag({super.key, required this.text});
+  const AssistantCardFlag({
+    super.key,
+    required this.text,
+    this.links = const [],
+  });
   final String text;
+  final List<({String label, VoidCallback onTap})> links;
 
   @override
   Widget build(BuildContext context) {
@@ -875,9 +1262,29 @@ class AssistantCardFlag extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(
-              text,
-              style: TextStyle(fontSize: 12.5, color: theme.ink),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(text, style: TextStyle(fontSize: 12.5, color: theme.ink)),
+                for (final link in links)
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: theme.ink,
+                      padding: EdgeInsets.zero,
+                      minimumSize: Size(0, Env.isTouchPrimary ? 44 : 28),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: link.onTap,
+                    child: LtrText(
+                      link.label,
+                      keepRtlScript: true,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        decoration: TextDecoration.underline,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
         ],

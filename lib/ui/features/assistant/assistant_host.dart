@@ -95,10 +95,14 @@ class AssistantPanelHost extends StatelessWidget {
             },
           ),
         ),
-        onEditDraft: (doc, draft) {
-          if (mode == AssistantPanelMode.sheet) controller.close();
-          goEntityCreateFullWidth(context, '/${doc.path}', extra: draft);
-        },
+        onEditDraft: (doc, draft) => openAssistantDraft(
+          context,
+          doc,
+          draft,
+          beforeOpening: () {
+            if (mode == AssistantPanelMode.sheet) controller.close();
+          },
+        ),
         onDeleteDraft: (doc, id) => deleteAssistantDraft(context, doc, id),
       ),
     );
@@ -209,14 +213,12 @@ class AssistantPhonePage extends StatelessWidget {
                       beforeOpening: () => Navigator.of(context).pop(),
                     ),
                   ),
-                  onEditDraft: (doc, draft) {
-                    Navigator.of(context).pop();
-                    goEntityCreateFullWidth(
-                      context,
-                      '/${doc.path}',
-                      extra: draft,
-                    );
-                  },
+                  onEditDraft: (doc, draft) => openAssistantDraft(
+                    context,
+                    doc,
+                    draft,
+                    beforeOpening: () => Navigator.of(context).pop(),
+                  ),
                   onDeleteDraft: (doc, id) => deleteAssistantDraft(
                     context,
                     doc,
@@ -231,6 +233,41 @@ class AssistantPhonePage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Opens a new [doc]'s editor on [draft]: full width, but for a product, whose
+/// form opens beside its list. Asks first about unsaved changes it would leave,
+/// the same new form's own included, which the draft would replace; false when
+/// the user keeps those, and nothing is then staged for a later form to open on.
+Future<bool> openAssistantDraft(
+  BuildContext context,
+  AssistantDoc doc,
+  Object draft, {
+  VoidCallback? beforeOpening,
+}) async {
+  final services = context.read<Services>();
+  if (!await services.unsavedChangesGuard.confirmIfDirty(context)) return false;
+  if (!context.mounted) return false;
+  beforeOpening?.call();
+  _openDraft(context, doc, draft);
+  return true;
+}
+
+void _openDraft(BuildContext context, AssistantDoc doc, Object draft) {
+  final path = '/${doc.path}';
+  if (doc != AssistantDoc.product) {
+    goEntityCreateFullWidth(
+      context,
+      path,
+      extra: draft,
+      // The company's expense settings are in it already, under what the user
+      // asked for: the form must not put them over it.
+      isClone: doc == AssistantDoc.expense,
+    );
+    return;
+  }
+  context.read<Services>().stageCreateDraft(path, draft);
+  context.go('$path/new');
 }
 
 /// Goes to a place in the app a reply linked, as the user would: asking first
@@ -529,6 +566,20 @@ _Drafts _draftsOf(
         },
         refresh: () => repo.refreshByIds(companyId: companyId, ids: [id]),
         delete: () => repo.delete(companyId: companyId, id: id),
+      );
+    // Never a draft: its receipt offers no delete, and one asked for anyway
+    // opens the record.
+    case AssistantDoc.payment ||
+        AssistantDoc.client ||
+        AssistantDoc.product ||
+        AssistantDoc.vendor ||
+        AssistantDoc.expense ||
+        AssistantDoc.task ||
+        AssistantDoc.project:
+      return (
+        read: () async => (number: '', deletable: false),
+        refresh: () async {},
+        delete: () async {},
       );
   }
 }

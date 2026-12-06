@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:decimal/decimal.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:drift/drift.dart' show TableUpdateQuery;
@@ -32,12 +33,17 @@ import 'package:admin/app/welcome_controller.dart';
 import 'package:admin/app/whats_new_controller.dart';
 import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/assistant_device_tools.dart';
+import 'package:admin/app/assistant_work.dart';
 import 'package:admin/app/version.dart';
 import 'package:admin/data/services/request_scope.dart';
 import 'package:admin/domain/assistant/assistant_doc.dart';
+import 'package:admin/domain/assistant/assistant_payment.dart';
+import 'package:admin/domain/assistant/assistant_record.dart';
+import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/assistant_write_runner.dart';
 import 'package:admin/domain/assistant/assistant_writes.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
+import 'package:admin/domain/payment_types.dart';
 import 'package:admin/app/comments_inbox_controller.dart';
 import 'package:admin/app/sign_out_notice.dart';
 import 'package:admin/app/default_items_tab_controller.dart';
@@ -99,6 +105,7 @@ import 'package:admin/data/models/domain/enabled_modules.dart';
 import 'package:admin/data/models/domain/group_setting.dart';
 import 'package:admin/data/models/value/company_format_settings.dart';
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/data/models/value/payment_type.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/data/prefs/device_prefs_store.dart';
 import 'package:admin/data/repositories/auth_repository.dart';
@@ -1466,6 +1473,13 @@ class Services implements SidebarBadgeContext {
     return draft;
   }
 
+  /// Forget a staged draft no create screen took, on a company switch: it was
+  /// the last one's. Files shared into the app are no company's, and their
+  /// form is about to open (`SharedFileIntake`): those stay.
+  void dropStagedCreateDraft() {
+    if (_stagedAttachments.isEmpty) clearStagedCreateDraft();
+  }
+
   /// Forget a staged draft no create screen took — on sign-out, so the next
   /// account's New Expense can't open on the last one's shared receipt — and
   /// hand back its files' copies.
@@ -2437,6 +2451,9 @@ class Services implements SidebarBadgeContext {
       calendarConnectionRepo.resetSessionState();
       // Another company's documents: nothing to reopen, and bytes to free.
       services.pdfRenders.clear();
+      // Nor a draft staged for a form that never opened: the new company's
+      // would open on it.
+      services.dropStagedCreateDraft();
       // Each Invoice Ninja company pairs with its own DocuNinja company and
       // token, picked by company_key.
       docuNinjaSession.reset();
@@ -2975,6 +2992,11 @@ class Services implements SidebarBadgeContext {
       refreshCycles: refreshScheduler.completedRefreshes,
     );
 
+    // A setting's on and off, as any version of the server stores them.
+    bool settingOn(Object? value) => switch (value) {
+      true || 1 || '1' || 'true' => true,
+      _ => false,
+    };
     final assistantSelfHosted = ValueNotifier<bool>(false);
     final assistantWrites = ValueNotifier<bool>(false);
     final assistantRecords = AssistantDeviceRecords(
@@ -2986,6 +3008,12 @@ class Services implements SidebarBadgeContext {
           'invoice' => entities.invoices.refreshByIds,
           'quote' => entities.quotes.refreshByIds,
           'client' => entities.clients.refreshByIds,
+          'payment' => entities.payments.refreshByIds,
+          'product' => entities.products.refreshByIds,
+          'vendor' => entities.vendors.refreshByIds,
+          'expense' => entities.expenses.refreshByIds,
+          'project' => entities.projects.refreshByIds,
+          'task' => entities.tasks.refreshByIds,
           _ => null,
         };
         if (bring == null || !await connectivity.isOnline) return;
@@ -3085,6 +3113,7 @@ class Services implements SidebarBadgeContext {
         );
         final company = await companyRepo.get(companyId);
         final exempt = client.isTaxExempt;
+        final reminds = settingOn(resolved['send_reminders'] ?? true);
         final clientCurrency = '${resolved['currency_id'] ?? ''}';
         final companyCurrency = company?.settings.currencyId ?? '';
         return AssistantCreateDefaults(
@@ -3117,21 +3146,163 @@ class Services implements SidebarBadgeContext {
             final days? when days >= 0 => days,
             _ => null,
           },
+          archivesQuotes: settingOn(resolved['auto_archive_quote']),
           clientDeleted: client.isDeleted,
+          invoiceReminders:
+              reminds &&
+              const [
+                'enable_reminder1',
+                'enable_reminder2',
+                'enable_reminder3',
+                'enable_reminder_endless',
+              ].any((key) => settingOn(resolved[key])),
+          quoteReminders:
+              reminds && settingOn(resolved['enable_quote_reminder1']),
+          // Only the unbilled ones have no invoice to link.
+          portalTasks:
+              settingOn(resolved['enable_client_portal_tasks']) &&
+              resolved['show_all_tasks_client_portal'] != 'uninvoiced',
         );
       },
       markPaidReceipts: (companyId, clientIds) async => {
         for (final id in clientIds)
-          if (switch ((await services.settings.resolved(
-            companyId: companyId,
-            clientId: id,
-          ))['send_email_on_mark_paid']) {
-            true || 1 || '1' || 'true' => true,
-            _ => false,
-          })
+          if (settingOn(
+            (await services.settings.resolved(
+              companyId: companyId,
+              clientId: id,
+            ))['send_email_on_mark_paid'],
+          ))
             id,
       },
-      deviceChecks: (companyId, invoiceIds) async {
+      receiptsToAll: (companyId, clientIds) async => {
+        for (final id in clientIds)
+          if (settingOn(
+            (await services.settings.resolved(
+              companyId: companyId,
+              clientId: id,
+            ))['payment_email_all_contacts'],
+          ))
+            id,
+      },
+      paymentTypes: () => AssistantPaymentTypes(
+        paymentTypeNames(statics.paymentTypes.values, companyLabels.value),
+      ),
+      codes: () => AssistantCodes(
+        currencies: {for (final c in statics.currencies.values) c.code: c.id},
+        countries: {
+          for (final c in statics.countries.values) ...{
+            c.iso2: c.id,
+            c.iso3: c.id,
+          },
+        },
+      ),
+      recordDefaults: (companyId, doc) async {
+        final company = await companyRepo.get(companyId);
+        final settings = company?.settings;
+        final typeId = settings?.defaultExpensePaymentTypeId ?? '';
+        return AssistantRecordDefaults(
+          currencyId: settings?.currencyId ?? '',
+          countryId: settings?.countryId ?? '',
+          currencies: {
+            for (final c in statics.currencies.values)
+              c.id: (name: c.name, decimals: c.precision),
+          },
+          countries: {for (final c in statics.countries.values) c.id: c.name},
+          categoryNames: doc == AssistantDoc.expense
+              ? await db.expenseCategoryDao.namesOf(companyId: companyId)
+              : const {},
+          paymentTypeNames: {
+            for (final type in statics.paymentTypes.values) type.id: type.name,
+          },
+          inclusiveTaxes: company?.expenseInclusiveTaxes ?? false,
+          billable: company?.markExpensesInvoiceable ?? false,
+          invoicesDocuments: company?.invoiceExpenseDocuments ?? false,
+          marksPaid: company?.markExpensesPaid ?? false,
+          // The server's "none" is '0'.
+          paymentTypeId: typeId == '0' ? '' : typeId,
+          emailsPaidVendors: company?.notifyVendorWhenPaid ?? false,
+          unsent: await assistantRecords.unsent(companyId, doc),
+        );
+      },
+      taskDefaults: (companyId, clientId) => assistantTaskDefaults(
+        services,
+        companyId: companyId,
+        clientId: clientId,
+      ),
+      projectLines: (companyId) =>
+          (project, tasks, expenses) => assistantProjectLines(
+            services,
+            companyId: companyId,
+            project: project,
+            tasks: tasks,
+            expenses: expenses,
+            context: services.assistant.contextOf?.call(),
+          ),
+      undoArchive: (companyId, doc, ids, {required restore, required keep}) =>
+          undoAssistantArchive(
+            services,
+            assistantRecords,
+            companyId: companyId,
+            doc: doc,
+            ids: ids,
+            restore: restore,
+            keep: keep,
+          ),
+      paymentDefaults: (companyId, clientId, date) async {
+        final client = (await entities.clients.getByIds(
+          companyId: companyId,
+          ids: {clientId},
+        )).firstOrNull;
+        // The currency would be a guess: the card says so and offers Retry.
+        if (client == null) throw const AssistantReadFailed();
+        final resolved = await services.settings.resolved(
+          companyId: companyId,
+          clientId: clientId,
+        );
+        final company = await companyRepo.get(companyId);
+        final formatter = await services.formatterFor(companyId);
+        // A client with none of its own bills in its group's, which only the
+        // group can say.
+        final groupId = client.currencyId.isEmpty ? client.groupSettingsId : '';
+        final currencyKnown =
+            groupId.isEmpty ||
+            await entities.groupSettings
+                    .watchByRealId(companyId: companyId, id: groupId)
+                    .first !=
+                null;
+        final typeId = '${resolved['payment_type_id'] ?? ''}';
+        return AssistantPaymentDefaults(
+          currencyCode: currencyKnown
+              ? formatter.currencyCodeFor(
+                  currencyId: '${resolved['currency_id'] ?? ''}',
+                )
+              : null,
+          decimals: currencyKnown
+              ? formatter.precisionFor(
+                  currencyId: '${resolved['currency_id'] ?? ''}',
+                )
+              : null,
+          typeId:
+              typeId != kCreditPaymentTypeId &&
+                  statics.paymentTypes.containsKey(typeId)
+              ? typeId
+              : '',
+          typeNames: {
+            for (final type in statics.paymentTypes.values) type.id: type.name,
+          },
+          allowsUnapplied: company?.enableApplyingPayments ?? false,
+          receiptToAll: settingOn(resolved['payment_email_all_contacts']),
+          queuedAmounts: [
+            for (final amount in await db.paymentDao.unsentAmounts(
+              companyId: companyId,
+              clientId: clientId,
+              date: date.toIso(),
+            ))
+              ?Decimal.tryParse(amount),
+          ],
+        );
+      },
+      deviceChecks: (companyId, doc, ids) async {
         final company = await companyRepo.get(companyId);
         final type = company?.settings.eInvoiceType ?? '';
         final userId = services.auth.session.value?.userId ?? '';
@@ -3142,7 +3313,7 @@ class Services implements SidebarBadgeContext {
                 for (final row in await drafts.orphans(
                   companyId: companyId,
                   userId: userId,
-                  entityType: 'invoice',
+                  entityType: doc.type,
                 ))
                   row.recordId,
               };
@@ -3156,16 +3327,15 @@ class Services implements SidebarBadgeContext {
           isVerifactu: type == 'VERIFACTU',
           unsynced: await db.outboxDao.unsyncedIdsAmong(
             companyId: companyId,
-            entityType: 'invoice',
-            ids: invoiceIds,
-            touchingTypes: const {'payment', 'credit'},
+            entityType: doc.type,
+            ids: ids,
           ),
           openInEditor: {
-            for (final id in invoiceIds)
+            for (final id in ids)
               if (orphans.contains(id) ||
                   drafts.hasOpenEditor(
                     companyId: companyId,
-                    entityType: 'invoice',
+                    entityType: doc.type,
                     recordId: id,
                   ))
                 id,
@@ -3190,12 +3360,102 @@ class Services implements SidebarBadgeContext {
                     ids: clientIds,
                   );
                 }
-              // A quote changes nothing about its client.
+              case AssistantDoc.payment:
+                await entities.payments.refreshByIds(
+                  companyId: companyId,
+                  ids: outcome.recordIds,
+                );
+                if (outcome.invoiceIds.isNotEmpty) {
+                  await entities.clients.refreshByIds(
+                    companyId: companyId,
+                    ids: await entities.invoices.refreshByIds(
+                      companyId: companyId,
+                      ids: outcome.invoiceIds,
+                    ),
+                  );
+                }
+              case AssistantDoc.client:
+                await entities.clients.refreshByIds(
+                  companyId: companyId,
+                  ids: outcome.recordIds,
+                );
+              case AssistantDoc.product:
+                await entities.products.refreshByIds(
+                  companyId: companyId,
+                  ids: outcome.recordIds,
+                );
+              case AssistantDoc.vendor:
+                await entities.vendors.refreshByIds(
+                  companyId: companyId,
+                  ids: outcome.recordIds,
+                );
+              case AssistantDoc.expense:
+                await entities.expenses.refreshByIds(
+                  companyId: companyId,
+                  ids: outcome.recordIds,
+                );
+              case AssistantDoc.task:
+                await entities.tasks.refreshByIds(
+                  companyId: companyId,
+                  ids: outcome.recordIds,
+                );
+              case AssistantDoc.project:
+                await entities.projects.refreshByIds(
+                  companyId: companyId,
+                  ids: outcome.recordIds,
+                );
+              // A quote changes nothing about its client, nor does the
+              // draft invoice it became.
               case AssistantDoc.quote:
                 await entities.quotes.refreshByIds(
                   companyId: companyId,
                   ids: outcome.recordIds,
                 );
+                final invoices = [
+                  for (final made in outcome.created.values)
+                    if (made.doc == AssistantDoc.invoice) made.id,
+                ];
+                if (invoices.isNotEmpty) {
+                  await entities.invoices.refreshByIds(
+                    companyId: companyId,
+                    ids: invoices,
+                  );
+                }
+            }
+            // The tasks and expenses a project was billed with, and the
+            // project its hours are counted in.
+            for (final MapEntry(key: other, value: ids)
+                in outcome.touched.entries) {
+              final bring = switch (other) {
+                AssistantDoc.task => entities.tasks.refreshByIds,
+                AssistantDoc.expense => entities.expenses.refreshByIds,
+                AssistantDoc.project => entities.projects.refreshByIds,
+                _ => null,
+              };
+              final list = switch (other) {
+                AssistantDoc.task => entities.tasks.ensurePageLoaded,
+                AssistantDoc.expense => entities.expenses.ensurePageLoaded,
+                _ => null,
+              };
+              final project = outcome.touched[AssistantDoc.project];
+              if (bring != null) {
+                await assistantRefresh(
+                  ids,
+                  byId: (ids) => bring(companyId: companyId, ids: ids),
+                  // What was billed, the latest first.
+                  page: list == null || project == null || project.isEmpty
+                      ? null
+                      : (page) => list(
+                          companyId: companyId,
+                          page: page,
+                          extraFilters: {
+                            'project_id': {project.first},
+                            'client_status': {'invoiced'},
+                            'sort': {'updated_at|desc'},
+                          },
+                        ),
+                );
+              }
             }
           });
         }

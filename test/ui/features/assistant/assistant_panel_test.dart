@@ -96,6 +96,8 @@ AuthSession _session(
       permissions: '',
       isAdmin: true,
       isOwner: false,
+      // Every module.
+      enabledModules: -1,
       assistant: assistant,
     ),
   ],
@@ -154,7 +156,7 @@ AssistantController _controller(
     companyCurrencyCode: (_) => 'USD',
     locale: ValueNotifier(null),
     writesEnabled: ValueNotifier(writes),
-    deviceChecks: (_, _) async => AssistantDeviceChecks(
+    deviceChecks: (_, _, _) async => AssistantDeviceChecks(
       filesEInvoices: filesEInvoices,
       isVerifactu: false,
     ),
@@ -756,7 +758,7 @@ void main() {
     await _pump(tester, controller);
     await tester.tap(find.text('What can the assistant do?'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('It answers questions'), findsOneWidget);
+    expect(find.textContaining('About your invoices'), findsOneWidget);
   });
 
   testWidgets('a server refusal shows its notice', (tester) async {
@@ -1003,6 +1005,7 @@ void main() {
 
   for (final (tool, button) in [
     ('email_invoices', 'Send email'),
+    ('email_quotes', 'Send email'),
     // Emailing a receipt as it marks it paid.
     ('mark_invoices_paid', 'Mark paid'),
   ]) {
@@ -1018,7 +1021,7 @@ void main() {
               _turn(
                 tool: tool,
                 input: {
-                  'invoice_ids': ['A1'],
+                  tool.contains('quotes') ? 'quote_ids' : 'invoice_ids': ['A1'],
                 },
               ),
             ),
@@ -1136,11 +1139,12 @@ void main() {
     await tester.tap(find.text('What can the assistant do?'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('It answers questions'), findsOneWidget);
-    expect(find.textContaining('It can also create'), findsNothing);
+    expect(find.textContaining('About your invoices'), findsOneWidget);
+    expect(find.textContaining('Invoices: create'), findsNothing);
+    expect(find.textContaining('Payments: enter them'), findsNothing);
     // This server names no tools: an older one, which finds no settings.
-    expect(find.textContaining('It can find any setting'), findsNothing);
-    expect(find.textContaining("It can't delete"), findsOneWidget);
+    expect(find.text('Where any setting or screen is.'), findsNothing);
+    expect(find.textContaining('Delete, refund'), findsOneWidget);
   });
 
   testWidgets('an admin whose company has it off is taken to the opt-in '
@@ -1247,6 +1251,8 @@ void main() {
     await tester.tap(find.text('What can the assistant do?'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.textContaining('It can also create'), findsOneWidget);
+    expect(find.textContaining('Invoices: create'), findsOneWidget);
+    expect(find.textContaining('convert to invoices'), findsOneWidget);
+    expect(find.textContaining('Payments: enter them'), findsOneWidget);
   });
 }

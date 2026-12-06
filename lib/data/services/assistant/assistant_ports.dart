@@ -7,6 +7,7 @@ import 'package:admin/data/services/assistant/assistant_turn_stream.dart';
 import 'package:admin/data/services/company_switched_exception.dart';
 import 'package:admin/data/services/mcp/mcp_client.dart';
 import 'package:admin/data/services/request_scope.dart';
+import 'package:admin/domain/assistant/assistant_device_records.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
 import 'package:admin/domain/assistant/assistant_payers_answer.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
@@ -110,7 +111,10 @@ class McpToolPort implements AssistantToolPort {
         companyId,
       ).run(() => _mcp.callTool(call.tool, args, isWrite: false));
       if (result.isError) {
-        return AssistantToolFailed(_explain(result));
+        return AssistantToolFailed(
+          _explain(result),
+          denied: _isDenied(result.status),
+        );
       }
       return AssistantToolSucceeded(result.body);
     } on McpException catch (e) {
@@ -122,16 +126,18 @@ class McpToolPort implements AssistantToolPort {
     } on NetworkException {
       return const AssistantToolFailed('The server could not be reached.');
     } on PermissionDeniedException catch (e) {
-      return AssistantToolFailed('Not allowed: ${e.message}');
+      return AssistantToolFailed('Not allowed: ${e.message}', denied: true);
     } on CompanySwitchedException {
       return const AssistantToolFailed('The user switched to another company.');
     }
   }
 
+  static bool _isDenied(int? status) => status == 403 || status == 401;
+
   static String _explain(McpResult result) {
     final status = result.status;
     final message = result.message?.trim();
-    if (status == 403 || status == 401) {
+    if (_isDenied(status)) {
       return 'The user is not allowed to see this.';
     }
     if (status == 400 &&
@@ -173,10 +179,23 @@ class McpWritePort implements AssistantWriteCallPort {
         // The record a create made, when the server could still name it.
         return AssistantWriteCallUnknown(entityId: result.entityId);
       }
+      // It just took the same request: which is the one it saved is read back.
+      if (result.status == 429 &&
+          call.operation == 'store' &&
+          (result.message ?? '').toLowerCase().contains('duplicate request')) {
+        return const AssistantWriteCallUnknown();
+      }
       if (result.isError) {
-        final message = result.message?.trim();
+        // A refused field says why; the message only that one was.
+        final field = result.fieldErrors.values
+            .expand((messages) => messages)
+            .firstOrNull;
+        final message = assistantCleanText(
+          field ?? result.message ?? '',
+          max: 300,
+        );
         return AssistantWriteCallFailed(
-          message == null || message.isEmpty
+          message.isEmpty
               ? 'The server refused it (HTTP ${result.status ?? '?'}).'
               : message,
           status: result.status,
@@ -284,17 +303,45 @@ class AssistantClientCache {
   }
 }
 
-/// Loads the clients a read names before the loop projects it.
+/// What this device calls the vendors, categories and statuses a read names,
+/// filled as
+/// [AssistantClientCache] is.
+class AssistantNameCache {
+  AssistantNameCache(this._load);
+
+  /// Names by `type:id`; one this device can't name is missing.
+  final Future<Map<String, String>> Function(Set<AssistantRecordRef> refs)
+  _load;
+  final Map<String, String> _known = {};
+
+  String? lookup(String type, String id) => _known['$type:$id'];
+
+  Future<void> load(Set<AssistantRecordRef> refs) async {
+    final missing = refs.where((r) => lookup(r.type, r.id) == null).toSet();
+    if (missing.isEmpty) return;
+    _known.addAll(await _load(missing));
+  }
+}
+
+/// Loads the clients, and the vendors, categories and statuses, a read names
+/// before the loop projects it.
 class ClientPrefetchingToolPort implements AssistantToolPort {
   ClientPrefetchingToolPort(
     this._inner,
     this._clients, {
+    this.names,
     this.fetch,
     this.onRecord,
   });
 
   final AssistantToolPort _inner;
   final AssistantClientCache _clients;
+  final AssistantNameCache? names;
+
+  static const _named = {
+    'expenses': {'vendor_id': 'vendor', 'category_id': 'expense_category'},
+    'tasks': {'status_id': 'task_status'},
+  };
 
   /// Brings clients this device lacks onto it, for a read of one record or a
   /// short list of clients: a name and a currency are then half the answer.
@@ -337,6 +384,15 @@ class ClientPrefetchingToolPort implements AssistantToolPort {
         if (missing.isNotEmpty && (payers || call.operation == 'show')) {
           await fetch?.call(missing);
           await _clients.load(missing);
+        }
+        if (_named[call.tool] case final named?) {
+          await names?.load({
+            for (final row in rows)
+              if (row is Map)
+                for (final MapEntry(key: field, value: type) in named.entries)
+                  if (row[field] case final String id when id.isNotEmpty)
+                    (type: type, id: id),
+          });
         }
       } catch (_) {
         // Names are a nicety; the result stands without them.

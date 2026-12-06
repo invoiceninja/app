@@ -38,7 +38,11 @@ class ProductEditScreen extends StatelessWidget {
         repo: services.products,
         companyId: companyId,
         existing: existing,
-        cloneFrom: cloneFrom,
+        // A route's own draft is lost on a jump from another branch (the AI
+        // assistant's Edit in form); the staged one isn't.
+        cloneFrom: existing == null
+            ? services.takeCreateDraft<Product>('/products') ?? cloneFrom
+            : cloneFrom,
         useCommaAsDecimalPlace:
             services
                 .formatterIfReady(companyId)

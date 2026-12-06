@@ -1337,9 +1337,53 @@ void main() {
         companyId: 'co',
         entityType: 'invoice',
         ids: ['i1', 'i2', 'i3', 'i4', 'i5', 'i6'],
-        touchingTypes: {'payment'},
       ),
       {'i1', 'i2', 'i4'},
     );
+  });
+
+  test('unsyncedIdsAmong: a task or an expense on an invoice not synced yet, '
+      'new or changed, is being billed', () async {
+    for (final (i, state) in const [
+      'pending',
+      'in_flight',
+      'unconfirmed',
+      'dead',
+      'done',
+    ].indexed) {
+      await db.outboxDao.enqueue(
+        OutboxCompanion.insert(
+          companyId: 'co',
+          entityType: 'invoice',
+          entityId: 'inv$i',
+          mutationKind: i.isEven ? 'create' : 'update',
+          payload: jsonEncode({
+            'client_id': 'x',
+            'project_id': 'x',
+            'line_items': [
+              {'product_key': 'x', 'task_id': 't$i'},
+              {'notes': 'x', 'expense_id': 'e$i'},
+            ],
+          }),
+          idempotencyKey: 'k$i',
+          state: Value(state),
+          nextAttemptAt: 0,
+          createdAt: 0,
+        ),
+      );
+    }
+    // Nor does one type's id stand for another's.
+    final ids = [
+      for (var i = 0; i < 5; i++) ...['t$i', 'e$i'],
+      'x',
+    ];
+    Future<Set<String>> unsynced(String type) => db.outboxDao.unsyncedIdsAmong(
+      companyId: 'co',
+      entityType: type,
+      ids: ids,
+    );
+    expect(await unsynced('task'), {'t0', 't1', 't2', 't3'});
+    expect(await unsynced('expense'), {'e0', 'e1', 'e2', 'e3'});
+    expect(await unsynced('quote'), isEmpty);
   });
 }
