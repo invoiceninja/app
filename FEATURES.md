@@ -238,6 +238,7 @@ the honest default.
 | Line item — custom fields (`product1..4`, `task1..4` on hourly lines): typed columns in the wide table (scrolls sideways when narrow), typed fields in the phone editor, values on the phone card and the detail view; expense lines carry the expense's custom values | 🟡 | ✅ | ✅ | | |
 | Line item — the wide table draws the company's Invoice Design columns (Product Columns; Quote Product Columns on an unsynced quote; Task Columns on the Tasks tab), in their order, with Item / Unit Cost / Quantity, the enabled taxes, Discount and every defined custom field forced in; a hidden column's values are kept and saved; Edit Columns in the table header is a menu: a checkbox per custom field hides it on this device (per company and product / task table), and for an admin the Invoice Design tab | ✅ | ✅ | ✅ | | invoiceninja/app#216: it drew every field, too narrow with many custom fields and taxes. Ported from React's `useProductColumns` / `useTaskColumns`; the phone cards and the line editor still show every field. The custom-field toggles go past React, which can't hide them; a device preference rather than the PDF list, because the server seeds that list for every company (docs/line-item-columns.md) |
 | Billing-doc edit — items-section FAB → tabbed multi-select picker (Products / Tasks / Expenses; tasks client-scoped to uninvoiced, expenses to billable and uninvoiced (`client_status=pending`, never non-billable overhead), the filter in the query so an older unbilled row is not lost behind 250 newer billed ones; exclude already-attached; Select All per tab; projectId carry-over) — Tasks / Expenses on invoice / quote / credit / recurring, products only on a PO | 🟡 | 🟡 | ✅ | ✅ | React and v1 offer logged tasks and expenses on the invoice only |
+| Billing-doc edit — Add Items sorted by item, price or a product custom field (an article number), remembered | ❌ | ❌ | ✅ | | Beta feedback |
 | Billing-doc edit — create a product from the items picker (`Create "<text>"`, prefilled dialog) | ✅ | — | ✅ | | |
 | Billing-doc edit — default items tab (Products / Tasks) as a device preference | ✅ | — | ✅ | | |
 | Billing-doc edit — picker Tasks tab grouped by project with per-project select-all | ❌ | ❌ | ✅ | | |
@@ -533,6 +534,8 @@ the honest default.
 | Task — generated line items carry the project header + time-log details per Task Settings (`invoice_task_project` / `_project_header` / `_datelog` / `_timelog` / `_hours` / `_item_description`) | 🟡 | ✅ | ✅ | | |
 | Task — list `client:` filter | ✅ | ✅ | ✅ | | |
 | Task — status colors | ✅ | ✅ | ✅ | ✅ | |
+| Task — change the status from a list row's or kanban card's ⋮ menu | ❌ | ❌ | ✅ | | Beta feedback |
+| Task list — sort by status, in the board's column order | ❌ | ❌ | ✅ | | Beta feedback |
 | Task — colour-coded built-in statuses (Backlog / Ready to do / In progress / Done) | ❌ | ❌ | ✅ | | |
 | Task — assignee | ✅ | ✅ | ✅ | ✅ | |
 | Task — assigned user on the detail screen | ✅ | ✅ | ✅ | | |

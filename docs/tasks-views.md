@@ -170,3 +170,11 @@ Pinned by `task_repository_test.dart` (the three streams) and `running_timer_doc
 - **The save re-reads the task (`repo.watch(...).first`), never the picker's copy**, and goes through `create` / `save`, so it is offline-safe. **Edit** hands the same draft to the full editor (`goEntityCreateFullWidth` / `goEntityEditWithDraft`).
 - **A new task's Description starts as the settings cascade's `default_task_description`** (the picked client's, else the company's; re-resolved when the client changes), as on the full New Task form (`seedTaskCreateDefaults`) — the server stores the setting and applies nothing. Only while the field still holds what the default put there: never over typed text. The project's quick-add field is left alone: what is typed there is the description, and an empty one with Start is deliberately "name it later". The default is applied where a description field is shown filled, not silently on save. Pinned by `test/ui/features/tasks/quick_log_default_description_test.dart`.
 - Tests: `test/domain/tasks/quick_log_test.dart`. Calendar has no Log time yet: its header is width-budgeted, and a day cell opens that day's daily view, which has the button.
+
+## A status is changed and sorted on from the list
+
+**Change Status in a row's `⋮` menu moves the task through `TaskRepository.setStatus`, and a list sorted by status follows the board's columns, never the status ids.** Beta feedback, 2026-12-06: a status could only be changed in the editor, and the list could not be ordered by it on a phone.
+
+- `setStatus` reads the task afresh and saves it, so a stale row writes back nothing else. It refuses an invoiced or deleted task, as bulk update does. The editor's menu leaves the item out: its form has the field.
+- The sort is a subquery on `task_statuses.status_order`, then the status's name (two can share a place), then the last touched first. It used to order by the hashed status id. It is local: the server orders `status_id` by its own id.
+- Tests: `test/ui/features/tasks/task_actions_test.dart` § Change Status.

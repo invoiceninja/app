@@ -360,6 +360,10 @@ final Map<PrefKey<Object>, _Probe> _probes = {
     (s) => s.devicePrefs.write(DevicePrefKeys.fullDownloadAt, '{"co":1}'),
     (s) => s.devicePrefs.read(DevicePrefKeys.fullDownloadAt) == null,
   ),
+  DevicePrefKeys.productPickerSort: _Probe(
+    (s) => s.devicePrefs.write(DevicePrefKeys.productPickerSort, 'custom2'),
+    (s) => s.devicePrefs.read(DevicePrefKeys.productPickerSort) == null,
+  ),
 };
 
 final _certificate = CertificateFacts(

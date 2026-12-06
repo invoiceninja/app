@@ -1,9 +1,12 @@
 import 'dart:convert';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/data/db/app_database.dart';
+import 'package:admin/data/db/dao/product_dao.dart';
+import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/ui/features/billing_shared/line_item_picker/line_item_picker_body.dart';
 
 import '../shell/_shell_test_helpers.dart';
@@ -18,8 +21,10 @@ void main() {
     bool isAdmin = true,
     bool vendorDoc = false,
     Future<void> Function(ShellFixture fixture)? seed,
+    // Before the picker opens, which reads the company once.
+    Future<void> Function(ShellFixture fixture)? seedFirst,
   }) async {
-    final fixture = await buildFixture(
+    Future<ShellFixture> build() => buildFixture(
       companies: [
         FakeCompany(
           id: 'co1',
@@ -29,8 +34,22 @@ void main() {
           permissions: permissions,
         ),
       ],
+      closeStreamsSynchronously: seedFirst != null,
     );
-    addTearDown(fixture.dispose);
+    // Seeded first, it is built in real time: a store opened in the test's
+    // fake zone never finishes a write made outside it.
+    final fixture = seedFirst == null
+        ? await build()
+        : (await tester.runAsync(() async {
+            final fixture = await build();
+            await seedFirst(fixture);
+            return fixture;
+          }))!;
+    addTearDown(
+      seedFirst == null
+          ? fixture.dispose
+          : () => tester.runAsync(fixture.dispose),
+    );
     tester.view.physicalSize = const Size(1200, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -182,6 +201,72 @@ void main() {
     await tester.tap(find.text(name));
     await _settle(tester);
     expect(title().maxLines, isNull);
+    await _disposeTree(tester);
+  });
+
+  // Beta feedback, 2026-12-06: article numbers, kept in a product's custom
+  // field, are the order a quote is built in — not the items' names.
+  testWidgets("Add Items can be sorted by a product's custom field, and "
+      'remembers it', (tester) async {
+    Future<void> seed(ShellFixture fixture) async {
+      await (fixture.db.update(
+        fixture.db.companies,
+      )..where((c) => c.id.equals('co1'))).write(
+        CompaniesCompanion(
+          customFields: Value(jsonEncode({'product2': 'Article No'})),
+        ),
+      );
+      await fixture.db.productDao.upsertAll([
+        for (final (key, article) in [
+          ('Assistant', '10'),
+          ('Camera', '9'),
+          ('Drone', ''),
+          ('Editing', '100'),
+        ])
+          ProductsCompanion.insert(
+            id: key,
+            companyId: 'co1',
+            productKey: key,
+            notes: '',
+            price: '0',
+            cost: '0',
+            quantity: '1',
+            customValue2: Value(article),
+            updatedAt: 1,
+            payload: jsonEncode({
+              'id': key,
+              'product_key': key,
+              'custom_value2': article,
+              'updated_at': 1,
+            }),
+          ),
+      ]);
+    }
+
+    List<String> listed() {
+      final keys = ['Assistant', 'Camera', 'Drone', 'Editing'];
+      keys.sort(
+        (a, b) => tester
+            .getTopLeft(find.text(a))
+            .dy
+            .compareTo(tester.getTopLeft(find.text(b)).dy),
+      );
+      return keys;
+    }
+
+    final fixture = await pumpPicker(tester, seedFirst: seed);
+    expect(listed(), ['Assistant', 'Camera', 'Drone', 'Editing']);
+
+    await tester.tap(find.byKey(const Key('picker_sort')));
+    await _settle(tester);
+    await tester.tap(find.text('Article No').last);
+    await _settle(tester);
+    // As numbers, and a product without one last.
+    expect(listed(), ['Camera', 'Assistant', 'Editing', 'Drone']);
+    expect(
+      fixture.services.devicePrefs.read(DevicePrefKeys.productPickerSort),
+      ProductFieldIds.custom2,
+    );
     await _disposeTree(tester);
   });
 }

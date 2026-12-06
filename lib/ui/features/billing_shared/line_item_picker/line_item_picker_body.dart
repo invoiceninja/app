@@ -1,14 +1,12 @@
 import 'dart:async';
 
-import 'package:decimal/decimal.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
-
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
+import 'package:admin/data/db/dao/product_dao.dart';
 import 'package:admin/data/models/domain/billing/line_item.dart';
 import 'package:admin/data/models/domain/client.dart';
 import 'package:admin/data/models/domain/company.dart';
+import 'package:admin/data/models/domain/company_custom_fields.dart';
 import 'package:admin/data/models/domain/enabled_modules.dart';
 import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/data/models/domain/expense_category.dart';
@@ -17,10 +15,12 @@ import 'package:admin/data/models/domain/product.dart';
 import 'package:admin/data/models/domain/project.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/value/currency.dart';
+import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/data/repositories/search_fetch.dart';
 import 'package:admin/domain/date_placeholders.dart';
 import 'package:admin/domain/entity_state.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/widgets/back_dismissible_menu_anchor.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/overflow_tooltip_text.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
@@ -31,6 +31,10 @@ import 'package:admin/ui/features/billing_shared/line_item_picker/line_item_pick
 import 'package:admin/ui/features/billing_shared/line_item_picker/quick_product_dialog.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/utils/search_fold.dart';
+import 'package:collection/collection.dart';
+import 'package:decimal/decimal.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 /// The `client_status` value (server) and status-tab mode (Drift) the
 /// picker's Tasks tab lists: logged and not yet invoiced.
@@ -141,6 +145,9 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
   List<Product> _products = const [];
   StreamSubscription<List<Product>>? _productSub;
 
+  /// The column the products are listed by ([DevicePrefKeys.productPickerSort]).
+  late String _productSort;
+
   // Selection state — keyed by entity id per tab.
   final Set<String> _selProducts = <String>{};
   final Set<String> _selTasks = <String>{};
@@ -206,6 +213,9 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
     _tabCtl = TabController(length: _tabs.length, vsync: this);
     _tabCtl.addListener(() => setState(() {}));
     _filterCtl.addListener(_onFilterChanged);
+    _productSort =
+        services.devicePrefs.read(DevicePrefKeys.productPickerSort) ??
+        ProductFieldIds.productKey;
     _subscribeProducts(initial: true);
     _loadTasksAndExpenses();
     _loadLookupMaps();
@@ -237,6 +247,65 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
       _company = company;
       _client = client;
       _group = group;
+    });
+    // Saved for a custom field the company has since dropped, or for another
+    // company's: back to the item.
+    if (!_productSortOptions().any((o) => o.id == _productSort)) {
+      _productSort = ProductFieldIds.productKey;
+      _subscribeProducts();
+    }
+  }
+
+  /// What the products can be listed by: the item, its price (a purchase
+  /// order's cost), and each custom field the company keeps on a product —
+  /// where an article number lives (beta feedback, 2026-12-06).
+  List<({String id, String label})> _productSortOptions() => [
+    (id: ProductFieldIds.productKey, label: context.tr('product')),
+    if (widget.vendorDoc)
+      (id: ProductFieldIds.cost, label: context.tr('cost'))
+    else
+      (id: ProductFieldIds.price, label: context.tr('price')),
+    for (final (i, id) in _kProductCustomSorts.indexed)
+      if (_company?.customFieldLabel('product${i + 1}') case final label?
+          when label.isNotEmpty)
+        (id: id, label: label),
+  ];
+
+  void _sortProductsBy(String id) {
+    if (id == _productSort) return;
+    setState(() => _productSort = id);
+    unawaited(
+      context.read<Services>().devicePrefs.write(
+        DevicePrefKeys.productPickerSort,
+        id,
+      ),
+    );
+    _subscribeProducts();
+  }
+
+  /// [rows] by the custom field being sorted on: numbers as numbers (9 before
+  /// 10, whatever is around them) and products without a value last, neither
+  /// of which the query's text order gives. A search keeps its best match
+  /// first, and every other sort is the query's.
+  List<Product> _inSortOrder(List<Product> rows) {
+    final slot = _kProductCustomSorts.indexOf(_productSort);
+    if (slot < 0 || _productSearch.isNotEmpty) return rows;
+    String valueOf(Product p) => switch (slot) {
+      0 => p.customValue1,
+      1 => p.customValue2,
+      2 => p.customValue3,
+      _ => p.customValue4,
+    }.trim().toLowerCase();
+    return rows.sorted((a, b) {
+      final (x, y) = (valueOf(a), valueOf(b));
+      if (x.isEmpty != y.isEmpty) return x.isEmpty ? 1 : -1;
+      final byValue = compareNatural(x, y);
+      return byValue != 0
+          ? byValue
+          : compareNatural(
+              a.productKey.toLowerCase(),
+              b.productKey.toLowerCase(),
+            );
     });
   }
 
@@ -543,14 +612,17 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
           companyId: widget.companyId,
           search: _productSearch.isEmpty ? null : _productSearch,
           rankSearch: true,
+          sortField: _productSort,
           // 4 pages worth of rows (200) is generous for the picker; the
           // typical pick-from-recent flow finds the product near the top.
-          loadedPages: 4,
+          // A custom field's order is made here ([_inSortOrder]), so the
+          // window is wide enough to hold a whole catalog.
+          loadedPages: _kProductCustomSorts.contains(_productSort) ? 20 : 4,
         )
         .listen((rows) {
           if (!mounted) return;
           setState(() {
-            _products = rows;
+            _products = _inSortOrder(rows);
             _loadingProducts = false;
           });
         });
@@ -1013,6 +1085,11 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
           }),
           onSelectAll: _selectAllOnActiveTab,
           onClearAll: _clearActiveTab,
+          sort: _ProductSortMenu(
+            options: _productSortOptions(),
+            selected: _productSort,
+            onSelected: _sortProductsBy,
+          ),
           onCreate: _showCreateProduct ? _createProduct : null,
         );
       case _TabKind.tasks:
@@ -1059,6 +1136,61 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
 }
 
 enum _TabKind { products, tasks, expenses }
+
+const List<String> _kProductCustomSorts = [
+  ProductFieldIds.custom1,
+  ProductFieldIds.custom2,
+  ProductFieldIds.custom3,
+  ProductFieldIds.custom4,
+];
+
+/// The Products tab's sort: the column's name, opening the list of them.
+class _ProductSortMenu extends StatelessWidget {
+  const _ProductSortMenu({
+    required this.options,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final List<({String id, String label})> options;
+  final String selected;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final current =
+        options.firstWhereOrNull((o) => o.id == selected) ?? options.first;
+    return BackDismissibleMenuAnchor(
+      consumeOutsideTap: true,
+      menuChildren: [
+        for (final o in options)
+          MenuItemButton(
+            leadingIcon: Icon(
+              Icons.check,
+              size: 18,
+              color: o.id == current.id ? null : Colors.transparent,
+            ),
+            onPressed: () => onSelected(o.id),
+            child: Text(o.label),
+          ),
+      ],
+      builder: (context, controller, _) => Semantics(
+        label: context.tr('sort'),
+        child: TextButton.icon(
+          key: const Key('picker_sort'),
+          icon: const Icon(Icons.sort, size: 18),
+          label: Text(
+            current.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          onPressed: () =>
+              controller.isOpen ? controller.close() : controller.open(),
+        ),
+      ),
+    );
+  }
+}
 
 class _Header extends StatelessWidget {
   const _Header({required this.onClose, required this.tokens});
@@ -1178,8 +1310,11 @@ class _TabToolbar extends StatelessWidget {
     required this.onClearAll,
     required this.canSelectAll,
     required this.canClear,
+    this.leading,
   });
 
+  /// At the start of the row: the Products tab's sort.
+  final Widget? leading;
   final VoidCallback onSelectAll;
   final VoidCallback onClearAll;
   final bool canSelectAll;
@@ -1195,6 +1330,13 @@ class _TabToolbar extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
+          if (leading != null)
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: leading,
+              ),
+            ),
           TextButton(
             onPressed: canSelectAll ? onSelectAll : null,
             child: Text(context.tr('select_all')),
@@ -1291,9 +1433,11 @@ class _ProductsTab extends StatelessWidget {
     required this.onToggle,
     required this.onSelectAll,
     required this.onClearAll,
+    required this.sort,
     this.onCreate,
   });
 
+  final Widget sort;
   final bool loading;
   final List<Product> products;
   final Set<String> selected;
@@ -1366,6 +1510,7 @@ class _ProductsTab extends StatelessWidget {
       children: [
         if (onCreate != null) _createRow(context),
         _TabToolbar(
+          leading: sort,
           onSelectAll: onSelectAll,
           onClearAll: onClearAll,
           canSelectAll: products.isNotEmpty,

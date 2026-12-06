@@ -279,6 +279,7 @@ void main() {
       // Keys added after v12 have no `nav_state` column to carry from — they
       // start unset, which is what their defaults are for.
       const addedAfterV12 = {
+        'product_picker_sort',
         'default_items_tab',
         'list_density',
         'hours_format',

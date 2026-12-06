@@ -588,6 +588,15 @@ abstract final class DevicePrefKeys {
     PrefScope.account,
   );
 
+  /// What Add Items lists its products by: a product column id
+  /// (`ProductFieldIds`), the item itself when unset. It can name one of the
+  /// company's custom fields, so it goes with the account's data.
+  static const productPickerSort = PrefKey<String>(
+    'product_picker_sort',
+    PrefCodec.string,
+    PrefScope.account,
+  );
+
   /// In the order they were added; append new keys at the end.
   static const List<PrefKey<Object>> all = [
     locale,
@@ -647,6 +656,7 @@ abstract final class DevicePrefKeys {
     timerPillAtStart,
     keepAllData,
     fullDownloadAt,
+    productPickerSort,
   ];
 
   /// The account preferences a sign-out keeps aside for the SAME user's
@@ -657,6 +667,7 @@ abstract final class DevicePrefKeys {
   /// card-payment state, and the appearance sync stamp.
   static final Set<String> keptForReturningUser = {
     sidebarBadgeModes.name,
+    productPickerSort.name,
     confirmActions.name,
     sidebarMenu.name,
     tasksView.name,

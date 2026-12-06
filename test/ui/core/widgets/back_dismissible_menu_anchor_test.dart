@@ -125,4 +125,48 @@ void main() {
       reason: 'back must work normally once the menu has been dismissed',
     );
   });
+
+  // Beta feedback, 2026-12-06: a quote's actions could not be scrolled to
+  // Delete on an iPhone. The menu began under the notch at the window's full
+  // height, so its end was past the bottom of the screen.
+  testWidgets('a menu taller than the screen ends inside the safe area', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(375, 812);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(top: 44, bottom: 34);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.centerRight,
+            child: BackDismissibleMenuAnchor(
+              menuChildren: [
+                for (var i = 0; i < 25; i++)
+                  MenuItemButton(onPressed: () {}, child: Text('Item $i')),
+              ],
+              builder: (context, controller, _) => IconButton(
+                icon: const Icon(Icons.more_vert),
+                onPressed: controller.open,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(IconButton));
+    await tester.pumpAndSettle();
+
+    await tester.drag(find.text('Item 5'), const Offset(0, -3000));
+    await tester.pumpAndSettle();
+    final last = tester.getRect(find.text('Item 24'));
+    expect(last.bottom, lessThanOrEqualTo(812 - 34));
+    expect(find.text('Item 24').hitTestable(), findsOneWidget);
+
+    // And its start is clear of the notch.
+    await tester.drag(find.text('Item 20'), const Offset(0, 3000));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.text('Item 0')).top, greaterThanOrEqualTo(44));
+  });
 }

@@ -693,6 +693,30 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
     }
   }
 
+  /// Move one task to [statusId] — the list row's Change Status. Reads the
+  /// task afresh, so a row tapped a moment ago cannot write back anything
+  /// else. False when there is nothing to change, or the task is invoiced or
+  /// deleted, which the server will not edit.
+  Future<bool> setStatus({
+    required String companyId,
+    required String taskId,
+    required String statusId,
+  }) async {
+    final row = await db.taskDao
+        .watchById(companyId: companyId, id: taskId)
+        .first;
+    if (row == null) return false;
+    final task = _fromRow(row);
+    if (task.isInvoiced || task.isDeleted || task.statusId == statusId) {
+      return false;
+    }
+    await save(
+      companyId: companyId,
+      task: task.copyWith(statusId: statusId),
+    );
+    return true;
+  }
+
   /// Apply a kanban reorder optimistically + queue the server batch.
   ///
   /// [orderedByStatus] is the new layout: `{ statusId: [taskId, ...], ... }`

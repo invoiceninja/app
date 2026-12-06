@@ -39,6 +39,7 @@ import 'package:admin/ui/features/billing_shared/seed_billing_create_defaults.da
 import 'package:admin/ui/features/invoices/view_models/invoice_edit_view_model.dart';
 import 'package:admin/ui/features/invoices/widgets/detail/run_template_dialog.dart';
 import 'package:admin/ui/features/tasks/task_round_up_lookup.dart';
+import 'package:admin/ui/features/tasks/widgets/task_status_dialog.dart';
 import 'package:admin/utils/formatting.dart';
 
 /// Action set surfaced for a task. Mirrors `ProductAction` — only the
@@ -52,6 +53,7 @@ enum TaskAction {
   start,
   stop,
   resume,
+  changeStatus,
   newInvoice,
   addToInvoice,
   runTemplate,
@@ -308,6 +310,15 @@ class TaskActions {
           isEdit: true,
         ),
       ?timerItem,
+      // An invoiced task is one the server will not edit.
+      if (live && canEditTask && !task.isInvoiced)
+        EntityActionItem(
+          kind: TaskAction.changeStatus,
+          icon: Icons.label_outline,
+          label: context.tr('change_status'),
+          enabled: !task.id.startsWith('tmp_'),
+          onTap: () => onTap(TaskAction.changeStatus),
+        ),
       if (live && canCreateInvoice)
         EntityActionItem(
           kind: TaskAction.newInvoice,
@@ -504,6 +515,22 @@ class TaskActions {
       case TaskAction.resume:
         if (!requireSynced(context, task.id)) return;
         await _beginTimer(context, services, companyId, task);
+      case TaskAction.changeStatus:
+        if (!requireSynced(context, task.id)) return;
+        final statusId = await showTaskStatusDialog(
+          context,
+          companyId: companyId,
+          current: task.statusId,
+        );
+        if (statusId == null || !context.mounted) return;
+        final changed = await services.tasks.setStatus(
+          companyId: companyId,
+          taskId: task.id,
+          statusId: statusId,
+        );
+        if (changed && context.mounted) {
+          Notify.success(context, context.tr('updated_task'));
+        }
       case TaskAction.addComment:
         await promptAddCommentFor(
           context,

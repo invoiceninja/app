@@ -351,17 +351,40 @@ class TaskDao extends BaseEntityDao<$TasksTable, TaskRow> with _$TaskDaoMixin {
       );
     }
 
+    final mode = sortAscending ? OrderingMode.asc : OrderingMode.desc;
     q.orderBy([
-      (t) => OrderingTerm(
-        expression: _sortExpression(t, sortField),
-        mode: sortAscending ? OrderingMode.asc : OrderingMode.desc,
-      ),
+      (t) =>
+          OrderingTerm(expression: _sortExpression(t, sortField), mode: mode),
+      // Two statuses can share a place: by name, as the board orders its
+      // columns, and inside one status the last touched first.
+      if (sortField == TaskFieldIds.taskStatusId) ...[
+        (t) => OrderingTerm(
+          expression: _statusColumn(t, taskStatuses.name.lower()),
+          mode: mode,
+        ),
+        (t) => OrderingTerm(expression: t.updatedAt, mode: OrderingMode.desc),
+      ],
       (t) => OrderingTerm(expression: t.id),
     ]);
 
     q.limit(limit, offset: offset);
     return q.watch().distinctRows();
   }
+
+  $TaskStatusesTable get taskStatuses => attachedDatabase.taskStatuses;
+
+  /// [column] of the status [t] is in, or null when it has none.
+  Expression<T> _statusColumn<T extends Object>(
+    Tasks t,
+    Expression<T> column,
+  ) => subqueryExpression<T>(
+    selectOnly(taskStatuses)
+      ..addColumns([column])
+      ..where(
+        taskStatuses.id.equalsExp(t.taskStatusId) &
+            taskStatuses.companyId.equalsExp(t.companyId),
+      ),
+  );
 
   Expression _sortExpression(Tasks t, String field) {
     switch (field) {
@@ -375,8 +398,10 @@ class TaskDao extends BaseEntityDao<$TasksTable, TaskRow> with _$TaskDaoMixin {
         return t.clientId;
       case TaskFieldIds.projectId:
         return t.projectId;
+      // The order the company put its statuses in (the kanban columns), not
+      // the status's id, which orders nothing anyone can see.
       case TaskFieldIds.taskStatusId:
-        return t.taskStatusId;
+        return _statusColumn(t, taskStatuses.statusOrder);
       case TaskFieldIds.statusOrder:
         return t.statusOrder;
       case TaskFieldIds.tagIds:

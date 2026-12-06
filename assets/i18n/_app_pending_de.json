@@ -1,4 +1,6 @@
 {
+  "add_items": "Positionen hinzufügen",
+  "select_all": "Alle auswählen",
   "tax_worked_example": "Beispiel: :amount bei :rate Steuer → :net + :tax Steuer",
   "applies_when_on": "Gilt, wenn :setting aktiviert ist",
   "preview_a_document": "Dokumentvorschau anzeigen",

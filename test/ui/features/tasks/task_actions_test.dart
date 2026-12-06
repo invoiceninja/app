@@ -3,11 +3,15 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:admin/data/db/dao/task_dao.dart';
+import 'package:admin/data/models/api/task_api_model.dart';
+import 'package:admin/data/models/api/task_status_api_model.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/ui/core/detail/entity_detail_actions_row.dart';
 import 'package:admin/ui/core/detail/entity_quick_actions.dart';
 import 'package:admin/ui/features/tasks/widgets/task_actions.dart';
+import 'package:admin/ui/features/tasks/widgets/task_status_dialog.dart';
 
 import '../shell/_shell_test_helpers.dart';
 
@@ -367,6 +371,131 @@ void main() {
     expect(edit.enabled, isFalse);
   });
 
+  // Beta feedback, 2026-12-06: a status could only be changed in the editor.
+  group('Change Status', () {
+    testWidgets('is offered on a task the server will edit', (tester) async {
+      final live = await resolveItems(tester, task: _task());
+      expect(enabledOf(live, TaskAction.changeStatus), isTrue);
+      for (final task in [
+        _task(invoiceId: 'inv1'),
+        _task().copyWith(isDeleted: true),
+      ]) {
+        final items = await resolveItems(tester, task: task);
+        expect([
+          for (final i in items) i.kind,
+        ], isNot(contains(TaskAction.changeStatus)));
+      }
+    });
+
+    testWidgets('lists the statuses in board order, the current one marked', (
+      tester,
+    ) async {
+      // Built in real time: a store opened in the test's fake zone never
+      // finishes a transaction made outside it.
+      final fixture = (await tester.runAsync(() async {
+        final fixture = await buildFixture(
+          companies: [const FakeCompany(id: 'co1', name: 'Co')],
+          closeStreamsSynchronously: true,
+        );
+        await _seedStatuses(fixture);
+        return fixture;
+      }))!;
+      addTearDown(() => tester.runAsync(fixture.dispose));
+      String? picked;
+      await tester.pumpWidget(
+        wrapWithShell(
+          fixture.services,
+          Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () async => picked = await showTaskStatusDialog(
+                  context,
+                  companyId: 'co1',
+                  current: 's_w',
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      for (var i = 0; i < 20 && find.text('Done').evaluate().isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      double top(String name) => tester.getTopLeft(find.text(name)).dy;
+      expect(top('Ready'), lessThan(top('Waiting')));
+      expect(top('Waiting'), lessThan(top('Done')));
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('task_status_s_w')),
+          matching: find.byIcon(Icons.check),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Done'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(picked, 's_done');
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    test('moves the task and queues one save; an invoiced one stays', () async {
+      final fixture = await buildFixture(
+        companies: [const FakeCompany(id: 'co1', name: 'Co')],
+      );
+      addTearDown(fixture.dispose);
+      await _seedStatuses(fixture);
+      final tasks = fixture.services.tasks;
+      Future<bool> move(String id) =>
+          tasks.setStatus(companyId: 'co1', taskId: id, statusId: 's_done');
+      expect(await move('t1'), isTrue);
+      expect(
+        (await tasks.watch(companyId: 'co1', id: 't1').first)!.statusId,
+        's_done',
+      );
+      // Already there: nothing to save.
+      expect(await move('t2'), isFalse);
+
+      await tasks.applyUpdateResponse(
+        companyId: 'co1',
+        serverResponse: const TaskApi(
+          id: 't5',
+          statusId: 's_w',
+          invoiceId: 'inv1',
+          updatedAt: 1800000000,
+        ),
+      );
+      expect(await move('t5'), isFalse);
+    });
+
+    test('a list sorted by status follows the board, not the ids', () async {
+      final fixture = await buildFixture(
+        companies: [const FakeCompany(id: 'co1', name: 'Co')],
+      );
+      addTearDown(fixture.dispose);
+      await _seedStatuses(fixture);
+      Future<List<String>> ids({required bool ascending}) async => [
+        for (final t
+            in await fixture.services.tasks
+                .watchPage(
+                  companyId: 'co1',
+                  sortField: TaskFieldIds.taskStatusId,
+                  sortAscending: ascending,
+                )
+                .first)
+          t.id,
+      ];
+      // t1 waits; t2 is done; t3 and t4 are ready, t4 touched last.
+      expect(await ids(ascending: true), ['t4', 't3', 't1', 't2']);
+      expect(await ids(ascending: false), ['t2', 't1', 't4', 't3']);
+    });
+  });
+
   group('lifecycle actions need edit_task', () {
     Future<List<TaskAction>> kinds(
       WidgetTester tester,
@@ -423,4 +552,33 @@ void main() {
       );
     });
   });
+}
+
+/// Three statuses whose ids sort the other way to their places on the board,
+/// and four tasks in them.
+Future<void> _seedStatuses(ShellFixture fixture) async {
+  await fixture.services.taskStatuses.applyBundle(
+    companyId: 'co1',
+    bundle: const [
+      TaskStatusApi(id: 's_z', name: 'Ready', statusOrder: 1),
+      TaskStatusApi(id: 's_w', name: 'Waiting', statusOrder: 2),
+      TaskStatusApi(id: 's_done', name: 'Done', statusOrder: 3),
+    ],
+  );
+  for (final (i, (id, status)) in [
+    ('t1', 's_w'),
+    ('t2', 's_done'),
+    ('t3', 's_z'),
+    ('t4', 's_z'),
+  ].indexed) {
+    await fixture.services.tasks.applyUpdateResponse(
+      companyId: 'co1',
+      serverResponse: TaskApi(
+        id: id,
+        description: id,
+        statusId: status,
+        updatedAt: 1800000000 + i,
+      ),
+    );
+  }
 }

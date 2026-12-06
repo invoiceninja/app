@@ -434,6 +434,18 @@ When an upstream fix ships: follow the revert, verify, then **delete the entry**
 - Revert: drop the `key:` on the `BarChart` in `_bars`, on the first fl_chart whose `handleTouch` reads positions and rods from the same data.
 - Recheck trigger: any fl_chart bump — remove the key and run the test above.
 
+## 33. Flutter: a menu taller than the screen
+
+- Issue / waiting on: not filed. • Found: 2026-12-06 (beta feedback, iPhone) • Flutter: 3.50.1, `material_ui` 1.11.1
+- Symptom: a long `⋮` menu on a notched phone cannot be scrolled to its end. A quote's Delete sat below the bottom of the screen.
+- Root cause: `_MenuLayout.getConstraintsForChild` sizes the menu to the whole overlay less `reservedPadding` (8 a side by default), while `getPositionForChild` starts one too tall to fit at the safe area's top. The end is off screen by the notch's height, and scrolling moves the list inside that panel, not the panel.
+- Commit ref: (this change)
+- Change(s):
+  - `lib/ui/core/widgets/back_dismissible_menu_anchor.dart` — **MUST-REVERT**: `reservedPadding` is the default 8 plus `MediaQuery`'s padding and view insets.
+  - `test/ui/core/widgets/back_dismissible_menu_anchor_test.dart` — **KEEP**: a menu taller than the screen ends inside the safe area.
+- Revert: drop the `reservedPadding:` argument and its constant; the test says whether upstream still needs it.
+- Recheck trigger: each Flutter / `material_ui` bump.
+
 ## Considered but NOT tracked (permanent adaptations — do not revert)
 
 These look workaround-shaped but are correct-forever (or inherent), not "waiting on an upstream fix". Listed so they aren't re-litigated:

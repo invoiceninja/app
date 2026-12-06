@@ -233,7 +233,10 @@ class _TaskEditScreenState extends State<TaskEditScreen>
                 isCreate: vm.isCreate,
                 isLifecycle: TaskActions.isLifecycle,
               ))
-                if (!TaskActions.isTimerAction(item.kind)) item,
+                // Nor Change Status: the form has the field.
+                if (!TaskActions.isTimerAction(item.kind) &&
+                    item.kind != TaskAction.changeStatus)
+                  item,
             ],
           ),
       onAfterSaveAction: (ctx, saved, a) {

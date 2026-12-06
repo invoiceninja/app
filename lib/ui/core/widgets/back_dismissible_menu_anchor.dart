@@ -113,7 +113,18 @@ class _BackDismissibleMenuAnchorState extends State<BackDismissibleMenuAnchor> {
 
   @override
   Widget build(BuildContext context) {
+    // A menu taller than the screen starts at the safe area's top but is
+    // sized to the whole window (`_MenuLayout`), so its end ran off the bottom
+    // of a notched phone, past where it can be scrolled: a quote's Delete.
+    // Reserving the safe area and the keyboard sizes it to the room it has
+    // (docs/upstream-workarounds.md, entry 33).
+    final media = MediaQuery.of(context);
+    final reserved =
+        const EdgeInsets.all(_kMenuViewPadding) +
+        media.padding +
+        media.viewInsets;
     return MenuAnchor(
+      reservedPadding: reserved,
       controller: _controller,
       consumeOutsideTap: widget.consumeOutsideTap,
       menuChildren: widget.menuChildren,
@@ -123,3 +134,6 @@ class _BackDismissibleMenuAnchorState extends State<BackDismissibleMenuAnchor> {
     );
   }
 }
+
+/// `MenuAnchor`'s own default `reservedPadding`.
+const double _kMenuViewPadding = 8;
