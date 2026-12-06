@@ -26,6 +26,7 @@ import 'package:admin/ui/core/sync/require_synced.dart';
 import 'package:admin/ui/core/utils/mail_actions.dart';
 import 'package:admin/ui/core/utils/open_portal_as_contact.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
+import 'package:admin/ui/core/widgets/notify_async.dart';
 import 'package:admin/ui/core/widgets/party_call_button.dart';
 import 'package:admin/ui/features/clients/widgets/client_limit.dart';
 import 'package:admin/ui/features/clients/widgets/detail/assign_group_dialog.dart';
@@ -780,15 +781,23 @@ class ClientActions {
         try {
           // Password-gated server-side; the outbox 412 gate surfaces the
           // ConfirmPasswordSheet exactly as it does for delete/purge.
-          await services.clients.merge(
+          final rowId = await services.clients.merge(
             companyId: companyId,
             mergeIntoId: survivor.id,
             mergeFromId: client.id,
           );
           if (!context.mounted) return;
-          Notify.success(context, context.tr('merged_clients'));
-          // The absorbed client's detail route is now dead — leave it.
+          final confirmed = confirmQueuedAction(
+            Notify.capture(context),
+            services: services,
+            companyId: companyId,
+            rowId: rowId,
+            successMsg: context.tr('merged_clients'),
+            offlineMsg: context.tr('offline_changes_will_sync'),
+          );
+          // The absorbed client's detail route is about to die — leave it.
           context.go('/clients');
+          await confirmed;
         } catch (e) {
           if (context.mounted) {
             Notify.error(context, context.tr('could_not_save'), error: e);

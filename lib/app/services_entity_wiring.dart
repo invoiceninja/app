@@ -665,8 +665,10 @@ List<DocumentParentSlice> _documentParentSlices(
       ),
       // POST /clients/{into}/{from}/merge — absorb `from` into `into`.
       // Password-gated (row.requiresPassword ⇒ X-API-PASSWORD-BASE64).
-      // The absorbed client is gone server-side: drop its local row, then
-      // return the survivor so the dispatcher upserts it
+      // The absorbed client is gone server-side (`forceDelete`): drop its
+      // local row — a row only flagged deleted offered Restore, which the
+      // server answers with an empty success, leaving a live-looking client
+      // no invoice could use — then return the survivor so the dispatcher upserts it
       // (base_entity_sync_dispatcher.dart:54-60).
       MutationKind.merge: ({required row, required payload}) async {
         final survivor = await clientsApi.merge(
@@ -675,7 +677,7 @@ List<DocumentParentSlice> _documentParentSlices(
           idempotencyKey: row.idempotencyKey,
           requiresPassword: row.requiresPassword,
         );
-        await clientRepo.applyDeleteResponse(
+        await clientRepo.deleteLocalById(
           companyId: row.companyId,
           id: payload['merge_from_id'] as String,
         );
@@ -922,7 +924,7 @@ List<DocumentParentSlice> _documentParentSlices(
           idempotencyKey: row.idempotencyKey,
           requiresPassword: row.requiresPassword,
         );
-        await vendorRepo.applyDeleteResponse(
+        await vendorRepo.deleteLocalById(
           companyId: row.companyId,
           id: payload['merge_from_id'] as String,
         );

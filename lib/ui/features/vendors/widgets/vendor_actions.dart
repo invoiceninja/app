@@ -21,6 +21,7 @@ import 'package:admin/ui/core/sync/require_synced.dart';
 import 'package:admin/ui/core/utils/mail_actions.dart';
 import 'package:admin/ui/core/utils/open_portal_as_contact.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
+import 'package:admin/ui/core/widgets/notify_async.dart';
 import 'package:admin/ui/core/widgets/party_call_button.dart';
 import 'package:admin/ui/features/expenses/view_models/expense_edit_view_model.dart';
 import 'package:admin/ui/features/purchase_orders/view_models/purchase_order_edit_view_model.dart';
@@ -499,15 +500,23 @@ class VendorActions {
         try {
           // Password-gated server-side; the outbox 412 gate surfaces the
           // ConfirmPasswordSheet exactly as it does for delete/purge.
-          await services.vendors.merge(
+          final rowId = await services.vendors.merge(
             companyId: companyId,
             mergeIntoId: survivor.id,
             mergeFromId: vendor.id,
           );
           if (!context.mounted) return;
-          Notify.success(context, context.tr('merged_vendors'));
-          // The absorbed vendor's detail route is now dead — leave it.
+          final confirmed = confirmQueuedAction(
+            Notify.capture(context),
+            services: services,
+            companyId: companyId,
+            rowId: rowId,
+            successMsg: context.tr('merged_vendors'),
+            offlineMsg: context.tr('offline_changes_will_sync'),
+          );
+          // The absorbed vendor's detail route is about to die — leave it.
           context.go('/vendors');
+          await confirmed;
         } catch (e) {
           if (context.mounted) {
             Notify.error(context, context.tr('could_not_save'), error: e);

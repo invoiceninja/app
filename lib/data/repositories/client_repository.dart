@@ -769,18 +769,16 @@ class ClientRepository extends BaseEntityRepository<Client, ClientApi>
   /// gate, same as delete/purge). The dispatcher's `customActions[merge]`
   /// handler hits `POST /clients/{into}/{from}/merge`, removes the absorbed
   /// client's local row, and upserts the surviving client from the response.
-  Future<void> merge({
+  Future<int> merge({
     required String companyId,
     required String mergeIntoId,
     required String mergeFromId,
-  }) async {
-    await enqueueMutation(
-      companyId: companyId,
-      entityId: mergeFromId,
-      kind: MutationKind.merge,
-      payload: {'merge_into_id': mergeIntoId, 'merge_from_id': mergeFromId},
-    );
-  }
+  }) => enqueueMutation(
+    companyId: companyId,
+    entityId: mergeFromId,
+    kind: MutationKind.merge,
+    payload: {'merge_into_id': mergeIntoId, 'merge_from_id': mergeFromId},
+  );
 
   /// Client locations are a standalone `/api/v1/locations` resource. These
   /// enqueue `location*` outbox rows; the Client dispatcher's `customActions`

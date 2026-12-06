@@ -108,3 +108,29 @@ Future<void> runQueuedActionWithNotify(
     Notify.error(context, context.tr('could_not_save'), error: e);
   }
 }
+
+/// [runQueuedActionWithNotify] for an action whose screen goes away (a merge
+/// leaves the record it deletes): [toasts] is captured first, so the result is
+/// still said once the context is gone. [successMsg] is shown only when the
+/// server has accepted the row [rowId]; offline, [offlineMsg]. A failure is the
+/// shell `SyncEventListener`'s to show, and one still on its way at the timeout
+/// is claimed neither way.
+Future<void> confirmQueuedAction(
+  ToastController? toasts, {
+  required Services services,
+  required String companyId,
+  required int rowId,
+  required String successMsg,
+  required String offlineMsg,
+}) async {
+  if (!await services.connectivity.isOnline) {
+    toasts?.info(offlineMsg);
+    return;
+  }
+  final result = await services.sync.awaitRow(
+    rowId: rowId,
+    companyId: companyId,
+    callerWillDisplayFailure: false,
+  );
+  if (result.outcome == SyncRowOutcome.success) toasts?.success(successMsg);
+}

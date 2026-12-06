@@ -471,18 +471,16 @@ class VendorRepository extends BaseEntityRepository<Vendor, VendorApi>
   /// delete/purge). The dispatcher's `customActions[merge]` handler hits
   /// `POST /vendors/{into}/{from}/merge`, drops the absorbed row locally, and
   /// upserts the survivor. Mirrors `ClientRepository.merge`.
-  Future<void> merge({
+  Future<int> merge({
     required String companyId,
     required String mergeIntoId,
     required String mergeFromId,
-  }) async {
-    await enqueueMutation(
-      companyId: companyId,
-      entityId: mergeFromId,
-      kind: MutationKind.merge,
-      payload: {'merge_into_id': mergeIntoId, 'merge_from_id': mergeFromId},
-    );
-  }
+  }) => enqueueMutation(
+    companyId: companyId,
+    entityId: mergeFromId,
+    kind: MutationKind.merge,
+    payload: {'merge_into_id': mergeIntoId, 'merge_from_id': mergeFromId},
+  );
 
   @override
   Future<void> deleteLocalById({

@@ -202,7 +202,7 @@ Pinned by `server_list_sort_test` (shapes, and the columns that must stay local)
 
 - **When it runs:** the setting turned on; a company activated (sign-in, launch, a switch), ten seconds later so launch's own fetches go first; and hourly while the app is open. Each time only if the active company has not finished a clean pass on this device for 24 hours.
 - **What counts:** any clean pass of that company, the Sync button's included: `ResyncController.lastCompletion` stamps `DevicePrefKeys.fullDownloadAt` (`{companyId: epochMs}`, account scope, so a sign-out that wipes forgets it). A pass with a failed entity is not stamped, so the next check tries again.
-- **Between passes** the `/refresh` delta keeps the tables current (§ The refresh delta tops up the browsable tables). A record purged on the server leaves only with the next full pass.
+- **Between passes** the `/refresh` delta keeps the tables current (§ The refresh delta tops up the browsable tables). A record the server has removed outright (purged, or merged into another) stays on the device: a full pass is upsert-only too (§ The refresh delta tops up the browsable tables).
 - **Silent:** progress shows on the Sync button, which shares the controller; a failure is logged, not toasted. It never starts while a pass runs, or for a company that is no longer active.
 - **No timers while off**, so `Services.build` in tests leaves none pending. **A sign-out stops it** (`stop()`, from `onBeforeLogout` beside `resync.cancel()`): the session is still set while the logout drains the outbox, so a scheduled check would otherwise start a pass into the store being wiped. The next company activation starts it again.
 - **No page is ever `per_page=999999`:** it is the same page-by-page sweep as the button.
