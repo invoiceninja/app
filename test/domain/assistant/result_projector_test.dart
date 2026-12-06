@@ -53,7 +53,134 @@ Map<String, Object?> _page(List<Object?> data, {int? total, int page = 1}) => {
   },
 };
 
+Map<String, Object?> _quote(
+  String id,
+  String client,
+  num amount, {
+  String status = '2',
+}) => {
+  ..._invoice(id, client, amount),
+  'status_id': status,
+  'due_date': '2027-01-31',
+  'invoice_id': status == '4' ? 'inv9' : '',
+  'terms': 'secret',
+  'sync': {'dn_id': 'x'},
+};
+
 void main() {
+  group('quotes', () {
+    const index = McpCall(tool: 'quotes', operation: 'index');
+
+    test('a row has its status in words and when it expires, and no balance, '
+        'terms or links', () {
+      final p = _projector().project(
+        index,
+        _page([_quote('1', 'c1', 1520, status: '3')]),
+      );
+      expect(p.rows.single, {
+        'id': '1',
+        'number': '0001',
+        'client_id': 'c1',
+        'date': '2026-10-10',
+        'amount': 1520,
+        'invoice_id': '',
+        'client_name': 'Pinecrest Hotels',
+        'currency_id': '1',
+        'status': 'approved',
+        'valid_until': '2027-01-31',
+      });
+      for (final leak in ['secret', 'portal', 'balance', 'due_date', 'dn_id']) {
+        expect(p.modelJson, isNot(contains(leak)));
+      }
+    });
+
+    test('each status the server sends, and one it may add', () {
+      String? word(String id) =>
+          _projector()
+                  .project(index, _page([_quote('1', 'c1', 1, status: id)]))
+                  .rows
+                  .single['status']
+              as String?;
+      expect(
+        [
+          for (final id in ['1', '2', '3', '4', '5', '6', '-1', '9']) word(id),
+        ],
+        [
+          'draft',
+          'sent',
+          'approved',
+          'converted',
+          'rejected',
+          'cancelled',
+          'expired',
+          null,
+        ],
+      );
+    });
+
+    test('one read in full has its lines, cleaned', () {
+      final p = _projector().project(
+        const McpCall(tool: 'quotes', operation: 'show'),
+        {
+          'data': {
+            ..._quote('1', 'c1', 10),
+            'line_items': [
+              {
+                'notes': 'Logo',
+                'cost': 10,
+                'quantity': 1,
+                'custom_value1': 'x',
+              },
+            ],
+          },
+        },
+      );
+      expect(p.entity, 'quotes');
+      expect(p.rows.single['line_items'], [
+        {'notes': 'Logo', 'cost': 10, 'quantity': 1},
+      ]);
+    });
+
+    test('quotes of one status are totalled, whichever it is', () {
+      final p = _projector().project(
+        index,
+        _page([
+          _quote('1', 'c1', 10, status: '-1'),
+          _quote('2', 'c1', 5.5, status: '-1'),
+          _quote('3', 'c2', 7, status: '-1'),
+        ]),
+      );
+      expect(p.totals, {
+        '1': {'amount': '15.5'},
+        '3': {'amount': '7'},
+      });
+      expect(p.totalsCoverRows, isTrue);
+    });
+
+    test('a mix leaves out what is not on offer or agreed, and says so', () {
+      final p = _projector().project(
+        index,
+        _page([
+          _quote('1', 'c1', 10),
+          _quote('2', 'c1', 20, status: '3'),
+          _quote('3', 'c1', 40, status: '4'),
+          _quote('4', 'c1', 80, status: '1'),
+          _quote('5', 'c1', 160, status: '5'),
+          _quote('6', 'c1', 320, status: '-1'),
+        ]),
+      );
+      expect(p.totals, {
+        '1': {'amount': '70'},
+      });
+      expect(p.totalsCoverRows, isFalse);
+      expect(
+        p.totalsNote,
+        'Totals leave out 3 of 6 rows: sent, approved and converted quotes '
+        'only.',
+      );
+    });
+  });
+
   test('keeps only allowlisted fields and strips secrets', () {
     final p = _projector().project(
       _invoicesIndex,

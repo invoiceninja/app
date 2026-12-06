@@ -19,6 +19,7 @@ import 'package:admin/domain/assistant/result_projector.dart';
 /// The record types a `[[type:id]]` span may name.
 const Set<String> kAssistantRecordTypes = {
   'invoice',
+  'quote',
   'client',
   'payment',
   'product',

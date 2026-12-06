@@ -218,6 +218,78 @@ void main() {
       expect(find.text('Failed'), findsOneWidget);
     });
 
+    testWidgets('a quote says until when it can be accepted, with its own '
+        'status', (tester) async {
+      Map<String, Object?> quote(String id, String status, {Date? until}) => {
+        'id': id,
+        'number': 'Q$id',
+        'client_id': 'c1',
+        'status_id': status,
+        'date': '2026-10-0$id',
+        'due_date': until?.toIso() ?? '',
+        'amount': '100',
+        'balance': '100',
+      };
+      final soon = today.addDays(12);
+      final far = today.addDays(90);
+      final past = today.addDays(-3);
+      final opened = <String>[];
+      await pump(
+        tester,
+        SingleChildScrollView(
+          child: AssistantResultRows(
+            projection: read('quotes', [
+              quote('1', '2', until: soon),
+              quote('2', '2', until: far),
+              quote('3', '-1', until: past),
+              quote('4', '3', until: past),
+              quote('5', '2'),
+            ]),
+            formatter: null,
+            onOpenRecord: (path, id) => opened.add('$path/$id'),
+          ),
+        ),
+      );
+      expect(
+        text('Valid until ${soon.toIso()} · expires in 12 days'),
+        findsOneWidget,
+      );
+      expect(text('Valid until ${far.toIso()}'), findsOneWidget);
+      // Over, answered, or with no such day: dated, and the pill says it.
+      for (final day in ['2026-10-03', '2026-10-04', '2026-10-05']) {
+        expect(text(day), findsOneWidget);
+      }
+      expect(find.text('Sent'), findsNWidgets(3));
+      expect(find.text('Expired'), findsOneWidget);
+      expect(find.text('Approved'), findsOneWidget);
+
+      await tester.tap(find.text('Approved'));
+      expect(opened, ['quotes/4']);
+    });
+
+    testWidgets('quotes of one status have a total, never a balance', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        rows(
+          read('quotes', [
+            for (final id in ['1', '2'])
+              {
+                'id': id,
+                'number': id,
+                'client_id': 'c1',
+                'status_id': '2',
+                'amount': '100',
+              },
+          ]),
+        ),
+      );
+      expect(find.text('Total'), findsOneWidget);
+      expect(find.text('Balance'), findsNothing);
+      expect(find.text('200'), findsOneWidget);
+    });
+
     testWidgets('the total sits in the list, ending where the amounts do, in '
         'the same face', (tester) async {
       await pump(

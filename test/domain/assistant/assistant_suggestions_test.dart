@@ -272,6 +272,8 @@ void main() {
         'assistant_next_email_all{count: 2}',
       ]);
       expect(next('email_invoices'), isEmpty);
+      // Nothing the assistant can do with a quote yet.
+      expect(next('create_quote', client: 'Acme'), isEmpty);
       expect(
         next('create_invoice', status: AssistantWriteStatus.unknown),
         isEmpty,

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/domain/assistant/assistant_clone.dart';
+import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 
 /// The curated-tool → MCP mapping, driven by the fixture the server PR's
@@ -114,6 +115,70 @@ void main() {
         reason: c['name'] as String,
       );
     }
+  });
+
+  test('a quote that already expired goes back to the model; yesterday is the '
+      'server\'s to judge, and an invoice may be past due', () {
+    McpCall create(String tool, Map<String, Object?> dates) =>
+        mapAssistantToolCall(
+          tool,
+          {
+            'client_id': 'c1',
+            'line_items': [
+              {'cost': 1, 'quantity': 1},
+            ],
+            ...dates,
+          },
+          phase: AssistantPhase.pitchWrites,
+          today: const Date(2026, 12, 6),
+        );
+    expect(
+      () => create('create_quote', {'valid_until': '2026-12-04'}),
+      throwsA(
+        isA<AssistantToolRefusal>()
+            .having((r) => r.code, 'code', AssistantRefusalCode.invalidInput)
+            .having((r) => r.message, 'message', contains('in the past')),
+      ),
+    );
+    for (final day in ['2026-12-05', '2026-12-06', '2027-01-31']) {
+      expect(
+        create('create_quote', {'valid_until': day}).data['due_date'],
+        day,
+      );
+    }
+    expect(
+      create('create_invoice', {'due_date': '2026-11-01'}).data['due_date'],
+      '2026-11-01',
+    );
+  });
+
+  test('a quote\'s create carries the same keys as an invoice\'s, and the '
+      'taxes the app adds', () {
+    McpCall create(String tool) => mapAssistantToolCall(tool, {
+      'client_id': 'c1',
+      'line_items': [
+        {'notes': 'Work', 'cost': 10, 'quantity': 2, 'discount': 5},
+      ],
+      'po_number': 'PO-1',
+      'public_notes': 'Thanks',
+      'discount': 10,
+      'is_amount_discount': true,
+    }, phase: AssistantPhase.pitchWrites);
+    final invoice = create('create_invoice');
+    final quote = create('create_quote');
+    expect(quote.data, invoice.data);
+    expect((quote.tool, quote.operation), ('quotes', 'store'));
+    expect(
+      checkMcpFloor(
+        McpCall(
+          tool: 'quotes',
+          operation: 'store',
+          data: {...quote.data, 'tax_name1': 'VAT', 'tax_rate1': 20},
+        ),
+        tool: 'create_quote',
+      ),
+      isNull,
+    );
   });
 
   group('send_invoice_reminders', () {

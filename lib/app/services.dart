@@ -33,6 +33,7 @@ import 'package:admin/app/whats_new_controller.dart';
 import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/version.dart';
 import 'package:admin/data/services/request_scope.dart';
+import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_write_runner.dart';
 import 'package:admin/domain/assistant/assistant_writes.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
@@ -2980,6 +2981,7 @@ class Services implements SidebarBadgeContext {
       refresh: (companyId, type, ids) async {
         final bring = switch (type) {
           'invoice' => entities.invoices.refreshByIds,
+          'quote' => entities.quotes.refreshByIds,
           'client' => entities.clients.refreshByIds,
           _ => null,
         };
@@ -3089,6 +3091,10 @@ class Services implements SidebarBadgeContext {
               clientCurrency.isNotEmpty &&
               clientCurrency != companyCurrency,
           numberWhenSent: resolved['counter_number_applied'] == 'when_sent',
+          validDays: switch (int.tryParse('${resolved['valid_until'] ?? ''}')) {
+            final days? when days >= 0 => days,
+            _ => null,
+          },
           clientDeleted: client.isDeleted,
         );
       },
@@ -3145,20 +3151,29 @@ class Services implements SidebarBadgeContext {
         );
       },
       requestRefresh: () => unawaited(refreshScheduler.requestSoon()),
-      refreshAfterWrite: (companyId, outcome) async {
+      refreshAfterWrite: (companyId, doc, outcome) async {
         if (outcome.recordIds.isNotEmpty) {
           // In the change's company's scope: after a switch, nothing is
           // fetched under the other company's token.
           await RequestScope(companyId).run(() async {
-            final clientIds = await entities.invoices.refreshByIds(
-              companyId: companyId,
-              ids: outcome.recordIds,
-            );
-            if (clientIds.isNotEmpty) {
-              await entities.clients.refreshByIds(
-                companyId: companyId,
-                ids: clientIds,
-              );
+            switch (doc) {
+              case AssistantDoc.invoice:
+                final clientIds = await entities.invoices.refreshByIds(
+                  companyId: companyId,
+                  ids: outcome.recordIds,
+                );
+                if (clientIds.isNotEmpty) {
+                  await entities.clients.refreshByIds(
+                    companyId: companyId,
+                    ids: clientIds,
+                  );
+                }
+              // A quote changes nothing about its client.
+              case AssistantDoc.quote:
+                await entities.quotes.refreshByIds(
+                  companyId: companyId,
+                  ids: outcome.recordIds,
+                );
             }
           });
         }

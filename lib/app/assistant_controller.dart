@@ -15,6 +15,7 @@ import 'package:admin/data/services/assistant/assistant_turn_stream.dart';
 import 'package:admin/data/services/mcp/mcp_client.dart';
 import 'package:admin/domain/assistant/assistant_availability.dart';
 import 'package:admin/domain/assistant/assistant_device_records.dart';
+import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
 import 'package:admin/domain/assistant/assistant_suggestions.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
@@ -23,6 +24,7 @@ import 'package:admin/domain/assistant/assistant_write_plan.dart';
 import 'package:admin/domain/assistant/assistant_write_runner.dart';
 import 'package:admin/domain/assistant/assistant_writes.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
+import 'package:admin/domain/quick_create.dart';
 import 'package:admin/ui/features/assistant/assistant_view_model.dart';
 
 /// The AI assistant for the signed-in user (docs/ai-assistant.md): whether
@@ -56,7 +58,11 @@ class AssistantController extends ChangeNotifier {
       List<String> invoiceIds,
     )?
     deviceChecks,
-    Future<void> Function(String companyId, AssistantWriteOutcome outcome)?
+    Future<void> Function(
+      String companyId,
+      AssistantDoc doc,
+      AssistantWriteOutcome outcome,
+    )?
     refreshAfterWrite,
     void Function()? requestRefresh,
     ValueListenable<bool>? writesEnabled,
@@ -128,7 +134,7 @@ class AssistantController extends ChangeNotifier {
   final Future<void> Function(String message)? _sendReport;
   final Future<AssistantDeviceChecks> Function(String, List<String>)?
   _deviceChecks;
-  final Future<void> Function(String, AssistantWriteOutcome)?
+  final Future<void> Function(String, AssistantDoc, AssistantWriteOutcome)?
   _refreshAfterWrite;
 
   /// Phase 2: the assistant proposes changes (Debug Panel until launch).
@@ -275,6 +281,7 @@ class AssistantController extends ChangeNotifier {
                 clients: await _loadClients(companyId, clientIds),
                 create: defaults,
                 clone: clone,
+                blockedKey: writes.cannotCreate(write),
                 receiptClientIds: markPaid && _markPaidReceipts != null
                     ? await _markPaidReceipts(companyId, clientIds)
                     : const {},
@@ -293,7 +300,13 @@ class AssistantController extends ChangeNotifier {
       gates: () {
         final company = _session.value?.currentCompany;
         return AssistantWriteGates(
-          canCreateInvoice: company?.can('create_invoice') ?? false,
+          cannotCreate: {
+            for (final doc in AssistantDoc.values)
+              if (!(company?.moduleEnabled(doc.entity) ?? false))
+                doc: 'assistant_module_off'
+              else if (!company!.can(createPermissionFor(doc.entity)))
+                doc: doc.noCreateKey,
+          },
           canCreatePayment: company?.can('create_payment') ?? false,
           maySendEmails: company?.maySendEmails ?? false,
         );
@@ -318,7 +331,7 @@ class AssistantController extends ChangeNotifier {
           openInEditor: device.openInEditor,
         );
       },
-      refresh: (outcome) => _refreshAfterWrite!(companyId, outcome),
+      refresh: (doc, outcome) => _refreshAfterWrite!(companyId, doc, outcome),
     );
   }
 

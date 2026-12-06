@@ -12,6 +12,10 @@ void main() {
       type: 'client',
       id: 'Xrtq1oa8Aq',
     ));
+    expect(assistantRecordInView('/quotes/Wpmbk5ezJn/pdf'), (
+      type: 'quote',
+      id: 'Wpmbk5ezJn',
+    ));
   });
 
   test('lists, new records, unsynced records and other entities are none', () {
@@ -19,7 +23,8 @@ void main() {
       '/invoices',
       '/invoices/new',
       '/invoices/tmp_0c7d',
-      '/quotes/Wpmbk5ezJn',
+      '/quotes/new',
+      '/credits/Wpmbk5ezJn',
       '/dashboard',
       '/settings/account_management',
     ]) {

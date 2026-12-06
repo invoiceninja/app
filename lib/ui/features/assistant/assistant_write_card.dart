@@ -5,9 +5,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
+import 'package:admin/data/models/domain/billing/billing_doc_fields.dart';
 import 'package:admin/data/models/domain/billing/line_item.dart';
 import 'package:admin/data/models/domain/billing/line_item_type.dart';
-import 'package:admin/data/models/domain/invoice.dart';
 import 'package:admin/domain/assistant/assistant_card_spec.dart';
 import 'package:admin/domain/assistant/assistant_write_plan.dart';
 import 'package:admin/l10n/localization.dart';
@@ -83,12 +83,12 @@ class AssistantWriteCardView extends StatelessWidget {
   /// where its spec lets it: only it shows that chord.
   final bool chordTarget;
 
-  /// Opens a new invoice in the editor, pre-filled; create cards only.
-  final void Function(Invoice invoice)? onEditInForm;
+  /// Opens a new document in its editor, pre-filled; create cards only.
+  final void Function(BillingDocFields draft)? onEditInForm;
 
   /// Deletes the draft a create made, with the app's own delete and its
   /// confirmation; true once it is deleted. Null where it can't be offered.
-  final Future<bool> Function(String invoiceId)? onDeleteDraft;
+  final Future<bool> Function(String id)? onDeleteDraft;
 
   /// Redraws the card after its draft is deleted.
   final VoidCallback? onChanged;
@@ -234,7 +234,7 @@ class _ProposalState extends State<_Proposal> {
   /// few they fold into "+2 notes". The values that came from a record are
   /// one note, and so is everyone else who gets an email, so none of those
   /// can be pushed out of sight.
-  List<String> _exceptions(Invoice? seed) {
+  List<String> _exceptions(BillingDocFields? seed) {
     final data = card.data;
     final defaults = data?.create;
     final receiptClients = {
@@ -248,6 +248,7 @@ class _ProposalState extends State<_Proposal> {
           line.productKey,
     };
     return [
+      if (data?.blockedKey case final key?) context.tr(key),
       if (data?.plan?.isEmpty ?? false) context.tr('assistant_nothing_left'),
       if (defaults?.clientDeleted ?? false)
         context.tr('assistant_client_archived'),
@@ -281,7 +282,11 @@ class _ProposalState extends State<_Proposal> {
     final running = card.state == AssistantWriteState.running;
     final data = card.data;
     final seed = spec.body == AssistantCardBody.lines
-        ? assistantInvoiceSeed(card.write.call.data, defaults: data?.create)
+        ? assistantDocSeed(
+            card.doc,
+            card.write.call.data,
+            defaults: data?.create,
+          )
         : null;
     // The total the card shows, which the receipt checks the saved one
     // against — none when the company calculates taxes on save. A copy's
@@ -373,6 +378,7 @@ class _ProposalState extends State<_Proposal> {
                     ),
                     if (seed != null &&
                         spec.editsInForm &&
+                        data?.blockedKey == null &&
                         view.onEditInForm != null)
                       TextButton(
                         style: TextButton.styleFrom(

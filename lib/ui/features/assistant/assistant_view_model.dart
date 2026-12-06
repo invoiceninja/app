@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'package:admin/domain/assistant/assistant_device_records.dart';
+import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
 import 'package:admin/domain/assistant/assistant_markup.dart';
 import 'package:admin/domain/assistant/assistant_preamble.dart';
@@ -318,7 +319,7 @@ class AssistantViewModel extends ChangeNotifier {
     _changed();
   }
 
-  /// The user took the new invoice into the editor instead: nothing is
+  /// The user took the new document into its editor instead: nothing is
   /// saved here, and the model hears so with the next message.
   Future<void> openedInEditor(AssistantWriteCard card) async {
     if (card.state != AssistantWriteState.waiting) return;
@@ -328,7 +329,7 @@ class AssistantViewModel extends ChangeNotifier {
       card.write.toolUseId,
       AssistantToolResult(
         toolUseId: card.write.toolUseId,
-        content: kAssistantOpenedInEditor,
+        content: assistantOpenedInEditor(card.doc),
       ),
       approved: false,
     );
@@ -478,8 +479,8 @@ class AssistantViewModel extends ChangeNotifier {
             out.putIfAbsent('client:$clientId', () => clientName);
           }
           final (type, label) = switch (p.entity) {
-            'invoices' => (
-              'invoice',
+            'invoices' || 'quotes' => (
+              p.entity == 'quotes' ? 'quote' : 'invoice',
               [
                 r['number'],
                 r['client_name'],
@@ -838,7 +839,11 @@ class AssistantWriteCard {
   /// Whether it was offered focus on arrival (once, ever).
   bool focusOffered = false;
 
-  /// The invoice it created was deleted from its receipt.
+  /// The document it saves or changes.
+  AssistantDoc get doc =>
+      AssistantDoc.ofTool(write.call.tool) ?? AssistantDoc.invoice;
+
+  /// The draft it created was deleted from its receipt.
   bool draftDeleted = false;
 
   /// Whether its notes past the first few are shown ("+2 notes"), kept
@@ -870,6 +875,7 @@ class AssistantWriteCard {
   bool get approvable {
     final d = data;
     if (state != AssistantWriteState.waiting || d == null) return false;
+    if (d.blockedKey != null) return false;
     if (d.plan != null && d.plan!.isEmpty) return false;
     if (d.create?.clientDeleted ?? false) return false;
     // A duplicate whose invoice wasn't read, is gone, or may not be copied.

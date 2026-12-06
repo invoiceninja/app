@@ -10,6 +10,7 @@ import 'package:admin/app/env.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/assistant/assistant_invoice_row.dart';
 import 'package:admin/domain/assistant/assistant_markup.dart';
+import 'package:admin/domain/assistant/assistant_quote_row.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/domain/payment_status.dart';
 import 'package:admin/l10n/localization.dart';
@@ -19,6 +20,7 @@ import 'package:admin/ui/features/dashboard/helpers/when_text.dart';
 import 'package:admin/ui/features/dashboard/widgets/dashboard_record_row.dart';
 import 'package:admin/ui/features/invoices/widgets/invoice_status_pill.dart';
 import 'package:admin/ui/features/payments/widgets/payment_status_pill.dart';
+import 'package:admin/ui/features/quotes/widgets/quote_status_pill.dart';
 import 'package:admin/utils/formatting.dart';
 
 /// Opens a record: `('invoices', id)`.
@@ -26,6 +28,7 @@ typedef AssistantOpenRecord = void Function(String entityPath, String id);
 
 const _entityPaths = {
   'invoice': 'invoices',
+  'quote': 'quotes',
   'client': 'clients',
   'payment': 'payments',
   'product': 'products',
@@ -533,9 +536,10 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
           children: [
             Expanded(
               child: Text(
-                context.tr(
-                  widget.projection.entity == 'payments' ? 'total' : 'balance',
-                ),
+                context.tr(switch (widget.projection.entity) {
+                  'payments' || 'quotes' => 'total',
+                  _ => 'balance',
+                }),
                 style: TextStyle(color: theme.ink2, fontSize: 13),
               ),
             ),
@@ -555,8 +559,11 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
   }
 
   /// The totals field matching the column a row shows.
-  static String _totalField(String entity) =>
-      entity == 'payments' ? 'net' : 'balance';
+  static String _totalField(String entity) => switch (entity) {
+    'payments' => 'net',
+    'quotes' => 'amount',
+    _ => 'balance',
+  };
 
   String _formatTotal(String sum, String currencyId) {
     final d = Decimal.tryParse(sum);
@@ -623,6 +630,7 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
     final path =
         _entityPaths[switch (entity) {
           'invoices' => 'invoice',
+          'quotes' => 'quote',
           'clients' => 'client',
           'payments' => 'payment',
           'products' => 'product',
@@ -652,6 +660,37 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
         badge: status == null
             ? null
             : InvoiceStatusPill(
+                statusId: status,
+                dotSize: 5,
+                textStyle: pillStyle,
+              ),
+        onTap: open,
+        compact: true,
+      );
+    }
+    if (entity == 'quotes') {
+      final q = AssistantQuoteRow(r);
+      final status = q.pillStatus(today);
+      final until = q.validUntil;
+      // One the client can still accept says until when; the pill says the
+      // rest, so any other only needs its date.
+      final isOpen = q.isOpen(today);
+      final when = isOpen
+          ? quoteRowWhen(validUntil: until, today: today)
+          : null;
+      return DashboardRecordRow(
+        number: q.number,
+        client: q.clientName,
+        lead: isOpen && until != null
+            ? context.tr('valid_until_date_label', {
+                'date': date(until.toIso()),
+              })
+            : date(r['date']),
+        subline: when == null ? null : rowWhenText(context, when),
+        amount: money(r['amount']),
+        badge: status == null
+            ? null
+            : QuoteStatusPill(
                 statusId: status,
                 dotSize: 5,
                 textStyle: pillStyle,
@@ -717,6 +756,7 @@ const _received = {
 /// The tools whose "done" line counts rows, and so has a singular.
 const _countedTools = {
   'find_invoices',
+  'find_quotes',
   'find_clients',
   'find_payments',
   'find_products',

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/assistant/assistant_stream_assembler.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/assistant_transcript.dart';
@@ -169,7 +170,12 @@ class AssistantLoop {
     AssistantTranscript? transcript,
     this.maxRounds = 12,
     this.maxParallelReads = 4,
-  }) : transcript = transcript ?? AssistantTranscript();
+    Date Function()? today,
+  }) : transcript = transcript ?? AssistantTranscript(),
+       _today = today ?? Date.today;
+
+  /// This device's day, which a change's dates are checked against.
+  final Date Function() _today;
 
   final AssistantModelPort model;
   final AssistantToolPort tools;
@@ -410,7 +416,12 @@ class AssistantLoop {
   ) {
     final McpCall call;
     try {
-      call = mapAssistantToolCall(use.name, use.input, phase: phase);
+      call = mapAssistantToolCall(
+        use.name,
+        use.input,
+        phase: phase,
+        today: _today(),
+      );
     } on AssistantToolRefusal catch (e) {
       emit(AssistantToolFinished(use.id, use.name, error: e.message));
       return AssistantToolResult(

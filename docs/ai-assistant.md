@@ -30,7 +30,7 @@ AssistantController (lib/app)       entry, panel open, one conversation per comp
 
 ## Curated tools
 
-The model sees 15 curated tools (`App\Services\Assistant\AssistantTools`),
+The model sees 18 curated tools (`App\Services\Assistant\AssistantTools`),
 not MCP's generic ones, whose compacted schemas lose every description and
 enum. `mapAssistantToolCall` (`lib/domain/assistant/assistant_tools.dart`)
 validates a call's input and maps it to exactly one MCP `(tool, operation)`;
@@ -44,7 +44,8 @@ template when sent; only a reminder *proposal* may leave its level to the
 card (`proposal: true`). A `clone_invoice` proposal is only the read of the
 invoice it copies (`invoices.show`); what is sent is the `invoices.store`
 the app builds from that read, whose keys the floor pins per tool (a copy's
-are not a new invoice's).
+are not a new invoice's). `create_invoice` and `create_quote` send the same
+keys, each to its own document only.
 
 - `test/domain/assistant/fixtures/tool_cases.json` pins the mapping and the
   refusals; `fixtures/server_tools.json` is the server's exported schemas, and
@@ -86,7 +87,11 @@ fields per entity (never portal links, keys, notes, custom values, contact
 details), client names and currencies from this device's records, an 8 KB
 cap, and per-currency totals only for a complete read — invoices without
 cancelled, reversed or mixed-in drafts; payments that went through. A
-complete read with no totals says "Do not total". Under a result list the UI
+complete read with no totals says "Do not total". A quote's numeric status
+reads as a word (3 is Approved there, Partial on an invoice) and its due date
+as `valid_until`; its `balance`, which nobody owes, is left out. Quotes of one
+status are totalled whole, a mix without its drafts, rejected, cancelled and
+expired ones. Under a result list the UI
 draws those totals only when they cover every row shown
 (`AssistantProjection.totalsCoverRows`), per currency, in the column the
 rows show (balance; a payment's net) — never a figure that silently leaves
@@ -98,8 +103,10 @@ company's format, and its status pill (`AssistantInvoiceRow` reads a projected
 row the way `Invoice.isPastDueOn` reads an invoice). A draft or a closed
 invoice shows its date, since the pill says the rest and no row carries the
 day it was paid; a payment that came in reads "Paid Oct 2". The total sits
-inside the list's border, under the amounts. Amounts in the rows and
-on the cards are in the app's money face (`moneyTextStyle`).
+inside the list's border, under the amounts. A quote the client can still
+accept says until when ("Valid until Dec 18, 2026 · expires in 12 days"), any
+other its date, with the quote pill (`AssistantQuoteRow`). Amounts in the rows
+and on the cards are in the app's money face (`moneyTextStyle`).
 
 A client's currency is resolved on the device as the server does — its
 own, its group's, the company's (`AssistantClientInfo.resolve`); a client
@@ -210,8 +217,8 @@ back to the model keeps every block.
 
 **A link reads by what the app knows.** `recordLabel`: the rows this
 conversation read, else this device's record (`AssistantDeviceRecords`: an
-invoice's number and client, a client's name, a payment's number, a product's
-key), `…` while that is read. A record the device lacks is fetched once (lists
+invoice's or a quote's number and client, a client's name, a payment's number,
+a product's key), `…` while that is read. A record the device lacks is fetched once (lists
 load page by page, so a client a reply links may never have been here); that
 read is for the user's screen and never reaches the model. Failing all, the
 words the model gave it (`[[invoice:id|0042]]`, cleaned), else "this invoice":
@@ -226,7 +233,8 @@ only for what is due; nothing the user may not do (`AssistantAbilities`: the
 conversation's changes, the company's permissions). A tap sends the chip's
 words as the user's message, and the normal card follows. A receipt has its
 own (`receiptFollowUps`): a new invoice is emailed or marked sent, one marked
-sent is emailed, until the user says something else.
+sent is emailed, until the user says something else. A new quote has none:
+nothing the assistant does yet takes one further.
 
 Because a suggestion's words count as the user's, it never quotes a name that
 `sensitiveValuesIn` finds an email, link or IBAN in, or a very long one: a
@@ -342,7 +350,7 @@ event by its name, never its payload
 Phase 2: the pitch's three changes — create an invoice, mark invoices paid,
 email invoices — and the rest of `docs/ai-assistant-actions.md` as each is
 built (send a reminder is the fourth, mark sent the fifth, duplicate an
-invoice the sixth). Off in every build until launch; the Debug Panel's
+invoice the sixth, create a quote the seventh). Off in every build until launch; the Debug Panel's
 edit-note toggle (`Services.assistantWrites`) turns it on, starting a new
 conversation — whether one makes changes is decided when it starts.
 
@@ -412,6 +420,18 @@ conversation — whether one makes changes is decided when it starts.
   could refuse (a 401, a token revoked elsewhere) retires the conversation:
   nothing more is asked of the model, and it is disposed once the change
   settles.
+- **A create is one path over the documents it makes** (`AssistantDoc`:
+  invoice, quote). The entry gives the MCP tool and route, its record type and
+  why a user without its permission can't save one; from it come the mapping
+  (`_createDocument`), the save and its settling (`_store`: the client's
+  drafts of that document, the id MCP named), what refreshes, the editor Edit
+  in form opens and the draft Delete draft deletes. Its words are its card's
+  `AssistantCardRecord`. A new document is an entry here and what the compiler
+  then asks for.
+- **A document the user can't create is refused on its card**, which says why
+  (`AssistantCardData.blockedKey`): no create permission, or its module is off
+  for the company, where the server would save what the app then can't show.
+  The run checks it again.
 - **A create card shows the invoice the server will save.** Its client is
   refreshed from the server first, and the card applies what the server
   does on save (`AssistantCreateDefaults`): the client's inclusive-tax
@@ -421,15 +441,18 @@ conversation — whether one makes changes is decided when it starts.
   Where it can't model the server (company `calculate_taxes`, product price
   conversion for a foreign-currency client) it says so; saving that updates
   products is flagged. The receipt shows the total the server saved and
-  flags one that differs from the card's.
+  flags one that differs from the card's. A quote is the same in all of that;
+  its blank valid-until stays blank until it is sent (`Quote\MarkSent`: its
+  date plus the `valid_until` setting, the client's cascade), so the card
+  names the day it will get then, or says it never expires.
 - **A lost answer is never retried.** An error after the write call is
   `unknown`: the invoices are read again to settle it, and if that can't
   confirm it the user is told to check. An error before the call is
   `notDone`. After a 200, a follow-up read that fails (even one that
   throws) leaves only the invoices it couldn't read unknown; those the
   answer confirmed stay done.
-- After a change the invoices and their clients refresh, and the `/refresh`
-  delta brings the payments. The refresh runs after the outcome is
+- After a change the invoices and their clients refresh (a new quote: the
+  quote alone), and the `/refresh` delta brings the payments. The refresh runs after the outcome is
   returned, not awaited, so the card settles and session changes are free
   at once; it still runs in the change's company's scope and its errors
   are swallowed.
@@ -473,7 +496,7 @@ it ("Mark 2 invoices paid"). Bulk cards list every invoice from a fresh read
 (`AssistantCardData`, loaded when the change is proposed), skipped ones
 greyed with the reason; the button stays disabled until the read lands. A
 create card shows its lines and the total `computeTotals` gives for the same
-`Invoice` that **Edit in form** opens. An email card lists every address
+`Invoice` or `Quote` that **Edit in form** opens (`assistantDocSeed`). An email card lists every address
 in full under each invoice, from the client's contacts read fresh with the
 invoices (never this device's copy, which can be stale): To is its invited
 contacts the server sends to (an email, not locked, not deleted —

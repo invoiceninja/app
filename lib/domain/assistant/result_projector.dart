@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:decimal/decimal.dart';
 
+import 'package:admin/domain/assistant/assistant_quote_row.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 
 /// Turns an MCP result into what the model is allowed to read and what the
@@ -58,6 +59,7 @@ class AssistantResultProjector {
     final ref = 'r${_nextRef++}';
     switch (key) {
       case 'invoices.index':
+      case 'quotes.index':
       case 'clients.index':
       case 'payments.index':
       case 'products.index':
@@ -65,6 +67,7 @@ class AssistantResultProjector {
       case 'payment_terms.index':
         return _list(ref, call.tool, body);
       case 'invoices.show':
+      case 'quotes.show':
       case 'clients.show':
         final data = _data(body);
         if (data is! Map) throw const FormatException('Expected one record');
@@ -124,8 +127,16 @@ class AssistantResultProjector {
         if (r.containsKey(f)) f: _cleanField(f, r[f]),
     };
     switch (entity) {
-      case 'invoices':
+      case 'invoices' || 'quotes':
         _addClient(row, r['client_id']);
+        if (entity == 'quotes') {
+          final status = assistantQuoteStatus(r['status_id']);
+          if (status != null) row['status'] = status;
+          // A quote's due date is the day it expires.
+          if (r.containsKey('due_date')) {
+            row['valid_until'] = _cleanField('valid_until', r['due_date']);
+          }
+        }
         if (full) {
           row['line_items'] = [
             for (final li in (r['line_items'] as List? ?? const []))
@@ -223,7 +234,9 @@ class AssistantResultProjector {
   /// no totals and no note invited the model to add the figures up itself.
   ///
   /// Invoices leave out cancelled and reversed ones, and drafts unless every
-  /// row is a draft (a read filtered to drafts). Payments count only those
+  /// row is a draft (a read filtered to drafts). Quotes of one status are all
+  /// counted; a mix leaves out what is not on offer or agreed (drafts,
+  /// rejected, cancelled, expired). Payments count only those
   /// that went through (completed, partially refunded, refunded): `status`
   /// filters the archive state, not whether a charge failed.
   ({Map<String, Map<String, String>>? totals, String? note})? _totals(
@@ -232,6 +245,7 @@ class AssistantResultProjector {
   ) {
     final fields = switch (entity) {
       'invoices' => const ['amount', 'balance'],
+      'quotes' => const ['amount'],
       'payments' => const ['net'],
       'clients' => const ['balance'],
       _ => const <String>[],
@@ -239,11 +253,18 @@ class AssistantResultProjector {
     if (fields.isEmpty || rows.isEmpty) return null;
     String status(Map<String, Object?> r) => '${r['status_id'] ?? ''}';
     final allDrafts = rows.every((r) => status(r) == '1');
+    final oneStatus = rows.every((r) => r['status'] == rows.first['status']);
     final counted = switch (entity) {
       'invoices' => [
         for (final r in rows)
           if (!const {'5', '6'}.contains(status(r)) &&
               (allDrafts || status(r) != '1'))
+            r,
+      ],
+      'quotes' => [
+        for (final r in rows)
+          if (oneStatus ||
+              const {'sent', 'approved', 'converted'}.contains(r['status']))
             r,
       ],
       'payments' => [
@@ -253,9 +274,11 @@ class AssistantResultProjector {
       _ => rows,
     };
     final leftOut = rows.length - counted.length;
-    final scope = entity == 'payments'
-        ? 'completed payments only'
-        : 'sent, partial and paid invoices only';
+    final scope = switch (entity) {
+      'payments' => 'completed payments only',
+      'quotes' => 'sent, approved and converted quotes only',
+      _ => 'sent, partial and paid invoices only',
+    };
     if (counted.isEmpty) {
       return (totals: null, note: 'No totals: no row here counts ($scope).');
     }
@@ -469,6 +492,20 @@ const Map<String, List<String>> _fields = {
     'balance',
     'paid_to_date',
     'po_number',
+    'archived_at',
+    'is_deleted',
+  ],
+  // With its `status` in words and its `valid_until` (`_row`). Never its
+  // `balance`, which is no money owed.
+  'quotes': [
+    'id',
+    'number',
+    'client_id',
+    'date',
+    'amount',
+    'po_number',
+    // The invoice it was converted to.
+    'invoice_id',
     'archived_at',
     'is_deleted',
   ],

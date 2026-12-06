@@ -79,6 +79,21 @@ class AssistantDeviceRecords {
               }).isOverdue(today),
             ),
         };
+      case 'quote':
+        final rows = await _db.quoteDao.getByIds(
+          companyId: companyId,
+          ids: ids,
+        );
+        final names = await _clientNames(companyId, {
+          for (final r in rows) r.clientId,
+        });
+        return {
+          for (final r in rows)
+            r.id: AssistantRecordInfo(
+              label: _join([r.number, names[r.clientId]]),
+              clientName: names[r.clientId] ?? '',
+            ),
+        };
       case 'client':
         final names = await _clientNames(companyId, ids);
         return {

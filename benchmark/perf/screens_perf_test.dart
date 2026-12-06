@@ -348,7 +348,7 @@ class _AssistantChat {
         filesEInvoices: false,
         isVerifactu: false,
       ),
-      refreshAfterWrite: (_, _) async {},
+      refreshAfterWrite: (_, _, _) async {},
     );
   }
 

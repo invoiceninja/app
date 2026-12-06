@@ -68,6 +68,8 @@ class AssistantCardRecord {
     required this.labelKey,
     required this.countOneKey,
     required this.countManyKey,
+    this.unknownCreateKey = '',
+    this.totalDiffersKey = '',
   });
 
   /// Its in-app route (`invoices`), which the receipt's links open.
@@ -77,6 +79,12 @@ class AssistantCardRecord {
   final String labelKey;
   final String countOneKey;
   final String countManyKey;
+
+  /// Said when a new one may or may not have been saved (`:client`), and
+  /// when it was saved with another total than its card showed (`:amount`);
+  /// needed where [AssistantCardSpec.undo] deletes a new draft.
+  final String unknownCreateKey;
+  final String totalDiffersKey;
 }
 
 const AssistantCardRecord kAssistantInvoiceRecord = AssistantCardRecord(
@@ -84,6 +92,17 @@ const AssistantCardRecord kAssistantInvoiceRecord = AssistantCardRecord(
   labelKey: 'invoice',
   countOneKey: 'assistant_invoice_count_one',
   countManyKey: 'assistant_invoice_count',
+  unknownCreateKey: 'assistant_unknown_create',
+  totalDiffersKey: 'assistant_total_differs',
+);
+
+const AssistantCardRecord kAssistantQuoteRecord = AssistantCardRecord(
+  path: 'quotes',
+  labelKey: 'quote',
+  countOneKey: 'assistant_quote_count_one',
+  countManyKey: 'assistant_quote_count',
+  unknownCreateKey: 'assistant_unknown_create_quote',
+  totalDiffersKey: 'assistant_total_differs_quote',
 );
 
 enum AssistantFieldFormat { text, money, date }
@@ -272,6 +291,18 @@ const Map<String, AssistantCardSpec> kAssistantCardSpecs = {
     primaryOneKey: 'assistant_duplicate_invoice',
     doneKey: 'assistant_duplicated',
     undo: AssistantCardUndo.deleteDraft,
+  ),
+  'create_quote': AssistantCardSpec(
+    icon: Icons.request_quote_outlined,
+    tier: AssistantRiskTier.internal,
+    body: AssistantCardBody.lines,
+    titleKey: 'assistant_create_quote',
+    effectKey: 'assistant_create_invoice_effect',
+    primaryOneKey: 'assistant_create_quote',
+    doneKey: 'assistant_created_quote',
+    undo: AssistantCardUndo.deleteDraft,
+    record: kAssistantQuoteRecord,
+    editsInForm: true,
   ),
 };
 

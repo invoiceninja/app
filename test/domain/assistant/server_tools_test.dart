@@ -53,6 +53,7 @@ void main() {
       'send_invoice_reminders',
       'mark_invoices_sent',
       'clone_invoice',
+      'create_quote',
     });
   });
 

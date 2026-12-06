@@ -19,7 +19,10 @@ import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/features/assistant/assistant_panel.dart';
 import 'package:admin/ui/features/invoices/widgets/invoice_actions.dart';
+import 'package:admin/ui/features/quotes/widgets/quote_actions.dart';
 import 'package:admin/data/models/domain/invoice.dart';
+import 'package:admin/data/models/domain/quote.dart';
+import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
 import 'package:admin/domain/sidebar_badge_modes.dart';
 import 'package:admin/ui/features/shell/widgets/sidebar_nav_item.dart';
@@ -76,11 +79,11 @@ class AssistantPanelHost extends StatelessWidget {
           if (mode == AssistantPanelMode.sheet) controller.close();
           context.go('/$path/$id');
         },
-        onEditInvoice: (invoice) {
+        onEditDraft: (doc, draft) {
           if (mode == AssistantPanelMode.sheet) controller.close();
-          goEntityCreateFullWidth(context, '/invoices', extra: invoice);
+          goEntityCreateFullWidth(context, '/${doc.path}', extra: draft);
         },
-        onDeleteDraft: (id) => deleteAssistantDraft(context, id),
+        onDeleteDraft: (doc, id) => deleteAssistantDraft(context, doc, id),
       ),
     );
     final framed = DecoratedBox(
@@ -183,16 +186,17 @@ class AssistantPhonePage extends StatelessWidget {
                     Navigator.of(context).pop();
                     context.go('/$path/$id');
                   },
-                  onEditInvoice: (invoice) {
+                  onEditDraft: (doc, draft) {
                     Navigator.of(context).pop();
                     goEntityCreateFullWidth(
                       context,
-                      '/invoices',
-                      extra: invoice,
+                      '/${doc.path}',
+                      extra: draft,
                     );
                   },
-                  onDeleteDraft: (id) => deleteAssistantDraft(
+                  onDeleteDraft: (doc, id) => deleteAssistantDraft(
                     context,
+                    doc,
                     id,
                     beforeOpening: () => Navigator.of(context).pop(),
                   ),
@@ -403,53 +407,93 @@ class _NewDot extends StatelessWidget {
   );
 }
 
+/// What [deleteAssistantDraft] needs of one kind of document.
+typedef _Drafts = ({
+  Future<({String number, bool deletable})?> Function() read,
+  Future<void> Function() refresh,
+  Future<void> Function() delete,
+});
+
+_Drafts _draftsOf(
+  Services services,
+  AssistantDoc doc, {
+  required String companyId,
+  required String id,
+}) {
+  final session = services.auth.session.value;
+  switch (doc) {
+    case AssistantDoc.invoice:
+      final repo = services.invoices;
+      return (
+        read: () async {
+          final d = await repo.watch(companyId: companyId, id: id).first;
+          if (d == null) return null;
+          return (
+            number: d.number,
+            deletable: d.isDraft && !d.isDeleted && mayEditInvoice(session, d),
+          );
+        },
+        refresh: () => repo.refreshByIds(companyId: companyId, ids: [id]),
+        delete: () => repo.delete(companyId: companyId, id: id),
+      );
+    case AssistantDoc.quote:
+      final repo = services.quotes;
+      return (
+        read: () async {
+          final d = await repo.watch(companyId: companyId, id: id).first;
+          if (d == null) return null;
+          return (
+            number: d.number,
+            deletable: d.isDraft && !d.isDeleted && mayEditQuote(session, d),
+          );
+        },
+        refresh: () => repo.refreshByIds(companyId: companyId, ids: [id]),
+        delete: () => repo.delete(companyId: companyId, id: id),
+      );
+  }
+}
+
 /// Deletes a draft the assistant created, from its receipt: the same delete
-/// the invoice's own menu runs (queued, undoable by Restore), confirmed
+/// the record's own menu runs (queued, undoable by Restore), confirmed
 /// first, and only while it is still an undeleted draft the user may edit —
-/// otherwise the invoice opens, where its own actions say what is possible.
+/// otherwise the record opens, where its own actions say what is possible.
 /// True once deleted.
 Future<bool> deleteAssistantDraft(
   BuildContext context,
+  AssistantDoc doc,
   String id, {
   VoidCallback? beforeOpening,
 }) async {
   final services = context.read<Services>();
-  final session = services.auth.session.value;
-  final companyId = session?.currentCompanyId;
+  final companyId = services.auth.session.value?.currentCompanyId;
   if (companyId == null) return false;
-  var invoice = await services.invoices
-      .watch(companyId: companyId, id: id)
-      .first;
-  // The receipt can show before the new invoice reaches this device (the
+  final drafts = _draftsOf(services, doc, companyId: companyId, id: id);
+  var draft = await drafts.read();
+  // The receipt can show before the new draft reaches this device (the
   // lists refresh after the outcome): fetch it once before deciding.
-  if (invoice == null) {
+  if (draft == null) {
     try {
-      await RequestScope(companyId).run(
-        () => services.invoices.refreshByIds(companyId: companyId, ids: [id]),
-      );
+      await RequestScope(companyId).run(drafts.refresh);
     } catch (_) {
-      // Undecided: the invoice opens below, where its own actions apply.
+      // Undecided: the record opens below, where its own actions apply.
     }
-    invoice = await services.invoices.watch(companyId: companyId, id: id).first;
+    draft = await drafts.read();
   }
   if (!context.mounted) return false;
-  if (invoice == null ||
-      !invoice.isDraft ||
-      invoice.isDeleted ||
-      !mayEditInvoice(session, invoice)) {
-    // The phone page closes first, or the invoice opens behind it.
+  if (draft == null || !draft.deletable) {
+    // The phone page closes first, or the record opens behind it.
     beforeOpening?.call();
-    context.go('/invoices/$id');
+    context.go('/${doc.path}/$id');
     return false;
   }
   final confirmed = await showConfirmActionDialog(
     context,
-    title: context.tr('delete_invoice'),
-    subject: invoice.number.isEmpty ? null : invoice.number,
+    title: context.tr('delete_${doc.type}'),
+    subject: draft.number.isEmpty ? null : draft.number,
     destructive: true,
   );
   if (!confirmed || !context.mounted) return false;
-  await services.invoices.delete(companyId: companyId, id: id);
+  await drafts.delete();
   return true;
 }
 

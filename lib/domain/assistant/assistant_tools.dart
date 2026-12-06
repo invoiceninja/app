@@ -17,6 +17,8 @@ library;
 
 import 'dart:convert';
 
+import 'package:admin/data/models/value/date.dart';
+import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_tlds.dart';
 import 'package:admin/l10n/transifex_php_parser.dart' show decodeHtmlEntities;
 
@@ -75,6 +77,8 @@ const List<AssistantTool> kAssistantTools = [
     AssistantToolKind.read,
     AssistantPhase.readOnly,
   ),
+  AssistantTool('find_quotes', AssistantToolKind.read, AssistantPhase.readOnly),
+  AssistantTool('get_quote', AssistantToolKind.read, AssistantPhase.readOnly),
   AssistantTool(
     'create_invoice',
     AssistantToolKind.write,
@@ -102,6 +106,11 @@ const List<AssistantTool> kAssistantTools = [
   ),
   AssistantTool(
     'clone_invoice',
+    AssistantToolKind.write,
+    AssistantPhase.pitchWrites,
+  ),
+  AssistantTool(
+    'create_quote',
     AssistantToolKind.write,
     AssistantPhase.pitchWrites,
   ),
@@ -195,10 +204,14 @@ class AssistantToolRefusal implements Exception {
 
 /// Validates [input] for the curated tool [name] and maps it to the one MCP
 /// call it stands for. Throws [AssistantToolRefusal].
+///
+/// [today] is this device's day: a new quote that would already have expired
+/// is turned back to the model, since the server refuses to save one.
 McpCall mapAssistantToolCall(
   String name,
   Object? input, {
   required AssistantPhase phase,
+  Date? today,
 }) {
   final tool = assistantTool(name);
   if (tool == null) {
@@ -222,11 +235,12 @@ McpCall mapAssistantToolCall(
   final args = _Args(name, Map<String, Object?>.from(input));
   final call = switch (name) {
     'find_invoices' => _findInvoices(args),
-    'get_invoice' => McpCall(
-      tool: 'invoices',
-      operation: 'show',
-      parameters: {'invoice': args.requiredId('id')},
+    'get_invoice' => assistantShowCall(
+      AssistantDoc.invoice,
+      args.requiredId('id'),
     ),
+    'find_quotes' => _findQuotes(args),
+    'get_quote' => assistantShowCall(AssistantDoc.quote, args.requiredId('id')),
     'find_clients' => _findClients(args),
     'get_client' => McpCall(
       tool: 'clients',
@@ -238,17 +252,17 @@ McpCall mapAssistantToolCall(
     'list_tax_rates' => _simpleList(args, 'tax_rates'),
     'list_payment_terms' => _simpleList(args, 'payment_terms'),
     'get_aging_totals' => _aging(args),
-    'create_invoice' => _createInvoice(args),
+    'create_invoice' => _createDocument(args, AssistantDoc.invoice),
+    'create_quote' => _createDocument(args, AssistantDoc.quote, today: today),
     'mark_invoices_paid' => _bulk(args, 'mark_paid'),
     'email_invoices' => _bulk(args, 'email', emailType: 'invoice'),
     'send_invoice_reminders' => _reminders(args),
     'mark_invoices_sent' => _bulk(args, 'mark_sent'),
     // The invoice to copy: the card reads it, and the copy the app builds
     // from that read is what is sent (`invoices.store`, [assistantCloneData]).
-    'clone_invoice' => McpCall(
-      tool: 'invoices',
-      operation: 'show',
-      parameters: {'invoice': args.requiredId('invoice_id')},
+    'clone_invoice' => assistantShowCall(
+      AssistantDoc.invoice,
+      args.requiredId('invoice_id'),
     ),
     _ => throw StateError('unmapped tool $name'),
   };
@@ -267,11 +281,32 @@ McpCall mapAssistantToolCall(
 // ---------------------------------------------------------------------------
 // Reads
 
+/// The read of one document.
+McpCall assistantShowCall(AssistantDoc doc, String id) =>
+    McpCall(tool: doc.path, operation: 'show', parameters: {doc.type: id});
+
 const _invoiceStatuses = {'draft', 'unpaid', 'overdue', 'paid', 'cancelled'};
 const _invoiceSorts = {
   'date_desc': 'date|desc',
   'due_date_asc': 'due_date|asc',
   'balance_desc': 'balance|desc',
+};
+
+/// What `QuoteFilters::client_status` answers, less `upcoming` (a part of
+/// `sent`): `sent` leaves out the expired ones, `approved` the converted.
+const _quoteStatuses = {
+  'draft',
+  'sent',
+  'approved',
+  'rejected',
+  'expired',
+  'converted',
+  'cancelled',
+};
+const _quoteSorts = {
+  'date_desc': 'date|desc',
+  'valid_until_asc': 'due_date|asc',
+  'amount_desc': 'amount|desc',
 };
 const _clientSorts = {
   'balance_desc': 'balance|desc',
@@ -293,17 +328,7 @@ McpCall _findInvoices(_Args a) {
   } else if (status != null) {
     query['client_status'] = status;
   }
-  final clientId = a.optionalId('client_id');
-  if (clientId != null) query['client_id'] = clientId;
-  final number = a.optionalText('number', max: 64);
-  if (number != null) query['number'] = number;
-  final search = a.optionalText('search', max: 100);
-  if (search != null) query['filter'] = search;
-
-  final field = a.optionalEnum('date_field', {'date', 'due_date'}) ?? 'date';
-  final range = a.optionalDateRange();
-  if (range != null) query['date_range'] = '$field,${range.$1},${range.$2}';
-
+  _documentFilters(a, query, dueField: 'due_date');
   final sort = a.optionalEnum('sort', _invoiceSorts.keys.toSet());
   // `overdue`'s own ordering is ignored server-side, so it is always explicit.
   query['sort'] = sort != null
@@ -311,6 +336,37 @@ McpCall _findInvoices(_Args a) {
       : (status == 'overdue' ? 'due_date|asc' : 'date|desc');
   a.page(query);
   return McpCall(tool: 'invoices', operation: 'index', query: query);
+}
+
+McpCall _findQuotes(_Args a) {
+  final query = _listDefaults(status: 'active,archived')
+    ..['filter_deleted_clients'] = 'true';
+  final status = a.optionalEnum('status', _quoteStatuses);
+  if (status != null) query['client_status'] = status;
+  _documentFilters(a, query, dueField: 'valid_until');
+  final sort = a.optionalEnum('sort', _quoteSorts.keys.toSet());
+  query['sort'] = _quoteSorts[sort ?? 'date_desc']!;
+  a.page(query);
+  return McpCall(tool: 'quotes', operation: 'index', query: query);
+}
+
+/// The filters every document's list takes. [dueField] is what the model
+/// calls its `due_date` (a quote's is when it expires).
+void _documentFilters(
+  _Args a,
+  Map<String, String> query, {
+  required String dueField,
+}) {
+  final clientId = a.optionalId('client_id');
+  if (clientId != null) query['client_id'] = clientId;
+  final number = a.optionalText('number', max: 64);
+  if (number != null) query['number'] = number;
+  final search = a.optionalText('search', max: 100);
+  if (search != null) query['filter'] = search;
+  final field = a.optionalEnum('date_field', {'date', dueField}) ?? 'date';
+  final column = field == dueField ? 'due_date' : 'date';
+  final range = a.optionalDateRange();
+  if (range != null) query['date_range'] = '$column,${range.$1},${range.$2}';
 }
 
 McpCall _findClients(_Args a) {
@@ -375,12 +431,14 @@ const _lineItemKeys = {
   'tax_rate3',
 };
 
-McpCall _createInvoice(_Args a) {
+/// A new draft [doc]. A quote's `due_date` is the day it expires, which the
+/// model knows as `valid_until`.
+McpCall _createDocument(_Args a, AssistantDoc doc, {Date? today}) {
   final data = <String, Object?>{'client_id': a.requiredId('client_id')};
   // Read first: it decides how every line's discount is read.
-  // Always sent: a new invoice defaults to amount discounts on the server
-  // (`InvoiceFactory`), so a percentage the card showed would otherwise be
-  // taken as money.
+  // Always sent: a new document defaults to amount discounts on the server
+  // (`InvoiceFactory`, `QuoteFactory`), so a percentage the card showed would
+  // otherwise be taken as money.
   final amountDiscount = a.optionalBool('is_amount_discount') ?? false;
   data['is_amount_discount'] = amountDiscount;
   final rawLines = a.take('line_items');
@@ -393,10 +451,19 @@ McpCall _createInvoice(_Args a) {
   ];
   final date = a.optionalDate('date');
   if (date != null) data['date'] = date;
-  final due = a.optionalDate('due_date');
+  final dueKey = doc == AssistantDoc.quote ? 'valid_until' : 'due_date';
+  final due = a.optionalDate(dueKey);
   if (due != null) data['due_date'] = due;
   if (date != null && due != null && due.compareTo(date) < 0) {
-    throw a.invalid('due_date must not be before date.');
+    throw a.invalid('$dueKey must not be before date.');
+  }
+  // The server refuses one that already expired (`IsExpiredRule`), by the
+  // client's own day: yesterday's is its to judge.
+  if (doc == AssistantDoc.quote &&
+      due != null &&
+      today != null &&
+      due.compareTo(today.addDays(-1).toIso()) < 0) {
+    throw a.invalid('$dueKey is in the past.');
   }
   final po = a.optionalText('po_number', max: 100);
   if (po != null) data['po_number'] = po;
@@ -408,7 +475,7 @@ McpCall _createInvoice(_Args a) {
     max: amountDiscount ? null : 100,
   );
   if (discount != null) data['discount'] = discount;
-  return McpCall(tool: 'invoices', operation: 'store', data: data);
+  return McpCall(tool: doc.path, operation: 'store', data: data);
 }
 
 Map<String, Object?> _lineItem(
@@ -503,20 +570,22 @@ McpCall _bulk(_Args a, String action, {String? emailType}) {
 // The floor: what any MCP call from the assistant may look like, whatever
 // the mapping above produced.
 
+const Set<String> _floorDocumentQueryKeys = {
+  'per_page',
+  'status',
+  'filter_deleted_clients',
+  'client_status',
+  'client_id',
+  'number',
+  'filter',
+  'date_range',
+  'sort',
+  'page',
+};
+
 const Map<String, Set<String>> _floorQueryKeys = {
-  'invoices.index': {
-    'per_page',
-    'status',
-    'filter_deleted_clients',
-    'overdue',
-    'client_status',
-    'client_id',
-    'number',
-    'filter',
-    'date_range',
-    'sort',
-    'page',
-  },
+  'invoices.index': {..._floorDocumentQueryKeys, 'overdue'},
+  'quotes.index': _floorDocumentQueryKeys,
   'clients.index': {'per_page', 'status', 'filter', 'number', 'sort', 'page'},
   'payments.index': {
     'per_page',
@@ -530,13 +599,15 @@ const Map<String, Set<String>> _floorQueryKeys = {
   'tax_rates.index': {'per_page', 'status', 'page'},
   'payment_terms.index': {'per_page', 'status', 'page'},
   'invoices.show': {},
+  'quotes.show': {},
   'clients.show': {},
   'charts.analytics_totals': {},
   'invoices.store': {},
+  'quotes.store': {},
   'invoices.bulk': {},
 };
 
-/// What a new invoice may send (`create_invoice`).
+/// What a new document may send (`create_invoice`, `create_quote`).
 const Set<String> _createKeys = {
   'client_id',
   'line_items',
@@ -547,7 +618,7 @@ const Set<String> _createKeys = {
   'discount',
   'is_amount_discount',
   // The company's default tax tiers, which the app adds (as its own New
-  // Invoice does); never from the model.
+  // Invoice and New Quote do); never from the model.
   'tax_name1',
   'tax_rate1',
   'tax_name2',
@@ -610,13 +681,21 @@ const Set<String> kAssistantCloneLineKeys = {
 // keys.
 final Map<String, Set<String>> _floorDataKeys = {
   'invoices.store': {..._createKeys, ...kAssistantCloneKeys},
+  'quotes.store': _createKeys,
   'invoices.bulk': {'action', 'ids', 'email_type'},
 };
 
-/// The keys each tool's create may send, and its lines': a new invoice
+/// The line keys of each create, whichever tool it is for.
+final Map<String, Set<String>> _floorLineKeys = {
+  'invoices.store': {..._lineItemKeys, ...kAssistantCloneLineKeys},
+  'quotes.store': _lineItemKeys,
+};
+
+/// The keys each tool's create may send, and its lines': a new document
 /// only what the model may say, a copy what the app read.
 const Map<String, (Set<String>, Set<String>)> _floorStoreKeys = {
   'create_invoice': (_createKeys, _lineItemKeys),
+  'create_quote': (_createKeys, _lineItemKeys),
   'clone_invoice': (kAssistantCloneKeys, kAssistantCloneLineKeys),
 };
 
@@ -626,12 +705,14 @@ const Set<String> _floorSorts = {
   'date|desc',
   'due_date|asc',
   'balance|desc',
+  'amount|desc',
   'name|asc',
   'paid_to_date|desc',
 };
 
 const Map<String, Set<String>> _floorParameters = {
   'invoices.show': {'invoice'},
+  'quotes.show': {'quote'},
   'clients.show': {'client'},
 };
 
@@ -653,6 +734,8 @@ const Set<String> _floorEmailTypes = {
 const Map<String, (String, String?, Set<String>?)> _floorToolCalls = {
   'find_invoices': ('invoices.index', null, null),
   'get_invoice': ('invoices.show', null, null),
+  'find_quotes': ('quotes.index', null, null),
+  'get_quote': ('quotes.show', null, null),
   'find_clients': ('clients.index', null, null),
   'get_client': ('clients.show', null, null),
   'find_payments': ('payments.index', null, null),
@@ -661,6 +744,7 @@ const Map<String, (String, String?, Set<String>?)> _floorToolCalls = {
   'list_payment_terms': ('payment_terms.index', null, null),
   'get_aging_totals': ('charts.analytics_totals', null, null),
   'create_invoice': ('invoices.store', null, null),
+  'create_quote': ('quotes.store', null, null),
   'mark_invoices_paid': ('invoices.bulk', 'mark_paid', null),
   'email_invoices': ('invoices.bulk', 'email', {'invoice'}),
   'send_invoice_reminders': (
@@ -756,7 +840,8 @@ String? checkMcpFloor(McpCall call, {String? tool, bool proposal = false}) {
     return 'Path parameters must be ids.';
   }
 
-  final storeKeys = key == 'invoices.store' ? _floorStoreKeys[tool] : null;
+  final isStore = call.operation == 'store';
+  final storeKeys = isStore ? _floorStoreKeys[tool] : null;
   final dataKeys = storeKeys?.$1 ?? _floorDataKeys[key] ?? const <String>{};
   final badData = call.data.keys.where((k) => !dataKeys.contains(k));
   if (badData.isNotEmpty) return 'Data keys not allowed: ${badData.join(', ')}';
@@ -781,15 +866,14 @@ String? checkMcpFloor(McpCall call, {String? tool, bool proposal = false}) {
       return 'An email must name its template: ${_floorEmailTypes.join(', ')}.';
     }
   }
-  if (key == 'invoices.store') {
+  if (isStore) {
     final client = call.data['client_id'];
     if (client is! String || !_hashedId.hasMatch(client)) {
       return 'client_id must be an id.';
     }
     final lines = call.data['line_items'];
     if (lines is! List) return 'line_items missing.';
-    final lineKeys =
-        storeKeys?.$2 ?? {..._lineItemKeys, ...kAssistantCloneLineKeys};
+    final lineKeys = storeKeys?.$2 ?? _floorLineKeys[key] ?? const <String>{};
     for (final line in lines) {
       if (line is! Map) return 'line_items entries must be objects.';
       final bad = line.keys.where((k) => !lineKeys.contains(k));

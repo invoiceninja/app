@@ -1,7 +1,7 @@
 import 'package:decimal/decimal.dart';
 
-/// A record the assistant names: its type (`invoice`, `client`, `payment`,
-/// `product`) and id.
+/// A record the assistant names: its type (`invoice`, `quote`, `client`,
+/// `payment`, `product`) and id.
 typedef AssistantRecordRef = ({String type, String id});
 
 /// A record as this device holds it: what a link to it reads, and what the

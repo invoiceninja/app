@@ -137,7 +137,7 @@ class AssistantReceipt extends StatelessWidget {
       if (outcome?.expectedAmount case final expected?)
         _text(
           context,
-          context.tr('assistant_total_differs', {
+          context.tr(spec.record.totalDiffersKey, {
             'amount': assistantCardMoney(card, formatter, expected),
           }),
           color: theme.warning,
@@ -197,7 +197,7 @@ class AssistantReceipt extends StatelessWidget {
     return switch (card.state) {
       AssistantWriteState.done => _doneText(context),
       AssistantWriteState.unknown when _savesDraft => context.tr(
-        'assistant_unknown_create',
+        spec.record.unknownCreateKey,
         {'client': _clientName(context)},
       ),
       AssistantWriteState.unknown => context.tr('assistant_unknown'),

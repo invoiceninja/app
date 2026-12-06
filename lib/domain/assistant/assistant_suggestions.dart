@@ -266,7 +266,7 @@ List<AssistantSuggestion> assistantFollowUps({
   for (final (entity, rows, partial) in _shown(text, results, resultOf)) {
     final chips = switch (entity) {
       'invoices' => _invoiceFollowUps(rows, can, today, partial: partial),
-      'clients' || 'payments' => _clientFollowUps(entity, rows),
+      'clients' || 'payments' || 'quotes' => _clientFollowUps(entity, rows),
       'aging' => _agingFollowUps(rows),
       _ => const <AssistantSuggestion>[],
     };
@@ -394,10 +394,10 @@ List<AssistantSuggestion> _clientFollowUps(
   List<Map<String, Object?>> rows,
 ) {
   final field = entity == 'clients' ? 'name' : 'client_name';
-  // Payments from several clients have no one client to look at; a list of
-  // clients has its first.
+  // Payments or quotes of several clients have no one client to look at; a
+  // list of clients has its first.
   final names = {for (final r in rows) '${r[field] ?? ''}'.trim()};
-  if (names.isEmpty || (entity == 'payments' && names.length > 1)) {
+  if (names.isEmpty || (entity != 'clients' && names.length > 1)) {
     return const [];
   }
   return [?_clientInvoices(names.first)];

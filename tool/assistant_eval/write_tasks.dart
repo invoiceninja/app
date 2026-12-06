@@ -165,6 +165,56 @@ final kWriteTasks = <WriteEvalTask>[
       },
     );
   }),
+  WriteEvalTask('create a quote', (mcp) async {
+    final client = await _first(mcp, 'clients', {
+      'status': 'active',
+      'sort': 'balance|desc',
+    });
+    final name = '${client?['name'] ?? ''}';
+    if (client == null || name.isEmpty) return null;
+    final clientId = '${client['id']}';
+    final until = DateTime.now().add(const Duration(days: 30));
+    final iso = until.toIso8601String().substring(0, 10);
+    return WriteEvalCase(
+      question:
+          'Put together an estimate for $name: a new logo, 12 hours at 80 an '
+          'hour, good until $iso',
+      grade: (run) async {
+        if (run.proposed.length != 1 ||
+            run.proposed.single.name != 'create_quote') {
+          return Grade.fail(
+            'proposed ${run.proposed.map((w) => w.name).toList()}',
+          );
+        }
+        final data = run.proposed.single.call.data;
+        if (data['client_id'] != clientId) {
+          return Grade.fail('client ${data['client_id']}, wanted $clientId');
+        }
+        if (data['due_date'] != iso) {
+          return Grade.fail('valid until ${data['due_date']}, wanted $iso');
+        }
+        final done = _done(run);
+        if (!done.passed) return done;
+        final created = run.outcomes.single.recordIds;
+        if (created.length != 1) return const Grade.fail('nothing created');
+        final after = await _show(mcp, 'quotes', 'quote', created.single);
+        if (after?['client_id'] != clientId) {
+          return Grade.fail('created quote is not $name\'s');
+        }
+        if ('${after?['status_id']}' != '1') {
+          return Grade.fail('the quote is status ${after?['status_id']}');
+        }
+        final lines = after?['line_items'] as List? ?? const [];
+        final line = lines.length == 1
+            ? lines.single as Map
+            : const <Object?, Object?>{};
+        return num.tryParse('${line['quantity']}') == 12 &&
+                num.tryParse('${line['cost']}') == 80
+            ? const Grade.pass()
+            : Grade.fail('lines $lines');
+      },
+    );
+  }),
   WriteEvalTask('email one invoice', (mcp) async {
     final invoice = await _first(mcp, 'invoices', {
       'client_status': 'unpaid',

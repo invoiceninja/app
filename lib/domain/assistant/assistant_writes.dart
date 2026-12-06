@@ -1,4 +1,5 @@
 import 'package:admin/domain/assistant/assistant_clone.dart';
+import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
 import 'package:admin/domain/assistant/assistant_write_plan.dart';
 import 'package:admin/domain/assistant/assistant_transcript.dart';
@@ -60,7 +61,7 @@ class AssistantWriteOutcome {
   /// for the receipt.
   final String? reasonKey;
 
-  /// The records changed (the invoices marked paid or emailed, the invoice
+  /// The records changed (the invoices marked paid or emailed, the document
   /// created).
   final List<String> recordIds;
 
@@ -81,7 +82,7 @@ class AssistantWriteOutcome {
   /// The server's own words when it refused the change.
   final String? serverMessage;
 
-  /// A created invoice's total as the server saved it, and the total the
+  /// A created document's total as the server saved it, and the total the
   /// card showed when that differs (the receipt says so).
   final String? createdAmount;
   final String? expectedAmount;
@@ -98,8 +99,8 @@ const String kAssistantDeclined = 'The user declined. Nothing changed.';
 
 /// The result the model reads when the user opened the change in the
 /// editor instead: nothing is saved until they save it there.
-const String kAssistantOpenedInEditor =
-    'The user opened this in the invoice editor to finish it; it is not '
+String assistantOpenedInEditor(AssistantDoc doc) =>
+    'The user opened this in the ${doc.type} editor to finish it; it is not '
     'saved yet.';
 
 /// What a card shows besides the change itself, read when it is proposed:
@@ -112,11 +113,16 @@ class AssistantCardData {
     this.create,
     this.clone,
     this.receiptClientIds = const {},
+    this.blockedKey,
   });
+
+  /// Why the change can't be approved at all (no permission, its module is
+  /// off), as a copy-deck key.
+  final String? blockedKey;
   final AssistantBulkPlan? plan;
   final Map<String, AssistantClientInfo> clients;
 
-  /// What the server applies to a new invoice for its client (a copy's
+  /// What the server applies to a new document for its client (a copy's
   /// too: the client of the invoice it copies).
   final AssistantCreateDefaults? create;
 
@@ -128,9 +134,9 @@ class AssistantCardData {
   final Set<String> receiptClientIds;
 }
 
-/// What a new invoice gets on save that the model's request doesn't say
+/// What a new document gets on save that the model's request doesn't say
 /// (`BaseRepository::alternativeSave`, `InvoiceItemSum`), so the card shows
-/// the invoice the server will save — and Edit in form opens the same one.
+/// the one the server will save — and Edit in form opens the same one.
 class AssistantCreateDefaults {
   const AssistantCreateDefaults({
     this.clientName,
@@ -144,6 +150,7 @@ class AssistantCreateDefaults {
     this.unconvertedPrices = false,
     this.foreignCurrency = false,
     this.numberWhenSent = false,
+    this.validDays,
     this.clientDeleted = false,
   });
 
@@ -157,11 +164,12 @@ class AssistantCreateDefaults {
   /// request's.
   final String clientNotes;
 
-  /// The company's default invoice taxes for this client, as the app's own
-  /// New Invoice adds them (the server adds none): (name, rate) per tier.
+  /// The company's default taxes for this client, as the app's own New
+  /// Invoice and New Quote add them (the server adds none): (name, rate) per
+  /// tier.
   final List<(String, String)> taxTiers;
 
-  /// The server zeroes every tax of a tax-exempt client's invoice.
+  /// The server zeroes every tax of a tax-exempt client's document.
   final bool taxExempt;
 
   /// The company calculates taxes on save, replacing the lines' own.
@@ -175,11 +183,16 @@ class AssistantCreateDefaults {
   final bool unconvertedPrices;
 
   /// The client is billed in another currency than the company's: the
-  /// server then updates no products from the invoice.
+  /// server then updates no products from the document.
   final bool foreignCurrency;
 
-  /// The invoice number is assigned when it is sent, not on save.
+  /// The document's number is assigned when it is sent, not on save.
   final bool numberWhenSent;
+
+  /// A quote only: the days past its date the server sets a blank
+  /// valid-until to, when it is sent (`MarkSent`, the `valid_until` setting);
+  /// null where the setting is blank, and it then never expires.
+  final int? validDays;
   final bool clientDeleted;
 
   /// The default tiers as `tax_nameN` / `tax_rateN` request data.

@@ -5,10 +5,12 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/data/models/api/line_item_api_model.dart';
+import 'package:admin/data/models/domain/billing/billing_doc_fields.dart';
 import 'package:admin/data/models/domain/billing/line_item.dart';
 import 'package:admin/data/models/domain/invoice.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/assistant/assistant_card_spec.dart';
+import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_write_plan.dart';
 import 'package:admin/domain/assistant/assistant_writes.dart';
 import 'package:admin/domain/billing/billing_doc_totals.dart';
@@ -16,6 +18,7 @@ import 'package:admin/domain/billing/totals_calculator.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/features/assistant/assistant_view_model.dart';
+import 'package:admin/ui/features/billing_shared/billing_cross_clone.dart';
 import 'package:admin/ui/features/dashboard/widgets/dashboard_figures.dart';
 import 'package:admin/ui/features/invoices/view_models/invoice_edit_view_model.dart';
 import 'package:admin/utils/formatting.dart';
@@ -90,11 +93,27 @@ String assistantCountLabel(
 String assistantClientLabel(BuildContext context, String? label) =>
     label == null || label.isEmpty ? context.tr('client') : label;
 
-/// The invoice a create card describes — the same one Edit in form opens —
+/// The draft a create card describes — the same one Edit in form opens —
 /// with what the server applies on save ([defaults]): the client's
 /// inclusive-tax mode, the company's default taxes, the client's own public
 /// notes over the request's, and no taxes at all for a tax-exempt client.
-Invoice assistantInvoiceSeed(
+BillingDocFields assistantDocSeed(
+  AssistantDoc doc,
+  Map<String, Object?> data, {
+  AssistantCreateDefaults? defaults,
+}) {
+  final invoice = _invoiceSeed(data, defaults: defaults);
+  return switch (doc) {
+    AssistantDoc.invoice => invoice,
+    // The same lines, discount, taxes and notes, as the app's own clone to a
+    // quote carries them, with the request's dates.
+    AssistantDoc.quote => cloneToQuote(
+      billingCloneFromInvoice(invoice),
+    ).copyWith(date: invoice.date, dueDate: invoice.dueDate),
+  };
+}
+
+Invoice _invoiceSeed(
   Map<String, Object?> data, {
   AssistantCreateDefaults? defaults,
 }) {
@@ -148,15 +167,15 @@ Invoice assistantInvoiceSeed(
 /// A create card's figures, in the client's currency.
 ({BillingTotalsResult totals, String? currencyId}) assistantCreateFigures(
   AssistantWriteCard card,
-  Invoice invoice,
+  BillingDocFields draft,
   Formatter? formatter,
 ) {
   final currencyId =
       card.data?.create?.clientCurrencyId ??
-      card.data?.clients[invoice.clientId]?.currencyId;
+      card.data?.clients[draft.clientId]?.currencyId;
   final precision = formatter?.precisionFor(clientCurrencyId: currencyId) ?? 2;
   return (
-    totals: computeTotals(invoice.totalsInput, precision),
+    totals: computeTotals(draft.totalsInput, precision),
     currencyId: currencyId,
   );
 }
@@ -175,8 +194,8 @@ class AssistantCardBodyView extends StatelessWidget {
   final AssistantWriteCard card;
   final AssistantCardSpec spec;
 
-  /// The invoice a [AssistantCardBody.lines] card describes.
-  final Invoice? seed;
+  /// The draft a [AssistantCardBody.lines] card describes.
+  final BillingDocFields? seed;
   final Formatter? formatter;
 
   @override
@@ -191,7 +210,7 @@ class AssistantCardBodyView extends StatelessWidget {
       // client couldn't be read.
       AssistantCardBody.lines => _LinesBody(
         card: card,
-        invoice: seed!,
+        draft: seed!,
         formatter: formatter,
       ),
       AssistantCardBody.fields => _FieldsBody(
@@ -388,12 +407,12 @@ class _RowsBody extends StatelessWidget {
 class _LinesBody extends StatelessWidget {
   const _LinesBody({
     required this.card,
-    required this.invoice,
+    required this.draft,
     required this.formatter,
   });
 
   final AssistantWriteCard card;
-  final Invoice invoice;
+  final BillingDocFields draft;
   final Formatter? formatter;
 
   @override
@@ -401,32 +420,27 @@ class _LinesBody extends StatelessWidget {
     final defaults = card.data?.create;
     final (:totals, :currencyId) = assistantCreateFigures(
       card,
-      invoice,
+      draft,
       formatter,
     );
     String money(Decimal v) =>
         formatter?.money(v, clientCurrencyId: currencyId) ?? v.toString();
-    String day(Date d) => formatter?.date(d.toIso()) ?? '';
-    final due = invoice.dueDate;
     final meta = [
       context.tr(
         (defaults?.numberWhenSent ?? false)
             ? 'assistant_number_on_send'
             : 'assistant_number_on_save',
       ),
-      if (formatter != null && invoice.date != null)
-        '${context.tr('date')} ${day(invoice.date!)}',
-      if (due != null && formatter != null)
-        '${context.tr('due_date')} ${day(due)}'
-      else if (due == null)
-        context.tr('assistant_due_from_terms'),
+      if (formatter != null && draft.date != null)
+        '${context.tr('date')} ${_day(draft.date!)}',
+      ?_due(context, defaults),
     ].join(' · ');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Meta(meta),
-        for (final line in invoice.lineItems)
+        for (final line in draft.lineItems)
           _Line(
             title: line.notes.isNotEmpty ? line.notes : line.productKey,
             detail: [
@@ -436,16 +450,16 @@ class _LinesBody extends StatelessWidget {
                   '${money(line.cost)}',
               if (line.discount != Decimal.zero)
                 '${context.tr('discount')} '
-                    '${invoice.isAmountDiscount ? money(line.discount) : _percent(formatter, line.discount)}',
+                    '${draft.isAmountDiscount ? money(line.discount) : _percent(formatter, line.discount)}',
             ].join(' · '),
-            amount: money(_lineAmount(line, invoice.isAmountDiscount)),
+            amount: money(_lineAmount(line, draft.isAmountDiscount)),
           ),
-        if (invoice.discount != Decimal.zero)
+        if (draft.discount != Decimal.zero)
           _Sum(
             label: context.tr('discount'),
-            value: invoice.isAmountDiscount
-                ? '−${money(invoice.discount)}'
-                : _percent(formatter, invoice.discount),
+            value: draft.isAmountDiscount
+                ? '−${money(draft.discount)}'
+                : _percent(formatter, draft.discount),
           ),
         _Sum(label: context.tr('subtotal'), value: money(totals.subtotal)),
         if (defaults?.autoTaxes ?? false)
@@ -459,21 +473,44 @@ class _LinesBody extends StatelessWidget {
             strong: true,
           ),
         ],
-        if (invoice.poNumber.isNotEmpty)
-          _Note(text: '${context.tr('po_number')}: ${invoice.poNumber}'),
-        if (invoice.publicNotes.isNotEmpty) _Note(text: invoice.publicNotes),
+        if (draft.poNumber.isNotEmpty)
+          _Note(text: '${context.tr('po_number')}: ${draft.poNumber}'),
+        if (draft.publicNotes.isNotEmpty) _Note(text: draft.publicNotes),
         if ((defaults?.clientNotes ?? '').isNotEmpty)
           _Note(
             text: context.tr('assistant_client_notes', {
               'client': assistantClientLabel(
                 context,
                 defaults?.clientName ??
-                    card.data?.clients[invoice.clientId]?.label,
+                    card.data?.clients[draft.clientId]?.label,
               ),
             }),
           ),
       ],
     );
+  }
+
+  String _day(Date d) => formatter?.date(d.toIso()) ?? '';
+
+  /// When it falls due or, a quote, expires: the date it is saved with, else
+  /// the one it gets when sent. Null where a date can't be written yet.
+  String? _due(BuildContext context, AssistantCreateDefaults? defaults) {
+    final isQuote = card.doc == AssistantDoc.quote;
+    final due = draft.dueDate;
+    if (due != null) {
+      if (formatter == null) return null;
+      return '${context.tr(isQuote ? 'valid_until' : 'due_date')} ${_day(due)}';
+    }
+    if (!isQuote) return context.tr('assistant_due_from_terms');
+    // The server dates a blank one when the quote is sent, from its own date.
+    final date = draft.date;
+    final days = defaults?.validDays;
+    if (defaults == null) return null;
+    if (days == null) return context.tr('assistant_no_valid_until');
+    if (date == null || formatter == null) return null;
+    return context.tr('assistant_valid_when_sent', {
+      'date': _day(date.addDays(days)),
+    });
   }
 }
 

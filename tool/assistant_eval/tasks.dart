@@ -84,6 +84,21 @@ final kReadTasks = <EvalTask>[
           gradeMoney(facts, required: required, allowed: allowed);
     },
   ),
+  EvalTask(
+    'quotes waiting for an answer',
+    'Which quotes are clients still deciding on?',
+    (mcp) async {
+      final page = await _index(mcp, 'quotes', {
+        'client_status': 'sent',
+        'status': 'active,archived',
+        'filter_deleted_clients': 'true',
+        'per_page': '25',
+      });
+      if (_total(page) == 0 || _total(page) > 25) return null;
+      final expected = _ids(page);
+      return (AnswerFacts facts) => gradeIdSet(facts, expected);
+    },
+  ),
   EvalTask('top debtor', 'Who owes me the most right now?', (mcp) async {
     final page = await _index(mcp, 'clients', {
       'status': 'active,archived',

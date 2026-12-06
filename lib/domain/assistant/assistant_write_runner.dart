@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:admin/data/models/value/date.dart';
 
 import 'package:admin/domain/assistant/assistant_clone.dart';
+import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/assistant_write_plan.dart';
@@ -75,12 +76,14 @@ abstract interface class AssistantWriteLog {
 /// What the signed-in user may do in the company, read when a change runs.
 class AssistantWriteGates {
   const AssistantWriteGates({
-    required this.canCreateInvoice,
+    this.cannotCreate = const {},
     required this.canCreatePayment,
     required this.maySendEmails,
   });
 
-  final bool canCreateInvoice;
+  /// Why the user can't create a document here (no permission, its module
+  /// is off), as a copy-deck key; one they can create is absent.
+  final Map<AssistantDoc, String> cannotCreate;
 
   /// The server refuses a mark paid without it.
   final bool canCreatePayment;
@@ -104,7 +107,11 @@ class AssistantWriteService {
       List<AssistantInvoiceFacts> invoices,
     )
     checks,
-    required Future<void> Function(AssistantWriteOutcome outcome) refresh,
+    required Future<void> Function(
+      AssistantDoc doc,
+      AssistantWriteOutcome outcome,
+    )
+    refresh,
     Date Function()? today,
     this.maxParallelReads = 4,
   }) : _reads = reads,
@@ -121,7 +128,7 @@ class AssistantWriteService {
   final AssistantWriteGates Function() _gates;
   final Future<AssistantPlanChecks> Function(List<AssistantInvoiceFacts>)
   _checks;
-  final Future<void> Function(AssistantWriteOutcome) _refresh;
+  final Future<void> Function(AssistantDoc, AssistantWriteOutcome) _refresh;
 
   /// The day a reminder card flags invoices not yet due against.
   final Date Function() _today;
@@ -156,6 +163,17 @@ class AssistantWriteService {
     );
   }
 
+  /// The document a change saves; null for one that saves none.
+  static AssistantDoc? _createdDoc(AssistantPendingWrite write) =>
+      write.call.operation == 'store'
+      ? AssistantDoc.ofTool(write.call.tool)
+      : null;
+
+  /// Why the user can't save the document [write] proposes, as a copy-deck
+  /// key: the card says so, and the run checks it again.
+  String? cannotCreate(AssistantPendingWrite write) =>
+      _gates().cannotCreate[_createdDoc(write)];
+
   /// A duplicate's plan from a fresh read of the invoice it copies: what
   /// the card shows, and the copy a run would send. Null for any other
   /// change. Throws [AssistantReadFailed] when the invoice could not be read
@@ -175,7 +193,12 @@ class AssistantWriteService {
       case AssistantToolSucceeded(:final body):
         final data = _dataOf(body);
         if (data == null) throw const AssistantReadFailed();
-        return planClone(data, canCreateInvoice: _gates().canCreateInvoice);
+        return planClone(
+          data,
+          canCreateInvoice: !_gates().cannotCreate.containsKey(
+            AssistantDoc.invoice,
+          ),
+        );
       case AssistantToolFailed(:final message):
         if (message != kAssistantNoSuchRecord) {
           throw const AssistantReadFailed();
@@ -262,7 +285,10 @@ class AssistantWriteService {
       // company.
       unawaited(() async {
         try {
-          await _refresh(outcome);
+          await _refresh(
+            AssistantDoc.ofTool(write.call.tool) ?? AssistantDoc.invoice,
+            outcome,
+          );
         } catch (_) {
           // The lists catch up on the next refresh; the outcome stands.
         }
@@ -497,35 +523,36 @@ class AssistantWriteService {
     String? expectedTotal,
     _Attempt attempt,
   ) async {
-    if (write.call.operation != 'store' || write.call.tool != 'invoices') {
+    final doc = _createdDoc(write);
+    if (doc == null) {
       return _notDone('assistant_update_app', 'Not done: unknown change.');
     }
-    if (!_gates().canCreateInvoice) {
-      return _notDone(
-        'assistant_skip_no_permission',
-        'Not done: the user is not allowed to create invoices.',
-      );
+    if (cannotCreate(write) case final key?) {
+      return _notDone(key, 'Not done: ${_english(key)}.');
     }
     final clientId = '${write.call.data['client_id']}';
     final clientRefused = await _clientRefused(clientId);
     if (clientRefused != null) return clientRefused;
 
-    // The company's default invoice taxes, as the card showed them: what is
-    // sent, and hashed.
+    // The company's default taxes, as the card showed them: what is sent,
+    // and hashed.
     final call = McpCall(
       tool: write.call.tool,
       operation: write.call.operation,
       data: {...write.call.data, ...?defaults?.taxData},
     );
+    final floor = checkMcpFloor(call, tool: write.name);
+    if (floor != null) return _notDone('assistant_error', 'Not done: $floor');
     return _store(
       write,
+      doc,
       call,
       clientId: clientId,
       logIds: [clientId],
       expectedTotal: expectedTotal,
       attempt: attempt,
       describe: (id, number, total) =>
-          'Created draft invoice $id (number $number, total $total)',
+          'Created draft ${doc.type} $id (number $number, total $total)',
     );
   }
 
@@ -544,11 +571,8 @@ class AssistantWriteService {
         'Not done: the invoice could not be read, so nothing was approved.',
       );
     }
-    if (!_gates().canCreateInvoice) {
-      return _notDone(
-        'assistant_no_create_permission',
-        'Not done: the user is not allowed to create invoices.',
-      );
+    if (_gates().cannotCreate[AssistantDoc.invoice] case final key?) {
+      return _notDone(key, 'Not done: ${_english(key)}.');
     }
     final now = await clonePlanFor(write);
     if (now == null) {
@@ -576,6 +600,7 @@ class AssistantWriteService {
         : 'invoice ${now.source.number}';
     return _store(
       write,
+      AssistantDoc.invoice,
       call,
       clientId: clientId,
       // The invoice it copies.
@@ -588,7 +613,7 @@ class AssistantWriteService {
     );
   }
 
-  /// Why a new invoice for [clientId] can't be saved: the client is deleted
+  /// Why a new document for [clientId] can't be saved: the client is deleted
   /// or gone, or could not be read. Null when it can.
   Future<AssistantWriteOutcome?> _clientRefused(String clientId) async {
     final client = await _reads.run(
@@ -601,12 +626,12 @@ class AssistantWriteService {
     if (client is AssistantToolFailed &&
         client.message != kAssistantNoSuchRecord) {
       return _notDone(
-        'assistant_read_failed',
+        'assistant_client_unread',
         'Not done: the client could not be read just now.',
       );
     }
     final data = client is AssistantToolSucceeded ? _dataOf(client.body) : null;
-    // An archived client may still be invoiced, as the server allows.
+    // An archived client may still be billed, as the server allows.
     if (data == null || data['is_deleted'] == true) {
       return _notDone(
         'assistant_client_archived',
@@ -616,12 +641,13 @@ class AssistantWriteService {
     return null;
   }
 
-  /// Saves a new draft invoice for [clientId] with [call], and settles it:
-  /// from the answer, or after a lost one from the invoice the server named
+  /// Saves a new draft [doc] for [clientId] with [call], and settles it:
+  /// from the answer, or after a lost one from the document the server named
   /// or the one new draft the client has. [describe] words a saved one for
   /// the model.
   Future<AssistantWriteOutcome> _store(
     AssistantPendingWrite write,
+    AssistantDoc doc,
     McpCall call, {
     required String clientId,
     required List<String> logIds,
@@ -631,7 +657,7 @@ class AssistantWriteService {
   }) async {
     // The client's drafts before the create: a lost answer is settled by
     // the one that is new afterwards.
-    final draftsBefore = await _clientDrafts(clientId);
+    final draftsBefore = await _clientDrafts(doc, clientId);
 
     final String writeId;
     try {
@@ -653,19 +679,19 @@ class AssistantWriteService {
         await _log.finish(writeId, outcome: 'failed');
         return _refusedByServer(message);
       case AssistantWriteCallUnknown(:final entityId):
-        // The server named the invoice it made: it settles it when it reads
-        // as this client's.
+        // The server named the document it made: it settles it when it
+        // reads as this client's.
         if (entityId != null &&
             entityId.isNotEmpty &&
-            await _isClientsInvoice(entityId, clientId)) {
+            await _isClients(doc, entityId, clientId)) {
           await _log.finish(writeId, outcome: 'done', executedIds: [entityId]);
           return AssistantWriteOutcome(
             status: AssistantWriteStatus.done,
             recordIds: [entityId],
             modelText:
-                'The server\'s answer was lost, but it named the invoice it '
-                'created ($entityId), which reads as this client\'s: it was '
-                'created. Do not create it again.',
+                'The server\'s answer was lost, but it named the '
+                '${doc.type} it created ($entityId), which reads as this '
+                'client\'s: it was created. Do not create it again.',
           );
         }
         // Otherwise look for the draft it would have made. Only a page that
@@ -675,7 +701,9 @@ class AssistantWriteService {
         final before = draftsBefore == null || draftsBefore.full
             ? null
             : draftsBefore.ids;
-        final after = before == null ? null : await _clientDrafts(clientId);
+        final after = before == null
+            ? null
+            : await _clientDrafts(doc, clientId);
         final fresh = after?.ids.difference(before!).toList() ?? const [];
         if (fresh.length == 1) {
           await _log.finish(writeId, outcome: 'done', executedIds: fresh);
@@ -683,22 +711,22 @@ class AssistantWriteService {
             status: AssistantWriteStatus.done,
             recordIds: fresh,
             modelText:
-                'The server\'s answer was lost, but a new draft invoice for '
-                'this client appeared right after it (${fresh.single}): it '
-                'was created. Do not create it again.',
+                'The server\'s answer was lost, but a new draft '
+                '${doc.type} for this client appeared right after it '
+                '(${fresh.single}): it was created. Do not create it again.',
           );
         }
         await _log.finish(writeId, outcome: 'unknown');
         return AssistantWriteOutcome(
           status: AssistantWriteStatus.unknown,
-          // More than one new draft: someone else is invoicing this client
-          // too, so the user picks which is theirs.
+          // More than one new draft: someone else is making them for this
+          // client too, so the user picks which is theirs.
           unknownIds: fresh,
           reasonKey: 'assistant_unknown_create',
           modelText:
-              'The server\'s answer was lost, so whether the invoice was '
-              'created is not confirmed. Do not retry; ask the user to check '
-              'the client\'s invoices.',
+              'The server\'s answer was lost, so whether the ${doc.type} '
+              'was created is not confirmed. Do not retry; ask the user to '
+              'check the client\'s ${doc.path}.',
         );
       case AssistantWriteCallDone(:final body):
         final created = _dataOf(body);
@@ -754,7 +782,10 @@ class AssistantWriteService {
   /// Reads [ids]: those found, and those whose read failed for any reason
   /// but not existing (offline, a server error) — never taken as deleted.
   Future<({Map<String, AssistantInvoiceFacts> found, Set<String> failed})>
-  _readInvoices(List<String> ids) async {
+  _readInvoices(
+    List<String> ids, {
+    AssistantDoc doc = AssistantDoc.invoice,
+  }) async {
     final out = <String, AssistantInvoiceFacts>{};
     final failed = <String>{};
     var next = 0;
@@ -763,13 +794,7 @@ class AssistantWriteService {
         final id = ids[next++];
         final AssistantToolOutcome result;
         try {
-          result = await _reads.run(
-            McpCall(
-              tool: 'invoices',
-              operation: 'show',
-              parameters: {'invoice': id},
-            ),
-          );
+          result = await _reads.run(assistantShowCall(doc, id));
         } catch (_) {
           // An exception the port lets through (an app too old, a session
           // ended, a server error) is a failed read, never "deleted" — and
@@ -797,25 +822,26 @@ class AssistantWriteService {
     return (found: out, failed: failed);
   }
 
-  /// Whether invoice [id] reads as [clientId]'s and not deleted.
-  Future<bool> _isClientsInvoice(String id, String clientId) async {
-    final invoice = (await _readInvoices([id])).found[id];
-    return invoice != null &&
-        invoice.clientId == clientId &&
-        !invoice.isDeleted;
+  /// Whether document [id] reads as [clientId]'s and not deleted.
+  Future<bool> _isClients(AssistantDoc doc, String id, String clientId) async {
+    final read = (await _readInvoices([id], doc: doc)).found[id];
+    return read != null && read.clientId == clientId && !read.isDeleted;
   }
 
   static const _draftPage = 25;
 
-  /// The client's newest draft invoices (one page of [_draftPage]), and
+  /// The client's newest drafts of [doc] (one page of [_draftPage]), and
   /// whether the page was full; null when they could not be read, and then a
   /// lost answer stays unknown.
-  Future<({Set<String> ids, bool full})?> _clientDrafts(String clientId) async {
+  Future<({Set<String> ids, bool full})?> _clientDrafts(
+    AssistantDoc doc,
+    String clientId,
+  ) async {
     final AssistantToolOutcome result;
     try {
       result = await _reads.run(
         McpCall(
-          tool: 'invoices',
+          tool: doc.path,
           operation: 'index',
           query: {
             'client_id': clientId,
@@ -851,10 +877,10 @@ class AssistantWriteService {
     };
   }
 
-  /// A saved invoice's number for the model; a draft numbered when sent
+  /// A saved document's number for the model; a draft numbered when sent
   /// has none yet.
-  static String _numberOf(Map<String, Object?>? invoice) {
-    final number = '${invoice?['number'] ?? ''}';
+  static String _numberOf(Map<String, Object?>? saved) {
+    final number = '${saved?['number'] ?? ''}';
     return number.isEmpty ? 'assigned later' : number;
   }
 
@@ -943,6 +969,10 @@ class AssistantWriteService {
       'already sent; only a draft is marked sent',
     'assistant_no_create_permission' =>
       'the user is not allowed to create invoices',
+    'assistant_no_create_quotes' => 'the user is not allowed to create quotes',
+    'assistant_module_off' =>
+      'this part of the app is turned off for the company (Settings > Account '
+          'Management > Enabled Modules)',
     _ => 'skipped',
   };
 

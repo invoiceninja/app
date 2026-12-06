@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/assistant_write_plan.dart';
@@ -102,7 +103,6 @@ class _Log implements AssistantWriteLog {
 }
 
 const _allowed = AssistantWriteGates(
-  canCreateInvoice: true,
   canCreatePayment: true,
   maySendEmails: true,
 );
@@ -133,6 +133,7 @@ AssistantPendingWrite _create() => AssistantPendingWrite(
   _Writes writes,
   _Log log,
   List<Object> refreshed,
+  List<AssistantDoc> docs,
 })
 _service({
   required _Reads reads,
@@ -145,6 +146,7 @@ _service({
   final writes = _Writes(answer);
   final theLog = log ?? _Log();
   final refreshed = <Object>[];
+  final docs = <AssistantDoc>[];
   return (
     service: AssistantWriteService(
       reads: reads,
@@ -156,8 +158,9 @@ _service({
         filesEInvoices: false,
         isVerifactu: false,
       ),
-      refresh: (o) async {
+      refresh: (doc, o) async {
         refreshed.add(o);
+        docs.add(doc);
         await refresh?.call(o);
       },
       today: () => const Date(2026, 12, 4),
@@ -165,6 +168,7 @@ _service({
     writes: writes,
     log: theLog,
     refreshed: refreshed,
+    docs: docs,
   );
 }
 
@@ -270,7 +274,6 @@ void main() {
         reads: reads,
         answer: (_) => throw StateError('must not run'),
         gates: const AssistantWriteGates(
-          canCreateInvoice: true,
           canCreatePayment: false,
           maySendEmails: true,
         ),
@@ -516,7 +519,9 @@ void main() {
         }),
         // No payments, no email: neither gate is asked.
         gates: const AssistantWriteGates(
-          canCreateInvoice: false,
+          cannotCreate: {
+            AssistantDoc.invoice: 'assistant_no_create_permission',
+          },
           canCreatePayment: false,
           maySendEmails: false,
         ),
@@ -704,7 +709,6 @@ void main() {
       final s = _service(
         reads: _Reads(records()),
         gates: const AssistantWriteGates(
-          canCreateInvoice: true,
           canCreatePayment: true,
           maySendEmails: false,
         ),
@@ -794,7 +798,7 @@ void main() {
         answer: (_) => throw StateError('must not run'),
       );
       final out = await s.service.run(_create());
-      expect(out.reasonKey, 'assistant_read_failed');
+      expect(out.reasonKey, 'assistant_client_unread');
     });
 
     test('a create sends the default taxes the card showed, and reports a '
@@ -838,6 +842,7 @@ void main() {
       expect(out.recordIds, ['NEW']);
       expect(s.log.finished.single.$2, ['NEW']);
       expect(s.refreshed, hasLength(1));
+      expect(s.docs, [AssistantDoc.invoice]);
     });
 
     test(
@@ -952,6 +957,162 @@ void main() {
         expect(unsure.recordIds, isEmpty);
       },
     );
+  });
+
+  group('create quote', () {
+    AssistantPendingWrite quote() => AssistantPendingWrite(
+      toolUseId: 'tu_1',
+      name: 'create_quote',
+      call: mapAssistantToolCall('create_quote', {
+        'client_id': 'c1',
+        'line_items': [
+          {'notes': 'Work', 'cost': 10, 'quantity': 1},
+        ],
+        'valid_until': '2027-01-31',
+      }, phase: AssistantPhase.pitchWrites),
+      tainted: const {},
+    );
+    _Reads reads([Map<String, Map<String, Object?>> more = const {}]) =>
+        _Reads({
+          'c1': {'id': 'c1', 'is_deleted': false},
+          ...more,
+        });
+
+    test('saves a draft quote with the card\'s taxes, names it to the model, '
+        'and refreshes the quotes', () async {
+      final s = _service(
+        reads: reads(),
+        answer: (_) => const AssistantWriteCallDone({
+          'data': {'id': 'NEW', 'number': 'Q-7', 'amount': 12},
+        }),
+      );
+
+      final out = await s.service.run(
+        quote(),
+        card: const AssistantCardData(
+          create: AssistantCreateDefaults(taxTiers: [('VAT', '20')]),
+        ),
+        expectedTotal: '12',
+      );
+
+      final sent = s.writes.calls.single;
+      expect((sent.tool, sent.operation), ('quotes', 'store'));
+      expect(sent.data['due_date'], '2027-01-31');
+      expect(sent.data['tax_name1'], 'VAT');
+      expect(s.log.begun.single, ['c1']);
+      expect(out.status, AssistantWriteStatus.done);
+      expect(out.recordIds, ['NEW']);
+      expect(out.expectedAmount, isNull);
+      expect(out.modelText, 'Created draft quote NEW (number Q-7, total 12).');
+      expect(s.docs, [AssistantDoc.quote]);
+    });
+
+    test('without the permission, or with the module off, it is refused before '
+        'anything is read or sent, and the card says why', () async {
+      for (final key in [
+        'assistant_no_create_quotes',
+        'assistant_module_off',
+      ]) {
+        final r = reads();
+        final s = _service(
+          reads: r,
+          gates: AssistantWriteGates(
+            cannotCreate: {AssistantDoc.quote: key},
+            canCreatePayment: true,
+            maySendEmails: true,
+          ),
+          answer: (_) => throw StateError('must not run'),
+        );
+        expect(s.service.cannotCreate(quote()), key);
+        // A quote's gate, not an invoice's.
+        expect(s.service.cannotCreate(_create()), isNull);
+
+        final out = await s.service.run(quote());
+        expect(out.status, AssistantWriteStatus.notDone);
+        expect(out.reasonKey, key);
+        expect(out.modelText, isNot(contains('skipped')));
+        expect(r.calls, isEmpty);
+        expect(s.log.begun, isEmpty);
+      }
+    });
+
+    test(
+      'a lost answer is settled by the client\'s one new draft quote',
+      () async {
+        final r = reads()
+          ..drafts = [
+            ['OLD'],
+            ['NEW', 'OLD'],
+          ];
+        final s = _service(
+          reads: r,
+          answer: (_) => const AssistantWriteCallUnknown(),
+        );
+
+        final out = await s.service.run(quote());
+
+        expect(out.status, AssistantWriteStatus.done);
+        expect(out.recordIds, ['NEW']);
+        final lists = r.calls.where((c) => c.operation == 'index');
+        expect({for (final c in lists) c.tool}, {'quotes'});
+        expect(lists.first.query['client_status'], 'draft');
+        // Each read passes the floor the port checks it against.
+        expect([for (final c in r.calls) ?checkMcpFloor(c)], isEmpty);
+      },
+    );
+
+    test(
+      'a lost answer that named the quote is settled by reading it as one',
+      () async {
+        final r =
+            reads({
+                'NEW': {'id': 'NEW', 'client_id': 'c1', 'status_id': '1'},
+              })
+              ..drafts = [
+                [for (var i = 0; i < 25; i++) 'D$i'],
+              ];
+        final s = _service(
+          reads: r,
+          answer: (_) => const AssistantWriteCallUnknown(entityId: 'NEW'),
+        );
+
+        final out = await s.service.run(quote());
+
+        expect(out.recordIds, ['NEW']);
+        expect(out.modelText, contains('quote'));
+        expect(out.modelText, isNot(contains('invoice')));
+        final read = r.calls.last;
+        expect(read.tool, 'quotes');
+        expect(read.parameters, {'quote': 'NEW'});
+      },
+    );
+
+    test('a lost answer nothing settles stays unknown', () async {
+      final s = _service(
+        reads: reads(),
+        answer: (_) => const AssistantWriteCallUnknown(),
+      );
+      final out = await s.service.run(quote());
+      expect(out.status, AssistantWriteStatus.unknown);
+      expect(out.modelText, contains('check the client\'s quotes'));
+    });
+
+    test('a call that is not the tool\'s own is never sent', () async {
+      final s = _service(
+        reads: reads(),
+        answer: (_) => throw StateError('must not run'),
+      );
+      final out = await s.service.run(
+        AssistantPendingWrite(
+          toolUseId: 'tu_1',
+          name: 'create_quote',
+          call: _create().call,
+          tainted: const {},
+        ),
+      );
+      expect(out.status, AssistantWriteStatus.notDone);
+      expect(s.log.begun, isEmpty);
+    });
   });
 
   group('duplicate an invoice', () {
@@ -1095,7 +1256,9 @@ void main() {
         final s = _service(
           reads: reads(),
           gates: const AssistantWriteGates(
-            canCreateInvoice: false,
+            cannotCreate: {
+              AssistantDoc.invoice: 'assistant_no_create_permission',
+            },
             canCreatePayment: true,
             maySendEmails: true,
           ),

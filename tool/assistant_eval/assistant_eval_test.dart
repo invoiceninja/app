@@ -181,7 +181,6 @@ void main() {
           companyId: '',
         ),
         gates: () => const AssistantWriteGates(
-          canCreateInvoice: true,
           canCreatePayment: true,
           maySendEmails: true,
         ),
@@ -190,7 +189,7 @@ void main() {
           filesEInvoices: false,
           isVerifactu: false,
         ),
-        refresh: (_) async {},
+        refresh: (_, _) async {},
       );
       final context = assistantContextBlock(
         isoDate: DateTime.now().toIso8601String().substring(0, 10),

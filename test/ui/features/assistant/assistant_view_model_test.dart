@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/domain/assistant/assistant_device_records.dart';
+import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
 import 'package:admin/domain/assistant/assistant_suggestions.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
@@ -448,6 +449,28 @@ void main() {
     expect(vm.recordLabel('client', 'c8'), 'Eight');
     expect(vm.recordLabel('client', 'c7'), isNull);
     expect(asked, ['[c9, c8, c7] false', '[c8, c7] true']);
+  });
+
+  test('a quote taken into its editor is the quote editor\'s, to the model', () {
+    final card = AssistantWriteCard(
+      AssistantPendingWrite(
+        toolUseId: 'tu_1',
+        name: 'create_quote',
+        call: mapAssistantToolCall('create_quote', {
+          'client_id': 'c1',
+          'line_items': [
+            {'cost': 1, 'quantity': 1},
+          ],
+        }, phase: AssistantPhase.pitchWrites),
+        tainted: const {},
+      ),
+    );
+    expect(card.doc, AssistantDoc.quote);
+    expect(
+      assistantOpenedInEditor(card.doc),
+      'The user opened this in the quote editor to finish it; it is not saved '
+      'yet.',
+    );
   });
 
   test('a lookup that fails leaves the link unnamed', () async {

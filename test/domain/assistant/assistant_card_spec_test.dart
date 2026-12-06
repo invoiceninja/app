@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/domain/assistant/assistant_card_spec.dart';
+import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/ui/features/assistant/assistant_card_body.dart';
 
@@ -24,6 +25,7 @@ void main() {
         'send_invoice_reminders': AssistantRiskTier.outward,
         'mark_invoices_sent': AssistantRiskTier.books,
         'clone_invoice': AssistantRiskTier.internal,
+        'create_quote': AssistantRiskTier.internal,
       },
     );
   });
@@ -71,6 +73,17 @@ void main() {
       }
       if (spec.undo == AssistantCardUndo.sentence) {
         expect(spec.undoKey, isNotNull);
+      }
+      if (spec.undo == AssistantCardUndo.deleteDraft) {
+        // What its receipt says of a draft that may have been saved, or was
+        // with another total; and the draft it deletes.
+        for (final key in [
+          spec.record.unknownCreateKey,
+          spec.record.totalDiffersKey,
+        ]) {
+          expect(l10n.lookup(key), isNot(key), reason: '$key has no string');
+        }
+        expect(AssistantDoc.ofTool(spec.record.path), isNotNull);
       }
       switch (spec.body) {
         case AssistantCardBody.rows:

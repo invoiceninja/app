@@ -86,6 +86,30 @@ void main() {
     expect(found['client:c1']!.label, 'Acme');
   });
 
+  test('a quote is named by its number and client', () async {
+    await client('c1', name: 'Acme');
+    await db.quoteDao.upsert(
+      QuotesCompanion.insert(
+        id: '1',
+        companyId: 'co',
+        updatedAt: 1,
+        payload: '{}',
+        number: const Value('Q1'),
+        clientId: const Value('c1'),
+      ),
+    );
+    // An invoice of the same id is another record.
+    await invoice('1');
+
+    final found = await AssistantDeviceRecords(
+      db,
+    ).load('co', {(type: 'quote', id: '1'), (type: 'quote', id: '2')});
+
+    expect(found.keys, {'quote:1'});
+    expect(found['quote:1']!.label, 'Q1 · Acme');
+    expect(found['quote:1']!.clientName, 'Acme');
+  });
+
   test('one it lacks is fetched only when asked, and best effort', () async {
     final asked = <String>[];
     final records = AssistantDeviceRecords(

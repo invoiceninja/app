@@ -28,6 +28,12 @@ void main() {
     );
   });
 
+  test('a quote is a record too', () {
+    expect(parseAssistantMarkup('[[quote:Wpmbk5ezJn]]'), [
+      const AssistantRecordSpan('quote', 'Wpmbk5ezJn'),
+    ]);
+  });
+
   test('a label the model writes is only an anchor, cleaned', () {
     expect(parseAssistantMarkup('[[invoice:abc123|0002]]'), [
       const AssistantRecordSpan('invoice', 'abc123', anchor: '0002'),

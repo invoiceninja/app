@@ -5,13 +5,14 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:admin/data/models/domain/invoice.dart';
 import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/domain/assistant/assistant_availability.dart';
+import 'package:admin/data/models/domain/billing/billing_doc_fields.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/assistant/assistant_device_records.dart';
+import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_record_in_view.dart';
 import 'package:admin/domain/assistant/assistant_suggestions.dart';
 import 'package:admin/domain/assistant/assistant_card_spec.dart';
@@ -39,14 +40,14 @@ class AssistantPanel extends StatelessWidget {
     required this.onOpenRecord,
     required this.onClose,
     this.showClose = true,
-    this.onEditInvoice,
+    this.onEditDraft,
     this.onBack,
     this.onDeleteDraft,
   });
 
   /// Deletes a draft the assistant created, from its receipt; true once
   /// deleted.
-  final Future<bool> Function(String invoiceId)? onDeleteDraft;
+  final Future<bool> Function(AssistantDoc doc, String id)? onDeleteDraft;
 
   /// The phone page's back, shown in the header.
   final VoidCallback? onBack;
@@ -57,8 +58,8 @@ class AssistantPanel extends StatelessWidget {
   final VoidCallback onClose;
   final bool showClose;
 
-  /// Opens a new invoice in the editor, pre-filled from a create card.
-  final void Function(Invoice invoice)? onEditInvoice;
+  /// Opens a new document in its editor, pre-filled from a create card.
+  final void Function(AssistantDoc doc, BillingDocFields draft)? onEditDraft;
 
   @override
   Widget build(BuildContext context) {
@@ -89,7 +90,7 @@ class AssistantPanel extends StatelessWidget {
                     controller: controller,
                     formatter: formatter,
                     onOpenRecord: onOpenRecord,
-                    onEditInvoice: onEditInvoice,
+                    onEditDraft: onEditDraft,
                     onDeleteDraft: onDeleteDraft,
                   ),
                   AssistantEntry.updateApp => _Message(
@@ -410,15 +411,15 @@ class _ChatView extends StatelessWidget {
     required this.controller,
     required this.formatter,
     required this.onOpenRecord,
-    this.onEditInvoice,
+    this.onEditDraft,
     this.onDeleteDraft,
   });
 
   final AssistantController controller;
   final Formatter? formatter;
   final AssistantOpenRecord onOpenRecord;
-  final void Function(Invoice invoice)? onEditInvoice;
-  final Future<bool> Function(String invoiceId)? onDeleteDraft;
+  final void Function(AssistantDoc doc, BillingDocFields draft)? onEditDraft;
+  final Future<bool> Function(AssistantDoc doc, String id)? onDeleteDraft;
 
   @override
   Widget build(BuildContext context) {
@@ -581,14 +582,17 @@ class _ChatView extends StatelessWidget {
                                               controller.sessionChanging,
                                           onDecline: () => vm.decline(card),
                                           onRetry: () => vm.reloadCard(card),
-                                          onEditInForm: onEditInvoice == null
+                                          onEditInForm: onEditDraft == null
                                               ? null
-                                              : (invoice) {
+                                              : (draft) {
                                                   vm.openedInEditor(card);
-                                                  onEditInvoice!(invoice);
+                                                  onEditDraft!(card.doc, draft);
                                                 },
-                                          onDeleteDraft: controller.isOnline
-                                              ? onDeleteDraft
+                                          onDeleteDraft:
+                                              controller.isOnline &&
+                                                  onDeleteDraft != null
+                                              ? (id) =>
+                                                    onDeleteDraft!(card.doc, id)
                                               : null,
                                           onChanged: vm.cardChanged,
                                         ),
@@ -616,7 +620,7 @@ class _ChatView extends StatelessWidget {
     );
   }
 
-  /// The client a create's new invoice is for (a copy's is the copied
+  /// The client a create's new document is for (a copy's is the copied
   /// invoice's), for its receipt's next steps.
   static String _clientOf(AssistantWriteCard card) {
     final id =
@@ -694,7 +698,7 @@ class _ChatView extends StatelessWidget {
           switch (p.entity) {
             case 'clients':
               add(r['id'], r['name']);
-            case 'invoices' || 'payments':
+            case 'invoices' || 'quotes' || 'payments':
               add(r['client_id'], r['client_name']);
           }
         }
@@ -1506,6 +1510,15 @@ Future<void> _showWhatItCanDo(BuildContext context, {required bool changes}) =>
                   const SizedBox(height: InSpacing.sm),
                   Text(ctx.tr('assistant_what_can_writes'), style: style),
                 ],
+                const SizedBox(height: InSpacing.sm),
+                Text(
+                  ctx.tr(
+                    changes
+                        ? 'assistant_what_can_quotes_writes'
+                        : 'assistant_what_can_quotes',
+                  ),
+                  style: style,
+                ),
                 const SizedBox(height: InSpacing.sm),
                 Text(ctx.tr('assistant_what_cant'), style: style),
                 const SizedBox(height: InSpacing.sm),

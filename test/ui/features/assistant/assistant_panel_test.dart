@@ -147,7 +147,7 @@ AssistantController _controller(
     writesEnabled: ValueNotifier(writes),
     deviceChecks: (_, _) async =>
         const AssistantDeviceChecks(filesEInvoices: false, isVerifactu: false),
-    refreshAfterWrite: (_, _) async {},
+    refreshAfterWrite: (_, _, _) async {},
     loadOverdue: overdue == null ? null : (_) async => overdue,
     loadRecords: (_, refs, {fetchMissing = false}) async => {
       for (final r in refs)

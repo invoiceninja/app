@@ -5,7 +5,11 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/theme.dart';
+import 'package:admin/data/models/domain/billing/billing_doc_fields.dart';
+import 'package:admin/data/models/domain/quote.dart';
+import 'package:admin/data/models/value/company_format_settings.dart';
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/data/models/value/datetime_format.dart';
 import 'package:admin/domain/assistant/assistant_card_spec.dart';
 import 'package:admin/domain/assistant/assistant_clone.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
@@ -17,7 +21,24 @@ import 'package:admin/ui/features/assistant/assistant_view_model.dart';
 import 'package:admin/ui/features/assistant/assistant_write_card.dart';
 import 'package:admin/ui/features/dashboard/widgets/dashboard_figures.dart';
 
+import 'package:admin/utils/formatting.dart';
+
 import '../../../_localization_helper.dart';
+
+final _iso = Formatter(
+  settings: const CompanyFormatSettings(
+    currencyId: '1',
+    countryId: '840',
+    dateFormatId: 'X',
+    useCommaAsDecimalPlace: false,
+    showCurrencyCode: false,
+    enableMilitaryTime: false,
+    locale: '',
+  ),
+  currencies: const {},
+  countries: const {},
+  dateFormats: const {'X': DatetimeFormat(id: 'X', format: 'yyyy-MM-dd')},
+);
 
 AssistantInvoiceFacts _inv(String id, String number, {int status = 2}) =>
     AssistantInvoiceFacts.fromJson({
@@ -83,7 +104,35 @@ AssistantWriteCard createCard() =>
         clients: {'c1': AssistantClientInfo(name: 'Acme Corp')},
       );
 
-Future<({List<String> calls})> _pump(
+AssistantWriteCard quoteCard({
+  String? date,
+  String? until = '2027-01-31',
+  num? discount,
+}) =>
+    AssistantWriteCard(
+        AssistantPendingWrite(
+          toolUseId: 'tu_1',
+          name: 'create_quote',
+          call: mapAssistantToolCall('create_quote', {
+            'client_id': 'c1',
+            'line_items': [
+              {'notes': 'Consulting', 'cost': 150, 'quantity': 10},
+              {'notes': 'Hosting', 'cost': 49, 'quantity': 1},
+            ],
+            'public_notes': 'As discussed',
+            'po_number': 'PO-7',
+            'date': ?date,
+            'valid_until': ?until,
+            'discount': ?discount,
+          }, phase: AssistantPhase.pitchWrites),
+          tainted: const {},
+        ),
+      )
+      ..data = const AssistantCardData(
+        clients: {'c1': AssistantClientInfo(name: 'Acme Corp')},
+      );
+
+Future<({List<String> calls, List<String> paths})> _pump(
   WidgetTester tester,
   AssistantWriteCard card, {
   bool takeFocus = false,
@@ -95,8 +144,11 @@ Future<({List<String> calls})> _pump(
   bool chordTarget = false,
   VoidCallback? onRetry,
   Widget Function(BuildContext, AssistantWriteCard)? followUps,
+  void Function(BillingDocFields draft)? onEditInForm,
+  Formatter? formatter,
 }) async {
   final calls = <String>[];
+  final paths = <String>[];
   await tester.pumpWidget(
     MaterialApp(
       theme: buildInTheme(InTheme.light),
@@ -112,12 +164,16 @@ Future<({List<String> calls})> _pump(
             onRetry: onRetry,
             followUps: followUps,
             card: card,
-            formatter: null,
-            onOpenRecord: (path, id) => calls.add('open $id'),
+            formatter: formatter,
+            onOpenRecord: (path, id) {
+              calls.add('open $id');
+              paths.add(path);
+            },
             onApprove: (_) => calls.add('approve'),
             onDecline: () => calls.add('decline'),
-            onEditInForm: (invoice) =>
-                calls.add('edit ${invoice.lineItems.length}'),
+            onEditInForm:
+                onEditInForm ??
+                (draft) => calls.add('edit ${draft.lineItems.length}'),
             takeFocus: takeFocus,
             companyLabel: company,
             onDeleteDraft: onDeleteDraft,
@@ -129,7 +185,7 @@ Future<({List<String> calls})> _pump(
     ),
   );
   await tester.pump();
-  return (calls: calls);
+  return (calls: calls, paths: paths);
 }
 
 /// Opens the card's ⋮ and its Technical details.
@@ -668,6 +724,143 @@ void _cardTests() {
 
     await tester.tap(find.text('Edit in form'));
     expect(r.calls, ['edit 2']);
+  });
+
+  group('a quote\'s card', () {
+    testWidgets('is the invoice\'s, named for a quote, and opens as one in its '
+        'editor', (tester) async {
+      Object? edited;
+      await _pump(tester, quoteCard(), onEditInForm: (draft) => edited = draft);
+
+      expect(find.text('Acme Corp'), findsOneWidget);
+      expect(find.text('Saves a new draft. Nothing is sent.'), findsOneWidget);
+      expect(find.text('Consulting'), findsOneWidget);
+      expect(find.text('1549'), findsWidgets);
+      expect(_primary('Create quote'), findsOneWidget);
+      expect(find.textContaining('nvoice'), findsNothing);
+
+      await tester.ensureVisible(find.text('Edit in form'));
+      await tester.tap(find.text('Edit in form'));
+      final draft = edited! as Quote;
+      expect(draft.clientId, 'c1');
+      expect(draft.dueDate, const Date(2027, 1, 31));
+      expect(draft.lineItems.map((l) => l.notes), ['Consulting', 'Hosting']);
+      expect(draft.publicNotes, 'As discussed');
+      expect(draft.poNumber, 'PO-7');
+    });
+
+    testWidgets('its draft has the taxes, notes and discount the card shows', (
+      tester,
+    ) async {
+      Object? edited;
+      final card = quoteCard(discount: 10)
+        ..data = const AssistantCardData(
+          create: AssistantCreateDefaults(
+            clientName: 'Acme Corp',
+            taxTiers: [('VAT', '20')],
+            inclusiveTaxes: true,
+            clientNotes: 'Deliver to the back',
+          ),
+        );
+      await _pump(tester, card, onEditInForm: (draft) => edited = draft);
+      await tester.ensureVisible(find.text('Edit in form'));
+      await tester.tap(find.text('Edit in form'));
+      final draft = edited! as Quote;
+      expect((draft.taxName1, '${draft.taxRate1}'), ('VAT', '20'));
+      expect(draft.usesInclusiveTaxes, isTrue);
+      expect(('${draft.discount}', draft.isAmountDiscount), ('10', false));
+      expect(draft.publicNotes, 'Deliver to the back');
+    });
+
+    for (final (what, until, days, shown) in [
+      ('the day it is saved with', '2027-01-31', 14, 'Valid Until 2027-01-31'),
+      (
+        'the day it gets when sent',
+        null,
+        14,
+        'Valid until 2027-01-01, set when sent',
+      ),
+      ('that it never expires', null, null, 'No valid until date'),
+    ]) {
+      testWidgets('says $what', (tester) async {
+        final card = quoteCard(date: '2026-12-18', until: until)
+          ..data = AssistantCardData(
+            create: AssistantCreateDefaults(validDays: days),
+          );
+        await _pump(tester, card, formatter: _iso);
+        expect(find.textContaining(shown), findsOneWidget);
+        expect(find.textContaining('terms'), findsNothing);
+      });
+    }
+
+    testWidgets('one the user can\'t create says why, and can be neither '
+        'approved nor opened in the editor', (tester) async {
+      final card = quoteCard()
+        ..data = const AssistantCardData(
+          clients: {'c1': AssistantClientInfo(name: 'Acme Corp')},
+          blockedKey: 'assistant_module_off',
+        );
+      final r = await _pump(tester, card);
+      expect(
+        find.text('This is turned off in Enabled Modules for this company'),
+        findsOneWidget,
+      );
+      expect(card.approvable, isFalse);
+      expect(find.text('Edit in form'), findsNothing);
+      await tester.ensureVisible(_primary('Create quote'));
+      await tester.tap(_primary('Create quote'), warnIfMissed: false);
+      expect(r.calls, isEmpty);
+    });
+
+    testWidgets('its receipt opens the quote, or deletes it', (tester) async {
+      final card = quoteCard()
+        ..state = AssistantWriteState.done
+        ..outcome = const AssistantWriteOutcome(
+          status: AssistantWriteStatus.done,
+          modelText: '',
+          recordIds: ['Q1'],
+          createdAmount: '1600',
+          expectedAmount: '1549',
+        );
+      final deleted = <String>[];
+      final r = await _pump(
+        tester,
+        card,
+        onDeleteDraft: (id) async {
+          deleted.add(id);
+          return true;
+        },
+      );
+      expect(find.text('Created a draft quote'), findsOneWidget);
+      expect(
+        find.text('The card showed 1549. Check the quote.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Open'));
+      expect(r.paths, ['quotes']);
+      await tester.tap(find.text('Delete draft'));
+      await tester.pumpAndSettle();
+      expect(deleted, ['Q1']);
+    });
+
+    testWidgets('an unconfirmed one points at the client\'s quotes', (
+      tester,
+    ) async {
+      final card = quoteCard()
+        ..state = AssistantWriteState.unknown
+        ..outcome = const AssistantWriteOutcome(
+          status: AssistantWriteStatus.unknown,
+          modelText: '',
+        );
+      await _pump(tester, card);
+      expect(
+        find.text(
+          "Couldn't confirm whether the quote was saved. Check Acme Corp's "
+          'quotes before trying again.',
+        ),
+        findsOneWidget,
+      );
+    });
   });
 
   testWidgets('a settled change becomes the app\'s receipt', (tester) async {

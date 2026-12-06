@@ -232,6 +232,92 @@
         }
     },
     {
+        "name": "find_quotes",
+        "description": "Search quotes (estimates, proposals). Use for any question about quotes: which are waiting for an answer, approved or expired, what a client was quoted, quotes in a date range. Returns up to 25 rows per page and meta.total; each row's `status` is in words, and `valid_until` is the last day the client can accept it. Status: draft = not yet sent; sent = waiting for the client, not expired; approved = accepted, not yet an invoice; rejected; expired = sent and past valid_until; converted = turned into an invoice (`invoice_id`); cancelled. A quote is not money owed. Numbers can carry a prefix (Q-): if `number` matches nothing, retry once with `search`. Example: {\"status\": \"sent\", \"sort\": \"valid_until_asc\"}.",
+        "strict": true,
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "draft",
+                        "sent",
+                        "approved",
+                        "rejected",
+                        "expired",
+                        "converted",
+                        "cancelled"
+                    ],
+                    "description": "Quote status."
+                },
+                "client_id": {
+                    "type": "string",
+                    "description": "Only this client's quotes; the id from find_clients."
+                },
+                "number": {
+                    "type": "string",
+                    "description": "Exact quote number."
+                },
+                "search": {
+                    "type": "string",
+                    "description": "Free text matched against number, line items and the client."
+                },
+                "date_field": {
+                    "type": "string",
+                    "enum": [
+                        "date",
+                        "valid_until"
+                    ],
+                    "description": "Which date date_from and date_to apply to. Defaults to the quote date."
+                },
+                "date_from": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "First day of the range, inclusive. YYYY-MM-DD."
+                },
+                "date_to": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "Last day of the range, inclusive. Required with date_from. YYYY-MM-DD."
+                },
+                "sort": {
+                    "type": "string",
+                    "enum": [
+                        "date_desc",
+                        "valid_until_asc",
+                        "amount_desc"
+                    ],
+                    "description": "Order of the rows. Defaults to date_desc."
+                },
+                "page": {
+                    "type": "integer",
+                    "description": "Page number, from 1. Ask for the next page only if meta says there are more rows."
+                }
+            },
+            "required": [],
+            "additionalProperties": false
+        }
+    },
+    {
+        "name": "get_quote",
+        "description": "Read one quote in full, including its line items. Use when the user asks what a quote contains.",
+        "strict": true,
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "description": "The quote id from find_quotes."
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        }
+    },
+    {
         "name": "create_invoice",
         "description": "Create a draft invoice. The user sees a card with every line and the total and approves it before anything is saved. Take the client id from find_clients, and product keys and prices from find_products or the user's words; never invent a price. Example: {\"client_id\": \"Wpmbk5ezJn\", \"line_items\": [{\"product_key\": \"Consulting\", \"notes\": \"October\", \"cost\": 150, \"quantity\": 10}]}.",
         "strict": true,
@@ -449,6 +535,117 @@
             },
             "required": [
                 "invoice_id"
+            ],
+            "additionalProperties": false
+        }
+    },
+    {
+        "name": "create_quote",
+        "description": "Create a draft quote (an estimate or proposal): a price the client can accept before any invoice. Use when the user asks for a quote, estimate or proposal; to bill the client, use create_invoice. The user sees a card with every line and the total and approves it before anything is saved; nothing is sent. Take the client id from find_clients, and product keys and prices from find_products or the user's words; never invent a price. Example: {\"client_id\": \"Wpmbk5ezJn\", \"line_items\": [{\"product_key\": \"Design\", \"notes\": \"New logo\", \"cost\": 80, \"quantity\": 12}], \"valid_until\": \"2027-01-31\"}.",
+        "strict": true,
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "client_id": {
+                    "type": "string",
+                    "description": "The client id from find_clients."
+                },
+                "line_items": {
+                    "type": "array",
+                    "description": "One to 50 lines.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "product_key": {
+                                "type": "string",
+                                "description": "The product or service name."
+                            },
+                            "notes": {
+                                "type": "string",
+                                "description": "The line description."
+                            },
+                            "cost": {
+                                "type": "number",
+                                "description": "Unit price."
+                            },
+                            "quantity": {
+                                "type": "number",
+                                "description": "Quantity; not zero."
+                            },
+                            "discount": {
+                                "type": "number",
+                                "description": "Discount on this line: a percentage (0-100), or an amount when the quote's is_amount_discount is true."
+                            },
+                            "type_id": {
+                                "type": "string",
+                                "enum": [
+                                    "1",
+                                    "2"
+                                ],
+                                "description": "1 = product, 2 = service (task time). Defaults to 1."
+                            },
+                            "tax_name1": {
+                                "type": "string",
+                                "description": "Tax name, with tax_rate1."
+                            },
+                            "tax_rate1": {
+                                "type": "number",
+                                "description": "Tax rate in percent, with tax_name1."
+                            },
+                            "tax_name2": {
+                                "type": "string",
+                                "description": "Second tax name."
+                            },
+                            "tax_rate2": {
+                                "type": "number",
+                                "description": "Second tax rate."
+                            },
+                            "tax_name3": {
+                                "type": "string",
+                                "description": "Third tax name."
+                            },
+                            "tax_rate3": {
+                                "type": "number",
+                                "description": "Third tax rate."
+                            }
+                        },
+                        "required": [
+                            "cost",
+                            "quantity"
+                        ],
+                        "additionalProperties": false
+                    }
+                },
+                "date": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "Quote date. Defaults to today. YYYY-MM-DD."
+                },
+                "valid_until": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "The last day the client can accept it; not in the past. Set it only when the user says; otherwise the company's setting applies when the quote is sent. YYYY-MM-DD."
+                },
+                "po_number": {
+                    "type": "string",
+                    "description": "Purchase order number."
+                },
+                "public_notes": {
+                    "type": "string",
+                    "description": "Notes printed on the quote."
+                },
+                "discount": {
+                    "type": "number",
+                    "description": "Discount on the whole quote: a percentage (0-100), or an amount when is_amount_discount is true."
+                },
+                "is_amount_discount": {
+                    "type": "boolean",
+                    "description": "Whether every discount on this quote, on the lines too, is an amount rather than a percentage."
+                }
+            },
+            "required": [
+                "client_id",
+                "line_items"
             ],
             "additionalProperties": false
         }
