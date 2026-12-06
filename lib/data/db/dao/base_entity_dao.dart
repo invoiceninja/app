@@ -197,13 +197,15 @@ abstract class BaseEntityDao<TableT extends Table, RowT>
     return q.watch().map((rows) => sumListTotalsRows(rows, query, currency));
   }
 
-  /// The active records [query] matches, counted and added up by currency.
+  /// The active records (or those of [base], where some others count too)
+  /// [query] matches, counted and added up by currency.
   /// Reads only what it sums, so it is cheap on a large cache; summed in
   /// `Decimal`, never in SQL, and in slices, so a figure worked out of each
   /// row's JSON never holds a frame up.
   Future<RecordSums> sumRecords({
     required String companyId,
     required ListTotalsQuery query,
+    Expression<bool>? base,
   }) async {
     final currency = listTotalsCurrencyExpression(
       attachedDatabase,
@@ -228,7 +230,7 @@ abstract class BaseEntityDao<TableT extends Table, RowT>
                 currency,
                 ?resolved,
               ])
-              ..where(badgeBaseFilter(companyId) & query.where))
+              ..where((base ?? badgeBaseFilter(companyId)) & query.where))
             .get();
     final out = <String?, ({int count, Decimal total})>{};
     var counted = 0;

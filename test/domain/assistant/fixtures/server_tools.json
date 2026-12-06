@@ -82,6 +82,23 @@
         }
     },
     {
+        "name": "explain_invoice",
+        "description": "Show how one invoice comes to its total: its items, discounts, taxes (added on top or already in the prices), fees and surcharges, then what was paid and what is still due. The app draws the steps. Use when the user asks to explain, check or break down an invoice's total or balance, or why it is what it is. For what is on it (its lines and their descriptions) use get_invoice; for a quote, explain_quote. Example: {\"id\": \"Wpmbk5ezJn\"}.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "description": "The invoice id from find_invoices. Never a quote id."
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        }
+    },
+    {
         "name": "find_clients",
         "description": "Search clients, with their balance and paid to date. Use to find a client by name before acting for them, or to rank clients by what they owe. Example: {\"search\": \"acme\"}.",
         "input_schema": {
@@ -223,6 +240,31 @@
         }
     },
     {
+        "name": "cashflow_outlook",
+        "description": "Estimate what the unpaid invoices should bring in over the next 90 days, and when: expected by now, in the next 30 days, in 31 to 60 and in 61 to 90. Each invoice is expected as many days after its date as its client takes to pay on average. The app shows it, with recurring invoices still to be sent, open quotes and upcoming expenses beside it, not added in. Use when the user asks what money is coming in, when they will be paid, or about their cash flow. For what is owed right now, and how much of it is overdue, use get_aging_totals; for money that came in already, find_payments or build_report. It takes nothing.",
+        "input_schema": {
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": false
+        }
+    },
+    {
+        "name": "late_payers",
+        "description": "See which clients have paid after the due date, the most often first, and how many days they take on average. Use when the user asks who pays late or takes long to pay, or how one client pays (\"does Acme pay on time?\": give its client_id). Only paid invoices count, so it says nothing about a client who has not paid: for what is unpaid and late, use find_invoices with status overdue. Example: {\"client_id\": \"Wpmbk5ezJn\"}.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "client_id": {
+                    "type": "string",
+                    "description": "Only this client; the id from find_clients. Omit for whoever pays late most often."
+                }
+            },
+            "required": [],
+            "additionalProperties": false
+        }
+    },
+    {
         "name": "find_quotes",
         "description": "Search quotes (estimates, proposals). Use for any question about quotes: which are waiting for an answer, approved or expired, what a client was quoted, quotes in a date range. Returns up to 25 rows per page and meta.total; each row's `status` is in words, and `valid_until` is the last day the client can accept it. Status: draft = not yet sent; sent = waiting for the client, not expired; approved = accepted, not yet an invoice; rejected; expired = sent and past valid_until; converted = turned into an invoice (`invoice_id`); cancelled. A quote is not money owed, and its id is never an invoice id: pass it only to the quote tools, and once it is converted pass its `invoice_id` to the invoice ones. A quote with no valid_until never expires, and comes first in valid_until_asc: for what expires soon, give a valid_until range instead. Numbers can carry a prefix (Q-): if `number` matches nothing, retry once with `search`. Example: {\"status\": \"sent\", \"date_field\": \"valid_until\", \"date_from\": \"2026-12-07\", \"date_to\": \"2026-12-21\"}.",
         "input_schema": {
@@ -298,6 +340,23 @@
                 "id": {
                     "type": "string",
                     "description": "The quote id from find_quotes."
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        }
+    },
+    {
+        "name": "explain_quote",
+        "description": "Show how one quote comes to its total: its items, discounts, taxes and surcharges, as explain_invoice does for an invoice. The app draws the steps. Use when the user asks to explain, check or break down a quote's total; for what is on it, use get_quote. Example: {\"id\": \"Wpmbk5ezJn\"}.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "description": "The quote id from find_quotes. Never an invoice id."
                 }
             },
             "required": [

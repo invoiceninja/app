@@ -2,13 +2,19 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/domain/assistant/assistant_answer.dart';
+import 'package:admin/domain/assistant/assistant_breakdown_answer.dart';
+import 'package:admin/domain/assistant/assistant_cashflow_answer.dart';
 import 'package:admin/domain/assistant/assistant_findings_answer.dart';
 import 'package:admin/domain/assistant/assistant_links_answer.dart';
+import 'package:admin/domain/assistant/assistant_payers_answer.dart';
 import 'package:admin/domain/assistant/assistant_report_answer.dart';
 import 'package:admin/domain/assistant/assistant_settings_answer.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/features/assistant/answers/breakdown_answer.dart';
+import 'package:admin/ui/features/assistant/answers/cashflow_answer.dart';
 import 'package:admin/ui/features/assistant/answers/findings_answer.dart';
 import 'package:admin/ui/features/assistant/answers/links_answer.dart';
+import 'package:admin/ui/features/assistant/answers/payers_answer.dart';
 import 'package:admin/ui/features/assistant/answers/report_answer.dart';
 import 'package:admin/ui/features/assistant/answers/settings_answer.dart';
 import 'package:admin/ui/features/assistant/assistant_coverage_note.dart';
@@ -80,6 +86,9 @@ final Map<String, AssistantAnswerSpec> kAssistantAnswerSpecs = {
   AssistantSettingsAnswer.kKind: kAssistantSettingsSpec,
   AssistantReportAnswer.kKind: kAssistantReportSpec,
   AssistantFindingsAnswer.kKind: kAssistantFindingsSpec,
+  AssistantCashflowAnswer.kKind: kAssistantCashflowSpec,
+  AssistantPayersAnswer.kKind: kAssistantPayersSpec,
+  AssistantBreakdownAnswer.kKind: kAssistantBreakdownSpec,
 };
 
 /// Draws [answer] by its kind, and what it covers when that isn't everything.

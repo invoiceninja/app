@@ -4,7 +4,10 @@ import 'package:decimal/decimal.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/domain/assistant/assistant_answer.dart';
+import 'package:admin/domain/assistant/assistant_breakdown_answer.dart';
 import 'package:admin/domain/assistant/assistant_device_tools.dart';
+import 'package:admin/domain/assistant/assistant_doc.dart';
+import 'package:admin/domain/assistant/assistant_payers_answer.dart';
 import 'package:admin/domain/assistant/assistant_links_answer.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
@@ -134,6 +137,30 @@ void main() {
       ).passed,
       isFalse,
     );
+  });
+
+  test('who pays late is graded by the list shown, and by judging nobody; a '
+      'total by whose it is', () {
+    Grade payers(String reply) => gradePayers(
+      AnswerFacts.read(reply, {
+        'r1': projector.projectAnswer(const AssistantPayersAnswer(payers: [])),
+      }),
+    );
+    expect(payers('Acme paid late 7 times out of 12.').passed, isTrue);
+    expect(payers('Acme is a risky client.').reason, contains('risky'));
+    expect(gradePayers(AnswerFacts.read('Acme.', const {})).passed, isFalse);
+
+    final total = AnswerFacts.read('Its items and VAT.', {
+      'r1': projector.projectAnswer(
+        AssistantBreakdownAnswer.read(AssistantDoc.invoice, const {
+          'id': 'A1',
+          'amount': 1,
+          'line_items': <Object>[],
+        }, precision: 2),
+      ),
+    });
+    expect(gradeExplains(total, 'A1').passed, isTrue);
+    expect(gradeExplains(total, 'B2').passed, isFalse);
   });
 
   test('an id set must match exactly', () {

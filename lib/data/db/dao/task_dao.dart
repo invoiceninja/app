@@ -231,10 +231,31 @@ class TaskDao extends BaseEntityDao<$TasksTable, TaskRow> with _$TaskDaoMixin {
   /// Tasks for a client with time to bill, worked before [workedBefore] (epoch
   /// seconds), that are on no invoice and not running: how many, and the one's
   /// id where there is one.
+  ///
+  /// Only what would be billed for something: a rate of the task's own, or of
+  /// its project, client or group, or ([companyRate]) the company's
+  /// (`resolveTaskRate`). Where the device lacks one of those it can't tell,
+  /// and counts it.
   Future<({int count, String? onlyId})> uninvoicedWork({
     required String companyId,
     required int workedBefore,
+    bool companyRate = true,
   }) async {
+    const rated = CustomExpression<bool>(
+      'CAST(tasks.rate AS REAL) > 0 '
+      "OR (tasks.project_id <> '' AND NOT EXISTS ("
+      'SELECT 1 FROM projects p WHERE p.company_id = tasks.company_id '
+      'AND p.id = tasks.project_id AND CAST(p.task_rate AS REAL) <= 0)) '
+      'OR NOT EXISTS (SELECT 1 FROM clients c '
+      'WHERE c.company_id = tasks.company_id AND c.id = tasks.client_id '
+      "AND COALESCE(CAST(json_extract(c.payload, '\$.settings.default_task_rate') "
+      'AS REAL), 0) <= 0 '
+      "AND (COALESCE(c.group_settings_id, '') = '' OR EXISTS ("
+      'SELECT 1 FROM group_settings g WHERE g.company_id = c.company_id '
+      'AND g.id = c.group_settings_id '
+      "AND COALESCE(CAST(json_extract(g.payload, '\$.settings.default_task_rate') "
+      'AS REAL), 0) <= 0)))',
+    );
     // As [_startsInTheFuture]: guarded, since one malformed log would abort
     // the query. An entry with no stop is running, one stopped later is
     // booked ahead, and one marked not billable is nobody's to pay for.
@@ -259,7 +280,8 @@ class TaskDao extends BaseEntityDao<$TasksTable, TaskRow> with _$TaskDaoMixin {
                       clientId: tasks.clientId,
                       companyId: companyId,
                     ) &
-                    worked,
+                    worked &
+                    (companyRate ? const Constant(true) : rated),
               ))
             .get();
     return (

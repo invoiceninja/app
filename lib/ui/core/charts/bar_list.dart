@@ -135,27 +135,20 @@ class _StackedLine extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Expanded(
-                    child: Text(
-                      item.label,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: item.muted ? tokens.ink2 : tokens.ink,
-                      ),
-                    ),
+              LabelledFigure(
+                label: Text(
+                  item.label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: item.muted ? tokens.ink2 : tokens.ink,
                   ),
-                  const SizedBox(width: InSpacing.sm),
-                  LtrText(
-                    item.valueText,
-                    style: moneyTextStyle(fontSize: 13, color: tokens.ink),
-                  ),
-                ],
+                ),
+                figure: LtrText(
+                  item.valueText,
+                  style: moneyTextStyle(fontSize: 13, color: tokens.ink),
+                ),
               ),
               const SizedBox(height: 3),
               _Bar(fraction: item.fraction, color: barColor, height: 6),
@@ -165,6 +158,34 @@ class _StackedLine extends StatelessWidget {
       ),
     );
   }
+}
+
+/// What a figure is and the figure, at the two ends of a line; at a large text
+/// size the figure goes under it where the two don't fit, since neither can be
+/// cut short.
+class LabelledFigure extends StatelessWidget {
+  const LabelledFigure({super.key, required this.label, required this.figure});
+
+  final Widget label;
+  final Widget figure;
+
+  @override
+  Widget build(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(10) > 13
+      ? Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: InSpacing.sm,
+          children: [label, figure],
+        )
+      : Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Expanded(child: label),
+            const SizedBox(width: InSpacing.sm),
+            figure,
+          ],
+        );
 }
 
 /// A line's bar: rounded at the data end, square at the baseline.

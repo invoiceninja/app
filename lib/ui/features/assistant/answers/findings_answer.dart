@@ -10,6 +10,8 @@ import 'package:admin/domain/assistant/assistant_account_review.dart';
 import 'package:admin/domain/assistant/assistant_findings_answer.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
+import 'package:admin/ui/core/widgets/notify.dart';
+import 'package:admin/ui/features/assistant/answers/answer_parts.dart';
 import 'package:admin/ui/features/assistant/answers/assistant_answer_view.dart';
 import 'package:admin/ui/features/assistant/answers/links_answer.dart';
 import 'package:admin/ui/features/assistant/assistant_reply.dart';
@@ -50,15 +52,18 @@ final AssistantAnswerSpec kAssistantFindingsSpec = AssistantAnswerSpec(
 String _counted(Localization l10n, String key, int count) =>
     l10n.lookup(count == 1 ? '${key}_one' : '${key}_many', {'count': '$count'});
 
+/// What the card says where it lists nothing: never more than was checked.
+String _clearKey(AssistantFindingsAnswer a) => a.suggestions
+    ? a.isNew
+          ? 'assistant_usage_new'
+          : 'assistant_usage_none'
+    : a.unchecked.isEmpty
+    ? 'assistant_review_clear'
+    : 'assistant_review_clear_here';
+
 String _headline(Localization l10n, AssistantFindingsAnswer a) =>
     a.findings.isEmpty
-    ? l10n.lookup(
-        a.suggestions
-            ? 'assistant_usage_none'
-            : a.unproven.isEmpty
-            ? 'assistant_review_clear'
-            : 'assistant_review_clear_here',
-      )
+    ? l10n.lookup(_clearKey(a))
     : a.suggestions
     ? l10n.lookup('assistant_findings_helps')
     : _counted(l10n, 'assistant_review_found', a.findings.length);
@@ -68,6 +73,9 @@ String _passed(Localization l10n, int count) =>
 
 String _unproven(Localization l10n, int count) =>
     _counted(l10n, 'assistant_review_unproven', count);
+
+String _notForThem(Localization l10n, int count) =>
+    _counted(l10n, 'assistant_review_hidden', count);
 
 String _title(Localization l10n, AssistantFinding f) =>
     l10n.lookup(f.titleKey, {'count': '${f.count}'});
@@ -79,12 +87,13 @@ String _why(Localization l10n, AssistantFinding f) => l10n.lookup(f.whyKey, {
   'client': '\u2068${f.name}\u2069',
 });
 
-/// Who it is about: "Acme, +2".
+/// Who it is about: "Acme, +2", the name isolated so that it never reorders
+/// what follows it.
 String _who(AssistantFinding f) => f.name.isEmpty || f.check.isSuggestion
     ? ''
     : f.others == 0
     ? f.name
-    : '${f.name}, +${f.others}';
+    : '\u2068${f.name}\u2069, \u2066+${f.others}\u2069';
 
 List<String> _amounts(AssistantFinding f, Formatter? formatter) => [
   if (formatter != null)
@@ -122,21 +131,39 @@ class _AssistantFindingsViewState extends State<AssistantFindingsView> {
   }
 
   /// "Not for me", or taking that back: here at once, and on the user's other
-  /// devices.
-  void _dismiss(AssistantCheck check, {required bool dismissed}) {
-    setState(() {
-      dismissed
-          ? _answer.dismissed.add(check)
-          : _answer.dismissed.remove(check);
-    });
-    unawaited(
-      context.read<Services>().userSettings.patchSettings(
-        companyId: _answer.companyId,
-        patch: {
-          '$kAssistantDismissedPath.${check.id}': dismissed ? true : null,
-        },
-      ),
-    );
+  /// devices. Put back as it was where that couldn't be saved.
+  Future<void> _dismiss(AssistantCheck check, {required bool dismissed}) async {
+    void show(bool dismissed) => dismissed
+        ? _answer.dismissed.add(check)
+        : _answer.dismissed.remove(check);
+    setState(() => show(dismissed));
+    final settings = context.read<Services>().userSettings;
+    final companyId = _answer.companyId;
+    bool saved;
+    try {
+      saved =
+          await settings.patchSettings(
+            companyId: companyId,
+            patch: {
+              '$kAssistantDismissedPath.${check.id}': dismissed ? true : null,
+              // Having it back undoes what was said of it as a suggestion too.
+              if (check.twin case final twin? when !dismissed)
+                '$kAssistantDismissedPath.${twin.id}': null,
+            },
+          ) ||
+          // Nothing to change is as good, where that is what it already says.
+          check.isDismissed(
+                assistantDismissed(await settings.getSettings(companyId)),
+              ) ==
+              dismissed;
+    } catch (_) {
+      saved = false;
+    }
+    if (saved) return;
+    show(!dismissed);
+    if (!mounted) return;
+    setState(() {});
+    Notify.error(context, context.tr('assistant_not_saved'));
   }
 
   @override
@@ -169,14 +196,14 @@ class _AssistantFindingsViewState extends State<AssistantFindingsView> {
             if (_answer.dismissed.contains(f.check))
               _Dismissed(
                 finding: f,
-                onUndo: () => _dismiss(f.check, dismissed: false),
+                onUndo: () => unawaited(_dismiss(f.check, dismissed: false)),
               )
             else
               _FindingRow(
                 finding: f,
                 fix: _answer.fixes[f.check],
                 scope: widget.scope,
-                onDismiss: f.check.isSuggestion
+                onDismiss: f.check.isOptional
                     ? () => _dismiss(f.check, dismissed: true)
                     : null,
               ),
@@ -211,12 +238,41 @@ class _AssistantFindingsViewState extends State<AssistantFindingsView> {
               ),
             ),
           ],
+          if (_answer.notForThem.isNotEmpty) ...[
+            rule,
+            AssistantTapRow(
+              icon: Icons.visibility_off_outlined,
+              iconColor: theme.ink3,
+              text: _notForThem(
+                Localization.of(context)!,
+                _answer.notForThem.length,
+              ),
+              onTap: () => setState(
+                () => _answer.showsNotForThem = !_answer.showsNotForThem,
+              ),
+              open: _answer.showsNotForThem,
+            ),
+            if (_answer.showsNotForThem)
+              for (final f in _answer.notForThem)
+                if (_answer.dismissed.contains(f.check))
+                  _PutAway(
+                    finding: f,
+                    onShow: () => _dismiss(f.check, dismissed: false),
+                  )
+                else
+                  _FindingRow(
+                    finding: f,
+                    fix: _answer.fixes[f.check],
+                    scope: widget.scope,
+                    onDismiss: () => _dismiss(f.check, dismissed: true),
+                  ),
+          ],
           // Nothing wrong is when there is time for something new.
           if (_answer.offersSuggestions &&
               !_answer.suggestions &&
               say != null) ...[
             rule,
-            _TapRow(
+            AssistantTapRow(
               icon: Icons.lightbulb_outline,
               text: context.tr('assistant_starter_usage'),
               onTap: () => say(context.tr('assistant_starter_usage')),
@@ -271,7 +327,7 @@ class _Headline extends StatelessWidget {
   }
 }
 
-/// Nothing to look at, which is good news and looks it.
+/// Nothing to look at: good news, as far as it goes.
 class _AllClear extends StatelessWidget {
   const _AllClear({required this.answer});
 
@@ -280,23 +336,27 @@ class _AllClear extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.inTheme;
+    // Only what was all checked gets the green tick.
+    final clear = answer.suggestions ? !answer.isNew : answer.unchecked.isEmpty;
     return Padding(
       padding: EdgeInsets.all(InSpacing.lg(context)),
       child: Row(
         children: [
           DecoratedBox(
             decoration: BoxDecoration(
-              color: theme.paidSoft,
+              color: clear ? theme.paidSoft : theme.surfaceAlt,
               borderRadius: BorderRadius.circular(InRadii.r2),
             ),
             child: Padding(
               padding: const EdgeInsets.all(8),
               child: Icon(
                 answer.suggestions
-                    ? Icons.thumb_up_outlined
-                    : Icons.check_circle_outline,
+                    ? Icons.lightbulb_outline
+                    : clear
+                    ? Icons.check_circle_outline
+                    : Icons.devices_outlined,
                 size: 24,
-                color: theme.paid,
+                color: clear ? theme.paid : theme.ink3,
               ),
             ),
           ),
@@ -318,11 +378,7 @@ class _AllClear extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  context.tr(
-                    answer.suggestions
-                        ? 'assistant_usage_none_why'
-                        : 'assistant_review_clear_why',
-                  ),
+                  context.tr('${_clearKey(answer)}_why'),
                   style: TextStyle(color: theme.ink2, fontSize: 13),
                 ),
               ],
@@ -557,9 +613,13 @@ class _Dismissed extends StatelessWidget {
             child: Semantics(
               liveRegion: true,
               child: Text(
-                context.tr('assistant_dismissed', {
-                  'feature': _title(Localization.of(context)!, finding),
-                }),
+                finding.check.isSuggestion
+                    ? context.tr('assistant_dismissed', {
+                        'feature': _title(Localization.of(context)!, finding),
+                      })
+                    : context.tr('assistant_dismissed_check', {
+                        'check': context.tr(finding.check.nameKey),
+                      }),
                 style: TextStyle(color: theme.ink3, fontSize: 13),
               ),
             ),
@@ -573,6 +633,54 @@ class _Dismissed extends StatelessWidget {
             ),
             onPressed: onUndo,
             child: Text(context.tr('undo')),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A finding the user said before is not for them, and the way to have it
+/// back.
+class _PutAway extends StatelessWidget {
+  const _PutAway({required this.finding, required this.onShow});
+
+  final AssistantFinding finding;
+  final VoidCallback onShow;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.inTheme;
+    final title = _title(Localization.of(context)!, finding);
+    final pad = InSpacing.lg(context);
+    return Padding(
+      // Under the words, not the icon.
+      padding: EdgeInsetsDirectional.fromSTEB(
+        pad + 18 + InSpacing.sm + 2,
+        0,
+        pad - InSpacing.sm,
+        InSpacing.xs,
+      ),
+      // Beside it, or under it at a large text size.
+      child: Wrap(
+        spacing: InSpacing.sm,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(title, style: TextStyle(color: theme.ink2, fontSize: 13)),
+          TextButton(
+            style: TextButton.styleFrom(
+              minimumSize: Size(
+                64,
+                Env.isTouchPrimary ? InSizes.touchTarget : 32,
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: InSpacing.sm),
+            ),
+            onPressed: onShow,
+            child: Text(
+              context.tr('assistant_show_again'),
+              style: const TextStyle(fontSize: 13),
+              semanticsLabel: '${context.tr('assistant_show_again')}, $title',
+            ),
           ),
         ],
       ),
@@ -605,7 +713,7 @@ class _Checks extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _TapRow(
+        AssistantTapRow(
           icon: icon,
           iconColor: color,
           text: text(Localization.of(context)!, checks.length),
@@ -636,71 +744,6 @@ class _Checks extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-/// A row of the card that is one button; [open] where it opens and closes.
-class _TapRow extends StatelessWidget {
-  const _TapRow({
-    required this.icon,
-    required this.text,
-    required this.onTap,
-    this.iconColor,
-    this.open,
-  });
-
-  final IconData icon;
-  final Color? iconColor;
-  final String text;
-  final VoidCallback onTap;
-  final bool? open;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = context.inTheme;
-    final open = this.open;
-    return MergeSemantics(
-      child: Semantics(
-        button: true,
-        expanded: open,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: Env.isTouchPrimary ? 48 : 36,
-            ),
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: InSpacing.lg(context),
-                vertical: InSpacing.xs + 2,
-              ),
-              child: Row(
-                children: [
-                  Icon(icon, size: 18, color: iconColor ?? theme.accentInk),
-                  const SizedBox(width: InSpacing.sm + 2),
-                  Expanded(
-                    child: Text(
-                      text,
-                      style: TextStyle(color: theme.ink2, fontSize: 13),
-                    ),
-                  ),
-                  const SizedBox(width: InSpacing.xs),
-                  Icon(
-                    switch (open) {
-                      null => Icons.chevron_right,
-                      true => Icons.expand_less,
-                      false => Icons.expand_more,
-                    },
-                    size: 18,
-                    color: theme.ink3,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

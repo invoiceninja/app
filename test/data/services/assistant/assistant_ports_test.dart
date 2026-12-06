@@ -12,12 +12,22 @@ import 'package:admin/data/services/assistant/assistant_ports.dart';
 import 'package:admin/data/services/assistant/assistant_turn_stream.dart';
 import 'package:admin/data/services/mcp/mcp_client.dart';
 import 'package:admin/data/services/password_cache.dart';
+import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/assistant_write_runner.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 
 import '../../../_assistant_turn_harness.dart';
+
+/// Answers every read with [body].
+class _Reads implements AssistantToolPort {
+  _Reads(this.body);
+  final Object? body;
+  @override
+  Future<AssistantToolOutcome> run(McpCall call) async =>
+      AssistantToolSucceeded(body);
+}
 
 String _sse(List<Map<String, Object?>> events) => [
   for (final e in events) 'event: ${e['type']}\ndata: ${jsonEncode(e)}\n\n',
@@ -103,6 +113,116 @@ ApiClient _api(Future<http.Response> Function(http.Request) handler) =>
     );
 
 void main() {
+  group('the clients a read names', () {
+    /// What was loaded from the device, and what was fetched onto it.
+    Future<(List<String>, List<String>)> read(
+      McpCall call,
+      Object? body,
+    ) async {
+      final held = {'here'};
+      final loaded = <String>[], fetched = <String>[];
+      final clients = AssistantClientCache((ids) async {
+        loaded.addAll(ids);
+        return {
+          for (final id in ids)
+            if (held.contains(id)) id: AssistantClientInfo(name: id),
+        };
+      });
+      await ClientPrefetchingToolPort(
+        _Reads(body),
+        clients,
+        fetch: (ids) async {
+          fetched.addAll(ids);
+          held.addAll(ids);
+        },
+      ).run(call);
+      for (final id in fetched) {
+        expect(clients.lookup(id)?.name, id);
+      }
+      return (loaded, fetched);
+    }
+
+    test('are loaded; one record\'s is fetched where it isn\'t here', () async {
+      final show = assistantShowCall(AssistantDoc.invoice, 'A1');
+      final (loaded, fetched) = await read(show, {
+        'data': {'client_id': 'here'},
+      });
+      expect(loaded, ['here']);
+      expect(fetched, isEmpty);
+      expect(
+        (await read(show, {
+          'data': {'client_id': 'gone'},
+        })).$2,
+        ['gone'],
+      );
+      // A page of them isn't worth a page of requests.
+      expect(
+        (await read(const McpCall(tool: 'invoices', operation: 'index'), {
+          'data': [
+            {'client_id': 'gone'},
+          ],
+        })).$2,
+        isEmpty,
+      );
+    });
+
+    test('are only those shown of the many that ever paid', () async {
+      Map<String, Object?> client(String id, int late) => {
+        'client_id': id,
+        'total_invoices': 4,
+        'late_invoices': late,
+        'avg_payment_days': 9,
+      };
+      final body = {
+        'clients': [
+          client('here', 1),
+          client('gone', 3),
+          for (var i = 0; i < 500; i++) client('c$i', 0),
+        ],
+      };
+      McpCall call([String? client]) => mapAssistantToolCall('late_payers', {
+        'client_id': ?client,
+      }, phase: AssistantPhase.readOnly);
+      final (loaded, fetched) = await read(call(), body);
+      expect(loaded.toSet(), {'here', 'gone'});
+      expect(fetched, ['gone']);
+      expect((await read(call('c7'), body)).$2, ['c7']);
+    });
+  });
+
+  test('a read too large for MCP says so in words the model can use', () async {
+    final outcome = await McpToolPort(
+      McpClient(
+        _api(
+          (_) async => http.Response(
+            jsonEncode({
+              'jsonrpc': '2.0',
+              'id': 1,
+              'result': {
+                'isError': true,
+                'content': [
+                  {'type': 'text', 'text': 'x'},
+                ],
+                'structuredContent': {
+                  'status': 200,
+                  'message':
+                      'The REST response is not a bounded JSON result. Use REST '
+                      'for files or reduce the page size.',
+                },
+              },
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          ),
+        ),
+      ),
+    ).run(const McpCall(tool: 'charts', operation: 'client_payment_analytics'));
+    expect(
+      (outcome as AssistantToolFailed).message,
+      'There is too much to read in one lookup.',
+    );
+  });
+
   test(
     'the whole chain: proxy turn, MCP read, projected result, answer',
     () async {

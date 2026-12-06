@@ -2,9 +2,14 @@ import 'dart:convert';
 
 import 'package:decimal/decimal.dart';
 
+import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/assistant/assistant_answer.dart';
+import 'package:admin/domain/assistant/assistant_breakdown_answer.dart';
+import 'package:admin/domain/assistant/assistant_cashflow_answer.dart';
+import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_findings_answer.dart';
 import 'package:admin/domain/assistant/assistant_links_answer.dart';
+import 'package:admin/domain/assistant/assistant_payers_answer.dart';
 import 'package:admin/domain/assistant/assistant_quote_row.dart';
 import 'package:admin/domain/assistant/assistant_report_answer.dart';
 import 'package:admin/domain/assistant/assistant_settings_answer.dart';
@@ -35,7 +40,11 @@ class AssistantResultProjector {
   AssistantResultProjector({
     required this.clientLookup,
     this.companyCurrencyId,
-  });
+    this.precisionOf,
+    this.surchargeLabels,
+    this.ownRecordsOnly,
+    DateTime Function()? now,
+  }) : _now = now ?? DateTime.now;
 
   /// The local cache's view of a client, or null when it isn't cached.
   final AssistantClientInfo? Function(String clientId) clientLookup;
@@ -43,6 +52,18 @@ class AssistantResultProjector {
   /// The company's currency: a client without its own (most clients) bills
   /// in it.
   final String? companyCurrencyId;
+
+  /// A currency's decimals (null is the company's); two where not told.
+  final int Function(String? currencyId)? precisionOf;
+
+  /// What the company calls its four surcharges, '' for one it doesn't.
+  final List<String> Function()? surchargeLabels;
+
+  /// The server's figures are only of what this user created
+  /// (`ChartController`: no admin, `view_all` or `edit_all`).
+  final bool Function()? ownRecordsOnly;
+
+  final DateTime Function() _now;
 
   static const int maxBytes = 8 * 1024;
 
@@ -58,8 +79,12 @@ class AssistantResultProjector {
   int _nextRef = 1;
 
   /// Projects [body] (the REST body inside MCP's `structuredContent`) for
-  /// [call]. Throws [FormatException] on a shape it doesn't recognise.
-  AssistantProjection project(McpCall call, Object? body) {
+  /// [call], which the curated [tool] made: one read can stand for two tools,
+  /// and some are drawn by the app as an answer. Throws [FormatException] on a
+  /// shape it doesn't recognise.
+  AssistantProjection project(McpCall call, Object? body, {String? tool}) {
+    final answer = _answerOf(call, body, tool);
+    if (answer != null) return projectAnswer(answer);
     final key = '${call.tool}.${call.operation}';
     final ref = 'r${_nextRef++}';
     switch (key) {
@@ -91,6 +116,53 @@ class AssistantResultProjector {
         return _aging(ref, body);
     }
     throw FormatException('No projection for $key');
+  }
+
+  /// What the app draws for [call], where its result is an answer rather than
+  /// rows.
+  AssistantAnswer? _answerOf(McpCall call, Object? body, String? tool) {
+    final own = ownRecordsOnly?.call() ?? false;
+    switch (tool) {
+      case 'cashflow_outlook':
+        final now = _now();
+        Date day(DateTime at) => Date(at.year, at.month, at.day);
+        return AssistantCashflowAnswer.read(
+          body,
+          today: day(now.toLocal()),
+          utcToday: day(now.toUtc()),
+          currencyId: companyCurrencyId,
+          ownRecordsOnly: own,
+        );
+      case 'late_payers':
+        return AssistantPayersAnswer.read(
+          body,
+          client: call.onlyClient,
+          ownRecordsOnly: own,
+          nameOf: (id) => switch (clientLookup(id)) {
+            null => null,
+            final info => (name: info.name, label: info.label),
+          },
+        );
+      case 'explain_invoice' || 'explain_quote':
+        final data = _data(body);
+        if (data is! Map) throw const FormatException('Expected one record');
+        final info = switch (data['client_id']) {
+          final String id when id.isNotEmpty => clientLookup(id),
+          _ => null,
+        };
+        final currency = info == null ? null : _currencyOf(info);
+        return AssistantBreakdownAnswer.read(
+          AssistantDoc.ofTool(call.tool)!,
+          Map<String, dynamic>.from(data),
+          precision: precisionOf?.call(currency) ?? 2,
+          surcharges: surchargeLabels?.call() ?? const [],
+          clientName: info?.name ?? '',
+          clientLabel: info?.label ?? '',
+          currencyId: currency,
+          currencyKnown: info != null && !info.currencyUnknown,
+        );
+    }
+    return null;
   }
 
   /// The longest a sentence of an answer's meta is projected.
@@ -603,6 +675,46 @@ const Map<String, AssistantAnswerFields> kAssistantAnswerFields = {
         'out in a sentence or two. Use only the figures given: never add them '
         'up, work out a percentage or list the groups. Money figures are in '
         'currency_id.',
+  ),
+  AssistantCashflowAnswer.kKind: (
+    row: {'period', 'amount', 'invoices'},
+    meta: {
+      ...{'currency_id', 'expected_total', 'until', 'note'},
+      ...{'recurring_to_send', 'open_quotes', 'planned_expenses'},
+    },
+    note:
+        'The app shows this under your reply: each period, the total and how '
+        'it is worked out. Say what stands out in a sentence or two, as an '
+        'estimate ("expected", never "will"). Use only the figures given: '
+        'never add them up. Money figures are in currency_id.',
+  ),
+  AssistantPayersAnswer.kKind: (
+    row: {
+      ...{'client', 'client_id', 'average_days_to_pay'},
+      ...{'paid_invoices', 'paid_after_due_date'},
+    },
+    meta: {'company_average_days', 'note'},
+    note:
+        'The app lists these under your reply. Say what stands out in a '
+        'sentence, as what happened and how often; never call anyone a risk, '
+        'unreliable or a bad payer, and never advise whether to trust or bill '
+        'them. Average days run from an invoice\'s date to its first payment.',
+  ),
+  AssistantBreakdownAnswer.kKind: (
+    row: {
+      ...{'step', 'name', 'percent', 'amount'},
+      ...{'quantity', 'price', 'discount'},
+    },
+    meta: {
+      ...{'document', 'number', 'client', 'currency_id'},
+      ...{'deposit_due_first', 'deposit_due_date', 'note'},
+    },
+    note:
+        'The app shows these steps under your reply, each with its amount. '
+        'Never list them or add them up: explain in a sentence or two only '
+        'what is out of the ordinary (a tax already in the prices, a discount, '
+        'a fee, an adjustment, a deposit), or that it is simply its items and '
+        'tax. Give no tax advice.',
   ),
   AssistantFindingsAnswer.kKind: (
     row: {'section', 'finding', 'count', 'amounts'},

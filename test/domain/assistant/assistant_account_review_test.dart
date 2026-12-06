@@ -95,7 +95,7 @@ void main() {
           AssistantCheck.clientEmails,
           const AssistantAccountFacts(
             sees: _everything,
-            clientsWithoutEmail: [(id: 'c1', name: 'Acme')],
+            clientsWithoutEmail: [(id: 'c1', name: 'Acme', owes: true)],
           ),
         ),
         (
@@ -230,10 +230,19 @@ void main() {
           synced: {EntityType.invoice, EntityType.payment},
         ),
       );
-      expect(some.passed, contains(AssistantCheck.drafts));
-      expect(some.passed, contains(AssistantCheck.failedPayments));
       expect(some.unproven, contains(AssistantCheck.overdue));
+      expect(some.unproven, contains(AssistantCheck.drafts));
+      expect(some.unproven, contains(AssistantCheck.failedPayments));
       expect(some.unproven, contains(AssistantCheck.credits));
+      final more = reviewAccount(
+        const AssistantAccountFacts(
+          sees: _everything,
+          synced: {EntityType.invoice, EntityType.payment, EntityType.client},
+        ),
+      );
+      expect(more.passed, contains(AssistantCheck.drafts));
+      expect(more.passed, contains(AssistantCheck.failedPayments));
+      expect(more.unproven, contains(AssistantCheck.credits));
       // An email's fate is never known for good.
       expect(some.unproven, contains(AssistantCheck.undelivered));
 
@@ -246,6 +255,68 @@ void main() {
       expect((coverage.checked, coverage.complete), (120, false));
     });
 
+    test(
+      'a Sync that leaves a client\'s records out proves nothing of them',
+      () {
+        AssistantReview of({bool deleted = false, bool archived = false}) =>
+            reviewAccount(
+              AssistantAccountFacts(
+                sees: _everything,
+                synced: _everything,
+                deletedClientsOwe: deleted,
+                archivedClientsOwe: archived,
+              ),
+            );
+        expect(of().unproven, [AssistantCheck.undelivered]);
+        expect(of(deleted: true).unproven, [
+          AssistantCheck.undelivered,
+          AssistantCheck.deletedClients,
+        ]);
+        expect(of(archived: true).unproven, {
+          AssistantCheck.overdue,
+          AssistantCheck.failedPayments,
+          AssistantCheck.undelivered,
+          AssistantCheck.drafts,
+          AssistantCheck.expiringQuotes,
+          AssistantCheck.unapplied,
+          AssistantCheck.credits,
+          AssistantCheck.expiredQuotes,
+        });
+      },
+    );
+
+    test(
+      'what is set up as they like it is not brought up again; money is',
+      () {
+        final review = reviewAccount(
+          AssistantAccountFacts(
+            sees: _everything,
+            overdue: const AssistantTally(3),
+            setup: const AssistantSetupFacts(
+              gateways: 0,
+              hasLogo: false,
+              hasAddress: false,
+            ),
+            dismissed: {
+              AssistantCheck.overdue.id,
+              AssistantCheck.logo.id,
+              // As a suggestion, which is the same thing.
+              AssistantCheck.useOnlinePayments.id,
+            },
+          ),
+        );
+        expect(
+          [for (final f in review.findings) f.check],
+          [AssistantCheck.overdue, AssistantCheck.address],
+        );
+        expect(
+          [for (final f in review.notForThem) f.check],
+          [AssistantCheck.onlinePayments, AssistantCheck.logo],
+        );
+        expect(review.passed, isNot(contains(AssistantCheck.logo)));
+      },
+    );
+
     test('nobody is told of what they have no way to', () {
       const everything = AssistantAccountFacts(
         sees: {EntityType.task},
@@ -253,7 +324,7 @@ void main() {
         drafts: AssistantTally(1),
         unapplied: AssistantTally(1),
         uninvoicedTasks: AssistantTally(2),
-        clientsWithoutEmail: [(id: 'c1', name: 'Acme')],
+        clientsWithoutEmail: [(id: 'c1', name: 'Acme', owes: true)],
       );
       expect(checksOf(reviewAccount(everything)), {
         AssistantCheck.tasks,
@@ -527,6 +598,35 @@ void main() {
       expect(meta['checks_not_proven'], 2);
       expect(meta['note'], contains('never call them passed'));
       expect(meta['note'], contains('120 invoices on this device'));
+    });
+
+    test('what nothing ever proves doesn\'t keep all from being well', () {
+      final note =
+          (read(
+                AssistantFindingsAnswer(
+                  companyId: 'co1',
+                  findings: const [],
+                  unproven: const [AssistantCheck.undelivered],
+                ),
+              )['meta']
+              as Map)['note'];
+      expect(note, contains('warmly'));
+      expect(note, contains('never call them passed'));
+      expect(note, isNot(contains('all clear')));
+    });
+
+    test('a new account isn\'t said to be well used', () {
+      final note =
+          (read(
+                AssistantFindingsAnswer(
+                  companyId: 'co1',
+                  findings: const [],
+                  suggestions: true,
+                  isNew: true,
+                ),
+              )['meta']
+              as Map)['note'];
+      expect(note, contains('too little'));
     });
 
     test('nothing to say is said warmly', () {

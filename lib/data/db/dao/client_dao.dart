@@ -1,9 +1,12 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 
 import 'package:admin/data/db/dao/_search_fold.dart';
 import 'package:admin/data/db/dao/_distinct_stream.dart';
 
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/data/models/value/parsing.dart';
 import 'package:admin/domain/columns/ids/client_column_ids.dart';
 import 'package:admin/domain/entity_state.dart';
 import 'package:admin/data/db/app_database.dart';
@@ -105,7 +108,7 @@ class ClientDao extends BaseEntityDao<$ClientsTable, ClientRow>
 
   /// Clients there is something to send (a balance, a draft) and no email
   /// address to send it to, by name.
-  Future<List<({String id, String name})>> withoutEmail({
+  Future<List<({String id, String name, bool owes})>> withoutEmail({
     required String companyId,
   }) async {
     final invoices = attachedDatabase.invoices;
@@ -119,29 +122,72 @@ class ClientDao extends BaseEntityDao<$ClientsTable, ClientRow>
       );
     final rows =
         await (selectOnly(clients)
-              ..addColumns([clients.id, clients.displayName, clients.payload])
+              ..addColumns([
+                clients.id,
+                clients.displayName,
+                clients.balance,
+                clients.payload,
+              ])
               ..where(
                 badgeBaseFilter(companyId) &
-                    // The main contact's; the others are asked below.
-                    clients.email.equals('') &
+                    // The main contact's, less what the server makes up for
+                    // one who has none; the others are asked below. Trimmed:
+                    // a blank contact's is a space.
+                    clients.email.trim().equals('') &
                     (clients.balance.cast<double>().isBiggerThanValue(0) |
-                        clients.id.isInQuery(drafted)) &
-                    const CustomExpression<bool>(
-                      'CASE WHEN json_valid(payload) THEN NOT EXISTS ('
-                      "SELECT 1 FROM json_each(payload, '\$.contacts') AS c "
-                      "WHERE COALESCE(json_extract(c.value, '\$.email'), '') "
-                      "LIKE '%@%') ELSE 0 END",
-                    ),
+                        clients.id.isInQuery(drafted)),
               )
               ..orderBy([OrderingTerm(expression: clients.name)]))
             .get();
     return [
       for (final row in rows)
-        (
-          id: row.read(clients.id) ?? '',
-          name: row.read(clients.displayName) ?? '',
-        ),
+        if (!_reachable(row.read(clients.payload) ?? ''))
+          (
+            id: row.read(clients.id) ?? '',
+            name: row.read(clients.displayName) ?? '',
+            owes: (double.tryParse(row.read(clients.balance) ?? '') ?? 0) > 0,
+          ),
     ];
+  }
+
+  /// A contact in a client's stored [payload] has an email address of their
+  /// own; one that can't be read isn't said to have none.
+  static bool _reachable(String payload) {
+    try {
+      final contacts = (jsonDecode(payload) as Map)['contacts'];
+      if (contacts is! List) return false;
+      return contacts.any((c) {
+        final email = c is Map ? '${c['email'] ?? ''}'.trim() : '';
+        return email.contains('@') && !isPortalPlaceholderEmail(email);
+      });
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// Whether a client that was deleted, and one that is archived, still owe
+  /// something: their records are not in what a Sync walks
+  /// (`without_deleted_clients`, which leaves out the archived too), so only
+  /// their balance tells of them.
+  Future<({bool deleted, bool archived})> hiddenOwing({
+    required String companyId,
+  }) async {
+    final deleted = countAll(filter: clients.isDeleted.equals(true));
+    final archived = countAll(filter: clients.isDeleted.equals(false));
+    final row =
+        await (selectOnly(clients)
+              ..addColumns([deleted, archived])
+              ..where(
+                clients.companyId.equals(companyId) &
+                    (clients.isDeleted.equals(true) |
+                        clients.archivedAt.isNotNull()) &
+                    clients.balance.cast<double>().isBiggerThanValue(0),
+              ))
+            .getSingle();
+    return (
+      deleted: (row.read(deleted) ?? 0) > 0,
+      archived: (row.read(archived) ?? 0) > 0,
+    );
   }
 
   /// How many active clients are businesses in one of [countryIds].

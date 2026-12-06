@@ -28,6 +28,7 @@ import 'package:admin/ui/core/utils/open_portal_as_contact.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/notify_async.dart';
 import 'package:admin/ui/core/widgets/party_call_button.dart';
+import 'package:admin/ui/features/assistant/ask_assistant.dart';
 import 'package:admin/ui/features/clients/widgets/client_limit.dart';
 import 'package:admin/ui/features/clients/widgets/detail/assign_group_dialog.dart';
 import 'package:admin/ui/features/clients/widgets/detail/merge_client_dialog.dart';
@@ -57,6 +58,9 @@ enum ClientAction {
   assignGroup,
   addComment,
   logCall,
+
+  /// The AI assistant, with this record attached; only where it is offered.
+  askAssistant,
 
   /// Quick-action strip only — see [ClientActions.quickItemsFor]. Not in
   /// [ClientActions.itemsFor], so they reach neither the `⋮` menu, the list
@@ -314,6 +318,12 @@ class ClientActions {
           kind: ClientAction.logCall,
           onTap: () => onTap(ClientAction.logCall),
         ),
+        ?askAssistantActionItem(
+          context: context,
+          kind: ClientAction.askAssistant,
+          record: (type: 'client', id: client.id),
+          onTap: () => onTap(ClientAction.askAssistant),
+        ),
         if (createChildren.isNotEmpty)
           newGroupActionItem(
             context: context,
@@ -552,6 +562,8 @@ class ClientActions {
               ),
           ],
         );
+      case ClientAction.askAssistant:
+        askAssistantAbout(context, (type: 'client', id: client.id));
       case ClientAction.copyLink:
         await copyEntityLink(context, EntityType.client, client.id);
       case ClientAction.archive:

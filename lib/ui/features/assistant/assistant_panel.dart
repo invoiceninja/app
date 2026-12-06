@@ -623,6 +623,36 @@ class _ChatView extends StatelessWidget {
                     ),
             ),
             Divider(height: 1, color: theme.border),
+            // Asked about from its menu, mid-conversation: what there is to
+            // ask, as the empty chat would offer it.
+            if (record != null &&
+                items.isNotEmpty &&
+                vm.isAttachedNew &&
+                !vm.isWorking &&
+                !vm.hasWaitingChange)
+              AssistantFollowUpChips(
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  InSpacing.lg(context),
+                  InSpacing.sm + 4,
+                  InSpacing.lg(context),
+                  0,
+                ),
+                suggestions: [
+                  for (final s in assistantRecordStarters(
+                    record,
+                    vm.recordInfo(record),
+                    can,
+                    offers: controller.offers,
+                  ))
+                    // Those that are whole as they are.
+                    if (!s.fills) s,
+                ],
+                onSend: controller.isOnline
+                    ? (text) => unawaited(
+                        vm.send(text, screen: '${record.type} ${record.id}'),
+                      )
+                    : null,
+              ),
             _Composer(
               vm: vm,
               offline: !controller.isOnline,
@@ -806,6 +836,10 @@ class _RecordInViewState extends State<_RecordInView> {
   /// other.
   AssistantRecordRef? _dismissed;
 
+  /// The record asked about from its menu, before the one on screen: a list's
+  /// menu has none on screen.
+  AssistantRecordRef? _attached;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -815,12 +849,34 @@ class _RecordInViewState extends State<_RecordInView> {
     _route = route?..addListener(_onRoute);
     _record = _onScreen();
     _read();
+    // They may have moved on while the panel was closed. After the frame: it
+    // tells this one.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.vm.look(_record);
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.vm.addListener(_onConversation);
+    _attached = widget.vm.attached;
   }
 
   @override
   void didUpdateWidget(_RecordInView old) {
     super.didUpdateWidget(old);
-    if (!identical(old.vm, widget.vm)) _read();
+    if (identical(old.vm, widget.vm)) return;
+    old.vm.removeListener(_onConversation);
+    widget.vm.addListener(_onConversation);
+    _attached = widget.vm.attached;
+    _read();
+  }
+
+  /// "Ask about this" put a record in the conversation, or it was taken out.
+  void _onConversation() {
+    if (!mounted || widget.vm.attached == _attached) return;
+    setState(() => _attached = widget.vm.attached);
   }
 
   AssistantRecordRef? _onScreen() {
@@ -837,20 +893,26 @@ class _RecordInViewState extends State<_RecordInView> {
     final record = _onScreen();
     if (!mounted || record == _record) return;
     setState(() => _record = record);
+    widget.vm.look(record);
     _read();
   }
 
   @override
   void dispose() {
     _route?.removeListener(_onRoute);
+    widget.vm.removeListener(_onConversation);
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => widget.builder(
     context,
-    _record == _dismissed ? null : _record,
-    () => setState(() => _dismissed = _record),
+    _attached ?? (_record == _dismissed ? null : _record),
+    // Neither the one asked about nor the one it was in front of.
+    () {
+      setState(() => _dismissed = _record);
+      widget.vm.detach();
+    },
   );
 }
 
@@ -1560,6 +1622,8 @@ Future<void> _showWhatItCanDo(
                 ('get_settings', 'assistant_what_can_settings'),
                 ('build_report', 'assistant_what_can_reports'),
                 ('review_account', 'assistant_what_can_review'),
+                ('cashflow_outlook', 'assistant_what_can_cashflow'),
+                ('explain_invoice', 'assistant_what_can_explain'),
               ])
                 if (controller.offers(tool)) ...[
                   const SizedBox(height: InSpacing.sm),

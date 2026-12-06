@@ -32,7 +32,7 @@ AssistantController (lib/app)       entry, panel open, one conversation per comp
 
 ## Curated tools
 
-The model sees 24 curated tools (`App\Services\Assistant\AssistantTools`),
+The model sees 28 curated tools (`App\Services\Assistant\AssistantTools`),
 not MCP's generic ones, whose compacted schemas lose every description and
 enum. Six are run on the device (§ Tools run on the device); for the rest
 `mapAssistantToolCall` (`lib/domain/assistant/assistant_tools.dart`)
@@ -270,15 +270,39 @@ the model is told and what "Not for me" is kept by, so it is never renamed.
   email is never passed: what became of one is as old as its invoice's last
   sync. What comes with the company (settings, gateways, banks) and the outbox
   are always known.
+- **A Sync isn't proof of what it leaves out.** Its lists are asked for
+  `without_deleted_clients`, which on the server drops an *archived* client's
+  records too (`QueryFilters`). The clients themselves are all synced, with
+  their balances: a deleted one that owes keeps "unpaid invoices of deleted
+  clients" from passing, an archived one that does the checks of invoices,
+  quotes, payments and credits (`AssistantCheck.leavesOutArchived`).
+- **The card never claims more than was checked.** "Everything looks good" and
+  its green tick are only for a review with no unproven check left that a Sync
+  could settle; else it is "Nothing found on this device". A check nothing ever
+  proves (a bounced email) has no say in that, or nothing could look good.
+- **A failed payment is nearly always a deleted one:** the server deletes it as
+  it fails (`deletePayment()`, then `STATUS_FAILED`), so it is counted, and its
+  list opened, deleted or not. One the client has since paid as much as, or owes
+  nothing on, isn't counted. One the user deletes is cancelled instead.
+- **An address the server made up is no address:** a blank contact's email is
+  stored as a space, and a contact without one gets `…@example.com` on opening
+  the portal (`isPortalPlaceholderEmail`).
 - **Nobody is told about what they have no way to** (`AssistantCheck.about`):
   a list whose module is off or that they may not see, and, unless they are an
   admin, how the company is set up. Their permissions already decide which
   records this device has.
-- **The list a button opens is the list that was counted.** It uses the status
-  tab's own predicate, less a deleted client's records, which the lists leave
-  out too (their unpaid invoices are a finding of their own: nobody sees them
-  any more). One record opens itself. `AssistantLink.list` carries the filters
-  as the dashboard's "View all" does (`ListFilterIntent`).
+- **Everything that was counted is in the list a button opens**, which can hold
+  more: the closest tab there is (old drafts open Drafts, clients with no email
+  the ones who owe, or every client where one has only a draft). A deleted
+  client's records are in neither, since the lists leave them out (their unpaid
+  invoices are a finding of their own: nobody sees them any more). One record
+  opens itself. `AssistantLink.list` carries the filters as the dashboard's
+  "View all" does (`ListFilterIntent`).
+- **How the company is set up is the user's to choose**, so a Setup finding has
+  "Not for me" as a suggestion does: put away on this review and the next ones,
+  under "1 thing isn't for you", with Show again. What is the same thing in both
+  (online payments, reminders) is put away in both. Money at risk and
+  housekeeping can't be.
 - **Amounts are per currency, or none:** where this device can't tell every
   record's currency, the count alone is said. A schedule's are never added up
   (cycles differ).
@@ -292,9 +316,10 @@ the model is told and what "Not for me" is kept by, so it is never renamed.
 the line under each. Absence can't be read from a device that may not hold
 everything, so where it holds none of a record and isn't fully synced the
 server is asked how many there are (`BaseEntityApi.count`, at most four
-one-row requests, 8 s); unknown is not suggested. "Not for me" patches
+one-row requests, all at once, 8 s); unknown is not suggested. An account with
+no invoices has "nothing to suggest yet", never praise. "Not for me" patches
 `flutter_assistant.dismissed.<id>` (docs/user-settings-storage.md) and can be
-taken back on the spot.
+taken back on the spot; where it can't be saved, it is put back.
 
 **Not checked, because the device can't know:** an unverified email (the server
 offers such a user no assistant), a mail setup that fails (the app learns of it
@@ -309,11 +334,12 @@ and the app's holds no frame up for more than 12 ms in debug
 ## Answers
 
 What the app draws in a reply besides rows of records is an `AssistantAnswer`,
-one subclass and file per `kind` (`links`, `settings`, `report`, `findings`). Three entries
-make one: what
-the model may read of it (`kAssistantAnswerFields`), its view, copy and
-announcement (`kAssistantAnswerSpecs`), and the handler that returns it; tests
-hold the first two together.
+one subclass and file per `kind` (`links`, `settings`, `report`, `findings`,
+`cashflow`, `payers`, `breakdown`). Three entries make one: what the model may
+read of it (`kAssistantAnswerFields`), its view, copy and announcement
+(`kAssistantAnswerSpecs`), and what returns it: a device tool's handler, or, for
+one read through MCP, the projector (`_answerOf`, by the *tool*: `get_invoice`
+and `explain_invoice` are the same read). Tests hold the first two together.
 
 - **It has the model's ref, not the model's markup.** An answer is placed by
   `[[results:rN]]` like any result. One the model didn't place is drawn under
@@ -337,6 +363,84 @@ hold the first two together.
   and figures, which support was not asked about.
 - An answer worked out from this device's records says what it covers
   (§ Device coverage), on screen and to the model.
+
+## What is expected, and who pays late
+
+`cashflow_outlook` and `late_payers` are the server's own analytics
+(`charts.cashflow_forecast`, `charts.client_payment_analytics`), for someone it
+shows the dashboard to (an admin, or `view_dashboard`). Without `view_all` or
+`edit_all` it counts only the invoices that user *created*, which the card says.
+
+**The outlook** (`AssistantCashflowAnswer`):
+
+- **It is an estimate, and the card says how it is made**, in as many words: each
+  unpaid invoice is expected its client's average days to pay after its date (the
+  company's average for a client who has paid none, 14 days for a company nobody
+  has), and today once that has passed. Due dates play no part in it.
+- **Asked for a day at a time, from yesterday.** Late money lands on the server's
+  own day, which is behind this device's in Auckland: from today, all of it is
+  left out. Weeks and months lose the last one when the range starts late in it.
+  What falls on or before the later of the two days is "Expected by now".
+- **The amounts, never the `weighted_*` ones**, which shrink what a client owes
+  by how few invoices they have paid (under 30, whatever the rest).
+- **What isn't owed is beside it, never in it:** recurring invoices still to be
+  sent, open quotes, expenses dated ahead.
+- In the company's currency, others converted by each invoice's own rate.
+
+**Who pays late** (`AssistantPayersAnswer`): the clients who paid after the due
+date, by the share of what they paid, with two paid invoices at least, the first
+ten. One can be asked about by id, picked out on the device
+(`McpCall.onlyClient`, never sent): not being among the ten is not paying on
+time.
+
+- **What happened, and nothing of what it says about anyone.** The server's
+  `risk_score`, `risk_level` and `indicators` are never read, and no string here
+  judges (a test looks).
+- **Only paid invoices count**, by their *first* payment. Who hasn't paid at all
+  isn't there, so the card says so and offers what is overdue.
+- **Names are this device's**, fetched where it lacks one; the server's fall back
+  to a contact's.
+- Past about two thousand clients the answer outgrows MCP's megabyte, and the
+  model is told there is too much to read (BACKEND.md).
+
+## How a total is made up
+
+`explain_invoice` and `explain_quote` read the document fresh and take its total
+apart (`AssistantBreakdownAnswer`): items, their discounts, fees, the document's
+discount, each tax, surcharges, the total; then, of an invoice that was sent,
+what was paid and what is due. The app draws the steps, each with a bar from
+where the sum stood to where it goes; the model explains only the odd one.
+
+- **The server's total is the total.** The steps are `computeTotals`' (the
+  oracle's cases check them, `totals_parity_test`); what they don't come to is a
+  step of its own: **Rounding** for a little (a Swiss invoice to 0.05),
+  **Adjustment** for more. The same between what was paid and what is owed.
+- **Each step is rounded as it is shown**, so they add up on the screen: in yen a
+  tax of 121.5 is a step of 122.
+- A tax in the prices is "Includes VAT 20%", and adds nothing. One name at two
+  rates has no rate. Gateway and late fees are lines nobody wrote, so they are
+  steps of their own.
+- A draft owes nothing yet, a cancelled or reversed invoice no more: said
+  instead. A deposit is said to come first.
+- Where the device can't tell the client's currency, the figures have none.
+- **The model never reads** what was typed on a line, nor what the company calls
+  a surcharge.
+
+## Ask about this
+
+A menu item on an invoice, a quote and a client (`askAssistantActionItem`), in
+the record's ⋮ and its list row's; in neither bar, bulk menu nor editor (a tap
+there would save the form first). **There is no such item wherever the assistant
+isn't this user's to use** (`AssistantEntry.offersShortcut`), nor for a record
+the server doesn't have yet.
+
+It opens the assistant with the record attached (`AssistantViewModel.attach`):
+the chip names it and the messages are about it, before the record on screen,
+since a list's menu has none. The empty chat offers the record's starters
+("Explain this total"); a conversation already under way goes on, with those
+above the composer until something is said. Taking the chip away, New chat, or
+going on to another record lets go of it; a list, or the record it was asked
+over (an invoice in a client's own list), doesn't.
 
 ## Streaming
 
@@ -473,8 +577,8 @@ words short.
 
 ## Device coverage
 
-An answer worked out on this device (the account review; the cash-flow
-outlook, when it comes) says what it looked at: `invoiceCoverage` counts the
+An answer worked out on this device (the account review) says what it looked
+at: `invoiceCoverage` counts the
 invoices held and says whether that is all of them, which only a Sync that
 walked the list to its end proves (`sync_state.last_full_sync_at`, as the list
 totals read it), and `AssistantCoverageNote` is the line ("Checked 120
@@ -559,10 +663,11 @@ for the user to finish rather than sending, and one question a day to
 discover (where a setting is, on a server that can say); "Review my account"
 waits for a server that offers `review_account`, as "Revenue by client this
 year" and "What else could help me?", two of the questions to discover, do for
-`build_report` and `feature_usage`. They
+`build_report` and `feature_usage`, and as the outlook's and late payers' do for
+theirs. They
 are the fixed ones until the figures land, which the empty chat reads each
 time it appears (`refreshStarters`). On an invoice or a client they are that
-record's ("Explain this invoice", "What has Acme paid this year?", "Remind
+record's ("Explain this total", "What has Acme paid this year?", "Remind
 Acme about this invoice"), and go with the record on screen. The chip above
 the composer names that record ("Invoice 0042 · Acme"); dismissed, neither
 the record nor its starters are offered. With changes on the empty state says

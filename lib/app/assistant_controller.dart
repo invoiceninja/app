@@ -26,6 +26,7 @@ import 'package:admin/domain/assistant/assistant_write_plan.dart';
 import 'package:admin/domain/assistant/assistant_write_runner.dart';
 import 'package:admin/domain/assistant/assistant_writes.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
+import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/quick_create.dart';
 import 'package:admin/ui/features/assistant/assistant_view_model.dart';
 
@@ -84,7 +85,11 @@ class AssistantController extends ChangeNotifier {
     loadRecords,
     Future<List<AssistantOverdueTotal>> Function(String companyId)? loadOverdue,
     AssistantDevicePort Function(String companyId)? deviceTools,
+    int Function(String companyId, String? currencyId)? currencyPrecision,
+    Future<List<String>> Function(String companyId)? surchargeLabels,
   }) : _session = session,
+       _currencyPrecision = currencyPrecision,
+       _surchargeLabels = surchargeLabels,
        _deviceTools = deviceTools,
        _loadRecords = loadRecords,
        _loadOverdue = loadOverdue,
@@ -165,6 +170,11 @@ class AssistantController extends ChangeNotifier {
 
   /// Runs the tools the app answers itself, for one company.
   final AssistantDevicePort Function(String companyId)? _deviceTools;
+
+  /// A currency's decimals, and what the company calls its surcharges, for
+  /// explaining a total.
+  final int Function(String companyId, String? currencyId)? _currencyPrecision;
+  final Future<List<String>> Function(String companyId)? _surchargeLabels;
 
   /// The root navigator's context, which the tools that answer in the app's
   /// own words read; `main.dart` sets it, and it is null before the first
@@ -359,6 +369,10 @@ class AssistantController extends ChangeNotifier {
     return switch (tool) {
       'get_settings' => me.isAdmin || me.isOwner,
       'build_report' => me.can('view_reports') && session.hasProAccess,
+      'cashflow_outlook' || 'late_payers' => me.can('view_dashboard'),
+      'explain_invoice' => me.mayBrowse(EntityType.invoice),
+      'explain_quote' =>
+        me.moduleEnabled(EntityType.quote) && me.mayBrowse(EntityType.quote),
       _ => true,
     };
   }
@@ -800,6 +814,7 @@ class AssistantController extends ChangeNotifier {
   AssistantLoop _newLoop({required bool writes}) {
     final companyId = _companyId;
     final clients = AssistantClientCache((ids) => _loadClients(companyId, ids));
+    var surcharges = const <String>[];
     return AssistantLoop(
       model: AssistantApiModelPort(
         _apiFor(),
@@ -809,10 +824,25 @@ class AssistantController extends ChangeNotifier {
       tools: ClientPrefetchingToolPort(
         McpToolPort(McpClient(_api), companyId: companyId),
         clients,
+        fetch: switch (_refreshClients) {
+          null => null,
+          final refresh => (ids) => refresh(companyId, ids),
+        },
+        onRecord: () async =>
+            surcharges = await _surchargeLabels?.call(companyId) ?? const [],
       ),
       projector: AssistantResultProjector(
         clientLookup: clients.lookup,
         companyCurrencyId: _companyCurrencyId(companyId),
+        precisionOf: switch (_currencyPrecision) {
+          null => null,
+          final precision => (id) => precision(companyId, id),
+        },
+        surchargeLabels: () => surcharges,
+        // `edit_all` gives `view_all`, as on the server.
+        ownRecordsOnly: () =>
+            !(_session.value?.currentCompany?.can('view_all') ?? false),
+        now: _now,
       ),
       device: _deviceTools?.call(companyId),
       toolsHash: _availability.toolsHashFor(writes: writes),

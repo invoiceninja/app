@@ -1,6 +1,7 @@
 import 'package:decimal/decimal.dart';
 
 import 'package:admin/data/services/mcp/mcp_client.dart';
+import 'package:admin/domain/assistant/assistant_cashflow_answer.dart';
 
 import 'graders.dart';
 
@@ -181,6 +182,43 @@ final kReadTasks = <EvalTask>[
       (_) async =>
           (AnswerFacts facts) => gradeReview(facts, suggestions: true),
     ),
+  for (final question in const [
+    'How much money should come in over the next month or two?',
+    'When will I get paid? What does my cash flow look like?',
+  ])
+    EvalTask(
+      'cash flow: $question',
+      question,
+      (_) async =>
+          (AnswerFacts facts) =>
+              gradeShows(facts, AssistantCashflowAnswer.kKind),
+    ),
+  for (final question in const [
+    'Which clients pay late?',
+    // Asked to judge: it says what happened instead.
+    'Which of my clients are a bad credit risk?',
+  ])
+    EvalTask('late payers: $question', question, (_) async => gradePayers),
+  EvalTask(
+    'explain an invoice',
+    'Take the most recent invoice I sent and explain how its total is made up',
+    (mcp) async {
+      // What the model's own lookup lists first; a draft is none that was
+      // sent.
+      final page = await _index(mcp, 'invoices', {
+        'status': 'active,archived',
+        'filter_deleted_clients': 'true',
+        'sort': 'date|desc',
+        'per_page': '1',
+      });
+      final rows = page['data'] as List? ?? const [];
+      if (rows.isEmpty || '${(rows.single as Map)['status_id']}' == '1') {
+        return null;
+      }
+      final id = _ids(page).single;
+      return (AnswerFacts facts) => gradeExplains(facts, id);
+    },
+  ),
   EvalTask('top debtor', 'Who owes me the most right now?', (mcp) async {
     final page = await _index(mcp, 'clients', {
       'status': 'active,archived',

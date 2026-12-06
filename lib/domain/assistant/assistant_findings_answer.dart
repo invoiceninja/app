@@ -48,10 +48,12 @@ class AssistantFindingsAnswer extends AssistantAnswer {
     this.fixes = const {},
     this.passed = const [],
     this.unproven = const [],
+    this.notForThem = const [],
     this.coverage,
     this.suggestions = false,
     this.offersSuggestions = false,
-  });
+    this.isNew = false,
+  }) : dismissed = {for (final f in notForThem) f.check};
 
   static const String kKind = 'findings';
 
@@ -72,11 +74,26 @@ class AssistantFindingsAnswer extends AssistantAnswer {
   /// The user can ask what could help.
   final bool offersSuggestions;
 
-  /// What was said here to be not for them, and what was opened: kept with the
-  /// answer, whose reply can scroll away and come back.
-  final Set<AssistantCheck> dismissed = {};
+  /// There is too little in the account to suggest anything from.
+  final bool isNew;
+
+  /// Found, and the user said before that it is not for them: put away, with
+  /// the way to have each back.
+  final List<AssistantFinding> notForThem;
+
+  /// Found nothing on this device, which a Sync could tell more about. What
+  /// nothing ever proves isn't among them, or nothing could ever look good.
+  List<AssistantCheck> get unchecked => [
+    for (final check in unproven)
+      if (check.provable) check,
+  ];
+
+  /// What is not for them, said here or before, and what was opened: kept with
+  /// the answer, whose reply can scroll away and come back.
+  final Set<AssistantCheck> dismissed;
   bool showsPassed = false;
   bool showsUnproven = false;
+  bool showsNotForThem = false;
 
   @override
   String get kind => kKind;
@@ -86,7 +103,10 @@ class AssistantFindingsAnswer extends AssistantAnswer {
   bool get isEmpty => false;
 
   @override
-  List<AssistantLink> get links => [for (final fix in fixes.values) fix.link];
+  List<AssistantLink> get links => [
+    for (final f in findings)
+      if (fixes[f.check] case final fix?) fix.link,
+  ];
 
   @override
   List<Map<String, Object?>> get modelRows => [
@@ -109,12 +129,17 @@ class AssistantFindingsAnswer extends AssistantAnswer {
     final note = [
       if (findings.isEmpty)
         suggestions
-            ? 'There is nothing to suggest: say so warmly.'
+            ? isNew
+                  ? 'There is too little in the account yet to suggest '
+                        'anything from: say so kindly.'
+                  : 'There is nothing to suggest: say so warmly.'
+            : unchecked.isNotEmpty
+            ? 'Nothing was found on this device: say that, no more.'
             : 'Nothing was found that needs doing: say so warmly.',
       if (unproven.isNotEmpty)
         'The ${unproven.length} checks_not_proven found nothing on this '
-            'device, which may not hold every record: never call them passed, '
-            'or the account all clear.',
+            'device, which may not hold every record: never call them passed'
+            '${unchecked.isEmpty ? '.' : ', or the account all clear.'}',
     ].join(' ');
     return {
       if (!suggestions) 'checks_passed': passed.length,

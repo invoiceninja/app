@@ -132,7 +132,14 @@ void main() {
           consentVersion: 1,
           consentedVersion: 1,
           toolsHash: 'h',
-          tools: ['get_settings', 'build_report', 'find_setting'],
+          tools: [
+            'get_settings',
+            'build_report',
+            'find_setting',
+            'cashflow_outlook',
+            'late_payers',
+            'explain_invoice',
+          ],
         ),
       );
       final me = session.companies.single;
@@ -163,6 +170,14 @@ void main() {
     expect(offers('build_report'), isFalse);
     expect(offers('build_report', permissions: 'view_reports'), isTrue);
     expect(offers('find_setting'), isTrue);
+    // The dashboard's own figures.
+    for (final tool in ['cashflow_outlook', 'late_payers']) {
+      expect(offers(tool), isFalse);
+      expect(offers(tool, permissions: 'view_dashboard'), isTrue);
+      expect(offers(tool, admin: true), isTrue);
+    }
+    expect(offers('explain_invoice', permissions: 'view_client'), isFalse);
+    expect(offers('explain_invoice', permissions: 'view_invoice'), isTrue);
   });
 
   test('hidden means it never opens', () {

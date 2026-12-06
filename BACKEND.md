@@ -3828,3 +3828,16 @@ Phase 4 (not asked yet):
 - **`_meta.read_only_operations`** on MCP's tool list, so a client can tell reads from writes without hard-coding the operations.
 
 **Client status:** done and inert until `/refresh` reports `assistant.available`.
+
+## Cash-flow forecast and client payment analytics — wrong or missing figures — **O (found 2026-12-06 for the AI assistant's outlook; read against v5-develop, not probed)**
+
+All in `app/Services/Chart/`. The app works around 2 and 3; it can't around 1 or 4.
+
+1. **One finished schedule drops every one after it.** In `CashFlowForecastService::projectRecurringInvoices` (and `projectRecurringExpenses`), a schedule whose cycles run out before the window, or with a frequency not in the table, hits `break 2` inside the `while`, which leaves the `foreach` too. Every later recurring invoice is then missing from the forecast, and which ones depends on the row order. **Fix:** `continue 2`.
+2. **Late money lands on the server's date, not the company's.** `projectOutstandingInvoices` uses `Carbon::now()` (UTC on hosted) for anything past its expected date. A client whose "today" is already tomorrow asks from a `start_date` past it, and all of the overdue money is left out. **Fix:** `companyToday()`, as `getOpenQuotesForForecasting` does.
+3. **Weekly and monthly grids can lose the last bucket.** `buildBucketGrid` steps from `start_date`, so Dec 6 to Mar 5 by month makes no March bucket, and what falls on Mar 1 to 5 is dropped. **Fix:** step from the start of the first week or month.
+4. **`client_payment_analytics` lists every client that ever paid, unpaged.** Past about 2,300 clients it outgrows MCP's `max_response_bytes` (1 MB), and the assistant's `late_payers` can't answer. **Ask:** optional `client_id` and `limit`.
+
+Two figures worth knowing about, neither a bug: `weighted_*` multiplies what a client owes by `min(paid invoices / 30, 1)`, so a new client's invoices count for almost nothing; and "late" goes by the *first* payment, so an invoice paid in part on time and the rest late is on time.
+
+**Client status:** done. The app asks by the day from yesterday, reads `amount` and never `weighted_*`, and never shows the risk score.

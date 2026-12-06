@@ -16,13 +16,15 @@ enum AssistantCheck {
     about: {EntityType.invoice},
     reads: {EntityType.invoice, EntityType.client},
     counted: true,
+    leavesOutArchived: true,
   ),
   failedPayments(
     'failed_payments',
     AssistantFindingSection.money,
     about: {EntityType.payment},
-    reads: {EntityType.payment, EntityType.invoice},
+    reads: {EntityType.payment, EntityType.invoice, EntityType.client},
     counted: true,
+    leavesOutArchived: true,
   ),
   undelivered(
     'undelivered_invoices',
@@ -37,15 +39,9 @@ enum AssistantCheck {
     'old_drafts',
     AssistantFindingSection.money,
     about: {EntityType.invoice},
-    reads: {EntityType.invoice},
+    reads: {EntityType.invoice, EntityType.client},
     counted: true,
-  ),
-  tasks(
-    'uninvoiced_tasks',
-    AssistantFindingSection.money,
-    about: {EntityType.task},
-    reads: {EntityType.task},
-    counted: true,
+    leavesOutArchived: true,
   ),
   expenses(
     'uninvoiced_expenses',
@@ -58,8 +54,9 @@ enum AssistantCheck {
     'expiring_quotes',
     AssistantFindingSection.money,
     about: {EntityType.quote},
-    reads: {EntityType.quote},
+    reads: {EntityType.quote, EntityType.client},
     counted: true,
+    leavesOutArchived: true,
   ),
   deletedClients(
     'deleted_client_invoices',
@@ -88,19 +85,28 @@ enum AssistantCheck {
     AssistantFindingSection.housekeeping,
     counted: true,
   ),
+  tasks(
+    'uninvoiced_tasks',
+    AssistantFindingSection.housekeeping,
+    about: {EntityType.task},
+    reads: {EntityType.task},
+    counted: true,
+  ),
   unapplied(
     'unapplied_payments',
     AssistantFindingSection.housekeeping,
     about: {EntityType.payment},
-    reads: {EntityType.payment, EntityType.invoice},
+    reads: {EntityType.payment, EntityType.invoice, EntityType.client},
     counted: true,
+    leavesOutArchived: true,
   ),
   credits(
     'unused_credits',
     AssistantFindingSection.housekeeping,
     about: {EntityType.credit, EntityType.invoice},
-    reads: {EntityType.credit, EntityType.invoice},
+    reads: {EntityType.credit, EntityType.invoice, EntityType.client},
     counted: true,
+    leavesOutArchived: true,
   ),
   clientEmails(
     'clients_without_email',
@@ -127,8 +133,9 @@ enum AssistantCheck {
     'expired_quotes',
     AssistantFindingSection.housekeeping,
     about: {EntityType.quote},
-    reads: {EntityType.quote},
+    reads: {EntityType.quote, EntityType.client},
     counted: true,
+    leavesOutArchived: true,
   ),
 
   // Could help you, the most useful first
@@ -157,6 +164,7 @@ enum AssistantCheck {
     this.counted = false,
     this.countedWhy = false,
     this.provable = true,
+    this.leavesOutArchived = false,
   });
 
   final String id;
@@ -176,7 +184,28 @@ enum AssistantCheck {
   /// Finding nothing can ever mean there is nothing.
   final bool provable;
 
+  /// An archived client's records count, and a Sync doesn't bring them in.
+  final bool leavesOutArchived;
+
   bool get isSuggestion => section == AssistantFindingSection.helps;
+
+  /// The user can say it is not for them: how they set the company up is
+  /// theirs to choose, money at risk isn't a matter of taste.
+  bool get isOptional =>
+      isSuggestion || section == AssistantFindingSection.setup;
+
+  /// The same thing, said by the review and as a suggestion: not for them in
+  /// one is not for them in the other.
+  AssistantCheck? get twin => switch (this) {
+    onlinePayments => useOnlinePayments,
+    useOnlinePayments => onlinePayments,
+    reminders => useReminders,
+    useReminders => reminders,
+    _ => null,
+  };
+
+  bool isDismissed(Set<String> dismissed) =>
+      isOptional && (dismissed.contains(id) || dismissed.contains(twin?.id));
 
   /// What it is called where it found nothing.
   String get nameKey => 'assistant_check_$id';
@@ -190,6 +219,7 @@ class AssistantFinding {
     this.name = '',
     this.others = 0,
     this.ids = const {},
+    this.onTab = true,
   });
 
   final AssistantCheck check;
@@ -203,6 +233,10 @@ class AssistantFinding {
 
   /// The records it is about, where no list of their own shows them.
   final Set<String> ids;
+
+  /// Every one of them is on its list's own tab; else only the whole list has
+  /// them all.
+  final bool onTab;
 
   int get count => tally.count;
 
@@ -226,10 +260,14 @@ class AssistantReview {
     required this.findings,
     this.passed = const [],
     this.unproven = const [],
+    this.notForThem = const [],
   });
 
   /// In the order they are listed.
   final List<AssistantFinding> findings;
+
+  /// Found, and the user said it is not for them.
+  final List<AssistantFinding> notForThem;
 
   /// Found nothing, and there is nothing.
   final List<AssistantCheck> passed;
@@ -249,14 +287,15 @@ class AssistantReview {
 /// something they have no way to is none of these.
 AssistantReview reviewAccount(AssistantAccountFacts f) {
   final findings = <AssistantFinding>[];
+  final notForThem = <AssistantFinding>[];
   final passed = <AssistantCheck>[];
   final unproven = <AssistantCheck>[];
   for (final check in AssistantCheck.values) {
     if (check.isSuggestion || !_applies(check, f)) continue;
     final found = _find(check, f);
     if (found != null) {
-      findings.add(found);
-    } else if (check.provable && f.synced.containsAll(check.reads)) {
+      (check.isDismissed(f.dismissed) ? notForThem : findings).add(found);
+    } else if (_proven(check, f)) {
       passed.add(check);
     } else {
       unproven.add(check);
@@ -266,8 +305,17 @@ AssistantReview reviewAccount(AssistantAccountFacts f) {
     findings: findings,
     passed: passed,
     unproven: unproven,
+    notForThem: notForThem,
   );
 }
+
+/// Whether finding nothing means there is nothing: every list it reads is all
+/// here, and no client whose records a Sync leaves out still owes.
+bool _proven(AssistantCheck check, AssistantAccountFacts f) =>
+    check.provable &&
+    f.synced.containsAll(check.reads) &&
+    !(check == AssistantCheck.deletedClients && f.deletedClientsOwe) &&
+    !(check.leavesOutArchived && f.archivedClientsOwe);
 
 /// Whether this user can be told about it.
 bool _applies(AssistantCheck check, AssistantAccountFacts f) {
@@ -327,6 +375,7 @@ AssistantFinding? _find(AssistantCheck check, AssistantAccountFacts f) {
               ),
               name: noEmail.first.name,
               others: noEmail.length - 1,
+              onTab: noEmail.every((c) => c.owes),
             ),
     AssistantCheck.pausedRecurring => some(f.pausedRecurring),
     AssistantCheck.endingRecurring => some(f.endingRecurring),
@@ -351,7 +400,7 @@ List<AssistantFinding> suggestFeatures(AssistantUsageFacts f) {
     bool useful, {
     required int count,
     String name = '',
-  }) => useful && !f.dismissed.contains(check.id)
+  }) => useful && !check.isDismissed(f.dismissed)
       ? AssistantFinding(check, tally: AssistantTally(count), name: name)
       : null;
 

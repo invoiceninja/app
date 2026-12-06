@@ -49,13 +49,20 @@ import '../reports/_report_screen_harness.dart' show reportTestFormatter;
 /// What "Not for me" wrote.
 class _UserSettings implements UserSettingsRepository {
   final patches = <Map<String, Object?>>[];
+
+  /// Nothing can be saved.
+  bool fails = false;
+
+  @override
+  Future<Map<String, dynamic>?> getSettings(String companyId) async => null;
+
   @override
   Future<bool> patchSettings({
     required String companyId,
     required Map<String, Object?> patch,
   }) async {
     patches.add({'company': companyId, ...patch});
-    return true;
+    return !fails;
   }
 
   @override
@@ -154,6 +161,7 @@ AssistantFindingsAnswer _answer({
   List<AssistantCheck> unproven = const [],
   bool offersSuggestions = false,
   AssistantCoverage? coverage,
+  List<AssistantFinding> notForThem = const [],
 }) {
   final found =
       findings ??
@@ -185,6 +193,7 @@ AssistantFindingsAnswer _answer({
     },
     passed: passed,
     unproven: unproven,
+    notForThem: notForThem,
     offersSuggestions: offersSuggestions,
     coverage: coverage,
     suggestions: found.isNotEmpty && found.first.check.isSuggestion,
@@ -245,6 +254,13 @@ void main() {
         expect(many.list!.filters, {
           kBadgeModeFilterKey: {tab},
         });
+        // Failed ones are deleted by the server as they fail.
+        expect(
+          many.list!.states,
+          check == AssistantCheck.failedPayments
+              ? {EntityState.active, EntityState.deleted}
+              : isNull,
+        );
         // A tab the list really has.
         final type = EntityType.values.firstWhere(
           (t) =>
@@ -273,6 +289,26 @@ void main() {
         'client_status': {'sent'},
         'due_date_range': {'due_date,2026-12-06,2026-12-13'},
       });
+    });
+
+    test('a client with only a draft isn\'t on the list of those who owe', () {
+      AssistantLink of(List<bool> owe) => linkOf(
+        reviewAccount(
+          AssistantAccountFacts(
+            sees: const {EntityType.invoice, EntityType.client},
+            clientsWithoutEmail: [
+              for (final (i, owes) in owe.indexed)
+                (id: 'c$i', name: 'Acme', owes: owes),
+            ],
+          ),
+        ).findings.single,
+      );
+      expect(of([true, true]).list!.filters, {
+        kBadgeModeFilterKey: {'outstanding'},
+      });
+      expect(of([true, false]).route, '/clients');
+      expect(of([true, false]).list!.filters, isEmpty);
+      expect(of([false]).route, '/clients/c0');
     });
 
     test('a deleted client\'s invoices are only on its own page', () {
@@ -637,7 +673,7 @@ void main() {
       expect(find.textContaining('9,840'), findsOneWidget);
       expect(find.textContaining(RegExp('1[.,]250')), findsOneWidget);
       expect(find.textContaining(RegExp('11[.,]090')), findsNothing);
-      expect(find.text('Acme, +2'), findsOneWidget);
+      expect(find.text('\u2068Acme\u2069, \u2066+2\u2069'), findsOneWidget);
       expect(find.byType(OutlinedButton), findsNWidgets(3));
       await tester.tap(find.byType(OutlinedButton).first);
       expect(opened, ['/overdue_invoices']);
@@ -691,9 +727,105 @@ void main() {
         _answer(findings: const [], unproven: const [AssistantCheck.overdue]),
       );
       expect(find.text('Everything looks good'), findsNothing);
-      expect(find.text('Nothing needs your attention'), findsOneWidget);
+      expect(
+        find.text('There is nothing to chase, send or set up right now.'),
+        findsNothing,
+      );
+      expect(find.byIcon(Icons.check_circle_outline), findsOneWidget);
+      expect(find.text('Nothing found on this device'), findsOneWidget);
       // Offline there is nobody to ask.
       expect(find.text('What else could help me?'), findsNothing);
+    });
+
+    testWidgets('everything can look good though nothing proves an email got '
+        'through', (tester) async {
+      await pump(
+        tester,
+        _answer(
+          findings: const [],
+          unproven: const [AssistantCheck.undelivered],
+        ),
+      );
+      expect(find.text('Everything looks good'), findsOneWidget);
+      expect(find.text('1 check found nothing on this device'), findsOneWidget);
+    });
+
+    testWidgets('a change that may have reached the server isn\'t said not to '
+        'have, nor to be tried again', (tester) async {
+      await pump(
+        tester,
+        _answer(
+          findings: const [
+            AssistantFinding(AssistantCheck.unsynced, tally: AssistantTally(2)),
+          ],
+        ),
+      );
+      expect(
+        find.text('2 changes may not have reached the server'),
+        findsOneWidget,
+      );
+      expect(find.text('Open the Outbox to check them.'), findsOneWidget);
+    });
+
+    testWidgets('a new account has nothing to suggest yet', (tester) async {
+      for (final isNew in [true, false]) {
+        await pump(
+          tester,
+          AssistantFindingsAnswer(
+            companyId: 'co1',
+            findings: const [],
+            suggestions: true,
+            isNew: isNew,
+          ),
+        );
+        expect(
+          find.text('Nothing to suggest yet'),
+          isNew ? findsOneWidget : findsNothing,
+        );
+      }
+    });
+
+    testWidgets('how they set it up can be not for them, and be shown again', (
+      tester,
+    ) async {
+      final services = await pump(
+        tester,
+        _answer(notForThem: const [AssistantFinding(AssistantCheck.reminders)]),
+        onOpen: (_) {},
+      );
+      // Money at risk and housekeeping can't be waved away.
+      expect(find.text('Not for me'), findsOneWidget);
+      await tester.tap(find.text('Not for me'));
+      await tester.pump();
+      expect(services.userSettings.patches.single, {
+        'company': 'co1',
+        'flutter_assistant.dismissed.online_payments': true,
+      });
+      expect(find.text("Online payments won't be checked again"), findsOne);
+
+      expect(find.text('Payment reminders are off'), findsNothing);
+      await tester.tap(find.text("1 thing isn't for you"));
+      await tester.pump();
+      expect(find.text('Payment reminders are off'), findsOneWidget);
+      await tester.ensureVisible(find.text('Show again'));
+      await tester.tap(find.text('Show again'));
+      await tester.pump();
+      expect(services.userSettings.patches.last, {
+        'company': 'co1',
+        'flutter_assistant.dismissed.reminders_off': null,
+        'flutter_assistant.dismissed.use_reminders': null,
+      });
+      expect(find.text('Show again'), findsNothing);
+      expect(find.text('Not for me'), findsOneWidget);
+    });
+
+    testWidgets('what couldn\'t be saved isn\'t said to be', (tester) async {
+      final services = await pump(tester, _answer(), onOpen: (_) {});
+      services.userSettings.fails = true;
+      await tester.tap(find.text('Not for me'));
+      await tester.pumpAndSettle();
+      expect(find.text("Online payments won't be checked again"), findsNothing);
+      expect(find.text('Not for me'), findsOneWidget);
     });
 
     testWidgets('a fix by the assistant is said for the user; offline it opens '
@@ -771,6 +903,7 @@ void main() {
       expect(services.userSettings.patches.last, {
         'company': 'co1',
         'flutter_assistant.dismissed.use_online_payments': null,
+        'flutter_assistant.dismissed.online_payments': null,
       });
       expect(find.text('Not for me'), findsNWidgets(2));
     });
@@ -854,7 +987,13 @@ void main() {
     ]) {
       testWidgets(name, (tester) async {
         for (final answer in [
-          _answer(unproven: const [AssistantCheck.overdue]),
+          _answer(
+            unproven: const [AssistantCheck.overdue],
+            notForThem: const [
+              AssistantFinding(AssistantCheck.reminders),
+              AssistantFinding(AssistantCheck.logo),
+            ],
+          )..showsNotForThem = true,
           _answer(findings: const []),
           suggestions()..dismissed.add(AssistantCheck.useRecurring),
         ]) {

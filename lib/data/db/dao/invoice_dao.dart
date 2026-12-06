@@ -532,12 +532,15 @@ class InvoiceDao extends BaseEntityDao<$InvoicesTable, InvoiceRow>
   }
 
   /// Clients billed the same amount by hand in at least [months] different
-  /// months since [since], most months first; none that has a recurring
-  /// invoice here that is active or paused, nor an invoice of one.
+  /// months from [since] to [until], most months first, at most [limit]; none
+  /// that has a recurring invoice here that is active or paused, nor an invoice
+  /// of one.
   Future<List<({String clientId, int months})>> billedAlike({
     required String companyId,
     required Date since,
+    required Date until,
     required int months,
+    required int limit,
   }) async {
     // Grouped first, then looked into: a recurring invoice's own invoices can
     // only be told by their JSON.
@@ -546,7 +549,8 @@ class InvoiceDao extends BaseEntityDao<$InvoicesTable, InvoiceRow>
       'SELECT client_id, amount, COUNT(DISTINCT substr(date, 1, 7)) AS months '
       'FROM invoices '
       "WHERE company_id = ?1 AND is_deleted = 0 AND status_id IN ('2', '3', '4') "
-      "AND date >= ?2 AND client_id <> '' AND CAST(amount AS REAL) > 0 "
+      "AND date BETWEEN ?2 AND ?4 AND client_id <> '' "
+      'AND CAST(amount AS REAL) > 0 '
       'GROUP BY client_id, amount HAVING months >= ?3) '
       'SELECT a.client_id AS client_id, MAX(a.months) AS months FROM alike a '
       'JOIN clients c ON c.company_id = ?1 AND c.id = a.client_id '
@@ -558,11 +562,13 @@ class InvoiceDao extends BaseEntityDao<$InvoicesTable, InvoiceRow>
       'WHERE i.company_id = ?1 AND i.client_id = a.client_id '
       'AND i.amount = a.amount AND i.date >= ?2 AND json_valid(i.payload) '
       "AND COALESCE(json_extract(i.payload, '\$.recurring_id'), '') <> '') "
-      'GROUP BY a.client_id ORDER BY months DESC, a.client_id LIMIT 5',
+      'GROUP BY a.client_id ORDER BY months DESC, a.client_id LIMIT ?5',
       variables: [
         Variable.withString(companyId),
         Variable.withString(since.toIso()),
         Variable.withInt(months),
+        Variable.withString(until.toIso()),
+        Variable.withInt(limit),
       ],
       readsFrom: {
         invoices,

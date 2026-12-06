@@ -176,17 +176,36 @@ class PaymentDao extends BaseEntityDao<$PaymentsTable, PaymentRow>
     );
   }
 
-  /// Payments that failed since [since], of clients who still owe something:
-  /// one who has paid since is no one's problem.
+  /// Payments that failed since [since], of clients who still owe something
+  /// and have paid nothing as large since: one that was tried again and went
+  /// through is no one's problem.
+  ///
+  /// Deleted ones too, which nearly all of them are: the server deletes a
+  /// payment as it fails (`deletePayment()`, then `STATUS_FAILED`). One the
+  /// *user* deletes is cancelled instead, so it isn't among them.
   Future<RecordSums> sumFailed({
     required String companyId,
     required Date since,
   }) => sumRecords(
     companyId: companyId,
+    base:
+        payments.companyId.equals(companyId) &
+        (payments.isDeleted.equals(true) | payments.archivedAt.isNull()),
     query: ListTotalsQuery(
       where:
           payments.statusId.equals(kPaymentStatusFailed) &
           payments.date.isBiggerOrEqualValue(since.toIso()) &
+          const CustomExpression<bool>(
+            'NOT EXISTS (SELECT 1 FROM payments AS later '
+            'WHERE later.company_id = payments.company_id '
+            'AND later.client_id = payments.client_id '
+            'AND later.is_deleted = 0 '
+            "AND later.status_id IN ('$kPaymentStatusCompleted', "
+            "'$kPaymentStatusPartiallyRefunded') "
+            'AND CAST(later.amount AS REAL) >= CAST(payments.amount AS REAL) '
+            'AND (later.date > payments.date OR (later.date = payments.date '
+            'AND later.created_at >= payments.created_at)))',
+          ) &
           clientNotDeletedFilter(
             clientId: payments.clientId,
             companyId: companyId,

@@ -24,6 +24,8 @@ extension AssistantSuggestionWords on AssistantSuggestion {
     AssistantSuggestionKind.findSetting => Icons.settings_outlined,
     AssistantSuggestionKind.report => Icons.bar_chart_outlined,
     AssistantSuggestionKind.usage => Icons.lightbulb_outline,
+    AssistantSuggestionKind.cashflow => Icons.savings_outlined,
+    AssistantSuggestionKind.payers => Icons.event_outlined,
   };
 }
 

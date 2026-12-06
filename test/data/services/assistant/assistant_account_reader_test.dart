@@ -51,6 +51,8 @@ void main() {
     String classification = '',
     String company = 'co',
     String? group,
+    bool archived = false,
+    num? rate,
   }) => db.clientDao.upsert(
     ClientsCompanion.insert(
       id: id,
@@ -62,12 +64,13 @@ void main() {
       displayName: name,
       balance: balance,
       isDeleted: Value(deleted),
+      archivedAt: Value(archived ? 1 : null),
       countryId: Value(country),
       classification: Value(classification),
       groupSettingsId: Value(group),
       payload: jsonEncode({
         'id': id,
-        'settings': {'currency_id': currency},
+        'settings': {'currency_id': currency, 'default_task_rate': ?rate},
         'contacts': [
           for (final e in [email, ...otherEmails]) {'email': e},
         ],
@@ -114,6 +117,11 @@ void main() {
     int date = -5,
     String clientId = 'c1',
     bool manual = false,
+    // The server deletes a payment as it fails.
+    bool? deleted,
+    bool archived = false,
+    String amount = '50',
+    int created = 0,
   }) => db.paymentDao.upsert(
     PaymentsCompanion.insert(
       id: 'pay${n++}',
@@ -122,7 +130,10 @@ void main() {
       payload: '{}',
       clientId: Value(clientId),
       statusId: Value(status),
-      amount: const Value('50'),
+      amount: Value(amount),
+      createdAt: Value(created),
+      isDeleted: Value(deleted ?? status == '3'),
+      archivedAt: Value(archived || (deleted ?? status == '3') ? 1 : null),
       applied: Value(applied),
       currencyId: const Value('1'),
       date: Value(day(date)),
@@ -213,20 +224,73 @@ void main() {
     });
   });
 
-  test('payments: failed lately or not applied, of who still owes', () async {
+  test('payments: not applied, of who still owes', () async {
     await client('c1');
     await client('paid');
     await invoice();
-    await payment(status: '3');
-    await payment(status: '3', date: -40);
-    await payment(status: '3', clientId: 'paid');
     await payment();
     await payment(applied: '50');
     await payment(clientId: 'paid');
-    final facts = await review();
-    expect(facts.failedPayments.count, 1);
-    expect(facts.failedPayments.amounts, {'1': Decimal.fromInt(50)});
-    expect(facts.unapplied.count, 1);
+    expect((await review()).unapplied.count, 1);
+  });
+
+  group('failed payments', () {
+    Future<int> failed() async => (await review()).failedPayments.count;
+
+    test('lately, of who still owes, deleted as the server leaves them or '
+        'not', () async {
+      await client('c1');
+      await client('paid');
+      await invoice();
+      await payment(status: '3');
+      expect(await failed(), 1);
+      await payment(status: '3', deleted: false);
+      // Put away by the user, who has seen it.
+      await payment(status: '3', deleted: false, archived: true);
+      // One the user deletes is cancelled.
+      await payment(status: '2', deleted: true);
+      await payment(status: '3', date: -40);
+      await payment(status: '3', clientId: 'paid');
+      expect(await failed(), 2);
+      expect((await review()).failedPayments.amounts, {
+        '1': Decimal.fromInt(100),
+      });
+    });
+
+    test('not one that was tried again and went through', () async {
+      await client('c1');
+      await client('c2');
+      await invoice();
+      await payment(status: '3', created: 100);
+      // Not a later one, not as much, not theirs, not through, or undone.
+      await payment(date: -6, applied: '50');
+      await payment(created: 50, applied: '50');
+      await payment(date: -2, amount: '49', applied: '49');
+      await payment(date: -2, clientId: 'c2', applied: '50');
+      await payment(date: -2, status: '1');
+      await payment(date: -2, deleted: true);
+      expect(await failed(), 1);
+      // The same day, afterwards.
+      await payment(created: 200, applied: '50');
+      expect(await failed(), 0);
+    });
+  });
+
+  test('what a Sync leaves out is told of by what its clients owe', () async {
+    Future<(bool, bool)> owe() async {
+      final facts = await review();
+      return (facts.deletedClientsOwe, facts.archivedClientsOwe);
+    }
+
+    await client('c1', balance: '10');
+    await client('d0', deleted: true);
+    await client('a0', archived: true);
+    await client('d9', deleted: true, balance: '10', company: 'other');
+    expect(await owe(), (false, false));
+    await client('d1', deleted: true, archived: true, balance: '10');
+    expect(await owe(), (true, false));
+    await client('a1', archived: true, balance: '0.01');
+    expect(await owe(), (true, true));
   });
 
   test('a credit is unused only if there is something to use it on', () async {
@@ -324,6 +388,7 @@ void main() {
         id: 't${n++}',
         companyId: 'co',
         updatedAt: 1,
+        rate: const Value('80'),
         clientId: Value(clientId),
         isRunning: Value(running),
         invoiceId: Value(invoiceId),
@@ -356,6 +421,78 @@ void main() {
     await task('');
     await task('not json');
     expect((await review()).uninvoicedTasks.count, 2);
+  });
+
+  test('tasks: only what would be billed for something', () async {
+    Future<void> task({
+      String clientId = 'free',
+      String projectId = '',
+      String rate = '0',
+    }) => db.taskDao.upsert(
+      TasksCompanion.insert(
+        id: 't${n++}',
+        companyId: 'co',
+        updatedAt: 1,
+        rate: Value(rate),
+        clientId: Value(clientId),
+        projectId: Value(projectId),
+        payload: jsonEncode({
+          'time_log': jsonEncode([
+            [at(-10), at(-9), '', true],
+          ]),
+        }),
+      ),
+    );
+    Future<void> project(String id, String rate) => db.projectDao.upsert(
+      ProjectsCompanion.insert(
+        id: id,
+        companyId: 'co',
+        updatedAt: 1,
+        payload: '{}',
+        taskRate: Value(rate),
+      ),
+    );
+    Future<void> grouped(String id, Object? rate) => db.groupSettingDao.upsert(
+      GroupSettingsCompanion.insert(
+        id: id,
+        companyId: 'co',
+        updatedAt: 1,
+        name: id,
+        payload: jsonEncode({
+          'settings': {'default_task_rate': rate},
+        }),
+      ),
+    );
+    Future<int> count({bool company = false}) async => (await reader().review(
+      'co',
+      sees: _everything,
+      taskRate: company,
+    )).uninvoicedTasks.count;
+
+    await client('free');
+    await client('zero', rate: 0, group: 'g0');
+    await grouped('g0', null);
+    await project('p0', '0');
+    await task();
+    await task(clientId: 'zero');
+    await task(projectId: 'p0');
+    expect(await count(), 0);
+    expect(await count(company: true), 3);
+
+    await task(rate: '50');
+    await project('p1', '60');
+    await task(projectId: 'p1');
+    await client('rated', rate: 70);
+    await task(clientId: 'rated');
+    await grouped('g1', '90');
+    await client('in group', group: 'g1');
+    await task(clientId: 'in group');
+    expect(await count(), 4);
+
+    // What can't be told from here is counted.
+    await task(projectId: 'not here');
+    await task(clientId: 'not here');
+    expect(await count(), 6);
   });
 
   test('expenses: to be billed to a client, over a week old', () async {
@@ -402,9 +539,19 @@ void main() {
       balance: '10',
       otherEmails: ['x@y.co'],
     );
+    // What the server puts there itself is no address: a space for a contact
+    // with none, and one made up when that contact opens the portal.
+    await client('f', name: 'Spaced', email: ' ', balance: '10');
+    await client(
+      'g',
+      name: 'Zoned',
+      email: '',
+      balance: '10',
+      otherEmails: ['dq9GHaI6Dncm0Zd@example.com', ' '],
+    );
     expect(
-      [for (final c in (await review()).clientsWithoutEmail) c.name],
-      ['Drafted', 'Owes'],
+      [for (final c in (await review()).clientsWithoutEmail) (c.name, c.owes)],
+      [('Drafted', false), ('Owes', true), ('Spaced', true), ('Zoned', true)],
     );
   });
 
@@ -499,6 +646,13 @@ void main() {
       }
       expect((await usage()).billedAlike, (name: 'Acme', months: 4));
 
+      // In each of the last six months at most, whatever the day, and not
+      // ahead of it.
+      for (final ago in [-125, -150, -175, -181, 27, 60]) {
+        await invoice(date: ago, status: '4', archived: true, amount: '250');
+      }
+      expect((await usage()).billedAlike, (name: 'Acme', months: 6));
+
       // One that recurs already is no news.
       await db.recurringInvoiceDao.upsert(
         RecurringInvoicesCompanion.insert(
@@ -542,6 +696,38 @@ void main() {
         );
       },
     );
+
+    test('the server is asked four things at most, all at once', () async {
+      for (final (i, name) in ['a', 'b', 'c', 'd', 'e', 'f'].indexed) {
+        await client(name, name: name);
+        for (final ago in [-5, -35, -65]) {
+          await invoice(date: ago, clientId: name, amount: '${100 + i}');
+        }
+      }
+      await db.projectDao.upsert(
+        ProjectsCompanion.insert(
+          id: 'p1',
+          companyId: 'co',
+          updatedAt: 1,
+          payload: '{}',
+        ),
+      );
+      var waiting = 0, most = 0, asked = 0;
+      await reader().usage(
+        'co',
+        sees: _everything,
+        creates: _everything,
+        serverCount: (type, filters) async {
+          asked++;
+          most = ++waiting > most ? waiting : most;
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          waiting--;
+          return 1;
+        },
+      );
+      // Expenses and tasks, and two clients' schedules.
+      expect((asked, most), (4, 4));
+    });
 
     test(
       'what isn\'t here is asked after; what can\'t be told isn\'t known',

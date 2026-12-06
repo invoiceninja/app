@@ -93,9 +93,9 @@ one it doesn't place is drawn under the reply (docs/ai-assistant.md § Answers):
 | `LinkChip` (built: `links`; with values, `settings`) | #8, #9 | a breadcrumb ("Settings › Invoice Design › Footer") + Open, which flashes the field |
 | `FindingsList` (built: `findings`) | #10 review my account, #11 feature check | sections Money at risk / Setup / Housekeeping / Could help you; each row: icon, title with count and amount, a one-line why, one fix button; passed checks collapse to "12 checks passed"; at most 3 suggestions, each with its evidence line and "Not for me" (remembered per user as a `flutter_` setting) |
 | `MiniReport` (built: `report`) | #12 custom reports | a small chart, the top 5 rows and the total from `ReportEngine`, with Open full report and Save this view — never an auto-open, which on a phone throws the user out of the chat |
-| `Breakdown` | #14 explain an invoice | a waterfall: lines → discounts → tax (inclusive noted) → surcharges → total → paid → balance, from `computeTotals`; each step taps to its line |
+| `Breakdown` (built: `breakdown`) | #14 explain an invoice or a quote | a waterfall: lines → discounts → tax (inclusive noted) → surcharges → total → paid → balance, from `computeTotals`; the items open in place |
 | `FollowUpChips` | everywhere | 1–3 next steps the app builds from the result type (overdue → "Send reminders for these 3"; a draft → "Email it"; a create receipt → "Email it to Acme"); a tap sends the text and the normal card follows |
-| cash-flow strip | #13 | a 30/60/90-day bar strip with its assumption stated ("by due date, adjusted by each client's average days late"); late payers ranked with "Send reminders" |
+| cash-flow strip (built: `cashflow`; late payers, `payers`) | #13 | a bar each for by now, 30, 60 and 90 days, with its assumption stated (the server's: each client's average days to pay, from the invoice date); who paid late most often, with the way to what is overdue |
 
 ## Before building #7 (Must)
 

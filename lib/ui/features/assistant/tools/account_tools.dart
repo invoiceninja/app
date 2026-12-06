@@ -48,6 +48,10 @@ Map<String, AssistantDeviceHandler> assistantAccountTools(
     final facts = await AssistantAccountReader(services.db).review(
       companyId,
       sees: _lists(me),
+      taskRate: (company.settings.defaultTaskRate ?? 0) > 0,
+      dismissed: assistantDismissed(
+        await services.userSettings.getSettings(companyId),
+      ),
       setup: me.isAdmin || me.isOwner
           ? assistantSetupFacts(
               company,
@@ -115,6 +119,9 @@ Map<String, AssistantDeviceHandler> assistantAccountTools(
       serverCount: (type, filters) => _serverCount(services, type, filters),
     );
     final suggested = suggestFeatures(facts);
+    final coverage = facts.sees.contains(EntityType.invoice)
+        ? await reader.invoiceCoverage(companyId)
+        : null;
     final l10n = _l10n(contextOf);
     if (l10n == null) return _notReady;
     return AssistantDeviceAnswered(
@@ -129,9 +136,8 @@ Map<String, AssistantDeviceHandler> assistantAccountTools(
             ),
         },
         suggestions: true,
-        coverage: facts.sees.contains(EntityType.invoice)
-            ? await reader.invoiceCoverage(companyId)
-            : null,
+        isNew: coverage?.checked == 0,
+        coverage: coverage,
       ),
     );
   },
@@ -258,8 +264,9 @@ AssistantFindingsAnswer reviewAccountAnswer(
   return AssistantFindingsAnswer(
     companyId: companyId,
     findings: review.findings,
+    notForThem: review.notForThem,
     fixes: {
-      for (final f in review.findings)
+      for (final f in [...review.findings, ...review.notForThem])
         f.check: _fix(f, l10n, session: session, can: can, today: today),
     },
     passed: review.passed,
@@ -336,7 +343,12 @@ AssistantLink assistantFindingLink(
     AssistantCheck.overdue => list('invoices', tab: 'overdue'),
     AssistantCheck.drafts => list('invoices', tab: 'draft'),
     AssistantCheck.undelivered => list('invoices', tab: 'unpaid'),
-    AssistantCheck.failedPayments => list('payments', tab: 'failed'),
+    // Nearly every one of them is deleted: the server does that as it fails.
+    AssistantCheck.failedPayments => list(
+      'payments',
+      tab: 'failed',
+      states: const {EntityState.active, EntityState.deleted},
+    ),
     AssistantCheck.unapplied => list('payments', tab: 'unapplied'),
     AssistantCheck.credits => list('credits', tab: 'unapplied'),
     AssistantCheck.tasks => list('tasks', tab: 'uninvoiced'),
@@ -367,7 +379,11 @@ AssistantLink assistantFindingLink(
               route: '/clients',
               list: const AssistantListView(states: {EntityState.deleted}),
             ),
-    AssistantCheck.clientEmails => list('clients', tab: 'outstanding'),
+    // One with only a draft owes nothing yet: just the whole list has it.
+    AssistantCheck.clientEmails => list(
+      'clients',
+      tab: f.onTab ? 'outstanding' : null,
+    ),
     AssistantCheck.unsynced => AssistantLink(
       title: l10n.lookup('outbox'),
       route: '/sync/outbox',

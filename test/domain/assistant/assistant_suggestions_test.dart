@@ -538,6 +538,50 @@ void main() {
       );
     });
 
+    test('a total is explained, and a client asked after, where the server can '
+        'say', () {
+      const acme = AssistantRecordInfo(label: 'Acme', clientName: 'Acme');
+      const all = {'explain_invoice', 'explain_quote', 'late_payers'};
+      expect(
+        starters(record: (type: 'invoice', id: 'A'), info: acme, tools: all),
+        [
+          'assistant_starter_explain_total{}',
+          'assistant_starter_client_paid{client: Acme}',
+        ],
+      );
+      expect(
+        starters(record: (type: 'quote', id: 'Q'), info: acme, tools: all),
+        [
+          'assistant_starter_explain_total{}',
+          'assistant_starter_client_paid{client: Acme}',
+        ],
+      );
+      // A quote has nothing of its own on an older server.
+      expect(
+        starters(record: (type: 'quote', id: 'Q'), info: acme).first,
+        'assistant_starter_overdue{}',
+      );
+      expect(
+        starters(record: (type: 'client', id: 'c'), info: acme, tools: all),
+        contains('assistant_starter_client_late{client: Acme}'),
+      );
+    });
+
+    test('what is expected and who pays late are asked in their turn, of a '
+        'server that can say', () {
+      Set<String> over(Set<String> tools) => {
+        for (var day = 0; day < 8; day++)
+          ...starters(tools: tools, today: _today.addDays(day)),
+      };
+      for (final (tool, ask) in [
+        ('cashflow_outlook', 'assistant_starter_cashflow{}'),
+        ('late_payers', 'assistant_starter_payers{}'),
+      ]) {
+        expect(over(const {}), isNot(contains(ask)));
+        expect(over({tool}), contains(ask));
+      }
+    });
+
     test('a client on screen: its own once it is read; a payment has none', () {
       const record = (type: 'client', id: 'c');
       expect(starters(record: record).first, 'assistant_starter_overdue{}');

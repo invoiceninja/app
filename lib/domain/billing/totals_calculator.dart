@@ -141,14 +141,7 @@ BillingTotalsResult computeTotals(BillingTotalsInput input, int precision) {
   // each other on any currency whose precision isn't 2.
   final taxes = _computeTaxes(input, precision);
 
-  var total = subtotal;
-  if (input.discount != Decimal.zero) {
-    // `Discounter::discount` returns an amount discount RAW and rounds a
-    // percent one at 2.
-    total = input.isAmountDiscount
-        ? total - input.discount
-        : total - _round2(_mulRate(total, input.discount));
-  }
+  var total = subtotal - computeDiscount(input, precision, subtotal: subtotal);
   // Inclusive tax already sits inside the gross line totals, so only exclusive
   // tax is added on top.
   if (!input.usesInclusiveTaxes) total = total + taxes.total;
@@ -183,6 +176,22 @@ Decimal computeSubtotal(BillingTotalsInput input, int precision) {
     total = total + _round(_serverLineTotal(item, input, precision), precision);
   }
   return total;
+}
+
+/// What the document's own discount takes off its subtotal
+/// (`Discounter::discount`): an amount RAW, a percentage rounded at 2.
+/// [subtotal] is the document's [computeSubtotal], where it is at hand.
+Decimal computeDiscount(
+  BillingTotalsInput input,
+  int precision, {
+  Decimal? subtotal,
+}) {
+  if (input.isAmountDiscount || input.discount == Decimal.zero) {
+    return input.discount;
+  }
+  return _round2(
+    _mulRate(subtotal ?? computeSubtotal(input, precision), input.discount),
+  );
 }
 
 /// Per-name tax breakdown — sums per-item tax amounts plus invoice-level
@@ -224,12 +233,8 @@ Map<String, Decimal> computeTaxBreakdown(
   };
 
   // --- invoice-level tiers: against the post-discount total, rounded at 2 ---
-  var taxable = subtotal;
-  if (input.discount != Decimal.zero) {
-    taxable = input.isAmountDiscount
-        ? taxable - input.discount
-        : taxable - _round2(_mulRate(taxable, input.discount));
-  }
+  var taxable =
+      subtotal - computeDiscount(input, precision, subtotal: subtotal);
   if (input.usesInclusiveTaxes) {
     // `InvoiceSumInclusive::calculateInvoiceTaxes` folds each TAXABLE surcharge
     // into the inclusive base — guarded on `> 0`, so a negative surcharge is

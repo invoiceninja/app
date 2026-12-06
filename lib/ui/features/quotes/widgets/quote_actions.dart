@@ -24,6 +24,7 @@ import 'package:admin/ui/core/detail/copy_entity_link.dart';
 import 'package:admin/ui/core/detail/entity_detail_actions_row.dart';
 import 'package:admin/ui/core/detail/entity_quick_actions.dart';
 import 'package:admin/ui/core/utils/save_bytes.dart';
+import 'package:admin/ui/features/assistant/ask_assistant.dart';
 import 'package:admin/ui/features/billing_shared/billing_doc_portal_link.dart';
 import 'package:admin/ui/features/billing_shared/detail/billing_doc_record_body.dart';
 import 'package:admin/ui/core/detail/portal_link_action.dart';
@@ -63,6 +64,9 @@ enum QuoteAction {
   runTemplate,
   addComment,
   logCall,
+
+  /// The AI assistant, with this record attached; only where it is offered.
+  askAssistant,
   viewClient,
 
   /// The page the client opens with no login — beside [copyLink], the Internal
@@ -396,6 +400,12 @@ class QuoteActions {
           onTap: () => onTap(QuoteAction.logCall),
         ),
       ],
+      ?askAssistantActionItem(
+        context: context,
+        kind: QuoteAction.askAssistant,
+        record: (type: 'quote', id: quote.id),
+        onTap: () => onTap(QuoteAction.askAssistant),
+      ),
       if (quote.clientId.isNotEmpty && canViewClient)
         EntityActionItem(
           kind: QuoteAction.viewClient,
@@ -720,6 +730,8 @@ class QuoteActions {
           quote,
           vendor: false,
         );
+      case QuoteAction.askAssistant:
+        askAssistantAbout(context, (type: 'quote', id: quote.id));
       case QuoteAction.copyLink:
         await copyEntityLink(context, EntityType.quote, quote.id);
       case QuoteAction.archive:

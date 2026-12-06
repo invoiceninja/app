@@ -94,6 +94,7 @@ import 'package:admin/app/text_scale_controller.dart';
 import 'package:admin/app/theme_controller.dart';
 import 'package:admin/app/web_app_banner_controller.dart';
 import 'package:admin/data/db/app_database.dart';
+import 'package:admin/data/models/domain/custom_field_types.dart';
 import 'package:admin/data/models/domain/enabled_modules.dart';
 import 'package:admin/data/models/domain/group_setting.dart';
 import 'package:admin/data/models/value/company_format_settings.dart';
@@ -3038,6 +3039,18 @@ class Services implements SidebarBadgeContext {
       writesEnabled: assistantWrites,
       online: connectivity.isOnlineStream,
       turnSocket: realtime,
+      currencyPrecision: (companyId, currencyId) =>
+          services
+              .formatterIfReady(companyId)
+              ?.precisionFor(currencyId: currencyId) ??
+          2,
+      surchargeLabels: (companyId) async {
+        final fields = (await companyRepo.get(companyId))?.customFields;
+        return [
+          for (final slot in const [1, 2, 3, 4])
+            surchargeLabel(fields?['surcharge$slot']),
+        ];
+      },
       loadRecords: assistantRecords.load,
       loadOverdue: assistantRecords.overdue,
       deviceTools: (companyId) => AssistantDeviceTools(

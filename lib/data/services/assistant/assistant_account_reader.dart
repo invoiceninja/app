@@ -38,10 +38,14 @@ class AssistantAccountReader {
   }
 
   /// The facts of the account review, for a user who [sees] these lists.
+  /// [taskRate] says the company has an hourly rate of its own, [dismissed]
+  /// what the user said is not for them.
   Future<AssistantAccountFacts> review(
     String companyId, {
     required Set<EntityType> sees,
     AssistantSetupFacts? setup,
+    bool taskRate = true,
+    Set<String> dismissed = const {},
   }) async {
     final today = _today;
     final before = _forgottenBefore;
@@ -133,12 +137,17 @@ class AssistantAccountReader {
         ? await _db.taskDao.uninvoicedWork(
             companyId: companyId,
             workedBefore: before,
+            companyRate: taskRate,
           )
         : (count: 0, onlyId: null);
     final seesClients = sees.contains(EntityType.client);
+    final hidden = await _db.clientDao.hiddenOwing(companyId: companyId);
     return AssistantAccountFacts(
       sees: sees,
       setup: setup,
+      dismissed: dismissed,
+      deletedClientsOwe: hidden.deleted,
+      archivedClientsOwe: hidden.archived,
       synced: await _synced(companyId),
       overdue: _tally(overdue),
       drafts: _tally(drafts),
@@ -202,34 +211,44 @@ class AssistantAccountReader {
               .first
         : 0;
 
-    Future<bool?> hasAny(EntityType type, {required bool worth}) async {
-      if (!worth) return null;
-      if (await _held(companyId, type) > 0) return true;
-      if (synced.contains(type)) return false;
+    // What this device can say of each by itself, and which are left to ask.
+    final known = <EntityType, bool>{};
+    final ask = <EntityType>[];
+    for (final (type, worth) in [
+      (EntityType.quote, half.cancelled > 1),
+      (EntityType.expense, recent.billed > 0),
+      (EntityType.task, projects > 0),
+    ]) {
+      if (!worth || !creates.contains(type)) continue;
+      if (await _held(companyId, type) > 0) {
+        known[type] = true;
+      } else if (synced.contains(type)) {
+        known[type] = false;
+      } else {
+        ask.add(type);
+      }
+    }
+    Future<void> count(EntityType type) async {
       final count = await serverCount(type, const {
         'status': 'active,archived,deleted',
       });
-      return count == null ? null : count > 0;
+      if (count != null) known[type] = count > 0;
     }
 
-    final (quotes, expenses, tasks, banks, alike) = await (
-      hasAny(
-        EntityType.quote,
-        worth: creates.contains(EntityType.quote) && half.cancelled > 1,
-      ),
-      hasAny(
-        EntityType.expense,
-        worth: creates.contains(EntityType.expense) && recent.billed > 0,
-      ),
-      hasAny(
-        EntityType.task,
-        worth: creates.contains(EntityType.task) && projects > 0,
-      ),
+    // All at once: the user is waiting.
+    final (banks, alike, _) = await (
       // They come with the company.
       _db.bankAccountDao.watchActiveCount(companyId: companyId).first,
       creates.contains(EntityType.recurringInvoice)
-          ? _billedAlike(companyId, today, synced, serverCount)
+          ? _billedAlike(
+              companyId,
+              today,
+              synced,
+              serverCount,
+              most: _kMostRequests - ask.length,
+            )
           : Future<({String name, int months})?>.value(),
+      Future.wait([for (final type in ask) count(type)]),
     ).wait;
 
     return AssistantUsageFacts(
@@ -260,9 +279,9 @@ class AssistantAccountReader {
       remindersOn: remindersOn,
       canConnectBanks: canConnectBanks,
       canSendEInvoices: canSendEInvoices,
-      hasQuotes: quotes,
-      hasExpenses: expenses,
-      hasTasks: tasks,
+      hasQuotes: known[EntityType.quote],
+      hasExpenses: known[EntityType.expense],
+      hasTasks: known[EntityType.task],
       hasBankAccounts: banks > 0,
       dismissed: dismissed,
     );
@@ -276,18 +295,26 @@ class AssistantAccountReader {
         complete: (await _synced(companyId)).contains(EntityType.invoice),
       );
 
-  /// The client billed the same for the most months, with no schedule to do
-  /// it.
+  /// The requests the feature check makes at most.
+  static const int _kMostRequests = 4;
+
+  /// The client billed the same for the most of the last six calendar months
+  /// (this one among them), with no schedule to do it; [most] of them may be
+  /// asked after.
   Future<({String name, int months})?> _billedAlike(
     String companyId,
     Date today,
     Set<EntityType> synced,
-    Future<int?> Function(EntityType, Map<String, String>) serverCount,
-  ) async {
+    Future<int?> Function(EntityType, Map<String, String>) serverCount, {
+    required int most,
+  }) async {
+    final from = DateTime.utc(today.year, today.month - 5);
     final found = await _db.invoiceDao.billedAlike(
       companyId: companyId,
-      since: today.addDays(-180),
+      since: Date(from.year, from.month, 1),
+      until: today,
       months: 3,
+      limit: most,
     );
     final clients = {
       for (final c in await _db.clientDao.getByIds(
@@ -296,18 +323,20 @@ class AssistantAccountReader {
       ))
         c.id: c,
     };
-    for (final f in found) {
+    // The device may not hold the schedule: the server knows.
+    final schedules = synced.contains(EntityType.recurringInvoice)
+        ? [for (final _ in found) 0]
+        : await Future.wait([
+            for (final f in found)
+              serverCount(EntityType.recurringInvoice, {
+                'client_id': f.clientId,
+                'client_status': 'active,paused',
+              }),
+          ]);
+    for (final (i, f) in found.indexed) {
       final client = clients[f.clientId];
-      if (client == null) continue;
-      // The device may not hold the schedule: the server knows.
-      if (!synced.contains(EntityType.recurringInvoice)) {
-        final count = await serverCount(EntityType.recurringInvoice, {
-          'client_id': f.clientId,
-          'client_status': 'active,paused',
-        });
-        if (count == null) return null;
-        if (count > 0) continue;
-      }
+      // One that can't be told isn't suggested.
+      if (client == null || schedules[i] != 0) continue;
       return (
         name: client.displayName.isEmpty ? client.name : client.displayName,
         months: f.months,

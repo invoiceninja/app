@@ -582,6 +582,167 @@ void main() {
     expect(find.text('Create an invoice for…'), findsOneWidget);
   });
 
+  group('"Ask about this"', () {
+    Future<(AssistantController, GoRouter, List<String>)> ask(
+      WidgetTester tester, {
+      String at = '/invoices',
+    }) async {
+      final sent = <String>[];
+      final controller = _controller(
+        const AssistantAvailability(
+          available: true,
+          consentVersion: 1,
+          consentedVersion: 1,
+          toolsHash: 'h',
+          tools: ['explain_invoice', 'late_payers'],
+        ),
+        (req) async {
+          if (req.url.path == '/api/v1/assistant/messages') sent.add(req.body);
+          return http.Response(_sse(_turn(text: 'It is.')), 200);
+        },
+        records: const {
+          'invoice:A1': AssistantRecordInfo(
+            label: '0042 · Acme',
+            clientName: 'Acme',
+          ),
+          'client:C1': AssistantRecordInfo(label: 'Beta', clientName: 'Beta'),
+        },
+      );
+      addTearDown(controller.dispose);
+      await tester.binding.setSurfaceSize(const Size(420, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final router = GoRouter(
+        initialLocation: at,
+        routes: [
+          for (final path in ['/invoices', '/invoices/:id', '/clients/:id'])
+            GoRoute(path: path, builder: (_, _) => const SizedBox()),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        MaterialApp.router(
+          theme: buildInTheme(InTheme.light),
+          localizationsDelegates: kTestLocalizationsDelegates,
+          routerConfig: router,
+          // Beside the pages, as docked: it outlives them.
+          builder: (context, child) => InheritedGoRouter(
+            goRouter: router,
+            child: Overlay.wrap(
+              child: Stack(
+                children: [
+                  child!,
+                  Scaffold(
+                    body: AssistantPanel(
+                      controller: controller,
+                      formatter: null,
+                      onOpenRecord: (_, _) {},
+                      onClose: () {},
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return (controller, router, sent);
+    }
+
+    final chip = find.text('Invoice \u20680042 · Acme\u2069');
+    const invoice = (type: 'invoice', id: 'A1');
+
+    testWidgets('from a list: its record is named, offered and sent', (
+      tester,
+    ) async {
+      final (controller, _, sent) = await ask(tester);
+      expect(chip, findsNothing);
+      controller.conversation.attach(invoice);
+      await tester.pumpAndSettle();
+      expect(chip, findsOneWidget);
+      await tester.tap(find.text('Explain this total'));
+      await _settleReply(tester, controller);
+      expect(sent.single, contains('Explain this total'));
+      expect(sent.single, contains('invoice A1'));
+
+      // And what is typed next is about it still.
+      await tester.enterText(find.byType(TextField), 'And the tax?');
+      await tester.tap(find.byTooltip('Send'));
+      await _settleReply(tester, controller);
+      expect('invoice A1'.allMatches(sent.last), hasLength(2));
+    });
+
+    testWidgets('in the middle of a conversation, which goes on', (
+      tester,
+    ) async {
+      final (controller, _, sent) = await ask(tester);
+      await tester.enterText(find.byType(TextField), 'Hello');
+      await tester.tap(find.byTooltip('Send'));
+      await _settleReply(tester, controller);
+      expect(find.text('Explain this total'), findsNothing);
+
+      controller.conversation.attach(invoice);
+      await tester.pumpAndSettle();
+      expect(find.text('Hello'), findsOneWidget);
+      expect(chip, findsOneWidget);
+      await tester.tap(find.text('Explain this total'));
+      await _settleReply(tester, controller);
+      expect(sent.last, contains('invoice A1'));
+      // Said now.
+      expect(
+        find.widgetWithText(ActionChip, 'Explain this total'),
+        findsNothing,
+      );
+      expect(chip, findsOneWidget);
+    });
+
+    testWidgets('its chip taken away, it goes with nothing', (tester) async {
+      final (controller, _, sent) = await ask(tester, at: '/clients/C1');
+      controller.conversation.attach(invoice, over: (type: 'client', id: 'C1'));
+      await tester.pumpAndSettle();
+      expect(chip, findsOneWidget);
+      await tester.tap(find.byTooltip('Remove'));
+      await tester.pumpAndSettle();
+      // Nor the one it was in front of.
+      expect(find.byType(InputChip), findsNothing);
+      await tester.enterText(find.byType(TextField), 'Hello');
+      await tester.tap(find.byTooltip('Send'));
+      await _settleReply(tester, controller);
+      expect(sent.single, isNot(contains('invoice A1')));
+
+      // Asked about again, it is back.
+      controller.conversation.attach(invoice, over: (type: 'client', id: 'C1'));
+      await tester.pumpAndSettle();
+      expect(chip, findsOneWidget);
+    });
+
+    testWidgets('on to another record, that is the one; a list is none', (
+      tester,
+    ) async {
+      final (controller, router, _) = await ask(tester, at: '/clients/C1');
+      // From a list on that client's page: the invoice, not the client.
+      controller.conversation.attach(invoice, over: (type: 'client', id: 'C1'));
+      await tester.pumpAndSettle();
+      expect(chip, findsOneWidget);
+      router.go('/invoices');
+      await tester.pumpAndSettle();
+      expect(chip, findsOneWidget);
+      router.go('/clients/C2');
+      await tester.pumpAndSettle();
+      expect(chip, findsNothing);
+      expect(controller.conversation.attached, isNull);
+    });
+
+    testWidgets('the start of a new chat is about nothing', (tester) async {
+      final (controller, _, _) = await ask(tester);
+      controller.conversation.attach(invoice);
+      await tester.pumpAndSettle();
+      controller.conversation.newChat();
+      await tester.pumpAndSettle();
+      expect(chip, findsNothing);
+    });
+  });
+
   testWidgets('a plan without it still says what it can do', (tester) async {
     final controller = _controller(
       const AssistantAvailability(

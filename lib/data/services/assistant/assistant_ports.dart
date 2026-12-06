@@ -8,6 +8,7 @@ import 'package:admin/data/services/company_switched_exception.dart';
 import 'package:admin/data/services/mcp/mcp_client.dart';
 import 'package:admin/data/services/request_scope.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
+import 'package:admin/domain/assistant/assistant_payers_answer.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/assistant_write_runner.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
@@ -136,6 +137,11 @@ class McpToolPort implements AssistantToolPort {
     if (status == 400 &&
         (message ?? '').toLowerCase().contains('no query results')) {
       return kAssistantNoSuchRecord;
+    }
+    // Past the size MCP answers (`mcp.max_response_bytes`), with advice only a
+    // programmer could follow.
+    if ((message ?? '').contains('not a bounded JSON result')) {
+      return 'There is too much to read in one lookup.';
     }
     if (message != null && message.isNotEmpty) return message;
     return status == null
@@ -280,28 +286,58 @@ class AssistantClientCache {
 
 /// Loads the clients a read names before the loop projects it.
 class ClientPrefetchingToolPort implements AssistantToolPort {
-  ClientPrefetchingToolPort(this._inner, this._clients);
+  ClientPrefetchingToolPort(
+    this._inner,
+    this._clients, {
+    this.fetch,
+    this.onRecord,
+  });
 
   final AssistantToolPort _inner;
   final AssistantClientCache _clients;
+
+  /// Brings clients this device lacks onto it, for a read of one record or a
+  /// short list of clients: a name and a currency are then half the answer.
+  final Future<void> Function(Set<String> ids)? fetch;
+
+  /// Reads what else this device knows that a whole record is projected with.
+  final Future<void> Function()? onRecord;
 
   @override
   Future<AssistantToolOutcome> run(McpCall call) async {
     final outcome = await _inner.run(call);
     if (outcome is AssistantToolSucceeded && outcome.body is Map) {
-      final data = (outcome.body! as Map)['data'];
+      final body = outcome.body! as Map;
+      final payers = call.operation == 'client_payment_analytics';
+      final data = body['data'];
       final rows = data is List ? data : [data];
       try {
-        await _clients.load({
-          for (final row in rows)
-            if (row is Map && row['client_id'] is String)
-              row['client_id'] as String,
-          // A client row's own currency may come from its group, which
-          // this device resolves.
-          if (call.tool == 'clients')
+        if (call.operation == 'show') await onRecord?.call();
+        final ids = {
+          // Only those shown: the server lists every client that ever paid.
+          if (payers)
+            for (final p in assistantLatePayers(body, client: call.onlyClient))
+              p.clientId
+          else ...{
             for (final row in rows)
-              if (row is Map && row['id'] is String) row['id'] as String,
-        });
+              if (row is Map && row['client_id'] is String)
+                row['client_id'] as String,
+            // A client row's own currency may come from its group, which
+            // this device resolves.
+            if (call.tool == 'clients')
+              for (final row in rows)
+                if (row is Map && row['id'] is String) row['id'] as String,
+          },
+        }..remove('');
+        await _clients.load(ids);
+        final missing = {
+          for (final id in ids)
+            if (_clients.lookup(id) == null) id,
+        };
+        if (missing.isNotEmpty && (payers || call.operation == 'show')) {
+          await fetch?.call(missing);
+          await _clients.load(missing);
+        }
       } catch (_) {
         // Names are a nicety; the result stands without them.
       }

@@ -18,6 +18,8 @@ library;
 import 'dart:convert';
 
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/domain/assistant/assistant_cashflow_answer.dart'
+    show kAssistantCashflowDays;
 import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_tlds.dart';
 import 'package:admin/l10n/transifex_php_parser.dart' show decodeHtmlEntities;
@@ -84,6 +86,22 @@ const List<AssistantTool> kAssistantTools = [
   ),
   AssistantTool('find_quotes', AssistantToolKind.read, AssistantPhase.readOnly),
   AssistantTool('get_quote', AssistantToolKind.read, AssistantPhase.readOnly),
+  AssistantTool(
+    'cashflow_outlook',
+    AssistantToolKind.read,
+    AssistantPhase.readOnly,
+  ),
+  AssistantTool('late_payers', AssistantToolKind.read, AssistantPhase.readOnly),
+  AssistantTool(
+    'explain_invoice',
+    AssistantToolKind.read,
+    AssistantPhase.readOnly,
+  ),
+  AssistantTool(
+    'explain_quote',
+    AssistantToolKind.read,
+    AssistantPhase.readOnly,
+  ),
   AssistantTool(
     'find_setting',
     AssistantToolKind.device,
@@ -179,7 +197,12 @@ class McpCall {
     this.parameters = const {},
     this.query = const {},
     this.data = const {},
+    this.onlyClient,
   });
+
+  /// The one client the answer is about, where the call itself can't be
+  /// narrowed: picked out on this device, never sent.
+  final String? onlyClient;
 
   final String tool;
   final String operation;
@@ -287,6 +310,20 @@ McpCall mapAssistantToolCall(
     'list_tax_rates' => _simpleList(args, 'tax_rates'),
     'list_payment_terms' => _simpleList(args, 'payment_terms'),
     'get_aging_totals' => _aging(args),
+    'cashflow_outlook' => _cashflow(today ?? Date.today()),
+    'late_payers' => McpCall(
+      tool: 'charts',
+      operation: 'client_payment_analytics',
+      onlyClient: args.optionalId('client_id'),
+    ),
+    'explain_invoice' => assistantShowCall(
+      AssistantDoc.invoice,
+      args.requiredId('id'),
+    ),
+    'explain_quote' => assistantShowCall(
+      AssistantDoc.quote,
+      args.requiredId('id'),
+    ),
     'create_invoice' => _createDocument(args, AssistantDoc.invoice),
     'create_quote' => _createDocument(args, AssistantDoc.quote, today: today),
     'mark_invoices_paid' => _bulk(args, 'mark_paid'),
@@ -447,6 +484,19 @@ McpCall _simpleList(_Args a, String tool) {
 
 McpCall _aging(_Args a) =>
     const McpCall(tool: 'charts', operation: 'analytics_totals');
+
+/// The server's forecast, a day at a time (its weeks and months can lose the
+/// last one), from yesterday: overdue money lands on the server's day, which
+/// can be behind this device's.
+McpCall _cashflow(Date today) => McpCall(
+  tool: 'charts',
+  operation: 'cashflow_forecast',
+  data: {
+    'start_date': today.addDays(-1).toIso(),
+    'end_date': today.addDays(kAssistantCashflowDays).toIso(),
+    'bucket_type': 'daily',
+  },
+);
 
 // ---------------------------------------------------------------------------
 // Writes
@@ -637,6 +687,8 @@ const Map<String, Set<String>> _floorQueryKeys = {
   'quotes.show': {},
   'clients.show': {},
   'charts.analytics_totals': {},
+  'charts.cashflow_forecast': {},
+  'charts.client_payment_analytics': {},
   'invoices.store': {},
   'quotes.store': {},
   'invoices.bulk': {},
@@ -718,6 +770,7 @@ final Map<String, Set<String>> _floorDataKeys = {
   'invoices.store': {..._createKeys, ...kAssistantCloneKeys},
   'quotes.store': _createKeys,
   'invoices.bulk': {'action', 'ids', 'email_type'},
+  'charts.cashflow_forecast': {'start_date', 'end_date', 'bucket_type'},
 };
 
 /// The line keys of each create, whichever tool it is for.
@@ -778,6 +831,10 @@ const Map<String, (String, String?, Set<String>?)> _floorToolCalls = {
   'list_tax_rates': ('tax_rates.index', null, null),
   'list_payment_terms': ('payment_terms.index', null, null),
   'get_aging_totals': ('charts.analytics_totals', null, null),
+  'cashflow_outlook': ('charts.cashflow_forecast', null, null),
+  'late_payers': ('charts.client_payment_analytics', null, null),
+  'explain_invoice': ('invoices.show', null, null),
+  'explain_quote': ('quotes.show', null, null),
   'create_invoice': ('invoices.store', null, null),
   'create_quote': ('quotes.store', null, null),
   'mark_invoices_paid': ('invoices.bulk', 'mark_paid', null),
@@ -880,6 +937,19 @@ String? checkMcpFloor(McpCall call, {String? tool, bool proposal = false}) {
   final dataKeys = storeKeys?.$1 ?? _floorDataKeys[key] ?? const <String>{};
   final badData = call.data.keys.where((k) => !dataKeys.contains(k));
   if (badData.isNotEmpty) return 'Data keys not allowed: ${badData.join(', ')}';
+
+  if (key == 'charts.cashflow_forecast') {
+    final from = Date.tryParse('${call.data['start_date']}');
+    final to = Date.tryParse('${call.data['end_date']}');
+    final days = from == null ? null : to?.differenceInDays(from);
+    // A bucket a day: no more of them than the outlook shows.
+    if (days == null || days < 0 || days > kAssistantCashflowDays + 1) {
+      return 'A forecast must run at most ${kAssistantCashflowDays + 1} days.';
+    }
+    if (call.data['bucket_type'] != 'daily') {
+      return 'A forecast must be daily.';
+    }
+  }
 
   if (key == 'invoices.bulk') {
     if (!_floorBulkActions.contains(call.data['action'])) {

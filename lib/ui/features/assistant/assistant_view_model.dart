@@ -91,6 +91,47 @@ class AssistantViewModel extends ChangeNotifier {
   /// rebuilds (dock ↔ sheet, the sheet closed and opened, the phone page).
   String draft = '';
 
+  /// The record the user asked about from its menu ("Ask about this"), which
+  /// the next messages are about until they take its chip away or go on to
+  /// another record.
+  AssistantRecordRef? get attached => _attached;
+  AssistantRecordRef? _attached;
+
+  /// It was attached and nothing has been said since: what there is to ask
+  /// about it is offered.
+  bool get isAttachedNew => _attached != null && _attachedNew;
+  bool _attachedNew = false;
+
+  /// What was on screen then.
+  AssistantRecordRef? _attachedOver;
+
+  /// Attaches [record], asked about while [over] was on screen.
+  void attach(AssistantRecordRef record, {AssistantRecordRef? over}) {
+    if (_closed) return;
+    _attached = record;
+    _attachedOver = over;
+    _attachedNew = true;
+    _changed();
+    unawaited(readRecords({record}));
+  }
+
+  /// The user is looking at [onScreen] now: another record than the one they
+  /// asked about, or than they were on then, is what they mean from here on.
+  void look(AssistantRecordRef? onScreen) {
+    if (onScreen == null ||
+        onScreen == _attached ||
+        onScreen == _attachedOver) {
+      return;
+    }
+    detach();
+  }
+
+  void detach() {
+    if (_attached == null) return;
+    _attached = null;
+    _changed();
+  }
+
   bool _retired = false;
 
   /// This conversation is going (a company switch, a sign-out) once the
@@ -179,6 +220,7 @@ class AssistantViewModel extends ChangeNotifier {
     }
     final reply = AssistantReplyItem();
     _sends++;
+    _attachedNew = false;
     _items
       ..add(AssistantUserItem(trimmed))
       ..add(reply);
@@ -596,6 +638,7 @@ class AssistantViewModel extends ChangeNotifier {
     _loop.stop();
     _loop = _newLoop();
     _items.clear();
+    _attached = null;
     _resultsStamp++;
     _changed();
   }

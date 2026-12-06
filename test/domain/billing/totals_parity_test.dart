@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/data/models/domain/billing/line_item.dart';
 import 'package:admin/data/models/domain/billing/line_item_type.dart';
+import 'package:admin/domain/assistant/assistant_breakdown_answer.dart';
+import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/billing/totals_calculator.dart';
 
 /// Differential parity against the REAL Invoice Ninja server math.
@@ -370,6 +372,31 @@ void main() {
         result.taxAmount.toString(),
         Decimal.parse(expected['total_taxes'] as String).toString(),
         reason: 'total_taxes disagrees with the server for "${c.label}"',
+      );
+
+      // The steps the AI assistant explains a total by come to what the server
+      // saves, with nothing left over it has no name for.
+      final amount = Decimal.parse(
+        expected['total'] as String,
+      ).round(scale: c.precision);
+      final steps = AssistantBreakdownAnswer.read(AssistantDoc.quote, {
+        'id': 'q1',
+        'amount': '$amount',
+        ...c.spec['invoice'] as Map<String, dynamic>,
+        'line_items': c.spec['line_items'],
+      }, precision: c.precision).steps;
+      expect(
+        steps.fold(
+          Decimal.zero,
+          (sum, s) => s.kind.adds ? sum + s.amount : sum,
+        ),
+        amount,
+      );
+      expect(steps.last.kind, AssistantStepKind.total);
+      expect(
+        [for (final s in steps) s.kind],
+        isNot(contains(AssistantStepKind.adjustment)),
+        reason: c.label,
       );
     });
   }

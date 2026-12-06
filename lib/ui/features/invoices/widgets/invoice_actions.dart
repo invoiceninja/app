@@ -32,6 +32,7 @@ import 'package:admin/ui/core/detail/copy_entity_link.dart';
 import 'package:admin/ui/core/detail/entity_detail_actions_row.dart';
 import 'package:admin/ui/core/detail/entity_quick_actions.dart';
 import 'package:admin/ui/core/utils/save_bytes.dart';
+import 'package:admin/ui/features/assistant/ask_assistant.dart';
 import 'package:admin/ui/features/billing_shared/billing_doc_portal_link.dart';
 import 'package:admin/ui/features/billing_shared/detail/billing_doc_record_body.dart';
 import 'package:admin/ui/core/detail/portal_link_action.dart';
@@ -113,6 +114,9 @@ enum InvoiceAction {
   validateEInvoice,
   addComment,
   logCall,
+
+  /// The AI assistant, with this record attached; only where it is offered.
+  askAssistant,
   viewClient,
 
   /// The page the client opens with no login — beside [copyLink], the Internal
@@ -537,6 +541,12 @@ class InvoiceActions {
           onTap: () => onTap(InvoiceAction.logCall),
         ),
       ],
+      ?askAssistantActionItem(
+        context: context,
+        kind: InvoiceAction.askAssistant,
+        record: (type: 'invoice', id: invoice.id),
+        onTap: () => onTap(InvoiceAction.askAssistant),
+      ),
       if (invoice.clientId.isNotEmpty && canViewClient)
         EntityActionItem(
           kind: InvoiceAction.viewClient,
@@ -1166,6 +1176,8 @@ class InvoiceActions {
           invoice,
           vendor: false,
         );
+      case InvoiceAction.askAssistant:
+        askAssistantAbout(context, (type: 'invoice', id: invoice.id));
       case InvoiceAction.copyLink:
         await copyEntityLink(context, EntityType.invoice, invoice.id);
       case InvoiceAction.archive:

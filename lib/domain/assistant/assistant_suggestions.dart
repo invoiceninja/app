@@ -54,6 +54,8 @@ enum AssistantSuggestionKind {
   findSetting,
   report,
   usage,
+  cashflow,
+  payers,
 }
 
 /// Something the app offers the user to say: a starter in the empty chat, a
@@ -155,6 +157,14 @@ const _usage = AssistantSuggestion(
   AssistantSuggestionKind.usage,
   'assistant_starter_usage',
 );
+const _cashflow = AssistantSuggestion(
+  AssistantSuggestionKind.cashflow,
+  'assistant_starter_cashflow',
+);
+const _payers = AssistantSuggestion(
+  AssistantSuggestionKind.payers,
+  'assistant_starter_payers',
+);
 
 /// What the empty chat offers, at most [kAssistantMaxStarters]; [offers] says
 /// which tools the server has, so that none is suggested that nothing answers.
@@ -173,8 +183,10 @@ List<AssistantSuggestion> assistantStarters({
   AssistantRecordInfo? recordInfo,
   bool Function(String tool)? offers,
 }) {
-  final own = record == null ? null : _recordStarters(record, recordInfo, can);
-  if (own != null) return own;
+  final own = record == null
+      ? const <AssistantSuggestion>[]
+      : assistantRecordStarters(record, recordInfo, can, offers: offers);
+  if (own.isNotEmpty) return own;
 
   const fixed = AssistantSuggestion(
     AssistantSuggestionKind.overdue,
@@ -215,6 +227,8 @@ List<AssistantSuggestion> assistantStarters({
     if (offers?.call('find_setting') ?? false) _findSetting,
     if (offers?.call('build_report') ?? false) _report,
     if (offers?.call('feature_usage') ?? false) _usage,
+    if (offers?.call('cashflow_outlook') ?? false) _cashflow,
+    if (offers?.call('late_payers') ?? false) _payers,
   ];
   final day =
       today.differenceInDays(const Date(2026, 1, 1)) % discoveries.length;
@@ -238,12 +252,20 @@ List<AssistantSuggestion> assistantStarters({
   ].take(kAssistantMaxStarters).toList();
 }
 
-/// The starters for the record on screen, null where it has none of its own.
-List<AssistantSuggestion>? _recordStarters(
+/// The starters for a record: the one on screen, or asked about from its menu.
+/// None where it has none of its own.
+List<AssistantSuggestion> assistantRecordStarters(
   AssistantRecordRef record,
   AssistantRecordInfo? info,
-  AssistantAbilities can,
-) {
+  AssistantAbilities can, {
+  bool Function(String tool)? offers,
+}) {
+  bool has(String tool) => offers?.call(tool) ?? false;
+  const total = AssistantSuggestion(
+    AssistantSuggestionKind.explain,
+    'assistant_starter_explain_total',
+    aboutScreen: true,
+  );
   final client = _quotable(info?.clientName ?? '');
   final named = {'client': client};
   final paid = AssistantSuggestion(
@@ -255,11 +277,14 @@ List<AssistantSuggestion>? _recordStarters(
   switch (record.type) {
     case 'invoice':
       return [
-        const AssistantSuggestion(
-          AssistantSuggestionKind.explain,
-          'assistant_starter_explain_invoice',
-          aboutScreen: true,
-        ),
+        if (has('explain_invoice'))
+          total
+        else
+          const AssistantSuggestion(
+            AssistantSuggestionKind.explain,
+            'assistant_starter_explain_invoice',
+            aboutScreen: true,
+          ),
         if (client.isNotEmpty) paid,
         if (client.isNotEmpty && (info?.overdue ?? false) && can.mayEmail)
           AssistantSuggestion(
@@ -269,8 +294,13 @@ List<AssistantSuggestion>? _recordStarters(
             aboutScreen: true,
           ),
       ];
+    case 'quote':
+      return [
+        if (has('explain_quote')) total,
+        if (has('explain_quote') && client.isNotEmpty) paid,
+      ];
     case 'client':
-      if (client.isEmpty) return null;
+      if (client.isEmpty) return const [];
       return [
         AssistantSuggestion(
           AssistantSuggestionKind.topDebtor,
@@ -279,6 +309,13 @@ List<AssistantSuggestion>? _recordStarters(
           aboutScreen: true,
         ),
         paid,
+        if (has('late_payers'))
+          AssistantSuggestion(
+            AssistantSuggestionKind.payers,
+            'assistant_starter_client_late',
+            params: named,
+            aboutScreen: true,
+          ),
         if (can.mayCreate)
           AssistantSuggestion(
             AssistantSuggestionKind.create,
@@ -288,7 +325,7 @@ List<AssistantSuggestion>? _recordStarters(
           ),
       ];
   }
-  return null;
+  return const [];
 }
 
 // ---------------------------------------------------------------------------

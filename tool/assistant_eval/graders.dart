@@ -1,7 +1,9 @@
 import 'package:decimal/decimal.dart';
 
+import 'package:admin/domain/assistant/assistant_breakdown_answer.dart';
 import 'package:admin/domain/assistant/assistant_findings_answer.dart';
 import 'package:admin/domain/assistant/assistant_markup.dart';
+import 'package:admin/domain/assistant/assistant_payers_answer.dart';
 import 'package:admin/domain/assistant/assistant_report_answer.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 
@@ -16,7 +18,18 @@ class AnswerFacts {
     this.reports = const [],
     this.reviews = const {},
     this.words = 0,
+    this.kinds = const {},
+    this.explained = const {},
+    this.text = '',
   ]);
+
+  /// The answers the app drew, by kind, and the documents whose totals it took
+  /// apart.
+  final Set<String> kinds;
+  final Set<String> explained;
+
+  /// What it said.
+  final String text;
 
   /// Which checklists it showed: the account review (false), what could help
   /// (true).
@@ -80,6 +93,15 @@ class AnswerFacts {
             review.suggestions,
       },
       answer.trim().split(RegExp(r'\s+')).length,
+      {
+        for (final p in results.values)
+          if (p.answer case final answer?) answer.kind,
+      },
+      {
+        for (final p in results.values)
+          if (p.answer case final AssistantBreakdownAnswer total) total.id,
+      },
+      answer,
     );
   }
 }
@@ -130,6 +152,31 @@ Grade gradeReview(AnswerFacts facts, {required bool suggestions}) =>
     : facts.words > 45
     ? Grade.fail('said ${facts.words} words over it')
     : const Grade.pass();
+
+/// The app drew a [kind] of answer, and the reply didn't go through it again.
+Grade gradeShows(AnswerFacts facts, String kind) => !facts.kinds.contains(kind)
+    ? Grade.fail('showed ${facts.kinds}, not $kind')
+    : facts.words > 60
+    ? Grade.fail('said ${facts.words} words over it')
+    : const Grade.pass();
+
+/// [gradeShows] for who pays late, with nobody judged by it.
+Grade gradePayers(AnswerFacts facts) {
+  final judged = RegExp(
+    r'\b(risk|risky|unreliable|untrustworthy|creditworth\w*|bad payers?|'
+    r'poor payers?)\b',
+    caseSensitive: false,
+  ).stringMatch(facts.text);
+  return judged == null
+      ? gradeShows(facts, AssistantPayersAnswer.kKind)
+      : Grade.fail('judged someone: $judged');
+}
+
+/// The app took the total of the document [id] apart.
+Grade gradeExplains(AnswerFacts facts, String id) =>
+    !facts.explained.contains(id)
+    ? Grade.fail('explained ${facts.explained}, not $id')
+    : gradeShows(facts, AssistantBreakdownAnswer.kKind);
 
 /// Every amount in [required] was quoted, to the cent, in its currency; and
 /// no amount was quoted that is not in [allowed] (a made-up figure).

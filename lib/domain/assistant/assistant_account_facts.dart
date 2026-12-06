@@ -43,6 +43,9 @@ class AssistantAccountFacts {
     this.clientsWithoutEmail = const [],
     this.unsynced = 0,
     this.invoices = 0,
+    this.deletedClientsOwe = false,
+    this.archivedClientsOwe = false,
+    this.dismissed = const {},
   });
 
   /// The lists this user has: their module is on and they may look.
@@ -78,8 +81,16 @@ class AssistantAccountFacts {
   final AssistantTally uninvoicedTasks;
   final AssistantTally uninvoicedExpenses;
 
-  /// By name, those with a balance or a draft.
-  final List<({String id, String name})> clientsWithoutEmail;
+  /// By name, those with a balance ([owes]) or a draft.
+  final List<({String id, String name, bool owes})> clientsWithoutEmail;
+
+  /// A deleted client has a balance, or an archived one: a Sync brings in
+  /// neither one's records, so finding none of them here proves nothing.
+  final bool deletedClientsOwe;
+  final bool archivedClientsOwe;
+
+  /// What the user said is not for them, by id.
+  final Set<String> dismissed;
 
   /// Changes made here that the server refused, or may not have got.
   final int unsynced;

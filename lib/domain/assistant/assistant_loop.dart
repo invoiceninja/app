@@ -531,11 +531,16 @@ class AssistantLoop {
           ),
         };
       }
-      final call = mapAssistantToolCall(use.name, use.input, phase: phase);
+      final call = mapAssistantToolCall(
+        use.name,
+        use.input,
+        phase: phase,
+        today: _today(),
+      );
       return switch (await tools.run(call)) {
         AssistantToolFailed(:final message) => (null, message),
         AssistantToolSucceeded(:final body) => _project(
-          () => projector.project(call, body),
+          () => projector.project(call, body, tool: use.name),
         ),
       };
     } on AssistantToolRefusal catch (e) {
