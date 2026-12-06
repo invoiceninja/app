@@ -94,7 +94,7 @@ dependencies:
   # does in one (invoiceninja/flutter#144). Desktop still copies.
   share_plus: ^13.3.1
   sign_in_with_apple: ^8.2.0
-  sqlite3: ^3.7.1
+  sqlite3: ^3.9.3
   # Google Sign-In, store billing and Sentry live behind this local package so
   # the F-Droid build can swap it for its FOSS twin without touching lib/
   # (tools/prepare_foss.sh, docs/fdroid.md). Never add those SDKs here.

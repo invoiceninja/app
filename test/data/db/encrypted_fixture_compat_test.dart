@@ -25,6 +25,15 @@ const _fixturePath = 'test/fixtures/db/sqlcipher4_legacy_raw_key.db';
 /// Test-only key, in the raw 64-hex form `_getOrCreateDbKey` mints.
 const _key = '0f1e2d3c4b5a69788796a5b4c3d2e1f00112233445566778899aabbccddeeff0';
 
+/// A store in WAL mode, copied while it was open, as a killed app leaves it:
+/// `sqlite3` 3.7.1 (SQLite3MultipleCiphers 2.6.1), before the bump to 3.9.3
+/// (2.7.1), whose 2.7.0 reworked "rekey handling, hot-journal detection and
+/// handling of partial page reads" and dropped its legacy WAL mode. Rows 0-99
+/// are in the main file and 100-199 only in its `-wal`, kept as `.wal.db`
+/// (`.gitignore` excludes `*.db-wal`). Never regenerate it, as above.
+const _walFixturePath = 'test/fixtures/db/sqlcipher4_wal_3_7_1.db';
+const _walFixtureWalPath = 'test/fixtures/db/sqlcipher4_wal_3_7_1.wal.db';
+
 const _rows = 200;
 
 String _label(int i) => 'row $i · Ünïcødé ✓ ${'x' * 64}';
@@ -125,6 +134,28 @@ void main() {
       expect(written.read<String>('label'), _label(_rows));
     },
   );
+
+  test('and one it left in WAL mode, with its unmerged -wal', () async {
+    File(_walFixturePath).copySync(file.path);
+    File(_walFixtureWalPath).copySync('${file.path}-wal');
+    final db = _Probe(
+      await openDatabaseExecutorAt(
+        file,
+        fetchKey: () async => (key: _key, minted: false),
+      ),
+    );
+    addTearDown(db.close);
+
+    final rows = await db
+        .customSelect('SELECT id, label FROM probe ORDER BY id')
+        .get();
+    expect(
+      {for (final r in rows) r.read<int>('id'): r.read<String>('label')},
+      {for (var i = 0; i < _rows; i++) i: _label(i)},
+    );
+    final check = await db.customSelect('PRAGMA integrity_check').getSingle();
+    expect(check.data.values.single, 'ok');
+  });
 
   test('the wrong key cannot read it', () async {
     final db = _Probe(
