@@ -175,6 +175,8 @@ class TaskListScreen extends StatelessWidget {
           label: context.tr('last_updated'),
         ),
         SortOption(id: TaskFieldIds.taskStatusId, label: context.tr('status')),
+        SortOption(id: TaskFieldIds.date, label: context.tr('date')),
+        SortOption(id: TaskFieldIds.dueDate, label: context.tr('due_date')),
         SortOption(id: TaskFieldIds.number, label: context.tr('number')),
         SortOption(
           id: TaskFieldIds.description,

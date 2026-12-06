@@ -784,6 +784,7 @@ final class BillingDocWriter<T> {
     required this.lineItems,
     required this.invitations,
     required this.clientId,
+    required this.locationId,
     required this.eInvoice,
     required this.number,
     required this.poNumber,
@@ -829,6 +830,7 @@ final class BillingDocWriter<T> {
   final T Function(T, String) clientId;
   final T Function(T, Map<String, dynamic>?) eInvoice;
   final T Function(T, String) number;
+  final T Function(T, String) locationId;
   final T Function(T, String) poNumber;
   final T Function(T, Date?) date;
   final T Function(T, Date?) dueDate;
@@ -1098,8 +1100,10 @@ abstract class BillingDocEditViewModel<T extends BillingDocFields>
   String clientIdOf(T draft) => draft.clientId;
 
   @override
-  T copyWithClientId(T draft, String clientId) =>
-      writer.clientId(draft, clientId);
+  T copyWithClientId(T draft, String clientId) => draft.clientId == clientId
+      ? draft
+      // A location belongs to one client: the server refuses another's.
+      : writer.locationId(writer.clientId(draft, clientId), '');
 
   @override
   Map<String, dynamic>? eInvoiceOf(T draft) => draft.eInvoice;
@@ -1113,7 +1117,8 @@ abstract class BillingDocEditViewModel<T extends BillingDocFields>
 
   // ── Setters ────────────────────────────────────────────────────────
 
-  void setClientId(String v) => setStr(writer.clientId, v);
+  void setClientId(String v) => setStr(copyWithClientId, v);
+  void setLocationId(String v) => setStr(writer.locationId, v);
   void setTagIds(List<String> ids) => updateDraft(writer.tagIds(draft, ids));
   void setVendorId(String v) => setStr(writer.vendorId, v);
   void setProjectId(String v) => setStr(writer.projectId, v);

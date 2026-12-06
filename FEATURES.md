@@ -190,6 +190,7 @@ the honest default.
 | Phone numbers — tap to call, plus a Message (SMS) action on contact rows | ❌ | 🟡 | ✅ | | |
 | Client/Vendor — contact CC-only | ✅ | ✅ | ✅ | — | — |
 | Client — multiple shipping / billing locations | ✅ | ✅ | ✅ | ✅ | |
+| Invoice / quote / credit / recurring invoice — choose one of the client's locations | ✅ | ✅ | ✅ | | flutter#227 |
 | Client — shipping address on the record (billing + shipping, Copy Billing) | ✅ | ✅ | ✅ | ✅ | |
 | Client — settings editor (currency / language / classification / size / industry / tax flags) | ✅ | ✅ | ✅ | ✅ | |
 | Client — saved payment methods (gateway tokens) card | ✅ | ✅ | ✅ | ✅ | |
@@ -227,7 +228,7 @@ the honest default.
 | Line items — find on the record screen (⌘F / Ctrl+F, or the Find button on a long document): searches item, description, custom values and figures, highlights every hit, steps between them; invoice / quote / credit / recurring invoice / purchase order | ✅ | — | ✅ | | Browser Ctrl+F in React; a Flutter web page has no text for the browser to find (docs/find-in-line-items.md) |
 | Line items — find on the edit screen (⌘F / Ctrl+F with no click first, from any field): switches to the Items tab on a phone, tints every matching line and outlines the current one, counts matching lines ("2 of 4"), steps between them (following a hit onto the Products / Tasks / Expenses tab it is on); desktop table and phone cards; invoice / quote / credit / recurring invoice / purchase order | ✅ | — | ✅ | | Beta feedback: Ctrl+F in the editor did nothing. Rows are tinted, not characters marked, because each line is a row of editable fields (docs/find-in-line-items.md) |
 | Line item — tap a line on the record screen (invoice / quote / credit / purchase order / recurring invoice Overview) to open the edit screen with that line's editor up; inert for a deleted record or one the user may not edit, and a locked invoice gets its dialog | — | ✅ | ✅ | | |
-| Billing-doc edit — Products / Tasks line-item tabs: Settings → Task Settings → Show Tasks Table keeps Tasks on offer before any hourly line (invoice / recurring), and a quote always offers it, setting or not (React parity: its quote page always renders the tab); new Tasks rows are hourly (`type_id` 2, the PDF task table) with Service / Rate / Hours columns, and Hours takes `1:30` / `90m` | ✅ | ✅ | ✅ | | |
+| Billing-doc edit — Products / Tasks line-item tabs: an invoice, quote or recurring invoice always offers Tasks (React parity, flutter#231); new Tasks rows are hourly (`type_id` 2, the PDF task table) with Service / Rate / Hours columns, and Hours takes `1:30` / `90m` | ✅ | ✅ | ✅ | | |
 | Line item — optional quote lines (`is_optional`): an Optional toggle in the row menu (wide) or the line editor (phone), the line marked and left out of the quote's subtotal, taxes and total; kept only when cloning to a quote. Offered only once the server is seen to model the field (its saved lines carry `is_optional: false`), so it turns itself on when the server ships it | ❌ | ❌ | ✅ | | Server and React do not model it yet (2026-11) |
 | Product — Optional (`is_optional`): a switch on the product form (and a list column and detail row); picked onto a quote, the product is an optional line. Shown from server 5.14.2 (not exempt on hosted yet), and only when quotes are on | — | ❌ | ✅ | | Server field announced 2026-12-04, not pushed yet |
 | Line item — fields the app does not model (`unit_code`, `income_account_id`, `tags`, `date`, `sort_id`, anything new) carried through an edit untouched; the server replaces `line_items` whole, so a save used to wipe them | ✅ | ❌ | ✅ | | |
@@ -536,6 +537,7 @@ the honest default.
 | Task — status colors | ✅ | ✅ | ✅ | ✅ | |
 | Task — change the status from a list row's or kanban card's ⋮ menu | ❌ | ❌ | ✅ | | Beta feedback |
 | Task list — sort by status, in the board's column order | ❌ | ❌ | ✅ | | Beta feedback |
+| Task list — sort by date and due date | ✅ | ❌ | ✅ | | flutter#229 |
 | Task — colour-coded built-in statuses (Backlog / Ready to do / In progress / Done) | ❌ | ❌ | ✅ | | |
 | Task — assignee | ✅ | ✅ | ✅ | ✅ | |
 | Task — assigned user on the detail screen | ✅ | ✅ | ✅ | | |

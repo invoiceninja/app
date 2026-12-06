@@ -126,6 +126,7 @@ final _purchaseOrderWriter = BillingDocWriter<PurchaseOrder>(
   lineItems: (d, v) => d.copyWith(lineItems: v),
   invitations: (d, v) => d.copyWith(invitations: v),
   clientId: (d, v) => d.copyWith(clientId: v),
+  locationId: (d, v) => d.copyWith(locationId: v),
   eInvoice: (d, v) => d.copyWith(eInvoice: v),
   number: (d, v) => d.copyWith(number: v),
   poNumber: (d, v) => d.copyWith(poNumber: v),

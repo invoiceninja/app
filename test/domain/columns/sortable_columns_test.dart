@@ -358,14 +358,9 @@ void main() {
         ProjectFieldIds.budgetedAmount,
         ...sharedMetadata,
       ],
-      // `duration` and `date` are both derived from `time_log`; the tasks
-      // table has no `assigned_user_id` column.
-      'task': [
-        'duration',
-        TaskFieldIds.date,
-        ...sharedMetadata,
-        ...payloadAssignee,
-      ],
+      // `duration` is derived from `time_log`; the tasks table has no
+      // `assigned_user_id` column.
+      'task': ['duration', ...sharedMetadata, ...payloadAssignee],
       // The parent's name lives in the parent's own table; the hash is
       // payload-only, and so is the uploader.
       'document': [

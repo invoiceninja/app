@@ -133,16 +133,15 @@ final List<TaskColumn> kAllTaskColumns = <TaskColumn>[
           ),
     valueBuilder: (t) => formatDuration(t.loggedDuration()),
   ),
-  // The plan, beside the actual. Both are payload-only (no Drift column), so
-  // both are display-only for the same reason `duration` and `date` above
-  // are — and `estimated_duration` is null on every task predating the
-  // 2026-08-31 server field, which sorts first ascending and would move
-  // nothing visible on a 50-row page.
+  // The plan, beside the actual. `due_date` is payload-only and sorts by the
+  // day read out of it (`TaskDao._dueDay`). `estimated_duration` is
+  // display-only: it is null on every task predating the 2026-08-31 server
+  // field, which sorts first ascending and would move nothing visible on a
+  // 50-row page.
   TaskColumn(
     id: TaskFieldIds.dueDate,
     labelKey: 'due_date',
     width: 120,
-    sortable: false,
     cellBuilder: (t, ctx) {
       final due = t.dueDate;
       return due == null ? cellEmpty() : cellDate(due.toDateTime(), ctx);
@@ -224,13 +223,12 @@ final List<TaskColumn> kAllTaskColumns = <TaskColumn>[
     (t) => t.isRunning,
     labelKey: 'is_running',
   ),
-  // The first logged entry's start date. Derived from `time_log` in the
-  // payload — no column to order by, like `duration` above.
+  // The first logged entry's start date, from `time_log` in the payload, which
+  // is also what it sorts by (`TaskDao._firstStart`).
   TaskColumn(
     id: TaskFieldIds.date,
     labelKey: 'date',
     width: 120,
-    sortable: false,
     cellBuilder: (t, ctx) {
       final start = _firstStart(t);
       return start == null ? cellEmpty() : cellDate(start, ctx);

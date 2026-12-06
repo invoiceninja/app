@@ -218,6 +218,16 @@ class TaskDao extends BaseEntityDao<$TasksTable, TaskRow> with _$TaskDaoMixin {
     "ELSE '' END",
   );
 
+  /// When the first time entry started, in epoch seconds, or null with none —
+  /// the Date column's value, for its sort (invoiceninja/flutter#229). The log
+  /// is stored oldest first. Guarded as [_startsInTheFuture] explains.
+  static const Expression<int> _firstStart = CustomExpression<int>(
+    'CASE WHEN json_valid(payload) THEN '
+    "CASE WHEN json_valid(json_extract(payload, '\$.time_log')) THEN "
+    "CAST(json_extract(json_extract(payload, '\$.time_log'), "
+    "'\$[0][0]') AS INTEGER) END END",
+  );
+
   Stream<List<TaskRow>> watchPage({
     required String companyId,
     required int offset,
@@ -404,6 +414,10 @@ class TaskDao extends BaseEntityDao<$TasksTable, TaskRow> with _$TaskDaoMixin {
         return _statusColumn(t, taskStatuses.statusOrder);
       case TaskFieldIds.statusOrder:
         return t.statusOrder;
+      case TaskFieldIds.date:
+        return _firstStart;
+      case TaskFieldIds.dueDate:
+        return _dueDay;
       case TaskFieldIds.tagIds:
         return t.tagNames;
       case TaskFieldIds.updatedAt:

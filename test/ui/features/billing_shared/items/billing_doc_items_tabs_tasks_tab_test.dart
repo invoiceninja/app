@@ -340,13 +340,11 @@ void main() {
     });
   });
 
-  // A quote estimates hours not yet logged, so they are typed, not picked —
-  // and with "Show Tasks Table" off (the default) the picker's one task line
-  // was the most a quote could hold (React always renders the quote's tab).
-  group('a quote always offers the Tasks tab', () {
-    testWidgets('"Show Tasks Table" off → Products | Tasks on a quote', (
-      tester,
-    ) async {
+  // Hours are typed, not only picked from logged time — and with "Show Tasks
+  // Table" off (the default) there was nowhere to type them
+  // (invoiceninja/flutter#231). React always renders the tab.
+  group('the Tasks tab is always offered', () {
+    testWidgets('"Show Tasks Table" off → Products | Tasks', (tester) async {
       final vm = await pump(
         tester,
         repo: _CompanyRepo(_company(showTasksTable: false)),
@@ -369,16 +367,13 @@ void main() {
       await unmount(tester);
     });
 
-    testWidgets('an invoice with the setting off still hides it', (
-      tester,
-    ) async {
+    testWidgets('never on a credit', (tester) async {
       await pump(
         tester,
-        repo: _CompanyRepo(_company(showTasksTable: false)),
-        // As the layout passes it: `BillingDocType.invoice` offers the tab
-        // only through the setting.
-        offerTasksTab: BillingDocType.invoice.offersTasksTable,
-        alwaysOfferTasksTab: BillingDocType.invoice.alwaysOffersTasksTable,
+        repo: _CompanyRepo(_company(showTasksTable: true)),
+        // As the layout passes it.
+        offerTasksTab: BillingDocType.credit.offersTasksTable,
+        alwaysOfferTasksTab: BillingDocType.credit.alwaysOffersTasksTable,
       );
       expect(find.byType(TabBar), findsNothing);
       await unmount(tester);

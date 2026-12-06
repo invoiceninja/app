@@ -240,11 +240,15 @@ const _notesSubtabs = [
 ];
 
 /// The items Products / Tasks strip a document shows with no hourly line and
-/// "Show Tasks Table" off: only a quote, whose Tasks tab is always offered
-/// (`BillingDocType.alwaysOffersTasksTable`, React's quote page). On the
-/// desktop it sits above the notes sub-tabs.
+/// "Show Tasks Table" off (`BillingDocType.alwaysOffersTasksTable`, React's
+/// pages). On the desktop it sits above the notes sub-tabs.
 List<List<String>> _itemsStrip(BillingDoc doc) => [
-  if (doc == BillingDoc.quote) ['Products', 'Tasks'],
+  if (const {
+    BillingDoc.invoice,
+    BillingDoc.quote,
+    BillingDoc.recurringInvoice,
+  }.contains(doc))
+    ['Products', 'Tasks'],
 ];
 
 /// The documents that grow an E-Invoice tab when the company enables it.

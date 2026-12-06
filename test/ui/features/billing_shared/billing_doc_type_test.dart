@@ -124,14 +124,13 @@ void main() {
         p: false,
         r: true,
       });
-      // Only a quote shows the Tasks tab with "Show Tasks Table" off — its
-      // hourly lines are typed estimates, not picked logged time.
+      // React's three Tasks tabs, whatever "Show Tasks Table" says (#231).
       expect(of((t) => t.alwaysOffersTasksTable), {
-        i: false,
+        i: true,
         q: true,
         c: false,
         p: false,
-        r: false,
+        r: true,
       });
     });
 

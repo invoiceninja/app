@@ -496,6 +496,65 @@ void main() {
     });
   });
 
+  // invoiceninja/flutter#229.
+  test('a list sorts by the first time entry, and by due date', () async {
+    final fixture = await buildFixture(
+      companies: [const FakeCompany(id: 'co1', name: 'Co')],
+    );
+    addTearDown(fixture.dispose);
+    final tasks = fixture.services.tasks;
+    for (final (id, log, due) in [
+      ('march', '[[1772000000,1772003600,"",true]]', '2026-12-01'),
+      ('january', '[[1767000000,1767003600,"",true]]', '2026-12-20'),
+      // Two entries: the first is what counts.
+      (
+        'february',
+        '[[1770000000,1770003600,"",true],[1780000000,1780003600,"",true]]',
+        '2026-12-10',
+      ),
+      ('unlogged', '', ''),
+    ]) {
+      await tasks.applyUpdateResponse(
+        companyId: 'co1',
+        serverResponse: TaskApi(
+          id: id,
+          timeLog: log,
+          dueDate: due,
+          updatedAt: 1800000000,
+        ),
+      );
+    }
+    Future<List<String>> ids(String field, {bool ascending = true}) async => [
+      for (final t
+          in await tasks
+              .watchPage(
+                companyId: 'co1',
+                sortField: field,
+                sortAscending: ascending,
+              )
+              .first)
+        t.id,
+    ];
+    expect(await ids(TaskFieldIds.date), [
+      'unlogged',
+      'january',
+      'february',
+      'march',
+    ]);
+    expect(await ids(TaskFieldIds.date, ascending: false), [
+      'march',
+      'february',
+      'january',
+      'unlogged',
+    ]);
+    expect(await ids(TaskFieldIds.dueDate), [
+      'unlogged',
+      'march',
+      'february',
+      'january',
+    ]);
+  });
+
   group('lifecycle actions need edit_task', () {
     Future<List<TaskAction>> kinds(
       WidgetTester tester,

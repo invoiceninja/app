@@ -27,7 +27,7 @@ import 'package:admin/ui/features/billing_shared/view_models/billing_doc_edit_vi
 ///     over the full list, no tab chrome.
 ///   * **Any task or expense line present, the company's "Show Tasks
 ///     Table" setting on a document that [offerTasksTab]s, or a document
-///     that [alwaysOfferTasksTab]s (a quote)** → a `TabBar`
+///     that [alwaysOfferTasksTab]s** → a `TabBar`
 ///     above one `LineItemEditor` per type. Each editor sees the filtered
 ///     subset for its type. Edits are merged back into the full list (via
 ///     [mergeBackByType]) preserving the relative position of rows in the
@@ -95,9 +95,8 @@ class BillingDocItemsTabs extends StatefulWidget {
   /// the tab whatever this says.
   final bool offerTasksTab;
 
-  /// This document keeps a Tasks tab whatever "Show Tasks Table" says — a
-  /// quote (`BillingDocType.alwaysOffersTasksTable`), whose hourly lines are
-  /// typed estimates rather than picked logged time.
+  /// This document keeps a Tasks tab whatever "Show Tasks Table" says —
+  /// `BillingDocType.alwaysOffersTasksTable`.
   final bool alwaysOfferTasksTab;
 
   /// Invoice / quote hosts only — schedule a line's work as a dated task

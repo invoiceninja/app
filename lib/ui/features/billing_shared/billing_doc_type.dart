@@ -84,12 +84,11 @@ enum BillingDocType {
   };
 
   /// Whether the Tasks tab is offered on this document whatever "Show Tasks
-  /// Table" says — only a quote. A quote estimates hours that have not been
-  /// logged yet, so its hourly lines are typed, not picked; with the setting
-  /// off (the default) there was nowhere to type more than the one task line
-  /// the picker could add. React's quote edit page always renders the Tasks
-  /// tab (`pages/quotes/edit/Edit.tsx`). Implies [offersTasksTable].
-  bool get alwaysOffersTasksTable => this == BillingDocType.quote;
+  /// Table" says: every document that has one, as React renders it on its
+  /// invoice, quote and recurring invoice pages and reads the setting nowhere.
+  /// With the setting off (the default) an hourly line could only be picked
+  /// from logged time, never typed (invoiceninja/flutter#231).
+  bool get alwaysOffersTasksTable => offersTasksTable;
 
   // ── The record screen's spec ────────────────────────────────────────
   //

@@ -122,7 +122,9 @@ const Map<EntityType, Map<String, String>> _byEntity = {
     'in_stock_quantity': 'in_stock_quantity',
     'max_quantity': 'max_quantity',
   },
-  EntityType.task: {..._common, 'rate': 'rate'},
+  // `date` is the server's `calculated_start_date`, the first entry's day:
+  // the device's order but for the time of day.
+  EntityType.task: {..._common, 'rate': 'rate', 'date': 'date'},
   EntityType.project: {
     ..._common,
     'due_date': 'due_date',

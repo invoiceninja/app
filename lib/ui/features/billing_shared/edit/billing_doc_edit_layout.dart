@@ -41,6 +41,7 @@ import 'package:admin/ui/features/billing_shared/edit/billing_doc_edit_fab.dart'
 import 'package:admin/ui/features/billing_shared/edit/billing_doc_edit_find.dart';
 import 'package:admin/ui/features/billing_shared/edit/billing_doc_edit_items_body.dart';
 import 'package:admin/ui/features/billing_shared/edit/billing_doc_edit_tab_strip.dart';
+import 'package:admin/ui/features/billing_shared/edit/billing_doc_location_field.dart';
 import 'package:admin/ui/features/billing_shared/edit/billing_doc_party_notes.dart';
 import 'package:admin/ui/features/billing_shared/edit/billing_doc_payment_terms_button.dart';
 import 'package:admin/ui/features/billing_shared/edit/billing_doc_settings_tab.dart';
@@ -910,9 +911,10 @@ class _DetailsPanelDesktopState<T extends BillingDocFields>
     final type = widget.type;
     final client = type.party == BillingDocParty.client;
     final party = _card(const ValueKey('billing-details-party'), [
-      if (client)
-        BillingDocClientPicker(vm: vm, companyId: vm.companyId)
-      else
+      if (client) ...[
+        BillingDocClientPicker(vm: vm, companyId: vm.companyId),
+        BillingDocLocationField<T>(vm: vm, gap: InSpacing.md(context)),
+      ] else
         BillingDocVendorPicker(vm: vm, companyId: vm.companyId),
       // The client's (vendor's) own notes, under its name — #201.
       BillingDocPartyNotes(
@@ -2048,9 +2050,10 @@ class _DetailsTabState<T extends BillingDocFields>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (type.party == BillingDocParty.client)
-              BillingDocClientPicker(vm: vm, companyId: vm.companyId)
-            else
+            if (type.party == BillingDocParty.client) ...[
+              BillingDocClientPicker(vm: vm, companyId: vm.companyId),
+              BillingDocLocationField<T>(vm: vm, gap: InSpacing.md(context)),
+            ] else
               BillingDocVendorPicker(vm: vm, companyId: vm.companyId),
             // The client's (vendor's) own notes, under its name — #201.
             BillingDocPartyNotes(
