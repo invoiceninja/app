@@ -89,6 +89,20 @@
     <control>touch</control>
   </supports>
   <releases>
+    <release version="5.1.40" date="2026-12-06">
+      <description>
+        <ul>
+          <li>Fixed typing in the notes, terms and footer fields</li>
+          <li>Keep all data on this device for faster search</li>
+          <li>Choose a client's location on documents</li>
+          <li>Change a task's status from its menu</li>
+          <li>Sort tasks by status, date or due date</li>
+          <li>Invoices always have a Tasks tab</li>
+          <li>Line totals in the editor include the discount</li>
+          <li>Fixes for long menus and a crash when quitting</li>
+        </ul>
+      </description>
+    </release>
     <release version="5.1.39" date="2026-12-04">
       <description>
         <ul>
