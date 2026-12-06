@@ -26,8 +26,34 @@ void main() {
           'oldest of them is more than a month late.',
       'Let me check: 3 invoices are overdue, two of them from Pinecrest '
           'Hotels, and they add up to most of it.',
+      // A figure, however short.
+      'You have 3 overdue.',
+      'لديك ٣ فواتير متأخرة.',
     ]) {
       expect(isAssistantPreamble(text), isFalse, reason: text);
+    }
+  });
+
+  test('where the turn may be saying something, only an announcement is', () {
+    for (final text in [
+      'Checking.',
+      'Let me look that up.',
+      'One moment…',
+      "Sure, I'll check the payments too.",
+    ]) {
+      expect(isAssistantPreamble(text, mayAnswer: true), isTrue, reason: text);
+    }
+    for (final text in [
+      "Acme hasn't paid.",
+      "I left out Acme's: it is already paid.",
+      "I'll leave out the draft.",
+      "I'll send it to Jane instead.",
+      'Let me know if you want another template.',
+      "Checking. It's already paid.",
+      'Marking it paid.',
+      'Ich lasse den Entwurf weg.',
+    ]) {
+      expect(isAssistantPreamble(text, mayAnswer: true), isFalse, reason: text);
     }
   });
 }

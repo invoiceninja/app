@@ -9,17 +9,16 @@ const int kAssistantPreambleMax = 80;
 /// announces the call ("Checking.", "Let me look that up."): the tool row
 /// already says so, and merged into the answer it reads as a false start.
 ///
-/// Short text is always that. Longer text is an answer, kept, unless it opens
-/// like an announcement and states nothing (no figure). Text with markup (a
-/// record, a result list) is an answer whatever its length.
-bool isAssistantPreamble(String text) {
+/// Losing a real sentence is worse than showing a "Checking.", so text with a
+/// figure or markup (a record, a result list) always stays. [mayAnswer]: the
+/// turn can be saying something (it proposes a change, or follows a read), so
+/// only an announcement goes; otherwise any short text does.
+bool isAssistantPreamble(String text, {bool mayAnswer = false}) {
   final t = text.trim();
   if (t.isEmpty) return true;
-  if (hasAssistantMarkup(t)) return false;
-  if (t.length <= kAssistantPreambleMax) return true;
-  return t.length <= 2 * kAssistantPreambleMax &&
-      _announcement.hasMatch(t) &&
-      !_figure.hasMatch(t);
+  if (hasAssistantMarkup(t) || _figure.hasMatch(t)) return false;
+  if (!mayAnswer && t.length <= kAssistantPreambleMax) return true;
+  return t.length <= 2 * kAssistantPreambleMax && _announcement.hasMatch(t);
 }
 
 /// Whether [text] holds a token the app draws (a record, rows, an amount).
@@ -27,12 +26,16 @@ bool hasAssistantMarkup(String text) =>
     text.contains('[[') &&
     parseAssistantMarkup(text).any((s) => s is! AssistantTextSpan);
 
-// English only, on purpose: it decides only long text, where a miss keeps a
-// sentence the user can read past.
+// One clause about looking something up, with nothing after it: "I'll leave
+// out Acme's" is no lookup, and "Checking. It's already paid" says something.
+// English only, on purpose: a miss keeps a sentence the user can read past.
 final RegExp _announcement = RegExp(
-  r'^(sure|ok(ay)?|of course|got it|right|great)?[\s,.!:]*'
-  r"(let me|let's|i['’]ll|i will|i['’]m going to|i am going to|"
-  r'checking|looking|searching|fetching|pulling|finding|one moment)\b',
+  r'^((sure|ok(ay)?|of course|got it|right|great)\b[\s,.!:]*)?'
+  r"((let me|let['’]s|i['’]ll|i will|i['’]m going to|i am going to)\s+"
+  r'((just|first|now|also|quickly)\s+)?'
+  r'(check|look|search|fetch|pull|find|see|go|take a look)\b'
+  r'|(checking|looking|searching|fetching|pulling|finding|one moment)\b)'
+  r'[^.,;:!?—–\n]*[.…!]*$',
   caseSensitive: false,
 );
-final RegExp _figure = RegExp(r'\d');
+final RegExp _figure = RegExp(r'\p{Nd}', unicode: true);

@@ -10,7 +10,7 @@ import 'package:admin/domain/assistant/assistant_tools.dart';
 /// `fixtures/server_tools.json`), and this app's mapper decides what it
 /// accepts. The two are written on two sides of the API, so this pins them
 /// together: the same tool names, and every input the mapper's fixture
-/// accepts is one the server's strict schema lets the model produce.
+/// accepts is one the server's schema lets the model produce.
 ///
 /// Re-export the fixture when the server's definitions change:
 /// `php -r 'require "vendor/autoload.php"; $app = require
@@ -57,9 +57,11 @@ void main() {
     });
   });
 
-  test('every tool schema is strict', () {
+  test('no tool is strict, and every schema is closed', () {
     for (final t in server) {
-      expect(t['strict'], isTrue, reason: t['name'] as String);
+      // Anthropic refuses a request past 20 strict tools, or 24 optional
+      // parameters in them; the mapper checks every input instead.
+      expect(t.containsKey('strict'), isFalse, reason: t['name'] as String);
       expect(
         _violations(
           t['input_schema'],
@@ -135,7 +137,7 @@ void main() {
 
 final _date = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 
-/// A small JSON Schema check covering what strict tool schemas use.
+/// A small JSON Schema check covering what the tool schemas use.
 List<String> _violations(Object? schema, Object? value, String path) {
   if (schema is! Map) return ['$path: no schema'];
   final out = <String>[];

@@ -454,6 +454,9 @@ class _ChatView extends StatelessWidget {
             Expanded(
               child: items.isEmpty
                   ? _EmptyState(
+                      // Another conversation (a company switch) reads its
+                      // own starters.
+                      key: ObjectKey(vm),
                       controller: controller,
                       formatter: formatter,
                       record: record,
@@ -635,7 +638,8 @@ class _ChatView extends StatelessWidget {
     AssistantReplyItem item,
   ) => assistantPlainText(
     item.text.toString(),
-    labels: vm.recordLabel,
+    // Read aloud, copied or reported once: never as still being read.
+    labels: (type, id) => vm.recordLabel(type, id, loading: null),
     formatter: formatter,
     unnamed: (type) => assistantUnnamedRecord(context, type),
   );
@@ -830,6 +834,7 @@ class _RecordInViewState extends State<_RecordInView> {
 
 class _EmptyState extends StatefulWidget {
   const _EmptyState({
+    super.key,
     required this.controller,
     required this.formatter,
     this.record,
@@ -986,13 +991,14 @@ class _ComposerState extends State<_Composer> {
 
   /// Whether Cmd/Ctrl+Enter in the composer approves [card]: only from an
   /// empty composer (a user typing "no, don't…" who sends by habit must not
-  /// approve), never an email (it can't be unsent: its own button, or the
-  /// chord on the focused card), and only figures the card has drawn.
+  /// approve), never what emails a client (it can't be unsent: its own
+  /// button, or the chord on the focused card), and only figures the card has
+  /// drawn.
   bool _chordApproves(AssistantWriteCard card) =>
       !widget.offline &&
       card.drawnAsLoaded &&
       _text.text.trim().isEmpty &&
-      assistantComposerApproves(card.write.name);
+      assistantComposerApproves(card.write.name, card.data);
 
   void _fill(String text) {
     if (!mounted) return;

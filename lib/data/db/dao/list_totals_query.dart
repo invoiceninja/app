@@ -104,6 +104,26 @@ Expression<String> listTotalsCurrencyExpression(
   return CustomExpression<String>(sql, watchedTables: watched);
 }
 
+/// Whether a blank [listTotalsCurrencyExpression] really is the company's
+/// currency: the record's client is on this device, and its group too if it
+/// has one. Otherwise it is only unknown.
+Expression<bool> clientCurrencyResolved(
+  AppDatabase db,
+  TableInfo<Table, dynamic> table,
+  GeneratedColumn<String> clientId,
+) {
+  final t = table.actualTableName;
+  return CustomExpression<bool>(
+    'EXISTS (SELECT 1 FROM ${db.clients.actualTableName} lt_c '
+    'WHERE lt_c.company_id = $t.company_id AND lt_c.id = $t.${clientId.name} '
+    "AND (COALESCE(lt_c.group_settings_id, '') = '' OR EXISTS ("
+    'SELECT 1 FROM ${db.groupSettings.actualTableName} lt_g '
+    'WHERE lt_g.company_id = lt_c.company_id '
+    'AND lt_g.id = lt_c.group_settings_id)))',
+    watchedTables: [db.clients, db.groupSettings],
+  );
+}
+
 /// Sums [rows] by currency: each row's amount less its [ListTotalsQuery.less]
 /// columns — or its [ListTotalsQuery.figure] — in `Decimal`, skipping
 /// non-positive figures when [ListTotalsQuery.positiveOnly]. Currencies keep

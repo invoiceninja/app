@@ -466,30 +466,34 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
               rows: [
                 ...shown,
                 if (!_all && rows.length > 5)
-                  InkWell(
-                    onTap: () {
-                      widget.onExpand?.call();
-                      setState(() => _all = true);
-                    },
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minHeight: Env.isTouchPrimary ? 48 : 36,
-                      ),
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: InSpacing.lg(context),
+                  // An InkWell is no button to a screen reader on its own.
+                  Semantics(
+                    button: true,
+                    child: InkWell(
+                      onTap: () {
+                        widget.onExpand?.call();
+                        setState(() => _all = true);
+                      },
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: Env.isTouchPrimary ? 48 : 36,
                         ),
-                        child: Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          heightFactor: 1,
-                          child: Text(
-                            context.tr('assistant_show_all', {
-                              'count': '${rows.length}',
-                            }),
-                            style: TextStyle(
-                              color: theme.accentInk,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: InSpacing.lg(context),
+                          ),
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            heightFactor: 1,
+                            child: Text(
+                              context.tr('assistant_show_all', {
+                                'count': '${rows.length}',
+                              }),
+                              style: TextStyle(
+                                color: theme.accentInk,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
                           ),
                         ),
@@ -499,10 +503,14 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
                 // Per currency, the column the rows show — only for a
                 // complete read whose totals count every row (never a figure
                 // that silently leaves a cancelled or draft row out).
-                if (p.complete && p.totalsCoverRows && p.rows.length > 1)
-                  for (final e in p.totals!.entries)
-                    if (e.value[_totalField(p.entity)] case final sum?)
-                      _total(context, _formatTotal(sum, e.key)),
+                if (p.complete &&
+                    p.totalsCoverRows &&
+                    rows.length == p.rows.length &&
+                    rows.length > 1)
+                  if (_totalField(p) case final field?)
+                    for (final e in p.totals!.entries)
+                      if (e.value[field] case final sum?)
+                        _total(context, field, _formatTotal(sum, e.key)),
               ],
             ),
           ),
@@ -522,7 +530,7 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
     );
   }
 
-  Widget _total(BuildContext context, String amount) {
+  Widget _total(BuildContext context, String field, String amount) {
     final theme = context.inTheme;
     return ColoredBox(
       color: theme.surfaceAlt,
@@ -536,10 +544,7 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
           children: [
             Expanded(
               child: Text(
-                context.tr(switch (widget.projection.entity) {
-                  'payments' || 'quotes' => 'total',
-                  _ => 'balance',
-                }),
+                context.tr(field == 'balance' ? 'balance' : 'total'),
                 style: TextStyle(color: theme.ink2, fontSize: 13),
               ),
             ),
@@ -558,12 +563,26 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
     );
   }
 
-  /// The totals field matching the column a row shows.
-  static String _totalField(String entity) => switch (entity) {
-    'payments' => 'net',
-    'quotes' => 'amount',
-    _ => 'balance',
-  };
+  /// The totals field that adds up what the rows show; null when none does,
+  /// and no total is drawn.
+  static String? _totalField(AssistantProjection p) {
+    switch (p.entity) {
+      case 'invoices':
+        final owed = p.rows.where((r) => AssistantInvoiceRow(r).showsBalance);
+        if (owed.length == p.rows.length) return 'balance';
+        return owed.isEmpty ? 'amount' : null;
+      case 'quotes':
+        return 'amount';
+      case 'payments':
+        // A row shows what was paid, the total what wasn't refunded of it.
+        bool refunded(Map<String, Object?> r) =>
+            (Decimal.tryParse('${r['refunded'] ?? ''}') ?? Decimal.zero) !=
+            Decimal.zero;
+        return p.rows.any(refunded) ? null : 'net';
+      default:
+        return 'balance';
+    }
+  }
 
   String _formatTotal(String sum, String currencyId) {
     final d = Decimal.tryParse(sum);
@@ -578,21 +597,20 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
     AssistantInvoiceRow i,
     Date today,
   ) {
-    String date(Date d) => widget.formatter?.date(d.toIso()) ?? d.toIso();
+    // Until the company's formats load, a date can't be written.
+    String date(Date d) => widget.formatter?.date(d.toIso()) ?? '';
+    String dueOn(Date d) => switch (date(d)) {
+      '' => '',
+      final day => context.tr('due_on_date_label', {'date': day}),
+    };
     final due = i.due;
     if (due != null && (i.isUnpaid || i.statusId.isEmpty)) {
       final days = due.differenceInDays(today);
       if (!i.isUnpaid || days > kRowWhenWindowDays) {
-        return (
-          lead: context.tr('due_on_date_label', {'date': date(due)}),
-          late: null,
-        );
+        return (lead: dueOn(due), late: null);
       }
       if (days < 0) {
-        return (
-          lead: context.tr('due_on_date_label', {'date': date(due)}),
-          late: lateText(context, -days),
-        );
+        return (lead: dueOn(due), late: lateText(context, -days));
       }
       return (
         lead: switch (days) {
@@ -625,7 +643,7 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
     }
 
     String date(Object? iso) =>
-        iso is String && iso.isNotEmpty ? (f?.date(iso) ?? iso) : '';
+        iso is String && iso.isNotEmpty ? (f?.date(iso) ?? '') : '';
 
     final path =
         _entityPaths[switch (entity) {
@@ -650,13 +668,7 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
         lead: when.lead,
         subline: when.late,
         sublineIsLate: when.late != null,
-        // What is owed; a draft or a paid invoice owes nothing, and "$0.00"
-        // would say nothing about it.
-        amount: money(
-          i.balance > Decimal.zero || r['amount'] == null
-              ? r['balance']
-              : r['amount'],
-        ),
+        amount: money(r[i.showsBalance ? 'balance' : 'amount']),
         badge: status == null
             ? null
             : InvoiceStatusPill(
@@ -681,7 +693,7 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
       return DashboardRecordRow(
         number: q.number,
         client: q.clientName,
-        lead: isOpen && until != null
+        lead: isOpen && until != null && f != null
             ? context.tr('valid_until_date_label', {
                 'date': date(until.toIso()),
               })

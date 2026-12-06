@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:admin/domain/assistant/assistant_card_spec.dart';
 import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
+import 'package:admin/domain/assistant/assistant_write_plan.dart';
+import 'package:admin/domain/assistant/assistant_writes.dart';
 import 'package:admin/ui/features/assistant/assistant_card_body.dart';
 
 import '../../_localization_helper.dart';
@@ -34,12 +36,44 @@ void main() {
     expect(
       {
         for (final name in kAssistantCardSpecs.keys)
-          if (!assistantComposerApproves(name)) name,
+          if (!assistantComposerApproves(name, const AssistantCardData())) name,
       },
       {'email_invoices', 'send_invoice_reminders'},
     );
     // Nor a change with no card.
-    expect(assistantComposerApproves('delete_invoices'), isFalse);
+    expect(
+      assistantComposerApproves('delete_invoices', const AssistantCardData()),
+      isFalse,
+    );
+  });
+
+  test('marking paid is outward for a client emailed a receipt, and only '
+      'then', () {
+    const tool = 'mark_invoices_paid';
+    AssistantCardData card(Set<String> receipts) => AssistantCardData(
+      plan: AssistantBulkPlan(AssistantBulkKind.markPaid, [
+        AssistantPlanRow(
+          AssistantInvoiceFacts.fromJson(const {'id': 'A', 'client_id': 'c1'}),
+        ),
+        AssistantPlanRow(
+          AssistantInvoiceFacts.fromJson(const {'id': 'B', 'client_id': 'c2'}),
+          skipReasonKey: 'assistant_skip_paid',
+        ),
+      ]),
+      receiptClientIds: receipts,
+    );
+    final spec = kAssistantCardSpecs[tool]!;
+
+    expect(assistantCardTier(spec, card({'c1'})), AssistantRiskTier.outward);
+    expect(assistantComposerApproves(tool, card({'c1'})), isFalse);
+    // Nobody gets one, or only for an invoice that is skipped.
+    for (final receipts in [
+      <String>{},
+      {'c2'},
+    ]) {
+      expect(assistantCardTier(spec, card(receipts)), AssistantRiskTier.books);
+      expect(assistantComposerApproves(tool, card(receipts)), isTrue);
+    }
   });
 
   final l10n = bundledLocalization();

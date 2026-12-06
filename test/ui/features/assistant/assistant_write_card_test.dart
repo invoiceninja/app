@@ -1205,6 +1205,110 @@ void _specTests() {
       );
     });
 
+    testWidgets('a mark paid that emails a receipt: T3\'s icon and no chord, '
+        'and its own undo', (tester) async {
+      final card = markPaidCard();
+      card.data = AssistantCardData(
+        plan: card.data!.plan,
+        clients: card.data!.clients,
+        receiptClientIds: const {'c1'},
+      );
+      await _pump(tester, card, chordTarget: true);
+      expect(
+        find.text(
+          "Emails your client a receipt, which can't be unsent. Changes "
+          'balances. To undo: delete the payment. Any receipt emailed and the '
+          'sent status stay.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.send_outlined), findsOneWidget);
+      expect(find.text('↵'), findsNothing);
+    }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
+
+    group(
+      'a draft that updates products says deleting it won\'t undo that',
+      () {
+        const defaults = AssistantCreateDefaults(updatesProducts: true);
+        const products =
+            'Only changes your account. Deleting the draft doesn\'t restore '
+            'product prices.';
+        const undoable = 'Only changes your account. You can undo it.';
+
+        for (final tool in ['create_invoice', 'create_quote']) {
+          testWidgets(tool, (tester) async {
+            AssistantWriteCard card(String product) => AssistantWriteCard(
+              AssistantPendingWrite(
+                toolUseId: 'tu_1',
+                name: tool,
+                call: mapAssistantToolCall(tool, {
+                  'client_id': 'c1',
+                  'line_items': [
+                    {'product_key': product, 'cost': 49, 'quantity': 1},
+                  ],
+                }, phase: AssistantPhase.pitchWrites),
+                tainted: const {},
+              ),
+            )..data = const AssistantCardData(create: defaults);
+            await _pump(tester, card('Hosting'));
+            expect(find.text(products), findsOneWidget);
+            expect(find.text(undoable), findsNothing);
+
+            await tester.pumpWidget(const SizedBox());
+            await _pump(tester, card(''));
+            expect(find.text(undoable), findsOneWidget);
+          });
+        }
+
+        testWidgets('a copy', (tester) async {
+          Future<void> pump(
+            List<Map<String, Object?>> lines, {
+            bool foreign = false,
+          }) async {
+            await tester.pumpWidget(const SizedBox());
+            final card = _copyCard()
+              ..data = AssistantCardData(
+                clone: planClone({
+                  'id': 'A',
+                  'number': '0042',
+                  'client_id': 'c1',
+                  'line_items': lines,
+                }, canCreateInvoice: true),
+                create: AssistantCreateDefaults(
+                  updatesProducts: true,
+                  unconvertedPrices: foreign,
+                  foreignCurrency: foreign,
+                ),
+              );
+            await _pump(tester, card);
+          }
+
+          const hosting = {'product_key': 'Hosting', 'type_id': '1'};
+          // An expense's line is copied as a product's.
+          await pump([
+            hosting,
+            {'product_key': 'Flights', 'type_id': '6'},
+            {'product_key': 'Design', 'type_id': '2'},
+          ]);
+          expect(find.text(products), findsOneWidget);
+          expect(find.textContaining('of Hosting, Flights in'), findsOneWidget);
+
+          // Task time, and a line naming no product.
+          await pump([
+            {'product_key': 'Design', 'type_id': '2'},
+            {'product_key': '', 'type_id': '1'},
+          ]);
+          expect(find.text(undoable), findsOneWidget);
+
+          // The server updates none from another currency, and a copy's prices
+          // are already in its client's.
+          await pump([hosting], foreign: true);
+          expect(find.text(undoable), findsOneWidget);
+          expect(find.textContaining("aren't converted"), findsNothing);
+        });
+      },
+    );
+
     testWidgets('says nothing where nothing can be approved', (tester) async {
       final card = markPaidCard();
       card.data = AssistantCardData(

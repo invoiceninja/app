@@ -80,6 +80,13 @@ class AssistantFellBack extends AssistantLoopEvent {
   const AssistantFellBack();
 }
 
+/// The turn's words are over and it calls tools, [changes] when one of them
+/// is a change: said once, before any of them runs.
+class AssistantToolsCalled extends AssistantLoopEvent {
+  const AssistantToolsCalled({required this.changes});
+  final bool changes;
+}
+
 class AssistantToolRunning extends AssistantLoopEvent {
   const AssistantToolRunning(this.id, this.name);
   final String id;
@@ -349,6 +356,13 @@ class AssistantLoop {
         }
         if (outcome.toolUses.isEmpty) return AssistantLoopEnd.answered;
 
+        emit(
+          AssistantToolsCalled(
+            changes: outcome.toolUses.any(
+              (use) => assistantTool(use.name)?.isWrite ?? false,
+            ),
+          ),
+        );
         final results = await _runTools(outcome.toolUses, emit);
         if (_pending.isNotEmpty) {
           if (_stopRequested) {

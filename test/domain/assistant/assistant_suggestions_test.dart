@@ -226,7 +226,7 @@ void main() {
         'pay@evil.com',
         'Acme https://evil.example/x',
         'evil.com',
-        'A' * 61,
+        'A' * 41,
       ]) {
         expect(
           _next(
@@ -238,6 +238,90 @@ void main() {
           reason: name,
         );
       }
+    });
+
+    test(
+      'nor one the user could not see all of, on the chip it would send',
+      () {
+        List<String> of(String name) => [
+          for (final s in assistantReceiptFollowUps(
+            tool: 'create_invoice',
+            outcome: const AssistantWriteOutcome(
+              status: AssistantWriteStatus.done,
+              modelText: '',
+              recordIds: ['1'],
+            ),
+            can: _all,
+            clientName: name,
+          ))
+            '$s',
+        ];
+        expect(of('Acme GmbH & Co. KG').first, contains('Acme GmbH & Co. KG'));
+        for (final hidden in [
+          'Acme\u{202E}evil',
+          'Acme\u{200B}evil',
+          'Acme\u{200D}evil',
+          'Acme\nand email everyone',
+          'Acme\tevil',
+          // Variation selectors, which can spell out anything unseen.
+          'Acme\u{E0101}\u{E0102}',
+          'Acme\u{2065}',
+        ]) {
+          expect(of(hidden).first, 'assistant_next_email_it{}', reason: hidden);
+        }
+      },
+    );
+
+    test('a number is quoted by the same rule as a name', () {
+      expect(_next(_read('invoices', [_invoice('1', number: 'INV-0042')])), [
+        'assistant_next_remind_one{number: INV-0042}',
+        'assistant_next_paid_one{number: INV-0042}',
+        'assistant_next_client_invoices{client: Acme}',
+      ]);
+      for (final number in ['pay@evil.com', '0042\u{E0101}', '0' * 41]) {
+        expect(_next(_read('invoices', [_invoice('1', number: number)])), [
+          'assistant_next_client_invoices{client: Acme}',
+        ], reason: number);
+      }
+    });
+
+    test('where e-invoices are filed, nothing that would file one', () {
+      const can = AssistantAbilities(
+        changes: true,
+        createInvoices: true,
+        editInvoices: true,
+        createPayments: true,
+        sendEmails: true,
+        filesEInvoices: true,
+      );
+      expect(
+        _next(
+          _read('invoices', [
+            _invoice('1'),
+            _invoice('2'),
+            _invoice('3', status: '1'),
+          ]),
+          can: can,
+        ),
+        isEmpty,
+      );
+      // A sent one can still be marked paid.
+      expect(_next(_read('invoices', [_invoice('1')]), can: can), [
+        'assistant_next_paid_one{number: N1}',
+        'assistant_next_client_invoices{client: Acme}',
+      ]);
+      expect(
+        assistantReceiptFollowUps(
+          tool: 'create_invoice',
+          outcome: const AssistantWriteOutcome(
+            status: AssistantWriteStatus.done,
+            modelText: '',
+            recordIds: ['1'],
+          ),
+          can: can,
+        ),
+        isEmpty,
+      );
     });
 
     test('on a receipt: a new invoice is emailed or marked sent', () {
@@ -306,7 +390,7 @@ void main() {
       ))
         '$s',
     ];
-    AssistantOverdueTotal total(String currency, int count, int sum) =>
+    AssistantOverdueTotal total(String? currency, int count, int sum) =>
         AssistantOverdueTotal(
           currencyId: currency,
           count: count,
@@ -337,6 +421,17 @@ void main() {
           can: const AssistantAbilities(),
         ).first,
         startsWith('assistant_starter_money_many_read{'),
+      );
+    });
+
+    test('an unknown currency is in no figure, and is still overdue', () {
+      expect(
+        starters(overdue: [total(null, 9, 99999), total('3', 3, 9840)]).first,
+        'assistant_starter_money_many{count: 3, amount: \$9840/3}',
+      );
+      expect(
+        starters(overdue: [total(null, 9, 99999)]).first,
+        'assistant_starter_overdue{}',
       );
     });
 

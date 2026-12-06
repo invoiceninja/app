@@ -2963,5 +2963,7 @@
   "assistant_unknown_create_quote": "Couldn't confirm whether the quote was saved. Check :client's quotes before trying again.",
   "assistant_total_differs_quote": "The card showed :amount. Check the quote.",
   "assistant_what_can_quotes": "It can look up quotes too.",
-  "assistant_what_can_quotes_writes": "It can look up quotes too, and create draft ones for you to approve."
+  "assistant_what_can_quotes_writes": "It can look up quotes too, and create draft ones for you to approve.",
+  "assistant_risk_products": "Only changes your account. Deleting the draft doesn't restore product prices.",
+  "assistant_risk_receipt": "Emails your client a receipt, which can't be unsent. Changes balances. To undo: :undo"
 }

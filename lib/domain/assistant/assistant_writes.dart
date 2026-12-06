@@ -132,6 +132,14 @@ class AssistantCardData {
   /// Clients whose settings email a payment receipt when an invoice is
   /// marked paid (`send_email_on_mark_paid`).
   final Set<String> receiptClientIds;
+
+  /// Those of them approving it emails a receipt: one of their invoices goes
+  /// ahead.
+  Set<String> get receiptClients => {
+    for (final r in plan?.rows ?? const <AssistantPlanRow>[])
+      if (r.isSent && receiptClientIds.contains(r.invoice.clientId))
+        r.invoice.clientId,
+  };
 }
 
 /// What a new document gets on save that the model's request doesn't say

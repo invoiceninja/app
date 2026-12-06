@@ -398,15 +398,15 @@ class AssistantViewModel extends ChangeNotifier {
       _records['${ref.type}:${ref.id}'];
 
   /// What a link to a record reads: its label in the rows this conversation
-  /// read, else the device's, `…` while that is being read; null when
+  /// read, else the device's, [loading] while that is being read; null when
   /// neither knows it. Never its id.
-  String? recordLabel(String type, String id) {
+  String? recordLabel(String type, String id, {String? loading = '…'}) {
     final key = '$type:$id';
     final read = fromResults('labels', _rowLabels)[key];
     if (read != null) return read;
     final label = _records[key]?.label ?? '';
     if (label.isNotEmpty) return label;
-    return _recordsLoading.contains(key) ? '…' : null;
+    return _recordsLoading.contains(key) ? loading : null;
   }
 
   /// Reads [refs] from the device (again, when already read), then asks the
@@ -675,16 +675,15 @@ class AssistantViewModel extends ChangeNotifier {
         if (delta.contains(']')) _nameRecords(reply);
       case AssistantFellBack():
         break;
+      case AssistantToolsCalled(:final changes):
+        reply.dropPreamble(changes: changes);
       case AssistantWriteProposed(:final write):
-        reply.dropPreamble();
         final card = AssistantWriteCard(write);
         reply.writes.add(card);
         _load(card);
       case AssistantToolRunning(:final id, :final name):
-        reply.dropPreamble();
         reply.tools.add(AssistantToolRow(id: id, name: name));
       case AssistantToolFinished(:final id, :final projection, :final error):
-        reply.dropPreamble();
         final row = reply.tools.where((t) => t.id == id).firstOrNull;
         if (row != null) {
           row
@@ -771,14 +770,19 @@ class AssistantReplyItem extends AssistantItem {
     text.write(held);
   }
 
-  /// The turn calls a tool: what it said first goes if it only announced the
-  /// lookup ([isAssistantPreamble]); an answer stays.
-  void dropPreamble() {
-    _held.clear();
+  /// The turn calls tools, [changes] when one is a change: what it said first
+  /// goes if it only announced the lookup ([isAssistantPreamble]); an answer
+  /// stays. Nothing is drawn in between, so what goes was never seen.
+  void dropPreamble({required bool changes}) {
+    showHeld();
     final start = _turnStart;
     if (start == null) return;
     final all = text.toString();
-    if (!isAssistantPreamble(all.substring(start))) return;
+    // It can be saying something about the change, or what this reply read.
+    final mayAnswer = changes || results.isNotEmpty;
+    if (!isAssistantPreamble(all.substring(start), mayAnswer: mayAnswer)) {
+      return;
+    }
     text
       ..clear()
       ..write(all.substring(0, start));

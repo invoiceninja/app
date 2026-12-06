@@ -349,28 +349,46 @@ class AssistantController extends ChangeNotifier {
       editInvoices: can('edit_invoice'),
       createPayments: can('create_payment'),
       sendEmails: company?.maySendEmails ?? false,
+      // Until it is read: better to offer less than what is then refused.
+      filesEInvoices: _filesEInvoices ?? _deviceChecks != null,
     );
   }
+
+  /// Whether the company files e-invoices, as last read for the suggestions;
+  /// null until it is.
+  bool? _filesEInvoices;
 
   /// What is past due on this device, as last read for the starters; null
   /// until it is.
   List<AssistantOverdueTotal>? get overdue => _overdue;
   List<AssistantOverdueTotal>? _overdue;
 
-  /// Reads what the empty chat's starters show; it calls this each time it
-  /// appears. Until it lands the starters are the fixed ones.
+  /// Reads what this conversation's suggestions need: what is past due, for
+  /// the empty chat's starters, and whether the company files e-invoices. The
+  /// empty chat calls it each time it appears; until it lands the starters
+  /// are the fixed ones.
   Future<void> refreshStarters() async {
-    final load = _loadOverdue;
     final companyId = _companyId;
-    if (load == null || companyId.isEmpty) return;
-    try {
-      final overdue = await load(companyId);
-      if (_disposed || companyId != _companyId) return;
-      _overdue = overdue;
-      notifyListeners();
-    } catch (_) {
-      // The fixed starters stay.
+    if (companyId.isEmpty) return;
+    Future<void> read<T>(Future<T>? value, void Function(T value) keep) async {
+      if (value == null) return;
+      try {
+        final result = await value;
+        if (_disposed || companyId != _companyId) return;
+        keep(result);
+        notifyListeners();
+      } catch (_) {
+        // As it was: the fixed starters, the fewer suggestions.
+      }
     }
+
+    await Future.wait([
+      read(_loadOverdue?.call(companyId), (v) => _overdue = v),
+      read(
+        _deviceChecks?.call(companyId, const []),
+        (v) => _filesEInvoices = v.filesEInvoices,
+      ),
+    ]);
   }
 
   bool _onPage = false;
@@ -615,6 +633,7 @@ class AssistantController extends ChangeNotifier {
       _retire(_conversation);
       _conversation = null;
       _overdue = null;
+      _filesEInvoices = null;
       if (userId.isEmpty) _open = false;
     }
     var availability = company?.assistant ?? AssistantAvailability.missing;

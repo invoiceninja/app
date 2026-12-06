@@ -6,6 +6,8 @@ library;
 
 import 'package:material_ui/material_ui.dart' show IconData, Icons;
 
+import 'package:admin/domain/assistant/assistant_writes.dart';
+
 /// Whom a change affects and whether it can be taken back. The card's footer
 /// says it in the same words on every card, and [outward] is never approved
 /// from the composer.
@@ -162,6 +164,8 @@ class AssistantCardSpec {
   });
 
   final IconData icon;
+
+  /// The change's own tier; one card's is [assistantCardTier].
   final AssistantRiskTier tier;
   final AssistantCardBody body;
 
@@ -209,10 +213,6 @@ class AssistantCardSpec {
   /// Where the request names the record: the card's bold line.
   final String? subjectPath;
   final List<AssistantCardField> fields;
-
-  /// Whether Cmd/Ctrl+Enter in the composer may approve it: never one a
-  /// client receives (its own button, or the chord on the focused card).
-  bool get composerApproves => tier != AssistantRiskTier.outward;
 }
 
 /// Every change's card, by its write tool (`assistant_card_spec_test` holds
@@ -306,7 +306,22 @@ const Map<String, AssistantCardSpec> kAssistantCardSpecs = {
   ),
 };
 
-/// Whether Cmd/Ctrl+Enter in the composer may approve a change by [tool];
-/// never one that has no card.
-bool assistantComposerApproves(String tool) =>
-    kAssistantCardSpecs[tool]?.composerApproves ?? false;
+/// The tier of one card: its change's own, unless what the card read ([data])
+/// says a client receives something too (a mark paid that emails a receipt).
+/// The card's footer, the icon and the chord on its button, and the
+/// composer's chord all follow this.
+AssistantRiskTier assistantCardTier(
+  AssistantCardSpec spec,
+  AssistantCardData? data,
+) => data != null && data.receiptClients.isNotEmpty
+    ? AssistantRiskTier.outward
+    : spec.tier;
+
+/// Whether Cmd/Ctrl+Enter in the composer may approve [tool]'s card: never
+/// what a client receives (its own button, or the chord on the focused card),
+/// nor a change that has no card.
+bool assistantComposerApproves(String tool, AssistantCardData? data) {
+  final spec = kAssistantCardSpecs[tool];
+  return spec != null &&
+      assistantCardTier(spec, data) != AssistantRiskTier.outward;
+}

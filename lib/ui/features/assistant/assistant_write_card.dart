@@ -6,10 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/data/models/domain/billing/billing_doc_fields.dart';
-import 'package:admin/data/models/domain/billing/line_item.dart';
 import 'package:admin/data/models/domain/billing/line_item_type.dart';
 import 'package:admin/domain/assistant/assistant_card_spec.dart';
-import 'package:admin/domain/assistant/assistant_write_plan.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 import 'package:admin/ui/core/utils/platform_modifier.dart';
@@ -230,6 +228,33 @@ class _ProposalState extends State<_Proposal> {
     return false;
   }
 
+  /// The products on a new document's lines (a copy's are the ones it copies),
+  /// by the server's rule for which a save updates (`UpdateOrCreateProduct`).
+  Set<String> get _products {
+    final lines =
+        (card.data?.clone?.data ?? card.write.call.data)['line_items'];
+    return {
+      if (lines is List)
+        for (final line in lines)
+          if (line is Map &&
+              '${line['product_key'] ?? ''}'.isNotEmpty &&
+              LineItemType.fromWire('${line['type_id'] ?? ''}') ==
+                  LineItemType.standard)
+            '${line['product_key']}',
+    };
+  }
+
+  /// Those whose price and description saving it overwrites: deleting the
+  /// draft doesn't bring them back.
+  Set<String> get _updatedProducts {
+    final defaults = card.data?.create;
+    return defaults != null &&
+            defaults.updatesProducts &&
+            !defaults.foreignCurrency
+        ? _products
+        : const {};
+  }
+
   /// What surprises or reaches outside, the gravest first: past the first
   /// few they fold into "+2 notes". The values that came from a record are
   /// one note, and so is everyone else who gets an email, so none of those
@@ -237,16 +262,8 @@ class _ProposalState extends State<_Proposal> {
   List<String> _exceptions(BillingDocFields? seed) {
     final data = card.data;
     final defaults = data?.create;
-    final receiptClients = {
-      for (final r in data?.plan?.rows ?? const <AssistantPlanRow>[])
-        if (r.isSent && data!.receiptClientIds.contains(r.invoice.clientId))
-          r.invoice.clientId,
-    };
-    final products = {
-      for (final line in seed?.lineItems ?? const <LineItem>[])
-        if (line.productKey.isNotEmpty && line.typeId == LineItemType.standard)
-          line.productKey,
-    };
+    final receiptClients = data?.receiptClients ?? const <String>{};
+    final updated = _updatedProducts;
     return [
       if (data?.blockedKey case final key?) context.tr(key),
       if (data?.plan?.isEmpty ?? false) context.tr('assistant_nothing_left'),
@@ -265,13 +282,14 @@ class _ProposalState extends State<_Proposal> {
           ].join(', '),
         }),
       if (_mentionsOtherClient()) context.tr('assistant_other_records'),
-      if ((defaults?.updatesProducts ?? false) &&
-          !(defaults?.foreignCurrency ?? false) &&
-          products.isNotEmpty)
+      if (updated.isNotEmpty)
         context.tr('assistant_updates_products', {
-          'products': products.join(', '),
+          'products': updated.join(', '),
         }),
-      if ((defaults?.unconvertedPrices ?? false) && products.isNotEmpty)
+      // Never on a copy: its prices are the ones its client was billed.
+      if (seed != null &&
+          (defaults?.unconvertedPrices ?? false) &&
+          _products.isNotEmpty)
         context.tr('assistant_unconverted_prices'),
     ];
   }
@@ -311,6 +329,7 @@ class _ProposalState extends State<_Proposal> {
         ..drawnData = data;
     }
     final loading = assistantCardLoading(card, spec);
+    final tier = assistantCardTier(spec, data);
     final count = data?.plan?.sendIds.length ?? 0;
     // Nothing left (0) reads as the plain action, never "Mark 0 …".
     final primary = count <= 1 || spec.primaryManyKey == null
@@ -363,7 +382,11 @@ class _ProposalState extends State<_Proposal> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (!blocked) ...[
-                  _RiskFooter(spec: spec),
+                  _RiskFooter(
+                    spec: spec,
+                    tier: tier,
+                    updatesProducts: _updatedProducts.isNotEmpty,
+                  ),
                   SizedBox(height: InSpacing.md(context)),
                 ],
                 _Buttons(
@@ -400,12 +423,12 @@ class _ProposalState extends State<_Proposal> {
                     Expanded(
                       child: _Primary(
                         label: primary,
-                        outward: spec.tier == AssistantRiskTier.outward,
+                        outward: tier == AssistantRiskTier.outward,
                         running: running,
                         showChord:
                             canApprove &&
                             view.chordTarget &&
-                            spec.composerApproves,
+                            tier != AssistantRiskTier.outward,
                         onPressed: canApprove ? approve : null,
                       ),
                     ),
@@ -620,15 +643,28 @@ class _Exceptions extends StatelessWidget {
 }
 
 /// Who a change affects and whether it can be taken back, in the same words
-/// on every card of its tier.
+/// on every card of its tier, unless those wouldn't be true of this one.
 class _RiskFooter extends StatelessWidget {
-  const _RiskFooter({required this.spec});
+  const _RiskFooter({
+    required this.spec,
+    required this.tier,
+    required this.updatesProducts,
+  });
+
   final AssistantCardSpec spec;
+  final AssistantRiskTier tier;
+
+  /// Saving the draft changes products too, which deleting it leaves changed.
+  final bool updatesProducts;
 
   @override
   Widget build(BuildContext context) {
     final theme = context.inTheme;
-    final (icon, text) = switch (spec.tier) {
+    final (icon, text) = switch (tier) {
+      AssistantRiskTier.internal when updatesProducts => (
+        Icons.inventory_2_outlined,
+        context.tr('assistant_risk_products'),
+      ),
       AssistantRiskTier.internal => (
         Icons.undo,
         context.tr('assistant_risk_internal'),
@@ -636,6 +672,13 @@ class _RiskFooter extends StatelessWidget {
       AssistantRiskTier.books => (
         Icons.account_balance_outlined,
         context.tr('assistant_risk_books', {'undo': context.tr(spec.undoKey!)}),
+      ),
+      // A change to the books that emails the client too.
+      AssistantRiskTier.outward when spec.tier == AssistantRiskTier.books => (
+        Icons.outgoing_mail,
+        context.tr('assistant_risk_receipt', {
+          'undo': context.tr(spec.undoKey!),
+        }),
       ),
       AssistantRiskTier.outward => (
         Icons.outgoing_mail,

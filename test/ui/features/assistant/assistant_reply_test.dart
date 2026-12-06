@@ -1,16 +1,22 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/theme.dart';
+import 'package:admin/data/models/value/company_format_settings.dart';
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/data/models/value/datetime_format.dart';
 import 'package:admin/domain/assistant/assistant_device_records.dart';
+import 'package:admin/domain/assistant/assistant_suggestions.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/ui/features/assistant/assistant_coverage_note.dart';
 import 'package:admin/ui/features/assistant/assistant_reply.dart';
+import 'package:admin/ui/features/assistant/assistant_suggestion_chips.dart';
 import 'package:admin/ui/features/assistant/assistant_view_model.dart';
 import 'package:admin/ui/features/dashboard/widgets/dashboard_record_row.dart';
+import 'package:admin/utils/formatting.dart';
 
 import '../../../_localization_helper.dart';
 
@@ -144,14 +150,99 @@ void main() {
       'amount': '100',
       'balance': balance,
     };
-    Widget rows(AssistantProjection p) => SingleChildScrollView(
-      child: AssistantResultRows(
-        projection: p,
-        formatter: null,
-        onOpenRecord: (_, _) {},
-      ),
+    final iso = Formatter(
+      settings: CompanyFormatSettings.fallback,
+      currencies: const {},
+      countries: const {},
+      dateFormats: {
+        for (final id in [CompanyFormatSettings.fallback.dateFormatId])
+          id: DatetimeFormat(id: id, format: 'yyyy-MM-dd'),
+      },
     );
+    Widget rows(AssistantProjection p, {Formatter? formatter}) =>
+        SingleChildScrollView(
+          child: AssistantResultRows(
+            projection: p,
+            formatter: formatter,
+            onOpenRecord: (_, _) {},
+          ),
+        );
     Finder text(String s) => find.textContaining(s, findRichText: true);
+
+    testWidgets('a date is never written before the formats load', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        rows(
+          read('invoices', [
+            invoice('1', '2', due: today.addDays(-36)),
+            invoice('2', '2', due: today.addDays(90)),
+            invoice('3', '4', balance: '0'),
+          ]),
+        ),
+      );
+      expect(text('36 days late'), findsOneWidget);
+      expect(text('Due '), findsNothing);
+      expect(text('${today.year}-'), findsNothing);
+      expect(text('2026-'), findsNothing);
+
+      await pump(
+        tester,
+        rows(
+          read('quotes', [
+            {
+              'id': '1',
+              'number': 'Q1',
+              'status_id': '2',
+              'due_date': today.addDays(12).toIso(),
+              'date': '2026-10-02',
+              'amount': '100',
+            },
+          ]),
+        ),
+      );
+      expect(text('expires in 12 days'), findsOneWidget);
+      expect(text('Valid until'), findsNothing);
+      expect(text('2026-'), findsNothing);
+    });
+
+    testWidgets('the total adds up what the rows show, or is not drawn', (
+      tester,
+    ) async {
+      // One owes 40 of its 100; the other is paid, and shows its 100.
+      final owed = invoice('1', '3', due: today, balance: '40');
+      final paid = invoice('2', '4', balance: '0');
+      await pump(tester, rows(read('invoices', [owed, paid])));
+      expect(find.text('40'), findsOneWidget);
+      expect(find.text('100'), findsOneWidget);
+      expect(find.text('Balance'), findsNothing);
+      expect(find.text('Total'), findsNothing);
+
+      await pump(tester, rows(read('invoices', [owed, owed])));
+      expect(find.text('Balance'), findsOneWidget);
+      expect(find.text('80'), findsOneWidget);
+
+      await pump(tester, rows(read('invoices', [paid, paid])));
+      expect(find.text('Balance'), findsNothing);
+      expect(find.text('Total'), findsOneWidget);
+      expect(find.text('200'), findsOneWidget);
+
+      Map<String, Object?> payment(String refunded) => {
+        'id': 'p$refunded',
+        'number': '1',
+        'client_id': 'c1',
+        'status_id': refunded == '0' ? '4' : '5',
+        'amount': '50',
+        'refunded': refunded,
+      };
+      await pump(tester, rows(read('payments', [payment('0'), payment('0')])));
+      expect(find.text('Total'), findsOneWidget);
+      expect(find.text('100'), findsOneWidget);
+      await pump(tester, rows(read('payments', [payment('0'), payment('20')])));
+      expect(find.text('50'), findsNWidgets(2));
+      expect(find.text('Total'), findsNothing);
+    });
 
     testWidgets('say when an invoice is due and how late, with its status', (
       tester,
@@ -168,6 +259,7 @@ void main() {
             invoice('4', '2', due: far),
             invoice('5', '4', due: late, balance: '0'),
           ]),
+          formatter: iso,
         ),
       );
       expect(text('Due ${late.toIso()} · 36 days late'), findsOneWidget);
@@ -211,6 +303,7 @@ void main() {
               'amount': '50',
             },
           ]),
+          formatter: iso,
         ),
       );
       expect(text('Paid 2026-10-02'), findsOneWidget);
@@ -245,7 +338,7 @@ void main() {
               quote('4', '3', until: past),
               quote('5', '2'),
             ]),
-            formatter: null,
+            formatter: iso,
             onOpenRecord: (path, id) => opened.add('$path/$id'),
           ),
         ),
@@ -316,10 +409,57 @@ void main() {
       }
       // Five, then all of them.
       expect(find.text('100'), findsNWidgets(5));
+      expect(
+        tester.getSemantics(find.text('Show all 7')),
+        isSemantics(label: 'Show all 7', isButton: true, hasTapAction: true),
+      );
       await tester.tap(find.text('Show all 7'));
       await tester.pump();
       expect(find.text('100'), findsNWidgets(7));
     });
+  });
+
+  testWidgets('a chip shows all of what it sends, however narrow', (
+    tester,
+  ) async {
+    final name = 'Global Widgets Trading and Services Ltd';
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildInTheme(InTheme.light),
+        localizationsDelegates: kTestLocalizationsDelegates,
+        home: Scaffold(
+          body: MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+            child: SizedBox(
+              width: 260,
+              child: AssistantFollowUpChips(
+                suggestions: [
+                  AssistantSuggestion(
+                    AssistantSuggestionKind.records,
+                    'assistant_next_client_invoices',
+                    params: {'client': name},
+                  ),
+                ],
+                onSend: (_) {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final label = find.text("Show $name's invoices");
+    final paragraph = tester.renderObject<RenderParagraph>(label);
+    expect(paragraph.didExceedMaxLines, isFalse);
+    // Wrapped, not cut off at the end of its one line.
+    expect(
+      paragraph.textSize.width,
+      lessThanOrEqualTo(paragraph.constraints.maxWidth),
+    );
+    final chip = tester.getRect(find.byType(ActionChip));
+    final text = tester.getRect(label);
+    expect(chip.right, lessThanOrEqualTo(260));
+    expect(text.top, greaterThanOrEqualTo(chip.top));
+    expect(text.bottom, lessThanOrEqualTo(chip.bottom));
   });
 
   testWidgets('a check of this device says what it covered, until a Sync has '

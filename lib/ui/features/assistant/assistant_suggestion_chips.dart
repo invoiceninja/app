@@ -54,8 +54,32 @@ class AssistantFollowUpChips extends StatelessWidget {
         children: [
           for (final s in suggestions)
             ActionChip(
-              avatar: Icon(s.icon, size: 16, color: theme.accentInk),
-              label: Text(s.label(context)),
+              // All of it, over as many lines as it takes: what a tap sends
+              // as the user's words is never out of sight. The icon and the
+              // padding are the label's own, since a chip with either sizes
+              // its label as if they took no room, and cuts the last line.
+              padding: EdgeInsets.zero,
+              labelPadding: EdgeInsets.zero,
+              label: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(s.icon, size: 16, color: theme.accentInk),
+                    const SizedBox(width: InSpacing.sm),
+                    Flexible(
+                      child: Text(
+                        s.label(context),
+                        softWrap: true,
+                        maxLines: 20,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               labelStyle: TextStyle(color: theme.ink, fontSize: 13),
               backgroundColor: theme.surface,
               side: BorderSide(color: theme.border),

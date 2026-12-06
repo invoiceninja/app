@@ -93,9 +93,12 @@ as `valid_until`; its `balance`, which nobody owes, is left out. Quotes of one
 status are totalled whole, a mix without its drafts, rejected, cancelled and
 expired ones. Under a result list the UI
 draws those totals only when they cover every row shown
-(`AssistantProjection.totalsCoverRows`), per currency, in the column the
-rows show (balance; a payment's net) — never a figure that silently leaves
-a cancelled or draft row on screen out of it.
+(`AssistantProjection.totalsCoverRows`), per currency, and only of what the
+rows show: an invoice that owes nothing shows its amount, so the list has a
+Balance when every row shows what is owed, a Total when every row shows its
+amount, and none for a mix. Payments have none once one is refunded (a row
+shows what was paid). Never a figure that silently leaves a cancelled or draft
+row on screen out of it.
 
 `AssistantResultRows` draws each invoice as the app's lists do: when it is
 due and how late ("Due Oct 31, 2026 · 36 days late", "Due in 12 days") in the
@@ -207,13 +210,16 @@ messages, and each reply with its streamed text, tool rows and result sets
 leads nowhere (a refusal, off, the plan, an old app) offers **What can the
 assistant do?**, as the panel's own off, plan and update states do.
 
-**Words before a lookup are never shown.** The prompt asks for none, and the
-reply holds a turn's first 80 characters back until they prove to be an
-answer (longer, with markup, or the turn ended): a turn that calls a tool
-drops what it held, so "Checking." neither flashes by nor runs into the
-answer. Longer text is kept as its own paragraph, unless it opens like an
-announcement and states nothing (`isAssistantPreamble`). The transcript sent
-back to the model keeps every block.
+**Small talk before a lookup is never shown.** The prompt asks for none, and
+the reply holds a turn's first 80 characters back until it is known whether
+the turn calls a tool (`AssistantToolsCalled`, once per turn, before any tool
+runs), so "Checking." neither flashes by nor runs into the answer. Losing a
+real sentence is worse than showing a "Checking.", so `isAssistantPreamble`
+keeps anything with a figure or markup; on a turn that proposes a change, or
+once the reply has read something, it drops only what reads as an announcement
+("Let me look that up."); otherwise also any other short text, which such a
+turn can hardly mean as an answer. What is kept is its own paragraph. The
+transcript sent back to the model keeps every block.
 
 **A link reads by what the app knows.** `recordLabel`: the rows this
 conversation read, else this device's record (`AssistantDeviceRecords`: an
@@ -222,7 +228,8 @@ a product's key), `…` while that is read. A record the device lacks is fetched
 load page by page, so a client a reply links may never have been here); that
 read is for the user's screen and never reaches the model. Failing all, the
 words the model gave it (`[[invoice:id|0042]]`, cleaned), else "this invoice":
-never the id, never a bare "Invoice".
+never the id, never a bare "Invoice". The `…` is only on screen: what is read
+aloud, copied or reported takes the next of these instead.
 
 **Follow-ups** (`assistantFollowUps`, `assistant_suggestions.dart`). Under the
 newest reply, once it answered and nothing waits, up to three chips the app
@@ -230,16 +237,21 @@ derives, never the model, from what the reply *shows*: the rows of its result
 lists, else the records it links, else the one record it read. A list that
 isn't whole, or past a card's 25, offers nothing for all of it; a reminder
 only for what is due; nothing the user may not do (`AssistantAbilities`: the
-conversation's changes, the company's permissions). A tap sends the chip's
+conversation's changes, the company's permissions, and on an e-invoicing
+company no email, reminder or mark sent, since a row doesn't say whether its
+invoice was filed). A tap sends the chip's
 words as the user's message, and the normal card follows. A receipt has its
 own (`receiptFollowUps`): a new invoice is emailed or marked sent, one marked
 sent is emailed, until the user says something else. A new quote has none:
 nothing the assistant does yet takes one further.
 
-Because a suggestion's words count as the user's, it never quotes a name that
-`sensitiveValuesIn` finds an email, link or IBAN in, or a very long one: a
-client can rename itself in the portal, and a tap would otherwise make that
-value "typed by you" and switch its warning off (`_quotable`).
+Because a suggestion's words count as the user's, the user must see all of
+what a tap sends. A client can rename itself in the portal, and a number can
+be made of its fields, so neither is quoted (`_quotable`) when it is over 40
+characters, has a line break or any character that draws nothing, or holds an
+email, link or IBAN (`sensitiveValuesIn`), which a tap would otherwise make
+"typed by you", switching its warning off. A chip wraps rather than cut its
+words short.
 
 ## Device coverage
 
@@ -291,8 +303,9 @@ and focus returns to the field after sending, so the next keystrokes never
 reach the list's shortcuts. Cmd/Ctrl+Enter in the composer approves the
 newest waiting change — what its button's hint shows — but only from an
 empty composer (a user typing "no, don't…" who sends by habit approves
-nothing, and the text stays), never an email (it can't be unsent: its own
-button, or the chord on the focused card, and its card shows no hint), and
+nothing, and the text stays), never what emails a client, a mark paid
+that sends a receipt included (it can't be unsent: its own button, or the
+chord on the focused card, and its card shows no hint), and
 only a card drawn from its data. It never sends the text while a change
 waits (that would decline it). Neither Enter nor Space approves from a
 focused button. What the user is typing lives on the
@@ -320,7 +333,9 @@ list's own extent is an estimate, which is why it isn't used for this.
 
 The empty state offers at most four starters (`assistantStarters`): what is
 overdue with its real figures ("3 invoices overdue · $9,840. Chase them?", the
-biggest currency's, from Drift by the Overdue tab's own predicate), "Create an
+biggest currency's, from Drift by the Overdue tab's own predicate, less those
+whose client or its group isn't on this device, which may be in any currency:
+with nothing else overdue, the fixed question), "Create an
 invoice for…" with changes on and the permission, which fills the composer
 for the user to finish rather than sending, and one question a day to
 discover; "Review my account" waits behind `kAssistantReviewsAccount`. They
@@ -481,9 +496,14 @@ and copy patterns are docs/ai-assistant-design.md § The card spec.
   approve shows no footer.
 - **A write tool with no spec can't be approved:** its card reads "Update the
   app to do this here."
+- **The tier is the card's, not only the tool's** (`assistantCardTier`): a mark
+  paid that emails a client a receipt is T3, and its footer still says how to
+  undo the payment. A draft whose saving updates products (a new invoice or
+  quote, or a copy) says that deleting it doesn't restore their prices, not
+  "You can undo it."
 - **What differs by data, not by tool, is read from the data:** a reminder's
-  name and notes from its plan, the receipt-email note from
-  `receiptClientIds`, a total to check from the copy or the lines. No card
+  name and notes from its plan, the receipt-email note and the tier from
+  `receiptClients`, a total to check from the copy or the lines. No card
   code names a tool except `kAssistantCustomBodies`.
 - **At most three amber notes show**, the gravest first; "+2 notes" opens the
   rest. Every value that came from a record is one note, and so is every

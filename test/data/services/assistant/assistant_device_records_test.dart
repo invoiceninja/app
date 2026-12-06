@@ -22,11 +22,13 @@ void main() {
     String id, {
     String? name,
     String currency = '',
+    String? group,
     String company = 'co',
   }) => db.clientDao.upsert(
     ClientsCompanion.insert(
       id: id,
       companyId: company,
+      groupSettingsId: Value(group),
       updatedAt: 1,
       payload: jsonEncode({
         'id': id,
@@ -161,6 +163,46 @@ void main() {
       );
     },
   );
+
+  test('past due in a currency it can not tell is kept apart', () async {
+    await db
+        .into(db.groupSettings)
+        .insert(
+          GroupSettingsCompanion.insert(
+            id: 'g1',
+            companyId: 'co',
+            name: 'Retail',
+            updatedAt: 1,
+            payload: jsonEncode({'id': 'g1', 'settings': <String, Object?>{}}),
+          ),
+        );
+    // The company's own, with no group or one that sets no currency.
+    await client('c1', group: '');
+    await client('c2', group: 'g1');
+    await invoice('1', balance: '1');
+    await invoice('2', clientId: 'c2', balance: '2');
+    // Its own currency, whatever its group.
+    await client('c3', currency: '3', group: 'gone');
+    await invoice('3', clientId: 'c3', balance: '4');
+    // A group this device lacks, a client it lacks, another company's client.
+    await client('c4', group: 'gone');
+    await client('c6', company: 'other');
+    await invoice('4', clientId: 'c4', balance: '8');
+    await invoice('5', clientId: 'c5', balance: '16');
+    await invoice('6', clientId: 'c6', balance: '32');
+
+    expect(
+      {
+        for (final t in await AssistantDeviceRecords(db).overdue('co'))
+          t.currencyId: (t.count, t.total),
+      },
+      {
+        '': (2, Decimal.parse('3')),
+        '3': (1, Decimal.parse('4')),
+        null: (3, Decimal.parse('56')),
+      },
+    );
+  });
 
   test('covers everything only once a Sync walked to the end', () async {
     final records = AssistantDeviceRecords(db);

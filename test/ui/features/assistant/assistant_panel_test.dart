@@ -1,5 +1,6 @@
 import 'package:decimal/decimal.dart';
 import 'package:flutter/services.dart';
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -78,15 +79,18 @@ List<Map<String, Object?>> _turn({
   {'type': 'message_stop'},
 ];
 
-AuthSession _session(AssistantAvailability assistant) => AuthSession(
+AuthSession _session(
+  AssistantAvailability assistant, {
+  String companyId = 'co1',
+}) => AuthSession(
   baseUrl: 'https://example.com',
   isHosted: true,
   accountId: 'acc',
   userId: 'u1',
-  currentCompanyId: 'co1',
+  currentCompanyId: companyId,
   companies: [
     AuthCompany(
-      id: 'co1',
+      id: companyId,
       name: 'Co',
       displayName: 'Co',
       permissions: '',
@@ -111,8 +115,13 @@ AssistantController _controller(
   bool firstFetchEmpty = false,
   List<AssistantOverdueTotal>? overdue,
   Map<String, AssistantRecordInfo> records = const {},
+  ValueNotifier<AuthSession?>? sessions,
+  bool filesEInvoices = false,
+  bool receipts = false,
+  Future<void>? recordsHeld,
 }) {
-  final session = ValueNotifier<AuthSession?>(_session(availability));
+  final session = sessions ?? ValueNotifier<AuthSession?>(null);
+  session.value ??= _session(availability);
   late final AssistantController controller;
   controller = AssistantController(
     session: session,
@@ -145,14 +154,20 @@ AssistantController _controller(
     companyCurrencyCode: (_) => 'USD',
     locale: ValueNotifier(null),
     writesEnabled: ValueNotifier(writes),
-    deviceChecks: (_, _) async =>
-        const AssistantDeviceChecks(filesEInvoices: false, isVerifactu: false),
+    deviceChecks: (_, _) async => AssistantDeviceChecks(
+      filesEInvoices: filesEInvoices,
+      isVerifactu: false,
+    ),
     refreshAfterWrite: (_, _, _) async {},
+    markPaidReceipts: (_, ids) async => receipts ? ids : const {},
     loadOverdue: overdue == null ? null : (_) async => overdue,
-    loadRecords: (_, refs, {fetchMissing = false}) async => {
-      for (final r in refs)
-        if (records['${r.type}:${r.id}'] case final info?)
-          '${r.type}:${r.id}': info,
+    loadRecords: (_, refs, {fetchMissing = false}) async {
+      await recordsHeld;
+      return {
+        for (final r in refs)
+          if (records['${r.type}:${r.id}'] case final info?)
+            '${r.type}:${r.id}': info,
+      };
     },
   );
   return controller;
@@ -357,6 +372,124 @@ void main() {
     expect(find.byType(ActionChip), findsNothing);
     expect(find.text('Send reminders for these 2'), findsOneWidget);
   });
+
+  testWidgets('where e-invoices are filed, it offers no reminder the card '
+      'would skip', (tester) async {
+    final turns = [
+      _turn(tool: 'find_invoices'),
+      _turn(text: 'Two are overdue: [[results:r1]]'),
+    ];
+    final controller = _controller(
+      _agreed,
+      writes: true,
+      filesEInvoices: true,
+      overdue: [
+        AssistantOverdueTotal(
+          currencyId: '',
+          count: 2,
+          total: Decimal.fromInt(20),
+        ),
+      ],
+      (req) async => req.url.path == '/api/v1/assistant/messages'
+          ? http.Response(_sse(turns.removeAt(0)), 200)
+          : http.Response(
+              mcp([
+                for (final id in ['A', 'B'])
+                  {
+                    'id': id,
+                    'number': id,
+                    'client_id': 'c1',
+                    'status_id': '2',
+                    'due_date': '2020-01-01',
+                    'balance': '10',
+                  },
+              ]),
+              200,
+            ),
+    );
+    await _pump(tester, controller, formatter: _usd());
+    expect(find.textContaining('Which ones?'), findsOneWidget);
+    expect(find.textContaining('Chase them?'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'What is overdue?');
+    await tester.tap(find.byTooltip('Send'));
+    await _settleReply(tester, controller);
+    expect(find.textContaining('Two are overdue'), findsOneWidget);
+    expect(find.byType(ActionChip), findsNothing);
+  });
+
+  testWidgets('a company switch brings the other company\'s own starters', (
+    tester,
+  ) async {
+    final sessions = ValueNotifier<AuthSession?>(null);
+    final controller = _controller(
+      _agreed,
+      (_) async => http.Response('{}', 200),
+      sessions: sessions,
+      overdue: [
+        AssistantOverdueTotal(
+          currencyId: '',
+          count: 3,
+          total: Decimal.parse('9840'),
+        ),
+      ],
+    );
+    await _pump(tester, controller, formatter: _usd());
+    expect(find.textContaining('3 invoices overdue'), findsOneWidget);
+
+    sessions.value = _session(_agreed, companyId: 'co2');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('3 invoices overdue'), findsOneWidget);
+  });
+
+  testWidgets('a name still being read is neither read aloud nor copied', (
+    tester,
+  ) async {
+    final announced = <String>[];
+    final copied = <String>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockDecodedMessageHandler(SystemChannels.accessibility, (
+      message,
+    ) async {
+      final data = (message as Map)['data'] as Map;
+      if (data['message'] case final String m) announced.add(m);
+      return null;
+    });
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied.add('${(call.arguments as Map)['text']}');
+      }
+      return null;
+    });
+    addTearDown(() {
+      messenger.setMockDecodedMessageHandler(
+        SystemChannels.accessibility,
+        null,
+      );
+      messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+    });
+    final controller = _controller(
+      _agreed,
+      (_) async => http.Response(
+        _sse(_turn(text: 'It is [[invoice:A1|0042]], for [[client:c9]].')),
+        200,
+      ),
+      firstFetchEmpty: true,
+      recordsHeld: Completer<void>().future,
+    );
+    await _pump(tester, controller);
+    await tester.enterText(find.byType(TextField), 'Which one?');
+    await tester.tap(find.byTooltip('Send'));
+    await tester.pump();
+    await _settleReply(tester, controller);
+    expect(controller.conversation.recordLabel('client', 'c9'), '…');
+
+    await tester.tap(find.text('Copy'));
+    await tester.pump();
+    const said = 'It is 0042, for this client.';
+    expect(announced.first, said);
+    expect(copied, [said]);
+  }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
 
   testWidgets('the empty chat leads with what is overdue', (tester) async {
     final sent = <String>[];
@@ -707,85 +840,98 @@ void main() {
     expect(messages, 2);
   }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
 
-  testWidgets('Cmd/Ctrl+Enter in the composer never approves an email', (
-    tester,
-  ) async {
-    final sent = <String>[];
-    final controller = _controller(_agreed, writes: true, (req) async {
-      if (req.url.path.endsWith('/assistant/messages')) {
-        return http.Response(
-          _sse(
-            _turn(
-              tool: 'email_invoices',
-              input: {
-                'invoice_ids': ['A1'],
-              },
+  for (final (tool, button) in [
+    ('email_invoices', 'Send email'),
+    // Emailing a receipt as it marks it paid.
+    ('mark_invoices_paid', 'Mark paid'),
+  ]) {
+    testWidgets('Cmd/Ctrl+Enter in the composer never approves what emails a '
+        'client: $tool', (tester) async {
+      final sent = <String>[];
+      final controller = _controller(_agreed, writes: true, receipts: true, (
+        req,
+      ) async {
+        if (req.url.path.endsWith('/assistant/messages')) {
+          return http.Response(
+            _sse(
+              _turn(
+                tool: tool,
+                input: {
+                  'invoice_ids': ['A1'],
+                },
+              ),
             ),
-          ),
-          200,
-          headers: {'content-type': 'text/event-stream'},
-        );
-      }
-      // MCP: the invoice and its client's contacts.
-      final params = (jsonDecode(req.body) as Map)['params'] as Map;
-      final call = params['arguments'] as Map;
-      sent.add('${call['operation']}');
-      return http.Response(
-        jsonEncode({
-          'jsonrpc': '2.0',
-          'id': 1,
-          'result': {
-            'isError': false,
-            'structuredContent': {
-              'status': 200,
-              'body': {
-                'data': '${params['name']}'.contains('client')
-                    ? {
-                        'id': 'c1',
-                        'contacts': [
-                          {'id': 'k1', 'email': 'jane@acme.com'},
-                        ],
-                      }
-                    : {
-                        'id': 'A1',
-                        'number': '0042',
-                        'client_id': 'c1',
-                        'status_id': '2',
-                        'amount': '100',
-                        'balance': '100',
-                        'is_deleted': false,
-                        'invitations': [
-                          {'client_contact_id': 'k1'},
-                        ],
-                      },
+            200,
+            headers: {'content-type': 'text/event-stream'},
+          );
+        }
+        // An approved change is logged before it is made.
+        if (req.url.path.contains('/assistant/writes')) {
+          sent.add('approved');
+          return http.Response('{"write_id":"w1"}', 200);
+        }
+        // MCP: the invoice and its client's contacts.
+        final params = (jsonDecode(req.body) as Map)['params'] as Map;
+        final call = params['arguments'] as Map;
+        sent.add('${call['operation']}');
+        return http.Response(
+          jsonEncode({
+            'jsonrpc': '2.0',
+            'id': 1,
+            'result': {
+              'isError': false,
+              'structuredContent': {
+                'status': 200,
+                'body': {
+                  'data': '${params['name']}'.contains('client')
+                      ? {
+                          'id': 'c1',
+                          'contacts': [
+                            {'id': 'k1', 'email': 'jane@acme.com'},
+                          ],
+                        }
+                      : {
+                          'id': 'A1',
+                          'number': '0042',
+                          'client_id': 'c1',
+                          'status_id': '2',
+                          'amount': '100',
+                          'balance': '100',
+                          'is_deleted': false,
+                          'invitations': [
+                            {'client_contact_id': 'k1'},
+                          ],
+                        },
+                },
               },
             },
-          },
-        }),
-        200,
+          }),
+          200,
+        );
+      });
+      await _pump(tester, controller);
+      await tester.enterText(find.byType(TextField), 'Email 0042');
+      await tester.tap(find.byTooltip('Send'));
+      await _settleReply(tester, controller);
+      await tester.pumpAndSettle();
+      // Read, and its own button would send it.
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, button))
+            .onPressed,
+        isNotNull,
       );
-    });
-    await _pump(tester, controller);
-    await tester.enterText(find.byType(TextField), 'Email 0042');
-    await tester.tap(find.byTooltip('Send'));
-    await _settleReply(tester, controller);
-    await tester.pumpAndSettle();
-    // Read, and its own button would send it.
-    expect(
-      tester
-          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Send email'))
-          .onPressed,
-      isNotNull,
-    );
 
-    await tester.tap(find.byType(TextField));
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
-    await _settleReply(tester, controller);
-    expect(sent, isNot(contains('bulk')));
-    expect(controller.activity, AssistantActivity.waiting);
-  }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
+      await tester.tap(find.byType(TextField));
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await _settleReply(tester, controller);
+      expect(sent, isNot(contains('approved')));
+      expect(sent, isNot(contains('bulk')));
+      expect(controller.activity, AssistantActivity.waiting);
+    }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
+  }
 
   testWidgets('with changes on, the empty chat says so and its create '
       'starter is filled in for the user to finish, never sent', (

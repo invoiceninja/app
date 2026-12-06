@@ -387,21 +387,55 @@ void main() {
     },
   );
 
-  test('words before a change are dropped too', () async {
+  test('before a change only an announcement is dropped, even with a lookup in '
+      'the same turn', () async {
+    for (final (said, shown) in [
+      ('Let me check.', ''),
+      ("I left out Acme's.", "I left out Acme's."),
+    ]) {
+      final script = _turn(
+        text: said,
+        tool: 'mark_invoices_paid',
+        input: _markPaid,
+      );
+      // The lookup runs before the change is proposed.
+      script.insertAll(script.length - 2, [
+        {
+          'type': 'content_block_start',
+          'index': 2,
+          'content_block': {
+            'type': 'tool_use',
+            'id': 'tu_2',
+            'name': 'find_invoices',
+            'input': <String, Object?>{},
+          },
+        },
+        {'type': 'content_block_stop', 'index': 2},
+      ]);
+      final vm = _vm(_Model([script]), phase: AssistantPhase.pitchWrites);
+      await vm.send('mark them paid');
+      final reply = vm.items.last as AssistantReplyItem;
+      expect(reply.text.toString(), shown);
+      expect(reply.writes, hasLength(1));
+      expect(reply.tools, hasLength(1));
+    }
+  });
+
+  test('a short answer is kept: one with a figure, or said after a '
+      'lookup', () async {
     final vm = _vm(
       _Model([
-        _turn(
-          text: 'Marking it paid.',
-          tool: 'mark_invoices_paid',
-          input: _markPaid,
-        ),
+        _turn(text: 'You have 3.', tool: 'find_invoices'),
+        _turn(text: "Acme hasn't paid.", tool: 'find_invoices'),
+        _turn(text: 'Checking.', tool: 'find_invoices'),
+        _turn(text: 'That is all.'),
       ]),
-      phase: AssistantPhase.pitchWrites,
     );
-    await vm.send('mark A paid');
-    final reply = vm.items.last as AssistantReplyItem;
-    expect(reply.text.toString(), isEmpty);
-    expect(reply.writes, hasLength(1));
+    await vm.send('q');
+    expect(
+      (vm.items.last as AssistantReplyItem).text.toString(),
+      "You have 3.\n\nAcme hasn't paid.\n\nThat is all.",
+    );
   });
 
   test('a short reply cut off still shows what arrived', () async {

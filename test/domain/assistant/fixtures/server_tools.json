@@ -2,7 +2,6 @@
     {
         "name": "find_invoices",
         "description": "Search invoices. Use for any question about invoices: what is overdue, unpaid or paid, what a client owes, invoices in a date range. Returns up to 25 rows per page and meta.total. Status: draft = not yet sent; unpaid = sent with a balance (includes partially paid); overdue = past due with a balance; paid; cancelled. Numbers can carry a prefix (INV-): if `number` matches nothing, retry once with `search`. Example: {\"status\": \"overdue\", \"sort\": \"balance_desc\"}.",
-        "strict": true,
         "input_schema": {
             "type": "object",
             "properties": {
@@ -68,7 +67,6 @@
     {
         "name": "get_invoice",
         "description": "Read one invoice in full, including its line items. Use when the user asks what an invoice contains.",
-        "strict": true,
         "input_schema": {
             "type": "object",
             "properties": {
@@ -86,7 +84,6 @@
     {
         "name": "find_clients",
         "description": "Search clients, with their balance and paid to date. Use to find a client by name before acting for them, or to rank clients by what they owe. Example: {\"search\": \"acme\"}.",
-        "strict": true,
         "input_schema": {
             "type": "object",
             "properties": {
@@ -119,7 +116,6 @@
     {
         "name": "get_client",
         "description": "Read one client in full.",
-        "strict": true,
         "input_schema": {
             "type": "object",
             "properties": {
@@ -137,7 +133,6 @@
     {
         "name": "find_payments",
         "description": "Search payments received, newest first. Use for questions about money that came in. Example: {\"date_from\": \"2026-11-01\", \"date_to\": \"2026-11-30\"}.",
-        "strict": true,
         "input_schema": {
             "type": "object",
             "properties": {
@@ -167,7 +162,6 @@
     {
         "name": "find_products",
         "description": "Search the product list for line items: the product_key, notes and price to put on an invoice. A product's price is `price`.",
-        "strict": true,
         "input_schema": {
             "type": "object",
             "properties": {
@@ -191,7 +185,6 @@
     {
         "name": "list_tax_rates",
         "description": "List the company's tax rates, to put a tax on a line item by name and rate.",
-        "strict": true,
         "input_schema": {
             "type": "object",
             "properties": {
@@ -207,7 +200,6 @@
     {
         "name": "list_payment_terms",
         "description": "List the company's payment terms (net days).",
-        "strict": true,
         "input_schema": {
             "type": "object",
             "properties": {
@@ -223,7 +215,6 @@
     {
         "name": "get_aging_totals",
         "description": "What is owed in total, per currency, and how much of it is overdue, by age (0-30, 31-60, 61-90, 91-120, 120+ days). Use for \"how much am I owed\" or \"how much is overdue\" instead of adding up invoices.",
-        "strict": true,
         "input_schema": {
             "type": "object",
             "properties": {},
@@ -233,8 +224,7 @@
     },
     {
         "name": "find_quotes",
-        "description": "Search quotes (estimates, proposals). Use for any question about quotes: which are waiting for an answer, approved or expired, what a client was quoted, quotes in a date range. Returns up to 25 rows per page and meta.total; each row's `status` is in words, and `valid_until` is the last day the client can accept it. Status: draft = not yet sent; sent = waiting for the client, not expired; approved = accepted, not yet an invoice; rejected; expired = sent and past valid_until; converted = turned into an invoice (`invoice_id`); cancelled. A quote is not money owed. Numbers can carry a prefix (Q-): if `number` matches nothing, retry once with `search`. Example: {\"status\": \"sent\", \"sort\": \"valid_until_asc\"}.",
-        "strict": true,
+        "description": "Search quotes (estimates, proposals). Use for any question about quotes: which are waiting for an answer, approved or expired, what a client was quoted, quotes in a date range. Returns up to 25 rows per page and meta.total; each row's `status` is in words, and `valid_until` is the last day the client can accept it. Status: draft = not yet sent; sent = waiting for the client, not expired; approved = accepted, not yet an invoice; rejected; expired = sent and past valid_until; converted = turned into an invoice (`invoice_id`); cancelled. A quote is not money owed, and its id is never an invoice id: do not pass one to an invoice tool. A quote with no valid_until never expires, and comes first in valid_until_asc: for what expires soon, give a valid_until range instead. Numbers can carry a prefix (Q-): if `number` matches nothing, retry once with `search`. Example: {\"status\": \"sent\", \"date_field\": \"valid_until\", \"date_from\": \"2026-12-07\", \"date_to\": \"2026-12-21\"}.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -261,7 +251,7 @@
                 },
                 "search": {
                     "type": "string",
-                    "description": "Free text matched against number, line items and the client."
+                    "description": "Free text matched against the number and the client."
                 },
                 "date_field": {
                     "type": "string",
@@ -301,8 +291,7 @@
     },
     {
         "name": "get_quote",
-        "description": "Read one quote in full, including its line items. Use when the user asks what a quote contains.",
-        "strict": true,
+        "description": "Read one quote in full, including its line items. Use when the user asks what a quote contains. You can not send, edit, approve or convert a quote: name the quote's own screen for that, and never rebuild it with create_invoice, which would bill it twice once it is converted.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -320,7 +309,6 @@
     {
         "name": "create_invoice",
         "description": "Create a draft invoice. The user sees a card with every line and the total and approves it before anything is saved. Take the client id from find_clients, and product keys and prices from find_products or the user's words; never invent a price. Example: {\"client_id\": \"Wpmbk5ezJn\", \"line_items\": [{\"product_key\": \"Consulting\", \"notes\": \"October\", \"cost\": 150, \"quantity\": 10}]}.",
-        "strict": true,
         "input_schema": {
             "type": "object",
             "properties": {
@@ -431,7 +419,6 @@
     {
         "name": "mark_invoices_paid",
         "description": "Mark invoices paid in full. Records a payment for each balance; a draft is marked sent first. The user sees a card with every invoice and approves it first. Example: {\"invoice_ids\": [\"Wpmbk5ezJn\"]}.",
-        "strict": true,
         "input_schema": {
             "type": "object",
             "properties": {
@@ -452,7 +439,6 @@
     {
         "name": "email_invoices",
         "description": "Email invoices to the client's contacts with the invoice email template: to send an invoice for the first time, or again as the invoice itself. A draft is marked sent first. To chase an unpaid invoice, use send_invoice_reminders; to mark one sent without emailing it, mark_invoices_sent. The user sees the recipients and approves it first; an email cannot be unsent. Example: {\"invoice_ids\": [\"Wpmbk5ezJn\"]}.",
-        "strict": true,
         "input_schema": {
             "type": "object",
             "properties": {
@@ -473,7 +459,6 @@
     {
         "name": "send_invoice_reminders",
         "description": "Send a payment reminder email for invoices that were already sent. Use to chase, remind or nudge a client about invoices they have not paid, usually overdue ones (find_invoices with status overdue); to send an invoice for the first time, use email_invoices. reminder: 1, 2 or 3 if the user names which; omit to send the next one each invoice is due. One change sends one reminder to all its invoices: the lowest any of them is due next. Drafts are left out. The user sees each invoice, the reminder and the recipients and approves it first; an email cannot be unsent. Example: {\"invoice_ids\": [\"Wpmbk5ezJn\"]}.",
-        "strict": true,
         "input_schema": {
             "type": "object",
             "properties": {
@@ -503,7 +488,6 @@
     {
         "name": "mark_invoices_sent",
         "description": "Mark draft invoices sent without emailing them. Use when the user wants an invoice marked sent but not emailed, for example because they delivered it themselves (printed, by hand, or a PDF they sent); to send an invoice to the client, use email_invoices. Marking sent assigns the invoice number and due date where they are missing and adds the amount to the client's balance; it cannot be turned back into a draft. Only drafts change: invoices already sent are left out. The user sees a card with every invoice and approves it first. Example: {\"invoice_ids\": [\"Wpmbk5ezJn\"]}.",
-        "strict": true,
         "input_schema": {
             "type": "object",
             "properties": {
@@ -524,7 +508,6 @@
     {
         "name": "clone_invoice",
         "description": "Duplicate one invoice as a new draft for the same client: the same lines, notes, terms, PO number, discount and taxes, dated today, with a number of its own and nothing paid; documents and payments are not copied, and the original is not changed. Use when the user wants a copy of an existing invoice, for example \"the same as last month's invoice for Acme\" (find the invoice with find_invoices first). To change the copy, the user edits it on the invoice screen afterwards; to make a new invoice from scratch, use create_invoice. The user sees the invoice to be copied and approves it first. Example: {\"invoice_id\": \"Wpmbk5ezJn\"}.",
-        "strict": true,
         "input_schema": {
             "type": "object",
             "properties": {
@@ -542,7 +525,6 @@
     {
         "name": "create_quote",
         "description": "Create a draft quote (an estimate or proposal): a price the client can accept before any invoice. Use when the user asks for a quote, estimate or proposal; to bill the client, use create_invoice. The user sees a card with every line and the total and approves it before anything is saved; nothing is sent. Take the client id from find_clients, and product keys and prices from find_products or the user's words; never invent a price. Example: {\"client_id\": \"Wpmbk5ezJn\", \"line_items\": [{\"product_key\": \"Design\", \"notes\": \"New logo\", \"cost\": 80, \"quantity\": 12}], \"valid_until\": \"2027-01-31\"}.",
-        "strict": true,
         "input_schema": {
             "type": "object",
             "properties": {

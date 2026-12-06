@@ -32,8 +32,9 @@ class AssistantOverdueTotal {
     required this.total,
   });
 
-  /// Empty for the company's own currency.
-  final String currencyId;
+  /// Empty for the company's own currency; null for the invoices whose
+  /// currency this device can't tell (they may not even share one).
+  final String? currencyId;
   final int count;
   final Decimal total;
 }

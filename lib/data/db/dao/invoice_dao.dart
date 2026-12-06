@@ -392,10 +392,12 @@ class InvoiceDao extends BaseEntityDao<$InvoicesTable, InvoiceRow>
   }
 
   /// What is past due on this device today, per currency (`''` keys the
-  /// company's): how many invoices, and what is left to pay on them — the
-  /// Overdue tab's own rows ([invoiceOverdueFilter]). Reads two columns, so it
-  /// is cheap on a large cache; summed in `Decimal`, never in SQL.
-  Future<Map<String, ({int count, Decimal total})>> overdueByCurrency({
+  /// company's, null those whose client or its group isn't on this device, so
+  /// whose currency is unknown): how many invoices, and what is left to pay on
+  /// them — the Overdue tab's own rows ([invoiceOverdueFilter]). Reads only
+  /// what it sums, so it is cheap on a large cache; summed in `Decimal`, never
+  /// in SQL.
+  Future<Map<String?, ({int count, Decimal total})>> overdueByCurrency({
     required String companyId,
   }) async {
     final overdue = invoiceOverdueFilter(invoices, Date.today().toIso());
@@ -408,14 +410,20 @@ class InvoiceDao extends BaseEntityDao<$InvoicesTable, InvoiceRow>
         clientId: invoices.clientId,
       ),
     );
+    final resolved = clientCurrencyResolved(
+      attachedDatabase,
+      table,
+      invoices.clientId,
+    );
     final rows =
         await (selectOnly(table)
-              ..addColumns([invoices.balance, currency])
+              ..addColumns([invoices.balance, currency, resolved])
               ..where(badgeBaseFilter(companyId) & overdue))
             .get();
-    final out = <String, ({int count, Decimal total})>{};
+    final out = <String?, ({int count, Decimal total})>{};
     for (final row in rows) {
-      final id = row.read(currency) ?? '';
+      final own = row.read(currency) ?? '';
+      final id = own.isEmpty && row.read(resolved) != true ? null : own;
       final sum = out[id] ?? (count: 0, total: Decimal.zero);
       out[id] = (
         count: sum.count + 1,

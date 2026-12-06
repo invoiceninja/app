@@ -27,6 +27,10 @@ class AssistantInvoiceRow {
 
   Decimal get balance => Decimal.tryParse(_text('balance')) ?? Decimal.zero;
 
+  /// Whether its row shows what is owed. One that owes nothing (a draft, a
+  /// paid invoice) shows its amount: a zero would say nothing about it.
+  bool get showsBalance => balance > Decimal.zero || row['amount'] == null;
+
   /// Sent or part paid, with something left to pay.
   bool get isUnpaid =>
       !isDeleted &&

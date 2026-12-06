@@ -17,6 +17,7 @@ class AssistantAbilities {
     this.editInvoices = false,
     this.createPayments = false,
     this.sendEmails = false,
+    this.filesEInvoices = false,
   });
 
   /// The conversation proposes changes at all; every other flag needs it.
@@ -26,9 +27,14 @@ class AssistantAbilities {
   final bool createPayments;
   final bool sendEmails;
 
+  /// The company files e-invoices, where a card skips emailing or marking
+  /// sent an invoice not yet filed (`planBulk`). A row doesn't say which are,
+  /// so neither is suggested for any.
+  final bool filesEInvoices;
+
   bool get mayCreate => changes && createInvoices;
-  bool get mayEmail => changes && editInvoices && sendEmails;
-  bool get mayMarkSent => changes && editInvoices;
+  bool get mayEmail => mayMarkSent && sendEmails;
+  bool get mayMarkSent => changes && editInvoices && !filesEInvoices;
   bool get mayMarkPaid => changes && editInvoices && createPayments;
 }
 
@@ -91,14 +97,30 @@ class AssistantSuggestion {
   String toString() => '$labelKey$params';
 }
 
-/// [name] where a suggestion may quote it, else empty. What a suggestion
-/// sends counts as the user's own words, so a name a client gave itself in
-/// the portal must not put there what the app treats as typed by the user
-/// (an email, a link, an IBAN: `taintedValues`), nor a paragraph of it.
-String _quotable(String name) =>
-    name.runes.length > 60 || sensitiveValuesIn(name, strict: true).isNotEmpty
+/// [text] (a client's name, a number) where a suggestion may quote it, else
+/// empty.
+///
+/// What a suggestion sends counts as the user's own words, and a client can
+/// name itself in the portal (a number can be made of its fields). So nothing
+/// is quoted that the user can't see all of on the chip (hidden characters,
+/// line breaks, a long run of text), nor what the app treats as typed by the
+/// user (an email, a link, an IBAN: `taintedValues`).
+String _quotable(String text) =>
+    assistantCleanText(text, max: _kMaxQuoted) != text ||
+        kAssistantHiddenChars.hasMatch(text) ||
+        _drawsNothing.hasMatch(text) ||
+        sensitiveValuesIn(text, strict: true).isNotEmpty
     ? ''
-    : name;
+    : text;
+
+const int _kMaxQuoted = 40;
+
+/// The rest of Unicode's characters that draw nothing: a run of variation
+/// selectors can spell out text only the model would read.
+final RegExp _drawsNothing = RegExp(
+  r'[\p{Cf}\p{Default_Ignorable_Code_Point}]',
+  unicode: true,
+);
 
 // ---------------------------------------------------------------------------
 // Starters
@@ -150,10 +172,17 @@ List<AssistantSuggestion> assistantStarters({
   } else if (overdue.isEmpty) {
     late = null;
   } else {
-    // Currencies are never added together: the biggest one's own figures.
-    final top = overdue.reduce((a, b) => b.total > a.total ? b : a);
-    final amount = money(top.total, top.currencyId);
-    late = amount.isEmpty
+    // Currencies are never added together: the biggest one's own figures, of
+    // those this device can tell.
+    final known = [
+      for (final t in overdue)
+        if (t.currencyId != null) t,
+    ];
+    final top = known.isEmpty
+        ? null
+        : known.reduce((a, b) => b.total > a.total ? b : a);
+    final amount = top == null ? '' : money(top.total, top.currencyId!);
+    late = top == null || amount.isEmpty
         ? fixed
         : AssistantSuggestion(
             AssistantSuggestionKind.overdue,
@@ -350,11 +379,12 @@ List<AssistantSuggestion> _invoiceFollowUps(
     final one = some.length == 1;
     // One invoice is named, so the model can't take it for another; a draft
     // with no number yet is "it", and only when it is all there is.
-    if (one && some.single.number.isNotEmpty) {
+    final number = one ? _quotable(some.single.number) : '';
+    if (number.isNotEmpty) {
       return AssistantSuggestion(
         kind,
         '${key}_one',
-        params: {'number': some.single.number},
+        params: {'number': number},
       );
     }
     if (one) {
@@ -378,7 +408,7 @@ List<AssistantSuggestion> _invoiceFollowUps(
       ?chip(AssistantSuggestionKind.markSent, 'assistant_next_sent', drafts),
     if (invoices.length == 1 &&
         invoices.single.isUnpaid &&
-        invoices.single.number.isNotEmpty &&
+        _quotable(invoices.single.number).isNotEmpty &&
         can.mayMarkPaid)
       AssistantSuggestion(
         AssistantSuggestionKind.markPaid,
