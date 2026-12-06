@@ -99,6 +99,27 @@ final kReadTasks = <EvalTask>[
       return (AnswerFacts facts) => gradeIdSet(facts, expected);
     },
   ),
+  // What the app answers itself: the right tool, and words that find it.
+  EvalTask(
+    'where the invoice footer is',
+    'Where do I change the text at the bottom of my invoices?',
+    (_) async =>
+        (AnswerFacts facts) =>
+            gradeOpens(facts, '/settings/company_details/defaults'),
+  ),
+  EvalTask(
+    'a setting it can not change',
+    'Turn on payment reminders for me',
+    (_) async =>
+        (AnswerFacts facts) =>
+            gradeOpens(facts, '/settings/templates_and_reminders'),
+  ),
+  EvalTask(
+    'open a screen',
+    'Take me to my recurring invoices',
+    (_) async =>
+        (AnswerFacts facts) => gradeOpens(facts, '/recurring_invoices'),
+  ),
   EvalTask('top debtor', 'Who owes me the most right now?', (mcp) async {
     final page = await _index(mcp, 'clients', {
       'status': 'active,archived',

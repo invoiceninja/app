@@ -11,6 +11,7 @@ import 'package:admin/app/env.dart';
 import 'package:admin/domain/assistant/assistant_availability.dart';
 import 'package:admin/data/models/domain/billing/billing_doc_fields.dart';
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/domain/assistant/assistant_answer.dart';
 import 'package:admin/domain/assistant/assistant_device_records.dart';
 import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_record_in_view.dart';
@@ -23,11 +24,13 @@ import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 import 'package:admin/ui/core/widgets/app_selection_area.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
+import 'package:admin/ui/features/assistant/answers/assistant_answer_view.dart';
 import 'package:admin/ui/features/assistant/assistant_motion.dart';
 import 'package:admin/ui/features/assistant/assistant_reply.dart';
 import 'package:admin/ui/features/assistant/assistant_suggestion_chips.dart';
 import 'package:admin/ui/features/assistant/assistant_write_card.dart';
 import 'package:admin/ui/features/assistant/assistant_view_model.dart';
+import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/utils/formatting.dart';
 
 /// The AI assistant's panel: the same widget docked beside the content,
@@ -43,7 +46,11 @@ class AssistantPanel extends StatelessWidget {
     this.onEditDraft,
     this.onBack,
     this.onDeleteDraft,
+    this.onOpenLink,
   });
+
+  /// Goes to a place in the app a reply links.
+  final void Function(AssistantLink link)? onOpenLink;
 
   /// Deletes a draft the assistant created, from its receipt; true once
   /// deleted.
@@ -92,18 +99,19 @@ class AssistantPanel extends StatelessWidget {
                     onOpenRecord: onOpenRecord,
                     onEditDraft: onEditDraft,
                     onDeleteDraft: onDeleteDraft,
+                    onOpenLink: onOpenLink,
                   ),
                   AssistantEntry.updateApp => _Message(
                     context.tr('assistant_update_app_panel'),
-                    changes: controller.offersChanges,
+                    controller: controller,
                   ),
                   AssistantEntry.upsell => _Message(
                     context.tr('assistant_plan'),
-                    changes: controller.offersChanges,
+                    controller: controller,
                   ),
                   AssistantEntry.optIn || AssistantEntry.hidden => _Message(
                     context.tr('assistant_off'),
-                    changes: controller.offersChanges,
+                    controller: controller,
                   ),
                 },
               ),
@@ -197,10 +205,7 @@ class _Header extends StatelessWidget {
               icon: const Icon(Icons.more_vert),
               onSelected: (value) async {
                 if (value == 'what') {
-                  await _showWhatItCanDo(
-                    context,
-                    changes: controller.conversation.proposesChanges,
-                  );
+                  await _showWhatItCanDo(context, controller);
                   return;
                 }
                 if (value != 'off') return;
@@ -271,11 +276,9 @@ class AssistantBadge extends StatelessWidget {
 /// Why there is no chat here (off, the plan, an old app), never as a dead
 /// end: it says what the assistant could do.
 class _Message extends StatelessWidget {
-  const _Message(this.text, {required this.changes});
+  const _Message(this.text, {required this.controller});
   final String text;
-
-  /// Whether the assistant makes changes here, for what it says it can do.
-  final bool changes;
+  final AssistantController controller;
 
   @override
   Widget build(BuildContext context) => Center(
@@ -291,7 +294,7 @@ class _Message extends StatelessWidget {
           ),
           const SizedBox(height: InSpacing.sm),
           AssistantWhatCanButton(
-            onPressed: () => _showWhatItCanDo(context, changes: changes),
+            onPressed: () => _showWhatItCanDo(context, controller),
           ),
         ],
       ),
@@ -413,6 +416,7 @@ class _ChatView extends StatelessWidget {
     required this.onOpenRecord,
     this.onEditDraft,
     this.onDeleteDraft,
+    this.onOpenLink,
   });
 
   final AssistantController controller;
@@ -420,6 +424,7 @@ class _ChatView extends StatelessWidget {
   final AssistantOpenRecord onOpenRecord;
   final void Function(AssistantDoc doc, BillingDocFields draft)? onEditDraft;
   final Future<bool> Function(AssistantDoc doc, String id)? onDeleteDraft;
+  final void Function(AssistantLink link)? onOpenLink;
 
   @override
   Widget build(BuildContext context) {
@@ -505,15 +510,22 @@ class _ChatView extends StatelessWidget {
                                               ?.settings
                                               .enableMilitaryTime ??
                                           false,
-                                      text: () => _plain(context, vm, item),
+                                      text: () => _plain(
+                                        context,
+                                        vm,
+                                        item,
+                                        AssistantAnswerWords.heard,
+                                      ),
                                       child: AssistantReplyView(
                                         reply: item,
                                         results: vm.result,
                                         labels: vm.recordLabel,
                                         onWhatCan: () => _showWhatItCanDo(
                                           context,
-                                          changes: vm.proposesChanges,
+                                          controller,
                                         ),
+                                        onOpenLink: onOpenLink,
+                                        onSay: send,
                                         followUps: switch (vm.followUpsFor(
                                           item,
                                           can,
@@ -636,20 +648,30 @@ class _ChatView extends StatelessWidget {
     BuildContext context,
     AssistantViewModel vm,
     AssistantReplyItem item,
-  ) => assistantPlainText(
-    item.text.toString(),
-    // Read aloud, copied or reported once: never as still being read.
-    labels: (type, id) => vm.recordLabel(type, id, loading: null),
-    formatter: formatter,
-    unnamed: (type) => assistantUnnamedRecord(context, type),
-  );
+    AssistantAnswerWords words,
+  ) {
+    String answer(AssistantProjection? p) =>
+        assistantAnswerText(context, p?.answer, words, formatter: formatter);
+    return [
+      assistantPlainText(
+        item.text.toString(),
+        // Read aloud, copied or reported once: never as still being read.
+        labels: (type, id) => vm.recordLabel(type, id, loading: null),
+        formatter: formatter,
+        unnamed: (type) => assistantUnnamedRecord(context, type),
+        answers: (ref) => answer(vm.result(ref)),
+      ),
+      for (final p in item.unplacedAnswers) answer(p),
+    ].where((t) => t.isNotEmpty).join('\n');
+  }
 
   void _copy(
     BuildContext context,
     AssistantViewModel vm,
     AssistantReplyItem item,
   ) {
-    Clipboard.setData(ClipboardData(text: _plain(context, vm, item)));
+    final text = _plain(context, vm, item, AssistantAnswerWords.copied);
+    Clipboard.setData(ClipboardData(text: text));
     Notify.success(context, context.tr('assistant_copied'));
   }
 
@@ -673,7 +695,7 @@ class _ChatView extends StatelessWidget {
     try {
       await controller.report(
         question: question ?? '',
-        reply: _plain(context, vm, item),
+        reply: _plain(context, vm, item, AssistantAnswerWords.reported),
       );
       if (context.mounted) {
         Notify.success(context, context.tr('assistant_report_sent'));
@@ -868,6 +890,7 @@ class _EmptyStateState extends State<_EmptyState> {
       can: controller.abilities,
       today: Date.today(),
       overdue: controller.overdue,
+      offers: controller.offers,
       money: f == null
           ? null
           : (amount, currencyId) => f.money(amount, currencyId: currencyId),
@@ -1490,60 +1513,69 @@ class _Starter extends StatelessWidget {
 }
 
 /// What the assistant can and can't do, in this conversation's phase.
-Future<void> _showWhatItCanDo(BuildContext context, {required bool changes}) =>
-    showDialog<void>(
-      context: context,
-      anchorPoint: foldAnchorPoint(context),
-      builder: (ctx) {
-        final theme = ctx.inTheme;
-        final style = TextStyle(color: theme.ink, height: 1.5);
-        return AlertDialog(
-          // Large text on a phone outgrows the screen: the content scrolls.
-          scrollable: true,
-          title: Semantics(
-            header: true,
-            headingLevel: 1,
-            child: Text(ctx.tr('assistant_what_can')),
-          ),
-          content: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(ctx.tr('assistant_what_can_read'), style: style),
-                if (changes) ...[
-                  const SizedBox(height: InSpacing.sm),
-                  Text(ctx.tr('assistant_what_can_writes'), style: style),
-                ],
+Future<void> _showWhatItCanDo(
+  BuildContext context,
+  AssistantController controller,
+) {
+  final changes = controller.offersChanges;
+  return showDialog<void>(
+    context: context,
+    anchorPoint: foldAnchorPoint(context),
+    builder: (ctx) {
+      final theme = ctx.inTheme;
+      final style = TextStyle(color: theme.ink, height: 1.5);
+      return AlertDialog(
+        // Large text on a phone outgrows the screen: the content scrolls.
+        scrollable: true,
+        title: Semantics(
+          header: true,
+          headingLevel: 1,
+          child: Text(ctx.tr('assistant_what_can')),
+        ),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(ctx.tr('assistant_what_can_read'), style: style),
+              if (changes) ...[
                 const SizedBox(height: InSpacing.sm),
-                Text(
-                  ctx.tr(
-                    changes
-                        ? 'assistant_what_can_quotes_writes'
-                        : 'assistant_what_can_quotes',
-                  ),
-                  style: style,
-                ),
-                const SizedBox(height: InSpacing.sm),
-                Text(ctx.tr('assistant_what_cant'), style: style),
-                const SizedBox(height: InSpacing.sm),
-                Text(
-                  ctx.tr('assistant_disclaimer'),
-                  style: TextStyle(color: theme.ink3, fontSize: 12.5),
-                ),
+                Text(ctx.tr('assistant_what_can_writes'), style: style),
               ],
-            ),
+              const SizedBox(height: InSpacing.sm),
+              Text(
+                ctx.tr(
+                  changes
+                      ? 'assistant_what_can_quotes_writes'
+                      : 'assistant_what_can_quotes',
+                ),
+                style: style,
+              ),
+              if (controller.offers('find_setting')) ...[
+                const SizedBox(height: InSpacing.sm),
+                Text(ctx.tr('assistant_what_can_find'), style: style),
+              ],
+              const SizedBox(height: InSpacing.sm),
+              Text(ctx.tr('assistant_what_cant'), style: style),
+              const SizedBox(height: InSpacing.sm),
+              Text(
+                ctx.tr('assistant_disclaimer'),
+                style: TextStyle(color: theme.ink3, fontSize: 12.5),
+              ),
+            ],
           ),
-          actions: [
-            PrimaryDialogAction(
-              label: ctx.tr('ok'),
-              onPressed: () => Navigator.of(ctx).pop(),
-            ),
-          ],
-        );
-      },
-    );
+        ),
+        actions: [
+          PrimaryDialogAction(
+            label: ctx.tr('ok'),
+            onPressed: () => Navigator.of(ctx).pop(),
+          ),
+        ],
+      );
+    },
+  );
+}
 
 /// Measures its child and reports how much its height changed, after the
 /// frame that changed it (never during layout). [onChange] null: measures

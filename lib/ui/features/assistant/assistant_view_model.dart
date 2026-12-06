@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'package:admin/domain/assistant/assistant_answer.dart';
 import 'package:admin/domain/assistant/assistant_device_records.dart';
 import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
@@ -511,10 +512,17 @@ class AssistantViewModel extends ChangeNotifier {
         item.writes.isNotEmpty) {
       return const [];
     }
+    // Only what was read: an answer the app draws carries its own ways on.
     return assistantFollowUps(
       text: item.text.toString(),
-      results: item.results.values.toList(),
-      resultOf: result,
+      results: [
+        for (final p in item.results.values)
+          if (p.answer == null) p,
+      ],
+      resultOf: (ref) => switch (result(ref)) {
+        final p? when p.answer == null => p,
+        _ => null,
+      },
       can: can,
       today: Date.today(),
     );
@@ -693,7 +701,7 @@ class AssistantViewModel extends ChangeNotifier {
             ..count = projection?.rows.length;
         }
         if (projection != null) {
-          reply.results[projection.ref] = projection;
+          reply.addResult(projection);
           _resultsStamp++;
         }
     }
@@ -741,6 +749,7 @@ class AssistantReplyItem extends AssistantItem {
   void startTurn() {
     showHeld();
     _turnStart = null;
+    _turn++;
   }
 
   void addText(String delta) {
@@ -791,6 +800,27 @@ class AssistantReplyItem extends AssistantItem {
 
   final List<AssistantToolRow> tools = [];
   final Map<String, AssistantProjection> results = {};
+
+  /// The model's turn, and the one each result came in.
+  int _turn = 0;
+  final Map<String, int> _turnOf = {};
+
+  void addResult(AssistantProjection projection) {
+    results[projection.ref] = projection;
+    _turnOf[projection.ref] = _turn;
+  }
+
+  /// The answers drawn under the words, once those are all there.
+  List<AssistantProjection> get unplacedAnswers => streaming
+      ? const []
+      : assistantUnplacedAnswers(
+          results.values,
+          turnOf: (ref) => _turnOf[ref] ?? 0,
+          placed: {
+            for (final span in parseAssistantMarkup(text.toString()))
+              if (span is AssistantResultsSpan) span.ref,
+          },
+        );
 
   /// The changes this reply proposed, each a card the user approves or
   /// declines.

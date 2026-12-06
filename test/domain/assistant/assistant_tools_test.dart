@@ -357,7 +357,8 @@ void main() {
     final covered = {
       for (final c in fixture['cases'] as List) (c as Map)['tool'] as String,
     };
-    for (final tool in kAssistantTools) {
+    // A device tool is no MCP call (assistant_device_tools_test).
+    for (final tool in kAssistantTools.where((t) => !t.isDevice)) {
       expect(covered, contains(tool.name));
     }
   });

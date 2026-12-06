@@ -21,6 +21,7 @@ extension AssistantSuggestionWords on AssistantSuggestion {
     AssistantSuggestionKind.topDebtor => Icons.trending_up,
     AssistantSuggestionKind.explain => Icons.help_outline,
     AssistantSuggestionKind.review => Icons.fact_check_outlined,
+    AssistantSuggestionKind.findSetting => Icons.settings_outlined,
   };
 }
 

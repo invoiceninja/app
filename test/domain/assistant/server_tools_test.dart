@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:admin/domain/assistant/assistant_device_tools.dart';
+import 'package:admin/domain/assistant/assistant_screens.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 
 /// The model fills tool calls from the server's schemas
@@ -73,6 +75,13 @@ void main() {
     }
   });
 
+  test('the model can name exactly the screens this app opens', () {
+    final screen = (schemas['open_screen']!['properties'] as Map)['screen'];
+    expect((screen as Map)['enum'], [
+      for (final s in AssistantScreen.values) s.id,
+    ]);
+  });
+
   group('every value the server schema allows, the mapper accepts', () {
     // The other direction: a property or enum value the server adds that the
     // mapper refuses would have the model make calls this app turns down.
@@ -85,11 +94,17 @@ void main() {
           for (final value in _samples(p.value as Map)) {
             final input = {...base, p.key: value, ..._partner(p.key)};
             expect(
-              () => mapAssistantToolCall(
-                entry.key,
-                input,
-                phase: AssistantPhase.pitchWrites,
-              ),
+              () => assistantTool(entry.key)!.isDevice
+                  ? mapAssistantDeviceCall(
+                      entry.key,
+                      input,
+                      phase: AssistantPhase.readOnly,
+                    )
+                  : mapAssistantToolCall(
+                      entry.key,
+                      input,
+                      phase: AssistantPhase.pitchWrites,
+                    ),
               returnsNormally,
               reason: '${entry.key}.${p.key} = $value',
             );

@@ -25,6 +25,7 @@ void main() {
     'lib/data/services/assistant',
     'lib/data/services/mcp',
     'lib/app/assistant_controller.dart',
+    'lib/app/assistant_device_tools.dart',
   ];
 
   List<File> files() => [

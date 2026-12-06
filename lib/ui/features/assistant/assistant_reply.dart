@@ -8,12 +8,15 @@ import 'package:admin/ui/core/widgets/app_selection_area.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/domain/assistant/assistant_answer.dart';
 import 'package:admin/domain/assistant/assistant_invoice_row.dart';
 import 'package:admin/domain/assistant/assistant_markup.dart';
 import 'package:admin/domain/assistant/assistant_quote_row.dart';
+import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/domain/payment_status.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/features/assistant/answers/assistant_answer_view.dart';
 import 'package:admin/ui/features/assistant/assistant_motion.dart';
 import 'package:admin/ui/features/assistant/assistant_view_model.dart';
 import 'package:admin/ui/features/dashboard/helpers/when_text.dart';
@@ -56,7 +59,15 @@ class AssistantReplyView extends StatelessWidget {
     this.onRetry,
     this.onWhatCan,
     this.followUps,
+    this.onOpenLink,
+    this.onSay,
   });
+
+  /// Goes to a place in the app an answer links.
+  final void Function(AssistantLink link)? onOpenLink;
+
+  /// Sends what an answer offers as the user's own message; null offline.
+  final void Function(String text)? onSay;
 
   /// Opens "What can the assistant do?", the way on from a refusal.
   final VoidCallback? onWhatCan;
@@ -85,7 +96,9 @@ class AssistantReplyView extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.inTheme;
     final text = reply.text.toString();
-    final done = !reply.streaming && text.trim().isNotEmpty;
+    final answers = reply.unplacedAnswers;
+    final done =
+        !reply.streaming && (text.trim().isNotEmpty || answers.isNotEmpty);
     final children = <Widget>[
       if (reply.tools.isNotEmpty)
         Column(
@@ -93,6 +106,7 @@ class AssistantReplyView extends StatelessWidget {
           children: [for (final tool in reply.tools) _ToolRowView(tool: tool)],
         ),
       ..._body(context, text),
+      for (final p in answers) _answer(p),
       if (cardBuilder != null)
         for (final card in reply.writes) cardBuilder!(card),
       // Thinking, or between a lookup and the words: the dots say it is
@@ -148,6 +162,18 @@ class AssistantReplyView extends StatelessWidget {
     );
   }
 
+  Widget _answer(AssistantProjection p) => AssistantAnswerView(
+    answer: p.answer!,
+    scope: AssistantAnswerScope(
+      formatter: formatter,
+      onOpenRecord: onOpenRecord,
+      onOpenLink: onOpenLink,
+      onSay: onSay,
+      expanded: reply.expandedResults.contains(p.ref),
+      onExpand: () => reply.expandedResults.add(p.ref),
+    ),
+  );
+
   /// The text, split at each result set so its rows sit where the model put
   /// the `[[results:]]` token.
   List<Widget> _body(BuildContext context, String text) {
@@ -175,7 +201,9 @@ class AssistantReplyView extends StatelessWidget {
       if (span is AssistantResultsSpan) {
         flush();
         final projection = results(span.ref);
-        if (projection != null) {
+        if (projection?.answer case final answer?) {
+          if (!answer.isEmpty) out.add(_answer(projection!));
+        } else if (projection != null) {
           out.add(
             AssistantResultRows(
               projection: projection,
@@ -783,6 +811,9 @@ class _ToolRowView extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.inTheme;
     final label = switch (tool.state) {
+      // One this app doesn't know (a newer server's) has no words of its own.
+      AssistantToolState.running when assistantTool(tool.name) == null =>
+        context.tr('assistant_working'),
       AssistantToolState.running => context.tr('assistant_tool_${tool.name}'),
       AssistantToolState.done => context.tr(
         tool.count == 1 && _countedTools.contains(tool.name)
@@ -920,9 +951,7 @@ class _NoticeView extends StatelessWidget {
 }
 
 /// "What can the assistant do?": under every answer that otherwise leads
-/// nowhere. (A link to the screen that can do it goes beside it, once the
-/// assistant can open one: docs/ai-assistant-design.md § Answer components,
-/// `LinkChip`.)
+/// nowhere.
 class AssistantWhatCanButton extends StatelessWidget {
   const AssistantWhatCanButton({super.key, required this.onPressed});
 
@@ -981,12 +1010,13 @@ String assistantNoticeKey(AssistantNotice notice) => switch (notice) {
 };
 
 /// A reply as plain text: records by their labels, amounts and dates as
-/// they read on screen, result sets left out.
+/// they read on screen, result sets left out, or as [answers] words one.
 String assistantPlainText(
   String text, {
   required String? Function(String type, String id) labels,
   required Formatter? formatter,
   String Function(String type)? unnamed,
+  String Function(String ref)? answers,
 }) {
   final out = StringBuffer();
   for (final span in parseAssistantMarkup(text)) {
@@ -1004,8 +1034,9 @@ String assistantPlainText(
         );
       case AssistantDateSpan(:final iso):
         out.write(formatter?.date(iso) ?? iso);
-      case AssistantResultsSpan():
-        break;
+      case AssistantResultsSpan(:final ref):
+        final words = answers?.call(ref) ?? '';
+        if (words.isNotEmpty) out.write('\n$words\n');
     }
   }
   return out.toString().replaceAll(RegExp(r'[ \t]+\n'), '\n').trim();

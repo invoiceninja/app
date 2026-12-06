@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/domain/assistant/assistant_device_tools.dart';
 import 'package:admin/domain/assistant/assistant_stream_assembler.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/assistant_transcript.dart';
@@ -162,7 +163,7 @@ enum AssistantLoopEnd {
 }
 
 /// Runs a conversation: model turns through [model], reads through [tools],
-/// each tool call validated and mapped by `mapAssistantToolCall` and its
+/// what the app answers itself through [device], each tool call validated and mapped by `mapAssistantToolCall` and its
 /// result projected before the model reads it.
 ///
 /// One loop per conversation and company; it is not reentrant — the UI sends
@@ -174,6 +175,7 @@ class AssistantLoop {
     required this.projector,
     required this.toolsHash,
     required this.phase,
+    this.device,
     AssistantTranscript? transcript,
     this.maxRounds = 12,
     this.maxParallelReads = 4,
@@ -186,6 +188,9 @@ class AssistantLoop {
 
   final AssistantModelPort model;
   final AssistantToolPort tools;
+
+  /// Runs the tools the app answers itself; null where it can't.
+  final AssistantDevicePort? device;
   final AssistantResultProjector projector;
 
   /// The tool set this conversation started with; pinned for its life.
@@ -206,6 +211,10 @@ class AssistantLoop {
   /// The changes waiting for the user, in the order the model asked.
   List<AssistantPendingWrite> get pendingWrites => List.unmodifiable(_pending);
   bool _stopRequested = false;
+
+  /// Completes when the user stops the run: a tool still at work is no longer
+  /// waited for.
+  Completer<void> _stopped = Completer<void>();
   bool _running = false;
 
   /// The server's refusal when a run ended [AssistantLoopEnd.refused].
@@ -286,6 +295,7 @@ class AssistantLoop {
   /// Stops the run: the stream is cancelled and no further call starts.
   void stop() {
     _stopRequested = true;
+    if (!_stopped.isCompleted) _stopped.complete();
     _stream?.cancel();
   }
 
@@ -293,6 +303,7 @@ class AssistantLoop {
     if (_running) throw StateError('A run is already in progress');
     _running = true;
     _stopRequested = false;
+    _stopped = Completer<void>();
     lastRefusal = null;
     lastDiscardReason = null;
     try {
@@ -475,34 +486,60 @@ class AssistantLoop {
     if (_stopRequested) return fail('The user stopped the reply.');
     emit(AssistantToolRunning(use.id, use.name));
 
-    final McpCall call;
+    // A stopped reply answers at once, whatever its tools are still doing: a
+    // lookup takes seconds, a report a minute.
+    final stopped = _stopped.future;
+    final (projection, error) = await Future.any([
+      _answer(use, stopped),
+      stopped.then((_) => (null, 'The user stopped the reply.')),
+    ]);
+    if (projection == null) return fail(error!);
+    emit(AssistantToolFinished(use.id, use.name, projection: projection));
+    return AssistantToolResult(
+      toolUseId: use.id,
+      content: projection.modelJson,
+    );
+  }
+
+  /// What [use] answers, projected, or why it doesn't. Never throws.
+  Future<(AssistantProjection?, String?)> _answer(
+    AssistantToolUse use,
+    Future<void> stopped,
+  ) async {
     try {
-      call = mapAssistantToolCall(use.name, use.input, phase: phase);
+      if (assistantTool(use.name)?.isDevice ?? false) {
+        final call = mapAssistantDeviceCall(use.name, use.input, phase: phase);
+        return switch (await device?.run(call, stopped: stopped)) {
+          null => (null, 'This app version cannot run it.'),
+          AssistantDeviceRefused(:final message) => (null, message),
+          AssistantDeviceAnswered(:final answer) => _project(
+            () => projector.projectAnswer(answer),
+          ),
+        };
+      }
+      final call = mapAssistantToolCall(use.name, use.input, phase: phase);
+      return switch (await tools.run(call)) {
+        AssistantToolFailed(:final message) => (null, message),
+        AssistantToolSucceeded(:final body) => _project(
+          () => projector.project(call, body),
+        ),
+      };
     } on AssistantToolRefusal catch (e) {
-      return fail(e.message);
-    }
-    AssistantToolOutcome outcome;
-    try {
-      outcome = await tools.run(call);
+      return (null, e.message);
     } catch (_) {
       // A port is meant to turn failures into outcomes; one that throws
       // must not end the run with this call unanswered.
-      outcome = const AssistantToolFailed('The lookup failed.');
+      return (null, 'The lookup failed.');
     }
-    switch (outcome) {
-      case AssistantToolFailed(:final message):
-        return fail(message);
-      case AssistantToolSucceeded(:final body):
-        try {
-          final projection = projector.project(call, body);
-          emit(AssistantToolFinished(use.id, use.name, projection: projection));
-          return AssistantToolResult(
-            toolUseId: use.id,
-            content: projection.modelJson,
-          );
-        } catch (_) {
-          return fail('The result could not be read.');
-        }
+  }
+
+  static (AssistantProjection?, String?) _project(
+    AssistantProjection Function() read,
+  ) {
+    try {
+      return (read(), null);
+    } catch (_) {
+      return (null, 'The result could not be read.');
     }
   }
 }

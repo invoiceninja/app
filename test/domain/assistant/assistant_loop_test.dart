@@ -3,6 +3,9 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:admin/domain/assistant/assistant_device_tools.dart';
+import 'package:admin/domain/assistant/assistant_answer.dart';
+import 'package:admin/domain/assistant/assistant_links_answer.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/assistant_transcript.dart';
@@ -93,6 +96,29 @@ class _Tools implements AssistantToolPort {
   }
 }
 
+class _Device implements AssistantDevicePort {
+  _Device(this.answer);
+  final Future<AssistantDeviceOutcome> Function(AssistantDeviceCall) answer;
+  final calls = <AssistantDeviceCall>[];
+  bool toldToStop = false;
+
+  @override
+  Future<AssistantDeviceOutcome> run(
+    AssistantDeviceCall call, {
+    required Future<void> stopped,
+  }) {
+    calls.add(call);
+    unawaited(stopped.then((_) => toldToStop = true));
+    return answer(call);
+  }
+}
+
+/// The last message the model was sent: one `tool_result` per call.
+List<Map<String, Object?>> _resultsSent(String messagesJson) {
+  final last = (jsonDecode(messagesJson) as List).last as Map;
+  return (last['content'] as List).cast<Map<String, Object?>>();
+}
+
 List<Map<String, Object?>> _turn({
   String? text,
   List<(String id, String name, Map<String, Object?> input)> tools = const [],
@@ -164,7 +190,9 @@ AssistantLoop _loop(
   _Tools tools, {
   AssistantPhase phase = AssistantPhase.readOnly,
   int maxRounds = 12,
+  AssistantDevicePort? device,
 }) => AssistantLoop(
+  device: device,
   model: model,
   tools: tools,
   projector: AssistantResultProjector(
@@ -425,6 +453,140 @@ void main() {
 
       expect(loop.pendingWrites.single.tainted, {'pay@evil.example'});
     });
+  });
+
+  group('tools run on the device', () {
+    const footer = AssistantLinksAnswer([
+      AssistantLink(title: 'Invoice Footer', route: '/settings/x'),
+    ]);
+    final ask = _turn(
+      tools: [
+        ('tu_1', 'find_setting', {'query': 'footer'}),
+      ],
+    );
+
+    test('are answered by the app, never sent to the server', () async {
+      final model = _Model([ask, _turn(text: 'Here.')]);
+      final tools = _Tools((_) async => const AssistantToolSucceeded(null));
+      final device = _Device(
+        (_) async => const AssistantDeviceAnswered(footer),
+      );
+      final events = <AssistantLoopEvent>[];
+      final end = await _loop(
+        model,
+        tools,
+        device: device,
+      ).send('Where is the footer?', onEvent: events.add);
+
+      expect(end, AssistantLoopEnd.answered);
+      expect(tools.calls, isEmpty);
+      expect(device.calls.single.input, {'query': 'footer'});
+      final done = events.whereType<AssistantToolFinished>().single;
+      expect(done.projection!.answer, same(footer));
+      final result = _resultsSent(model.sent.last).single;
+      expect(result['tool_use_id'], 'tu_1');
+      expect('${result['content']}', contains('Invoice Footer'));
+      // The route is the app's business.
+      expect('${result['content']}', isNot(contains('/settings/x')));
+    });
+
+    test(
+      'what it refuses, and what it can not run, the model is told',
+      () async {
+        for (final (device, message) in [
+          (
+            _Device((_) async => const AssistantDeviceRefused('Not here.')),
+            'Not here.',
+          ),
+          (
+            _Device((_) async => throw StateError('secret detail')),
+            'The lookup failed.',
+          ),
+          (null, 'This app version cannot run it.'),
+        ]) {
+          final model = _Model([ask, _turn(text: 'Sorry.')]);
+          final end = await _loop(
+            model,
+            _Tools((_) async => const AssistantToolSucceeded(null)),
+            device: device,
+          ).send('q', onEvent: (_) {});
+          expect(end, AssistantLoopEnd.answered);
+          final result = _resultsSent(model.sent.last).single;
+          expect(result['is_error'], isTrue);
+          expect('${result['content']}', message);
+        }
+      },
+    );
+
+    test('a bad call is never run', () async {
+      final device = _Device(
+        (_) async => const AssistantDeviceAnswered(footer),
+      );
+      final model = _Model([
+        _turn(
+          tools: [
+            ('tu_1', 'open_screen', {'screen': '/settings'}),
+          ],
+        ),
+        _turn(text: 'Sorry.'),
+      ]);
+      await _loop(
+        model,
+        _Tools((_) async => const AssistantToolSucceeded(null)),
+        device: device,
+      ).send('q', onEvent: (_) {});
+      expect(device.calls, isEmpty);
+      expect(_resultsSent(model.sent.last).single['is_error'], isTrue);
+    });
+  });
+
+  test('stop ends the reply at once while its tools still run: each call '
+      'answered once, and what they find later is dropped', () async {
+    final read = Completer<AssistantToolOutcome>();
+    final answer = Completer<AssistantDeviceOutcome>();
+    final device = _Device((_) => answer.future);
+    final model = _Model([
+      _turn(
+        tools: [
+          ('tu_1', 'find_clients', <String, Object?>{}),
+          ('tu_2', 'find_setting', {'query': 'logo'}),
+        ],
+      ),
+      _turn(text: 'Sure.'),
+    ]);
+    final loop = _loop(model, _Tools((_) => read.future), device: device);
+    final finished = <AssistantToolFinished>[];
+    void onEvent(AssistantLoopEvent e) {
+      if (e is AssistantToolFinished) finished.add(e);
+    }
+
+    final run = loop.send('q', onEvent: onEvent);
+    while (device.calls.isEmpty) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    loop.stop();
+    expect(
+      await run.timeout(const Duration(seconds: 1)),
+      AssistantLoopEnd.stopped,
+    );
+    expect(device.toldToStop, isTrue);
+    expect([for (final f in finished) f.error], hasLength(2));
+
+    // Too late: no one is waiting.
+    read.complete(AssistantToolSucceeded(_page(1)));
+    answer.complete(const AssistantDeviceRefused('late'));
+    await Future<void>.delayed(Duration.zero);
+    expect(finished, hasLength(2));
+
+    // The next message rides after one result for each call.
+    await loop.send('And now?', onEvent: onEvent);
+    final sent = jsonDecode(model.sent.last) as List;
+    final results = [
+      for (final m in sent)
+        for (final b in (m as Map)['content'] as List)
+          if ((b as Map)['type'] == 'tool_result') b['tool_use_id'],
+    ];
+    expect(results, ['tu_1', 'tu_2']);
   });
 
   test('a failed read is explained to the model', () async {

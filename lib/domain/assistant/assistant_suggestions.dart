@@ -51,6 +51,7 @@ enum AssistantSuggestionKind {
   topDebtor,
   explain,
   review,
+  findSetting,
 }
 
 /// Something the app offers the user to say: a starter in the empty chat, a
@@ -125,10 +126,6 @@ final RegExp _drawsNothing = RegExp(
 // ---------------------------------------------------------------------------
 // Starters
 
-/// "Review my account" (docs/ai-assistant-design.md § Answer components,
-/// `FindingsList`) is a starter once that feature ships.
-const bool kAssistantReviewsAccount = false;
-
 const int kAssistantMaxStarters = 4;
 
 /// The discovery starters, one a day in turn.
@@ -143,7 +140,14 @@ const _discoveries = [
   ),
 ];
 
-/// What the empty chat offers, at most [kAssistantMaxStarters].
+/// The other, where the server can answer it.
+const _findSetting = AssistantSuggestion(
+  AssistantSuggestionKind.findSetting,
+  'assistant_starter_find_setting',
+);
+
+/// What the empty chat offers, at most [kAssistantMaxStarters]; [offers] says
+/// which tools the server has, so that none is suggested that nothing answers.
 ///
 /// [overdue] is what this device says is past due, null while that is read
 /// (the starters are then the fixed ones). [money] formats an amount, null
@@ -157,7 +161,7 @@ List<AssistantSuggestion> assistantStarters({
   String Function(Decimal amount, String currencyId)? money,
   AssistantRecordRef? record,
   AssistantRecordInfo? recordInfo,
-  bool reviewsAccount = kAssistantReviewsAccount,
+  bool Function(String tool)? offers,
 }) {
   final own = record == null ? null : _recordStarters(record, recordInfo, can);
   if (own != null) return own;
@@ -196,11 +200,15 @@ List<AssistantSuggestion> assistantStarters({
             textKey: 'assistant_starter_overdue',
           );
   }
+  final discoveries = [
+    ..._discoveries,
+    if (offers?.call('find_setting') ?? false) _findSetting,
+  ];
   final day =
-      today.differenceInDays(const Date(2026, 1, 1)) % _discoveries.length;
+      today.differenceInDays(const Date(2026, 1, 1)) % discoveries.length;
   return [
     ?late,
-    if (reviewsAccount)
+    if (offers?.call('review_account') ?? false)
       const AssistantSuggestion(
         AssistantSuggestionKind.review,
         'assistant_starter_review',
@@ -212,9 +220,9 @@ List<AssistantSuggestion> assistantStarters({
         textKey: 'assistant_starter_create_prefix',
         fills: true,
       ),
-    _discoveries[day],
-    // Nothing late to lead with: the other one too.
-    if (late == null) _discoveries[(day + 1) % _discoveries.length],
+    discoveries[day],
+    // Nothing late to lead with: another one too.
+    if (late == null) discoveries[(day + 1) % discoveries.length],
   ].take(kAssistantMaxStarters).toList();
 }
 

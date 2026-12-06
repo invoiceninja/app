@@ -1,6 +1,8 @@
 import 'package:decimal/decimal.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:admin/domain/assistant/assistant_answer.dart';
+import 'package:admin/domain/assistant/assistant_links_answer.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 
@@ -32,6 +34,24 @@ void main() {
     expect(facts.money, {
       '1': {_d('1520')},
     });
+  });
+
+  test('reads the links the app drew, never a fallback', () {
+    final links = {
+      'r1': projector.projectAnswer(
+        const AssistantLinksAnswer([
+          AssistantLink(title: 'Footer', route: '/settings/a'),
+        ]),
+      ),
+      'r2': projector.projectAnswer(
+        const AssistantLinksAnswer.notFound([
+          AssistantLink(title: 'Settings', route: '/settings'),
+        ], note: 'No.'),
+      ),
+    };
+    final facts = AnswerFacts.read('It is there.', links);
+    expect(gradeOpens(facts, '/settings/a').passed, isTrue);
+    expect(gradeOpens(facts, '/settings').passed, isFalse);
   });
 
   test('an id set must match exactly', () {

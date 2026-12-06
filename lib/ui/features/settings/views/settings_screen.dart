@@ -17,7 +17,6 @@ import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/widgets/watch_builder.dart';
 import 'package:admin/ui/features/settings/settings_search_catalog.dart';
-import 'package:admin/ui/features/settings/widgets/card_reader_section.dart';
 import 'package:admin/ui/features/settings/state/settings_level_controller.dart';
 import 'package:admin/ui/features/settings/state/settings_search_controller.dart';
 import 'package:admin/ui/features/settings/view_models/settings_home_summary_view_model.dart';
@@ -30,7 +29,6 @@ import 'package:admin/ui/features/shell/widgets/app_drawer.dart';
 import 'package:admin/ui/features/shell/widgets/company_avatar.dart';
 import 'package:admin/ui/features/shell/widgets/show_company_picker.dart';
 import 'package:admin/ui/core/utils/router_state.dart';
-import 'package:admin/ui/features/settings/views/basic/account_management/plan_screen.dart';
 
 // `PlanTier` (the tier surfaced on a locked sidebar row / search hit) now
 // comes from `package:admin/domain/plan_gate.dart` — imported above.
@@ -362,28 +360,13 @@ class _SettingsListSidebarState extends State<SettingsListSidebar> {
   List<SettingsSearchHit> _hitsFor(Localization l10n) => searchSettings(
     _search.query.text,
     l10n,
-    scope: SettingsSearchScope.from(
-      context.read<Services>().auth.session.value,
-      context.read<SettingsLevelController>(),
+    scope: settingsSearchScopeOf(
+      context,
+      level: context.read<SettingsLevelController>(),
       company: _company,
-      serverVersion: context.read<Services>().serverVersion.value,
       activeGatewayCount: _activeGateways,
-      showsChangePlan: changePlanCardShown(
-        context,
-        context.read<Services>().auth.session.value,
-      ),
-      showsCardReaders: cardReaderSectionAnswered(context.read<Services>()),
-      supportsPortalLinks: _portalLinksSupported(context.read<Services>()),
     ),
   );
-
-  /// Whether Portal Links can be offered, asking the server once if nobody
-  /// has yet (memoized; the answer lands before a later search).
-  static bool _portalLinksSupported(Services services) {
-    final access = services.portalAccess;
-    access.probe();
-    return access.support.value == true;
-  }
 
   /// The active company's latest record, kept by [_buildSearch] so Enter
   /// ([_openSelected]) ranks the same rows the list shows. Null until it

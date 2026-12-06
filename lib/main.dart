@@ -990,6 +990,9 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
       go: _router.go,
       contextOf: () => _router.routerDelegate.navigatorKey.currentContext,
     );
+    // And for the AI assistant's tools that answer in the app's own words.
+    widget.services.assistant.contextOf = () =>
+        _router.routerDelegate.navigatorKey.currentContext;
     _purchaseNotices;
     _appDeepLinks;
     _appShareIntake;

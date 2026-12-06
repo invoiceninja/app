@@ -224,7 +224,7 @@
     },
     {
         "name": "find_quotes",
-        "description": "Search quotes (estimates, proposals). Use for any question about quotes: which are waiting for an answer, approved or expired, what a client was quoted, quotes in a date range. Returns up to 25 rows per page and meta.total; each row's `status` is in words, and `valid_until` is the last day the client can accept it. Status: draft = not yet sent; sent = waiting for the client, not expired; approved = accepted, not yet an invoice; rejected; expired = sent and past valid_until; converted = turned into an invoice (`invoice_id`); cancelled. A quote is not money owed, and its id is never an invoice id: do not pass one to an invoice tool. A quote with no valid_until never expires, and comes first in valid_until_asc: for what expires soon, give a valid_until range instead. Numbers can carry a prefix (Q-): if `number` matches nothing, retry once with `search`. Example: {\"status\": \"sent\", \"date_field\": \"valid_until\", \"date_from\": \"2026-12-07\", \"date_to\": \"2026-12-21\"}.",
+        "description": "Search quotes (estimates, proposals). Use for any question about quotes: which are waiting for an answer, approved or expired, what a client was quoted, quotes in a date range. Returns up to 25 rows per page and meta.total; each row's `status` is in words, and `valid_until` is the last day the client can accept it. Status: draft = not yet sent; sent = waiting for the client, not expired; approved = accepted, not yet an invoice; rejected; expired = sent and past valid_until; converted = turned into an invoice (`invoice_id`); cancelled. A quote is not money owed, and its id is never an invoice id: pass it only to the quote tools, and once it is converted pass its `invoice_id` to the invoice ones. A quote with no valid_until never expires, and comes first in valid_until_asc: for what expires soon, give a valid_until range instead. Numbers can carry a prefix (Q-): if `number` matches nothing, retry once with `search`. Example: {\"status\": \"sent\", \"date_field\": \"valid_until\", \"date_from\": \"2026-12-07\", \"date_to\": \"2026-12-21\"}.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -291,7 +291,7 @@
     },
     {
         "name": "get_quote",
-        "description": "Read one quote in full, including its line items. Use when the user asks what a quote contains. You can not send, edit, approve or convert a quote: name the quote's own screen for that, and never rebuild it with create_invoice, which would bill it twice once it is converted.",
+        "description": "Read one quote in full, including its line items. Use when the user asks what a quote contains. To send one or turn it into an invoice, use email_quotes, mark_quotes_sent or convert_quotes if you have them, else name the quote's own screen. You can not edit, approve or cancel a quote. Never rebuild one with create_invoice: it would be billed twice once it is converted.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -302,6 +302,62 @@
             },
             "required": [
                 "id"
+            ],
+            "additionalProperties": false
+        }
+    },
+    {
+        "name": "find_setting",
+        "description": "Find a setting in the app and show the user a link that opens its page at that field. Use when the user asks where or how to change, set up or turn on something (the invoice footer, payment reminders, the logo, number formats, taxes, users, dark mode), and when they ask you to change a setting, which you can not do yourself. It does not tell you what the setting is now. For a list of records or a main screen, use open_screen. Example: {\"query\": \"invoice footer\"}.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string",
+                    "description": "One to three words that name the setting, in English or the user's language."
+                }
+            },
+            "required": [
+                "query"
+            ],
+            "additionalProperties": false
+        }
+    },
+    {
+        "name": "open_screen",
+        "description": "Show the user a link to one of the app's main screens. Use when they ask to go to, open or find one (\"take me to recurring invoices\"). Never as the answer to a question about the records themselves: look those up. For a setting, use find_setting. Example: {\"screen\": \"recurring_invoices\"}.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "screen": {
+                    "type": "string",
+                    "enum": [
+                        "dashboard",
+                        "clients",
+                        "products",
+                        "invoices",
+                        "recurring_invoices",
+                        "payments",
+                        "quotes",
+                        "credits",
+                        "projects",
+                        "tasks",
+                        "vendors",
+                        "purchase_orders",
+                        "expenses",
+                        "recurring_expenses",
+                        "transactions",
+                        "documents",
+                        "reports",
+                        "activity",
+                        "outbox",
+                        "settings"
+                    ],
+                    "description": "The screen. transactions = bank transactions; documents = attached files; activity = what was done in the account; outbox = changes on this device not yet sent to the server."
+                }
+            },
+            "required": [
+                "screen"
             ],
             "additionalProperties": false
         }
@@ -524,7 +580,7 @@
     },
     {
         "name": "create_quote",
-        "description": "Create a draft quote (an estimate or proposal): a price the client can accept before any invoice. Use when the user asks for a quote, estimate or proposal; to bill the client, use create_invoice. The user sees a card with every line and the total and approves it before anything is saved; nothing is sent. Take the client id from find_clients, and product keys and prices from find_products or the user's words; never invent a price. Example: {\"client_id\": \"Wpmbk5ezJn\", \"line_items\": [{\"product_key\": \"Design\", \"notes\": \"New logo\", \"cost\": 80, \"quantity\": 12}], \"valid_until\": \"2027-01-31\"}.",
+        "description": "Create a draft quote (an estimate or proposal): a price the client can accept before any invoice. Use when the user asks for a quote, estimate or proposal; to bill the client, use create_invoice, and to bill a quote they were already sent, convert_quotes. The user sees a card with every line and the total and approves it before anything is saved; nothing is sent (once it is saved, email_quotes sends it). Take the client id from find_clients, and product keys and prices from find_products or the user's words; never invent a price. Example: {\"client_id\": \"Wpmbk5ezJn\", \"line_items\": [{\"product_key\": \"Design\", \"notes\": \"New logo\", \"cost\": 80, \"quantity\": 12}], \"valid_until\": \"2027-01-31\"}.",
         "input_schema": {
             "type": "object",
             "properties": {

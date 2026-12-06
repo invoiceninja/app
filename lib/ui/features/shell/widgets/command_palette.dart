@@ -29,7 +29,6 @@ import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/features/reports/helpers/report_access.dart';
 import 'package:admin/ui/features/reports/views/reports_gallery_screen.dart';
 import 'package:admin/ui/features/settings/settings_search_catalog.dart';
-import 'package:admin/ui/features/settings/widgets/card_reader_section.dart';
 import 'package:admin/ui/features/settings/widgets/settings_search_result.dart';
 import 'package:admin/ui/features/review_prompt/review_listing.dart';
 import 'package:admin/ui/features/welcome/welcome_dialog.dart';
@@ -45,7 +44,6 @@ import 'package:admin/app/native_window.dart';
 import 'package:admin/ui/core/list/deep_link_filter_intent.dart';
 import 'package:admin/ui/features/shell/widgets/search_palette_results.dart';
 import 'package:admin/ui/features/shell/widgets/search_palette_scope_bar.dart';
-import 'package:admin/ui/features/settings/views/basic/account_management/plan_screen.dart';
 
 export 'package:admin/ui/features/shell/widgets/search_palette_results.dart'
     show entityTypeForSearchGroup, recordIdForSearchHit;
@@ -986,14 +984,6 @@ class _CommandPaletteState extends State<_CommandPalette> {
     ];
   }
 
-  /// Whether Portal Links can be offered, asking the server once if nobody
-  /// has yet (memoized; the answer lands before a later search).
-  static bool _portalLinksSupported(Services services) {
-    final access = services.portalAccess;
-    access.probe();
-    return access.support.value == true;
-  }
-
   /// Settings hits, served from the app's own catalog instead of the server's.
   ///
   /// `POST /api/v1/search` builds its `settings` group from `settingsMap($user)`,
@@ -1021,17 +1011,10 @@ class _CommandPaletteState extends State<_CommandPalette> {
     final hits = searchSettings(
       query,
       l10n,
-      scope: SettingsSearchScope.from(
-        services.auth.session.value,
-        services.settingsLevel,
+      scope: settingsSearchScopeOf(
+        context,
+        level: services.settingsLevel,
         company: _company,
-        serverVersion: services.serverVersion.value,
-        showsChangePlan: changePlanCardShown(
-          context,
-          services.auth.session.value,
-        ),
-        showsCardReaders: cardReaderSectionAnswered(services),
-        supportsPortalLinks: _portalLinksSupported(services),
       ),
     ).take(_kMaxSettingsHits);
     return [for (final hit in hits) _settingsRowFor(hit, l10n)];

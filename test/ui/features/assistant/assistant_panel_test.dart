@@ -977,6 +977,8 @@ void main() {
 
     expect(find.textContaining('It answers questions'), findsOneWidget);
     expect(find.textContaining('It can also create'), findsNothing);
+    // This server names no tools: an older one, which finds no settings.
+    expect(find.textContaining('It can find any setting'), findsNothing);
     expect(find.textContaining("It can't delete"), findsOneWidget);
   });
 

@@ -39,6 +39,26 @@ void main() {
       expect(a.toolsHash, 'h1');
     });
 
+    test('the tools the server offers, kept through storage and a consent', () {
+      final a = AssistantAvailability.fromJson({
+        ..._on,
+        'tools': ['find_invoices', 'find_setting', 3],
+      });
+      expect(a.tools, ['find_invoices', 'find_setting']);
+      expect(a.offers('find_setting'), isTrue);
+      expect(a.offers('open_screen'), isFalse);
+      expect(AssistantAvailability.fromStored(a.toStored()), a);
+      expect(a.withConsent(2).tools, a.tools);
+      // A server with another set is another answer.
+      expect(a, isNot(AssistantAvailability.fromJson(_on)));
+      // An older server names none.
+      expect(AssistantAvailability.fromJson(_on).tools, isEmpty);
+      expect(
+        AssistantAvailability.fromJson({..._on, 'tools': 'find'}).tools,
+        isEmpty,
+      );
+    });
+
     test('an unknown reason is kept as other', () {
       final a = AssistantAvailability.fromJson(_off('solar_flare'));
       expect(a.reason, AssistantUnavailableReason.other);

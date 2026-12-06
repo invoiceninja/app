@@ -2,12 +2,44 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/app/services.dart';
+import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/settings/settings_search_catalog.dart';
+import 'package:admin/ui/features/settings/state/settings_level_controller.dart';
 import 'package:admin/ui/features/settings/state/settings_reveal_controller.dart';
+import 'package:admin/ui/features/settings/views/basic/account_management/plan_screen.dart';
+import 'package:admin/ui/features/settings/widgets/card_reader_section.dart';
 
-// What a settings search row says and does, shared by the settings index and
-// the command palette so the two can't describe or open a hit differently.
+// What a settings search finds, says and does, shared by the settings index,
+// the command palette and the AI assistant so they can't offer, describe or
+// open a hit differently.
+
+/// Who is searching, as [context]'s app has it now: what
+/// [SettingsSearchScope.from] can't read from the session.
+SettingsSearchScope settingsSearchScopeOf(
+  BuildContext context, {
+  required SettingsLevelController level,
+  Company? company,
+  int? activeGatewayCount,
+}) {
+  final services = context.read<Services>();
+  final session = services.auth.session.value;
+  // Whether Portal Links can be offered, asking the server once if nobody
+  // has yet (memoized; the answer lands before a later search).
+  final access = services.portalAccess;
+  access.probe();
+  return SettingsSearchScope.from(
+    session,
+    level,
+    company: company,
+    serverVersion: services.serverVersion.value,
+    activeGatewayCount: activeGatewayCount,
+    showsChangePlan: changePlanCardShown(context, session),
+    showsCardReaders: cardReaderSectionAnswered(services),
+    supportsPortalLinks: access.support.value == true,
+  );
+}
 
 /// The line under a hit: "Company Details › Address" for a field on a tab,
 /// the section alone for a field on a single-page section (or one every tab

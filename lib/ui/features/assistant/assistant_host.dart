@@ -22,9 +22,11 @@ import 'package:admin/ui/features/invoices/widgets/invoice_actions.dart';
 import 'package:admin/ui/features/quotes/widgets/quote_actions.dart';
 import 'package:admin/data/models/domain/invoice.dart';
 import 'package:admin/data/models/domain/quote.dart';
+import 'package:admin/domain/assistant/assistant_answer.dart';
 import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
 import 'package:admin/domain/sidebar_badge_modes.dart';
+import 'package:admin/ui/features/settings/state/settings_reveal_controller.dart';
 import 'package:admin/ui/features/shell/widgets/sidebar_nav_item.dart';
 
 /// How the panel sits on a wide window.
@@ -79,6 +81,17 @@ class AssistantPanelHost extends StatelessWidget {
           if (mode == AssistantPanelMode.sheet) controller.close();
           context.go('/$path/$id');
         },
+        onOpenLink: (link) => unawaited(
+          openAssistantLink(
+            context,
+            link,
+            beforeOpening: () {
+              // As for a record.
+              FocusManager.instance.primaryFocus?.unfocus();
+              if (mode == AssistantPanelMode.sheet) controller.close();
+            },
+          ),
+        ),
         onEditDraft: (doc, draft) {
           if (mode == AssistantPanelMode.sheet) controller.close();
           goEntityCreateFullWidth(context, '/${doc.path}', extra: draft);
@@ -186,6 +199,13 @@ class AssistantPhonePage extends StatelessWidget {
                     Navigator.of(context).pop();
                     context.go('/$path/$id');
                   },
+                  onOpenLink: (link) => unawaited(
+                    openAssistantLink(
+                      context,
+                      link,
+                      beforeOpening: () => Navigator.of(context).pop(),
+                    ),
+                  ),
                   onEditDraft: (doc, draft) {
                     Navigator.of(context).pop();
                     goEntityCreateFullWidth(
@@ -208,6 +228,32 @@ class AssistantPhonePage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Goes to a place in the app a reply linked, as the user would: asking first
+/// about unsaved changes it would leave, then [beforeOpening] gets the chat
+/// out of the way, and a settings page scrolls to the field and flashes it.
+Future<void> openAssistantLink(
+  BuildContext context,
+  AssistantLink link, {
+  VoidCallback? beforeOpening,
+}) async {
+  final here = GoRouter.of(context).routerDelegate.currentConfiguration.uri;
+  // Already there (the field is further down the page): nothing is left.
+  if (here.path != link.route) {
+    final guard = context.read<Services>().unsavedChangesGuard;
+    if (!await guard.confirmIfDirty(context)) return;
+    if (!context.mounted) return;
+  }
+  final router = GoRouter.of(context);
+  final reveal = context.read<SettingsRevealController?>();
+  final l10n = Localization.of(context);
+  beforeOpening?.call();
+  // In before the navigation: the page mounts because of it and finds it.
+  if (link.revealKey case final key? when l10n != null) {
+    reveal?.reveal(route: link.route, label: l10n.lookup(key));
+  }
+  router.go(link.route);
 }
 
 /// The sidebar's "AI assistant" row, pinned with Comments, Outbox and

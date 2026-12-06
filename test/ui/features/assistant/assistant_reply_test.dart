@@ -101,6 +101,16 @@ void main() {
     expect(text('See \u2066this client\u2069.'), findsOneWidget);
   });
 
+  testWidgets('a tool this app does not know has no words of its own', (
+    tester,
+  ) async {
+    final reply = AssistantReplyItem()
+      ..tools.add(AssistantToolRow(id: '1', name: 'brew_coffee'));
+    await pump(tester, view(reply));
+    expect(find.text('Working…'), findsOneWidget);
+    expect(find.textContaining('brew_coffee'), findsNothing);
+  });
+
   testWidgets('a refusal leads to what the assistant can do', (tester) async {
     var opened = 0;
     await pump(

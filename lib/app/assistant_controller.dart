@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:ui' show Locale;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show BuildContext;
 
 import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/data/prefs/device_prefs_store.dart';
@@ -15,6 +16,7 @@ import 'package:admin/data/services/assistant/assistant_turn_stream.dart';
 import 'package:admin/data/services/mcp/mcp_client.dart';
 import 'package:admin/domain/assistant/assistant_availability.dart';
 import 'package:admin/domain/assistant/assistant_device_records.dart';
+import 'package:admin/domain/assistant/assistant_device_tools.dart';
 import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
 import 'package:admin/domain/assistant/assistant_suggestions.dart';
@@ -81,7 +83,9 @@ class AssistantController extends ChangeNotifier {
     })?
     loadRecords,
     Future<List<AssistantOverdueTotal>> Function(String companyId)? loadOverdue,
+    AssistantDevicePort Function(String companyId)? deviceTools,
   }) : _session = session,
+       _deviceTools = deviceTools,
        _loadRecords = loadRecords,
        _loadOverdue = loadOverdue,
        _turnSocket = turnSocket,
@@ -158,6 +162,14 @@ class AssistantController extends ChangeNotifier {
 
   /// What is past due on this device, for the empty chat's money starter.
   final Future<List<AssistantOverdueTotal>> Function(String)? _loadOverdue;
+
+  /// Runs the tools the app answers itself, for one company.
+  final AssistantDevicePort Function(String companyId)? _deviceTools;
+
+  /// The root navigator's context, which the tools that answer in the app's
+  /// own words read; `main.dart` sets it, and it is null before the first
+  /// frame.
+  BuildContext? Function()? contextOf;
 
   /// The toggle starts a new conversation, unless a change is being made:
   /// whether a conversation makes changes is decided once, when it starts.
@@ -335,6 +347,9 @@ class AssistantController extends ChangeNotifier {
     );
   }
 
+  /// Whether the server offers [tool], so the app may suggest what it does.
+  bool offers(String tool) => _availability.offers(tool);
+
   /// Whether conversations here propose changes, without starting one.
   bool get offersChanges => _conversation?.proposesChanges ?? _writes;
 
@@ -429,6 +444,7 @@ class AssistantController extends ChangeNotifier {
           consentedVersion: _availability.consentedVersion,
           toolsHash: _availability.toolsHash,
           toolsHashRead: _availability.toolsHashRead,
+          tools: _availability.tools,
         );
       case 'plan_required':
         next = AssistantAvailability(
@@ -438,6 +454,7 @@ class AssistantController extends ChangeNotifier {
           consentedVersion: _availability.consentedVersion,
           toolsHash: _availability.toolsHash,
           toolsHashRead: _availability.toolsHashRead,
+          tools: _availability.tools,
         );
       default:
         return;
@@ -500,6 +517,7 @@ class AssistantController extends ChangeNotifier {
         consentedVersion: _availability.consentedVersion,
         toolsHash: _availability.toolsHash,
         toolsHashRead: _availability.toolsHashRead,
+        tools: _availability.tools,
       );
     } else if (!on && _availability.available) {
       next = AssistantAvailability(
@@ -509,6 +527,7 @@ class AssistantController extends ChangeNotifier {
         consentedVersion: _availability.consentedVersion,
         toolsHash: _availability.toolsHash,
         toolsHashRead: _availability.toolsHashRead,
+        tools: _availability.tools,
       );
     } else {
       return;
@@ -782,6 +801,7 @@ class AssistantController extends ChangeNotifier {
         clientLookup: clients.lookup,
         companyCurrencyId: _companyCurrencyId(companyId),
       ),
+      device: _deviceTools?.call(companyId),
       toolsHash: _availability.toolsHashFor(writes: writes),
       // Reads only unless writes are on, whatever the server offers.
       phase: writes ? AssistantPhase.pitchWrites : AssistantPhase.readOnly,

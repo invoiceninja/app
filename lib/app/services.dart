@@ -31,6 +31,7 @@ import 'package:admin/app/terminal_decline_notices.dart';
 import 'package:admin/app/welcome_controller.dart';
 import 'package:admin/app/whats_new_controller.dart';
 import 'package:admin/app/assistant_controller.dart';
+import 'package:admin/app/assistant_device_tools.dart';
 import 'package:admin/app/version.dart';
 import 'package:admin/data/services/request_scope.dart';
 import 'package:admin/domain/assistant/assistant_doc.dart';
@@ -158,6 +159,7 @@ import 'package:admin/data/repositories/webhook_repository.dart';
 import 'package:admin/data/services/activities_api.dart';
 import 'package:admin/data/services/api_client.dart';
 import 'package:admin/data/services/assistant/assistant_device_records.dart';
+import 'package:admin/ui/features/assistant/tools/settings_tools.dart';
 import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/data/services/auth_service.dart';
 import 'package:admin/data/services/biometric_service.dart';
@@ -3038,6 +3040,13 @@ class Services implements SidebarBadgeContext {
       turnSocket: realtime,
       loadRecords: assistantRecords.load,
       loadOverdue: assistantRecords.overdue,
+      deviceTools: (companyId) => AssistantDeviceTools(
+        companyId: companyId,
+        isActive: () => auth.session.value?.currentCompanyId == companyId,
+        handlers: assistantSettingsTools(
+          () => services.assistant.contextOf?.call(),
+        ),
+      ),
       refreshClients: (companyId, ids) async {
         if (ids.isEmpty) return;
         try {

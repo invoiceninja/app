@@ -27,7 +27,9 @@ import 'package:admin/l10n/transifex_php_parser.dart' show decodeHtmlEntities;
 /// server offers them.
 enum AssistantPhase { readOnly, pitchWrites }
 
-enum AssistantToolKind { read, write }
+/// [device]: the app answers it itself, from what it already knows
+/// (`assistant_device_tools.dart`); the others are one MCP call each.
+enum AssistantToolKind { read, write, device }
 
 class AssistantTool {
   const AssistantTool(this.name, this.kind, this.phase);
@@ -37,6 +39,9 @@ class AssistantTool {
   final AssistantPhase phase;
 
   bool get isWrite => kind == AssistantToolKind.write;
+
+  /// Run on this device, never through MCP.
+  bool get isDevice => kind == AssistantToolKind.device;
 }
 
 const List<AssistantTool> kAssistantTools = [
@@ -79,6 +84,16 @@ const List<AssistantTool> kAssistantTools = [
   ),
   AssistantTool('find_quotes', AssistantToolKind.read, AssistantPhase.readOnly),
   AssistantTool('get_quote', AssistantToolKind.read, AssistantPhase.readOnly),
+  AssistantTool(
+    'find_setting',
+    AssistantToolKind.device,
+    AssistantPhase.readOnly,
+  ),
+  AssistantTool(
+    'open_screen',
+    AssistantToolKind.device,
+    AssistantPhase.readOnly,
+  ),
   AssistantTool(
     'create_invoice',
     AssistantToolKind.write,
@@ -1300,8 +1315,12 @@ final RegExp _isoDate = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 final RegExp _controlChars = RegExp(r'[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]');
 final RegExp _newline = RegExp(r'[\r\n]');
 
-class _Args {
-  _Args(this.tool, this._input);
+typedef _Args = AssistantToolArgs;
+
+/// A tool call's input, read key by key and checked as it is read; each
+/// refusal tells the model what to fix.
+class AssistantToolArgs {
+  AssistantToolArgs(this.tool, this._input);
 
   final String tool;
   final Map<String, Object?> _input;

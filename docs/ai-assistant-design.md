@@ -85,12 +85,12 @@ independent UX review on 2026-12-06.
 
 ## Answer components (for #8–#14)
 
-Defined once like the card spec; the model emits `[[component:ref]]` as it emits `[[results]]`
-today:
+Defined once like the card spec. The model places one by the `[[results:ref]]` it already writes, and
+one it doesn't place is drawn under the reply (docs/ai-assistant.md § Answers):
 
 | Component | For | What it is |
 |---|---|---|
-| `LinkChip` | #8, #9 | a breadcrumb ("Settings › Invoice Design › Footer") + Open, which flashes the field |
+| `LinkChip` (built: `links`) | #8, #9 | a breadcrumb ("Settings › Invoice Design › Footer") + Open, which flashes the field |
 | `FindingsList` | #10 review my account, #11 feature check | sections Money at risk / Setup / Housekeeping / Could help you; each row: icon, title with count and amount, a one-line why, one fix button; passed checks collapse to "12 checks passed"; at most 3 suggestions, each with its evidence line and "Not for me" (remembered per user as a `flutter_` setting) |
 | `MiniReport` | #12 custom reports | a small chart, the top 5 rows and the total from `ReportEngine`, with Open full report and Save this view — never an auto-open, which on a phone throws the user out of the chat |
 | `Breakdown` | #14 explain an invoice | a waterfall: lines → discounts → tax (inclusive noted) → surcharges → total → paid → balance, from `computeTotals`; each step taps to its line |

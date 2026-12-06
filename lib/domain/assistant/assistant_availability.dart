@@ -46,6 +46,7 @@ class AssistantAvailability {
     this.consentedVersion,
     this.toolsHash = '',
     this.toolsHashRead = '',
+    this.tools = const [],
   });
 
   /// An older server, with no `assistant` field: the assistant is hidden.
@@ -68,6 +69,10 @@ class AssistantAvailability {
       toolsHashRead: raw['tools_hash_read'] is String
           ? raw['tools_hash_read'] as String
           : '',
+      tools: [
+        if (raw['tools'] case final List<Object?> names)
+          ...names.whereType<String>(),
+      ],
     );
   }
 
@@ -100,6 +105,13 @@ class AssistantAvailability {
   /// older server.
   final String toolsHashRead;
 
+  /// The names of the tools the server offers: the app suggests only what one
+  /// of them can answer. Empty from an older server.
+  final List<String> tools;
+
+  /// Whether the server offers [tool].
+  bool offers(String tool) => tools.contains(tool);
+
   /// The tool set a conversation pins: the reads-only one unless it makes
   /// changes (falling back to [toolsHash] where the server sent none).
   String toolsHashFor({required bool writes}) =>
@@ -115,6 +127,7 @@ class AssistantAvailability {
     if (consentedVersion != null) 'consented_version': consentedVersion,
     'tools_hash': toolsHash,
     if (toolsHashRead.isNotEmpty) 'tools_hash_read': toolsHashRead,
+    if (tools.isNotEmpty) 'tools': tools,
   };
 
   String toStored() => jsonEncode(toJson());
@@ -128,6 +141,7 @@ class AssistantAvailability {
     consentedVersion: version,
     toolsHash: toolsHash,
     toolsHashRead: toolsHashRead,
+    tools: tools,
   );
 
   @override
@@ -138,7 +152,9 @@ class AssistantAvailability {
       other.consentVersion == consentVersion &&
       other.consentedVersion == consentedVersion &&
       other.toolsHash == toolsHash &&
-      other.toolsHashRead == toolsHashRead;
+      other.toolsHashRead == toolsHashRead &&
+      // Names have no comma.
+      other.tools.join(',') == tools.join(',');
 
   @override
   int get hashCode => Object.hash(
@@ -148,6 +164,7 @@ class AssistantAvailability {
     consentedVersion,
     toolsHash,
     toolsHashRead,
+    tools.join(','),
   );
 
   static int? _int(Object? v) => switch (v) {

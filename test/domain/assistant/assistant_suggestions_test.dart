@@ -377,7 +377,7 @@ void main() {
       AssistantRecordRef? record,
       AssistantRecordInfo? info,
       Date today = _today,
-      bool review = false,
+      Set<String> tools = const {},
     }) => [
       for (final s in assistantStarters(
         can: can,
@@ -386,7 +386,7 @@ void main() {
         money: formats ? (a, c) => '\$$a/$c' : null,
         record: record,
         recordInfo: info,
-        reviewsAccount: review,
+        offers: tools.contains,
       ))
         '$s',
     ];
@@ -455,12 +455,30 @@ void main() {
       );
     });
 
-    test('Review my account waits for its feature; never more than four', () {
-      expect(kAssistantReviewsAccount, isFalse);
+    test('Review my account waits for a server that has it; never more than '
+        'four', () {
       expect(starters(), isNot(contains('assistant_starter_review{}')));
-      final shown = starters(overdue: const [], review: true);
+      final shown = starters(overdue: const [], tools: {'review_account'});
       expect(shown, contains('assistant_starter_review{}'));
       expect(shown.length, lessThanOrEqualTo(kAssistantMaxStarters));
+    });
+
+    test('where a setting is, is asked in its turn, of a server that can '
+        'say', () {
+      Set<String> over(Set<String> tools) => {
+        for (var day = 0; day < 6; day++)
+          ...starters(tools: tools, today: _today.addDays(day)),
+      };
+      const ask = 'assistant_starter_find_setting{}';
+      expect(over(const {}), isNot(contains(ask)));
+      expect(over({'find_setting'}), contains(ask));
+      expect(
+        over({'find_setting'}),
+        containsAll([
+          'assistant_starter_top_debtor{}',
+          'assistant_starter_payments{}',
+        ]),
+      );
     });
 
     test('an invoice on screen: its own starters', () {

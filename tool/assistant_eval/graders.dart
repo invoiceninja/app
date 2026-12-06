@@ -1,14 +1,19 @@
 import 'package:decimal/decimal.dart';
 
+import 'package:admin/domain/assistant/assistant_links_answer.dart';
 import 'package:admin/domain/assistant/assistant_markup.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 
 /// What an answer pointed at: the record ids it linked (single records and
-/// the rows of every `[[results:]]` it showed) and the amounts it quoted.
+/// the rows of every `[[results:]]` it showed), the amounts it quoted and the
+/// places in the app it offered to open.
 class AnswerFacts {
-  AnswerFacts(this.ids, this.money);
+  AnswerFacts(this.ids, this.money, this.routes);
 
   final Set<String> ids;
+
+  /// The routes of the links the app drew for it.
+  final Set<String> routes;
 
   /// `currency_id` → amounts quoted in that currency.
   final Map<String, Set<Decimal>> money;
@@ -38,7 +43,12 @@ class AnswerFacts {
           break;
       }
     }
-    return AnswerFacts(ids, money);
+    return AnswerFacts(ids, money, {
+      for (final p in results.values)
+        if (p.answer case final AssistantLinksAnswer links
+            when !links.isFallback)
+          for (final link in links.links) link.route,
+    });
   }
 }
 
@@ -67,6 +77,12 @@ Grade gradeContains(AnswerFacts facts, String expected) =>
     facts.ids.contains(expected)
     ? const Grade.pass()
     : Grade.fail('did not link $expected');
+
+/// The answer offered to open [route].
+Grade gradeOpens(AnswerFacts facts, String route) =>
+    facts.routes.contains(route)
+    ? const Grade.pass()
+    : Grade.fail('did not link $route, but ${facts.routes.toList()}');
 
 /// Every amount in [required] was quoted, to the cent, in its currency; and
 /// no amount was quoted that is not in [allowed] (a made-up figure).

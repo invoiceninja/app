@@ -13,7 +13,8 @@ AssistantController (lib/app)       entry, panel open, one conversation per comp
      └─ AssistantLoop (domain)      model turns → tool calls → results → model
          ├─ AssistantModelPort      AssistantApiModelPort → AssistantApi → POST /api/v1/assistant/messages (202)
          │                            └─ AssistantTurnStream ← socket `assistant.turn` + GET /api/v1/assistant/turns/{id}
-         └─ AssistantToolPort       ClientPrefetchingToolPort → McpToolPort → McpClient → POST /api/v1/mcp
+         ├─ AssistantToolPort       ClientPrefetchingToolPort → McpToolPort → McpClient → POST /api/v1/mcp
+         └─ AssistantDevicePort     AssistantDeviceTools (lib/app) → a handler on this device
 ```
 
 - The **server** (invoiceninja/invoiceninja#13549) holds the Anthropic key,
@@ -22,17 +23,19 @@ AssistantController (lib/app)       entry, panel open, one conversation per comp
   channel (and into a cache the app can fetch), meters it and enforces
   consent and the switches. It never runs a tool.
 - The **app** runs every tool call itself through the MCP endpoint, with the
-  user's own token, so the assistant can see and do only what the user can,
-  and a write can only happen after the user taps its card.
+  user's own token, or answers it on the device (§ Tools run on the device),
+  so the assistant can see and do only what the user can, and a write can only
+  happen after the user taps its card.
 - Each request runs in a fresh `RequestScope` for the conversation's company:
   one sent after a company switch is refused, never sent with the other
   company's token (`company_switched`).
 
 ## Curated tools
 
-The model sees 18 curated tools (`App\Services\Assistant\AssistantTools`),
+The model sees 20 curated tools (`App\Services\Assistant\AssistantTools`),
 not MCP's generic ones, whose compacted schemas lose every description and
-enum. `mapAssistantToolCall` (`lib/domain/assistant/assistant_tools.dart`)
+enum. Two are run on the device (§ Tools run on the device); for the rest
+`mapAssistantToolCall` (`lib/domain/assistant/assistant_tools.dart`)
 validates a call's input and maps it to exactly one MCP `(tool, operation)`;
 `checkMcpFloor` is a second, independent allowlist over the mapped call;
 given the curated tool's name (the mapper and the write runner pass it) it
@@ -119,6 +122,85 @@ Every projected string is cleaned, since a client can rename itself in the
 portal: control, bidi and invisible characters go, a one-line field (a
 name, a number, a key) has its line breaks folded to spaces and is capped
 at 100 characters, notes at 500, each cut marked `…`.
+
+## Tools run on the device
+
+Some questions are about the app, not the account's records, and only the app
+can answer them: where a setting is, how to get to a screen. A tool of kind
+`device` (`AssistantTool.isDevice`) is never an MCP call.
+`mapAssistantDeviceCall` checks its input, the loop's `AssistantDevicePort`
+runs it, and what comes back is an answer (§ Answers) or a sentence the model
+can explain.
+
+- **`AssistantDeviceTools`** (`lib/app`) runs each by its handler, for the
+  conversation's company only: the company on screen is checked before *and*
+  after, so a conversation that outlives a company switch learns nothing about
+  the other company, and what a handler requests goes out in that company's
+  `RequestScope`. One that throws, or takes over 75 s, is refused without its
+  message.
+- **Stop never waits for a tool.** A stopped reply answers every call it left
+  open at once ("The user stopped the reply"), each exactly once; what a lookup
+  finds later is dropped. A handler gets `stopped` so it can give up too.
+- **A handler that answers in the app's own words** reads them from the root
+  navigator's context (`AssistantController.contextOf`, set by `main.dart` as
+  for `DeepLinkRouter`); before the first frame it refuses.
+- **What the server offers** is named in the availability it sends with each
+  company (`tools`; none from an older server). The app suggests only what one
+  of them can answer (`AssistantController.offers`): the find-a-setting
+  starter, its line in What can the assistant do?, "Review my account". A tool
+  this app doesn't know reads "Working…" while it is refused.
+
+**`find_setting` and `open_screen`** (`lib/ui/features/assistant/tools/`)
+answer with links, one tap each. Nothing opens by itself: a reply lands seconds
+later, when the user may be in the middle of a form.
+
+- `find_setting` is the app's own settings search (`searchSettings`, through
+  the one scope the settings list and the command palette build,
+  `settingsSearchScopeOf`), so it finds what they do, in the user's language or
+  English, and links nothing they wouldn't: the three best. It forgives what a
+  question puts around a setting's name (`findSettings`): filler words, a
+  plural, two words no one page has ("payment reminders" is decided by
+  "reminders", the rarer). It never says what a setting is set to.
+- `open_screen` takes one of `AssistantScreen`'s names (the server's enum, and
+  a test holds the two together), gated as the sidebar is.
+- **What a user can't open is never linked, and the model is told why:** an
+  admin's page, a module that is off (the link is then where it is turned on,
+  for someone who may), a list they may not see, a company setting while they
+  edit a client's. A user who may open a page but not save it (the server
+  saves a company's settings only for an admin) still gets the link, and the
+  model says who can change it. A page their plan lacks shows the plan's name,
+  never an upgrade link. Nothing found: a link to Settings, and the model is
+  asked to try one other word.
+- A tap (`openAssistantLink`) asks about unsaved changes first (unless it is
+  the page already on screen), gets the chat out of the way (docked, it stays),
+  and flashes the field by the settings search's own reveal
+  (docs/settings-screens.md).
+
+## Answers
+
+What the app draws in a reply besides rows of records is an `AssistantAnswer`,
+one subclass and file per `kind` (`links` today). Three entries make one: what
+the model may read of it (`kAssistantAnswerFields`), its view, copy and
+announcement (`kAssistantAnswerSpecs`), and the handler that returns it; tests
+hold the first two together.
+
+- **It has the model's ref, not the model's markup.** An answer is placed by
+  `[[results:rN]]` like any result. One the model didn't place is drawn under
+  the words once the reply is whole (`assistantUnplacedAnswers`): of each kind,
+  what the last turn that found any came back with, so a second search replaces
+  the first and two asked at once both show; "nothing found, here is Settings"
+  (`isFallback`) only where nothing better was. So an answer shows whether or
+  not the model cooperates, and a follow-up chip is never derived from one.
+- **The model reads it through two gates** (`projectAnswer`), since an answer
+  can hold the company's own free text: only the kind's listed fields, and a
+  string holding an email, a link or an IBAN becomes `(hidden)`, whole. The
+  8 KB cap is the same; the app draws the answer whole however much of it was
+  sent. Routes are never sent: they come from the app's registries only.
+- **Copy** takes a line per row, **a screen reader** hears one sentence, and
+  **Report this reply leaves answers out**: they show the user's own settings
+  and figures, which support was not asked about.
+- An answer worked out from this device's records says what it covers
+  (§ Device coverage), on screen and to the model.
 
 ## Streaming
 
@@ -338,7 +420,8 @@ whose client or its group isn't on this device, which may be in any currency:
 with nothing else overdue, the fixed question), "Create an
 invoice for…" with changes on and the permission, which fills the composer
 for the user to finish rather than sending, and one question a day to
-discover; "Review my account" waits behind `kAssistantReviewsAccount`. They
+discover (where a setting is, on a server that can say); "Review my account"
+waits for a server that offers `review_account`. They
 are the fixed ones until the figures land, which the empty chat reads each
 time it appears (`refreshStarters`). On an invoice or a client they are that
 record's ("Explain this invoice", "What has Acme paid this year?", "Remind
@@ -663,7 +746,9 @@ real server and grades each answer against the truth read from that server
 (linked records, amounts to the cent). It is skipped unless
 `ASSISTANT_EVAL_URL`, `_TOKEN` and `_SESSION` are set, so CI never runs it.
 The read eval pins the reads-only tool set, as a phase-1 user has, and is
-safe on a shared server.
+safe on a shared server. Its device tools (`device.dart`) answer as the app
+would for an English admin with every module, and a question about the app is
+graded by the route its links open.
 
 The write eval (`write_tasks.dart`) runs only with `ASSISTANT_EVAL_WRITES=1`,
 on a local server seeded fresh (`ninja:create-test-data`) — it refuses any
@@ -696,6 +781,9 @@ turns one back; read through a 60-second cache, cleared on every change):
 - Limits per account in `config/assistant.php`: `requests_per_minute`,
   `input_tokens_per_minute` (0 turns it off; the first turn of a minute
   always passes), the daily budgets and breakers.
+- Every app too old for the tools at launch: raise `consent_version` with the
+  release that carries them (`kAssistantConsentVersion`); an older app then
+  asks to be updated.
 - A tool an older app can't handle: `tools.<name>.min_client_version` in
   `config/assistant.php` — an app below it never sees the tool (its tool
   set and hash leave it out; `/refresh` hashes for the requesting app's

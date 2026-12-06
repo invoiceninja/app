@@ -3,8 +3,11 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:admin/domain/assistant/assistant_answer.dart';
 import 'package:admin/domain/assistant/assistant_device_records.dart';
+import 'package:admin/domain/assistant/assistant_device_tools.dart';
 import 'package:admin/domain/assistant/assistant_doc.dart';
+import 'package:admin/domain/assistant/assistant_links_answer.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
 import 'package:admin/domain/assistant/assistant_suggestions.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
@@ -66,6 +69,33 @@ class _Tools implements AssistantToolPort {
           'pagination': {'total': 2},
         },
       });
+}
+
+/// One unpaid invoice, however it is asked for.
+class _OneInvoice implements AssistantToolPort {
+  @override
+  Future<AssistantToolOutcome> run(McpCall call) async =>
+      const AssistantToolSucceeded({
+        'data': {
+          'id': 'A',
+          'number': '0042',
+          'client_id': 'c1',
+          'status_id': '2',
+          'balance': 10,
+        },
+      });
+}
+
+class _Links implements AssistantDevicePort {
+  @override
+  Future<AssistantDeviceOutcome> run(
+    AssistantDeviceCall call, {
+    required Future<void> stopped,
+  }) async => AssistantDeviceAnswered(
+    AssistantLinksAnswer([
+      AssistantLink(title: '${call.input['query']}', route: '/settings'),
+    ]),
+  );
 }
 
 List<Map<String, Object?>> _turn({
@@ -517,6 +547,54 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(vm.recordLabel('client', 'c9'), isNull);
   });
+
+  test(
+    'an answer the app draws: under the reply once it is whole, the last '
+    'search\'s, and no step to take from what was read is lost to it',
+    () async {
+      final vm = AssistantViewModel(
+        contextBlock: (_) => '',
+        newLoop: () => AssistantLoop(
+          model: _Model([
+            _turn(tool: 'get_invoice', input: {'id': 'A'}),
+            _turn(tool: 'find_setting', input: {'query': 'first'}),
+            _turn(tool: 'find_setting', input: {'query': 'second'}),
+            _turn(text: 'That one.'),
+          ]),
+          tools: _OneInvoice(),
+          device: _Links(),
+          projector: AssistantResultProjector(
+            clientLookup: (_) => const AssistantClientInfo(name: 'Acme'),
+          ),
+          toolsHash: 'h',
+          phase: AssistantPhase.readOnly,
+        ),
+      );
+      var whileStreaming = 0;
+      vm.addListener(() {
+        final reply = vm.items.last;
+        if (reply is AssistantReplyItem && reply.streaming) {
+          whileStreaming += reply.unplacedAnswers.length;
+        }
+      });
+      await vm.send('q');
+
+      final reply = vm.items.last as AssistantReplyItem;
+      expect(whileStreaming, 0);
+      expect(reply.results, hasLength(3));
+      final shown =
+          reply.unplacedAnswers.single.answer! as AssistantLinksAnswer;
+      expect(shown.links.single.title, 'second');
+      expect(
+        [
+          for (final s in vm.followUpsFor(reply, const AssistantAbilities()))
+            '$s',
+        ],
+        ['assistant_next_client_invoices{client: Acme}'],
+      );
+      vm.dispose();
+    },
+  );
 
   test('next steps: under the newest reply, and on the receipt of the newest '
       'change, never while one waits', () async {

@@ -2965,5 +2965,12 @@
   "assistant_what_can_quotes": "It can look up quotes too.",
   "assistant_what_can_quotes_writes": "It can look up quotes too, and create draft ones for you to approve.",
   "assistant_risk_products": "Only changes your account. Deleting the draft doesn't restore product prices.",
-  "assistant_risk_receipt": "Emails your client a receipt, which can't be unsent. Changes balances. To undo: :undo"
+  "assistant_risk_receipt": "Emails your client a receipt, which can't be unsent. Changes balances. To undo: :undo",
+  "assistant_tool_find_setting": "Looking through settings…",
+  "assistant_tool_find_setting_done": "Searched settings",
+  "assistant_tool_open_screen": "Finding the screen…",
+  "assistant_tool_open_screen_done": "Checked the app's screens",
+  "assistant_links_heard": "Links to open: :links",
+  "assistant_what_can_find": "It can find any setting or screen and take you there.",
+  "assistant_starter_find_setting": "Where do I change my invoice footer?"
 }

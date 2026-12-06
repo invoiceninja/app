@@ -541,7 +541,7 @@ The block designer (`invoice_design/wysiwyg/`) is a picture of what the server p
 
 ## AI assistant
 
-- **The app runs each assistant tool call itself, through MCP with the user's token; no write runs before the user taps its card.** → `docs/ai-assistant.md`
+- **The app runs each assistant tool call itself, through MCP with the user's token or on the device; no write runs before the user taps its card, and no page opens before they tap its link.** → `docs/ai-assistant.md`
 
 ## Widget previews
 

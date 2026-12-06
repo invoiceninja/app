@@ -39,6 +39,7 @@ import 'package:admin/domain/assistant/assistant_write_runner.dart';
 import 'package:admin/domain/assistant/assistant_writes.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 
+import 'device.dart';
 import 'graders.dart';
 import 'tasks.dart';
 import 'write_tasks.dart';
@@ -51,6 +52,11 @@ void main() {
   final skip = url == null || token == null || session == null
       ? 'set ASSISTANT_EVAL_URL, ASSISTANT_EVAL_TOKEN and ASSISTANT_EVAL_SESSION'
       : null;
+
+  // The settings search reads the platform through the binding, whose fake
+  // network would answer for the server.
+  TestWidgetsFlutterBinding.ensureInitialized();
+  HttpOverrides.global = null;
 
   test(
     'assistant read eval',
@@ -101,6 +107,7 @@ void main() {
               clientLookup: clients.lookup,
               companyCurrencyId: env['ASSISTANT_EVAL_CURRENCY_ID'] ?? '1',
             ),
+            device: EvalDevice(),
             toolsHash: toolsHash,
             phase: AssistantPhase.readOnly,
           );
@@ -222,6 +229,7 @@ void main() {
                 clientLookup: clients.lookup,
                 companyCurrencyId: env['ASSISTANT_EVAL_CURRENCY_ID'] ?? '1',
               ),
+              device: EvalDevice(),
               toolsHash: toolsHash,
               phase: AssistantPhase.pitchWrites,
             );
