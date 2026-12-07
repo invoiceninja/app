@@ -92,6 +92,7 @@ class _FakeInvoices implements InvoiceRepository {
   Stream<List<Invoice>> watchForClient({
     required String companyId,
     required String clientId,
+    Set<EntityState> states = const {EntityState.active},
   }) => Stream.value(open);
 
   @override

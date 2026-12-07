@@ -11,6 +11,7 @@ import 'package:admin/data/models/domain/invoice.dart';
 import 'package:admin/data/models/domain/payment.dart';
 import 'package:admin/data/repositories/auth_repository.dart';
 import 'package:admin/data/repositories/invoice_repository.dart';
+import 'package:admin/domain/entity_state.dart';
 import 'package:admin/ui/features/payments/widgets/edit/payment_allocations_section.dart';
 
 import '../../../_localization_helper.dart';
@@ -27,6 +28,7 @@ class _FakeInvoices implements InvoiceRepository {
   Stream<List<Invoice>> watchForClient({
     required String companyId,
     required String clientId,
+    Set<EntityState> states = const {EntityState.active},
   }) => Stream.value([
     Invoice.fromApi(
       const InvoiceApi(
