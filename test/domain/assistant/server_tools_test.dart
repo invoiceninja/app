@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:admin/domain/assistant/assistant_device_tools.dart';
 import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_record.dart';
+import 'package:admin/domain/assistant/assistant_recurring.dart';
 import 'package:admin/domain/assistant/assistant_reports.dart';
 import 'package:admin/domain/assistant/assistant_screens.dart';
 import 'package:admin/domain/assistant/assistant_settings_topics.dart';
@@ -64,6 +65,8 @@ void main() {
       'email_quotes',
       'mark_quotes_sent',
       'convert_quotes',
+      'create_recurring_invoice',
+      'make_invoice_recurring',
       'enter_payment',
       'email_payment_receipts',
       'create_client',
@@ -100,8 +103,20 @@ void main() {
     for (final tool in kAssistantArchiveTools.keys) {
       final type = (schemas[tool]!['properties'] as Map)['record_type'] as Map;
       expect((type['enum'] as List).toSet(), {
-        for (final doc in AssistantDoc.values) doc.type,
+        for (final doc in AssistantDoc.values)
+          if (doc.isArchivable) doc.type,
       });
+    }
+  });
+
+  test('the model can name exactly the frequencies there are', () {
+    for (final tool in [
+      'find_recurring_invoices',
+      'create_recurring_invoice',
+      'make_invoice_recurring',
+    ]) {
+      final frequency = (schemas[tool]!['properties'] as Map)['frequency'];
+      expect((frequency as Map)['enum'], kAssistantFrequencies.keys.toList());
     }
   });
 
@@ -272,6 +287,8 @@ List<String> _violations(Object? schema, Object? value, String path) {
 Map<String, Object?> _partner(String key) {
   if (key == 'date_from') return {'date_to': '2026-12-31'};
   if (key == 'date_to') return {'date_from': '2026-12-01'};
+  if (key == 'next_send_from') return {'next_send_to': '2026-12-31'};
+  if (key == 'next_send_to') return {'next_send_from': '2026-12-01'};
   // Time worked.
   if (const {'time_date', 'start_time', 'end_time'}.contains(key)) {
     return {'minutes': 30};

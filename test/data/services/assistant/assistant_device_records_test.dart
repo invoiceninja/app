@@ -204,6 +204,24 @@ void main() {
     expect(found['quote:1']!.clientName, 'Acme');
   });
 
+  test('so is a recurring invoice', () async {
+    await client('c1', name: 'Acme');
+    await db.recurringInvoiceDao.upsert(
+      RecurringInvoicesCompanion.insert(
+        id: '1',
+        companyId: 'co',
+        updatedAt: 1,
+        payload: '{}',
+        number: const Value('R1'),
+        clientId: const Value('c1'),
+      ),
+    );
+    final found = await AssistantDeviceRecords(
+      db,
+    ).load('co', {(type: 'recurring_invoice', id: '1')});
+    expect(found['recurring_invoice:1']!.label, 'R1 · Acme');
+  });
+
   test('a payment is named by its number and client, never the client '
       'alone', () async {
     await client('c1', name: 'Acme');

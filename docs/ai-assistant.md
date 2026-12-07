@@ -32,7 +32,7 @@ AssistantController (lib/app)       entry, panel open, one conversation per comp
 
 ## Curated tools
 
-The model sees 49 curated tools (`App\Services\Assistant\AssistantTools`),
+The model sees 53 curated tools (`App\Services\Assistant\AssistantTools`),
 not MCP's generic ones, whose compacted schemas lose every description and
 enum. Six are run on the device (§ Tools run on the device); for the rest
 `mapAssistantToolCall` (`lib/domain/assistant/assistant_tools.dart`)
@@ -63,7 +63,10 @@ exchange rate, never more of a task's time log than one entry. An archive may
 be of any type of record (`_anyBulk`), and only that bulk action of it. An
 `invoice_project` proposal is only the read of the project; the `invoices.store`
 the app builds may name the task or expense each line bills, which no other
-create may.
+create may. A `make_invoice_recurring` proposal is the read of the invoice too,
+and a recurring invoice's store is pinned by value (`checkAssistantSchedule`):
+no query, its five schedule keys always sent, and `auto_bill` only ever `off`
+(§ Confirm cards). It has no bulk call at all, an archive's included.
 
 - `test/domain/assistant/fixtures/tool_cases.json` pins the mapping and the
   refusals; `fixtures/server_tools.json` is the server's exported schemas, and
@@ -119,7 +122,13 @@ totalled by. The server's `paid` filter lists expenses that aren't, so it isn't
 offered. A task's `time` is what was worked on it by now (a booking isn't),
 `running`, `billed` and `mine` are there only when true, and its time log, whose
 notes may be private, and whose it is never are. What is running is found by its
-time log (`_runningEntry`): the server's own flag misses some. Under a
+time log (`_runningEntry`): the server's own flag misses some. A recurring
+invoice's status and frequency are words, the day of its next invoice is there
+only while it is active (a paused or completed one keeps the day it would have
+been) and of its first while it is a draft, and they are never totalled: each
+bills as often as its own frequency says. Completed ones are listed only when
+asked for (by status, number or a word), and sorted by what goes out next, only
+the active ones. Under a
 result list the UI
 draws those totals only when they cover every row shown
 (`AssistantProjection.totalsCoverRows`), per currency, and only of what the
@@ -352,7 +361,10 @@ no invoices has "nothing to suggest yet", never praise, and only a Sync proves
 it has none: until then it is "nothing to suggest right now", with the advice to
 Sync. "Not for me" patches
 `flutter_assistant.dismissed.<id>` (docs/user-settings-storage.md) and can be
-taken back on the spot; where it can't be saved, it is put back.
+taken back on the spot; where it can't be saved, it is put back. The recurring
+one's button asks for that client's invoice to be made recurring, where the
+assistant can and the client has a name of its own to say; else it opens a new
+one.
 
 **Not checked, because the device can't know:** an unverified email (the server
 offers such a user no assistant), a mail setup that fails (the app learns of it
@@ -746,7 +758,8 @@ invoice the sixth, create a quote the seventh; email quotes, mark quotes sent
 and convert quotes to invoices are #15 to #17 of that list, enter a payment and
 email payment receipts #18 and #19, add a client, a product, an expense or a
 vendor #20, #21, #24 and #27, add a task or a project, run timers and bill a
-project #22, #23, #25 and #26, archive and restore #28). Off in every build until launch; the Debug Panel's
+project #22, #23, #25 and #26, archive and restore #28, recurring invoices #29
+and #30). Off in every build until launch; the Debug Panel's
 edit-note toggle (`Services.assistantWrites`) turns it on, starting a new
 conversation — whether one makes changes is decided when it starts.
 
@@ -1213,6 +1226,54 @@ sends. At the tap the invoice is read again, and a copy that would differ
 from the one approved is not sent. It is settled as a create, and its
 receipt is a create's: its link, **Delete draft**, and the saved total,
 flagged where it differs from the original's.
+
+A recurring invoice is saved as a draft (`create_recurring_invoice` from lines,
+`make_invoice_recurring` from an invoice; `assistant_recurring.dart`), and
+starting it is the user's, on its own screen: from then on clients are billed
+with nobody looking.
+
+- **Nothing sent from here can start one, send one or charge a card**
+  (`testARecurringDraftIsNeverSentUntilItIsStarted` on the server, with its
+  control). The server saves a new one as a draft whatever `status_id` says, and
+  its cron takes only active ones. Three things would undo that
+  (`testWhatWouldStartOrChargeARecurringInvoice`), so the floor refuses each:
+  `start` or `send_now`, in the query or the body (MCP's guard looks only at
+  `action`); `remaining_cycles` of 0, saved as completed, which any later edit to
+  more makes active; and `auto_bill` left out, which takes the client's own
+  setting. So `auto_bill` is always `off`, and the card says so where the
+  client's default isn't. No archive or restore either: restoring one that was
+  running resumes its billing.
+- **The card says when:** how often, the first invoice's day, the next two (the
+  31st drifts to the 28th after a February, as the server steps it), how many,
+  when each is due; then what happens once it is started (emailed, or left as a
+  draft, by `auto_email_invoice`; only marked sent where nobody invited has an
+  address, or Peppol's own setting skips the email) and by when to start it,
+  since the missed ones then go out one per hourly run. Where the company waits
+  for the last to be paid (`stop_on_unpaid_recurring`) neither the next dates nor
+  that holds, so the card says it waits instead. Where the client's send time
+  dates them a day off (24 is just before midnight, 0 is midnight in UTC), it
+  flags the day the first is really dated. A client who already has one that isn't over is
+  flagged, with links.
+- **An archived client's can't be approved.** The cron passes over it, started or
+  not, so nothing the card promises would come true, and restoring the client is
+  one tap; the model is told to offer that. Checked again at the tap.
+- **A first day is never in the past.** A new one's is the user's to say; one
+  made from an invoice goes out a period after the invoice's date, or as many as
+  it takes to be today or later. One that passed while the card waited saves
+  nothing (`assistant_recurring_past`), and the day sent is the day the card
+  showed.
+- **Made from an invoice,** it is what `clone_invoice` copies, read again at the
+  tap: changed since, nothing is sent. The server leaves gateway fees out of a
+  recurring invoice, so the total the card shows does too, and so it does a late
+  fee, which was that invoice's alone. Nor does it carry an optional line nobody
+  chose on the quote it came from, which the invoice doesn't bill (nor does a
+  copy). A line that names a
+  month will name it every time, which the card says (`:MONTH` and `:YEAR` in a
+  new one's lines are filled per invoice).
+- Otherwise it is a create: the same taxes, flags, lost answers, **Delete
+  draft** and (a new one's) **Edit in form**. It takes no stock, which moves only
+  when an invoice is sent. Its receipt says to open it and press Start; the
+  app's own confirmation of that is the last check.
 
 A mark paid skips an invoice the server reports locked (`is_locked`), as
 the invoice menu does on the same flag. The device's own edit lock

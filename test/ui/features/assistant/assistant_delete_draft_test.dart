@@ -10,13 +10,17 @@ import 'package:admin/app/services.dart';
 import 'package:admin/app/theme.dart';
 import 'package:admin/data/models/api/invoice_api_model.dart';
 import 'package:admin/data/models/api/quote_api_model.dart';
+import 'package:admin/data/models/api/recurring_invoice_api_model.dart';
 import 'package:admin/data/models/domain/invoice.dart';
 import 'package:admin/data/models/domain/quote.dart';
+import 'package:admin/data/models/domain/recurring_invoice.dart';
 import 'package:admin/data/repositories/auth_repository.dart';
 import 'package:admin/data/repositories/invoice_repository.dart';
 import 'package:admin/data/repositories/quote_repository.dart';
+import 'package:admin/data/repositories/recurring_invoice_repository.dart';
 import 'package:admin/data/services/invoices_api.dart';
 import 'package:admin/data/services/quotes_api.dart';
+import 'package:admin/data/services/recurring_invoices_api.dart';
 import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/ui/features/assistant/assistant_host.dart';
 
@@ -51,6 +55,13 @@ class _Draft {
     statusId: s.$1,
     isDeleted: s.$2,
   );
+  RecurringInvoiceApi recurring((String, bool) s) => RecurringInvoiceApi(
+    id: 'D1',
+    number: '0042',
+    clientId: 'c1',
+    statusId: s.$1,
+    isDeleted: s.$2,
+  );
   QuoteApi quote((String, bool) s) => QuoteApi(
     id: 'D1',
     number: '0042',
@@ -76,6 +87,42 @@ class _QuotesApi implements QuotesApi {
   @override
   Future<QuoteItemApi> get(String id) async =>
       QuoteItemApi(data: draft.quote(await draft.read()));
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+class _RecurringApi implements RecurringInvoicesApi {
+  _RecurringApi(this.draft);
+  final _Draft draft;
+  @override
+  Future<RecurringInvoiceItemApi> get(String id) async =>
+      RecurringInvoiceItemApi(data: draft.recurring(await draft.read()));
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+class _Recurring implements RecurringInvoiceRepository {
+  _Recurring(this.draft);
+  final _Draft draft;
+  @override
+  late final RecurringInvoicesApi api = _RecurringApi(draft);
+  @override
+  Stream<RecurringInvoice?> watch({
+    required String companyId,
+    required String id,
+  }) => Stream.value(
+    draft.here == null
+        ? null
+        : RecurringInvoice.fromApi(draft.recurring(draft.here!)),
+  );
+  @override
+  Future<void> refreshByIds({
+    required String companyId,
+    required Iterable<String> ids,
+  }) async => draft.refreshed();
+  @override
+  Future<void> delete({required String companyId, required String id}) async =>
+      draft.deleted++;
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
@@ -157,13 +204,16 @@ class _Auth implements AuthRepository {
 class _Services implements Services {
   _Services(_Draft draft)
     : invoices = _Invoices(draft),
-      quotes = _Quotes(draft);
+      quotes = _Quotes(draft),
+      recurringInvoices = _Recurring(draft);
   @override
   final AuthRepository auth = _Auth();
   @override
   final InvoiceRepository invoices;
   @override
   final QuoteRepository quotes;
+  @override
+  final RecurringInvoiceRepository recurringInvoices;
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
@@ -223,7 +273,11 @@ class _App {
 }
 
 void main() {
-  for (final doc in [AssistantDoc.invoice, AssistantDoc.quote]) {
+  for (final doc in [
+    AssistantDoc.invoice,
+    AssistantDoc.quote,
+    AssistantDoc.recurringInvoice,
+  ]) {
     group('deleting a draft ${doc.type}', () {
       testWidgets('asks, then deletes what still is one', (tester) async {
         final app = _App(doc, _Draft());
@@ -243,6 +297,7 @@ void main() {
       });
 
       for (final (what, server) in <(String, (String, bool)?)>[
+        // Or, a recurring one, started.
         ('sent since, which this device hasn\'t heard', ('2', false)),
         ('deleted since', ('1', true)),
         ('that can\'t be read, as offline', null),

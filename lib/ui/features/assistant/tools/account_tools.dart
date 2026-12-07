@@ -130,9 +130,13 @@ Map<String, AssistantDeviceHandler> assistantAccountTools(
         findings: suggested,
         fixes: {
           for (final f in suggested)
-            f.check: AssistantOpenFix(
-              'assistant_fix_set_up',
-              assistantFindingLink(f, l10n, session: session),
+            f.check: assistantSuggestionFix(
+              f,
+              l10n,
+              session: session,
+              makesRecurring:
+                  services.assistant.abilities.mayCreateRecurring &&
+                  services.assistant.offers('make_invoice_recurring'),
             ),
         },
         suggestions: true,
@@ -301,6 +305,31 @@ AssistantFix _fix(
       ? AssistantSayFix(
           'assistant_fix_remind',
           'assistant_fix_remind_text',
+          otherwise: open,
+        )
+      : open;
+}
+
+/// What a suggestion's button does: the page it is set up on, or, of recurring
+/// invoices, the question that has the client's own made one ([makesRecurring]).
+AssistantFix assistantSuggestionFix(
+  AssistantFinding f,
+  Localization l10n, {
+  AuthSession? session,
+  bool makesRecurring = false,
+}) {
+  final open = AssistantOpenFix(
+    'assistant_fix_set_up',
+    assistantFindingLink(f, l10n, session: session),
+  );
+  final client = assistantQuotable(f.ownName);
+  return f.check == AssistantCheck.useRecurring &&
+          makesRecurring &&
+          client.isNotEmpty
+      ? AssistantSayFix(
+          'assistant_fix_set_up',
+          'assistant_fix_recurring',
+          params: {'client': client},
           otherwise: open,
         )
       : open;

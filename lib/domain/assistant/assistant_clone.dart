@@ -35,7 +35,11 @@ Map<String, Object?> assistantCloneData(Map<String, Object?> source) {
       case 'line_items':
         out[key] = [
           for (final line in value is List ? value : const [])
-            if (line is Map && '${line['type_id'] ?? ''}' != _unpaidFeeType)
+            if (line is Map &&
+                '${line['type_id'] ?? ''}' != _unpaidFeeType &&
+                // One from a quote that nobody chose: no part of the
+                // invoice's total, as it would be of the copy's.
+                !assistantIsOn(line['is_optional']))
               _line(line),
         ];
       case 'invitations':

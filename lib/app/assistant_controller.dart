@@ -349,11 +349,14 @@ class AssistantController extends ChangeNotifier {
               // A copy is a new invoice for the client of the one it
               // copies: the card shows that client's defaults too.
               final clone = await writes.clonePlanFor(write);
+              final recurring = await writes.recurringPlanFor(write);
               final payment = await writes.paymentPlanFor(write);
               final record = await writes.recordPlanFor(write);
               final project = await writes.projectPlanFor(write);
               final createFor = clone != null
                   ? clone.source.clientId
+                  : recurring?.source != null
+                  ? recurring!.source!.clientId
                   : project != null
                   ? project.clientId
                   : plan == null && payment == null && record == null
@@ -396,11 +399,12 @@ class AssistantController extends ChangeNotifier {
                     : const {},
                 create: defaults,
                 clone: clone,
+                recurring: recurring,
                 payment: payment,
                 record: record,
                 project: project,
                 date: createFor.isEmpty ? null : Date.today(),
-                blockedKey: writes.blockedKey(write),
+                blockedKey: writes.blockedKey(write) ?? recurring?.blockedKey,
                 receiptClientIds: markPaid && _markPaidReceipts != null
                     ? await _markPaidReceipts(companyId, clientIds)
                     : const {},
@@ -555,6 +559,9 @@ class AssistantController extends ChangeNotifier {
     return AssistantAbilities(
       changes: offersChanges,
       createInvoices: can('create_invoice'),
+      createRecurring:
+          can('create_recurring_invoice') &&
+          uses(AssistantDoc.recurringInvoice),
       createExpenses: can('create_expense') && uses(AssistantDoc.expense),
       createTasks: can('create_task') && uses(AssistantDoc.task),
       editTasks: can('edit_task') && uses(AssistantDoc.task),

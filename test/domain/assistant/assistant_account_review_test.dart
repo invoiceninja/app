@@ -450,7 +450,7 @@ void main() {
       overdue: 5,
       projects: 2,
       peppolBusinesses: 6,
-      billedAlike: (name: 'Acme', months: 4),
+      billedAlike: (name: 'Acme', ownName: 'Acme', months: 4),
       gateways: 0,
       remindersOn: false,
       canConnectBanks: true,

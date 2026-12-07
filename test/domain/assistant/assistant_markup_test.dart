@@ -28,6 +28,13 @@ void main() {
     );
   });
 
+  test('so is a recurring invoice, and never half of one', () {
+    expect(parseAssistantMarkup('[[recurring_invoice:Wpmbk5ezJn]]'), [
+      const AssistantRecordSpan('recurring_invoice', 'Wpmbk5ezJn'),
+    ]);
+    expect(assistantSettledText('See [[recurring_inv'), 'See ');
+  });
+
   test('a quote is a record too', () {
     expect(parseAssistantMarkup('[[quote:Wpmbk5ezJn]]'), [
       const AssistantRecordSpan('quote', 'Wpmbk5ezJn'),

@@ -698,6 +698,7 @@ class _ChatView extends StatelessWidget {
     if (card.data?.record case final record?) return record.name;
     final id =
         card.data?.clone?.source.clientId ??
+        card.data?.recurring?.source?.clientId ??
         card.data?.project?.clientId ??
         '${card.write.call.data['client_id'] ?? ''}';
     // What a chip says is sent: the client's own name, never its contact's.
@@ -784,7 +785,7 @@ class _ChatView extends StatelessWidget {
           switch (p.entity) {
             case 'clients':
               add(r['id'], r['name']);
-            case 'invoices' || 'quotes' || 'payments':
+            case 'invoices' || 'quotes' || 'recurring_invoices' || 'payments':
               add(r['client_id'], r['client_name']);
           }
         }
@@ -1670,6 +1671,8 @@ Future<void> _showWhatItCanDo(
                     [
                       'assistant_can_change_invoices',
                       'assistant_can_change_quotes',
+                      if (controller.offers('create_recurring_invoice'))
+                        'assistant_can_change_recurring',
                       'assistant_can_change_payments',
                       'assistant_can_change_add',
                       'assistant_can_change_work',

@@ -19,6 +19,16 @@ enum AssistantDoc {
     path: 'quotes',
     noCreateKey: 'assistant_no_create_quotes',
   ),
+
+  /// A schedule that makes an invoice every so often. Never archived or
+  /// restored from here: restoring one that was running resumes the billing.
+  recurringInvoice(
+    EntityType.recurringInvoice,
+    type: 'recurring_invoice',
+    path: 'recurring_invoices',
+    noCreateKey: 'assistant_no_create_recurring',
+    isArchivable: false,
+  ),
   payment(
     EntityType.payment,
     type: 'payment',
@@ -69,6 +79,7 @@ enum AssistantDoc {
     required this.noCreateKey,
     this.noEditKey = 'assistant_skip_no_edit',
     this.readFailedKey = 'assistant_read_failed_any',
+    this.isArchivable = true,
   });
 
   final EntityType entity;
@@ -89,6 +100,21 @@ enum AssistantDoc {
   /// true of any record, unless it has its own.
   final String noEditKey;
   final String readFailedKey;
+
+  /// Some of it may be archived and restored.
+  final bool isArchivable;
+
+  /// [type] and [path] as the model reads them in a sentence.
+  String get one => type.replaceAll('_', ' ');
+  String get many => path.replaceAll('_', ' ');
+
+  /// What [tool], whose first call is to [path], saves or changes: a project's
+  /// bill and a schedule are built from a read of something else.
+  static AssistantDoc? ofChange(String tool, String path) => switch (tool) {
+    'invoice_project' => invoice,
+    'make_invoice_recurring' => recurringInvoice,
+    _ => ofTool(path),
+  };
 
   /// The document an MCP tool saves or changes; null for any other tool.
   static AssistantDoc? ofTool(String tool) {

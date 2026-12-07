@@ -187,7 +187,7 @@ class AssistantUsageFacts {
   final int peppolBusinesses;
 
   /// A client billed the same amount by hand, month after month.
-  final ({String name, int months})? billedAlike;
+  final ({String name, String ownName, int months})? billedAlike;
 
   final int gateways;
   final bool remindersOn;

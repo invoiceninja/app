@@ -240,6 +240,8 @@ class AssistantReceipt extends StatelessWidget {
             ),
           }),
         ),
+      if (spec.nextKey case final key? when _done && !card.draftDeleted)
+        _text(context, context.tr(key)),
       if (_done && payment != null) ...[
         _text(
           context,
@@ -353,6 +355,7 @@ class AssistantReceipt extends StatelessWidget {
   /// The client a new draft is for; a copy's is the copied invoice's.
   String get _clientId =>
       card.data?.clone?.source.clientId ??
+      card.data?.recurring?.source?.clientId ??
       card.data?.project?.clientId ??
       '${card.write.call.data['client_id'] ?? ''}';
 

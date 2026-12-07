@@ -785,6 +785,7 @@ AssistantBulkPlan planBulk(
               ),
               AssistantDoc.task => _skipTask(kind, record, checks, now),
               // Only added, or archived.
+              AssistantDoc.recurringInvoice ||
               AssistantDoc.client ||
               AssistantDoc.product ||
               AssistantDoc.vendor ||

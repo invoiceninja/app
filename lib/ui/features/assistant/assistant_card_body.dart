@@ -5,17 +5,20 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
+import 'package:admin/data/models/api/invoice_api_model.dart';
 import 'package:admin/data/models/api/line_item_api_model.dart';
 import 'package:admin/data/models/domain/billing/billing_doc_fields.dart';
 import 'package:admin/data/models/domain/billing/line_item.dart';
 import 'package:admin/data/models/domain/billing/line_item_type.dart';
 import 'package:admin/data/models/domain/invoice.dart';
+import 'package:admin/data/models/domain/recurring_invoice.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/assistant/assistant_card_spec.dart';
 import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_payment.dart';
 import 'package:admin/domain/assistant/assistant_project_invoice.dart';
 import 'package:admin/domain/assistant/assistant_record.dart';
+import 'package:admin/domain/assistant/assistant_recurring.dart';
 import 'package:admin/domain/assistant/assistant_task_time.dart';
 import 'package:admin/domain/assistant/assistant_write_plan.dart';
 import 'package:admin/domain/assistant/assistant_writes.dart';
@@ -23,6 +26,7 @@ import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/domain/billing/billing_doc_totals.dart';
 import 'package:admin/domain/billing/totals_calculator.dart';
 import 'package:admin/domain/payment_types.dart';
+import 'package:admin/domain/recurring_frequency.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/features/assistant/assistant_view_model.dart';
@@ -48,6 +52,7 @@ typedef AssistantCustomBody = ({
 /// The body of each [AssistantCardBody.custom] card, by its write tool.
 const Map<String, AssistantCustomBody> kAssistantCustomBodies = {
   'clone_invoice': (subject: _cloneSubject, build: _cloneBody),
+  'make_invoice_recurring': (subject: _recurringSubject, build: _recurringBody),
   'enter_payment': (subject: _paymentSubject, build: _paymentBody),
 };
 
@@ -130,6 +135,13 @@ BillingDocFields assistantDocSeed(
     AssistantDoc.quote => cloneToQuote(
       billingCloneFromInvoice(invoice),
     ).copyWith(date: invoice.date, dueDate: invoice.dueDate),
+    // Likewise, and when it goes out.
+    AssistantDoc.recurringInvoice => _scheduled(
+      cloneToRecurringInvoice(
+        billingCloneFromInvoice(invoice),
+      ).copyWith(date: invoice.date),
+      AssistantSchedule.of(data),
+    ),
     // No lines: never a card of them.
     AssistantDoc.payment ||
     AssistantDoc.client ||
@@ -140,6 +152,16 @@ BillingDocFields assistantDocSeed(
     AssistantDoc.project => invoice,
   };
 }
+
+RecurringInvoice _scheduled(
+  RecurringInvoice draft,
+  AssistantSchedule schedule,
+) => draft.copyWith(
+  frequencyId: schedule.frequencyId,
+  nextSendDate: schedule.first,
+  remainingCycles: schedule.data['remaining_cycles']! as int,
+  dueDateDays: schedule.data['due_date_days']! as String,
+);
 
 Invoice _invoiceSeed(
   Map<String, Object?> data, {
@@ -606,6 +628,9 @@ class _LinesBody extends StatelessWidget {
         ) ??
         v.toString();
     final project = card.data?.project;
+    final schedule = card.doc == AssistantDoc.recurringInvoice
+        ? AssistantSchedule.of(card.write.call.data)
+        : null;
     // Whom it is for and its number, then its dates.
     final meta = [
       if (project != null)
@@ -614,7 +639,8 @@ class _LinesBody extends StatelessWidget {
           defaults?.clientName ?? card.data?.clients[draft.clientId]?.label,
         ),
       context.tr(
-        (defaults?.numberWhenSent ?? false)
+        // A recurring invoice has one from the start.
+        (defaults?.numberWhenSent ?? false) && schedule == null
             ? 'assistant_number_on_send'
             : 'assistant_number_on_save',
       ),
@@ -628,7 +654,15 @@ class _LinesBody extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Meta([meta, if (dates.isNotEmpty) dates].join('\n')),
+        _Meta(
+          [
+            meta,
+            // A recurring invoice's are its schedule's.
+            if (dates.isNotEmpty && schedule == null) dates,
+          ].join('\n'),
+        ),
+        if (schedule != null)
+          ..._scheduleRows(context, schedule, formatter, defaults),
         for (final line in draft.lineItems)
           _Line(
             // A project's are a record's own text, which can be HTML and
@@ -710,6 +744,15 @@ class _LinesBody extends StatelessWidget {
                     card.data?.clients[draft.clientId]?.label,
               ),
             }),
+          ),
+        if (schedule != null)
+          ..._scheduleNotes(
+            context,
+            schedule,
+            formatter,
+            defaults: defaults,
+            clientId: draft.clientId,
+            card: card,
           ),
       ],
     );
@@ -979,6 +1022,193 @@ Widget? _cloneBody(
       ],
     ],
   );
+}
+
+String? _recurringSubject(BuildContext context, AssistantWriteCard card) {
+  final plan = card.data?.recurring;
+  final source = plan?.source;
+  if (source == null) return card.dataFailed ? context.tr('invoice') : null;
+  return plan!.skipReasonKey == 'assistant_skip_not_found'
+      ? context.tr('invoice')
+      : context.tr('assistant_recurring_from', {
+          'invoice': _cloneNumber(context, source),
+        });
+}
+
+/// What each invoice of one made recurring comes to: the invoice's own total,
+/// or where a fee on it is left out, that of the rest. Null until it is read.
+Decimal? assistantRecurringTotal(
+  AssistantWriteCard card,
+  Formatter? formatter,
+) {
+  final plan = card.data?.recurring;
+  final source = plan?.source;
+  if (source == null || plan!.isSkipped) return null;
+  if (plan.withoutFees case final kept?) {
+    return assistantCreateFigures(
+      card,
+      Invoice.fromApi(InvoiceApi.fromJson(Map<String, dynamic>.from(kept))),
+      formatter,
+    ).totals.total;
+  }
+  return Decimal.tryParse(source.amount) ?? Decimal.zero;
+}
+
+/// An invoice made recurring: the invoice, as read now, and when it is made
+/// again. Like a copy's card it names the invoice rather than repeating it.
+Widget? _recurringBody(
+  BuildContext context,
+  AssistantWriteCard card,
+  Formatter? formatter,
+) {
+  final plan = card.data?.recurring;
+  final source = plan?.source;
+  if (source == null) return null;
+  final defaults = card.data?.create;
+  final client = card.data?.clients[source.clientId];
+  final clientName = assistantClientLabel(
+    context,
+    defaults?.clientName ?? client?.label,
+  );
+  final missing = plan!.skipReasonKey == 'assistant_skip_not_found';
+  final amount =
+      assistantRecurringTotal(card, formatter) ??
+      Decimal.tryParse(source.amount) ??
+      Decimal.zero;
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (!plan.isSkipped) _Meta(context.tr('assistant_number_on_save')),
+      _Line(
+        title: missing
+            ? context.tr('invoice')
+            : '${_cloneNumber(context, source)} · $clientName',
+        detail: plan.skipReasonKey != null
+            ? context.tr('assistant_skipped', {
+                'reason': context.tr(plan.skipReasonKey!),
+              })
+            : plan.lineCount == 1
+            ? context.tr('assistant_line_count_one')
+            : context.tr('assistant_line_count', {
+                'count': '${plan.lineCount}',
+              }),
+        amount: missing
+            ? ''
+            : assistantClientMoney(card, formatter, source.clientId, amount),
+        muted: plan.isSkipped,
+      ),
+      if (!plan.isSkipped) ...[
+        ..._scheduleRows(context, plan.schedule, formatter, defaults),
+        if ((defaults?.clientNotes ?? '').isNotEmpty)
+          _Note(
+            text: context.tr('assistant_client_notes', {'client': clientName}),
+          ),
+        if (defaults?.autoTaxes ?? false)
+          _Note(text: context.tr('assistant_taxes_on_save')),
+        ..._scheduleNotes(
+          context,
+          plan.schedule,
+          formatter,
+          defaults: defaults,
+          clientId: source.clientId,
+          card: card,
+        ),
+        _Note(text: context.tr('assistant_recurring_wording')),
+      ],
+    ],
+  );
+}
+
+/// When a recurring invoice makes its invoices, and what each is.
+List<Widget> _scheduleRows(
+  BuildContext context,
+  AssistantSchedule schedule,
+  Formatter? formatter,
+  AssistantCreateDefaults? defaults,
+) {
+  String day(Date d) => formatter?.date(d.toIso()) ?? '';
+  // When the next is made isn't known where it waits for this one to be paid.
+  final then = defaults?.waitsUntilPaid ?? false
+      ? const <Date>[]
+      : schedule.then(2);
+  return [
+    _Field(
+      label: context.tr('frequency'),
+      value: context.tr(
+        kRecurringFrequencyLabelKey[schedule.frequencyId] ?? 'frequency',
+      ),
+    ),
+    if (schedule.first case final first?)
+      _Field(
+        label: context.tr('assistant_recurring_first'),
+        value: day(first),
+        isText: false,
+      ),
+    if (then.isNotEmpty)
+      _Field(
+        label: context.tr('assistant_recurring_then'),
+        value: then.map(day).map(_unbroken).join(' · '),
+        isText: false,
+      ),
+    _Field(
+      label: context.tr('remaining_cycles'),
+      value: switch (schedule.count) {
+        null => context.tr('endless'),
+        final count => '$count',
+      },
+    ),
+    _Field(
+      label: context.tr('due_date'),
+      value: switch (schedule.dueDay) {
+        null => context.tr('use_payment_terms'),
+        31 => context.tr('last_day_of_the_month'),
+        final day => context.tr('assistant_recurring_due_day', {'day': '$day'}),
+      },
+    ),
+    _Field(label: context.tr('auto_bill'), value: context.tr('off')),
+  ];
+}
+
+/// What happens once it is started, and what if that is late.
+List<Widget> _scheduleNotes(
+  BuildContext context,
+  AssistantSchedule schedule,
+  Formatter? formatter, {
+  required AssistantCreateDefaults? defaults,
+  required String clientId,
+  required AssistantWriteCard card,
+}) {
+  final first = schedule.first;
+  return [
+    if (defaults != null)
+      _Note(
+        text: context.tr(
+          !defaults.emailsRecurring
+              ? 'assistant_recurring_drafts'
+              : defaults.emailSkipped
+              ? 'assistant_recurring_sent'
+              : card.data?.recurring?.emailsSomeone ?? true
+              ? 'assistant_recurring_emails'
+              : 'assistant_recurring_no_email',
+          {
+            'client': assistantClientLabel(
+              context,
+              defaults.clientName ?? card.data?.clients[clientId]?.label,
+            ),
+          },
+        ),
+      ),
+    // One alone waits for none, and can't miss any.
+    if (schedule.count != 1)
+      if (defaults?.waitsUntilPaid ?? false)
+        _Note(text: context.tr('assistant_recurring_waits'))
+      else if (first != null && formatter != null)
+        _Note(
+          text: context.tr('assistant_recurring_late', {
+            'date': _unbroken(formatter.date(first.toIso())),
+          }),
+        ),
+  ];
 }
 
 String _paymentSubject(BuildContext context, AssistantWriteCard card) =>

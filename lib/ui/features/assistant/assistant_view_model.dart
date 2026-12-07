@@ -559,6 +559,13 @@ class AssistantViewModel extends ChangeNotifier {
                 r['client_name'],
               ].where((v) => v != null && '$v'.isNotEmpty).join(' · '),
             ),
+            'recurring_invoices' => (
+              'recurring_invoice',
+              [
+                r['number'],
+                r['client_name'],
+              ].where((v) => v != null && '$v'.isNotEmpty).join(' · '),
+            ),
             'clients' => ('client', '${r['name'] ?? ''}'),
             'payments' => (
               'payment',
@@ -1023,9 +1030,9 @@ class AssistantWriteCard {
   bool focusOffered = false;
 
   /// The document it saves or changes.
-  AssistantDoc get doc => write.name == 'invoice_project'
-      ? AssistantDoc.invoice
-      : AssistantDoc.ofTool(write.call.tool) ?? AssistantDoc.invoice;
+  AssistantDoc get doc =>
+      AssistantDoc.ofChange(write.name, write.call.tool) ??
+      AssistantDoc.invoice;
 
   /// The draft it created was deleted from its receipt.
   bool draftDeleted = false;
@@ -1073,6 +1080,9 @@ class AssistantWriteCard {
     if (data?.blockedKey == 'assistant_client_missing') {
       return 'there is no such client; look it up again with find_clients';
     }
+    if (data?.blockedKey == 'assistant_recurring_client_archived') {
+      return kAssistantClientArchived;
+    }
     return data?.record?.problem?.text ?? data?.project?.problem?.text;
   }
 
@@ -1084,6 +1094,14 @@ class AssistantWriteCard {
     if (d.create?.clientDeleted ?? false) return false;
     // A duplicate whose invoice wasn't read, is gone, or may not be copied.
     if (write.name == 'clone_invoice' && (d.clone?.isSkipped ?? true)) {
+      return false;
+    }
+    // Nor a recurring invoice.
+    if (const {
+          'create_recurring_invoice',
+          'make_invoice_recurring',
+        }.contains(write.name) &&
+        (d.recurring?.isSkipped ?? true)) {
       return false;
     }
     // A payment that wasn't read, or can't be recorded as it is.

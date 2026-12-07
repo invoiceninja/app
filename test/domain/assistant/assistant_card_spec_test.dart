@@ -34,6 +34,8 @@ void main() {
         'email_quotes': AssistantRiskTier.outward,
         'mark_quotes_sent': AssistantRiskTier.books,
         'convert_quotes': AssistantRiskTier.books,
+        'create_recurring_invoice': AssistantRiskTier.internal,
+        'make_invoice_recurring': AssistantRiskTier.internal,
         'enter_payment': AssistantRiskTier.books,
         'email_payment_receipts': AssistantRiskTier.outward,
         'create_client': AssistantRiskTier.internal,
@@ -122,7 +124,7 @@ void main() {
 
   test('an archive is in the words of what it archives', () {
     for (final tool in kAssistantArchiveTools.keys) {
-      for (final doc in AssistantDoc.values) {
+      for (final doc in AssistantDoc.values.where((d) => d.isArchivable)) {
         final call = mapAssistantToolCall(tool, {
           'record_type': doc.type,
           'record_ids': ['A1'],
@@ -165,6 +167,7 @@ void main() {
         spec.primaryOneKey,
         ?spec.primaryManyKey,
         spec.doneKey,
+        ?spec.nextKey,
         ?spec.undoKey,
         ?spec.undoArchivedKey,
         ?spec.riskKey,

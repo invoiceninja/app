@@ -675,14 +675,22 @@ void main() {
           payload: const {'recurring_id': 'r1'},
         );
       }
-      expect((await usage()).billedAlike, (name: 'Acme', months: 4));
+      expect((await usage()).billedAlike, (
+        name: 'Acme',
+        ownName: 'Acme',
+        months: 4,
+      ));
 
       // In each of the last six months at most, whatever the day, and not
       // ahead of it.
       for (final ago in [-125, -150, -175, -181, 27, 60]) {
         await invoice(date: ago, status: '4', archived: true, amount: '250');
       }
-      expect((await usage()).billedAlike, (name: 'Acme', months: 6));
+      expect((await usage()).billedAlike, (
+        name: 'Acme',
+        ownName: 'Acme',
+        months: 6,
+      ));
 
       // One that recurs already is no news.
       await db.recurringInvoiceDao.upsert(

@@ -190,7 +190,11 @@ void main() {
       );
       // A duplicate's proposal is only the read of the invoice it copies;
       // what is sent is built from that read (its own group below).
-      if (c['tool'] == 'clone_invoice' || c['tool'] == 'invoice_project') {
+      if (const {
+        'clone_invoice',
+        'invoice_project',
+        'make_invoice_recurring',
+      }.contains(c['tool'])) {
         expect(checkMcpFloor(call), isNull, reason: c['name'] as String);
         expect(
           checkMcpFloor(call, tool: c['tool'] as String),

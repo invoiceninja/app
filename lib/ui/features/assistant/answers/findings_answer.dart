@@ -458,7 +458,7 @@ class _FindingRow extends StatelessWidget {
     final say = scope.onSay;
     final open = scope.onOpenLink;
     if (fix is AssistantSayFix && say != null) {
-      final text = context.tr(fix.textKey);
+      final text = context.tr(fix.textKey, fix.params);
       return (fix.labelKey, scope.busy ? null : () => say(text));
     }
     if (fix == null || open == null) return null;

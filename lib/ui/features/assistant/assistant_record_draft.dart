@@ -136,7 +136,10 @@ Object? assistantRecordDraft(AssistantRecordPlan plan) {
         taskRate: number('task_rate'),
         privateNotes: text('private_notes'),
       );
-    case AssistantDoc.invoice || AssistantDoc.quote || AssistantDoc.payment:
+    case AssistantDoc.invoice ||
+        AssistantDoc.quote ||
+        AssistantDoc.recurringInvoice ||
+        AssistantDoc.payment:
       return null;
   }
 }

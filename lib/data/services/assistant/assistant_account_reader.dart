@@ -254,7 +254,7 @@ class AssistantAccountReader {
               serverCount,
               most: _kMostRequests - ask.length,
             )
-          : Future<({String name, int months})?>.value(),
+          : Future<({String name, String ownName, int months})?>.value(),
       Future.wait([for (final type in ask) count(type)]),
     ).wait;
 
@@ -308,7 +308,7 @@ class AssistantAccountReader {
   /// The client billed the same for the most of the last six calendar months
   /// (this one among them), with no schedule to do it; [most] of them may be
   /// asked after.
-  Future<({String name, int months})?> _billedAlike(
+  Future<({String name, String ownName, int months})?> _billedAlike(
     String companyId,
     Date today,
     Set<EntityType> synced,
@@ -346,6 +346,7 @@ class AssistantAccountReader {
       if (client == null || schedules[i] != 0) continue;
       return (
         name: client.displayName.isEmpty ? client.name : client.displayName,
+        ownName: client.name,
         months: f.months,
       );
     }

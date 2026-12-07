@@ -7,14 +7,17 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/ui/core/widgets/app_selection_area.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/app/env.dart';
+import 'package:admin/data/models/domain/recurring_invoice_status.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/assistant/assistant_answer.dart';
 import 'package:admin/domain/assistant/assistant_invoice_row.dart';
 import 'package:admin/domain/assistant/assistant_markup.dart';
 import 'package:admin/domain/assistant/assistant_quote_row.dart';
+import 'package:admin/domain/assistant/assistant_recurring.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/domain/payment_status.dart';
+import 'package:admin/domain/recurring_frequency.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/assistant/answers/assistant_answer_view.dart';
 import 'package:admin/ui/features/assistant/assistant_motion.dart';
@@ -24,6 +27,7 @@ import 'package:admin/ui/features/dashboard/widgets/dashboard_record_row.dart';
 import 'package:admin/ui/features/invoices/widgets/invoice_status_pill.dart';
 import 'package:admin/ui/features/payments/widgets/payment_status_pill.dart';
 import 'package:admin/ui/features/quotes/widgets/quote_status_pill.dart';
+import 'package:admin/ui/features/recurring_invoices/widgets/recurring_invoice_status_pill.dart';
 import 'package:admin/utils/formatting.dart';
 
 /// Opens a record: `('invoices', id)`.
@@ -32,6 +36,7 @@ typedef AssistantOpenRecord = void Function(String entityPath, String id);
 const _entityPaths = {
   'invoice': 'invoices',
   'quote': 'quotes',
+  'recurring_invoice': 'recurring_invoices',
   'client': 'clients',
   'payment': 'payments',
   'product': 'products',
@@ -720,6 +725,7 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
         _entityPaths[switch (entity) {
           'invoices' => 'invoice',
           'quotes' => 'quote',
+          'recurring_invoices' => 'recurring_invoice',
           'clients' => 'client',
           'payments' => 'payment',
           'products' => 'product',
@@ -781,6 +787,35 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
             ? null
             : QuoteStatusPill(
                 statusId: status,
+                dotSize: 5,
+                textStyle: pillStyle,
+              ),
+        onTap: open,
+        compact: true,
+      );
+    }
+    if (entity == 'recurring_invoices') {
+      final frequency =
+          kRecurringFrequencyLabelKey[kAssistantFrequencies[r['frequency']]];
+      final status = RecurringInvoiceStatus.values.asNameMap()[r['status']];
+      return DashboardRecordRow(
+        number: '${r['number'] ?? ''}',
+        client: '${r['client_name'] ?? ''}',
+        // How often, and when the next one goes out (or the first would).
+        lead: [
+          if (frequency != null) context.tr(frequency),
+          date(r['next_send_date'] ?? r['first_send_date']),
+        ].where((v) => v.isNotEmpty).join(' · '),
+        amount: money(r['amount']),
+        badge: status == null
+            ? null
+            : RecurringInvoiceStatusPill(
+                // As the app's own list calls one that hasn't made any yet.
+                statusId:
+                    status == RecurringInvoiceStatus.active &&
+                        r['last_sent_date'] == null
+                    ? RecurringInvoiceStatusComputed.pending
+                    : status.wireId,
                 dotSize: 5,
                 textStyle: pillStyle,
               ),
@@ -930,6 +965,7 @@ const _received = {
 const _countedTools = {
   'find_invoices',
   'find_quotes',
+  'find_recurring_invoices',
   'find_clients',
   'find_payments',
   'find_products',

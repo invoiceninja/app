@@ -8,11 +8,13 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/data/models/domain/billing/billing_doc_fields.dart';
 import 'package:admin/data/models/domain/billing/line_item_type.dart';
+import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/assistant/assistant_card_spec.dart';
 import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_record.dart';
 import 'package:admin/domain/assistant/assistant_write_plan.dart';
 import 'package:admin/domain/assistant/assistant_writes.dart';
+import 'package:admin/domain/recurring_frequency.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 import 'package:admin/ui/core/utils/platform_modifier.dart';
@@ -242,6 +244,9 @@ class _ProposalState extends State<_Proposal> {
   Set<String> get _products {
     final lines =
         (card.data?.clone?.data ??
+        (card.data?.recurring?.source == null
+            ? null
+            : card.data!.recurring!.data) ??
         card.data?.project?.data ??
         card.write.call.data)['line_items'];
     return {
@@ -278,6 +283,23 @@ class _ProposalState extends State<_Proposal> {
     };
   }
 
+  /// The day a recurring invoice's first is dated, where the time of day it is
+  /// sent at makes that another than the one it is set for: never a day gone by,
+  /// since one that is due already is made as it is started.
+  Date? get _firstDated {
+    final data = card.data;
+    final recurring = data?.recurring;
+    final first = recurring?.schedule.first;
+    final today = data?.date;
+    final shift = data?.create?.sendShift ?? 0;
+    if (first == null || recurring!.isSkipped || view.formatter == null) {
+      return null;
+    }
+    var dated = first.addDays(shift);
+    if (today != null && dated.compareTo(today) < 0) dated = today;
+    return dated == first ? null : dated;
+  }
+
   /// Marks something sent whose client the reminder schedule then emails.
   bool get _startsReminders {
     final data = card.data;
@@ -311,6 +333,30 @@ class _ProposalState extends State<_Proposal> {
                     ? context.tr(spec.record.labelKey)
                     : s.label,
                 onTap: () => view.onOpenRecord(spec.record.path, s.id),
+              ),
+          ],
+        ),
+    if (card.data?.recurring case final recurring?)
+      if (recurring.existing.isNotEmpty && !recurring.isSkipped)
+        _Remark(
+          context.tr(spec.similarKey!, {
+            'client': assistantClientLabel(
+              context,
+              card.data?.create?.clientName,
+            ),
+          }),
+          links: [
+            for (final r in recurring.existing.take(3))
+              (
+                label: [
+                  r.number.isEmpty
+                      ? context.tr(spec.record.labelKey)
+                      : r.number,
+                  if (kRecurringFrequencyLabelKey[r.frequencyId]
+                      case final key?)
+                    context.tr(key),
+                ].join(' · '),
+                onTap: () => view.onOpenRecord(spec.record.path, r.id),
               ),
           ],
         ),
@@ -365,6 +411,14 @@ class _ProposalState extends State<_Proposal> {
             payment.amount,
           ),
         }),
+      if (_firstDated case final day?)
+        context.tr('assistant_recurring_send_time', {
+          'date': view.formatter!.date(day.toIso()),
+        }),
+      if (data?.recurring case final recurring?
+          when !recurring.isSkipped &&
+              !const {'', 'off'}.contains(defaults?.autoBill ?? 'off'))
+        context.tr('assistant_recurring_auto_bill'),
       // Only where the client's settings send one (the server reads
       // `send_email_on_mark_paid` for each client).
       if (receiptClients.isNotEmpty)
@@ -420,7 +474,7 @@ class _ProposalState extends State<_Proposal> {
           ).totals.total.toString()
         : cloned != null && !cloned.isSkipped
         ? cloned.source.amount
-        : null;
+        : assistantRecurringTotal(card, view.formatter)?.toString();
     // Kept for the composer's chord, which approves without this widget —
     // only once drawn from the card's data, never a total from before it.
     if (data != null) {
@@ -1081,6 +1135,12 @@ Map<String, Object?> _request(AssistantWriteCard card) {
   final date = card.data?.date?.toIso();
   final copy =
       card.data?.clone?.callOn(card.data?.date) ??
+      switch (card.data?.recurring) {
+        final plan? when plan.source != null && !plan.isSkipped => plan.callOn(
+          card.data?.date,
+        ),
+        _ => null,
+      } ??
       card.data?.payment?.call ??
       card.data?.record?.call ??
       (card.data?.project?.isBlocked ?? true

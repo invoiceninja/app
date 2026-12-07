@@ -12,6 +12,10 @@ void main() {
       type: 'client',
       id: 'Xrtq1oa8Aq',
     ));
+    expect(assistantRecordInView('/recurring_invoices/Wpmbk5ezJn'), (
+      type: 'recurring_invoice',
+      id: 'Wpmbk5ezJn',
+    ));
     expect(assistantRecordInView('/quotes/Wpmbk5ezJn/pdf'), (
       type: 'quote',
       id: 'Wpmbk5ezJn',
@@ -24,6 +28,7 @@ void main() {
       '/invoices/new',
       '/invoices/tmp_0c7d',
       '/quotes/new',
+      '/recurring_invoices/new',
       '/credits/Wpmbk5ezJn',
       '/dashboard',
       '/settings/account_management',

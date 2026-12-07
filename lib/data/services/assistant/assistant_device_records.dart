@@ -100,6 +100,21 @@ class AssistantDeviceRecords {
               clientName: names[r.clientId]?.own ?? '',
             ),
         };
+      case 'recurring_invoice':
+        final rows = await _db.recurringInvoiceDao.getByIds(
+          companyId: companyId,
+          ids: ids,
+        );
+        final names = await _clientNames(companyId, {
+          for (final r in rows) r.clientId,
+        });
+        return {
+          for (final r in rows)
+            r.id: AssistantRecordInfo(
+              label: _join([r.number, names[r.clientId]?.label]),
+              clientName: names[r.clientId]?.own ?? '',
+            ),
+        };
       case 'client':
         final names = await _clientNames(companyId, ids);
         return {
@@ -218,6 +233,7 @@ class AssistantDeviceRecords {
       AssistantDoc.project => await _db.projectDao.unsentPayloads(companyId),
       AssistantDoc.invoice ||
       AssistantDoc.quote ||
+      AssistantDoc.recurringInvoice ||
       AssistantDoc.payment => const <String, String>{},
     };
     return [
@@ -248,6 +264,14 @@ class AssistantDeviceRecords {
       case AssistantDoc.quote:
         return {
           for (final r in await _db.quoteDao.getByIds(
+            companyId: companyId,
+            ids: ids,
+          ))
+            r.id: state(r.archivedAt, r.isDeleted),
+        };
+      case AssistantDoc.recurringInvoice:
+        return {
+          for (final r in await _db.recurringInvoiceDao.getByIds(
             companyId: companyId,
             ids: ids,
           ))

@@ -16,6 +16,7 @@ class AssistantAbilities {
   const AssistantAbilities({
     this.changes = false,
     this.createInvoices = false,
+    this.createRecurring = false,
     this.createExpenses = false,
     this.createTasks = false,
     this.editTasks = false,
@@ -32,6 +33,7 @@ class AssistantAbilities {
   /// The conversation proposes changes at all; every other flag needs it.
   final bool changes;
   final bool createInvoices;
+  final bool createRecurring;
   final bool createExpenses;
   final bool createTasks;
   final bool editTasks;
@@ -53,6 +55,7 @@ class AssistantAbilities {
   final bool filesEInvoices;
 
   bool get mayCreate => changes && createInvoices;
+  bool get mayCreateRecurring => changes && createRecurring;
   bool get mayCreateExpenses => changes && createExpenses;
   bool get mayCreateTasks => changes && createTasks;
   bool get mayRunTimers => changes && editTasks;
@@ -150,7 +153,7 @@ class AssistantSuggestion {
 /// is quoted that the user can't see all of on the chip (hidden characters,
 /// line breaks, a long run of text), nor what the app treats as typed by the
 /// user (an email, a link, an IBAN: `taintedValues`).
-String _quotable(String text) =>
+String assistantQuotable(String text) =>
     assistantCleanText(text, max: _kMaxQuoted) != text ||
         kAssistantHiddenChars.hasMatch(text) ||
         _drawsNothing.hasMatch(text) ||
@@ -306,7 +309,7 @@ List<AssistantSuggestion> assistantRecordStarters(
     'assistant_starter_explain_total',
     aboutScreen: true,
   );
-  final client = _quotable(info?.clientName ?? '');
+  final client = assistantQuotable(info?.clientName ?? '');
   final named = {'client': client};
   final paid = AssistantSuggestion(
     AssistantSuggestionKind.payments,
@@ -526,7 +529,7 @@ List<AssistantSuggestion> _invoiceFollowUps(
       ?chip(AssistantSuggestionKind.markSent, 'assistant_next_sent', drafts),
     if (invoices.length == 1 &&
         invoices.single.isUnpaid &&
-        _quotable(invoices.single.number).isNotEmpty &&
+        assistantQuotable(invoices.single.number).isNotEmpty &&
         can.mayMarkPaid)
       AssistantSuggestion(
         AssistantSuggestionKind.markPaid,
@@ -536,7 +539,7 @@ List<AssistantSuggestion> _invoiceFollowUps(
     // Part of what it owes: the model asks how much.
     if (invoices.length == 1 &&
         invoices.single.isUnpaid &&
-        _quotable(invoices.single.number).isNotEmpty &&
+        assistantQuotable(invoices.single.number).isNotEmpty &&
         can.mayEnterPayment)
       AssistantSuggestion(
         AssistantSuggestionKind.payments,
@@ -604,7 +607,7 @@ AssistantSuggestion? _taskFollowUp(
   AssistantAbilities can,
 ) {
   final task = rows.singleOrNull;
-  final number = _quotable('${task?['number'] ?? ''}');
+  final number = assistantQuotable('${task?['number'] ?? ''}');
   if (task == null || number.isEmpty || !can.mayRunTimers) return null;
   final running = task['running'] == true;
   if (!running && (task['billed'] == true || task['archived_at'] != null)) {
@@ -623,7 +626,7 @@ AssistantSuggestion? _projectFollowUp(
   AssistantAbilities can,
 ) {
   final project = rows.singleOrNull;
-  final name = _quotable('${project?['name'] ?? ''}');
+  final name = assistantQuotable('${project?['name'] ?? ''}');
   return name.isEmpty || !can.mayBillProjects || project!['archived_at'] != null
       ? null
       : AssistantSuggestion(
@@ -646,7 +649,7 @@ AssistantSuggestion? _receiptFollowUp(
       !can.mayEmailReceipts) {
     return null;
   }
-  final number = _quotable('${payment['number'] ?? ''}');
+  final number = assistantQuotable('${payment['number'] ?? ''}');
   return number.isEmpty
       ? null
       : AssistantSuggestion(
@@ -680,7 +683,7 @@ AssistantSuggestion? _recordsChip(
       params: {'count': '$count'},
     );
   }
-  final quoted = _quotable(number);
+  final quoted = assistantQuotable(number);
   if (quoted.isNotEmpty) {
     return AssistantSuggestion(
       kind,
@@ -705,7 +708,8 @@ List<AssistantSuggestion> _clientFollowUps(
   return [?_clientInvoices(names.first)];
 }
 
-AssistantSuggestion? _clientInvoices(String client) => _quotable(client).isEmpty
+AssistantSuggestion? _clientInvoices(String client) =>
+    assistantQuotable(client).isEmpty
     ? null
     : AssistantSuggestion(
         AssistantSuggestionKind.records,
@@ -774,7 +778,8 @@ List<AssistantSuggestion> assistantReceiptFollowUps({
               ),
       ];
     // Put in the composer: each needs more than its name.
-    case 'create_client' when can.mayCreate && _quotable(clientName).isNotEmpty:
+    case 'create_client'
+        when can.mayCreate && assistantQuotable(clientName).isNotEmpty:
       return [
         AssistantSuggestion(
           AssistantSuggestionKind.create,
@@ -784,7 +789,7 @@ List<AssistantSuggestion> assistantReceiptFollowUps({
         ),
       ];
     case 'create_vendor'
-        when can.mayCreateExpenses && _quotable(clientName).isNotEmpty:
+        when can.mayCreateExpenses && assistantQuotable(clientName).isNotEmpty:
       return [
         AssistantSuggestion(
           AssistantSuggestionKind.create,
@@ -800,7 +805,7 @@ List<AssistantSuggestion> assistantReceiptFollowUps({
     case 'stop_tasks' when count == 1:
       return const [_startTimer];
     case 'create_project'
-        when can.mayCreateTasks && _quotable(clientName).isNotEmpty:
+        when can.mayCreateTasks && assistantQuotable(clientName).isNotEmpty:
       return [
         AssistantSuggestion(
           AssistantSuggestionKind.create,
@@ -848,7 +853,7 @@ List<AssistantSuggestion> _newDocument(
   required bool mayEmail,
   required bool maySend,
 }) {
-  final client = _quotable(clientName);
+  final client = assistantQuotable(clientName);
   return [
     if (mayEmail)
       client.isEmpty

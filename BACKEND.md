@@ -3878,6 +3878,12 @@ Phase 4 (not asked yet):
 
 **Client status:** the assistant finds running tasks by their time log, builds a project's invoice itself, bills no archived work, starts no task of 4, stops only what runs, and flags 6 and 7 on their cards.
 
+## A recurring invoice with a gateway fee before its other lines is saved at 0 — **O (found 2026-12-07 building the AI assistant's recurring invoices; reproduced on its branch)**
+
+`CleanLineItems::cleanFeeItems` unsets the lines of types 3 and 4 and keeps the others' keys, so with a fee anywhere but last the list has gaps and is no longer a list: `POST /recurring_invoices` then answers with an `amount` of 0. **Ask:** `array_values($items)`.
+
+**Client status:** the assistant leaves those lines out itself.
+
 ## Cash-flow forecast and client payment analytics — wrong or missing figures — **O (found 2026-12-06 for the AI assistant's outlook; read against v5-develop, not probed)**
 
 All in `app/Services/Chart/`. The app works around 2 and 3; it can't around 1 or 4.

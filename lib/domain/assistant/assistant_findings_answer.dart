@@ -21,15 +21,18 @@ class AssistantOpenFix extends AssistantFix {
   final AssistantLink link;
 }
 
-/// Sends [textKey] as the user's own message; what that proposes is a card.
+/// Sends [textKey], filled with [params], as the user's own message; what that
+/// proposes is a card.
 class AssistantSayFix extends AssistantFix {
   const AssistantSayFix(
     super.labelKey,
     this.textKey, {
+    this.params = const {},
     required this.otherwise,
   });
 
   final String textKey;
+  final Map<String, String> params;
 
   /// The button while nothing can be sent.
   final AssistantOpenFix otherwise;

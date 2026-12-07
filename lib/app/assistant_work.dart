@@ -170,6 +170,8 @@ Future<AssistantUndone> undoAssistantArchive(
       services.quotes.archive,
       services.quotes.restore,
     ),
+    // Never archived from here: restoring one could resume its billing.
+    AssistantDoc.recurringInvoice => throw ArgumentError.value(doc),
     AssistantDoc.payment => (
       services.payments.refreshByIds,
       services.payments.archive,

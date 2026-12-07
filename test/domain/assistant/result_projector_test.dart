@@ -181,6 +181,124 @@ void main() {
     });
   });
 
+  group('recurring invoices', () {
+    const index = McpCall(tool: 'recurring_invoices', operation: 'index');
+    Map<String, Object?> recurring({
+      String status = '2',
+      int left = -1,
+      String autoBill = 'off',
+      bool autoBillEnabled = false,
+      String last = '2026-12-01 06:00:00',
+    }) => {
+      ..._invoice('1', 'c1', 80),
+      'status_id': status,
+      'frequency_id': '5',
+      'next_send_date': '2027-01-01 00:00:00',
+      'next_send_datetime': '2027-01-01 06:00:00',
+      'last_sent_date': last,
+      'remaining_cycles': left,
+      'due_date_days': 'terms',
+      'auto_bill': autoBill,
+      'auto_bill_enabled': autoBillEnabled,
+      'private_notes': 'secret',
+      'subscription_id': 'sub1',
+      'user_id': 'u1',
+    };
+    Map<String, Object?> row(Map<String, Object?> r) =>
+        _projector().project(index, _page([r])).rows.single;
+
+    test('a row says whose, how much, how often and when, and nothing '
+        'else', () {
+      final p = _projector().project(index, _page([recurring()]));
+      expect(p.rows.single, {
+        'id': '1',
+        'number': '0001',
+        'client_id': 'c1',
+        'amount': 80,
+        'client_name': 'Pinecrest Hotels',
+        'currency_id': '1',
+        'status': 'active',
+        'frequency': 'monthly',
+        'next_send_date': '2027-01-01',
+        'last_sent_date': '2026-12-01',
+        'invoices_left': 'no end',
+        'auto_bill': 'off',
+      });
+      for (final leak in ['secret', 'portal', 'balance', 'sub1', 'u1']) {
+        expect(p.modelJson, isNot(contains(leak)));
+      }
+    });
+
+    test('a day only where one will go out: an active one\'s next, a draft\'s '
+        'first', () {
+      final draft = row(recurring(status: '1', last: ''));
+      expect(draft['status'], 'draft');
+      expect(draft['first_send_date'], '2027-01-01');
+      expect(draft, isNot(contains('next_send_date')));
+      expect(draft, isNot(contains('last_sent_date')));
+      for (final (r, status) in [
+        (recurring(status: '3'), 'paused'),
+        (recurring(status: '4', left: 0), 'completed'),
+        // None left, whatever it was saved as.
+        (recurring(left: 0), 'completed'),
+      ]) {
+        expect(row(r)['status'], status);
+        expect(row(r), isNot(contains('next_send_date')));
+        expect(row(r), isNot(contains('first_send_date')));
+      }
+      expect(row(recurring(left: 3))['invoices_left'], 3);
+    });
+
+    test('whether it charges a saved card, as the server decides', () {
+      for (final (how, enabled, says) in [
+        ('off', true, 'off'),
+        ('always', false, 'on'),
+        ('optout', true, 'on'),
+        ('optin', false, 'off'),
+        ('optin', true, 'on'),
+      ]) {
+        expect(
+          row(recurring(autoBill: how, autoBillEnabled: enabled))['auto_bill'],
+          says,
+          reason: '$how $enabled',
+        );
+      }
+    });
+
+    test('are never added up, and the model is told so', () {
+      final p = _projector().project(
+        index,
+        _page([recurring(), recurring(status: '1')]),
+      );
+      expect(p.totals, isNull);
+      expect(p.totalsCoverRows, isFalse);
+      expect(p.modelJson, contains('Do not total'));
+    });
+
+    test('one read in full has its lines', () {
+      final p = _projector().project(
+        const McpCall(tool: 'recurring_invoices', operation: 'show'),
+        {
+          'data': {
+            ...recurring(),
+            'line_items': [
+              {
+                'notes': 'Hosting :MONTH',
+                'cost': 80,
+                'quantity': 1,
+                'product_cost': 12,
+              },
+            ],
+          },
+        },
+      );
+      expect(p.entity, 'recurring_invoices');
+      expect(p.rows.single['line_items'], [
+        {'notes': 'Hosting :MONTH', 'cost': 80, 'quantity': 1},
+      ]);
+    });
+  });
+
   test('keeps only allowlisted fields and strips secrets', () {
     final p = _projector().project(
       _invoicesIndex,

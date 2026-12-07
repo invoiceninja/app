@@ -39,6 +39,7 @@ import 'package:admin/data/services/request_scope.dart';
 import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_payment.dart';
 import 'package:admin/domain/assistant/assistant_record.dart';
+import 'package:admin/domain/assistant/assistant_recurring.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/assistant_write_plan.dart'
     show assistantIsOn;
@@ -169,6 +170,7 @@ import 'package:admin/data/repositories/webhook_repository.dart';
 import 'package:admin/data/services/activities_api.dart';
 import 'package:admin/data/services/api_client.dart';
 import 'package:admin/data/services/assistant/assistant_device_records.dart';
+import 'package:admin/ui/core/utils/phone_actions.dart' show contactClock;
 import 'package:admin/ui/features/assistant/tools/assistant_device_handlers.dart';
 import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/data/services/auth_service.dart';
@@ -3018,6 +3020,7 @@ class Services implements SidebarBadgeContext {
           'invoice' => entities.invoices.refreshByIds,
           'quote' => entities.quotes.refreshByIds,
           'client' => entities.clients.refreshByIds,
+          'recurring_invoice' => entities.recurringInvoices.refreshByIds,
           'payment' => entities.payments.refreshByIds,
           'product' => entities.products.refreshByIds,
           'vendor' => entities.vendors.refreshByIds,
@@ -3175,6 +3178,20 @@ class Services implements SidebarBadgeContext {
           portalTasks:
               settingOn(resolved['enable_client_portal_tasks']) &&
               resolved['show_all_tasks_client_portal'] != 'uninvoiced',
+          emailsRecurring: settingOn(resolved['auto_email_invoice'] ?? true),
+          autoBill: '${resolved['auto_bill'] ?? 'off'}',
+          waitsUntilPaid: company?.stopOnUnpaidRecurring ?? false,
+          emailSkipped:
+              settingOn(resolved['skip_automatic_email_with_peppol']) &&
+              resolved['e_invoice_type'] == 'PEPPOL' &&
+              (company?.legalEntityId ?? 0) != 0,
+          sendShift: assistantSendShift(
+            resolved['entity_send_time'],
+            switch (statics.timezone('${resolved['timezone_id'] ?? ''}')) {
+              null => null,
+              final zone => contactClock(zone).offset,
+            },
+          ),
         );
       },
       markPaidReceipts: (companyId, clientIds) async => {
@@ -3424,6 +3441,12 @@ class Services implements SidebarBadgeContext {
                 );
               case AssistantDoc.project:
                 await entities.projects.refreshByIds(
+                  companyId: companyId,
+                  ids: outcome.recordIds,
+                );
+              // A draft changes nothing about its client.
+              case AssistantDoc.recurringInvoice:
+                await entities.recurringInvoices.refreshByIds(
                   companyId: companyId,
                   ids: outcome.recordIds,
                 );

@@ -25,6 +25,7 @@ import 'package:admin/domain/assistant/assistant_cashflow_answer.dart'
     show kAssistantCashflowDays;
 import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_record.dart';
+import 'package:admin/domain/assistant/assistant_recurring.dart';
 import 'package:admin/domain/assistant/assistant_tlds.dart';
 import 'package:admin/l10n/transifex_php_parser.dart' show decodeHtmlEntities;
 
@@ -90,6 +91,16 @@ const List<AssistantTool> kAssistantTools = [
   ),
   AssistantTool('find_quotes', AssistantToolKind.read, AssistantPhase.readOnly),
   AssistantTool('get_quote', AssistantToolKind.read, AssistantPhase.readOnly),
+  AssistantTool(
+    'find_recurring_invoices',
+    AssistantToolKind.read,
+    AssistantPhase.readOnly,
+  ),
+  AssistantTool(
+    'get_recurring_invoice',
+    AssistantToolKind.read,
+    AssistantPhase.readOnly,
+  ),
   AssistantTool(
     'find_vendors',
     AssistantToolKind.read,
@@ -204,6 +215,16 @@ const List<AssistantTool> kAssistantTools = [
   ),
   AssistantTool(
     'convert_quotes',
+    AssistantToolKind.write,
+    AssistantPhase.pitchWrites,
+  ),
+  AssistantTool(
+    'create_recurring_invoice',
+    AssistantToolKind.write,
+    AssistantPhase.pitchWrites,
+  ),
+  AssistantTool(
+    'make_invoice_recurring',
     AssistantToolKind.write,
     AssistantPhase.pitchWrites,
   ),
@@ -370,7 +391,8 @@ class AssistantToolRefusal implements Exception {
 ///
 /// [today] is this device's day: a new quote that would already have expired
 /// is turned back to the model, since the server refuses to save one, and so
-/// is a payment dated in the future. [paymentTypes] are the ways a payment is
+/// is a payment dated in the future or a recurring invoice whose first is in
+/// the past. [paymentTypes] are the ways a payment is
 /// made, by name, and [codes] the currencies and countries.
 McpCall mapAssistantToolCall(
   String name,
@@ -421,6 +443,11 @@ McpCall mapAssistantToolCall(
     ),
     'find_quotes' => _findQuotes(args),
     'get_quote' => assistantShowCall(AssistantDoc.quote, args.requiredId('id')),
+    'find_recurring_invoices' => _findRecurringInvoices(args),
+    'get_recurring_invoice' => assistantShowCall(
+      AssistantDoc.recurringInvoice,
+      args.requiredId('id'),
+    ),
     'find_clients' => _findClients(args),
     'get_client' => McpCall(
       tool: 'clients',
@@ -453,6 +480,12 @@ McpCall mapAssistantToolCall(
     ),
     'create_invoice' => _createDocument(args, AssistantDoc.invoice),
     'create_quote' => _createDocument(args, AssistantDoc.quote, today: today),
+    'create_recurring_invoice' => _createDocument(
+      args,
+      AssistantDoc.recurringInvoice,
+      today: today,
+    ),
+    'make_invoice_recurring' => _makeRecurring(args, today),
     'mark_invoices_paid' => _bulk(args, 'mark_paid'),
     'email_invoices' => _bulk(args, 'email', emailType: 'invoice'),
     'send_invoice_reminders' => _reminders(args),
@@ -582,6 +615,56 @@ McpCall _findQuotes(_Args a) {
   a.archived(query);
   a.page(query);
   return McpCall(tool: 'quotes', operation: 'index', query: query);
+}
+
+/// What `RecurringInvoiceFilters::client_status` answers.
+const _recurringStatuses = {'draft', 'active', 'paused', 'completed'};
+const _recurringSorts = {
+  'next_send_date_asc': 'next_send_date_client|asc',
+  'amount_desc': 'amount|desc',
+};
+
+McpCall _findRecurringInvoices(_Args a) {
+  // Not the archived ones, which make no invoices.
+  final query = _listDefaults()..['filter_deleted_clients'] = 'true';
+  final status = a.optionalEnum('status', _recurringStatuses);
+  if (status != null) query['client_status'] = status;
+  final clientId = a.optionalId('client_id');
+  if (clientId != null) query['client_id'] = clientId;
+  final number = a.optionalText('number', max: 64);
+  if (number != null) query['number'] = number;
+  final search = a.optionalText('search', max: 100);
+  if (search != null) query['filter'] = search;
+  final frequency = a.optionalEnum(
+    'frequency',
+    kAssistantFrequencies.keys.toSet(),
+  );
+  if (frequency != null) {
+    query['frequency_id'] = kAssistantFrequencies[frequency]!;
+  }
+  final range = a.optionalDateRange(from: 'next_send_from', to: 'next_send_to');
+  if (range != null) {
+    // Any other keeps the day it would have gone out, and won't.
+    if (status != null && status != 'active') {
+      throw a.invalid('next_send_from and next_send_to are for active ones.');
+    }
+    query['client_status'] = 'active';
+    query['date_range'] = 'next_send_date_client,${range.$1},${range.$2}';
+  }
+  final sort = a.optionalEnum('sort', _recurringSorts.keys.toSet());
+  query['sort'] = _recurringSorts[sort ?? 'next_send_date_asc']!;
+  a.archived(query);
+  a.page(query);
+  // One that is over keeps its last day for ever, and would come first. What
+  // goes out next is only ever an active one.
+  if (!query.containsKey('client_status') && query['status'] != 'archived') {
+    if (sort == 'next_send_date_asc') {
+      query['client_status'] = 'active';
+    } else if (number == null && search == null) {
+      query['client_status'] = 'draft,active,paused';
+    }
+  }
+  return McpCall(tool: 'recurring_invoices', operation: 'index', query: query);
 }
 
 /// The filters every document's list takes. [dueField] is what the model
@@ -783,7 +866,7 @@ const _lineItemKeys = {
 };
 
 /// A new draft [doc]. A quote's `due_date` is the day it expires, which the
-/// model knows as `valid_until`.
+/// model knows as `valid_until`; a recurring invoice has a schedule, not dates.
 McpCall _createDocument(_Args a, AssistantDoc doc, {Date? today}) {
   final data = <String, Object?>{'client_id': a.requiredId('client_id')};
   // Read first: it decides how every line's discount is read.
@@ -800,6 +883,20 @@ McpCall _createDocument(_Args a, AssistantDoc doc, {Date? today}) {
     for (final (i, raw) in rawLines.indexed)
       _lineItem(a, raw, i, amountDiscount: amountDiscount),
   ];
+  final po = a.optionalText('po_number', max: 100);
+  if (po != null) data['po_number'] = po;
+  final notes = a.optionalText('public_notes', max: 5000, multiline: true);
+  if (notes != null) data['public_notes'] = notes;
+  final discount = a.optionalNumber(
+    'discount',
+    min: 0,
+    max: amountDiscount ? null : 100,
+  );
+  if (discount != null) data['discount'] = discount;
+  if (doc == AssistantDoc.recurringInvoice) {
+    data.addAll(AssistantSchedule.read(a, needsFirst: true, today: today).data);
+    return McpCall(tool: doc.path, operation: 'store', data: data);
+  }
   final date = a.optionalDate('date');
   if (date != null) data['date'] = date;
   final dueKey = doc == AssistantDoc.quote ? 'valid_until' : 'due_date';
@@ -816,17 +913,15 @@ McpCall _createDocument(_Args a, AssistantDoc doc, {Date? today}) {
       due.compareTo(today.addDays(-1).toIso()) < 0) {
     throw a.invalid('$dueKey is in the past.');
   }
-  final po = a.optionalText('po_number', max: 100);
-  if (po != null) data['po_number'] = po;
-  final notes = a.optionalText('public_notes', max: 5000, multiline: true);
-  if (notes != null) data['public_notes'] = notes;
-  final discount = a.optionalNumber(
-    'discount',
-    min: 0,
-    max: amountDiscount ? null : 100,
-  );
-  if (discount != null) data['discount'] = discount;
   return McpCall(tool: doc.path, operation: 'store', data: data);
+}
+
+/// The invoice to make recurring: the card reads it, and the draft the app
+/// builds from that read and the schedule asked for, which is only checked
+/// here, is what is sent (`recurring_invoices.store`, [planRecurring]).
+McpCall _makeRecurring(_Args a, Date? today) {
+  AssistantSchedule.read(a, needsFirst: false, today: today);
+  return assistantShowCall(AssistantDoc.invoice, a.requiredId('invoice_id'));
 }
 
 Map<String, Object?> _lineItem(
@@ -1027,7 +1122,8 @@ McpCall _bulk(
 /// An archive or a restore of one type of record.
 McpCall _archive(_Args a, String action) {
   final type = a.optionalEnum('record_type', {
-    for (final doc in AssistantDoc.values) doc.type,
+    for (final doc in AssistantDoc.values)
+      if (doc.isArchivable) doc.type,
   });
   if (type == null) throw a.invalid('record_type is required.');
   return _bulk(
@@ -1106,19 +1202,13 @@ const Map<String, Set<String>> _floorQueryKeys = {
     'page',
   },
   'expense_categories.index': {'per_page', 'status', 'filter', 'sort', 'page'},
-  // Only the app's own: whether restoring a client could charge its card.
-  'recurring_invoices.index': {
-    'per_page',
-    'status',
-    'client_status',
-    'client_id',
-    'page',
-  },
+  'recurring_invoices.index': {..._floorDocumentQueryKeys, 'frequency_id'},
   'tax_rates.index': {'per_page', 'status', 'page'},
   'payment_terms.index': {'per_page', 'status', 'page'},
   // Its payment schedule, which can charge its client's card.
   'invoices.show': {'show_schedule'},
   'quotes.show': {},
+  'recurring_invoices.show': {},
   'payments.show': {},
   'clients.show': {},
   'products.show': {},
@@ -1132,6 +1222,8 @@ const Map<String, Set<String>> _floorQueryKeys = {
   'charts.client_payment_analytics': {},
   'invoices.store': {},
   'quotes.store': {},
+  // No `start`, no `send_now`.
+  'recurring_invoices.store': {},
   'payments.store': {},
   'clients.store': {},
   'products.store': {},
@@ -1168,6 +1260,13 @@ const Set<String> _createKeys = {
   'tax_rate2',
   'tax_name3',
   'tax_rate3',
+};
+
+/// What a new recurring invoice may send: when it is made rather than dated,
+/// and never anything that would start it.
+final Set<String> _createRecurringKeys = {
+  ..._createKeys.difference(const {'due_date'}),
+  ...kAssistantScheduleKeys,
 };
 
 /// What a copy of an invoice carries (`clone_invoice`), read by the app
@@ -1270,12 +1369,15 @@ final Map<String, Set<String>> _floorDataKeys = {
     ...kAssistantProjectInvoiceKeys,
   },
   'quotes.store': _createKeys,
+  'recurring_invoices.store': {..._createRecurringKeys, ...kAssistantCloneKeys},
   'payments.store': _paymentKeys,
   for (final r in kAssistantRecords.values) '${r.doc.path}.store': r.keys,
   'invoices.bulk': {'action', 'ids', 'email_type'},
   'quotes.bulk': {'action', 'ids', 'email_type'},
   for (final doc in AssistantDoc.values)
-    if (doc != AssistantDoc.invoice && doc != AssistantDoc.quote)
+    if (doc.isArchivable &&
+        doc != AssistantDoc.invoice &&
+        doc != AssistantDoc.quote)
       '${doc.path}.bulk': {'action', 'ids'},
   'charts.cashflow_forecast': {'start_date', 'end_date', 'bucket_type'},
 };
@@ -1288,13 +1390,19 @@ final Map<String, Set<String>> _floorLineKeys = {
     ...kAssistantProjectInvoiceLineKeys,
   },
   'quotes.store': _lineItemKeys,
+  'recurring_invoices.store': kAssistantCloneLineKeys,
 };
 
 /// The keys each tool's create may send, and its lines': a new document
 /// only what the model may say, a copy what the app read.
-const Map<String, (Set<String>, Set<String>)> _floorStoreKeys = {
+final Map<String, (Set<String>, Set<String>)> _floorStoreKeys = {
   'create_invoice': (_createKeys, _lineItemKeys),
   'create_quote': (_createKeys, _lineItemKeys),
+  'create_recurring_invoice': (_createRecurringKeys, _lineItemKeys),
+  'make_invoice_recurring': (
+    {...kAssistantCloneKeys, 'date', ...kAssistantScheduleKeys},
+    kAssistantCloneLineKeys,
+  ),
   // And the day its card shows: never the invoice's own.
   'clone_invoice': ({...kAssistantCloneKeys, 'date'}, kAssistantCloneLineKeys),
   'invoice_project': (
@@ -1312,11 +1420,13 @@ const Set<String> _floorSorts = {
   'amount|desc',
   'name|asc',
   'paid_to_date|desc',
+  'next_send_date_client|asc',
 };
 
 const Map<String, Set<String>> _floorParameters = {
   'invoices.show': {'invoice'},
   'quotes.show': {'quote'},
+  'recurring_invoices.show': {'recurring_invoice'},
   'payments.show': {'payment'},
   'clients.show': {'client'},
   'products.show': {'product'},
@@ -1362,6 +1472,8 @@ const Map<String, (String, String?, Set<String>?)> _floorToolCalls = {
   'get_invoice': ('invoices.show', null, null),
   'find_quotes': ('quotes.index', null, null),
   'get_quote': ('quotes.show', null, null),
+  'find_recurring_invoices': ('recurring_invoices.index', null, null),
+  'get_recurring_invoice': ('recurring_invoices.show', null, null),
   'find_clients': ('clients.index', null, null),
   'get_client': ('clients.show', null, null),
   'find_payments': ('payments.index', null, null),
@@ -1380,6 +1492,8 @@ const Map<String, (String, String?, Set<String>?)> _floorToolCalls = {
   'explain_quote': ('quotes.show', null, null),
   'create_invoice': ('invoices.store', null, null),
   'create_quote': ('quotes.store', null, null),
+  'create_recurring_invoice': ('recurring_invoices.store', null, null),
+  'make_invoice_recurring': ('recurring_invoices.store', null, null),
   'mark_invoices_paid': ('invoices.bulk', 'mark_paid', null),
   'email_invoices': ('invoices.bulk', 'email', {'invoice'}),
   'send_invoice_reminders': (
@@ -1415,6 +1529,7 @@ const String _anyBulk = '*.bulk';
 /// that read (a copy is built from the invoice it copies).
 const Map<String, String> _floorProposalCalls = {
   'clone_invoice': 'invoices.show',
+  'make_invoice_recurring': 'invoices.show',
   'invoice_project': 'projects.show',
 };
 
@@ -1489,6 +1604,10 @@ String? checkMcpFloor(McpCall call, {String? tool, bool proposal = false}) {
   if (sort != null && !_floorSorts.contains(sort)) {
     return 'sort $sort is not allowed.';
   }
+  final frequency = call.query['frequency_id'];
+  if (frequency != null && assistantFrequency(frequency) == null) {
+    return 'frequency_id must be 1 to 12.';
+  }
   for (final key in const [
     'client_id',
     'vendor_id',
@@ -1561,11 +1680,12 @@ String? checkMcpFloor(McpCall call, {String? tool, bool proposal = false}) {
     if (call.tool == AssistantDoc.payment.path) {
       return _checkPayment(call.data, proposal: proposal);
     }
-    if (call.data.containsKey('date')) {
-      final date = call.data['date'];
-      if (date is! String || !_isoDate.hasMatch(date) || !_realDate(date)) {
-        return 'date must be YYYY-MM-DD.';
-      }
+    if (call.data.containsKey('date') && !assistantIsDate(call.data['date'])) {
+      return 'date must be YYYY-MM-DD.';
+    }
+    if (call.tool == AssistantDoc.recurringInvoice.path) {
+      final schedule = checkAssistantSchedule(call.data);
+      if (schedule != null) return schedule;
     }
     final lines = call.data['line_items'];
     if (lines is! List) return 'line_items missing.';
@@ -2212,21 +2332,27 @@ class AssistantToolArgs {
   /// The end carries `23:59:59`: the server compares with `whereBetween`
   /// against a parsed timestamp, so a bare end date would drop rows stored
   /// with a time on that day.
-  (String, String)? optionalDateRange() {
-    final days = optionalDays();
+  (String, String)? optionalDateRange({
+    String from = 'date_from',
+    String to = 'date_to',
+  }) {
+    final days = optionalDays(from: from, to: to);
     return days == null ? null : (days.$1, '${days.$2} 23:59:59');
   }
 
-  /// `date_from` / `date_to`, both or neither.
-  (String, String)? optionalDays() {
-    final from = optionalDate('date_from');
-    final to = optionalDate('date_to');
-    if (from == null && to == null) return null;
-    if (from == null || to == null) {
-      throw invalid('date_from and date_to go together.');
+  /// [from] and [to], both or neither.
+  (String, String)? optionalDays({
+    String from = 'date_from',
+    String to = 'date_to',
+  }) {
+    final start = optionalDate(from);
+    final end = optionalDate(to);
+    if (start == null && end == null) return null;
+    if (start == null || end == null) {
+      throw invalid('$from and $to go together.');
     }
-    if (from.compareTo(to) > 0) throw invalid('date_from is after date_to.');
-    return (from, to);
+    if (start.compareTo(end) > 0) throw invalid('$from is after $to.');
+    return (start, end);
   }
 
   /// `archived`: only those, of a list that otherwise has what it has.
@@ -2243,6 +2369,10 @@ class AssistantToolArgs {
     if (v > 1) query['page'] = '$v';
   }
 }
+
+/// A real day written YYYY-MM-DD, and nothing else.
+bool assistantIsDate(Object? value) =>
+    value is String && _isoDate.hasMatch(value) && _realDate(value);
 
 bool _realDate(String iso) {
   final y = int.parse(iso.substring(0, 4));

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:decimal/decimal.dart';
 
+import 'package:admin/data/models/domain/recurring_invoice_status.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/assistant/assistant_answer.dart';
 import 'package:admin/domain/assistant/assistant_breakdown_answer.dart';
@@ -12,6 +13,7 @@ import 'package:admin/domain/assistant/assistant_links_answer.dart';
 import 'package:admin/domain/assistant/assistant_payers_answer.dart';
 import 'package:admin/domain/assistant/assistant_quote_row.dart';
 import 'package:admin/domain/assistant/assistant_record.dart';
+import 'package:admin/domain/assistant/assistant_recurring.dart';
 import 'package:admin/domain/assistant/assistant_report_answer.dart';
 import 'package:admin/domain/assistant/assistant_settings_answer.dart';
 import 'package:admin/domain/assistant/assistant_task_time.dart';
@@ -107,6 +109,7 @@ class AssistantResultProjector {
     switch (key) {
       case 'invoices.index':
       case 'quotes.index':
+      case 'recurring_invoices.index':
       case 'clients.index':
       case 'payments.index':
       case 'products.index':
@@ -120,6 +123,7 @@ class AssistantResultProjector {
         return _list(ref, call.tool, body);
       case 'invoices.show':
       case 'quotes.show':
+      case 'recurring_invoices.show':
       case 'clients.show':
         final data = _data(body);
         if (data is! Map) throw const FormatException('Expected one record');
@@ -284,7 +288,7 @@ class AssistantResultProjector {
         if (r.containsKey(f)) f: _cleanField(f, r[f]),
     };
     switch (entity) {
-      case 'invoices' || 'quotes':
+      case 'invoices' || 'quotes' || 'recurring_invoices':
         _addClient(row, r['client_id']);
         if (entity == 'quotes') {
           final status = assistantQuoteStatus(r['status_id']);
@@ -294,6 +298,7 @@ class AssistantResultProjector {
             row['valid_until'] = _cleanField('valid_until', r['due_date']);
           }
         }
+        if (entity == 'recurring_invoices') _addSchedule(row, r);
         if (full) {
           row['line_items'] = [
             for (final li in (r['line_items'] as List? ?? const []))
@@ -380,6 +385,33 @@ class AssistantResultProjector {
         }
     }
     return row;
+  }
+
+  /// When a recurring invoice makes its invoices. The day of the next only
+  /// where there will be one: a paused or completed one keeps the day it would
+  /// have been.
+  static void _addSchedule(Map<String, Object?> row, Map<String, dynamic> r) {
+    String? day(Object? value) => Date.tryParse('${value ?? ''}')?.toIso();
+    final status = assistantRecurringStatus(
+      r['status_id'],
+      r['remaining_cycles'],
+    );
+    final left = int.tryParse('${r['remaining_cycles']}');
+    // As `SendRecurring` bills the invoice it makes.
+    final bills =
+        r['auto_bill'] == 'always' ||
+        (r['auto_bill'] != 'off' && assistantIsOn(r['auto_bill_enabled']));
+    row.addAll({
+      'status': status.name,
+      'frequency': ?assistantFrequency(r['frequency_id']),
+      if (status == RecurringInvoiceStatus.active)
+        'next_send_date': ?day(r['next_send_date']),
+      if (status == RecurringInvoiceStatus.draft)
+        'first_send_date': ?day(r['next_send_date']),
+      'last_sent_date': ?day(r['last_sent_date']),
+      if (left != null) 'invoices_left': left < 0 ? 'no end' : left,
+      'auto_bill': bills ? 'on' : 'off',
+    });
   }
 
   /// Left out of a row that has many fields and few of them filled, so that a
@@ -471,6 +503,14 @@ class AssistantResultProjector {
       'expenses' => const ['total'],
       _ => const <String>[],
     };
+    if (entity == 'recurring_invoices' && rows.length > 1) {
+      return (
+        totals: null,
+        note:
+            'No totals: each makes an invoice as often as its own frequency '
+            'says. Do not total.',
+      );
+    }
     if (fields.isEmpty || rows.isEmpty) return null;
     String status(Map<String, Object?> r) => '${r['status_id'] ?? ''}';
     final allDrafts = rows.every((r) => status(r) == '1');
@@ -891,6 +931,16 @@ const Map<String, List<String>> _fields = {
     'po_number',
     // The invoice it was converted to.
     'invoice_id',
+    'archived_at',
+    'is_deleted',
+  ],
+  // With its status and frequency in words, when the next or the first one
+  // goes out, how many are left, and whether it bills a saved card (`_row`).
+  'recurring_invoices': [
+    'id',
+    'number',
+    'client_id',
+    'amount',
     'archived_at',
     'is_deleted',
   ],

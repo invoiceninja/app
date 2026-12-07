@@ -12,6 +12,7 @@ import 'package:admin/domain/assistant/assistant_loop.dart';
 import 'package:admin/domain/assistant/assistant_payment.dart';
 import 'package:admin/domain/assistant/assistant_project_invoice.dart';
 import 'package:admin/domain/assistant/assistant_record.dart';
+import 'package:admin/domain/assistant/assistant_recurring.dart';
 import 'package:admin/domain/assistant/assistant_task_time.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/assistant_write_plan.dart';
@@ -661,6 +662,9 @@ class AssistantWriteService {
           ? 'assistant_emails_disabled'
           : null;
     }
+    if (write.name == 'make_invoice_recurring') {
+      return gates.cannotCreate[AssistantDoc.recurringInvoice];
+    }
     if (write.name == 'invoice_project') {
       return gates.modulesOff.contains(AssistantDoc.project)
           ? 'assistant_module_off'
@@ -709,6 +713,90 @@ class AssistantWriteService {
     }
   }
 
+  /// A recurring invoice's plan: when it goes out, and what its client has
+  /// already; for an invoice made recurring, from a fresh read of it too.
+  /// [first] is the first day a card already shows. Null for any other change.
+  /// Throws [AssistantReadFailed] when one could not be read (as opposed to not
+  /// found).
+  Future<AssistantRecurringPlan?> recurringPlanFor(
+    AssistantPendingWrite write, {
+    Date? first,
+  }) async {
+    if (write.name == 'create_recurring_invoice') {
+      final data = write.call.data;
+      final clientId = '${data['client_id']}';
+      final client = await _readClients({clientId});
+      return AssistantRecurringPlan(
+        schedule: AssistantSchedule.of(data),
+        existing: await _recurringOf(clientId),
+        clientArchived: client.archived.contains(clientId),
+        contacts: client.contacts[clientId],
+      );
+    }
+    if (write.name != 'make_invoice_recurring') return null;
+    var schedule = AssistantSchedule.read(
+      AssistantToolArgs(write.name, write.input),
+      needsFirst: false,
+    );
+    if (first != null) schedule = schedule.startingOn(first);
+    final AssistantToolOutcome result;
+    try {
+      result = await _reads.run(write.call);
+    } catch (_) {
+      throw const AssistantReadFailed();
+    }
+    switch (result) {
+      case AssistantToolSucceeded(:final body):
+        final data = _dataOf(body);
+        if (data == null) throw const AssistantReadFailed();
+        final clientId = '${data['client_id'] ?? ''}';
+        final client = await _readClients({clientId});
+        return planRecurring(
+          data,
+          schedule,
+          today: _today(),
+          existing: await _recurringOf(clientId),
+          clientArchived: client.archived.contains(clientId),
+          contacts: client.contacts[clientId],
+        );
+      case AssistantToolFailed(:final message):
+        if (message != kAssistantNoSuchRecord) {
+          throw const AssistantReadFailed();
+        }
+        return AssistantRecurringPlan.notFound(
+          write.call.parameters['invoice'] ?? '',
+          schedule,
+        );
+    }
+  }
+
+  /// The recurring invoices [clientId] has that are not over (a page of them):
+  /// none where the user may not list them.
+  Future<List<AssistantRecurringRef>> _recurringOf(String clientId) async {
+    if (clientId.isEmpty) return const [];
+    final rows = await _rowsOf(
+      McpCall(
+        tool: AssistantDoc.recurringInvoice.path,
+        operation: 'index',
+        query: {
+          'client_id': clientId,
+          'client_status': 'draft,active,paused',
+          'status': 'active',
+          'per_page': '$_page',
+        },
+      ),
+    );
+    if (rows == null) throw const AssistantReadFailed();
+    return [
+      for (final r in rows)
+        (
+          id: '${r['id'] ?? ''}',
+          number: '${r['number'] ?? ''}',
+          frequencyId: '${r['frequency_id'] ?? ''}',
+        ),
+    ];
+  }
+
   /// Whether there is no such client: a card that can't be drawn without it is
   /// then one to refuse, not to read again.
   Future<bool> clientMissing(String clientId) async {
@@ -719,13 +807,14 @@ class AssistantWriteService {
     }
   }
 
-  /// The clients' contacts, by client, which of them are deleted, which the
-  /// user may not see, and which don't exist; throws [AssistantReadFailed] when
+  /// The clients' contacts, by client, which of them are deleted, which only
+  /// archived, which the user may not see, and which don't exist; throws [AssistantReadFailed] when
   /// a client could not be read.
   Future<
     ({
       Map<String, List<AssistantContact>> contacts,
       Set<String> deleted,
+      Set<String> archived,
       Set<String> hidden,
       Set<String> missing,
     })
@@ -733,6 +822,7 @@ class AssistantWriteService {
   _readClients(Set<String> clientIds) async {
     final out = <String, List<AssistantContact>>{};
     final deleted = <String>{};
+    final archived = <String>{};
     final hidden = <String>{};
     final missing = <String>{};
     for (final id in clientIds..remove('')) {
@@ -752,13 +842,23 @@ class AssistantWriteService {
           ? _dataOf(result.body)
           : null;
       if (data == null) throw const AssistantReadFailed();
-      if (data['is_deleted'] == true) deleted.add(id);
+      if (data['is_deleted'] == true) {
+        deleted.add(id);
+      } else if (AssistantDocFacts.fromJson(data).isArchived) {
+        archived.add(id);
+      }
       out[id] = [
         for (final c in data['contacts'] as List? ?? const [])
           if (c is Map) AssistantContact.fromJson(c.cast<String, Object?>()),
       ];
     }
-    return (contacts: out, deleted: deleted, hidden: hidden, missing: missing);
+    return (
+      contacts: out,
+      deleted: deleted,
+      archived: archived,
+      hidden: hidden,
+      missing: missing,
+    );
   }
 
   /// Makes the approved [write]. Never throws.
@@ -774,6 +874,14 @@ class AssistantWriteService {
           ? await _runClone(
               write,
               card?.clone,
+              card?.date,
+              expectedTotal,
+              attempt,
+            )
+          : write.name == 'make_invoice_recurring'
+          ? await _runRecurring(
+              write,
+              card?.recurring,
               card?.date,
               expectedTotal,
               attempt,
@@ -812,7 +920,7 @@ class AssistantWriteService {
       final doc = AssistantDoc.ofTool(write.call.tool) ?? AssistantDoc.invoice;
       outcome = _notDone(
         doc.readFailedKey,
-        'Not done: the ${doc.path} could not be read just now.',
+        'Not done: the ${doc.many} could not be read just now.',
       );
     } catch (_) {
       // Before the write call nothing can have changed; after it, the
@@ -846,9 +954,8 @@ class AssistantWriteService {
       unawaited(() async {
         try {
           await _refresh(
-            write.name == 'invoice_project'
-                ? AssistantDoc.invoice
-                : AssistantDoc.ofTool(write.call.tool) ?? AssistantDoc.invoice,
+            AssistantDoc.ofChange(write.name, write.call.tool) ??
+                AssistantDoc.invoice,
             outcome,
           );
         } catch (_) {
@@ -1199,8 +1306,12 @@ class AssistantWriteService {
     if (blockedKey(write) case final key?) {
       return _notDone(key, 'Not done: ${_english(key)}.');
     }
+    final recurring = doc == AssistantDoc.recurringInvoice;
+    if (recurring && AssistantSchedule.of(write.call.data).isPast(_today())) {
+      return _firstPast();
+    }
     final clientId = '${write.call.data['client_id']}';
-    final clientRefused = await _clientRefused(clientId);
+    final clientRefused = await _clientRefused(clientId, recurring: recurring);
     if (clientRefused != null) return clientRefused;
 
     // The day and the company's default taxes, as the card showed them: what
@@ -1220,8 +1331,78 @@ class AssistantWriteService {
       logIds: [clientId],
       expectedTotal: expectedTotal,
       attempt: attempt,
-      describe: (id, number, total) =>
-          'Created draft ${doc.type} $id (number $number, total $total)',
+      describe: (id, number, total) => recurring
+          ? _savedRecurring(id, number, total)
+          : 'Created draft ${doc.type} $id (number $number, total $total)',
+    );
+  }
+
+  /// A recurring invoice as the model reads it was saved.
+  static String _savedRecurring(String id, String number, String total) =>
+      'Saved a draft recurring invoice $id (number $number, each invoice '
+      '$total); nothing is sent until the user presses Start on it themselves';
+
+  /// The first day of a recurring invoice went by while its card waited: once
+  /// started it would go out at once, or the missed ones one after another.
+  static AssistantWriteOutcome _firstPast() => _notDone(
+    'assistant_recurring_past',
+    'Not done: the day of its first invoice has passed. Nothing was saved; ask '
+        'for a new one.',
+  );
+
+  /// An invoice made recurring: the draft the approved card showed, saved only
+  /// while the invoice still reads the same.
+  Future<AssistantWriteOutcome> _runRecurring(
+    AssistantPendingWrite write,
+    AssistantRecurringPlan? approved,
+    Date? date,
+    String? expectedTotal,
+    _Attempt attempt,
+  ) async {
+    if (approved == null || approved.isSkipped) {
+      return _notDone(
+        'assistant_read_failed',
+        'Not done: the invoice could not be read, so nothing was approved.',
+      );
+    }
+    if (blockedKey(write) case final key?) {
+      return _notDone(key, 'Not done: ${_english(key)}.');
+    }
+    if (approved.schedule.isPast(_today())) return _firstPast();
+    final now = (await recurringPlanFor(
+      write,
+      first: approved.schedule.first,
+    ))!;
+    if (now.skipReasonKey case final key?) {
+      return _notDone(key, 'Not done: ${_english(key)}.');
+    }
+    if (!now.savesAs(approved)) {
+      return _notDone(
+        'assistant_skip_changed',
+        'Not done: the invoice changed after the user approved it. Nothing was '
+            'saved; ask them to look at it again.',
+      );
+    }
+    final source = now.source!;
+    final clientRefused = await _clientRefused(
+      source.clientId,
+      recurring: true,
+    );
+    if (clientRefused != null) return clientRefused;
+
+    final call = now.callOn(date);
+    final floor = checkMcpFloor(call, tool: write.name);
+    if (floor != null) return _notDone('assistant_error', 'Not done: $floor');
+    return _store(
+      write,
+      AssistantDoc.recurringInvoice,
+      call,
+      clientId: source.clientId,
+      // The invoice it is made from.
+      logIds: [source.id],
+      expectedTotal: expectedTotal,
+      attempt: attempt,
+      describe: _savedRecurring,
     );
   }
 
@@ -1577,8 +1758,12 @@ class AssistantWriteService {
   }
 
   /// Why a new document for [clientId] can't be saved: the client is deleted
-  /// or gone, or could not be read. Null when it can.
-  Future<AssistantWriteOutcome?> _clientRefused(String clientId) async {
+  /// or gone, or could not be read, or for a [recurring] one is archived. Null
+  /// when it can.
+  Future<AssistantWriteOutcome?> _clientRefused(
+    String clientId, {
+    bool recurring = false,
+  }) async {
     final client = await _reads.run(
       McpCall(
         tool: 'clients',
@@ -1599,6 +1784,12 @@ class AssistantWriteService {
       return _notDone(
         'assistant_client_archived',
         'Not done: the client is deleted or could not be found.',
+      );
+    }
+    if (recurring && AssistantDocFacts.fromJson(data).isArchived) {
+      return _notDone(
+        'assistant_recurring_client_archived',
+        'Not done: $kAssistantClientArchived.',
       );
     }
     return null;
@@ -1663,7 +1854,7 @@ class AssistantWriteService {
             numbers: {if (name.isNotEmpty) entityId: name},
             modelText:
                 'The server\'s answer was lost, but it named the '
-                '${doc.type} it created ($entityId), which reads as '
+                '${doc.one} it created ($entityId), which reads as '
                 '${clientId.isEmpty ? 'this one' : 'this client\'s'}: it was '
                 'created. Do not create it again.',
           );
@@ -1699,9 +1890,9 @@ class AssistantWriteService {
             numbers: {if (name.isNotEmpty) fresh.single: name},
             modelText:
                 'The server\'s answer was lost, but a new ${switch (doc) {
-                  _ when clientId.isEmpty => '${doc.type} like it',
-                  AssistantDoc.payment => '${doc.type} for this client',
-                  _ => 'draft ${doc.type} for this client',
+                  _ when clientId.isEmpty => '${doc.one} like it',
+                  AssistantDoc.payment => '${doc.one} for this client',
+                  _ => 'draft ${doc.one} for this client',
                 }} appeared right after it '
                 '(${fresh.single}): it was created. Do not create it again.',
           );
@@ -1715,10 +1906,10 @@ class AssistantWriteService {
           reasonKey: 'assistant_unknown_create',
           invoiceIds: invoiceIds,
           modelText:
-              'The server\'s answer was lost, so whether the ${doc.type} '
+              'The server\'s answer was lost, so whether the ${doc.one} '
               'was created is not confirmed. Do not retry; ask the user to '
               'check ${clientId.isEmpty ? 'their' : 'the client\'s'} '
-              '${doc.path}.',
+              '${doc.many}.',
         );
       case AssistantWriteCallDone(:final body):
         final created = _dataOf(body);
@@ -2015,6 +2206,8 @@ class AssistantWriteService {
     'assistant_no_create_permission' =>
       'the user is not allowed to create invoices',
     'assistant_no_create_quotes' => 'the user is not allowed to create quotes',
+    'assistant_no_create_recurring' =>
+      'the user is not allowed to create recurring invoices',
     'assistant_no_create_clients' => 'the user is not allowed to add clients',
     'assistant_no_create_products' => 'the user is not allowed to add products',
     'assistant_no_create_vendors' => 'the user is not allowed to add vendors',

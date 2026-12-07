@@ -21,8 +21,10 @@ import 'package:admin/ui/core/list/deep_link_filter_intent.dart';
 import 'package:admin/ui/features/assistant/assistant_panel.dart';
 import 'package:admin/ui/features/invoices/widgets/invoice_actions.dart';
 import 'package:admin/ui/features/quotes/widgets/quote_actions.dart';
+import 'package:admin/ui/features/recurring_invoices/widgets/recurring_invoice_actions.dart';
 import 'package:admin/data/models/domain/invoice.dart';
 import 'package:admin/data/models/domain/quote.dart';
+import 'package:admin/data/models/domain/recurring_invoice.dart';
 import 'package:admin/domain/assistant/assistant_answer.dart';
 import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
@@ -572,6 +574,27 @@ _Drafts _draftsOf(
       );
       return (
         fetch: () async => draft(Quote.fromApi((await repo.api.get(id)).data)),
+        read: () async {
+          final d = await repo.watch(companyId: companyId, id: id).first;
+          return d == null ? null : draft(d);
+        },
+        refresh: () => repo.refreshByIds(companyId: companyId, ids: [id]),
+        delete: () => repo.delete(companyId: companyId, id: id),
+      );
+    case AssistantDoc.recurringInvoice:
+      final repo = services.recurringInvoices;
+      ({String number, bool deletable}) draft(RecurringInvoice d) => (
+        number: d.number,
+        // Not once it has made one.
+        deletable:
+            d.isDraft &&
+            d.lastSentDate == null &&
+            !d.isDeleted &&
+            mayEditRecurringInvoice(session, d),
+      );
+      return (
+        fetch: () async =>
+            draft(RecurringInvoice.fromApi((await repo.api.get(id)).data)),
         read: () async {
           final d = await repo.watch(companyId: companyId, id: id).first;
           return d == null ? null : draft(d);

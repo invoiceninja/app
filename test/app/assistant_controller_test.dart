@@ -620,6 +620,7 @@ void main() {
       required List<String> refreshed,
       bool clientUnread = false,
       bool clientMissing = false,
+      bool clientArchived = false,
       AssistantCreateDefaults? defaults,
     }) => AssistantController(
       session: ValueNotifier<AuthSession?>(
@@ -698,7 +699,14 @@ void main() {
                         'balance': 100,
                       },
                       'payments' => <Object?>[],
-                      _ => {'id': 'c1', 'contacts': <Object?>[]},
+                      'recurring_invoices' => [
+                        {'id': 'R1', 'number': 'R0001', 'frequency_id': '5'},
+                      ],
+                      _ => {
+                        'id': 'c1',
+                        'contacts': <Object?>[],
+                        'archived_at': clientArchived ? 5 : 0,
+                      },
                     },
                   },
                 },
@@ -844,6 +852,88 @@ void main() {
       expect(data.date!.compareTo(Date.today()), lessThanOrEqualTo(0));
       // A payment has its own.
       expect((await card(controller(refreshed: []))).date, isNull);
+    });
+
+    test('a recurring invoice\'s card has its schedule, its client\'s defaults '
+        'and what they have already, and needs the permission', () async {
+      for (final (name, input) in [
+        (
+          'create_recurring_invoice',
+          {
+            'client_id': 'c1',
+            'line_items': [
+              {'cost': 1, 'quantity': 1},
+            ],
+            'frequency': 'weekly',
+            'first_send_date': '2099-01-01',
+          },
+        ),
+        (
+          'make_invoice_recurring',
+          {
+            'invoice_id': 'A',
+            'frequency': 'weekly',
+            'first_send_date': '2099-01-01',
+          },
+        ),
+      ]) {
+        final write = AssistantPendingWrite(
+          toolUseId: 'tu_1',
+          name: name,
+          input: input,
+          call: mapAssistantToolCall(
+            name,
+            input,
+            phase: AssistantPhase.pitchWrites,
+          ),
+          tainted: const {},
+        );
+        Future<AssistantCardData> load(
+          String permissions, {
+          int modules = -1,
+          bool archived = false,
+        }) => controller(
+          refreshed: [],
+          permissions: permissions,
+          modules: modules,
+          clientArchived: archived,
+          defaults: const AssistantCreateDefaults(autoBill: 'always'),
+        ).conversation.loadCard!(write);
+
+        final data = await load('create_recurring_invoice');
+        expect(data.recurring!.schedule.first, const Date(2099, 1, 1));
+        expect(data.recurring!.existing.single.id, 'R1');
+        expect(
+          data.recurring!.source?.id,
+          name.startsWith('make') ? 'A' : null,
+        );
+        expect(data.create!.autoBill, 'always');
+        expect(data.clients['c1']!.name, 'Acme');
+        expect(data.date, isNotNull);
+        expect(data.blockedKey, isNull);
+        expect((AssistantWriteCard(write)..data = data).approvable, isTrue);
+        expect(AssistantWriteCard(write).doc, AssistantDoc.recurringInvoice);
+
+        expect(
+          (await load('create_invoice')).blockedKey,
+          'assistant_no_create_recurring',
+        );
+        // Nothing would ever be made for one; the model hears what would
+        // help.
+        final archived = AssistantWriteCard(write)
+          ..data = await load('create_recurring_invoice', archived: true);
+        expect(
+          archived.data!.blockedKey,
+          'assistant_recurring_client_archived',
+        );
+        expect(archived.approvable, isFalse);
+        expect(archived.blockedText, contains('restore_records'));
+        // The server asks only the permission: the app asks this too.
+        expect(
+          (await load('create_recurring_invoice', modules: 0)).blockedKey,
+          'assistant_module_off',
+        );
+      }
     });
 
     test('a client this device can\'t load fails the card, to be '

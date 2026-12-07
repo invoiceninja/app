@@ -136,6 +136,16 @@ const AssistantCardRecord kAssistantQuoteRecord = AssistantCardRecord(
   totalDiffersKey: 'assistant_total_differs_quote',
 );
 
+const AssistantCardRecord kAssistantRecurringRecord = AssistantCardRecord(
+  path: 'recurring_invoices',
+  labelKey: 'recurring_invoice',
+  countOneKey: 'assistant_recurring_count_one',
+  countManyKey: 'assistant_recurring_count',
+  draftKey: 'assistant_draft_recurring',
+  unknownCreateKey: 'assistant_unknown_create_recurring',
+  totalDiffersKey: 'assistant_total_differs_recurring',
+);
+
 const AssistantCardRecord kAssistantPaymentRecord = AssistantCardRecord(
   path: 'payments',
   labelKey: 'payment',
@@ -198,6 +208,7 @@ const AssistantCardRecord kAssistantProjectRecord = AssistantCardRecord(
 AssistantCardRecord assistantCardRecord(AssistantDoc doc) => switch (doc) {
   AssistantDoc.invoice => kAssistantInvoiceRecord,
   AssistantDoc.quote => kAssistantQuoteRecord,
+  AssistantDoc.recurringInvoice => kAssistantRecurringRecord,
   AssistantDoc.payment => kAssistantPaymentRecord,
   AssistantDoc.client => kAssistantClientRecord,
   AssistantDoc.product => kAssistantProductRecord,
@@ -282,6 +293,7 @@ class AssistantCardSpec {
     required this.primaryOneKey,
     this.primaryManyKey,
     required this.doneKey,
+    this.nextKey,
     this.undo = AssistantCardUndo.none,
     this.undoKey,
     this.undoArchivedKey,
@@ -340,6 +352,9 @@ class AssistantCardSpec {
   /// The receipt's headline, past tense; `:records` is the count ("2
   /// invoices").
   final String doneKey;
+
+  /// Said on the receipt: what is left for the user to do themselves.
+  final String? nextKey;
 
   final AssistantCardUndo undo;
 
@@ -559,6 +574,35 @@ const Map<String, AssistantCardSpec> kAssistantCardSpecs = {
     record: kAssistantQuoteRecord,
     totalsRows: true,
     makesInvoices: true,
+  ),
+  // Starting it is the user's own, from its screen: nothing here is sent or
+  // charged.
+  'create_recurring_invoice': AssistantCardSpec(
+    icon: Icons.event_repeat_outlined,
+    tier: AssistantRiskTier.internal,
+    body: AssistantCardBody.lines,
+    titleKey: 'assistant_recurring_title',
+    effectKey: 'assistant_recurring_effect',
+    primaryOneKey: 'assistant_save_draft',
+    doneKey: 'assistant_recurring_done',
+    nextKey: 'assistant_recurring_start',
+    undo: AssistantCardUndo.deleteDraft,
+    record: kAssistantRecurringRecord,
+    editsInForm: true,
+    similarKey: 'assistant_recurring_exists',
+  ),
+  'make_invoice_recurring': AssistantCardSpec(
+    icon: Icons.event_repeat_outlined,
+    tier: AssistantRiskTier.internal,
+    body: AssistantCardBody.custom,
+    titleKey: 'assistant_recurring_title',
+    effectKey: 'assistant_recurring_effect',
+    primaryOneKey: 'assistant_save_draft',
+    doneKey: 'assistant_recurring_done',
+    nextKey: 'assistant_recurring_start',
+    undo: AssistantCardUndo.deleteDraft,
+    record: kAssistantRecurringRecord,
+    similarKey: 'assistant_recurring_exists',
   ),
   // Outward where it emails a receipt ([assistantCardTier]).
   'enter_payment': AssistantCardSpec(

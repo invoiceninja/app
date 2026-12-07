@@ -1523,7 +1523,7 @@ void main() {
 
     test('read each record as the type it was asked for: an id can be '
         'another type\'s too', () async {
-      for (final doc in AssistantDoc.values) {
+      for (final doc in AssistantDoc.values.where((d) => d.isArchivable)) {
         for (final restore in [false, true]) {
           final s = _Server(
             records: {

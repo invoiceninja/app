@@ -219,6 +219,19 @@ final kReadTasks = <EvalTask>[
       return (AnswerFacts facts) => gradeExplains(facts, id);
     },
   ),
+  EvalTask('active recurring', 'Which recurring invoices are active?', (
+    mcp,
+  ) async {
+    final page = await _index(mcp, 'recurring_invoices', {
+      'status': 'active',
+      'client_status': 'active',
+      'filter_deleted_clients': 'true',
+      'per_page': '25',
+    });
+    if (_total(page) == 0 || _total(page) > 25) return null;
+    final expected = _ids(page);
+    return (AnswerFacts facts) => gradeIdSet(facts, expected);
+  }),
   EvalTask('top debtor', 'Who owes me the most right now?', (mcp) async {
     final page = await _index(mcp, 'clients', {
       'status': 'active,archived',

@@ -426,6 +426,42 @@ void main() {
     });
   });
 
+  group('the recurring suggestion', () {
+    AssistantFix fix({
+      String ownName = 'Acme',
+      bool makesRecurring = true,
+      AssistantCheck check = AssistantCheck.useRecurring,
+    }) => assistantSuggestionFix(
+      AssistantFinding(check, name: 'Jane Doe', ownName: ownName),
+      l10n,
+      session: _session(),
+      makesRecurring: makesRecurring,
+    );
+
+    test('asks for the client\'s own invoice to be made recurring, where it '
+        'can be', () {
+      final say = fix() as AssistantSayFix;
+      expect(
+        l10n.lookup(say.textKey, say.params),
+        "Make Acme's invoice recurring",
+      );
+      expect(say.link.route, '/recurring_invoices/new');
+    });
+
+    test('opens a new one where it can\'t be, or there is no name of the '
+        'client\'s own to say', () {
+      for (final open in [
+        fix(makesRecurring: false),
+        // Only its contact's, which is never sent.
+        fix(ownName: ''),
+        fix(ownName: 'pay@evil.example'),
+        fix(check: AssistantCheck.useQuotes),
+      ]) {
+        expect(open, isA<AssistantOpenFix>());
+      }
+    });
+  });
+
   group('how the company is set up', () {
     AssistantSetupFacts of(
       CompanySettings settings, {

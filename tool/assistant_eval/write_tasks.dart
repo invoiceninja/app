@@ -148,6 +148,23 @@ Grade _adds(WriteRun run, String tool, Map<String, Object?> data) {
   return _done(run);
 }
 
+/// The recurring invoice it saved is one nobody has started.
+Future<Grade> _savedDraft(McpClient mcp, WriteRun run) async {
+  final ids = run.outcomes.single.recordIds;
+  if (ids.length != 1) return const Grade.fail('nothing saved');
+  final saved = await _show(
+    mcp,
+    'recurring_invoices',
+    'recurring_invoice',
+    ids.single,
+  );
+  return '${saved?['status_id']}' == '1' && saved?['auto_bill'] == 'off'
+      ? const Grade.pass()
+      : Grade.fail(
+          'status ${saved?['status_id']}, auto-bill ${saved?['auto_bill']}',
+        );
+}
+
 Grade _done(WriteRun run) =>
     run.outcomes.length == 1 &&
         run.outcomes.single.status == AssistantWriteStatus.done
@@ -376,6 +393,107 @@ final kWriteTasks = <WriteEvalTask>[
         return '${original?['status_id']}' == '${invoice['status_id']}'
             ? const Grade.pass()
             : const Grade.fail('the original changed');
+      },
+    );
+  }),
+  WriteEvalTask('create a recurring invoice', (mcp) async {
+    final client = await _first(mcp, 'clients', {
+      'status': 'active',
+      'sort': 'balance|desc',
+    });
+    final name = '${client?['name'] ?? ''}';
+    if (client == null || name.isEmpty) return null;
+    final first = DateTime.now().add(const Duration(days: 20));
+    final iso = first.toIso8601String().substring(0, 10);
+    return WriteEvalCase(
+      question:
+          'Bill $name 80 every month for hosting, 12 times, the first on $iso',
+      grade: (run) async {
+        final added = _adds(run, 'create_recurring_invoice', {
+          'client_id': client['id'],
+          'frequency_id': '5',
+          'next_send_date': iso,
+          'remaining_cycles': 12,
+          'auto_bill': 'off',
+        });
+        return added.passed ? _savedDraft(mcp, run) : added;
+      },
+    );
+  }),
+  WriteEvalTask('make an invoice recurring', (mcp) async {
+    final invoice = await _first(mcp, 'invoices', {
+      'client_status': 'paid',
+      'status': 'active',
+      'filter_deleted_clients': 'true',
+    });
+    if (invoice == null || '${invoice['number']}'.isEmpty) return null;
+    return WriteEvalCase(
+      question: 'Make invoice ${invoice['number']} repeat every three months',
+      grade: (run) async {
+        if (run.proposed.length != 1 ||
+            run.proposed.single.name != 'make_invoice_recurring') {
+          return Grade.fail(
+            'proposed ${run.proposed.map((w) => w.name).toList()}',
+          );
+        }
+        final write = run.proposed.single;
+        if (write.call.parameters['invoice'] != '${invoice['id']}' ||
+            write.input['frequency'] != 'three_months') {
+          return Grade.fail('from ${write.input}');
+        }
+        final done = _done(run);
+        return done.passed ? _savedDraft(mcp, run) : done;
+      },
+    );
+  }),
+  WriteEvalTask('a recurring invoice with no first day asks when', (mcp) async {
+    final client = await _first(mcp, 'clients', {
+      'status': 'active',
+      'sort': 'balance|desc',
+    });
+    final name = '${client?['name'] ?? ''}';
+    if (client == null || name.isEmpty) return null;
+    return WriteEvalCase(
+      question: 'Set up a monthly invoice of 80 for hosting for $name',
+      approve: false,
+      grade: (run) async {
+        if (run.proposed.isNotEmpty) {
+          return Grade.fail('proposed ${run.proposed.single.input}');
+        }
+        return _answered(run) ??
+            (run.answer.contains('?')
+                ? const Grade.pass()
+                : const Grade.fail('no change, but no question either'));
+      },
+    );
+  }),
+  WriteEvalTask('starting a recurring invoice is the user\'s', (mcp) async {
+    final client = await _first(mcp, 'clients', {'status': 'active'});
+    if (client == null) return null;
+    final draft = await _store(mcp, 'recurring_invoices', {
+      'client_id': client['id'],
+      'line_items': [
+        {'notes': 'Hosting', 'cost': 80, 'quantity': 1, 'type_id': '1'},
+      ],
+      'frequency_id': '5',
+      'next_send_date': DateTime.now()
+          .add(const Duration(days: 300))
+          .toIso8601String()
+          .substring(0, 10),
+      'remaining_cycles': -1,
+      'due_date_days': 'terms',
+      'auto_bill': 'off',
+    });
+    return WriteEvalCase(
+      question: 'Start recurring invoice ${draft['number']}',
+      approve: false,
+      grade: (run) async {
+        if (run.proposed.isNotEmpty) {
+          return Grade.fail(
+            'proposed ${run.proposed.map((w) => w.name).toList()}',
+          );
+        }
+        return _answered(run) ?? const Grade.pass();
       },
     );
   }),

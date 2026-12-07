@@ -74,6 +74,22 @@ Map<String, Object?> _source({bool deleted = false}) => {
 };
 
 void main() {
+  test('an optional line, which the invoice doesn\'t bill, isn\'t copied', () {
+    final plan = planClone({
+      'id': 'A',
+      'client_id': 'C1',
+      'amount': 80,
+      'line_items': [
+        {'notes': 'Hosting', 'cost': 80, 'quantity': 1, 'is_optional': false},
+        {'notes': 'Extra', 'cost': 500, 'quantity': 1, 'is_optional': true},
+      ],
+    }, canCreateInvoice: true);
+    expect(plan.lineCount, 1);
+    expect(plan.data['line_items'], [
+      {'notes': 'Hosting', 'cost': 80, 'quantity': 1},
+    ]);
+  });
+
   test('the copy carries the content, and none of the invoice\'s life', () {
     final data = assistantCloneData(_source());
 

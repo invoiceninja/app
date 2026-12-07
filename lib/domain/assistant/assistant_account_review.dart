@@ -240,6 +240,7 @@ class AssistantFinding {
     this.check, {
     this.tally = AssistantTally.none,
     this.name = '',
+    this.ownName = '',
     this.others = 0,
     this.ids = const {},
     this.onTab = true,
@@ -250,6 +251,9 @@ class AssistantFinding {
 
   /// Whose it is, for the screen only: a client's name.
   final String name;
+
+  /// The client's own name, where asking about it says it: never a contact's.
+  final String ownName;
 
   /// How many more than [name].
   final int others;
@@ -438,8 +442,14 @@ List<AssistantFinding> suggestFeatures(AssistantUsageFacts f) {
     bool useful, {
     required int count,
     String name = '',
+    String ownName = '',
   }) => useful && !check.isDismissed(f.dismissed)
-      ? AssistantFinding(check, tally: AssistantTally(count), name: name)
+      ? AssistantFinding(
+          check,
+          tally: AssistantTally(count),
+          name: name,
+          ownName: ownName,
+        )
       : null;
 
   final invoices = f.sees.contains(EntityType.invoice);
@@ -463,6 +473,7 @@ List<AssistantFinding> suggestFeatures(AssistantUsageFacts f) {
           f.creates.contains(EntityType.recurringInvoice),
       count: alike?.months ?? 0,
       name: alike?.name ?? '',
+      ownName: alike?.ownName ?? '',
     ),
     ?when(
       AssistantCheck.useBankFeeds,

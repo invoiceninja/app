@@ -21,6 +21,7 @@ import 'package:admin/domain/assistant/result_projector.dart';
 const Set<String> kAssistantRecordTypes = {
   'invoice',
   'quote',
+  'recurring_invoice',
   'client',
   'payment',
   'product',

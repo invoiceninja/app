@@ -5,6 +5,7 @@ import 'package:admin/domain/assistant/assistant_loop.dart';
 import 'package:admin/domain/assistant/assistant_payment.dart';
 import 'package:admin/domain/assistant/assistant_project_invoice.dart';
 import 'package:admin/domain/assistant/assistant_record.dart';
+import 'package:admin/domain/assistant/assistant_recurring.dart';
 import 'package:admin/domain/assistant/assistant_write_plan.dart';
 import 'package:admin/domain/assistant/assistant_transcript.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
@@ -164,10 +165,15 @@ typedef AssistantUndone = ({List<String> ids, Map<String, String> left});
 /// The result the model reads when the user declines a change.
 const String kAssistantDeclined = 'The user declined. Nothing changed.';
 
+/// Why a recurring invoice isn't saved for an archived client, for the model.
+const String kAssistantClientArchived =
+    'the client is archived, and a recurring invoice makes nothing for one: '
+    'restore it first (restore_records), if the user wants that';
+
 /// The result the model reads when the user opened the change in the
 /// editor instead: nothing is saved until they save it there.
 String assistantOpenedInEditor(AssistantDoc doc) =>
-    'The user opened this in the ${doc.type} editor to finish it; it is not '
+    'The user opened this in the ${doc.one} editor to finish it; it is not '
     'saved yet.';
 
 /// What a card shows besides the change itself, read when it is proposed:
@@ -180,6 +186,7 @@ class AssistantCardData {
     this.defaults = const {},
     this.create,
     this.clone,
+    this.recurring,
     this.payment,
     this.record,
     this.project,
@@ -208,6 +215,10 @@ class AssistantCardData {
 
   /// A duplicate: the invoice it copies, and the copy it sends.
   final AssistantClonePlan? clone;
+
+  /// A recurring invoice: when it goes out, and for an invoice made recurring
+  /// what it saves.
+  final AssistantRecurringPlan? recurring;
 
   /// A payment to record: what it pays, and what it sends.
   final AssistantPaymentPlan? payment;
@@ -258,6 +269,11 @@ class AssistantCreateDefaults {
     this.invoiceReminders = false,
     this.quoteReminders = false,
     this.portalTasks = false,
+    this.emailsRecurring = true,
+    this.autoBill = 'off',
+    this.waitsUntilPaid = false,
+    this.emailSkipped = false,
+    this.sendShift = 0,
   });
 
   final String? clientName;
@@ -323,6 +339,25 @@ class AssistantCreateDefaults {
   /// The client's portal lists their tasks, each billed one with a link to its
   /// invoice, a draft or not.
   final bool portalTasks;
+
+  /// A recurring invoice only: once it is started each invoice is emailed to
+  /// the client, rather than left as a draft (`auto_email_invoice`); and how
+  /// the client's own setting would charge its saved card (`auto_bill`), which
+  /// is never used here.
+  final bool emailsRecurring;
+  final String autoBill;
+
+  /// None is made while the last one is unpaid, and one that fell behind goes
+  /// on from the day it is made (`stop_on_unpaid_recurring`).
+  final bool waitsUntilPaid;
+
+  /// One that goes out over Peppol may not be emailed too
+  /// (`skip_automatic_email_with_peppol`).
+  final bool emailSkipped;
+
+  /// The days each invoice is dated after the day it is set for, by when in the
+  /// day the client's are sent ([assistantSendShift]).
+  final int sendShift;
 
   /// The default tiers as `tax_nameN` / `tax_rateN` request data.
   Map<String, Object?> get taxData => {

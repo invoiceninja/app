@@ -302,6 +302,7 @@ void main() {
                     card: AssistantCardData(
                       plan: plan,
                       clone: clone,
+                      recurring: await service.recurringPlanFor(write),
                       payment: await service.paymentPlanFor(write),
                       record: await service.recordPlanFor(write),
                       project: await service.projectPlanFor(write),
