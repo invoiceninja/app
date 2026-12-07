@@ -7,9 +7,10 @@
      Collected data: what a hosted account stores on Invoice Ninja's servers
      (its users' and clients' names, emails, phones and addresses; invoices,
      payments and other financial records; emails the user sends; photos and
-     documents attached to records, whose GPS data is kept; device contacts the
-     user syncs; Contact Us messages; the account's user id; the plan bought in
-     the app), all linked to the account, and crash and diagnostic
+     documents attached to records, with GPS data removed from most photos
+     (precise location is declared for those that keep it,
+     docs/photo-location.md); device contacts the user syncs; Contact Us
+     messages; the account's user id; the plan bought in the app), all linked to the account, and crash and diagnostic
      reports, which carry no user identity. A sign-up also sends where the
      account came from (the install channel, docs/signup-attribution.md),
      stored on the account as other usage data for analytics. None is used for

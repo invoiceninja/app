@@ -188,4 +188,4 @@ All on the device; nothing is sent anywhere by the app. ML Kit's bundled model r
 through Google's `datatransport`, which merges `INTERNET` and `ACCESS_NETWORK_STATE` into the
 manifest and starts `MlKitInitProvider` at launch — the Play Data safety form and the privacy
 policy must say so.
-Photos keep their EXIF metadata (`docs/sharing-files-into-the-app.md`).
+An uploaded photo keeps its EXIF metadata, all but the location (`docs/photo-location.md`).

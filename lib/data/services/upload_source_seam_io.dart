@@ -10,7 +10,8 @@ import 'package:admin/data/services/upload_source.dart';
 /// pre-web upload path: filename from `p.basename`, length from `File.length`,
 /// range reads streamed in 64 KiB pages (lifted verbatim from the old
 /// `ApiClient._readBytes`), and `MultipartFile.fromPath` for the simple
-/// uploads (streams, doesn't buffer).
+/// uploads (streams, doesn't buffer) — except a photo, which is sent from
+/// memory without its location.
 class FileUploadSource implements UploadSource {
   FileUploadSource(this.path) : _file = File(path);
 
@@ -36,8 +37,12 @@ class FileUploadSource implements UploadSource {
   }
 
   @override
-  Future<http.MultipartFile> toMultipartFile(String field) =>
-      http.MultipartFile.fromPath(field, path);
+  Future<http.MultipartFile> toMultipartFile(String field) async {
+    final photo = await photoBytesToSend(this);
+    return photo == null
+        ? http.MultipartFile.fromPath(field, path)
+        : http.MultipartFile.fromBytes(field, photo, filename: fileName);
+  }
 
   @override
   Future<bool> exists() => _file.exists();

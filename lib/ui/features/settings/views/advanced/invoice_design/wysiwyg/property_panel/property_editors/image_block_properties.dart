@@ -108,7 +108,9 @@ class _ImageBlockPropertiesState extends State<ImageBlockProperties> {
     if (sources.isEmpty) return;
     final source = sources.first;
     try {
-      final bytes = await source.readRange(0, await source.length());
+      final bytes =
+          await photoBytesToSend(source) ??
+          await source.readRange(0, await source.length());
       await _commitBytes(bytes, source.fileName);
     } catch (_) {
       if (!mounted) return;

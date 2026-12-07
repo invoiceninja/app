@@ -1,9 +1,9 @@
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 
 import 'package:admin/data/services/api_client.dart';
 import 'package:admin/data/services/api_exception.dart';
+import 'package:admin/data/services/upload_source.dart';
 
 /// One image sent with a support message: its bytes and the file name the
 /// server attaches it under (docs/feedback-screenshots.md).
@@ -98,8 +98,8 @@ class SupportApi {
     required String appVersion,
     required List<SupportAttachment> attachments,
     Duration timeout = const Duration(seconds: 90),
-  }) {
-    return _api.uploadMultipart(
+  }) async {
+    await _api.uploadMultipart(
       path: _path,
       fields: {
         'message': message,
@@ -108,11 +108,10 @@ class SupportApi {
       },
       files: [
         for (final a in attachments)
-          http.MultipartFile.fromBytes(
-            'attachments[]',
+          await BytesUploadSource(
             a.bytes,
-            filename: a.fileName,
-          ),
+            a.fileName,
+          ).toMultipartFile('attachments[]'),
       ],
       idempotencyKey: const Uuid().v4(),
       timeout: timeout,

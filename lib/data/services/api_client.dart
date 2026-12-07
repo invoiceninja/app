@@ -665,6 +665,8 @@ class ApiClient {
   }) async {
     if (Env.demoMode) throw const DemoModeException();
     final creds = _requireCreds();
+    final photo = await photoBytesToSend(source);
+    if (photo != null) source = BytesUploadSource(photo, source.fileName);
     final fileName = source.fileName;
     final length = await source.length();
     final total = length == 0 ? 1 : (length / chunkBytes).ceil();

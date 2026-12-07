@@ -164,7 +164,8 @@ a 24 MP HEIC decoded in full is nearly that on its own. Conversion goes through 
 thumbnail path (`CGImageSourceCreateThumbnailAtIndex`, long edge 3072, `…WithTransform`), which
 decodes straight to the target size, bakes the orientation into the pixels, and copies no
 metadata — so a *converted* image carries no location. A JPEG / PNG / GIF / WebP passes through
-untouched, EXIF (and GPS) included; Photos' share-sheet Options → Location is what controls that.
+untouched, EXIF (and GPS) included; the app takes the location out when it uploads the file
+(`docs/photo-location.md`).
 
 **Not every sender has a file.** When `loadFileRepresentation` yields none (the screenshot editor,
 an app sharing a `UIImage`), the extension falls back to `loadItem`, inside the same handler: a
@@ -466,9 +467,9 @@ validation rejects an extension whose version differs from the app's.
 - **A HEIC Android can't decode is refused with the generic** "You can't upload files of this
   type." — right after the user picked a photo.
 - **The iOS permission prompt is English-only** — there is no `InfoPlist.strings`.
-- **Photos keep their EXIF metadata, location included** — iOS copies the original's metadata onto
-  a library pick and Android's `ExifDataCopier` copies the GPS tags — as files picked from Files
-  always have. Documents are public by default (`documents_public_by_default`).
+- **Photos keep their EXIF metadata, all but the location** — iOS copies the original's metadata
+  onto a library pick and Android's `ExifDataCopier` copies the GPS tags, as files picked from Files
+  always have. The upload drops the location and nothing else (`docs/photo-location.md`).
 - **A held share is lost on process death.** Dart empties the native queue when it pulls; a share
   then held behind the gate (signed out, locked, `/setup`) lives only in that isolate. The same is
   true of a held deep link.

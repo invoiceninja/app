@@ -1,12 +1,64 @@
 import 'dart:convert';
-import 'dart:typed_data';
+import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:logging/logging.dart';
 
 import 'package:admin/data/services/upload_source_seam.dart';
+import 'package:admin/utils/photo_location.dart';
 // Re-export the platform seam's factory so callers only import this file.
 export 'package:admin/data/services/upload_source_seam.dart'
     show fileUploadSource;
+
+final _log = Logger('UploadSource');
+
+/// A photo past this is sent as it is: it would have to be held in memory.
+/// Above every limit the app puts on a document (25 MB) or an image.
+const kMaxPhotoBytes = 40 * 1024 * 1024;
+
+/// A photo past this is worked on in its own isolate (not on web, where there
+/// are none).
+const _ownIsolateBytes = 256 * 1024;
+
+/// What to send instead of [source]: a photo without its location, or null to
+/// send it as it is. The one place every upload passes
+/// (docs/photo-location.md).
+///
+/// The source, and the user's file behind it, are never changed. A file that
+/// can't be checked goes as it is: an upload is never refused over this. What
+/// is logged never names the file or says what was in it.
+Future<Uint8List?> photoBytesToSend(UploadSource source) async {
+  final Uint8List bytes;
+  try {
+    final length = await source.length();
+    final head = await source.readRange(0, math.min(length, kPhotoHeadBytes));
+    if (!mayHoldPhotoLocation(head)) return null;
+    if (length > kMaxPhotoBytes) {
+      _log.info('A photo of $length bytes is too large to check for location');
+      return null;
+    }
+    bytes = await source.readRange(0, length);
+    // Still being written: what was read may be short.
+    if (await source.length() != length) return null;
+  } on Object catch (e) {
+    // The upload reads the file itself, and says what is wrong with it.
+    _log.fine('A file could not be read to check it: ${e.runtimeType}');
+    return null;
+  }
+  try {
+    final cleaned = bytes.length > _ownIsolateBytes
+        ? await compute(withoutPhotoLocation, bytes)
+        : withoutPhotoLocation(bytes);
+    if (cleaned.unreadable > 0) {
+      _log.info('${cleaned.unreadable} part(s) of a photo could not be read');
+    }
+    return cleaned.bytes;
+  } on Object catch (e) {
+    _log.warning('A photo could not be checked for location: ${e.runtimeType}');
+    return null;
+  }
+}
 
 /// A platform-neutral handle to an about-to-be-uploaded file.
 ///
@@ -39,7 +91,8 @@ abstract class UploadSource {
 
   /// Builds a single `multipart/form-data` part for the simple (non-chunked)
   /// logo / document / certificate uploads. File form → `fromPath`
-  /// (streaming, byte-identical native); bytes form → `fromBytes`.
+  /// (streaming, byte-identical native); bytes form → `fromBytes`. A photo
+  /// goes without its location ([photoBytesToSend]).
   Future<http.MultipartFile> toMultipartFile(String field);
 
   /// Whether the underlying data is still available. The sync dispatchers
@@ -90,7 +143,11 @@ class BytesUploadSource implements UploadSource {
 
   @override
   Future<http.MultipartFile> toMultipartFile(String field) async =>
-      http.MultipartFile.fromBytes(field, bytes, filename: fileName);
+      http.MultipartFile.fromBytes(
+        field,
+        await photoBytesToSend(this) ?? bytes,
+        filename: fileName,
+      );
 
   @override
   Future<bool> exists() async => true;
