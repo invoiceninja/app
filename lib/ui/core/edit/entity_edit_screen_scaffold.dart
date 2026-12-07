@@ -79,6 +79,7 @@ class EntityEditScreenScaffold<T, VM extends GenericEditViewModel<T>>
     this.presentFieldErrors,
     required this.resetToEmpty,
     this.onSaved,
+    this.continueAfterSave,
     this.basePath,
     this.canKeepEditing,
     this.reloadVm,
@@ -169,6 +170,10 @@ class EntityEditScreenScaffold<T, VM extends GenericEditViewModel<T>>
   /// Settings) and for tests. Null ⇒ the scaffold decides, from [basePath]
   /// and "After Saving" (docs/after-saving.md).
   final FutureOr<void> Function(BuildContext context, VM vm, T saved)? onSaved;
+
+  /// Where a save goes instead of "After Saving", when it returns true: New
+  /// Expense with more receipts to enter opens on the next one.
+  final bool Function(BuildContext context, VM vm)? continueAfterSave;
 
   /// The entity's route (`/invoices`, `/settings/payment_links`): the record
   /// is `<basePath>/<id>`, its editor `<basePath>/<id>/edit`. Required when
@@ -1971,6 +1976,7 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
         // showing the failure indefinitely.
         await _cleanupPriorDeadRow(ctx.read<Services>(), vm);
         if (!ctx.mounted) return;
+        if (widget.continueAfterSave?.call(ctx, vm) ?? false) return;
         final onSaved = widget.onSaved;
         if (onSaved != null) {
           await onSaved(ctx, vm, saved);
@@ -1983,6 +1989,7 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
       onSavedByAction: (ctx, saved) async {
         await _cleanupPriorDeadRow(ctx.read<Services>(), vm);
         if (!ctx.mounted) return;
+        if (widget.continueAfterSave?.call(ctx, vm) ?? false) return;
         final onSaved = widget.onSaved;
         if (onSaved != null) {
           await onSaved(ctx, vm, saved);

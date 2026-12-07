@@ -115,6 +115,32 @@ void main() {
     expect(find.text('receipt.pdf'), findsNothing);
   });
 
+  testWidgets('several files can be an expense each, and back again', (
+    tester,
+  ) async {
+    final vm = ExpenseEditViewModel(
+      repo: repo,
+      companyId: 'co',
+      initialDocuments: [
+        for (final n in ['a', 'b', 'c'])
+          BytesUploadSource(Uint8List(10), '$n.pdf'),
+      ],
+    );
+    addTearDown(vm.dispose);
+    await pump(tester, vm);
+
+    await tester.tap(find.text('Make an expense for each'));
+    await tester.pump();
+    expect(find.text('a.pdf'), findsOneWidget);
+    expect(find.text('b.pdf'), findsNothing);
+    expect(find.text('2 more to enter after this one'), findsOneWidget);
+
+    await tester.tap(find.text('Keep them together'));
+    await tester.pump();
+    expect(find.text('c.pdf'), findsOneWidget);
+    expect(find.text('Make an expense for each'), findsOneWidget);
+  });
+
   // Someone who just took a photo of a receipt sees it was the right shot.
   testWidgets('a photo shows a thumbnail, any other file its type icon', (
     tester,

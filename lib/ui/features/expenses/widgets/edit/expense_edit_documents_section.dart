@@ -4,6 +4,7 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/edit/create_form_documents.dart';
 import 'package:admin/ui/core/widgets/attachments_plan_gate.dart';
+import 'package:admin/ui/core/widgets/field_action_button.dart';
 import 'package:admin/ui/features/dashboard/widgets/card_shell.dart';
 import 'package:admin/ui/features/expenses/view_models/expense_edit_view_model.dart';
 
@@ -58,6 +59,50 @@ class ExpenseEditDocumentsSection extends StatelessWidget {
               ),
             ),
           panel,
+          _SeparateReceipts(vm: vm),
+        ],
+      ),
+    );
+  }
+}
+
+/// Several receipts, an expense for each (invoiceninja/invoiceninja#2505):
+/// the offer while the form holds more than one file, then how many are still
+/// to come, and the way back.
+class _SeparateReceipts extends StatelessWidget {
+  const _SeparateReceipts({required this.vm});
+
+  final ExpenseEditViewModel vm;
+
+  @override
+  Widget build(BuildContext context) {
+    final later = vm.laterReceipts.length;
+    if (later == 0 && !vm.canSeparateReceipts) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: InSpacing.sm),
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        alignment: WrapAlignment.spaceBetween,
+        children: [
+          if (later > 0)
+            Text(
+              later == 1
+                  ? context.tr('receipts_after_this_one')
+                  : context.tr('receipts_after_this', {'count': '$later'}),
+              style: TextStyle(color: context.inTheme.ink2, fontSize: 13),
+            ),
+          if (later > 0)
+            FieldActionButton(
+              icon: Icons.call_merge,
+              label: context.tr('keep_receipts_together'),
+              onPressed: vm.canJoinReceipts ? vm.joinReceipts : null,
+            ),
+          if (vm.canSeparateReceipts)
+            FieldActionButton(
+              icon: Icons.call_split,
+              label: context.tr('separate_receipts'),
+              onPressed: vm.separateReceipts,
+            ),
         ],
       ),
     );

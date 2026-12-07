@@ -31,6 +31,14 @@ A record screen whose create has not synced yet (a `tmp_` id) still says "Save t
 
 Pinned by `test/ui/core/edit/create_form_documents_test.dart`, `test/ui/features/expenses/expense_edit_view_model_test.dart` (the retry, share and hand-back paths), `test/ui/features/expenses/expense_edit_documents_section_test.dart`, and `test/ui/features/billing_shared/edit/billing_doc_edit_layout_characterization_test.dart`.
 
+## Several receipts can be an expense each, entered one after another
+
+New Expense with more than one file offers **Make an expense for each** (invoiceninja/invoiceninja#2505): the form keeps one file (the one it was read from, else the first) and sets the rest aside (`ExpenseEditViewModel.laterReceipts`). Its Save then opens New Expense on the next one, the rest still behind it (`EntityEditScreenScaffold.continueAfterSave` → `Services.stageCreateDraft(laterReceipts:)`), in place of After Saving.
+
+One form each, rather than a batch made in one go, because what is read from a receipt is a guess the user has to see before it is saved (docs/receipt-ocr.md).
+
+The files set aside are unsaved work even after the expense in front of them is saved: `isDirty` counts them, so leaving for anywhere but the next form asks first, and Discard, leaving and a sign-out hand their copies back.
+
 ## An existing record's edit form shows the record's own documents, acted on at once
 
 **On an existing record, the form's Documents card (a tab on billing documents) is the record screen's Documents tab — upload, view, download, rename, public / private and delete, each through the outbox the moment it is made, never held for Save.** `FormDocumentsCard` / `FormDocumentsPanel` (`create_form_documents.dart`) pick the create panel or `SavedRecordDocumentsPanel`, which renders `entityDocumentsTabFor` (`build_standard_documents_tab.dart`) — the same builder as the record tab, so the two can't drift. Gate a layout on `vm.showsDocuments`. (invoiceninja/app#205: "documents only can be added after the task has been saved and closed" — the reporter asked for both ways to stay.)

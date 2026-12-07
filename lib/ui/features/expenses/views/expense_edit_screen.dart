@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'package:admin/app/services.dart';
+import 'package:admin/app/shared_file_intake.dart';
 import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/data/models/value/parsing.dart';
 import 'package:admin/data/services/upload_source.dart';
@@ -78,6 +80,9 @@ class ExpenseEditScreen extends StatelessWidget {
           // Files staged with the seed — a receipt shared into the app from
           // another one (`SharedFileIntake`).
           initialDocuments: seed?.attachments ?? const [],
+          laterReceipts: seed != null && cloneFrom == null
+              ? services.takeLaterReceipts()
+              : const [],
           discardFiles: services.sharedIntakeFiles.delete,
           // While this New Expense is open, a share joins it.
           registerShareTarget: services.sharedFiles.registerAttachTarget,
@@ -186,6 +191,19 @@ class ExpenseEditScreen extends StatelessWidget {
         );
       },
       basePath: '/expenses',
+      // The next receipt, where the user asked for an expense for each.
+      continueAfterSave: (ctx, vm) {
+        final later = vm.takeLaterReceipts();
+        if (later.isEmpty) return false;
+        ctx.read<Services>().stageCreateDraft(
+          '/expenses',
+          emptyExpense(),
+          attachments: later.sublist(0, 1),
+          laterReceipts: later.sublist(1),
+        );
+        ctx.go(SharedFileIntake.kTarget);
+        return true;
+      },
       // An edit typed while a new record's create was out rides to the
       // record's editor, over the server's copy (docs/after-saving.md).
       carryEdit: carryExpenseEdit,

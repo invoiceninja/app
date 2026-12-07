@@ -32,6 +32,7 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
     super.connectivity,
     super.useCommaAsDecimalPlace,
     super.initialDocuments,
+    Iterable<UploadSource> laterReceipts = const [],
     Future<void> Function(Iterable<String> paths)? discardFiles,
     VoidCallback Function(
       String companyId,
@@ -41,7 +42,8 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
     ReceiptScanner? receiptScanner,
     Future<ReceiptFillContext> Function()? receiptFillContext,
     Future<String?> Function(String vendorId)? categoryForVendor,
-  }) : _categoryForVendor = categoryForVendor,
+  }) : _laterReceipts = existing == null ? [...laterReceipts] : [],
+       _categoryForVendor = categoryForVendor,
        _receiptScanner = existing == null ? receiptScanner : null,
        _receiptFillContext = receiptFillContext,
        super(
@@ -105,6 +107,58 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
   void onDocumentRemoved(UploadSource source) {
     if (_readingSource == source) cancelReceiptRead();
   }
+
+  // ── An expense for each receipt (invoiceninja/invoiceninja#2505) ─────
+
+  /// Receipts for expenses of their own, entered one by one after this one:
+  /// its Save opens New Expense on the first of them, with the rest behind it
+  /// ([takeLaterReceipts]). One form each rather than a batch made in one go,
+  /// so what was read from a receipt is seen before it is saved.
+  final List<UploadSource> _laterReceipts;
+  List<UploadSource> get laterReceipts => List.unmodifiable(_laterReceipts);
+
+  bool get _mayMoveReceipts => isCreate && acceptsDocuments && !isSaving;
+
+  /// Whether there are files here to make separate expenses of.
+  bool get canSeparateReceipts => _mayMoveReceipts && documents.length > 1;
+
+  /// Whether [joinReceipts] can take the [laterReceipts] back.
+  bool get canJoinReceipts => _mayMoveReceipts && _laterReceipts.isNotEmpty;
+
+  /// An expense for each file: this form keeps one — the one it was read
+  /// from, else the first.
+  void separateReceipts() {
+    if (!canSeparateReceipts) return;
+    final all = documents;
+    final kept =
+        readingReceipt ?? all.firstWhereOrNull(receiptWasRead) ?? all.first;
+    final rest = [
+      for (final source in all)
+        if (source != kept) source,
+    ];
+    _laterReceipts.insertAll(0, rest);
+    setDocumentsAside(rest);
+  }
+
+  /// Takes [separateReceipts] back: all of them are this expense's documents.
+  void joinReceipts() {
+    if (!canJoinReceipts) return;
+    final rest = List.of(_laterReceipts);
+    _laterReceipts.clear();
+    addDocuments(rest);
+  }
+
+  /// Hands [laterReceipts] over to the next form.
+  List<UploadSource> takeLaterReceipts() {
+    final rest = List.of(_laterReceipts);
+    _laterReceipts.clear();
+    return rest;
+  }
+
+  /// Receipts still to enter are unsaved work, after this expense's own Save
+  /// too: leaving for anywhere but the next one asks first.
+  @override
+  bool get isDirty => super.isDirty || _laterReceipts.isNotEmpty;
 
   // ── Receipt reading (docs/receipt-ocr.md) ───────────────────────────
 
@@ -479,6 +533,8 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
   void dispose() {
     _receiptGeneration++;
     _unregisterShareTarget?.call();
+    discardFiles(_laterReceipts);
+    _laterReceipts.clear();
     super.dispose();
   }
 
@@ -515,6 +571,8 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
     _receiptGeneration++;
     _readingSource = null;
     _clearReceiptRead();
+    discardFiles(_laterReceipts);
+    _laterReceipts.clear();
     super.reset(emptyDraft: emptyDraft);
     // The only way a rebased blank draft carries a payment date is the
     // company's mark-paid default being re-applied, which follows the date.

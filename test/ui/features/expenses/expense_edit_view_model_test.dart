@@ -702,6 +702,62 @@ void main() {
       expect(discarded, isEmpty, reason: 'the outbox owns them now');
     });
 
+    group('an expense for each (invoiceninja/invoiceninja#2505)', () {
+      late List<String> discarded;
+      ExpenseEditViewModel three({List<UploadSource> later = const []}) =>
+          ExpenseEditViewModel(
+            repo: repo,
+            companyId: 'co',
+            initialDocuments: [
+              for (final n in ['a', 'b', 'c']) fileUploadSource('/x/$n.pdf'),
+            ],
+            laterReceipts: later,
+            discardFiles: (paths) async => discarded.addAll(paths),
+          );
+      List<String> names(List<UploadSource> files) => [
+        for (final f in files) f.fileName,
+      ];
+      setUp(() => discarded = []);
+
+      test('keeps one here and sets the rest aside, in order', () {
+        final vm = three(later: [fileUploadSource('/x/d.pdf')]);
+        addTearDown(vm.dispose);
+        expect(vm.canSeparateReceipts, isTrue);
+        vm.separateReceipts();
+        expect(names(vm.documents), ['a.pdf']);
+        expect(names(vm.laterReceipts), ['b.pdf', 'c.pdf', 'd.pdf']);
+        expect(vm.canSeparateReceipts, isFalse);
+        expect(discarded, isEmpty);
+        vm.joinReceipts();
+        expect(names(vm.documents), ['a.pdf', 'b.pdf', 'c.pdf', 'd.pdf']);
+        expect(vm.laterReceipts, isEmpty);
+      });
+
+      test('Save uploads its own; the rest are still unsaved work until the '
+          'next form takes them', () async {
+        final vm = three()..separateReceipts();
+        await vm.save();
+        expect(pathsOf(await uploads()), ['/x/a.pdf']);
+        expect(vm.isDirty, isTrue);
+        expect(names(vm.takeLaterReceipts()), ['b.pdf', 'c.pdf']);
+        expect(vm.isDirty, isFalse);
+        vm.dispose();
+        expect(discarded, isEmpty);
+      });
+
+      test('Discard, and leaving, hand the rest back', () {
+        final vm = three()
+          ..separateReceipts()
+          ..resetToEmpty();
+        expect(discarded.toSet(), {'/x/a.pdf', '/x/b.pdf', '/x/c.pdf'});
+        expect(vm.isDirty, isFalse);
+        vm.dispose();
+        discarded.clear();
+        (three()..separateReceipts()).dispose();
+        expect(discarded.toSet(), {'/x/a.pdf', '/x/b.pdf', '/x/c.pdf'});
+      });
+    });
+
     test('registers as the share target while open, for its own company, '
         'and only in create mode', () {
       bool Function(List<UploadSource>)? target;

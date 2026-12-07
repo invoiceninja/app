@@ -45,6 +45,29 @@ void main() {
     expect(services.takeCreateSeed<Expense>('/expenses'), isNull);
   });
 
+  test(
+    'receipts for later expenses are staged once, and go with the stage',
+    () {
+      void stage() => services.stageCreateDraft(
+        '/expenses',
+        emptyExpense(),
+        attachments: [fileUploadSource('/x/a.pdf')],
+        laterReceipts: [fileUploadSource('/x/b.pdf')],
+      );
+      stage();
+      expect(services.takeLaterReceipts().single.fileName, 'b.pdf');
+      expect(services.takeLaterReceipts(), isEmpty);
+
+      stage();
+      services.stageCreateDraft('/expenses', emptyExpense());
+      expect(services.takeLaterReceipts(), isEmpty);
+
+      stage();
+      services.clearStagedCreateDraft();
+      expect(services.takeLaterReceipts(), isEmpty);
+    },
+  );
+
   test('a prefill is not a clone, and a later prefill does not inherit a '
       'stale flag', () {
     services.stageCreateDraft('/expenses', emptyExpense(), isClone: true);

@@ -461,6 +461,20 @@ abstract class GenericEditViewModel<T> extends ChangeNotifier {
   @protected
   void onDocumentRemoved(UploadSource source) {}
 
+  /// Let go of [sources] without handing their copies back: the subclass keeps
+  /// them for something else, and [discardFiles] is then its to call.
+  @protected
+  void setDocumentsAside(Iterable<UploadSource> sources) {
+    for (final source in List.of(sources)) {
+      if (_documents.remove(source)) onDocumentRemoved(source);
+    }
+    notifyListeners();
+  }
+
+  /// Hands back the app-owned copies among [sources] ([discardDocumentFiles]).
+  @protected
+  void discardFiles(Iterable<UploadSource> sources) => _discardFiles(sources);
+
   void _discardFiles(Iterable<UploadSource> sources) {
     final paths = sources.map(SharedIntakeFiles.localPathOf).nonNulls.toList();
     if (paths.isEmpty) return;

@@ -1367,6 +1367,7 @@ class Services implements SidebarBadgeContext {
   String? _stagedDraftBasePath;
   bool _stagedDraftIsClone = false;
   List<UploadSource> _stagedAttachments = const [];
+  List<UploadSource> _stagedLaterReceipts = const [];
   final Map<String, int> _seedGen = {};
 
   /// Bumps whenever a create draft is staged. The `/new` route watches this so
@@ -1390,11 +1391,15 @@ class Services implements SidebarBadgeContext {
   /// saved — a receipt shared into the app from another one
   /// (`SharedFileIntake`). Only a create screen that reads
   /// [takeCreateSeed]'s `attachments` honours them (New Expense).
+  ///
+  /// [laterReceipts]: New Expense only — files each for an expense of its own,
+  /// after this one ([takeLaterReceipts]).
   void stageCreateDraft(
     String basePath,
     Object? draft, {
     bool isClone = false,
     List<UploadSource> attachments = const [],
+    List<UploadSource> laterReceipts = const [],
   }) {
     _stagedDraft = draft;
     _stagedDraftBasePath = draft == null ? null : basePath;
@@ -1402,6 +1407,9 @@ class Services implements SidebarBadgeContext {
     _stagedAttachments = draft == null
         ? const []
         : List.unmodifiable(attachments);
+    _stagedLaterReceipts = draft == null
+        ? const []
+        : List.unmodifiable(laterReceipts);
     _seedGen[basePath] = (_seedGen[basePath] ?? 0) + 1;
     seedGenTick.value++;
   }
@@ -1413,6 +1421,13 @@ class Services implements SidebarBadgeContext {
   /// One-shot read of the staged draft for [basePath] as [T], clearing it.
   /// Null when nothing is staged or it was staged for a different route / type.
   T? takeCreateDraft<T>(String basePath) => takeCreateSeed<T>(basePath)?.draft;
+
+  /// One-shot read of [stageCreateDraft]'s `laterReceipts`.
+  List<UploadSource> takeLaterReceipts() {
+    final later = _stagedLaterReceipts;
+    _stagedLaterReceipts = const [];
+    return later;
+  }
 
   /// [takeCreateDraft] plus whether the draft was staged as a clone
   /// ([stageCreateDraft]'s `isClone`) and the files staged with it.
@@ -1489,13 +1504,14 @@ class Services implements SidebarBadgeContext {
   /// account's New Expense can't open on the last one's shared receipt — and
   /// hand back its files' copies.
   void clearStagedCreateDraft() {
-    final attachments = _stagedAttachments;
+    final attachments = [..._stagedAttachments, ..._stagedLaterReceipts];
     _stagedEditDraft = null;
     _stagedEditKey = null;
     _stagedDraft = null;
     _stagedDraftBasePath = null;
     _stagedDraftIsClone = false;
     _stagedAttachments = const [];
+    _stagedLaterReceipts = const [];
     final paths = attachments.map(SharedIntakeFiles.localPathOf).nonNulls;
     if (paths.isNotEmpty) unawaited(sharedIntakeFiles.delete(paths));
   }

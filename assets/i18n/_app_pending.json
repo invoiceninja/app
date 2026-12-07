@@ -3514,5 +3514,9 @@
   "odometer_start": "Odometer at start",
   "odometer_end": "Odometer at end",
   "rate_per_kilometer": "Rate per kilometer",
-  "rate_per_mile": "Rate per mile"
+  "rate_per_mile": "Rate per mile",
+  "separate_receipts": "Make an expense for each",
+  "receipts_after_this": ":count more to enter after this one",
+  "receipts_after_this_one": "1 more to enter after this one",
+  "keep_receipts_together": "Keep them together"
 }
