@@ -127,19 +127,11 @@ class AssistantReplyView extends StatelessWidget {
       if (cardBuilder != null)
         for (final card in reply.writes) cardBuilder!(card),
       // Thinking, or between a lookup and the words: the dots say it is
-      // still going.
-      if (reply.streaming && text.isEmpty)
-        Semantics(
-          liveRegion: true,
-          label: context.tr('assistant_working'),
-          child: const Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Padding(
-              padding: EdgeInsets.symmetric(vertical: 6),
-              child: AssistantTypingDots(),
-            ),
-          ),
-        ),
+      // still going. While a lookup runs, its own row does.
+      if (reply.streaming &&
+          text.isEmpty &&
+          !reply.tools.any((t) => t.state == AssistantToolState.running))
+        AssistantWaiting(heard: reply.waitsHeard),
       if (reply.notice != null)
         _NoticeView(
           notice: reply.notice!,
@@ -150,6 +142,7 @@ class AssistantReplyView extends StatelessWidget {
           resetsAt: reply.resetsAt,
           military: formatter?.settings.enableMilitaryTime ?? false,
         ),
+      ?followUps,
       if (done && (onCopy != null || onReport != null))
         Row(
           children: [
@@ -167,7 +160,6 @@ class AssistantReplyView extends StatelessWidget {
               ),
           ],
         ),
-      ?followUps,
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -228,6 +220,7 @@ class AssistantReplyView extends StatelessWidget {
               projection: projection,
               formatter: formatter,
               onOpenRecord: onOpenRecord,
+              onOpenLink: onOpenLink,
               expanded: reply.expandedResults.contains(projection.ref),
               onExpand: () => reply.expandedResults.add(projection.ref),
             ),
@@ -251,6 +244,7 @@ class AssistantReplyView extends StatelessWidget {
           ) when _entityPaths.containsKey(type))
             (type, id): anchor,
       };
+      if (records.isNotEmpty) records.removeWhere((r, _) => _listed(text, r));
       if (records.isNotEmpty) {
         out.add(
           Wrap(
@@ -273,6 +267,28 @@ class AssistantReplyView extends StatelessWidget {
       }
     }
     return out;
+  }
+
+  /// Whether the rows above already show [record], or (a client) whose they
+  /// are: a button for it would only say it again.
+  bool _listed(String text, (String, String) record) {
+    final (type, id) = record;
+    bool inRows(AssistantProjection p) => p.rows
+        .take(
+          reply.expandedResults.contains(p.ref)
+              ? p.rows.length
+              : assistantRowsShown(p.rows.length, _kRowsShown),
+        )
+        .any(
+          (r) =>
+              r['id'] == id && p.entity == _entityPaths[type] ||
+              r['client_id'] == id && type == 'client',
+        );
+    return [
+      for (final span in parseAssistantMarkup(text))
+        if (span is AssistantResultsSpan) ?results(span.ref),
+      ...reply.unplacedAnswers,
+    ].any((p) => p.answer?.records.contains((type: type, id: id)) ?? inRows(p));
   }
 }
 
@@ -514,9 +530,13 @@ class AssistantResultRows extends StatefulWidget {
     required this.projection,
     required this.formatter,
     required this.onOpenRecord,
+    this.onOpenLink,
     this.expanded = false,
     this.onExpand,
   });
+
+  /// Goes to the app's own list of all of them.
+  final void Function(AssistantLink link)? onOpenLink;
 
   /// Shown in full (Show all was tapped), as the reply remembers it.
   final bool expanded;
@@ -545,7 +565,7 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
     if (rows.isEmpty) return const SizedBox.shrink();
     final shown = _all
         ? rows
-        : rows.take(assistantRowsShown(rows.length, 5)).toList();
+        : rows.take(assistantRowsShown(rows.length, _kRowsShown)).toList();
     final theme = context.inTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -583,21 +603,18 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
                     for (final e in p.totals!.entries)
                       if (e.value[field] case final sum?)
                         _total(context, field, _formatTotal(sum, e.key)),
+                if (!p.complete)
+                  _PartOf(
+                    projection: p,
+                    onOpenAll: switch ((p.list, widget.onOpenLink)) {
+                      (final list?, final open?) => () => open(list),
+                      _ => null,
+                    },
+                  ),
               ],
             ),
           ),
         ),
-        if (!p.complete)
-          Padding(
-            padding: const EdgeInsets.only(top: InSpacing.xs),
-            child: Text(
-              context.tr('assistant_partial_read', {
-                'shown': '${p.rows.length}',
-                'total': '${p.total}',
-              }),
-              style: TextStyle(color: theme.ink2, fontSize: 12.5),
-            ),
-          ),
       ],
     );
   }
@@ -908,6 +925,85 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
       ),
       _ => null,
     };
+  }
+}
+
+/// The rows a list starts with.
+const int _kRowsShown = 5;
+
+/// The foot of a list that isn't all of it: how much it is, and the way to the
+/// rest.
+class _PartOf extends StatelessWidget {
+  const _PartOf({required this.projection, required this.onOpenAll});
+
+  final AssistantProjection projection;
+  final VoidCallback? onOpenAll;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.inTheme;
+    final p = projection;
+    final shown = p.first == 1
+        ? '${p.rows.length}'
+        // Isolated, so that it reads from low to high in every locale.
+        : '\u2066${p.first}–${p.first + p.rows.length - 1}\u2069';
+    final open = onOpenAll;
+    final row = ConstrainedBox(
+      constraints: BoxConstraints(
+        minHeight: open != null && Env.isTouchPrimary ? 48 : 36,
+      ),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: InSpacing.lg(context),
+          vertical: InSpacing.xs,
+        ),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          heightFactor: 1,
+          child: SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: InSpacing.sm,
+              children: [
+                Text(
+                  context.tr('assistant_showing', {
+                    'shown': shown,
+                    'total': '${p.total}',
+                  }),
+                  style: TextStyle(color: theme.ink2, fontSize: 13),
+                ),
+                if (open != null)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          context.tr('view_all'),
+                          style: TextStyle(
+                            color: theme.accentInk,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                      Icon(Icons.chevron_right, size: 18, color: theme.ink3),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (open == null) return row;
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        child: InkWell(onTap: open, child: row),
+      ),
+    );
   }
 }
 

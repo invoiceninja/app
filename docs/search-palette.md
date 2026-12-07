@@ -70,6 +70,12 @@ as `Acme - ` and reads as its name. A contact parses `Name <email>`
 arrived. **Never rank the raw string** — on ES every invoice starts with "Invoice", so "inv" would
 make all of them prefix matches.
 
+## The last row asks the AI assistant
+
+Where the assistant is this user's to use, All ends with "Ask the assistant: …"
+(docs/ai-assistant.md § Asking from search). It counts as no result, and with
+nothing found it follows the lists to search, so Enter never asks by accident.
+
 ## Match tiers, and what moves within one
 
 `MatchTier`, best first: **exact** (the title is the query; or the number, leading zeros aside —

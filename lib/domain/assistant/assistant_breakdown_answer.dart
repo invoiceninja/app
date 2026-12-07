@@ -9,6 +9,7 @@ import 'package:admin/data/models/domain/invoice.dart';
 import 'package:admin/data/models/domain/quote.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/assistant/assistant_answer.dart';
+import 'package:admin/domain/assistant/assistant_device_records.dart';
 import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/billing/billing_doc_totals.dart';
 import 'package:admin/domain/billing/totals_calculator.dart';
@@ -169,6 +170,9 @@ class AssistantBreakdownAnswer extends AssistantAnswer {
   final AssistantDoc doc;
   final String id;
   final String number;
+
+  @override
+  Set<AssistantRecordRef> get records => {(type: doc.type, id: id)};
   final List<AssistantStep> steps;
 
   /// As on the document, the optional ones of a quote among them.

@@ -182,6 +182,12 @@ final class ReleaseHighlightCompanionApp extends ReleaseHighlightTarget {
   final CompanionApp app;
 }
 
+/// The AI assistant (docs/ai-assistant.md). Shown only where it is the user's
+/// to use or turn on (`AssistantEntry.isOffered`), and it opens right there.
+final class ReleaseHighlightAssistant extends ReleaseHighlightTarget {
+  const ReleaseHighlightAssistant();
+}
+
 /// A headline change, shown above the full list.
 @immutable
 class ReleaseHighlight {

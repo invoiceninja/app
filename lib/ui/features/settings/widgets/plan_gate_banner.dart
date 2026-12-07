@@ -69,26 +69,7 @@ class PlanGateBanner extends StatelessWidget {
       : s.hasProAccess;
 
   Widget _body(BuildContext context, AuthSession session) {
-    // Default to owner-style copy + CTA when we don't yet know the role
-    // (fresh login, cold restore before /refresh populates `companies`).
-    // The non-owner copy is more restrictive — only show it when we're
-    // certain the user can't act on the upgrade.
-    final me = session.currentCompany;
-    final isOwner = me == null ? true : me.isOwner;
-    final withheld = purchasesWithheld(context, session: session);
-    final copy = planGateCopy(
-      level,
-      session,
-      isOwner: isOwner,
-      route: resolveUpgradeRoute(
-        storeBilling: isStoreBillingBuild,
-        session: session,
-        now: DateTime.now(),
-        purchasesOffered: !withheld,
-      ),
-      purchasesWithheld: withheld,
-      storeOpen: isStoreBillingBuild && inAppStoreOpenIn(context),
-    );
+    final copy = planGateCopyOf(context, level, session);
     switch (style) {
       case PlanGateStyle.inset:
         return _InsetCard(copy: copy);
@@ -96,6 +77,35 @@ class PlanGateBanner extends StatelessWidget {
         return _StripeBar(copy: copy);
     }
   }
+}
+
+/// What a surface gated behind [level] says to [session] on this build, and
+/// whether it may offer the upgrade: [planGateCopy]. For a build method.
+PlanGateCopy planGateCopyOf(
+  BuildContext context,
+  PlanGateLevel level,
+  AuthSession session,
+) {
+  // Default to owner-style copy + CTA when we don't yet know the role
+  // (fresh login, cold restore before /refresh populates `companies`).
+  // The non-owner copy is more restrictive — only show it when we're
+  // certain the user can't act on the upgrade.
+  final me = session.currentCompany;
+  final isOwner = me == null ? true : me.isOwner;
+  final withheld = purchasesWithheld(context, session: session);
+  return planGateCopy(
+    level,
+    session,
+    isOwner: isOwner,
+    route: resolveUpgradeRoute(
+      storeBilling: isStoreBillingBuild,
+      session: session,
+      now: DateTime.now(),
+      purchasesOffered: !withheld,
+    ),
+    purchasesWithheld: withheld,
+    storeOpen: isStoreBillingBuild && inAppStoreOpenIn(context),
+  );
 }
 
 /// Resolved banner message: localization key, optional substitution params,

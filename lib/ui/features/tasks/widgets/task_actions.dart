@@ -358,7 +358,7 @@ class TaskActions {
       if (live)
         EntityActionItem(
           kind: TaskAction.runTemplate,
-          icon: Icons.auto_awesome_outlined,
+          icon: Icons.article_outlined,
           label: context.tr('run_template'),
           enabled: !task.id.startsWith('tmp_'),
           menuOnly: true,

@@ -368,6 +368,16 @@ class AssistantDeviceRecords {
       ),
   ];
 
+  /// Whether the account has no invoices at all. None on this device says
+  /// nothing of one that has just signed in and loaded no list yet, so there
+  /// the server is asked ([serverCount], null when it doesn't say).
+  Future<bool> hasNoInvoices(
+    String companyId,
+    Future<int?> Function() serverCount,
+  ) async =>
+      await _db.invoiceDao.watchCount(companyId: companyId).first == 0 &&
+      await serverCount() == 0;
+
   /// How much of the invoices an answer worked out here covers: how many the
   /// device holds, and whether that is all of them. Only a Sync that walked
   /// each of [entityTypes] to its end proves that (`last_full_sync_at`, as

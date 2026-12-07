@@ -221,7 +221,7 @@ class ProjectActions {
           ),
         EntityActionItem(
           kind: ProjectAction.runTemplate,
-          icon: Icons.auto_awesome_outlined,
+          icon: Icons.article_outlined,
           label: context.tr('run_template'),
           enabled: !project.id.startsWith('tmp_'),
           onTap: () => onTap(ProjectAction.runTemplate),

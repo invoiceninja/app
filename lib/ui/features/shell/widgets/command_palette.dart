@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/entity_links.dart';
 import 'package:admin/app/router.dart';
@@ -26,6 +27,7 @@ import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/utils/platform_modifier.dart';
 import 'package:admin/ui/core/widgets/key_cap.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
+import 'package:admin/ui/features/assistant/ask_assistant.dart';
 import 'package:admin/ui/features/reports/helpers/report_access.dart';
 import 'package:admin/ui/features/reports/views/reports_gallery_screen.dart';
 import 'package:admin/ui/features/settings/settings_search_catalog.dart';
@@ -723,6 +725,8 @@ class _CommandPaletteState extends State<_CommandPalette> {
         recents: [for (final r in _recents) (r.type, r.id)],
         cappedScopes: _serverFiltered ? const {} : _cappedScopes,
         listScopes: _listScopes(),
+        askAssistant:
+            context.read<AssistantController?>()?.entry.offersShortcut ?? false,
         scope: _scope,
       );
     }
@@ -1311,6 +1315,12 @@ class _CommandPaletteState extends State<_CommandPalette> {
         _setScope(null, announce: true);
       case PaletteSearchList():
         await _openList(item);
+      case PaletteAskAssistant():
+        // Over the current screen, which stays as it is; from the root
+        // navigator's context, which outlives this palette.
+        final host = Navigator.of(context, rootNavigator: true).context;
+        Navigator.of(context).pop();
+        askAssistant(host, _query.trim());
       case PaletteRow():
         await _openHit(item.hit.source);
       case PaletteHeader():
@@ -1954,6 +1964,30 @@ class _CommandPaletteState extends State<_CommandPalette> {
           title: Text(
             label,
             maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: tokens.accentInk,
+            ),
+          ),
+          semanticsLabel: label,
+          onSelect: selectThis,
+          onTap: activate,
+        );
+      case PaletteAskAssistant():
+        final label = context.tr('assistant_ask_query', {
+          'query': _query.trim(),
+        });
+        return _tile(
+          context,
+          selected: item.key == _selectedKey,
+          touch: touch,
+          icon: Icons.auto_awesome_outlined,
+          iconColor: tokens.accentInk,
+          title: Text(
+            label,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 14,

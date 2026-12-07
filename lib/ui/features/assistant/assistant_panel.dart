@@ -28,6 +28,7 @@ import 'package:admin/ui/features/assistant/answers/assistant_answer_view.dart';
 import 'package:admin/ui/features/assistant/assistant_motion.dart';
 import 'package:admin/ui/features/assistant/assistant_reply.dart';
 import 'package:admin/ui/features/assistant/assistant_suggestion_chips.dart';
+import 'package:admin/ui/features/assistant/assistant_welcome.dart';
 import 'package:admin/ui/features/assistant/assistant_write_card.dart';
 import 'package:admin/ui/features/assistant/assistant_view_model.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
@@ -89,9 +90,16 @@ class AssistantPanel extends StatelessWidget {
               Divider(height: 1, color: theme.border),
               Expanded(
                 child: switch (entry) {
-                  AssistantEntry.consent => _ConsentView(
+                  // One widget for all three, so turning it on flows into the
+                  // user's own consent in place.
+                  AssistantEntry.optIn ||
+                  AssistantEntry.consent ||
+                  AssistantEntry.upsell => AssistantWelcome(
+                    key: ValueKey(controller.companyId),
                     controller: controller,
+                    formatter: formatter,
                     onNotNow: onClose,
+                    onWhatCan: () => _showWhatItCanDo(context, controller),
                   ),
                   AssistantEntry.chat => _ChatView(
                     controller: controller,
@@ -105,11 +113,7 @@ class AssistantPanel extends StatelessWidget {
                     context.tr('assistant_update_app_panel'),
                     controller: controller,
                   ),
-                  AssistantEntry.upsell => _Message(
-                    context.tr('assistant_plan'),
-                    controller: controller,
-                  ),
-                  AssistantEntry.optIn || AssistantEntry.hidden => _Message(
+                  AssistantEntry.hidden => _Message(
                     context.tr('assistant_off'),
                     controller: controller,
                   ),
@@ -182,14 +186,7 @@ class _Header extends StatelessWidget {
               ],
             ),
           ),
-          if (chat)
-            IconButton(
-              tooltip: context.tr('assistant_new_chat'),
-              icon: const Icon(Icons.add),
-              onPressed: controller.conversation.isWriting
-                  ? null
-                  : controller.conversation.newChat,
-            ),
+          if (chat) _NewChat(vm: controller.conversation),
           if (chat)
             PopupMenuButton<String>(
               icon: const Icon(Icons.more_vert),
@@ -199,6 +196,11 @@ class _Header extends StatelessWidget {
                   return;
                 }
                 if (value != 'off') return;
+                final sure = await showConfirmActionDialog(
+                  context,
+                  title: context.tr('assistant_turn_off_me'),
+                );
+                if (!sure) return;
                 try {
                   await controller.withdrawConsent();
                 } catch (e) {
@@ -238,7 +240,41 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// Why there is no chat here (off, the plan, an old app), never as a dead
+/// Starts a new chat, once there is one to leave; until something is said in
+/// the new one, its place holds the way back.
+class _NewChat extends StatelessWidget {
+  const _NewChat({required this.vm});
+
+  final AssistantViewModel vm;
+
+  /// The button pressed goes: the keyboard goes on to what is typed next.
+  void _then(VoidCallback act) {
+    act();
+    if (!Env.isTouchPrimary) vm.focusComposer?.call();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: vm,
+    builder: (context, _) {
+      if (vm.items.isNotEmpty) {
+        return IconButton(
+          tooltip: context.tr('assistant_new_chat'),
+          icon: const Icon(Icons.add_comment_outlined),
+          onPressed: vm.isWriting ? null : () => _then(vm.newChat),
+        );
+      }
+      if (!vm.canUndoNewChat) return const SizedBox.shrink();
+      return TextButton.icon(
+        icon: const Icon(Icons.undo, size: 18),
+        label: Text(context.tr('undo')),
+        onPressed: () => _then(vm.undoNewChat),
+      );
+    },
+  );
+}
+
+/// Why there is no chat here (off, an old app), never as a dead
 /// end: it says what the assistant could do.
 class _Message extends StatelessWidget {
   const _Message(this.text, {required this.controller});
@@ -265,113 +301,6 @@ class _Message extends StatelessWidget {
       ),
     ),
   );
-}
-
-class _ConsentView extends StatefulWidget {
-  const _ConsentView({required this.controller, required this.onNotNow});
-
-  final AssistantController controller;
-  final VoidCallback onNotNow;
-
-  @override
-  State<_ConsentView> createState() => _ConsentViewState();
-}
-
-class _ConsentViewState extends State<_ConsentView> {
-  bool _failed = false;
-
-  Future<void> _allow() async {
-    setState(() => _failed = false);
-    try {
-      await widget.controller.giveConsent();
-    } catch (_) {
-      if (mounted) setState(() => _failed = true);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = context.inTheme;
-    final busy = widget.controller.isConsentBusy;
-    return SingleChildScrollView(
-      padding: EdgeInsets.all(InSpacing.lg(context)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Semantics(
-            header: true,
-            headingLevel: 2,
-            child: Text(
-              context.tr('assistant_consent_title'),
-              style: TextStyle(
-                color: theme.ink,
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          const SizedBox(height: InSpacing.sm + 4),
-          Text(
-            context.tr('assistant_consent_body'),
-            style: TextStyle(color: theme.ink2, height: 1.5),
-          ),
-          const SizedBox(height: InSpacing.sm),
-          Text(
-            context.tr('assistant_consent_body_2'),
-            style: TextStyle(color: theme.ink2, height: 1.5),
-          ),
-          const SizedBox(height: InSpacing.sm),
-          Text(
-            context.tr('assistant_consent_off_note'),
-            style: TextStyle(color: theme.ink2, fontSize: 12.5),
-          ),
-          if (_failed) ...[
-            const SizedBox(height: InSpacing.sm),
-            Text(
-              context.tr('assistant_error'),
-              style: TextStyle(color: theme.overdue),
-            ),
-          ],
-          // Allow waits for a connection: say so, rather than a button that
-          // simply won't press.
-          if (!widget.controller.isOnline) ...[
-            const SizedBox(height: InSpacing.sm),
-            Text(
-              context.tr('assistant_offline'),
-              style: TextStyle(color: theme.ink2),
-            ),
-          ],
-          SizedBox(height: InSpacing.lg(context)),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(64, 40),
-                  ),
-                  onPressed: busy ? null : widget.onNotNow,
-                  child: Text(context.tr('assistant_not_now')),
-                ),
-              ),
-              SizedBox(width: InSpacing.md(context)),
-              Expanded(
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(64, 44),
-                  ),
-                  // Nothing is sent offline.
-                  onPressed: busy || !widget.controller.isOnline
-                      ? null
-                      : _allow,
-                  child: Text(context.tr('assistant_consent_allow')),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _ChatView extends StatelessWidget {
@@ -428,9 +357,14 @@ class _ChatView extends StatelessWidget {
                 record: record,
               )
             : _FollowingList(
+                // Another conversation has its own place.
+                key: ObjectKey(vm),
+                vm: vm,
+                items: items,
                 waiting: vm.hasWaitingChange,
                 sends: vm.sends,
-                builder: (scroll, newestGrew) => ListView.builder(
+                padding: InSpacing.lg(context),
+                builder: (scroll, list) => ListView.builder(
                   controller: scroll,
                   // Each row keeps its own state (announcements, a
                   // result set's Show all) when a message is added
@@ -455,7 +389,8 @@ class _ChatView extends StatelessWidget {
                       // Every row measured, only the newest reported:
                       // the same tree whichever row is newest.
                       child: _OnHeightChange(
-                        onChange: i == 0 ? newestGrew : null,
+                        onChange: i == 0 ? list._newestGrew : null,
+                        onLayout: (row) => list._laidOut(item, row),
                         child: AssistantAppear(
                           seen: item.shown,
                           onShown: () => item.shown = true,
@@ -521,6 +456,7 @@ class _ChatView extends StatelessWidget {
                                       ? () => _report(context, vm, item)
                                       : null,
                                   cardBuilder: (card) => AssistantWriteCardView(
+                                    key: list._cardKey(card),
                                     card: card,
                                     formatter: formatter,
                                     onOpenRecord: onOpenRecord,
@@ -560,6 +496,7 @@ class _ChatView extends StatelessWidget {
                                         controller.sessionChanging,
                                     onDecline: () => vm.decline(card),
                                     onRetry: () => vm.reloadCard(card),
+                                    readEmail: vm.readEmail,
                                     onEditInForm: onEditDraft == null
                                         ? null
                                         : (draft) async {
@@ -983,6 +920,7 @@ class _EmptyStateState extends State<_EmptyState> {
       can: controller.abilities,
       today: Date.today(),
       overdue: controller.overdue,
+      isNew: controller.isNewAccount,
       offers: controller.offers,
       money: f == null
           ? null
@@ -1333,13 +1271,21 @@ class _ComposerState extends State<_Composer> {
                           icon: const Icon(Icons.stop_rounded, size: 18),
                           onPressed: widget.vm.stop,
                         )
-                      : IconButton.filled(
-                          style: _squareish,
-                          tooltip: context.tr('assistant_send'),
-                          icon: const Icon(Icons.arrow_upward, size: 18),
-                          // A change being made can't be stopped; the
-                          // composer waits for it.
-                          onPressed: working || widget.offline ? null : _send,
+                      : ValueListenableBuilder(
+                          valueListenable: _text,
+                          builder: (context, value, _) => IconButton.filled(
+                            style: _squareish,
+                            tooltip: context.tr('assistant_send'),
+                            icon: const Icon(Icons.arrow_upward, size: 18),
+                            // A change being made can't be stopped; the
+                            // composer waits for it.
+                            onPressed:
+                                working ||
+                                    widget.offline ||
+                                    value.text.trim().isEmpty
+                                ? null
+                                : _send,
+                          ),
                         ),
                 ),
               ],
@@ -1364,29 +1310,39 @@ class _ComposerState extends State<_Composer> {
 bool _isPhone(BuildContext context) =>
     Env.isTouchPrimary && MediaQuery.sizeOf(context).shortestSide < 600;
 
-/// The transcript's list, which follows the newest message. Scrolled up
-/// past a few lines, it offers the way back: "Jump to latest", or, while a
-/// change waits below, "Waiting for your approval · Review" — which only
-/// scrolls to the card, never approves.
+/// The transcript's list, which follows a reply as it comes in until the
+/// user's own message reaches the top of the view, and holds there, so that
+/// what they read is the start of the answer; or until the top of a change's
+/// card does, so that nobody approves one without seeing who it is for
+/// (docs/ai-assistant.md § Composer). The user scrolling takes over.
+///
+/// Away from the newest, it offers the way there: "Jump to latest", or, while
+/// a change waits below, "Waiting for your approval · Review" — which only
+/// scrolls, never approves.
 class _FollowingList extends StatefulWidget {
   const _FollowingList({
+    super.key,
+    required this.vm,
+    required this.items,
     required this.waiting,
+    required this.padding,
     required this.builder,
     this.sends = 0,
   });
 
+  final AssistantViewModel vm;
+  final List<AssistantItem> items;
   final bool waiting;
+
+  /// The list's own, below the newest row.
+  final double padding;
 
   /// Messages sent: each brings the newest into view, the user's own
   /// message with it.
   final int sends;
 
-  /// Builds the list; [newestGrew] goes on the newest row, which reports
-  /// how much it grew.
-  final Widget Function(
-    ScrollController scroll,
-    ValueChanged<double> newestGrew,
-  )
+  /// Builds the list, whose rows and cards tell [list] how tall they are.
+  final Widget Function(ScrollController scroll, _FollowingListState list)
   builder;
 
   @override
@@ -1394,50 +1350,211 @@ class _FollowingList extends StatefulWidget {
 }
 
 class _FollowingListState extends State<_FollowingList> {
-  final _scroll = ScrollController();
+  late final _PlacedScrollController _scroll;
   bool _away = false;
+
+  /// Whether the list places itself, or the user scrolled.
+  bool _following = true;
+
+  /// What goes no higher than the top of the view: the user's last message,
+  /// or a [AssistantWriteCard].
+  Object? _anchor;
+
+  /// How far above the top (below zero) the anchor may stay: where a view
+  /// made smaller at the end of the chat (the keyboard) left it.
+  double _floor = 0;
+
+  /// The view's height, and the anchor's extent when it was last placed.
+  double _room = 0;
+  bool _roomChanged = false;
+  double? _lastExtent;
+
+  /// Each row and its height when last laid out: one far away isn't any more.
+  final Map<AssistantItem, _RenderOnHeightChange> _rows = {};
+  final Map<AssistantItem, double> _heights = {};
+
+  /// Where each card is, and how far down its row it was.
+  final Map<AssistantWriteCard, GlobalKey> _cardKeys = {};
+  final Map<AssistantWriteCard, double> _cardTops = {};
+
+  GlobalKey _cardKey(AssistantWriteCard card) =>
+      _cardKeys.putIfAbsent(card, GlobalKey.new);
+
+  void _laidOut(AssistantItem item, _RenderOnHeightChange row) {
+    _rows[item] = row;
+    _heights[item] = row.size.height;
+  }
 
   @override
   void initState() {
     super.initState();
-    _scroll.addListener(_onScroll);
+    _anchor = _question;
+    var offset = 0.0;
+    // As it was left, unless more was said since.
+    final place = widget.vm.place;
+    if (place != null &&
+        place.length == widget.items.length &&
+        _holds(place.anchor)) {
+      _following = place.following;
+      _anchor = place.anchor;
+      _floor = place.floor;
+      if (!_following) offset = place.offset;
+    }
+    _scroll = _PlacedScrollController(_place, initialScrollOffset: offset)
+      ..addListener(_onScroll);
+  }
+
+  @override
+  void deactivate() {
+    if (_scroll.hasClients) {
+      final last = widget.items.lastOrNull;
+      widget.vm.place = AssistantReadingPlace(
+        following: _following,
+        anchor: _anchor,
+        floor: _floor,
+        offset: _scroll.offset,
+        length: last is AssistantReplyItem && last.streaming
+            ? null
+            : widget.items.length,
+      );
+    }
+    super.deactivate();
   }
 
   @override
   void didUpdateWidget(_FollowingList old) {
     super.didUpdateWidget(old);
     if (widget.sends != old.sends) {
+      _hold(_question);
+      // A fling still going would take it away again.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _scroll.hasClients) _scroll.jumpTo(0);
+        if (mounted &&
+            _scroll.hasClients &&
+            _scroll.position.isScrollingNotifier.value) {
+          _scroll.jumpTo(_scroll.offset);
+          _following = true;
+        }
       });
     }
-    // On a phone a card arrives under the keyboard: close it and bring the
-    // card into view, so its buttons can be reached.
-    // Only the keyboard the chat raised: on a tablet the panel sits beside a
-    // form, and a card arriving must not close the keyboard on that.
-    if (!old.waiting && widget.waiting && Breakpoints.isPhone(context)) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        final focus = FocusManager.instance.primaryFocus;
-        if (focus != null && focus.context != null) {
-          final inPanel =
-              focus.context!.findAncestorStateOfType<_FollowingListState>() !=
-                  null ||
-              focus.context!.findAncestorWidgetOfExactType<AssistantPanel>() !=
-                  null;
-          if (inPanel) focus.unfocus();
-        }
-        _toLatest();
-      });
+    if (!old.waiting && widget.waiting) {
+      // Back at the end after a long answer: the card from its top, too.
+      if (!_following && !_away) _hold(_waitingCard);
+      // On a phone a card arrives under the keyboard: close it, so that its
+      // buttons can be reached.
+      // Only the keyboard the chat raised: on a tablet the panel sits beside a
+      // form, and a card arriving must not close the keyboard on that.
+      if (Breakpoints.isPhone(context)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          final focus = FocusManager.instance.primaryFocus;
+          if (focus != null && focus.context != null) {
+            final inPanel =
+                focus.context!.findAncestorStateOfType<_FollowingListState>() !=
+                    null ||
+                focus.context!
+                        .findAncestorWidgetOfExactType<AssistantPanel>() !=
+                    null;
+            if (inPanel) focus.unfocus();
+          }
+        });
+      }
     }
   }
 
+  AssistantUserItem? get _question =>
+      widget.items.whereType<AssistantUserItem>().lastOrNull;
+
+  /// The first change the newest reply waits on.
+  AssistantWriteCard? get _waitingCard => switch (widget.items.lastOrNull) {
+    AssistantReplyItem(:final writes) =>
+      writes.where((c) => c.state == AssistantWriteState.waiting).firstOrNull,
+    _ => null,
+  };
+
+  bool _holds(Object? anchor) => widget.items.any(
+    (i) =>
+        identical(i, anchor) ||
+        (i is AssistantReplyItem && i.writes.contains(anchor)),
+  );
+
+  void _hold(Object? anchor) {
+    _following = true;
+    _anchor = anchor;
+    _floor = 0;
+    _lastExtent = null;
+  }
+
+  /// From the top of [anchor] to the end of the list. A row never laid out
+  /// counts for nothing, which brings the list near enough to lay it out.
+  double _extentOf(Object? anchor) {
+    var below = widget.padding;
+    for (final item in widget.items.reversed) {
+      final height = _heights[item] ?? 0;
+      if (identical(item, anchor)) {
+        // A question as long as the view would keep its answer out of it.
+        return below + math.min(height, _room / 3);
+      }
+      if (anchor is AssistantWriteCard &&
+          item is AssistantReplyItem &&
+          item.writes.contains(anchor)) {
+        // Clear of the header's line.
+        return below + height - (_topOf(anchor, item) ?? 0) + InSpacing.sm;
+      }
+      below += height;
+    }
+    return below;
+  }
+
+  /// How far down [reply]'s row [card] was when last laid out (the rise it
+  /// arrives with is only painted, so no part of it); null before it ever was.
+  double? _topOf(AssistantWriteCard card, AssistantItem reply) {
+    final row = _rows[reply];
+    if (row == null || !row.attached) return _cardTops[card];
+    RenderObject? node = _cardKeys[card]?.currentContext?.findRenderObject();
+    if (node == null) return null;
+    var top = 0.0;
+    while (node != null && !identical(node, row)) {
+      if (node.parentData case BoxParentData(:final offset)) top += offset.dy;
+      node = node.parent;
+    }
+    return _cardTops[card] = top;
+  }
+
+  /// Where the list is put as it is laid out (its offset is from the newest);
+  /// null where the user scrolled it.
+  double? _place(double pixels) {
+    final to = _following ? _followed(pixels) : null;
+    _roomChanged = false;
+    if (_isAway(to ?? pixels) != _away) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _syncAway());
+    }
+    return to;
+  }
+
+  double _followed(double pixels) {
+    // At the end of the chat, a smaller view stays there (the keyboard opens
+    // to answer what it asks); what comes next holds still from there.
+    if (_lastExtent case final was? when _roomChanged && pixels < 1) {
+      _floor = math.min(0, _room - was);
+    }
+    // A change goes before what led to it, unless that is long.
+    final card = _waitingCard;
+    if (card != null && !identical(card, _anchor)) {
+      final toCard = _extentOf(card);
+      if (_cardTops[card] != null && _extentOf(_anchor) - toCard <= _room / 2) {
+        _hold(card);
+      }
+    }
+    final extent = _lastExtent = _extentOf(_anchor);
+    return math.max(0, extent - _room + _floor);
+  }
+
   /// The newest row grew (a reply streaming, a card folding into its
-  /// receipt). Following, the list stays at the bottom by itself; scrolled
-  /// up, the offset (measured from the bottom) moves by the same amount, so
-  /// what the user went back to read stays where it is.
+  /// receipt). Where the user scrolled up, the offset (measured from the
+  /// bottom) moves by the same amount, so what they went back to read stays
+  /// where it is.
   void _newestGrew(double delta) {
-    if (!_away || !mounted || !_scroll.hasClients) return;
+    if (_following || !_away || !mounted || !_scroll.hasClients) return;
     final position = _scroll.position;
     _scroll.jumpTo(
       (position.pixels + delta).clamp(
@@ -1447,19 +1564,47 @@ class _FollowingListState extends State<_FollowingList> {
     );
   }
 
+  /// Scrolled, by the user or on their behalf. Back at the end, with what is
+  /// being answered still in view, the list follows again.
   void _onScroll() {
-    // Reversed: offset 0 is the newest message.
-    final away = _scroll.hasClients && _scroll.offset > 48;
+    _following =
+        _scroll.offset.abs() < 1 && _extentOf(_anchor) <= _room && _room > 0;
+    if (_following) _floor = 0;
+    _syncAway();
+  }
+
+  // Reversed: offset 0 is the newest message.
+  bool _isAway(double offset) => offset > (_following ? widget.padding : 48);
+
+  void _syncAway() {
+    if (!mounted || !_scroll.hasClients) return;
+    final away = _isAway(_scroll.offset);
     if (away != _away) setState(() => _away = away);
   }
 
-  void _toLatest() {
+  /// To the newest; or, from above a change that waits, to the top of its
+  /// card, where that is taller than the view.
+  Future<void> _toLatest() async {
     if (!_scroll.hasClients) return;
-    final duration = InMotion.of(context)(InMotion.base);
-    if (duration == Duration.zero) {
-      _scroll.jumpTo(0);
-    } else {
-      _scroll.animateTo(0, duration: duration, curve: InMotion.out);
+    final card = _waitingCard;
+    final top = card == null ? 0.0 : math.max(0.0, _extentOf(card) - _room);
+    final toCard = card != null && _scroll.offset > top + 1;
+    // One that came while the user was far above it was never laid out.
+    if (!toCard || _cardTops[card] != null) {
+      final to = toCard ? top : 0.0;
+      final duration = InMotion.of(context)(InMotion.base);
+      if (duration == Duration.zero) {
+        _scroll.jumpTo(to);
+      } else {
+        await _scroll.animateTo(to, duration: duration, curve: InMotion.out);
+      }
+      if (!mounted || !_scroll.hasClients) return;
+      // The user took over.
+      if ((_scroll.offset - to).abs() > 1) return;
+    }
+    if (toCard && identical(card, _waitingCard)) {
+      _scroll.layOut();
+      _hold(card);
     }
   }
 
@@ -1475,15 +1620,23 @@ class _FollowingListState extends State<_FollowingList> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        // A short chat starts at the top.
-        Align(
-          alignment: AlignmentDirectional.topStart,
-          child: widget.builder(_scroll, _newestGrew),
+        LayoutBuilder(
+          builder: (context, box) {
+            if (box.maxHeight != _room) {
+              _roomChanged = _room > 0;
+              _room = box.maxHeight;
+            }
+            // A short chat starts at the top.
+            return Align(
+              alignment: AlignmentDirectional.topStart,
+              child: widget.builder(_scroll, this),
+            );
+          },
         ),
         if (_away)
           PositionedDirectional(
-            start: 0,
-            end: 0,
+            start: widget.padding,
+            end: widget.padding,
             bottom: InSpacing.sm,
             child: Center(
               child: ActionChip(
@@ -1492,10 +1645,14 @@ class _FollowingListState extends State<_FollowingList> {
                   size: 16,
                   color: theme.accentInk,
                 ),
-                label: Text(
-                  widget.waiting
-                      ? context.tr('assistant_awaiting_review')
-                      : context.tr('assistant_jump_latest'),
+                // Large text is fitted in, never cut off.
+                label: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    widget.waiting
+                        ? context.tr('assistant_awaiting_review')
+                        : context.tr('assistant_jump_latest'),
+                  ),
                 ),
                 onPressed: _toLatest,
               ),
@@ -1503,6 +1660,60 @@ class _FollowingListState extends State<_FollowingList> {
           ),
       ],
     );
+  }
+}
+
+/// A [ScrollController] whose list is put where [place] says as it is laid
+/// out, so that nothing is ever drawn elsewhere first.
+class _PlacedScrollController extends ScrollController {
+  _PlacedScrollController(this.place, {super.initialScrollOffset});
+
+  /// The offset it should be at, given where it is; null to leave it there.
+  final double? Function(double pixels) place;
+
+  /// Has the list laid out again.
+  void layOut() => (position as _PlacedScrollPosition).layOut();
+
+  @override
+  ScrollPosition createScrollPosition(
+    ScrollPhysics physics,
+    ScrollContext context,
+    ScrollPosition? oldPosition,
+  ) => _PlacedScrollPosition(
+    place,
+    physics: physics,
+    context: context,
+    initialPixels: initialScrollOffset,
+    oldPosition: oldPosition,
+  );
+}
+
+class _PlacedScrollPosition extends ScrollPositionWithSingleContext {
+  _PlacedScrollPosition(
+    this.place, {
+    required super.physics,
+    required super.context,
+    super.initialPixels,
+    super.oldPosition,
+  });
+
+  final double? Function(double pixels) place;
+
+  /// Times moved in this layout: rows come into it as it moves, so the second
+  /// or third is where it stays.
+  int _moves = 0;
+
+  void layOut() => notifyListeners();
+
+  @override
+  bool applyContentDimensions(double minScrollExtent, double maxScrollExtent) {
+    final to = place(pixels)?.clamp(minScrollExtent, maxScrollExtent);
+    if (to != null && (to - pixels).abs() > 0.5 && _moves++ < 8) {
+      correctPixels(to);
+      return false;
+    }
+    _moves = 0;
+    return super.applyContentDimensions(minScrollExtent, maxScrollExtent);
   }
 }
 
@@ -1731,32 +1942,42 @@ Future<void> _showWhatItCanDo(
 /// Measures its child and reports how much its height changed, after the
 /// frame that changed it (never during layout). [onChange] null: measures
 /// only, so a row keeps the same tree whether or not it is reported.
+/// [onLayout] hears of it at once, for the list being laid out.
 class _OnHeightChange extends SingleChildRenderObjectWidget {
-  const _OnHeightChange({required this.onChange, required super.child});
+  const _OnHeightChange({
+    required this.onChange,
+    required this.onLayout,
+    required super.child,
+  });
 
   final ValueChanged<double>? onChange;
+  final ValueChanged<_RenderOnHeightChange> onLayout;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderOnHeightChange(onChange);
+      _RenderOnHeightChange(onChange, onLayout);
 
   @override
   void updateRenderObject(
     BuildContext context,
     _RenderOnHeightChange renderObject,
-  ) => renderObject.onChange = onChange;
+  ) => renderObject
+    ..onChange = onChange
+    ..onLayout = onLayout;
 }
 
 class _RenderOnHeightChange extends RenderProxyBox {
-  _RenderOnHeightChange(this.onChange);
+  _RenderOnHeightChange(this.onChange, this.onLayout);
 
   ValueChanged<double>? onChange;
+  ValueChanged<_RenderOnHeightChange> onLayout;
   double? _last;
 
   @override
   void performLayout() {
     super.performLayout();
     final height = size.height;
+    onLayout(this);
     final last = _last;
     _last = height;
     final report = onChange;

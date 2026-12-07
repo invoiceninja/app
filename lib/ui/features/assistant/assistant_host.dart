@@ -6,19 +6,21 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'package:admin/app/router.dart';
-import 'package:admin/domain/upgrade/upgrade_launcher.dart';
 import 'package:admin/domain/assistant/assistant_availability.dart';
 import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/app/services.dart';
+import 'package:admin/app/shortcuts/shortcut_catalog.dart';
 import 'package:admin/data/services/request_scope.dart';
 import 'package:admin/data/repositories/auth/auth_session.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/list/deep_link_filter_intent.dart';
+import 'package:admin/ui/core/utils/platform_modifier.dart';
 import 'package:admin/ui/features/assistant/assistant_panel.dart';
+import 'package:admin/ui/features/assistant/assistant_return.dart';
 import 'package:admin/ui/features/invoices/widgets/invoice_actions.dart';
 import 'package:admin/ui/features/quotes/widgets/quote_actions.dart';
 import 'package:admin/ui/features/recurring_invoices/widgets/recurring_invoice_actions.dart';
@@ -71,21 +73,34 @@ class AssistantPanelHost extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.inTheme;
+
+    /// As a sheet the chat gets out of the way of [route], with a way back.
+    void leaveFor(String route) {
+      if (mode != AssistantPanelMode.sheet) return;
+      context.read<AssistantReturn?>()?.leaving(route);
+      controller.close();
+    }
+
     final panel = AssistantCompanyFormatter(
       builder: (context, formatter) => AssistantPanel(
         controller: controller,
         formatter: formatter,
         onClose: controller.close,
-        onOpenRecord: (path, id) {
-          // Docked, the record opens beside the chat; as a sheet, the chat
-          // gets out of its way and reopens where it was. Either way the
-          // keyboard goes with the record: focus leaves the panel, and the
-          // shell's focus keepers put it back in the pane, so its shortcuts
-          // answer (docs/keyboard.md).
-          FocusManager.instance.primaryFocus?.unfocus();
-          if (mode == AssistantPanelMode.sheet) controller.close();
-          context.go('/$path/$id');
-        },
+        onOpenRecord: (path, id) => unawaited(
+          _openRecord(
+            context,
+            '/$path/$id',
+            beforeOpening: () {
+              // Docked, the record opens beside the chat; as a sheet, the chat
+              // gets out of its way and reopens where it was. Either way the
+              // keyboard goes with the record: focus leaves the panel, and the
+              // shell's focus keepers put it back in the pane, so its shortcuts
+              // answer (docs/keyboard.md).
+              FocusManager.instance.primaryFocus?.unfocus();
+              leaveFor('/$path/$id');
+            },
+          ),
+        ),
         onOpenLink: (link) => unawaited(
           openAssistantLink(
             context,
@@ -93,7 +108,7 @@ class AssistantPanelHost extends StatelessWidget {
             beforeOpening: () {
               // As for a record.
               FocusManager.instance.primaryFocus?.unfocus();
-              if (mode == AssistantPanelMode.sheet) controller.close();
+              leaveFor(link.route);
             },
           ),
         ),
@@ -101,9 +116,7 @@ class AssistantPanelHost extends StatelessWidget {
           context,
           doc,
           draft,
-          beforeOpening: () {
-            if (mode == AssistantPanelMode.sheet) controller.close();
-          },
+          beforeOpening: () => leaveFor('/${doc.path}/new'),
         ),
         onDeleteDraft: (doc, id) => deleteAssistantDraft(context, doc, id),
       ),
@@ -178,15 +191,22 @@ class AssistantPhonePage extends StatelessWidget {
 
   final AssistantController controller;
 
-  static Future<void> open(BuildContext context, AssistantController c) {
+  /// [goingBack]: it is back over the place it was left from, which is
+  /// changing under it, so it shows at once.
+  static Future<void> open(
+    BuildContext context,
+    AssistantController c, {
+    bool goingBack = false,
+  }) {
     c
       ..open()
       ..isOnPage = true;
+    Widget page(BuildContext _) => AssistantPhonePage(controller: c);
     return Navigator.of(context, rootNavigator: true)
         .push(
-          MaterialPageRoute<void>(
-            builder: (_) => AssistantPhonePage(controller: c),
-          ),
+          goingBack
+              ? _BackToPageRoute(builder: page)
+              : MaterialPageRoute<void>(builder: page),
         )
         .whenComplete(() {
           c
@@ -197,6 +217,12 @@ class AssistantPhonePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    /// Closes the page to open [route], with a way back.
+    void leaveFor(String route) {
+      context.read<AssistantReturn?>()?.leaving(route);
+      Navigator.of(context).pop();
+    }
+
     return Scaffold(
       backgroundColor: context.inTheme.surface,
       body: SafeArea(
@@ -210,28 +236,31 @@ class AssistantPhonePage extends StatelessWidget {
                   showClose: false,
                   onBack: () => Navigator.of(context).pop(),
                   onClose: () => Navigator.of(context).pop(),
-                  onOpenRecord: (path, id) {
-                    Navigator.of(context).pop();
-                    context.go('/$path/$id');
-                  },
+                  onOpenRecord: (path, id) => unawaited(
+                    _openRecord(
+                      context,
+                      '/$path/$id',
+                      beforeOpening: () => leaveFor('/$path/$id'),
+                    ),
+                  ),
                   onOpenLink: (link) => unawaited(
                     openAssistantLink(
                       context,
                       link,
-                      beforeOpening: () => Navigator.of(context).pop(),
+                      beforeOpening: () => leaveFor(link.route),
                     ),
                   ),
                   onEditDraft: (doc, draft) => openAssistantDraft(
                     context,
                     doc,
                     draft,
-                    beforeOpening: () => Navigator.of(context).pop(),
+                    beforeOpening: () => leaveFor('/${doc.path}/new'),
                   ),
                   onDeleteDraft: (doc, id) => deleteAssistantDraft(
                     context,
                     doc,
                     id,
-                    beforeOpening: () => Navigator.of(context).pop(),
+                    beforeOpening: () => leaveFor('/${doc.path}/$id'),
                   ),
                 ),
               ),
@@ -241,6 +270,33 @@ class AssistantPhonePage extends StatelessWidget {
       ),
     );
   }
+}
+
+class _BackToPageRoute extends MaterialPageRoute<void> {
+  _BackToPageRoute({required super.builder});
+
+  @override
+  Duration get transitionDuration => Duration.zero;
+
+  @override
+  Duration get reverseTransitionDuration => super.transitionDuration;
+}
+
+/// Goes to a record a reply named, asking first about unsaved changes it would
+/// leave, so that the chat never closes for a place the user then doesn't go.
+Future<void> _openRecord(
+  BuildContext context,
+  String route, {
+  required VoidCallback beforeOpening,
+}) async {
+  final router = GoRouter.of(context);
+  if (router.routerDelegate.currentConfiguration.uri.path != route) {
+    final guard = context.read<Services>().unsavedChangesGuard;
+    if (!await guard.confirmIfDirty(context)) return;
+    if (!context.mounted) return;
+  }
+  beforeOpening();
+  router.go(route);
 }
 
 /// Opens a new [doc]'s editor on [draft]: full width, but for a product, whose
@@ -335,50 +391,42 @@ String _handOver(
     ? route
     : '$route?$kReportHandoffParam=${handoff.offer(view.report, view.state)}';
 
-/// The sidebar's "AI assistant" row, pinned with Comments, Outbox and
-/// Settings; shown only where the assistant is available, upsold or can be
-/// turned on.
-/// The company opt-in page (admins), where the sidebar row of a company
-/// that hasn't turned the assistant on leads.
-const kAssistantOptInPath =
-    '/settings/account_management/integrations/assistant';
-
 /// What tapping the assistant's entry (the sidebar row, the phone app-bar
-/// icon) does, by its state: the opt-in page for an admin whose company
-/// hasn't turned it on, the upgrade for a plan without it, else the panel
-/// (wide) or the phone page.
+/// icon) does: [showAssistant], or closes the panel where that is open.
+/// Whatever its state: where there is no chat yet the panel welcomes the user
+/// (`AssistantWelcome`).
 void openAssistantEntry(
   BuildContext context,
   AssistantController controller, {
   VoidCallback? onBeforeModal,
 }) {
-  switch (controller.entry) {
-    // An admin whose company hasn't turned it on goes to the switch, not
-    // to a panel that can only say it is off.
-    case AssistantEntry.optIn:
-      onBeforeModal?.call();
-      context.go(kAssistantOptInPath);
-      return;
-    case AssistantEntry.upsell:
-      onBeforeModal?.call();
-      unawaited(launchUpgrade(context));
-      return;
-    default:
+  if (!assistantOpensAsPage(context) && controller.isOpen) {
+    controller.close();
+  } else {
+    showAssistant(context, controller, onBeforeModal: onBeforeModal);
   }
-  // A phone in landscape is wider than 600 but still a phone: the page,
-  // never the desktop sheet over a keyboard-height screen.
-  if (Breakpoints.isGlobalNavVisible(context) &&
-      !Breakpoints.isPhone(context)) {
-    final opening = !controller.isOpen;
-    controller.toggle();
+}
+
+/// Whether the assistant is a page of its own here rather than a panel. A phone
+/// in landscape is wider than 600 but still a phone: the page, never the
+/// desktop sheet over a keyboard-height screen.
+bool assistantOpensAsPage(BuildContext context) =>
+    !Breakpoints.isGlobalNavVisible(context) || Breakpoints.isPhone(context);
+
+/// Opens the assistant: the panel on a wide window, its page on a phone.
+void showAssistant(
+  BuildContext context,
+  AssistantController controller, {
+  VoidCallback? onBeforeModal,
+}) {
+  if (!assistantOpensAsPage(context)) {
+    controller.open();
     // On a keyboard, typing goes to the composer, as after Cmd/Ctrl+J — the
     // composer's autofocus can't take focus inside the shell's scope.
-    if (opening && !Env.isTouchPrimary) {
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => controller.conversation.focusComposer?.call(),
-      );
+    if (!Env.isTouchPrimary) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => controller.focus());
     }
-  } else {
+  } else if (!controller.isOnPage) {
     // The phone drawer: resolve the root first, close the drawer, then open
     // the page on the root navigator.
     final root = Navigator.of(context, rootNavigator: true).context;
@@ -400,6 +448,7 @@ class AssistantAppBarButton extends StatelessWidget {
     }
     final activity = controller.activity;
     final theme = context.inTheme;
+    final isNew = activity == AssistantActivity.idle && controller.isNew;
     // The tooltip is the button's name to a screen reader: it says what
     // the dot (or the lock) means.
     final status = switch (activity) {
@@ -407,14 +456,14 @@ class AssistantAppBarButton extends StatelessWidget {
       AssistantActivity.working => context.tr('assistant_working'),
       AssistantActivity.idle when controller.entry == AssistantEntry.upsell =>
         context.tr('pro'),
-      AssistantActivity.idle => null,
+      AssistantActivity.idle => isNew ? context.tr('new') : null,
     };
     return IconButton(
       tooltip: [context.tr('assistant'), ?status].join(' · '),
       icon: Badge(
-        isLabelVisible: activity != AssistantActivity.idle,
+        isLabelVisible: isNew || activity != AssistantActivity.idle,
         smallSize: 8,
-        backgroundColor: activity == AssistantActivity.waiting
+        backgroundColor: isNew || activity == AssistantActivity.waiting
             ? theme.accentInk
             : theme.ink3,
         child: Icon(
@@ -428,6 +477,9 @@ class AssistantAppBarButton extends StatelessWidget {
   }
 }
 
+/// The sidebar's "AI assistant" row, pinned with Comments, Outbox and
+/// Settings; shown only where the assistant is available, upsold or can be
+/// turned on.
 class AssistantSidebarRow extends StatelessWidget {
   const AssistantSidebarRow({
     super.key,
@@ -456,15 +508,17 @@ class AssistantSidebarRow extends StatelessWidget {
         !Breakpoints.isPhone(context);
     // The collapsed rail draws no trailing widget, only a count's dot: the
     // conversation's state rides on that there (accent while a change
-    // waits, muted while it works).
+    // waits, or it is new; muted while it works).
     final activity = panelShows ? AssistantActivity.idle : controller.activity;
+    final idle = activity == AssistantActivity.idle;
     return SidebarNavItem(
-      count: compact && activity != AssistantActivity.idle ? 1 : null,
-      countTone: activity == AssistantActivity.waiting
+      count: compact && (!idle || controller.isNew) ? 1 : null,
+      countTone: idle || activity == AssistantActivity.waiting
           ? SidebarBadgeTone.neutral
           : SidebarBadgeTone.muted,
       label: context.tr('assistant'),
       icon: Icons.auto_awesome_outlined,
+      shortcutKeys: _shortcutKeys(context, controller),
       active: controller.isOpen,
       selection: SidebarNavSelection.neutral,
       compact: compact,
@@ -489,6 +543,17 @@ class AssistantSidebarRow extends StatelessWidget {
     );
   }
 }
+
+/// The chord that opens the assistant, as its row's tooltip shows it; null
+/// where there is none.
+List<String>? _shortcutKeys(BuildContext context, AssistantController c) =>
+    Env.isTouchPrimary || !c.entry.offersShortcut
+    ? null
+    : context
+          .read<Services>()
+          .keyboardShortcuts
+          .effectiveBinding(ShortcutActionIds.openAssistant)
+          ?.displayGlyphs(platformModifierLabel());
 
 /// The conversation's state on the sidebar row while the panel is closed:
 /// accent while a change waits for approval, neutral while it works.

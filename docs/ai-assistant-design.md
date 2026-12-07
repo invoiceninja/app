@@ -37,7 +37,8 @@ independent UX review on 2026-12-06.
    ("2 invoices").
 3. **Effect line:** one plain sentence, ink2 ("Records a payment for each balance").
 4. **Body**, one of:
-   - **Rows** (list kind): number · client · amount; skipped rows greyed with the reason.
+   - **Rows** (list kind): number · client · amount; skipped rows greyed with the reason. Where it
+     emails them, a quiet **Preview** under the recipients.
    - **Lines** (create kind): lines, subtotal, tax, total.
    - **Fields** (client / product / task): label–value pairs.
 5. **Exceptions:** amber flags only for surprises (values from records, a receipt email, product
@@ -94,7 +95,7 @@ one it doesn't place is drawn under the reply (docs/ai-assistant.md § Answers):
 | Component | For | What it is |
 |---|---|---|
 | `LinkChip` (built: `links`; with values, `settings`) | #8, #9 | a breadcrumb ("Settings › Invoice Design › Footer") + Open, which flashes the field |
-| `FindingsList` (built: `findings`) | #10 review my account, #11 feature check | sections Money at risk / Setup / Housekeeping / Could help you; each row: icon, title with count and amount, a one-line why, one fix button; passed checks collapse to "12 checks passed"; at most 3 suggestions, each with its evidence line and "Not for me" (remembered per user as a `flutter_` setting) |
+| `FindingsList` (built: `findings`) | #10 review my account, #11 feature check | sections Money at risk / Setup / Housekeeping / Could help you; each row: icon, title with count and amount, a one-line why, one fix button (or the row itself opens what there is to view); passed checks collapse to "12 checks passed"; at most 3 suggestions, each with its evidence line and "Not for me" (remembered per user as a `flutter_` setting) |
 | `MiniReport` (built: `report`) | #12 custom reports | a small chart, the top 5 rows and the total from `ReportEngine`, with Open full report and Save this view — never an auto-open, which on a phone throws the user out of the chat |
 | `Breakdown` (built: `breakdown`) | #14 explain an invoice or a quote | a waterfall: lines → discounts → tax (inclusive noted) → surcharges → total → paid → balance, from `computeTotals`; the items open in place |
 | `FollowUpChips` | everywhere | 1–3 next steps the app builds from the result type (overdue → "Send reminders for these 3"; a draft → "Email it"; a create receipt → "Email it to Acme"); a tap sends the text and the normal card follows |
@@ -128,7 +129,7 @@ one it doesn't place is drawn under the reply (docs/ai-assistant.md § Answers):
     - Title: "Ask, check or get things done".
     - The placeholder doesn't repeat the title.
 11. **Starters from the user's data and role**, at most 4, computed from Drift when the panel opens:
-    - a money starter with real figures ("3 invoices overdue · $9,840. Chase them?");
+    - a money starter with real figures ("3 invoices overdue · $9,840. Which ones?");
     - Review my account (#10);
     - one "do" starter, only with create permission;
     - one rotating discovery starter.
@@ -151,19 +152,12 @@ one it doesn't place is drawn under the reply (docs/ai-assistant.md § Answers):
   matching filtered list.
 - **Reply actions** (a quiet icon row: copy and a flag, which reports a problem) gain 👍 and 👎
   (👎 reports); this feeds the eval loop.
-- **Latency:**
-  - After about 4 s with no text, the dots become the current step ("Reading 120 invoices…").
-  - After about 12 s: "Still working · Stop". Self-hosted polling makes this common.
 - **Header:** show "Beta" while in beta.
 - **Money in prose:** the projector gives the model pre-formatted amounts in the company's format,
   so a "1.234,56 €" company doesn't read "$1,234.56".
 - **Ways in:**
-  - Global search's no-results row: "Ask the assistant: <query>".
+  - Built: global search's last row ("Ask the assistant: <query>"), and ⌘J in the sidebar row's tooltip.
   - A list's multi-select bar: "Ask about 5 selected".
-  - The dashboard attention band: "Chase these".
-  - ⌘J in the sidebar row's tooltip.
-- **The consent screen:** add three capability examples and a privacy link around the unchanged
-  legal copy.
 
 ## Could (after launch)
 

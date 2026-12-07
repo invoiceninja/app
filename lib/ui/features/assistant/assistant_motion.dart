@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/design_tokens.dart';
+import 'package:admin/l10n/localization.dart';
 
 /// Something new in the conversation — a message, a card — fades in and
 /// rises 8 px, once (docs/motion-and-haptics.md: `base`, `out`). [seen] says
@@ -79,6 +82,79 @@ class _AssistantAppearState extends State<AssistantAppear>
   }
 }
 
+/// The wait for a reply: the dots, with words beside them once it is long.
+///
+/// A screen reader hears each of its two lines once a reply: [heard] holds
+/// those it has, and outlives this, which comes and goes between lookups.
+class AssistantWaiting extends StatefulWidget {
+  const AssistantWaiting({super.key, required this.heard});
+
+  final Set<String> heard;
+
+  @override
+  State<AssistantWaiting> createState() => _AssistantWaitingState();
+}
+
+class _AssistantWaitingState extends State<AssistantWaiting> {
+  String _line = 'assistant_working';
+  bool _shown = false;
+  late bool _live = widget.heard.add(_line);
+  late final List<Timer> _timers;
+
+  @override
+  void initState() {
+    super.initState();
+    _timers = [
+      Timer(const Duration(seconds: 4), () => setState(() => _shown = true)),
+      Timer(const Duration(seconds: 12), () {
+        setState(() {
+          _line = 'assistant_working_long';
+          _live = widget.heard.add(_line);
+        });
+      }),
+    ];
+  }
+
+  @override
+  void dispose() {
+    for (final timer in _timers) {
+      timer.cancel();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    liveRegion: _live,
+    label: context.tr(_line),
+    child: ExcludeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          children: [
+            const AssistantTypingDots(),
+            if (_shown) ...[
+              const SizedBox(width: InSpacing.sm),
+              Expanded(
+                child: AssistantAppear(
+                  key: ValueKey(_line),
+                  seen: false,
+                  onShown: () {},
+                  child: Text(
+                    context.tr(_line),
+                    style: TextStyle(color: context.inTheme.ink2, fontSize: 13),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 /// Three dots that pulse in turn while the assistant works on a reply.
 ///
 /// It repeats forever, so it runs only while the app is `resumed` and motion
@@ -136,7 +212,7 @@ class _AssistantTypingDotsState extends State<AssistantTypingDots>
 
   @override
   Widget build(BuildContext context) {
-    final color = context.inTheme.ink3;
+    final color = context.inTheme.ink2;
     return ExcludeSemantics(
       child: AnimatedBuilder(
         animation: _controller,

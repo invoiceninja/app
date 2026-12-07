@@ -5,11 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'package:admin/app/assistant_controller.dart';
-import 'package:admin/app/env.dart';
+import 'package:admin/domain/assistant/assistant_availability.dart';
 import 'package:admin/domain/assistant/assistant_device_records.dart';
 import 'package:admin/domain/assistant/assistant_record_in_view.dart';
 import 'package:admin/l10n/localization.dart';
-import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/detail/entity_detail_actions_row.dart';
 import 'package:admin/ui/features/assistant/assistant_host.dart';
 
@@ -59,21 +58,28 @@ void askAssistantAbout(BuildContext context, AssistantRecordRef record) {
     record,
     over: path == null ? null : assistantRecordInView(path),
   );
-  // As the sidebar's entry: a phone on its side is still a phone.
-  if (Breakpoints.isGlobalNavVisible(context) &&
-      !Breakpoints.isPhone(context)) {
-    assistant.open();
-    if (!Env.isTouchPrimary) {
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => assistant.conversation.focusComposer?.call(),
-      );
-    }
-  } else if (!assistant.isOnPage) {
-    unawaited(
-      AssistantPhonePage.open(
-        Navigator.of(context, rootNavigator: true).context,
-        assistant,
-      ),
-    );
+  showAssistant(context, assistant);
+}
+
+/// Opens the assistant and asks it [question], which the user typed and chose
+/// to ask (global search); never one from a link.
+///
+/// Nothing is sent before they have agreed to the assistant, while it is
+/// busy or offline, or over a change waiting for them, which a message would
+/// decline: the question is then in the composer, after anything there.
+void askAssistant(BuildContext context, String question) {
+  final assistant = context.read<AssistantController?>();
+  if (assistant == null || !assistant.entry.offersShortcut) return;
+  final chat = assistant.conversation;
+  if (assistant.entry == AssistantEntry.chat &&
+      assistant.isOnline &&
+      !chat.isWorking &&
+      !chat.hasWaitingChange) {
+    unawaited(chat.send(question));
+  } else {
+    final text = [chat.draft.trim(), question].join('\n').trim();
+    chat.draft = text;
+    chat.fillComposer?.call(text);
   }
+  showAssistant(context, assistant);
 }

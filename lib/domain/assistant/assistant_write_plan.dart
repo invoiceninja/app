@@ -697,6 +697,16 @@ class AssistantBulkPlan {
   String? get emailType =>
       reminderLevel == null ? null : 'reminder$reminderLevel';
 
+  /// The template its records are emailed with, where the server renders that
+  /// as it will send it (`TemplateEngine`); null for what emails nobody, and
+  /// for a payment's receipt (docs/ai-assistant.md § Confirm cards).
+  String? get previewTemplate => switch ((doc, kind)) {
+    (AssistantDoc.invoice, AssistantBulkKind.email) => 'invoice',
+    (AssistantDoc.invoice, AssistantBulkKind.remind) => emailType,
+    (AssistantDoc.quote, AssistantBulkKind.email) => 'quote',
+    _ => null,
+  };
+
   /// An email's clients' contacts, read fresh with the records, by client.
   final Map<String, List<AssistantContact>> contacts;
 

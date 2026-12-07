@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:decimal/decimal.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/design_tokens.dart';
@@ -26,7 +27,6 @@ import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/domain/billing/billing_doc_totals.dart';
 import 'package:admin/domain/billing/totals_calculator.dart';
 import 'package:admin/domain/payment_types.dart';
-import 'package:admin/domain/recurring_frequency.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/features/assistant/assistant_view_model.dart';
@@ -253,6 +253,7 @@ class AssistantCardBodyView extends StatelessWidget {
     required this.spec,
     required this.seed,
     required this.formatter,
+    this.onPreview,
   });
 
   final AssistantWriteCard card;
@@ -262,6 +263,9 @@ class AssistantCardBodyView extends StatelessWidget {
   final BillingDocFields? seed;
   final Formatter? formatter;
 
+  /// Shows the emails it would send.
+  final VoidCallback? onPreview;
+
   @override
   Widget build(BuildContext context) {
     if (assistantCardLoading(card, spec)) return _skeleton();
@@ -269,7 +273,12 @@ class AssistantCardBodyView extends StatelessWidget {
       AssistantCardBody.rows =>
         card.data?.plan == null
             ? null
-            : _RowsBody(card: card, spec: spec, formatter: formatter),
+            : _RowsBody(
+                card: card,
+                spec: spec,
+                formatter: formatter,
+                onPreview: onPreview,
+              ),
       // From the request, so shown (and editable in the form) even when its
       // client couldn't be read.
       AssistantCardBody.lines when seed == null => const SizedBox.shrink(),
@@ -319,6 +328,40 @@ class AssistantCardBodyView extends StatelessWidget {
   }
 }
 
+/// What a card calls one of its records.
+String assistantRowTitle(
+  BuildContext context,
+  AssistantCardSpec spec,
+  AssistantCardData data,
+  AssistantDocFacts record,
+) => [
+  // An id is no name: a record that has neither is what it is.
+  if (record.number.isEmpty && record.name.isEmpty)
+    context.tr(spec.record.labelKey),
+  record.number,
+  record.name,
+  data.clients[record.clientId]?.label,
+].where((v) => v != null && v.isNotEmpty).join(' · ');
+
+/// Whom a card emails one of its records to, and the email's [subject] once
+/// that is read.
+List<Widget> assistantRowRecipients(
+  BuildContext context,
+  AssistantCardSpec spec,
+  AssistantBulkPlan plan,
+  AssistantDocFacts record, {
+  String? subject,
+}) => [
+  ..._recipients(
+    context,
+    spec,
+    assistantRecipients(record, plan.contacts),
+    assistantCc(record, plan.contacts),
+  ),
+  if (subject != null)
+    _Recipient(label: context.tr('subject'), value: subject, isText: true),
+];
+
 /// Placeholder rows while a card's records are read.
 class _Skeleton extends StatelessWidget {
   const _Skeleton({required this.rows});
@@ -355,11 +398,13 @@ class _RowsBody extends StatelessWidget {
     required this.card,
     required this.spec,
     required this.formatter,
+    required this.onPreview,
   });
 
   final AssistantWriteCard card;
   final AssistantCardSpec spec;
   final Formatter? formatter;
+  final VoidCallback? onPreview;
 
   @override
   Widget build(BuildContext context) {
@@ -434,14 +479,7 @@ class _RowsBody extends StatelessWidget {
           ),
         for (final row in plan.rows) ...[
           _Line(
-            title: [
-              // An id is no name: a record that has neither is what it is.
-              if (row.record.number.isEmpty && row.record.name.isEmpty)
-                context.tr(spec.record.labelKey),
-              row.record.number,
-              row.record.name,
-              data.clients[row.record.clientId]?.label,
-            ].where((v) => v != null && v.isNotEmpty).join(' · '),
+            title: assistantRowTitle(context, spec, data, row.record),
             detail: row.skipReasonKey != null
                 ? context.tr('assistant_skipped', {
                     'reason': context.tr(row.skipReasonKey!),
@@ -454,12 +492,7 @@ class _RowsBody extends StatelessWidget {
             muted: !row.isSent,
           ),
           if (spec.tier == AssistantRiskTier.outward && row.isSent)
-            ..._recipients(
-              context,
-              spec,
-              assistantRecipients(row.record, plan.contacts),
-              assistantCc(row.record, plan.contacts),
-            ),
+            ...assistantRowRecipients(context, spec, plan, row.record),
         ],
         // Never its hashed id: the record simply wasn't found.
         for (final _ in plan.missing)
@@ -470,6 +503,14 @@ class _RowsBody extends StatelessWidget {
             }),
             amount: '',
             muted: true,
+          ),
+        if (onPreview != null &&
+            plan.previewTemplate != null &&
+            sent.isNotEmpty)
+          _Preview(
+            onPressed: card.state == AssistantWriteState.waiting
+                ? onPreview
+                : null,
           ),
         for (final total in totals.entries)
           _Sum(
@@ -631,7 +672,8 @@ class _LinesBody extends StatelessWidget {
     final schedule = card.doc == AssistantDoc.recurringInvoice
         ? AssistantSchedule.of(card.write.call.data)
         : null;
-    // Whom it is for and its number, then its dates.
+    // Whom it is for and its number, then its dates; a recurring invoice's are
+    // its schedule's.
     final meta = [
       if (project != null)
         assistantClientLabel(
@@ -639,8 +681,7 @@ class _LinesBody extends StatelessWidget {
           defaults?.clientName ?? card.data?.clients[draft.clientId]?.label,
         ),
       context.tr(
-        // A recurring invoice has one from the start.
-        (defaults?.numberWhenSent ?? false) && schedule == null
+        defaults?.numberWhenSent ?? false
             ? 'assistant_number_on_send'
             : 'assistant_number_on_save',
       ),
@@ -654,14 +695,9 @@ class _LinesBody extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Meta(
-          [
-            meta,
-            // A recurring invoice's are its schedule's.
-            if (dates.isNotEmpty && schedule == null) dates,
-          ].join('\n'),
-        ),
-        if (schedule != null)
+        if (schedule == null)
+          _Meta([meta, if (dates.isNotEmpty) dates].join('\n'))
+        else
           ..._scheduleRows(context, schedule, formatter, defaults),
         for (final line in draft.lineItems)
           _Line(
@@ -1078,7 +1114,6 @@ Widget? _recurringBody(
   return Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      if (!plan.isSkipped) _Meta(context.tr('assistant_number_on_save')),
       _Line(
         title: missing
             ? context.tr('invoice')
@@ -1113,10 +1148,31 @@ Widget? _recurringBody(
           clientId: source.clientId,
           card: card,
         ),
-        _Note(text: context.tr('assistant_recurring_wording')),
+        if (plan.namesAPeriod(_monthNames(context)))
+          _Note(text: context.tr('assistant_recurring_wording')),
       ],
     ],
   );
+}
+
+/// The months, as the user and an English speaker write them.
+Set<String> _monthNames(BuildContext context) => {
+  ..._monthsIn('en_US', short: true),
+  ..._monthsIn(Localizations.localeOf(context).toString()),
+};
+
+List<String> _monthsIn(String locale, {bool short = false}) {
+  try {
+    final words = DateFormat(null, locale).dateSymbols;
+    return [
+      ...words.MONTHS,
+      ...words.STANDALONEMONTHS,
+      if (short) ...words.SHORTMONTHS,
+    ];
+  } catch (_) {
+    // A language whose dates aren't loaded.
+    return const [];
+  }
 }
 
 /// When a recurring invoice makes its invoices, and what each is.
@@ -1131,12 +1187,18 @@ List<Widget> _scheduleRows(
   final then = defaults?.waitsUntilPaid ?? false
       ? const <Date>[]
       : schedule.then(2);
+  final every = context.tr(
+    'assistant_every_${assistantFrequency(schedule.frequencyId)}',
+  );
   return [
     _Field(
       label: context.tr('frequency'),
-      value: context.tr(
-        kRecurringFrequencyLabelKey[schedule.frequencyId] ?? 'frequency',
-      ),
+      value: switch (schedule.count) {
+        null => context.tr('assistant_recurring_endless', {'every': every}),
+        1 => context.tr('assistant_invoice_count_one'),
+        final n =>
+          '$every · ${context.tr('assistant_invoice_count', {'count': '$n'})}',
+      },
     ),
     if (schedule.first case final first?)
       _Field(
@@ -1150,22 +1212,14 @@ List<Widget> _scheduleRows(
         value: then.map(day).map(_unbroken).join(' · '),
         isText: false,
       ),
-    _Field(
-      label: context.tr('remaining_cycles'),
-      value: switch (schedule.count) {
-        null => context.tr('endless'),
-        final count => '$count',
-      },
-    ),
-    _Field(
-      label: context.tr('due_date'),
-      value: switch (schedule.dueDay) {
-        null => context.tr('use_payment_terms'),
-        31 => context.tr('last_day_of_the_month'),
-        final day => context.tr('assistant_recurring_due_day', {'day': '$day'}),
-      },
-    ),
-    _Field(label: context.tr('auto_bill'), value: context.tr('off')),
+    // By the client's terms, as any invoice is, unless the user said.
+    if (schedule.dueDay case final day?)
+      _Field(
+        label: context.tr('due_date'),
+        value: day == 31
+            ? context.tr('last_day_of_the_month')
+            : context.tr('assistant_recurring_due_day', {'day': '$day'}),
+      ),
   ];
 }
 
@@ -1179,36 +1233,33 @@ List<Widget> _scheduleNotes(
   required AssistantWriteCard card,
 }) {
   final first = schedule.first;
-  return [
+  final sentences = [
     if (defaults != null)
-      _Note(
-        text: context.tr(
-          !defaults.emailsRecurring
-              ? 'assistant_recurring_drafts'
-              : defaults.emailSkipped
-              ? 'assistant_recurring_sent'
-              : card.data?.recurring?.emailsSomeone ?? true
-              ? 'assistant_recurring_emails'
-              : 'assistant_recurring_no_email',
-          {
-            'client': assistantClientLabel(
-              context,
-              defaults.clientName ?? card.data?.clients[clientId]?.label,
-            ),
-          },
-        ),
+      context.tr(
+        !defaults.emailsRecurring
+            ? 'assistant_recurring_drafts'
+            : defaults.emailSkipped
+            ? 'assistant_recurring_sent'
+            : card.data?.recurring?.emailsSomeone ?? true
+            ? 'assistant_recurring_emails'
+            : 'assistant_recurring_no_email',
+        {
+          'client': assistantClientLabel(
+            context,
+            defaults.clientName ?? card.data?.clients[clientId]?.label,
+          ),
+        },
       ),
     // One alone waits for none, and can't miss any.
     if (schedule.count != 1)
       if (defaults?.waitsUntilPaid ?? false)
-        _Note(text: context.tr('assistant_recurring_waits'))
+        context.tr('assistant_recurring_waits')
       else if (first != null && formatter != null)
-        _Note(
-          text: context.tr('assistant_recurring_late', {
-            'date': _unbroken(formatter.date(first.toIso())),
-          }),
-        ),
+        context.tr('assistant_recurring_late', {
+          'date': _unbroken(formatter.date(first.toIso())),
+        }),
   ];
+  return [if (sentences.isNotEmpty) _Note(text: sentences.join(' '))];
 }
 
 String _paymentSubject(BuildContext context, AssistantWriteCard card) =>
@@ -1620,10 +1671,44 @@ class AssistantCardFlag extends StatelessWidget {
   }
 }
 
+/// Opens the emails a card would send, under whom they go to.
+class _Preview extends StatelessWidget {
+  const _Preview({required this.onPressed});
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => _TopRule(
+    child: Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: TextButton.icon(
+        style: TextButton.styleFrom(
+          foregroundColor: context.inTheme.accentInk,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          minimumSize: Size(0, Env.isTouchPrimary ? 44 : 36),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        onPressed: onPressed,
+        icon: const Icon(Icons.visibility_outlined, size: 16),
+        label: Text(
+          context.tr('preview'),
+          style: const TextStyle(fontSize: 13),
+        ),
+      ),
+    ),
+  );
+}
+
 class _Recipient extends StatelessWidget {
-  const _Recipient({required this.label, required this.value});
+  const _Recipient({
+    required this.label,
+    required this.value,
+    this.isText = false,
+  });
   final String label;
   final String value;
+
+  /// Words, which keep their own direction; an address doesn't turn.
+  final bool isText;
 
   @override
   Widget build(BuildContext context) {
@@ -1647,6 +1732,7 @@ class _Recipient extends StatelessWidget {
           Expanded(
             child: LtrText(
               value,
+              keepRtlScript: isText,
               style: TextStyle(fontSize: 12.5, color: theme.ink2),
             ),
           ),

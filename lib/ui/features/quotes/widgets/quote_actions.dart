@@ -384,7 +384,7 @@ class QuoteActions {
       if (canEdit) ...[
         EntityActionItem(
           kind: QuoteAction.runTemplate,
-          icon: Icons.auto_awesome_outlined,
+          icon: Icons.article_outlined,
           label: context.tr('run_template'),
           enabled: true,
           onTap: () => onTap(QuoteAction.runTemplate),

@@ -1,4 +1,5 @@
 import 'package:admin/domain/assistant/assistant_answer.dart';
+import 'package:admin/domain/assistant/assistant_device_records.dart';
 
 /// How one client has paid: what happened, never what it says about them.
 class AssistantPayer {
@@ -121,6 +122,11 @@ class AssistantPayersAnswer extends AssistantAnswer {
   static const String kKind = 'payers';
 
   final List<AssistantPayer> payers;
+
+  @override
+  Set<AssistantRecordRef> get records => {
+    for (final p in payers) (type: 'client', id: p.clientId),
+  };
 
   /// The company's average days to be paid; null where nothing was.
   final int? averageDays;

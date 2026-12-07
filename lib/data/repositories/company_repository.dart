@@ -200,6 +200,13 @@ class CompanyRepository extends BaseEntityRepository<Company, CompanyApi>
   Future<void> updateCompany({
     required Company draft,
     Map<String, dynamic>? extraOutboxPayload,
+  }) => enqueueUpdate(draft: draft, extraOutboxPayload: extraOutboxPayload);
+
+  /// [updateCompany], returning the outbox row, for a caller that waits for it
+  /// (`SyncRepository.awaitRow`).
+  Future<int> enqueueUpdate({
+    required Company draft,
+    Map<String, dynamic>? extraOutboxPayload,
   }) async {
     final body = draft.toApiJson()..removeWhere(_isMaskedSmtpCredential);
     final outboxPayload = extraOutboxPayload == null
@@ -212,7 +219,7 @@ class CompanyRepository extends BaseEntityRepository<Company, CompanyApi>
       ...draft.rawSettings,
       ...draft.settings.toJson(),
     };
-    await db.transaction(() async {
+    final rowId = await db.transaction(() async {
       await (db.update(
         db.companies,
       )..where((c) => c.id.equals(draft.id))).write(
@@ -333,7 +340,7 @@ class CompanyRepository extends BaseEntityRepository<Company, CompanyApi>
           updatedAt: Value(_nowSeconds()),
         ),
       );
-      await enqueueMutation(
+      return enqueueMutation(
         companyId: draft.id,
         entityId: draft.id,
         kind: MutationKind.update,
@@ -343,6 +350,7 @@ class CompanyRepository extends BaseEntityRepository<Company, CompanyApi>
     // Settings JSON (date_format_id, currency, decimal separator, …) just
     // changed on disk; drop the stale memoized Formatter for this company.
     onSettingsWritten?.call(draft.id);
+    return rowId;
   }
 
   /// Enqueue a logo upload. The dispatcher reads the file from `localPath` at
@@ -698,16 +706,7 @@ class CompanyRepository extends BaseEntityRepository<Company, CompanyApi>
   Future<void> refresh(String companyId) async {
     if (companyId.isEmpty) return;
     try {
-      final response = await api.get(companyId);
-      await applyUpdateResponse(
-        companyId: companyId,
-        serverResponse: response.data,
-      );
-      // Canonical row is now in Drift — release the Account-Management /
-      // Analytics control gate for this company (see [_canonicalFetched]).
-      if (!_canonicalFetched.value.contains(companyId)) {
-        _canonicalFetched.value = {..._canonicalFetched.value, companyId};
-      }
+      await fetchCanonical(companyId);
     } on UnauthorizedException catch (e, st) {
       // A background refresh can race a company-switch / logout. A stale-
       // credential 401 says nothing about the live session (ApiClient already
@@ -720,6 +719,21 @@ class CompanyRepository extends BaseEntityRepository<Company, CompanyApi>
       }
     } catch (e, st) {
       _log.warning('refresh($companyId) failed', e, st);
+    }
+  }
+
+  /// [refresh] for a caller that goes on only with the server's own copy:
+  /// throws where that couldn't be read.
+  Future<void> fetchCanonical(String companyId) async {
+    final response = await api.get(companyId);
+    await applyUpdateResponse(
+      companyId: companyId,
+      serverResponse: response.data,
+    );
+    // Canonical row is now in Drift — release the Account-Management /
+    // Analytics control gate for this company (see [_canonicalFetched]).
+    if (!_canonicalFetched.value.contains(companyId)) {
+      _canonicalFetched.value = {..._canonicalFetched.value, companyId};
     }
   }
 

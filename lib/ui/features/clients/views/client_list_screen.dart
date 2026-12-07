@@ -199,7 +199,7 @@ class ClientListScreen extends StatelessWidget {
           ),
           EntityListBulkAction(
             actionId: 'run_template',
-            icon: Icons.dashboard_customize_outlined,
+            icon: Icons.article_outlined,
             tooltipKey: 'run_template',
             singleSuccessKey: 'run_template', // unused for onSelection
             pluralSuccessKey: 'run_template', // unused for onSelection

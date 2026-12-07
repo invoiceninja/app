@@ -58,6 +58,7 @@ class SidebarNavItem extends StatefulWidget {
     this.trailingHover,
     this.trailing,
     this.leaderKey,
+    this.shortcutKeys,
     super.key,
   });
 
@@ -132,6 +133,10 @@ class SidebarNavItem extends StatefulWidget {
   /// for Clients). When non-null and the row is enabled, hovering shows a
   /// "label · G then X" shortcut tooltip. Null for rows with no leader jump.
   final String? leaderKey;
+
+  /// The caps of a chord this row answers to instead of a leader jump (⌘ J
+  /// for the AI assistant), shown the same way.
+  final List<String>? shortcutKeys;
 
   @override
   State<SidebarNavItem> createState() => _SidebarNavItemState();
@@ -476,7 +481,7 @@ class _SidebarNavItemState extends State<SidebarNavItem> {
         child: result,
       );
     }
-    if (widget.leaderKey != null) {
+    if (widget.leaderKey != null || widget.shortcutKeys != null) {
       // Advertise the `G`-then-letter leader jump. Covers compact mode too
       // (which otherwise shows only the bare label tooltip) since the label
       // rides along in the shortcut tooltip.
@@ -486,8 +491,8 @@ class _SidebarNavItemState extends State<SidebarNavItem> {
         // tile does the same: it ellipsizes a long single word and has no
         // width to grow into, so the full label has to ride the tooltip.
         label: widget.compact || isTile ? _compactTooltip : widget.label,
-        keys: ['G', widget.leaderKey!],
-        sequence: true,
+        keys: widget.shortcutKeys ?? ['G', widget.leaderKey!],
+        sequence: widget.shortcutKeys == null,
         waitDuration: rowDelay,
         positionDelegate: beside,
         // This branch is reached BEFORE the `isTile` one below, so without

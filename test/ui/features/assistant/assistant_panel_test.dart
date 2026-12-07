@@ -5,7 +5,6 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:provider/provider.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
@@ -118,6 +117,7 @@ AssistantController _controller(
   bool writes = false,
   bool firstFetchEmpty = false,
   List<AssistantOverdueTotal>? overdue,
+  Future<bool> Function(String companyId)? isNew,
   Map<String, AssistantRecordInfo> records = const {},
   ValueNotifier<AuthSession?>? sessions,
   bool filesEInvoices = false,
@@ -165,6 +165,7 @@ AssistantController _controller(
     refreshAfterWrite: (_, _, _) async {},
     markPaidReceipts: (_, ids) async => receipts ? ids : const {},
     loadOverdue: overdue == null ? null : (_) async => overdue,
+    loadIsNew: isNew,
     loadRecords: (_, refs, {fetchMissing = false}) async {
       await recordsHeld;
       return {
@@ -365,6 +366,7 @@ void main() {
     });
     await _pump(tester, controller);
     await tester.enterText(find.byType(TextField), 'What is overdue?');
+    await tester.pump();
     await tester.tap(find.byTooltip('Send'));
     await _settleReply(tester, controller);
 
@@ -416,6 +418,7 @@ void main() {
     expect(find.textContaining('Chase them?'), findsNothing);
 
     await tester.enterText(find.byType(TextField), 'What is overdue?');
+    await tester.pump();
     await tester.tap(find.byTooltip('Send'));
     await _settleReply(tester, controller);
     expect(find.textContaining('Two are overdue'), findsOneWidget);
@@ -483,6 +486,7 @@ void main() {
     );
     await _pump(tester, controller);
     await tester.enterText(find.byType(TextField), 'Which one?');
+    await tester.pump();
     await tester.tap(find.byTooltip('Send'));
     await tester.pump();
     await _settleReply(tester, controller);
@@ -513,13 +517,62 @@ void main() {
       ],
     );
     await _pump(tester, controller, formatter: _usd());
-    final starter = find.text('3 invoices overdue · \$9,840.00. Chase them?');
+    const said = '3 invoices overdue · \$9,840.00. Which ones?';
+    final starter = find.text(said);
     expect(starter, findsOneWidget);
     expect(find.text('Create an invoice for…'), findsOneWidget);
 
     await tester.tap(starter);
     await _settleReply(tester, controller);
-    expect(sent.single, contains('Which invoices are overdue'));
+    // Their own bubble says what they tapped.
+    expect(find.text(said), findsOneWidget);
+    expect(sent.single, contains('3 invoices overdue'));
+  });
+
+  testWidgets('a new account is offered what works without invoices', (
+    tester,
+  ) async {
+    Future<void> open(
+      Future<bool> Function(String)? isNew, {
+      List<AssistantOverdueTotal> overdue = const [],
+    }) async {
+      await tester.pumpWidget(const SizedBox());
+      await _pump(
+        tester,
+        _controller(
+          _agreed,
+          (req) async => http.Response('', 500),
+          writes: true,
+          overdue: overdue,
+          isNew: isNew,
+        ),
+      );
+      await tester.pump();
+    }
+
+    final others = find.textContaining(RegExp('overdue|owes me|payments came'));
+    await open((_) async => true);
+    expect(find.text('Create an invoice for…'), findsOneWidget);
+    expect(others, findsNothing);
+    // Not new, or it can't be told.
+    await open((_) async => false);
+    expect(others, findsWidgets);
+    await open((_) async => throw StateError('offline'));
+    expect(others, findsWidgets);
+    // Not asked where something is overdue.
+    var asked = false;
+    await open(
+      (_) async => asked = true,
+      overdue: [
+        AssistantOverdueTotal(
+          currencyId: '',
+          count: 1,
+          total: Decimal.parse('5'),
+        ),
+      ],
+    );
+    expect(asked, isFalse);
+    expect(others, findsWidgets);
   });
 
   testWidgets('on an invoice, the chip names it and the starters are its own', (
@@ -671,6 +724,7 @@ void main() {
 
       // And what is typed next is about it still.
       await tester.enterText(find.byType(TextField), 'And the tax?');
+      await tester.pump();
       await tester.tap(find.byTooltip('Send'));
       await _settleReply(tester, controller);
       expect('invoice A1'.allMatches(sent.last), hasLength(2));
@@ -681,6 +735,7 @@ void main() {
     ) async {
       final (controller, _, sent) = await ask(tester);
       await tester.enterText(find.byType(TextField), 'Hello');
+      await tester.pump();
       await tester.tap(find.byTooltip('Send'));
       await _settleReply(tester, controller);
       expect(find.text('Explain this total'), findsNothing);
@@ -717,6 +772,7 @@ void main() {
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         await tester.pumpAndSettle();
         await tester.enterText(find.byType(TextField), 'Hello');
+        await tester.pump();
         await tester.tap(find.byTooltip('Send'));
         await _settleReply(tester, controller);
 
@@ -749,6 +805,7 @@ void main() {
       // Nor the one it was in front of.
       expect(find.byType(InputChip), findsNothing);
       await tester.enterText(find.byType(TextField), 'Hello');
+      await tester.pump();
       await tester.tap(find.byTooltip('Send'));
       await _settleReply(tester, controller);
       expect(sent.single, isNot(contains('invoice A1')));
@@ -811,6 +868,7 @@ void main() {
     await _pump(tester, controller);
 
     await tester.enterText(find.byType(TextField), 'How much am I owed?');
+    await tester.pump();
     await tester.tap(find.byTooltip('Send'));
     await _settleReply(tester, controller);
 
@@ -830,6 +888,7 @@ void main() {
     );
     await _pump(tester, controller);
     await tester.enterText(find.byType(TextField), 'How much am I owed?');
+    await tester.pump();
     await tester.tap(find.byTooltip('Send'));
     await _settleReply(tester, controller);
 
@@ -866,6 +925,7 @@ void main() {
 
     Future<void> say(String text) async {
       await tester.enterText(find.byType(TextField), text);
+      await tester.pump();
       await tester.tap(find.byTooltip('Send'));
       await tester.pump();
     }
@@ -927,8 +987,12 @@ void main() {
     );
     await _pump(tester, controller);
     await tester.enterText(find.byType(TextField), 'Tell me a lot');
+    await tester.pump();
     await tester.tap(find.byTooltip('Send'));
     await _settleReply(tester, controller);
+    // It opens at its start (assistant_following_test.dart).
+    await tester.tap(find.text('Jump to latest'));
+    await tester.pumpAndSettle();
     expect(find.text('Jump to latest'), findsNothing);
 
     // Reversed: dragging down moves toward the older messages.
@@ -941,7 +1005,7 @@ void main() {
     expect(find.text('Jump to latest'), findsNothing);
   });
 
-  testWidgets('a short chat starts at the top, and its newest stays in view '
+  testWidgets('a short chat starts at the top, and its question stays in view '
       'as it fills', (tester) async {
     final controller = _controller(
       _agreed,
@@ -953,6 +1017,7 @@ void main() {
     );
     await _pump(tester, controller);
     await tester.enterText(find.byType(TextField), 'Hi');
+    await tester.pump();
     await tester.tap(find.byTooltip('Send'));
     await _settleReply(tester, controller);
     final header = tester.getBottomLeft(find.byType(Divider).first).dy;
@@ -964,12 +1029,8 @@ void main() {
     controller.conversation.cardChanged();
     await tester.pump();
     await tester.pump();
-    // The bottom of it shows, and the question has gone up.
-    expect(
-      tester.getBottomLeft(find.byTooltip('Copy this reply')).dy,
-      lessThan(tester.getTopLeft(find.byType(TextField)).dy),
-    );
-    expect(hi.hitTestable(), findsNothing);
+    expect(tester.getTopLeft(hi).dy - header, inInclusiveRange(0, 60));
+    expect(find.text('Jump to latest'), findsOneWidget);
   });
 
   testWidgets('a line typed is as big as the chat\'s, and level with Send', (
@@ -1006,6 +1067,7 @@ void main() {
     );
     await _pump(tester, controller);
     await tester.enterText(find.byType(TextField), 'Tell me a lot');
+    await tester.pump();
     await tester.tap(find.byTooltip('Send'));
     await _settleReply(tester, controller);
 
@@ -1057,6 +1119,7 @@ void main() {
     );
     await _pump(tester, controller);
     await tester.enterText(find.byType(TextField), 'What is overdue?');
+    await tester.pump();
     await tester.tap(find.byTooltip('Send'));
     // The reply's row is on screen while it streams.
     await tester.pump();
@@ -1074,6 +1137,7 @@ void main() {
     // The next reply is announced too: its row is its own, not the last
     // reply's state reused.
     await tester.enterText(find.byType(TextField), 'And now?');
+    await tester.pump();
     await tester.tap(find.byTooltip('Send'));
     await tester.pump();
     await _settleReply(tester, controller);
@@ -1154,6 +1218,7 @@ void main() {
     });
     await _pump(tester, controller);
     await tester.enterText(find.byType(TextField), 'Mark 0042 paid');
+    await tester.pump();
     await tester.tap(find.byTooltip('Send'));
     await _settleReply(tester, controller);
     await tester.pumpAndSettle();
@@ -1261,6 +1326,7 @@ void main() {
       });
       await _pump(tester, controller);
       await tester.enterText(find.byType(TextField), 'Email 0042');
+      await tester.pump();
       await tester.tap(find.byTooltip('Send'));
       await _settleReply(tester, controller);
       await tester.pumpAndSettle();
@@ -1331,49 +1397,6 @@ void main() {
     // This server names no tools: an older one, which finds no settings.
     expect(find.text('Where any setting or screen is.'), findsNothing);
     expect(find.textContaining('Delete, refund'), findsOneWidget);
-  });
-
-  testWidgets('an admin whose company has it off is taken to the opt-in '
-      'page, from the phone app bar as from the row', (tester) async {
-    final controller = _controller(
-      const AssistantAvailability(
-        available: false,
-        reason: AssistantUnavailableReason.companyOff,
-        consentVersion: 1,
-        toolsHash: 'h',
-      ),
-      (req) async => http.Response('{}', 200),
-    );
-    expect(controller.entry, AssistantEntry.optIn);
-    final router = GoRouter(
-      routes: [
-        GoRoute(
-          path: '/',
-          builder: (context, _) => ChangeNotifierProvider.value(
-            value: controller,
-            child: Scaffold(
-              appBar: AppBar(actions: const [AssistantAppBarButton()]),
-            ),
-          ),
-        ),
-        GoRoute(
-          path: kAssistantOptInPath,
-          builder: (_, _) => const Text('opt-in page'),
-        ),
-      ],
-    );
-    addTearDown(router.dispose);
-    await tester.pumpWidget(
-      MaterialApp.router(
-        theme: buildInTheme(InTheme.light),
-        localizationsDelegates: kTestLocalizationsDelegates,
-        routerConfig: router,
-      ),
-    );
-    await tester.tap(find.byTooltip('AI assistant'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('opt-in page'), findsOneWidget);
   });
 
   test('the panel docks from 1424 px and floats as a sheet below; closed or '

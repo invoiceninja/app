@@ -283,7 +283,7 @@ class ClientActions {
         // statement; any other renders the client (`TemplateAction`).
         EntityActionItem(
           kind: ClientAction.runTemplate,
-          icon: Icons.auto_awesome_outlined,
+          icon: Icons.article_outlined,
           label: context.tr('run_template'),
           enabled: !client.id.startsWith('tmp_'),
           menuOnly: true,

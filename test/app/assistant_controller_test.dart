@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
 import 'package:admin/app/assistant_controller.dart';
+import 'package:admin/app/assistant_switch.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/data/prefs/device_prefs_store.dart';
 import 'package:admin/data/repositories/auth/auth_session.dart';
@@ -85,12 +86,22 @@ class _Harness {
       selfHostedEnabled: selfHosted,
       sendReport: (message) async => reports.add(message),
       requestRefresh: () => refreshes++,
+      saveSwitch: (companyId, {required on, required fetchFirst}) async {
+        switches.add((companyId, on));
+        return switched;
+      },
+      now: () => clock,
     );
   }
 
   int status;
   String body = '{}';
   var refreshes = 0;
+
+  /// The company switches saved, and what came of them.
+  final switches = <(String, bool)>[];
+  var switched = AssistantSwitchResult.saved;
+  var clock = DateTime.utc(2026, 12, 7, 12);
 
   /// Holds every response until completed.
   final Completer<void>? hold;
@@ -443,6 +454,98 @@ void main() {
     await expectLater(h.controller.giveConsent(), throwsA(anything));
     expect(h.controller.entry, AssistantEntry.optIn);
     expect(h.refreshes, 1);
+  });
+
+  group('turning it on for the company', () {
+    const off = AssistantAvailability(
+      available: false,
+      reason: AssistantUnavailableReason.companyOff,
+      consentVersion: 1,
+      toolsHash: 'h',
+    );
+
+    test('is new to its admin until they open it', () {
+      final h = _Harness(session: _session(admin: true, assistant: off));
+      expect(h.controller.isNew, isTrue);
+      h.controller.open();
+      expect(h.controller.isOpen, isTrue);
+      expect(h.controller.isNew, isFalse);
+
+      final member = _Harness(session: _session(assistant: off));
+      expect(member.controller.isNew, isFalse);
+    });
+
+    test('once the server has it, asks for the admin\'s own consent and '
+        'for a refresh', () async {
+      final h = _Harness(session: _session(admin: true, assistant: off));
+      final saved = h.controller.setForCompany(on: true);
+      expect(h.controller.isSwitching, isTrue);
+      expect(await saved, AssistantSwitchResult.saved);
+      expect(h.controller.isSwitching, isFalse);
+      expect(h.switches, [('co1', true)]);
+      expect(h.controller.entry, AssistantEntry.consent);
+      expect(h.refreshes, 1);
+    });
+
+    test('until the server has it, asks for nothing', () async {
+      for (final result in [
+        AssistantSwitchResult.queued,
+        AssistantSwitchResult.failed,
+        AssistantSwitchResult.refused,
+      ]) {
+        final h = _Harness(session: _session(admin: true, assistant: off))
+          ..switched = result;
+        expect(await h.controller.setForCompany(on: true), result);
+        expect(h.controller.entry, AssistantEntry.optIn, reason: '$result');
+        expect(h.saved, isEmpty);
+      }
+    });
+
+    test('is not undone by a refresh already under way, but is by a later '
+        'one', () async {
+      final h = _Harness(session: _session(admin: true, assistant: off));
+      await h.controller.setForCompany(on: true);
+      h.session.value = _session(admin: true, assistant: off);
+      expect(h.controller.entry, AssistantEntry.consent);
+
+      h.clock = h.clock.add(const Duration(minutes: 2));
+      h.session.value = _session(admin: true, assistant: off);
+      expect(h.controller.entry, AssistantEntry.optIn);
+    });
+
+    test('is undone by turning it off again', () async {
+      final h = _Harness(session: _session(admin: true, assistant: off));
+      await h.controller.setForCompany(on: true);
+      await h.controller.setForCompany(on: false);
+      h.session.value = _session(admin: true, assistant: off);
+      expect(h.controller.entry, AssistantEntry.optIn);
+    });
+
+    test('is an admin\'s', () async {
+      final h = _Harness();
+      await expectLater(
+        h.controller.setForCompany(on: false),
+        throwsStateError,
+      );
+      expect(h.switches, isEmpty);
+    });
+
+    test('starts no conversation: one pins its tools when it is made', () {
+      final h = _Harness(session: _session(admin: true, assistant: off));
+      h.controller
+        ..open()
+        ..focus();
+      h.session.value = _session(
+        admin: true,
+        assistant: const AssistantAvailability(
+          available: true,
+          consentVersion: 1,
+          consentedVersion: 1,
+          toolsHash: 'newer',
+        ),
+      );
+      expect(h.controller.conversation.toolsHash, 'newer');
+    });
   });
 
   test('while a company switch or sign-out is under way, no change may '

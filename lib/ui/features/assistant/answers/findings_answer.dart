@@ -120,7 +120,8 @@ List<String> _amounts(AssistantFinding f, Formatter? formatter) => [
 const int _kShown = 6;
 
 /// The account looked over: what is worth doing something about, by section,
-/// each with its one button; the rest of the checks, put away.
+/// each with its one button, or (there is only something to look at) opening
+/// when tapped; the rest of the checks, put away.
 class AssistantFindingsView extends StatefulWidget {
   const AssistantFindingsView({
     super.key,
@@ -181,6 +182,12 @@ class _AssistantFindingsViewState extends State<AssistantFindingsView> {
     Notify.error(context, context.tr('assistant_not_saved'));
   }
 
+  bool _hasButton(AssistantFinding f) => _FindingRow.buttonOf(
+    _answer.fixes[f.check],
+    widget.scope,
+    f.check.isOptional,
+  );
+
   @override
   Widget build(BuildContext context) {
     final theme = context.inTheme;
@@ -189,6 +196,11 @@ class _AssistantFindingsViewState extends State<AssistantFindingsView> {
         ? findings
         : findings.take(assistantRowsShown(findings.length, _kShown)).toList();
     final say = widget.scope.onSay;
+    // The one button that stands out: the first there is.
+    final first = [
+      for (final f in shown)
+        if (!_answer.dismissed.contains(f.check) && _hasButton(f)) f,
+    ].firstOrNull;
     final rule = Divider(height: 1, thickness: 1, color: theme.border);
     return Material(
       color: theme.surface,
@@ -220,6 +232,7 @@ class _AssistantFindingsViewState extends State<AssistantFindingsView> {
                 finding: f,
                 fix: _answer.fixes[f.check],
                 scope: widget.scope,
+                leads: identical(f, first),
                 onDismiss: f.check.isOptional
                     ? () => _dismiss(f.check, dismissed: true)
                     : null,
@@ -230,29 +243,12 @@ class _AssistantFindingsViewState extends State<AssistantFindingsView> {
             rule,
             AssistantShowAllRow(count: findings.length, onTap: _showAll),
           ],
-          if (_answer.passed.isNotEmpty) ...[
+          if (_answer.passed.isNotEmpty || _answer.unproven.isNotEmpty) ...[
             rule,
             _Checks(
-              icon: Icons.check_circle_outline,
-              color: theme.paid,
-              text: (l10n, n) => _passed(l10n, n),
-              checks: _answer.passed,
-              open: _answer.showsPassed,
+              answer: _answer,
               onToggle: () =>
-                  setState(() => _answer.showsPassed = !_answer.showsPassed),
-            ),
-          ],
-          if (_answer.unproven.isNotEmpty) ...[
-            rule,
-            _Checks(
-              icon: Icons.radio_button_unchecked,
-              color: theme.ink3,
-              text: (l10n, n) => _unproven(l10n, n),
-              checks: _answer.unproven,
-              open: _answer.showsUnproven,
-              onToggle: () => setState(
-                () => _answer.showsUnproven = !_answer.showsUnproven,
-              ),
+                  setState(() => _answer.showsChecks = !_answer.showsChecks),
             ),
           ],
           if (_answer.notForThem.isNotEmpty) ...[
@@ -444,6 +440,7 @@ class _FindingRow extends StatelessWidget {
     required this.fix,
     required this.scope,
     required this.onDismiss,
+    this.leads = false,
   });
 
   final AssistantFinding finding;
@@ -451,19 +448,42 @@ class _FindingRow extends StatelessWidget {
   final AssistantAnswerScope scope;
   final VoidCallback? onDismiss;
 
-  /// The button: its words, and what it does (nothing just now); null where
-  /// there is none.
-  (String, VoidCallback?)? _button(BuildContext context) {
-    final fix = this.fix;
-    final say = scope.onSay;
-    final open = scope.onOpenLink;
-    if (fix is AssistantSayFix && say != null) {
-      final text = context.tr(fix.textKey, fix.params);
-      return (fix.labelKey, scope.busy ? null : () => say(text));
+  /// Its button is the one that stands out.
+  final bool leads;
+
+  /// What [fix] comes to in [scope], where it can be had.
+  static AssistantFix? _fixIn(AssistantFix? fix, AssistantAnswerScope scope) =>
+      switch (fix) {
+        AssistantSayFix() when scope.onSay != null => fix,
+        AssistantSayFix(:final otherwise) when scope.onOpenLink != null =>
+          otherwise,
+        AssistantOpenFix() when scope.onOpenLink != null => fix,
+        _ => null,
+      };
+
+  /// Whether [fix] is a button, rather than somewhere the whole row goes to
+  /// look. A row with a second button ([dismissible]) has both.
+  static bool buttonOf(
+    AssistantFix? fix,
+    AssistantAnswerScope scope,
+    bool dismissible,
+  ) => switch (_fixIn(fix, scope)) {
+    null => false,
+    final fix => dismissible || fix.labelKey != 'view',
+  };
+
+  /// What it does when tapped: its words, and nothing just now where it can't;
+  /// null where there is nothing to do.
+  (String, VoidCallback?)? _action(BuildContext context) {
+    switch (_fixIn(fix, scope)) {
+      case AssistantSayFix(:final labelKey, :final textKey, :final params):
+        final text = context.tr(textKey, params);
+        return (labelKey, scope.busy ? null : () => scope.onSay!(text));
+      case AssistantOpenFix(:final labelKey, :final link):
+        return (labelKey, () => scope.onOpenLink!(link));
+      case null:
+        return null;
     }
-    if (fix == null || open == null) return null;
-    final shown = fix is AssistantSayFix ? fix.otherwise : fix;
-    return (shown.labelKey, () => open(shown.link));
   }
 
   @override
@@ -474,7 +494,9 @@ class _FindingRow extends StatelessWidget {
     final why = _why(l10n, finding);
     final who = _who(finding);
     final amounts = _amounts(finding, scope.formatter);
-    final button = _button(context);
+    final action = _action(context);
+    final button = buttonOf(fix, scope, onDismiss != null) ? action : null;
+    final open = button == null ? action?.$2 : null;
     final plan = fix?.link.plan;
 
     final words = Column(
@@ -533,12 +555,22 @@ class _FindingRow extends StatelessWidget {
       ],
     );
     final height = Size(64, Env.isTouchPrimary ? InSizes.touchTarget : 32);
-    return Padding(
+    final buttonStyle = ButtonStyle(
+      minimumSize: WidgetStatePropertyAll(height),
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: 12),
+      ),
+      // A desktop's density would make it a pill.
+      visualDensity: VisualDensity.standard,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
+    final chevron = Icon(Icons.chevron_right, size: 18, color: theme.ink3);
+    final row = Padding(
       padding: EdgeInsetsDirectional.fromSTEB(
         InSpacing.lg(context),
         InSpacing.sm,
         InSpacing.lg(context),
-        InSpacing.xs,
+        button == null ? InSpacing.sm : InSpacing.xs,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -556,12 +588,28 @@ class _FindingRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // The button says all of it: read here too, the row would be
-                // two nodes saying one thing.
-                if (button == null)
-                  MergeSemantics(child: words)
-                else
-                  ExcludeSemantics(child: words),
+                // The chevron's room on every row, so that the amounts line
+                // up.
+                Row(
+                  children: [
+                    Expanded(
+                      // The button says all of it: read here too, the row
+                      // would be two nodes saying one thing.
+                      child: button == null
+                          ? MergeSemantics(child: words)
+                          : ExcludeSemantics(child: words),
+                    ),
+                    SizedBox(
+                      width: 18 + InSpacing.xs,
+                      child: open == null
+                          ? null
+                          : Align(
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: chevron,
+                            ),
+                    ),
+                  ],
+                ),
                 if (button != null || onDismiss != null)
                   Padding(
                     padding: const EdgeInsets.only(top: InSpacing.xs + 2),
@@ -570,16 +618,8 @@ class _FindingRow extends StatelessWidget {
                       runSpacing: InSpacing.xs,
                       children: [
                         if (button case (final labelKey, final onTap))
-                          OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: height,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                              ),
-                              // A desktop's density would make it a pill.
-                              visualDensity: VisualDensity.standard,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
+                          (leads ? FilledButton.new : OutlinedButton.new)(
+                            style: buttonStyle,
                             onPressed: onTap,
                             child: Text(
                               context.tr(labelKey),
@@ -628,6 +668,13 @@ class _FindingRow extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+    if (open == null) return row;
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        child: InkWell(onTap: open, child: row),
       ),
     );
   }
@@ -732,39 +779,52 @@ class _PutAway extends StatelessWidget {
   }
 }
 
-/// Checks that found nothing: how many, and, opened, which.
+/// The checks that found nothing: how many passed, and, opened, which. Those
+/// that found nothing here and prove nothing by it are never counted with
+/// them: inside, they are said to be what they are.
 class _Checks extends StatelessWidget {
-  const _Checks({
-    required this.icon,
-    required this.color,
-    required this.text,
-    required this.checks,
-    required this.open,
-    required this.onToggle,
-  });
+  const _Checks({required this.answer, required this.onToggle});
 
-  final IconData icon;
-  final Color color;
-  final String Function(Localization l10n, int count) text;
-  final List<AssistantCheck> checks;
-  final bool open;
+  final AssistantFindingsAnswer answer;
   final VoidCallback onToggle;
 
   @override
   Widget build(BuildContext context) {
     final theme = context.inTheme;
+    final l10n = Localization.of(context)!;
     final pad = InSpacing.lg(context);
+    final passed = answer.passed;
+    final unproven = answer.unproven;
+    // A note under the card already says what a Sync would do for them.
+    final why = answer.unchecked.isEmpty || answer.isPartial
+        ? ''
+        : context.tr(_clearWhyKey(answer));
+    Widget line(String text, {bool strong = false}) => Padding(
+      padding: EdgeInsets.only(top: strong ? InSpacing.sm : 2, bottom: 2),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: theme.ink2,
+          fontSize: 13,
+          fontWeight: strong ? FontWeight.w600 : null,
+        ),
+      ),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         AssistantTapRow(
-          icon: icon,
-          iconColor: color,
-          text: text(Localization.of(context)!, checks.length),
+          icon: passed.isEmpty
+              ? Icons.radio_button_unchecked
+              : Icons.check_circle_outline,
+          iconColor: passed.isEmpty ? theme.ink3 : theme.paid,
+          text: passed.isEmpty
+              ? _unproven(l10n, unproven.length)
+              : _passed(l10n, passed.length),
           onTap: onToggle,
-          open: open,
+          open: answer.showsChecks,
         ),
-        if (open)
+        if (answer.showsChecks)
           Padding(
             // Under the words, not the icon.
             padding: EdgeInsetsDirectional.fromSTEB(
@@ -776,14 +836,11 @@ class _Checks extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                for (final check in checks)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: Text(
-                      context.tr(check.nameKey),
-                      style: TextStyle(color: theme.ink2, fontSize: 13),
-                    ),
-                  ),
+                for (final check in passed) line(context.tr(check.nameKey)),
+                if (passed.isNotEmpty && unproven.isNotEmpty)
+                  line(_unproven(l10n, unproven.length), strong: true),
+                for (final check in unproven) line(context.tr(check.nameKey)),
+                if (why.isNotEmpty) line(why),
               ],
             ),
           ),

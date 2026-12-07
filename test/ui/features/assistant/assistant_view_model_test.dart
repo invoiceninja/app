@@ -68,15 +68,17 @@ class _Stream implements AssistantModelStream {
 }
 
 class _Tools implements AssistantToolPort {
+  _Tools({this.total = 2});
+  final int total;
   @override
   Future<AssistantToolOutcome> run(McpCall call) async =>
-      const AssistantToolSucceeded({
-        'data': [
+      AssistantToolSucceeded({
+        'data': const [
           {'id': 'A', 'client_id': 'c1'},
           {'id': 'B', 'client_id': 'c1'},
         ],
         'meta': {
-          'pagination': {'total': 2},
+          'pagination': {'total': total},
         },
       });
 }
@@ -778,6 +780,53 @@ void main() {
     // The conversation moved on.
     await vm.send('thanks');
     expect(vm.receiptFollowUps(card, can), isEmpty);
+  });
+
+  test('reminders for all a long list showed lead to its next page', () async {
+    Future<List<String>> after(List<String> sent, Set<String> skipped) async {
+      final vm = AssistantViewModel(
+        contextBlock: (_) => '',
+        loadCard: (_) async => const AssistantCardData(),
+        runWrite: (_, {card, expectedTotal}) async => AssistantWriteOutcome(
+          status: AssistantWriteStatus.done,
+          modelText: 'ok',
+          recordIds: sent,
+          skipped: {for (final id in skipped) id: 'x'},
+        ),
+        newLoop: () => AssistantLoop(
+          model: _Model([
+            _turn(tool: 'find_invoices', input: {'status': 'overdue'}),
+            _turn(text: 'Two of 42: [[results:r1]]'),
+            _turn(
+              tool: 'send_invoice_reminders',
+              input: {
+                'invoice_ids': ['A', 'B'],
+              },
+            ),
+            _turn(text: 'Sent.'),
+          ]),
+          tools: _Tools(total: 27),
+          projector: AssistantResultProjector(clientLookup: (_) => null),
+          toolsHash: 'h',
+          phase: AssistantPhase.pitchWrites,
+        ),
+      );
+      await vm.send('what is overdue?');
+      await vm.send('remind them');
+      await Future<void>.delayed(Duration.zero);
+      final card = (vm.items.last as AssistantReplyItem).writes.single;
+      await vm.approve(card);
+      final next = [
+        for (final s in vm.receiptFollowUps(card, const AssistantAbilities()))
+          '$s',
+      ];
+      vm.dispose();
+      return next;
+    }
+
+    expect(await after(['A'], {'B'}), ['assistant_next_more{count: 25}']);
+    // Only some of them: the rest of this page is still to do.
+    expect(await after(['A'], {}), isEmpty);
   });
 
   test('the record on screen rides in the context', () async {

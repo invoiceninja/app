@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:admin/app/assistant_switch.dart';
 import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/data/models/domain/company_settings.dart';
 import 'package:admin/data/repositories/company_repository.dart';
@@ -205,11 +206,26 @@ class SettingsDraftViewModel extends DraftStreamHost<Company> {
 
   @override
   Future<Company> performSave(Company draft) async {
+    final saved = _withAssistantSwitch(draft);
     await repo.updateCompany(
-      draft: draft,
+      draft: saved,
       extraOutboxPayload: extraOutboxPayload(),
     );
-    return draft;
+    return saved;
+  }
+
+  /// [draft] with the AI assistant's switch as it is now. The assistant opens
+  /// beside a page with unsaved changes and can be turned on there: the page,
+  /// which saves the company whole, would turn it off again for everyone.
+  Company _withAssistantSwitch(Company draft) {
+    final latest = initialCompany?.rawSettings[kAssistantCompanySetting];
+    if (latest == null ||
+        latest == draft.rawSettings[kAssistantCompanySetting]) {
+      return draft;
+    }
+    return draft.copyWith(
+      rawSettings: {...draft.rawSettings, kAssistantCompanySetting: latest},
+    );
   }
 
   // -- Cascade-bound overrides ------------------------------------------------

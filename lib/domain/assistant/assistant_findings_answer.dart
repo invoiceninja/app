@@ -101,8 +101,7 @@ class AssistantFindingsAnswer extends AssistantAnswer {
   /// What is not for them, said here or before, and what was opened: kept with
   /// the answer, whose reply can scroll away and come back.
   final Set<AssistantCheck> dismissed;
-  bool showsPassed = false;
-  bool showsUnproven = false;
+  bool showsChecks = false;
   bool showsNotForThem = false;
 
   @override

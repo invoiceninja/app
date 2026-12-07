@@ -182,16 +182,18 @@ enum AssistantEntry {
   /// No row, no icon, no shortcut; `/assistant` goes to the default route.
   hidden,
 
-  /// A row with the Pro lock that opens the upgrade; no shortcut.
+  /// A row with the Pro lock, whose welcome says which plans have it and
+  /// offers the upgrade; no shortcut.
   upsell,
 
-  /// A row (admins only) that opens the company opt-in; no shortcut.
+  /// A row (admins only) whose welcome turns it on for the company; no
+  /// shortcut.
   optIn,
 
   /// The server needs a newer consent text than this build carries.
   updateApp,
 
-  /// Available, but this user has not agreed yet: the consent sheet first.
+  /// Available, but this user has not agreed yet: the welcome asks first.
   consent,
 
   /// Available and agreed.
@@ -199,6 +201,9 @@ enum AssistantEntry {
 
   /// Whether the row or app-bar icon shows.
   bool get showsEntry => this != hidden;
+
+  /// Whether it is this user's to use, or to turn on.
+  bool get isOffered => offersShortcut || this == optIn;
 
   /// Whether ⌘J / Ctrl+J is offered.
   bool get offersShortcut => this == consent || this == chat;

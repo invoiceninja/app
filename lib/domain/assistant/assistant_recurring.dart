@@ -303,6 +303,35 @@ class AssistantRecurringPlan {
     );
   }
 
+  /// Whether a line says which month or year it is for, which every invoice
+  /// would then say. [months] are the names to look for, however they are
+  /// capitalized; in lower case, not those too short to be sure of ("dec") nor
+  /// the ones that are English words ("you may march").
+  bool namesAPeriod(Iterable<String> months) {
+    final names = {
+      for (final m in months)
+        if (m.isNotEmpty) ...{
+          m,
+          m.toUpperCase(),
+          m[0].toUpperCase() + m.substring(1),
+          if (m.length > 4 && m != 'March') m.toLowerCase(),
+        },
+    };
+    final period = RegExp(
+      '(?<![\\p{L}\\p{N}])'
+      '(?:20[0-9]{2}|${names.map(RegExp.escape).join('|')})'
+      '(?![\\p{L}\\p{N}])',
+      unicode: true,
+    );
+    return (data['line_items'] as List? ?? const []).any(
+      (line) =>
+          line is Map &&
+          period.hasMatch(
+            '${line['notes'] ?? ''}\n${line['product_key'] ?? ''}',
+          ),
+    );
+  }
+
   int get lineCount => (data['line_items'] as List? ?? const []).length;
 
   /// The call that saves [source]'s, dated [date].

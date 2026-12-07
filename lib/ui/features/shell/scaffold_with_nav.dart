@@ -9,11 +9,13 @@ import 'package:provider/provider.dart';
 import 'package:admin/ui/core/widgets/last_frame_boundary.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/entity_modules.dart';
+import 'package:admin/app/env.dart';
 import 'package:admin/app/nav_history_controller.dart';
 import 'package:admin/app/shell_mounted_notifier.dart';
 import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/ui/features/assistant/assistant_host.dart';
+import 'package:admin/ui/features/assistant/assistant_return.dart';
 import 'package:admin/app/shortcut_hint_controller.dart';
 import 'package:admin/app/shortcuts/keyboard_shortcuts_controller.dart';
 import 'package:admin/app/shortcuts/shortcut_catalog.dart';
@@ -25,6 +27,7 @@ import 'package:admin/domain/quick_create.dart';
 import 'package:admin/domain/tasks/tasks_view_mode.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/adaptive.dart';
+import 'package:admin/ui/core/utils/history_back.dart';
 import 'package:admin/ui/core/utils/find_chord.dart';
 import 'package:admin/ui/core/utils/undo_chord.dart';
 import 'package:admin/ui/core/utils/platform_modifier.dart';
@@ -598,6 +601,20 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
     );
   }
 
+  /// How far up the button back to the assistant sits: above the safe area and
+  /// whatever the screen pins to its bottom (a totals bar, the phone's timer
+  /// dock), as a toast does, and above the timer pill where it is in this
+  /// corner ([abovePill]). With a pointer, low enough to leave the last row of a
+  /// list its buttons.
+  double _assistantReturnBottom(
+    BuildContext context, {
+    bool abovePill = false,
+  }) =>
+      (Env.isTouchPrimary ? 16 : 8) +
+      MediaQuery.paddingOf(context).bottom +
+      context.read<Services>().toasts.bottomInset.value +
+      (abovePill ? 64 : 0);
+
   @override
   Widget build(BuildContext context) {
     // Outermost, and outside `_buildShell`'s LayoutBuilder so it covers the
@@ -615,7 +632,7 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
         node: _shellFocus,
         revision: widget.navigationShell.currentIndex,
         focusIsStale: _focusInHiddenBranch,
-        child: _buildShell(context),
+        child: AssistantReturnScope(child: _buildShell(context)),
       ),
     );
   }
@@ -697,7 +714,7 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
               // focus scope, where its field's autofocus never fires.
               if (assistant.isOpen) {
                 WidgetsBinding.instance.addPostFrameCallback(
-                  (_) => assistant.conversation.focusComposer?.call(),
+                  (_) => assistant.focus(),
                 );
               }
               return null;
@@ -756,14 +773,13 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
               // the action doesn't consume the key there (see
               // _TextFieldAwareAction), so the field handles the motion.
               if (isTextInputFocused()) return null;
-              final history = context.read<NavHistoryController>();
               if (historyArrowGoesBack(
                 intent.arrow,
                 Directionality.of(context),
               )) {
-                history.back();
+                historyBack(context);
               } else {
-                history.forward();
+                context.read<NavHistoryController>().forward();
               }
               return null;
             },
@@ -925,6 +941,25 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
                                           },
                                         );
                                       },
+                                    ),
+                                    // Over the timer pill, where that is in
+                                    // the same corner.
+                                    ListenableBuilder(
+                                      listenable: Listenable.merge([
+                                        services.toasts.bottomInset,
+                                        _timerPillAtStart,
+                                      ]),
+                                      child: const AssistantReturnButton(),
+                                      builder: (context, button) =>
+                                          PositionedDirectional(
+                                            start: 16,
+                                            bottom: _assistantReturnBottom(
+                                              context,
+                                              abovePill:
+                                                  _timerPillAtStart.value,
+                                            ),
+                                            child: button!,
+                                          ),
                                     ),
                                   ],
                                 ),
@@ -1090,20 +1125,36 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
                             // keyboard is up and lifts toasts above itself, so
                             // no screen carries code for it. Renders only
                             // [widget.navigationShell] when nothing is running.
-                            child: RunningTimerDock(
-                              // Leaves out the task whose edit screen is open
-                              // (invoiceninja/app#204).
-                              hiddenTaskId: taskIdBeingEdited(
-                                routerUriOf(context),
-                              ),
-                              // The screen a record leaves behind when it opens
-                              // from another branch (a dashboard row): the
-                              // record slides in over this boundary's last
-                              // frame (`MasterDetailLayout`,
-                              // docs/page-transitions.md).
-                              child: LastFrameBoundary(
-                                child: widget.navigationShell,
-                              ),
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                RunningTimerDock(
+                                  // Leaves out the task whose edit screen is open
+                                  // (invoiceninja/app#204).
+                                  hiddenTaskId: taskIdBeingEdited(
+                                    routerUriOf(context),
+                                  ),
+                                  // The screen a record leaves behind when it opens
+                                  // from another branch (a dashboard row): the
+                                  // record slides in over this boundary's last
+                                  // frame (`MasterDetailLayout`,
+                                  // docs/page-transitions.md).
+                                  child: LastFrameBoundary(
+                                    child: widget.navigationShell,
+                                  ),
+                                ),
+                                // Opposite a screen's FAB.
+                                ValueListenableBuilder<double>(
+                                  valueListenable: services.toasts.bottomInset,
+                                  child: const AssistantReturnButton(),
+                                  builder: (context, _, button) =>
+                                      PositionedDirectional(
+                                        start: 16,
+                                        bottom: _assistantReturnBottom(context),
+                                        child: button!,
+                                      ),
+                                ),
+                              ],
                             ),
                           ),
                           _DebugPanelBand(),

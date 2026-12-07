@@ -193,6 +193,23 @@ void main() {
     expect(notice.isSeen('co'), isTrue);
   });
 
+  testWidgets('a wide window reads it in a few lines, not one', (tester) async {
+    tester.view
+      ..physicalSize = const Size(1440, 900)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pump(tester);
+    await settle(tester);
+    // No wider than its title, 768 in the test's font; the body alone ran the
+    // window's width.
+    expect(
+      tester.getSize(find.textContaining('portal link and')).width,
+      lessThan(800),
+    );
+    await tester.tap(find.text('Not now'));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('not shown once seen', (tester) async {
     await notice.markSeen('co');
     await pump(tester);

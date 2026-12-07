@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/theme.dart';
 import 'package:admin/data/repositories/auth/auth_session.dart';
+import 'package:admin/domain/assistant/assistant_availability.dart';
 import 'package:admin/domain/companion_apps.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/release_notes.dart';
@@ -248,6 +249,62 @@ void main() {
         (result! as WhatsNewOpenRoute).path,
         '/settings/account_management/integrations',
       );
+    });
+  });
+
+  group('the AI assistant\'s highlight', () {
+    const notes = ReleaseNotes(
+      version: '2.0.4',
+      highlights: [
+        ReleaseHighlight(
+          icon: Icons.auto_awesome_outlined,
+          title: 'Meet the assistant',
+          body: 'Ask about your business.',
+          target: ReleaseHighlightAssistant(),
+        ),
+      ],
+      items: [ReleaseNoteItem('Added: An assistant.')],
+    );
+
+    test('shows only to someone it is offered to', () {
+      for (final entry in [null, ...AssistantEntry.values]) {
+        expect(
+          whatsNewTargetReachable(
+            const ReleaseHighlightAssistant(),
+            _session(),
+            assistant: entry,
+          ),
+          switch (entry) {
+            AssistantEntry.optIn ||
+            AssistantEntry.consent ||
+            AssistantEntry.chat => isTrue,
+            _ => isFalse,
+          },
+          reason: '$entry',
+        );
+      }
+    });
+
+    testWidgets('tapping it closes with the assistant to open', (tester) async {
+      final h = _Harness();
+      await h.open(tester, releases: const [notes]);
+      await tester.tap(find.text('Meet the assistant'));
+      await tester.pumpAndSettle();
+      expect(await h.result, isA<WhatsNewOpenAssistant>());
+    });
+
+    testWidgets('is left out where it isn\'t', (tester) async {
+      await _Harness().open(
+        tester,
+        releases: const [notes],
+        reachable: (t) => whatsNewTargetReachable(
+          t,
+          _session(),
+          assistant: AssistantEntry.hidden,
+        ),
+      );
+      expect(find.text('Meet the assistant'), findsNothing);
+      expect(find.text('An assistant.'), findsOneWidget);
     });
   });
 

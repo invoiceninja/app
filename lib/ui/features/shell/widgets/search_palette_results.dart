@@ -307,6 +307,15 @@ class PaletteNoMatches extends PaletteItem {
   String? get key => null;
 }
 
+/// "Ask the assistant: late invoices", the last row of All, where the AI
+/// assistant is this user's to use.
+class PaletteAskAssistant extends PaletteItem {
+  const PaletteAskAssistant();
+
+  @override
+  String get key => 'ask_assistant';
+}
+
 /// The empty state of a scope that has nothing for this query while All does.
 class PaletteBackToAll extends PaletteItem {
   const PaletteBackToAll(this.count);
@@ -419,6 +428,7 @@ Set<String> fallbackCappedScopes(List<SearchResult> hits) {
 ///   ([fallbackCappedScopes]); their counts are floors.
 /// - [listScopes]: entity scopes whose own list the palette can search,
 ///   offered when nothing matched.
+/// - [askAssistant]: end All with [PaletteAskAssistant].
 /// - [scope]: null for All, else the one scope to show in full.
 /// - [localHits]: the palette's own groups (reports, app, settings), already
 ///   filtered by their own catalogs; ranked by their names alongside.
@@ -431,6 +441,7 @@ PaletteResults buildPaletteResults({
   List<(EntityType, String)> recents = const [],
   Set<String> cappedScopes = const {},
   List<String> listScopes = const [],
+  bool askAssistant = false,
   String? scope,
 }) {
   final words = foldedSearchWords(query);
@@ -528,7 +539,7 @@ PaletteResults buildPaletteResults({
   }
 
   if (ranked.isEmpty) {
-    if (query.trim().isEmpty || listScopes.isEmpty) {
+    if (query.trim().isEmpty || (listScopes.isEmpty && !askAssistant)) {
       return PaletteResults.empty;
     }
     return PaletteResults(
@@ -537,6 +548,7 @@ PaletteResults buildPaletteResults({
         for (final s in listScopes)
           if (entityTypeForSearchGroup(s) case final type?)
             PaletteSearchList(s, type),
+        if (askAssistant) const PaletteAskAssistant(),
       ],
       scopes: const [],
       total: 0,
@@ -657,6 +669,7 @@ PaletteResults buildPaletteResults({
       );
     }
   }
+  if (askAssistant) items.add(const PaletteAskAssistant());
   return PaletteResults(
     items: items,
     scopes: scopes,

@@ -6,6 +6,7 @@ import 'dart:ui' show Locale;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show BuildContext;
 
+import 'package:admin/app/assistant_switch.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/data/prefs/device_prefs_store.dart';
@@ -15,6 +16,8 @@ import 'package:admin/data/services/assistant/assistant_api.dart';
 import 'package:admin/data/services/assistant/assistant_ports.dart';
 import 'package:admin/data/services/assistant/assistant_turn_stream.dart';
 import 'package:admin/data/services/mcp/mcp_client.dart';
+import 'package:admin/data/services/request_scope.dart';
+import 'package:admin/data/services/templates_api.dart';
 import 'package:admin/domain/assistant/assistant_availability.dart';
 import 'package:admin/domain/assistant/assistant_device_records.dart';
 import 'package:admin/domain/assistant/assistant_device_tools.dart';
@@ -73,6 +76,12 @@ class AssistantController extends ChangeNotifier {
     )?
     refreshAfterWrite,
     void Function()? requestRefresh,
+    Future<AssistantSwitchResult> Function(
+      String companyId, {
+      required bool on,
+      required bool fetchFirst,
+    })?
+    saveSwitch,
     ValueListenable<bool>? writesEnabled,
     Future<AssistantCreateDefaults> Function(String companyId, String clientId)?
     createDefaults,
@@ -115,6 +124,7 @@ class AssistantController extends ChangeNotifier {
     })?
     loadRecords,
     Future<List<AssistantOverdueTotal>> Function(String companyId)? loadOverdue,
+    Future<bool> Function(String companyId)? loadIsNew,
     AssistantDevicePort Function(String companyId)? deviceTools,
     int Function(String companyId, String? currencyId)? currencyPrecision,
     Future<List<String>> Function(String companyId)? surchargeLabels,
@@ -124,6 +134,7 @@ class AssistantController extends ChangeNotifier {
        _deviceTools = deviceTools,
        _loadRecords = loadRecords,
        _loadOverdue = loadOverdue,
+       _loadIsNew = loadIsNew,
        _turnSocket = turnSocket,
        _createDefaults = createDefaults,
        _refreshClients = refreshClients,
@@ -139,6 +150,7 @@ class AssistantController extends ChangeNotifier {
        _deviceChecks = deviceChecks,
        _refreshAfterWrite = refreshAfterWrite,
        _requestRefresh = requestRefresh,
+       _saveSwitch = saveSwitch,
        _writesEnabled = writesEnabled,
        _sendReport = sendReport,
        _prefs = prefs,
@@ -198,6 +210,14 @@ class AssistantController extends ChangeNotifier {
   /// Asks for the session's `/refresh` soon — after the server said the
   /// tools changed, so the next conversation pins the new set.
   final void Function()? _requestRefresh;
+
+  /// Saves the company's own switch ([saveAssistantSwitch]).
+  final Future<AssistantSwitchResult> Function(
+    String companyId, {
+    required bool on,
+    required bool fetchFirst,
+  })?
+  _saveSwitch;
   final Future<Set<String>> Function(String, Set<String>)? _markPaidReceipts;
   final Future<Set<String>> Function(String, Set<String>)? _receiptsToAll;
 
@@ -236,6 +256,9 @@ class AssistantController extends ChangeNotifier {
 
   /// What is past due on this device, for the empty chat's money starter.
   final Future<List<AssistantOverdueTotal>> Function(String)? _loadOverdue;
+
+  /// Whether the account has no invoices at all.
+  final Future<bool> Function(String)? _loadIsNew;
 
   /// Runs the tools the app answers itself, for one company.
   final AssistantDevicePort Function(String companyId)? _deviceTools;
@@ -281,6 +304,10 @@ class AssistantController extends ChangeNotifier {
     return name.isEmpty ? null : name;
   }
 
+  /// The active company, and its name.
+  String get companyId => _companyId;
+  String get companyName => _session.value?.currentCompany?.displayName ?? '';
+
   /// Why the assistant is unavailable here, when it is.
   AssistantUnavailableReason? get unavailableReason => _availability.reason;
 
@@ -309,10 +336,9 @@ class AssistantController extends ChangeNotifier {
   /// Whether the panel (dock, sheet or page) is open.
   bool get isOpen => _open && _entry.showsEntry;
 
-  /// Whether the sidebar row still shows its "new" dot.
+  /// Whether its entry still shows the "new" dot.
   bool get isNew =>
-      _entry.offersShortcut &&
-      !(_prefs.read(DevicePrefKeys.assistantSeen) ?? false);
+      _entry.isOffered && !(_prefs.read(DevicePrefKeys.assistantSeen) ?? false);
 
   /// The consent text version to show and send.
   int get consentVersion => _availability.consentVersion;
@@ -338,6 +364,18 @@ class AssistantController extends ChangeNotifier {
       contextBlock: _contextBlock,
       onRefused: _onRefused,
       runWrite: writes?.run,
+      readEmail: writes == null
+          ? null
+          : (plan, record) => RequestScope(companyId).run(
+              // Blank: the template saved for the record's client.
+              () => TemplatesApi(_api).render(
+                template: plan.previewTemplate!,
+                subject: '',
+                body: '',
+                entity: plan.doc.type,
+                entityId: record.id,
+              ),
+            ),
       loadRecords: _loadRecords == null
           ? null
           : (refs, {fetchMissing = false}) =>
@@ -613,6 +651,10 @@ class AssistantController extends ChangeNotifier {
   List<AssistantOverdueTotal>? get overdue => _overdue;
   List<AssistantOverdueTotal>? _overdue;
 
+  /// The account has no invoices yet, as last read for the starters.
+  bool get isNewAccount => _isNewAccount;
+  bool _isNewAccount = false;
+
   /// Reads what this conversation's suggestions need: what is past due, for
   /// the empty chat's starters, and whether the company files e-invoices. The
   /// empty chat calls it each time it appears; until it lands the starters
@@ -632,8 +674,26 @@ class AssistantController extends ChangeNotifier {
       }
     }
 
+    // At once, so that the starters change once.
+    Future<(List<AssistantOverdueTotal>, bool)> figures(
+      Future<List<AssistantOverdueTotal>> Function(String) load,
+    ) async {
+      final overdue = await load(companyId);
+      if (overdue.isNotEmpty) return (overdue, false);
+      var isNew = false;
+      try {
+        isNew = await _loadIsNew?.call(companyId) ?? false;
+      } catch (_) {
+        // As for any other account.
+      }
+      return (overdue, isNew);
+    }
+
     await Future.wait([
-      read(_loadOverdue?.call(companyId), (v) => _overdue = v),
+      read(_loadOverdue == null ? null : figures(_loadOverdue), (v) {
+        _overdue = v.$1;
+        _isNewAccount = v.$2;
+      }),
       read(
         _deviceChecks?.call(companyId, AssistantDoc.invoice, const []),
         (v) => _filesEInvoices = v.filesEInvoices,
@@ -678,6 +738,7 @@ class AssistantController extends ChangeNotifier {
         // Consent is refused only where this company hasn't got it: this
         // undoes a local opt-in that ran ahead of a company save the server
         // has not applied.
+        _turnedOn.remove(_companyId);
         next = AssistantAvailability(
           available: false,
           reason: AssistantUnavailableReason.companyOff,
@@ -712,7 +773,7 @@ class AssistantController extends ChangeNotifier {
     if (!_entry.showsEntry) return;
     _open = true;
     if (!(_prefs.read(DevicePrefKeys.assistantSeen) ?? false) &&
-        _entry.offersShortcut) {
+        _entry.isOffered) {
       _prefs.write(DevicePrefKeys.assistantSeen, true);
     }
     notifyListeners();
@@ -725,6 +786,16 @@ class AssistantController extends ChangeNotifier {
   }
 
   void toggle() => isOpen ? close() : open();
+
+  /// Puts the keyboard in the welcome, which sets this while it shows.
+  VoidCallback? focusWelcome;
+
+  /// Puts the keyboard in the open panel: the composer, or the welcome where
+  /// there is no chat yet (nor a conversation, which pins what it can do when
+  /// it is made).
+  void focus() => _entry == AssistantEntry.chat
+      ? conversation.focusComposer?.call()
+      : focusWelcome?.call();
 
   /// Records this user's consent; the chat opens without waiting for the
   /// next refresh. Throws [AssistantRefusal] when the server refuses.
@@ -741,6 +812,62 @@ class AssistantController extends ChangeNotifier {
   /// until the server reports an answer at least as recent.
   final Map<String, int?> _consentGiven = {};
 
+  /// The companies turned on here, and when: a `/refresh` already under way
+  /// then could bring the old answer back, and take the welcome back a step
+  /// under the user.
+  final Map<String, DateTime> _turnedOn = {};
+  static const _turnedOnHold = Duration(minutes: 1);
+
+  /// The companies whose switch is being saved.
+  final Set<String> _switching = {};
+
+  /// Whether the active company's switch is being saved.
+  bool get isSwitching => _switching.contains(_companyId);
+
+  /// Turns the assistant on or off for the active company, as its admin; once
+  /// it is on, the admin's own consent is next. Throws where the company
+  /// can't be read or saved.
+  Future<AssistantSwitchResult> setForCompany({
+    required bool on,
+    bool fetchFirst = true,
+  }) async {
+    final save = _saveSwitch;
+    if (save == null || !_isAdmin) throw StateError('Not an admin here');
+    final companyId = _companyId;
+    _switching.add(companyId);
+    notifyListeners();
+    try {
+      final result = await save(companyId, on: on, fetchFirst: fetchFirst);
+      if (_disposed) return result;
+      // On only once the server has it, or it would refuse the consent.
+      if (on && result == AssistantSwitchResult.saved) {
+        _turnedOn[companyId] = _now();
+      }
+      if (!on || result == AssistantSwitchResult.saved) {
+        await companyOptIn(on: on, companyId: companyId);
+      }
+      if (on &&
+          (result == AssistantSwitchResult.saved ||
+              result == AssistantSwitchResult.refused)) {
+        _requestRefresh?.call();
+      }
+      return result;
+    } finally {
+      _switching.remove(companyId);
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  static AssistantAvailability _switchedOn(AssistantAvailability a) =>
+      AssistantAvailability(
+        available: true,
+        consentVersion: a.consentVersion,
+        consentedVersion: a.consentedVersion,
+        toolsHash: a.toolsHash,
+        toolsHashRead: a.toolsHashRead,
+        tools: a.tools,
+      );
+
   /// The company switch changed here: the stored availability follows at
   /// once, so the admin goes straight on to their own consent. Turning it
   /// on makes it available only when the company switch was the one thing
@@ -750,16 +877,10 @@ class AssistantController extends ChangeNotifier {
     if (!_isAdmin) return;
     // The screen saved one company's setting: never mark another's.
     if (companyId != null && companyId != _companyId) return;
+    if (!on) _turnedOn.remove(_companyId);
     final AssistantAvailability next;
     if (on && _availability.reason == AssistantUnavailableReason.companyOff) {
-      next = AssistantAvailability(
-        available: true,
-        consentVersion: _availability.consentVersion,
-        consentedVersion: _availability.consentedVersion,
-        toolsHash: _availability.toolsHash,
-        toolsHashRead: _availability.toolsHashRead,
-        tools: _availability.tools,
-      );
+      next = _switchedOn(_availability);
     } else if (!on && _availability.available) {
       next = AssistantAvailability(
         available: false,
@@ -889,16 +1010,26 @@ class AssistantController extends ChangeNotifier {
     final company = s?.currentCompany;
     final companyId = s?.currentCompanyId ?? '';
     if (userId != _userId || companyId != _companyId) {
-      if (userId != _userId) _consentGiven.clear();
+      if (userId != _userId) {
+        _consentGiven.clear();
+        _turnedOn.clear();
+      }
       _userId = userId;
       _companyId = companyId;
       _retire(_conversation);
       _conversation = null;
       _overdue = null;
+      _isNewAccount = false;
       _filesEInvoices = null;
       if (userId.isEmpty) _open = false;
     }
     var availability = company?.assistant ?? AssistantAvailability.missing;
+    final turnedOn = _turnedOn[companyId];
+    if (turnedOn != null &&
+        availability.reason == AssistantUnavailableReason.companyOff &&
+        _now().difference(turnedOn) < _turnedOnHold) {
+      availability = _switchedOn(availability);
+    }
     if (_consentGiven.containsKey(companyId)) {
       final given = _consentGiven[companyId];
       final reported = availability.consentedVersion;

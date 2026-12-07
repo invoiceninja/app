@@ -146,11 +146,17 @@ void main() {
       final e = _entry(_off('plan'));
       expect(e, AssistantEntry.upsell);
       expect(e.offersShortcut, isFalse);
+      expect(e.isOffered, isFalse);
     });
 
     test('company off opens the opt-in for an admin only', () {
-      expect(_entry(_off('company_off'), isAdmin: true), AssistantEntry.optIn);
-      expect(_entry(_off('company_off')), AssistantEntry.hidden);
+      final admin = _entry(_off('company_off'), isAdmin: true);
+      expect(admin, AssistantEntry.optIn);
+      expect(admin.isOffered, isTrue);
+      expect(admin.offersShortcut, isFalse);
+      final member = _entry(_off('company_off'));
+      expect(member, AssistantEntry.hidden);
+      expect(member.isOffered, isFalse);
     });
 
     for (final reason in [

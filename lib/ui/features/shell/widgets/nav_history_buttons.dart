@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/nav_history_controller.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/utils/history_back.dart';
 import 'package:admin/ui/core/utils/platform_modifier.dart';
 import 'package:admin/ui/core/widgets/shortcut_tooltip.dart';
 
@@ -232,11 +233,10 @@ class NavHistoryMouseListener extends StatelessWidget {
       behavior: HitTestBehavior.translucent,
       onPointerDown: (event) {
         if (event.kind != PointerDeviceKind.mouse) return;
-        final history = context.read<NavHistoryController>();
         if (event.buttons & kBackMouseButton != 0) {
-          history.back();
+          historyBack(context);
         } else if (event.buttons & kForwardMouseButton != 0) {
-          history.forward();
+          context.read<NavHistoryController>().forward();
         }
       },
       child: child,

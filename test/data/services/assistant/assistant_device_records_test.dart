@@ -429,6 +429,26 @@ void main() {
     );
   });
 
+  test('no invoices here is a new account only where the server has none '
+      'either', () async {
+    final records = AssistantDeviceRecords(db);
+    var asked = 0;
+    Future<bool> isNew(int? onServer) => records.hasNoInvoices('co', () async {
+      asked++;
+      return onServer;
+    });
+    await invoice('8', company: 'other');
+    expect(await isNew(0), isTrue);
+    // Just signed in, with nothing loaded yet; or it doesn't say.
+    expect(await isNew(2400), isFalse);
+    expect(await isNew(null), isFalse);
+    expect(asked, 3);
+    // Not asked what this device knows.
+    await invoice('1');
+    expect(await isNew(0), isFalse);
+    expect(asked, 3);
+  });
+
   test('covers everything only once a Sync walked to the end', () async {
     final records = AssistantDeviceRecords(db);
     await invoice('1');

@@ -299,7 +299,7 @@ class CreditActions {
       if (canEdit) ...[
         EntityActionItem(
           kind: CreditAction.runTemplate,
-          icon: Icons.auto_awesome_outlined,
+          icon: Icons.article_outlined,
           label: context.tr('run_template'),
           enabled: true,
           onTap: () => onTap(CreditAction.runTemplate),

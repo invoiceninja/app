@@ -189,7 +189,10 @@ Future<bool?> showPortalLinksNoticeDialog(BuildContext context) =>
       anchorPoint: foldAnchorPoint(context),
       builder: (d) => AlertDialog(
         title: Text(d.tr('contact_links_changed_title')),
-        content: Text(d.tr('contact_links_changed_body')),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Text(d.tr('contact_links_changed_body')),
+        ),
         actions: [
           OutlinedButton(
             onPressed: () => Navigator.of(d).pop(false),

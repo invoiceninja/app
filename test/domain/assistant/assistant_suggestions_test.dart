@@ -43,6 +43,7 @@ AssistantProjection _read(
   String tool,
   List<Map<String, Object?>> rows, {
   int? total,
+  int page = 1,
   String clientName = 'Acme',
   String operation = 'index',
 }) =>
@@ -52,7 +53,7 @@ AssistantProjection _read(
     ).project(McpCall(tool: tool, operation: operation), {
       'data': operation == 'show' ? rows.single : rows,
       'meta': {
-        'pagination': {'total': total ?? rows.length, 'current_page': 1},
+        'pagination': {'total': total ?? rows.length, 'current_page': page},
       },
     });
 
@@ -69,6 +70,13 @@ List<String> _next(
     today: _today,
   ))
     '$s',
+];
+
+/// What a new account's empty chat offers.
+const _fresh = [
+  'assistant_starter_create{}',
+  'assistant_starter_review{}',
+  'assistant_starter_find_setting{}',
 ];
 
 void main() {
@@ -265,8 +273,13 @@ void main() {
       'a list that is not whole, or past a card\'s limit, offers no bulk',
       () {
         expect(
-          _next(_read('invoices', [_invoice('1'), _invoice('2')], total: 40)),
-          isEmpty,
+          _next(
+            _read('invoices', [
+              _invoice('1', status: '1'),
+              _invoice('2', status: '1'),
+            ], total: 40),
+          ),
+          ['assistant_next_more{count: 25}'],
         );
         expect(
           _next(
@@ -276,6 +289,78 @@ void main() {
         );
       },
     );
+
+    test('the worst of a long overdue list are chased, and the rest come '
+        'next', () {
+      List<String> next(
+        List<Map<String, Object?>> rows, {
+        int total = 42,
+        int page = 1,
+      }) => _next(_read('invoices', rows, total: total, page: page));
+      Map<String, Object?> late(int i, {String? due, String balance = '100'}) =>
+          _invoice('$i', due: due ?? '2026-10-${10 + i}', balance: balance);
+      final oldest = [for (var i = 0; i < 25; i++) late(i % 20)];
+      oldest.sort((a, b) => '${a['due_date']}'.compareTo('${b['due_date']}'));
+
+      expect(next(oldest), [
+        'assistant_next_remind_all{count: 25}',
+        'assistant_next_more{count: 17}',
+      ]);
+      // Those that owe the most.
+      expect(
+        next([
+          late(5, balance: '900'),
+          late(1, balance: '80'),
+        ], total: 26).first,
+        'assistant_next_remind_all{count: 2}',
+      );
+      // Its last page.
+      expect(next([late(1), late(2)], total: 27, page: 2), [
+        'assistant_next_remind_all{count: 2}',
+      ]);
+
+      // In no order that makes these the ones; one isn't late; or it is only
+      // some of them that are.
+      const more = ['assistant_next_more{count: 25}'];
+      expect(next([late(5), late(1), late(3)], total: 90), [...more]);
+      expect(next([late(1), late(2, due: '2027-01-01')], total: 90), more);
+      expect(next([late(1, due: ''), late(2, due: '')], total: 90), more);
+      expect(
+        _next(
+          _read('invoices', oldest, total: 42),
+          can: const AssistantAbilities(),
+        ),
+        ['assistant_next_more{count: 17}'],
+      );
+    });
+
+    test('rows that were left out of a page are on no other: there is no '
+        'next', () {
+      final p = _read('invoices', [
+        for (var i = 0; i < 25; i++)
+          {..._invoice('$i'), 'po_number': 'P' * 90, 'number': 'N' * 90},
+      ], total: 60);
+      expect(p.truncated, isTrue);
+      expect(p.next, 0);
+    });
+
+    test('reminders for a whole page of a list: its next one', () {
+      List<String> after(int more) => [
+        for (final s in assistantReceiptFollowUps(
+          tool: 'send_invoice_reminders',
+          outcome: const AssistantWriteOutcome(
+            status: AssistantWriteStatus.done,
+            modelText: '',
+            recordIds: ['1', '2'],
+          ),
+          can: _all,
+          more: more,
+        ))
+          '$s',
+      ];
+      expect(after(17), ['assistant_next_more{count: 17}']);
+      expect(after(0), isEmpty);
+    });
 
     test('a read the reply does not show offers nothing for all of it', () {
       final p = _read('invoices', [_invoice('1'), _invoice('2')]);
@@ -525,7 +610,9 @@ void main() {
     });
 
     test('only what this user may do, and of a list that is whole', () {
-      expect(next([quote('1'), quote('2')], total: 40), isEmpty);
+      expect(next([quote('1'), quote('2')], total: 40), [
+        'assistant_next_more{count: 25}',
+      ]);
       expect(
         next([
           quote('1'),
@@ -631,26 +718,75 @@ void main() {
     test('the biggest currency\'s figures lead', () {
       expect(
         starters(overdue: [total('1', 1, 50), total('3', 3, 9840)]).first,
-        'assistant_starter_money_many{count: 3, amount: \$9840/3}',
+        'assistant_starter_money_many_read{count: 3, amount: \$9840/3}',
       );
       expect(
         starters(overdue: [total('', 1, 50)]).first,
-        startsWith('assistant_starter_money_one{'),
+        startsWith('assistant_starter_money_one_read{'),
       );
-      // Reading only, it doesn't offer to chase.
+    });
+
+    test('a starter that is sent says what it sends', () {
+      for (final s in [
+        for (final isNew in [true, false])
+          for (var day = 0; day < 8; day++)
+            ...assistantStarters(
+              can: _all,
+              today: _today.addDays(day),
+              overdue: [total('', 3, 9840)],
+              isNew: isNew,
+              money: (a, c) => '\$$a',
+              offers: (_) => true,
+            ),
+      ]) {
+        if (!s.fills) expect(s.textKey, s.labelKey);
+      }
+    });
+
+    test('an account with no invoices isn\'t asked about them', () {
+      List<String> fresh({
+        AssistantAbilities can = _all,
+        Set<String> tools = const {
+          'review_account',
+          'find_setting',
+          'feature_usage',
+          'cashflow_outlook',
+          'late_payers',
+        },
+      }) => [
+        for (var day = 0; day < 8; day++)
+          for (final s in assistantStarters(
+            can: can,
+            today: _today.addDays(day),
+            overdue: const [],
+            isNew: true,
+            offers: tools.contains,
+          ))
+            if (day == 0 || !_fresh.contains('$s')) '$s',
+      ];
+      expect(fresh(), _fresh);
+      expect(fresh(can: const AssistantAbilities()), _fresh.skip(1));
+      // Never none at all.
       expect(
-        starters(
-          overdue: [total('', 2, 50)],
-          can: const AssistantAbilities(),
-        ).first,
-        startsWith('assistant_starter_money_many_read{'),
+        fresh(can: const AssistantAbilities(), tools: const {}),
+        isNotEmpty,
+      );
+      // On a record, its own.
+      expect(
+        assistantStarters(
+          can: _all,
+          today: _today,
+          isNew: true,
+          record: (type: 'invoice', id: 'A'),
+        ).single.labelKey,
+        'assistant_starter_explain_invoice',
       );
     });
 
     test('an unknown currency is in no figure, and is still overdue', () {
       expect(
         starters(overdue: [total(null, 9, 99999), total('3', 3, 9840)]).first,
-        'assistant_starter_money_many{count: 3, amount: \$9840/3}',
+        'assistant_starter_money_many_read{count: 3, amount: \$9840/3}',
       );
       expect(
         starters(overdue: [total(null, 9, 99999)]).first,
@@ -845,7 +981,6 @@ void main() {
       'assistant_next_email': ['_one', '_it', '_all', '_some'],
       'assistant_next_sent': ['_one', '_it', '_all', '_some'],
       'assistant_next_convert': ['_one', '_it', '_all', '_some'],
-      'assistant_starter_money': ['_one', '_many', '_one_read', '_many_read'],
     };
     expect(keys, containsAll(built.keys));
     for (final key in keys) {
@@ -853,5 +988,29 @@ void main() {
         expect(copy, contains('$key$suffix'));
       }
     }
+  });
+
+  test('a page past the end of a list has no follow-ups', () {
+    final page =
+        AssistantResultProjector(
+          clientLookup: (_) =>
+              const AssistantClientInfo(name: 'Acme', currencyId: '1'),
+        ).project(const McpCall(tool: 'invoices', operation: 'index'), {
+          'data': <Object>[],
+          'meta': {
+            'pagination': {'total': 25, 'current_page': 2},
+          },
+        });
+    expect(page.complete, isFalse);
+    expect(
+      assistantFollowUps(
+        text: 'Here: [[results:r1]]',
+        results: [page],
+        resultOf: (ref) => page,
+        can: _all,
+        today: _today,
+      ),
+      isEmpty,
+    );
   });
 }

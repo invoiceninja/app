@@ -33,6 +33,7 @@ import 'package:admin/app/welcome_controller.dart';
 import 'package:admin/app/whats_new_controller.dart';
 import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/assistant_device_tools.dart';
+import 'package:admin/app/assistant_switch.dart';
 import 'package:admin/app/assistant_work.dart';
 import 'package:admin/app/version.dart';
 import 'package:admin/data/services/request_scope.dart';
@@ -3094,6 +3095,23 @@ class Services implements SidebarBadgeContext {
       },
       loadRecords: assistantRecords.load,
       loadOverdue: assistantRecords.overdue,
+      loadIsNew: (companyId) async {
+        final me = auth.session.value?.currentCompany;
+        if (me == null ||
+            me.id != companyId ||
+            !me.moduleEnabled(EntityType.invoice) ||
+            !me.mayBrowse(EntityType.invoice)) {
+          return false;
+        }
+        return assistantRecords.hasNoInvoices(
+          companyId,
+          () => RequestScope(companyId).run(
+            () => entities.invoices.api
+                .count(filters: const {'status': 'active,archived,deleted'})
+                .timeout(const Duration(seconds: 8)),
+          ),
+        );
+      },
       deviceTools: (companyId) => AssistantDeviceTools(
         companyId: companyId,
         isActive: () => auth.session.value?.currentCompanyId == companyId,
@@ -3383,6 +3401,14 @@ class Services implements SidebarBadgeContext {
         );
       },
       requestRefresh: () => unawaited(refreshScheduler.requestSoon()),
+      saveSwitch: (companyId, {required on, required fetchFirst}) =>
+          saveAssistantSwitch(
+            company: companyRepo,
+            sync: sync,
+            companyId: companyId,
+            on: on,
+            fetchFirst: fetchFirst,
+          ),
       refreshAfterWrite: (companyId, doc, outcome) async {
         if (outcome.recordIds.isNotEmpty) {
           // In the change's company's scope: after a switch, nothing is

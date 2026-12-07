@@ -93,6 +93,7 @@ import 'package:admin/ui/core/widgets/private_notes_callout.dart';
 import 'package:admin/app/legacy_material_theme.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/l10n/supported_locales.dart';
+import 'package:admin/ui/features/assistant/assistant_return.dart';
 import 'package:admin/ui/features/auth/views/soft_lock_host.dart';
 import 'package:admin/ui/features/shell/widgets/window_frame.dart';
 import 'package:admin/ui/core/list/list_column_widths.dart';
@@ -857,6 +858,12 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
     session: widget.services.auth.session,
   );
 
+  /// The way back to the AI assistant from what it opened.
+  late final AssistantReturn _assistantReturn = AssistantReturn(
+    assistant: widget.services.assistant,
+    history: _navHistory,
+  );
+
   /// Carries a settings search hit's field to the page that renders it — see
   /// [SettingsRevealController], provided at the root below.
   final SettingsRevealController _settingsReveal = SettingsRevealController();
@@ -1080,6 +1087,7 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
     widget.services.sync.stopRetries();
     widget.services.realtime.dispose();
     _navPersister.dispose();
+    _assistantReturn.dispose();
     _navHistory.dispose();
     _routeBreadcrumbs.dispose();
     _settingsReveal.dispose();
@@ -1190,6 +1198,7 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
         ChangeNotifierProvider<CommentsInboxController>.value(
           value: widget.services.commentsInbox,
         ),
+        ChangeNotifierProvider<AssistantReturn>.value(value: _assistantReturn),
         ChangeNotifierProvider<AssistantController>.value(
           value: widget.services.assistant,
         ),

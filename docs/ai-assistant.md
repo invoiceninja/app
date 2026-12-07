@@ -299,9 +299,11 @@ the model is told and what "Not for me" is kept by, so it is never renamed.
 
 - **Passed means there is nothing, not that nothing was seen.** A check passes
   only where a Sync has walked every list it reads to the end
-  (`sync_state.last_full_sync_at`); otherwise it is *unproven*, counted on its
-  own line ("5 checks found nothing on this device") and to the model as
-  `checks_not_proven`, and the coverage note says what was looked at. A bounced
+  (`sync_state.last_full_sync_at`); otherwise it is *unproven*: never counted
+  among "12 checks passed", listed under a line of its own when that is opened
+  ("5 checks found nothing on this device", the row itself where none passed),
+  told to the model as `checks_not_proven`, and the coverage note says what was
+  looked at. A bounced
   email is never passed: what became of one is as old as its invoice's last
   sync. What comes with the company (settings, gateways, banks) and the outbox
   are always known.
@@ -349,6 +351,9 @@ the model is told and what "Not for me" is kept by, so it is never renamed.
 - **Off reminders are a finding only with something overdue.** They are judged
   as `ReminderJob` does: `send_reminders`, a reminder enabled, and a paid plan
   on hosted; the company's own, not a client's or group's.
+- **A row that is only looked at opens when tapped; a button does something.**
+  View is the whole row with a chevron. What sends, sets up or adds has its
+  button, and the first of those is filled.
 - **The words are calm.** What, how much, one line of why; never what the law
   or the tax office wants; never a plan sold.
 
@@ -497,6 +502,17 @@ keyboard or large text leaves them too little room). Taking the chip away, New c
 going on to another record lets go of it; a list, or the record it was asked
 over (an invoice in a client's own list), doesn't.
 
+## Asking from search
+
+Global search ends with "Ask the assistant: …" and what was typed
+(`PaletteAskAssistant`), in All only, never for a pasted link, and only where
+`AssistantEntry.offersShortcut`. Choosing it opens the assistant and asks
+(`askAssistant`). **Nothing is sent before the user has agreed**: the consent
+comes first, and the question is in the composer after it. It also waits there
+offline, behind a reply being written, or a change waiting for approval,
+which a message would decline; text already there is kept, above it. The question is
+only ever what the user typed and chose: no link or URL carries one.
+
 ## Streaming
 
 A reply is not the response to a request. Holding a PHP-FPM worker open for a
@@ -613,8 +629,14 @@ aloud, copied or reported takes the next of these instead.
 newest reply, once it answered and nothing waits, up to three chips the app
 derives, never the model, from what the reply *shows*: the rows of its result
 lists, else the records it links, else the one record it read. A list that
-isn't whole, or past a card's 25, offers nothing for all of it; a reminder
-only for what is due; nothing the user may not do (`AssistantAbilities`: the
+isn't whole, or past a card's 25, offers nothing for all of it, but for
+reminders: of a long overdue list the page shown is offered where every row of
+it is late and they come worst first (the longest due, or the most owed), so
+that "these 25" are the right 25. Such a list says how much of it is shown
+("Showing 25 of 42"), never a total, with **View All** to the app's own list
+where one shows just that (`assistantListOf`), and "Show the next 17" under it
+and on the receipt of reminders for the whole page. A reminder is only
+for what is due; nothing the user may not do (`AssistantAbilities`: the
 conversation's changes, the company's permissions, and on an e-invoicing
 company no email, reminder or mark sent, since a row doesn't say whether its
 invoice was filed). One unpaid invoice is also offered a payment, one payment
@@ -658,12 +680,12 @@ invoices on this device. Sync for a full check."), nothing once complete.
   crossing the breakpoint never rebuilds the panel. Phones open `AssistantPhonePage`, its own
   route, so the system back closes it; while it shows, the dock stays away
   (`isOnPage`), so one conversation never has two composers.
-- What tapping the entry does follows its state (`openAssistantEntry`): an
-  admin whose company hasn't turned it on goes to the opt-in page, a plan
-  without it to the upgrade (the row shows a lock), otherwise the panel or
-  the phone page. On a phone the dashboard's app bar carries the same entry
+- Tapping the entry opens the panel or the phone page, whatever its state
+  (`openAssistantEntry`): where there is no chat yet, that shows the welcome
+  (below). On a phone the dashboard's app bar carries the same entry
   (`AssistantAppBarButton`) beside Search — the drawer row alone is easy to
-  miss.
+  miss. Both carry a "new" dot until it is first opened, for whoever may use it
+  or turn it on.
 - While the panel is closed, the row (and the phone icon) shows what the
   conversation is doing (`AssistantController.activity`): an accent dot
   while a change waits for approval, a neutral one while it works. The
@@ -673,6 +695,61 @@ invoices on this device. Sync for a full check."), nothing once complete.
   content's width never animates.
 - The Debug Panel's ✦ toggle shows the assistant on a self-hosted server,
   which it skips until phase 4.
+
+## Back to the chat
+
+Docked, what an answer opens opens beside the chat. As a sheet or a phone's
+page the chat closes first, so `AssistantReturn` keeps a way back: whatever
+closes it says what for (`leaving`), and from the moment that place is on
+screen
+
+- the shell draws `AssistantReturnButton` in the bottom-start corner, opposite
+  a screen's FAB: above the safe area and any bar the screen pins there (as a
+  toast), the phone's timer dock, and the timer pill where the user moved that to
+  the same corner. It carries the activity dot, is its icon alone while the user
+  scrolls down, and is not drawn over the keyboard, the drawer, or a sheet or
+  menu on one of the shell's own navigators. It opens the chat over the
+  place, leaving nothing: an editor's changes stay as they are.
+- on a phone, where the chat was a page, **every Back from that place brings
+  it back** (`NavHistoryController.reopens`), over the place it was open on:
+  Android's, the sidebar's arrow, and the record's own leading arrow and the
+  iPhone's edge swipe, which go up to its list everywhere else. An
+  iPhone has no other back. One history, so Android's back and the sidebar's
+  arrow stay the same thing (docs/architecture.md). A settings page or a list has
+  no arrow of its own to go back by; the button is the way.
+
+Either way the chat opens where it was left (`AssistantReadingPlace`).
+
+Both go, for good, once the chat is open again, the user goes back past the
+place, goes to another part of the app (its own section, or a record reached from
+it, is not one; another list, the dashboard or Settings is), has opened three
+more places, signs out, switches company or turns the assistant off.
+
+A laptop's sheet closes rather than staying beside the record: with the chat's
+400 gone the content is too narrow for a list and a record, so every layout under
+it would flip each time (why `Breakpoints.assistantDock` is where it is).
+
+## Welcome
+
+Where there is no chat yet the panel shows `AssistantWelcome`: what it is good
+for (three things to say to it, led by the user's own overdue figures, which are
+worked out on this device), then the one thing in the way, then Not now and the
+way on.
+
+- **An admin whose company has it off** turns it on there, and then agrees for
+  themselves, two steps in one place: the widget is the same one, so the second
+  replaces the first where it stood. The second button ignores half a second of
+  clicks, and the keyboard starts on neither.
+- **The switch saves the whole company** (`saveAssistantSwitch`, which the
+  Settings page uses too), so it reads the server's copy first and saves nothing
+  it couldn't read; the consent is asked for only once the server has the switch,
+  which it would refuse before. For a minute, a `/refresh` already under way can't
+  turn it off again here. Turned on in Settings, the assistant opens.
+- **A plan without it** says which plans have it, with Upgrade only where the
+  store rules and the user's role let it (`planGateCopyOf`).
+- The buttons stay in view while the words scroll, but for very large text and
+  short windows, where they come after them; a phone on its side puts the two
+  halves side by side.
 
 ## Composer
 
@@ -697,32 +774,49 @@ to the newest message; each reply's row is keyed by its item, so a reply's
 state (its announcement, a result set's Show all) is never another's; a
 screen reader hears each reply once it is complete, with "Waiting for your
 approval" when it proposed a change. On touch the records a reply links are
-chips under it, not inline links; text direction follows each message's own
+chips under it, not inline links, but for those its rows or answer already show
+(or, a client, whose they are); then its next steps, the first picked out, then
+Copy and Report. Text direction follows each message's own
 text. Offline, nothing can be sent or approved — the composer says so —
 while the transcript stays readable and its records still open. A user with
 more than one company sees the company's name under the panel's title: a
 conversation belongs to one company.
 
-The list is reversed (and shrink-wrapped, so a short chat starts at the top) —
-the newest message at the bottom, the list anchored
-there — rather than the plan's "user message pinned to the top by a trailing
-spacer": it follows a streaming reply with no measuring, and scrolling up
-more than a little stops the following (a chip offers the way back: "Jump to
-latest", or "Waiting for your approval · Review" while a card waits).
-Scrolled up, the newest row's real height is measured (`_OnHeightChange`,
+The list is reversed (and shrink-wrapped, so a short chat starts at the top),
+the newest message at the bottom. A reply is followed until the user's own
+message reaches the top of the view (its last lines, where it takes more than
+a third of it), and held there, so a long answer is read from its start; a
+change's card that is taller than the view is held by its own top instead,
+unless more than half a view was said before it, so nobody sees its button
+without seeing who it is for (`_FollowingList`). The held offset is worked out
+as the list is laid out (`_PlacedScrollPosition`), from each row's real height:
+set after the frame, every streamed line would be drawn in the wrong place
+first. A view that changes height keeps its top still, or its end when it was at
+the end (the keyboard opens to answer what the reply asks). Scrolling takes
+over, until the next message; a chip offers the way on: "Jump to latest", which
+follows the end from there, or "Waiting for your approval · Review" while a card
+waits, which stops at the top of a tall card, then goes on to its buttons. The
+view model keeps the place (`AssistantReadingPlace`), so a panel closed and
+opened is where it was, unless more was said meanwhile.
+Scrolled up, the newest row's height is measured (`_OnHeightChange`,
 on every row so the tree never changes, reported only for the newest), and
 whatever it grows by — a streaming reply, a card folding into its receipt —
 is added to the offset, so what the user went back to read stays put. The
 list's own extent is an estimate, which is why it isn't used for this.
 
 The empty state offers at most four starters (`assistantStarters`): what is
-overdue with its real figures ("3 invoices overdue · $9,840. Chase them?", the
+overdue with its real figures ("3 invoices overdue · $9,840. Which ones?", sent
+as it reads, like every starter; the
 biggest currency's, from Drift by the Overdue tab's own predicate, less those
 whose client or its group isn't on this device, which may be in any currency:
 with nothing else overdue, the fixed question), "Create an
 invoice for…" with changes on and the permission, which fills the composer
 for the user to finish rather than sending, and one question a day to
-discover (where a setting is, on a server that can say); "Review my account"
+discover (where a setting is, on a server that can say). An account with no
+invoices at all is offered only what works without any: to create one, the
+review, where a setting is. None on this device says nothing of an account that
+has just signed in, so there the server is asked how many there are
+(`hasNoInvoices`); unknown is not new. "Review my account"
 waits for a server that offers `review_account`, as "Revenue by client this
 year" and "What else could help me?", two of the questions to discover, do for
 `build_report` and `feature_usage`, and as the outlook's and late payers' do for
@@ -959,7 +1053,25 @@ contacts the server sends to (an email, not locked, not deleted —
 `SendEmail`), Cc the client's cc-only contacts, at most 4 and only when the
 first invitation is sent (`EmailDefaults::setCc`). An invoice with nobody to
 send to is skipped, since the server would only mark it sent; an invited
-contact the read didn't return makes the recipients unknown, never a skip. An email, URL or IBAN the user never typed is
+contact the read didn't return makes the recipients unknown, never a skip.
+
+**Preview** on an invoice, reminder or quote email card
+(`showAssistantEmailPreview`) shows what each client will get: subject and
+body, one record at a time. It asks `POST /api/v1/templates` for the record and
+the card's template (`AssistantBulkPlan.previewTemplate`) with a blank subject
+and body, which the server fills as it does on sending: the client's saved
+template (client, group, company), else its default in the client's language.
+That only reads, and the model is never asked. It draws through the app's email
+preview (`TemplatePreviewBody`), where no link or script works. It closes with
+its card. What the server's preview can't know is said in it: a draft's number
+(and a due date the email names) is assigned on sending, and the server fills in
+the first invited contact, so one that goes to anyone else says whose details
+those are. A payment's receipt has no Preview: it is sent by another path
+(`EmailPayment`) than `TemplateEngine` renders, which picks no partial-payment
+template and words the button in the company's language, not the client's. Nor
+has a receipt sent as a payment is recorded, which doesn't exist yet.
+
+An email, URL or IBAN the user never typed is
 flagged. Enter never approves, not even on the focused button: Cmd/Ctrl+Enter
 does while the card has focus (the button shows it, dimmed, with a
 keyboard), and Esc cancels. Once settled, the card becomes the app's receipt
@@ -1243,9 +1355,10 @@ with nobody looking.
   setting. So `auto_bill` is always `off`, and the card says so where the
   client's default isn't. No archive or restore either: restoring one that was
   running resumes its billing.
-- **The card says when:** how often, the first invoice's day, the next two (the
-  31st drifts to the 28th after a February, as the server steps it), how many,
-  when each is due; then what happens once it is started (emailed, or left as a
+- **The card says when:** how often and until when ("Every month, until you stop
+  it"), the first invoice's day, the next two (the
+  31st drifts to the 28th after a February, as the server steps it), the day each
+  is due where the user set one; then, in one note, what happens once it is started (emailed, or left as a
   draft, by `auto_email_invoice`; only marked sent where nobody invited has an
   address, or Peppol's own setting skips the email) and by when to start it,
   since the missed ones then go out one per hourly run. Where the company waits
@@ -1268,7 +1381,8 @@ with nobody looking.
   fee, which was that invoice's alone. Nor does it carry an optional line nobody
   chose on the quote it came from, which the invoice doesn't bill (nor does a
   copy). A line that names a
-  month will name it every time, which the card says (`:MONTH` and `:YEAR` in a
+  month or a year (`namesAPeriod`) will name it every time, which the card says
+  there (`:MONTH` and `:YEAR` in a
   new one's lines are filled per invoice).
 - Otherwise it is a create: the same taxes, flags, lost answers, **Delete
   draft** and (a new one's) **Edit in form**. It takes no stock, which moves only
@@ -1316,7 +1430,10 @@ motion changes state without moving anything:
 - A message, a reply and a card fade in and rise 8 px, once — each item
   remembers it appeared (`shown`), so a rebuild or a row scrolled back into
   view stays still.
-- While the assistant works, three dots pulse (`AssistantTypingDots`); they
+- While the assistant works, three dots pulse (`AssistantTypingDots`), but not
+  while a lookup's own row spins. After 4 s without either changing they say
+  "Working…", after 12 s that it can take a minute (`AssistantWaiting`); a
+  screen reader hears each line once a reply. The dots
   repeat forever, so they run only while the app is resumed and motion is
   on, as docs/motion-and-haptics.md requires. Streaming words end in a static
   accent caret.
@@ -1336,10 +1453,13 @@ motion changes state without moving anything:
   panel follows the company's formats as they load
   (`AssistantCompanyFormatter`). A phone in landscape opens the phone page,
   never the desktop sheet.
+- New chat shows once there is a chat to leave, and forgets it only when
+  something is said in the new one: until then Undo stands in its place
+  (`undoNewChat`), in memory like every chat. "Turn off for me" asks first.
 
 ## Consent
 
-Every user agrees before their first message (the consent sheet), recorded
+Every user agrees before their first message (the welcome's consent), recorded
 on the server per company user, and again whenever the server's
 `consent_version` rises. A consent saves to the company it was given in,
 even if the user switched meanwhile, and one given in this session holds
@@ -1556,9 +1676,6 @@ writes `failed` or `unknown` above 2% an hour.
   strings of the first phase; the rest are English until they are translated.
   The three that say what data goes where (`assistant_consent_body`,
   `assistant_optin_body`, `assistant_report_body`) wait for the legal sign-off.
-- **The upsell.** A plan without the assistant shows a locked row that opens
-  the upgrade; the plan's upsell sheet (`assistant_upsell_*`) waits for the
-  beta to end, since most Pro accounts can't get it yet.
 - **"New chat for :company".** The header already names the company for a
   user with more than one, so the empty state doesn't repeat it.
 - **Payment chips on a mark-paid receipt** (the bulk answer carries the

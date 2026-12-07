@@ -5,22 +5,25 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import 'package:admin/ui/core/widgets/in_scrollbar.dart';
+import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/app/whats_new_controller.dart';
 import 'package:admin/data/repositories/auth/auth_session.dart';
+import 'package:admin/domain/assistant/assistant_availability.dart';
 import 'package:admin/domain/companion_apps.dart';
 import 'package:admin/domain/mobile_app_promo.dart';
 import 'package:admin/domain/release_notes.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/feature_row.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
+import 'package:admin/ui/features/assistant/assistant_host.dart';
 import 'package:admin/ui/features/mobile_promo/mobile_app_promo_dialog.dart';
 import 'package:admin/ui/features/feedback/contact_us_dialog.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 
-/// How the dialog was closed. Every close means "seen"; the last three also
+/// How the dialog was closed. Every close means "seen"; all but the first also
 /// ask for something, done by [followWhatsNewResult] once the dialog is gone.
 sealed class WhatsNewResult {
   const WhatsNewResult();
@@ -43,6 +46,11 @@ final class WhatsNewOpenMobileApp extends WhatsNewResult {
   const WhatsNewOpenMobileApp();
 }
 
+/// The AI assistant highlight.
+final class WhatsNewOpenAssistant extends WhatsNewResult {
+  const WhatsNewOpenAssistant();
+}
+
 /// Feedback.
 final class WhatsNewFeedback extends WhatsNewResult {
   const WhatsNewFeedback();
@@ -58,6 +66,7 @@ Future<WhatsNewResult?> showWhatsNewDialog(
   String? since,
 }) {
   final session = context.read<Services>().auth.session.value;
+  final assistant = context.read<AssistantController?>()?.entry;
   // A note limited to hosted or to self-hosted servers is shown only on that
   // kind of server (`ReleaseNoteSurface.hosted` / `.selfHosted`). The
   // controller's lists already are; this keeps any other caller honest, and
@@ -73,7 +82,8 @@ Future<WhatsNewResult?> showWhatsNewDialog(
     builder: (_) => WhatsNewDialog(
       releases: forServer,
       since: since,
-      reachable: (target) => whatsNewTargetReachable(target, session),
+      reachable: (target) =>
+          whatsNewTargetReachable(target, session, assistant: assistant),
     ),
   );
 }
@@ -83,8 +93,9 @@ Future<WhatsNewResult?> showWhatsNewDialog(
 /// can't open, and a companion app only where it is offered.
 bool whatsNewTargetReachable(
   ReleaseHighlightTarget target,
-  AuthSession? session,
-) {
+  AuthSession? session, {
+  AssistantEntry? assistant,
+}) {
   final company = session?.currentCompany;
   return switch (target) {
     ReleaseHighlightRoute(:final module, :final permission) =>
@@ -97,6 +108,7 @@ bool whatsNewTargetReachable(
       app,
       session,
     ),
+    ReleaseHighlightAssistant() => assistant?.isOffered ?? false,
   };
 }
 
@@ -144,6 +156,12 @@ Future<void> followWhatsNewResult(
       GoRouter.maybeOf(context)?.go(path);
     case WhatsNewOpenMobileApp():
       await showMobileAppPromoDialog(context, isManual: true);
+    case WhatsNewOpenAssistant():
+      final assistant = context.read<AssistantController?>();
+      // It may have been turned off while the notes were read.
+      if (assistant != null && assistant.entry.isOffered) {
+        showAssistant(context, assistant);
+      }
     case WhatsNewFeedback():
       await showContactUsDialog(context);
     case WhatsNewClosed() || null:
@@ -221,6 +239,7 @@ class _WhatsNewDialogState extends State<WhatsNewDialog> {
   WhatsNewResult _resultFor(ReleaseHighlightTarget target) => switch (target) {
     ReleaseHighlightRoute(:final path) => WhatsNewOpenRoute(path),
     ReleaseHighlightMobileApp() => const WhatsNewOpenMobileApp(),
+    ReleaseHighlightAssistant() => const WhatsNewOpenAssistant(),
     // Their in-app home, never the store page: the dialog never links out.
     ReleaseHighlightCompanionApp() => const WhatsNewOpenRoute(
       kCompanionAppsRoute,

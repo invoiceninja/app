@@ -7,10 +7,14 @@ import 'package:admin/app/theme.dart';
 import 'package:admin/data/models/value/company_format_settings.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/models/value/datetime_format.dart';
+import 'package:admin/domain/assistant/assistant_answer.dart';
 import 'package:admin/domain/assistant/assistant_device_records.dart';
+import 'package:admin/domain/assistant/assistant_list_link.dart';
+import 'package:admin/domain/assistant/assistant_payers_answer.dart';
 import 'package:admin/domain/assistant/assistant_suggestions.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
+import 'package:admin/domain/sidebar_badge_modes.dart';
 import 'package:admin/ui/features/assistant/assistant_coverage_note.dart';
 import 'package:admin/ui/features/assistant/assistant_reply.dart';
 import 'package:admin/ui/features/assistant/assistant_suggestion_chips.dart';
@@ -655,6 +659,248 @@ void main() {
       expect(find.text('100'), findsNWidgets(7));
       expect(find.textContaining('Show all'), findsNothing);
     });
+  });
+
+  group('a list that isn\'t all of it', () {
+    AssistantProjection read({
+      int total = 42,
+      int page = 1,
+      int rows = 2,
+      Map<String, String> query = const {'overdue': 'true'},
+    }) =>
+        AssistantResultProjector(
+          clientLookup: (_) => const AssistantClientInfo(name: 'Acme'),
+        ).project(McpCall(tool: 'invoices', operation: 'index', query: query), {
+          'data': [
+            for (var i = 0; i < rows; i++)
+              {'id': '$i', 'number': 'N$i', 'client_id': 'c$i'},
+          ],
+          'meta': {
+            'pagination': {'total': total, 'current_page': page},
+          },
+        });
+    Widget list(
+      AssistantProjection p, {
+      void Function(AssistantLink link)? onOpenLink,
+    }) => AssistantResultRows(
+      projection: p,
+      formatter: null,
+      onOpenRecord: (_, _) {},
+      onOpenLink: onOpenLink,
+    );
+
+    testWidgets('says how much it is, and leads to the app\'s own', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final opened = <AssistantLink>[];
+      await pump(tester, list(read(), onOpenLink: opened.add));
+      expect(
+        tester.getSemantics(find.text('View All')),
+        isSemantics(
+          label: 'Showing 2 of 42\nView All',
+          isButton: true,
+          hasTapAction: true,
+        ),
+      );
+      await tester.tap(find.text('Showing 2 of 42'));
+      expect(opened.single.route, '/invoices');
+      expect(opened.single.list!.filters, {
+        'badge_mode': {'overdue'},
+      });
+
+      // A later page says which of them it has.
+      await pump(tester, list(read(page: 2, total: 27)));
+      expect(find.text('Showing \u206626–27\u2069 of 27'), findsOneWidget);
+      expect(find.text('View All'), findsNothing);
+
+      // All of it: nothing to say.
+      await pump(tester, list(read(total: 2), onOpenLink: opened.add));
+      expect(find.textContaining('Showing'), findsNothing);
+      handle.dispose();
+    });
+
+    test('leads only to a list of just those', () {
+      (String, Map<String, Set<String>>?)? to(
+        Map<String, String> query, {
+        String tool = 'invoices',
+      }) => switch (assistantListOf(
+        McpCall(tool: tool, operation: 'index', query: query),
+      )) {
+        null => null,
+        final link => (link.route, link.list?.filters),
+      };
+      const page = {
+        'per_page': '25',
+        'page': '2',
+        'sort': 'date|desc',
+        'status': 'active,archived',
+        'filter_deleted_clients': 'true',
+      };
+      // All of them, not as the list was last left.
+      expect(to(page).toString(), '(/invoices, {})');
+      for (final tab in ['draft', 'unpaid', 'paid']) {
+        expect(
+          to({...page, 'client_status': tab})?.$2.toString(),
+          '{badge_mode: {$tab}}',
+        );
+      }
+      expect(to(page, tool: 'clients').toString(), '(/clients, {})');
+      expect(to(page, tool: 'tax_rates'), isNull);
+      expect(to({'overdue': 'true'}, tool: 'quotes'), isNull);
+      for (final narrower in [
+        {'client_id': 'c1'},
+        {'client_status': 'cancelled'},
+        {'date_range': 'x'},
+        {'overdue': 'true', 'filter': 'acme'},
+        {'status': 'archived'},
+      ]) {
+        expect(to({...page, ...narrower}), isNull, reason: '$narrower');
+      }
+    });
+
+    test('every tab it opens on is one the invoices have', () {
+      for (final tab in ['draft', 'unpaid', 'overdue', 'paid']) {
+        expect(kInvoiceBadgeModes.map((m) => m.id), contains(tab));
+      }
+    });
+  });
+
+  group('on touch', () {
+    AssistantProjection read(String tool, List<Map<String, Object?>> rows) =>
+        AssistantResultProjector(
+          clientLookup: (_) => const AssistantClientInfo(name: 'Acme'),
+        ).project(McpCall(tool: tool, operation: 'index'), {'data': rows});
+    final late = read('invoices', [
+      for (var i = 1; i <= 9; i++)
+        {'id': 'I$i', 'number': 'N$i', 'client_id': 'C$i'},
+    ]);
+    Future<void> show(
+      WidgetTester tester,
+      String text, {
+      AssistantProjection? result,
+      bool expanded = false,
+    }) async {
+      final p = result ?? late;
+      final reply = AssistantReplyItem()
+        ..streaming = false
+        ..text.write(text);
+      reply.results[p.ref] = p;
+      if (expanded) reply.expandedResults.add(p.ref);
+      await pump(tester, const SizedBox());
+      await pump(
+        tester,
+        SingleChildScrollView(
+          child: AssistantReplyView(
+            reply: reply,
+            results: (ref) => ref == p.ref ? p : null,
+            labels: (_, id) => 'record $id',
+            formatter: null,
+            onOpenRecord: (_, _) {},
+            onCopy: () {},
+            onReport: () {},
+            followUps: const Text('next steps'),
+          ),
+        ),
+      );
+    }
+
+    const touch = TargetPlatformVariant({TargetPlatform.iOS});
+    Finder button(String id) => find.widgetWithText(ActionChip, 'record $id');
+
+    testWidgets('a record the rows show has no button of its own', (
+      tester,
+    ) async {
+      await show(
+        tester,
+        'From [[client:C1]], [[invoice:I2]], [[client:X]] and [[invoice:C2]]: '
+        '[[results:r1]]',
+      );
+      expect(button('C1'), findsNothing);
+      expect(button('I2'), findsNothing);
+      expect(button('X'), findsOneWidget);
+      // An invoice of a client's id is no such client.
+      expect(button('C2'), findsOneWidget);
+
+      // Past the rows that are in sight, until they are.
+      await show(tester, 'See [[invoice:I8]]: [[results:r1]]');
+      expect(button('I8'), findsOneWidget);
+      await show(tester, 'See [[invoice:I8]]: [[results:r1]]', expanded: true);
+      expect(button('I8'), findsNothing);
+
+      // Read, and not shown.
+      await show(tester, 'See [[client:C1]].');
+      expect(button('C1'), findsOneWidget);
+    }, variant: touch);
+
+    testWidgets('nor one an answer opens', (tester) async {
+      await show(
+        tester,
+        'How [[client:C1]] and [[client:C2]] pay.',
+        result: AssistantResultProjector(clientLookup: (_) => null)
+            .projectAnswer(
+              const AssistantPayersAnswer(
+                payers: [
+                  AssistantPayer(
+                    clientId: 'C1',
+                    averageDays: 41,
+                    paid: 3,
+                    late: 2,
+                    label: 'Acme',
+                  ),
+                ],
+              ),
+            ),
+      );
+      expect(button('C1'), findsNothing);
+      expect(button('C2'), findsOneWidget);
+    }, variant: touch);
+
+    testWidgets('the next steps come before Copy and Report', (tester) async {
+      await show(tester, 'Here: [[results:r1]]');
+      expect(
+        tester.getBottomLeft(find.text('next steps')).dy,
+        lessThanOrEqualTo(
+          tester.getTopLeft(find.byIcon(Icons.copy_outlined)).dy,
+        ),
+      );
+    }, variant: touch);
+  });
+
+  testWidgets('the first next step stands out; a record\'s questions are '
+      'equals', (tester) async {
+    Future<List<Color?>> fills({required bool aboutScreen}) async {
+      await pump(
+        tester,
+        AssistantFollowUpChips(
+          suggestions: [
+            for (final key in [
+              'assistant_next_email_it',
+              'assistant_next_sent_it',
+            ])
+              AssistantSuggestion(
+                AssistantSuggestionKind.email,
+                key,
+                aboutScreen: aboutScreen,
+              ),
+          ],
+          onSend: (_) {},
+        ),
+      );
+      return [
+        for (final c in tester.widgetList<ActionChip>(find.byType(ActionChip)))
+          c.backgroundColor,
+      ];
+    }
+
+    expect(await fills(aboutScreen: false), [
+      InTheme.light.accentSoft,
+      InTheme.light.surface,
+    ]);
+    expect(await fills(aboutScreen: true), [
+      InTheme.light.surface,
+      InTheme.light.surface,
+    ]);
   });
 
   testWidgets('a chip shows all of what it sends, however narrow', (

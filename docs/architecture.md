@@ -43,7 +43,9 @@ root navigator's route — so go_router's innermost-first walk lets dialogs,
 bottom sheets, pushed modal sub-flows, an open drawer, `/settings/**` and
 `/x/:id/edit` consume back first; it only runs when nothing else did. The pane's
 leading `←` keeps performing structural *up* (`entityCloseTargetPath`); the two
-are Android's Back / Up pair and must not be conflated.
+are Android's Back / Up pair and must not be conflated. The one exception is a
+record a phone's AI assistant opened, whose `←` goes back, to the chat
+(`NavHistoryController.backReopens`, docs/ai-assistant.md § Back to the chat).
 
 Three invariants hold that together, each of which fails silently:
 

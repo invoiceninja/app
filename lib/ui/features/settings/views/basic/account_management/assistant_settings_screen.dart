@@ -6,20 +6,17 @@ import 'package:provider/provider.dart';
 import 'package:admin/data/repositories/auth/auth_session.dart';
 import 'package:admin/domain/assistant/assistant_availability.dart';
 import 'package:admin/app/assistant_controller.dart';
+import 'package:admin/app/assistant_switch.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
+import 'package:admin/ui/features/assistant/assistant_host.dart';
 import 'package:admin/ui/features/settings/views/basic/account_management/company_settings_gate.dart';
 import 'package:admin/ui/features/settings/widgets/form_section.dart';
 import 'package:admin/ui/features/settings/widgets/settings_form_shell.dart';
 import 'package:admin/ui/features/settings/widgets/settings_screen_scaffold.dart';
 import 'package:admin/ui/features/settings/widgets/settings_switch_tile.dart';
-
-/// The company setting that turns the assistant on (`enable_ai_assistant`).
-/// The app does not model it, so it is read from and written to the raw
-/// settings, which a save sends back whole.
-const kAssistantCompanySetting = 'enable_ai_assistant';
 
 /// Searchable labels on the AI assistant page.
 const kAssistantSettingsSearchKeys = <String>['assistant'];
@@ -65,19 +62,22 @@ class _AssistantSettingsScreenState extends State<AssistantSettingsScreen> {
   Future<void> _set(Company company, bool on) async {
     if (_saving) return;
     setState(() => _saving = true);
-    final services = context.read<Services>();
-    final assistant = context.read<AssistantController?>();
+    final assistant = context.read<AssistantController>();
     try {
-      await services.company.updateCompany(
-        draft: company.copyWith(
-          rawSettings: {...company.rawSettings, kAssistantCompanySetting: on},
-        ),
-      );
-      // Straight on to the admin's own consent: no waiting for a refresh —
-      // for the company saved, never one switched to meanwhile.
-      await assistant?.companyOptIn(on: on, companyId: company.id);
+      // The page waited for the server's copy of the company.
+      final result = await assistant.setForCompany(on: on, fetchFirst: false);
       if (!mounted) return;
-      Notify.success(context, context.tr('saved_settings'));
+      if (result == AssistantSwitchResult.refused) {
+        Notify.error(context, context.tr('assistant_not_offered'));
+      } else if (on &&
+          result == AssistantSwitchResult.saved &&
+          assistant.companyId == company.id &&
+          assistant.entry.offersShortcut) {
+        // Straight on to the admin's own consent, and the chat.
+        showAssistant(context, assistant);
+      } else if (result != AssistantSwitchResult.failed) {
+        Notify.success(context, context.tr('saved_settings'));
+      }
     } catch (e) {
       if (!mounted) return;
       Notify.error(context, context.tr('error_refresh_page'), error: e);

@@ -9,13 +9,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:provider/provider.dart';
 
+import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/entity_modules.dart' show DisabledEntityDispatcher;
 import 'package:admin/data/models/domain/search_result.dart';
+import 'package:admin/domain/assistant/assistant_availability.dart';
 import 'package:admin/domain/entity_registry.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/ui/core/widgets/key_cap.dart';
+import 'package:admin/ui/features/assistant/assistant_view_model.dart';
 import 'package:admin/ui/features/shell/widgets/company_picker.dart';
 import 'package:admin/ui/features/settings/settings_search_catalog.dart';
 import 'package:admin/ui/features/shell/widgets/command_palette.dart';
@@ -23,6 +27,43 @@ import 'package:admin/ui/features/shell/widgets/search_palette_scope_bar.dart';
 
 import '../../../_localization_helper.dart';
 import '_shell_test_helpers.dart';
+
+class _Conversation implements AssistantViewModel {
+  final sent = <String>[];
+  @override
+  String draft = '';
+  @override
+  VoidCallback? get focusComposer => null;
+  @override
+  void Function(String text)? get fillComposer => null;
+  @override
+  bool get isWorking => false;
+  @override
+  bool get hasWaitingChange => false;
+  @override
+  Future<void> send(String text, {String? screen}) async => sent.add(text);
+  @override
+  dynamic noSuchMethod(Invocation i) =>
+      throw UnimplementedError('${i.memberName}');
+}
+
+class _Assistant extends ChangeNotifier implements AssistantController {
+  _Assistant(this.entry);
+  @override
+  final AssistantEntry entry;
+  @override
+  final _Conversation conversation = _Conversation();
+  @override
+  bool get isOnline => true;
+  var opened = 0;
+  @override
+  void open() => opened++;
+  @override
+  void focus() {}
+  @override
+  dynamic noSuchMethod(Invocation i) =>
+      throw UnimplementedError('${i.memberName}');
+}
 
 void main() {
   group('entityTypeForSearchGroup', () {
@@ -1030,6 +1071,7 @@ void main() {
       WidgetTester tester, {
       Size size = const Size(1200, 800),
       TargetPlatform platform = TargetPlatform.macOS,
+      AssistantController? assistant,
       required Future<void> Function() body,
     }) async {
       debugDefaultTargetPlatformOverride = platform;
@@ -1039,12 +1081,15 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
         await tester.pumpWidget(
-          wrapWithShell(
-            fixture.services,
-            Builder(
-              builder: (context) => TextButton(
-                onPressed: () => showCommandPalette(context),
-                child: const Text('trigger'),
+          ChangeNotifierProvider<AssistantController?>.value(
+            value: assistant,
+            child: wrapWithShell(
+              fixture.services,
+              Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => showCommandPalette(context),
+                  child: const Text('trigger'),
+                ),
               ),
             ),
           ),
@@ -1173,6 +1218,60 @@ void main() {
           expect(find.text('No records found'), findsOneWidget);
           expect(find.text('Search Clients for "zzzq"'), findsOneWidget);
           expect(find.text('Search Invoices for "zzzq"'), findsOneWidget);
+        },
+      );
+    });
+
+    for (final entry in AssistantEntry.values) {
+      testWidgets('the last row asks the assistant where that is the user\'s '
+          'to use: ${entry.name}', (tester) async {
+        final assistant = _Assistant(entry);
+        await open(
+          tester,
+          assistant: assistant,
+          body: () async {
+            await type(tester, 'zzzq');
+            final row = find.text('Ask the assistant: zzzq');
+            expect(row, entry.offersShortcut ? findsOneWidget : findsNothing);
+            if (!entry.offersShortcut) {
+              expect(find.textContaining('assistant'), findsNothing);
+              return;
+            }
+            expect(
+              tester.getTopLeft(row).dy,
+              greaterThan(
+                tester.getTopLeft(find.text('Search Invoices for "zzzq"')).dy,
+              ),
+            );
+            await tester.tap(row);
+            await tester.pumpAndSettle();
+            expect(find.byType(TextField), findsNothing);
+            expect(assistant.opened, 1);
+            expect(
+              assistant.conversation.sent,
+              entry == AssistantEntry.chat ? ['zzzq'] : isEmpty,
+            );
+            expect(
+              assistant.conversation.draft,
+              entry == AssistantEntry.chat ? '' : 'zzzq',
+            );
+          },
+        );
+      });
+    }
+
+    testWidgets('never for a link, nor in one category', (tester) async {
+      await open(
+        tester,
+        assistant: _Assistant(AssistantEntry.chat),
+        body: () async {
+          await type(tester, 'https://invoicing.co/app/clients/abc?company=c1');
+          expect(find.textContaining('Ask the assistant'), findsNothing);
+          await type(tester, 'prosper');
+          expect(find.text('Ask the assistant: prosper'), findsOneWidget);
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+          expect(find.textContaining('Ask the assistant'), findsNothing);
         },
       );
     });

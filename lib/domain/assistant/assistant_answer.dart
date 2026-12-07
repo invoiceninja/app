@@ -41,6 +41,9 @@ abstract class AssistantAnswer {
   /// The places it links, so that a reply shows each once.
   List<AssistantLink> get links => const [];
 
+  /// The records it opens, which no button under it need repeat.
+  Set<AssistantRecordRef> get records => const {};
+
   /// This without the links to [places], which are shown already.
   AssistantAnswer without(Set<(String, String?)> places) => this;
 }

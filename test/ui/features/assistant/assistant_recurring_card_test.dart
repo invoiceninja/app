@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:decimal/decimal.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -232,25 +235,25 @@ void main() {
         find.text('Saves a draft. Nothing is sent until you press Start.'),
         findsOneWidget,
       );
-      // No date and no due date of its own.
-      expect(find.text('Number assigned on save'), findsOneWidget);
-      expect(_row(tester, 'Frequency'), 'Monthly');
+      expect(_row(tester, 'Frequency'), 'Every month, until you stop it');
       expect(_row(tester, 'First invoice'), '2027-01-31');
       // The 31st drifts: shown, not found out.
       expect(_row(tester, 'Then'), '2027-02-28 · 2027-03-28');
-      expect(_row(tester, 'Remaining Cycles'), 'Endless');
-      expect(_row(tester, 'Due Date'), 'Use Payment Terms');
-      expect(_row(tester, 'Auto Bill'), 'Off');
+      // Nothing of what is as it always is.
+      for (final usual in [
+        'Number assigned on save',
+        'Due Date',
+        'Auto Bill',
+      ]) {
+        expect(find.text(usual), findsNothing);
+      }
       expect(find.text('Hosting :MONTH'), findsOneWidget);
       expect(_row(tester, 'Total'), r'$121.00');
       expect(
-        find.text('Once started, each invoice is emailed to Acme Corp.'),
-        findsOneWidget,
-      );
-      expect(
         _note(
-          'Start it by 2027-01-31. If you start later, the invoices it missed '
-          'are made too.',
+          'Once started, each invoice is emailed to Acme Corp. Start it by '
+          '2027-01-31. If you start later, the invoices it missed are made '
+          'too.',
         ),
         findsOneWidget,
       );
@@ -282,15 +285,15 @@ void main() {
         ),
       );
       expect(_row(tester, 'Then'), '2027-02-01');
-      expect(_row(tester, 'Remaining Cycles'), '2');
+      expect(_row(tester, 'Frequency'), 'Every month · 2 invoices');
       expect(_row(tester, 'Due Date'), 'Day 15 of the month');
       expect(
-        find.text(
+        find.textContaining(
           'Once started, each invoice is saved as a draft for you to send.',
         ),
         findsOneWidget,
       );
-      expect(find.text('Number assigned on save'), findsOneWidget);
+      expect(find.textContaining('Number assigned'), findsNothing);
       expect(find.textContaining('out of stock'), findsNothing);
     });
 
@@ -303,6 +306,7 @@ void main() {
         ),
       );
       expect(find.text('Then'), findsNothing);
+      expect(_row(tester, 'Frequency'), '1 invoice');
       // It has nothing to miss, and nothing to wait for.
       expect(find.textContaining('Start it by'), findsNothing);
       expect(find.textContaining('unpaid'), findsNothing);
@@ -364,7 +368,7 @@ void main() {
       expect(find.text('Then'), findsNothing);
       expect(find.textContaining('it missed'), findsNothing);
       expect(
-        find.text('Each invoice waits while the last one is unpaid.'),
+        find.textContaining('Each invoice waits while the last one is unpaid.'),
         findsOneWidget,
       );
     });
@@ -379,7 +383,7 @@ void main() {
       await _pump(tester, _create(contacts: [nobody]));
       expect(find.textContaining('is emailed'), findsNothing);
       expect(
-        find.text(
+        find.textContaining(
           'Once started, each invoice is marked sent. Acme Corp has no contact '
           'to email.',
         ),
@@ -392,7 +396,7 @@ void main() {
       );
       expect(find.textContaining('email'), findsNothing);
       expect(
-        find.text('Once started, each invoice is marked sent.'),
+        find.textContaining('Once started, each invoice is marked sent.'),
         findsOneWidget,
       );
       // Left as drafts, nobody is emailed anyway.
@@ -554,7 +558,6 @@ void main() {
       expect(find.text(r'$121.00'), findsOneWidget);
       expect(_row(tester, 'First invoice'), '2027-01-01');
       expect(_row(tester, 'Then'), '2027-02-01 · 2027-03-01');
-      expect(_row(tester, 'Auto Bill'), 'Off');
       expect(
         find.text('A month named in the lines stays the same each time.'),
         findsOneWidget,
@@ -565,6 +568,52 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Save draft'));
       expect(pumped.calls, ['approve']);
       expect(Decimal.parse(pumped.total!), Decimal.fromInt(121));
+    });
+
+    testWidgets('says a month in its lines stays, where there is one', (
+      tester,
+    ) async {
+      Future<void> pump(String notes) => _pump(
+        tester,
+        _make(
+          invoice: {
+            ..._invoice(),
+            'line_items': [
+              {'notes': notes, 'cost': 121, 'quantity': 1, 'type_id': '1'},
+            ],
+          },
+        ),
+      );
+      final said = find.textContaining('A month named in the lines');
+      for (final dated in [
+        'Rent, Oct',
+        'Hosting (December)',
+        'Support 2026',
+        'rent for november',
+        'RENT, NOV',
+        'MAY RENT',
+      ]) {
+        await pump(dated);
+        expect(said, findsOneWidget, reason: dated);
+      }
+      for (final not in [
+        'Hosting',
+        'Maybe a marching band, 120268 miles',
+        'You may march',
+        'a mar on the dec',
+      ]) {
+        await pump(not);
+        expect(said, findsNothing, reason: not);
+      }
+    });
+
+    test('every frequency has its words', () {
+      final copy =
+          jsonDecode(File('assets/i18n/_app_pending.json').readAsStringSync())
+              as Map;
+      for (final name in kAssistantFrequencies.keys) {
+        expect(copy['assistant_every_$name'], startsWith('Every '));
+      }
     });
 
     testWidgets('shows and expects the total without its fees', (tester) async {

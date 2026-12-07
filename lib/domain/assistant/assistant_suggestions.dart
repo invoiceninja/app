@@ -214,13 +214,15 @@ const _payers = AssistantSuggestion(
 ///
 /// [overdue] is what this device says is past due, null while that is read
 /// (the starters are then the fixed ones). [money] formats an amount, null
-/// while the company's formats load. [record] is the record on screen, with
-/// [recordInfo] once it is read: an invoice's or a client's own starters then
-/// replace the general ones.
+/// while the company's formats load. [isNew] is an account with no invoices at
+/// all: every question about them would come back empty. [record] is the
+/// record on screen, with [recordInfo] once it is read: an invoice's or a
+/// client's own starters then replace the general ones.
 List<AssistantSuggestion> assistantStarters({
   required AssistantAbilities can,
   required Date today,
   List<AssistantOverdueTotal>? overdue,
+  bool isNew = false,
   String Function(Decimal amount, String currencyId)? money,
   AssistantRecordRef? record,
   AssistantRecordInfo? recordInfo,
@@ -230,6 +232,26 @@ List<AssistantSuggestion> assistantStarters({
       ? const <AssistantSuggestion>[]
       : assistantRecordStarters(record, recordInfo, can, offers: offers);
   if (own.isNotEmpty) return own;
+
+  bool has(String tool) => offers?.call(tool) ?? false;
+  const review = AssistantSuggestion(
+    AssistantSuggestionKind.review,
+    'assistant_starter_review',
+  );
+  const create = AssistantSuggestion(
+    AssistantSuggestionKind.create,
+    'assistant_starter_create',
+    textKey: 'assistant_starter_create_prefix',
+    fills: true,
+  );
+  if (isNew) {
+    final first = [
+      if (can.mayCreate) create,
+      if (has('review_account')) review,
+      if (has('find_setting')) _findSetting,
+    ];
+    if (first.isNotEmpty) return first;
+  }
 
   const fixed = AssistantSuggestion(
     AssistantSuggestionKind.overdue,
@@ -255,40 +277,26 @@ List<AssistantSuggestion> assistantStarters({
         ? fixed
         : AssistantSuggestion(
             AssistantSuggestionKind.overdue,
-            [
-              'assistant_starter_money',
-              top.count == 1 ? 'one' : 'many',
-              // "Chase them?" only where it can.
-              if (!can.mayEmail) 'read',
-            ].join('_'),
+            top.count == 1
+                ? 'assistant_starter_money_one_read'
+                : 'assistant_starter_money_many_read',
             params: {'count': '${top.count}', 'amount': amount},
-            textKey: 'assistant_starter_overdue',
           );
   }
   final discoveries = [
     ..._discoveries,
-    if (offers?.call('find_setting') ?? false) _findSetting,
-    if (offers?.call('build_report') ?? false) _report,
-    if (offers?.call('feature_usage') ?? false) _usage,
-    if (offers?.call('cashflow_outlook') ?? false) _cashflow,
-    if (offers?.call('late_payers') ?? false) _payers,
+    if (has('find_setting')) _findSetting,
+    if (has('build_report')) _report,
+    if (has('feature_usage')) _usage,
+    if (has('cashflow_outlook')) _cashflow,
+    if (has('late_payers')) _payers,
   ];
   final day =
       today.differenceInDays(const Date(2026, 1, 1)) % discoveries.length;
   return [
     ?late,
-    if (offers?.call('review_account') ?? false)
-      const AssistantSuggestion(
-        AssistantSuggestionKind.review,
-        'assistant_starter_review',
-      ),
-    if (can.mayCreate)
-      const AssistantSuggestion(
-        AssistantSuggestionKind.create,
-        'assistant_starter_create',
-        textKey: 'assistant_starter_create_prefix',
-        fills: true,
-      ),
+    if (has('review_account')) review,
+    if (can.mayCreate) create,
     discoveries[day],
     // Nothing late to lead with: another one too.
     if (late == null) discoveries[(day + 1) % discoveries.length],
@@ -420,7 +428,8 @@ List<AssistantSuggestion> assistantFollowUps({
   required Date today,
 }) {
   final out = <AssistantSuggestion>[];
-  for (final (entity, rows, partial) in _shown(text, results, resultOf)) {
+  final shown = _shown(text, results, resultOf);
+  for (final (entity, rows, partial, _) in shown) {
     final chips = switch (entity) {
       'invoices' => _invoiceFollowUps(rows, can, today, partial: partial),
       'quotes' => [
@@ -441,10 +450,31 @@ List<AssistantSuggestion> assistantFollowUps({
       if (!out.contains(chip)) out.add(chip);
     }
   }
-  return out.take(kAssistantMaxFollowUps).toList();
+  // The rest of the list it ends with.
+  final more = switch (shown) {
+    [(_, _, _, final next), ...] => _nextPage(next),
+    _ => null,
+  };
+  return [...out.take(kAssistantMaxFollowUps - (more == null ? 0 : 1)), ?more];
 }
 
-typedef _Rows = (String entity, List<Map<String, Object?>> rows, bool partial);
+/// The [next] rows of a list read a page at a time; null where there are none.
+AssistantSuggestion? _nextPage(int next) => next == 0
+    ? null
+    : AssistantSuggestion(
+        AssistantSuggestionKind.records,
+        'assistant_next_more',
+        params: {'count': '$next'},
+      );
+
+/// Some rows, whether they are only part of what there is, and how many the
+/// next page of it has.
+typedef _Rows = (
+  String entity,
+  List<Map<String, Object?>> rows,
+  bool partial,
+  int next,
+);
 
 /// What the reply shows, the last of it first.
 List<_Rows> _shown(
@@ -456,7 +486,8 @@ List<_Rows> _shown(
   final lists = [
     for (final s in spans.reversed)
       if (s is AssistantResultsSpan)
-        if (resultOf(s.ref) case final p?) (p.entity, p.rows, !p.complete),
+        if (resultOf(s.ref) case final p?)
+          (p.entity, p.rows, !p.complete, p.next),
   ];
   if (lists.isNotEmpty) return lists;
 
@@ -475,7 +506,7 @@ List<_Rows> _shown(
   }
   if (out.isNotEmpty) {
     return [
-      for (final e in out.entries) (e.key, e.value.values.toList(), false),
+      for (final e in out.entries) (e.key, e.value.values.toList(), false, 0),
     ];
   }
 
@@ -483,7 +514,7 @@ List<_Rows> _shown(
   final last = results.lastOrNull;
   if (last == null) return const [];
   if (last.rows.length == 1 || last.entity == 'aging') {
-    return [(last.entity, last.rows, !last.complete)];
+    return [(last.entity, last.rows, !last.complete, 0)];
   }
   return const [];
 }
@@ -520,8 +551,15 @@ List<AssistantSuggestion> _invoiceFollowUps(
     all: some.length == invoices.length,
   );
 
+  // Of a list too long for one card, the page shown: where all of it is late
+  // and the rest can wait for it.
+  final worst =
+      partial &&
+      invoices.isNotEmpty &&
+      invoices.every((i) => i.isOverdue(today)) &&
+      _worstFirst(invoices);
   return [
-    if (offers(late) && can.mayEmail)
+    if ((offers(late) || worst) && can.mayEmail)
       ?chip(AssistantSuggestionKind.remind, 'assistant_next_remind', late),
     if (offers(drafts) && can.mayEmail)
       ?chip(AssistantSuggestionKind.email, 'assistant_next_email', drafts),
@@ -548,6 +586,23 @@ List<AssistantSuggestion> _invoiceFollowUps(
       ),
     if (invoices.length == 1) ?_clientInvoices(invoices.single.clientName),
   ];
+}
+
+/// The longest due first, or those that owe the most.
+bool _worstFirst(List<AssistantInvoiceRow> invoices) {
+  bool ordered(int Function(AssistantInvoiceRow a, AssistantInvoiceRow b) by) {
+    for (var i = 1; i < invoices.length; i++) {
+      if (by(invoices[i - 1], invoices[i]) > 0) return false;
+    }
+    return invoices.isNotEmpty;
+  }
+
+  // As the server orders them: by the invoice's date, not a deposit's.
+  String due(AssistantInvoiceRow i) => '${i.row['due_date'] ?? ''}';
+  return ordered((a, b) => due(a).compareTo(due(b))) ||
+      // All the same says nothing of their order.
+      (invoices.first.balance > invoices.last.balance &&
+          ordered((a, b) => b.balance.compareTo(a.balance)));
 }
 
 /// The quotes a reply shows: the approved ones are billed, the drafts sent.
@@ -737,7 +792,7 @@ List<AssistantSuggestion> _agingFollowUps(List<Map<String, Object?>> rows) => [
 /// quote was converted to; a payment recorded without a receipt ([receiptEmailed]
 /// false) has one emailed; a new client is billed, and a new vendor paid; a
 /// timer is stopped ([timerStarted]: a new task's was started with it), or
-/// started.
+/// started; reminders for a whole page of a list lead to its next ([more]).
 /// [tool] is the curated tool that made the change; [clientName] names who a new
 /// document is for, or the new client or vendor itself.
 List<AssistantSuggestion> assistantReceiptFollowUps({
@@ -747,6 +802,7 @@ List<AssistantSuggestion> assistantReceiptFollowUps({
   String clientName = '',
   bool receiptEmailed = false,
   bool timerStarted = false,
+  int more = 0,
 }) {
   if (outcome.status != AssistantWriteStatus.done) return const [];
   final count = outcome.recordIds.length;
@@ -821,6 +877,8 @@ List<AssistantSuggestion> assistantReceiptFollowUps({
           'assistant_next_receipt_it',
         ),
       ];
+    case 'send_invoice_reminders':
+      return [?_nextPage(more)];
     // The invoices, said so: "it" could be the quote.
     case 'convert_quotes' when outcome.created.isNotEmpty && can.mayEmail:
       return [

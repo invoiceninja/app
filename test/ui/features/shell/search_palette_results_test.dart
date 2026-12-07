@@ -656,4 +656,54 @@ void main() {
       expect(hit.matches, [(5, 12)], reason: 'the whole second word');
     });
   });
+
+  group('asking the assistant', () {
+    PaletteResults build(
+      String query, {
+      List<SearchResult>? hits,
+      bool askAssistant = true,
+      String? scope,
+    }) => buildPaletteResults(
+      query: query,
+      hits: hits ?? fallback,
+      serverFiltered: false,
+      listScopes: const ['clients'],
+      askAssistant: askAssistant,
+      scope: scope,
+    );
+
+    test('ends All, found or not, and is never what Enter opens first', () {
+      for (final query in ['Pro', 'zzzq']) {
+        final items = build(query).items;
+        expect(items.last, isA<PaletteAskAssistant>());
+        expect(items.whereType<PaletteAskAssistant>(), hasLength(1));
+        expect(
+          build(query).selectable.first,
+          isNot(isA<PaletteAskAssistant>()),
+        );
+        // It is no result.
+        expect(build(query).total, build(query, askAssistant: false).total);
+      }
+    });
+
+    test('is there with nothing else to offer', () {
+      final view = buildPaletteResults(
+        query: 'zzzq',
+        hits: const [],
+        serverFiltered: true,
+        askAssistant: true,
+      );
+      expect(view.items, [isA<PaletteNoMatches>(), isA<PaletteAskAssistant>()]);
+    });
+
+    test('not in one category, nor where it is not offered', () {
+      for (final view in [
+        build('Pro', scope: 'clients'),
+        build('Pro', askAssistant: false),
+        build('zzzq', askAssistant: false),
+      ]) {
+        expect(view.items.whereType<PaletteAskAssistant>(), isEmpty);
+      }
+    });
+  });
 }

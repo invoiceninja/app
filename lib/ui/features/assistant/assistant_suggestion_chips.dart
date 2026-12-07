@@ -32,9 +32,10 @@ extension AssistantSuggestionWords on AssistantSuggestion {
   };
 }
 
-/// The next steps under a reply or a receipt: tapping one sends its words as
-/// the user's message, and the normal card follows. Nothing when there are
-/// none, or ([onSend] null) nothing can be sent.
+/// The next steps under a reply or a receipt, the first of them picked out:
+/// tapping one sends its words as the user's message, and the normal card
+/// follows. Nothing when there are none, or ([onSend] null) nothing can be
+/// sent.
 class AssistantFollowUpChips extends StatelessWidget {
   const AssistantFollowUpChips({
     super.key,
@@ -53,6 +54,10 @@ class AssistantFollowUpChips extends StatelessWidget {
   /// Around the chips, and gone with them.
   final EdgeInsetsGeometry padding;
 
+  /// The next step most likely wanted. A record's own questions are each as
+  /// likely as the next.
+  bool _leads(int i) => i == 0 && !suggestions.first.aboutScreen;
+
   @override
   Widget build(BuildContext context) {
     final send = onSend;
@@ -64,7 +69,7 @@ class AssistantFollowUpChips extends StatelessWidget {
         spacing: InSpacing.sm,
         runSpacing: InSpacing.sm / 2,
         children: [
-          for (final s in suggestions)
+          for (final (i, s) in suggestions.indexed)
             ActionChip(
               // All of it, over as many lines as it takes: what a tap sends
               // as the user's words is never out of sight. The icon and the
@@ -92,9 +97,16 @@ class AssistantFollowUpChips extends StatelessWidget {
                   ],
                 ),
               ),
-              labelStyle: TextStyle(color: theme.ink, fontSize: 13),
-              backgroundColor: theme.surface,
-              side: BorderSide(color: theme.border),
+              labelStyle: TextStyle(
+                color: _leads(i) ? theme.accentInk : theme.ink,
+                fontSize: 13,
+              ),
+              backgroundColor: _leads(i) ? theme.accentSoft : theme.surface,
+              side: BorderSide(
+                color: _leads(i)
+                    ? theme.accent.withValues(alpha: 0.4)
+                    : theme.border,
+              ),
               onPressed: () => switch (onFill) {
                 final fill? when s.fills => fill('${s.text(context)} '),
                 _ => send(s.text(context)),

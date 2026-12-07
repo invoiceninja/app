@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -11,12 +12,14 @@ import 'package:provider/provider.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
+import 'package:admin/app/nav_history_controller.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/ui/features/clients/widgets/client_limit.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/list/master_detail_nav_scope.dart';
 import 'package:admin/ui/core/list/narrow_pane_transition.dart';
+import 'package:admin/ui/core/utils/history_back.dart';
 import 'package:admin/ui/core/utils/text_input_focus.dart';
 import 'package:admin/ui/core/widgets/hidden_shell_navigator.dart';
 import 'package:admin/ui/core/widgets/last_frame_boundary.dart';
@@ -173,6 +176,17 @@ String entityBasePathFromEditorPath(String path) {
     return slash <= 0 ? detail : detail.substring(0, slash);
   }
   return path;
+}
+
+/// A record a phone's AI assistant opened closes back to the chat rather than
+/// up to its list: on an iPhone the pane's arrow and the edge swipe are the
+/// only back there is (docs/ai-assistant.md § Back to the chat). False
+/// everywhere else.
+bool _goesBack(BuildContext context) {
+  final history = context.read<NavHistoryController?>();
+  if (history == null || !history.backReopens) return false;
+  unawaited(historyBackGuarded(context));
+  return true;
 }
 
 class _MasterDetailLayoutState extends State<MasterDetailLayout>
@@ -708,6 +722,12 @@ class _MasterDetailLayoutState extends State<MasterDetailLayout>
   }
 
   void _goToCloseTarget(Uri uri) {
+    if (_goesBack(context)) {
+      // Nothing closed here: it left, with the record open behind it, which
+      // must not stay slid away for when the user is back.
+      _narrow.value = 1;
+      return;
+    }
     GoRouter.of(context).go(
       entityCloseTargetPath(
         basePath: widget.basePath,
@@ -1286,6 +1306,7 @@ class _PaneRoot extends StatelessWidget {
       // the close target (edit → detail parent; detail/create → list). The
       // edit route's `onExit` guard still fires on this `go`, so a dirty edit
       // still prompts before navigating.
+      if (_goesBack(context)) return;
       final uri = routerStateOf(context).uri;
       GoRouter.of(context).go(
         entityCloseTargetPath(

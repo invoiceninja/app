@@ -708,7 +708,7 @@ void main() {
       return services;
     }
 
-    testWidgets('by section, each with how much, why and one button', (
+    testWidgets('by section, each with how much, why and the way to it', (
       tester,
     ) async {
       final opened = <String>[];
@@ -724,9 +724,57 @@ void main() {
       expect(find.textContaining(RegExp('1[.,]250')), findsOneWidget);
       expect(find.textContaining(RegExp('11[.,]090')), findsNothing);
       expect(find.text('\u2068Acme\u2069, \u2066+2\u2069'), findsOneWidget);
-      expect(find.byType(OutlinedButton), findsNWidgets(3));
-      await tester.tap(find.byType(OutlinedButton).first);
+      await tester.tap(find.text('3 invoices are overdue'));
       expect(opened, ['/overdue_invoices']);
+    });
+
+    testWidgets('one that is only looked at is a row to tap, a finger tall; '
+        'the first that can be dealt with stands out', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      final opened = <String>[];
+      AssistantOpenFix fix(String label, String route) =>
+          AssistantOpenFix(label, AssistantLink(title: '', route: route));
+      final answer = AssistantFindingsAnswer(
+        companyId: 'co1',
+        findings: const [
+          AssistantFinding(AssistantCheck.drafts, tally: AssistantTally(2)),
+          AssistantFinding(AssistantCheck.onlinePayments),
+          AssistantFinding(AssistantCheck.logo),
+        ],
+        fixes: {
+          AssistantCheck.drafts: fix('view', '/drafts'),
+          AssistantCheck.onlinePayments: fix('assistant_fix_set_up', '/pay'),
+          AssistantCheck.logo: fix('add', '/logo'),
+        },
+      );
+      await pump(tester, answer, onOpen: (l) => opened.add(l.route));
+      expect(find.text('View'), findsNothing);
+      expect(find.byIcon(Icons.chevron_right), findsOneWidget);
+      final row = find.ancestor(
+        of: find.text('2 draft invoices are over a week old'),
+        matching: find.byType(InkWell),
+      );
+      final height = tester.getSize(row).height;
+      await tester.tap(
+        find.text("Clients don't see a draft until you send it."),
+      );
+      expect(opened, ['/drafts']);
+
+      expect(find.widgetWithText(FilledButton, 'Set up'), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'Add'), findsOneWidget);
+      await tester.tap(find.text('Set up'));
+      expect(opened.last, '/pay');
+
+      // Not for them, so the next one does.
+      await tester.tap(find.text('Not for me').first);
+      await tester.pump();
+      expect(find.widgetWithText(FilledButton, 'Add'), findsOneWidget);
+
+      // Nothing to open: nothing to tap.
+      await pump(tester, answer);
+      expect(find.byIcon(Icons.chevron_right), findsNothing);
+      debugDefaultTargetPlatformOverride = null;
+      expect(height, greaterThanOrEqualTo(InSizes.touchTarget));
     });
 
     testWidgets('what passed is put away, and opens', (tester) async {
@@ -750,7 +798,7 @@ void main() {
         ),
       );
       expect(find.text('2 checks passed'), findsOneWidget);
-      expect(find.text('1 check found nothing on this device'), findsOneWidget);
+      expect(find.text('1 check found nothing on this device'), findsNothing);
       expect(
         find.text(
           'Checked 120 invoices on this device. Sync for a full check.',
@@ -759,7 +807,38 @@ void main() {
       );
       await tester.tap(find.text('2 checks passed'));
       await tester.pump();
-      expect(find.text('Drafts left unsent'), findsNothing);
+      double top(String text) => tester.getTopLeft(find.text(text)).dy;
+      // Apart from what did, under words of its own.
+      expect(
+        top('1 check found nothing on this device'),
+        greaterThan(top('Your address')),
+      );
+      expect(
+        top('Drafts left unsent'),
+        greaterThan(top('1 check found nothing on this device')),
+      );
+      // The note under the card says it already.
+      expect(find.textContaining('Sync'), findsOneWidget);
+    });
+
+    testWidgets('what isn\'t proven says why, and is all there is where '
+        'nothing passed', (tester) async {
+      await pump(
+        tester,
+        _answer(
+          passed: const [],
+          unproven: const [AssistantCheck.drafts],
+          gap: AssistantGap.archived,
+        ),
+      );
+      expect(find.byIcon(Icons.check_circle_outline), findsNothing);
+      await tester.tap(find.text('1 check found nothing on this device'));
+      await tester.pump();
+      expect(find.text('Drafts left unsent'), findsOneWidget);
+      expect(
+        find.text("Archived clients' records aren't checked."),
+        findsOneWidget,
+      );
     });
 
     testWidgets('nothing found is good news, as far as it goes', (
@@ -847,7 +926,6 @@ void main() {
         ),
       );
       expect(find.text('Everything looks good'), findsOneWidget);
-      expect(find.text('1 check found nothing on this device'), findsOneWidget);
     });
 
     testWidgets('a change that may have reached the server isn\'t said not to '
@@ -958,7 +1036,7 @@ void main() {
 
       await pump(tester, answer, onOpen: (l) => opened.add(l.route));
       expect(find.text('Send reminders'), findsNothing);
-      await tester.tap(find.text('View'));
+      await tester.tap(find.text('3 invoices are overdue'));
       expect(opened, ['/invoices']);
     });
 
@@ -1019,18 +1097,25 @@ void main() {
         ),
         onOpen: (_) {},
       );
-      expect(find.byType(OutlinedButton), findsNWidgets(6));
+      final icons = {
+        for (final c in AssistantCheck.values) assistantCheckIcon(c),
+      };
+      int shown() => tester
+          .widgetList<Icon>(find.byType(Icon))
+          .where((i) => icons.contains(i.icon))
+          .length;
+      expect(shown(), 6);
       await tester.ensureVisible(find.text('Show all 9'));
       await tester.tap(find.text('Show all 9'));
       await tester.pump();
-      expect(find.byType(OutlinedButton), findsNWidgets(9));
+      expect(shown(), 9);
     });
 
     testWidgets('to a screen reader each is one node, with what it does; the '
         'sections are headings', (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, suggestions(), onOpen: (_) {});
-      final button = tester.getSemantics(find.byType(OutlinedButton).first);
+      final button = tester.getSemantics(find.byType(FilledButton));
       expect(
         button.label,
         allOf(
@@ -1050,7 +1135,15 @@ void main() {
         findsNothing,
       );
 
-      await pump(tester, _answer());
+      await pump(tester, _answer(), onOpen: (_) {});
+      final row = tester
+          .getSemantics(find.text('3 invoices are overdue'))
+          .getSemanticsData();
+      expect(
+        row.label,
+        allOf(contains('3 invoices are overdue'), contains('Past the due')),
+      );
+      expect(row.flagsCollection.isButton, isTrue);
       expect(
         tester
             .getSemantics(find.text('Money at risk'))
@@ -1059,6 +1152,7 @@ void main() {
         isTrue,
       );
       // No way to do anything: still one node.
+      await pump(tester, _answer());
       expect(
         tester.getSemantics(find.text('3 invoices are overdue')).label,
         allOf(contains('overdue'), contains('Past the due date')),
@@ -1099,9 +1193,7 @@ void main() {
         ]) {
           await pump(
             tester,
-            answer
-              ..showsPassed = true
-              ..showsUnproven = true,
+            answer..showsChecks = true,
             onOpen: (_) {},
             width: width,
             scale: scale,
@@ -1133,8 +1225,8 @@ void main() {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       await pump(tester, suggestions(), onOpen: (_) {});
       final heights = [
-        for (final b in [find.byType(OutlinedButton), find.byType(TextButton)])
-          tester.getSize(b.first).height,
+        for (final b in [OutlinedButton, FilledButton, TextButton])
+          tester.getSize(find.byType(b).first).height,
       ];
       debugDefaultTargetPlatformOverride = null;
       for (final h in heights) {
@@ -1145,7 +1237,10 @@ void main() {
     testWidgets('and no pills on a desktop', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
       await pump(tester, suggestions(), onOpen: (_) {});
-      final height = tester.getSize(find.byType(OutlinedButton).first).height;
+      final height = [
+        for (final b in [OutlinedButton, FilledButton])
+          tester.getSize(find.byType(b).first).height,
+      ].reduce((a, b) => a < b ? a : b);
       debugDefaultTargetPlatformOverride = null;
       expect(height, greaterThanOrEqualTo(32));
     });
@@ -1176,7 +1271,8 @@ void main() {
       expect(amount.center.dy, moreOrLessEquals(title.center.dy, epsilon: 3));
       expect(
         tester.getRect(find.byType(AssistantFindingsView)).right - amount.right,
-        lessThan(24),
+        // But for the chevron.
+        lessThan(48),
       );
       (title, amount) = await at(300);
       expect(amount.top, greaterThanOrEqualTo(title.bottom));

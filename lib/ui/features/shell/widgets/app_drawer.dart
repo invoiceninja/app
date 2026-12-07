@@ -6,6 +6,7 @@ import 'package:admin/app/entity_modules.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/stale_drawer_guard.dart';
+import 'package:admin/ui/features/assistant/assistant_return.dart';
 import 'package:admin/ui/features/shell/branch_company_gate.dart';
 import 'package:admin/ui/features/shell/widgets/comments_inbox_entry.dart';
 import 'package:admin/ui/features/shell/widgets/in_sidebar.dart';
@@ -27,7 +28,10 @@ class AppDrawer extends StatelessWidget {
   const AppDrawer({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      AssistantReturnCover(child: _drawer(context));
+
+  Widget _drawer(BuildContext context) {
     final nav = context.read<StatefulNavigationShell>();
     // Closes a drawer the Scaffold still thinks is open after an unfold took
     // it away (docs/foldables.md).

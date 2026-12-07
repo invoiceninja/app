@@ -210,13 +210,26 @@ class _PreviewError extends StatelessWidget {
   }
 }
 
+/// One rendered email, for a surface that reads it and shows its subject
+/// itself: the assistant's email card.
+class TemplatePreviewBody extends StatelessWidget {
+  const TemplatePreviewBody({super.key, required this.preview});
+
+  final TemplatePreview preview;
+
+  @override
+  Widget build(BuildContext context) =>
+      _PreviewBody(preview: preview, showsSubject: false);
+}
+
 /// The subject and the email. Keeps the user's zoom across previews (each
 /// debounced edit is a new one), and the fit the web view reported, for the
 /// zoom control to start from.
 class _PreviewBody extends StatefulWidget {
-  const _PreviewBody({required this.preview});
+  const _PreviewBody({required this.preview, this.showsSubject = true});
 
   final TemplatePreview preview;
+  final bool showsSubject;
 
   @override
   State<_PreviewBody> createState() => _PreviewBodyState();
@@ -251,17 +264,18 @@ class _PreviewBodyState extends State<_PreviewBody> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            _PreviewSubjectBar(
-              subject: preview.subject,
-              // Only a web view zooms; the fallback reflows to its width.
-              zoom: HtmlWebView.supported
-                  ? _PreviewZoom(
-                      zoom: _zoom ?? _fit,
-                      fitted: _zoom == null,
-                      onZoom: (zoom) => setState(() => _zoom = zoom),
-                    )
-                  : null,
-            ),
+            if (widget.showsSubject || HtmlWebView.supported)
+              _PreviewSubjectBar(
+                subject: widget.showsSubject ? preview.subject : null,
+                // Only a web view zooms; the fallback reflows to its width.
+                zoom: HtmlWebView.supported
+                    ? _PreviewZoom(
+                        zoom: _zoom ?? _fit,
+                        fitted: _zoom == null,
+                        onZoom: (zoom) => setState(() => _zoom = zoom),
+                      )
+                    : null,
+              ),
             if (c.hasBoundedHeight)
               Expanded(child: body)
             else
@@ -276,7 +290,8 @@ class _PreviewBodyState extends State<_PreviewBody> {
 class _PreviewSubjectBar extends StatelessWidget {
   const _PreviewSubjectBar({required this.subject, this.zoom});
 
-  final String subject;
+  /// Null where the host shows it.
+  final String? subject;
 
   /// The zoom control, at the end of the bar.
   final Widget? zoom;
@@ -299,21 +314,24 @@ class _PreviewSubjectBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Text(
-            '${context.tr('subject')}: ',
-            style: theme.textTheme.bodySmall?.copyWith(color: t.ink2),
-          ),
-          Expanded(
-            child: Text(
-              subject.isEmpty ? '—' : subject,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: t.ink,
-                fontWeight: FontWeight.w600,
-              ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+          if (subject case final subject?) ...[
+            Text(
+              '${context.tr('subject')}: ',
+              style: theme.textTheme.bodySmall?.copyWith(color: t.ink2),
             ),
-          ),
+            Expanded(
+              child: Text(
+                subject.isEmpty ? '—' : subject,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: t.ink,
+                  fontWeight: FontWeight.w600,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ] else
+            const Spacer(),
           ?zoom,
         ],
       ),

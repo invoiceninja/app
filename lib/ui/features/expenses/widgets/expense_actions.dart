@@ -164,7 +164,7 @@ class ExpenseActions {
           ),
         EntityActionItem(
           kind: ExpenseAction.runTemplate,
-          icon: Icons.auto_awesome_outlined,
+          icon: Icons.article_outlined,
           label: context.tr('run_template'),
           enabled: !expense.id.startsWith('tmp_'),
           onTap: () => onTap(ExpenseAction.runTemplate),

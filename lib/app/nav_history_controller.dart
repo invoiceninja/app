@@ -126,6 +126,26 @@ class NavHistoryController extends ChangeNotifier {
   @visibleForTesting
   int get index => _index;
 
+  /// Entries the cap has dropped from the front.
+  int _dropped = 0;
+
+  /// Where the cursor is among every place there has been: unlike [index], one
+  /// place stays one number once the history is full.
+  int get place => _index + _dropped;
+
+  /// The location the cursor is on; empty before the first.
+  String get location =>
+      _index >= 0 && _index < _stack.length ? _stack[_index] : '';
+
+  /// What going [back] from here brings back, over the place it goes back to:
+  /// a phone's AI assistant, which the place was opened from
+  /// (`AssistantReturn`). Null, or answering null, where nothing is.
+  VoidCallback? Function()? reopens;
+
+  /// Whether [back] brings something back, so the pane's leading arrow goes
+  /// back too rather than up.
+  bool get backReopens => canGoBack && reopens?.call() != null;
+
   void _onChange() {
     // Consume the navigating flag up-front so it can never get stuck — a
     // back()/forward() that lands on a filtered gate route below would
@@ -227,6 +247,7 @@ class NavHistoryController extends ChangeNotifier {
     _stack.add(uri);
     if (_stack.length > maxEntries) {
       _stack.removeAt(0);
+      _dropped++;
     }
     _index = _stack.length - 1;
     notifyListeners();
@@ -258,10 +279,12 @@ class NavHistoryController extends ChangeNotifier {
 
   void back() {
     if (!canGoBack) return;
+    final reopen = reopens?.call();
     _navigating = true;
     _index--;
     _navigate(_stack[_index]);
     notifyListeners();
+    reopen?.call();
   }
 
   void forward() {

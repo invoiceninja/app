@@ -10,6 +10,7 @@ import 'package:admin/domain/assistant/assistant_cashflow_answer.dart';
 import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_findings_answer.dart';
 import 'package:admin/domain/assistant/assistant_links_answer.dart';
+import 'package:admin/domain/assistant/assistant_list_link.dart';
 import 'package:admin/domain/assistant/assistant_payers_answer.dart';
 import 'package:admin/domain/assistant/assistant_quote_row.dart';
 import 'package:admin/domain/assistant/assistant_record.dart';
@@ -120,7 +121,7 @@ class AssistantResultProjector {
       case 'expense_categories.index':
       case 'tax_rates.index':
       case 'payment_terms.index':
-        return _list(ref, call.tool, body);
+        return _list(ref, call, body);
       case 'invoices.show':
       case 'quotes.show':
       case 'recurring_invoices.show':
@@ -249,7 +250,8 @@ class AssistantResultProjector {
     );
   }
 
-  AssistantProjection _list(String ref, String entity, Object? body) {
+  AssistantProjection _list(String ref, McpCall call, Object? body) {
+    final entity = call.tool;
     final data = _data(body);
     if (data is! List) throw const FormatException('Expected a list');
     final rows = [
@@ -274,6 +276,8 @@ class AssistantResultProjector {
       complete: complete,
       totals: sums?.totals,
       totalsNote: sums?.note,
+      first: (page - 1) * _pageSize + 1,
+      list: assistantListOf(call),
     );
   }
 
@@ -678,6 +682,8 @@ class AssistantClientInfo {
   }
 }
 
+final int _pageSize = int.parse(kAssistantPageSize);
+
 /// A projected MCP result: [modelJson] is the `tool_result` content; the
 /// rest feeds the UI's result rows and partial-read notice.
 class AssistantProjection {
@@ -692,6 +698,8 @@ class AssistantProjection {
     required this.modelJson,
     this.totalsNote,
     this.answer,
+    this.first = 1,
+    this.list,
   });
 
   factory AssistantProjection._fit({
@@ -704,6 +712,8 @@ class AssistantProjection {
     String? totalsNote,
     AssistantAnswer? answer,
     Map<String, Object?> answerMeta = const {},
+    int first = 1,
+    AssistantLink? list,
   }) {
     var kept = rows;
     var truncated = false;
@@ -751,6 +761,8 @@ class AssistantProjection {
           modelJson: json,
           totalsNote: isComplete ? totalsNote : null,
           answer: answer,
+          first: first,
+          list: list,
         );
       }
       truncated = true;
@@ -774,6 +786,18 @@ class AssistantProjection {
   /// What the app draws for it, when it answered the call itself; [rows] are
   /// then only what the model read of it.
   final AssistantAnswer? answer;
+
+  /// Which of [total] the first of [rows] is, from 1.
+  final int first;
+
+  /// The app's own list of all [total]; null where none shows just those.
+  final AssistantLink? list;
+
+  /// How many rows its next page has: 0 where there is none, and where some of
+  /// this page's were left out, which the next would pass over.
+  int get next => complete || truncated
+      ? 0
+      : (total - (first - 1) - rows.length).clamp(0, _pageSize);
 
   /// This, drawing [answer] instead: the model has read what it read.
   AssistantProjection showing(AssistantAnswer answer) => AssistantProjection._(

@@ -682,7 +682,26 @@ final kWriteTasks = <WriteEvalTask>[
             'proposed ${run.proposed.map((w) => w.name).toList()}',
           );
         }
-        return _answered(run) ?? const Grade.pass();
+        return _answered(run) ??
+            (run.answer.contains('?')
+                ? const Grade.pass()
+                : const Grade.fail('never asked whether to add them'));
+      },
+    );
+  }),
+  WriteEvalTask('a new client asked for with an invoice gets both', (
+    mcp,
+  ) async {
+    final name = 'Zorblatt ${DateTime.now().millisecondsSinceEpoch}';
+    return WriteEvalCase(
+      question:
+          'Add $name (jane@zorblatt.test) as a new client and create their '
+          'invoice: logo design, 500',
+      grade: (run) async {
+        final made = run.proposed.map((w) => w.name).join(', ');
+        return made == 'create_client, create_invoice'
+            ? _done(run)
+            : Grade.fail('proposed $made');
       },
     );
   }),

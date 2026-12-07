@@ -11,10 +11,20 @@ import 'package:admin/domain/assistant/assistant_preamble.dart';
 import 'package:admin/domain/assistant/assistant_record.dart';
 import 'package:admin/domain/assistant/assistant_suggestions.dart';
 import 'package:admin/domain/assistant/assistant_transcript.dart';
+import 'package:admin/domain/assistant/assistant_write_plan.dart';
 import 'package:admin/domain/assistant/assistant_writes.dart';
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/data/services/templates_api.dart';
 import 'package:admin/ui/core/utils/haptics.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
+
+/// Reads the email [plan] sends [record]'s client, as the server renders it:
+/// nothing is sent, saved or marked, and the model isn't asked.
+typedef AssistantEmailReader =
+    Future<TemplatePreview> Function(
+      AssistantBulkPlan plan,
+      AssistantDocFacts record,
+    );
 
 /// The assistant panel's state for one conversation in one company
 /// (docs/ai-assistant.md § ViewModel).
@@ -30,6 +40,7 @@ class AssistantViewModel extends ChangeNotifier {
     this.onRefused,
     this.runWrite,
     this.loadCard,
+    this.readEmail,
     this.loadRecords,
   }) : _newLoop = newLoop,
        _loop = newLoop();
@@ -43,6 +54,9 @@ class AssistantViewModel extends ChangeNotifier {
 
   /// Reads what a proposed change's card shows.
   final AssistantCardLoader? loadCard;
+
+  /// Reads an email a card would send, for its Preview.
+  final AssistantEmailReader? readEmail;
 
   /// Reads records from this device (`type:id` to what it knows), to name
   /// the ones a reply links; `fetchMissing` asks the server for the rest.
@@ -133,6 +147,10 @@ class AssistantViewModel extends ChangeNotifier {
     _changed();
   }
 
+  /// Where the transcript was left, which outlives it: the panel is closed
+  /// and opened, and another chat is come back from ([undoNewChat]).
+  AssistantReadingPlace? place;
+
   bool _retired = false;
 
   /// This conversation is going (a company switch, a sign-out) once the
@@ -140,6 +158,7 @@ class AssistantViewModel extends ChangeNotifier {
   /// nothing more is asked of the model.
   void retire() {
     _retired = true;
+    _putAway = null;
     _loop.stop();
   }
 
@@ -230,6 +249,7 @@ class AssistantViewModel extends ChangeNotifier {
     final reply = AssistantReplyItem();
     _sends++;
     _attachedNew = false;
+    _putAway = null;
     _items
       ..add(AssistantUserItem(trimmed))
       ..add(reply);
@@ -663,7 +683,24 @@ class AssistantViewModel extends ChangeNotifier {
       clientName: clientName,
       receiptEmailed: card.data?.payment?.emailsReceipt ?? false,
       timerStarted: card.data?.record?.draft.startsTimer ?? false,
+      more: _moreAfter(outcome),
     );
+  }
+
+  /// How many come next in the list a change dealt with a whole page of.
+  int _moreAfter(AssistantWriteOutcome outcome) {
+    final ids = {...outcome.recordIds, ...outcome.skipped.keys};
+    for (final item in _items.reversed) {
+      if (item is! AssistantReplyItem) continue;
+      for (final p in item.results.values) {
+        if (p.next > 0 &&
+            p.entity == 'invoices' &&
+            p.rows.every((r) => ids.contains(r['id']))) {
+          return p.next;
+        }
+      }
+    }
+    return 0;
   }
 
   /// Whether a suggestion can be tapped under [item] now: it is the newest,
@@ -698,10 +735,25 @@ class AssistantViewModel extends ChangeNotifier {
     );
   }
 
-  /// Starts over: the old conversation is stopped and forgotten.
+  /// The chat New chat replaced, for [undoNewChat] until something is said in
+  /// the new one, which forgets it. In memory, as every chat is.
+  ({
+    AssistantLoop loop,
+    List<AssistantItem> items,
+    AssistantRecordRef? attached,
+  })?
+  _putAway;
+
+  bool get canUndoNewChat => _putAway != null && _items.isEmpty && !_closed;
+
+  /// Starts over: the old conversation is stopped, and kept only until
+  /// something is said in the new one.
   void newChat() {
     if (_writing > 0) return;
     _loop.stop();
+    if (_items.isNotEmpty) {
+      _putAway = (loop: _loop, items: List.of(_items), attached: _attached);
+    }
     _loop = _newLoop();
     _items.clear();
     _attached = null;
@@ -709,10 +761,22 @@ class AssistantViewModel extends ChangeNotifier {
     _changed();
   }
 
+  /// Back to the chat New chat replaced, as it was left.
+  void undoNewChat() {
+    final was = _putAway;
+    if (was == null || !canUndoNewChat) return;
+    _putAway = null;
+    _loop = was.loop;
+    _items.addAll(was.items);
+    _attached ??= was.attached;
+    _resultsStamp++;
+    _changed();
+  }
+
   /// Runs one send or resume. Its events and its ending belong to [reply]
-  /// and [loop] only: a run New chat replaced still ends, but changes
-  /// nothing the user now sees. One that says nothing is an error, unless it
-  /// [mayBeEmpty] (a change's own card says what became of it) or drew an
+  /// and [loop] only: a run New chat replaced still ends, in the chat its Undo
+  /// brings back, but changes nothing the user now sees. One that says nothing
+  /// is an error, unless it [mayBeEmpty] (a change's own card says what became of it) or drew an
   /// answer.
   Future<void> _run(
     AssistantReplyItem reply,
@@ -731,7 +795,12 @@ class AssistantViewModel extends ChangeNotifier {
       _interrupted = null;
       if (end == AssistantLoopEnd.stopped) end = AssistantLoopEnd.interrupted;
     }
-    if (_disposed || !identical(loop, _loop)) return;
+    final items = identical(loop, _loop)
+        ? _items
+        : identical(loop, _putAway?.loop)
+        ? _putAway?.items
+        : null;
+    if (_disposed || items == null) return;
     if (end == AssistantLoopEnd.refused) {
       final code = loop.lastRefusal?.code;
       if (code != null) onRefused?.call(code);
@@ -746,13 +815,13 @@ class AssistantViewModel extends ChangeNotifier {
         mayBeEmpty &&
         reply.text.isEmpty &&
         reply.tools.isEmpty) {
-      _items.remove(reply);
+      items.remove(reply);
       _changed();
       return;
     }
     reply.notice = saidNothing && reply.unplacedAnswers.isNotEmpty
         ? null
-        : _noticeFor(end);
+        : _noticeFor(end, loop);
     _nameRecords(reply);
     final refusal = loop.lastRefusal;
     if (end == AssistantLoopEnd.refused &&
@@ -768,17 +837,20 @@ class AssistantViewModel extends ChangeNotifier {
     _changed();
   }
 
-  AssistantNotice? _noticeFor(AssistantLoopEnd end) => switch (end) {
+  static AssistantNotice? _noticeFor(
+    AssistantLoopEnd end,
+    AssistantLoop loop,
+  ) => switch (end) {
     AssistantLoopEnd.answered || AssistantLoopEnd.awaitingApproval => null,
     AssistantLoopEnd.roundCap => AssistantNotice.roundCap,
     AssistantLoopEnd.stopped => AssistantNotice.stopped,
     AssistantLoopEnd.interrupted => AssistantNotice.interrupted,
-    AssistantLoopEnd.discarded => switch (_loop.lastDiscardReason) {
+    AssistantLoopEnd.discarded => switch (loop.lastDiscardReason) {
       'refusal' => AssistantNotice.refusal,
       'max_tokens' => AssistantNotice.tooLong,
       _ => AssistantNotice.error,
     },
-    AssistantLoopEnd.refused => _refusalNotice(_loop.lastRefusal?.code),
+    AssistantLoopEnd.refused => _refusalNotice(loop.lastRefusal?.code),
   };
 
   static AssistantNotice _refusalNotice(String? code) => switch (code) {
@@ -858,6 +930,26 @@ class AssistantViewModel extends ChangeNotifier {
     _loop.stop();
     super.dispose();
   }
+}
+
+/// Where the user was in the transcript when it was last on screen.
+class AssistantReadingPlace {
+  const AssistantReadingPlace({
+    required this.following,
+    required this.anchor,
+    required this.floor,
+    required this.offset,
+    required this.length,
+  });
+
+  /// Held on [anchor] as a reply came in, or scrolled to [offset].
+  final bool following;
+  final Object? anchor;
+  final double floor;
+  final double offset;
+
+  /// How many items there were; null while one was still being written.
+  final int? length;
 }
 
 sealed class AssistantItem {
@@ -984,6 +1076,9 @@ class AssistantReplyItem extends AssistantItem {
 
   /// Waiting for, or receiving, the model's reply.
   bool streaming = true;
+
+  /// What a screen reader was told while the user waited, each once.
+  final Set<String> waitsHeard = {};
 
   /// Set when the run ended any way but answered.
   AssistantNotice? notice;

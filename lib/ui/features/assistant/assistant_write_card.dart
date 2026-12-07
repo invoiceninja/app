@@ -20,6 +20,7 @@ import 'package:admin/ui/core/fold_geometry.dart';
 import 'package:admin/ui/core/utils/platform_modifier.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/features/assistant/assistant_card_body.dart';
+import 'package:admin/ui/features/assistant/assistant_email_preview.dart';
 import 'package:admin/ui/features/assistant/assistant_motion.dart';
 import 'package:admin/ui/features/assistant/assistant_receipt.dart';
 import 'package:admin/ui/features/assistant/assistant_record_draft.dart';
@@ -47,6 +48,7 @@ class AssistantWriteCardView extends StatelessWidget {
     required this.onDecline,
     this.onEditInForm,
     this.onRetry,
+    this.readEmail,
     this.busy = false,
     this.chordTarget = false,
     this.companyLabel,
@@ -103,6 +105,9 @@ class AssistantWriteCardView extends StatelessWidget {
 
   /// Reads a card's records again after a failed read.
   final VoidCallback? onRetry;
+
+  /// Reads an email the card would send, for its Preview.
+  final AssistantEmailReader? readEmail;
 
   @override
   Widget build(BuildContext context) {
@@ -193,6 +198,10 @@ class _Proposal extends StatefulWidget {
 class _ProposalState extends State<_Proposal> {
   final _cancel = FocusNode(debugLabel: 'assistant card cancel');
 
+  /// Set once the card is no longer the user's to approve, which closes the
+  /// preview of its emails. Never disposed: that may still be listening.
+  final _settled = ValueNotifier(false);
+
   AssistantWriteCardView get view => widget.view;
   AssistantCardSpec get spec => widget.spec;
   AssistantWriteCard get card => view.card;
@@ -209,7 +218,15 @@ class _ProposalState extends State<_Proposal> {
   }
 
   @override
+  void didUpdateWidget(covariant _Proposal old) {
+    super.didUpdateWidget(old);
+    if (card.state != AssistantWriteState.waiting) _settled.value = true;
+  }
+
+  @override
   void dispose() {
+    // Gone with its conversation (New chat, another company).
+    _settled.value = true;
     _cancel.dispose();
     super.dispose();
   }
@@ -537,6 +554,15 @@ class _ProposalState extends State<_Proposal> {
             spec: spec,
             seed: seed,
             formatter: view.formatter,
+            onPreview: view.readEmail == null || blocked || data == null
+                ? null
+                : () => showAssistantEmailPreview(
+                    context,
+                    spec: spec,
+                    data: data,
+                    read: view.readEmail!,
+                    settled: _settled,
+                  ),
           ),
           _Exceptions(
             notes: _exceptions(seed),

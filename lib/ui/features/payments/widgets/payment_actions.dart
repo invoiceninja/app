@@ -167,7 +167,7 @@ class PaymentActions {
       if (!payment.isDeleted)
         EntityActionItem(
           kind: PaymentAction.runTemplate,
-          icon: Icons.auto_awesome_outlined,
+          icon: Icons.article_outlined,
           label: context.tr('run_template'),
           enabled: !payment.id.startsWith('tmp_'),
           menuOnly: true,

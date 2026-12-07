@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:admin/app/assistant_switch.dart';
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/models/api/company_settings_api_model.dart';
 import 'package:admin/data/models/domain/company.dart';
@@ -340,5 +341,46 @@ void main() {
       expect(row, isNotNull);
       expect(row!.name, 'Acme');
     });
+  });
+
+  // The assistant opens beside a settings page: turned on there, the page's
+  // Save must not turn it off again for the whole company.
+  test('a save keeps the AI assistant as it was switched meanwhile', () async {
+    for (final (before, now) in [
+      (<String, dynamic>{}, true),
+      (<String, dynamic>{kAssistantCompanySetting: false}, true),
+      (<String, dynamic>{kAssistantCompanySetting: true}, false),
+    ]) {
+      final controller = StreamController<Company?>();
+      Company? saved;
+      final vm = _TestSettingsViewModel(
+        repo: _StubCompanyRepository(
+          db: db,
+          api: _FakeCompaniesApi(),
+          watchStream: controller.stream,
+          onUpdate: (draft) async => saved = draft,
+        ),
+        companyId: 'co',
+      );
+      await vm.load();
+      final loaded = company(
+        'co',
+      ).copyWith(rawSettings: {...before, 'other': 'x'});
+      controller.add(loaded);
+      await tick();
+      vm.updateCompany((c) => c.copyWith(sizeId: '3'));
+      controller.add(
+        loaded.copyWith(
+          rawSettings: {...loaded.rawSettings, kAssistantCompanySetting: now},
+        ),
+      );
+      await tick();
+      expect(vm.isDirty, isTrue);
+      await vm.save();
+      expect(saved!.sizeId, '3');
+      expect(saved!.rawSettings, {'other': 'x', kAssistantCompanySetting: now});
+      vm.dispose();
+      await controller.close();
+    }
   });
 }
