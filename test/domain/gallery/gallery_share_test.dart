@@ -492,7 +492,8 @@ void main() {
     });
   });
 
-  test('a visual design sends only the sections the gallery takes', () {
+  test('a visual design sends its settings beside its blocks, where the '
+      'gallery takes them', () {
     final draft = shareDraftFromDesign(
       _design().copyWith(
         template: const DesignTemplate(
@@ -517,6 +518,45 @@ void main() {
       'task',
     });
     expect(draft.content['blocks'], hasLength(1));
+    expect((draft.content['documentSettings']! as Map)['pageSize'], 'A4');
+  });
+
+  test('a plain design sends no settings: the gallery refuses them without '
+      'blocks', () {
+    final draft = shareDraftFromDesign(
+      _design(body: 'x').copyWith(
+        template: const DesignTemplate(
+          body: 'x',
+          documentSettings: DocumentSettings(),
+        ),
+      ),
+    );
+    expect(draft.content.keys, ['design']);
+  });
+
+  test("a visual design's settings are not words, its CSS a style sheet", () {
+    GalleryShareDraft draft(Map<String, Object?> settings) => GalleryShareDraft(
+      kind: GalleryShareKind.design,
+      name: 'x',
+      content: {
+        'design': const {'body': ''},
+        'blocks': const [
+          {'id': 'b1', 'type': 'text'},
+        ],
+        ...settings,
+      },
+    );
+    const orange = CompanySettings(city: 'Orange');
+    bool finds(Map<String, Object?> settings) =>
+        checkPrivacy(draft(settings), orange).isNotEmpty;
+    expect(
+      finds({
+        'documentSettings': {'primaryFont': 'Orange'},
+      }),
+      isFalse,
+    );
+    expect(finds({'customCss': 'p { color: orange }'}), isFalse);
+    expect(finds({'customCss': 'p::after { content: "Orange" }'}), isTrue);
   });
 
   test("an image block given the logo's placeholder becomes a logo block: the "

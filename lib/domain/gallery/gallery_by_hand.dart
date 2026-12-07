@@ -11,6 +11,7 @@ library;
 import 'dart:convert';
 
 import 'package:admin/data/models/gallery/gallery_models.dart';
+import 'package:admin/domain/gallery/gallery_content.dart';
 
 /// What to copy for [item], or null when its content isn't there (a list
 /// row, a withdrawn item) or its kind is one this app doesn't know.
@@ -20,22 +21,18 @@ String? galleryByHandCode(GalleryItem item) {
   switch (item.kind) {
     case GalleryKind.design:
     case GalleryKind.template:
-      final design = content['design'];
-      if (design is! Map) return null;
-      final blocks = content['blocks'];
       final template = item.kind == GalleryKind.template;
+      // A visual design keeps its blocks: Import Design opens it in the visual
+      // designer.
+      final design = designFromGalleryContent(content, template: template);
+      if (design == null) return null;
       return const JsonEncoder.withIndent('  ').convert({
         'name': galleryCopyName(item),
         'is_template': template,
         'entities': template
             ? (content['entities'] is String ? content['entities'] : '')
             : '',
-        'design': {
-          ...design.map((k, v) => MapEntry('$k', v)),
-          // A block design keeps its blocks: Import Design opens it in the
-          // visual designer.
-          if (blocks is List && blocks.isNotEmpty) 'blocks': blocks,
-        },
+        'design': design,
       });
     case GalleryKind.emailStyle:
       final html = content['email_style_custom'];

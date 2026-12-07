@@ -15,6 +15,7 @@ import 'package:admin/data/models/api/design_api_model.dart';
 import 'package:admin/data/models/domain/company_settings.dart';
 import 'package:admin/data/models/domain/design.dart';
 import 'package:admin/data/models/domain/design_block_wire.dart';
+import 'package:admin/domain/gallery/gallery_content.dart';
 
 /// The gallery's item kinds, as `POST /drafts` names them.
 enum GalleryShareKind {
@@ -116,12 +117,13 @@ class GalleryShareDraft {
 
 /// A custom design or template as the gallery takes it: the sections under
 /// `design` (all four HTML ones present, empty or not), a block design's
-/// `blocks` beside them, a template's `entities`. A plain design sends no
-/// `blocks` key at all — even `[]` would make it a block design.
+/// `blocks` and their settings beside them, a template's `entities`. A plain
+/// design sends no `blocks` key at all — even `[]` would make it a block
+/// design.
 ///
-/// **Only the sections the gallery takes.** The visual designer also stores
-/// `documentSettings`, and React's `customCss` and more; the gallery refuses a
-/// design carrying any of them (`unknown_field`), which no edit here could fix.
+/// **Only the fields the gallery takes, where it takes them**
+/// ([kGalleryBlockSettings]): it refuses a design carrying any other
+/// (`unknown_field`), which no edit here could fix.
 GalleryShareDraft shareDraftFromDesign(Design design) {
   final wire = design.template.toApi().toWireJson();
   final blocks = wire['blocks'];
@@ -141,8 +143,10 @@ GalleryShareDraft shareDraftFromDesign(Design design) {
       'design': sections,
       if (kind == GalleryShareKind.design &&
           blocks is List &&
-          blocks.isNotEmpty)
+          blocks.isNotEmpty) ...{
         'blocks': blocks,
+        ...galleryBlockSettings(wire),
+      },
       if (kind == GalleryShareKind.template)
         'entities': design.entities.join(','),
     },
@@ -509,6 +513,11 @@ List<_Range> _codeRanges(String path, String text, {required bool css}) {
     final key = path.split('.').lastWhere((s) => int.tryParse(s) == null);
     if (_blockSetting.hasMatch(key)) return whole;
   }
+  // A visual design's page settings are values, its own CSS a style sheet.
+  final field = path.split('.').first;
+  if (field != 'customCss' && kGalleryBlockSettings.contains(field)) {
+    return whole;
+  }
   final out = <_Range>[];
   void addBut(int start, int end, Iterable<_Range> words) {
     var from = start;
@@ -524,7 +533,7 @@ List<_Range> _codeRanges(String path, String text, {required bool css}) {
       (start: start + m.start, end: start + m.end),
   ]);
 
-  if (css) {
+  if (css || field == 'customCss') {
     addCss(0, text.length);
     return out;
   }

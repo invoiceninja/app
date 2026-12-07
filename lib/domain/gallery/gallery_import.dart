@@ -8,6 +8,7 @@ library;
 
 import 'dart:convert';
 
+import 'package:admin/domain/gallery/gallery_content.dart';
 import 'package:admin/domain/gallery/gallery_links.dart';
 
 sealed class DesignImport {
@@ -97,21 +98,14 @@ String? _envelopeDesignJson(Map<String, Object?> envelope) {
   final kind = envelope['kind'];
   if (kind != 'design' && kind != 'template') return null;
   final content = (envelope['content'] as Map).map((k, v) => MapEntry('$k', v));
-  final design = content['design'];
-  if (design is! Map) return null;
-  final blocks = content['blocks'];
   final template = kind == 'template';
+  final design = designFromGalleryContent(content, template: template);
+  if (design == null) return null;
   return jsonEncode({
     'is_template': template,
     'entities': template && content['entities'] is String
         ? content['entities']
         : '',
-    'design': {
-      ...design.map((k, v) => MapEntry('$k', v)),
-      // Blocks only for a design: a template has none (gallery-api.md, its
-      // content shapes), and blocks would send it to the visual designer,
-      // which saves a plain design.
-      if (!template && blocks is List && blocks.isNotEmpty) 'blocks': blocks,
-    },
+    'design': design,
   });
 }

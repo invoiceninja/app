@@ -8,6 +8,7 @@ import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/company_settings.dart';
 import 'package:admin/data/repositories/gallery_repository.dart';
 import 'package:admin/data/services/gallery/gallery_client.dart';
+import 'package:admin/domain/gallery/gallery_content.dart';
 import 'package:admin/domain/gallery/gallery_share.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
@@ -425,9 +426,12 @@ String _sectionLabel(BuildContext context, String field) => switch (field) {
   'design.product' => context.tr('products'),
   'design.task' => context.tr('tasks'),
   'email_style_custom' => context.tr('email_style'),
-  'portal_custom_css' => context.tr('custom_css'),
+  'portal_custom_css' || 'customCss' => context.tr('custom_css'),
   'name' => context.tr('name'),
-  _ when field.startsWith('blocks.') => context.tr('visual_designer'),
+  _
+      when field.startsWith('blocks') ||
+          kGalleryBlockSettings.contains(field.split('.').first) =>
+    context.tr('visual_designer'),
   _ => field,
 };
 

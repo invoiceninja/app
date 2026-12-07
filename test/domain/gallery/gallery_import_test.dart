@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:admin/domain/gallery/gallery_content.dart';
 import 'package:admin/domain/gallery/gallery_import.dart';
 import 'package:admin/domain/gallery/gallery_links.dart';
 
@@ -171,5 +172,57 @@ void main() {
             )
             as Map;
     expect((json['design'] as Map)['blocks'], hasLength(1));
+  });
+
+  group('a visual design', () {
+    const content = <String, Object?>{
+      'design': {'includes': '', 'header': '', 'body': '', 'footer': ''},
+      'blocks': [
+        {'id': 'b1', 'type': 'text'},
+      ],
+      'documentSettings': {'pageSize': 'a4'},
+      'customCss': 'p{}',
+      'templateId': '',
+    };
+
+    test('is stored as Invoice Ninja stores it: blocks and settings inside '
+        'the design', () {
+      final design = designFromGalleryContent(content, template: false)!;
+      expect(design['blocks'], hasLength(1));
+      expect(design['documentSettings'], {'pageSize': 'a4'});
+      expect(design['customCss'], 'p{}');
+      expect(design.containsKey('templateId'), isFalse, reason: 'empty');
+    });
+
+    test('keeps them pasted as design code', () {
+      final json = designJsonFromEnvelope(
+        jsonEncode({
+          'gallery': {'id': 'vis1'},
+          'kind': 'design',
+          'content': content,
+        }),
+      );
+      final design = (jsonDecode(json!) as Map)['design'] as Map;
+      expect(design['documentSettings'], {'pageSize': 'a4'});
+    });
+
+    test(
+      'settings without blocks are left out, and a template has neither',
+      () {
+        expect(
+          designFromGalleryContent({
+            ...content,
+            'blocks': <Object>[],
+          }, template: false)!.keys,
+          ['includes', 'header', 'body', 'footer'],
+        );
+        expect(designFromGalleryContent(content, template: true)!.keys, [
+          'includes',
+          'header',
+          'body',
+          'footer',
+        ]);
+      },
+    );
   });
 }
