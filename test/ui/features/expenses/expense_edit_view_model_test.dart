@@ -233,6 +233,20 @@ void main() {
     });
   });
 
+  test('mileage sets the amount, converted too, and one line of the notes', () {
+    final vm = ExpenseEditViewModel(repo: repo, companyId: 'co');
+    addTearDown(vm.dispose);
+    vm
+      ..setPublicNotes('Site visit')
+      ..setInvoiceCurrencyId('2')
+      ..setExchangeRate('2')
+      ..applyMileage(amount: Decimal.fromInt(10), note: '20 km × 0.5')
+      ..applyMileage(amount: Decimal.fromInt(15), note: '30 km × 0.5');
+    expect(vm.draft.amount, Decimal.fromInt(15));
+    expect(vm.draft.foreignAmount, Decimal.fromInt(30));
+    expect(vm.draft.publicNotes, 'Site visit\n30 km × 0.5');
+  });
+
   group('currency conversion', () {
     test('setting an invoice currency recomputes the foreign amount from the '
         'current rate', () {

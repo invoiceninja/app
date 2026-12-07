@@ -1,10 +1,13 @@
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/domain/expenses/receipt_fill.dart';
+import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/widgets/field_action_button.dart';
 import 'package:admin/ui/features/expenses/view_models/expense_edit_view_model.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/expense_edit_identity_section.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/expense_tax_section.dart';
+import 'package:admin/ui/features/expenses/widgets/edit/mileage_dialog.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/receipt_read_banner.dart';
 
 /// Amount + tax entry for the Expense edit screen. Thin wrapper that feeds the
@@ -13,6 +16,18 @@ import 'package:admin/ui/features/expenses/widgets/edit/receipt_read_banner.dart
 class ExpenseEditAmountTaxSection extends StatelessWidget {
   const ExpenseEditAmountTaxSection({super.key, required this.vm});
   final ExpenseEditViewModel vm;
+
+  /// Mileage (invoiceninja/invoiceninja#2053): a distance and a rate become
+  /// the amount.
+  Future<void> _mileage(BuildContext context) async {
+    final result = await showMileageDialog(
+      context,
+      companyId: vm.companyId,
+      currencyId: vm.draft.currencyId,
+    );
+    if (result == null || vm.isDisposed || vm.isSaving) return;
+    vm.applyMileage(amount: result.amount, note: result.note);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -28,6 +43,11 @@ class ExpenseEditAmountTaxSection extends StatelessWidget {
       amount: d.amount,
       amountBeside: ExpenseCurrencyPicker(vm: vm),
       amountTrailing: ExpenseDateField(vm: vm),
+      headerAction: FieldActionButton(
+        icon: Icons.directions_car_outlined,
+        label: context.tr('mileage'),
+        onPressed: vm.isSaving ? null : () => _mileage(context),
+      ),
       wrapAmountFields: (child) => ReceiptFieldFocus(
         vm: vm,
         fields: const [

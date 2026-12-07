@@ -11,6 +11,7 @@ import 'package:admin/data/repositories/_repository_helpers.dart';
 import 'package:admin/data/repositories/expense_repository.dart';
 import 'package:admin/data/repositories/document_bearing_repository.dart';
 import 'package:admin/data/services/upload_source.dart';
+import 'package:admin/domain/expenses/mileage.dart';
 import 'package:admin/domain/expenses/receipt_fill.dart';
 import 'package:admin/domain/expenses/receipt_parser.dart';
 import 'package:admin/domain/expenses/receipt_scanner.dart';
@@ -760,6 +761,28 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
     if (d.invoiceCurrencyId.isNotEmpty) {
       d = d.copyWith(foreignAmount: amount * d.exchangeRate);
     }
+    updateDraft(d);
+  }
+
+  /// The notes line the last [applyMileage] wrote, which the next one replaces
+  /// while it is still there.
+  String? _mileageNote;
+
+  /// A trip worked out by distance: its cost is the amount, and [note] a line
+  /// of the public notes — the ones that print where the expense is billed.
+  void applyMileage({required Decimal amount, required String note}) {
+    var d = draft.copyWith(
+      amount: amount,
+      publicNotes: notesWithMileage(
+        draft.publicNotes,
+        note,
+        previous: _mileageNote,
+      ),
+    );
+    if (d.invoiceCurrencyId.isNotEmpty) {
+      d = d.copyWith(foreignAmount: amount * d.exchangeRate);
+    }
+    _mileageNote = note;
     updateDraft(d);
   }
 

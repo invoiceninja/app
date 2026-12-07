@@ -653,6 +653,7 @@ the honest default.
 | Expense — clone | ✅ | ✅ | ✅ | ✅ | |
 | Expense — clone to recurring expense | ✅ | ✅ | ✅ | ✅ | |
 | Expense — categorize | ✅ | ✅ | ✅ | ✅ | |
+| Expense — mileage calculator (distance or odometer readings × rate fills the amount and a line of the notes; the rate and unit are remembered per company and sync) | ❌ | ❌ | ✅ | | invoiceninja#2053, #4809 |
 | Expense — a new expense takes the category of the vendor's last one, until the user picks another | ❌ | ❌ | ✅ | | invoiceninja#2140 |
 | Expense — bulk change category (works offline; a category is required, as on the server) | ✅ | ❌ | ✅ | | Beta feedback; one `bulk_categorize` outbox row per expense (docs/bulk-actions.md) |
 | Expense — link to vendor | ✅ | ✅ | ✅ | ✅ | |

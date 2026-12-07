@@ -3503,5 +3503,16 @@
   "client_usually_pays": "Usually pays in :count days",
   "client_usually_pays_day": "Usually pays within a day",
   "past_prices": "Past Prices",
-  "past_prices_none": "Not found on this client's invoices"
+  "past_prices_none": "Not found on this client's invoices",
+  "mileage": "Mileage",
+  "distance": "Distance",
+  "kilometers": "Kilometers",
+  "miles": "Miles",
+  "round_trip": "Round trip",
+  "use_odometer": "Use odometer readings",
+  "enter_distance": "Enter the distance",
+  "odometer_start": "Odometer at start",
+  "odometer_end": "Odometer at end",
+  "rate_per_kilometer": "Rate per kilometer",
+  "rate_per_mile": "Rate per mile"
 }

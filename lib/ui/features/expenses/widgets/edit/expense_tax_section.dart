@@ -54,6 +54,7 @@ class ExpenseTaxSection extends StatefulWidget {
     required this.amount,
     this.amountBeside,
     this.amountTrailing,
+    this.headerAction,
     this.wrapAmountFields,
     required this.amountError,
     required this.taxNames,
@@ -92,6 +93,9 @@ class ExpenseTaxSection extends StatefulWidget {
   /// New / Edit Expense, so the two facts every receipt carries are entered
   /// side by side. Recurring Expense passes none (it has no date).
   final Widget? amountTrailing;
+
+  /// At the end of the card's title: the expense's Mileage.
+  final Widget? headerAction;
 
   /// Wraps the amount field, and separately the tax inputs, in the caller's
   /// receipt focus scope (`ReceiptFieldFocus`) — the amount and its taxes are
@@ -232,6 +236,7 @@ class _ExpenseTaxSectionState extends State<ExpenseTaxSection>
         final trailing = widget.amountTrailing;
         return DashboardCardShell(
           title: context.tr('amount'),
+          trailing: widget.headerAction,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
