@@ -112,6 +112,24 @@ void main() {
     });
   });
 
+  test(
+    'a refusal with no words of its own says nothing of the answer',
+    () async {
+      final mcp = _mcp(
+        (_) async => _rpc({
+          ..._text('{"status":422,"body":{"iban":"DE89370400440532013000"}}'),
+          'isError': true,
+          'structuredContent': {
+            'status': 422,
+            'body': {'iban': 'DE89370400440532013000'},
+          },
+        }),
+      );
+      final r = await mcp.callTool('invoices', {}, isWrite: false);
+      expect((r.isError, r.status, r.message), (true, 422, null));
+    },
+  );
+
   test('an inner 5xx on a write is outcome unknown', () async {
     final mcp = _mcp(
       (_) async => _rpc({

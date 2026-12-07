@@ -237,6 +237,28 @@ void main() {
     ]);
   });
 
+  for (final reason in ['end_turn', 'stop_sequence', 'tool_use']) {
+    test('a $reason with nothing said and nothing called is no answer', () {
+      for (final blocks in [
+        [_thinking('s')],
+        [_thinking('s'), _text(' \n')],
+        ['{"type":"redacted_thinking","data":"x"}'],
+        // Its call was the refused model's, which never runs.
+        [
+          _toolUse('tu_old', 'find_invoices'),
+          '{"type":"fallback","model":"claude-opus-5"}',
+          _thinking('s'),
+        ],
+      ]) {
+        final t = AssistantTranscript()..addUserTurn(text: 'q');
+        final before = t.encodeMessages();
+        final out = t.addAssistantTurn(blocks, stopReason: reason);
+        expect(out.stored, isFalse);
+        expect(t.encodeMessages(), before);
+      }
+    });
+  }
+
   test('an assistant turn must follow a user turn', () {
     expect(
       () => AssistantTranscript().addAssistantTurn([

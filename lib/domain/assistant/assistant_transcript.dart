@@ -16,9 +16,9 @@ import 'package:admin/domain/assistant/assistant_tools.dart';
 ///   anything unanswered (Stop, decline, round cap, company switch) is filled
 ///   in as an error. Results come before the text in the same message.
 /// * **Only completed turns are stored.** A turn that stopped on
-///   `max_tokens`, `refusal`, an unknown stop reason or a broken stream is
-///   dropped whole and none of its tools run. After a refusal the user text
-///   that triggered it is not replayed.
+///   `max_tokens`, `refusal`, an unknown stop reason or a broken stream, or
+///   that said and called nothing, is dropped whole and none of its tools run.
+///   After a refusal the user text that triggered it is not replayed.
 ///
 /// A server-side fallback (`fallback` block) means the blocks before the last
 /// one came from the refused model: its `thinking`, `redacted_thinking` and
@@ -98,7 +98,7 @@ class AssistantTranscript {
   /// blocks and returns the tool calls to run.
   ///
   /// Nothing is stored (and nothing runs) unless [stopReason] is `end_turn`,
-  /// `tool_use` or `stop_sequence`.
+  /// `tool_use` or `stop_sequence` and the turn says or calls something.
   AssistantTurnOutcome addAssistantTurn(
     List<String> blockJson, {
     required String? stopReason,
@@ -131,7 +131,11 @@ class AssistantTranscript {
       for (final b in afterFallback)
         if (!b.isBlankText) b,
     ];
-    if (kept.isEmpty) return AssistantTurnOutcome.discarded(stopReason);
+    // Nothing said and nothing called (thinking alone, which the API can end
+    // a turn with) is no answer.
+    if (!kept.any((b) => b.type == 'text' || b.type == 'tool_use')) {
+      return AssistantTurnOutcome.discarded(stopReason);
+    }
 
     _messages.add(AssistantMessage(AssistantRole.assistant, kept));
     return AssistantTurnOutcome(
@@ -298,8 +302,8 @@ class AssistantTurnOutcome {
     : stored = false,
       toolUses = const [];
 
-  /// False when the turn was dropped (bad stop reason, or nothing left after
-  /// fallback filtering).
+  /// False when the turn was dropped (bad stop reason, or nothing said or
+  /// called).
   final bool stored;
   final String? stopReason;
 

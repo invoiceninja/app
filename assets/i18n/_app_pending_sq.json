@@ -3143,5 +3143,8 @@
   "assistant_empty_read": "Mund të kërkoj gjëra dhe të të çoj te to.",
   "assistant_skip_no_contact": "Asnjë nga kontaktet e saj nuk mund të marrë email",
   "assistant_copy_reply": "Kopjo këtë përgjigje",
-  "assistant_report_reply": "Raporto një problem me këtë përgjigje"
+  "assistant_report_reply": "Raporto një problem me këtë përgjigje",
+  "assistant_chat_ended": "Kjo bisedë nuk mund të vazhdojë. Nis një të re.",
+  "assistant_archives_invoices": "Çdo faturë arkivohet sapo paguhet",
+  "assistant_takes_stock": "Produktet hiqen menjëherë nga stoku, edhe për një draft"
 }

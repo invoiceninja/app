@@ -3130,5 +3130,8 @@
   "assistant_empty_read": "Jag kan slå upp saker och ta dig dit.",
   "assistant_skip_no_contact": "Ingen av dess kontakter kan mejlas",
   "assistant_copy_reply": "Kopiera det här svaret",
-  "assistant_report_reply": "Rapportera ett problem med det här svaret"
+  "assistant_report_reply": "Rapportera ett problem med det här svaret",
+  "assistant_chat_ended": "Den här chatten kan inte fortsätta. Starta en ny.",
+  "assistant_archives_invoices": "Varje faktura arkiveras när den har betalats",
+  "assistant_takes_stock": "Produkter dras från lagret direkt, även för ett utkast"
 }

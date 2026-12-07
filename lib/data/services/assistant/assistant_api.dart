@@ -200,6 +200,10 @@ enum AssistantErrorType {
   toolsChanged('tools_changed'),
   tooLong('too_long'),
   clientTooOld('client_too_old'),
+
+  /// The request itself was refused: for a turn, the chat's history, which
+  /// every later message would send again.
+  invalidRequest('invalid_request'),
   budgetExhausted('budget_exhausted'),
   rateLimited('rate_limited'),
   upstreamBusy('upstream_busy'),

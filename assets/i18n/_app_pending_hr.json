@@ -3060,5 +3060,8 @@
   "assistant_empty_read": "Mogu pretraživati i odvesti vas do toga.",
   "assistant_skip_no_contact": "Nijednom njegovu kontaktu nije moguće poslati e-poštu",
   "assistant_copy_reply": "Kopiraj ovaj odgovor",
-  "assistant_report_reply": "Prijavi problem s ovim odgovorom"
+  "assistant_report_reply": "Prijavi problem s ovim odgovorom",
+  "assistant_chat_ended": "Ovaj se razgovor ne može nastaviti. Započnite novi.",
+  "assistant_archives_invoices": "Svaki se račun arhivira nakon plaćanja",
+  "assistant_takes_stock": "Proizvodi se odmah skidaju sa zaliha, čak i za skicu"
 }

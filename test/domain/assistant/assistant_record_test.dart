@@ -319,6 +319,35 @@ void main() {
     );
   });
 
+  group('a new vendor', () {
+    test('is sent the country its card shows, which the server would not give '
+        'it', () async {
+      final p = await _plan('create_vendor', {'name': 'Staples'});
+      expect(p.draft.shown, containsPair('country', 'United States'));
+      expect(p.draft.data, containsPair('country_id', '840'));
+      expect(checkMcpFloor(p.call, tool: 'create_vendor'), isNull);
+
+      final own = await _plan('create_vendor', {
+        'name': 'Staples',
+        'country': 'DE',
+      });
+      expect(own.draft.shown, containsPair('country', 'Germany'));
+      expect(own.draft.data, containsPair('country_id', '276'));
+    });
+
+    test(
+      'a company with none sends a blank, as the vendor form does',
+      () async {
+        final p = await _plan('create_vendor', {
+          'name': 'Staples',
+        }, defaults: const AssistantRecordDefaults(currencyId: '1'));
+        expect(p.draft.shown, containsPair('country', ''));
+        expect(p.draft.data, containsPair('country_id', ''));
+        expect(checkMcpFloor(p.call, tool: 'create_vendor'), isNull);
+      },
+    );
+  });
+
   test('names that may be one\'s', () {
     for (final (a, b, same) in [
       ('Acme', 'ACME, Inc.', true),
@@ -720,6 +749,34 @@ void main() {
         card: AssistantCardData(record: await s.service.recordPlanFor(expense)),
       );
       expect(outcome.numbers, {'N1': '0012'});
+    });
+
+    test('and to the model too: never by its vendor, who may have only a '
+        'contact\'s name', () async {
+      final expense = _add('create_expense', {'amount': 1, 'vendor_id': 'V1'});
+      final s = _service(
+        _Server(
+          records: {
+            'vendors:V1': {
+              'id': 'V1',
+              'name': '',
+              'contacts': [
+                {'first_name': 'Jane', 'email': 'jane@home.com'},
+              ],
+            },
+          },
+        ),
+      );
+      final plan = (await s.service.recordPlanFor(expense))!;
+      expect(plan.name, 'Jane');
+      final outcome = await s.service.run(
+        expense,
+        card: AssistantCardData(record: plan),
+      );
+      expect(
+        outcome.modelText,
+        'Added the expense (number 0012, expense id N1).',
+      );
     });
 
     test(

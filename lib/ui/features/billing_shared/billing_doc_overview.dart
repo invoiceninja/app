@@ -16,6 +16,7 @@ import 'package:admin/ui/features/billing_shared/detail/billing_doc_notes.dart';
 import 'package:admin/ui/features/billing_shared/edit/open_line_item_request.dart';
 import 'package:admin/ui/features/billing_shared/line_item_find.dart';
 import 'package:admin/ui/features/billing_shared/line_items_readonly_table.dart';
+import 'package:admin/ui/features/billing_shared/seed_billing_create_defaults.dart';
 import 'package:admin/ui/features/billing_shared/totals_widget.dart';
 import 'package:admin/utils/formatting.dart';
 
@@ -39,6 +40,7 @@ class BillingDocOverview extends StatefulWidget {
     super.key,
     required this.totalsInput,
     required this.precision,
+    this.rappenRounding = false,
     this.paidToDate,
     this.balance,
     this.surchargeAmounts = const <Decimal>[],
@@ -50,6 +52,9 @@ class BillingDocOverview extends StatefulWidget {
 
   final BillingTotalsInput totalsInput;
   final int precision;
+
+  /// See [rappenRoundingSetting].
+  final bool rappenRounding;
   final Decimal? paidToDate;
   final Decimal? balance;
 
@@ -148,7 +153,11 @@ class _BillingDocOverviewState extends State<BillingDocOverview> {
     final paidToDate = widget.paidToDate;
     final balance = widget.balance;
     final trailing = widget.trailing;
-    final totals = computeTotals(totalsInput, precision);
+    final totals = computeTotals(
+      totalsInput,
+      precision,
+      rappenRounding: widget.rappenRounding,
+    );
     final gap = InSpacing.lg(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -205,6 +214,49 @@ const double _kTotalsWidth = 360;
 /// How much room has to be left beside them for the cap to read as
 /// deliberate.
 const double _kTotalsMinMargin = 64;
+
+/// Rebuilt with [resolveRappenRounding] for [clientId] (empty: the company).
+class _RappenRounding extends StatefulWidget {
+  const _RappenRounding({required this.clientId, required this.builder});
+
+  final String clientId;
+  final Widget Function(BuildContext context, bool rappenRounding) builder;
+
+  @override
+  State<_RappenRounding> createState() => _RappenRoundingState();
+}
+
+class _RappenRoundingState extends State<_RappenRounding> {
+  bool _on = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _resolve();
+  }
+
+  @override
+  void didUpdateWidget(covariant _RappenRounding oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.clientId != widget.clientId) _resolve();
+  }
+
+  Future<void> _resolve() async {
+    final clientId = widget.clientId;
+    final services = context.read<Services>();
+    final on = await resolveRappenRounding(
+      services,
+      companyId: services.auth.currentCompanyId ?? '',
+      clientId: clientId,
+    );
+    if (mounted && clientId == widget.clientId && on != _on) {
+      setState(() => _on = on);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _on);
+}
 
 /// [BillingDocOverview] for a document in hand — the Overview tab of every
 /// billing document's record screen.
@@ -277,29 +329,34 @@ class BillingDocOverviewOf extends StatelessWidget {
       child: PartyCurrencyBuilder(
         clientId: vendorParty ? null : doc.clientId,
         vendorId: vendorParty ? doc.vendorId : null,
-        builder: (context, currencyId) => BillingDocOverview(
-          totalsInput: doc.totalsInput,
-          surchargeAmounts: [
-            doc.customSurcharge1,
-            doc.customSurcharge2,
-            doc.customSurcharge3,
-            doc.customSurcharge4,
-          ],
-          precision: formatter?.precisionFor(clientCurrencyId: currencyId) ?? 2,
-          paidToDate: paidToDate,
-          balance: showBalance ? doc.balance : null,
-          formatter: formatter,
-          currencyId: currencyId,
-          onEditLineItem: _onEditLineItem(context),
-          trailing: [
-            // Straight under the totals, as on the page. And ahead of the
-            // host's sections, not after: those hide themselves when they
-            // have nothing to show but are still paid a gap each, which at
-            // the foot of the tab is invisible and above this card was not.
-            if (BillingDocPrintedNotesCard.hasContent(doc))
-              BillingDocPrintedNotesCard(doc: doc, formatter: formatter),
-            ...?trailing?.call(context, currencyId),
-          ],
+        builder: (context, currencyId) => _RappenRounding(
+          clientId: vendorParty ? '' : doc.clientId,
+          builder: (context, rappenRounding) => BillingDocOverview(
+            totalsInput: doc.totalsInput,
+            rappenRounding: rappenRounding,
+            surchargeAmounts: [
+              doc.customSurcharge1,
+              doc.customSurcharge2,
+              doc.customSurcharge3,
+              doc.customSurcharge4,
+            ],
+            precision:
+                formatter?.precisionFor(clientCurrencyId: currencyId) ?? 2,
+            paidToDate: paidToDate,
+            balance: showBalance ? doc.balance : null,
+            formatter: formatter,
+            currencyId: currencyId,
+            onEditLineItem: _onEditLineItem(context),
+            trailing: [
+              // Straight under the totals, as on the page. And ahead of the
+              // host's sections, not after: those hide themselves when they
+              // have nothing to show but are still paid a gap each, which at
+              // the foot of the tab is invisible and above this card was not.
+              if (BillingDocPrintedNotesCard.hasContent(doc))
+                BillingDocPrintedNotesCard(doc: doc, formatter: formatter),
+              ...?trailing?.call(context, currencyId),
+            ],
+          ),
         ),
       ),
     );

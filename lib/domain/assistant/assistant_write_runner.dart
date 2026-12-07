@@ -145,6 +145,7 @@ class AssistantWriteService {
     Future<AssistantPaymentDefaults> Function(String clientId, Date date)?
     paymentDefaults,
     Future<Set<String>> Function(Set<String> clientIds)? receiptsToAll,
+    Future<Set<String>> Function(Set<String> clientIds)? markPaidReceipts,
     Future<AssistantRecordDefaults> Function(AssistantDoc doc)? recordDefaults,
     Future<AssistantTaskDefaults> Function(String clientId)? taskDefaults,
     AssistantProjectLines? projectLines,
@@ -157,6 +158,7 @@ class AssistantWriteService {
        _now = now ?? DateTime.now,
        _paymentDefaults = paymentDefaults,
        _receiptsToAll = receiptsToAll,
+       _markPaidReceipts = markPaidReceipts,
        _recordDefaults = recordDefaults,
        _writes = writes,
        _log = log,
@@ -183,6 +185,10 @@ class AssistantWriteService {
   /// Those of some clients whose receipts go to all their contacts
   /// (`payment_email_all_contacts`).
   final Future<Set<String>> Function(Set<String>)? _receiptsToAll;
+
+  /// Those of some clients who are, or may be, emailed a receipt when an
+  /// invoice of theirs is marked paid ([AssistantCardData.receiptClientIds]).
+  final Future<Set<String>> Function(Set<String>)? _markPaidReceipts;
 
   /// What this device knows that adding a record of a kind needs.
   final Future<AssistantRecordDefaults> Function(AssistantDoc)? _recordDefaults;
@@ -765,12 +771,19 @@ class AssistantWriteService {
     AssistantWriteOutcome outcome;
     try {
       outcome = write.name == 'clone_invoice'
-          ? await _runClone(write, card?.clone, expectedTotal, attempt)
+          ? await _runClone(
+              write,
+              card?.clone,
+              card?.date,
+              expectedTotal,
+              attempt,
+            )
           : write.name == 'invoice_project'
           ? await _runProject(
               write,
               card?.project,
               card?.create,
+              card?.date,
               expectedTotal,
               attempt,
             )
@@ -785,10 +798,12 @@ class AssistantWriteService {
                 kind,
                 card?.plan,
                 attempt,
+                receipts: card?.receiptClientIds ?? const {},
               ),
               null => await _runCreate(
                 write,
                 card?.create,
+                card?.date,
                 expectedTotal,
                 attempt,
               ),
@@ -853,8 +868,9 @@ class AssistantWriteService {
     AssistantDoc doc,
     AssistantBulkKind kind,
     AssistantBulkPlan? approvedPlan,
-    _Attempt attempt,
-  ) async {
+    _Attempt attempt, {
+    required Set<String> receipts,
+  }) async {
     if (approvedPlan == null) {
       return _notDone(
         doc.readFailedKey,
@@ -879,6 +895,15 @@ class AssistantWriteService {
     }
 
     final plan = (await planFor(write))!;
+    // Whose mark paid emails a receipt the approved card said nothing of.
+    final receiptsSince = kind != AssistantBulkKind.markPaid
+        ? const <String>{}
+        : (await _markPaidReceipts?.call({
+                    for (final r in plan.rows)
+                      if (r.isSent) r.record.clientId,
+                  }) ??
+                  const <String>{})
+              .difference(receipts);
     // Only what the approved card showed going ahead, still passing, and
     // still as the card showed it: a record whose amounts, status or
     // recipients changed since is not what the user approved.
@@ -896,6 +921,7 @@ class AssistantWriteService {
       if (kind.sendsEmail && !_sameRecipients(a, approvedPlan, b, plan)) {
         return 'assistant_skip_changed';
       }
+      if (receiptsSince.contains(b.clientId)) return 'assistant_skip_changed';
       // Set to auto-bill since, which the card didn't say.
       if (now.chargesOnceDue && !then.chargesOnceDue) {
         return 'assistant_skip_changed';
@@ -928,12 +954,16 @@ class AssistantWriteService {
     final numbers = {
       for (final r in plan.rows) r.record.id: r.record.label(doc),
     };
+    // The same, as the model reads it.
+    final names = {
+      for (final r in plan.rows) r.record.id: r.record.modelLabel(doc),
+    };
     if (send.isEmpty) {
       return AssistantWriteOutcome(
         status: AssistantWriteStatus.notDone,
         reasonKey: 'assistant_nothing_left',
         skipped: skipped,
-        modelText: 'Nothing was done: ${_describe(skipped, numbers)}.',
+        modelText: 'Nothing was done: ${_describe(skipped, names)}.',
       );
     }
 
@@ -1000,6 +1030,8 @@ class AssistantWriteService {
     for (final e in after.entries) {
       final label = e.value.label(doc);
       if (label.isNotEmpty) numbers[e.key] = label;
+      final name = e.value.modelLabel(doc);
+      if (name.isNotEmpty) names[e.key] = name;
     }
     return _bulkOutcome(
       writeId,
@@ -1008,6 +1040,7 @@ class AssistantWriteService {
       settled,
       skipped,
       numbers,
+      names,
       after: after,
       level: approvedPlan.reminderLevel,
     );
@@ -1065,7 +1098,8 @@ class AssistantWriteService {
     AssistantBulkPlan plan,
     AssistantBulkSettlement settled,
     Map<String, String> skipped,
-    Map<String, String> numbers, {
+    Map<String, String> numbers,
+    Map<String, String> names, {
     required Map<String, AssistantDocFacts> after,
     int? level,
   }) async {
@@ -1116,10 +1150,10 @@ class AssistantWriteService {
         .map(
           (id) => switch (created[id]) {
             null when times.containsKey(id) =>
-              '${_name(numbers, id)} (${assistantHours(times[id]!)} logged)',
-            null => _name(numbers, id),
+              '${_name(names, id)} (${assistantHours(times[id]!)} logged)',
+            null => _name(names, id),
             final made =>
-              '${plan.doc.type} ${_name(numbers, id)} is now draft '
+              '${plan.doc.type} ${_name(names, id)} is now draft '
                   '${made.doc.type} '
                   '${made.number.isEmpty ? 'with no number yet' : made.number} '
                   '(${made.doc.type} id ${made.id})',
@@ -1144,8 +1178,9 @@ class AssistantWriteService {
         if (settled.executed.isNotEmpty) '$verb: ${list(settled.executed)}.',
         if (settled.unknown.isNotEmpty)
           'Not confirmed (the server\'s answer was lost; do not retry, ask '
-              'the user to check): ${list(settled.unknown)}.',
-        if (all.isNotEmpty) 'Not done: ${_describe(all, numbers)}.',
+              'the user to check): ${list(settled.unknown)}.'
+              '${plan.kind.sendsEmail ? ' A sent status does not show that the email went.' : ''}',
+        if (all.isNotEmpty) 'Not done: ${_describe(all, names)}.',
       ].join(' '),
     );
   }
@@ -1153,6 +1188,7 @@ class AssistantWriteService {
   Future<AssistantWriteOutcome> _runCreate(
     AssistantPendingWrite write,
     AssistantCreateDefaults? defaults,
+    Date? date,
     String? expectedTotal,
     _Attempt attempt,
   ) async {
@@ -1167,12 +1203,12 @@ class AssistantWriteService {
     final clientRefused = await _clientRefused(clientId);
     if (clientRefused != null) return clientRefused;
 
-    // The company's default taxes, as the card showed them: what is sent,
-    // and hashed.
+    // The day and the company's default taxes, as the card showed them: what
+    // is sent, and hashed.
     final call = McpCall(
       tool: write.call.tool,
       operation: write.call.operation,
-      data: {...write.call.data, ...?defaults?.taxData},
+      data: {'date': ?date?.toIso(), ...write.call.data, ...?defaults?.taxData},
     );
     final floor = checkMcpFloor(call, tool: write.name);
     if (floor != null) return _notDone('assistant_error', 'Not done: $floor');
@@ -1195,6 +1231,7 @@ class AssistantWriteService {
   Future<AssistantWriteOutcome> _runClone(
     AssistantPendingWrite write,
     AssistantClonePlan? approved,
+    Date? date,
     String? expectedTotal,
     _Attempt attempt,
   ) async {
@@ -1225,7 +1262,7 @@ class AssistantWriteService {
     final clientRefused = await _clientRefused(clientId);
     if (clientRefused != null) return clientRefused;
 
-    final call = now.call;
+    final call = now.callOn(date);
     final floor = checkMcpFloor(call, tool: write.name);
     if (floor != null) return _notDone('assistant_error', 'Not done: $floor');
     final source = now.source.number.isEmpty
@@ -1350,6 +1387,7 @@ class AssistantWriteService {
     AssistantPendingWrite write,
     AssistantProjectInvoicePlan? approved,
     AssistantCreateDefaults? defaults,
+    Date? date,
     String? expectedTotal,
     _Attempt attempt,
   ) async {
@@ -1375,7 +1413,7 @@ class AssistantWriteService {
     }
     final clientRefused = await _clientRefused(now.clientId);
     if (clientRefused != null) return clientRefused;
-    final call = now.call(defaults?.taxData ?? const {});
+    final call = now.call({...?defaults?.taxData, 'date': ?date?.toIso()});
     final floor = checkMcpFloor(call, tool: write.name);
     if (floor != null) return _notDone('assistant_error', 'Not done: $floor');
 
@@ -1514,8 +1552,14 @@ class AssistantWriteService {
         }
       },
       describe: (id, number, total) =>
-          'Added the ${doc.type}${now.name.isEmpty ? '' : ' "${now.name}"'} '
-          '(${doc.type} id $id)'
+          // An expense goes by its vendor, whose name may be a contact's.
+          'Added the ${doc.type}'
+          '${doc == AssistantDoc.expense
+              ? ' (number $number, '
+              : now.name.isEmpty
+              ? ' ('
+              : ' "${now.name}" ('}'
+          '${doc.type} id $id)'
           '${doc != AssistantDoc.task
               ? ''
               : now.draft.startsTimer
@@ -1563,9 +1607,10 @@ class AssistantWriteService {
   /// Saves a new [doc] (a draft for [clientId], a payment, or another record)
   /// with [call], and settles it: from the answer, or after a lost one from the
   /// record the server named, when [isOurs], or the one new one [list] has (the
-  /// client's drafts, or the ones like it). [describe] words a saved one for
-  /// the model; [invoiceIds] are the invoices it changes too, and [name] is what
-  /// to call one that has a name rather than a number.
+  /// client's drafts by the user, of the card's total, or the ones like it).
+  /// [describe] words a saved one for the model; [invoiceIds] are the invoices
+  /// it changes too, and [name] is what to call one that has a name rather than
+  /// a number.
   Future<AssistantWriteOutcome> _store(
     AssistantPendingWrite write,
     AssistantDoc doc,
@@ -1582,8 +1627,7 @@ class AssistantWriteService {
   }) async {
     // Those there before the create: a lost answer is settled by the one that
     // is new afterwards.
-    final listed = list ?? () => _clientDrafts(doc, clientId);
-    final draftsBefore = await listed();
+    final draftsBefore = await (list?.call() ?? _clientDrafts(doc, clientId));
 
     final String writeId;
     try {
@@ -1630,7 +1674,21 @@ class AssistantWriteService {
         final before = draftsBefore == null || draftsBefore.full
             ? null
             : draftsBefore.ids;
-        final after = before == null ? null : await listed();
+        // A colleague may be drafting for this client too: a draft is the
+        // user's own, of the total the card showed (none where the server
+        // works it out).
+        final userId = _gates().userId;
+        final after = before == null
+            ? null
+            : await (list?.call() ??
+                  _clientDrafts(
+                    doc,
+                    clientId,
+                    ours: (draft) =>
+                        expectedTotal != null &&
+                        draft.userId == userId &&
+                        _sameAmount(draft.amount, expectedTotal),
+                  ));
         final fresh = after?.ids.difference(before!).toList() ?? const [];
         if (fresh.length == 1) {
           await _log.finish(writeId, outcome: 'done', executedIds: fresh);
@@ -1785,13 +1843,14 @@ class AssistantWriteService {
 
   static const _page = 25;
 
-  /// The client's newest drafts of [doc] (one page of [_page]), and
-  /// whether the page was full; null when they could not be read, and then a
-  /// lost answer stays unknown.
+  /// The client's newest drafts of [doc] (one page of [_page]; only those that
+  /// are [ours], where that is asked), and whether the page was full; null when
+  /// they could not be read, and then a lost answer stays unknown.
   Future<({Set<String> ids, bool full})?> _clientDrafts(
     AssistantDoc doc,
-    String clientId,
-  ) async {
+    String clientId, {
+    bool Function(AssistantDocFacts draft)? ours,
+  }) async {
     final AssistantToolOutcome result;
     try {
       result = await _reads.run(
@@ -1815,7 +1874,10 @@ class AssistantWriteService {
     final body = result.body;
     final rows = body is Map ? body['data'] : null;
     return (
-      ids: _docsIn(body).keys.toSet(),
+      ids: {
+        for (final draft in _docsIn(body).values)
+          if (ours?.call(draft) ?? true) draft.id,
+      },
       full: rows is List && rows.length >= _page,
     );
   }

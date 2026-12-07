@@ -42,11 +42,13 @@ class AssistantDocFacts {
     this.reminder3Sent,
     this.invoiceId = '',
     this.products = const {},
+    this.hasProducts = false,
     this.hasOptionalLines = false,
     this.currencyId = '',
     this.paidInvoiceIds = const [],
     this.isReceipt = false,
     this.name = '',
+    this.namedByContact = false,
     this.isArchived = false,
     this.timeLog = '',
     this.estimatedSeconds = 0,
@@ -77,6 +79,9 @@ class AssistantDocFacts {
             : '${json['description'] ?? ''}'.split('\n').first,
         max: 100,
       ),
+      namedByContact:
+          json.containsKey('name') &&
+          '${json['name'] ?? ''}${json['product_key'] ?? ''}'.trim().isEmpty,
       isArchived: (int.tryParse('${json['archived_at'] ?? ''}') ?? 0) != 0,
       timeLog: '${json['time_log'] ?? ''}',
       estimatedSeconds: switch (json['estimated_duration']) {
@@ -118,6 +123,11 @@ class AssistantDocFacts {
                 '${l['product_key'] ?? ''}'.isNotEmpty)
               '${l['product_key']}',
       },
+      hasProducts: lines.any(
+        (l) =>
+            '${l['type_id'] ?? ''}' == '1' &&
+            '${l['product_key'] ?? ''}'.isNotEmpty,
+      ),
       hasOptionalLines: lines.any((l) => l['is_optional'] == true),
       currencyId: '${json['currency_id'] ?? ''}',
       paidInvoiceIds: [
@@ -171,11 +181,13 @@ class AssistantDocFacts {
     reminder3Sent: reminder3Sent,
     invoiceId: invoiceId,
     products: products,
+    hasProducts: hasProducts,
     hasOptionalLines: hasOptionalLines,
     currencyId: currencyId,
     paidInvoiceIds: paidInvoiceIds,
     isReceipt: true,
     name: name,
+    namedByContact: namedByContact,
     isArchived: isArchived,
     timeLog: timeLog,
     estimatedSeconds: estimatedSeconds,
@@ -200,6 +212,13 @@ class AssistantDocFacts {
     AssistantDoc.task => number.isEmpty ? name : number,
     _ => number,
   };
+
+  /// It has no name of its own: [name] is its contact's name or email, which
+  /// the model is never told.
+  final bool namedByContact;
+
+  /// [label] as the model reads it; empty where it has only an id.
+  String modelLabel(AssistantDoc doc) => namedByContact ? number : label(doc);
 
   /// Archived, and not deleted.
   final bool isArchived;
@@ -296,6 +315,10 @@ class AssistantDocFacts {
   /// overwrites when an invoice with these lines is saved, where the company
   /// updates products (`UpdateOrCreateProduct`).
   final Set<String> products;
+
+  /// A line of it is a product, which an invoice takes out of stock
+  /// (`AdjustProductInventory`).
+  final bool hasProducts;
 
   /// A quote with items the client may choose and hasn't: they are no part
   /// of its total, nor of an invoice made from it.
@@ -1075,9 +1098,9 @@ typedef AssistantBulkSettlement = ({
 /// [answered] is true when the server answered the request: it answers 200
 /// even when it silently skipped a record the user can't edit, so one that
 /// still reads unchanged was skipped. When the answer was lost, nothing
-/// unchanged is called skipped (the request may still be running), and an
-/// email is confirmed only where it left a mark — a draft that is now sent;
-/// a record that was already sent reads the same either way.
+/// unchanged is called skipped (the request may still be running), and no
+/// email is confirmed: a record that was already sent reads the same either
+/// way, and a draft that is now sent was only marked so.
 AssistantBulkSettlement settleBulk(
   AssistantBulkPlan plan,
   List<String> sent,
@@ -1126,13 +1149,12 @@ AssistantBulkSettlement settleBulk(
         done = !now.isArchived && !now.isDeleted;
         provable = true;
       case AssistantBulkKind.email || AssistantBulkKind.remind:
-        // A reminder sent by hand leaves no mark on the invoice (the server
-        // records `reminderN_sent` only on its own runs), and none goes to
-        // a draft: only the answer confirms it.
+        // Only the answer confirms it. A reminder sent by hand leaves no mark
+        // on the invoice (the server records `reminderN_sent` only on its own
+        // runs), and a draft is marked sent before its email goes out.
         final wasDraft = before[id]?.isDraft ?? false;
-        // An email marks a draft sent first.
-        done = !now.isDeleted && (wasDraft ? !now.isDraft : answered);
-        provable = wasDraft || answered;
+        done = answered && !now.isDeleted && !(wasDraft && now.isDraft);
+        provable = answered;
     }
     if (done) {
       executed.add(id);

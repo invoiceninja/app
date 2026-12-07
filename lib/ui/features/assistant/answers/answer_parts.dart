@@ -193,7 +193,9 @@ class AssistantTapRow extends StatelessWidget {
   final IconData icon;
   final Color? iconColor;
   final String text;
-  final VoidCallback onTap;
+
+  /// Null while it can't be tapped.
+  final VoidCallback? onTap;
   final bool? open;
 
   @override
@@ -203,6 +205,7 @@ class AssistantTapRow extends StatelessWidget {
     return MergeSemantics(
       child: Semantics(
         button: true,
+        enabled: onTap != null,
         expanded: open,
         child: InkWell(
           onTap: onTap,

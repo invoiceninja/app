@@ -29,6 +29,9 @@ class _Reads implements AssistantToolPort {
   /// The client's draft invoice ids an index read lists, in turn (the last
   /// repeats).
   List<List<String>> drafts = const [[]];
+
+  /// What a listed draft reads as, beyond the user's own of 10.
+  Map<String, Map<String, Object?>> draftRows = const {};
   var _draftReads = 0;
 
   /// Ids whose read fails for a reason other than not existing.
@@ -50,7 +53,14 @@ class _Reads implements AssistantToolPort {
       _draftReads++;
       return AssistantToolSucceeded({
         'data': [
-          for (final id in ids) {'id': id, 'status_id': 1},
+          for (final id in ids)
+            {
+              'id': id,
+              'status_id': 1,
+              'user_id': 'u1',
+              'amount': 10,
+              ...?draftRows[id],
+            },
         ],
       });
     }
@@ -85,6 +95,7 @@ class _Log implements AssistantWriteLog {
   _Log({this.refuse});
   final String? refuse;
   final begun = <List<String>>[];
+  final hashes = <String>[];
   final finished = <(String, List<String>, List<String>)>[];
 
   @override
@@ -96,6 +107,7 @@ class _Log implements AssistantWriteLog {
   }) async {
     if (refuse != null) throw AssistantWriteLogRefused(refuse!);
     begun.add(ids);
+    hashes.add(argsHash);
     return 'w1';
   }
 
@@ -111,6 +123,7 @@ class _Log implements AssistantWriteLog {
 const _allowed = AssistantWriteGates(
   canCreatePayment: true,
   maySendEmails: true,
+  userId: 'u1',
 );
 
 AssistantPendingWrite _markPaid(List<String> ids) => AssistantPendingWrite(
@@ -148,6 +161,7 @@ _service({
   AssistantWriteGates gates = _allowed,
   bool Function(AssistantDocFacts)? mayEdit,
   Future<void> Function(AssistantWriteOutcome)? refresh,
+  Future<Set<String>> Function(Set<String>)? markPaidReceipts,
 }) {
   final writes = _Writes(answer);
   final theLog = log ?? _Log();
@@ -170,6 +184,7 @@ _service({
         await refresh?.call(o);
       },
       today: () => const Date(2026, 12, 4),
+      markPaidReceipts: markPaidReceipts,
     ),
     writes: writes,
     log: theLog,
@@ -495,6 +510,88 @@ void main() {
       reads.calls.where((c) => c.tool == 'clients').map((c) => c.operation),
       ['show'],
     );
+  });
+
+  test('a lost answer never says a draft was emailed: that it reads sent '
+      'shows only that it was marked so', () async {
+    Map<String, Object?> draft(int status) => {
+      ..._invoice('A', status: status),
+      'invitations': [
+        {'client_contact_id': 'k1'},
+      ],
+    };
+    final records = {
+      'A': draft(1),
+      'c1': <String, Object?>{
+        'id': 'c1',
+        'contacts': [
+          {'id': 'k1', 'email': 'jane@acme.com'},
+        ],
+      },
+    };
+    final s = _service(
+      reads: _Reads(records),
+      answer: (_) {
+        records['A'] = draft(2);
+        return const AssistantWriteCallUnknown();
+      },
+    );
+    final write = AssistantPendingWrite(
+      toolUseId: 'tu_1',
+      name: 'email_invoices',
+      call: mapAssistantToolCall('email_invoices', {
+        'invoice_ids': ['A'],
+      }, phase: AssistantPhase.pitchWrites),
+      tainted: const {},
+    );
+
+    final out = await s.service.run(
+      write,
+      card: AssistantCardData(plan: await s.service.planFor(write)),
+    );
+
+    expect(out.status, AssistantWriteStatus.unknown);
+    expect((out.recordIds, out.unknownIds).toString(), '([], [A])');
+    expect(out.modelText, contains('do not retry'));
+    expect(
+      out.modelText,
+      contains('A sent status does not show that the email went.'),
+    );
+  });
+
+  group('mark paid, and the receipt it emails', () {
+    test('a client whose receipts were turned on since the card was drawn is '
+        'left out', () async {
+      final receipts = <String>{};
+      Map<String, Object?> of(String id, String client, {int status = 2}) => {
+        ..._invoice(id, status: status),
+        'client_id': client,
+      };
+      final s = _service(
+        reads: _Reads({
+          'A': of('A', 'c1'),
+          'B': of('B', 'c2'),
+          'C': of('C', 'c3'),
+        }),
+        answer: (_) => AssistantWriteCallDone({
+          'data': [of('A', 'c1', status: 4), of('C', 'c3', status: 4)],
+        }),
+        markPaidReceipts: (ids) async => ids.intersection(receipts),
+      );
+      final write = _markPaid(['A', 'B', 'C']);
+      final card = AssistantCardData(
+        plan: await s.service.planFor(write),
+        // What the card said: the first client is emailed, and the third
+        // may be.
+        receiptClientIds: const {'c1', 'c3'},
+      );
+      receipts.addAll({'c1', 'c2'});
+
+      final out = await s.service.run(write, card: card);
+
+      expect(s.writes.calls.single.data['ids'], ['A', 'C']);
+      expect(out.skipped, {'B': 'assistant_skip_changed'});
+    });
   });
 
   group('mark sent', () {
@@ -858,6 +955,53 @@ void main() {
       expect(out.expectedAmount, '10');
     });
 
+    test('a create sends the day its card showed, unless the user gave one, '
+        'and hashes it', () async {
+      Future<(McpCall, String)> sent(
+        AssistantPendingWrite write, {
+        Date? date = const Date(2026, 12, 3),
+      }) async {
+        final log = _Log();
+        final s = _service(
+          reads: _Reads({
+            'c1': {'id': 'c1', 'is_deleted': false},
+          }),
+          answer: (_) => const AssistantWriteCallDone({
+            'data': {'id': 'NEW'},
+          }),
+          log: log,
+        );
+        final out = await s.service.run(
+          write,
+          card: AssistantCardData(date: date),
+        );
+        expect(out.status, AssistantWriteStatus.done);
+        return (s.writes.calls.single, log.hashes.single);
+      }
+
+      // The runner's own day is the 4th.
+      final (first, hash) = await sent(_create());
+      expect(first.data['date'], '2026-12-03');
+      final (_, other) = await sent(_create(), date: const Date(2026, 12, 2));
+      expect(hash, isNot(other));
+
+      final (own, _) = await sent(
+        AssistantPendingWrite(
+          toolUseId: 'tu_1',
+          name: 'create_invoice',
+          call: mapAssistantToolCall('create_invoice', {
+            'client_id': 'c1',
+            'date': '2026-11-20',
+            'line_items': [
+              {'notes': 'Work', 'cost': 10, 'quantity': 1},
+            ],
+          }, phase: AssistantPhase.pitchWrites),
+          tainted: const {},
+        ),
+      );
+      expect(own.data['date'], '2026-11-20');
+    });
+
     test('creates the draft and names it', () async {
       final s = _service(
         reads: _Reads({
@@ -893,7 +1037,7 @@ void main() {
           answer: (_) => const AssistantWriteCallUnknown(),
         );
 
-        final out = await s.service.run(_create());
+        final out = await s.service.run(_create(), expectedTotal: '10');
 
         expect(out.status, AssistantWriteStatus.done);
         expect(out.recordIds, ['NEW']);
@@ -922,11 +1066,60 @@ void main() {
           reads: reads,
           answer: (_) => const AssistantWriteCallUnknown(),
         );
-        final out = await s.service.run(_create());
+        final out = await s.service.run(_create(), expectedTotal: '10');
         expect(out.status, AssistantWriteStatus.unknown);
         expect(out.reasonKey, 'assistant_unknown_create');
         expect(out.recordIds, isEmpty);
       }
+    });
+
+    test('a lost answer is never settled by a draft that is not the user\'s '
+        'own, or not of the card\'s total', () async {
+      for (final (row, total) in [
+        // A colleague's, for the same client, meanwhile.
+        ({'user_id': 'u2'}, '10'),
+        ({'amount': 12}, '10'),
+        // A total the card couldn't tell (taxes the server works out).
+        (const <String, Object?>{}, null),
+      ]) {
+        final s = _service(
+          reads:
+              _Reads({
+                  'c1': {'id': 'c1', 'is_deleted': false},
+                })
+                ..drafts = [
+                  ['OLD'],
+                  ['NEW', 'OLD'],
+                ]
+                ..draftRows = {'NEW': row},
+          answer: (_) => const AssistantWriteCallUnknown(),
+        );
+        final out = await s.service.run(_create(), expectedTotal: total);
+        expect(out.status, AssistantWriteStatus.unknown, reason: '$row $total');
+        expect(out.recordIds, isEmpty);
+        expect(s.log.finished.single.$1, 'unknown');
+      }
+    });
+
+    test('a lost answer is settled by the user\'s own, whatever a colleague '
+        'made meanwhile', () async {
+      final s = _service(
+        reads:
+            _Reads({
+                'c1': {'id': 'c1', 'is_deleted': false},
+              })
+              ..drafts = [
+                ['OLD'],
+                ['THEIRS', 'NEW', 'OLD'],
+              ]
+              ..draftRows = {
+                'THEIRS': {'user_id': 'u2'},
+                'NEW': {'amount': '10.000000'},
+              },
+        answer: (_) => const AssistantWriteCallUnknown(),
+      );
+      final out = await s.service.run(_create(), expectedTotal: '10');
+      expect(out.recordIds, ['NEW']);
     });
 
     test(
@@ -1081,7 +1274,7 @@ void main() {
           answer: (_) => const AssistantWriteCallUnknown(),
         );
 
-        final out = await s.service.run(quote());
+        final out = await s.service.run(quote(), expectedTotal: '10');
 
         expect(out.status, AssistantWriteStatus.done);
         expect(out.recordIds, ['NEW']);
@@ -1217,6 +1410,28 @@ void main() {
     });
 
     test(
+      'a copy is dated the day its card showed, not the one it copies',
+      () async {
+        final s = _service(
+          reads: reads(invoice: {...source(), 'date': '2020-01-01'}),
+          answer: (_) => const AssistantWriteCallDone({
+            'data': {'id': 'NEW', 'amount': 100},
+          }),
+        );
+        final write = clone();
+        final out = await s.service.run(
+          write,
+          card: AssistantCardData(
+            clone: await s.service.clonePlanFor(write),
+            date: const Date(2026, 12, 3),
+          ),
+        );
+        expect(out.status, AssistantWriteStatus.done);
+        expect(s.writes.calls.single.data['date'], '2026-12-03');
+      },
+    );
+
+    test(
       'an invoice changed since the card was approved is not copied',
       () async {
         final r = reads();
@@ -1332,6 +1547,7 @@ void main() {
         final out = await s.service.run(
           clone(),
           card: AssistantCardData(clone: plan),
+          expectedTotal: '10',
         );
         expect(out.status, AssistantWriteStatus.done);
         expect(out.recordIds, ['NEW']);

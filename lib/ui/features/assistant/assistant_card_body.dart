@@ -8,6 +8,7 @@ import 'package:admin/app/env.dart';
 import 'package:admin/data/models/api/line_item_api_model.dart';
 import 'package:admin/data/models/domain/billing/billing_doc_fields.dart';
 import 'package:admin/data/models/domain/billing/line_item.dart';
+import 'package:admin/data/models/domain/billing/line_item_type.dart';
 import 'package:admin/data/models/domain/invoice.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/assistant/assistant_card_spec.dart';
@@ -113,13 +114,15 @@ String assistantClientLabel(BuildContext context, String? label) =>
 /// The draft a create card describes — the same one Edit in form opens —
 /// with what the server applies on save ([defaults]): the client's
 /// inclusive-tax mode, the company's default taxes, the client's own public
-/// notes over the request's, and no taxes at all for a tax-exempt client.
+/// notes over the request's, and no taxes at all for a tax-exempt client. One
+/// the request doesn't date is dated [date].
 BillingDocFields assistantDocSeed(
   AssistantDoc doc,
   Map<String, Object?> data, {
   AssistantCreateDefaults? defaults,
+  Date? date,
 }) {
-  final invoice = _invoiceSeed(data, defaults: defaults);
+  final invoice = _invoiceSeed(data, defaults: defaults, date: date);
   return switch (doc) {
     AssistantDoc.invoice => invoice,
     // The same lines, discount, taxes and notes, as the app's own clone to a
@@ -141,6 +144,7 @@ BillingDocFields assistantDocSeed(
 Invoice _invoiceSeed(
   Map<String, Object?> data, {
   AssistantCreateDefaults? defaults,
+  Date? date,
 }) {
   final exempt = defaults?.taxExempt ?? false;
   final lines = [
@@ -171,7 +175,7 @@ Invoice _invoiceSeed(
   return base.copyWith(
     clientId: '${data['client_id'] ?? ''}',
     lineItems: lines,
-    date: Date.tryParse(data['date'] as String?) ?? base.date,
+    date: Date.tryParse(data['date'] as String?) ?? date ?? base.date,
     dueDate: Date.tryParse(data['due_date'] as String?),
     poNumber: '${data['po_number'] ?? ''}',
     publicNotes: clientNotes.isNotEmpty
@@ -189,6 +193,15 @@ Invoice _invoiceSeed(
   );
 }
 
+/// Whether saving an invoice of [lines] takes products out of stock
+/// (`AdjustProductInventory`).
+bool _takesStock(
+  AssistantCreateDefaults? defaults,
+  Iterable<(String product, LineItemType type)> lines,
+) =>
+    (defaults?.tracksStock ?? false) &&
+    lines.any((l) => l.$1.isNotEmpty && l.$2 == LineItemType.standard);
+
 /// A create card's figures, in the client's currency.
 ({BillingTotalsResult totals, String? currencyId}) assistantCreateFigures(
   AssistantWriteCard card,
@@ -200,7 +213,11 @@ Invoice _invoiceSeed(
       card.data?.clients[draft.clientId]?.currencyId;
   final precision = formatter?.precisionFor(clientCurrencyId: currencyId) ?? 2;
   return (
-    totals: computeTotals(draft.totalsInput, precision),
+    totals: computeTotals(
+      draft.totalsInput,
+      precision,
+      rappenRounding: card.data?.create?.rappenRounding ?? false,
+    ),
     currencyId: currencyId,
   );
 }
@@ -387,7 +404,9 @@ class _RowsBody extends StatelessWidget {
         if (spec.makesInvoices && sent.isNotEmpty)
           _Meta(
             [
-              context.tr('assistant_dated_today'),
+              // The server dates it by UTC, whose day can be another.
+              if (DateTime.now().day == DateTime.now().toUtc().day)
+                context.tr('assistant_dated_today'),
               context.tr('assistant_due_from_terms'),
             ].join(' · '),
           ),
@@ -451,7 +470,18 @@ class _RowsBody extends StatelessWidget {
             (i) => data.defaults[i.clientId]?.archivesQuotes ?? false,
           ))
             _Note(text: context.tr('assistant_archives_quotes')),
+          if (sent.any(
+            (i) =>
+                (data.defaults[i.clientId]?.tracksStock ?? false) &&
+                i.hasProducts,
+          ))
+            _Note(text: context.tr('assistant_takes_stock')),
         ],
+        if (plan.kind == AssistantBulkKind.markPaid &&
+            sent.any(
+              (i) => data.defaults[i.clientId]?.archivesInvoices ?? false,
+            ))
+          _Note(text: context.tr('assistant_archives_invoices')),
         if (plan.kind == AssistantBulkKind.stop && sent.isNotEmpty)
           _Note(text: context.tr('assistant_timer_runs_on')),
         if (plan.kind.sendsEmail &&
@@ -659,8 +689,18 @@ class _LinesBody extends StatelessWidget {
             muted: true,
           ),
         if (draft.poNumber.isNotEmpty)
-          _Note(text: '${context.tr('po_number')}: ${draft.poNumber}'),
-        if (draft.publicNotes.isNotEmpty) _Note(text: draft.publicNotes),
+          AssistantQuoted(label: context.tr('po_number'), text: draft.poNumber),
+        if (draft.publicNotes.isNotEmpty)
+          AssistantQuoted(
+            label: context.tr('public_notes'),
+            text: draft.publicNotes,
+          ),
+        if (draft is Invoice &&
+            _takesStock(
+              defaults,
+              draft.lineItems.map((l) => (l.productKey, l.typeId)),
+            ))
+          _Note(text: context.tr('assistant_takes_stock')),
         if ((defaults?.clientNotes ?? '').isNotEmpty)
           _Note(
             text: context.tr('assistant_client_notes', {
@@ -892,7 +932,12 @@ Widget? _cloneBody(
                   : 'assistant_number_on_save',
             ),
             [
-              context.tr('assistant_dated_today'),
+              switch (card.data?.date) {
+                final date? when formatter != null => _unbroken(
+                  '${context.tr('date')} ${formatter.date(date.toIso())}',
+                ),
+                _ => context.tr('assistant_dated_today'),
+              },
               context.tr('assistant_due_from_terms'),
             ].join(' · '),
           ].join('\n'),
@@ -922,6 +967,15 @@ Widget? _cloneBody(
           ),
         if (defaults?.autoTaxes ?? false)
           _Note(text: context.tr('assistant_taxes_on_save')),
+        if (_takesStock(defaults, [
+          for (final line in plan.data['line_items'] as List)
+            if (line is Map)
+              (
+                '${line['product_key'] ?? ''}',
+                LineItemType.fromWire('${line['type_id'] ?? ''}'),
+              ),
+        ]))
+          _Note(text: context.tr('assistant_takes_stock')),
       ],
     ],
   );
@@ -994,6 +1048,8 @@ Widget? _paymentBody(
         ),
         _Note(text: context.tr('assistant_payment_unapplied_note')),
       ],
+      if (!plan.isBlocked && plan.archives)
+        _Note(text: context.tr('assistant_archives_invoices')),
       if (!plan.isBlocked)
         if (plan.emailsReceipt)
           // Whom all of it goes to, not the invoice above.
@@ -1363,6 +1419,37 @@ class _Recipient extends StatelessWidget {
               value,
               style: TextStyle(fontSize: 12.5, color: theme.ink2),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// What a document says in someone's own words: named, and set off from what
+/// the app says of it.
+class AssistantQuoted extends StatelessWidget {
+  const AssistantQuoted({super.key, required this.label, required this.text});
+  final String label;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.inTheme;
+    return _Ruled(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: TextStyle(fontSize: 12, color: theme.ink2)),
+          const SizedBox(height: 4),
+          Container(
+            decoration: BoxDecoration(
+              border: BorderDirectional(
+                start: BorderSide(color: theme.borderStrong, width: 2),
+              ),
+            ),
+            padding: const EdgeInsetsDirectional.only(start: 10),
+            child: Text(text, style: TextStyle(fontSize: 13, color: theme.ink)),
           ),
         ],
       ),

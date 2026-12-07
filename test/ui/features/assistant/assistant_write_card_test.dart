@@ -22,6 +22,7 @@ import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/assistant_write_plan.dart';
 import 'package:admin/domain/assistant/assistant_writes.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
+import 'package:admin/ui/features/assistant/assistant_card_body.dart';
 import 'package:admin/ui/features/assistant/assistant_view_model.dart';
 import 'package:admin/ui/features/assistant/assistant_write_card.dart';
 import 'package:admin/ui/features/dashboard/widgets/dashboard_figures.dart';
@@ -209,6 +210,7 @@ void main() {
   _quoteTests();
   _paymentTests();
   _specTests();
+  _savedTests();
 }
 
 /// Payments, and their receipts.
@@ -233,6 +235,7 @@ void _paymentTests() {
     Map<String, AssistantClientInfo> clients = const {
       'c1': AssistantClientInfo(name: 'Acme Corp'),
     },
+    bool archives = false,
   }) {
     final asked = {
       'client_id': 'c1',
@@ -283,9 +286,10 @@ void _paymentTests() {
             }),
           },
           checks: checks,
-          defaults: const AssistantPaymentDefaults(
+          defaults: AssistantPaymentDefaults(
             currencyCode: 'USD',
-            typeNames: {'15': 'Scheck'},
+            typeNames: const {'15': 'Scheck'},
+            archivesInvoices: archives,
           ),
           contacts: [contact],
           sameDay: sameDay,
@@ -329,6 +333,24 @@ void _paymentTests() {
     expect(find.byIcon(Icons.send_outlined), findsNothing);
     await tester.tap(_primary('Enter Payment'));
     expect(r.calls, ['approve']);
+  });
+
+  testWidgets('a payment says the invoice it pays in full is archived', (
+    tester,
+  ) async {
+    const archived = 'Each invoice is archived once it is paid';
+    await _pump(tester, paymentCard(archives: true), formatter: _iso);
+    expect(find.text('Paid in full'), findsOneWidget);
+    expect(find.text(archived), findsOneWidget);
+    // One still owed stays.
+    await _pump(
+      tester,
+      paymentCard(archives: true, balance: '99999'),
+      formatter: _iso,
+    );
+    expect(find.text(archived), findsNothing);
+    await _pump(tester, paymentCard(), formatter: _iso);
+    expect(find.text(archived), findsNothing);
   });
 
   testWidgets('it shows what is left of each invoice, and what pays '
@@ -929,7 +951,8 @@ void _quoteTests() {
         findsOneWidget,
       );
       expect(
-        find.text("Dated today · Due date from the client's terms"),
+        // Dated today too, while that is the server's day (UTC's).
+        find.textContaining("Due date from the client's terms"),
         findsOneWidget,
       );
       expect(find.text('Not approved yet'), findsOneWidget);
@@ -1961,6 +1984,260 @@ AssistantWriteCard _clientCard() {
         ],
       ),
     );
+}
+
+/// What saving does that the card has to say.
+void _savedTests() {
+  AssistantWriteCard documentCard(
+    String tool, {
+    String? date,
+    String cost = '49',
+    String product = 'Hosting',
+    String type = '1',
+    AssistantCreateDefaults create = const AssistantCreateDefaults(
+      clientName: 'Acme Corp',
+    ),
+  }) => AssistantWriteCard(
+    AssistantPendingWrite(
+      toolUseId: 'tu_1',
+      name: tool,
+      call: mapAssistantToolCall(tool, {
+        'client_id': 'c1',
+        'line_items': [
+          {
+            'product_key': product,
+            'notes': 'Work',
+            'type_id': type,
+            'cost': num.parse(cost),
+            'quantity': 1,
+          },
+        ],
+        'date': ?date,
+      }, phase: AssistantPhase.pitchWrites),
+      tainted: const {},
+    ),
+  )..data = AssistantCardData(create: create, date: const Date(2026, 12, 3));
+
+  for (final tool in ['create_invoice', 'create_quote']) {
+    testWidgets('$tool: the day it was drawn, to the form and the server too', (
+      tester,
+    ) async {
+      BillingDocFields? edited;
+      await _pump(
+        tester,
+        documentCard(tool),
+        formatter: _iso,
+        onEditInForm: (draft) => edited = draft as BillingDocFields,
+      );
+      expect(find.textContaining('Date 2026-12-03'), findsOneWidget);
+      await tester.ensureVisible(find.text('Edit in form'));
+      await tester.tap(find.text('Edit in form'));
+      expect(edited!.date, const Date(2026, 12, 3));
+      await _technicalDetails(tester);
+      expect(find.textContaining('"date": "2026-12-03"'), findsOneWidget);
+    });
+
+    testWidgets('$tool: the day the user gave', (tester) async {
+      await _pump(
+        tester,
+        documentCard(tool, date: '2026-11-20'),
+        formatter: _iso,
+      );
+      expect(find.textContaining('Date 2026-11-20'), findsOneWidget);
+      await _technicalDetails(tester);
+      expect(find.textContaining('"date": "2026-11-20"'), findsOneWidget);
+      expect(find.textContaining('2026-12-03'), findsNothing);
+    });
+  }
+
+  testWidgets('a copy: the day it was drawn', (tester) async {
+    final drawn = _copyCard();
+    final card = drawn
+      ..data = AssistantCardData(
+        clone: drawn.data!.clone,
+        date: const Date(2026, 12, 3),
+      );
+    await _pump(tester, card, formatter: _iso);
+    expect(find.textContaining('Date 2026-12-03'), findsOneWidget);
+    expect(find.textContaining('Dated today'), findsNothing);
+    await _technicalDetails(tester);
+    expect(find.textContaining('"date": "2026-12-03"'), findsOneWidget);
+  });
+
+  for (final tool in ['create_invoice', 'create_quote']) {
+    testWidgets('$tool: a total rounded as the client is billed', (
+      tester,
+    ) async {
+      final card = documentCard(
+        tool,
+        cost: '10.03',
+        create: const AssistantCreateDefaults(rappenRounding: true),
+      );
+      await _pump(tester, card);
+      expect(card.expectedTotal, '10.05');
+      expect(find.text('10.05'), findsOneWidget);
+    });
+  }
+
+  group('taking stock', () {
+    const stock =
+        'Products are taken out of stock right away, even for a draft';
+    const tracked = AssistantCreateDefaults(tracksStock: true);
+
+    testWidgets('a new invoice, where a line names a product', (tester) async {
+      await _pump(tester, documentCard('create_invoice', create: tracked));
+      expect(find.text(stock), findsOneWidget);
+
+      for (final card in [
+        // No product, time, a quote, and a company that doesn't track it.
+        documentCard('create_invoice', create: tracked, product: ''),
+        documentCard('create_invoice', create: tracked, type: '2'),
+        documentCard('create_quote', create: tracked),
+        documentCard('create_invoice'),
+      ]) {
+        await tester.pumpWidget(const SizedBox());
+        await _pump(tester, card);
+        expect(find.text(stock), findsNothing);
+      }
+    });
+
+    testWidgets('a copy, and its expense lines, which become products', (
+      tester,
+    ) async {
+      for (final (type, says) in [('1', true), ('6', true), ('2', false)]) {
+        final card = _copyCard()
+          ..data = AssistantCardData(
+            clone: planClone({
+              'id': 'A',
+              'client_id': 'c1',
+              'line_items': [
+                {'product_key': 'Hosting', 'type_id': type},
+              ],
+            }, canCreateInvoice: true),
+            create: tracked,
+          );
+        await tester.pumpWidget(const SizedBox());
+        await _pump(tester, card);
+        expect(find.text(stock), says ? findsOneWidget : findsNothing);
+      }
+    });
+
+    testWidgets('quotes made invoices', (tester) async {
+      AssistantWriteCard card(String tool, {bool tracks = true}) =>
+          AssistantWriteCard(
+              AssistantPendingWrite(
+                toolUseId: 'tu_1',
+                name: tool,
+                call: mapAssistantToolCall(tool, {
+                  'quote_ids': ['Q'],
+                }, phase: AssistantPhase.pitchWrites),
+                tainted: const {},
+              ),
+            )
+            ..data = AssistantCardData(
+              plan: planBulk(
+                kAssistantBulkTools[tool]!.kind,
+                ['Q'],
+                {
+                  'Q': AssistantDocFacts.fromJson(const {
+                    'id': 'Q',
+                    'client_id': 'c1',
+                    'status_id': 1,
+                    'amount': '10',
+                    'line_items': [
+                      {'product_key': 'Hosting', 'type_id': '1'},
+                    ],
+                  }),
+                },
+                AssistantPlanChecks(
+                  mayEdit: (_) => true,
+                  filesEInvoices: false,
+                  isVerifactu: false,
+                ),
+                doc: AssistantDoc.quote,
+              ),
+              defaults: {'c1': AssistantCreateDefaults(tracksStock: tracks)},
+            );
+      await _pump(tester, card('convert_quotes'));
+      expect(find.text(stock), findsOneWidget);
+      for (final other in [
+        card('convert_quotes', tracks: false),
+        card('mark_quotes_sent'),
+      ]) {
+        await tester.pumpWidget(const SizedBox());
+        await _pump(tester, other);
+        expect(find.text(stock), findsNothing);
+      }
+    });
+  });
+
+  testWidgets('mark paid says what is archived with it', (tester) async {
+    const archived = 'Each invoice is archived once it is paid';
+    for (final archives in [true, false]) {
+      final card = markPaidCard();
+      card.data = AssistantCardData(
+        plan: card.data!.plan,
+        clients: card.data!.clients,
+        defaults: {'c1': AssistantCreateDefaults(archivesInvoices: archives)},
+      );
+      await tester.pumpWidget(const SizedBox());
+      await _pump(tester, card);
+      expect(find.text(archived), archives ? findsOneWidget : findsNothing);
+    }
+    // Not a change that pays nothing.
+    await tester.pumpWidget(const SizedBox());
+    await _pump(
+      tester,
+      _emailCard()
+        ..data = AssistantCardData(
+          plan: _emailCard().data!.plan,
+          defaults: const {
+            'c1': AssistantCreateDefaults(archivesInvoices: true),
+          },
+        ),
+    );
+    expect(find.text(archived), findsNothing);
+  });
+
+  testWidgets('what a document says is quoted, under its name', (tester) async {
+    await _pump(tester, quoteCard());
+    for (final (label, text) in [
+      ('Public Notes', 'As discussed'),
+      ('PO Number', 'PO-7'),
+    ]) {
+      final quoted = find.ancestor(
+        of: find.text(text),
+        matching: find.byType(AssistantQuoted),
+      );
+      expect(quoted, findsOneWidget, reason: text);
+      expect(
+        find.descendant(of: quoted, matching: find.text(label)),
+        findsOneWidget,
+      );
+    }
+    // The client's own are too; what the app says of them isn't.
+    final card = quoteCard()
+      ..data = const AssistantCardData(
+        create: AssistantCreateDefaults(clientNotes: 'Deliver to the back'),
+      );
+    await tester.pumpWidget(const SizedBox());
+    await _pump(tester, card);
+    expect(
+      find.ancestor(
+        of: find.text('Deliver to the back'),
+        matching: find.byType(AssistantQuoted),
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('own public notes'), findsOneWidget);
+    expect(
+      find.ancestor(
+        of: find.textContaining('own public notes'),
+        matching: find.byType(AssistantQuoted),
+      ),
+      findsNothing,
+    );
+  });
 }
 
 void _specTests() {

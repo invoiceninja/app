@@ -3143,5 +3143,8 @@
   "assistant_empty_read": "ฉันค้นหาข้อมูลและพาคุณไปที่นั่นได้",
   "assistant_skip_no_contact": "ไม่สามารถส่งอีเมลถึงผู้ติดต่อของมันได้เลย",
   "assistant_copy_reply": "คัดลอกคำตอบนี้",
-  "assistant_report_reply": "รายงานปัญหาของคำตอบนี้"
+  "assistant_report_reply": "รายงานปัญหาของคำตอบนี้",
+  "assistant_chat_ended": "แชทนี้ดำเนินการต่อไม่ได้ เริ่มแชทใหม่",
+  "assistant_archives_invoices": "ใบแจ้งหนี้แต่ละใบจะถูกเก็บถาวรเมื่อชำระแล้ว",
+  "assistant_takes_stock": "ผลิตภัณฑ์จะถูกตัดออกจากสต็อกทันที แม้เป็นดราฟ"
 }

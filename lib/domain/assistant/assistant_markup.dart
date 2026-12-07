@@ -14,6 +14,7 @@
 /// literal characters.
 library;
 
+import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 
 /// The record types a `[[type:id]]` span may name.
@@ -116,7 +117,6 @@ class AssistantDateSpan extends AssistantSpan {
 }
 
 final RegExp _token = RegExp(r'\[\[([a-z_]+):([^\[\]]{1,64})\]\]');
-final RegExp _hashedId = RegExp(r'^[A-Za-z0-9]{1,32}$');
 final RegExp _ref = RegExp(r'^[A-Za-z0-9_-]{1,16}$');
 final RegExp _decimal = RegExp(r'^-?\d{1,15}(\.\d{1,6})?$');
 final RegExp _currencyId = RegExp(r'^\d{1,4}$');
@@ -155,7 +155,7 @@ AssistantSpan? _spanFor(String kind, String body) {
   if (kAssistantRecordTypes.contains(kind)) {
     final bar = body.indexOf('|');
     final id = bar < 0 ? body : body.substring(0, bar);
-    if (!_hashedId.hasMatch(id)) return null;
+    if (!kAssistantRecordId.hasMatch(id)) return null;
     final anchor = bar < 0
         ? ''
         : assistantCleanText(
@@ -185,6 +185,34 @@ AssistantSpan? _spanFor(String kind, String body) {
   }
   return null;
 }
+
+/// [text] so far, without a token at its end that is still being written:
+/// while a reply streams its characters would show as they are. Bounded, so
+/// text that only starts like one still appears.
+String assistantSettledText(String text) {
+  final at = text.lastIndexOf('[[');
+  if (at >= 0) {
+    final m = _unfinishedToken.firstMatch(text.substring(at));
+    final kind = m?.group(1) ?? '';
+    if (m != null &&
+        (m.group(2) == null
+            ? _kinds.any((k) => k.startsWith(kind))
+            : _kinds.contains(kind))) {
+      return text.substring(0, at);
+    }
+  }
+  return text.endsWith('[') ? text.substring(0, text.length - 1) : text;
+}
+
+const Set<String> _kinds = {
+  ...kAssistantRecordTypes,
+  'results',
+  'money',
+  'date',
+};
+final RegExp _unfinishedToken = RegExp(
+  r'^\[\[([a-z_]*)(:[^\[\]\n]{0,64}\]?)?$',
+);
 
 /// True for a real calendar date written `YYYY-MM-DD` (rejects 2026-02-30).
 bool isValidIsoDate(String value) {

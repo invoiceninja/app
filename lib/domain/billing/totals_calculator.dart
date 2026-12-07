@@ -134,7 +134,14 @@ class BillingTotalsResult {
 /// Precision comes from the client/company currency (typically 2). Tax
 /// rates round to 3 decimals before applying. Quantity / cost / item
 /// discount round to 5.
-BillingTotalsResult computeTotals(BillingTotalsInput input, int precision) {
+///
+/// [rappenRounding] is the party's `enable_rappen_rounding`, which the caller
+/// resolves: it is no part of the document.
+BillingTotalsResult computeTotals(
+  BillingTotalsInput input,
+  int precision, {
+  bool rappenRounding = false,
+}) {
   final subtotal = computeSubtotal(input, precision);
   // ONE tax computation feeds both the card's rows and the total. Deriving
   // them from separate walks is how `taxAmount` and `total` came to contradict
@@ -159,11 +166,16 @@ BillingTotalsResult computeTotals(BillingTotalsInput input, int precision) {
     // NOT rounded at `precision`: the server's `calculateTotals` only adds tax,
     // and `getTotal()` returns that. The currency round happens later, when the
     // amount is persisted. Rounding here turned 121.5 into 122.
-    total: total,
-    taxAmount: taxes.total,
+    total: rappenRounding ? roundRappen(total) : total,
+    taxAmount: rappenRounding ? roundRappen(taxes.total) : taxes.total,
     taxBreakdown: taxes.breakdown,
   );
 }
+
+/// To the nearest 0.05 (`InvoiceSum::roundRappen`). The server rounds what it
+/// saves as the amount and the taxes; the subtotal and each tax row stay exact.
+Decimal roundRappen(Decimal v) =>
+    _div((v * Decimal.fromInt(20)).round(), Decimal.fromInt(20), 2);
 
 /// Pre-discount, pre-tax sum of all line items (each item's own discount is
 /// applied first). Mirrors `CalculateInvoiceTotal.calculateSubtotal`.

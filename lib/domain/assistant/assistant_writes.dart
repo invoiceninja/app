@@ -1,3 +1,4 @@
+import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/assistant/assistant_clone.dart';
 import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
@@ -184,16 +185,21 @@ class AssistantCardData {
     this.project,
     this.receiptClientIds = const {},
     this.blockedKey,
+    this.date,
   });
 
   /// Why the change can't be approved at all (no permission, its module is
   /// off), as a copy-deck key.
   final String? blockedKey;
+
+  /// The day a new invoice or quote is dated where the request doesn't say:
+  /// the one its card shows, however long after it is approved.
+  final Date? date;
   final AssistantBulkPlan? plan;
   final Map<String, AssistantClientInfo> clients;
 
-  /// For a change to quotes, what the server applies when it sends one or
-  /// makes an invoice of it, by client ([AssistantCreateDefaults]).
+  /// For a change to quotes, or marking invoices sent or paid, what the server
+  /// applies when it does, by client ([AssistantCreateDefaults]).
   final Map<String, AssistantCreateDefaults> defaults;
 
   /// What the server applies to a new document for its client (a copy's
@@ -235,16 +241,19 @@ class AssistantCreateDefaults {
     this.clientName,
     this.clientCurrencyId,
     this.inclusiveTaxes = false,
+    this.rappenRounding = false,
     this.clientNotes = '',
     this.taxTiers = const [],
     this.taxExempt = false,
     this.autoTaxes = false,
     this.updatesProducts = false,
+    this.tracksStock = false,
     this.unconvertedPrices = false,
     this.foreignCurrency = false,
     this.numberWhenSent = false,
     this.validDays,
     this.archivesQuotes = false,
+    this.archivesInvoices = false,
     this.clientDeleted = false,
     this.invoiceReminders = false,
     this.quoteReminders = false,
@@ -256,6 +265,9 @@ class AssistantCreateDefaults {
 
   /// The client's cascade (client → group → company).
   final bool inclusiveTaxes;
+
+  /// Totals are rounded to the nearest 0.05 (`enable_rappen_rounding`).
+  final bool rappenRounding;
 
   /// The client's own public notes, which the server puts over the
   /// request's.
@@ -274,6 +286,10 @@ class AssistantCreateDefaults {
 
   /// Saving updates the price and description of each line's product.
   final bool updatesProducts;
+
+  /// Saving an invoice, a draft too, takes its products out of stock
+  /// (`track_inventory`).
+  final bool tracksStock;
 
   /// The client is billed in another currency and the company converts
   /// product prices, which the assistant does not do.
@@ -294,6 +310,9 @@ class AssistantCreateDefaults {
   /// A quote only: the server archives it once it is converted
   /// (`auto_archive_quote`).
   final bool archivesQuotes;
+
+  /// The server archives an invoice once it is paid (`auto_archive_invoice`).
+  final bool archivesInvoices;
   final bool clientDeleted;
 
   /// The reminder schedule emails the client about an invoice, or a quote,

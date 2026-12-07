@@ -20,7 +20,9 @@ import 'package:admin/data/repositories/auth/auth_session.dart';
 import 'package:admin/data/services/api_client.dart';
 import 'package:admin/data/services/api_credentials.dart';
 import 'package:admin/data/services/password_cache.dart';
+import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/assistant/assistant_availability.dart';
+import 'package:admin/domain/assistant/assistant_cashflow_answer.dart';
 import 'package:admin/domain/assistant/assistant_device_records.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/ui/features/assistant/assistant_host.dart';
@@ -816,6 +818,99 @@ void main() {
       find.textContaining("You've used today's assistant allowance"),
       findsOneWidget,
     );
+  });
+
+  testWidgets('a chat whose history is refused offers a new one', (
+    tester,
+  ) async {
+    final controller = _controller(
+      _agreed,
+      (_) async =>
+          http.Response('{"error_type":"invalid_request","message":"x"}', 422),
+    );
+    await _pump(tester, controller);
+    await tester.enterText(find.byType(TextField), 'How much am I owed?');
+    await tester.tap(find.byTooltip('Send'));
+    await _settleReply(tester, controller);
+
+    expect(find.text('Retry'), findsNothing);
+    await tester.tap(find.text('New chat'));
+    await tester.pumpAndSettle();
+    expect(controller.conversation.items, isEmpty);
+    expect(find.text('Ask, check or get things done'), findsOneWidget);
+  });
+
+  testWidgets('what an answer offers to say waits while a reply is written '
+      'and while a change waits, like the chips', (tester) async {
+    var messages = 0;
+    final controller = _controller(_agreed, writes: true, (req) async {
+      if (!req.url.path.endsWith('/assistant/messages')) {
+        return http.Response('{}', 500);
+      }
+      messages++;
+      return http.Response(
+        _sse(
+          messages == 1
+              ? _turn(text: 'Here is what is on its way.')
+              : _turn(
+                  tool: 'mark_invoices_paid',
+                  input: {
+                    'invoice_ids': ['A1'],
+                  },
+                ),
+        ),
+        200,
+      );
+    }, firstFetchEmpty: true);
+    await _pump(tester, controller);
+
+    Future<void> say(String text) async {
+      await tester.enterText(find.byType(TextField), text);
+      await tester.tap(find.byTooltip('Send'));
+      await tester.pump();
+    }
+
+    await say('When will I be paid?');
+    await _settleReply(tester, controller);
+    (controller.conversation.items.last as AssistantReplyItem).addResult(
+      AssistantResultProjector(clientLookup: (_) => null).projectAnswer(
+        AssistantCashflowAnswer(
+          spans: {AssistantCashflowSpan.byNow: (amount: Decimal.one, count: 1)},
+          until: const Date(2027, 3, 6),
+          recurring: (amount: Decimal.zero, count: 0),
+          quotes: (amount: Decimal.zero, count: 0),
+          expenses: (amount: Decimal.zero, count: 0),
+          currencyId: '1',
+        ),
+      ),
+      tool: 'cashflow_outlook',
+    );
+    controller.conversation.cardChanged();
+    await tester.pumpAndSettle();
+    final button = find.text('Which invoices are overdue, and by how much?');
+    bool taps() =>
+        tester
+            .widget<InkWell>(
+              find.ancestor(of: button, matching: find.byType(InkWell)).first,
+            )
+            .onTap !=
+        null;
+    expect(taps(), isTrue);
+
+    // It stays where it is, and waits.
+    await say('Mark A1 paid');
+    expect(controller.conversation.isWorking, isTrue);
+    expect(taps(), isFalse);
+
+    await _settleReply(tester, controller);
+    expect(controller.conversation.hasWaitingChange, isTrue);
+    expect(taps(), isFalse);
+
+    await controller.conversation.decline(
+      controller.conversation.latestWaitingCard!,
+    );
+    await tester.pumpAndSettle();
+    expect(taps(), isTrue);
   });
 
   testWidgets('scrolled up, the chat offers the way back to the latest', (

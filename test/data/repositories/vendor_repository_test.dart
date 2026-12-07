@@ -636,6 +636,21 @@ void main() {
       expect(v?.name, 'Acme Ltd');
     });
 
+    test('refreshByIds never stores a record it did not ask for', () async {
+      // `GET /vendors/create` is a route: a blank new vendor.
+      final api = _GetVendorsApi({
+        'create': VendorApi(id: '', name: '', updatedAt: 0),
+        'v1': VendorApi(id: 'v2', name: 'Someone else', updatedAt: 1700000000),
+        'v3': VendorApi(id: 'v3', name: 'Acme', updatedAt: 1700000000),
+      });
+      final repo = VendorRepository(db: db, api: api);
+
+      await repo.refreshByIds(companyId: 'co', ids: ['create', 'v1', 'v3']);
+
+      final rows = await db.select(db.vendors).get();
+      expect([for (final r in rows) r.id], ['v3']);
+    });
+
     test('already cached → no second network fetch', () async {
       final api = _GetVendorsApi({
         'v1': VendorApi(id: 'v1', name: 'Acme', updatedAt: 1700000000),

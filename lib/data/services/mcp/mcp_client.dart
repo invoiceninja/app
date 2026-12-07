@@ -130,7 +130,8 @@ class McpClient {
       isError: isError,
       status: status,
       body: structured['body'],
-      message: isError ? _innerMessage(structured) ?? text : null,
+      // Never the text, which is the whole answer.
+      message: isError ? _innerMessage(structured) : null,
     );
   }
 

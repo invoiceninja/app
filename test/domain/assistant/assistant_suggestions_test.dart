@@ -365,7 +365,7 @@ void main() {
         'assistant_next_paid_one{number: INV-0042}',
         'assistant_next_payment_one{number: INV-0042}',
       ]);
-      for (final number in ['pay@evil.com', '0042\u{E0101}', '0' * 41]) {
+      for (final number in ['pay@evil.com', '0042\u200D', '0' * 41]) {
         expect(_next(_read('invoices', [_invoice('1', number: number)])), [
           'assistant_next_client_invoices{client: Acme}',
         ], reason: number);

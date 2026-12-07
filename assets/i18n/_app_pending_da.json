@@ -3064,5 +3064,8 @@
   "assistant_empty_read": "Jeg kan slå ting op og føre dig hen til dem.",
   "assistant_skip_no_contact": "Ingen af dens kontakter kan få e-mail",
   "assistant_copy_reply": "Kopiér dette svar",
-  "assistant_report_reply": "Rapportér et problem med dette svar"
+  "assistant_report_reply": "Rapportér et problem med dette svar",
+  "assistant_chat_ended": "Denne chat kan ikke fortsætte. Start en ny.",
+  "assistant_archives_invoices": "Hver faktura arkiveres, når den er betalt",
+  "assistant_takes_stock": "Produkter trækkes fra lageret med det samme, også for en kladde"
 }

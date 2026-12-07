@@ -233,7 +233,7 @@ void main() {
       ]);
       expect(assistantLatePayers(all, client: 'never').single.late, 0);
       expect(assistantLatePayers(all, client: 'once').single.paid, 1);
-      expect(assistantLatePayers(all, client: 'nobody'), isEmpty);
+      expect(assistantLatePayers(all, client: 'nobody1'), isEmpty);
     });
 
     Map<String, dynamic> model(
@@ -290,7 +290,7 @@ void main() {
     });
 
     test('a client not in the list isn\'t said to pay on time', () {
-      final json = model(body([client('named')]), client: 'nobody');
+      final json = model(body([client('named')]), client: 'nobody1');
       expect(json['rows'], isEmpty);
       expect(
         (json['meta'] as Map)['note'],

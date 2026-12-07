@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:decimal/decimal.dart';
 
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/db/dao/list_totals_query.dart';
+import 'package:admin/data/models/value/company_format_settings.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/assistant/assistant_account_facts.dart';
 import 'package:admin/domain/assistant/assistant_device_records.dart';
@@ -140,6 +143,9 @@ class AssistantAccountReader {
             companyRate: taskRate,
           )
         : (count: 0, onlyId: null);
+    final home = await _companyCurrency(companyId);
+    AssistantTally tally(RecordSums sums, {bool amounts = true}) =>
+        _tally(sums, home: home, amounts: amounts);
     final seesClients = sees.contains(EntityType.client);
     final hidden = await _db.clientDao.hiddenClients(companyId: companyId);
     return AssistantAccountFacts(
@@ -150,22 +156,22 @@ class AssistantAccountReader {
       archivedClientsOwe: hidden.archivedOwe,
       archivedClients: hidden.archived,
       synced: await _synced(companyId),
-      overdue: _tally(overdue),
-      drafts: _tally(drafts),
-      undelivered: _tally(undelivered),
-      ofDeletedClients: _tally(ofDeleted),
+      overdue: tally(overdue),
+      drafts: tally(drafts),
+      undelivered: tally(undelivered),
+      ofDeletedClients: tally(ofDeleted),
       deletedClientIds: ofDeleted.count == 0
           ? const {}
           : await invoices.deletedClientIds(companyId: companyId),
-      failedPayments: _tally(failed),
-      unapplied: _tally(unapplied),
-      unusedCredits: _tally(credits),
-      expiringQuotes: _tally(expiring),
-      expiredQuotes: _tally(expired),
+      failedPayments: tally(failed),
+      unapplied: tally(unapplied),
+      unusedCredits: tally(credits),
+      expiringQuotes: tally(expiring),
+      expiredQuotes: tally(expired),
       // What a schedule bills is per cycle, and cycles differ.
-      pausedRecurring: _tally(paused, amounts: false),
-      endingRecurring: _tally(ending, amounts: false),
-      uninvoicedExpenses: _tally(expenses),
+      pausedRecurring: tally(paused, amounts: false),
+      endingRecurring: tally(ending, amounts: false),
+      uninvoicedExpenses: tally(expenses),
       uninvoicedTasks: AssistantTally(tasks.count, onlyId: tasks.onlyId),
       clientsWithoutEmail: seesClients
           ? await _db.clientDao.withoutEmail(companyId: companyId)
@@ -379,19 +385,39 @@ class AssistantAccountReader {
     EntityType.expense: 'expense',
   };
 
-  static AssistantTally _tally(RecordSums sums, {bool amounts = true}) {
-    final totals = sums.byCurrency;
+  /// The company's own currency, '' where it isn't known.
+  Future<String> _companyCurrency(String companyId) async {
+    final row = await _db.companiesDao.byId(companyId);
+    return row == null || row.settings.isEmpty
+        ? ''
+        : CompanyFormatSettings.fromCompanyJson(
+            jsonDecode(row.settings) as Map<String, dynamic>,
+          ).currencyId;
+  }
+
+  /// [home] is the company's currency, which '' stands for: some records name
+  /// it and some don't, and it is one amount either way.
+  static AssistantTally _tally(
+    RecordSums sums, {
+    required String home,
+    bool amounts = true,
+  }) {
+    final totals = <String, Decimal>{};
+    for (final e in sums.byCurrency.entries) {
+      final id = e.key == home ? '' : e.key ?? '';
+      totals[id] = (totals[id] ?? Decimal.zero) + e.value.total;
+    }
     return AssistantTally(
       sums.count,
       onlyId: sums.onlyId,
       // Part of the money said as if it were all of it would be a lie.
-      amounts: !amounts || totals.containsKey(null)
+      amounts: !amounts || sums.byCurrency.containsKey(null)
           ? const {}
           : {
               for (final e
                   in (totals.entries.toList()
-                    ..sort((a, b) => b.value.total.compareTo(a.value.total))))
-                if (e.value.total > Decimal.zero) e.key!: e.value.total,
+                    ..sort((a, b) => b.value.compareTo(a.value))))
+                if (e.value > Decimal.zero) e.key: e.value,
             },
     );
   }

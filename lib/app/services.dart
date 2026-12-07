@@ -40,6 +40,8 @@ import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_payment.dart';
 import 'package:admin/domain/assistant/assistant_record.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
+import 'package:admin/domain/assistant/assistant_write_plan.dart'
+    show assistantIsOn;
 import 'package:admin/domain/assistant/assistant_write_runner.dart';
 import 'package:admin/domain/assistant/assistant_writes.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
@@ -3130,6 +3132,7 @@ class Services implements SidebarBadgeContext {
           clientName: client.name.isNotEmpty ? client.name : client.displayName,
           clientCurrencyId: clientCurrency.isEmpty ? null : clientCurrency,
           inclusiveTaxes: inclusiveTaxesSetting(resolved),
+          rappenRounding: rappenRoundingSetting(resolved),
           clientNotes: client.publicNotes,
           // By slot, blank ones included: tier 2 stays tier 2.
           taxTiers: [
@@ -3143,6 +3146,7 @@ class Services implements SidebarBadgeContext {
           taxExempt: exempt,
           autoTaxes: company?.calculateTaxes ?? false,
           updatesProducts: company?.updateProducts ?? false,
+          tracksStock: company?.trackInventory ?? false,
           foreignCurrency:
               clientCurrency.isNotEmpty && clientCurrency != companyCurrency,
           unconvertedPrices:
@@ -3155,6 +3159,7 @@ class Services implements SidebarBadgeContext {
             _ => null,
           },
           archivesQuotes: settingOn(resolved['auto_archive_quote']),
+          archivesInvoices: settingOn(resolved['auto_archive_invoice']),
           clientDeleted: client.isDeleted,
           invoiceReminders:
               reminds &&
@@ -3174,22 +3179,26 @@ class Services implements SidebarBadgeContext {
       },
       markPaidReceipts: (companyId, clientIds) async => {
         for (final id in clientIds)
-          if (settingOn(
-            (await services.settings.resolved(
-              companyId: companyId,
-              clientId: id,
-            ))['send_email_on_mark_paid'],
-          ))
+          // Not known: it may, which the card says.
+          if (await assistantClientSetting(
+                services,
+                companyId: companyId,
+                clientId: id,
+                key: 'send_email_on_mark_paid',
+              ) ??
+              true)
             id,
       },
       receiptsToAll: (companyId, clientIds) async => {
         for (final id in clientIds)
-          if (settingOn(
-            (await services.settings.resolved(
-              companyId: companyId,
-              clientId: id,
-            ))['payment_email_all_contacts'],
-          ))
+          // Not known: the card would name too few, so it offers Retry.
+          if (await assistantClientSetting(
+                services,
+                companyId: companyId,
+                clientId: id,
+                key: 'payment_email_all_contacts',
+              ) ??
+              (throw const AssistantReadFailed()))
             id,
       },
       paymentTypes: () => AssistantPaymentTypes(
@@ -3299,7 +3308,13 @@ class Services implements SidebarBadgeContext {
             for (final type in statics.paymentTypes.values) type.id: type.name,
           },
           allowsUnapplied: company?.enableApplyingPayments ?? false,
-          receiptToAll: settingOn(resolved['payment_email_all_contacts']),
+          receiptToAll: await assistantClientSetting(
+            services,
+            companyId: companyId,
+            clientId: clientId,
+            key: 'payment_email_all_contacts',
+          ),
+          archivesInvoices: settingOn(resolved['auto_archive_invoice']),
           queuedAmounts: [
             for (final amount in await db.paymentDao.unsentAmounts(
               companyId: companyId,
@@ -3629,4 +3644,43 @@ class Services implements SidebarBadgeContext {
     };
     return services;
   }
+}
+
+/// Whether [key] is on for a client by the server's cascade (client → group →
+/// company); null where this device doesn't hold the client, or its group, to
+/// tell.
+@visibleForTesting
+Future<bool?> assistantClientSetting(
+  Services services, {
+  required String companyId,
+  required String clientId,
+  required String key,
+}) async {
+  final client = (await services.clients.getByIds(
+    companyId: companyId,
+    ids: {clientId},
+  )).firstOrNull;
+  if (client == null) return null;
+  final groupId = client.groupSettingsId;
+  if (groupId.isNotEmpty &&
+      await services.groupSettings
+              .watchByRealId(companyId: companyId, id: groupId)
+              .first ==
+          null) {
+    // The session brings every group but the archived ones, which the server
+    // passes over too.
+    try {
+      final group = await RequestScope(
+        companyId,
+      ).run(() => services.groupSettings.api.get(groupId));
+      if (group.data.archivedAt == 0 && !group.data.isDeleted) return null;
+    } catch (_) {
+      return null;
+    }
+  }
+  final resolved = await services.settings.resolved(
+    companyId: companyId,
+    clientId: clientId,
+  );
+  return assistantIsOn(resolved[key]);
 }

@@ -305,6 +305,23 @@ void main() {
       expect((said.typeId, said.date), ('15', const Date(2026, 11, 30)));
     });
 
+    test('whom its receipt goes to is not known where the client\'s group '
+        'isn\'t here to say', () async {
+      for (final (toAll, known) in [(null, false), (false, true)]) {
+        final p = await plan(
+          {'email_receipt': true},
+          defaults: AssistantPaymentDefaults(
+            currencyCode: 'EUR',
+            receiptToAll: toAll,
+          ),
+        );
+        expect(p.emailsReceipt, isTrue);
+        expect(p.recipients != null, known);
+        // It still goes out, to whom the server says.
+        expect(p.problemKey, known ? p.problemKey : isNull);
+      }
+    });
+
     test('an invoice that can\'t take its part stops it all', () async {
       for (final (invoice, key) in [
         (_invoice('A', client: 'c2'), 'assistant_payment_other_client'),

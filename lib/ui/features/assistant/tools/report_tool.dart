@@ -374,20 +374,28 @@ class _ReportRun {
     Formatter formatter,
   ) {
     final settings = formatter.settings;
-    final view = vm.buildView(
-      companyCurrencyId: settings.currencyId,
-      firstMonthOfYear: settings.firstMonthOfYear,
-      firstDayOfWeek: settings.firstDayOfWeek,
-    );
-    final previous = vm.buildCompareView(
-      companyCurrencyId: settings.currencyId,
-      firstMonthOfYear: settings.firstMonthOfYear,
-      firstDayOfWeek: settings.firstDayOfWeek,
-    );
     final measureId = resolveReportMeasureId(vm);
     final column = reportMeasureColumns(
       vm.run.preview,
     ).where((c) => c.identifier == measureId).firstOrNull;
+    final isMoney = column?.type == ReportColumnType.money;
+    // The engine files every figure under its row's currency, and the Reports
+    // screen reads one at a time. Here there is no way to the others.
+    ReportView read(ReportView v) =>
+        isMoney ? v : _acrossCurrencies(v, measureId);
+
+    final built = vm.buildView(
+      companyCurrencyId: settings.currencyId,
+      firstMonthOfYear: settings.firstMonthOfYear,
+      firstDayOfWeek: settings.firstDayOfWeek,
+    );
+    final builtPrevious = vm.buildCompareView(
+      companyCurrencyId: settings.currencyId,
+      firstMonthOfYear: settings.firstMonthOfYear,
+      firstDayOfWeek: settings.firstDayOfWeek,
+    );
+    final view = read(built);
+    final previous = builtPrevious == null ? null : read(builtPrevious);
     final groupColumn = view.groups.isEmpty ? null : vm.groupColumn;
     final chart = ReportChartModels.build(
       view: view,
@@ -399,7 +407,6 @@ class _ReportRun {
       previous: previous,
       previousPeriodOf: vm.previousPeriodOf,
     );
-    final isMoney = column?.type == ReportColumnType.money;
 
     Decimal? totalOf(ReportView? v) => v == null
         ? null
@@ -479,6 +486,38 @@ class _ReportRun {
         currencyId: view.currencyId,
       ),
       view: AssistantReportView(definition.identifier, _viewState(vm)),
+    );
+  }
+
+  /// [view] with its [measureId], a quantity or hours, added up whatever its
+  /// rows' currency.
+  static ReportView _acrossCurrencies(ReportView view, String measureId) {
+    Map<String, Map<String, Decimal>> merged(
+      Map<String, Map<String, Decimal>> totals,
+    ) => {
+      ...totals,
+      if (totals[measureId] case final perCurrency?)
+        measureId: {
+          '': perCurrency.values.fold(Decimal.zero, (sum, v) => sum + v),
+        },
+    };
+    return ReportView(
+      visibleColumns: view.visibleColumns,
+      rows: view.rows,
+      groups: [
+        for (final g in view.groups)
+          GroupTotals(
+            key: g.key,
+            rows: g.rows,
+            numericTotals: merged(g.numericTotals),
+          ),
+      ],
+      grandTotalsByCurrency: merged(view.grandTotalsByCurrency),
+      convertedGrandTotals: view.convertedGrandTotals,
+      rowCountByCurrency: view.rowCountByCurrency,
+      totalRowCount: view.totalRowCount,
+      exchangeRatesAvailable: view.exchangeRatesAvailable,
+      cellIndexByColumn: view.cellIndexByColumn,
     );
   }
 

@@ -3143,5 +3143,8 @@
   "assistant_empty_read": "調べて、その画面にご案内できます。",
   "assistant_skip_no_contact": "メールを送信できる連絡先がありません",
   "assistant_copy_reply": "この回答をコピー",
-  "assistant_report_reply": "この回答の問題を報告"
+  "assistant_report_reply": "この回答の問題を報告",
+  "assistant_chat_ended": "このチャットは続けられません。新しいチャットを始めてください。",
+  "assistant_archives_invoices": "支払い済みの請求書はそれぞれアーカイブされます",
+  "assistant_takes_stock": "下書きでも、商品の在庫はすぐに減ります"
 }

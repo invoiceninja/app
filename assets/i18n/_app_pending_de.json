@@ -3150,5 +3150,8 @@
   "assistant_empty_read": "Ich kann Dinge nachschlagen und Sie dorthin bringen.",
   "assistant_skip_no_contact": "Keiner seiner Kontakte kann per E-Mail erreicht werden",
   "assistant_copy_reply": "Diese Antwort kopieren",
-  "assistant_report_reply": "Ein Problem mit dieser Antwort melden"
+  "assistant_report_reply": "Ein Problem mit dieser Antwort melden",
+  "assistant_chat_ended": "Dieser Chat kann nicht fortgesetzt werden. Starten Sie einen neuen.",
+  "assistant_archives_invoices": "Jede Rechnung wird nach der Bezahlung archiviert",
+  "assistant_takes_stock": "Produkte werden sofort vom Bestand abgezogen, auch bei einem Entwurf"
 }

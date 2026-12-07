@@ -29,6 +29,8 @@ namespace App\Models {
     /** Only the fields the math reads; everything else is a type hint. */
     class Invoice
     {
+        public const STATUS_DRAFT = 1;
+        public const STATUS_CANCELLED = 5;
         public $line_items = [];
         public $discount = 0;
         public $is_amount_discount = false;
@@ -79,6 +81,7 @@ namespace App\Models {
         public $is_tax_exempt = false;
         public $country_id = 840;
         public $peppol = false;
+        public $rappen = false;
         public function currency()
         {
             $c = new Currency();
@@ -87,7 +90,11 @@ namespace App\Models {
         }
         public function getSetting($key)
         {
-            return $key === 'e_invoice_type' && $this->peppol ? 'PEPPOL' : false;
+            return match ($key) {
+                'e_invoice_type' => $this->peppol ? 'PEPPOL' : false,
+                'enable_rappen_rounding' => $this->rappen,
+                default => false,
+            };
         }
     }
 }
@@ -155,6 +162,7 @@ namespace {
         $client = new \App\Models\Client();
         $client->precision = $spec['precision'] ?? 2;
         $client->peppol = $spec['peppol'] ?? false;
+        $client->rappen = $spec['rappen'] ?? false;
         $inv->client = $client;
         $inv->line_items = array_map('oracle_line', $spec['line_items'] ?? []);
 
@@ -166,9 +174,12 @@ namespace {
 
         // The chain is private, and we stop before calculateBalance() /
         // calculatePartial(), which touch persistence and nothing we compare.
+        // But for rappen rounding, which happens there: once as it is built and
+        // once as it is saved.
         foreach ([
             'calculateLineItems', 'calculateDiscount', 'calculateInvoiceTaxes',
             'calculateCustomValues', 'setTaxMap', 'calculateTotals',
+            ...($client->rappen ? ['calculateBalance', 'setCalculatedAttributes'] : []),
         ] as $method) {
             $m = new \ReflectionMethod($sum, $method);
             $m->setAccessible(true);
@@ -177,8 +188,8 @@ namespace {
 
         return [
             'line_totals' => array_map(fn ($i) => (string) $i->line_total, $inv->line_items),
-            'total_taxes' => (string) $sum->getTotalTaxes(),
-            'total' => (string) $sum->getTotal(),
+            'total_taxes' => (string) ($client->rappen ? $inv->total_taxes : $sum->getTotalTaxes()),
+            'total' => (string) ($client->rappen ? $inv->amount : $sum->getTotal()),
         ];
     }
 

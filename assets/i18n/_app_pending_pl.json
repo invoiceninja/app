@@ -3062,5 +3062,8 @@
   "assistant_empty_read": "Mogę coś wyszukać i tam Cię zabrać.",
   "assistant_skip_no_contact": "Żaden z jego kontaktów nie może dostać e-maila",
   "assistant_copy_reply": "Skopiuj tę odpowiedź",
-  "assistant_report_reply": "Zgłoś problem z tą odpowiedzią"
+  "assistant_report_reply": "Zgłoś problem z tą odpowiedzią",
+  "assistant_chat_ended": "Tej rozmowy nie można kontynuować. Zacznij nową.",
+  "assistant_archives_invoices": "Każda faktura jest archiwizowana po opłaceniu",
+  "assistant_takes_stock": "Produkty są od razu zdejmowane ze stanu, nawet przy szkicu"
 }

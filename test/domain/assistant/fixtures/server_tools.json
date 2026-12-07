@@ -783,7 +783,6 @@
                             "sent",
                             "paid",
                             "unpaid",
-                            "overdue",
                             "cancelled",
                             "approved",
                             "expired",

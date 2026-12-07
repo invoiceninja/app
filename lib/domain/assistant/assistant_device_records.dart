@@ -18,7 +18,8 @@ class AssistantRecordInfo {
   /// "Acme", a product's key; empty when the device holds nothing to call it by.
   final String label;
 
-  /// Its client's name (its own, for a client).
+  /// Its client's own name (its own, for a client), never a contact's: a
+  /// starter that says it is sent.
   final String clientName;
 
   /// An invoice past due today.

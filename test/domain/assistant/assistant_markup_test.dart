@@ -47,9 +47,46 @@ void main() {
     ]);
   });
 
+  test('a token still being written is held back', () {
+    for (final tail in [
+      ...['[', '[[', '[[inv', '[[invoice', '[[invoice:', '[[invoice:Wpm'],
+      ...['[[invoice:Wpmbk5ezJn|00', '[[invoice:Wpmbk5ezJn]', '[[money:15'],
+      ...['[[results:r', '[[date:2026-'],
+    ]) {
+      expect(assistantSettledText('It is $tail'), 'It is ', reason: tail);
+    }
+  });
+
+  test('text that only starts like a token, or a whole one, is not', () {
+    for (final text in [
+      '',
+      'It is',
+      'See [[note',
+      'See [[A thing',
+      'See [[invoice of',
+      'See [[invoice:Wpmbk5ezJn]]',
+      'See [1]',
+      'See [[webhook:abc',
+      'A list [[invoice:${'x' * 65}',
+      'Over [[invoice:abc\n\nand on',
+      '[[invoice:a[b',
+    ]) {
+      expect(assistantSettledText(text), text, reason: text);
+    }
+    // Only the last one is unfinished.
+    expect(
+      assistantSettledText('[[date:2026-10-25]] and [[mon'),
+      '[[date:2026-10-25]] and ',
+    );
+  });
+
   test('malformed tokens stay literal and merge with surrounding text', () {
     for (final bad in [
       '[[invoice:not an id]]',
+      // The server's routes and the app's own, not ids.
+      '[[client:create]]',
+      '[[client:new]]',
+      '[[invoice:edit|0042]]',
       '[[money:12,50|1]]',
       '[[money:1.5]]',
       '[[money:1.5|USD]]',

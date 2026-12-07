@@ -12,6 +12,7 @@ import 'package:admin/data/repositories/auth/auth_session.dart';
 import 'package:admin/data/services/api_client.dart';
 import 'package:admin/data/services/api_credentials.dart';
 import 'package:admin/data/services/password_cache.dart';
+import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/assistant/assistant_availability.dart';
 import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
@@ -393,6 +394,57 @@ void main() {
     expect(h.refreshes, 1);
   });
 
+  test('the assistant off for everyone is not the company\'s doing: the chat '
+      'says it is off, and a refresh is asked for', () async {
+    final h = _Harness(session: _session(admin: true))
+      ..status = 403
+      ..body = '{"error_type":"assistant_disabled","message":"Off"}';
+    h.controller.open();
+    await h.controller.conversation.send('What is overdue?');
+
+    expect(h.controller.entry, AssistantEntry.chat);
+    expect(h.controller.isOpen, isTrue);
+    expect(h.saved, isEmpty);
+    expect(
+      (h.controller.conversation.items.last as AssistantReplyItem).notice,
+      AssistantNotice.off,
+    );
+    expect(h.refreshes, 1);
+
+    // The company did turn it off: the refresh says so.
+    h.session.value = _session(
+      admin: true,
+      assistant: const AssistantAvailability(
+        available: false,
+        reason: AssistantUnavailableReason.companyOff,
+      ),
+    );
+    expect(h.controller.entry, AssistantEntry.optIn);
+  });
+
+  test('a company turned on here before the server had it goes back to off '
+      'when consent is refused', () async {
+    final h =
+        _Harness(
+            session: _session(
+              admin: true,
+              assistant: const AssistantAvailability(
+                available: false,
+                reason: AssistantUnavailableReason.companyOff,
+                consentVersion: 1,
+              ),
+            ),
+          )
+          ..status = 403
+          ..body = '{"error_type":"assistant_disabled","message":"Off"}';
+    await h.controller.companyOptIn(on: true);
+    expect(h.controller.entry, AssistantEntry.consent);
+
+    await expectLater(h.controller.giveConsent(), throwsA(anything));
+    expect(h.controller.entry, AssistantEntry.optIn);
+    expect(h.refreshes, 1);
+  });
+
   test('while a company switch or sign-out is under way, no change may '
       'start', () async {
     final h = _Harness();
@@ -743,6 +795,55 @@ void main() {
       );
       expect(data.plan!.sendIds, ['A']);
       expect(data.defaults['c1']!.invoiceReminders, isTrue);
+    });
+
+    test(
+      'marking invoices paid reads whether they are then archived',
+      () async {
+        final c = controller(
+          refreshed: [],
+          permissions: 'edit_invoice,create_payment',
+          defaults: const AssistantCreateDefaults(archivesInvoices: true),
+        );
+        final data = await c.conversation.loadCard!(
+          AssistantPendingWrite(
+            toolUseId: 'tu_1',
+            name: 'mark_invoices_paid',
+            call: mapAssistantToolCall('mark_invoices_paid', {
+              'invoice_ids': ['A'],
+            }, phase: AssistantPhase.pitchWrites),
+            tainted: const {},
+          ),
+        );
+        expect(data.plan!.sendIds, ['A']);
+        expect(data.defaults['c1']?.archivesInvoices, isTrue);
+      },
+    );
+
+    test('a new document\'s card has the day it was drawn', () async {
+      final before = Date.today();
+      final data =
+          await controller(
+            refreshed: [],
+            defaults: const AssistantCreateDefaults(),
+          ).conversation.loadCard!(
+            AssistantPendingWrite(
+              toolUseId: 'tu_1',
+              name: 'create_invoice',
+              call: mapAssistantToolCall('create_invoice', {
+                'client_id': 'c1',
+                'line_items': [
+                  {'cost': 1, 'quantity': 1},
+                ],
+              }, phase: AssistantPhase.pitchWrites),
+              tainted: const {},
+            ),
+          );
+      expect(data.date, isNotNull);
+      expect(data.date!.compareTo(before), greaterThanOrEqualTo(0));
+      expect(data.date!.compareTo(Date.today()), lessThanOrEqualTo(0));
+      // A payment has its own.
+      expect((await card(controller(refreshed: []))).date, isNull);
     });
 
     test('a client this device can\'t load fails the card, to be '

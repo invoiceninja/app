@@ -3143,5 +3143,8 @@
   "assistant_empty_read": "Puedo buscar cosas y llevarle a ellas.",
   "assistant_skip_no_contact": "Ninguno de sus contactos puede recibir correos",
   "assistant_copy_reply": "Copiar esta respuesta",
-  "assistant_report_reply": "Reportar un problema con esta respuesta"
+  "assistant_report_reply": "Reportar un problema con esta respuesta",
+  "assistant_chat_ended": "Este chat no puede continuar. Inicie uno nuevo.",
+  "assistant_archives_invoices": "Cada factura se archiva al pagarse",
+  "assistant_takes_stock": "Los productos se descuentan del inventario de inmediato, incluso en un borrador"
 }

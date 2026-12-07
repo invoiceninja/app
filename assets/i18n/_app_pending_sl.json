@@ -3143,5 +3143,8 @@
   "assistant_empty_read": "Lahko iščem stvari in vas peljem do njih.",
   "assistant_skip_no_contact": "Nobenemu od njegovih kontaktov ni mogoče poslati e-pošte",
   "assistant_copy_reply": "Kopiraj ta odgovor",
-  "assistant_report_reply": "Prijavi težavo s tem odgovorom"
+  "assistant_report_reply": "Prijavi težavo s tem odgovorom",
+  "assistant_chat_ended": "Tega klepeta ni mogoče nadaljevati. Začnite novega.",
+  "assistant_archives_invoices": "Vsak račun se po plačilu arhivira",
+  "assistant_takes_stock": "Izdelki se takoj odštejejo od zaloge, tudi pri osnutku"
 }

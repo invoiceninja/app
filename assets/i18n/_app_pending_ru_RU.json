@@ -3143,5 +3143,8 @@
   "assistant_empty_read": "Я могу искать данные и переводить вас к ним.",
   "assistant_skip_no_contact": "Ни одному из его контактов нельзя отправить письмо",
   "assistant_copy_reply": "Скопировать этот ответ",
-  "assistant_report_reply": "Сообщить о проблеме с этим ответом"
+  "assistant_report_reply": "Сообщить о проблеме с этим ответом",
+  "assistant_chat_ended": "Этот чат нельзя продолжить. Начните новый.",
+  "assistant_archives_invoices": "Каждый счёт архивируется после оплаты",
+  "assistant_takes_stock": "Товары списываются со склада сразу, даже для черновика"
 }

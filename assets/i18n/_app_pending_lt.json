@@ -3099,5 +3099,8 @@
   "assistant_empty_read": "Galiu ieškoti duomenų ir nuvesti jus prie jų.",
   "assistant_skip_no_contact": "Nė vienam jo kontaktui negalima siųsti el. laiškų",
   "assistant_copy_reply": "Kopijuoti šį atsakymą",
-  "assistant_report_reply": "Pranešti apie šio atsakymo problemą"
+  "assistant_report_reply": "Pranešti apie šio atsakymo problemą",
+  "assistant_chat_ended": "Šio pokalbio tęsti negalima. Pradėkite naują.",
+  "assistant_archives_invoices": "Kiekviena sąskaita archyvuojama, kai apmokama",
+  "assistant_takes_stock": "Prekės iš atsargų nurašomos iš karto, net ir juodraščiui"
 }

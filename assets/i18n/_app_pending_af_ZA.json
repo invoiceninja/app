@@ -3061,5 +3061,8 @@
   "assistant_empty_read": "Ek kan dinge naslaan en jou soontoe neem.",
   "assistant_skip_no_contact": "Geeneen van sy kontakte kan ge-e-pos word nie",
   "assistant_copy_reply": "Kopieer hierdie antwoord",
-  "assistant_report_reply": "Rapporteer 'n probleem met hierdie antwoord"
+  "assistant_report_reply": "Rapporteer 'n probleem met hierdie antwoord",
+  "assistant_chat_ended": "Hierdie klets kan nie voortgaan nie. Begin 'n nuwe een.",
+  "assistant_archives_invoices": "Elke faktuur word geargiveer sodra dit betaal is",
+  "assistant_takes_stock": "Produkte word dadelik uit voorraad gehaal, selfs vir 'n konsep"
 }

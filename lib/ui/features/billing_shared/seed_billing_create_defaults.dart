@@ -18,6 +18,35 @@ bool inclusiveTaxesSetting(Map<String, dynamic> settings) =>
       _ => false,
     };
 
+/// The settings cascade's `enable_rappen_rounding`: the server rounds what it
+/// saves as a document's total to the nearest 0.05. Read as
+/// [inclusiveTaxesSetting] is.
+bool rappenRoundingSetting(Map<String, dynamic> settings) =>
+    switch (settings['enable_rappen_rounding']) {
+      true || 1 || '1' || 'true' => true,
+      _ => false,
+    };
+
+/// [rappenRoundingSetting] for a client's document, or without one for the
+/// company's. A failed read is off: the total it shows is then the exact one,
+/// as ever.
+Future<bool> resolveRappenRounding(
+  Services services, {
+  required String companyId,
+  required String clientId,
+}) async {
+  try {
+    return rappenRoundingSetting(
+      await services.settings.resolved(
+        companyId: companyId,
+        clientId: clientId.isEmpty ? null : clientId,
+      ),
+    );
+  } catch (_) {
+    return false;
+  }
+}
+
 /// The inclusive-tax mode a new document gets: the client's cascade
 /// (client → group → company) for a client document, the company's alone
 /// without a [clientId]. For a producer that builds a document's lines before

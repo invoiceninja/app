@@ -344,7 +344,7 @@ class _AssistantChat {
       companyCurrencyCode: (_) => 'USD',
       locale: ValueNotifier(null),
       writesEnabled: ValueNotifier(false),
-      deviceChecks: (_, _) async => const AssistantDeviceChecks(
+      deviceChecks: (_, _, _) async => const AssistantDeviceChecks(
         filesEInvoices: false,
         isVerifactu: false,
       ),

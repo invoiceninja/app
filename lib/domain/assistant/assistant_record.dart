@@ -668,8 +668,10 @@ String? _checkContact(Map<String, Object?> data) {
   for (final key in ['name', 'vat_number', ..._addressKeys]) {
     if (data[key] != null && data[key] is! String) return '$key must be text.';
   }
-  final country = _checkNumeric(data['country_id'], 'country_id');
-  if (country != null) return country;
+  if (data['country_id'] != '') {
+    final country = _checkNumeric(data['country_id'], 'country_id');
+    if (country != null) return country;
+  }
   if (!data.containsKey('contacts')) return null;
   final contacts = data['contacts'];
   if (contacts is! List || contacts.length != 1) {
@@ -694,13 +696,19 @@ AssistantRecordDraft _draftClient(AssistantRecordInputs i) {
   );
 }
 
-AssistantRecordDraft _draftVendor(AssistantRecordInputs i) =>
-    _draftContact(i, currency: _str(i.data['currency_id']));
+AssistantRecordDraft _draftVendor(AssistantRecordInputs i) => _draftContact(
+  i,
+  currency: _str(i.data['currency_id']),
+  // The server gives one that sends no country Afghanistan (`VendorFactory`),
+  // and one that sends a blank, as its own form does, the company's.
+  sendsCountry: true,
+);
 
 AssistantRecordDraft _draftContact(
   AssistantRecordInputs i, {
   required String currency,
   String terms = '',
+  bool sendsCountry = false,
 }) {
   final data = i.data;
   final contact = _contactOf(data);
@@ -712,7 +720,7 @@ AssistantRecordDraft _draftContact(
   final countryId = ownCountry.isEmpty ? i.defaults.countryId : ownCountry;
   return AssistantRecordDraft(
     name: name,
-    data: data,
+    data: sendsCountry ? {...data, 'country_id': countryId} : data,
     shown: {
       'name': name,
       // Not twice, for a person.

@@ -2465,8 +2465,14 @@ abstract class BaseEntityRepository<TDomain, TApi> {
       realIds.map((id) async {
         try {
           final item = await fetch(id);
+          // Not the record asked for (`GET /clients/create` is a route, which
+          // answers with a blank one): never stored.
+          if (idOf(item) != id) {
+            _log.warning('refreshByIds: $entityTypeName $id is another record');
+            return;
+          }
           fetched.add(item);
-          byId[idOf(item)] = toCompanion(item);
+          byId[id] = toCompanion(item);
         } catch (e) {
           _log.warning(
             'refreshByIds: failed to refetch $entityTypeName $id: $e',

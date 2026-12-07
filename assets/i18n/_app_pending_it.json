@@ -3143,5 +3143,8 @@
   "assistant_empty_read": "Posso cercare le informazioni e portarti dove si trovano.",
   "assistant_skip_no_contact": "Nessuno dei suoi contatti può ricevere e-mail",
   "assistant_copy_reply": "Copia questa risposta",
-  "assistant_report_reply": "Segnala un problema con questa risposta"
+  "assistant_report_reply": "Segnala un problema con questa risposta",
+  "assistant_chat_ended": "Questa chat non può continuare. Iniziane una nuova.",
+  "assistant_archives_invoices": "Ogni fattura viene archiviata una volta pagata",
+  "assistant_takes_stock": "I prodotti vengono scalati subito dal magazzino, anche per una bozza"
 }

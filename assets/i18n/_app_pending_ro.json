@@ -3131,5 +3131,8 @@
   "assistant_empty_read": "Pot căuta informații și vă pot duce la ele.",
   "assistant_skip_no_contact": "Niciunul dintre contactele lui nu poate primi e-mail",
   "assistant_copy_reply": "Copiați acest răspuns",
-  "assistant_report_reply": "Raportați o problemă cu acest răspuns"
+  "assistant_report_reply": "Raportați o problemă cu acest răspuns",
+  "assistant_chat_ended": "Această conversație nu poate continua. Începeți una nouă.",
+  "assistant_archives_invoices": "Fiecare factură este arhivată după ce este plătită",
+  "assistant_takes_stock": "Produsele sunt scăzute imediat din stoc, chiar și pentru o schiță"
 }

@@ -22,6 +22,7 @@ void main() {
   Future<void> client(
     String id, {
     String? name,
+    String? displayName,
     String currency = '',
     String? group,
     String company = 'co',
@@ -38,7 +39,7 @@ void main() {
       name: name ?? '',
       number: id,
       email: '',
-      displayName: name ?? '',
+      displayName: displayName ?? name ?? '',
       balance: '0',
     ),
   );
@@ -162,6 +163,21 @@ void main() {
     expect(found['invoice:1']!.overdue, isTrue);
     expect(found['invoice:2']!.overdue, isFalse);
     expect(found['client:c1']!.label, 'Acme');
+  });
+
+  test("a starter never says a contact's name: it is sent", () async {
+    await client('c1', displayName: 'Jane Doe');
+    await invoice('1');
+
+    final found = await AssistantDeviceRecords(
+      db,
+    ).load('co', {(type: 'invoice', id: '1'), (type: 'client', id: 'c1')});
+
+    // The user's own screen may; what the starters are made of may not.
+    expect(found['invoice:1']!.label, 'N1 · Jane Doe');
+    expect(found['client:c1']!.label, 'Jane Doe');
+    expect(found['invoice:1']!.clientName, '');
+    expect(found['client:c1']!.clientName, '');
   });
 
   test('a quote is named by its number and client', () async {

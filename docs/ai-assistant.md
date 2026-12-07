@@ -88,7 +88,8 @@ create may.
 `AssistantTranscript` keeps every block as the JSON it arrived as and splices
 them back unchanged (`RawJson`): thinking blocks are signed against the
 conversation. Only `end_turn`, `tool_use` and `stop_sequence` turns are
-stored; a refusal drops the user text that caused it and withholds the tool
+stored, and only when they say or call something (an empty one is an error
+with Retry); a refusal drops the user text that caused it and withholds the tool
 results it followed. Every `tool_use` gets exactly one `tool_result`, before
 any user text. Blank text blocks are dropped (the API refuses them on
 replay; the server replays with `drop_block`).
@@ -767,9 +768,9 @@ conversation — whether one makes changes is decided when it starts.
 - **The answer is checked, invoice by invoice** (`settleBulk`): the bulk
   route answers 200 even when it silently skipped an invoice the user can't
   edit, and it lists only its first page (20) — an invoice missing from it
-  is read again, never called skipped. After a lost answer an email is
-  confirmed only where a draft is now sent; an invoice that was already
-  sent reads the same either way, so it stays unknown.
+  is read again, never called skipped. After a lost answer no email is
+  confirmed: an invoice that was already sent reads the same either way, and
+  a draft that is now sent was only marked so.
 - **A line discount is always stated.** The server's new invoice defaults
   to amount discounts (`InvoiceFactory`), so the mapper always sends
   `is_amount_discount`. A create card computes with the client's
@@ -868,7 +869,10 @@ conversation — whether one makes changes is decided when it starts.
   does on save (`AssistantCreateDefaults`): the client's inclusive-tax
   cascade, the company's default tax tiers (which the app adds to the
   request, as its own New Invoice does — the server adds none), the client's
-  own public notes over the request's, no taxes for a tax-exempt client.
+  own public notes over the request's, no taxes for a tax-exempt client, a
+  total to the nearest 0.05 where the client's settings say so. One the user
+  didn't date is sent the day the card was drawn (`AssistantCardData.date`):
+  the server's own would be the company's day, or the next one.
   Where it can't model the server (company `calculate_taxes`, product price
   conversion for a foreign-currency client) it says so; saving that updates
   products is flagged. The receipt shows the total the server saved and
@@ -952,7 +956,8 @@ and why. Every card can show the exact request it sends (its ⋮ →
 totals what it records per currency. Receipts: a create's links what it saved
 ("Invoice 0058 · Acme", "Draft invoice · Acme" while it has no number) and,
 last, offers **Delete draft** (the invoice menu's own queued delete, confirmed, and
-only while it is still an undeleted draft the user may edit — otherwise the
+only while the server still has it as an undeleted draft the user may edit,
+asked before the dialog and again after it — otherwise, or offline, the
 invoice opens); a mark paid's says how to reverse it; an email's names who
 it went to and that it can't be unsent.
 
@@ -1198,7 +1203,7 @@ answer lists the source), so the copy is the invoice menu's Clone, saved,
 built on the device from a fresh read of the invoice (`assistantCloneData`,
 `lib/domain/assistant/assistant_clone.dart`). The card names the invoice it
 copies ("Copy of 0042", then its number, client, amount and line count), says the copy
-is a draft dated today, numbered on save or when sent, due from the client's
+is a draft dated the day the card was drawn, numbered on save or when sent, due from the client's
 terms, with the same lines, notes, terms, discount and taxes, and that
 documents and payments aren't copied and the original isn't changed; it
 flags the client's own public notes, which the server puts over the copy's.
@@ -1220,11 +1225,12 @@ A create whose answer was lost is settled first by the invoice the server
 named, when it could (MCP's `entity_id`): that invoice is read, and
 counts only if it is this client's. Otherwise it is settled the way a bulk
 change is: the client's drafts are listed before the call and again after,
-and exactly one new draft is the invoice it made — but only when the
+and exactly one new draft, the user's own and of the card's total, is the
+invoice it made — but only when the
 listing before held fewer than a full page (25), since past a full page an
-older draft would read as new. None, two (someone else invoicing the same
-client), or a full page stays unknown and asks the user to check that
-client's invoices.
+older draft would read as new. None, two, a colleague's, another total, a
+card that can't tell the total (taxes the server works out), or a full page
+stays unknown and asks the user to check that client's invoices.
 
 A create card whose client this device can't load even after refreshing it
 fails to load (and offers Retry) instead of showing the company's defaults
@@ -1312,8 +1318,8 @@ decline anything proposed instead of running it, and the plant is restored.
 turns one back; read through a 60-second cache, cleared on every change):
 
 - Everything off: `php artisan ninja:assistant off` (`on` undoes it). Every
-  turn is then refused `assistant_disabled`; the app falls back to "off for
-  the company" until the next refresh.
+  turn is then refused `assistant_disabled`; the app stays and says it is
+  turned off right now (a refresh doesn't carry this switch).
 - One change kind: `ninja:assistant off --tool=email_invoices` — cards for
   it are refused at tap time (`write_disabled`, "This action is turned off").
 - One account: `ninja:assistant block --account=<key>` (`allow` lets an
@@ -1369,9 +1375,10 @@ turns one back; read through a 60-second cache, cleared on every change):
   for a first message on a joined channel, then polls; a later socket
   message with no gap returns it to the socket.
 - A turn that waits longer than `queue_wait_seconds` for a worker
-  (`ASSISTANT_QUEUE_WAIT_SECONDS`; unset, 60 s hosted and 180 s
+  (`ASSISTANT_QUEUE_WAIT_SECONDS`; unset, 60 s hosted and 120 s
   self-hosted, where the worker may be a cron `queue:work --stop-when-empty`
-  that starts once a minute) is not sent: it ends `refused` /
+  that starts once a minute; never more than 135 s, so a turn is not sent
+  with no time left to reply) is not sent: it ends `refused` /
   `upstream_busy` (retry after 10 s), unbilled. The locks' first heartbeat
   and the reservation outlast that wait. The deadline counts from the
   request, so queue time comes out of the 180 s (and the app gives up at

@@ -3144,5 +3144,8 @@
   "assistant_empty_read": "我可以帮您查找并带您过去。",
   "assistant_skip_no_contact": "没有可发邮件的联系人",
   "assistant_copy_reply": "复制此回复",
-  "assistant_report_reply": "报告此回复的问题"
+  "assistant_report_reply": "报告此回复的问题",
+  "assistant_chat_ended": "此对话无法继续。请开始新对话。",
+  "assistant_archives_invoices": "每张账单付款后会被存档",
+  "assistant_takes_stock": "即使是草稿，产品也会立即从库存中扣除"
 }

@@ -3098,5 +3098,8 @@
   "assistant_empty_read": "Utána tudok nézni dolgoknak, és el tudom oda vinni Önt.",
   "assistant_skip_no_contact": "Egyik kapcsolattartójának sem küldhető e-mail",
   "assistant_copy_reply": "Válasz másolása",
-  "assistant_report_reply": "Probléma bejelentése a válasszal kapcsolatban"
+  "assistant_report_reply": "Probléma bejelentése a válasszal kapcsolatban",
+  "assistant_chat_ended": "Ez a beszélgetés nem folytatható. Kezdjen újat.",
+  "assistant_archives_invoices": "Minden számla archiválásra kerül a kifizetés után",
+  "assistant_takes_stock": "A termékek azonnal lekerülnek a készletről, még vázlat esetén is"
 }

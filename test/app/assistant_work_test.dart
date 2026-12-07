@@ -123,6 +123,54 @@ void main() {
     });
   });
 
+  test(
+    'a client\'s setting is its own, its group\'s or the company\'s, and not '
+    'known where this device can\'t tell',
+    () async {
+      Future<bool?> on(String clientId) => assistantClientSetting(
+        services,
+        companyId: 'co',
+        clientId: clientId,
+        key: 'send_email_on_mark_paid',
+      );
+      Future<void> grouped(String id) => db.clientDao.upsert(
+        ClientsCompanion.insert(
+          id: id,
+          companyId: 'co',
+          groupSettingsId: const Value('G1'),
+          updatedAt: 1,
+          payload: jsonEncode({'id': id, 'group_settings_id': 'G1'}),
+          name: 'Acme',
+          number: id,
+          email: '',
+          displayName: 'Acme',
+          balance: '0',
+        ),
+      );
+      await company({'send_email_on_mark_paid': false});
+      await client('C1');
+      await client('C2', settings: {'send_email_on_mark_paid': true});
+      await grouped('C3');
+      expect((await on('C1'), await on('C2')), (false, true));
+      // A client, then a group, this device doesn't hold.
+      expect((await on('NONE'), await on('C3')), (null, null));
+
+      await db.groupSettingDao.upsertAll([
+        GroupSettingsCompanion.insert(
+          id: 'G1',
+          companyId: 'co',
+          name: 'Retail',
+          updatedAt: 1,
+          payload: jsonEncode({
+            'id': 'G1',
+            'settings': {'send_email_on_mark_paid': true},
+          }),
+        ),
+      ]);
+      expect(await on('C3'), isTrue);
+    },
+  );
+
   group('a project\'s lines', () {
     const start = 1796288400;
     final project = {

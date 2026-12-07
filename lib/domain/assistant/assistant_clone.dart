@@ -5,12 +5,13 @@
 /// nothing: `CloneInvoiceFactory` replicates the invoice without saving it,
 /// and the bulk answer lists the source. So the copy is the invoice menu's
 /// Clone, saved: the same client, lines, notes, terms, discount, taxes,
-/// custom values, design and invited contacts; a new number, today's date
-/// and nothing paid. Pure: the runner reads, this decides.
+/// custom values, design and invited contacts; a new number, the day its card
+/// shows and nothing paid. Pure: the runner reads, this decides.
 library;
 
 import 'dart:convert';
 
+import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/assistant_write_plan.dart';
 
@@ -94,7 +95,7 @@ class AssistantClonePlan {
   /// The lines the copy carries.
   final int lineCount;
 
-  /// The `invoices.store` data, exactly as sent.
+  /// The `invoices.store` data, less the date.
   final Map<String, Object?> data;
 
   /// Why it can't be copied, as a copy-deck key; null when it can.
@@ -102,8 +103,12 @@ class AssistantClonePlan {
 
   bool get isSkipped => skipReasonKey != null;
 
-  /// The call a run sends.
-  McpCall get call => McpCall(tool: 'invoices', operation: 'store', data: data);
+  /// The call a run sends, dated [date].
+  McpCall callOn(Date? date) => McpCall(
+    tool: 'invoices',
+    operation: 'store',
+    data: {...data, 'date': ?date?.toIso()},
+  );
 
   /// Whether [other] would send the same copy: the invoice did not change
   /// in anything the copy carries.

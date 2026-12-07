@@ -404,6 +404,7 @@ class _ProposalState extends State<_Proposal> {
             card.doc,
             project?.data ?? card.write.call.data,
             defaults: data?.create,
+            date: data?.date,
           );
     // The total the card shows, which the receipt checks the saved one
     // against — none when the company calculates taxes on save. A copy's
@@ -441,15 +442,10 @@ class _ProposalState extends State<_Proposal> {
     void approve() => view.onApprove(expectedTotal);
     // Nothing here to approve: there is no risk to name either.
     final blocked = data != null && !running && !card.approvable;
-    // What Edit in form opens: the document drawn, or the record.
     final record = data?.record;
-    final Object? draft = record == null
-        ? seed
-        : record.isBlocked
-        ? null
-        : assistantRecordDraft(record);
+    // Edit in form opens the document drawn, or the record.
     final offersForm =
-        draft != null &&
+        (record == null ? seed != null : !record.isBlocked) &&
         spec.editsInForm &&
         data?.blockedKey == null &&
         view.onEditInForm != null;
@@ -540,7 +536,13 @@ class _ProposalState extends State<_Proposal> {
                         style: secondary,
                         onPressed: running
                             ? null
-                            : () => view.onEditInForm!(draft),
+                            // Made as it is tapped: a timer it starts,
+                            // starts then.
+                            : () => view.onEditInForm!(
+                                record == null
+                                    ? seed!
+                                    : assistantRecordDraft(record)!,
+                              ),
                         child: Text(context.tr('assistant_edit_in_form')),
                       ),
                     if (offersRetry)
@@ -1076,13 +1078,17 @@ Map<String, Object?> _request(AssistantWriteCard card) {
   // A copy sends the new invoice built from the one it read, a project the one
   // built from its work, and a payment or another record what its card filled
   // in; until then, what was asked.
+  final date = card.data?.date?.toIso();
   final copy =
-      card.data?.clone?.call ??
+      card.data?.clone?.callOn(card.data?.date) ??
       card.data?.payment?.call ??
       card.data?.record?.call ??
       (card.data?.project?.isBlocked ?? true
           ? null
-          : card.data?.project?.call(card.data?.create?.taxData ?? const {}));
+          : card.data?.project?.call({
+              ...?card.data?.create?.taxData,
+              'date': ?date,
+            }));
   final call = copy ?? card.write.call;
   return {
     'tool': call.tool,
@@ -1090,10 +1096,11 @@ Map<String, Object?> _request(AssistantWriteCard card) {
     if (call.parameters.isNotEmpty) 'parameters': call.parameters,
     if (call.data.isNotEmpty)
       'data': {
+        // With the date and the default taxes a create adds, as sent.
+        if (copy == null) 'date': ?date,
         ...call.data,
         // The reminder the card picked, as sent.
         'email_type': ?card.data?.plan?.emailType,
-        // With the default taxes a create adds, as sent.
         if (copy == null) ...?card.data?.create?.taxData,
       },
   };

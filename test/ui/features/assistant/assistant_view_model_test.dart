@@ -126,8 +126,21 @@ List<Map<String, Object?>> _turn({
   String? text,
   String? tool,
   Map<String, Object?>? input,
+  bool thinkingOnly = false,
 }) => [
   {'type': 'message_start', 'message': <String, Object?>{}},
+  if (thinkingOnly) ...[
+    {
+      'type': 'content_block_start',
+      'index': 0,
+      'content_block': {
+        'type': 'thinking',
+        'thinking': 'Nothing to add.',
+        'signature': 's',
+      },
+    },
+    {'type': 'content_block_stop', 'index': 0},
+  ],
   if (text != null) ...[
     {
       'type': 'content_block_start',
@@ -362,6 +375,47 @@ void main() {
       expect(card.state, AssistantWriteState.declined);
       await expectLater(vm.approve(card), completes);
       expect(card.state, AssistantWriteState.declined);
+    });
+
+    test('a change that was made needs no words after it: its receipt stands, '
+        'and the next message carries its outcome', () async {
+      final model = _Model([
+        _turn(tool: 'mark_invoices_paid', input: _markPaid),
+        _turn(thinkingOnly: true),
+        _turn(text: 'You are welcome.'),
+      ]);
+      var runs = 0;
+      final vm = _vm(
+        model,
+        phase: AssistantPhase.pitchWrites,
+        runWrite: (_, {card, expectedTotal}) async {
+          runs++;
+          return const AssistantWriteOutcome(
+            status: AssistantWriteStatus.done,
+            modelText: 'Marked 1 invoice paid.',
+            recordIds: ['A'],
+          );
+        },
+      );
+      await vm.send('mark A paid');
+      final reply = vm.items.last as AssistantReplyItem;
+      final card = reply.writes.single;
+      await Future<void>.delayed(Duration.zero);
+      await vm.approve(card);
+
+      expect(card.state, AssistantWriteState.done);
+      expect(vm.items.last, same(reply));
+      expect(reply.notice, isNull);
+      expect(vm.canRetry, isFalse);
+
+      await vm.send('thanks');
+
+      expect(
+        (vm.items.last as AssistantReplyItem).text.toString(),
+        'You are welcome.',
+      );
+      expect(model.results, everyElement('Marked 1 invoice paid.'));
+      expect(runs, 1);
     });
 
     test('a runner that throws is settled as unknown, never retried', () async {
@@ -762,6 +816,12 @@ void main() {
     expect(vm.items.whereType<AssistantUserItem>(), hasLength(1));
   });
 
+  test('a chat the server refuses for good is not tried again', () async {
+    final vm = _vm(_Model([const AssistantModelRefused('invalid_request')]));
+    await vm.send('q');
+    expect(vm.canRetry, isFalse);
+  });
+
   test('blank text and a second send while working are ignored', () async {
     final model = _Model([_turn(text: 'hi')]);
     final vm = _vm(model);
@@ -779,6 +839,7 @@ void main() {
       ('upstream_busy', AssistantNotice.busy),
       ('consent_required', AssistantNotice.consentRequired),
       ('offline', AssistantNotice.offline),
+      ('invalid_request', AssistantNotice.chatEnded),
       ('something_new', AssistantNotice.error),
     ]) {
       final vm = _vm(_Model([AssistantModelRefused(code)]));

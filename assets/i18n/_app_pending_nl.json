@@ -3143,5 +3143,8 @@
   "assistant_empty_read": "Ik kan dingen opzoeken en je er naartoe brengen.",
   "assistant_skip_no_contact": "Geen van zijn contactpersonen kan worden gemaild",
   "assistant_copy_reply": "Dit antwoord kopiëren",
-  "assistant_report_reply": "Een probleem met dit antwoord melden"
+  "assistant_report_reply": "Een probleem met dit antwoord melden",
+  "assistant_chat_ended": "Deze chat kan niet verder. Begin een nieuwe.",
+  "assistant_archives_invoices": "Elke factuur wordt gearchiveerd zodra hij is betaald",
+  "assistant_takes_stock": "Producten gaan direct van de voorraad af, ook bij een concept"
 }

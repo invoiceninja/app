@@ -3060,5 +3060,8 @@
   "assistant_empty_read": "Viem veci vyhľadať a zaviesť vás k nim.",
   "assistant_skip_no_contact": "Žiadnemu z jeho kontaktov nemožno poslať e-mail",
   "assistant_copy_reply": "Kopírovať túto odpoveď",
-  "assistant_report_reply": "Nahlásiť problém s touto odpoveďou"
+  "assistant_report_reply": "Nahlásiť problém s touto odpoveďou",
+  "assistant_chat_ended": "V tomto chate sa nedá pokračovať. Začnite nový.",
+  "assistant_archives_invoices": "Každá faktúra sa po zaplatení archivuje",
+  "assistant_takes_stock": "Produkty sa odpočítajú zo skladu ihneď, aj pri návrhu"
 }

@@ -143,6 +143,7 @@ void main() {
     AssistantReplyItem reply, {
     String? Function(String, String)? labels,
     VoidCallback? onWhatCan,
+    VoidCallback? onNewChat,
   }) => AssistantReplyView(
     reply: reply,
     results: (_) => null,
@@ -150,6 +151,7 @@ void main() {
     formatter: null,
     onOpenRecord: (_, _) {},
     onWhatCan: onWhatCan,
+    onNewChat: onNewChat,
   );
 
   testWidgets('a link reads by its label, then the model\'s words, then '
@@ -176,6 +178,61 @@ void main() {
     await pump(tester, view(reply));
     expect(find.text('Working…'), findsOneWidget);
     expect(find.textContaining('brew_coffee'), findsNothing);
+  });
+
+  testWidgets('a token still being written is not shown until it is whole, or '
+      'the words end', (tester) async {
+    Finder text(String s) => find.textContaining(s, findRichText: true);
+    final reply = AssistantReplyItem()..startTurn();
+    Future<void> draw() => pump(tester, view(reply));
+
+    // Long enough to be shown as it comes.
+    reply.addText('${'It was sent and has been waiting a while. ' * 3}See ');
+    reply.addText('[[invoice:Wpmbk');
+    await draw();
+    expect(text('See'), findsOneWidget);
+    expect(text('[['), findsNothing);
+
+    reply.addText('5ezJn|0042]]');
+    await draw();
+    expect(text('0042'), findsWidgets);
+    expect(text('[['), findsNothing);
+
+    // Cut off by a lookup: the turn's words are over, as they are.
+    reply.addText(' and [[inv');
+    await draw();
+    expect(text('[['), findsNothing);
+    reply.dropPreamble(changes: false);
+    await draw();
+    expect(text('[[inv'), findsOneWidget);
+
+    // And by the end.
+    reply.startTurn();
+    await draw();
+    expect(text('[[inv'), findsOneWidget);
+    reply.addText('${'It was sent and has been waiting a while. ' * 3}[[date:');
+    await draw();
+    expect(text('[[date:'), findsNothing);
+    reply.streaming = false;
+    await draw();
+    expect(text('[[date:'), findsOneWidget);
+  });
+
+  testWidgets('a chat refused for good leads to a new one', (tester) async {
+    var started = 0;
+    await pump(
+      tester,
+      view(
+        AssistantReplyItem()
+          ..streaming = false
+          ..notice = AssistantNotice.chatEnded,
+        onNewChat: () => started++,
+      ),
+    );
+    expect(find.textContaining('Start a new one'), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
+    await tester.tap(find.text('New chat'));
+    expect(started, 1);
   });
 
   testWidgets('a refusal leads to what the assistant can do', (tester) async {

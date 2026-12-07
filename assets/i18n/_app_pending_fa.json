@@ -3145,5 +3145,8 @@
   "assistant_empty_read": "می‌توانم چیزها را جستجو کنم و شما را به آن‌ها ببرم.",
   "assistant_skip_no_contact": "هیچ‌کدام از مخاطبان آن نمی‌توانند ایمیل دریافت کنند",
   "assistant_copy_reply": "کپی این پاسخ",
-  "assistant_report_reply": "گزارش مشکل در این پاسخ"
+  "assistant_report_reply": "گزارش مشکل در این پاسخ",
+  "assistant_chat_ended": "این گفتگو نمی‌تواند ادامه یابد. گفتگوی جدیدی شروع کنید.",
+  "assistant_archives_invoices": "هر فاکتور پس از پرداخت بایگانی می‌شود",
+  "assistant_takes_stock": "محصولات بلافاصله از موجودی کم می‌شوند، حتی برای پیش‌نویس"
 }

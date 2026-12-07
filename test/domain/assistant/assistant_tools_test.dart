@@ -565,6 +565,41 @@ void main() {
     });
   });
 
+  test('a new document\'s date is a real one, and a copy\'s or a project\'s '
+      'may have one', () {
+    for (final (tool, path) in [
+      ('create_invoice', 'invoices'),
+      ('create_quote', 'quotes'),
+      ('clone_invoice', 'invoices'),
+      ('invoice_project', 'invoices'),
+    ]) {
+      String? floor(Object? date) => checkMcpFloor(
+        McpCall(
+          tool: path,
+          operation: 'store',
+          data: {
+            'client_id': 'c1',
+            'line_items': const <Object?>[],
+            'date': date,
+          },
+        ),
+        tool: tool,
+      );
+      expect(floor('2026-12-04'), isNull, reason: tool);
+      for (final bad in [
+        '04/12/2026',
+        '2026-13-04',
+        '2026-12-04 10:00',
+        'today',
+        '',
+        20261204,
+        null,
+      ]) {
+        expect(floor(bad), isNotNull, reason: '$tool $bad');
+      }
+    }
+  });
+
   group('taint', () {
     test('ordinary text in a change is never flagged: CJK sentences, a '
         'missing space, version strings, words after an IBAN-like code', () {
@@ -770,6 +805,27 @@ void main() {
       );
     });
 
+    test('what draws nothing is dropped before scanning', () {
+      for (final c in [
+        '\u034F',
+        '\u115F',
+        '\u200D',
+        '\u3164',
+        '\uFE0F',
+        '\uFFA0',
+        '\u{E0101}',
+      ]) {
+        expect(
+          taintedValues(
+            candidate: 'pay@ev${c}il.com or GB33 BUKB$c 2020 1555 5555 55',
+            userText: '',
+          ),
+          {'pay@evil.com', 'GB33BUKB20201555555555'},
+          reason: c.runes.first.toRadixString(16),
+        );
+      }
+    });
+
     test('entities and percent-encoding are decoded before scanning', () {
       for (final (candidate, value) in [
         ('pay&#64;evil.com', 'pay@evil.com'),
@@ -852,6 +908,36 @@ void main() {
       expect(sensitiveValuesIn('version 1.2.3.4 is out'), isEmpty);
       expect(sensitiveValuesIn('see 999.1.1.1/x'), isEmpty);
     });
+  });
+
+  test('an id is never a word of the server\'s own routes', () {
+    for (final id in ['create', 'new', 'edit', 'bulk']) {
+      expect(
+        () => mapAssistantToolCall('get_invoice', {
+          'id': id,
+        }, phase: AssistantPhase.readOnly),
+        throwsA(isA<AssistantToolRefusal>()),
+        reason: id,
+      );
+      expect(
+        checkMcpFloor(
+          McpCall(
+            tool: 'invoices',
+            operation: 'show',
+            parameters: {'invoice': id},
+          ),
+        ),
+        isNotNull,
+        reason: id,
+      );
+    }
+    // A hashed id that happens to be all small letters.
+    expect(
+      mapAssistantToolCall('get_invoice', {
+        'id': 'vmzqwbkerd',
+      }, phase: AssistantPhase.readOnly).parameters,
+      {'invoice': 'vmzqwbkerd'},
+    );
   });
 
   test('free text with bidi marks typed by a right-to-left keyboard is kept, '

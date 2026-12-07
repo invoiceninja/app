@@ -26,6 +26,7 @@ class AssistantPaymentDefaults {
     this.typeNames = const {},
     this.allowsUnapplied = true,
     this.receiptToAll = false,
+    this.archivesInvoices = false,
     this.queuedAmounts = const [],
   });
 
@@ -47,8 +48,11 @@ class AssistantPaymentDefaults {
   final bool allowsUnapplied;
 
   /// A receipt goes to every contact of the invoice it paid
-  /// (`payment_email_all_contacts`).
-  final bool receiptToAll;
+  /// (`payment_email_all_contacts`); null where this device can't tell.
+  final bool? receiptToAll;
+
+  /// The server archives an invoice once it is paid (`auto_archive_invoice`).
+  final bool archivesInvoices;
 
   /// The amounts of this client's payments of that day still waiting on this
   /// device to be sent.
@@ -92,6 +96,7 @@ class AssistantPaymentPlan {
     this.recipients,
     this.cc = const [],
     this.duplicates = const {},
+    this.archives = false,
     this.problemKey,
     required this.data,
   });
@@ -115,6 +120,9 @@ class AssistantPaymentPlan {
   /// Payments of the same client, amount and day already there, by id
   /// ([kQueuedPayment] for one waiting on this device).
   final Set<String> duplicates;
+
+  /// The server archives an invoice it pays in full.
+  final bool archives;
 
   /// Why it can't be recorded, as a copy-deck key; null when it can.
   final String? problemKey;
@@ -280,12 +288,14 @@ AssistantPaymentPlan planPayment(
       .withContacts(
         assistantReceiptContacts(
           contacts ?? const [],
-          toAll: defaults.receiptToAll,
+          toAll: defaults.receiptToAll ?? false,
           invited: [for (final l in lines) l.invoice?.contactIds],
         ),
       );
   final known = {clientId: ?contacts};
-  final recipients = assistantRecipients(receipt, known);
+  final recipients = defaults.receiptToAll == null
+      ? null
+      : assistantRecipients(receipt, known);
   final total = lines.fold(Decimal.zero, (sum, l) => sum + l.amount);
   // The card would show it rounded, and the server save it as it is. What an
   // invoice still owes is the server's own figure, however fine.
@@ -317,6 +327,9 @@ AssistantPaymentPlan planPayment(
           '${p['id']}',
       if (defaults.queuedAmounts.contains(amount)) kQueuedPayment,
     },
+    archives:
+        defaults.archivesInvoices &&
+        lines.any((l) => l.problemKey == null && l.left == Decimal.zero),
     problemKey: clientMissing
         ? 'assistant_client_missing'
         : clientHidden

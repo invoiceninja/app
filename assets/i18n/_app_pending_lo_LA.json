@@ -3143,5 +3143,8 @@
   "assistant_empty_read": "ຂ້ອຍຊອກຫາຂໍ້ມູນ ແລະ ພາທ່ານໄປບ່ອນນັ້ນໄດ້.",
   "assistant_skip_no_contact": "ບໍ່ສາມາດສົ່ງອີເມລ໌ຫາຜູ້ຕິດຕໍ່ຂອງມັນໄດ້ເລີຍ",
   "assistant_copy_reply": "ສຳເນົາຄຳຕອບນີ້",
-  "assistant_report_reply": "ລາຍງານບັນຫາກັບຄຳຕອບນີ້"
+  "assistant_report_reply": "ລາຍງານບັນຫາກັບຄຳຕອບນີ້",
+  "assistant_chat_ended": "ການສົນທະນານີ້ສືບຕໍ່ບໍ່ໄດ້. ເລີ່ມການສົນທະນາໃໝ່.",
+  "assistant_archives_invoices": "ໃບເກັບເງິນແຕ່ລະໃບຈະຖືກເກັບໄວ້ເມື່ອຈ່າຍແລ້ວ",
+  "assistant_takes_stock": "ຜະລິດຕະພັນຈະຖືກຕັດອອກຈາກສະຕັອກທັນທີ ເຖິງແມ່ນເປັນຮ່າງ"
 }

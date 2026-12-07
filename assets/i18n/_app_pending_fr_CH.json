@@ -3061,5 +3061,8 @@
   "assistant_empty_read": "Je peux chercher des informations et vous y emmener.",
   "assistant_skip_no_contact": "Aucun de ses contacts ne peut recevoir d'e-mail",
   "assistant_copy_reply": "Copier cette réponse",
-  "assistant_report_reply": "Signaler un problème avec cette réponse"
+  "assistant_report_reply": "Signaler un problème avec cette réponse",
+  "assistant_chat_ended": "Cette conversation ne peut pas continuer. Commencez-en une nouvelle.",
+  "assistant_archives_invoices": "Chaque facture est archivée une fois payée",
+  "assistant_takes_stock": "Les produits sont retirés du stock tout de suite, même pour un brouillon"
 }

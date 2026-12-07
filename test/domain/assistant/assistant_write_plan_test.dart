@@ -232,8 +232,8 @@ void main() {
     expect(settled.skipped, ['E']);
   });
 
-  test('after a lost answer, an email to an invoice already sent is '
-      'unknown: it reads the same either way', () {
+  test('after a lost answer an email is unknown: one already sent reads the '
+      'same either way, and a draft now sent was only marked so', () {
     final plan = planBulk(
       AssistantBulkKind.email,
       ['S', 'D'],
@@ -246,8 +246,8 @@ void main() {
       _by([_inv('S'), _inv('D', status: 2)]),
       answered: false,
     );
-    expect(settled.executed, ['D']);
-    expect(settled.unknown, ['S']);
+    expect(settled.executed, isEmpty);
+    expect(settled.unknown, ['S', 'D']);
     expect(settled.skipped, isEmpty);
   });
 

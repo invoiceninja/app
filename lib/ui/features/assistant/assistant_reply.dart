@@ -65,13 +65,22 @@ class AssistantReplyView extends StatelessWidget {
     this.followUps,
     this.onOpenLink,
     this.onSay,
+    this.busy = false,
+    this.onNewChat,
   });
+
+  /// Starts a new chat, the way on when this one is refused for good.
+  final VoidCallback? onNewChat;
 
   /// Goes to a place in the app an answer links.
   final void Function(AssistantLink link)? onOpenLink;
 
-  /// Sends what an answer offers as the user's own message; null offline.
+  /// Sends what an answer offers as the user's own message; null when none
+  /// can be sent.
   final void Function(String text)? onSay;
+
+  /// See [AssistantAnswerScope.busy].
+  final bool busy;
 
   /// Opens "What can the assistant do?", the way on from a refusal.
   final VoidCallback? onWhatCan;
@@ -98,7 +107,7 @@ class AssistantReplyView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = reply.text.toString();
+    final text = reply.shownText;
     final answers = reply.unplacedAnswers;
     final done =
         !reply.streaming && (text.trim().isNotEmpty || answers.isNotEmpty);
@@ -132,6 +141,7 @@ class AssistantReplyView extends StatelessWidget {
           onContinue: onContinue,
           onRetry: onRetry,
           onWhatCan: onWhatCan,
+          onNewChat: onNewChat,
           resetsAt: reply.resetsAt,
           military: formatter?.settings.enableMilitaryTime ?? false,
         ),
@@ -172,6 +182,7 @@ class AssistantReplyView extends StatelessWidget {
       onOpenRecord: onOpenRecord,
       onOpenLink: onOpenLink,
       onSay: onSay,
+      busy: busy,
       expanded: reply.expandedResults.contains(p.ref),
       onExpand: () => reply.expandedResults.add(p.ref),
     ),
@@ -1005,6 +1016,7 @@ class _NoticeView extends StatelessWidget {
     this.onContinue,
     this.onRetry,
     this.onWhatCan,
+    this.onNewChat,
     this.resetsAt,
     this.military = false,
   });
@@ -1027,6 +1039,7 @@ class _NoticeView extends StatelessWidget {
   final AssistantNotice notice;
   final VoidCallback? onContinue;
   final VoidCallback? onRetry;
+  final VoidCallback? onNewChat;
 
   /// The limit notice with the local time the allowance resets: today's
   /// time, or tomorrow's.
@@ -1075,6 +1088,13 @@ class _NoticeView extends StatelessWidget {
           if (notice != AssistantNotice.roundCap && onRetry != null) ...[
             const SizedBox(width: InSpacing.sm),
             TextButton(onPressed: onRetry, child: Text(context.tr('retry'))),
+          ],
+          if (notice == AssistantNotice.chatEnded && onNewChat != null) ...[
+            const SizedBox(width: InSpacing.sm),
+            TextButton(
+              onPressed: onNewChat,
+              child: Text(context.tr('assistant_new_chat')),
+            ),
           ],
         ],
       ),
@@ -1138,6 +1158,7 @@ String assistantNoticeKey(AssistantNotice notice) => switch (notice) {
   AssistantNotice.offline => 'assistant_offline',
   AssistantNotice.companySwitched => 'assistant_company_switched',
   AssistantNotice.toolsChanged => 'assistant_tools_changed',
+  AssistantNotice.chatEnded => 'assistant_chat_ended',
   AssistantNotice.error => 'assistant_error',
 };
 

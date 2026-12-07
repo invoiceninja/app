@@ -3060,5 +3060,8 @@
   "assistant_empty_read": "Мога да търся данни и да ви водя към тях.",
   "assistant_skip_no_contact": "Никой от контактите му не може да получи имейл",
   "assistant_copy_reply": "Копирай този отговор",
-  "assistant_report_reply": "Докладвай проблем с този отговор"
+  "assistant_report_reply": "Докладвай проблем с този отговор",
+  "assistant_chat_ended": "Този чат не може да продължи. Започнете нов.",
+  "assistant_archives_invoices": "Всяка фактура се архивира, след като бъде платена",
+  "assistant_takes_stock": "Продуктите се изваждат от склада веднага, дори за чернова"
 }

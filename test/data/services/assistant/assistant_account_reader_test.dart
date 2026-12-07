@@ -179,6 +179,31 @@ void main() {
       expect(facts.deletedClientIds, {'gone'});
     });
 
+    test('the company\'s currency is one amount, named or not', () async {
+      await db.companiesDao.upsertAll([
+        CompaniesCompanion.insert(
+          id: 'co',
+          name: 'Co',
+          settings: jsonEncode({'currency_id': '2'}),
+          permissions: '',
+          accountId: 'acc',
+          token: 't',
+          updatedAt: 0,
+        ),
+      ]);
+      await client('c1');
+      await client('c2', currency: '2');
+      await client('c3', currency: '3');
+      await invoice(due: -3, amount: '10');
+      await invoice(due: -3, clientId: 'c2', amount: '20');
+      await invoice(due: -3, clientId: 'c3', amount: '25');
+
+      expect((await review()).overdue.amounts, {
+        '': Decimal.fromInt(30),
+        '3': Decimal.fromInt(25),
+      });
+    });
+
     test(
       'money in a currency this device can\'t tell is not half told',
       () async {

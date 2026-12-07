@@ -3143,5 +3143,8 @@
   "assistant_empty_read": "Jeg kan slå opp ting og ta deg dit.",
   "assistant_skip_no_contact": "Ingen av kontaktene kan få e-post",
   "assistant_copy_reply": "Kopier dette svaret",
-  "assistant_report_reply": "Rapporter et problem med dette svaret"
+  "assistant_report_reply": "Rapporter et problem med dette svaret",
+  "assistant_chat_ended": "Denne samtalen kan ikke fortsette. Start en ny.",
+  "assistant_archives_invoices": "Hver faktura arkiveres når den er betalt",
+  "assistant_takes_stock": "Produkter trekkes fra lageret med en gang, også for et utkast"
 }

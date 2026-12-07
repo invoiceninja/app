@@ -109,6 +109,31 @@ void main() {
     );
   });
 
+  test('invoice: to the nearest 0.05 where its client is rounded so', () {
+    final vm = InvoiceEditViewModel(
+      repo: InvoiceRepository(
+        db: db,
+        api: _FakeInvoicesApi(),
+        settings: SettingsRepository(db: db),
+      ),
+      companyId: 'co',
+      clientRequiredMessage: '',
+      crossClientLineItemsMessage: '',
+      partialInvalidMessage: '',
+      existing: emptyInvoice(),
+    )..addLineItem(item('10.03', '1'));
+    expect(vm.totalsAt(2).total, Decimal.parse('10.03'));
+
+    vm.rappenRounding = true;
+    expect(vm.totalsAt(2).total, Decimal.parse('10.05'));
+    expect(vm.totalsAt(2).subtotal, Decimal.parse('10.03'));
+    vm.stampTotalsForSave();
+    expect(vm.draft.amount, Decimal.parse('10.05'));
+
+    vm.rappenRounding = false;
+    expect(vm.totalsAt(2).total, Decimal.parse('10.03'));
+  });
+
   test('invoice: a DRAFT keeps its stored balance — the server never '
       'recomputes a draft balance, and a stamped one lit up "Past Due" and '
       'made the draft an auto-apply target', () {

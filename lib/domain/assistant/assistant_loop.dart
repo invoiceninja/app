@@ -156,8 +156,8 @@ enum AssistantLoopEnd {
   /// The user pressed Stop.
   stopped,
 
-  /// A refusal, a `max_tokens` stop or an unknown stop reason: nothing was
-  /// stored or run.
+  /// A refusal, a `max_tokens` stop, an unknown stop reason or an empty
+  /// reply: nothing was stored or run.
   discarded,
 
   /// The stream broke or reported an error: nothing was stored or run.

@@ -97,7 +97,7 @@ const Map<String, ReportDatePreset> kAssistantReportRanges = {
 
 /// `status`: every one any of the reports can be narrowed to.
 const Set<String> kAssistantReportStatuses = {
-  ...{'draft', 'sent', 'paid', 'unpaid', 'overdue', 'cancelled'},
+  ...{'draft', 'sent', 'paid', 'unpaid', 'cancelled'},
   ...{'approved', 'expired', 'converted', 'partial', 'applied'},
   ...{'completed', 'pending', 'failed', 'partially_refunded', 'refunded'},
   ...{'logged', 'invoiced', 'uninvoiced', 'accepted', 'active', 'paused'},
@@ -158,7 +158,9 @@ List<String> assistantReportMeasures(ReportDefinition report) => [
     if (assistantReportMeasure(report, id) != null) id,
 ];
 
-/// The statuses [report] can be narrowed to.
+/// The statuses [report] can be narrowed to. Never `overdue`: the server's
+/// filter also takes in what is due today, and anything, paid or not, whose
+/// deposit was due (BACKEND.md § R, R20).
 List<String> assistantReportStatuses(ReportDefinition report) => [
   for (final o
       in reportStatusOptions(report.identifier) ?? const <ReportFilterOption>[])
@@ -208,6 +210,11 @@ String? assistantReportProblem(
     }
     final status = input['status'];
     final statuses = assistantReportStatuses(report);
+    if (status is List && status.contains('overdue')) {
+      return 'A report can not be narrowed to what is overdue. For what is '
+          'overdue, use find_invoices with status overdue, or '
+          'get_aging_totals for how much.';
+    }
     if (status is List && status.any((s) => !statuses.contains(s))) {
       return 'The statuses of the $id report are: ${only(statuses)}.';
     }

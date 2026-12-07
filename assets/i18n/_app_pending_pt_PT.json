@@ -3060,5 +3060,8 @@
   "assistant_empty_read": "Posso procurar coisas e levá-lo até elas.",
   "assistant_skip_no_contact": "Nenhum dos respetivos contactos pode receber e-mails",
   "assistant_copy_reply": "Copiar esta resposta",
-  "assistant_report_reply": "Comunicar um problema com esta resposta"
+  "assistant_report_reply": "Comunicar um problema com esta resposta",
+  "assistant_chat_ended": "Esta conversa não pode continuar. Inicie uma nova.",
+  "assistant_archives_invoices": "Cada fatura é arquivada ao ser paga",
+  "assistant_takes_stock": "Os produtos saem do stock de imediato, mesmo num rascunho"
 }

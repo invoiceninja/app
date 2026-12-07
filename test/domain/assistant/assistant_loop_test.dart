@@ -124,6 +124,7 @@ List<Map<String, Object?>> _turn({
   List<(String id, String name, Map<String, Object?> input)> tools = const [],
   String? stopReason,
   bool stop = true,
+  bool thinkingOnly = false,
 }) {
   var i = 0;
   return [
@@ -131,6 +132,18 @@ List<Map<String, Object?>> _turn({
       'type': 'message_start',
       'message': {'model': 'claude-opus-5-5'},
     },
+    if (thinkingOnly) ...[
+      {
+        'type': 'content_block_start',
+        'index': i,
+        'content_block': {
+          'type': 'thinking',
+          'thinking': 'Nothing to add.',
+          'signature': 's',
+        },
+      },
+      {'type': 'content_block_stop', 'index': i++},
+    ],
     if (text != null) ...[
       {
         'type': 'content_block_start',
@@ -153,6 +166,8 @@ List<Map<String, Object?>> _turn({
           'id': id,
           'name': name,
           'input': <String, Object?>{},
+          // Every tool_use carries its caller.
+          'caller': {'type': 'direct'},
         },
       },
       {
@@ -225,6 +240,16 @@ void main() {
     // The second turn replays the first and carries the projected result.
     final second = jsonDecode(model.sent[1]) as List;
     expect(second, hasLength(3));
+    expect((second[1] as Map)['content'], [
+      {'type': 'text', 'text': 'Checking'},
+      {
+        'type': 'tool_use',
+        'id': 'tu_1',
+        'name': 'find_invoices',
+        'input': {'status': 'overdue'},
+        'caller': {'type': 'direct'},
+      },
+    ]);
     final result = (second[2] as Map)['content'] as List;
     final content =
         jsonDecode((result.single as Map)['content'] as String) as Map;
@@ -238,6 +263,31 @@ void main() {
       'Checking',
       'Two are overdue.',
     ]);
+  });
+
+  test('an empty reply is no answer: nothing is stored, and asking again '
+      'asks the same', () async {
+    final model = _Model([
+      _turn(
+        tools: [
+          ('tu_1', 'find_invoices', {'status': 'overdue'}),
+        ],
+      ),
+      _turn(thinkingOnly: true),
+      _turn(text: 'Two are overdue.'),
+    ]);
+    final tools = _Tools((_) async => AssistantToolSucceeded(_page(2)));
+    final loop = _loop(model, tools);
+
+    expect(
+      await loop.send('overdue?', onEvent: (_) {}),
+      AssistantLoopEnd.discarded,
+    );
+    expect(loop.lastDiscardReason, 'end_turn');
+
+    expect(await loop.resume(onEvent: (_) {}), AssistantLoopEnd.answered);
+    expect(model.sent[2], model.sent[1]);
+    expect(tools.calls, hasLength(1));
   });
 
   test('runs at most four reads at once, results in call order', () async {

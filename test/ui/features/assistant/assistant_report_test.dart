@@ -121,7 +121,7 @@ class _Clients implements ClientRepository {
   }) async {
     fetched.addAll(ids);
     await fetches?.future;
-    if (ids.contains('remote')) held['remote'] = 'Remote Co';
+    if (ids.contains('remote1')) held['remote1'] = 'Remote Co';
   }
 
   /// Holds the fetch up.
@@ -223,6 +223,35 @@ ReportPreview _payments() => ReportPreview(
     ),
   ],
 );
+
+/// Items sold: (product, quantity, currency).
+ReportPreview _items(List<(String, int, String)> sold, {int month = 3}) =>
+    ReportPreview(
+      columns: [
+        reportTestColumn('client.name', 'Client'),
+        reportTestColumn('invoice.date', 'Date'),
+        reportTestColumn('item.product_key', 'Product'),
+        reportTestColumn('item.quantity', 'Quantity'),
+        reportTestColumn('item.line_total', 'Line Total'),
+        reportTestColumn('client.currency_id', 'Currency'),
+      ],
+      rows: [
+        for (final (product, quantity, currency) in sold)
+          ReportRow(
+            cells: [
+              const ReportStringCell(value: 'Acme', displayValue: 'Acme'),
+              ReportDateCell(value: Date(2026, month, 1)),
+              ReportStringCell(value: product, displayValue: product),
+              ReportNumberCell(value: Decimal.fromInt(quantity)),
+              ReportNumberCell(
+                value: Decimal.fromInt(quantity * 10),
+                isMoney: true,
+              ),
+              ReportStringCell(value: currency, displayValue: currency),
+            ],
+          ),
+      ],
+    );
 
 void main() {
   setUpAll(loadReportTestFonts);
@@ -440,6 +469,72 @@ void main() {
       );
     });
 
+    testWidgets('what is no money is added up whatever it was sold in', (
+      tester,
+    ) async {
+      final sold = _items([
+        ('Widget', 3, 'USD'),
+        ('Widget', 97, 'EUR'),
+        ('Gadget', 10, 'EUR'),
+      ]);
+      final t = await tool(tester, preview: sold);
+      t.services.reports.earlier = _items([
+        ('Widget', 1, 'USD'),
+        ('Widget', 5, 'EUR'),
+      ], month: 2);
+      final answer = reportOf(
+        await t.ask({
+          'report': 'invoice_item',
+          'group_by': 'product',
+          'measure': 'quantity',
+          'compare': true,
+        }),
+      );
+      expect(answer.unit, AssistantReportUnit.number);
+      expect(answer.total, Decimal.fromInt(110));
+      expect(answer.previousTotal, Decimal.fromInt(6));
+      expect(
+        [for (final l in answer.lines) (l.label, l.value, l.previous)],
+        [
+          ('Widget', Decimal.fromInt(100), Decimal.fromInt(6)),
+          ('Gadget', Decimal.fromInt(10), null),
+        ],
+      );
+      final read = modelReads(answer);
+      expect((read['meta'] as Map)['report_total'], '110');
+      expect((read['meta'] as Map)['previous_report_total'], '6');
+      expect((read['meta'] as Map).containsKey('other_currencies'), isFalse);
+      expect(
+        [for (final r in read['rows'] as List) (r as Map)['total']],
+        ['100', '10'],
+      );
+
+      // Over time, and a row at a time.
+      for (final group in ['month', null]) {
+        t.services.reports.payloads.clear();
+        final lines = reportOf(
+          await t.ask({
+            'report': 'invoice_item',
+            'group_by': ?group,
+            'measure': 'quantity',
+          }),
+        ).lines;
+        expect(
+          sum([for (final l in lines) l.value]),
+          Decimal.fromInt(110),
+          reason: group,
+        );
+      }
+
+      // Money still isn't.
+      t.services.reports.payloads.clear();
+      final money = reportOf(
+        await t.ask({'report': 'invoice_item', 'group_by': 'product'}),
+      );
+      expect(money.total, Decimal.fromInt(30));
+      expect(money.otherTotals, {'3': Decimal.fromInt(1070)});
+    });
+
     testWidgets('set against the period before', (tester) async {
       final t = await tool(tester);
       t.services.reports.earlier = invoiceReportFixture(rows: 90, year: 2025);
@@ -465,19 +560,19 @@ void main() {
     testWidgets('a client, by name: one the app doesn\'t hold is fetched, and '
         'one that is none is not everybody\'s report', (tester) async {
       final t = await tool(tester);
-      t.services.clients.held['here'] = 'Acme';
+      t.services.clients.held['here1'] = 'Acme';
       final answer = reportOf(
-        await t.ask({'report': 'invoice', 'client_id': 'here'}),
+        await t.ask({'report': 'invoice', 'client_id': 'here1'}),
       );
       expect(answer.heading, endsWith(' · Acme'));
-      expect(t.services.reports.payloads.single.clientId, 'here');
+      expect(t.services.reports.payloads.single.clientId, 'here1');
       expect(
         reportOf(
-          await t.ask({'report': 'invoice', 'client_id': 'remote'}),
+          await t.ask({'report': 'invoice', 'client_id': 'remote1'}),
         ).heading,
         contains('Remote Co'),
       );
-      final none = await t.ask({'report': 'invoice', 'client_id': 'gone'});
+      final none = await t.ask({'report': 'invoice', 'client_id': 'gone1'});
       expect(
         none,
         isA<AssistantDeviceRefused>().having(
@@ -488,8 +583,8 @@ void main() {
       );
       expect(t.services.reports.payloads, hasLength(2));
       // The expense report's filter has another name on the wire.
-      await t.ask({'report': 'expense', 'client_id': 'here'});
-      expect(t.services.reports.payloads.last.clients, 'here');
+      await t.ask({'report': 'expense', 'client_id': 'here1'});
+      expect(t.services.reports.payloads.last.clients, 'here1');
       expect(t.services.reports.payloads.last.clientId, isNull);
     });
 
@@ -524,14 +619,14 @@ void main() {
     ) async {
       final t = await tool(tester);
       t.services.clients.held
-        ..['named'] = 'Acme'
-        ..['unnamed'] = 'Jane Doe';
+        ..['named1'] = 'Acme'
+        ..['unnamed1'] = 'Jane Doe';
       final acme = reportOf(
-        await t.ask({'report': 'invoice', 'client_id': 'named'}),
+        await t.ask({'report': 'invoice', 'client_id': 'named1'}),
       );
       expect((modelReads(acme)['meta'] as Map)['client'], 'Acme');
       final jane = reportOf(
-        await t.ask({'report': 'invoice', 'client_id': 'unnamed'}),
+        await t.ask({'report': 'invoice', 'client_id': 'unnamed1'}),
       );
       expect(jane.heading, contains('Jane Doe'));
       expect(jsonEncode(modelReads(jane)), isNot(contains('Jane')));
@@ -618,7 +713,7 @@ void main() {
     final t = await tool(tester, timeout: const Duration(milliseconds: 50));
     t.services.clients.fetches = Completer<void>();
     expect(
-      await t.ask({'report': 'invoice', 'client_id': 'remote'}),
+      await t.ask({'report': 'invoice', 'client_id': 'remote1'}),
       isA<AssistantDeviceRefused>(),
     );
     expect(t.services.reports.payloads, isEmpty);
@@ -926,7 +1021,7 @@ void main() {
         'measure': 'balance',
         'date_from': '2026-01-01',
         'date_to': '2026-12-31',
-        'status': ['overdue'],
+        'status': ['unpaid'],
       }),
     );
     await tester.pumpWidget(const SizedBox());
@@ -946,7 +1041,7 @@ void main() {
     expect(vm.group, 'invoice.date');
     expect(vm.subgroup?.name, 'quarter');
     expect(vm.chartColumn, 'invoice.balance');
-    expect(vm.payload.status, 'overdue');
+    expect(vm.payload.status, 'unpaid');
     expect(vm.payload.startDate, const Date(2026, 1, 1));
     expect(vm.differsFromView(answer.view.state), isFalse);
     expect(vm.viewId, isNull);

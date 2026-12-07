@@ -390,7 +390,8 @@ class AssistantController extends ChangeNotifier {
                 defaults:
                     plan != null &&
                         (plan.doc == AssistantDoc.quote ||
-                            plan.kind == AssistantBulkKind.markSent)
+                            plan.kind == AssistantBulkKind.markSent ||
+                            plan.kind == AssistantBulkKind.markPaid)
                     ? await _sentDefaults(companyId, plan)
                     : const {},
                 create: defaults,
@@ -398,6 +399,7 @@ class AssistantController extends ChangeNotifier {
                 payment: payment,
                 record: record,
                 project: project,
+                date: createFor.isEmpty ? null : Date.today(),
                 blockedKey: writes.blockedKey(write),
                 receiptClientIds: markPaid && _markPaidReceipts != null
                     ? await _markPaidReceipts(companyId, clientIds)
@@ -407,8 +409,8 @@ class AssistantController extends ChangeNotifier {
     );
   }
 
-  /// What the server applies when it sends [plan]'s records or makes invoices
-  /// of them, by client. An invoice is never made on a guess, so a
+  /// What the server applies when it sends or marks paid [plan]'s records, or
+  /// makes invoices of them, by client. An invoice is never made on a guess, so a
   /// conversion's card fails to load without it; sending one only says less.
   Future<Map<String, AssistantCreateDefaults>> _sentDefaults(
     String companyId,
@@ -456,6 +458,12 @@ class AssistantController extends ChangeNotifier {
           userId: _session.value?.userId,
         );
       },
+      markPaidReceipts: _markPaidReceipts == null
+          ? null
+          : (ids) async {
+              await _refreshClients?.call(companyId, ids);
+              return _markPaidReceipts(companyId, ids);
+            },
       receiptsToAll: _receiptsToAll == null
           ? null
           : (ids) async {
@@ -640,7 +648,9 @@ class AssistantController extends ChangeNotifier {
 
   /// The server knew better than the last refresh: follow it now, so the
   /// panel shows the consent sheet (or goes) instead of a dead-end notice.
-  void _onRefused(String code) {
+  ///
+  /// [consenting]: it refused the consent itself, not a message.
+  void _onRefused(String code, {bool consenting = false}) {
     final AssistantAvailability next;
     switch (code) {
       case 'consent_required':
@@ -654,9 +664,13 @@ class AssistantController extends ChangeNotifier {
         _requestRefresh?.call();
         return;
       case 'assistant_disabled':
-        // Off for the company (or for everyone, briefly): the next refresh
-        // says which. This also undoes a local opt-in that ran ahead of a
-        // company save the server has not applied.
+        // Off for the company, or for everyone, which a refresh doesn't say:
+        // the chat says it is off, and goes if the refresh says so too.
+        _requestRefresh?.call();
+        if (!consenting) return;
+        // Consent is refused only where this company hasn't got it: this
+        // undoes a local opt-in that ran ahead of a company save the server
+        // has not applied.
         next = AssistantAvailability(
           available: false,
           reason: AssistantUnavailableReason.companyOff,
@@ -834,7 +848,9 @@ class AssistantController extends ChangeNotifier {
       } on AssistantRefusal catch (e) {
         // The server knew better (turned off, plan, an older app): follow
         // it, rather than loop on a generic error.
-        if (companyId == _companyId) _onRefused(e.type.wire);
+        if (companyId == _companyId) {
+          _onRefused(e.type.wire, consenting: true);
+        }
         rethrow;
       }
       _consentGiven[companyId] = version;

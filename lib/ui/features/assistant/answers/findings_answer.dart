@@ -451,14 +451,15 @@ class _FindingRow extends StatelessWidget {
   final AssistantAnswerScope scope;
   final VoidCallback? onDismiss;
 
-  /// The button: its words, and what it does; null where it can do nothing.
-  (String, VoidCallback)? _button(BuildContext context) {
+  /// The button: its words, and what it does (nothing just now); null where
+  /// there is none.
+  (String, VoidCallback?)? _button(BuildContext context) {
     final fix = this.fix;
     final say = scope.onSay;
     final open = scope.onOpenLink;
     if (fix is AssistantSayFix && say != null) {
       final text = context.tr(fix.textKey);
-      return (fix.labelKey, () => say(text));
+      return (fix.labelKey, scope.busy ? null : () => say(text));
     }
     if (fix == null || open == null) return null;
     final shown = fix is AssistantSayFix ? fix.otherwise : fix;

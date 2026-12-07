@@ -3026,5 +3026,8 @@
   "assistant_empty_read": "Tôi có thể tra cứu và đưa bạn đến đó.",
   "assistant_skip_no_contact": "Không liên hệ nào của họ có thể nhận email",
   "assistant_copy_reply": "Sao chép câu trả lời này",
-  "assistant_report_reply": "Báo cáo vấn đề với câu trả lời này"
+  "assistant_report_reply": "Báo cáo vấn đề với câu trả lời này",
+  "assistant_chat_ended": "Cuộc trò chuyện này không thể tiếp tục. Hãy bắt đầu cuộc trò chuyện mới.",
+  "assistant_archives_invoices": "Mỗi hóa đơn được lưu trữ sau khi thanh toán",
+  "assistant_takes_stock": "Sản phẩm được trừ khỏi kho ngay, kể cả với bản nháp"
 }

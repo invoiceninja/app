@@ -65,6 +65,7 @@ import 'package:admin/ui/features/billing_shared/markdown_notes_section.dart';
 import 'package:admin/ui/features/billing_shared/pdf/billing_doc_draft_preview.dart';
 import 'package:admin/ui/features/billing_shared/pdf/billing_doc_pdf_view.dart';
 import 'package:admin/ui/features/billing_shared/pdf/pdf_render_cache.dart';
+import 'package:admin/ui/features/billing_shared/seed_billing_create_defaults.dart';
 import 'package:admin/ui/features/billing_shared/view_models/billing_doc_edit_view_model.dart';
 import 'package:admin/ui/features/dashboard/widgets/card_shell.dart';
 import 'package:admin/ui/features/settings/widgets/form_section.dart';
@@ -258,7 +259,18 @@ class _BillingDocEditLayoutState<T extends BillingDocFields>
   }
 
   @override
+  void didUpdateWidget(covariant BillingDocEditLayout<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (identical(oldWidget.vm, widget.vm)) return;
+    oldWidget.vm.removeListener(_followRappenRounding);
+    widget.vm.addListener(_followRappenRounding);
+    _rappenClientId = null;
+    _followRappenRounding();
+  }
+
+  @override
   void dispose() {
+    _vm.removeListener(_followRappenRounding);
     _find.dispose();
     _bodyFocus.dispose();
     super.dispose();
@@ -297,6 +309,8 @@ class _BillingDocEditLayoutState<T extends BillingDocFields>
     super.initState();
     if (widget.slots.eInvoiceTab != null) unawaited(_resolveEInvoiceGate());
     if (_type.offersOptionalLines) unawaited(_resolveOptionalLinesGate());
+    _vm.addListener(_followRappenRounding);
+    _followRappenRounding();
     // The record screen's "open this line" is one-shot: the view model a
     // stay-in-editor Save reloads into carries the mark, so the line's
     // editor doesn't open again — nor the strip jump to Items — on every
@@ -410,6 +424,28 @@ class _BillingDocEditLayoutState<T extends BillingDocFields>
     }
     if (!mounted || supported == _serverOptionalLines) return;
     setState(() => _serverOptionalLines = supported);
+  }
+
+  /// The client [BillingDocEditViewModel.rappenRounding] was last asked for;
+  /// empty is the company's own (no client yet, or a vendor's document).
+  String? _rappenClientId;
+
+  void _followRappenRounding() {
+    final vm = _vm;
+    final clientId = _type.party == BillingDocParty.client
+        ? vm.draft.clientId
+        : '';
+    if (clientId == _rappenClientId) return;
+    _rappenClientId = clientId;
+    unawaited(() async {
+      final on = await resolveRappenRounding(
+        context.read<Services>(),
+        companyId: vm.companyId,
+        clientId: clientId,
+      );
+      if (!mounted || !identical(vm, _vm)) return;
+      if (clientId == _rappenClientId) vm.rappenRounding = on;
+    }());
   }
 
   /// Reveal the E-Invoice tab if this company files them. The strip resizes

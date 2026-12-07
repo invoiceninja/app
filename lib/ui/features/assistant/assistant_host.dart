@@ -530,8 +530,11 @@ class _NewDot extends StatelessWidget {
   );
 }
 
-/// What [deleteAssistantDraft] needs of one kind of document.
+/// What [deleteAssistantDraft] needs of one kind of document: how the server
+/// has it (throws where that can't be read) and how this device does, and how to
+/// bring it here (best effort) and delete it.
 typedef _Drafts = ({
+  Future<({String number, bool deletable})> Function() fetch,
   Future<({String number, bool deletable})?> Function() read,
   Future<void> Function() refresh,
   Future<void> Function() delete,
@@ -547,28 +550,31 @@ _Drafts _draftsOf(
   switch (doc) {
     case AssistantDoc.invoice:
       final repo = services.invoices;
+      ({String number, bool deletable}) draft(Invoice d) => (
+        number: d.number,
+        deletable: d.isDraft && !d.isDeleted && mayEditInvoice(session, d),
+      );
       return (
+        fetch: () async =>
+            draft(Invoice.fromApi((await repo.api.get(id)).data)),
         read: () async {
           final d = await repo.watch(companyId: companyId, id: id).first;
-          if (d == null) return null;
-          return (
-            number: d.number,
-            deletable: d.isDraft && !d.isDeleted && mayEditInvoice(session, d),
-          );
+          return d == null ? null : draft(d);
         },
         refresh: () => repo.refreshByIds(companyId: companyId, ids: [id]),
         delete: () => repo.delete(companyId: companyId, id: id),
       );
     case AssistantDoc.quote:
       final repo = services.quotes;
+      ({String number, bool deletable}) draft(Quote d) => (
+        number: d.number,
+        deletable: d.isDraft && !d.isDeleted && mayEditQuote(session, d),
+      );
       return (
+        fetch: () async => draft(Quote.fromApi((await repo.api.get(id)).data)),
         read: () async {
           final d = await repo.watch(companyId: companyId, id: id).first;
-          if (d == null) return null;
-          return (
-            number: d.number,
-            deletable: d.isDraft && !d.isDeleted && mayEditQuote(session, d),
-          );
+          return d == null ? null : draft(d);
         },
         refresh: () => repo.refreshByIds(companyId: companyId, ids: [id]),
         delete: () => repo.delete(companyId: companyId, id: id),
@@ -583,6 +589,7 @@ _Drafts _draftsOf(
         AssistantDoc.task ||
         AssistantDoc.project:
       return (
+        fetch: () async => (number: '', deletable: false),
         read: () async => (number: '', deletable: false),
         refresh: () async {},
         delete: () async {},
@@ -592,9 +599,9 @@ _Drafts _draftsOf(
 
 /// Deletes a draft the assistant created, from its receipt: the same delete
 /// the record's own menu runs (queued, undoable by Restore), confirmed
-/// first, and only while it is still an undeleted draft the user may edit —
-/// otherwise the record opens, where its own actions say what is possible.
-/// True once deleted.
+/// first, and only while the server still has it as an undeleted draft the user
+/// may edit — otherwise, or where it can't be asked, the record opens, where its
+/// own actions say what is possible. True once deleted.
 Future<bool> deleteAssistantDraft(
   BuildContext context,
   AssistantDoc doc,
@@ -605,34 +612,60 @@ Future<bool> deleteAssistantDraft(
   final companyId = services.auth.session.value?.currentCompanyId;
   if (companyId == null) return false;
   final drafts = _draftsOf(services, doc, companyId: companyId, id: id);
-  var draft = await drafts.read();
-  // The receipt can show before the new draft reaches this device (the
-  // lists refresh after the outcome): fetch it once before deciding.
-  if (draft == null) {
+
+  /// The draft's number while it can still be deleted; else null.
+  Future<String?> deletable() async {
     try {
-      await RequestScope(companyId).run(drafts.refresh);
+      return await RequestScope(companyId).run(() async {
+        final draft = await drafts.fetch();
+        if (!draft.deletable) return null;
+        // The receipt can show before the new draft reaches this device.
+        if (await drafts.read() == null) await drafts.refresh();
+        // Sent or deleted here, and not yet there.
+        final here = await drafts.read();
+        return here != null && here.deletable ? draft.number : null;
+      });
     } catch (_) {
-      // Undecided: the record opens below, where its own actions apply.
+      return null;
     }
-    draft = await drafts.read();
   }
-  if (!context.mounted) return false;
-  if (draft == null || !draft.deletable) {
+
+  // It is read first: a second tap waits for nothing.
+  if (!_deletingDrafts.add(id)) return false;
+  try {
+    var number = await deletable();
+    if (number != null) {
+      if (!context.mounted) return false;
+      final confirmed = await showConfirmActionDialog(
+        context,
+        title: context.tr('delete_${doc.type}'),
+        subject: number.isEmpty ? null : number,
+        destructive: true,
+      );
+      if (!confirmed || !context.mounted) return false;
+      // Again: the question may have stood open a while.
+      number = await deletable();
+    }
+    if (number != null) {
+      await drafts.delete();
+      return true;
+    }
+    // Another company's record is not there to open.
+    if (!context.mounted ||
+        services.auth.session.value?.currentCompanyId != companyId) {
+      return false;
+    }
     // The phone page closes first, or the record opens behind it.
     beforeOpening?.call();
     context.go('/${doc.path}/$id');
     return false;
+  } finally {
+    _deletingDrafts.remove(id);
   }
-  final confirmed = await showConfirmActionDialog(
-    context,
-    title: context.tr('delete_${doc.type}'),
-    subject: draft.number.isEmpty ? null : draft.number,
-    destructive: true,
-  );
-  if (!confirmed || !context.mounted) return false;
-  await drafts.delete();
-  return true;
 }
+
+/// The drafts being read or asked about.
+final Set<String> _deletingDrafts = {};
 
 /// The active company's formats for the panel, following the session: the
 /// formats load after the panel may already show, and a company can change

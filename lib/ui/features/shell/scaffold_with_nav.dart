@@ -130,6 +130,10 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
   late final KeyboardShortcutsController _keyboardShortcuts;
   late final ShellMountedNotifier _shellMounted;
 
+  /// Null in a test that provides none.
+  late final AssistantController? _assistant;
+  bool _assistantOffered = false;
+
   /// Which bottom corner of the content the floating timer pill sits in — the
   /// user moves it (`RunningTimerPill`'s grip), and the pill writes the same
   /// device preference.
@@ -165,6 +169,18 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
     // Re-register when a binding changes so the hold-modifier bar always shows
     // the user's current chords (unified with the live Shortcuts map + dialog).
     _keyboardShortcuts.addListener(_refreshGlobalHints);
+    // The assistant's chord is listed only while it is offered, which a
+    // refresh or a company switch can change.
+    _assistant = context.read<AssistantController?>();
+    _assistantOffered = _assistant?.entry.offersShortcut ?? false;
+    _assistant?.addListener(_onAssistant);
+  }
+
+  void _onAssistant() {
+    final offered = _assistant?.entry.offersShortcut ?? false;
+    if (offered == _assistantOffered) return;
+    _assistantOffered = offered;
+    _refreshGlobalHints();
   }
 
   /// The reading direction [_globalShortcutHints] last drew the history arrows
@@ -198,6 +214,9 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
     final hints = <ShortcutHint>[];
     for (final def in kShortcutCatalog) {
       if (def.scope != ShortcutScope.global) continue;
+      if (def.id == ShortcutActionIds.openAssistant && !_assistantOffered) {
+        continue;
+      }
       final binding = _keyboardShortcuts.effectiveBinding(def.id);
       if (binding == null || !binding.usesPrimary) continue;
       hints.add(
@@ -258,6 +277,7 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
     // during the leader window) so it can't strand single-key shortcuts off.
     leaderModeArmed = false;
     _keyboardShortcuts.removeListener(_refreshGlobalHints);
+    _assistant?.removeListener(_onAssistant);
     _shortcutHints.unregister(_globalHintToken);
     _shellMounted.value = false;
     // `Focus` only disposes the node it created itself, never one handed in.

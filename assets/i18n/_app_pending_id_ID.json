@@ -3061,5 +3061,8 @@
   "assistant_empty_read": "Saya bisa mencari dan mengantar Anda ke sana.",
   "assistant_skip_no_contact": "Tidak ada kontaknya yang bisa dikirimi email",
   "assistant_copy_reply": "Salin balasan ini",
-  "assistant_report_reply": "Laporkan masalah pada balasan ini"
+  "assistant_report_reply": "Laporkan masalah pada balasan ini",
+  "assistant_chat_ended": "Obrolan ini tidak dapat dilanjutkan. Mulai yang baru.",
+  "assistant_archives_invoices": "Setiap faktur diarsipkan setelah dibayar",
+  "assistant_takes_stock": "Produk langsung dikurangi dari stok, bahkan untuk draf"
 }

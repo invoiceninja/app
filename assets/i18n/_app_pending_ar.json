@@ -3059,5 +3059,8 @@
   "assistant_empty_read": "يمكنني البحث عن الأشياء وأخذك إليها.",
   "assistant_skip_no_contact": "لا يمكن إرسال بريد إلى أي من جهات اتصاله",
   "assistant_copy_reply": "نسخ هذا الرد",
-  "assistant_report_reply": "الإبلاغ عن مشكلة في هذا الرد"
+  "assistant_report_reply": "الإبلاغ عن مشكلة في هذا الرد",
+  "assistant_chat_ended": "لا يمكن متابعة هذه المحادثة. ابدأ محادثة جديدة.",
+  "assistant_archives_invoices": "تُؤرشف كل فاتورة بعد دفعها",
+  "assistant_takes_stock": "تُخصم المنتجات من المخزون فورًا، حتى للمسودة"
 }

@@ -67,6 +67,7 @@ void main() {
     BillingTotalsInput input,
     Map<String, dynamic> spec,
     bool serverOnly,
+    bool rappen,
   })
   kase({
     required String label,
@@ -83,6 +84,7 @@ void main() {
     bool customTaxes1 = false,
     bool peppol = false,
     bool serverOnly = false,
+    bool rappen = false,
   }) {
     return (
       label: label,
@@ -115,9 +117,11 @@ void main() {
       ),
       // What `computeTotals` doesn't model; the AI assistant's steps do.
       serverOnly: serverOnly,
+      rappen: rappen,
       spec: {
         'precision': precision,
         'peppol': peppol,
+        'rappen': rappen,
         'line_items': [for (final l in lines) l.json],
         'invoice': {
           'discount': num.parse(discount),
@@ -349,6 +353,40 @@ void main() {
       peppol: true,
       serverOnly: true,
     ),
+    // `enable_rappen_rounding`: the total and the taxes to the nearest 0.05.
+    for (final inclusive in [false, true]) ...[
+      for (final cost in ['10.02', '10.03', '10.07', '10.08', '-10.03'])
+        kase(
+          label: 'rappen $cost${inclusive ? ', inclusive' : ''}',
+          lines: [
+            line(cost: cost),
+            line(cost: '99.99', taxName1: 'MWST', taxRate1: '8.1'),
+          ],
+          usesInclusiveTaxes: inclusive,
+          rappen: true,
+        ),
+      kase(
+        label: 'rappen, discount, tax and surcharge, inclusive: $inclusive',
+        lines: [line(cost: '33.33', quantity: '3')],
+        discount: '7.5',
+        usesInclusiveTaxes: inclusive,
+        taxName1: 'MWST',
+        taxRate1: '8.1',
+        customSurcharge1: '1.23',
+        rappen: true,
+      ),
+      kase(
+        label: 'rappen, amount discount, inclusive: $inclusive',
+        lines: [
+          line(cost: '40.01', taxName1: 'MWST', taxRate1: '8.1'),
+          line(cost: '10.06', taxName1: 'MWST', taxRate1: '2.6'),
+        ],
+        discount: '3.33',
+        isAmountDiscount: true,
+        usesInclusiveTaxes: inclusive,
+        rappen: true,
+      ),
+    ],
   ];
 
   List<Map<String, dynamic>>? oracle;
@@ -391,7 +429,11 @@ void main() {
         return;
       }
       final expected = oracle![i];
-      final result = computeTotals(c.input, c.precision);
+      final result = computeTotals(
+        c.input,
+        c.precision,
+        rappenRounding: c.rappen,
+      );
       final taxes = Decimal.parse(expected['total_taxes'] as String);
 
       if (c.serverOnly) {

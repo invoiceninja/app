@@ -74,8 +74,8 @@ class AssistantDeviceRecords {
         return {
           for (final r in rows)
             r.id: AssistantRecordInfo(
-              label: _join([r.number, names[r.clientId]]),
-              clientName: names[r.clientId] ?? '',
+              label: _join([r.number, names[r.clientId]?.label]),
+              clientName: names[r.clientId]?.own ?? '',
               overdue: AssistantInvoiceRow({
                 'status_id': r.statusId,
                 'balance': r.balance,
@@ -96,15 +96,18 @@ class AssistantDeviceRecords {
         return {
           for (final r in rows)
             r.id: AssistantRecordInfo(
-              label: _join([r.number, names[r.clientId]]),
-              clientName: names[r.clientId] ?? '',
+              label: _join([r.number, names[r.clientId]?.label]),
+              clientName: names[r.clientId]?.own ?? '',
             ),
         };
       case 'client':
         final names = await _clientNames(companyId, ids);
         return {
           for (final e in names.entries)
-            e.key: AssistantRecordInfo(label: e.value, clientName: e.value),
+            e.key: AssistantRecordInfo(
+              label: e.value.label,
+              clientName: e.value.own,
+            ),
         };
       case 'payment':
         final rows = await _db.paymentDao.getByIds(
@@ -120,8 +123,8 @@ class AssistantDeviceRecords {
               // Never the client alone, which is not this payment.
               label: r.number.isEmpty
                   ? ''
-                  : _join([r.number, names[r.clientId]]),
-              clientName: names[r.clientId] ?? '',
+                  : _join([r.number, names[r.clientId]?.label]),
+              clientName: names[r.clientId]?.own ?? '',
             ),
         };
       case 'product':
@@ -309,9 +312,9 @@ class AssistantDeviceRecords {
     }
   }
 
-  /// Client names as the user's lists show them; a client with none is
-  /// absent.
-  Future<Map<String, String>> _clientNames(
+  /// Clients by what the user's lists call them, which can be a contact's
+  /// name, and by their own names; one with neither is absent.
+  Future<Map<String, ({String label, String own})>> _clientNames(
     String companyId,
     Set<String> ids,
   ) async => {
@@ -321,7 +324,7 @@ class AssistantDeviceRecords {
     ))
       if ((r.displayName.isNotEmpty ? r.displayName : r.name) case final name
           when name.isNotEmpty)
-        r.id: name,
+        r.id: (label: name, own: r.name),
   };
 
   static String _join(List<String?> parts) => [

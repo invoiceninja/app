@@ -925,6 +925,7 @@ is something the client now works around; none blocks it. Ordered by what a fix 
 | R17 | **`calculated_start_date` is NULL on every task not saved since the column was added** (`2023_07_18_214607`, no backfill), and `activity_dates` requires it. | Such a task is in no ranged task report, and in Task Items only if the device already holds it. | Backfill it from `time_log`. |
 | R18 | **A `custom` range on a timestamp `date_key` drops its last day.** `BaseExport::addDateRange`'s `custom` case is `whereBetween($date_key, [Carbon::parse($start), Carbon::parse($end)])`, and a bare end date parses to 00:00 — the same bug `created_between` had (shipped in #13365). Measured 2026-11-18 on the demo: clients report `2026-11-18…2026-11-18` → 0 rows, `…2026-11-18 23:59:59` → 25. | Every custom range on clients / contacts / vendors / products / activity / documents / credits lost its last day, and a one-day range (Today) matched nothing. The client sends `<date> 23:59:59` for a timestamp key (`ReportDefinition.rangeEndsAtTimestamp`). React has the same bug. | `->endOfDay()` the end when it has no time part. |
 | R19 | **No `today` range anywhere** — not in `BaseExport::addDateRange`, not in `MakesDates::calculateStartAndEndDates` (charts, schedules, statements). An unknown token falls back to this year (reports) or this month (charts, schedules). | The reports' Today is sent as a `custom` range; the dashboard does not offer Today; a schedule made from Today is seeded with fixed dates, so a daily "today's report" email is not possible. | Add `today` (and `yesterday`) to both switches. |
+| R20 | **`status=overdue` on a report takes in what isn't overdue** (`BaseExport::addInvoiceStatusFilter`): `due_date < Carbon::now()` is true from midnight of the due day itself, and the ungrouped `orWhere('partial_due_date', '<', now())` matches any invoice whose deposit date has passed, whatever its status (paid, cancelled, draft). | The AI assistant's `build_report` refuses `overdue` and points to the invoice list. The Reports screen still offers it. | The predicate of `InvoiceFilters::overdue`, in one nested `orWhere`. |
 
 The report routes are throttled at 20 a minute. The client's auto-run is debounced, superseded
 rather than queued, and never retried on its own, and a comparison is a second request — so a
@@ -3858,6 +3859,12 @@ Phase 4 (not asked yet):
 2. **`vendor_id` is saved unchecked.** `StoreExpenseRequest` checks `client_id`, `category_id` and `project_id` against the company, but fills any `vendor_id`, another company's included. **Ask:** `exists:vendors,id,company_id,…`.
 
 **Client status:** the assistant doesn't offer `paid`, and reads the vendor with the user's own token before it sends its id. The app's own Paid filter still sends `paid`.
+
+## A vendor created without a country is in Afghanistan — **O (found 2026-12-07 reviewing the AI assistant; reproduced on its branch)**
+
+`VendorFactory` sets `country_id = 4`, so `VendorRepository::save`'s fallback to the company's country only runs for one that sends the key blank. An API client that leaves it out gets Afghanistan. **Ask:** drop that line from the factory, as `ClientFactory` has `null`.
+
+**Client status:** the app's form always sends the key, and the assistant sends the company's country.
 
 ## Tasks, projects and archives — **O (found 2026-12-06 building the AI assistant's changes to them; 1, 2 and 4 are pinned by tests on the assistant branch, the rest read against it)**
 

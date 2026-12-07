@@ -1295,9 +1295,10 @@ final Map<String, Set<String>> _floorLineKeys = {
 const Map<String, (Set<String>, Set<String>)> _floorStoreKeys = {
   'create_invoice': (_createKeys, _lineItemKeys),
   'create_quote': (_createKeys, _lineItemKeys),
-  'clone_invoice': (kAssistantCloneKeys, kAssistantCloneLineKeys),
+  // And the day its card shows: never the invoice's own.
+  'clone_invoice': ({...kAssistantCloneKeys, 'date'}, kAssistantCloneLineKeys),
   'invoice_project': (
-    kAssistantProjectInvoiceKeys,
+    {...kAssistantProjectInvoiceKeys, 'date'},
     kAssistantProjectInvoiceLineKeys,
   ),
 };
@@ -1560,6 +1561,12 @@ String? checkMcpFloor(McpCall call, {String? tool, bool proposal = false}) {
     if (call.tool == AssistantDoc.payment.path) {
       return _checkPayment(call.data, proposal: proposal);
     }
+    if (call.data.containsKey('date')) {
+      final date = call.data['date'];
+      if (date is! String || !_isoDate.hasMatch(date) || !_realDate(date)) {
+        return 'date must be YYYY-MM-DD.';
+      }
+    }
     final lines = call.data['line_items'];
     if (lines is! List) return 'line_items missing.';
     final lineKeys = storeKeys?.$2 ?? _floorLineKeys[key] ?? const <String>{};
@@ -1740,12 +1747,12 @@ final RegExp _ibanStart = RegExp(r'(?<![A-Za-z0-9])[A-Za-z]{2}\d{2}');
 final RegExp _separators = RegExp(r'[\s\-.]+');
 
 /// Characters that hide inside a value without showing, or reorder what
-/// shows: zero-width spaces, joiners and marks, the word joiner and the
-/// invisible operators, the BOM, the soft hyphen, the Mongolian vowel
-/// separator, the bidi embeddings, overrides, isolates and marks (LRM, RLM,
-/// ALM), and the Unicode tag characters.
+/// shows: Unicode's own list of those that draw nothing (zero-width spaces,
+/// joiners, bidi controls and marks, variation selectors, the Hangul fillers,
+/// tag characters), the interlinear annotation marks and the blank braille
+/// pattern.
 final RegExp kAssistantHiddenChars = RegExp(
-  r'[\u00AD\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF\u{E0000}-\u{E007F}]',
+  r'[\p{Default_Ignorable_Code_Point}\uFFF9-\uFFFB\u2800]',
   unicode: true,
 );
 
@@ -2053,7 +2060,12 @@ String assistantStringsIn(Object? value) {
 // ---------------------------------------------------------------------------
 // Input validation
 
-final RegExp _hashedId = RegExp(r'^[A-Za-z0-9]{1,32}$');
+/// A record's id. The server's are ten characters or more; a short word in
+/// small letters (`create`, `new`) is a route, never a record.
+final RegExp kAssistantRecordId = RegExp(
+  r'^(?=.*[A-Z0-9]|.{10})[A-Za-z0-9]{1,32}$',
+);
+final RegExp _hashedId = kAssistantRecordId;
 final RegExp _isoDate = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 final RegExp _controlChars = RegExp(r'[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]');
 final RegExp _newline = RegExp(r'[\r\n]');

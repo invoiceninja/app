@@ -266,12 +266,17 @@ class AssistantViewModel extends ChangeNotifier {
     if (!canRetry || _closed) return;
     final loop = _loop;
     final reply = AssistantReplyItem();
+    final mayBeEmpty = switch (_items.lastOrNull) {
+      AssistantReplyItem(:final mayBeEmpty) => mayBeEmpty,
+      _ => false,
+    };
     _items.add(reply);
     _changed();
     await _run(
       reply,
       loop,
       () => loop.resume(onEvent: (e) => _onEvent(e, reply, loop)),
+      mayBeEmpty: mayBeEmpty,
     );
   }
 
@@ -423,6 +428,7 @@ class AssistantViewModel extends ChangeNotifier {
       reply,
       loop,
       () => loop.continueAfterWrites(onEvent: (e) => _onEvent(e, reply, loop)),
+      mayBeEmpty: true,
     );
   }
 
@@ -698,12 +704,16 @@ class AssistantViewModel extends ChangeNotifier {
 
   /// Runs one send or resume. Its events and its ending belong to [reply]
   /// and [loop] only: a run New chat replaced still ends, but changes
-  /// nothing the user now sees.
+  /// nothing the user now sees. One that says nothing is an error, unless it
+  /// [mayBeEmpty] (a change's own card says what became of it) or drew an
+  /// answer.
   Future<void> _run(
     AssistantReplyItem reply,
     AssistantLoop loop,
-    Future<AssistantLoopEnd> Function() run,
-  ) async {
+    Future<AssistantLoopEnd> Function() run, {
+    bool mayBeEmpty = false,
+  }) async {
+    reply.mayBeEmpty = mayBeEmpty;
     AssistantLoopEnd end;
     try {
       end = await run();
@@ -721,8 +731,21 @@ class AssistantViewModel extends ChangeNotifier {
     }
     reply
       ..showHeld()
-      ..streaming = false
-      ..notice = _noticeFor(end);
+      ..streaming = false;
+    final saidNothing =
+        end == AssistantLoopEnd.discarded &&
+        const {'end_turn', 'stop_sequence'}.contains(loop.lastDiscardReason);
+    if (saidNothing &&
+        mayBeEmpty &&
+        reply.text.isEmpty &&
+        reply.tools.isEmpty) {
+      _items.remove(reply);
+      _changed();
+      return;
+    }
+    reply.notice = saidNothing && reply.unplacedAnswers.isNotEmpty
+        ? null
+        : _noticeFor(end);
     _nameRecords(reply);
     final refusal = loop.lastRefusal;
     if (end == AssistantLoopEnd.refused &&
@@ -764,6 +787,7 @@ class AssistantViewModel extends ChangeNotifier {
     'offline' => AssistantNotice.offline,
     'company_switched' => AssistantNotice.companySwitched,
     'tools_changed' => AssistantNotice.toolsChanged,
+    'invalid_request' => AssistantNotice.chatEnded,
     _ => AssistantNotice.error,
   };
 
@@ -851,9 +875,22 @@ class AssistantReplyItem extends AssistantItem {
   /// shows any.
   int? _turnStart;
 
+  /// It need say nothing: a change's own card says what became of it.
+  bool mayBeEmpty = false;
+
+  /// The model's turn is still being written.
+  bool _turnOpen = false;
+
+  /// [text] as drawn: a token still being written waits until it is whole or
+  /// the turn ends.
+  String get shownText => streaming && _turnOpen && _turnStart != null
+      ? assistantSettledText(text.toString())
+      : text.toString();
+
   /// A model turn begins: its text is held until it proves to be an answer.
   void startTurn() {
     showHeld();
+    _turnOpen = true;
     _turnStart = null;
     _turn++;
   }
@@ -890,6 +927,7 @@ class AssistantReplyItem extends AssistantItem {
   /// stays. Nothing is drawn in between, so what goes was never seen.
   void dropPreamble({required bool changes}) {
     showHeld();
+    _turnOpen = false;
     final start = _turnStart;
     if (start == null) return;
     final all = text.toString();
@@ -1096,5 +1134,8 @@ enum AssistantNotice {
   offline,
   companySwitched,
   toolsChanged,
+
+  /// The server refuses this chat's history, for good.
+  chatEnded,
   error,
 }

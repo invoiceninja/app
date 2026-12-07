@@ -55,6 +55,7 @@ void main() {
         'id': 'tu_1',
         'name': 'find_invoices',
         'input': <String, Object?>{},
+        'caller': {'type': 'direct'},
       }),
       _delta(2, {'type': 'input_json_delta', 'partial_json': '{"status":'}),
       _delta(2, {'type': 'input_json_delta', 'partial_json': '"overdue"}'}),
@@ -76,7 +77,13 @@ void main() {
       'signature': 'c2ln',
     });
     expect(blocks[1], {'type': 'text', 'text': 'Checking…'});
-    expect(blocks[2]['input'], {'status': 'overdue'});
+    expect(blocks[2], {
+      'type': 'tool_use',
+      'id': 'tu_1',
+      'name': 'find_invoices',
+      'input': {'status': 'overdue'},
+      'caller': {'type': 'direct'},
+    });
   });
 
   test('a tool call with no input deltas keeps an empty object', () {

@@ -3143,5 +3143,8 @@
   "assistant_empty_read": "Bir şeylere bakıp sizi oraya götürebilirim.",
   "assistant_skip_no_contact": "Kişilerinden hiçbirine e-posta gönderilemez",
   "assistant_copy_reply": "Bu yanıtı kopyala",
-  "assistant_report_reply": "Bu yanıttaki bir sorunu bildir"
+  "assistant_report_reply": "Bu yanıttaki bir sorunu bildir",
+  "assistant_chat_ended": "Bu sohbet devam edemiyor. Yeni bir tane başlatın.",
+  "assistant_archives_invoices": "Her fatura ödendikten sonra arşivlenir",
+  "assistant_takes_stock": "Ürünler taslakta bile hemen stoktan düşülür"
 }

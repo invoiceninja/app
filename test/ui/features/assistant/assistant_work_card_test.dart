@@ -305,6 +305,19 @@ void main() {
       final running = await _edit<Task>(tester, worked({'start_timer': true}));
       expect(running.isRunning, isTrue);
     });
+
+    testWidgets('a timer runs in its form from the tap, not from when its card '
+        'was drawn', (tester) async {
+      final r = await _pump(tester, worked({'start_timer': true}));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      final tapped = DateTime.now();
+      await tester.ensureVisible(find.text('Edit in form'));
+      await tester.tap(find.text('Edit in form'));
+      final start = (r.edited.single as Task).timeLog.single.start!;
+      expect(start.isBefore(tapped), isFalse);
+    });
   });
 
   group('a new project', () {

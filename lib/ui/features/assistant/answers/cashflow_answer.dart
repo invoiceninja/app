@@ -169,7 +169,9 @@ class AssistantCashflowView extends StatelessWidget {
           AssistantTapRow(
             icon: Icons.schedule,
             text: context.tr('assistant_starter_overdue'),
-            onTap: () => say(context.tr('assistant_starter_overdue')),
+            onTap: scope.busy
+                ? null
+                : () => say(context.tr('assistant_starter_overdue')),
           ),
         ],
       ],

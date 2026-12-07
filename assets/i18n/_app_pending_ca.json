@@ -3061,5 +3061,8 @@
   "assistant_empty_read": "Puc cercar coses i portar-vos-hi.",
   "assistant_skip_no_contact": "Cap dels seus contactes pot rebre correus",
   "assistant_copy_reply": "Copia aquesta resposta",
-  "assistant_report_reply": "Informa d'un problema amb aquesta resposta"
+  "assistant_report_reply": "Informa d'un problema amb aquesta resposta",
+  "assistant_chat_ended": "Aquest xat no pot continuar. Comenceu-ne un de nou.",
+  "assistant_archives_invoices": "Cada factura s'arxiva quan es paga",
+  "assistant_takes_stock": "Els productes es resten de l'estoc de seguida, fins i tot en un esborrany"
 }

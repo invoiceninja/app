@@ -3060,5 +3060,8 @@
   "assistant_empty_read": "Saan asju otsida ja teid nende juurde viia.",
   "assistant_skip_no_contact": "Ühelegi selle kontaktile ei saa e-kirja saata",
   "assistant_copy_reply": "Kopeeri see vastus",
-  "assistant_report_reply": "Teata selle vastuse probleemist"
+  "assistant_report_reply": "Teata selle vastuse probleemist",
+  "assistant_chat_ended": "Seda vestlust ei saa jätkata. Alustage uut.",
+  "assistant_archives_invoices": "Iga arve arhiveeritakse pärast tasumist",
+  "assistant_takes_stock": "Tooted võetakse laost maha kohe, ka mustandi puhul"
 }

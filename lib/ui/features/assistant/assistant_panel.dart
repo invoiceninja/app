@@ -486,6 +486,13 @@ class _ChatView extends StatelessWidget {
                                       _showWhatItCanDo(context, controller),
                                   onOpenLink: onOpenLink,
                                   onSay: send,
+                                  // As its follow-ups are: never over a
+                                  // reply being written, and a change
+                                  // waiting is not declined unasked.
+                                  busy: vm.isWorking || vm.hasWaitingChange,
+                                  onNewChat: identical(item, items.last)
+                                      ? vm.newChat
+                                      : null,
                                   followUps: switch (vm.followUpsFor(
                                     item,
                                     can,
@@ -693,7 +700,8 @@ class _ChatView extends StatelessWidget {
         card.data?.clone?.source.clientId ??
         card.data?.project?.clientId ??
         '${card.write.call.data['client_id'] ?? ''}';
-    return card.data?.clients[id]?.label ?? '';
+    // What a chip says is sent: the client's own name, never its contact's.
+    return card.data?.clients[id]?.name ?? '';
   }
 
   String _plain(

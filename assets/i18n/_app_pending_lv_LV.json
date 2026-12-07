@@ -3145,5 +3145,8 @@
   "assistant_empty_read": "Varu meklēt datus un aizvest jūs pie tiem.",
   "assistant_skip_no_contact": "Nevienai no tā kontaktpersonām nevar sūtīt e-pastu",
   "assistant_copy_reply": "Kopēt šo atbildi",
-  "assistant_report_reply": "Ziņot par problēmu šajā atbildē"
+  "assistant_report_reply": "Ziņot par problēmu šajā atbildē",
+  "assistant_chat_ended": "Šo sarunu nevar turpināt. Sāciet jaunu.",
+  "assistant_archives_invoices": "Katrs rēķins tiek arhivēts pēc apmaksas",
+  "assistant_takes_stock": "Produkti tiek noņemti no krājumiem uzreiz, arī melnrakstam"
 }

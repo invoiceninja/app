@@ -141,8 +141,8 @@ void main() {
     expect(plan.source.number, '0042');
     expect(plan.source.amount, '230');
     expect(plan.lineCount, 2);
-    expect(plan.call.operation, 'store');
-    expect(plan.call.data, assistantCloneData(_source()));
+    expect(plan.callOn(null).operation, 'store');
+    expect(plan.callOn(null).data, assistantCloneData(_source()));
   });
 
   test('a copy is the same only while the content it carries is', () {

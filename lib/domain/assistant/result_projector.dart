@@ -33,7 +33,8 @@ import 'package:admin/domain/assistant/assistant_write_plan.dart';
 ///   carries per-currency totals in `meta`; a partial read carries none, and
 ///   says so.
 /// * **8 KB cap.** Rows are dropped from the end until the JSON fits; the
-///   result is then marked partial with a note to narrow the query.
+///   result is then marked partial, saying no other page has them, with a note
+///   to narrow the query.
 /// * **Text is cleaned and capped.** A client can rename itself in the
 ///   portal, so a projected string reaches the model unreviewed: control,
 ///   bidi and invisible characters go, a one-line field (a name, a number, a
@@ -535,6 +536,7 @@ class AssistantResultProjector {
   AssistantProjection _aging(String ref, Object? body) {
     if (body is! Map) throw const FormatException('Expected aging totals');
     final rows = <Map<String, Object?>>[];
+    var counted = 0;
     for (final e in body.entries) {
       // `999` is the exchange-converted aggregate of the others; `currencies`
       // and the date keys are not currencies.
@@ -551,16 +553,34 @@ class AssistantResultProjector {
         for (final b in _agingBuckets) b: _dec(aging[b]).toString(),
         'outstanding_count': aging['outstanding_count'],
       });
+      counted += _count(aging['outstanding_count']) ?? 0;
     }
+    // The same invoices, whatever their currency. The server leaves out a
+    // currency of none of its clients, or of none this user created.
+    final all = switch (body['999']) {
+      {'aging': {'outstanding_count': final Object? n}} => _count(n),
+      _ => null,
+    };
+    final complete = all == null || all == counted;
+    final note = [
+      if (!complete)
+        'Invoices in some currencies are left out: say these totals may be '
+            'incomplete.',
+      if (ownRecordsOnly?.call() ?? false)
+        'Only the invoices this user created are counted: say so.',
+    ].join(' ');
     return AssistantProjection._fit(
       ref: ref,
       entity: 'aging',
       rows: rows,
       total: rows.length,
-      complete: true,
+      complete: complete,
       totals: null,
+      answerMeta: {if (note.isNotEmpty) 'note': note},
     );
   }
+
+  static int? _count(Object? value) => int.tryParse('$value');
 
   static Object? _data(Object? body) => body is Map ? body['data'] : null;
 }
@@ -663,7 +683,10 @@ class AssistantProjection {
           if (isComplete && totalsNote != null) 'note': totalsNote,
           if (!isComplete)
             'note': truncated
-                ? 'Truncated: ${kept.length} of $total shown. Narrow the query.'
+                ? 'Truncated: ${kept.length} of $total shown. '
+                      '${rows.length - kept.length} of this page are left out '
+                      'and no other page has them: narrow the query, or say '
+                      'some are missing.'
                 : 'Partial: ${kept.length} of $total shown. Do not total.',
           ...answerMeta,
           if (cut)
@@ -1013,24 +1036,29 @@ final RegExp _horizontalRuns = RegExp('[ \t]+');
 final RegExp _manyNewlines = RegExp('\n{3,}');
 final RegExp _whitespaceRuns = RegExp(r'\s+');
 
+/// What some names and emoji are spelled with: the joiners and U+FE0F.
+const Set<String> _spelling = {'\u200C', '\u200D', '\uFE0F'};
+final RegExp _emojiSelectors = RegExp(
+  r'([\p{S}\p{P}0-9])?\uFE0F+',
+  unicode: true,
+);
+final RegExp _joiners = RegExp(r'([\u200C\u200D])[\u200C\u200D]*');
+
 /// [value] as the model may read it: no control characters (but a notes
 /// field's line breaks), no bidi controls or invisible characters
 /// ([kAssistantHiddenChars]), one line unless [multiline], and at most [max]
 /// characters, a cut marked `…`.
-/// [kAssistantHiddenChars] without the zero-width joiners (U+200C, U+200D).
-final RegExp _hiddenExceptJoiners = RegExp(
-  r'[\u00AD\u061C\u180E\u200B\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF\u{E0000}-\u{E007F}]',
-  unicode: true,
-);
-
 String assistantCleanText(
   String value, {
   bool multiline = false,
   required int max,
 }) {
-  // Joiners (ZWNJ, ZWJ) stay: Persian and Indic names and emoji sequences
-  // need them to spell right. The taint scan drops them on its own.
-  var s = value.replaceAll(_hiddenExceptJoiners, '');
+  // Joiners (ZWNJ, ZWJ) and U+FE0F stay: Persian and Indic names and emoji
+  // need them to spell right. The taint scan drops them all.
+  var s = value.replaceAllMapped(
+    kAssistantHiddenChars,
+    (m) => _spelling.contains(m[0]) ? m[0]! : '',
+  );
   s = s.replaceAll(_lineBreaks, '\n').replaceAll('\t', ' ');
   if (multiline) {
     s = s
@@ -1045,6 +1073,13 @@ String assistantCleanText(
         .replaceAll(_whitespaceRuns, ' ')
         .trim();
   }
+  // One at a time: a run of them could spell out text only the model reads.
+  s = s
+      .replaceAllMapped(
+        _emojiSelectors,
+        (m) => m[1] == null ? '' : '${m[1]}\uFE0F',
+      )
+      .replaceAllMapped(_joiners, (m) => m.start == 0 ? '' : m[1]!);
   final runes = s.runes;
   if (runes.length <= max) return s;
   return '${String.fromCharCodes(runes.take(max)).trimRight()}…';

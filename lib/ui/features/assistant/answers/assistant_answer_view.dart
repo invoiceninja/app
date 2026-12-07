@@ -28,6 +28,7 @@ class AssistantAnswerScope {
     this.onOpenRecord,
     this.onOpenLink,
     this.onSay,
+    this.busy = false,
     this.expanded = false,
     this.onExpand,
   });
@@ -42,6 +43,10 @@ class AssistantAnswerScope {
   /// Sends something as the user's own message; null where nothing can be
   /// sent.
   final void Function(String text)? onSay;
+
+  /// Nothing can be sent just now: a reply is being written, or a change
+  /// waits.
+  final bool busy;
 
   /// Shown in full, as the reply remembers it, and how it is told.
   final bool expanded;

@@ -204,6 +204,7 @@ void main() {
         );
       }
       for (final status in kAssistantReportStatuses) {
+        if (status == 'overdue') continue;
         expect(
           shown.any((r) => assistantReportStatuses(r).contains(status)),
           isTrue,
@@ -247,7 +248,14 @@ void main() {
         problem('invoice', {
           'status': ['approved'],
         }),
-        contains('draft, sent, paid, unpaid, overdue, cancelled'),
+        contains('draft, sent, paid, unpaid, cancelled'),
+      );
+      // The server's filter for it takes in what isn't overdue.
+      expect(
+        problem('invoice', {
+          'status': ['unpaid', 'overdue'],
+        }),
+        contains('find_invoices'),
       );
       expect(problem('transaction', {'client_id': 'x'}), contains('client'));
       expect(problem('invoice', {'client_id': 'x'}), isNull);

@@ -161,6 +161,7 @@ void main() {
     (403, 'assistant_disabled', AssistantErrorType.assistantDisabled),
     (409, 'stream_in_progress', AssistantErrorType.streamInProgress),
     (413, 'too_long', AssistantErrorType.tooLong),
+    (422, 'invalid_request', AssistantErrorType.invalidRequest),
     (426, 'client_too_old', AssistantErrorType.clientTooOld),
     (429, 'budget_exhausted', AssistantErrorType.budgetExhausted),
     (503, 'upstream_busy', AssistantErrorType.upstreamBusy),

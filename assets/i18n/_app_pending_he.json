@@ -3059,5 +3059,8 @@
   "assistant_empty_read": "אני יכול לחפש דברים ולקחת אותך אליהם.",
   "assistant_skip_no_contact": "אף אחד מאנשי הקשר שלה לא יכול לקבל דוא\"ל",
   "assistant_copy_reply": "העתק את התשובה",
-  "assistant_report_reply": "דווח על בעיה בתשובה"
+  "assistant_report_reply": "דווח על בעיה בתשובה",
+  "assistant_chat_ended": "אי אפשר להמשיך את השיחה הזו. התחל שיחה חדשה.",
+  "assistant_archives_invoices": "כל חשבונית מועברת לארכיון לאחר התשלום",
+  "assistant_takes_stock": "המוצרים יורדים מהמלאי מיד, גם בטיוטה"
 }

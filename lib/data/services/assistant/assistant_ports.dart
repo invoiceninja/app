@@ -149,7 +149,9 @@ class McpToolPort implements AssistantToolPort {
     if ((message ?? '').contains('not a bounded JSON result')) {
       return 'There is too much to read in one lookup.';
     }
-    if (message != null && message.isNotEmpty) return message;
+    if (message != null && message.isNotEmpty) {
+      return assistantScrubText(message, max: 300);
+    }
     return status == null
         ? 'The lookup was refused.'
         : 'The lookup failed (HTTP $status).';

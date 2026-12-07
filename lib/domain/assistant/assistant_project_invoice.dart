@@ -47,7 +47,8 @@ class AssistantProjectInvoicePlan {
   final String name;
   final String clientId;
 
-  /// The `invoices.store` data, less the default taxes the card adds.
+  /// The `invoices.store` data, less the default taxes and the date the card
+  /// adds.
   final Map<String, Object?> data;
   final List<AssistantUnbilledWork> leftOut;
 
@@ -88,10 +89,10 @@ class AssistantProjectInvoicePlan {
   bool billsAs(AssistantProjectInvoicePlan approved) =>
       jsonEncode(data) == jsonEncode(approved.data);
 
-  McpCall call([Map<String, Object?> taxes = const {}]) => McpCall(
+  McpCall call([Map<String, Object?> added = const {}]) => McpCall(
     tool: AssistantDoc.invoice.path,
     operation: 'store',
-    data: {...data, ...taxes},
+    data: {...data, ...added},
   );
 }
 

@@ -1362,7 +1362,11 @@ void main() {
       before?.call(s);
       final outcome = await h.service.run(
         write,
-        card: AssistantCardData(project: plan, create: create),
+        card: AssistantCardData(
+          project: plan,
+          create: create,
+          date: const Date(2026, 12, 3),
+        ),
         expectedTotal: '190',
       );
       return (outcome, h);
@@ -1384,6 +1388,8 @@ void main() {
       expect((call.tool, call.operation), ('invoices', 'store'));
       // With the taxes a new invoice gets.
       expect((call.data['tax_name1'], call.data['tax_rate1']), ('VAT', 20));
+      // And the day its card showed.
+      expect(call.data['date'], '2026-12-03');
       expect(checkMcpFloor(call, tool: 'invoice_project'), isNull);
       expect(checkMcpFloor(call, tool: 'create_invoice'), isNotNull);
       expect('${h.log.begun.single}', '(invoice_project, [P1])');
@@ -1817,6 +1823,53 @@ void main() {
         }
       },
     );
+
+    test('name one with no name of its own to the model by its number, else '
+        'its id: never by its contact, as the screen does', () async {
+      Map<String, Object?> nameless(String id, String number, {int at = 0}) =>
+          record(
+            id,
+            name: '',
+            archivedAt: at,
+            more: {
+              'number': number,
+              'contacts': [
+                {'first_name': 'Jane', 'email': 'jane@home.com'},
+              ],
+            },
+          );
+      for (final doc in [AssistantDoc.client, AssistantDoc.vendor]) {
+        final s = _Server(
+          records: {
+            '${doc.path}:A': nameless('A', '0007'),
+            '${doc.path}:B': nameless('B', ''),
+            '${doc.path}:C': nameless('C', '0009', at: 5),
+            '${doc.path}:D': record('D', name: 'Zebra'),
+          },
+        );
+        final h = _Harness(s);
+        final write = archive(doc, ['A', 'B', 'C', 'D']);
+        final card = AssistantCardData(plan: await h.service.planFor(write));
+        expect(
+          [for (final r in card.plan!.rows) r.record.label(doc)],
+          ['Jane', 'Jane', 'Jane', 'Zebra'],
+        );
+        s.answer = (_) => AssistantWriteCallDone({
+          'data': [
+            nameless('A', '0007', at: 5),
+            nameless('B', '', at: 5),
+            record('D', name: 'Zebra', archivedAt: 5),
+          ],
+        });
+        final outcome = await h.service.run(write, card: card);
+        expect(
+          outcome.modelText,
+          'Archived ${doc.type}: 0007, B, Zebra. '
+          'Not done: 0009 (already archived).',
+        );
+        expect(outcome.numbers, {'A': 'Jane', 'B': 'Jane', 'D': 'Zebra'});
+      }
+    });
 
     test('a record deleted since its card is not restored', () async {
       final s = _Server(records: {'quotes:A': record('A', archivedAt: 5)});

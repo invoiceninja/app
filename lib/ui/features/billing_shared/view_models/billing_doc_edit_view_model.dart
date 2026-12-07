@@ -142,6 +142,17 @@ abstract class GenericBillingDocEditViewModel<T>
   /// after a mid-edit client change). Null until the totals widget builds.
   int? _lastDisplayPrecision;
 
+  /// The party's `enable_rappen_rounding`, which the edit layout resolves: the
+  /// server then rounds what it saves as the total to the nearest 0.05.
+  bool get rappenRounding => _rappenRounding;
+  bool _rappenRounding = false;
+  set rappenRounding(bool on) {
+    if (on == _rappenRounding) return;
+    _rappenRounding = on;
+    _cachedTotalsResult = null;
+    notifyListeners();
+  }
+
   /// Live totals at the active currency's [precision]. The edit screens
   /// resolve precision from the selected client's currency (the per-client →
   /// company cascade via `Formatter.precisionFor`) and pass it here, so the
@@ -169,7 +180,11 @@ abstract class GenericBillingDocEditViewModel<T>
         input == _cachedTotalsInput) {
       return cached;
     }
-    final result = computeTotals(input, precision);
+    final result = computeTotals(
+      input,
+      precision,
+      rappenRounding: _rappenRounding,
+    );
     _cachedTotalsInput = input;
     _cachedPrecision = precision;
     _cachedTotalsResult = result;

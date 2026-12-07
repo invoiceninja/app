@@ -3060,5 +3060,8 @@
   "assistant_empty_read": "我可以幫您查詢並帶您過去。",
   "assistant_skip_no_contact": "沒有可寄電子郵件的聯絡人",
   "assistant_copy_reply": "複製這則回覆",
-  "assistant_report_reply": "回報這則回覆的問題"
+  "assistant_report_reply": "回報這則回覆的問題",
+  "assistant_chat_ended": "此對話無法繼續。請開始新對話。",
+  "assistant_archives_invoices": "每張發票付款後會被歸檔",
+  "assistant_takes_stock": "即使是草稿，產品也會立即從庫存中扣除"
 }

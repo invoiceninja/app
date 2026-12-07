@@ -3061,5 +3061,8 @@
   "assistant_empty_read": "Voin hakea tietoja ja viedä sinut niihin.",
   "assistant_skip_no_contact": "Yhtäkään sen yhteyshenkilöä ei voi lähettää sähköpostia",
   "assistant_copy_reply": "Kopioi tämä vastaus",
-  "assistant_report_reply": "Ilmoita ongelmasta tässä vastauksessa"
+  "assistant_report_reply": "Ilmoita ongelmasta tässä vastauksessa",
+  "assistant_chat_ended": "Tätä keskustelua ei voi jatkaa. Aloita uusi.",
+  "assistant_archives_invoices": "Jokainen lasku arkistoidaan maksun jälkeen",
+  "assistant_takes_stock": "Tuotteet vähennetään varastosta heti, myös luonnoksessa"
 }
