@@ -114,7 +114,7 @@ class AssistantCashflowView extends StatelessWidget {
                         children: [
                           Text(
                             _until(l10n, answer, f),
-                            style: TextStyle(color: theme.ink3, fontSize: 12.5),
+                            style: TextStyle(color: theme.ink2, fontSize: 12.5),
                           ),
                           LtrText(
                             _money(answer, answer.total, f),
@@ -139,7 +139,7 @@ class AssistantCashflowView extends StatelessWidget {
             child: Text(
               context.tr('assistant_cashflow_apart'),
               style: TextStyle(
-                color: theme.ink3,
+                color: theme.ink2,
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
               ),

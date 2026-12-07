@@ -82,7 +82,7 @@ class AssistantAnswerHeading extends StatelessWidget {
                 if (subtitle.isNotEmpty)
                   Text(
                     subtitle,
-                    style: TextStyle(color: theme.ink3, fontSize: 12.5),
+                    style: TextStyle(color: theme.ink2, fontSize: 12.5),
                   ),
               ],
             ),
@@ -107,7 +107,7 @@ class AssistantAnswerFootnote extends StatelessWidget {
       child: Text(
         sentences.where((s) => s.isNotEmpty).join(' '),
         style: TextStyle(
-          color: context.inTheme.ink3,
+          color: context.inTheme.ink2,
           fontSize: 12.5,
           height: 1.4,
         ),
@@ -167,7 +167,7 @@ class AssistantFigureRow extends StatelessWidget {
               ],
             ),
             if (subtitle.isNotEmpty)
-              Text(subtitle, style: TextStyle(fontSize: 12, color: theme.ink3)),
+              Text(subtitle, style: TextStyle(fontSize: 12, color: theme.ink2)),
           ],
         ),
         figure: LtrText(

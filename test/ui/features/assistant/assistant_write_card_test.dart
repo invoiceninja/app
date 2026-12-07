@@ -322,7 +322,7 @@ void _paymentTests() {
     expect(
       find.text(
         'Changes balances. To undo: delete the payment, and its invoices are '
-        'owed again. Any receipt emailed stays sent.',
+        'owed again.',
       ),
       findsOneWidget,
     );
@@ -526,7 +526,6 @@ void _paymentTests() {
       );
     final r = await _pump(tester, card, formatter: _iso);
     expect(find.text('Payment entered'), findsOneWidget);
-    expect(find.textContaining('Acme Corp · '), findsOneWidget);
     expect(find.textContaining('Unapplied '), findsOneWidget);
     expect(
       find.text("Sent to jane@acme.com. Emails can't be unsent."),
@@ -534,12 +533,11 @@ void _paymentTests() {
     );
     expect(
       find.text(
-        'To undo: delete the payment, and its invoices are owed again. Any '
-        'receipt emailed stays sent.',
+        'To undo: delete the payment, and its invoices are owed again.',
       ),
       findsOneWidget,
     );
-    await tester.tap(find.text('0012'));
+    await tester.tap(find.text('Payment 0012 · Acme Corp'));
     expect(r.calls, ['open P1']);
     expect(r.paths, ['payments']);
   });
@@ -870,6 +868,45 @@ void _quoteTests() {
     expect(find.text(note), findsNothing);
   });
 
+  testWidgets('a card says your clients where it reaches several', (
+    tester,
+  ) async {
+    AssistantDocFacts of(String id, String client) =>
+        AssistantDocFacts.fromJson({
+          'id': id,
+          'number': 'Q-$id',
+          'client_id': client,
+          'status_id': 3,
+          'amount': '100',
+          'archived_at': id == 'B' ? 1 : 0,
+        });
+    await _pump(
+      tester,
+      quotesCard('convert_quotes', [of('A', 'c1'), of('B', 'c2')]),
+    );
+    // One of them is archived.
+    expect(
+      find.text(
+        'Your clients can open and pay the new invoices in the portal. To '
+        'undo: delete the new invoice. Its quote becomes sent, even if it was '
+        'a draft or approved. Restore an archived quote first.',
+      ),
+      findsOneWidget,
+    );
+    await _pump(
+      tester,
+      quotesCard('convert_quotes', [of('A', 'c1'), of('C', 'c1')]),
+    );
+    expect(
+      find.text(
+        'Your client can open and pay the new invoice in the portal. To undo: '
+        'delete the new invoice. Its quote becomes sent, even if it was a '
+        'draft or approved.',
+      ),
+      findsOneWidget,
+    );
+  });
+
   group('a convert card', () {
     testWidgets('says each quote becomes a draft, what its client made of it, '
         'and how to take it back', (tester) async {
@@ -898,7 +935,7 @@ void _quoteTests() {
       expect(find.text('Not approved yet'), findsOneWidget);
       expect(
         tester.widget<Text>(find.text('Not approved yet')).style!.color,
-        InTheme.light.ink3,
+        InTheme.light.ink2,
       );
       expect(find.text('The client rejected it'), findsOneWidget);
       expect(
@@ -953,8 +990,7 @@ void _quoteTests() {
         find.text(
           'Your client can open and pay the new invoice in the portal. To '
           'undo: delete the new invoice. Its quote becomes sent, even if it '
-          'was a draft or approved. Restore an archived quote first. '
-          "Deleting it doesn't restore product prices.",
+          "was a draft or approved. Deleting it doesn't restore product prices.",
         ),
         findsOneWidget,
       );
@@ -1003,7 +1039,7 @@ void _quoteTests() {
       expect(
         find.text(
           'To undo: delete the new invoice. Its quote becomes sent, even if '
-          'it was a draft or approved. Restore an archived quote first.',
+          'it was a draft or approved.',
         ),
         findsOneWidget,
       );
@@ -1249,8 +1285,8 @@ void _cardTests() {
       expect(find.text('0042 · Acme Corp'), findsOneWidget);
       expect(
         find.text(
-          "Number assigned on save · Dated today · Due date from the client's "
-          'terms',
+          'Number assigned on save\n'
+          "Dated today · Due date from the client's terms",
         ),
         findsOneWidget,
       );
@@ -1325,7 +1361,7 @@ void _cardTests() {
 
       expect(find.text('Duplicated as a new draft'), findsOneWidget);
       expect(find.text('Saved with a total of 6200'), findsOneWidget);
-      await tester.tap(find.text('Open'));
+      await tester.tap(find.text('Draft invoice · Acme Corp'));
       expect(pumped.calls, ['open N1']);
 
       await tester.tap(find.text('Delete draft'));
@@ -1616,7 +1652,12 @@ void _cardTests() {
     });
 
     for (final (what, until, days, shown) in [
-      ('the day it is saved with', '2027-01-31', 14, 'Valid Until 2027-01-31'),
+      (
+        'the day it is saved with',
+        '2027-01-31',
+        14,
+        'Valid\u00A0Until\u00A02027-01-31',
+      ),
       (
         'the day it gets when sent',
         null,
@@ -1679,7 +1720,7 @@ void _cardTests() {
         find.text('The card showed 1549. Check the quote.'),
         findsOneWidget,
       );
-      await tester.tap(find.text('Open'));
+      await tester.tap(find.textContaining('Draft quote · '));
       expect(r.paths, ['quotes']);
       await tester.tap(find.text('Delete draft'));
       await tester.pumpAndSettle();
@@ -1758,6 +1799,33 @@ void _cardTests() {
     expect(r.calls, contains('changed'));
   });
 
+  testWidgets('what was created is named, and deleting it comes last', (
+    tester,
+  ) async {
+    final card = createCard()
+      ..state = AssistantWriteState.done
+      ..outcome = const AssistantWriteOutcome(
+        status: AssistantWriteStatus.done,
+        modelText: '',
+        recordIds: ['N1'],
+        numbers: {'N1': '0058'},
+        createdAmount: '100',
+      );
+    final r = await _pump(
+      tester,
+      card,
+      onDeleteDraft: (_) async => false,
+      followUps: (_, _) => const Text('Email it'),
+    );
+    expect(find.text('Open'), findsNothing);
+    expect(
+      tester.getTopLeft(find.text('Delete draft')).dy,
+      greaterThan(tester.getBottomLeft(find.text('Email it')).dy),
+    );
+    await tester.tap(find.text('Invoice 0058 · Acme Corp'));
+    expect(r.calls, ['open N1']);
+  });
+
   testWidgets('a draft the user kept stays as it was', (tester) async {
     final card = createCard()
       ..state = AssistantWriteState.done
@@ -1773,7 +1841,7 @@ void _cardTests() {
 
     expect(card.draftDeleted, isFalse);
     expect(r.calls, isNot(contains('changed')));
-    expect(find.text('Open'), findsOneWidget);
+    expect(find.textContaining('Draft invoice'), findsOneWidget);
   });
 
   testWidgets('a create whose text names another client the chat read is '
@@ -2280,6 +2348,26 @@ void _specTests() {
       await tester.ensureVisible(find.text('Edit in form'));
       await tester.tap(find.text('Edit in form'));
       expect(r.calls, ['edit 2']);
+    });
+
+    testWidgets('its buttons are a row where they fit, and stack where they '
+        'don\'t', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      for (final (width, row) in [(760.0, true), (360.0, false)]) {
+        tester.view.physicalSize = Size(width, 1200);
+        await _pump(tester, createCard());
+        final cancel = tester.getRect(
+          find.widgetWithText(OutlinedButton, 'Cancel'),
+        );
+        final primary = tester.getRect(_primary('Create invoice'));
+        expect(
+          primary.center.dy,
+          row
+              ? moreOrLessEquals(cancel.center.dy, epsilon: 1)
+              : greaterThan(cancel.bottom),
+        );
+      }
     });
 
     testWidgets('running: the button spins, and nothing else answers', (

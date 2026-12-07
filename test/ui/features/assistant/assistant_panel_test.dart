@@ -486,7 +486,7 @@ void main() {
     await _settleReply(tester, controller);
     expect(controller.conversation.recordLabel('client', 'c9'), '…');
 
-    await tester.tap(find.text('Copy'));
+    await tester.tap(find.byTooltip('Copy this reply'));
     await tester.pump();
     const said = 'It is 0042, for this client.';
     expect(announced.first, said);
@@ -844,6 +844,58 @@ void main() {
     await tester.tap(find.text('Jump to latest'));
     await tester.pumpAndSettle();
     expect(find.text('Jump to latest'), findsNothing);
+  });
+
+  testWidgets('a short chat starts at the top, and its newest stays in view '
+      'as it fills', (tester) async {
+    final controller = _controller(
+      _agreed,
+      (_) async => http.Response(
+        _sse(_turn(text: 'Hello.')),
+        200,
+        headers: {'content-type': 'text/event-stream'},
+      ),
+    );
+    await _pump(tester, controller);
+    await tester.enterText(find.byType(TextField), 'Hi');
+    await tester.tap(find.byTooltip('Send'));
+    await _settleReply(tester, controller);
+    final header = tester.getBottomLeft(find.byType(Divider).first).dy;
+    final hi = find.text('Hi');
+    expect(tester.getTopLeft(hi).dy - header, inInclusiveRange(0, 60));
+
+    final reply = controller.conversation.items.last as AssistantReplyItem;
+    reply.text.write('\n\nMore.' * 60);
+    controller.conversation.cardChanged();
+    await tester.pump();
+    await tester.pump();
+    // The bottom of it shows, and the question has gone up.
+    expect(
+      tester.getBottomLeft(find.byTooltip('Copy this reply')).dy,
+      lessThan(tester.getTopLeft(find.byType(TextField)).dy),
+    );
+    expect(hi.hitTestable(), findsNothing);
+  });
+
+  testWidgets('a line typed is as big as the chat\'s, and level with Send', (
+    tester,
+  ) async {
+    final controller = _controller(
+      _agreed,
+      (_) async => http.Response('', 200),
+    );
+    await _pump(tester, controller);
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).style.fontSize,
+      14,
+    );
+    expect(
+      tester.getCenter(find.byType(EditableText)).dy,
+      moreOrLessEquals(
+        tester.getCenter(find.byIcon(Icons.arrow_upward)).dy,
+        epsilon: 1,
+      ),
+    );
   });
 
   testWidgets('scrolled up to read, the text stays put while the newest '

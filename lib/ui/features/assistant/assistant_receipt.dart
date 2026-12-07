@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/domain/assistant/assistant_card_spec.dart';
+import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_payment.dart';
 import 'package:admin/domain/assistant/assistant_task_time.dart';
 import 'package:admin/domain/assistant/assistant_write_plan.dart';
@@ -96,6 +97,26 @@ class AssistantReceipt extends StatelessWidget {
       clientOf[id],
     ].where((v) => v != null && v.isNotEmpty).join(' · ');
 
+    // What a change saved is linked as what it is, by its number, and for
+    // whom; a client, a product or a task by its name.
+    String savedLabel(String id) {
+      final record = card.data?.record;
+      if (record != null && card.doc != AssistantDoc.expense) {
+        return linkLabel(id);
+      }
+      final number = outcome?.numbers[id] ?? '';
+      return [
+        number.isNotEmpty
+            ? '${context.tr(spec.record.labelKey)} $number'
+            : context.tr(
+                _savesDraft ? spec.record.draftKey : spec.record.labelKey,
+              ),
+        record?.name ??
+            card.data?.create?.clientName ??
+            card.data?.clients[_clientId]?.label,
+      ].where((v) => v != null && v.isNotEmpty).join(' · ');
+    }
+
     final details = <Widget>[
       // Some were made and some couldn't be confirmed: the links are the
       // ones that were.
@@ -146,7 +167,7 @@ class AssistantReceipt extends StatelessWidget {
               else
                 _link(
                   context,
-                  _savesDraft ? context.tr('open') : linkLabel(id),
+                  _creates ? savedLabel(id) : linkLabel(id),
                   () => onOpenRecord(spec.record.path, id),
                 ),
           ],
@@ -223,7 +244,7 @@ class AssistantReceipt extends StatelessWidget {
         _text(
           context,
           [
-            _clientName(context),
+            if (recordIds.isEmpty) _clientName(context),
             _money(outcome?.createdAmount ?? '${payment.amount}'),
             if (payment.unapplied > Decimal.zero)
               '${context.tr('unapplied')} '
@@ -285,6 +306,7 @@ class AssistantReceipt extends StatelessWidget {
               child: detail,
             ),
           if (_done && followUps != null) followUps!(context, card),
+          if (_done && !card.draftDeleted) ?_deleteDraft(context),
         ],
       ),
     );
@@ -340,27 +362,10 @@ class AssistantReceipt extends StatelessWidget {
   /// How to take it back: a button, a sentence, or that it can't be.
   Widget? _undoRow(BuildContext context) {
     final theme = context.inTheme;
-    final ids = card.outcome?.recordIds ?? const <String>[];
     switch (spec.undo) {
-      // A draft the user didn't want goes the way it came: the normal
-      // delete, confirmed, while it is still a draft.
+      // Last on the receipt ([_deleteDraft]).
       case AssistantCardUndo.deleteDraft:
-        final delete = onDeleteDraft;
-        if (delete == null || ids.length != 1) return null;
-        return Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: TextButton(
-            style: _linkStyle.copyWith(
-              foregroundColor: WidgetStatePropertyAll(theme.overdue),
-            ),
-            onPressed: () async {
-              if (!await delete(ids.single)) return;
-              card.draftDeleted = true;
-              onChanged?.call();
-            },
-            child: Text(context.tr('assistant_delete_draft')),
-          ),
-        );
+        return null;
       case AssistantCardUndo.inverse:
         final undo = onUndo;
         if (undo == null) return null;
@@ -389,12 +394,45 @@ class AssistantReceipt extends StatelessWidget {
       case AssistantCardUndo.sentence:
         return _text(
           context,
-          context.tr('assistant_undo_how', {'undo': context.tr(spec.undoKey!)}),
+          context.tr('assistant_undo_how', {
+            'undo': context.tr(assistantUndoKey(spec, card.data)!),
+          }),
         );
       case AssistantCardUndo.none:
         if (spec.tier != AssistantRiskTier.outward) return null;
         return _text(context, _emailedTo(context, _sentTo));
     }
+  }
+
+  /// A draft the user didn't want goes the way it came: the normal delete,
+  /// confirmed, while it is still a draft. After what else can be done with
+  /// it, and quiet: it is the least likely.
+  Widget? _deleteDraft(BuildContext context) {
+    final delete = onDeleteDraft;
+    final ids = card.outcome?.recordIds ?? const <String>[];
+    if (spec.undo != AssistantCardUndo.deleteDraft ||
+        delete == null ||
+        ids.length != 1) {
+      return null;
+    }
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(start: 26, top: 6),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton(
+          style: _linkStyle,
+          onPressed: () async {
+            if (!await delete(ids.single)) return;
+            card.draftDeleted = true;
+            onChanged?.call();
+          },
+          child: Text(
+            context.tr('assistant_delete_draft'),
+            style: const TextStyle(fontSize: 13),
+          ),
+        ),
+      ),
+    );
   }
 
   /// Who the emails went to, as the card showed them.
@@ -425,7 +463,7 @@ class AssistantReceipt extends StatelessWidget {
 
   Widget _text(BuildContext context, String text, {Color? color}) => Text(
     text,
-    style: TextStyle(fontSize: 12.5, color: color ?? context.inTheme.ink3),
+    style: TextStyle(fontSize: 12.5, color: color ?? context.inTheme.ink2),
   );
 
   ButtonStyle get _linkStyle => TextButton.styleFrom(

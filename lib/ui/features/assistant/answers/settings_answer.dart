@@ -64,7 +64,9 @@ class _AssistantSettingsViewState extends State<AssistantSettingsView> {
   Widget build(BuildContext context) {
     final theme = context.inTheme;
     final settings = widget.settings;
-    final shown = _all ? settings : settings.take(_kShown).toList();
+    final shown = _all
+        ? settings
+        : settings.take(assistantRowsShown(settings.length, _kShown)).toList();
     return Material(
       color: theme.surface,
       clipBehavior: Clip.antiAlias,
@@ -126,7 +128,7 @@ class _Page extends StatelessWidget {
             Expanded(
               child: Text(
                 link.crumb,
-                style: TextStyle(color: theme.ink3, fontSize: 12.5),
+                style: TextStyle(color: theme.ink2, fontSize: 12.5),
               ),
             ),
             if (link.plan case final plan?) ...[

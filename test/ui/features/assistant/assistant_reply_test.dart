@@ -58,15 +58,82 @@ void main() {
     );
   });
 
-  Future<void> pump(WidgetTester tester, Widget child) => tester.pumpWidget(
+  Future<void> pump(
+    WidgetTester tester,
+    Widget child, {
+    double width = 380,
+    TextDirection direction = TextDirection.ltr,
+  }) => tester.pumpWidget(
     MaterialApp(
       theme: buildInTheme(InTheme.light),
       localizationsDelegates: kTestLocalizationsDelegates,
+      builder: (_, child) =>
+          Directionality(textDirection: direction, child: child!),
       home: Scaffold(
-        body: Center(child: SizedBox(width: 380, child: child)),
+        body: Center(
+          child: SizedBox(width: width, child: child),
+        ),
       ),
     ),
   );
+
+  for (final (platform, direction, box) in [
+    (TargetPlatform.macOS, TextDirection.ltr, 28.0),
+    (TargetPlatform.macOS, TextDirection.rtl, 28.0),
+    (TargetPlatform.iOS, TextDirection.ltr, 44.0),
+    (TargetPlatform.iOS, TextDirection.rtl, 44.0),
+  ]) {
+    testWidgets(
+      'copying and reporting a reply are icons that start where its words do '
+      '(${direction.name})',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        final done = <String>[];
+        await pump(
+          tester,
+          AssistantReplyView(
+            reply: AssistantReplyItem()
+              ..streaming = false
+              ..text.write('Hello.'),
+            results: (_) => null,
+            labels: (_, _) => null,
+            formatter: null,
+            onOpenRecord: (_, _) {},
+            onCopy: () => done.add('copy'),
+            onReport: () => done.add('report'),
+          ),
+          direction: direction,
+        );
+        final reply = tester.getRect(find.byType(AssistantReplyView));
+        final copy = tester.getRect(find.byIcon(Icons.copy_outlined));
+        direction == TextDirection.ltr
+            ? expect(copy.left, moreOrLessEquals(reply.left, epsilon: 1))
+            : expect(copy.right, moreOrLessEquals(reply.right, epsilon: 1));
+        for (final tip in [
+          'Copy this reply',
+          'Report a problem with this reply',
+        ]) {
+          expect(
+            tester.getSize(
+              find.ancestor(
+                of: find.byTooltip(tip),
+                matching: find.byType(IconButton),
+              ),
+            ),
+            Size.square(box),
+          );
+          expect(
+            tester.getSemantics(find.byTooltip(tip)),
+            isSemantics(isButton: true, hasTapAction: true, tooltip: tip),
+          );
+          await tester.tap(find.byTooltip(tip));
+        }
+        expect(done, ['copy', 'report']);
+        handle.dispose();
+      },
+      variant: TargetPlatformVariant.only(platform),
+    );
+  }
 
   AssistantReplyItem answered(String text) => AssistantReplyItem()
     ..streaming = false
@@ -294,15 +361,15 @@ void main() {
       await pump(tester, rows(read('invoices', [owed, paid])));
       expect(find.text('40'), findsOneWidget);
       expect(find.text('100'), findsOneWidget);
-      expect(find.text('Balance'), findsNothing);
+      expect(find.text('Total due'), findsNothing);
       expect(find.text('Total'), findsNothing);
 
       await pump(tester, rows(read('invoices', [owed, owed])));
-      expect(find.text('Balance'), findsOneWidget);
+      expect(find.text('Total due'), findsOneWidget);
       expect(find.text('80'), findsOneWidget);
 
       await pump(tester, rows(read('invoices', [paid, paid])));
-      expect(find.text('Balance'), findsNothing);
+      expect(find.text('Total due'), findsNothing);
       expect(find.text('Total'), findsOneWidget);
       expect(find.text('200'), findsOneWidget);
 
@@ -339,6 +406,7 @@ void main() {
           ]),
           formatter: iso,
         ),
+        width: 780,
       );
       expect(text('Due ${late.toIso()} · 36 days late'), findsOneWidget);
       expect(find.text('Past Due'), findsOneWidget);
@@ -349,6 +417,27 @@ void main() {
       // A paid one is dated, and its pill says the rest.
       expect(text('2026-10-02'), findsOneWidget);
       expect(find.text('Paid'), findsOneWidget);
+    });
+
+    testWidgets('how late is never what a narrow row cuts off', (tester) async {
+      final late = today.addDays(-36);
+      await pump(
+        tester,
+        rows(read('invoices', [invoice('1', '2', due: late)]), formatter: iso),
+        width: 300,
+      );
+      final line = find.text('36 days late');
+      expect(
+        tester.renderObject<RenderParagraph>(line).didExceedMaxLines,
+        isFalse,
+      );
+      expect(
+        tester.getTopLeft(line).dy,
+        greaterThanOrEqualTo(
+          tester.getBottomLeft(text('Due ${late.toIso()}')).dy,
+        ),
+      );
+      expect(tester.widget<Text>(line).style!.color, InTheme.light.overdue);
     });
 
     testWidgets('a draft, and payments', (tester) async {
@@ -420,6 +509,7 @@ void main() {
             onOpenRecord: (path, id) => opened.add('$path/$id'),
           ),
         ),
+        width: 780,
       );
       expect(
         text('Valid until ${soon.toIso()} · expires in 12 days'),
@@ -457,7 +547,7 @@ void main() {
         ),
       );
       expect(find.text('Total'), findsOneWidget);
-      expect(find.text('Balance'), findsNothing);
+      expect(find.text('Total due'), findsNothing);
       expect(find.text('200'), findsOneWidget);
     });
 
@@ -467,11 +557,11 @@ void main() {
         tester,
         rows(
           read('invoices', [
-            for (var i = 1; i <= 7; i++) invoice('$i', '2', due: today),
+            for (var i = 1; i <= 8; i++) invoice('$i', '2', due: today),
           ]),
         ),
       );
-      final total = find.text('700');
+      final total = find.text('800');
       final list = find.byType(DashboardRecordRows);
       expect(find.descendant(of: list, matching: total), findsOneWidget);
       expect(
@@ -481,19 +571,32 @@ void main() {
           epsilon: 0.5,
         ),
       );
-      for (final amount in ['100', '700']) {
+      for (final amount in ['100', '800']) {
         final style = tester.widget<Text>(find.text(amount).first).style!;
         expect(style.fontFamily, kMonoFontFamily);
       }
       // Five, then all of them.
       expect(find.text('100'), findsNWidgets(5));
       expect(
-        tester.getSemantics(find.text('Show all 7')),
-        isSemantics(label: 'Show all 7', isButton: true, hasTapAction: true),
+        tester.getSemantics(find.text('Show all 8')),
+        isSemantics(label: 'Show all 8', isButton: true, hasTapAction: true),
       );
-      await tester.tap(find.text('Show all 7'));
+      await tester.tap(find.text('Show all 8'));
       await tester.pump();
+      expect(find.text('100'), findsNWidgets(8));
+
+      // Never to hide one or two.
+      await pump(tester, const SizedBox());
+      await pump(
+        tester,
+        rows(
+          read('invoices', [
+            for (var i = 1; i <= 7; i++) invoice('$i', '2', due: today),
+          ]),
+        ),
+      );
       expect(find.text('100'), findsNWidgets(7));
+      expect(find.textContaining('Show all'), findsNothing);
     });
   });
 

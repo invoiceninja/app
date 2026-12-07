@@ -407,9 +407,8 @@ class _RowsBody extends StatelessWidget {
                   })
                 : _rowNote(context, row, plan.reminderLevel),
             detailIsWarning:
-                row.skipReasonKey != null ||
-                row.warnings.isNotEmpty ||
-                _expiresUnsent(row.record),
+                row.isSent &&
+                (row.warnings.isNotEmpty || _expiresUnsent(row.record)),
             amount: money(row.record),
             muted: !row.isSent,
           ),
@@ -428,7 +427,6 @@ class _RowsBody extends StatelessWidget {
             detail: context.tr('assistant_skipped', {
               'reason': context.tr('assistant_skip_not_found'),
             }),
-            detailIsWarning: true,
             amount: '',
             muted: true,
           ),
@@ -578,6 +576,7 @@ class _LinesBody extends StatelessWidget {
         ) ??
         v.toString();
     final project = card.data?.project;
+    // Whom it is for and its number, then its dates.
     final meta = [
       if (project != null)
         assistantClientLabel(
@@ -589,15 +588,17 @@ class _LinesBody extends StatelessWidget {
             ? 'assistant_number_on_send'
             : 'assistant_number_on_save',
       ),
+    ].join(' · ');
+    final dates = [
       if (formatter != null && draft.date != null)
-        '${context.tr('date')} ${_day(draft.date!)}',
+        _unbroken('${context.tr('date')} ${_day(draft.date!)}'),
       ?_due(context, defaults),
     ].join(' · ');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Meta(meta),
+        _Meta([meta, if (dates.isNotEmpty) dates].join('\n')),
         for (final line in draft.lineItems)
           _Line(
             // A project's are a record's own text, which can be HTML and
@@ -628,8 +629,13 @@ class _LinesBody extends StatelessWidget {
             value: draft.isAmountDiscount
                 ? '−${exact(draft.discount)}'
                 : _percent(formatter, draft.discount),
+            ruled: true,
           ),
-        _Sum(label: context.tr('subtotal'), value: money(totals.subtotal)),
+        _Sum(
+          label: context.tr('subtotal'),
+          value: money(totals.subtotal),
+          ruled: draft.discount == Decimal.zero,
+        ),
         if (defaults?.autoTaxes ?? false)
           _Note(text: context.tr('assistant_taxes_on_save'))
         else ...[
@@ -649,7 +655,6 @@ class _LinesBody extends StatelessWidget {
             detail: context.tr('assistant_skipped', {
               'reason': context.tr(work.reasonKey),
             }),
-            detailIsWarning: true,
             amount: '',
             muted: true,
           ),
@@ -679,7 +684,9 @@ class _LinesBody extends StatelessWidget {
     final due = draft.dueDate;
     if (due != null) {
       if (formatter == null) return null;
-      return '${context.tr(isQuote ? 'valid_until' : 'due_date')} ${_day(due)}';
+      return _unbroken(
+        '${context.tr(isQuote ? 'valid_until' : 'due_date')} ${_day(due)}',
+      );
     }
     if (!isQuote) return context.tr('assistant_due_from_terms');
     // The server dates a blank one when the quote is sent, from its own date.
@@ -689,7 +696,7 @@ class _LinesBody extends StatelessWidget {
     if (days == null) return context.tr('assistant_no_valid_until');
     if (date == null || formatter == null) return null;
     return context.tr('assistant_valid_when_sent', {
-      'date': _day(date.addDays(days)),
+      'date': _unbroken(_day(date.addDays(days))),
     });
   }
 }
@@ -884,9 +891,11 @@ Widget? _cloneBody(
                   ? 'assistant_number_on_send'
                   : 'assistant_number_on_save',
             ),
-            context.tr('assistant_dated_today'),
-            context.tr('assistant_due_from_terms'),
-          ].join(' · '),
+            [
+              context.tr('assistant_dated_today'),
+              context.tr('assistant_due_from_terms'),
+            ].join(' · '),
+          ].join('\n'),
         ),
       _Line(
         title: missing ? context.tr('invoice') : '$number · $clientName',
@@ -899,7 +908,6 @@ Widget? _cloneBody(
             : context.tr('assistant_line_count', {
                 'count': '${plan.lineCount}',
               }),
-        detailIsWarning: plan.isSkipped,
         amount: missing
             ? ''
             : formatter?.money(amount, clientCurrencyId: currencyId) ??
@@ -979,17 +987,27 @@ Widget? _paymentBody(
           muted: line.problemKey != null,
         ),
       if (plan.unapplied > Decimal.zero) ...[
-        _Sum(label: context.tr('unapplied'), value: money(plan.unapplied)),
+        _Sum(
+          label: context.tr('unapplied'),
+          value: money(plan.unapplied),
+          ruled: true,
+        ),
         _Note(text: context.tr('assistant_payment_unapplied_note')),
       ],
       if (!plan.isBlocked)
         if (plan.emailsReceipt)
-          ..._recipients(
-            context,
-            kAssistantCardSpecs[card.write.name]!,
-            plan.recipients,
-            plan.cc,
-            attaches: plan.lines.isNotEmpty,
+          // Whom all of it goes to, not the invoice above.
+          _TopRule(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: _recipients(
+                context,
+                kAssistantCardSpecs[card.write.name]!,
+                plan.recipients,
+                plan.cc,
+                attaches: plan.lines.isNotEmpty,
+              ),
+            ),
           )
         else
           _Note(text: context.tr('assistant_payment_no_receipt')),
@@ -1051,9 +1069,12 @@ TextStyle _amountStyle({
   Color? color,
 }) => moneyTextStyle(fontSize: fontSize, fontWeight: fontWeight, color: color);
 
-/// A row of the body, with the hairline above it.
-class _Ruled extends StatelessWidget {
-  const _Ruled({required this.child});
+/// [text] on one line: a date is never broken inside.
+String _unbroken(String text) => text.replaceAll(' ', '\u00A0');
+
+/// The hairline above a part of the body.
+class _TopRule extends StatelessWidget {
+  const _TopRule({required this.child});
   final Widget child;
 
   @override
@@ -1061,8 +1082,21 @@ class _Ruled extends StatelessWidget {
     decoration: BoxDecoration(
       border: Border(top: BorderSide(color: context.inTheme.border)),
     ),
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
     child: child,
+  );
+}
+
+/// A row of the body, with the hairline above it.
+class _Ruled extends StatelessWidget {
+  const _Ruled({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => _TopRule(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      child: child,
+    ),
   );
 }
 
@@ -1094,7 +1128,7 @@ class _Field extends StatelessWidget {
           flex: 2,
           child: Text(
             label,
-            style: TextStyle(fontSize: 13, color: context.inTheme.ink3),
+            style: TextStyle(fontSize: 13, color: context.inTheme.ink2),
           ),
         ),
         const SizedBox(width: 10),
@@ -1131,41 +1165,51 @@ class _Line extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.inTheme;
-    return Opacity(
-      opacity: muted ? 0.6 : 1,
-      child: _Ruled(
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: const TextStyle(fontSize: 13)),
-                  if (detail != null)
-                    Text(
-                      detail!,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: detailIsWarning ? theme.warning : theme.ink3,
-                      ),
+    // Greyed, but never why.
+    Widget faded(Widget child) =>
+        Opacity(opacity: muted ? 0.6 : 1, child: child);
+    return _Ruled(
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                faded(Text(title, style: const TextStyle(fontSize: 13))),
+                if (detail != null)
+                  Text(
+                    detail!,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: detailIsWarning ? theme.warning : theme.ink2,
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
-            const SizedBox(width: 10),
-            LtrText(amount, style: _amountStyle(color: theme.ink)),
-          ],
-        ),
+          ),
+          const SizedBox(width: 10),
+          faded(LtrText(amount, style: _amountStyle(color: theme.ink))),
+        ],
       ),
     );
   }
 }
 
 class _Sum extends StatelessWidget {
-  const _Sum({required this.label, required this.value, this.strong = false});
+  const _Sum({
+    required this.label,
+    required this.value,
+    this.strong = false,
+    this.ruled = false,
+  });
   final String label;
   final String value;
+
+  /// What the rest comes to, under a hairline.
   final bool strong;
+
+  /// The first under the rows it is of: the hairline that ends them.
+  final bool ruled;
 
   @override
   Widget build(BuildContext context) {
@@ -1175,13 +1219,8 @@ class _Sum extends StatelessWidget {
       fontWeight: strong ? FontWeight.w600 : FontWeight.w400,
       color: strong ? theme.ink : theme.ink2,
     );
-    return Container(
-      decoration: strong
-          ? null
-          : BoxDecoration(
-              border: Border(top: BorderSide(color: theme.border)),
-            ),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+    final row = Padding(
+      padding: EdgeInsets.symmetric(horizontal: 14, vertical: strong ? 8 : 5),
       child: Row(
         children: [
           Expanded(child: Text(label, style: style)),
@@ -1196,6 +1235,7 @@ class _Sum extends StatelessWidget {
         ],
       ),
     );
+    return strong || ruled ? _TopRule(child: row) : row;
   }
 }
 
@@ -1209,7 +1249,7 @@ class _Meta extends StatelessWidget {
     padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 10),
     child: Text(
       text,
-      style: TextStyle(fontSize: 12, color: context.inTheme.ink3),
+      style: TextStyle(fontSize: 12, color: context.inTheme.ink2),
     ),
   );
 }
@@ -1222,10 +1262,11 @@ class _Note extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.inTheme;
-    return Container(
+    return ColoredBox(
       color: theme.surfaceAlt,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      child: Text(text, style: TextStyle(fontSize: 12.5, color: theme.ink2)),
+      child: _Ruled(
+        child: Text(text, style: TextStyle(fontSize: 12.5, color: theme.ink2)),
+      ),
     );
   }
 }

@@ -544,7 +544,7 @@ void main() {
       final r = await _pump(tester, c);
       await tester.pumpAndSettle();
       _has(['Created a draft invoice', 'Saved with a total of €209.00']);
-      await tester.tap(find.text('Open'));
+      await tester.tap(find.textContaining('Invoice 0044'));
       expect(r.opened, ['invoices/I9']);
     });
   });
@@ -603,7 +603,7 @@ void main() {
       _has([
         'Restore 2 clients',
         'Its reminders and recurring invoices start again, so emails may go out',
-        'Automatic emails to your client can start again. You can undo it.',
+        'Automatic emails to your clients can start again. You can undo it.',
       ]);
       expect(
         find.text('Only changes your account. You can undo it.'),

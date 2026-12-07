@@ -152,43 +152,33 @@ class _Header extends StatelessWidget {
       child: Row(
         children: [
           if (onBack != null) BackButton(onPressed: onBack),
-          // The title and its badge take the free space, so the actions sit
-          // at the end edge (a loose Flexible beside a Spacer split it, and
-          // left a gap after the last action).
+          // The title takes the free space, so the actions sit at the end edge.
           Expanded(
-            child: Row(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Flexible(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Semantics(
-                        header: true,
-                        headingLevel: 1,
-                        child: Text(
-                          context.tr('assistant'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: theme.ink,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      if (controller.companyLabel case final company?)
-                        Text(
-                          company,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: theme.ink3, fontSize: 12),
-                        ),
-                    ],
+                Semantics(
+                  header: true,
+                  headingLevel: 1,
+                  child: Text(
+                    context.tr('assistant'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: theme.ink,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
-                const SizedBox(width: InSpacing.sm),
-                const AssistantBadge(),
+                if (controller.companyLabel case final company?)
+                  Text(
+                    company,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: theme.ink2, fontSize: 12),
+                  ),
               ],
             ),
           ),
@@ -243,31 +233,6 @@ class _Header extends StatelessWidget {
               onPressed: onClose,
             ),
         ],
-      ),
-    );
-  }
-}
-
-/// The "AI" mark beside the assistant's name, wherever it is labelled.
-class AssistantBadge extends StatelessWidget {
-  const AssistantBadge({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = context.inTheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: theme.accentSoft,
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(
-        context.tr('assistant_badge'),
-        style: TextStyle(
-          color: theme.accentInk,
-          fontSize: 10.5,
-          fontWeight: FontWeight.w600,
-        ),
       ),
     );
   }
@@ -358,7 +323,7 @@ class _ConsentViewState extends State<_ConsentView> {
           const SizedBox(height: InSpacing.sm),
           Text(
             context.tr('assistant_consent_off_note'),
-            style: TextStyle(color: theme.ink3, fontSize: 12.5),
+            style: TextStyle(color: theme.ink2, fontSize: 12.5),
           ),
           if (_failed) ...[
             const SizedBox(height: InSpacing.sm),
@@ -476,8 +441,10 @@ class _ChatView extends StatelessWidget {
                     );
                     return i < 0 ? null : items.length - 1 - i;
                   },
-                  // Newest at the bottom, and the list follows it.
+                  // Newest at the bottom, and the list follows it; only as
+                  // tall as the chat, until that fills it.
                   reverse: true,
+                  shrinkWrap: true,
                   addAutomaticKeepAlives: false,
                   padding: EdgeInsets.all(InSpacing.lg(context)),
                   itemCount: items.length,
@@ -1080,7 +1047,7 @@ class _EmptyStateState extends State<_EmptyState> {
             Text(
               context.tr('assistant_disclaimer'),
               textAlign: TextAlign.center,
-              style: TextStyle(color: theme.ink3, fontSize: 12),
+              style: TextStyle(color: theme.ink2, fontSize: 12),
             ),
           ],
         ],
@@ -1253,7 +1220,9 @@ class _ComposerState extends State<_Composer> {
       // ⌘J lands here on a desktop; on touch the keyboard waits for a tap.
       autofocus: !Env.isTouchPrimary,
       textCapitalization: TextCapitalization.sentences,
+      style: TextStyle(color: theme.ink, fontSize: 14),
       decoration: InputDecoration(
+        hintStyle: TextStyle(color: theme.ink3, fontSize: 14),
         hintText: context.tr(
           pending
               ? 'assistant_hint_pending'
@@ -1309,7 +1278,7 @@ class _ComposerState extends State<_Composer> {
                       ? 'assistant_offline'
                       : 'assistant_pending_replaces',
                 ),
-                style: TextStyle(fontSize: 12, color: theme.ink3),
+                style: TextStyle(fontSize: 12, color: theme.ink2),
               ),
             ),
           Container(
@@ -1328,14 +1297,23 @@ class _ComposerState extends State<_Composer> {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Expanded(
-                  child: Env.isTouchPrimary
-                      ? field
-                      : Focus(
-                          canRequestFocus: false,
-                          skipTraversal: true,
-                          onKeyEvent: _onKey,
-                          child: field,
-                        ),
+                  // As tall as Send, so that one line is level with its arrow.
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: Env.isTouchPrimary ? 48 : 40,
+                    ),
+                    child: Center(
+                      heightFactor: 1,
+                      child: Env.isTouchPrimary
+                          ? field
+                          : Focus(
+                              canRequestFocus: false,
+                              skipTraversal: true,
+                              onKeyEvent: _onKey,
+                              child: field,
+                            ),
+                    ),
+                  ),
                 ),
                 const SizedBox(width: InSpacing.sm),
                 TextFieldTapRegion(
@@ -1365,7 +1343,7 @@ class _ComposerState extends State<_Composer> {
             Text(
               context.tr('assistant_disclaimer'),
               textAlign: TextAlign.center,
-              style: TextStyle(color: theme.ink3, fontSize: 12),
+              style: TextStyle(color: theme.ink2, fontSize: 12),
             ),
           ],
         ],
@@ -1488,7 +1466,11 @@ class _FollowingListState extends State<_FollowingList> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        widget.builder(_scroll, _newestGrew),
+        // A short chat starts at the top.
+        Align(
+          alignment: AlignmentDirectional.topStart,
+          child: widget.builder(_scroll, _newestGrew),
+        ),
         if (_away)
           PositionedDirectional(
             start: 0,
@@ -1640,7 +1622,7 @@ Future<void> _showWhatItCanDo(
     anchorPoint: foldAnchorPoint(context),
     builder: (ctx) {
       final theme = ctx.inTheme;
-      final style = TextStyle(color: theme.ink, height: 1.5);
+      final style = TextStyle(color: theme.ink2, fontSize: 14, height: 1.4);
       return AlertDialog(
         // Large text on a phone outgrows the screen: the content scrolls.
         scrollable: true,
@@ -1693,15 +1675,33 @@ Future<void> _showWhatItCanDo(
                   headingLevel: 2,
                   child: Text(
                     ctx.tr(heading),
-                    style: style.copyWith(fontWeight: FontWeight.w600),
+                    style: style.copyWith(
+                      color: theme.ink,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
-                for (final line in lines) Text(ctx.tr(line), style: style),
-                SizedBox(height: InSpacing.md(ctx)),
+                for (final line in lines)
+                  Padding(
+                    padding: const EdgeInsets.only(top: InSpacing.xs + 2),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ExcludeSemantics(
+                          child: SizedBox(
+                            width: 16,
+                            child: Text('•', style: style),
+                          ),
+                        ),
+                        Expanded(child: Text(ctx.tr(line), style: style)),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: InSpacing.sm * 2),
               ],
               Text(
                 ctx.tr('assistant_disclaimer'),
-                style: TextStyle(color: theme.ink3, fontSize: 12.5),
+                style: TextStyle(color: theme.ink2, fontSize: 12.5),
               ),
             ],
           ),

@@ -166,7 +166,9 @@ void main() {
         ?spec.primaryManyKey,
         spec.doneKey,
         ?spec.undoKey,
+        ?spec.undoArchivedKey,
         ?spec.riskKey,
+        ?spec.riskManyKey,
         ?spec.draftNoteKey,
         ?spec.unnumberedNoteKey,
         spec.record.labelKey,
@@ -205,6 +207,10 @@ void main() {
           expect(l10n.lookup(key), isNot(key), reason: '$key has no string');
         }
         expect(AssistantDoc.ofTool(spec.record.path), isNotNull);
+        if (spec.undo == AssistantCardUndo.deleteDraft) {
+          final key = spec.record.draftKey;
+          expect(l10n.lookup(key), isNot(key), reason: '$key has no string');
+        }
       }
       switch (spec.body) {
         case AssistantCardBody.rows:

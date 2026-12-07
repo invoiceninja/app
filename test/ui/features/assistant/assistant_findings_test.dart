@@ -1106,6 +1106,47 @@ void main() {
       }
     });
 
+    testWidgets('and no pills on a desktop', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      await pump(tester, suggestions(), onOpen: (_) {});
+      final height = tester.getSize(find.byType(OutlinedButton).first).height;
+      debugDefaultTargetPlatformOverride = null;
+      expect(height, greaterThanOrEqualTo(32));
+    });
+
+    testWidgets('amounts end in a column where they fit, else go under the '
+        'title', (tester) async {
+      Future<(Rect, Rect)> at(double width) async {
+        await pump(
+          tester,
+          _answer(
+            findings: [
+              AssistantFinding(
+                AssistantCheck.overdue,
+                tally: AssistantTally(3, amounts: {'1': Decimal.fromInt(9840)}),
+              ),
+            ],
+          ),
+          onOpen: (_) {},
+          width: width,
+        );
+        return (
+          tester.getRect(find.text('3 invoices are overdue')),
+          tester.getRect(find.textContaining('9,840')),
+        );
+      }
+
+      var (title, amount) = await at(720);
+      expect(amount.center.dy, moreOrLessEquals(title.center.dy, epsilon: 3));
+      expect(
+        tester.getRect(find.byType(AssistantFindingsView)).right - amount.right,
+        lessThan(24),
+      );
+      (title, amount) = await at(300);
+      expect(amount.top, greaterThanOrEqualTo(title.bottom));
+      expect(amount.left, moreOrLessEquals(title.left, epsilon: 1));
+    });
+
     test('copied a line each; read aloud in a breath', () {
       final text = kAssistantFindingsSpec.copyText(
         l10n,

@@ -105,7 +105,8 @@ class _AssistantReportCardState extends State<AssistantReportCard> {
     final found = _report.rowCount > 0;
     final hidden = _report.overTime
         ? _report.lines.isNotEmpty
-        : _report.lines.length > _kShown;
+        : assistantRowsShown(_report.lines.length, _kShown) <
+              _report.lines.length;
     return Material(
       color: theme.surface,
       clipBehavior: Clip.antiAlias,
@@ -162,7 +163,11 @@ class _AssistantReportCardState extends State<AssistantReportCard> {
   );
 
   Widget _ranking() {
-    final lines = _all ? _report.lines : _report.lines.take(_kShown).toList();
+    final lines = _all
+        ? _report.lines
+        : _report.lines
+              .take(assistantRowsShown(_report.lines.length, _kShown))
+              .toList();
     final longest = lines.fold(
       Decimal.zero,
       (best, l) => l.value.abs() > best ? l.value.abs() : best,
@@ -211,7 +216,7 @@ class _Heading extends StatelessWidget {
               ),
               Text(
                 report.heading,
-                style: TextStyle(color: theme.ink3, fontSize: 12.5),
+                style: TextStyle(color: theme.ink2, fontSize: 12.5),
               ),
             ],
           ),
@@ -233,7 +238,7 @@ class _Total extends StatelessWidget {
     final theme = context.inTheme;
     final total = report.total;
     final previous = report.previousTotal;
-    final quiet = TextStyle(color: theme.ink3, fontSize: 12.5);
+    final quiet = TextStyle(color: theme.ink2, fontSize: 12.5);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

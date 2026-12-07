@@ -76,7 +76,7 @@ balance), in the same place; one with no undo button names the way back.
     Delete draft);
   - else one sentence on how to reverse it;
   - for T3, "Sent to … Can't be unsent."
-- Up to 2 follow-up chips.
+- Up to 2 follow-up chips; Delete draft after them, quiet.
 
 **Copy patterns:**
 - Title = the action noun; primary = verb + count + object; effect = present tense ("Records…",
@@ -149,12 +149,12 @@ one it doesn't place is drawn under the reply (docs/ai-assistant.md § Answers):
     approve bar).
 - **Tool rows become sources:** tapping "Read 3 invoices" shows the query in words and opens the
   matching filtered list.
-- **Reply actions** become a quiet icon row: copy, 👍, 👎 (👎 opens Report). Hover on desktop,
-  always shown on touch; this feeds the eval loop.
+- **Reply actions** (a quiet icon row: copy and a flag, which reports a problem) gain 👍 and 👎
+  (👎 reports); this feeds the eval loop.
 - **Latency:**
   - After about 4 s with no text, the dots become the current step ("Reading 120 invoices…").
   - After about 12 s: "Still working · Stop". Self-hosted polling makes this common.
-- **Header:** drop the redundant "AI" badge; show "Beta" while in beta.
+- **Header:** show "Beta" while in beta.
 - **Money in prose:** the projector gives the model pre-formatted amounts in the company's format,
   so a "1.234,56 €" company doesn't read "$1,234.56".
 - **Ways in:**

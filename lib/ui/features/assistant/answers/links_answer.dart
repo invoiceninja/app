@@ -104,7 +104,7 @@ class _LinkRow extends StatelessWidget {
                         if (link.crumb.isNotEmpty)
                           Text(
                             link.crumb,
-                            style: TextStyle(color: theme.ink3, fontSize: 12.5),
+                            style: TextStyle(color: theme.ink2, fontSize: 12.5),
                           ),
                       ],
                     ),
@@ -142,7 +142,7 @@ class AssistantPlanBadge extends StatelessWidget {
         const SizedBox(width: InSpacing.xs),
         Text(
           context.tr(plan == PlanTier.enterprise ? 'enterprise' : 'pro'),
-          style: TextStyle(color: theme.ink3, fontSize: 12),
+          style: TextStyle(color: theme.ink2, fontSize: 12),
         ),
       ],
     );

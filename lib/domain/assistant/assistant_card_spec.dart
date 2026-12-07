@@ -77,6 +77,7 @@ class AssistantCardRecord {
     required this.labelKey,
     required this.countOneKey,
     required this.countManyKey,
+    this.draftKey = '',
     this.unknownCreateKey = '',
     this.totalDiffersKey = '',
     this.nothingLeftKey = 'assistant_nothing_left_any',
@@ -92,6 +93,9 @@ class AssistantCardRecord {
   final String labelKey;
   final String countOneKey;
   final String countManyKey;
+
+  /// What a new draft with no number yet is called, where one is saved.
+  final String draftKey;
 
   /// Said when a new one may or may not have been saved (`:client`), and
   /// when it was saved with another total than its card showed (`:amount`);
@@ -113,6 +117,7 @@ const AssistantCardRecord kAssistantInvoiceRecord = AssistantCardRecord(
   labelKey: 'invoice',
   countOneKey: 'assistant_invoice_count_one',
   countManyKey: 'assistant_invoice_count',
+  draftKey: 'assistant_draft_invoice',
   unknownCreateKey: 'assistant_unknown_create',
   totalDiffersKey: 'assistant_total_differs',
   nothingLeftKey: 'assistant_nothing_left',
@@ -126,6 +131,7 @@ const AssistantCardRecord kAssistantQuoteRecord = AssistantCardRecord(
   labelKey: 'quote',
   countOneKey: 'assistant_quote_count_one',
   countManyKey: 'assistant_quote_count',
+  draftKey: 'assistant_draft_quote',
   unknownCreateKey: 'assistant_unknown_create_quote',
   totalDiffersKey: 'assistant_total_differs_quote',
 );
@@ -278,7 +284,9 @@ class AssistantCardSpec {
     required this.doneKey,
     this.undo = AssistantCardUndo.none,
     this.undoKey,
+    this.undoArchivedKey,
     this.riskKey,
+    this.riskManyKey,
     this.record = kAssistantInvoiceRecord,
     this.editsInForm = false,
     this.rowAmount = AssistantRowAmount.total,
@@ -339,9 +347,13 @@ class AssistantCardSpec {
   /// and a T1 with no button for it) and on its receipt.
   final String? undoKey;
 
+  /// The same, where what it changes is archived, or is by it.
+  final String? undoArchivedKey;
+
   /// The footer's words (`:undo` in them) where its tier's aren't true of it:
-  /// a quote marked sent changes no balance.
+  /// a quote marked sent changes no balance; and for several clients.
   final String? riskKey;
+  final String? riskManyKey;
 
   final AssistantCardRecord record;
 
@@ -450,7 +462,7 @@ const Map<String, AssistantCardSpec> kAssistantCardSpecs = {
     body: AssistantCardBody.rows,
     // Until it is known which reminder: then that one's own name ("Second
     // Reminder").
-    titleKey: 'send_reminders',
+    titleKey: 'assistant_fix_remind',
     effectKey: 'assistant_remind_sub',
     primaryOneKey: 'assistant_remind_one',
     primaryManyKey: 'assistant_remind_many',
@@ -520,6 +532,7 @@ const Map<String, AssistantCardSpec> kAssistantCardSpecs = {
     undo: AssistantCardUndo.sentence,
     undoKey: 'assistant_mark_quotes_sent_undo',
     riskKey: 'assistant_mark_quotes_sent_risk',
+    riskManyKey: 'assistant_mark_quotes_sent_risk_many',
     record: kAssistantQuoteRecord,
     totalsRows: true,
     startsReminders: true,
@@ -535,12 +548,14 @@ const Map<String, AssistantCardSpec> kAssistantCardSpecs = {
     body: AssistantCardBody.rows,
     titleKey: 'convert_to_invoice',
     effectKey: 'assistant_convert_quotes_effect',
-    primaryOneKey: 'convert_to_invoice',
+    primaryOneKey: 'assistant_next_convert_it',
     primaryManyKey: 'assistant_convert_quotes_primary_many',
     doneKey: 'assistant_convert_quotes_done',
     undo: AssistantCardUndo.sentence,
-    undoKey: 'assistant_convert_quotes_undo_sent',
+    undoKey: 'assistant_convert_quotes_undo',
+    undoArchivedKey: 'assistant_convert_quotes_undo_sent',
     riskKey: 'assistant_convert_quotes_risk',
+    riskManyKey: 'assistant_convert_quotes_risk_many',
     record: kAssistantQuoteRecord,
     totalsRows: true,
     makesInvoices: true,
@@ -555,7 +570,7 @@ const Map<String, AssistantCardSpec> kAssistantCardSpecs = {
     primaryOneKey: 'enter_payment',
     doneKey: 'assistant_enter_payment_done',
     undo: AssistantCardUndo.sentence,
-    undoKey: 'assistant_enter_payment_undo',
+    undoKey: 'assistant_payment_undo',
     record: kAssistantPaymentRecord,
   ),
   'email_payment_receipts': AssistantCardSpec(
@@ -845,6 +860,29 @@ AssistantRiskTier assistantCardTier(
 ) => data != null && data.receiptClients.isNotEmpty
     ? AssistantRiskTier.outward
     : spec.tier;
+
+/// How one card's change is reversed, by what the card read ([data]).
+String? assistantUndoKey(AssistantCardSpec spec, AssistantCardData? data) {
+  final archived =
+      data?.plan?.rows.any(
+        (r) =>
+            r.isSent &&
+            (r.record.isArchived ||
+                (data.defaults[r.record.clientId]?.archivesQuotes ?? false)),
+      ) ??
+      false;
+  return archived ? spec.undoArchivedKey ?? spec.undoKey : spec.undoKey;
+}
+
+/// How many clients one card's change reaches.
+int assistantCardClients(AssistantCardData? data) {
+  final plan = data?.plan;
+  return {
+    for (final r in plan?.rows ?? const <AssistantPlanRow>[])
+      if (r.isSent)
+        plan!.doc == AssistantDoc.client ? r.record.id : r.record.clientId,
+  }.length;
+}
 
 /// Whether Cmd/Ctrl+Enter in the composer may approve [tool]'s card: never
 /// what a client receives (its own button, or the chord on the focused card),

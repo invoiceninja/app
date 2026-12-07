@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -447,6 +448,17 @@ class _ProposalState extends State<_Proposal> {
         : record.isBlocked
         ? null
         : assistantRecordDraft(record);
+    final offersForm =
+        draft != null &&
+        spec.editsInForm &&
+        data?.blockedKey == null &&
+        view.onEditInForm != null;
+    final offersRetry = card.dataFailed && view.onRetry != null;
+    final secondary = TextButton.styleFrom(
+      foregroundColor: theme.accentInk,
+      minimumSize: const Size(0, 40),
+      padding: const EdgeInsets.symmetric(horizontal: _kSecondaryPad),
+    );
 
     final content = Container(
       decoration: BoxDecoration(
@@ -493,6 +505,7 @@ class _ProposalState extends State<_Proposal> {
                   _RiskFooter(
                     spec: spec,
                     tier: tier,
+                    data: data,
                     updatesProducts: _updatedProducts.isNotEmpty,
                     // Not only this account's: what was held back goes out.
                     emailsAgain:
@@ -506,6 +519,13 @@ class _ProposalState extends State<_Proposal> {
                   SizedBox(height: InSpacing.md(context)),
                 ],
                 _Buttons(
+                  labels: [
+                    context.tr('cancel'),
+                    if (offersForm) context.tr('assistant_edit_in_form'),
+                    if (offersRetry) context.tr('retry'),
+                    primary,
+                  ],
+                  outward: tier == AssistantRiskTier.outward,
                   children: [
                     OutlinedButton(
                       focusNode: _cancel,
@@ -515,24 +535,17 @@ class _ProposalState extends State<_Proposal> {
                       onPressed: running ? null : view.onDecline,
                       child: Text(context.tr('cancel')),
                     ),
-                    if (draft != null &&
-                        spec.editsInForm &&
-                        data?.blockedKey == null &&
-                        view.onEditInForm != null)
+                    if (offersForm)
                       TextButton(
-                        style: TextButton.styleFrom(
-                          foregroundColor: theme.accentInk,
-                        ),
+                        style: secondary,
                         onPressed: running
                             ? null
                             : () => view.onEditInForm!(draft),
                         child: Text(context.tr('assistant_edit_in_form')),
                       ),
-                    if (card.dataFailed && view.onRetry != null)
+                    if (offersRetry)
                       TextButton(
-                        style: TextButton.styleFrom(
-                          foregroundColor: theme.accentInk,
-                        ),
+                        style: secondary,
                         onPressed: view.onRetry,
                         child: Text(context.tr('retry')),
                       ),
@@ -643,7 +656,7 @@ class _Header extends StatelessWidget {
                               company!,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 12, color: theme.ink3),
+                              style: TextStyle(fontSize: 12, color: theme.ink2),
                             ),
                           ),
                         ),
@@ -771,6 +784,7 @@ class _RiskFooter extends StatelessWidget {
   const _RiskFooter({
     required this.spec,
     required this.tier,
+    required this.data,
     required this.updatesProducts,
     this.emailsAgain = false,
     this.undoMayCharge = false,
@@ -778,6 +792,7 @@ class _RiskFooter extends StatelessWidget {
 
   final AssistantCardSpec spec;
   final AssistantRiskTier tier;
+  final AssistantCardData? data;
 
   /// Automatic emails start again with what is restored.
   final bool emailsAgain;
@@ -792,15 +807,22 @@ class _RiskFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.inTheme;
-    String undo() => context.tr(spec.undoKey!);
+    final undoKey = assistantUndoKey(spec, data);
+    String undo() => context.tr(undoKey!);
+    final several = assistantCardClients(data) > 1;
     final (icon, text) = switch (tier) {
       _ when spec.riskKey != null => (
         Icons.info_outline,
-        context.tr(spec.riskKey!, {if (spec.undoKey != null) 'undo': undo()}),
+        context.tr(
+          several ? spec.riskManyKey ?? spec.riskKey! : spec.riskKey!,
+          {if (undoKey != null) 'undo': undo()},
+        ),
       ),
       AssistantRiskTier.internal when emailsAgain => (
         Icons.info_outline,
-        context.tr('assistant_restore_risk'),
+        context.tr(
+          several ? 'assistant_restore_risk_many' : 'assistant_restore_risk',
+        ),
       ),
       AssistantRiskTier.internal when undoMayCharge => (
         Icons.undo,
@@ -828,11 +850,18 @@ class _RiskFooter extends StatelessWidget {
       // A change to the books that emails the client too.
       AssistantRiskTier.outward when spec.tier == AssistantRiskTier.books => (
         Icons.outgoing_mail,
-        context.tr('assistant_risk_receipt', {'undo': undo()}),
+        context.tr(
+          (data?.receiptClients.length ?? 0) > 1
+              ? 'assistant_risk_receipt_many'
+              : 'assistant_risk_receipt',
+          {'undo': undo()},
+        ),
       ),
       AssistantRiskTier.outward => (
         Icons.outgoing_mail,
-        context.tr('assistant_risk_outward'),
+        context.tr(
+          several ? 'assistant_risk_outward_many' : 'assistant_risk_outward',
+        ),
       ),
     };
     return Row(
@@ -935,29 +964,82 @@ class _Primary extends StatelessWidget {
   );
 }
 
+/// A card's secondary button, which has no border to keep its words off.
+const double _kSecondaryPad = InSpacing.sm;
+
 /// The action buttons: Cancel, any secondary (Edit in form, Retry), then the
 /// primary, which is the last child and [Expanded]. In a row where there is
 /// room; where there isn't (a narrow phone, large text) the primary takes
 /// its own full-width line and the others wrap above it.
 class _Buttons extends StatelessWidget {
-  const _Buttons({required this.children});
+  const _Buttons({
+    required this.children,
+    required this.labels,
+    required this.outward,
+  });
   final List<Widget> children;
+
+  /// What each says, and whether the primary has its send icon: how wide the
+  /// row is.
+  final List<String> labels;
+  final bool outward;
+
+  /// The width of the row with every label on one line. The shortcut's hint
+  /// always has its room, so the row never changes shape as that comes and
+  /// goes.
+  double _needed(BuildContext context) {
+    final style = Theme.of(context).textTheme.labelLarge;
+    double width(String text, FontWeight weight) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: style?.copyWith(fontWeight: weight),
+        ),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      final w = painter.width;
+      painter.dispose();
+      return w.ceilToDouble();
+    }
+
+    final last = labels.length - 1;
+    return [
+      for (final (i, label) in labels.indexed)
+        i == 0
+            ? math.max(64, width(label, FontWeight.w500) + 2 * 14)
+            : i < last
+            ? width(label, FontWeight.w500) + 2 * _kSecondaryPad
+            : width(label, FontWeight.w600) +
+                  2 * 18 +
+                  (outward
+                      ? 24
+                      : Env.isTouchPrimary
+                      ? 0
+                      : 11 +
+                            width(platformModifierLabel(), FontWeight.w600) +
+                            width('↵', FontWeight.w600)),
+      last * InSpacing.sm,
+    ].fold(0, (sum, w) => sum + w);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final gap = InSpacing.md(context);
+    final three = children.length > 2;
+    final gap = three ? InSpacing.sm : InSpacing.md(context);
     final primary = (children.last as Expanded).child;
     final rest = children.sublist(0, children.length - 1);
     return LayoutBuilder(
       builder: (context, constraints) {
         final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
         // Cancel beside the primary fits the 400 px panel (338 inside the
-        // card) and a 360 dp phone; a third button (Edit in form) needs
-        // more, and stacks above the primary rather than squeeze it.
-        final needed = children.length <= 2 ? 280.0 : 380.0;
-        final roomy =
-            constraints.maxWidth >= needed * scale.clamp(1.0, 3.0) &&
-            scale <= 1.3;
+        // card) and a 360 dp phone, the primary's words over two lines if
+        // need be. With a third button (Edit in form) that would squeeze
+        // them: it is beside them only where all three fit as they are.
+        final roomy = three
+            ? constraints.maxWidth >= _needed(context)
+            : constraints.maxWidth >= 280 * scale.clamp(1.0, 3.0) &&
+                  scale <= 1.3;
         if (roomy) {
           return Row(
             children: [
@@ -985,7 +1067,7 @@ class _Muted extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      Text(text, style: TextStyle(fontSize: 12.5, color: context.inTheme.ink3));
+      Text(text, style: TextStyle(fontSize: 12.5, color: context.inTheme.ink2));
 }
 
 /// The exact request a change sends, for anyone who wants to check it (ids

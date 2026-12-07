@@ -22,7 +22,7 @@ class AssistantCoverageNote extends StatelessWidget {
             : 'assistant_coverage_many',
         {'count': '${coverage.checked}'},
       ),
-      style: TextStyle(color: context.inTheme.ink3, fontSize: 12.5),
+      style: TextStyle(color: context.inTheme.ink2, fontSize: 12.5),
     );
   }
 }

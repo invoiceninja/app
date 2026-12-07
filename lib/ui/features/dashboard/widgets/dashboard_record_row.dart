@@ -160,6 +160,7 @@ class DashboardRecordRow extends StatefulWidget {
     this.badge,
     this.subline,
     this.sublineIsLate = false,
+    this.wholeSubline = false,
     this.clientNote,
     this.amountNote,
   }) : assert(!(compact && stacked), 'compact and stacked are two forms');
@@ -198,6 +199,11 @@ class DashboardRecordRow extends StatefulWidget {
 
   /// Draws [subline] in the overdue tone.
   final bool sublineIsLate;
+
+  /// On the [compact] form, gives a [subline] with no room after the lead a
+  /// line of its own rather than cut it off. Not under `IntrinsicHeight`,
+  /// where it can't be measured (the dashboard's grid).
+  final bool wholeSubline;
 
   /// A muted line under the client — "for invoice 0011". Wide form only. A
   /// widget, because what it names may resolve from Drift after the row
@@ -539,39 +545,69 @@ class _DashboardRecordRowState extends State<DashboardRecordRow> {
             ),
           );
 
-    final statusText = Text.rich(
+    final statusStyle = theme.textTheme.bodySmall?.copyWith(
+      color: tokens.ink2,
+      fontSize: 12.5,
+    );
+    final leadSpans = [
       TextSpan(
-        children: [
-          TextSpan(
-            text: w.lead,
-            style: TextStyle(
-              color: w.leadIsLate ? tokens.overdue : tokens.ink2,
-              fontWeight: w.leadIsLate ? FontWeight.w600 : FontWeight.w500,
-            ),
-          ),
-          if (w.fact != null)
-            TextSpan(text: w.lead.isEmpty ? w.fact : ' · ${w.fact}'),
-          // The wide form draws the subline on a line of its own; the phone
-          // and the stacked column carry it on the lead's.
-          if (w.subline != null && w.subline!.isNotEmpty)
-            TextSpan(
-              text: w.lead.isEmpty && w.fact == null
-                  ? w.subline
-                  : ' · ${w.subline}',
-              style: TextStyle(
-                color: w.sublineIsLate ? tokens.overdue : tokens.ink2,
-                fontWeight: w.sublineIsLate ? FontWeight.w600 : FontWeight.w500,
-              ),
-            ),
-        ],
+        text: w.lead,
+        style: TextStyle(
+          color: w.leadIsLate ? tokens.overdue : tokens.ink2,
+          fontWeight: w.leadIsLate ? FontWeight.w600 : FontWeight.w500,
+        ),
       ),
+      if (w.fact != null)
+        TextSpan(text: w.lead.isEmpty ? w.fact : ' · ${w.fact}'),
+    ];
+    final sublineStyle = TextStyle(
+      color: w.sublineIsLate ? tokens.overdue : tokens.ink2,
+      fontWeight: w.sublineIsLate ? FontWeight.w600 : FontWeight.w500,
+    );
+    final hasLead = w.lead.isNotEmpty || w.fact != null;
+    final hasSubline = w.subline != null && w.subline!.isNotEmpty;
+    final statusSpan = TextSpan(
+      children: [
+        ...leadSpans,
+        // The wide form draws the subline on a line of its own; the phone
+        // and the stacked column carry it on the lead's.
+        if (hasSubline)
+          TextSpan(
+            text: hasLead ? ' · ${w.subline}' : w.subline,
+            style: sublineStyle,
+          ),
+      ],
+    );
+    Widget statusText = Text.rich(
+      statusSpan,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: theme.textTheme.bodySmall?.copyWith(
-        color: tokens.ink2,
-        fontSize: 12.5,
-      ),
+      style: statusStyle,
     );
+    if (w.wholeSubline && w.compact && hasSubline && hasLead) {
+      final oneLine = statusText;
+      statusText = LayoutBuilder(
+        builder: (context, box) =>
+            _fitsOneLine(context, statusSpan, statusStyle, box.maxWidth)
+            ? oneLine
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text.rich(
+                    TextSpan(children: leadSpans),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: statusStyle,
+                  ),
+                  Text(
+                    w.subline!,
+                    style: statusStyle?.merge(sublineStyle) ?? sublineStyle,
+                  ),
+                ],
+              ),
+      );
+    }
     final badge = w.badge;
     // The lead first, the pill at the slot's end: a pill is as wide as its
     // word, so a date placed after it started at a different x on every row.
@@ -668,6 +704,27 @@ class _DashboardRecordRowState extends State<DashboardRecordRow> {
       ),
     );
   }
+}
+
+/// Whether [span], as a `Text.rich` in [style] draws it, fits in [width].
+bool _fitsOneLine(
+  BuildContext context,
+  TextSpan span,
+  TextStyle? style,
+  double width,
+) {
+  final painter = TextPainter(
+    text: TextSpan(
+      style: DefaultTextStyle.of(context).style.merge(style),
+      children: [span],
+    ),
+    maxLines: 1,
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+  )..layout();
+  final fits = painter.width <= width;
+  painter.dispose();
+  return fits;
 }
 
 /// The wide form's number column: "INV-0042" in 12 px mono, ellipsized past

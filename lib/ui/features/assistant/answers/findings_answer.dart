@@ -185,7 +185,9 @@ class _AssistantFindingsViewState extends State<AssistantFindingsView> {
   Widget build(BuildContext context) {
     final theme = context.inTheme;
     final findings = _answer.findings;
-    final shown = _all ? findings : findings.take(_kShown).toList();
+    final shown = _all
+        ? findings
+        : findings.take(assistantRowsShown(findings.length, _kShown)).toList();
     final say = widget.scope.onSay;
     final rule = Divider(height: 1, thickness: 1, color: theme.border);
     return Material(
@@ -423,7 +425,7 @@ class _SectionHeading extends StatelessWidget {
         child: Text(
           context.tr('assistant_findings_${section.name}'),
           style: TextStyle(
-            color: context.inTheme.ink3,
+            color: context.inTheme.ink2,
             fontSize: 12,
             fontWeight: FontWeight.w600,
           ),
@@ -477,30 +479,47 @@ class _FindingRow extends StatelessWidget {
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // The amount beside the title, or under it where there's no room.
-        Wrap(
-          spacing: InSpacing.sm,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text(
-              title,
-              style: TextStyle(
-                color: theme.ink,
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
+        // The amounts in a column at the end, or under the title where there's
+        // no room beside it.
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: InSpacing.sm,
+            children: [
+              Wrap(
+                spacing: InSpacing.sm,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      color: theme.ink,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  if (plan != null) AssistantPlanBadge(plan),
+                ],
               ),
-            ),
-            for (final amount in amounts)
-              LtrText(
-                amount,
-                style: moneyTextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: theme.ink,
+              if (amounts.isNotEmpty)
+                Wrap(
+                  spacing: InSpacing.sm,
+                  children: [
+                    for (final amount in amounts)
+                      LtrText(
+                        amount,
+                        style: moneyTextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: theme.ink,
+                        ),
+                      ),
+                  ],
                 ),
-              ),
-            if (plan != null) AssistantPlanBadge(plan),
-          ],
+            ],
+          ),
         ),
         Text(why, style: TextStyle(color: theme.ink2, fontSize: 13)),
         if (who.isNotEmpty)
@@ -508,14 +527,11 @@ class _FindingRow extends StatelessWidget {
             who,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: theme.ink3, fontSize: 12.5),
+            style: TextStyle(color: theme.ink2, fontSize: 12.5),
           ),
       ],
     );
-    final style = OutlinedButton.styleFrom(
-      minimumSize: Size(64, Env.isTouchPrimary ? InSizes.touchTarget : 32),
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-    );
+    final height = Size(64, Env.isTouchPrimary ? InSizes.touchTarget : 32);
     return Padding(
       padding: EdgeInsetsDirectional.fromSTEB(
         InSpacing.lg(context),
@@ -554,7 +570,15 @@ class _FindingRow extends StatelessWidget {
                       children: [
                         if (button case (final labelKey, final onTap))
                           OutlinedButton(
-                            style: style,
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: height,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                              // A desktop's density would make it a pill.
+                              visualDensity: VisualDensity.standard,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
                             onPressed: onTap,
                             child: Text(
                               context.tr(labelKey),
@@ -579,11 +603,13 @@ class _FindingRow extends StatelessWidget {
                         if (onDismiss case final dismiss?)
                           TextButton(
                             style: TextButton.styleFrom(
-                              minimumSize: style.minimumSize?.resolve(const {}),
+                              minimumSize: height,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: InSpacing.sm,
                               ),
-                              foregroundColor: theme.ink3,
+                              visualDensity: VisualDensity.standard,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              foregroundColor: theme.ink2,
                             ),
                             onPressed: dismiss,
                             child: Text(
@@ -637,7 +663,7 @@ class _Dismissed extends StatelessWidget {
                     : context.tr('assistant_dismissed_check', {
                         'check': context.tr(finding.check.nameKey),
                       }),
-                style: TextStyle(color: theme.ink3, fontSize: 13),
+                style: TextStyle(color: theme.ink2, fontSize: 13),
               ),
             ),
           ),

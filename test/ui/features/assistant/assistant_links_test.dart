@@ -547,7 +547,7 @@ void main() {
 
     expect(heard, ['It is in Company Details.\nLinks to open: Invoice Footer']);
 
-    await tester.tap(find.text('Copy'));
+    await tester.tap(find.byTooltip('Copy this reply'));
     await tester.pump();
     expect(
       copied,
@@ -555,7 +555,7 @@ void main() {
       'Settings › Company Details › Defaults › Invoice Footer',
     );
 
-    await tester.tap(find.text('Report'));
+    await tester.tap(find.byTooltip('Report a problem with this reply'));
     await tester.pumpAndSettle();
     await tester.tap(find.byType(PrimaryDialogAction));
     await tester.pumpAndSettle(const Duration(seconds: 1));

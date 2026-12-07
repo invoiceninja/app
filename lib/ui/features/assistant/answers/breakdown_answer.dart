@@ -211,8 +211,6 @@ class _AssistantBreakdownViewState extends State<AssistantBreakdownView> {
           _StepBar(
             bar: bar,
             color: switch (step.kind) {
-              AssistantStepKind.total ||
-              AssistantStepKind.balance => theme.accent,
               AssistantStepKind.paid => theme.paid,
               _ when step.amount < Decimal.zero => theme.seriesOther,
               _ => theme.series.first,

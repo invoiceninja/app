@@ -123,7 +123,7 @@ result list the UI
 draws those totals only when they cover every row shown
 (`AssistantProjection.totalsCoverRows`), per currency, and only of what the
 rows show: an invoice that owes nothing shows its amount, so the list has a
-Balance when every row shows what is owed, a Total when every row shows its
+Total due when every row shows what is owed, a Total when every row shows its
 amount, and none for a mix. Payments have none once one is refunded (a row
 shows what was paid). Never a figure that silently leaves a cancelled or draft
 row on screen out of it.
@@ -690,7 +690,8 @@ while the transcript stays readable and its records still open. A user with
 more than one company sees the company's name under the panel's title: a
 conversation belongs to one company.
 
-The list is reversed — the newest message at the bottom, the list anchored
+The list is reversed (and shrink-wrapped, so a short chat starts at the top) —
+the newest message at the bottom, the list anchored
 there — rather than the plan's "user message pinned to the top by a trailing
 spacer": it follows a streaming reply with no measuring, and scrolling up
 more than a little stops the following (a chip offers the way back: "Jump to
@@ -948,8 +949,9 @@ keyboard), and Esc cancels. Once settled, the card becomes the app's receipt
 (never the model's): what was done, links to the records, what was skipped
 and why. Every card can show the exact request it sends (its ⋮ →
 **Technical details**, default taxes included), and a mark-paid card of more than one invoice
-totals what it records per currency. Receipts: a create's offers **Open**
-and **Delete draft** (the invoice menu's own queued delete, confirmed, and
+totals what it records per currency. Receipts: a create's links what it saved
+("Invoice 0058 · Acme", "Draft invoice · Acme" while it has no number) and,
+last, offers **Delete draft** (the invoice menu's own queued delete, confirmed, and
 only while it is still an undeleted draft the user may edit — otherwise the
 invoice opens); a mark paid's says how to reverse it; an email's names who
 it went to and that it can't be unsent.
@@ -1030,7 +1032,8 @@ e-invoicing company is no different.
   draft, and paying it there marks it sent (`ShowInvoiceRequest` asks no status,
   `Invoice::isPayable` takes a draft). Deleting the new invoice puts its quote
   to sent, whatever it was (`MarkInvoiceDeleted::triggeredActions`), though not
-  while the quote is archived, so the undo says to restore it first.
+  while the quote is archived, so where one is, or will be, the undo says to
+  restore it first.
 - **A quote is never converted twice.** The quotes are re-read at the tap, and
   one that has an invoice by then is left out; the server refuses one too. A
   conversion is settled by the `invoice_id` each quote reads back with, after a
@@ -1203,7 +1206,7 @@ A deleted or missing invoice, a deleted client, or a user without
 `create_invoice` can't be approved. **Technical details** shows the store it
 sends. At the tap the invoice is read again, and a copy that would differ
 from the one approved is not sent. It is settled as a create, and its
-receipt is a create's: **Open**, **Delete draft**, and the saved total,
+receipt is a create's: its link, **Delete draft**, and the saved total,
 flagged where it differs from the original's.
 
 A mark paid skips an invoice the server reports locked (`is_locked`), as

@@ -98,7 +98,6 @@ class AssistantReplyView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.inTheme;
     final text = reply.text.toString();
     final answers = reply.unplacedAnswers;
     final done =
@@ -140,16 +139,16 @@ class AssistantReplyView extends StatelessWidget {
         Row(
           children: [
             if (onCopy != null)
-              TextButton(
-                style: TextButton.styleFrom(foregroundColor: theme.ink3),
+              _ReplyAction(
+                icon: Icons.copy_outlined,
+                tooltip: context.tr('assistant_copy_reply'),
                 onPressed: onCopy,
-                child: Text(context.tr('copy')),
               ),
             if (onReport != null)
-              TextButton(
-                style: TextButton.styleFrom(foregroundColor: theme.ink3),
+              _ReplyAction(
+                icon: Icons.outlined_flag,
+                tooltip: context.tr('assistant_report_reply'),
                 onPressed: onReport,
-                child: Text(context.tr('report')),
               ),
           ],
         ),
@@ -258,6 +257,56 @@ class AssistantReplyView extends StatelessWidget {
       }
     }
     return out;
+  }
+}
+
+/// What can be done with a reply: an icon, quiet under the words, that lines
+/// up with where they start.
+class _ReplyAction extends StatelessWidget {
+  const _ReplyAction({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  static const double _kGlyph = 16;
+
+  @override
+  Widget build(BuildContext context) {
+    // A finger needs all of its target, so there the glyph starts it; under a
+    // pointer the highlight around the glyph reaches into the margin.
+    final touch = Env.isTouchPrimary;
+    final extent = touch ? InSizes.touchTarget : 28.0;
+    final start = touch ? 0.0 : (_kGlyph - extent) / 2;
+    return Transform.translate(
+      offset: Offset(
+        Directionality.of(context) == TextDirection.rtl ? -start : start,
+        0,
+      ),
+      child: IconButton(
+        tooltip: tooltip,
+        onPressed: onPressed,
+        icon: Icon(icon, size: _kGlyph),
+        style: IconButton.styleFrom(
+          foregroundColor: context.inTheme.ink3,
+          alignment: touch
+              ? AlignmentDirectional.centerStart
+              : Alignment.center,
+          fixedSize: Size.square(extent),
+          minimumSize: Size.square(extent),
+          padding: EdgeInsets.zero,
+          visualDensity: VisualDensity.standard,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(InRadii.r1),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -478,7 +527,9 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
       for (final r in p.rows) _rowFor(context, p.entity, r, today),
     ].whereType<Widget>().toList();
     if (rows.isEmpty) return const SizedBox.shrink();
-    final shown = _all ? rows : rows.take(5).toList();
+    final shown = _all
+        ? rows
+        : rows.take(assistantRowsShown(rows.length, 5)).toList();
     final theme = context.inTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -497,7 +548,7 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
             child: DashboardRecordRows(
               rows: [
                 ...shown,
-                if (!_all && rows.length > 5)
+                if (shown.length < rows.length)
                   AssistantShowAllRow(
                     count: rows.length,
                     onTap: () {
@@ -528,7 +579,7 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
                 'shown': '${p.rows.length}',
                 'total': '${p.total}',
               }),
-              style: TextStyle(color: theme.ink3, fontSize: 12.5),
+              style: TextStyle(color: theme.ink2, fontSize: 12.5),
             ),
           ),
       ],
@@ -549,7 +600,9 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
           children: [
             Expanded(
               child: Text(
-                context.tr(field == 'balance' ? 'balance' : 'total'),
+                context.tr(
+                  field == 'balance' ? 'assistant_total_due' : 'total',
+                ),
                 style: TextStyle(color: theme.ink2, fontSize: 13),
               ),
             ),
@@ -679,6 +732,7 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
         lead: when.lead,
         subline: when.late,
         sublineIsLate: when.late != null,
+        wholeSubline: true,
         amount: money(r[i.showsBalance ? 'balance' : 'amount']),
         badge: status == null
             ? null
@@ -710,6 +764,7 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
               })
             : date(r['date']),
         subline: when == null ? null : rowWhenText(context, when),
+        wholeSubline: true,
         amount: money(r['amount']),
         badge: status == null
             ? null
@@ -810,6 +865,10 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
   }
 }
 
+/// How many of [count] rows a list starts with: [most], or all of them where
+/// that would hide only one or two.
+int assistantRowsShown(int count, int most) => count < most + 3 ? count : most;
+
 /// The last row of a list cut short: the rest of it.
 class AssistantShowAllRow extends StatelessWidget {
   const AssistantShowAllRow({
@@ -869,6 +928,12 @@ const _countedTools = {
   'find_tasks',
 };
 
+/// The words for a tool: its own, or (two that do the same) the ones it shares.
+String _toolKey(String name) => switch (name) {
+  'explain_invoice' || 'explain_quote' => 'assistant_tool_total',
+  _ => 'assistant_tool_$name',
+};
+
 class _ToolRowView extends StatelessWidget {
   const _ToolRowView({required this.tool});
 
@@ -881,11 +946,11 @@ class _ToolRowView extends StatelessWidget {
       // One this app doesn't know (a newer server's) has no words of its own.
       AssistantToolState.running when assistantTool(tool.name) == null =>
         context.tr('assistant_working'),
-      AssistantToolState.running => context.tr('assistant_tool_${tool.name}'),
+      AssistantToolState.running => context.tr(_toolKey(tool.name)),
       AssistantToolState.done => context.tr(
         tool.count == 1 && _countedTools.contains(tool.name)
-            ? 'assistant_tool_${tool.name}_done_one'
-            : 'assistant_tool_${tool.name}_done',
+            ? '${_toolKey(tool.name)}_done_one'
+            : '${_toolKey(tool.name)}_done',
         {'count': '${tool.count ?? 0}'},
       ),
       AssistantToolState.failed => context.tr('assistant_tool_failed'),
@@ -925,7 +990,7 @@ class _ToolRowView extends StatelessWidget {
           Flexible(
             child: Text(
               label,
-              style: TextStyle(color: theme.ink3, fontSize: 12.5),
+              style: TextStyle(color: theme.ink2, fontSize: 12.5),
             ),
           ),
         ],
@@ -977,7 +1042,7 @@ class _NoticeView extends StatelessWidget {
       military: military,
     );
     if (quiet) {
-      return Text(message, style: TextStyle(color: theme.ink3, fontSize: 12.5));
+      return Text(message, style: TextStyle(color: theme.ink2, fontSize: 12.5));
     }
     return Container(
       padding: const EdgeInsets.all(InSpacing.sm + 2),

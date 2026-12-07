@@ -108,18 +108,24 @@ class AssistantPanelHost extends StatelessWidget {
     );
     final framed = DecoratedBox(
       decoration: BoxDecoration(
-        border: BorderDirectional(start: BorderSide(color: theme.border)),
         boxShadow: mode == AssistantPanelMode.sheet ? theme.shadow2 : null,
       ),
-      // The panel reaches the window's top, bottom and end edges, so it owns
-      // their insets: the status bar, the home indicator, a tablet's nav bar.
-      child: Builder(
-        builder: (context) {
-          final rtl = Directionality.of(context) == TextDirection.rtl;
-          // rtl: physical — SafeArea's sides are physical; the panel sits
-          // at the end edge, the left in a right-to-left locale.
-          return SafeArea(left: rtl, right: !rtl, child: panel);
-        },
+      child: DecoratedBox(
+        // Over the panel, whose own surface would hide it.
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          border: BorderDirectional(start: BorderSide(color: theme.border)),
+        ),
+        // The panel reaches the window's top, bottom and end edges, so it owns
+        // their insets: the status bar, the home indicator, a tablet's nav bar.
+        child: Builder(
+          builder: (context) {
+            final rtl = Directionality.of(context) == TextDirection.rtl;
+            // rtl: physical — SafeArea's sides are physical; the panel sits
+            // at the end edge, the left in a right-to-left locale.
+            return SafeArea(left: rtl, right: !rtl, child: panel);
+          },
+        ),
       ),
     );
     // The same wrappers in both modes — what changes is whether they act —
