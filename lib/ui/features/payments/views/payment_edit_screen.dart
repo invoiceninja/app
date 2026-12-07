@@ -3,8 +3,10 @@ import 'package:provider/provider.dart';
 
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/payment.dart';
+import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/payment_types.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/data/repositories/client_settings_cascade.dart';
 import 'package:admin/ui/core/detail/entity_detail_actions_row.dart';
 import 'package:admin/ui/core/edit/after_save_create_action.dart';
 import 'package:admin/ui/core/edit/carry_edit_entities.dart';
@@ -25,6 +27,12 @@ class PaymentEditScreen extends StatelessWidget {
   /// edit (uses the fetched record) and for create (which reads the staged
   /// draft via `Services.takeCreateDraft`).
   final Payment? cloneFrom;
+
+  static bool _mayAddExpense(Services services) {
+    final me = services.auth.session.value?.currentCompany;
+    return (me?.moduleEnabled(EntityType.expense) ?? false) &&
+        (me?.can('create_expense') ?? false);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -54,6 +62,26 @@ class PaymentEditScreen extends StatelessWidget {
           existing: existing,
           cloneFrom: clone,
           translate: ctx.tr,
+          // A fee is an expense, so only where one could be added.
+          recordFee: _mayAddExpense(services)
+              ? (fee) async {
+                  // A payment need not name its currency (Enter Payment from
+                  // an invoice): it is the client's. An expense's would be
+                  // the company's.
+                  final currencyId = fee.currencyId.isNotEmpty
+                      ? fee.currencyId
+                      : await watchEffectiveClientCurrency(
+                          clients: services.clients,
+                          groups: services.groupSettings,
+                          companyId: companyId,
+                          clientId: fee.clientId,
+                        ).first;
+                  await services.expenses.create(
+                    companyId: companyId,
+                    draft: fee.copyWith(currencyId: currencyId),
+                  );
+                }
+              : null,
           useCommaAsDecimalPlace:
               services
                   .formatterIfReady(companyId)

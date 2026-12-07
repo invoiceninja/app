@@ -79,6 +79,7 @@ class _RecurringExpenseEditScheduleSectionState
           if (!endless)
             EntityEditField(
               numeric: true,
+              calculates: false,
               useCommaAsDecimalPlace: vm.useCommaAsDecimalPlace,
               label: context.tr('remaining_cycles'),
               initial:

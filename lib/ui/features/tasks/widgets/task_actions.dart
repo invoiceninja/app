@@ -4,6 +4,11 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/domain/tasks/task_merge.dart';
+import 'package:admin/domain/tasks/task_merger.dart';
+import 'package:admin/ui/features/tasks/widgets/merge_tasks_dialog.dart';
+import 'package:admin/ui/core/list/entity_list_screen_scaffold.dart'
+    show SelectionActionOutcome;
 import 'package:admin/app/router.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/client.dart';
@@ -614,6 +619,62 @@ class TaskActions {
         if (!requireSynced(context, task.id)) return;
         await addTasksToInvoice(context, services, companyId, [task]);
     }
+  }
+
+  /// Makes one task of [selected] (invoiceninja/invoiceninja#4926). Completes
+  /// with [SelectionActionOutcome.cancelled] when nothing was merged, which
+  /// keeps the selection.
+  static Future<Object?> mergeTasks(
+    BuildContext context,
+    Services services,
+    List<Task> selected,
+  ) async {
+    if (selected.length < 2) {
+      Notify.info(context, context.tr('merge_tasks_select'));
+      return SelectionActionOutcome.cancelled;
+    }
+    // Said before anything is asked; the merge checks again, on the server's
+    // copies.
+    final problem = taskMergeProblem(selected);
+    if (problem != null) {
+      Notify.warning(context, context.tr(problem.messageKey));
+      return SelectionActionOutcome.cancelled;
+    }
+    final companyId = services.auth.session.value!.currentCompanyId;
+    final merger = TaskMerger(
+      tasks: services.tasks,
+      fetch: (id) async =>
+          Task.fromApi((await services.tasks.api.get(id)).data),
+      awaitRow: (rowId) =>
+          services.sync.awaitRow(rowId: rowId, companyId: companyId),
+      // Only one that hasn't gone: not one on the wire.
+      withdraw: (rowId) =>
+          services.sync.discardFailedSave(rowId, onlyIdle: true),
+      isOnline: () => services.connectivity.isOnline,
+      isCurrentCompany: () =>
+          services.auth.session.value?.currentCompanyId == companyId,
+    );
+    final result = await showMergeTasksDialog(
+      context,
+      tasks: selected,
+      merge: (keepId) => merger.merge(
+        companyId: companyId,
+        keepId: keepId,
+        otherIds: [
+          for (final t in selected)
+            if (t.id != keepId) t.id,
+        ],
+      ),
+    );
+    if (result == null || !context.mounted) {
+      return SelectionActionOutcome.cancelled;
+    }
+    if (result.problemKey case final key?) {
+      Notify.error(context, context.tr(key));
+      return SelectionActionOutcome.cancelled;
+    }
+    Notify.success(context, context.tr('merged_tasks'));
+    return null;
   }
 
   /// "Invoice Task": one pre-filled invoice from [tasks], which may span

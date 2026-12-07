@@ -369,4 +369,65 @@ void main() {
     expect(await db.savedViewsDao.byId(view.id), isNotNull);
     expect(await queuedPatches(), isEmpty);
   });
+
+  group('saved email messages', () {
+    Future<List<String>> bodies() async => [
+      for (final m in await repo.watchEmailMessages('co').first) m.body,
+    ];
+
+    test(
+      'a save from an older copy of the settings does not lose one',
+      () async {
+        await seedSettingsRow();
+        await repo.saveEmailMessage(
+          companyId: 'co',
+          name: 'Deposit',
+          subject: '',
+          body: '<p>Pay</p>',
+        );
+        await deliverQueued();
+
+        // Another device, or React, wrote the object back without it.
+        await serverSends({});
+        expect(await bodies(), ['<p>Pay</p>']);
+        expect(
+          (await queuedPatches()).single.keys.single,
+          startsWith('flutter_'),
+        );
+      },
+    );
+
+    test('is no list view: the sidebar and the lists pass it over', () async {
+      await seedSettingsRow();
+      await repo.saveEmailMessage(
+        companyId: 'co',
+        name: 'Deposit',
+        subject: '',
+        body: 'x',
+      );
+      for (final type in EntityType.values) {
+        expect(type.name, isNot(kEmailMessageSavedViewType));
+      }
+      expect(await repo.watchReportViews('co').first, isEmpty);
+    });
+
+    test('saved over another, there is still one', () async {
+      await seedSettingsRow();
+      await repo.saveEmailMessage(
+        companyId: 'co',
+        name: 'A',
+        subject: '',
+        body: '1',
+      );
+      final id = (await repo.watchEmailMessages('co').first).single.id;
+      await repo.saveEmailMessage(
+        companyId: 'co',
+        name: 'A',
+        subject: '',
+        body: '2',
+        replaceId: id,
+      );
+      expect(await bodies(), ['2']);
+    });
+  });
 }

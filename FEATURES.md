@@ -262,11 +262,14 @@ the honest default.
 | Invoice — mark sent | ✅ | ✅ | ✅ | ✅ | |
 | Invoice — mark paid | ✅ | ✅ | ✅ | ✅ | |
 | Invoice — mark partial payment | ✅ | ✅ | ✅ | ✅ | |
+| Invoice / quote / credit — deposit as a share of the total (`25%`, or the field's % menu) | ❌ | ❌ | ✅ | | invoiceninja#5315; worked out once, then an amount |
 | Invoice — refund / credit application | ✅ | ✅ | ✅ | ✅ | |
 | Invoice — cancel | ✅ | ✅ | ✅ | ✅ | |
 | Invoice — bulk cancel from the list (sent / partial only, never paid or unsaved) | ✅ | ✅ | ✅ | | docs/bulk-actions.md |
 | Invoice — rectify (reversal / correction) | ✅ | ❌ | ✅ | ✅ | |
 | Invoice — email to client | ✅ | ✅ | ✅ | ✅ | |
+| Send Email — saved messages: keep a subject and body under a name and pick it on a later send (synced, the user's own) | ❌ | ❌ | ✅ | | invoiceninja#1938, #7539; hosted Free can't change an email's text, so it isn't offered there |
+| Invoice / quote — Send Email on a draft dated before today offers today's date (due dates keep their distance) | ❌ | ❌ | ✅ | | invoiceninja#11675; not on a locked invoice |
 | Invoice — schedule email (delayed send) | ✅ | ❌ | ✅ | ✅ | |
 | Invoice — change template / design | ✅ | ✅ | ✅ | ✅ | |
 | Invoice — run template (one invoice or a list selection; the PDF opens in the app or is emailed to you) | ✅ | ✅ | ✅ | | docs/running-a-template.md |
@@ -413,6 +416,7 @@ the honest default.
 | Payment — edit | ✅ | ✅ | ✅ | ✅ | |
 | Payment — the invoices and credits it paid, each a link to its record: on the record's Details card (up to three by name with the amount, past that a count; the Invoices tab lists them all) and on a saved payment's editor (number, the invoice's date, amount) | ✅ | ✅ | ✅ | | Beta feedback 2026-12-05: on a desktop Save keeps the editor open, so the record's tab was out of sight. React shows them on its payment edit page (`PaymentOverviewInvoice`) |
 | Payment — record manual payment | ✅ | ✅ | ✅ | ✅ | |
+| Payment — fee on a new payment (an amount, `2.9%` or `2.9%+0.30`), also saved as a paid expense | ❌ | ❌ | ✅ | | invoiceninja#7788; needs the Expenses module and `create_expense` |
 | Payment — apply to specific invoice | ✅ | ✅ | ✅ | ✅ | |
 | Payment — new payment starts from an invoice (fills the client, currency and full balance) | ✅ | ❌ | ✅ | | v2: an Invoice picker under Client ("or"), unpaid invoices newest first, narrowed to the chosen client; it gives way to the allocations section once two invoices are allocated |
 | Payment — select several invoices at once: a checklist of the client's open invoices (number, date, open amount, Select All, a filter past six), with the total ticked and, once an amount is typed, what it leaves unapplied — rows stop being offered once it is used up, so no invoice is allocated zero | ✅ | ❌ | ✅ | | React: a ticked table on the create screen; v1 and v2 had only one picker row per invoice |
@@ -532,6 +536,7 @@ the honest default.
 | Task — set the status and assignee while creating one from a quote / invoice line | ❌ | ❌ | ✅ | | |
 | Task — add to existing invoice | ✅ | ✅ | ✅ | | |
 | Task — bulk invoice / add to invoice from a multi-select (multi-client rejected, multi-project grouped) | ✅ | ✅ | ✅ | | |
+| Task — merge the selected tasks into one (its time, descriptions and estimate; the others emptied and archived) | ❌ | ❌ | ✅ | | invoiceninja#4926, #12286; online only, one client, no overlapping time |
 | Task — generated line items carry the project header + time-log details per Task Settings (`invoice_task_project` / `_project_header` / `_datelog` / `_timelog` / `_hours` / `_item_description`) | 🟡 | ✅ | ✅ | | |
 | Task — list `client:` filter | ✅ | ✅ | ✅ | | |
 | Task — status colors | ✅ | ✅ | ✅ | ✅ | |
@@ -643,6 +648,7 @@ the honest default.
 | Expense — clone | ✅ | ✅ | ✅ | ✅ | |
 | Expense — clone to recurring expense | ✅ | ✅ | ✅ | ✅ | |
 | Expense — categorize | ✅ | ✅ | ✅ | ✅ | |
+| Expense — a new expense takes the category of the vendor's last one, until the user picks another | ❌ | ❌ | ✅ | | invoiceninja#2140 |
 | Expense — bulk change category (works offline; a category is required, as on the server) | ✅ | ❌ | ✅ | | Beta feedback; one `bulk_categorize` outbox row per expense (docs/bulk-actions.md) |
 | Expense — link to vendor | ✅ | ✅ | ✅ | ✅ | |
 | Expense — link to project / client | ✅ | ✅ | ✅ | ✅ | |
@@ -662,6 +668,7 @@ the honest default.
 | Expense — bulk actions | ✅ | ✅ | ✅ | ✅ | |
 | Expense — bulk update (mass-edit taxes, custom fields, notes, invoiceable, inclusive taxes, client, project) | ✅ | ❌ | ✅ | | Fields are the server's own whitelist (`statics.bulk_updates`) |
 | Expense — import (CSV) | ✅ | 🟡 | ✅ | ✅ | |
+| Expense — import suppliers' e-invoices (XML, or a PDF with one inside; admins, Import & Export) | ✅ | ❌ | ✅ | | React takes XML only. The server imports in the background; a self-billed invoice becomes an invoice |
 | Expense — tags (attach via picker, list `tag_ids` filter + column, detail chips) | ✅ | — | ✅ | | |
 | Expense — list columns Payment Type, Transaction Reference, Net Amount, Exchange Rate, Should Be Invoiced and Tax Name / Rate 1-3, each sortable (admin-portal's column ids) | ✅ | ✅ | ✅ | | Beta-user request |
 
@@ -1267,6 +1274,7 @@ Field-level breakdown of every option under each settings panel. Source of truth
 | API Tokens (CRUD) | ✅ | ✅ | ✅ | ✅ | |
 | API Tokens — show / copy a saved token's full value on Edit (fetched from `GET /tokens/{id}`, never stored), plus a copyable Endpoint row | ✅ | 🟡 | ✅ | | |
 | API Webhooks (CRUD) | ✅ | ✅ | ✅ | ✅ | |
+| API Webhooks — several events on a new webhook, saved as one webhook each | ❌ | ❌ | ✅ | | invoiceninja#12030; the server's webhook has one event |
 | API Docs (link) | ✅ | ✅ | ✅ | ✅ | |
 | Zapier integration | ✅ | ✅ | ✅ | ✅ | |
 | More from Invoice Ninja: WordPress plugin link (admins on Pro / Enterprise / self-hosted, plus a setup card on API Tokens) and Chrome extension link (desktop Chrome, never native macOS / iOS; also on Task Settings) — `docs/companion-apps.md` | — | — | ✅ | | |
@@ -1893,6 +1901,8 @@ Shown only once the new invoiceninja.org serves the gallery API (docs/template-g
 | Responsive layout — tablet | ✅ | ✅ | ✅ | ✅ | |
 | Responsive layout — desktop | ✅ | ✅ | ✅ | ✅ | |
 | Column picker on lists | ✅ | ✅ | ✅ | ✅ | |
+| Lists — Shift-click selects every row between two | ❌ | ❌ | ✅ | | admin-portal#528 |
+| Amount fields work out arithmetic (`120*1.2`, `200-10%`) | ❌ | ❌ | ✅ | | invoiceninja#11081 |
 | Resizable list columns: drag a header's edge (pointer or touch), saved per device, double-click resets; spare width widens the text columns | ✅ | ❌ | ✅ | | |
 | List columns — custom fields under the company's configured label, values formatted by type (date / Yes-No), unconfigured slots hidden | ✅ | 🟡 | ✅ | | |
 | List columns — record metadata on every entity (state, created, archived, deleted, documents, created-by, assigned user) | ✅ | ✅ | ✅ | | |

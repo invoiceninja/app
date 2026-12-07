@@ -10,6 +10,7 @@ import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/models/domain/saved_view.dart';
 import 'package:admin/data/repositories/saved_views_sync.dart';
 import 'package:admin/data/repositories/user_settings_repository.dart';
+import 'package:admin/domain/saved_email_message.dart';
 import 'package:admin/domain/entity_state.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/list_status_tabs.dart';
@@ -122,6 +123,9 @@ Map<String, dynamic> normalizeSnapshot(
 /// read skips these rows (`_decodeRows`), and every report read asks for
 /// exactly this value, so the two kinds never see each other.
 const String kReportSavedViewType = 'report';
+
+/// The `entity_type` of a saved email message's row (Send Email).
+const String kEmailMessageSavedViewType = 'email_message';
 
 /// A named arrangement of one report: its range and filters, its columns,
 /// how it is grouped and sorted, which figure it charts.
@@ -548,6 +552,70 @@ class SavedViewsRepository {
       );
     }
     return out;
+  }
+
+  // ── Saved email messages ──────────────────────────────────────────────
+
+  /// The user's saved email messages in [companyId], by name. Kept with the
+  /// views for how those sync: other clients write the settings object whole
+  /// from older copies, and a message is words that exist nowhere else.
+  Stream<List<SavedEmailMessage>> watchEmailMessages(String companyId) => db
+      .savedViewsDao
+      .watchForEntity(companyId, kEmailMessageSavedViewType)
+      .map((rows) {
+        final out = <SavedEmailMessage>[];
+        for (final row in rows) {
+          final payload = _decodePayload(row.payloadJson);
+          final subject = payload?['subject'];
+          final body = payload?['body'];
+          if (subject is! String || body is! String) continue;
+          out.add(
+            SavedEmailMessage(
+              id: row.id,
+              name: row.name,
+              subject: subject,
+              body: body,
+            ),
+          );
+        }
+        return out..sort(
+          (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+        );
+      });
+
+  /// Saves a message, over the one called [replaceId] when given. [delete]
+  /// removes one.
+  Future<void> saveEmailMessage({
+    required String companyId,
+    required String name,
+    required String subject,
+    required String body,
+    String? replaceId,
+  }) async {
+    final nowMs = _now().millisecondsSinceEpoch;
+    final payload = _encode({'subject': subject, 'body': body});
+    if (replaceId != null) {
+      await db.savedViewsDao.updateById(
+        id: replaceId,
+        name: name,
+        payloadJson: payload,
+        now: nowMs,
+      );
+      return _syncUpdated(replaceId);
+    }
+    final id = _uuid.v4();
+    await db.savedViewsDao.insertView(
+      SavedViewsCompanion(
+        id: Value(id),
+        companyId: Value(companyId),
+        entityType: const Value(kEmailMessageSavedViewType),
+        name: Value(name),
+        payloadJson: Value(payload),
+        createdAt: Value(nowMs),
+        updatedAt: Value(nowMs),
+      ),
+    );
+    await _syncToServer(companyId, id);
   }
 
   /// Apply [viewId]: splice its snapshot into `nav_state.filters_json` at

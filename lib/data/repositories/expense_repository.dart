@@ -158,6 +158,42 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
         .map((rows) => rows.map(_fromRow).toList(growable: false));
   }
 
+  /// The category of the last expense recorded for [vendorId] (null for none).
+  /// Read from the device; when it has none, from the vendor's newest page on
+  /// the server, at most once per vendor per session.
+  Future<String?> lastCategoryForVendor({
+    required String companyId,
+    required String vendorId,
+  }) async {
+    if (vendorId.isEmpty || vendorId.startsWith('tmp_')) return null;
+    Future<String?> cached() => db.expenseDao.latestCategoryForVendor(
+      companyId: companyId,
+      vendorId: vendorId,
+    );
+    final local = await cached();
+    if (local != null) return local;
+    final key = '$companyId|$vendorId';
+    if (!_vendorExpensesFetched.add(key)) return null;
+    try {
+      await ensurePageLoaded(
+        companyId: companyId,
+        page: 1,
+        extraFilters: {
+          'vendor_id': {vendorId},
+          'sort': {'date|desc'},
+        },
+      );
+    } catch (_) {
+      // Offline, say: asked again for the next expense.
+      _vendorExpensesFetched.remove(key);
+      return null;
+    }
+    return cached();
+  }
+
+  /// `companyId|vendorId` pairs [lastCategoryForVendor] already fetched.
+  final Set<String> _vendorExpensesFetched = {};
+
   Stream<List<Expense>> watchForClient({
     required String companyId,
     required String clientId,

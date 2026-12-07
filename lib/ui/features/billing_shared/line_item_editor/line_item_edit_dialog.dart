@@ -9,6 +9,7 @@ import 'package:admin/data/models/domain/tax_rate.dart';
 import 'package:admin/domain/product_tax_categories.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/edit/custom_field_input.dart';
+import 'package:admin/ui/core/widgets/calculate_on_blur.dart';
 import 'package:admin/ui/core/widgets/field_label.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/core/widgets/spell_check.dart';
@@ -260,16 +261,20 @@ class _LineItemEditDialogState extends State<_LineItemEditDialog> {
               Row(
                 children: [
                   Expanded(
-                    child: LabeledField(
-                      label: label('unit_cost'),
-                      child: TextField(
-                        controller: _cost,
-                        decoration: InputDecoration(
-                          labelText: label('unit_cost'),
-                        ),
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                          signed: true,
+                    child: CalculateOnBlur(
+                      controller: _cost,
+                      useCommaAsDecimalPlace: widget.useComma,
+                      child: LabeledField(
+                        label: label('unit_cost'),
+                        child: TextField(
+                          controller: _cost,
+                          decoration: InputDecoration(
+                            labelText: label('unit_cost'),
+                          ),
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                            signed: true,
+                          ),
                         ),
                       ),
                     ),

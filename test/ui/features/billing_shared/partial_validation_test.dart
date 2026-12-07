@@ -88,6 +88,43 @@ void main() {
   }
 
   for (final name in _viewModels.keys) {
+    group('$name deposit as a share of the total', () {
+      test('is worked out once', () {
+        final vm = withTotal(name, '199.99');
+        vm.setPartial('25%');
+        expect(vm.draft.partial, Decimal.parse('50'));
+
+        vm.replaceLineItems([
+          emptyLineItem().copyWith(
+            notes: 'More',
+            cost: Decimal.parse('1000'),
+            quantity: Decimal.one,
+          ),
+        ]);
+        expect(vm.draft.partial, Decimal.parse('50'));
+      });
+
+      test('rounds to the currency, and 33.3 % is not 33', () {
+        final vm = withTotal(name, '100');
+        vm.totalsAt(0);
+        vm.setPartial('33.3 %');
+        expect(vm.draft.partial, Decimal.parse('33'));
+        vm.totalsAt(3);
+        vm.setPartial('33.3333%');
+        expect(vm.draft.partial, Decimal.parse('33.333'));
+      });
+
+      test('a plain amount is still an amount', () {
+        final vm = withTotal(name, '100');
+        vm.setPartial('25');
+        expect(vm.draft.partial, Decimal.parse('25'));
+        vm.setPartial('10+50%');
+        expect(vm.draft.partial, Decimal.parse('15'));
+      });
+    });
+  }
+
+  for (final name in _viewModels.keys) {
     group(name, () {
       test('a negative total with no deposit saves', () {
         final vm = withTotal(name, '-2000');

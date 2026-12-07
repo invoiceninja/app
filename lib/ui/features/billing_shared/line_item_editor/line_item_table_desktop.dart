@@ -29,6 +29,7 @@ import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/edit/custom_field_input.dart';
 import 'package:admin/ui/core/list/entity_list_constants.dart';
 import 'package:admin/ui/core/widgets/back_dismissible_menu_anchor.dart';
+import 'package:admin/ui/core/widgets/calculate_on_blur.dart';
 import 'package:admin/ui/core/widgets/in_date_field.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/overflow_tooltip_text.dart';
@@ -2973,12 +2974,17 @@ class _RowStateW extends State<_Row> {
       key: ValueKey(column.id),
       child: Padding(
         padding: const EdgeInsetsDirectional.only(end: _kCellPadH),
-        child: _NumericCell(
+        child: CalculateOnBlur(
           controller: controller,
-          focusNode: focusNode,
-          onChanged: scheduleCommit,
-          errorText: errors?[errorKey],
-          onTabForward: column.kind == lastTyping ? onTabFromLastCell : null,
+          useCommaAsDecimalPlace:
+              formatter?.settings.useCommaAsDecimalPlace ?? false,
+          child: _NumericCell(
+            controller: controller,
+            focusNode: focusNode,
+            onChanged: scheduleCommit,
+            errorText: errors?[errorKey],
+            onTabForward: column.kind == lastTyping ? onTabFromLastCell : null,
+          ),
         ),
       ),
     );

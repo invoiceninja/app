@@ -36,6 +36,7 @@ import 'package:admin/ui/features/billing_shared/contacts/billing_doc_contacts_s
 import 'package:admin/ui/features/billing_shared/detail/billing_doc_standing.dart';
 import 'package:admin/ui/features/billing_shared/edit/billing_doc_client_picker.dart';
 import 'package:admin/ui/features/billing_shared/edit/billing_doc_date_order.dart';
+import 'package:admin/ui/features/billing_shared/edit/billing_doc_deposit_field.dart';
 import 'package:admin/ui/features/billing_shared/edit/billing_doc_edit_desktop_shell.dart';
 import 'package:admin/ui/features/billing_shared/edit/billing_doc_edit_fab.dart';
 import 'package:admin/ui/features/billing_shared/edit/billing_doc_edit_find.dart';
@@ -1050,20 +1051,15 @@ class _DetailsPanelDesktopState<T extends BillingDocFields>
       ],
       ...?scheduleFields?.call(context),
       if (partialVm != null)
-        LabeledField(
-          label: context.tr('partial'),
-          child: TextField(
-            controller: _partial,
-            decoration: billingFieldDecoration(
-              context,
-              label: context.tr('partial'),
-              errorText: vm.fieldErrorFor('partial'),
-            ),
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            onChanged: partialVm.setPartial,
-            textInputAction: TextInputAction.done,
-            onSubmitted: _saveOnEnter(context),
+        BillingDocDepositField(
+          vm: partialVm,
+          controller: _partial,
+          decoration: billingFieldDecoration(
+            context,
+            label: context.tr('partial'),
+            errorText: vm.fieldErrorFor('partial'),
           ),
+          onSubmitted: _saveOnEnter(context),
         ),
       // Its due date only once a partial is set — under the partial, so
       // typing the first digit never moves the field being typed in.
@@ -2024,20 +2020,15 @@ class _DetailsTabState<T extends BillingDocFields>
         onSubmitted: _saveOnEnter(context),
       ),
     );
-    Widget partialField() => LabeledField(
-      label: context.tr('partial'),
-      child: TextField(
-        controller: _partial,
-        focusNode: _partialFocus,
-        decoration: InputDecoration(
-          labelText: context.tr('partial'),
-          errorText: vm.fieldErrorFor('partial'),
-        ),
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        onChanged: partialVm!.setPartial,
-        textInputAction: TextInputAction.done,
-        onSubmitted: _saveOnEnter(context),
+    Widget partialField() => BillingDocDepositField(
+      vm: partialVm!,
+      controller: _partial,
+      focusNode: _partialFocus,
+      decoration: InputDecoration(
+        labelText: context.tr('partial'),
+        errorText: vm.fieldErrorFor('partial'),
       ),
+      onSubmitted: _saveOnEnter(context),
     );
     Widget partialDueDate() => InDateField(
       value: _partialDueDateOf(vm.draft)?.toDateTime(),

@@ -11,8 +11,12 @@ import 'package:admin/data/models/domain/credit.dart';
 import 'package:admin/data/models/domain/invoice.dart';
 import 'package:admin/data/models/domain/purchase_order.dart';
 import 'package:admin/data/models/domain/quote.dart';
+import 'package:admin/data/models/value/date.dart';
+import 'package:admin/domain/billing/draft_date.dart';
+import 'package:admin/domain/billing/invoice_lock.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/empty_state.dart';
+import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/features/billing_shared/billing_doc_type.dart';
 import 'package:admin/ui/features/billing_shared/email/billing_doc_email_screen.dart';
 import 'package:admin/utils/formatting.dart';
@@ -151,6 +155,8 @@ class _BillingDocEmailRouteScreenState
     })
     pdfFetcher,
     required Object pdfRevision,
+    Date? draftDate,
+    Future<void> Function()? onUseToday,
   }) => BillingDocEmailScreen(
     services: _services,
     companyId: _companyId,
@@ -172,7 +178,57 @@ class _BillingDocEmailRouteScreenState
     pdfFetcher: pdfFetcher,
     pdfRevision: pdfRevision,
     initialTemplate: widget.initialTemplate,
+    // Its words need the company's date format.
+    draftDate: _formatter == null ? null : draftDate,
+    onUseToday: onUseToday,
   );
+
+  /// [e]'s dates moved to today, when it is a draft dated before then that
+  /// this user may edit.
+  DraftDates? _datesFromToday(
+    BillingDocPartialFields e, {
+    required bool isDraft,
+    required bool editable,
+  }) => isDraft && editable
+      ? draftDatesFrom(
+          Date.today(),
+          date: e.date,
+          dueDate: e.dueDate,
+          partialDueDate: e.partialDueDate,
+        )
+      : null;
+
+  /// Dates the draft [e] today. The lock is asked of the date it has now: the
+  /// server asks it of the date it stored, so an invoice locked at the end of
+  /// its month is not let out by the new one.
+  Future<void> _useToday(
+    BuildContext context,
+    Invoice e,
+    DraftDates dates,
+  ) async {
+    final lock = await resolveInvoiceLockReason(
+      settings: _services.settings,
+      companyId: _companyId,
+      invoice: e,
+    );
+    if (lock != InvoiceLockReason.none) {
+      if (context.mounted) {
+        Notify.warning(context, context.tr(invoiceLockMessageKey(lock)));
+      }
+      return;
+    }
+    await _services.invoices.save(
+      companyId: _companyId,
+      invoice: e.copyWith(
+        date: dates.date,
+        dueDate: dates.dueDate,
+        partialDueDate: dates.partialDueDate,
+      ),
+    );
+  }
+
+  bool _mayEdit(String permission) =>
+      _services.auth.session.value?.currentCompany?.can(permission) ?? false;
 
   Widget _invoice() => StreamBuilder<Invoice?>(
     stream: _invoiceDoc,
@@ -182,8 +238,15 @@ class _BillingDocEmailRouteScreenState
       }
       final e = snap.data;
       if (e == null) return _notFound(context);
+      final dates = _datesFromToday(
+        e,
+        isDraft: e.isDraft,
+        editable: !e.isDeleted && _mayEdit('edit_invoice'),
+      );
       return _screen(
         pdfRevision: e,
+        draftDate: dates == null ? null : e.date,
+        onUseToday: dates == null ? null : () => _useToday(context, e, dates),
         invitations: e.invitations,
         isDirty: e.isDirty,
         clientId: e.clientId,
@@ -233,8 +296,24 @@ class _BillingDocEmailRouteScreenState
       }
       final e = snap.data;
       if (e == null) return _notFound(context);
+      final dates = _datesFromToday(
+        e,
+        isDraft: e.isDraft,
+        editable: !e.isDeleted && _mayEdit('edit_quote'),
+      );
       return _screen(
         pdfRevision: e,
+        draftDate: dates == null ? null : e.date,
+        onUseToday: dates == null
+            ? null
+            : () => _services.quotes.save(
+                companyId: _companyId,
+                quote: e.copyWith(
+                  date: dates.date,
+                  dueDate: dates.dueDate,
+                  partialDueDate: dates.partialDueDate,
+                ),
+              ),
         invitations: e.invitations,
         isDirty: e.isDirty,
         clientId: e.clientId,

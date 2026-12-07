@@ -3896,3 +3896,9 @@ All in `app/Services/Chart/`. The app works around 2 and 3; it can't around 1 or
 Two figures worth knowing about, neither a bug: `weighted_*` multiplies what a client owes by `min(paid invoices / 30, 1)`, so a new client's invoices count for almost nothing; and "late" goes by the *first* payment, so an invoice paid in part on time and the rest late is on time.
 
 **Client status:** done. The app asks by the day from yesterday, reads `amount` and never `weighted_*`, and never shows the risk score.
+
+## Saving a task again can zero its shortest time entries — **O (found 2026-12-07 building task merging; read against v5-develop, not probed)**
+
+`TaskRepository::roundTimeLog` runs on every entry of every save. With `task_round_to_nearest` set and `task_round_up` off, `if ($interval <= $this->task_round_to_nearest) return $start_time;` also catches an interval *equal* to the increment. So under 15-minute rounding down, 20 minutes is stored as 15, and the next save of that task, for any reason, stores it as 0. **Fix:** `<` in place of `<=`.
+
+**Client status:** task merging reads the kept task back and empties nothing when its time is not what was sent. An ordinary edit has no such guard.

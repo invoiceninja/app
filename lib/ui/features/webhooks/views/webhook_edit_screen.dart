@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/webhook.dart';
 import 'package:admin/l10n/localization.dart';
@@ -71,6 +72,7 @@ class WebhookEditScreen extends StatelessWidget {
               onChanged: (id) => vm.setEventId(id ?? ''),
               errorText: vm.fieldErrorFor('event_id'),
             ),
+            if (vm.isCreate && vm.draft.eventId.isNotEmpty) _MoreEvents(vm: vm),
             const SizedBox(height: 8),
             _RestMethodSelector(vm: vm),
           ],
@@ -79,6 +81,49 @@ class WebhookEditScreen extends StatelessWidget {
           title: context.tr('headers'),
           children: [WebhookHeadersEditor(vm: vm)],
         ),
+      ],
+    );
+  }
+}
+
+/// The other events a new webhook is for, and a picker that adds one.
+class _MoreEvents extends StatelessWidget {
+  const _MoreEvents({required this.vm});
+  final WebhookEditViewModel vm;
+
+  @override
+  Widget build(BuildContext context) {
+    final more = vm.moreEventIds;
+    final left = [
+      for (final id in kWebhookEventNames.keys)
+        if (id != vm.draft.eventId && !more.contains(id)) id,
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (more.isNotEmpty)
+          Wrap(
+            spacing: InSpacing.sm,
+            runSpacing: InSpacing.sm,
+            children: [
+              for (final id in more)
+                InputChip(
+                  label: Text(context.tr(kWebhookEventNames[id] ?? id)),
+                  onDeleted: () => vm.removeEvent(id),
+                ),
+            ],
+          ),
+        if (left.isNotEmpty)
+          SearchableDropdownField<String>(
+            // A blank field again for each event added.
+            key: ValueKey(more.length),
+            label: context.tr('add_another_event'),
+            initialValue: null,
+            items: left,
+            displayString: (id) => context.tr(kWebhookEventNames[id] ?? id),
+            idOf: (id) => id,
+            onChanged: (id) => vm.addEvent(id ?? ''),
+          ),
       ],
     );
   }

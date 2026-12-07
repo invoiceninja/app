@@ -1,14 +1,22 @@
 import 'package:decimal/decimal.dart';
+import 'package:logging/logging.dart';
 
+import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/data/models/domain/payment.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/repositories/_repository_helpers.dart';
 import 'package:admin/data/repositories/payment_repository.dart';
 import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/ui/core/edit/generic_edit_view_model.dart';
+import 'package:admin/ui/features/expenses/view_models/expense_edit_view_model.dart'
+    show emptyExpense;
+import 'package:admin/ui/features/billing_shared/view_models/billing_doc_edit_view_model.dart'
+    show isPercentInput;
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/data/repositories/document_bearing_repository.dart';
 import 'package:admin/domain/validation/server_save_rules.dart';
+
+final _log = Logger('PaymentEdit');
 
 /// Translation key surfaced as a toast when [PaymentEditViewModel
 /// .validateForSave] detects credits exceed invoices.
@@ -52,6 +60,7 @@ class PaymentEditViewModel extends GenericEditViewModel<Payment> {
     bool defaultSendEmail = false,
     bool enableApplyingPayments = true,
     String Function(String key)? translate,
+    Future<void> Function(Expense fee)? recordFee,
     super.sync,
     super.connectivity,
     super.useCommaAsDecimalPlace,
@@ -63,6 +72,7 @@ class PaymentEditViewModel extends GenericEditViewModel<Payment> {
        _amountDirty =
            ((existing ?? cloneFrom)?.amount ?? Decimal.zero) != Decimal.zero,
        _translate = translate ?? _identity,
+       _recordFee = recordFee,
        super(
          initialDraft: cloneFrom ?? existing ?? emptyPayment(),
          original: existing,
@@ -227,7 +237,8 @@ class PaymentEditViewModel extends GenericEditViewModel<Payment> {
         d.amount != Decimal.zero ||
         d.transactionReference.isNotEmpty ||
         d.privateNotes.isNotEmpty ||
-        d.paymentables.isNotEmpty;
+        d.paymentables.isNotEmpty ||
+        _feeInput.isNotEmpty;
   }
 
   /// Returns a translation key if the draft fails a hard validation rule,
@@ -290,7 +301,92 @@ class PaymentEditViewModel extends GenericEditViewModel<Payment> {
     return repo.save(companyId: companyId, payment: draft, sendEmail: false);
   }
 
-  void resetToEmpty() => reset(emptyDraft: emptyPayment());
+  void resetToEmpty() {
+    _feeInput = '';
+    reset(emptyDraft: emptyPayment());
+  }
+
+  // ── What the payment cost to take (invoiceninja/invoiceninja#7788) ──
+
+  final Future<void> Function(Expense fee)? _recordFee;
+  String _feeInput = '';
+  String _feeCategoryId = '';
+  bool _feeRecorded = false;
+
+  /// Whether the form takes a fee: a new payment, for a user who may add
+  /// expenses.
+  bool get offersFee => isCreate && _recordFee != null;
+
+  /// The fee as it was typed.
+  String get feeInput => _feeInput;
+
+  /// What the bank or card company kept, typed as an amount, as a share of the
+  /// payment (`2.9%`), or as both (`2.9%+0.30`). Never negative.
+  Decimal get fee {
+    // An invoice's Enter Payment leaves the amount to what is applied.
+    final paid = draft.amount == Decimal.zero ? netApplied : draft.amount;
+    var fee =
+        parseDecimal(
+          _feeInput,
+          useCommaAsDecimalPlace: useCommaAsDecimalPlace,
+          percentOf: paid,
+        ) ??
+        Decimal.zero;
+    if (isPercentInput(_feeInput)) fee = (paid * fee).shift(-2);
+    return fee > Decimal.zero ? fee.round(scale: 2) : Decimal.zero;
+  }
+
+  String get feeCategoryId => _feeCategoryId;
+
+  void setFee(String input) {
+    _feeInput = input;
+    notifyListeners();
+  }
+
+  void setFeeCategoryId(String id) {
+    _feeCategoryId = id;
+    notifyListeners();
+  }
+
+  /// The fee as an expense: paid, the day and the way the payment was, and not
+  /// for the client to be billed.
+  Expense _feeExpense(Decimal amount) => emptyExpense().copyWith(
+    amount: amount,
+    date: draft.date ?? Date.today(),
+    paymentDate: draft.date ?? Date.today(),
+    paymentTypeId: draft.typeId,
+    transactionReference: draft.transactionReference,
+    currencyId: draft.currencyId,
+    clientId: draft.clientId,
+    categoryId: _feeCategoryId,
+    privateNotes: _translate('payment_fee'),
+  );
+
+  /// A payment with a fee waits for the server's answer (online), so that one
+  /// it turns down leaves no expense behind.
+  @override
+  bool needsServerReply() => offersFee && !_feeRecorded && fee > Decimal.zero;
+
+  /// The fee is recorded once the payment is in, or offline once it is queued,
+  /// and once only.
+  @override
+  Future<Payment?> save({bool background = false}) async {
+    final amount = fee;
+    final expense = offersFee && !_feeRecorded && amount > Decimal.zero
+        ? _feeExpense(amount)
+        : null;
+    final saved = await super.save(background: background);
+    if (saved != null && expense != null && !_feeRecorded) {
+      _feeRecorded = true;
+      try {
+        await _recordFee!(expense);
+      } catch (e, st) {
+        // The payment stands; only its fee has to be entered by hand.
+        _log.warning('Could not save the payment fee', e, st);
+      }
+    }
+    return saved;
+  }
 
   // ── Field setters ──────────────────────────────────────────────────
 

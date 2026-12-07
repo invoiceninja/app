@@ -135,8 +135,12 @@ class ProjectEditViewModel extends GenericEditViewModel<Project> {
   void setDueDate(Date? d) => updateDraft(draft.copyWith(dueDate: d));
   void setBudgetedHours(String input) => updateDraft(
     draft.copyWith(
+      // `parseDecimal`, for the arithmetic every amount field takes.
       budgetedHours:
-          parseDouble(input, useCommaAsDecimalPlace: useCommaAsDecimalPlace) ??
+          parseDecimal(
+            input,
+            useCommaAsDecimalPlace: useCommaAsDecimalPlace,
+          )?.toDouble() ??
           0.0,
     ),
   );

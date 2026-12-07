@@ -12,6 +12,7 @@ import 'package:admin/data/repositories/_repository_helpers.dart';
 import 'package:admin/domain/billing/billing_doc_totals.dart';
 import 'package:admin/domain/billing/totals_calculator.dart';
 import 'package:admin/ui/core/edit/generic_edit_view_model.dart';
+import 'package:admin/utils/amount_expression.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/domain/validation/server_save_rules.dart';
 
@@ -1211,6 +1212,11 @@ abstract class BillingDocEditViewModel<T extends BillingDocFields>
   void setFooter(String v) => setStr(writer.footer, v);
 }
 
+/// Whether an amount typed as [input] is a percentage (`25%`), rather than one
+/// with a percentage in it (`100+25%`).
+bool isPercentInput(String input) =>
+    input.trim().endsWith('%') && !isAmountExpression(input);
+
 /// The partial-payment (deposit) setters, for the documents whose edit
 /// screens offer one — invoice, quote and credit.
 mixin BillingDocPartialSetters<T extends BillingDocPartialFields>
@@ -1218,7 +1224,20 @@ mixin BillingDocPartialSetters<T extends BillingDocPartialFields>
   T Function(T, Decimal) get partialWriter;
   T Function(T, Date?) get partialDueDateWriter;
 
-  void setPartial(String input) => setDec(partialWriter, input);
+  /// The deposit, as an amount or as a share of the total (`25%`, worked out
+  /// once: a later change to the total leaves the deposit as it is).
+  void setPartial(String input) {
+    if (!isPercentInput(input)) return setDec(partialWriter, input);
+    final percent =
+        parseDecimal(input, useCommaAsDecimalPlace: useCommaAsDecimalPlace) ??
+        Decimal.zero;
+    final precision = _lastDisplayPrecision ?? currencyPrecision;
+    final amount = (_computeTotals(precision).total * percent)
+        .shift(-2)
+        .round(scale: precision);
+    updateDraft(partialWriter(draft, amount));
+  }
+
   void setPartialDueDate(Date? d) =>
       updateDraft(partialDueDateWriter(draft, d));
 

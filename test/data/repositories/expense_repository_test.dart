@@ -1,4 +1,5 @@
 import 'package:decimal/decimal.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -245,6 +246,80 @@ void main() {
       final all = await repo.watchPage(companyId: co).first;
       expect(all.map((e) => e.number).toSet(), {'L', 'P', 'I', 'D'});
     });
+  });
+
+  group('the category of the last expense with a vendor', () {
+    const co = 'co';
+    late AppDatabase db;
+    late ExpenseRepository repo;
+    setUp(() {
+      db = AppDatabase(NativeDatabase.memory());
+      repo = ExpenseRepository(db: db, api: _FakeExpensesApi());
+    });
+    tearDown(() => db.close());
+
+    Future<void> category(String id, {int? archivedAt}) => db
+        .into(db.expenseCategories)
+        .insert(
+          ExpenseCategoriesCompanion.insert(
+            id: id,
+            companyId: co,
+            updatedAt: 1,
+            createdAt: const Value(1),
+            payload: '{}',
+            archivedAt: Value(archivedAt),
+          ),
+        );
+
+    Future<void> expense(
+      String categoryId,
+      String date, {
+      String vendorId = 'v1',
+    }) => repo.create(
+      companyId: co,
+      draft: Expense.fromApi(
+        ExpenseApi(
+          id: 'tmp_$categoryId$date$vendorId',
+          vendorId: vendorId,
+          categoryId: categoryId,
+          date: date,
+        ),
+      ),
+    );
+
+    Future<String?> last(String vendorId) =>
+        repo.lastCategoryForVendor(companyId: co, vendorId: vendorId);
+
+    test('is the newest one, whatever order they were entered in', () async {
+      await category('fuel');
+      await category('food');
+      await expense('fuel', '2026-03-02');
+      await expense('food', '2026-03-01');
+      await expense('food', '2026-03-05', vendorId: 'v2');
+      expect(await last('v1'), 'fuel');
+      expect(await last('v2'), 'food');
+    });
+
+    test(
+      'passes over an expense with no category, or an archived one',
+      () async {
+        await category('fuel');
+        await category('old', archivedAt: 5);
+        await expense('fuel', '2026-03-01');
+        await expense('old', '2026-03-02');
+        await expense('', '2026-03-03');
+        expect(await last('v1'), 'fuel');
+      },
+    );
+
+    test(
+      'is null with none, or with no vendor; a failed fetch is quiet',
+      () async {
+        expect(await last('v1'), isNull);
+        expect(await last(''), isNull);
+        expect(await last('tmp_x'), isNull);
+      },
+    );
   });
 }
 

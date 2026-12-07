@@ -27,6 +27,7 @@ import 'package:admin/data/models/value/country.dart';
 import 'package:admin/data/models/value/currency.dart';
 import 'package:admin/data/models/value/datetime_format.dart';
 import 'package:admin/utils/address_format.dart';
+import 'package:admin/utils/amount_expression.dart';
 
 // ---------------------------------------------------------------------------
 // Pure utilities (no app state, no statics).
@@ -90,15 +91,22 @@ String _normalizeDecimalInput(String value, bool useCommaAsDecimalPlace) {
 /// Parse a messy user-input string to `Decimal`. Handles thousand separators
 /// and the "comma as decimal place" company setting (`1.234,56` → `1234.56`),
 /// and reads a lone `3,00` as a decimal comma either way
-/// ([_normalizeDecimalInput]).
+/// ([_normalizeDecimalInput]). Arithmetic is worked out: `120*1.2` is 144
+/// (`amount_expression.dart`, invoiceninja/invoiceninja#11081), a percentage in
+/// it being of [percentOf] when given.
 Decimal? parseDecimal(
   String? value, {
   bool zeroIsNull = false,
   bool useCommaAsDecimalPlace = false,
+  Decimal? percentOf,
 }) {
   if (value == null) return zeroIsNull ? null : Decimal.zero;
-  final v = _normalizeDecimalInput(value, useCommaAsDecimalPlace);
-  final n = Decimal.tryParse(v) ?? Decimal.zero;
+  Decimal one(String text) =>
+      Decimal.tryParse(_normalizeDecimalInput(text, useCommaAsDecimalPlace)) ??
+      Decimal.zero;
+  final n =
+      evaluateAmountExpression(value, number: one, percentOf: percentOf) ??
+      one(value);
   return (n == Decimal.zero && zeroIsNull) ? null : n;
 }
 

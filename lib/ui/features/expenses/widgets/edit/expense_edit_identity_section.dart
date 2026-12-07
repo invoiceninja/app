@@ -16,6 +16,7 @@ import 'package:admin/ui/core/widgets/entity_tags_field.dart';
 import 'package:admin/ui/core/widgets/field_action_button.dart';
 import 'package:admin/ui/core/widgets/formatter_host_mixin.dart';
 import 'package:admin/ui/core/widgets/in_date_field.dart';
+import 'package:admin/ui/core/widgets/last_used_marker.dart';
 import 'package:admin/ui/core/widgets/searchable_dropdown_field.dart';
 import 'package:admin/ui/features/clients/widgets/edit/client_edit_field_pair.dart';
 import 'package:admin/ui/core/widgets/form_field_pair.dart';
@@ -343,6 +344,9 @@ class _CategoryPicker extends StatelessWidget {
       selectedId: vm.draft.categoryId,
       onChanged: (c) => vm.setCategoryId(c?.id ?? ''),
       errorText: vm.fieldErrorFor('category_id'),
+      helper: vm.isCategoryFromVendor
+          ? const LastUsedMarker('last_used_for_this_vendor')
+          : null,
       footerBuilder: (footerContext) {
         final accent = Theme.of(footerContext).colorScheme.primary;
         return InkWell(

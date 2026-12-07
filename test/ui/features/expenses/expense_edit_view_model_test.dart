@@ -112,6 +112,86 @@ void main() {
     return rows.length;
   }
 
+  group('the vendor fills in the category', () {
+    late Map<String, Completer<String?>> answers;
+    setUp(() => answers = {});
+
+    ExpenseEditViewModel vendorVm({Expense? cloneFrom, Expense? existing}) =>
+        ExpenseEditViewModel(
+          repo: repo,
+          companyId: 'co',
+          cloneFrom: cloneFrom,
+          existing: existing,
+          categoryForVendor: (id) =>
+              (answers[id] ??= Completer<String?>()).future,
+        );
+
+    Future<void> answer(String vendorId, String? category) async {
+      (answers[vendorId] ??= Completer<String?>()).complete(category);
+      await Future<void>.delayed(Duration.zero);
+    }
+
+    test('of a new expense, and follows it to another vendor', () async {
+      final vm = vendorVm()..setVendorId('v1');
+      await answer('v1', 'fuel');
+      expect(vm.draft.categoryId, 'fuel');
+      expect(vm.isCategoryFromVendor, isTrue);
+
+      vm.setVendorId('v2');
+      await answer('v2', null);
+      expect(vm.draft.categoryId, isEmpty);
+      expect(vm.isCategoryFromVendor, isFalse);
+    });
+
+    test('never over one the user picked', () async {
+      final vm = vendorVm()
+        ..setCategoryId('mine')
+        ..setVendorId('v1');
+      await answer('v1', 'fuel');
+      expect(vm.draft.categoryId, 'mine');
+
+      // The one filled in, picked by hand, is the user's too.
+      final other = vendorVm()..setVendorId('v1');
+      await Future<void>.delayed(Duration.zero);
+      expect(other.draft.categoryId, 'fuel');
+      other
+        ..setCategoryId('fuel')
+        ..setVendorId('v2');
+      await answer('v2', 'food');
+      expect(other.draft.categoryId, 'fuel');
+      expect(other.isCategoryFromVendor, isFalse);
+    });
+
+    test(
+      'a late answer about another vendor, or after a pick, is dropped',
+      () async {
+        final vm = vendorVm()
+          ..setVendorId('v1')
+          ..setVendorId('v2');
+        await answer('v2', 'food');
+        await answer('v1', 'fuel');
+        expect(vm.draft.categoryId, 'food');
+
+        final cleared = vendorVm()
+          ..setVendorId('v3')
+          ..setCategoryId('');
+        await answer('v3', 'rent');
+        expect(cleared.draft.categoryId, isEmpty);
+      },
+    );
+
+    test('a saved expense and a clone keep theirs', () async {
+      final saved = Expense.fromApi(const ExpenseApi(id: 'e1', updatedAt: 1));
+      final edit = vendorVm(existing: saved)..setVendorId('v1');
+      final clone = vendorVm(
+        cloneFrom: saved.copyWith(id: '', categoryId: 'rent'),
+      )..setVendorId('v1');
+      await answer('v1', 'fuel');
+      expect(edit.draft.categoryId, isEmpty);
+      expect(clone.draft.categoryId, 'rent');
+    });
+  });
+
   group('save', () {
     test('a create enqueues exactly one outbox row', () async {
       final vm = createVm()

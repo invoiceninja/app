@@ -9,6 +9,7 @@ import 'package:admin/app/router.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/billing/invitation.dart';
 import 'package:admin/data/models/value/parsing.dart';
+import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/email_template_variables.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/adaptive.dart';
@@ -24,7 +25,9 @@ import 'package:admin/ui/features/billing_shared/billing_doc_type.dart';
 import 'package:admin/ui/features/billing_shared/email/billing_doc_email_sheet.dart'
     show BillingEmailTemplate;
 import 'package:admin/ui/features/billing_shared/email/email_preview_binding.dart';
+import 'package:admin/ui/features/billing_shared/email/draft_date_note.dart';
 import 'package:admin/ui/features/billing_shared/email/labeled_field.dart';
+import 'package:admin/ui/features/billing_shared/email/saved_messages_dialog.dart';
 import 'package:admin/ui/features/billing_shared/email/schedule_email_picker.dart';
 import 'package:admin/ui/features/billing_shared/email/recipient_email_fix.dart';
 import 'package:admin/ui/features/billing_shared/email/recipient_email_state.dart';
@@ -93,7 +96,14 @@ class BillingDocEmailScreen extends StatefulWidget {
     required this.pdfFetcher,
     this.pdfRevision,
     this.initialTemplate,
+    this.draftDate,
+    this.onUseToday,
   });
+
+  /// The date of a draft dated before today, with [onUseToday] to move it;
+  /// null for any other document.
+  final Date? draftDate;
+  final Future<void> Function()? onUseToday;
 
   /// The template to open on, when the caller knows which one is wanted — the
   /// dashboard's Remind passes the next unsent reminder, where opening on the
@@ -504,6 +514,37 @@ class _BillingDocEmailScreenState extends State<BillingDocEmailScreen> {
       _touchedBody = false;
       _bodySeed++;
     });
+    _scheduleRender(immediate: true);
+  }
+
+  /// Pick a saved message over what is written, or save what is written.
+  Future<void> _openSavedMessages() async {
+    final picked = await showSavedMessagesDialog(
+      context,
+      store: widget.services.savedViews,
+      companyId: widget.companyId,
+      // Settles the editor's debounce: what is saved is what is on screen.
+      body: _bodyOrNull() ?? '',
+      subject: _subjectOrNull() ?? '',
+    );
+    if (picked == null || !mounted) return;
+    if (_editedSubject || _editedBody) {
+      final replace = await showConfirmActionDialog(
+        context,
+        title: context.tr('replace'),
+        message: context.tr('replace_message_confirm'),
+      );
+      if (!replace || !mounted) return;
+    }
+    _subject.text = picked.subject;
+    setState(() {
+      _bodyValue = picked.body;
+      _touchedBody = false;
+      _bodySeed++;
+    });
+    _values
+      ?..noteText(picked.subject)
+      ..noteText(picked.body);
     _scheduleRender(immediate: true);
   }
 
@@ -932,9 +973,29 @@ class _BillingDocEmailScreenState extends State<BillingDocEmailScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _toLine(context),
+        if ((widget.draftDate, widget.onUseToday) case (
+          final date?,
+          final onUseToday?,
+        )) ...[
+          SizedBox(height: InSpacing.sm),
+          DraftDateNote(
+            date: widget.formatter?.date(date.toIso()) ?? '',
+            onUseToday: onUseToday,
+          ),
+        ],
         SizedBox(height: InSpacing.md(context)),
         ComposerLabeledField(
           label: context.tr('template'),
+          // Its subject and body are the ones a free hosted plan can't change.
+          trailing: _customAllowed
+              ? _labelAction(
+                  context,
+                  key: const Key('saved_messages'),
+                  icon: Icons.bookmark_border,
+                  label: context.tr('saved_messages'),
+                  onPressed: _inFlight ? null : _openSavedMessages,
+                )
+              : null,
           child: DropdownButtonFormField<String>(
             initialValue: _template,
             isExpanded: true,

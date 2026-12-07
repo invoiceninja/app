@@ -439,6 +439,7 @@ final List<_TabUnderTest> _tabsUnderTest = [
     label: 'import_export',
     sourcePaths: [
       'lib/ui/features/settings/views/basic/import_export_screen.dart',
+      'lib/ui/features/settings/views/basic/import_export/e_invoice_import_section.dart',
     ],
     keys: kImportExportSearchKeys,
   ),

@@ -21,9 +21,11 @@ import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/edit/entity_custom_fields_section.dart';
 import 'package:admin/ui/core/widgets/centered_form_column.dart';
 import 'package:admin/ui/core/widgets/in_date_field.dart';
+import 'package:admin/ui/core/widgets/last_used_marker.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/core/widgets/form_save_scope.dart';
 import 'package:admin/ui/core/widgets/searchable_dropdown_field.dart';
+import 'package:admin/ui/features/expense_categories/widgets/expense_category_picker_field.dart';
 import 'package:admin/ui/features/payments/view_models/payment_edit_view_model.dart';
 import 'package:admin/ui/core/widgets/formatter_host_mixin.dart';
 import 'package:admin/ui/features/payments/widgets/edit/payment_allocations_footer.dart';
@@ -373,6 +375,34 @@ class _DetailsSection extends StatelessWidget {
             ),
           ),
         ),
+        if (vm.offersFee)
+          FormFieldPair(
+            left: LabeledField(
+              label: context.tr('payment_fee'),
+              child: TextFormField(
+                initialValue: vm.feeInput,
+                decoration: InputDecoration(
+                  labelText: context.tr('payment_fee'),
+                  helperText: context.tr('payment_fee_help'),
+                  helperMaxLines: 2,
+                ),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                onChanged: vm.setFee,
+                textInputAction: TextInputAction.done,
+                onFieldSubmitted: (_) =>
+                    FormSaveScope.maybeOf(context)?.trySubmit(),
+              ),
+            ),
+            right: vm.fee > Decimal.zero
+                ? ExpenseCategoryPickerField(
+                    companyId: vm.companyId,
+                    selectedId: vm.feeCategoryId,
+                    onChanged: (c) => vm.setFeeCategoryId(c?.id ?? ''),
+                  )
+                : const SizedBox.shrink(),
+          ),
       ],
     );
   }
@@ -618,27 +648,13 @@ class _PaymentTypePicker extends StatelessWidget {
 /// "Last used for this client", under a new payment's Type when it was taken
 /// from the client's last payment rather than the Default Payment Type — the
 /// one case where the value would otherwise be a surprise
-/// (docs/payment-types.md). Styled like the receipt-scan field marker.
+/// (docs/payment-types.md).
 class LastPaymentTypeMarker extends StatelessWidget {
   const LastPaymentTypeMarker({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final color = context.inTheme.ink3;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(Icons.history, size: 13, color: color),
-        const SizedBox(width: 4),
-        Flexible(
-          child: Text(
-            context.tr('last_used_for_this_client'),
-            style: TextStyle(color: color, fontSize: 12),
-          ),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) =>
+      const LastUsedMarker('last_used_for_this_client');
 }
 
 /// Optional currency-conversion sub-form, behind a "Convert currency" toggle:

@@ -670,7 +670,7 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
     // screen is built lazily, so by the time we reach here the session
     // value is always set.
     _companyId = _services.auth.session.value!.currentCompanyId;
-    _vm = widget.buildVm(_services, _companyId);
+    _vm = _buildVm();
     // A completed Sync re-arms the VM's pagination — see
     // `GenericListViewModel.bindResync`.
     _vm.bindResync(_services.resync);
@@ -687,6 +687,10 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
     _builtMayCreate = _mayCreate;
     if (widget.wantsFormatter) loadFormatter(_services, _companyId);
   }
+
+  VM _buildVm() =>
+      widget.buildVm(_services, _companyId)
+        ..isShiftHeld = (() => HardwareKeyboard.instance.isShiftPressed);
 
   /// Rebuild the VM when the user switches workspaces. The screen survives
   /// a company switch because every entity branch's `Navigator` has a
@@ -710,7 +714,7 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
     final oldVm = _vm;
     setState(() {
       _companyId = s.currentCompanyId;
-      _vm = widget.buildVm(_services, _companyId);
+      _vm = _buildVm();
       _vm.bindResync(_services.resync);
       _vm.bindCompany(_services.company.watchCompany(_companyId));
       _vm.setOnStage(_onStage);

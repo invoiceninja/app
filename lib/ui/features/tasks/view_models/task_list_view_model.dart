@@ -352,6 +352,12 @@ class TaskListViewModel extends GenericListViewModel<Task> {
     // A running task would bill a live-timer snapshot; an invoiced one would
     // double-bill; a `tmp_` row has no server id to reference.
     BulkAction<Task>(
+      id: 'merge',
+      labelKey: 'merge',
+      eligible: (t) => _billable(t) && !t.isDirty,
+      apply: (_) async {},
+    ),
+    BulkAction<Task>(
       id: 'invoice_task',
       labelKey: 'invoice_task',
       eligible: _billable,

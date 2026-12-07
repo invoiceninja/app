@@ -13,7 +13,9 @@ import 'package:admin/data/models/domain/client.dart';
 import 'package:admin/data/models/domain/contact.dart';
 import 'package:admin/data/repositories/client_repository.dart';
 import 'package:admin/data/repositories/ensure_loaded_outcome.dart';
+import 'package:admin/data/repositories/saved_views_repository.dart';
 import 'package:admin/data/services/templates_api.dart';
+import 'package:admin/domain/saved_email_message.dart';
 import 'package:admin/ui/core/widgets/markdown_text_field.dart';
 import 'package:admin/ui/core/widgets/template_variables/template_default_badge.dart';
 import 'package:admin/ui/core/widgets/template_variables/template_variable_chip.dart';
@@ -141,6 +143,24 @@ class _FakeClients implements ClientRepository {
       throw UnimplementedError('${invocation.memberName}');
 }
 
+/// One saved message.
+class _FakeSavedViews implements SavedViewsRepository {
+  @override
+  Stream<List<SavedEmailMessage>> watchEmailMessages(String companyId) =>
+      Stream.value(const [
+        SavedEmailMessage(
+          id: 'm1',
+          name: 'Deposit',
+          subject: r'Deposit for $number',
+          body: '<p>Please pay the deposit.</p>',
+        ),
+      ]);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError('${invocation.memberName}');
+}
+
 class _FakeServices implements Services {
   _FakeServices({required this.templates, required this.clients});
 
@@ -152,6 +172,9 @@ class _FakeServices implements Services {
 
   @override
   final ToastController toasts = ToastController();
+
+  @override
+  final SavedViewsRepository savedViews = _FakeSavedViews();
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>
@@ -348,6 +371,36 @@ void main() {
     expect(find.text('0012'), findsOneWidget);
     expect(find.text('Acme Ltd'), findsOneWidget);
     expect(_canPop(tester), isTrue, reason: 'seeding is not an edit');
+  });
+
+  testWidgets('a saved message picked is the one sent, and asks before it '
+      'replaces what was written', (tester) async {
+    final bodies = <String?>[];
+    final subjects = <String?>[];
+    await _pump(tester, sentBodies: bodies, sentSubjects: subjects);
+
+    Future<void> pick() async {
+      await tester.ensureVisible(find.byKey(const Key('saved_messages')));
+      await tester.tap(find.byKey(const Key('saved_messages')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Deposit'));
+      await tester.pumpAndSettle();
+    }
+
+    await pick();
+    expect(_canPop(tester), isFalse, reason: 'it is an edit');
+
+    // Picked again over itself: there is something to lose.
+    await pick();
+    expect(find.text('Replace'), findsWidgets);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 7));
+    expect(subjects, [r'Deposit for $number']);
+    expect(bodies.single, contains('Please pay the deposit.'));
   });
 
   // The dashboard's "Remind" opens this screen on the next unsent reminder

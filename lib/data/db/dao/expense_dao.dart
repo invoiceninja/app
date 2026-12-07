@@ -410,6 +410,41 @@ class ExpenseDao extends BaseEntityDao<$ExpensesTable, ExpenseRow>
     }
   }
 
+  /// The category of the newest expense recorded for this vendor, passing over
+  /// those without one, or whose category is no longer active.
+  Future<String?> latestCategoryForVendor({
+    required String companyId,
+    required String vendorId,
+  }) async {
+    final categories = attachedDatabase.expenseCategories;
+    final q =
+        select(expenses).join([
+            innerJoin(
+              categories,
+              categories.id.equalsExp(expenses.categoryId) &
+                  categories.companyId.equalsExp(expenses.companyId),
+              useColumns: false,
+            ),
+          ])
+          ..where(
+            expenses.companyId.equals(companyId) &
+                expenses.vendorId.equals(vendorId) &
+                expenses.isDeleted.equals(false) &
+                categories.isDeleted.equals(false) &
+                categories.archivedAt.isNull(),
+          )
+          ..orderBy([
+            OrderingTerm(expression: expenses.date, mode: OrderingMode.desc),
+            OrderingTerm(expression: expenses.isDirty, mode: OrderingMode.desc),
+            OrderingTerm(
+              expression: expenses.createdAt,
+              mode: OrderingMode.desc,
+            ),
+          ])
+          ..limit(1);
+    return (await q.getSingleOrNull())?.readTable(expenses).categoryId;
+  }
+
   /// Cheap streams used by cross-entity navigation (vendor/client/project
   /// detail pages → "Linked expenses" card). Each filters by a single id +
   /// excludes deleted rows.

@@ -39,7 +39,9 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
     registerShareTarget,
     ReceiptScanner? receiptScanner,
     Future<ReceiptFillContext> Function()? receiptFillContext,
-  }) : _receiptScanner = existing == null ? receiptScanner : null,
+    Future<String?> Function(String vendorId)? categoryForVendor,
+  }) : _categoryForVendor = categoryForVendor,
+       _receiptScanner = existing == null ? receiptScanner : null,
        _receiptFillContext = receiptFillContext,
        super(
          initialDraft: cloneFrom ?? existing ?? emptyExpense(),
@@ -347,6 +349,9 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
       // Through updateDraft, not seedCreateDefault: what a receipt says is
       // the user's content, and makes the form dirty.
       updateDraft(result.draft);
+      if (result.draft.vendorId != before.vendorId) {
+        unawaited(_followVendorCategory());
+      }
     } else {
       notifyListeners();
     }
@@ -452,7 +457,9 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
     }
     _receiptBannerVisible = false;
     _receiptFailed = false;
+    final vendorChanged = d.vendorId != draft.vendorId;
     updateDraft(d);
+    if (vendorChanged) unawaited(_followVendorCategory());
   }
 
   void _clearReceiptRead() {
@@ -620,11 +627,71 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
 
   // ── Field setters ──────────────────────────────────────────────────
 
-  void setVendorId(String v) => updateDraft(draft.copyWith(vendorId: v));
+  void setVendorId(String v) {
+    updateDraft(draft.copyWith(vendorId: v));
+    unawaited(_followVendorCategory());
+  }
+
   void setTagIds(List<String> ids) => updateDraft(draft.copyWith(tagIds: ids));
   void setClientId(String v) => updateDraft(draft.copyWith(clientId: v));
   void setProjectId(String v) => updateDraft(draft.copyWith(projectId: v));
-  void setCategoryId(String v) => updateDraft(draft.copyWith(categoryId: v));
+
+  /// The user's own category: from here on the vendor doesn't change it.
+  void setCategoryId(String v) {
+    _vendorCategoryRequest++;
+    _vendorCategoryId = '';
+    updateDraft(draft.copyWith(categoryId: v));
+  }
+
+  // ── The vendor's category (invoiceninja/invoiceninja#2140) ──────────
+
+  final Future<String?> Function(String vendorId)? _categoryForVendor;
+
+  /// The category [_followVendorCategory] filled in, '' for none.
+  String _vendorCategoryId = '';
+
+  /// Bumped by every vendor or category change, so an answer about a vendor
+  /// the user has moved on from is dropped.
+  int _vendorCategoryRequest = 0;
+
+  /// Whether the category shown was taken from the vendor's last expense.
+  bool get isCategoryFromVendor =>
+      isCreate &&
+      _vendorCategoryId.isNotEmpty &&
+      draft.categoryId == _vendorCategoryId;
+
+  /// Fills a new expense's category from the last expense with its vendor.
+  /// Only a blank category, or one filled in here for the vendor before.
+  Future<void> _followVendorCategory() async {
+    final lookup = _categoryForVendor;
+    if (lookup == null || !isCreate) return;
+    final request = ++_vendorCategoryRequest;
+    final vendorId = draft.vendorId;
+    bool mayFill() =>
+        !isDisposed &&
+        request == _vendorCategoryRequest &&
+        draft.vendorId == vendorId &&
+        (draft.categoryId.isEmpty || draft.categoryId == _vendorCategoryId);
+    if (!mayFill()) return;
+    var found = '';
+    if (vendorId.isNotEmpty) {
+      try {
+        found = await lookup(vendorId) ?? '';
+      } catch (_) {
+        // A convenience: a lookup that fails fills nothing in.
+      }
+    }
+    if (!mayFill() || draft.categoryId == found) return;
+    final before = _vendorCategoryId;
+    _vendorCategoryId = found;
+    // A default, not an edit: picking the vendor is what made the form dirty.
+    final filled = seedCreateDefault(
+      (d) => d.copyWith(categoryId: found),
+      rememberForReset: false,
+    );
+    if (!filled) _vendorCategoryId = before;
+  }
+
   void setCurrencyId(String v) => updateDraft(draft.copyWith(currencyId: v));
 
   /// Set the invoice currency. Clearing it resets the conversion (rate → 1,

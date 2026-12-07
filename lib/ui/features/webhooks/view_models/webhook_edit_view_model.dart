@@ -38,6 +38,44 @@ class WebhookEditViewModel extends GenericEditViewModel<Webhook> {
     return repo.save(companyId: companyId, webhook: draft);
   }
 
+  // ── Several events at once (invoiceninja/invoiceninja#12030) ────────
+
+  /// Further events a new webhook is for. The server's webhook has one event,
+  /// so each of these is saved as a webhook of its own.
+  List<String> get moreEventIds => List.unmodifiable(_moreEventIds);
+  final List<String> _moreEventIds = [];
+  bool _moreCreated = false;
+
+  void addEvent(String id) {
+    if (id.isEmpty || id == draft.eventId || _moreEventIds.contains(id)) return;
+    _moreEventIds.add(id);
+    notifyListeners();
+  }
+
+  void removeEvent(String id) {
+    if (_moreEventIds.remove(id)) notifyListeners();
+  }
+
+  /// The webhook itself first: the others follow once it is in (or queued,
+  /// offline), so an address the server turns down is turned down once.
+  @override
+  Future<Webhook?> save({bool background = false}) async {
+    final more = isCreate && !_moreCreated
+        ? [
+            for (final id in _moreEventIds)
+              if (id != draft.eventId) draft.copyWith(eventId: id),
+          ]
+        : const <Webhook>[];
+    final saved = await super.save(background: background);
+    if (saved != null && more.isNotEmpty && !_moreCreated) {
+      _moreCreated = true;
+      for (final webhook in more) {
+        await repo.create(companyId: companyId, draft: webhook);
+      }
+    }
+    return saved;
+  }
+
   void setTargetUrl(String v) => updateDraft(draft.copyWith(targetUrl: v));
   void setEventId(String v) => updateDraft(draft.copyWith(eventId: v));
   void setRestMethod(String v) => updateDraft(draft.copyWith(restMethod: v));

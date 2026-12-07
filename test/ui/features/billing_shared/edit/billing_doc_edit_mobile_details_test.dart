@@ -15,6 +15,7 @@ import 'package:admin/data/models/value/date.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/theme.dart';
 import 'package:admin/ui/core/list/list_density_scope.dart';
+import 'package:admin/ui/features/billing_shared/edit/billing_doc_deposit_field.dart';
 import 'package:admin/ui/features/billing_shared/edit/billing_doc_payment_terms_button.dart';
 import 'package:admin/ui/features/billing_shared/view_models/billing_doc_edit_view_model.dart';
 import 'package:admin/ui/features/invoices/view_models/invoice_edit_view_model.dart';
@@ -63,6 +64,66 @@ void main() {
   }
 
   const timeout = Timeout(Duration(seconds: 60));
+
+  group('a deposit as a share of the total', () {
+    Future<({ShellFixture fixture, GenericBillingDocEditViewModel<Object?> vm})>
+    start(WidgetTester tester, {double width = 390}) => mount(
+      tester,
+      BillingDoc.invoice,
+      width: width,
+      seed: (vm) => (vm as InvoiceEditViewModel)
+        ..replaceLineItems([
+          emptyLineItem().copyWith(
+            notes: 'Work',
+            cost: Decimal.fromInt(200),
+            quantity: Decimal.one,
+          ),
+        ])
+        ..setPartial('10'),
+    );
+
+    Finder field() => find.descendant(
+      of: find.byType(BillingDocDepositField),
+      matching: find.byType(TextField),
+    );
+    Decimal partial(GenericBillingDocEditViewModel<Object?> vm) =>
+        (vm as InvoiceEditViewModel).draft.partial;
+
+    for (final width in [390.0, 1200.0]) {
+      testWidgets('picked from the % menu, at $width', (tester) async {
+        final m = await start(tester, width: width);
+        await tester.ensureVisible(field());
+        await settle(tester);
+        await tester.tap(
+          find.descendant(
+            of: find.byType(BillingDocDepositField),
+            matching: find.text('%'),
+          ),
+        );
+        await settle(tester);
+        await tester.tap(find.text('25%').last);
+        await settle(tester);
+        expect(partial(m.vm), Decimal.fromInt(50));
+        expect(tester.widget<TextField>(field()).controller!.text, '50');
+      }, timeout: timeout);
+    }
+
+    testWidgets('typed, and shown as the amount once left', (tester) async {
+      final m = await start(tester, width: 1200);
+      await tester.ensureVisible(field());
+      await settle(tester);
+      await tester.tap(field());
+      await tester.enterText(field(), '50%');
+      await settle(tester);
+      expect(partial(m.vm), Decimal.fromInt(100));
+      expect(tester.widget<TextField>(field()).controller!.text, '50%');
+
+      FocusManager.instance.primaryFocus?.unfocus();
+      await settle(tester);
+      expect(tester.widget<TextField>(field()).controller!.text, '100');
+      expect(partial(m.vm), Decimal.fromInt(100));
+    }, timeout: timeout);
+  });
 
   group('the Items tab count', () {
     testWidgets('counts the draft\'s own lines, live, and never a blank one', (

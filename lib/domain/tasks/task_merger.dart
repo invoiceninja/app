@@ -1,0 +1,128 @@
+import 'package:collection/collection.dart' show ListEquality;
+
+import 'package:admin/data/models/domain/task.dart';
+import 'package:admin/data/models/domain/time_entry.dart';
+import 'package:admin/data/repositories/sync_repository.dart';
+import 'package:admin/data/repositories/task_repository.dart';
+import 'package:admin/domain/tasks/task_merge.dart';
+
+/// How a merge ended: null for done, else the localization key of what to tell
+/// the user.
+typedef TaskMergeResult = String?;
+
+/// Merges tasks, a step at a time, so that no time is ever lost: each step is
+/// taken only once the server has the one before it.
+///
+/// 1. Every task is read from the server: one whose time this device has not
+///    got all of must not be emptied.
+/// 2. The task kept is saved with all the time, and read back. A save that
+///    wasn't taken is withdrawn, or it would go later and leave the time in
+///    two tasks.
+/// 3. Each of the others is read once more. Unless its time has changed
+///    meanwhile it is emptied, and archived. Not deleted, which asks for a
+///    password; emptied, or a report would count its time twice.
+///
+/// One of the others that can't be finished is left as it is, its time in two
+/// tasks, and the user is told.
+class TaskMerger {
+  const TaskMerger({
+    required this.tasks,
+    required this.fetch,
+    required this.awaitRow,
+    required this.withdraw,
+    required this.isOnline,
+    required this.isCurrentCompany,
+  });
+
+  final TaskRepository tasks;
+
+  /// One task as the server has it.
+  final Future<Task> Function(String id) fetch;
+
+  /// The server's answer to a queued change.
+  final Future<SyncRowResult> Function(int rowId) awaitRow;
+
+  /// Takes back a queued change that has not reached the server.
+  final Future<void> Function(int rowId) withdraw;
+  final Future<bool> Function() isOnline;
+
+  /// Whether the company the tasks are in is still the one signed in to.
+  final bool Function() isCurrentCompany;
+
+  Future<TaskMergeResult> merge({
+    required String companyId,
+    required String keepId,
+    required List<String> otherIds,
+  }) async {
+    if (!await isOnline()) return 'merge_tasks_offline';
+    final Task keep;
+    final others = <Task>[];
+    try {
+      keep = await fetch(keepId);
+      for (final id in otherIds) {
+        if (!isCurrentCompany()) return 'error';
+        others.add(await fetch(id));
+      }
+    } catch (_) {
+      return 'merge_tasks_failed';
+    }
+    if (!isCurrentCompany()) return 'error';
+    final problem = taskMergeProblem([keep, ...others]);
+    if (problem != null) return problem.messageKey;
+
+    final merged = mergedTask(keep, others);
+    if (!await _save(companyId, merged)) return 'merge_tasks_failed';
+    if (!await _has(keepId, merged.timeLog)) return 'merge_tasks_partly';
+
+    var finished = true;
+    for (final task in others) {
+      if (!await _finish(companyId, task)) finished = false;
+    }
+    return finished ? null : 'merge_tasks_partly';
+  }
+
+  /// Whether the server's copy of [id] holds just the time in [log].
+  Future<bool> _has(String id, List<TimeEntry> log) async {
+    if (!isCurrentCompany()) return false;
+    try {
+      return const ListEquality<TimeEntry>().equals(
+        (await fetch(id)).timeLog,
+        log,
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Empties and archives [task], whose time the kept task now has.
+  Future<bool> _finish(String companyId, Task task) async {
+    if (!await _has(task.id, task.timeLog)) return false;
+    if (task.timeLog.isNotEmpty &&
+        !await _save(companyId, task.copyWith(timeLog: const []))) {
+      return false;
+    }
+    try {
+      if (task.archivedAt == null) {
+        await tasks.archive(companyId: companyId, id: task.id);
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> _save(String companyId, Task task) async {
+    int? rowId;
+    try {
+      final saved = await tasks.save(companyId: companyId, task: task);
+      rowId = saved.outboxRowId;
+      final answer = await awaitRow(rowId);
+      if (answer.outcome == SyncRowOutcome.success) return true;
+      // One that may already be there waits for the user, in the Outbox.
+      if (answer.outcome != SyncRowOutcome.unconfirmed) await withdraw(rowId);
+    } catch (_) {
+      if (rowId != null) await withdraw(rowId);
+    }
+    return false;
+  }
+}

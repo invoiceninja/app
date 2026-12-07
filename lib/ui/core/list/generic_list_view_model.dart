@@ -1909,6 +1909,7 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
     // other reset (a filter, a sort, a grouping) bumps the revision.
     final rowsUnchanged = searchOnly && _selectedIds.isEmpty && !_selectionMode;
     _selectedIds.clear();
+    _selectionAnchor = null;
     _selectionMode = false;
     loadedPages = 1;
     hasMore = true;
@@ -2282,9 +2283,38 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
   bool _bulkInFlight = false;
   bool get bulkInFlight => _bulkInFlight;
 
+  /// Whether Shift is held, so [toggleSelected] selects a range. Set by the
+  /// list screen: this class is tested without a keyboard to ask.
+  bool Function() isShiftHeld = () => false;
+
+  /// The row last toggled, which a Shift-click selects from.
+  String? _selectionAnchor;
+
+  /// Select [id], or deselect it. With Shift held, every row between the one
+  /// toggled last and [id] is set the same way (invoiceninja/admin-portal#528).
   void toggleSelected(String id) {
-    if (!_selectedIds.remove(id)) _selectedIds.add(id);
+    final select = !_selectedIds.contains(id);
+    final range = _rangeTo(id);
+    _selectionAnchor = id;
+    for (final row in range.isEmpty ? [id] : range) {
+      select ? _selectedIds.add(row) : _selectedIds.remove(row);
+    }
     notifyListeners();
+  }
+
+  /// The rows on screen from [_selectionAnchor] to [id], both included and in
+  /// either direction; empty without Shift, or with nothing to select from. Rows folded
+  /// away in a group are left out, as in [selectAllVisible].
+  List<String> _rangeTo(String id) {
+    final anchor = _selectionAnchor;
+    if (anchor == null || !isInMultiselect || !isShiftHeld()) return const [];
+    final from = _items.indexWhere((i) => idOf(i) == anchor);
+    final to = _items.indexWhere((i) => idOf(i) == id);
+    if (from < 0 || to < 0) return const [];
+    return [
+      for (var i = from < to ? from : to; i <= (from < to ? to : from); i++)
+        if (!isRowHidden(i)) idOf(_items[i]),
+    ];
   }
 
   /// How many loaded rows the user can actually see — [itemCount] minus the
@@ -2308,6 +2338,7 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
   /// group are skipped — otherwise folding a group away and tapping
   /// select-all would sweep invisible records into a bulk delete.
   void selectAllVisible() {
+    _selectionAnchor = null;
     var changed = false;
     for (var i = 0; i < _items.length; i++) {
       if (isRowHidden(i)) continue;
@@ -2319,6 +2350,7 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
   void clearSelection() {
     if (_selectedIds.isEmpty && !_selectionMode) return;
     _selectedIds.clear();
+    _selectionAnchor = null;
     _selectionMode = false;
     notifyListeners();
   }
@@ -2465,6 +2497,7 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
     } finally {
       _bulkInFlight = false;
       _selectedIds.clear();
+      _selectionAnchor = null;
       _selectionMode = false;
       notifyListeners();
     }

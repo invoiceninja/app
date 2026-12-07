@@ -326,6 +326,25 @@ class TaskListScreen extends StatelessWidget {
           },
         ),
         EntityListBulkAction(
+          actionId: 'merge',
+          icon: Icons.merge_outlined,
+          tooltipKey: 'merge',
+          // Unused: the `onSelection` handler does its own toasting.
+          singleSuccessKey: 'merge',
+          pluralSuccessKey: 'merge',
+          nothingKey: 'merge_tasks_select',
+          isAvailable: (ctx) =>
+              ctx.read<Services>().auth.session.value?.currentCompany?.can(
+                'edit_task',
+              ) ??
+              false,
+          onSelection: (ctx, sel) => TaskActions.mergeTasks(
+            ctx,
+            ctx.read<Services>(),
+            sel.cast<Task>(),
+          ),
+        ),
+        EntityListBulkAction(
           actionId: 'run_template',
           icon: Icons.dashboard_customize_outlined,
           tooltipKey: 'run_template',

@@ -5,7 +5,9 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/data/db/app_database.dart';
+import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/data/models/domain/payment.dart';
+import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/repositories/payment_repository.dart';
 import 'package:admin/data/services/payments_api.dart';
 import 'package:admin/ui/features/payments/view_models/payment_edit_view_model.dart';
@@ -49,6 +51,113 @@ void main() {
     amount: Decimal.parse(amount.toString()),
     refunded: Decimal.zero,
   );
+
+  group('the payment fee', () {
+    late List<Expense> fees;
+    setUp(() => fees = []);
+
+    PaymentEditViewModel feeVm({Payment? existing}) => PaymentEditViewModel(
+      repo: repo,
+      companyId: companyId,
+      existing: existing,
+      translate: (key) => key,
+      recordFee: (fee) async => fees.add(fee),
+    );
+
+    test('is a paid expense, saved with the payment', () async {
+      final vm = feeVm()
+        ..setClientId('cl1')
+        ..setAmount('89')
+        ..setTypeId('4')
+        ..setTransactionReference('SQ-1')
+        ..setDate(const Date(2026, 3, 4))
+        ..setFee('1.42')
+        ..setFeeCategoryId('cat');
+      expect(await vm.save(), isNotNull);
+
+      final fee = fees.single;
+      expect(fee.amount, Decimal.parse('1.42'));
+      expect(fee.date, const Date(2026, 3, 4));
+      expect(fee.paymentDate, const Date(2026, 3, 4));
+      expect(fee.paymentTypeId, '4');
+      expect(fee.transactionReference, 'SQ-1');
+      expect(fee.categoryId, 'cat');
+      expect(fee.clientId, 'cl1');
+      expect(fee.shouldBeInvoiced, isFalse);
+      // What the client paid is unchanged.
+      expect(vm.draft.amount, Decimal.parse('89'));
+    });
+
+    test('can be a share of the payment', () {
+      final vm = feeVm()
+        ..setAmount('89')
+        ..setFee('1.6%');
+      expect(vm.fee, Decimal.parse('1.42'));
+    });
+
+    test('is a share of what is applied, when the amount is left to that', () {
+      // An invoice's Enter Payment: the invoice allocated, no amount.
+      final vm = PaymentEditViewModel(
+        repo: repo,
+        companyId: companyId,
+        cloneFrom: emptyPayment().copyWith(
+          clientId: 'cl1',
+          paymentables: [inv('i1', 200), cre('c1', 100)],
+        ),
+        recordFee: (fee) async => fees.add(fee),
+      );
+      expect(vm.draft.amount, Decimal.zero);
+      vm.setFee('2.9%');
+      expect(vm.fee, Decimal.parse('2.9'));
+      vm.setFee('2.9% + 0.30');
+      expect(vm.fee, Decimal.parse('3.2'));
+    });
+
+    test('waits for the server, so one it turns down costs nothing', () {
+      final vm = feeVm()..setAmount('10');
+      // ignore: invalid_use_of_protected_member
+      expect(vm.needsServerReply(), isFalse);
+      vm.setFee('1');
+      // ignore: invalid_use_of_protected_member
+      expect(vm.needsServerReply(), isTrue);
+    });
+
+    test('none typed, or a negative one, saves none', () async {
+      for (final typed in ['', '0', '-3']) {
+        final vm = feeVm()
+          ..setClientId('cl1')
+          ..setAmount('10')
+          ..setFee(typed);
+        await vm.save();
+      }
+      expect(fees, isEmpty);
+    });
+
+    test(
+      'a payment that was turned down saves none; saved again, one',
+      () async {
+        final vm = feeVm()
+          ..setClientId('cl1')
+          ..setAmount('10')
+          ..setFee('1')
+          // More credit than invoices: refused before it is sent.
+          ..replacePaymentables([cre('c1', 5)]);
+        expect(await vm.save(), isNull);
+        expect(fees, isEmpty);
+
+        vm.replacePaymentables([]);
+        expect(await vm.save(), isNotNull);
+        await vm.save();
+        expect(fees, hasLength(1));
+      },
+    );
+
+    test('is not offered on a saved payment', () {
+      final saved = emptyPayment().copyWith(id: 'p1');
+      expect(feeVm(existing: saved).offersFee, isFalse);
+      expect(vmFor().offersFee, isFalse);
+    });
+  });
 
   group('PaymentEditViewModel — allocation totals', () {
     test('creditAllocatedTotal sums only credit-keyed paymentables', () {

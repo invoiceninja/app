@@ -22,6 +22,7 @@ class ExpenseCategoryPickerField extends StatelessWidget {
     required this.selectedId,
     required this.onChanged,
     this.errorText,
+    this.helper,
     this.footerBuilder,
   });
 
@@ -29,6 +30,9 @@ class ExpenseCategoryPickerField extends StatelessWidget {
   final String selectedId;
   final ValueChanged<ExpenseCategory?> onChanged;
   final String? errorText;
+
+  /// Shown under the field: where a filled-in category came from.
+  final Widget? helper;
 
   /// Pinned under the options, below the create row — the expense form's
   /// "Manage categories" link.
@@ -60,6 +64,7 @@ class ExpenseCategoryPickerField extends StatelessWidget {
           : null,
       onChanged: onChanged,
       errorText: errorText,
+      helper: helper,
       footerBuilder: footerBuilder,
     );
   }

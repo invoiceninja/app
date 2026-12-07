@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/utils/field_text_direction.dart';
+import 'package:admin/ui/core/widgets/calculate_on_blur.dart';
 import 'package:admin/ui/core/widgets/field_label.dart';
 import 'package:admin/ui/core/widgets/form_save_scope.dart';
 import 'package:admin/utils/formatting.dart';
@@ -40,6 +41,7 @@ class EntityEditField extends StatefulWidget {
     this.autocorrect = true,
     this.obscureText = false,
     this.numeric = false,
+    this.calculates = true,
     this.useCommaAsDecimalPlace = false,
   }) : assert(
          !obscureText || maxLines == 1,
@@ -72,6 +74,11 @@ class EntityEditField extends StatefulWidget {
   /// `numberWithOptions(decimal:/signed:)` variants is exactly the kind of
   /// implicit test that silently covers the wrong set.
   final bool numeric;
+
+  /// Whether a [numeric] field shows what arithmetic typed into it came to
+  /// (`CalculateOnBlur`). Off for one whose [onChanged] doesn't read it with
+  /// `parseDecimal`: it would show a value the form hasn't got.
+  final bool calculates;
 
   /// The active company's decimal separator, for the [numeric] comparison.
   /// Without it a comma-locale user typing `12,5` is fought by the re-seed:
@@ -220,86 +227,91 @@ class _EntityEditFieldState extends State<EntityEditField> {
         isLtrValueKeyboard(widget.keyboardType);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: kFieldVerticalGap),
-      child: LabeledField(
-        label: widget.label,
-        padded: false,
-        child: TextField(
-          controller: _controller,
-          textDirection: ltrValueDirection(ltr: ltr),
-          textAlign: ltrValueAlign(context, ltr: ltr),
-          decoration: InputDecoration(
-            labelText: widget.label,
-            hintText: widget.hintText,
-            helper: widget.helper,
-            prefixText: widget.prefixText,
-            suffixText: widget.suffixText,
-            // Reveal toggle — a bare IconButton, matching `AuthPasswordField`.
-            // Deliberately NOT wrapped in `Focus(canRequestFocus: false)`:
-            // that shape appears elsewhere in the app but is inert, because
-            // `FocusNode.canRequestFocus` resolves against each ancestor's
-            // `descendantsAreFocusable`, never its `canRequestFocus`
-            // (`focus_manager.dart`). Excluding it properly would need
-            // `ExcludeFocus`, which would be wrong anyway — a keyboard user
-            // should be able to reach the reveal button.
-            suffixIcon: widget.obscureText
-                ? IconButton(
-                    tooltip: _obscured
-                        ? context.tr('show_password')
-                        : context.tr('hide_password'),
-                    icon: Icon(
-                      _obscured
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
-                      size: 18,
-                      color: tokens.ink3,
-                    ),
-                    onPressed: () => setState(() => _obscured = !_obscured),
-                  )
-                : widget.suffixIcon,
-            suffixIconConstraints:
-                widget.obscureText || widget.suffixIcon == null
-                ? null
-                : const BoxConstraints(minHeight: 0, minWidth: 0),
-            prefixStyle: theme.textTheme.bodyMedium?.copyWith(
-              color: tokens.ink3,
+      child: CalculateOnBlur(
+        controller: _controller,
+        useCommaAsDecimalPlace: widget.useCommaAsDecimalPlace,
+        enabled: widget.numeric && widget.calculates && !widget.readOnly,
+        child: LabeledField(
+          label: widget.label,
+          padded: false,
+          child: TextField(
+            controller: _controller,
+            textDirection: ltrValueDirection(ltr: ltr),
+            textAlign: ltrValueAlign(context, ltr: ltr),
+            decoration: InputDecoration(
+              labelText: widget.label,
+              hintText: widget.hintText,
+              helper: widget.helper,
+              prefixText: widget.prefixText,
+              suffixText: widget.suffixText,
+              // Reveal toggle — a bare IconButton, matching `AuthPasswordField`.
+              // Deliberately NOT wrapped in `Focus(canRequestFocus: false)`:
+              // that shape appears elsewhere in the app but is inert, because
+              // `FocusNode.canRequestFocus` resolves against each ancestor's
+              // `descendantsAreFocusable`, never its `canRequestFocus`
+              // (`focus_manager.dart`). Excluding it properly would need
+              // `ExcludeFocus`, which would be wrong anyway — a keyboard user
+              // should be able to reach the reveal button.
+              suffixIcon: widget.obscureText
+                  ? IconButton(
+                      tooltip: _obscured
+                          ? context.tr('show_password')
+                          : context.tr('hide_password'),
+                      icon: Icon(
+                        _obscured
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                        size: 18,
+                        color: tokens.ink3,
+                      ),
+                      onPressed: () => setState(() => _obscured = !_obscured),
+                    )
+                  : widget.suffixIcon,
+              suffixIconConstraints:
+                  widget.obscureText || widget.suffixIcon == null
+                  ? null
+                  : const BoxConstraints(minHeight: 0, minWidth: 0),
+              prefixStyle: theme.textTheme.bodyMedium?.copyWith(
+                color: tokens.ink3,
+              ),
+              isDense: true,
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: InSpacing.md(context),
+                vertical: InSizes.fieldPadV,
+              ),
+              border: border,
+              errorText: widget.errorText,
+              errorStyle: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.error,
+                fontSize: 11.5,
+              ),
             ),
-            isDense: true,
-            contentPadding: EdgeInsets.symmetric(
-              horizontal: InSpacing.md(context),
-              vertical: InSizes.fieldPadV,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: widget.readOnly ? tokens.ink2 : tokens.ink,
             ),
-            border: border,
-            errorText: widget.errorText,
-            errorStyle: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.error,
-              fontSize: 11.5,
-            ),
+            maxLines: widget.maxLines,
+            minLines: widget.minLines,
+            autofocus: widget.autofocus,
+            keyboardType: widget.keyboardType,
+            textCapitalization: widget.textCapitalization,
+            autofillHints: widget.autofillHints,
+            // One knob, not two — the pairing `AuthField` already uses. A field
+            // declared obscurable never wants either.
+            // Keyed on the DECLARATION, not `_obscured`: revealing a secret
+            // does not make it stop being a secret. Keyed on the live reveal
+            // state, a call site that declared `obscureToggle`/`obscureText` but
+            // forgot `autocorrect: false` handed the IME a revealed API
+            // credential the moment the user edited it.
+            autocorrect: widget.autocorrect && !widget.obscureText,
+            enableSuggestions: widget.autocorrect && !widget.obscureText,
+            obscureText: _obscured,
+            readOnly: widget.readOnly,
+            textInputAction: isSingleLine
+                ? TextInputAction.done
+                : TextInputAction.newline,
+            onChanged: widget.onChanged,
+            onSubmitted: scope == null ? null : (_) => scope.trySubmit(),
           ),
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: widget.readOnly ? tokens.ink2 : tokens.ink,
-          ),
-          maxLines: widget.maxLines,
-          minLines: widget.minLines,
-          autofocus: widget.autofocus,
-          keyboardType: widget.keyboardType,
-          textCapitalization: widget.textCapitalization,
-          autofillHints: widget.autofillHints,
-          // One knob, not two — the pairing `AuthField` already uses. A field
-          // declared obscurable never wants either.
-          // Keyed on the DECLARATION, not `_obscured`: revealing a secret
-          // does not make it stop being a secret. Keyed on the live reveal
-          // state, a call site that declared `obscureToggle`/`obscureText` but
-          // forgot `autocorrect: false` handed the IME a revealed API
-          // credential the moment the user edited it.
-          autocorrect: widget.autocorrect && !widget.obscureText,
-          enableSuggestions: widget.autocorrect && !widget.obscureText,
-          obscureText: _obscured,
-          readOnly: widget.readOnly,
-          textInputAction: isSingleLine
-              ? TextInputAction.done
-              : TextInputAction.newline,
-          onChanged: widget.onChanged,
-          onSubmitted: scope == null ? null : (_) => scope.trySubmit(),
         ),
       ),
     );

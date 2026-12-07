@@ -81,6 +81,8 @@ class ExpenseEditScreen extends StatelessWidget {
           discardFiles: services.sharedIntakeFiles.delete,
           // While this New Expense is open, a share joins it.
           registerShareTarget: services.sharedFiles.registerAttachTarget,
+          categoryForVendor: (vendorId) => services.expenses
+              .lastCategoryForVendor(companyId: companyId, vendorId: vendorId),
           // Reads a receipt photo or PDF into the form (docs/receipt-ocr.md).
           // Read as nullable: a test without one gets a form without it.
           receiptScanner: ctx.read<ReceiptScanner?>(),

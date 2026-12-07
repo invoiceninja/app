@@ -155,4 +155,20 @@ class ImportApi {
     }
     return '';
   }
+
+  /// Imports one e-invoice ([file], its part named `documents[]`): `PUT
+  /// /api/v1/edocument/upload`, the shape React's `XMLImport.tsx` sends. The
+  /// server queues it and answers at once. It becomes an expense, or an
+  /// invoice when it is one the client raised for us (self-billed).
+  ///
+  /// One file a request, where React sends them all in one, so a file that is
+  /// refused or too large for the server's limit leaves the others imported.
+  Future<void> importEInvoice(http.MultipartFile file) async {
+    await client.uploadMultipart(
+      path: '/api/v1/edocument/upload',
+      fields: const {'import_type': 'expense', '_method': 'PUT'},
+      files: [file],
+      idempotencyKey: _uuid.v4(),
+    );
+  }
 }

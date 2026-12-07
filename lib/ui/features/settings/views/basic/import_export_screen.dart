@@ -19,6 +19,7 @@ import 'package:admin/ui/core/widgets/in_date_field.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/searchable_dropdown_field.dart';
 import 'package:admin/ui/features/clients/widgets/client_limit.dart';
+import 'package:admin/ui/features/settings/views/basic/import_export/e_invoice_import_section.dart';
 import 'package:admin/ui/features/settings/widgets/form_section.dart';
 import 'package:admin/ui/features/settings/widgets/settings_form_shell.dart';
 import 'package:admin/ui/features/settings/widgets/settings_screen_scaffold.dart';
@@ -28,6 +29,7 @@ import 'package:admin/ui/features/settings/widgets/settings_screen_scaffold.dart
 /// `search_catalog_consistency_test`.
 const kImportExportSearchKeys = <String>[
   'import',
+  'import_e_invoices',
   'export',
   'import_type',
   'company_migration',
@@ -764,6 +766,22 @@ class _ImportExportScreenState extends State<ImportExportScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Listened to, since this State outlives a company switch.
+    return ValueListenableBuilder(
+      valueListenable: context.read<Services>().auth.session,
+      builder: (context, session, _) => _buildScreen(
+        context,
+        companyId: session?.currentCompanyId ?? '',
+        admin: session?.currentCompany?.isAdmin ?? false,
+      ),
+    );
+  }
+
+  Widget _buildScreen(
+    BuildContext context, {
+    required String companyId,
+    required bool admin,
+  }) {
     return SettingsScreenScaffold(
       titleKey: 'import_export',
       body: SettingsFormShell(
@@ -774,6 +792,11 @@ class _ImportExportScreenState extends State<ImportExportScreen> {
             _Step.map => _mapSection(context),
             _Step.done => _doneSection(context),
           },
+          if (_step == _Step.pick && admin)
+            EInvoiceImportSection(
+              key: ValueKey('e-invoices-$companyId'),
+              companyId: companyId,
+            ),
           if (_step == _Step.pick) _thirdPartySection(context),
           if (_step == _Step.pick) _migrationSection(context),
           if (_step == _Step.pick) _exportSection(context),
