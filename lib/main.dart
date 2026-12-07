@@ -340,6 +340,7 @@ Future<void> _bootstrap() async {
     db: opened.db,
     diagnosticsLog: diag,
     realtimeUpdates: true,
+    timedRetries: true,
     mobileAppPromote: true,
     reviewPromptAutoAsk: true,
     homeWidgets: true,
@@ -1076,6 +1077,7 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
     _idleTimeout.dispose();
     _activity.dispose();
     widget.services.refreshScheduler.dispose();
+    widget.services.sync.stopRetries();
     widget.services.realtime.dispose();
     _navPersister.dispose();
     _navHistory.dispose();

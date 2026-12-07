@@ -76,12 +76,9 @@ class RecurringExpenseEditLayout extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               RecurringExpenseEditNotesSection(vm: vm),
-              if (vm.showsDocuments) ...[
-                const SizedBox(height: kFormCardGap),
-                FormDocumentsCard(vm: vm),
-              ],
               const SizedBox(height: kFormCardGap),
               _CustomFieldsCollapsible(vm: vm),
+              if (vm.showsDocuments) FormDocumentsCard(vm: vm),
             ],
           ),
         ),
@@ -102,12 +99,9 @@ class RecurringExpenseEditLayout extends StatelessWidget {
         RecurringExpenseEditInvoicingSection(vm: vm),
         const SizedBox(height: kFormCardGap),
         RecurringExpenseEditNotesSection(vm: vm),
-        if (vm.showsDocuments) ...[
-          const SizedBox(height: kFormCardGap),
-          FormDocumentsCard(vm: vm),
-        ],
         const SizedBox(height: kFormCardGap),
         _CustomFieldsCollapsible(vm: vm),
+        if (vm.showsDocuments) FormDocumentsCard(vm: vm),
       ],
     );
   }
@@ -137,14 +131,19 @@ class _CustomFieldsCollapsible extends StatelessWidget {
               4,
             ].any((i) => company.customFieldLabel('expense$i').isNotEmpty);
         if (!hasLabels) return const SizedBox.shrink();
-        return _CollapsibleFormSection(
-          title: context.tr('custom_fields'),
-          initiallyExpanded:
-              vm.draft.customValue1.isNotEmpty ||
-              vm.draft.customValue2.isNotEmpty ||
-              vm.draft.customValue3.isNotEmpty ||
-              vm.draft.customValue4.isNotEmpty,
-          child: RecurringExpenseEditCustomFieldsSection(vm: vm),
+        return Padding(
+          // Inside the gate, so no custom fields leaves no second gap above
+          // Documents.
+          padding: const EdgeInsets.only(bottom: kFormCardGap),
+          child: _CollapsibleFormSection(
+            title: context.tr('custom_fields'),
+            initiallyExpanded:
+                vm.draft.customValue1.isNotEmpty ||
+                vm.draft.customValue2.isNotEmpty ||
+                vm.draft.customValue3.isNotEmpty ||
+                vm.draft.customValue4.isNotEmpty,
+            child: RecurringExpenseEditCustomFieldsSection(vm: vm),
+          ),
         );
       },
     );

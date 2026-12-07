@@ -97,6 +97,38 @@ void main() {
     },
   );
 
+  testWidgets('gapBelow is there only while the section is', (tester) async {
+    for (final (company, gap) in [(_company, 20.0), (const Company(), 0.0)]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          theme: buildInTheme(InTheme.light),
+          localizationsDelegates: kTestLocalizationsDelegates,
+          supportedLocales: kTestSupportedLocales,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: EntityCustomFieldsSection(
+                keyPrefix: 'invoice',
+                companyStream: Stream.value(company),
+                values: const ['', '', '', ''],
+                onChanged: [(_) {}, (_) {}, (_) {}, (_) {}],
+                cardTitle: 'Custom fields',
+                gapBelow: 20,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final height = tester
+          .getSize(find.byType(EntityCustomFieldsSection))
+          .height;
+      final card = find.byType(DashboardCardShell);
+      final content = gap == 0 ? 0.0 : tester.getSize(card).height;
+      expect(height, content + gap);
+    }
+  });
+
   group('type-aware rendering', () {
     Future<void> pumpTyped(
       WidgetTester tester, {

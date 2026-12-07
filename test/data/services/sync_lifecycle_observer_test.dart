@@ -29,6 +29,12 @@ class _FakeAuth implements AuthRepository {
 
 class _FakeSync implements SyncRepository {
   final List<String> drained = [];
+  bool? retries;
+
+  @override
+  void startRetries() => retries = true;
+  @override
+  void stopRetries() => retries = false;
 
   @override
   Future<int> drainOnce({required String companyId}) async {
@@ -98,9 +104,10 @@ void main() {
     expect(scheduler.stops, 0);
   });
 
-  test('paused stops the scheduler', () {
+  test('paused stops the scheduler and the retry timer', () {
     obs.didChangeAppLifecycleState(AppLifecycleState.paused);
     expect(scheduler.stops, 1);
+    expect(sync.retries, isFalse);
   });
 
   test('detached stops the scheduler', () {
@@ -111,6 +118,7 @@ void main() {
   test('resumed drains, triggers, and (re)starts the scheduler', () {
     obs.didChangeAppLifecycleState(AppLifecycleState.resumed);
     expect(sync.drained, ['co-A']);
+    expect(sync.retries, isTrue);
     expect(scheduler.triggers, 1);
     expect(scheduler.starts, 1);
     expect(scheduler.stops, 0);

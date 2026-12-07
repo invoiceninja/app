@@ -8,6 +8,7 @@ import 'package:admin/domain/entity_registry.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/sync/landed_mutation.dart';
 import 'package:admin/domain/sync/mutation.dart';
+import 'package:admin/domain/sync/refresh_sync_constants.dart';
 import 'package:admin/domain/sync/sync_dispatcher.dart';
 import 'package:admin/domain/sync/sync_event.dart';
 import 'package:admin/data/db/app_database.dart';
@@ -37,6 +38,10 @@ const int kMaxAttempts = 5;
 /// enough that the row goes out promptly once connectivity returns (the
 /// reconnect / resume / enqueue triggers usually beat it anyway).
 const Duration kOfflineRetryDelay = Duration(seconds: 60);
+
+/// The soonest the retry timer starts another pass, so a row already due when
+/// a pass ends can't turn passes into a loop.
+const Duration kMinRetryDelay = Duration(seconds: 1);
 
 /// How old a failed change is before the Outbox offers to discard it in bulk
 /// ([SyncRepository.pruneDeadRows]).
@@ -311,6 +316,7 @@ class SyncRepository {
   }
 
   Future<void> dispose() async {
+    stopRetries();
     await _landed.close();
     await _events.close();
   }
@@ -331,6 +337,8 @@ class SyncRepository {
     // Drift underneath it.
     _cancelled = true;
     _cancelRequested = true;
+    _retryTimer?.cancel();
+    _retryTimer = null;
     // Drop queued trailing re-drains: logout relies on cancel() meaning "no
     // drain is running once this returns" before it wipes Drift — a
     // re-drain auto-kicked from a completing pass would start a NEW pass
@@ -1121,11 +1129,14 @@ class SyncRepository {
     }
   }
 
-  /// Synchronous-ish entry point for the shell: drain whatever is due now
-  /// for [companyId]. Returns the number of rows successfully dispatched.
-  /// Errors propagate so the caller can show a SnackBar.
+  /// The user asked to sync now: send everything queued for [companyId],
+  /// including what is waiting out [kOfflineRetryDelay] after a lost
+  /// connection ([retryNotSentRows]) — a plain drain skips that as not due, so
+  /// Sync now did nothing for the very change the user was looking at.
+  /// Returns the number of rows successfully dispatched. Errors propagate so
+  /// the caller can show a SnackBar.
   Future<int> flushNow({required String companyId}) =>
-      drainOnce(companyId: companyId);
+      retryNotSentRows(companyId: companyId);
 
   /// Wait for one specific outbox row to reach a terminal state, kicking the
   /// drain as needed so the row actually gets dispatched. Used by
@@ -1444,11 +1455,116 @@ class SyncRepository {
                   return 0;
                 }),
               );
+            } else {
+              unawaited(_armRetry(companyId));
             }
           })
           .catchError((Object _) => 0),
     );
     return future;
+  }
+
+  /// Whether this build of the app has a retry timer at all. Only `main.dart`
+  /// asks for one (`Services.build(timedRetries:)`): a test that fails a send
+  /// would be left with the timer pending.
+  bool timedRetries = false;
+
+  /// Whether it may run now: the app is in front and signed in
+  /// ([startRetries]).
+  bool _retriesOn = false;
+  Timer? _retryTimer;
+
+  /// The last pass made for each company, for [_armRetry].
+  final Map<String, _DrainPass> _lastPass = {};
+
+  /// Let a change that could not be sent go again when its wait is up.
+  ///
+  /// Every drain trigger was an event — an edit, a reconnect, the app coming
+  /// back, the 5-minute refresh — so a 5 s backoff on a quiet desktop waited
+  /// out the refresh, and where the app can't see the network (Flatpak, Snap)
+  /// no reconnect ever came (invoiceninja/flutter#228). Takes effect at the
+  /// end of the next pass, which every caller makes or has coming.
+  void startRetries() => _retriesOn = true;
+
+  /// A sign-out, or the app leaving the foreground.
+  void stopRetries() {
+    _retriesOn = false;
+    _retryTimer?.cancel();
+    _retryTimer = null;
+  }
+
+  bool _mayRetry(String companyId) {
+    if (!timedRetries || !_retriesOn || _cancelled) return false;
+    final live = activeCompanyId?.call();
+    return live == null || live == companyId;
+  }
+
+  /// A pass for [companyId] has ended: start another when the next row's wait
+  /// is up. A wait past [kRefreshInterval] is left to the refresh tick.
+  Future<void> _armRetry(String companyId) async {
+    if (!_mayRetry(companyId)) return;
+    Duration? delay;
+    try {
+      delay = await _nextRetryIn(companyId);
+    } catch (e) {
+      // Best-effort, like the re-drain: the store may be closing.
+      _log.fine('could not read the next retry: $e');
+      return;
+    }
+    // A pass that began meanwhile arms its own.
+    if (!_mayRetry(companyId) || _inFlight.containsKey(companyId)) return;
+    _retryTimer?.cancel();
+    _retryTimer = delay == null
+        ? null
+        : Timer(delay, () {
+            _retryTimer = null;
+            if (!_mayRetry(companyId)) return;
+            unawaited(
+              drainOnce(companyId: companyId).catchError((Object e) {
+                _log.fine('timed retry failed: $e');
+                return 0;
+              }),
+            );
+          });
+  }
+
+  Future<Duration?> _nextRetryIn(String companyId) async {
+    final now = _now().millisecondsSinceEpoch;
+    final pass = _lastPass[companyId];
+    final rows = await db.outboxDao.pendingDueBy(
+      companyId: companyId,
+      until: now + kRefreshInterval.inMilliseconds,
+    );
+    for (final row in rows) {
+      final isDue = row.nextAttemptAt <= now;
+      // The pass had this one and left it due: it waits on another row.
+      if (isDue && (pass?.rowIds.contains(row.id) ?? false)) continue;
+      if (!await _retriesByItself(row)) continue;
+      // Due, but queued or freed while the pass ran (a landed create re-arms
+      // what referenced it). At once while passes get somewhere; slowly when
+      // they don't, or rows they never reach would spin them.
+      if (isDue) {
+        return pass?.landed ?? false ? kMinRetryDelay : kOfflineRetryDelay;
+      }
+      final wait = Duration(milliseconds: row.nextAttemptAt - now);
+      return wait < kMinRetryDelay ? kMinRetryDelay : wait;
+    }
+    return null;
+  }
+
+  /// Whether sending [row] again could work with nothing else happening first.
+  /// Not one refused for a password or a session, and not one parked behind
+  /// another change: that change's own wait, or the user, decides.
+  Future<bool> _retriesByItself(OutboxRow row) async {
+    if (row.lastStatusCode == 412 || row.lastStatusCode == 401) return false;
+    if (_unresolvedTempRefTokens(row).isNotEmpty) return false;
+    final ahead = await db.outboxDao.unconfirmedRowAhead(
+      companyId: row.companyId,
+      entityType: row.entityType,
+      entityId: row.entityId,
+      beforeId: row.id,
+    );
+    return ahead == null;
   }
 
   /// Re-arm parked password-required rows for [companyId], then kick a drain.
@@ -1465,15 +1581,17 @@ class SyncRepository {
 
   /// Send now what a not-sent failure parked for [companyId] — rows waiting
   /// out [kOfflineRetryDelay] — then kick a drain. Called once what held them
-  /// is gone (a passed Cloudflare check), so the changes the strip said were
-  /// waiting go out with it rather than a minute later.
-  Future<void> retryNotSentRows({required String companyId}) async {
+  /// is gone (a passed Cloudflare check, the network coming back), so the
+  /// changes the strip said were waiting go out with it rather than a minute
+  /// later, and when the user asks to sync ([flushNow]). Returns the number
+  /// of rows successfully dispatched.
+  Future<int> retryNotSentRows({required String companyId}) async {
     await db.outboxDao.readyNotSentRows(
       companyId: companyId,
       now: _now().millisecondsSinceEpoch,
       window: kOfflineRetryDelay * 5,
     );
-    await drainOnce(companyId: companyId);
+    return drainOnce(companyId: companyId);
   }
 
   /// Settle rows orphaned `in_flight` by a prior interrupted pass (app killed /
@@ -1531,6 +1649,9 @@ class SyncRepository {
     await _recoverOrphanedInFlight(companyId);
     final nowMs = _now().millisecondsSinceEpoch;
     final rows = await db.outboxDao.nextReady(companyId: companyId, now: nowMs);
+    final pass = _lastPass[companyId] = _DrainPass({
+      for (final r in rows) r.id,
+    });
     var successes = 0;
     // Per-entity ordering. See `OutboxDao.hasEarlierActiveRowForEntity` for
     // the lost-update this prevents and why parked rows are excluded.
@@ -1707,6 +1828,7 @@ class SyncRepository {
       final dispatched = await _attempt(current);
       if (dispatched) {
         successes++;
+        pass.landed = true;
       } else {
         // Latch only on a row that will still be SENT. `_attempt` also returns
         // false when it just killed the row (`_markDead` — a permanent 4xx, a
@@ -2907,4 +3029,15 @@ enum _ParentGone {
   const _ParentGone(this.message);
 
   final String message;
+}
+
+/// What one drain pass had to work with, for the retry timer.
+class _DrainPass {
+  _DrainPass(this.rowIds);
+
+  /// The rows that were due when the pass began.
+  final Set<int> rowIds;
+
+  /// Whether the server accepted any of them.
+  bool landed = false;
 }

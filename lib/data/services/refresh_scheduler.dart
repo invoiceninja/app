@@ -37,10 +37,8 @@ class RefreshScheduler {
   final AuthRepository _auth;
 
   /// Optional extra work run on every (gated) tick — wired to kick an outbox
-  /// drain. Without it, a row parked on exponential backoff after a transient
-  /// failure never retries while the device stays continuously online and
-  /// foregrounded: the other drain triggers (connectivity *transition*, app
-  /// resume, a new edit, company switch) don't fire in that steady state.
+  /// drain: the retry for a row parked longer than [kRefreshInterval]. A
+  /// shorter wait is `SyncRepository`'s own timer's.
   final void Function()? onTick;
 
   final DateTime Function() _now;

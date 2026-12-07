@@ -1934,6 +1934,9 @@ class Services implements SidebarBadgeContext {
     // Off unless the app asks: a test or harness that builds the graph must
     // never open a socket to the hosted server (docs/realtime-updates.md).
     bool realtimeUpdates = false,
+    // Likewise only `main.dart`: a change that could not be sent would leave
+    // the retry timer pending in every other build of the graph.
+    bool timedRetries = false,
     // Off unless the app asks, for the same reason: a harness must never
     // overwrite the widgets on the machine it runs on, nor reach a channel
     // `flutter_test` has not registered (docs/home-screen-widgets.md).
@@ -2142,7 +2145,8 @@ class Services implements SidebarBadgeContext {
     // dispatch only fires inside [drainOnce], which won't run until after
     // construction completes.
     final registry = EntityRegistry({});
-    sync = SyncRepository(db: db, registry: registry);
+    sync = SyncRepository(db: db, registry: registry)
+      ..timedRetries = timedRetries;
     // Wired into every BaseEntityRepository's onEnqueued so a mutation
     // drains as soon as it lands in the outbox (instead of sitting until
     // the next user-driven trigger). Fire-and-forget — drainOnce returns a
@@ -2540,7 +2544,9 @@ class Services implements SidebarBadgeContext {
     connectivity.onOnline.listen((_) {
       final companyId = auth.session.value?.currentCompanyId;
       if (companyId == null || companyId.isEmpty) return;
-      sync.drainOnce(companyId: companyId);
+      // Not a plain drain: what failed while offline is waiting out its retry
+      // delay, which the network coming back ends.
+      unawaited(sync.retryNotSentRows(companyId: companyId));
       // Screens that asked something while offline ask again.
       services.backOnline.fire();
     });
@@ -2714,6 +2720,7 @@ class Services implements SidebarBadgeContext {
       contactsSync.cancel();
       settingsLevel.reset();
       refreshScheduler.stop();
+      sync.stopRetries();
       services.toasts.clearAll();
       services.shortcutHints.reset();
       // Recently-viewed is NOT reset here but in `onBeforeDataWipe` below:
@@ -2808,6 +2815,7 @@ class Services implements SidebarBadgeContext {
     auth.onActiveCompanyChanged = (companyId) {
       settingsLevel.reset();
       refreshScheduler.start();
+      sync.startRetries();
       priorOnActiveCompanyChanged?.call(companyId);
       // Fire-and-forget: pull the first page of every workspace-sidebar
       // entity so the count badges populate before the user opens each

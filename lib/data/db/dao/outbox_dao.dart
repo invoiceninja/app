@@ -376,6 +376,29 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
     return q.get();
   }
 
+  /// Every `pending` row of [companyId] due by [until], soonest first — what
+  /// `SyncRepository` reads after a pass to know when the next one is worth
+  /// making.
+  Future<List<OutboxRow>> pendingDueBy({
+    required String companyId,
+    required int until,
+    int limit = 200,
+  }) {
+    final q = select(outbox)
+      ..where(
+        (o) =>
+            o.companyId.equals(companyId) &
+            o.state.equals('pending') &
+            o.nextAttemptAt.isSmallerOrEqualValue(until),
+      )
+      ..orderBy([
+        (o) => OrderingTerm(expression: o.nextAttemptAt),
+        (o) => OrderingTerm(expression: o.id),
+      ])
+      ..limit(limit);
+    return q.get();
+  }
+
   /// [isDocumentUploadRow], in SQL — keep the two in step.
   Expression<bool> _isDocumentUpload($OutboxTable o) =>
       o.mutationKind.equals(MutationKind.documentUpload.wireName) |

@@ -275,12 +275,9 @@ class _PaymentEditLayoutState extends State<PaymentEditLayout>
         PaymentCurrencyConversionSection(vm: vm, formatter: formatter),
         SizedBox(height: InSpacing.lg(context)),
         _NotesSection(vm: vm),
-        if (vm.showsDocuments) ...[
-          SizedBox(height: InSpacing.lg(context)),
-          FormDocumentsCard(vm: vm),
-        ],
         SizedBox(height: InSpacing.lg(context)),
         _CustomFieldsSection(vm: vm, formatter: formatter),
+        if (vm.showsDocuments) FormDocumentsCard(vm: vm),
       ],
     );
   }
@@ -423,6 +420,7 @@ class _CustomFieldsSection extends StatelessWidget {
       companyId: vm.companyId,
       formatter: formatter,
       cardTitle: context.tr('custom_fields'),
+      gapBelow: InSpacing.lg(context),
       values: [
         vm.draft.customValue1,
         vm.draft.customValue2,

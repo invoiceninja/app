@@ -45,6 +45,7 @@ class SyncLifecycleObserver with WidgetsBindingObserver {
         state == AppLifecycleState.detached) {
       // No periodic network refresh while the app isn't in front of the user.
       refreshScheduler.stop();
+      sync.stopRetries();
       realtime?.pause();
       return;
     }
@@ -52,8 +53,9 @@ class SyncLifecycleObserver with WidgetsBindingObserver {
     realtime?.resume();
     final companyId = auth.session.value?.currentCompanyId;
     if (companyId == null || companyId.isEmpty) return;
-    // Fire-and-forget: the row will retry on its own backoff if the drain
-    // fails. We never want lifecycle callbacks to throw.
+    // Fire-and-forget: a row that fails goes again when its wait is up (the
+    // retry timer). We never want lifecycle callbacks to throw.
+    sync.startRetries();
     sync.drainOnce(companyId: companyId);
     // Catch up immediately, then keep the periodic pump running. Both are
     // gated internally (authenticated + min-gap + single-flight).

@@ -69,12 +69,9 @@ class ProjectEditLayout extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ProjectEditNotesSection(vm: vm),
-              if (vm.showsDocuments) ...[
-                const SizedBox(height: kFormCardGap),
-                FormDocumentsCard(vm: vm),
-              ],
               const SizedBox(height: kFormCardGap),
               _customFieldsSection(context),
+              if (vm.showsDocuments) FormDocumentsCard(vm: vm),
             ],
           ),
         ),
@@ -101,6 +98,7 @@ class ProjectEditLayout extends StatelessWidget {
         vm.setCustomValue4,
       ],
       cardTitle: context.tr('custom_fields'),
+      gapBelow: kFormCardGap,
     );
   }
 
@@ -113,12 +111,9 @@ class ProjectEditLayout extends StatelessWidget {
         ProjectEditBudgetSection(vm: vm),
         const SizedBox(height: kFormCardGap),
         ProjectEditNotesSection(vm: vm),
-        if (vm.showsDocuments) ...[
-          const SizedBox(height: kFormCardGap),
-          FormDocumentsCard(vm: vm),
-        ],
         const SizedBox(height: kFormCardGap),
         _customFieldsSection(context),
+        if (vm.showsDocuments) FormDocumentsCard(vm: vm),
       ],
     );
   }

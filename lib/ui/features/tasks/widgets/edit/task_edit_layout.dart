@@ -100,16 +100,13 @@ class TaskEditLayout extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _IdentitySection(vm: vm, locked: locked, formatter: formatter),
-              if (vm.showsDocuments) ...[
-                SizedBox(height: InSpacing.lg(context)),
-                FormDocumentsCard(vm: vm),
-              ],
               SizedBox(height: InSpacing.lg(context)),
               _CustomFieldsSection(
                 vm: vm,
                 formatter: formatter,
                 locked: locked,
               ),
+              if (vm.showsDocuments) FormDocumentsCard(vm: vm),
             ],
           ),
         ),
@@ -133,7 +130,6 @@ class TaskEditLayout extends StatelessWidget {
             _IdentitySection(vm: vm, locked: locked, formatter: formatter),
             SizedBox(height: InSpacing.lg(context)),
             _CustomFieldsSection(vm: vm, formatter: formatter, locked: locked),
-            SizedBox(height: InSpacing.lg(context)),
             TaskEditTimesSection(vm: vm, locked: locked, formatter: formatter),
             if (vm.showsDocuments) ...[
               SizedBox(height: InSpacing.lg(context)),
@@ -167,6 +163,7 @@ class _CustomFieldsSection extends StatelessWidget {
       companyId: vm.companyId,
       formatter: formatter,
       cardTitle: context.tr('custom_fields'),
+      gapBelow: InSpacing.lg(context),
       values: [
         vm.draft.customValue1,
         vm.draft.customValue2,

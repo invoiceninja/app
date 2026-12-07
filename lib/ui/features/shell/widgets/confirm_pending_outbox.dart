@@ -288,7 +288,10 @@ Future<_PendingChoice> _confirmPendingRows(
   // to cancel / discard before leaving the company.
   if (await services.connectivity.isOnline) {
     try {
-      await services.sync.flushNow(companyId: companyId);
+      // Not `flushNow`: that also re-tries what a lost connection just
+      // parked, and against a server that is down the dialog would wait out
+      // a connection timeout for each.
+      await services.sync.drainOnce(companyId: companyId);
     } catch (_) {
       // Fall through to the dialog — the user should see why the implicit
       // flush failed rather than have us silently swallow it.

@@ -46,6 +46,7 @@ class EntityCustomFieldsSection extends StatelessWidget {
     this.formatter,
     this.wrapInCard = true,
     this.cardTitle,
+    this.gapBelow = 0,
     this.slots = const [1, 2, 3, 4],
   }) : assert(
          (companyStream == null) != (companyId == null),
@@ -90,6 +91,11 @@ class EntityCustomFieldsSection extends StatelessWidget {
   /// Card title when [wrapInCard] is true. Typically
   /// `context.tr('custom_fields')`. Ignored when `wrapInCard: false`.
   final String? cardTitle;
+
+  /// Space under the section, there only while the section is: a host with
+  /// something below it would otherwise leave two gaps in a row for a company
+  /// with no custom fields.
+  final double gapBelow;
 
   @override
   Widget build(BuildContext context) {
@@ -137,7 +143,12 @@ class EntityCustomFieldsSection extends StatelessWidget {
     // null/empty title would render `DashboardCardShell` with an empty
     // header box.
     final title = cardTitle;
-    if (!wrapInCard || title == null || title.isEmpty) return column;
-    return DashboardCardShell(title: title, child: column);
+    final section = !wrapInCard || title == null || title.isEmpty
+        ? column
+        : DashboardCardShell(title: title, child: column);
+    return Padding(
+      padding: EdgeInsets.only(bottom: gapBelow),
+      child: section,
+    );
   }
 }

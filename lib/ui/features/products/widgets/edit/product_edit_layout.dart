@@ -65,11 +65,8 @@ class ProductEditLayout extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (vm.showsDocuments) ...[
-                FormDocumentsCard(vm: vm),
-                const SizedBox(height: kFormCardGap),
-              ],
               _customFieldsSection(context),
+              if (vm.showsDocuments) FormDocumentsCard(vm: vm),
             ],
           ),
         ),
@@ -96,6 +93,7 @@ class ProductEditLayout extends StatelessWidget {
         vm.setCustomValue4,
       ],
       cardTitle: context.tr('custom_fields'),
+      gapBelow: kFormCardGap,
     );
   }
 
@@ -108,12 +106,9 @@ class ProductEditLayout extends StatelessWidget {
         ProductEditInventorySection(vm: vm),
         const SizedBox(height: kFormCardGap),
         ProductEditTaxesSection(vm: vm),
-        if (vm.showsDocuments) ...[
-          const SizedBox(height: kFormCardGap),
-          FormDocumentsCard(vm: vm),
-        ],
         const SizedBox(height: kFormCardGap),
         _customFieldsSection(context),
+        if (vm.showsDocuments) FormDocumentsCard(vm: vm),
       ],
     );
   }

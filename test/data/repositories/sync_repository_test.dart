@@ -4597,6 +4597,184 @@ void main() {
     );
   });
 
+  group('a change that could not be sent goes again when its wait is up', () {
+    // invoiceninja/flutter#228: every drain trigger was an event, so on a
+    // quiet desktop a 5 s backoff waited out the 5-minute refresh. Real clock
+    // and timers, with the row moved to within a moment of due.
+    Future<void> settle(Duration d) => Future<void>.delayed(d);
+
+    SyncRepository liveEngine(SyncDispatcher dispatcher) {
+      final engine = SyncRepository(db: db, registry: _registryWith(dispatcher))
+        ..timedRetries = true;
+      addTearDown(engine.dispose);
+      return engine;
+    }
+
+    int ms() => DateTime.now().millisecondsSinceEpoch;
+
+    Future<void> park(
+      int id, {
+      Duration wait = const Duration(seconds: 1),
+      int? status,
+      String error = 'offline',
+    }) => db.outboxDao.scheduleRetry(
+      id: id,
+      attempts: 0,
+      nextAttemptAt: ms() + wait.inMilliseconds,
+      error: error,
+      statusCode: status,
+    );
+
+    Future<int> waiting() => db.outboxDao.pendingCountForCompany('co');
+
+    test('a parked row is sent with nothing else happening', () async {
+      final disp = _ProgrammableDispatcher()..queueSuccess();
+      final engine = liveEngine(disp)..startRetries();
+      await park(await enqueueClient(entityId: 'c1'));
+
+      expect(await engine.drainOnce(companyId: 'co'), 0, reason: 'not due');
+      await settle(const Duration(milliseconds: 1600));
+      expect(disp.dispatches, 1);
+      expect(await waiting(), 0);
+    });
+
+    test('it goes again after a failed pass, on its own backoff', () async {
+      final disp = _ProgrammableDispatcher()
+        ..queueThrow(
+          const RateLimitedException(retryAfter: Duration(seconds: 1)),
+        )
+        ..queueSuccess();
+      final engine = liveEngine(disp)..startRetries();
+      await enqueueClient(entityId: 'c1');
+
+      await engine.drainOnce(companyId: 'co');
+      expect(disp.dispatches, 1);
+      await settle(const Duration(milliseconds: 1800));
+      expect(disp.dispatches, 2);
+      expect(await waiting(), 0);
+    });
+
+    test('never before startRetries, nor after stopRetries', () async {
+      final disp = _ProgrammableDispatcher()..queueSuccess();
+      final engine = liveEngine(disp);
+      await park(await enqueueClient(entityId: 'c1'));
+
+      await engine.drainOnce(companyId: 'co');
+      await settle(const Duration(milliseconds: 1400));
+      expect(disp.dispatches, 0, reason: 'never started');
+
+      await park((await rowById(1))!.id);
+      engine.startRetries();
+      await engine.drainOnce(companyId: 'co');
+      await settle(const Duration(milliseconds: 100));
+      engine.stopRetries();
+      await settle(const Duration(milliseconds: 1400));
+      expect(disp.dispatches, 0, reason: 'stopped with the timer running');
+    });
+
+    test('never behind a sign-out', () async {
+      final disp = _ProgrammableDispatcher()..queueSuccess();
+      final engine = liveEngine(disp)..startRetries();
+      await park(await enqueueClient(entityId: 'c1'));
+      await engine.drainOnce(companyId: 'co');
+      await settle(const Duration(milliseconds: 100));
+      await engine.cancel();
+      await settle(const Duration(milliseconds: 1400));
+      expect(disp.dispatches, 0);
+    });
+
+    test('never for a company that is no longer the active one', () async {
+      final disp = _ProgrammableDispatcher()..queueSuccess();
+      var active = 'co';
+      final engine = liveEngine(disp)
+        ..activeCompanyId = (() => active)
+        ..startRetries();
+      await park(await enqueueClient(entityId: 'c1'));
+      await engine.drainOnce(companyId: 'co');
+      active = 'other';
+      await settle(const Duration(milliseconds: 1400));
+      expect(disp.dispatches, 0);
+    });
+
+    test('not one waiting for a password', () async {
+      final disp = _ProgrammableDispatcher()..queueSuccess();
+      final engine = liveEngine(disp)..startRetries();
+      await park(await enqueueClient(entityId: 'c1'), status: 412);
+      await engine.drainOnce(companyId: 'co');
+      await settle(const Duration(milliseconds: 1400));
+      expect(disp.dispatches, 0);
+    });
+
+    test('a change to a new record follows once its create lands', () async {
+      // Starting the timer on a task saved while the connection was down.
+      final sent = <String>[];
+      final engine = liveEngine(
+        _CallbackDispatcher((row) async {
+          sent.add(row.mutationKind);
+          if (row.mutationKind == MutationKind.create.wireName) {
+            await db.outboxDao.rewriteTempIdInPayloads(
+              companyId: 'co',
+              entityType: 'client',
+              tempId: 'tmp_a',
+              realId: 'real_a',
+            );
+          }
+        }),
+      )..startRetries();
+      await park(
+        await enqueueClient(
+          entityId: 'tmp_a',
+          kind: MutationKind.create,
+          idempotencyKey: 'k1',
+        ),
+      );
+      await park(
+        await enqueueClient(entityId: 'tmp_a', idempotencyKey: 'k2'),
+        wait: const Duration(seconds: 50),
+        error: kWaitingForReferencedRecordError,
+      );
+
+      await engine.drainOnce(companyId: 'co');
+      await settle(const Duration(milliseconds: 3500));
+      expect(sent, ['create', 'update']);
+      expect(await waiting(), 0);
+    });
+
+    test('Sync now sends what is waiting after a lost connection', () async {
+      final disp = _ProgrammableDispatcher()
+        ..queueThrow(const RequestNotSentException('offline'))
+        ..queueSuccess();
+      final engine = liveEngine(disp);
+      await enqueueClient(entityId: 'c1');
+      await engine.drainOnce(companyId: 'co');
+      expect(await engine.drainOnce(companyId: 'co'), 0, reason: 'parked 60 s');
+
+      expect(await engine.flushNow(companyId: 'co'), 1);
+      expect(await waiting(), 0);
+    });
+
+    test('passes that get nowhere never loop', () async {
+      // Row 2 is due but held behind row 1, which waits a minute.
+      final disp = _ProgrammableDispatcher();
+      final engine = liveEngine(disp)..startRetries();
+      await park(
+        await enqueueClient(entityId: 'c1', idempotencyKey: 'k1'),
+        wait: const Duration(minutes: 1),
+      );
+      await enqueueClient(entityId: 'c1', idempotencyKey: 'k2');
+      var asked = 0;
+      await engine.drainOnce(companyId: 'co');
+      // Consulted by every arm and every timer that comes due.
+      engine.activeCompanyId = () {
+        asked++;
+        return 'co';
+      };
+      await settle(const Duration(milliseconds: 2500));
+      expect(disp.dispatches, 0);
+      expect(asked, lessThanOrEqualTo(2), reason: 'one arm, no pass after it');
+    });
+  });
+
   group('pruning dead rows releases the dirty flag', () {
     test('a pruned dead UPDATE clears is_dirty so refreshes resume', () async {
       // A dead create/update deliberately KEEPS `is_dirty` (the local row is
