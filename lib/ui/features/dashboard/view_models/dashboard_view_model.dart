@@ -8,6 +8,7 @@ import 'package:admin/app/resync_controller.dart';
 import 'package:admin/data/db/dao/nav_state_dao.dart';
 import 'package:admin/data/models/domain/dashboard/dashboard_activity.dart';
 import 'package:admin/data/models/domain/dashboard/dashboard_aging.dart';
+import 'package:admin/data/models/domain/dashboard/dashboard_forecast.dart';
 import 'package:admin/data/models/domain/dashboard/dashboard_calculated_field.dart';
 import 'package:admin/data/models/domain/dashboard/dashboard_card_config.dart';
 import 'package:admin/data/models/domain/dashboard/dashboard_chart_series.dart';
@@ -157,6 +158,20 @@ class DashboardViewModel extends ChangeNotifier {
   /// unsupported`) all leave the bar out, and a failure here never counts
   /// against a refresh pass (see [_runRefresh]).
   AsyncSection<DashboardAging> aging = const AsyncSection.idle();
+
+  /// The Expected Payments panel.
+  AsyncSection<DashboardForecast> forecast = const AsyncSection.idle();
+
+  /// Panels the server can't fill: left off whatever "Hide empty panels" says.
+  /// Always part of [emptyPanels], which says when this changes.
+  Set<String> get unavailablePanels => {
+    if (forecast.data?.unsupported ?? false) DashboardKind.forecast,
+  };
+
+  bool get _showsForecast =>
+      (_panelEnabled?.call(DashboardKind.forecast) ?? true) &&
+      panelPrefs.any((p) => p.kind == DashboardKind.forecast && p.visible);
+
   AsyncSection<DashboardChartSeries> chart = const AsyncSection.idle();
   AsyncSection<List<DashboardActivity>> activities = const AsyncSection.idle();
   AsyncSection<List<DashboardInvoiceRow>> pastDue = const AsyncSection.idle();
@@ -349,6 +364,15 @@ class DashboardViewModel extends ChangeNotifier {
   void _syncPanelEmpty(String kind, Object? data) {
     if (_disposed) return;
     if (_attentionKinds.contains(kind)) _syncAttentionEmpty();
+    if (kind == DashboardKind.forecast) {
+      final today = _today();
+      _setPanelEmpty(
+        kind,
+        data is DashboardForecast &&
+            (data.unsupported ||
+                data.outlook(today: today, utcToday: today).isEmpty),
+      );
+    }
     // Past-due's entry is the band's, set above from all of its buckets.
     if (kind == DashboardKind.pastDue || !_emptiableKinds.contains(kind)) {
       return;
@@ -578,15 +602,25 @@ class DashboardViewModel extends ChangeNotifier {
     if (idx < 0 || panelPrefs[idx].visible == visible) return;
     final next = [...panelPrefs];
     next[idx] = next[idx].copyWith(visible: visible);
+    final shown = _showsForecast;
     panelPrefs = next;
     notifyListeners();
+    _fetchForecastIfShown(shown);
     _schedulePersist(sync: _Synced.panels);
+  }
+
+  /// The forecast is not fetched while its panel is hidden, so whatever is
+  /// cached for one just shown may be weeks old.
+  void _fetchForecastIfShown(bool before) {
+    if (_showsForecast && !before) unawaited(retry(DashboardKind.forecast));
   }
 
   void resetPanels() {
     if (panelsAreDefault) return;
+    final shown = _showsForecast;
     panelPrefs = _defaultPanelPrefs();
     notifyListeners();
+    _fetchForecastIfShown(shown);
     _schedulePersist(sync: _Synced.panels);
   }
 
@@ -817,6 +851,7 @@ class DashboardViewModel extends ChangeNotifier {
         companyId,
         _filter,
         cards: dashboardCards,
+        forecast: _showsForecast,
       );
       // The aging bar is optional by design — it hides on any failure, and an
       // older server has no endpoint for it — so its failure is filed on its
@@ -826,7 +861,14 @@ class DashboardViewModel extends ChangeNotifier {
       if (agingError != null || aging.hasError) {
         _setSectionError(DashboardKind.aging, agingError);
       }
-      final counted = {...errors}..remove(DashboardKind.aging);
+      // So is the forecast: its panel has a Retry of its own.
+      final forecastError = errors[DashboardKind.forecast];
+      if (forecastError != null || forecast.hasError) {
+        _setSectionError(DashboardKind.forecast, forecastError);
+      }
+      final counted = {...errors}
+        ..remove(DashboardKind.aging)
+        ..remove(DashboardKind.forecast);
       if (counted.isNotEmpty) {
         // Streams will emit the latest cached value (possibly null/stale);
         // mark the failing sections as error so the per-card retry surfaces.
@@ -865,6 +907,7 @@ class DashboardViewModel extends ChangeNotifier {
         kind != DashboardKind.totalsPrevious &&
         kind != DashboardKind.totalsOutstanding &&
         kind != DashboardKind.aging &&
+        kind != DashboardKind.forecast &&
         kind != DashboardKind.chart) {
       return;
     }
@@ -883,6 +926,8 @@ class DashboardViewModel extends ChangeNotifier {
           );
         case DashboardKind.aging:
           await repo.refreshAging(companyId);
+        case DashboardKind.forecast:
+          await repo.refreshForecast(companyId);
         case DashboardKind.chart:
           await repo.refreshChart(companyId, _filter);
         case DashboardKind.activities:
@@ -954,6 +999,11 @@ class DashboardViewModel extends ChangeNotifier {
       DashboardKind.aging,
       repo.watchAging(companyId),
       (d) => aging = aging.withData(d),
+    );
+    _subscribe(
+      DashboardKind.forecast,
+      repo.watchForecast(companyId),
+      (d) => forecast = forecast.withData(d),
     );
     _subscribe(
       DashboardKind.activities,
@@ -1142,6 +1192,14 @@ class DashboardViewModel extends ChangeNotifier {
         // `withData(null)` keeps an error, and with nothing cached a cleared
         // aging error would then outlive the pass that cleared it.
         aging = err != null
+            ? AsyncSection.error(err, data: data)
+            : data == null
+            ? const AsyncSection.idle()
+            : AsyncSection.ready(data);
+      case DashboardKind.forecast:
+        final data = forecast.data;
+        // As for the aging above.
+        forecast = err != null
             ? AsyncSection.error(err, data: data)
             : data == null
             ? const AsyncSection.idle()
@@ -1456,8 +1514,10 @@ class DashboardViewModel extends ChangeNotifier {
     if (panels == null) {
       if (!panelsAreDefault) missing.add(_Synced.panels);
     } else if (!listEquals(panels, panelPrefs)) {
+      final shown = _showsForecast;
       panelPrefs = panels;
       changed = true;
+      if (!initial) _fetchForecastIfShown(shown);
     }
     final series = _parseSeries(own is Map ? own['chart_series'] : null);
     if (series == null) {

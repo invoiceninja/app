@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/app/hide_empty_panels_controller.dart';
 import 'package:admin/data/db/app_database.dart';
+import 'package:admin/data/models/domain/dashboard/dashboard_forecast.dart';
 import 'package:admin/data/repositories/dashboard_repository.dart';
 import 'package:admin/data/repositories/statics_repository.dart';
 import 'package:admin/data/services/statics_service.dart';
@@ -99,6 +100,26 @@ void main() {
 
   Future<void> settle(WidgetTester tester) =>
       tester.pump(const Duration(milliseconds: 10));
+
+  testWidgets('a panel the server cannot fill is hidden either way', (
+    tester,
+  ) async {
+    await pump(tester, window: tablet);
+    expect(find.text('hidden: '), findsOneWidget);
+    repo.forecast.add(DashboardForecast.none);
+    await settle(tester);
+    expect(find.text('hidden: forecast'), findsOneWidget);
+  });
+
+  testWidgets('one that is only empty is not, while empty panels show', (
+    tester,
+  ) async {
+    await pump(tester, window: tablet);
+    repo.forecast.add(const DashboardForecast(days: []));
+    await settle(tester);
+    expect(vm.emptyPanels.value, {DashboardKind.forecast});
+    expect(find.text('hidden: '), findsOneWidget);
+  });
 
   testWidgets('on a phone, hidden follows the empty panels and the switch', (
     tester,

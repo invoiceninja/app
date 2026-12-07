@@ -1,3 +1,5 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -347,6 +349,13 @@ void main() {
         tester,
         enabledModules: EnabledModule.recurringInvoices.bitmask,
       );
+      // Its row is below the fold, and the list is lazy.
+      await tester.drag(
+        find.text('Expected Payments'),
+        const Offset(0, -200),
+        kind: PointerDeviceKind.touch,
+      );
+      await tester.pump();
       expect(find.text('Hidden while empty'), findsNothing);
 
       repo.upcomingRecurring.add(const []);

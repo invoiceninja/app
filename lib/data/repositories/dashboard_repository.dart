@@ -11,6 +11,7 @@ import 'package:admin/data/models/domain/dashboard/dashboard_aging.dart';
 import 'package:admin/data/models/domain/dashboard/dashboard_calculated_field.dart';
 import 'package:admin/data/models/domain/dashboard/dashboard_card_config.dart';
 import 'package:admin/data/models/domain/dashboard/dashboard_chart_series.dart';
+import 'package:admin/data/models/domain/dashboard/dashboard_forecast.dart';
 import 'package:admin/data/models/domain/dashboard/dashboard_list_rows.dart';
 import 'package:admin/data/models/domain/dashboard/dashboard_totals.dart';
 import 'package:admin/data/models/value/dashboard_filter.dart';
@@ -47,6 +48,12 @@ class DashboardKind {
   /// ([DashboardRepository.refreshAll]), never on a filter change.
   static const String aging = 'aging';
   static const String chart = 'chart';
+
+  /// The Expected Payments panel (`POST /charts/cashflow_forecast`,
+  /// [DashboardForecast]). Like [aging] it depends on nothing in the filter and
+  /// hides where the server has no such route; unlike it, it is a panel, so it
+  /// is fetched only while it shows.
+  static const String forecast = 'forecast';
   static const String activities = 'activities';
   static const String pastDue = 'past_due';
   static const String upcomingInvoices = 'upcoming_invoices';
@@ -102,6 +109,7 @@ class DashboardKind {
     totalsPrevious,
     totalsOutstanding,
     aging,
+    forecast,
     chart,
     ...listKinds,
   ];
@@ -136,6 +144,7 @@ class DashboardKind {
     quotesPipeline,
     upcomingInvoices,
     recentPayments,
+    forecast,
     upcomingQuotes,
     expiredQuotes,
     upcomingRecurring,
@@ -157,6 +166,9 @@ String dashboardOutstandingHash({required bool includeDrafts}) =>
 /// Cache key of the [DashboardKind.aging] row — one row per company: nothing
 /// in the filter changes the answer.
 const String kDashboardAgingHash = 'aging';
+
+/// Cache key of the [DashboardKind.forecast] row, one per company likewise.
+const String kDashboardForecastHash = 'forecast';
 
 /// One unit of refresh work: the cache `kind` a failure is filed under, paired
 /// with the call that does it.
@@ -529,6 +541,90 @@ class DashboardRepository {
     maxAge: maxAge,
   );
 
+  /// The Expected Payments panel: see [DashboardKind.forecast].
+  Stream<DashboardForecast?> watchForecast(String companyId) =>
+      _watchDecoded<DashboardForecast>(
+        companyId: companyId,
+        kind: DashboardKind.forecast,
+        filterHash: kDashboardForecastHash,
+        decode: DashboardForecast.fromJson,
+      );
+
+  Future<void> refreshForecast(String companyId) => _refresh(
+    companyId: companyId,
+    kind: DashboardKind.forecast,
+    filterHash: kDashboardForecastHash,
+    fetch: () async {
+      final now = DateTime.fromMillisecondsSinceEpoch(_now());
+      final today = Date(now.year, now.month, now.day);
+      try {
+        return await api.fetchForecast(
+          from: today.addDays(-1),
+          to: today.addDays(kForecastDays),
+        );
+      } on ApiException catch (e) {
+        if (!_isMissingRoute(e)) rethrow;
+        _log.info('No forecast on this server ($e); the panel stays hidden');
+        return const {DashboardForecast.unsupportedMarker: true};
+      }
+    },
+  );
+
+  /// How [clientId] pays, or null when there is too little to go on or nothing
+  /// is cached. See [refreshClientPayments].
+  Stream<ClientPaymentHabit?> watchClientPaymentHabit(
+    String companyId,
+    String clientId,
+  ) => _watchDecoded<ClientPaymentHabit?>(
+    companyId: companyId,
+    kind: _kClientPayments,
+    filterHash: _kClientPayments,
+    decode: (m) => clientPaymentHabitFrom(m, clientId),
+  );
+
+  static const String _kClientPayments = 'client_payments';
+  static const Duration _kClientPaymentsAge = Duration(days: 1);
+  static const Duration _kClientPaymentsRetry = Duration(minutes: 10);
+
+  /// When this last failed, by company: every client opened would otherwise
+  /// send it again.
+  final Map<String, int> _clientPaymentsFailedAt = {};
+
+  /// How every client pays, at most once a day: the server answers for all of
+  /// them at once, unpaged.
+  Future<void> refreshClientPayments(String companyId) async {
+    final failed = _clientPaymentsFailedAt[companyId];
+    if (failed != null &&
+        _now() - failed < _kClientPaymentsRetry.inMilliseconds) {
+      return;
+    }
+    try {
+      await _refresh(
+        companyId: companyId,
+        kind: _kClientPayments,
+        filterHash: _kClientPayments,
+        maxAge: _kClientPaymentsAge,
+        fetch: () async {
+          try {
+            return clientPaymentHabitsToJson(
+              clientPaymentHabits(await api.fetchClientPayments()),
+            );
+          } on ApiException catch (e) {
+            // An older server, or a user it won't tell: as good as nothing.
+            if (e is PermissionDeniedException || _isMissingRoute(e)) {
+              return const <String, dynamic>{};
+            }
+            rethrow;
+          }
+        },
+      );
+      _clientPaymentsFailedAt.remove(companyId);
+    } catch (_) {
+      _clientPaymentsFailedAt[companyId] = _now();
+      rethrow;
+    }
+  }
+
   /// Refresh the aging buckets — see [DashboardKind.aging].
   ///
   /// **A server without the endpoint is an answer, not a failure.** An older
@@ -818,11 +914,13 @@ class DashboardRepository {
     String companyId,
     DashboardFilter filter, {
     List<DashboardCardConfig> cards = const [],
+    bool forecast = false,
   }) => _runJobs([
     ..._totalsAndChartJobs(companyId, filter),
     // Not filter-keyed, so here and not in [_totalsAndChartJobs]: a new date
     // range must not refetch it.
     (DashboardKind.aging, () => refreshAging(companyId)),
+    if (forecast) (DashboardKind.forecast, () => refreshForecast(companyId)),
     ..._listCardJobs(companyId),
     ..._calculatedFieldJobs(companyId, filter, cards),
   ]);

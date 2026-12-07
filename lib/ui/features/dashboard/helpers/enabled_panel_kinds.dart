@@ -23,6 +23,8 @@ import 'package:admin/domain/entity_type.dart';
 /// day unbooked — not an absence of data but a positive claim that the user is
 /// free all month — and a user without `view_invoice` / `view_quote` would get
 /// a strip of confident zeroes. Hiding them is the only honest option.
+/// [DashboardKind.forecast] has one because the server refuses the chart
+/// endpoints without `view_dashboard`.
 /// `RunningTimerPill` gates a global task surface on the same key for the same
 /// reason.
 Set<String> enabledPanelKinds({
@@ -32,6 +34,8 @@ Set<String> enabledPanelKinds({
   if (moduleOn(EntityType.invoice)) DashboardKind.pastDue,
   if (moduleOn(EntityType.invoice)) DashboardKind.upcomingInvoices,
   if (moduleOn(EntityType.payment)) DashboardKind.recentPayments,
+  if (moduleOn(EntityType.invoice) && can('view_dashboard'))
+    DashboardKind.forecast,
   if (moduleOn(EntityType.quote)) DashboardKind.upcomingQuotes,
   if (moduleOn(EntityType.quote)) DashboardKind.expiredQuotes,
   if (moduleOn(EntityType.recurringInvoice)) DashboardKind.upcomingRecurring,

@@ -24,7 +24,12 @@ const _allModules = {
   EntityType.task,
 };
 
-const _allPermissions = {'view_task', 'view_invoice', 'view_quote'};
+const _allPermissions = {
+  'view_task',
+  'view_invoice',
+  'view_quote',
+  'view_dashboard',
+};
 
 void main() {
   test('everything enabled → every orderable panel', () {
@@ -50,6 +55,13 @@ void main() {
   });
 
   group('module gating', () {
+    test('the forecast needs the permission its endpoint asks for', () {
+      expect(
+        _for(const {EntityType.invoice}, permissions: const {'view_dashboard'}),
+        contains(DashboardKind.forecast),
+      );
+    });
+
     test('invoices carry both invoice panels', () {
       expect(_for(const {EntityType.invoice}), {
         DashboardKind.pastDue,
@@ -135,6 +147,7 @@ void main() {
       final withPerms = _for(_allModules, permissions: _allPermissions);
       final without = _for(_allModules);
       expect(withPerms.difference(without), {
+        DashboardKind.forecast,
         DashboardKind.taskCalendar,
         DashboardKind.invoicesPipeline,
         DashboardKind.quotesPipeline,

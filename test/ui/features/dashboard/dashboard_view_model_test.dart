@@ -5,6 +5,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:admin/data/models/domain/dashboard/dashboard_forecast.dart';
 import 'package:admin/app/resync_controller.dart';
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/models/domain/dashboard/dashboard_aging.dart';
@@ -510,6 +511,7 @@ void main() {
           'quotes_pipeline',
           'upcoming_invoices',
           'recent_payments',
+          'forecast',
           'upcoming_quotes',
           'expired_quotes',
           'upcoming_recurring',
@@ -634,6 +636,7 @@ void main() {
           'quotes_pipeline',
           'upcoming_invoices',
           'recent_payments',
+          'forecast',
           'upcoming_quotes',
           'expired_quotes',
           'upcoming_recurring',
@@ -799,6 +802,41 @@ void main() {
     DashboardQuoteRow quote() => DashboardQuoteRow.fromJson({
       'id': 'q1',
       'client': {'id': 'c1', 'name': 'Acme'},
+    });
+
+    test('a server with no forecast leaves the panel off', () async {
+      expect(vm.unavailablePanels, isEmpty);
+      repo.forecast.add(const DashboardForecast(days: []));
+      await settle();
+      expect(vm.emptyPanels.value, {DashboardKind.forecast});
+      expect(vm.unavailablePanels, isEmpty, reason: 'empty, but it has one');
+
+      repo.forecast.add(DashboardForecast.none);
+      await settle();
+      expect(vm.unavailablePanels, {DashboardKind.forecast});
+    });
+
+    test('the forecast is fetched only while its panel shows', () async {
+      vm.togglePanelVisibility(DashboardKind.forecast);
+      repo.forecastInRefresh.clear();
+      await vm.refresh();
+      expect(repo.forecastInRefresh, [false]);
+      expect(repo.refreshForecastCalls, 0);
+
+      vm.togglePanelVisibility(DashboardKind.forecast);
+      await settle();
+      expect(repo.refreshForecastCalls, 1);
+      repo.forecastInRefresh.clear();
+      await vm.refresh();
+      expect(repo.forecastInRefresh, [true]);
+
+      // Shown again, what is cached may be old.
+      repo.forecast.add(const DashboardForecast(days: []));
+      await settle();
+      vm.togglePanelVisibility(DashboardKind.forecast);
+      vm.togglePanelVisibility(DashboardKind.forecast);
+      await settle();
+      expect(repo.refreshForecastCalls, 2);
     });
 
     test('starts empty — nothing has loaded, so nothing is known empty', () {

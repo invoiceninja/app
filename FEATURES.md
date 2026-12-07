@@ -142,6 +142,7 @@ the honest default.
 | Invoices and Quotes panels — a half-width card each, status tabs with live counts, most recent first | ❌ | ❌ | ✅ | | flutter#155 |
 | A list panel spanning a two-column row flows its rows into two columns | — | — | ✅ | | |
 | Dashboard panel order — a new panel lands at its declared slot, not last | — | — | ✅ | | |
+| Dashboard — Expected Payments panel: what unpaid invoices should bring in over 90 days, week by week, by how long each client usually takes to pay (server 5.13.10+) | ❌ | ❌ | ✅ | | |
 | Quick-create `+` — a floating button (phone layout) opens a sheet of everything the user may create, gated by module and `create_*` permission; replaces the app-bar New Invoice icon and the New Client / Enter Expense tiles (flutter#164). The wide layout shows the same creates as buttons in its fixed top bar | ✅ | ❌ | ✅ | | |
 | Panel → filtered list deep-links (View All / KPI cards carry matching filters) | — | — | ✅ | ✅ | |
 | "View All (N)" carries the server's count; upcoming invoices and quotes are listed soonest-first | — | — | ✅ | | |
@@ -159,6 +160,7 @@ the honest default.
 | Client — detail | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Client — redesigned record screen: quick-action tiles (New Invoice / Enter Payment / Email / Call / Statement / Portal, by what applies), standing card whose figures open their tab and that ends level with the tiles beside it, contacts / details / address as equal cards on a wide window, tab strip pinned while the list scrolls | — | — | ✅ | | |
 | Client — past-due amount and invoice count under the balance (shown only when provable from a complete fetch; an overdue deposit counts as the deposit, not the invoice), opening exactly those invoices | — | — | ✅ | | Derived client-side; exact once the server has a per-client summary (BACKEND.md § A per-client summary endpoint) |
+| Client — how long they usually take to pay, and how often late, under the balance | ❌ | ❌ | ✅ | | |
 | Client — how many related records a client has, per entity (v2: server totals as badges on the record's tabs, no badge when unknown; v1: "N Active • M Archived" on the client overview, from its fully-loaded local store) | ❌ | ✅ | ✅ | | |
 | Client — email a contact (`mailto:`, picker when several) and open an address in maps from the record | ❌ | ✅ | ✅ | | |
 | Client — view shows every field edit can set (payment terms, group, assigned user, industry, size, task rate, valid VAT, reminders, quote valid-until, portal last login, contact custom fields) | 🟡 | 🟡 | ✅ | | React shows payment terms, group, task rate and contact custom fields; v1 shows group, assigned user, task rate and custom fields |

@@ -158,6 +158,36 @@ class DashboardApi {
     return _unwrap(raw);
   }
 
+  /// `POST /api/v1/charts/cashflow_forecast`, a bucket a day.
+  ///
+  /// From [from], which is yesterday, because late money is put on the server's
+  /// own day, and by the day, because the server's weekly and monthly grids can
+  /// leave out their last one (BACKEND.md § Cash-flow forecast). Added in
+  /// 5.13.10, so an older server answers 404.
+  Future<Object?> fetchForecast({required Date from, required Date to}) async {
+    final raw = await client.postJson(
+      '/api/v1/charts/cashflow_forecast',
+      body: {
+        'start_date': from.toIso(),
+        'end_date': to.toIso(),
+        'bucket_type': 'daily',
+      },
+      readOnly: true,
+    );
+    return _unwrap(raw);
+  }
+
+  /// `POST /api/v1/charts/client_payment_analytics`: how every client that has
+  /// paid pays, unpaged.
+  Future<Object?> fetchClientPayments() async {
+    final raw = await client.postJson(
+      '/api/v1/charts/client_payment_analytics',
+      body: const <String, dynamic>{},
+      readOnly: true,
+    );
+    return _unwrap(raw);
+  }
+
   /// `POST /api/v1/charts/chart_summary_v2`. Returns the time-series payload
   /// (start/end dates + per-currency arrays of {date, total, currency}).
   Future<Object?> fetchChartSummary(DashboardFilter filter) async {

@@ -37,6 +37,7 @@ import 'package:admin/ui/features/clients/widgets/detail/client_detail_profile.d
 import 'package:admin/ui/features/clients/widgets/detail/client_detail_standing.dart';
 import 'package:admin/ui/features/clients/widgets/detail/client_detail_tabs.dart';
 import 'package:admin/ui/features/clients/widgets/detail/client_past_due_line.dart';
+import 'package:admin/ui/features/clients/widgets/detail/client_payment_habit_line.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/core/widgets/private_notes_callout.dart';
@@ -323,22 +324,47 @@ class _ClientDetailScreenState extends State<ClientDetailScreen>
           // re-draws one line, not the page.
           footnoteBuilder: (context, money) {
             final pastDueVm = _pastDueVm;
-            if (pastDueVm == null) return null;
-            return ListenableBuilder(
-              listenable: pastDueVm,
-              builder: (context, _) {
-                final pastDue = pastDueVm.valueFor(c, today: Date.today());
-                if (pastDue == null) return const SizedBox.shrink();
-                final amount = money(pastDue.amount);
-                // No currency to format in yet: the figures above are
-                // blank, and a label with no amount after it is not.
-                if (amount.isEmpty) return const SizedBox.shrink();
-                return ClientPastDueLine(
-                  pastDue: pastDue,
-                  amount: amount,
-                  onTap: _openPastDue,
-                );
-              },
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (pastDueVm != null)
+                  ListenableBuilder(
+                    listenable: pastDueVm,
+                    builder: (context, _) {
+                      final pastDue = pastDueVm.valueFor(
+                        c,
+                        today: Date.today(),
+                      );
+                      if (pastDue == null) return const SizedBox.shrink();
+                      final amount = money(pastDue.amount);
+                      // No currency to format in yet: the figures above are
+                      // blank, and a label with no amount after it is not.
+                      if (amount.isEmpty) return const SizedBox.shrink();
+                      return ClientPastDueLine(
+                        pastDue: pastDue,
+                        amount: amount,
+                        onTap: _openPastDue,
+                      );
+                    },
+                  ),
+                // The server's analytics are for whoever sees the dashboard.
+                // For one who sees only their own records they would be the
+                // client's habits with that person alone.
+                if (_services.auth.session.value?.currentCompany
+                    case final company?
+                    when company.can('view_dashboard') &&
+                        company.can('view_all'))
+                  ClientPaymentHabitLine(
+                    clientId: c.id,
+                    watch: (id) => _services.dashboard.watchClientPaymentHabit(
+                      _companyId,
+                      id,
+                    ),
+                    refresh: () async =>
+                        _services.dashboard.refreshClientPayments(_companyId),
+                  ),
+              ],
             );
           },
         ),

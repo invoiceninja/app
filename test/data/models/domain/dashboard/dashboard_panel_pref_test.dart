@@ -81,6 +81,7 @@ void main() {
         'quotes_pipeline',
         'upcoming_invoices',
         'recent_payments',
+        'forecast',
         'upcoming_quotes',
         'expired_quotes',
         'upcoming_recurring',

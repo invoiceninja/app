@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'package:admin/data/db/app_database.dart';
+import 'package:admin/data/models/domain/dashboard/dashboard_forecast.dart';
 import 'package:admin/data/models/domain/dashboard/dashboard_activity.dart';
 import 'package:admin/data/models/domain/dashboard/dashboard_aging.dart';
 import 'package:admin/data/models/domain/dashboard/dashboard_calculated_field.dart';
@@ -120,6 +121,20 @@ class FakeDashboardRepo extends DashboardRepository {
   @override
   Stream<DashboardAging?> watchAging(String c) => aging.stream;
 
+  final forecast = StreamController<DashboardForecast?>.broadcast();
+
+  /// Calls of the forecast-only refresh, and whether each full one took it in.
+  int refreshForecastCalls = 0;
+  final forecastInRefresh = <bool>[];
+
+  @override
+  Stream<DashboardForecast?> watchForecast(String c) => forecast.stream;
+
+  @override
+  Future<void> refreshForecast(String c) async {
+    refreshForecastCalls++;
+  }
+
   /// Calls of the aging-only refresh (a per-section retry).
   int refreshAgingCalls = 0;
 
@@ -181,8 +196,10 @@ class FakeDashboardRepo extends DashboardRepository {
     String c,
     DashboardFilter f, {
     List<DashboardCardConfig> cards = const [],
+    bool forecast = false,
   }) async {
     refreshAllCalls++;
+    forecastInRefresh.add(forecast);
     refreshedCardKeys
       ..clear()
       ..addAll(cards.map((e) => e.key));

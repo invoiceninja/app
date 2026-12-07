@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:admin/data/models/value/date.dart';
+import 'package:admin/data/models/domain/dashboard/dashboard_forecast.dart';
 import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/db/dao/dashboard_cache_dao.dart';
@@ -122,6 +124,22 @@ class _FakeDashboardApi extends DashboardApi {
 
   @override
   Future<Object?> fetchAgingTotals() => _maybe('aging', agingTotals);
+
+  /// Canned `cashflow_forecast` and `client_payment_analytics` payloads, and
+  /// the days the forecast was last asked for.
+  Object? forecast = const {'buckets': <Object?>[]};
+  Object? clientPayments;
+  (Date, Date)? forecastDays;
+
+  @override
+  Future<Object?> fetchForecast({required Date from, required Date to}) {
+    forecastDays = (from, to);
+    return _maybe('forecast', forecast);
+  }
+
+  @override
+  Future<Object?> fetchClientPayments() =>
+      _maybe('client_payments', clientPayments);
 
   @override
   Future<Object?> fetchChartSummary(DashboardFilter filter) =>
@@ -438,6 +456,93 @@ void main() {
         expect(api.calls['aging'], isNull);
         await repo.refreshAll('co_a', filter);
         expect(api.calls['aging'], 1);
+      });
+    });
+
+    group('expected payments', () {
+      test('is fetched from yesterday, and only when asked for', () async {
+        final filter = DashboardFilter.defaults();
+        await repo.refreshAll('co_a', filter);
+        expect(api.calls['forecast'], isNull);
+        await repo.refreshAll('co_a', filter, forecast: true);
+        expect(api.calls['forecast'], 1);
+        final (from, to) = api.forecastDays!;
+        expect(to.differenceInDays(from), kForecastDays + 1);
+        final forecast = await repo.watchForecast('co_a').first;
+        expect(forecast!.unsupported, isFalse);
+      });
+
+      test(
+        'a server without it is an answer; any other failure is not',
+        () async {
+          api.failures['forecast'] = const ServerException(500, 'boom');
+          final filter = DashboardFilter.defaults();
+          var errors = await repo.refreshAll('co_a', filter, forecast: true);
+          expect(errors[DashboardKind.forecast], isA<ServerException>());
+
+          api.failures['forecast'] = const ServerException(
+            404,
+            'Route does not exist',
+          );
+          errors = await repo.refreshAll('co_a', filter, forecast: true);
+          expect(errors.containsKey(DashboardKind.forecast), isFalse);
+          final forecast = await repo.watchForecast('co_a').first;
+          expect(forecast!.unsupported, isTrue);
+        },
+      );
+    });
+
+    group('how a client pays', () {
+      const payments = {
+        'clients': [
+          {
+            'client_id': 'c1',
+            'avg_payment_days': 23,
+            'total_invoices': 18,
+            'late_invoices': 4,
+          },
+        ],
+      };
+
+      Future<ClientPaymentHabit?> habit(String id) =>
+          repo.watchClientPaymentHabit('co_a', id).first;
+
+      test('every client is in one answer, kept for a day', () async {
+        api.clientPayments = payments;
+        expect(await habit('c1'), isNull);
+        await repo.refreshClientPayments('co_a');
+        expect(await habit('c1'), (averageDays: 23, paid: 18, late: 4));
+        expect(await habit('c2'), isNull);
+        await repo.refreshClientPayments('co_a');
+        expect(api.calls['client_payments'], 1);
+        // With the rest of the company's cache, so a sign-out takes it.
+        expect(
+          await db.select(db.dashboardCache).get(),
+          contains(
+            isA<DashboardCacheRow>().having((r) => r.companyId, 'co', 'co_a'),
+          ),
+        );
+      });
+
+      test('a failure is not sent again by the next client opened', () async {
+        api.failures['client_payments'] = const ServerException(500, 'boom');
+        await expectLater(
+          repo.refreshClientPayments('co_a'),
+          throwsA(isA<ServerException>()),
+        );
+        await repo.refreshClientPayments('co_a');
+        expect(api.calls['client_payments'], 1);
+      });
+
+      test('a server without it is asked once', () async {
+        api.failures['client_payments'] = const ServerException(
+          404,
+          'Route does not exist',
+        );
+        await repo.refreshClientPayments('co_a');
+        await repo.refreshClientPayments('co_a');
+        expect(api.calls['client_payments'], 1);
+        expect(await habit('c1'), isNull);
       });
     });
 

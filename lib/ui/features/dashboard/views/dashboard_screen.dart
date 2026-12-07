@@ -55,6 +55,7 @@ import 'package:admin/ui/features/dashboard/widgets/manage_dashboard_cards_sheet
 import 'package:admin/ui/features/dashboard/widgets/mobile_dashboard_body.dart';
 import 'package:admin/ui/features/dashboard/widgets/needs_attention_band.dart';
 import 'package:admin/ui/features/dashboard/widgets/setup_checklist_card.dart';
+import 'package:admin/ui/features/dashboard/widgets/expected_payments_card.dart';
 import 'package:admin/ui/features/dashboard/widgets/recent_payments_card.dart';
 import 'package:admin/ui/features/dashboard/widgets/section_listenable.dart';
 import 'package:admin/ui/features/dashboard/widgets/task_calendar_card.dart';
@@ -1187,6 +1188,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
             onPaymentTap: _navPayment,
             onViewAll: () => _safeNavigate('/payments'),
             onRetry: () => _vm.retry(DashboardKind.recentPayments),
+          ),
+        ),
+      if (on(DashboardKind.forecast))
+        DashboardKind.forecast: () => sectionListenable(
+          _vm.listenableFor(DashboardKind.forecast),
+          () => ExpectedPaymentsCard(
+            section: _vm.forecast,
+            ownRecordsOnly:
+                !(_services.auth.session.value?.currentCompany?.can(
+                      'view_all',
+                    ) ??
+                    false),
+            formatter: formatter,
+            today: _vm.today,
+            onRetry: () => _vm.retry(DashboardKind.forecast),
           ),
         ),
       if (on(DashboardKind.upcomingQuotes))

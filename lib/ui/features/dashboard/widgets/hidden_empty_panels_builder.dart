@@ -51,8 +51,9 @@ class HiddenEmptyPanelsBuilder extends StatefulWidget {
   final bool force;
   final HideEmptyPanelsController pref;
 
-  /// [hidden] is either empty or [DashboardViewModel.emptyPanels]: every kind
-  /// in it has loaded, holds no rows, and is cache-backed — so a builder may
+  /// [hidden] is [DashboardViewModel.emptyPanels], or with the preference off
+  /// only its [DashboardViewModel.unavailablePanels]: every kind in it has
+  /// loaded, holds nothing, and is cache-backed — so a builder may
   /// drop it (card and gap together) without first checking what kind it is.
   final Widget Function(BuildContext context, Set<String> hidden) builder;
 
@@ -102,7 +103,7 @@ class _HiddenEmptyPanelsBuilderState extends State<HiddenEmptyPanelsBuilder> {
   Set<String> _resolve() =>
       widget.force || widget.pref.effectiveFor(isPhone: _byDefault)
       ? widget.vm.emptyPanels.value
-      : const <String>{};
+      : widget.vm.unavailablePanels;
 
   void _onChanged() {
     if (setEquals(_resolve(), _hidden)) return;

@@ -3481,5 +3481,10 @@
   "merge_tasks_overlap": "Some of the time in these tasks overlaps",
   "merge_tasks_offline": "Connect to the internet to merge tasks",
   "merge_tasks_failed": "The tasks couldn't be merged. Check them before you try again.",
-  "merge_tasks_partly": "The tasks are only partly merged. Some time is now in two of them, or was changed as it was saved."
+  "merge_tasks_partly": "The tasks are only partly merged. Some time is now in two of them, or was changed as it was saved.",
+  "expected_payments": "Expected Payments",
+  "expected_payments_how": "Based on how long each client usually takes to pay",
+  "needs_newer_server": "Needs a newer version of Invoice Ninja",
+  "client_usually_pays": "Usually pays in :count days",
+  "client_usually_pays_day": "Usually pays within a day"
 }

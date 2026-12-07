@@ -60,6 +60,7 @@ String panelTitleKey(String kind) => switch (kind) {
   DashboardKind.pastDue => 'needs_your_attention',
   DashboardKind.upcomingInvoices => 'upcoming_invoices',
   DashboardKind.recentPayments => 'recent_payments',
+  DashboardKind.forecast => 'expected_payments',
   DashboardKind.upcomingQuotes => 'upcoming_quotes',
   DashboardKind.expiredQuotes => 'expired_quotes',
   DashboardKind.upcomingRecurring => 'upcoming_recurring_invoices',

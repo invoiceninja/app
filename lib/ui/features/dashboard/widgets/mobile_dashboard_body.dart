@@ -25,6 +25,7 @@ import 'package:admin/ui/features/dashboard/widgets/hidden_empty_panels_builder.
 import 'package:admin/ui/features/dashboard/widgets/kpi_row.dart';
 import 'package:admin/ui/features/dashboard/widgets/manage_dashboard_cards_sheet.dart';
 import 'package:admin/ui/features/dashboard/widgets/needs_attention_band.dart';
+import 'package:admin/ui/features/dashboard/widgets/expected_payments_card.dart';
 import 'package:admin/ui/features/dashboard/widgets/recent_payments_card.dart';
 import 'package:admin/ui/features/dashboard/widgets/dashboard_density.dart';
 import 'package:admin/ui/features/dashboard/widgets/section_listenable.dart';
@@ -341,7 +342,10 @@ class MobileDashboardBody extends StatelessWidget {
     final count = vm.panelPrefs
         .where(
           (p) =>
-              p.visible && enabled.contains(p.kind) && hidden.contains(p.kind),
+              p.visible &&
+              enabled.contains(p.kind) &&
+              hidden.contains(p.kind) &&
+              !vm.unavailablePanels.contains(p.kind),
         )
         .length;
     if (count == 0) return const SizedBox.shrink();
@@ -420,6 +424,24 @@ class MobileDashboardBody extends StatelessWidget {
           onPaymentTap: onPaymentTap,
           onViewAll: onAllPayments,
           onRetry: () => vm.retry(DashboardKind.recentPayments),
+        ),
+      ),
+      DashboardKind.forecast: () => sectionListenable(
+        vm.listenableFor(DashboardKind.forecast),
+        () => ExpectedPaymentsCard(
+          section: vm.forecast,
+          ownRecordsOnly:
+              !(context
+                      .read<Services>()
+                      .auth
+                      .session
+                      .value
+                      ?.currentCompany
+                      ?.can('view_all') ??
+                  false),
+          formatter: formatter,
+          today: vm.today,
+          onRetry: () => vm.retry(DashboardKind.forecast),
         ),
       ),
       DashboardKind.upcomingQuotes: () => sectionListenable(

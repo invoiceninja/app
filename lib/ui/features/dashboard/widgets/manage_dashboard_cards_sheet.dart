@@ -774,15 +774,19 @@ class _PanelsPaneState extends State<_PanelsPane> {
           index: index,
           title: context.tr(panelTitleKey(p.kind)),
           visible: p.visible,
-          moduleEnabled: enabledKinds.contains(p.kind),
+          moduleEnabled:
+              enabledKinds.contains(p.kind) &&
+              !vm.unavailablePanels.contains(p.kind),
           // Why it is unavailable, not just that it is. The gate is a
           // conjunction for the task calendar (module AND `view_task`), so a
           // flat "Module disabled" would tell a permission-blocked user
           // something false about a module that is switched on — and send
           // whoever they ask looking for a toggle already in the right place.
-          disabledReasonKey: moduleOnFor(p.kind)
-              ? 'restricted'
-              : 'module_disabled',
+          disabledReasonKey: !moduleOnFor(p.kind)
+              ? 'module_disabled'
+              : enabledKinds.contains(p.kind)
+              ? 'needs_newer_server'
+              : 'restricted',
           hiddenWhileEmpty: hidden.contains(p.kind),
           // The band never shows its own title — only its lists' — so the row
           // names them, or "Needs your attention" matches nothing on screen.

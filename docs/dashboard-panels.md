@@ -352,3 +352,17 @@ Also true of the card now, each with a test in `chart_card_test`:
 - **Days are calendar days through `Date`** (`activityLocalDay`, `activityDayLabel`), so a DST change cannot make yesterday today, and an older day's header is `Formatter.date` output — the card's `formatter` is required, so there is no ISO fallback.
 - **"Carey Feest Danyka Terry created invoice 0026" was one person, not an actor and a client run together.** The `:user` label is `UserPresenter::name()`, `first_name . ' ' . last_name`, and the demo server's `UserFactory` seeds *both* with `faker->name()` — live, the demo user is `first_name` "Theron Hermiston", `last_name` "Dixie Schaefer". Nothing in the app joined two labels. The strong weight keeps a four-word name reading as one name, and the client now sits on the meta line, apart from it.
 - **No inline link and no chevron** — § An inline link in a sentence cannot be hit by a finger. A row naming no record is inert. On touch a row is never under 44 px.
+
+## Expected Payments is the server's estimate, drawn from boxes
+
+**The Expected Payments panel (`DashboardKind.forecast`) adds up only what is owed, over the next 90 days, and the server's other figures sit beside the total, never in it.** The data is `POST /charts/cashflow_forecast`: each unpaid invoice is expected its client's average days to pay after its date, and today once that has passed, which is the "Expected by now" amount: today's bucket holds what is past its day and what is only due in today alike, so it is never called late. Recurring invoices still to be sent and open quotes are listed as "Not included" (`DashboardForecast.outlook`, pure, `dashboard_forecast_test`).
+
+- **`amount` is read, never `weighted_amount`**, which shrinks what a client owes by how few invoices they have paid (BACKEND.md § Cash-flow forecast).
+- **Its expenses aren't read**: the forecast divides an expense by its exchange rate, which everything else multiplies by.
+- **It needs `view_dashboard`**, which the server asks of every chart endpoint, and says so when the user sees only the invoices they created.
+- **It asks for days and groups them itself**, from yesterday: the server's weekly and monthly grids can leave out their last bucket, and late money lands on the server's UTC day, which may not be this device's.
+- **A server without the route (before 5.13.10) has no panel**, whatever "Hide empty panels" says: `DashboardViewModel.unavailablePanels` is part of `emptyPanels` and is all `HiddenEmptyPanelsBuilder` returns with the preference off.
+- **It is fetched only while its panel is shown**, and its failure never counts against a refresh pass, like the aging bar's.
+- **The bars are boxes, not fl_chart**, which lays itself out with a `LayoutBuilder` and throws under the paired row's `IntrinsicHeight`.
+
+The client screen's "Usually pays in 23 days · 4 of 18 paid after the due date" line (`ClientPaymentHabitLine`) comes from `POST /charts/client_payment_analytics`, which answers for every client at once, unpaged, so `DashboardRepository.refreshClientPayments` caches the few figures used in the dashboard cache, asks at most once a day, and leaves a failure alone for ten minutes. It needs three paid invoices to say anything.
