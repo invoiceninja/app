@@ -256,6 +256,10 @@ void main() {
                 onPressed: () => onTap('mark_sent'),
                 child: const Text('Mark Sent'),
               ),
+              TextButton(
+                onPressed: () => onTap('print'),
+                child: const Text('P'),
+              ),
             ],
           ),
         );
@@ -576,6 +580,19 @@ void main() {
         reason: 'a SAVE-PARAM action needs no change',
       );
       expect(pathOf(router), '/clients/c1');
+    });
+
+    testWidgets("a new record's action that goes nowhere itself keeps the "
+        'editor open (invoiceninja/app#237)', (tester) async {
+      final router = await pump(tester, stay: true, initial: '/clients/new');
+      built.single.setName('Globex');
+      await tester.pump();
+      await tester.tap(find.text('P'));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(printed, hasLength(1));
+      expect(pathOf(router), endsWith('/edit'));
     });
 
     testWidgets('Save on an unchanged record saves — a re-save can make the '

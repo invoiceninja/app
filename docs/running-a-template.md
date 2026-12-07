@@ -76,8 +76,10 @@ record's actions menu and from its list's bulk bar:
   surfaces as the Run Template error toast instead of "emailed".
 - A list selection is one call with every id (one merged PDF), through
   `EntityListBulkAction.onSelection` — never the per-id loop. Unsynced
-  (`tmp_`) and dirty rows are not eligible. Backing out of the picker returns
-  `SelectionActionOutcome.cancelled`, which keeps the selection, as a
+  (`tmp_`) and dirty rows are not eligible. A run keeps the selection
+  (`SelectionActionOutcome.keepSelection`; invoiceninja/app#237), and backing
+  out of the picker returns
+  `SelectionActionOutcome.cancelled`, which keeps it too, as a
   cancelled `prepare` does.
 - Poll budget: 60 × 2 s. A 409 is "not yet". Up to three connection failures
   in a row are ridden out — the job keeps running while the network blinks,

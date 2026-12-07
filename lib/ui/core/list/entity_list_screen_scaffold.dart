@@ -216,6 +216,10 @@ class EntityListTileOptions {
 enum SelectionActionOutcome {
   /// The user cancelled before anything ran; the selection stays.
   cancelled,
+
+  /// It ran, and the selection stays: the records are as they were, and the
+  /// user may well run something else on them (Run Template).
+  keepSelection,
 }
 
 @immutable
@@ -296,7 +300,7 @@ class EntityListBulkAction {
   /// The selection is cleared afterwards, unless the handler completes with
   /// [SelectionActionOutcome.cancelled] — the user backed out of its own
   /// picker, which leaves the selection as it was, like a [prepare] that
-  /// returns null.
+  /// returns null — or [SelectionActionOutcome.keepSelection].
   final Future<Object?> Function(BuildContext context, List<Object?> selected)?
   onSelection;
 
@@ -1065,7 +1069,8 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
       });
       // Backed out of the handler's own picker: keep the selection, as a
       // cancelled `prepare` does.
-      if (identical(outcome, SelectionActionOutcome.cancelled)) return;
+      // Nor does a run that asked to keep it drop it.
+      if (outcome is SelectionActionOutcome) return;
       // Exit multiselect (React parity, `setSelected([])`) and close the
       // double-tap window — the handler ran once on this selection.
       if (mounted) _vm.clearSelection();

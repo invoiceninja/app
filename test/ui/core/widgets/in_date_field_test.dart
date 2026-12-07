@@ -170,6 +170,86 @@ void main() {
     });
   });
 
+  group('Enter (invoiceninja/app#235)', () {
+    late List<DateTime?> first;
+    Future<void> pump(WidgetTester tester) async {
+      first = [];
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildInTheme(InTheme.light),
+          localizationsDelegates: kTestLocalizationsDelegates,
+          supportedLocales: kTestSupportedLocales,
+          home: Scaffold(
+            body: Column(
+              children: [
+                const TextField(key: ValueKey('above')),
+                InDateField(
+                  key: const ValueKey('from'),
+                  value: DateTime(2026),
+                  clearable: true,
+                  onChanged: first.add,
+                ),
+                InDateField(
+                  key: const ValueKey('to'),
+                  value: null,
+                  onChanged: (_) {},
+                ),
+                TextButton(onPressed: () {}, child: const Text('Save')),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    Finder field(String key) => find.descendant(
+      of: find.byKey(ValueKey(key)),
+      matching: find.byType(EditableText),
+    );
+    bool focused(WidgetTester tester, String key) =>
+        tester.widget<EditableText>(field(key)).focusNode.hasPrimaryFocus;
+
+    testWidgets('commits and moves past the icons to the next field', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.enterText(field('from'), '2026-11-09');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(first, [DateTime(2026, 11, 9)]);
+      expect(focused(tester, 'to'), isTrue);
+    }, variant: TargetPlatformVariant.desktop());
+
+    testWidgets('in the last field lets go, rather than wrapping to the top', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.showKeyboard(field('to'));
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(focused(tester, 'to'), isFalse);
+      expect(focused(tester, 'from'), isFalse);
+      expect(focused(tester, 'above'), isFalse);
+    }, variant: TargetPlatformVariant.desktop());
+
+    testWidgets(
+      'on touch is Done: the keyboard goes away',
+      (tester) async {
+        await pump(tester);
+        await tester.enterText(field('from'), '2026-11-09');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+        expect(first, [DateTime(2026, 11, 9)]);
+        expect(focused(tester, 'from'), isFalse);
+        expect(focused(tester, 'to'), isFalse);
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.iOS,
+        TargetPlatform.android,
+      }),
+    );
+  });
+
   group('placeholder', () {
     testWidgets('is a worked example date, never the intl pattern', (
       tester,

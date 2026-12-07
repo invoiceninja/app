@@ -124,3 +124,27 @@ Test: `test/ui/core/utils/find_chord_test.dart` builds the shell's layer above t
 ## ⌘Z runs the newest toast's Undo outside a text field
 
 **⌘Z / Ctrl+Z, with focus outside an editable text field, runs the newest showing toast's Undo** — the keyboard's way to an archive's only guard (docs/toast-messages.md § An actionable toast waits for a screen reader, and ⌘Z reaches its Undo). `ScaffoldWithNav` binds it after the find chord (`undoChordShortcuts`, one modifier per platform as `findChordShortcuts`: ⌘Z on Apple, Ctrl+Z elsewhere, since ⌃Z is not undo in Cocoa). `UndoToastAction` is enabled — and so consumes the key — only while a toast offers an Undo, no text field has focus (`isTextInputFocused`) and the `G` leader is not armed; otherwise the chord passes on, to the field's own undo, to a surface below that binds ⌘Z itself (the invoice designer, which is nearer and wins), or to the platform menu. The recorder already reserves ⌘Z (`_reservedWithPrimary`). Pinned by `test/ui/core/utils/undo_chord_test.dart`.
+
+## In the line-item table Enter picks and moves on, and Tab picks nothing
+
+On the desktop table (`line_item_table_desktop.dart`), from invoiceninja/app#235,
+#236 and #238:
+
+- **Tab in the Item cell is traversal, whatever the product list shows.** The
+  typed name stays, as in React's combobox. It used to take the highlighted
+  product, so a name that only began like a product's could not be kept, tabbing
+  through a blank cell picked the catalog's first product, and with the list
+  closed by Escape, Tab did nothing at all.
+- **Enter in the Item cell picks the highlighted product**, then goes to the
+  description while the line has none, else to the quantity. It picks only once
+  the user has typed or arrowed in the cell (`_engaged`): the list opens on focus
+  with its first row highlighted, so an Enter that only meant "next" would pick a
+  product nobody chose, or the line's own again and reset its price.
+- **Enter in a numeric cell** goes to the next of Unit Cost, Quantity and Discount
+  the columns draw, then to the next line's Item cell. The tax cells are skipped:
+  their list opens on focus too.
+- **Enter in a date or time field** commits and goes to the next *text* field
+  (`focusNextField`), past the field's own icons, never wrapping to the top.
+
+None of it on touch, where Enter is the soft keyboard's Done. Pinned by
+`line_item_table_keyboard_test.dart` and `in_date_field_test.dart`.

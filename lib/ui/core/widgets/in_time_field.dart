@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/example_hint.dart';
 import 'package:admin/ui/core/widgets/field_label.dart';
+import 'package:admin/ui/core/widgets/focus_next_field.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 
@@ -158,6 +159,13 @@ class _InTimeFieldState extends State<InTimeField> {
     widget.onChanged(parsed);
   }
 
+  /// Enter: take what was typed, and on to the next field (invoiceninja/app#235).
+  void _onEnter() {
+    _controller.clearComposing();
+    _commitTyped();
+    focusNextField(_focusNode);
+  }
+
   Future<void> _openPicker() async {
     if (!widget.enabled) return;
     final picked = await showTimePicker(
@@ -229,7 +237,7 @@ class _InTimeFieldState extends State<InTimeField> {
             minHeight: 28,
           ),
         ),
-        onSubmitted: (_) => _commitTyped(),
+        onEditingComplete: _onEnter,
       ),
     );
   }

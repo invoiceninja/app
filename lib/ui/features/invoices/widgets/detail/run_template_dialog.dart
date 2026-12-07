@@ -150,7 +150,8 @@ Future<bool> runTemplateHasQueuedChanges(
 }
 
 /// [runTemplate] as a list bulk bar's `onSelection`: [records] are the
-/// eligible selection, and backing out keeps it selected.
+/// eligible selection, which stays selected whether it ran or the user backed
+/// out — a second template is often next (invoiceninja/app#237).
 Future<Object?> runTemplateOnSelection<T>(
   BuildContext context,
   List<Object?> records, {
@@ -162,7 +163,9 @@ Future<Object?> runTemplateOnSelection<T>(
     entity: entity,
     ids: [for (final r in records.cast<T>()) idOf(r)],
   );
-  return ran ? null : SelectionActionOutcome.cancelled;
+  return ran
+      ? SelectionActionOutcome.keepSelection
+      : SelectionActionOutcome.cancelled;
 }
 
 /// What the picker returns.

@@ -882,6 +882,48 @@ class _LineItemTableDesktopState extends State<LineItemTableDesktop> {
     });
   }
 
+  /// On from the Item cell once its product or name is in: to the
+  /// description while the line has none, else to the quantity — what is left
+  /// to enter on a line a product just filled (invoiceninja/app#236). Only a
+  /// cell the company's columns draw; another's node is in no tree to take
+  /// focus.
+  void _focusAfterItem(int index) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || index >= _rows.length) return;
+      final row = _rows[index];
+      bool draws(LineItemTableColumnKind kind) =>
+          _config.desktopColumns.any((c) => c.kind == kind);
+      final description = draws(LineItemTableColumnKind.description);
+      if (description && row.notes.text.trim().isEmpty) {
+        row.notesFocus.requestFocus();
+      } else if (draws(LineItemTableColumnKind.quantity)) {
+        _focusAndSelect(row.quantityFocus, row.quantity);
+      } else if (description) {
+        row.notesFocus.requestFocus();
+      }
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  /// Enter in a row's last typing cell: the next line's Item cell — the
+  /// trailing "add an item" row after the last line. In a blank ghost row, its
+  /// own; a table that takes no new rows has nowhere further to go.
+  void _focusNextRow(int index) {
+    _flushAll();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (index + 1 < _items.length ||
+          (widget.allowNewRows && index + 1 < _rows.length)) {
+        _rows[index + 1].focusProduct();
+      } else if (widget.allowNewRows && index < _rows.length) {
+        _rows[index].focusProduct();
+      } else {
+        FocusManager.instance.primaryFocus?.unfocus();
+      }
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
   void _remove(int index) {
     if (index >= _items.length) return;
     final next = List<LineItem>.from(_items)..removeAt(index);
@@ -1550,23 +1592,10 @@ class _LineItemTableDesktopState extends State<LineItemTableDesktop> {
                                       productKey: product.productKey,
                                     );
                               _applyRow(index, merged);
-                              // Advance focus to the description cell so the
-                              // user can immediately add notes after picking
-                              // a product (otherwise focus stays in the
-                              // autocomplete and the user has to Tab manually).
-                              // Not when the company's columns leave the
-                              // description off the table: its node is in no
-                              // tree to take focus.
-                              WidgetsBinding.instance.addPostFrameCallback((_) {
-                                if (!mounted) return;
-                                final drawn = _config.desktopColumns.contains(
-                                  LineItemTableColumn.description,
-                                );
-                                if (drawn && index < _rows.length) {
-                                  _rows[index].notesFocus.requestFocus();
-                                }
-                              });
+                              _focusAfterItem(index);
                             },
+                            onEnterFromItem: () => _focusAfterItem(index),
+                            onEnterFromLastCell: () => _focusNextRow(index),
                             onCreateProduct: (query) async {
                               // The same few fields the Add-items picker asks
                               // for (beta feedback): a key-only create left a
@@ -2589,6 +2618,8 @@ class _Row extends StatefulWidget {
     required this.onCreateProduct,
     required this.onMenuAction,
     required this.onTabFromLastCell,
+    required this.onEnterFromItem,
+    required this.onEnterFromLastCell,
     required this.canCreateTask,
     required this.canToggleOptional,
     required this.canMoveTop,
@@ -2626,6 +2657,12 @@ class _Row extends StatefulWidget {
   final Future<void> Function(String) onCreateProduct;
   final ValueChanged<_RowAction> onMenuAction;
   final VoidCallback onTabFromLastCell;
+
+  /// Enter in the Item cell with no product to pick.
+  final VoidCallback onEnterFromItem;
+
+  /// Enter in the last of the row's numeric cells.
+  final VoidCallback onEnterFromLastCell;
 
   /// Whether this row can be scheduled as a task. False when the host wired no
   /// handler, and false for a row that already *is* a task.
@@ -2698,6 +2735,32 @@ class _RowStateW extends State<_Row> {
   bool get canToggleOptional => widget.canToggleOptional;
   bool get canMoveTop => widget.canMoveTop;
   bool get canMoveBottom => widget.canMoveBottom;
+
+  /// Enter in a numeric cell: the next one the columns draw, then the next
+  /// line. Past the tax cells, whose list opens on focus — a second Enter
+  /// there would pick a rate.
+  void _enterFrom(FocusNode from) {
+    final cells = [
+      for (final column in config.desktopColumns)
+        ...switch (column.kind) {
+          LineItemTableColumnKind.unitCost => [(row.costFocus, row.cost)],
+          LineItemTableColumnKind.quantity => [
+            (row.quantityFocus, row.quantity),
+          ],
+          LineItemTableColumnKind.discount => [
+            (row.discountFocus, row.discount),
+          ],
+          _ => const <(FocusNode, TextEditingController)>[],
+        },
+    ];
+    final at = cells.indexWhere((c) => identical(c.$1, from));
+    if (at >= 0 && at + 1 < cells.length) {
+      final (focus, controller) = cells[at + 1];
+      _focusAndSelect(focus, controller);
+    } else {
+      widget.onEnterFromLastCell();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -3005,6 +3068,7 @@ class _RowStateW extends State<_Row> {
             onChanged: scheduleCommit,
             errorText: errors?[errorKey],
             onTabForward: column.kind == lastTyping ? onTabFromLastCell : null,
+            onEnter: () => _enterFrom(focusNode),
           ),
         ),
       ),
@@ -3031,6 +3095,7 @@ class _RowStateW extends State<_Row> {
                 onSelected: onProductSelected,
                 onCreateRequested: onCreateProduct,
                 onCommitText: scheduleCommit,
+                onEnterPast: widget.onEnterFromItem,
               ),
             ),
           );
@@ -3443,11 +3508,21 @@ class _TextCell extends StatelessWidget {
   }
 }
 
+/// Focus a cell with its value selected, so typing replaces it.
+void _focusAndSelect(FocusNode focus, TextEditingController controller) {
+  focus.requestFocus();
+  controller.selection = TextSelection(
+    baseOffset: 0,
+    extentOffset: controller.text.length,
+  );
+}
+
 class _NumericCell extends StatelessWidget {
   const _NumericCell({
     required this.controller,
     required this.focusNode,
     required this.onChanged,
+    required this.onEnter,
     this.onTabForward,
     this.errorText,
   });
@@ -3455,6 +3530,7 @@ class _NumericCell extends StatelessWidget {
   final TextEditingController controller;
   final FocusNode focusNode;
   final VoidCallback onChanged;
+  final VoidCallback onEnter;
   final VoidCallback? onTabForward;
   final String? errorText;
 
@@ -3465,6 +3541,8 @@ class _NumericCell extends StatelessWidget {
       controller: controller,
       focusNode: focusNode,
       onChanged: (_) => onChanged(),
+      // Not on touch, where Enter is the soft keyboard's Done.
+      onEditingComplete: Env.isTouchPrimary ? null : onEnter,
       keyboardType: const TextInputType.numberWithOptions(
         decimal: true,
         signed: true,
@@ -3532,6 +3610,7 @@ class _ProductCell extends StatefulWidget {
     required this.onSelected,
     required this.onCreateRequested,
     required this.onCommitText,
+    required this.onEnterPast,
   });
 
   final String companyId;
@@ -3558,6 +3637,10 @@ class _ProductCell extends StatefulWidget {
   final Future<void> Function(String) onCreateRequested;
   final VoidCallback onCommitText;
 
+  /// Enter with nothing to pick: the typed name is the item, on to the rest
+  /// of the line.
+  final VoidCallback onEnterPast;
+
   @override
   State<_ProductCell> createState() => _ProductCellState();
 }
@@ -3572,8 +3655,13 @@ class _ProductCellState extends State<_ProductCell> {
   // Bumped on every keystroke; an in-flight async `optionsBuilder` aborts as
   // soon as it sees a newer value (debounce + supersede guard).
   int _searchSeq = 0;
-  // Length of the list the last `optionsBuilder` returned — gates Tab-to-select.
-  int _lastOptionsCount = 0;
+
+  /// Whether the user has typed or moved the highlight since the cell took
+  /// focus. The list opens on focus with its first row highlighted, so without
+  /// this an Enter that only meant "next" picked a product nobody chose — the
+  /// catalog's first in an empty cell, the line's own again, resetting its
+  /// price, in a filled one.
+  bool _engaged = false;
 
   /// The live highlight from the options overlay. Captured as the *notifier*
   /// rather than its value: `AutocompleteHighlightedOption` is an
@@ -3591,14 +3679,9 @@ class _ProductCellState extends State<_ProductCell> {
   /// `RawAutocomplete._select` also skips the guard *above* it:
   /// `_onFieldSubmitted` only selects `if (_optionsViewController.isShowing)`.
   /// Flutter's `DismissIntent` hides the overlay **without touching focus or
-  /// text**, so nothing else here observes an Escape — and `_visibleOptions`,
-  /// `_highlight` and `_lastOptionsCount` all survive it. Without this flag,
-  /// Escape-then-Enter created a product the user had just dismissed.
-  ///
-  /// `_lastOptionsCount` is NOT a substitute: it comes from `optionsBuilder`'s
-  /// return value, which the SDK may discard, and it is never reset on blur or
-  /// dismissal — it answers "did a builder recently return rows", not "is the
-  /// popover open".
+  /// text**, so nothing else here observes an Escape — and `_visibleOptions` and
+  /// `_highlight` survive it. Without this flag, Escape-then-Enter created a
+  /// product the user had just dismissed.
   bool _optionsVisible = false;
 
   /// Guards the create round-trip against a second trigger.
@@ -3612,7 +3695,7 @@ class _ProductCellState extends State<_ProductCell> {
 
   /// Whether the keyboard cursor is sitting on the synthetic "Create «x»" row.
   ///
-  /// Both key paths have to test this and route around
+  /// Enter has to test this and route around
   /// `RawAutocomplete._select`, which early-returns on an unchanged selection
   /// *before* hiding the overlay — and `_ProductCreate` has no `operator ==`,
   /// so after a cancelled create the same instance is still the latched
@@ -3666,6 +3749,7 @@ class _ProductCellState extends State<_ProductCell> {
   /// without calling back.
   void _onFocusChange() {
     if (!widget.focusNode.hasFocus) _optionsVisible = false;
+    _engaged = false;
   }
 
   @override
@@ -3700,7 +3784,7 @@ class _ProductCellState extends State<_ProductCell> {
           companyId: widget.companyId,
           search: query.isEmpty ? null : query,
           loadedPages: 1,
-          // Every word in the key first — Tab / Enter takes the top row.
+          // Every word in the key first — Enter takes the top row.
           rankSearch: true,
         )
         .first;
@@ -3793,20 +3877,26 @@ class _ProductCellState extends State<_ProductCell> {
     });
   }
 
-  /// Whether the options popover currently has something to accept — gates
-  /// Tab-to-select so that, with nothing to pick, Tab keeps doing normal
-  /// cell-to-cell focus traversal.
-  bool get _hasSelectableOptions =>
-      widget.focusNode.hasFocus && _lastOptionsCount > 0;
-
-  /// Fires the inline create when the keyboard cursor is on that row, and
-  /// reports whether it did — so both key paths can return before reaching
-  /// `RawAutocomplete._select`. Shared because Tab and Enter arrive by
-  /// different routes (see the interceptor).
-  bool _acceptedCreateRow() {
-    if (!_highlightIsCreateRow) return false;
-    _startCreate();
-    return true;
+  /// Enter. Picks the highlighted product, or starts the inline create from
+  /// that row (never through `RawAutocomplete._select` — see
+  /// [_highlightIsCreateRow]); with nothing the user chose, the name stays as
+  /// it is and the caret moves on.
+  void _onEnter(VoidCallback onFieldSubmitted) {
+    if (_optionsVisible && _engaged) {
+      if (_highlightIsCreateRow) {
+        _startCreate();
+      } else {
+        onFieldSubmitted();
+      }
+      return;
+    }
+    // Touch: the soft keyboard's Done, which puts it away.
+    if (Env.isTouchPrimary) return;
+    if (widget.controller.text.trim().isEmpty) {
+      widget.focusNode.requestFocus();
+    } else {
+      widget.onEnterPast();
+    }
   }
 
   /// The one way in to the inline create, from every path.
@@ -3921,7 +4011,6 @@ class _ProductCellState extends State<_ProductCell> {
               _searchFailed = false;
             });
           }
-          _lastOptionsCount = local.length;
           return local;
         }
 
@@ -3936,7 +4025,6 @@ class _ProductCellState extends State<_ProductCell> {
             });
           }
           _scheduleBackgroundRefresh(services, query);
-          _lastOptionsCount = local.length;
           return local;
         }
 
@@ -3974,7 +4062,6 @@ class _ProductCellState extends State<_ProductCell> {
           _searching = false;
           _searchFailed = false;
         });
-        _lastOptionsCount = afterFetch.length;
         return afterFetch;
       },
       onSelected: (opt) {
@@ -3983,44 +4070,33 @@ class _ProductCellState extends State<_ProductCell> {
           return;
         }
         // Backstop only. The pointer path calls `_startCreate` from
-        // `InkWell.onTap` and both key paths intercept below, because
+        // `InkWell.onTap` and Enter intercepts below ([_onEnter]), because
         // `_select` early-returns on an unchanged selection. Handling it here
         // rather than dropping it matters: `_select` has already latched this
         // instance as its selection, so ignoring it would strand the row.
         _startCreate();
       },
       fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
-        // Pure key interceptor (no tab stop of its own) so Tab can accept the
-        // highlighted suggestion, same as Enter. Up/Down/Enter are left for
-        // RawAutocomplete's own shortcuts (we return `ignored`).
+        // Pure key observer (no tab stop of its own): every key goes on to the
+        // field and RawAutocomplete's own shortcuts. Tab is traversal and
+        // picks nothing — the typed name stays, as in React — and Enter picks
+        // (invoiceninja/app#236). It used to pick too, and with the list
+        // dismissed by Escape it went dead instead (invoiceninja/app#238).
         return Focus(
           canRequestFocus: false,
           skipTraversal: true,
           onKeyEvent: (node, event) {
-            if (event is! KeyDownEvent) return KeyEventResult.ignored;
+            if (event is KeyUpEvent) return KeyEventResult.ignored;
             // Escape hides the overlay through `DismissIntent` without
             // touching focus or text, so this is the only place that can
             // observe it. Stay `ignored` — the SDK still needs the event.
             if (event.logicalKey == LogicalKeyboardKey.escape) {
               _optionsVisible = false;
-              return KeyEventResult.ignored;
+            } else if (event.logicalKey == LogicalKeyboardKey.arrowDown ||
+                event.logicalKey == LogicalKeyboardKey.arrowUp) {
+              _engaged = true;
             }
-            if (event.logicalKey != LogicalKeyboardKey.tab) {
-              return KeyEventResult.ignored;
-            }
-            if (HardwareKeyboard.instance.isShiftPressed) {
-              return KeyEventResult.ignored;
-            }
-            if (!_hasSelectableOptions) return KeyEventResult.ignored;
-            // Tab reaches `onFieldSubmitted` DIRECTLY, never through
-            // `TextField.onSubmitted` — so it needs its own create
-            // interception or it falls through to the dead `_select` path.
-            if (_acceptedCreateRow()) return KeyEventResult.handled;
-            // Accept the highlighted option (selection advances focus to the
-            // notes cell). `handled` suppresses default traversal so it doesn't
-            // race with that focus move.
-            onFieldSubmitted();
-            return KeyEventResult.handled;
+            return KeyEventResult.ignored;
           },
           child: _CutOffNameTooltip(
             controller: controller,
@@ -4034,11 +4110,11 @@ class _ProductCellState extends State<_ProductCell> {
                 // On native touch nothing else can close the popover — see
                 // `picker_dismissal.dart`. On desktop this is the SDK default.
                 onTapOutside: dismissPickerOnTapOutside(focusNode),
-                onChanged: (_) => widget.onCommitText(),
-                onSubmitted: (_) {
-                  if (_acceptedCreateRow()) return;
-                  onFieldSubmitted();
+                onChanged: (_) {
+                  _engaged = true;
+                  widget.onCommitText();
                 },
+                onSubmitted: (_) => _onEnter(onFieldSubmitted),
                 spellCheckConfiguration: config,
                 contextMenuBuilder: spellCheckContextMenuBuilder,
                 textAlignVertical: TextAlignVertical.center,

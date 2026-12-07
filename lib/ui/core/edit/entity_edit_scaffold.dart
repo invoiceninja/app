@@ -461,7 +461,10 @@ class EntityEditScaffold<T> extends StatelessWidget {
       if (!context.mounted) return;
       if (navigated) return;
       Notify.success(context, context.tr('saved'));
-      await (onSavedByAction ?? onSaved)(context, saved);
+      // A plain Save's navigation, "After Saving" included: an action that
+      // didn't navigate (Run Template, Print PDF) changed nothing either, so
+      // it is no reason to close the editor (invoiceninja/app#237).
+      await onSaved(context, saved);
       return;
     }
     // Editing an existing record: real id — dispatch owns its own

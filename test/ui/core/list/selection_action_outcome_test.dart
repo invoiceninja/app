@@ -85,6 +85,7 @@ Future<void> _frames(WidgetTester tester) async {
 void main() {
   late _Vm vm;
   final handled = <String>[];
+  var outcome = SelectionActionOutcome.cancelled;
 
   Future<void> pumpList(WidgetTester tester) async {
     handled.clear();
@@ -129,7 +130,7 @@ void main() {
                 nothingKey: 'nothing_to_update',
                 onSelection: (_, sel) async {
                   handled.add('run_template:${sel.length}');
-                  return SelectionActionOutcome.cancelled;
+                  return outcome;
                 },
               ),
               EntityListBulkAction(
@@ -171,6 +172,21 @@ void main() {
     expect(handled, ['run_template:2']);
     expect(vm.isInMultiselect, isTrue);
     expect(vm.isSelected('i1') && vm.isSelected('i2'), isTrue);
+    await dispose(tester);
+  });
+
+  testWidgets('a handler that ran may keep the selection too', (tester) async {
+    outcome = SelectionActionOutcome.keepSelection;
+    addTearDown(() => outcome = SelectionActionOutcome.cancelled);
+    await pumpList(tester);
+    vm.toggleSelected('i1');
+    await _frames(tester);
+
+    await tester.tap(find.text('Run Template').first);
+    await _frames(tester);
+
+    expect(handled, ['run_template:1']);
+    expect(vm.isSelected('i1'), isTrue);
     await dispose(tester);
   });
 

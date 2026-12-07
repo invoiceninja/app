@@ -6,6 +6,7 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/example_hint.dart';
 import 'package:admin/ui/core/widgets/field_label.dart';
+import 'package:admin/ui/core/widgets/focus_next_field.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 
@@ -20,7 +21,8 @@ import 'package:admin/ui/core/fold_geometry.dart';
 ///
 /// **Always use this** for single-date inputs in the app's UI. Don't
 /// reach for `showDatePicker` directly except for one-tap range filters
-/// (see `DateRangePickerButton`). Commit-on-blur + Enter; silent revert
+/// (see `DateRangePickerButton`). Commit-on-blur + Enter, which then moves on
+/// to the next field ([focusNextField]); silent revert
 /// on parse failure so the user can keep typing without "errored
 /// field" noise.
 class InDateField extends StatefulWidget {
@@ -284,6 +286,13 @@ class _InDateFieldState extends State<InDateField> {
     widget.onChanged(parsed);
   }
 
+  /// Enter: take what was typed, and on to the next field (invoiceninja/app#235).
+  void _onEnter() {
+    _controller.clearComposing();
+    _commitTyped();
+    focusNextField(_focusNode);
+  }
+
   Future<void> _openPicker() async {
     if (!widget.enabled) return;
     final first = widget.firstDate ?? DateTime(2000);
@@ -469,7 +478,7 @@ class _InDateFieldState extends State<InDateField> {
             minHeight: 28,
           ),
         ),
-        onSubmitted: (_) => _commitTyped(),
+        onEditingComplete: _onEnter,
       ),
     );
     if (!dense) return field;

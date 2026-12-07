@@ -24,6 +24,7 @@ passes `basePath:` (the entity's route); the scaffold then:
 | Plain Save on a new record | `go('/x/<id>/edit')`, keeping `?view=full` | the record |
 | A SAVE-PARAM action (Mark Sent, Mark Paid, Cancel, …) | the record | the record |
 | An AFTER-SAVE action (Email, Clone, …) | the action's own navigation, as before | same |
+| One with no navigation of its own (Run Template, Print PDF) on a new record | `go('/x/<id>/edit')`, as a plain Save: it changed nothing, so it is no reason to close the editor (invoiceninja/app#237) | the record |
 
 Why an action's save leaves: it finishes the job, as in v1, where a save
 carrying an action went to the view; and a status change can lock the record

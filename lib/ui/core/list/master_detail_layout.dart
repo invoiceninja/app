@@ -1389,7 +1389,10 @@ class _PaneRoot extends StatelessWidget {
       // Flutter-source rationale (consumesKey defaults to true).
       child: Shortcuts(
         shortcuts: const <ShortcutActivator, Intent>{
-          SingleActivator(LogicalKeyboardKey.escape): _PaneCloseIntent(),
+          // No repeats: a held Escape that closed a dialog over the pane
+          // would go on to close the pane.
+          SingleActivator(LogicalKeyboardKey.escape, includeRepeats: false):
+              _PaneCloseIntent(),
           SingleActivator(LogicalKeyboardKey.keyF):
               _PaneToggleFullScreenIntent(),
           SingleActivator(LogicalKeyboardKey.keyJ): _PaneNextIntent(),
