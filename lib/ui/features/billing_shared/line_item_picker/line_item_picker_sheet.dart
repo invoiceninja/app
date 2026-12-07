@@ -31,6 +31,7 @@ Future<LineItemPickerResult?> showLineItemPickerSheet(
   bool partyTaxExempt = false,
   bool vendorDoc = false,
   bool allowOptional = false,
+  bool productsAsTasks = false,
 }) {
   // Dialog vs sheet is chosen once, at open; the dialog's size is measured in
   // its builder, so a foldable closing under an open dialog shrinks it to the
@@ -75,6 +76,7 @@ Future<LineItemPickerResult?> showLineItemPickerSheet(
               partyTaxExempt: partyTaxExempt,
               vendorDoc: vendorDoc,
               allowOptional: allowOptional,
+              productsAsTasks: productsAsTasks,
               maxHeight: maxDialogHeight,
             ),
           ),
@@ -127,6 +129,7 @@ Future<LineItemPickerResult?> showLineItemPickerSheet(
               partyTaxExempt: partyTaxExempt,
               vendorDoc: vendorDoc,
               allowOptional: allowOptional,
+              productsAsTasks: productsAsTasks,
               maxHeight: maxHeight,
               filterAtBottom: true,
             ),

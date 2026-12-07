@@ -235,6 +235,18 @@ final List<TaskColumn> kAllTaskColumns = <TaskColumn>[
     },
     valueBuilder: (t) => _firstStart(t)?.toIso8601String(),
   ),
+  // When it was last worked on, which says the month to bill it in. "Updated"
+  // moves with any edit (invoiceninja/app#233).
+  TaskColumn(
+    id: TaskFieldIds.endDate,
+    labelKey: 'end_date',
+    width: 120,
+    cellBuilder: (t, ctx) {
+      final end = _lastEnd(t);
+      return end == null ? cellEmpty() : cellDate(end, ctx);
+    },
+    valueBuilder: (t) => _lastEnd(t)?.toIso8601String(),
+  ),
   // The company's own labels ('Region'), type-aware values and the hiding
   // of unconfigured slots are applied by `decorateCustomFieldColumns`.
   ...customFieldColumns<Task>(
@@ -287,6 +299,14 @@ final Map<String, TaskColumn> taskColumnsById = {
 DateTime? _firstStart(Task t) {
   for (final entry in t.timeLog) {
     if (entry.start != null) return entry.start;
+  }
+  return null;
+}
+
+/// When the last logged entry stopped; a running one, when it started.
+DateTime? _lastEnd(Task t) {
+  for (final entry in t.timeLog.reversed) {
+    if (entry.start != null) return entry.stop ?? entry.start;
   }
   return null;
 }

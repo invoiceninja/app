@@ -497,7 +497,7 @@ void main() {
   });
 
   // invoiceninja/flutter#229.
-  test('a list sorts by the first time entry, and by due date', () async {
+  test('a list sorts by first and last entry, and by due date', () async {
     final fixture = await buildFixture(
       companies: [const FakeCompany(id: 'co1', name: 'Co')],
     );
@@ -547,11 +547,30 @@ void main() {
       'january',
       'unlogged',
     ]);
+    // The end of the last entry (invoiceninja/app#233): February's second one
+    // is the latest of all. A running one counts from its start.
+    await tasks.applyUpdateResponse(
+      companyId: 'co1',
+      serverResponse: const TaskApi(
+        id: 'running',
+        timeLog: '[[1766000000,1766003600,"",true],[1775000000,0,"",true]]',
+        dueDate: '2026-12-30',
+        updatedAt: 1800000000,
+      ),
+    );
+    expect(await ids(TaskFieldIds.endDate), [
+      'unlogged',
+      'january',
+      'march',
+      'running',
+      'february',
+    ]);
     expect(await ids(TaskFieldIds.dueDate), [
       'unlogged',
       'march',
       'february',
       'january',
+      'running',
     ]);
   });
 

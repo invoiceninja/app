@@ -7,7 +7,7 @@ import 'package:admin/ui/features/billing_shared/line_item_picker/line_item_pick
 import 'package:admin/ui/features/billing_shared/seed_billing_create_defaults.dart';
 
 /// Shared "open the picker and append the result" pipeline that every
-/// billing-doc edit screen calls. Centralizes the five invariants:
+/// billing-doc edit screen calls. Centralizes these invariants:
 ///
 ///   1. Already-attached tasks/expenses are excluded so users can't
 ///      double-add the same row.
@@ -28,7 +28,9 @@ import 'package:admin/ui/features/billing_shared/seed_billing_create_defaults.da
 ///      back to the host VM via `registerSourceClientIds` so the
 ///      cross-client save validator can use the cached lookup instead of
 ///      re-fetching every line item's source from Drift.
-///   6. PO edits pass `showTasksAndExpenses: false` and stub all
+///   6. `productsAsTasks` (the Tasks tab is showing) makes a picked product an
+///      hourly line, so it stays on the tab it was added from.
+///   7. PO edits pass `showTasksAndExpenses: false` and stub all
 ///      client-related callbacks — the picker collapses to Products only —
 ///      and `vendorDoc: true`, so a product is listed and filled at its cost.
 ///
@@ -57,6 +59,7 @@ Future<void> openLineItemPicker(
   String vendorId = '',
   bool vendorDoc = false,
   bool allowOptional = false,
+  bool productsAsTasks = false,
 }) async {
   final services = context.read<Services>();
   // What to exclude is decided now; what to append to is read again once the
@@ -106,6 +109,7 @@ Future<void> openLineItemPicker(
     partyTaxExempt: partyTaxExempt,
     vendorDoc: vendorDoc,
     allowOptional: allowOptional,
+    productsAsTasks: productsAsTasks,
   );
   if (result == null || result.lineItems.isEmpty) return;
 

@@ -4,6 +4,7 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/db/dao/product_dao.dart';
 import 'package:admin/data/models/domain/billing/line_item.dart';
+import 'package:admin/data/models/domain/billing/line_item_type.dart';
 import 'package:admin/data/models/domain/client.dart';
 import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/data/models/domain/company_custom_fields.dart';
@@ -70,6 +71,7 @@ class LineItemPickerBody extends StatefulWidget {
     this.partyTaxExempt = false,
     this.vendorDoc = false,
     this.allowOptional = false,
+    this.productsAsTasks = false,
     this.maxHeight,
     this.filterAtBottom = false,
   });
@@ -105,6 +107,10 @@ class LineItemPickerBody extends StatefulWidget {
   /// The document takes optional lines (a quote), so a product marked
   /// optional is added as one ([lineItemFromProduct]).
   final bool allowOptional;
+
+  /// Opened from the Tasks tab: a picked product is an hourly line there, not a
+  /// product line on the other tab (invoiceninja/app#234, as in React).
+  final bool productsAsTasks;
 
   /// Caps the body's overall height — non-null inside a bottom sheet so the
   /// modal honors the standard 0.85·screen cap; null inside a Dialog whose
@@ -700,6 +706,9 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
       out.add(
         lineItemFromProduct(
           p,
+          base: widget.productsAsTasks
+              ? emptyLineItem().copyWith(typeId: LineItemType.task)
+              : null,
           enableProductQuantity: company?.enableProductQuantity ?? false,
           defaultQuantity: company?.defaultQuantity ?? false,
           conversionRate: productRate,

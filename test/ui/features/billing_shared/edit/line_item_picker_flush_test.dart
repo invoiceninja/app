@@ -15,7 +15,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/models/domain/billing/line_item.dart';
+import 'package:admin/data/models/domain/billing/line_item_type.dart';
 import 'package:admin/ui/features/billing_shared/edit/billing_doc_edit_fab.dart';
+import 'package:admin/ui/features/billing_shared/line_item_picker/line_item_picker_body.dart';
 
 import '../../shell/_shell_test_helpers.dart';
 import '_billing_edit_harness.dart';
@@ -38,7 +40,7 @@ void main() {
         cost: '0',
         quantity: '1',
         updatedAt: 1,
-        payload: jsonEncode({'id': 'p1', 'product_key': 'Widget'}),
+        payload: jsonEncode({'id': 'p1', 'product_key': 'Widget', 'price': 10}),
         customValue1: const Value(''),
       ),
     ]);
@@ -105,6 +107,45 @@ void main() {
     await m.vm.save();
     await settle(tester);
     expect(lines(m), isEmpty);
+    await unmount(tester, fixture);
+  });
+
+  // invoiceninja/app#234: "consultation", picked on the Tasks tab, landed on
+  // Products, so an hourly line could only be typed from nothing.
+  testWidgets('a product picked on the Tasks tab is an hourly line there', (
+    tester,
+  ) async {
+    final (fixture, m) = await mount(tester);
+    Future<void> pickWidget() async {
+      await openPicker(tester);
+      await tester.tap(find.widgetWithText(CheckboxListTile, 'Widget'));
+      await settle(tester);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(LineItemPickerBody),
+          matching: find.byType(FilledButton),
+        ),
+      );
+      await settle(tester);
+    }
+
+    await tester.tap(find.widgetWithText(Tab, 'Tasks'));
+    await settle(tester);
+    await pickWidget();
+    final hourly = lines(m).single;
+    expect(hourly.typeId, LineItemType.task);
+    expect(hourly.productKey, 'Widget');
+    expect(hourly.cost.toString(), '10');
+    expect(m.vm.itemsTab, 'tasks');
+
+    // And on Products it is still a product.
+    await tester.tap(find.widgetWithText(Tab, 'Products'));
+    await settle(tester);
+    await pickWidget();
+    expect(lines(m).map((l) => l.typeId), [
+      LineItemType.task,
+      LineItemType.standard,
+    ]);
     await unmount(tester, fixture);
   });
 }

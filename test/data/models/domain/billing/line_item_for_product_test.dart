@@ -241,6 +241,34 @@ void main() {
       },
     );
 
+    // invoiceninja/app#232: the materials a task used, wiped by its service.
+    test('an hourly row keeps the custom values it has', () {
+      final product = makeProduct().copyWith(
+        customValue1: 'srv80n',
+        customValue2: 'red',
+        customValue3: '',
+      );
+      final li = lineItemFromProduct(
+        product,
+        base: emptyLineItem().copyWith(
+          typeId: LineItemType.task,
+          customValue1: '3 m cable',
+          customValue3: 'van',
+        ),
+      );
+      expect(li.customValue1, '3 m cable');
+      expect(li.customValue2, 'red', reason: 'the product fills a blank one');
+      expect(li.customValue3, 'van');
+
+      // A product row takes the product's, whatever the last one left.
+      final row = lineItemFromProduct(
+        product,
+        base: emptyLineItem().copyWith(customValue1: 'old', customValue3: 'x'),
+      );
+      expect(row.customValue1, 'srv80n');
+      expect(row.customValue3, '');
+    });
+
     test('a blank hourly row takes the product rate and description', () {
       final base = emptyLineItem().copyWith(typeId: LineItemType.task);
       final li = lineItemFromProduct(

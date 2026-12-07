@@ -557,6 +557,7 @@ class _BillingDocEditLayoutState<T extends BillingDocFields>
       vendorId: client ? '' : vm.draft.vendorId,
       vendorDoc: !client,
       allowOptional: _offersOptionalLines,
+      productsAsTasks: client && vm.itemsTab == kBillingItemsTasksTab,
     );
   }
 

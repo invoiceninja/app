@@ -543,6 +543,7 @@ the honest default.
 | Task — change the status from a list row's or kanban card's ⋮ menu | ❌ | ❌ | ✅ | | Beta feedback |
 | Task list — sort by status, in the board's column order | ❌ | ❌ | ✅ | | Beta feedback |
 | Task list — sort by date and due date | ✅ | ❌ | ✅ | | flutter#229 |
+| Task list — End Date column and sort: when the task was last worked on | ❌ | ❌ | ✅ | | app#233 |
 | Task — colour-coded built-in statuses (Backlog / Ready to do / In progress / Done) | ❌ | ❌ | ✅ | | |
 | Task — assignee | ✅ | ✅ | ✅ | ✅ | |
 | Task — assigned user on the detail screen | ✅ | ✅ | ✅ | | |

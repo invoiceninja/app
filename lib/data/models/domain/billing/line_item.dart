@@ -214,6 +214,9 @@ LineItem textLineItem() => emptyLineItem().copyWith(quantity: Decimal.zero);
 ///   * a non-blank **description** stays — React's task table and admin-portal
 ///     both do this; a billed task's is its time log. So re-picking a service
 ///     keeps the first one's description, as it does in both;
+///   * a non-blank **custom value** stays, as in React's task table: the row's
+///     are the task's fields (materials used, say), which no product knows
+///     (invoiceninja/app#232);
 ///   * the **rate** stays only on a row linked to a task (`taskId`), which was
 ///     billed at the task's own rate (admin-portal). A free-form hourly row
 ///     takes the product's price like any row, so correcting a wrong service
@@ -254,6 +257,8 @@ LineItem lineItemFromProduct(
   }
   final hourly = base != null && base.typeId == LineItemType.task;
   final billedTask = hourly && (base.taskId ?? '').isNotEmpty;
+  String custom(String? own, String products) =>
+      hourly && (own ?? '').isNotEmpty ? own! : products;
   return (base ?? emptyLineItem()).copyWith(
     productKey: product.productKey,
     notes: hourly && base.notes.isNotEmpty ? base.notes : product.notes,
@@ -274,10 +279,10 @@ LineItem lineItemFromProduct(
     taxCategoryId: product.taxId.isEmpty && !vendorDoc
         ? taxCategoryAsSaved('', hourly: hourly)
         : product.taxId,
-    customValue1: product.customValue1,
-    customValue2: product.customValue2,
-    customValue3: product.customValue3,
-    customValue4: product.customValue4,
+    customValue1: custom(base?.customValue1, product.customValue1),
+    customValue2: custom(base?.customValue2, product.customValue2),
+    customValue3: custom(base?.customValue3, product.customValue3),
+    customValue4: custom(base?.customValue4, product.customValue4),
     isOptional:
         (allowOptional && product.isOptional) || (base?.isOptional ?? false),
     // The fields this app doesn't model describe the line's PRODUCT as much

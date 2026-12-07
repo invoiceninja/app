@@ -118,6 +118,9 @@ class BillingDocItemsTabs extends StatefulWidget {
 
 enum _LineKind { products, tasks, expenses }
 
+/// The Tasks tab, as `vm.itemsTab` names it.
+final String kBillingItemsTasksTab = _LineKind.tasks.name;
+
 // A strict partition — every line is exactly one kind, which `mergeBackByType`
 // relies on. Keyed on the TYPE as well as the link: a free-form hourly line
 // (`type_id` 2, no `task_id`) is a Tasks line — the server prints it in the

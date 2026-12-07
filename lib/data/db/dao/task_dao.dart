@@ -38,6 +38,9 @@ class TaskFieldIds {
   /// First time-log entry's start. Derived from the payload — display-only.
   static const String date = 'date';
 
+  /// When the last time-log entry stopped (started, while it runs).
+  static const String endDate = 'end_date';
+
   /// The day the work is promised for (`tasks.due_date`). Payload-only here —
   /// no Drift column — so display-only, like [date] and `duration`.
   static const String dueDate = 'due_date';
@@ -226,6 +229,18 @@ class TaskDao extends BaseEntityDao<$TasksTable, TaskRow> with _$TaskDaoMixin {
     "CASE WHEN json_valid(json_extract(payload, '\$.time_log')) THEN "
     "CAST(json_extract(json_extract(payload, '\$.time_log'), "
     "'\$[0][0]') AS INTEGER) END END",
+  );
+
+  /// When the last time entry stopped, or while it runs started, in epoch
+  /// seconds: the End Date column's value, for its sort (invoiceninja/app#233).
+  /// Guarded as [_firstStart] is.
+  static const Expression<int> _lastEnd = CustomExpression<int>(
+    'CASE WHEN json_valid(payload) THEN '
+    "CASE WHEN json_valid(json_extract(payload, '\$.time_log')) THEN "
+    "COALESCE(NULLIF(CAST(json_extract(json_extract(payload, '\$.time_log'), "
+    "'\$[#-1][1]') AS INTEGER), 0), "
+    "CAST(json_extract(json_extract(payload, '\$.time_log'), "
+    "'\$[#-1][0]') AS INTEGER)) END END",
   );
 
   /// Tasks for a client with time to bill, worked before [workedBefore] (epoch
@@ -478,6 +493,8 @@ class TaskDao extends BaseEntityDao<$TasksTable, TaskRow> with _$TaskDaoMixin {
         return t.statusOrder;
       case TaskFieldIds.date:
         return _firstStart;
+      case TaskFieldIds.endDate:
+        return _lastEnd;
       case TaskFieldIds.dueDate:
         return _dueDay;
       case TaskFieldIds.tagIds:
