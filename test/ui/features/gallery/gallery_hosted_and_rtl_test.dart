@@ -40,11 +40,14 @@ class _FakeServices implements Services {
       throw UnimplementedError(invocation.memberName.toString());
 }
 
-AuthSession _session({required bool hosted}) => AuthSession(
+AuthSession _session({
+  required bool hosted,
+  List<AuthCompany> companies = const [],
+}) => AuthSession(
   baseUrl: hosted ? 'https://invoicing.co' : 'https://billing.example.test',
   isHosted: hosted,
   accountId: 'acct',
-  companies: const [],
+  companies: companies,
   currentCompanyId: 'co',
 );
 
@@ -59,10 +62,41 @@ const _portal = GalleryItem(
   content: {'portal_custom_css': ':root{}'},
 );
 
-Future<void> _openByHand(WidgetTester tester, {required bool hosted}) async {
+AuthCompany _company({required bool admin}) => AuthCompany(
+  id: 'co',
+  name: 'Acme',
+  displayName: 'Acme',
+  permissions: '',
+  isAdmin: admin,
+  isOwner: false,
+);
+
+const _design = GalleryItem(
+  id: 'ledger',
+  version: 1,
+  kind: GalleryKind.design,
+  name: 'Ledger',
+  url: 'https://x/templates/ledger/ledger',
+  creator: GalleryCreator(name: 'Invoice Ninja', official: true),
+  worksFor: ['invoice'],
+  content: {
+    'design': {'body': 'x'},
+  },
+);
+
+Future<void> _openByHand(
+  WidgetTester tester, {
+  required bool hosted,
+  GalleryItem item = _portal,
+  List<AuthCompany> companies = const [],
+}) async {
   await tester.pumpWidget(
     Provider<Services>.value(
-      value: _FakeServices(_FakeAuth(ValueNotifier(_session(hosted: hosted)))),
+      value: _FakeServices(
+        _FakeAuth(
+          ValueNotifier(_session(hosted: hosted, companies: companies)),
+        ),
+      ),
       child: MaterialApp(
         theme: buildInTheme(InTheme.light),
         localizationsDelegates: kTestLocalizationsDelegates,
@@ -70,8 +104,7 @@ Future<void> _openByHand(WidgetTester tester, {required bool hosted}) async {
         home: Scaffold(
           body: Builder(
             builder: (context) => TextButton(
-              onPressed: () =>
-                  showGalleryAddByHandDialog(context, item: _portal),
+              onPressed: () => showGalleryAddByHandDialog(context, item: item),
               child: const Text('open'),
             ),
           ),
@@ -92,6 +125,42 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Copy portal style'), findsNothing);
+  });
+
+  testWidgets('a non-admin is sent to one, not to settings they lack', (
+    tester,
+  ) async {
+    await _openByHand(
+      tester,
+      hosted: false,
+      item: _design,
+      companies: [_company(admin: false)],
+    );
+    expect(find.textContaining('Ask an admin of Acme'), findsOneWidget);
+    expect(find.text('Copy design code'), findsNothing);
+  });
+
+  testWidgets('a hosted plan without custom designs is told so', (
+    tester,
+  ) async {
+    await _openByHand(
+      tester,
+      hosted: true,
+      item: _design,
+      companies: [_company(admin: true)],
+    );
+    expect(find.textContaining('need the Pro plan'), findsOneWidget);
+    expect(find.text('Copy design code'), findsNothing);
+  });
+
+  testWidgets('an admin who can add designs gets the steps', (tester) async {
+    await _openByHand(
+      tester,
+      hosted: false,
+      item: _design,
+      companies: [_company(admin: true)],
+    );
+    expect(find.text('Copy design code'), findsOneWidget);
   });
 
   testWidgets('a self-hosted server gets the portal steps', (tester) async {

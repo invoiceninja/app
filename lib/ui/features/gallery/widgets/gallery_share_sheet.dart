@@ -114,9 +114,9 @@ class _ShareSheetState extends State<GalleryShareSheet> {
     serverHost: widget.serverHost,
   );
 
-  /// Findings fixed, in the order they were fixed; the shared draft is the
-  /// original with these applied, so an Undo just drops one.
-  final List<String> _fixed = [];
+  /// Findings fixed; the shared draft is the original with these applied, so
+  /// an Undo just drops one.
+  final Set<String> _fixed = {};
   final Set<String> _kept = {};
   List<GalleryRuleFinding> _ruleFindings = const [];
   String? _failure;
@@ -124,8 +124,10 @@ class _ShareSheetState extends State<GalleryShareSheet> {
 
   GalleryShareDraft get _draft {
     var d = widget.draft;
-    for (final id in _fixed) {
-      d = applyPrivacyFix(d, _findings.firstWhere((f) => f.id == id));
+    // In the check's order, never the order they were tapped: one detail can
+    // sit inside another (the website's host in the logo's URL).
+    for (final f in _findings) {
+      if (_fixed.contains(f.id)) d = applyPrivacyFix(d, f);
     }
     return d;
   }

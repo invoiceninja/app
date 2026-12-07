@@ -151,4 +151,14 @@ void main() {
     expect(find.text('Open in editor'), findsOneWidget);
     expect(r.opened, isEmpty);
   });
+
+  testWidgets('its long button fits a narrow phone', (tester) async {
+    await _pump(tester, draft: shareDraftFromEmailStyle(r'<p>$body</p>'));
+    await tester.binding.setSurfaceSize(const Size(360, 780));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Check for your details'));
+    await tester.pumpAndSettle();
+    expect(find.text('Continue on invoiceninja.org'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

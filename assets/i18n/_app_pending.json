@@ -2840,7 +2840,6 @@
   "gallery_privacy_server": "Your server's address",
   "gallery_rate_limited": "The template gallery is busy. Try again in a minute.",
   "gallery_portal_hosted_unavailable": "Client portal styles can't be added on invoicing.co yet. They work on self-hosted Invoice Ninja now.",
-  "gallery_gate_checking": "Opening the template gallery…",
   "assistant_delete_draft": "Delete draft",
   "assistant_draft_deleted": "Draft deleted.",
   "assistant_what_can": "What can the assistant do?",
@@ -3418,5 +3417,8 @@
   "assistant_auto_bill_on": "Auto-bill is on: the client's saved card can be charged when it's due",
   "assistant_archive_undo": "restore it from its own screen.",
   "assistant_empty_read": "I can look things up and take you to them.",
-  "assistant_skip_no_contact": "None of its contacts can be emailed"
+  "assistant_skip_no_contact": "None of its contacts can be emailed",
+  "design_choose_again": "Not used: this copy of the design doesn't work. Choose it again from the list",
+  "statement_design_visual": "Not used: a visual design prints a blank statement. Choose another design",
+  "gallery_also_quotes": "also quotes"
 }

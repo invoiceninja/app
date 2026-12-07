@@ -14,6 +14,7 @@ library;
 import 'package:admin/data/models/api/design_api_model.dart';
 import 'package:admin/data/models/domain/company_settings.dart';
 import 'package:admin/data/models/domain/design.dart';
+import 'package:admin/data/models/domain/design_block_wire.dart';
 
 /// The gallery's item kinds, as `POST /drafts` names them.
 enum GalleryShareKind {
@@ -102,9 +103,13 @@ class GalleryShareDraft {
     );
   }
 
+  /// The longest name the gallery takes; the website's form is where it is
+  /// really chosen.
+  static const int maxNameLength = 80;
+
   Map<String, Object?> toJson() => {
     'kind': kind.wire,
-    'name': name,
+    'name': String.fromCharCodes(name.runes.take(maxNameLength)).trim(),
     'content': content,
   };
 }
@@ -113,12 +118,19 @@ class GalleryShareDraft {
 /// `design` (all four HTML ones present, empty or not), a block design's
 /// `blocks` beside them, a template's `entities`. A plain design sends no
 /// `blocks` key at all — even `[]` would make it a block design.
+///
+/// **Only the sections the gallery takes.** The visual designer also stores
+/// `documentSettings`, and React's `customCss` and more; the gallery refuses a
+/// design carrying any of them (`unknown_field`), which no edit here could fix.
 GalleryShareDraft shareDraftFromDesign(Design design) {
-  final wire = Map<String, Object?>.from(design.template.toApi().toWireJson());
-  final blocks = wire.remove('blocks');
-  for (final key in const ['includes', 'header', 'body', 'footer']) {
-    wire[key] = wire[key] is String ? wire[key] : '';
-  }
+  final wire = design.template.toApi().toWireJson();
+  final blocks = wire['blocks'];
+  final sections = <String, Object?>{
+    for (final key in const ['includes', 'header', 'body', 'footer'])
+      key: wire[key] is String ? wire[key] : '',
+    for (final key in const ['product', 'task'])
+      if (wire[key] is String) key: wire[key],
+  };
   final kind = design.isTemplate
       ? GalleryShareKind.template
       : GalleryShareKind.design;
@@ -126,7 +138,7 @@ GalleryShareDraft shareDraftFromDesign(Design design) {
     kind: kind,
     name: design.name,
     content: {
-      'design': wire,
+      'design': sections,
       if (kind == GalleryShareKind.design &&
           blocks is List &&
           blocks.isNotEmpty)
@@ -183,6 +195,7 @@ class PrivacyFinding {
     required this.fix,
     required this.pattern,
     this.placeholder,
+    this.wordsOnly = false,
   });
 
   /// Stable within one check, for the sheet's Keep / Undo state.
@@ -202,6 +215,10 @@ class PrivacyFinding {
 
   /// What it matches, for [applyPrivacyFix].
   final RegExp pattern;
+
+  /// Looked for in what is read, never in code: a city called Orange is not
+  /// `color: orange`, a postal code 1000 not `z-index: 1000` ([_codeRanges]).
+  final bool wordsOnly;
 }
 
 /// The company's own details the check looks for, with the placeholder the
@@ -210,6 +227,9 @@ class PrivacyFinding {
 List<(String key, String? value, String placeholder)> _detailsOf(
   CompanySettings s,
 ) => [
+  // First, and fixes are applied in this order: it is a URL the website's own
+  // host may be part of. An `<img src>` or a CSS `url()`.
+  ('gallery_privacy_logo_url', s.companyLogo, r'$company.logo'),
   ('gallery_privacy_company_name', s.name, r'$company.name'),
   ('gallery_privacy_email', s.email, r'$company.email'),
   ('gallery_privacy_phone', s.phone, r'$company.phone'),
@@ -224,8 +244,6 @@ List<(String key, String? value, String placeholder)> _detailsOf(
   ('gallery_privacy_custom_field', s.customValue2, r'$company.custom2'),
   ('gallery_privacy_custom_field', s.customValue3, r'$company.custom3'),
   ('gallery_privacy_custom_field', s.customValue4, r'$company.custom4'),
-  // The logo hosted on the server, as an `<img src>` or a CSS `url()`.
-  ('gallery_privacy_logo_url', s.companyLogo, r'$company.logo'),
 ];
 
 /// An email address: a letters-only top-level domain, and not a retina file
@@ -257,6 +275,9 @@ List<PrivacyFinding> checkPrivacy(
   final css = draft.kind == GalleryShareKind.portalStyle;
   final findings = <PrivacyFinding>[];
   final seen = <String>{};
+  final ranges = <String, List<_Range>>{};
+  List<_Range> codeOf(String path, String text) =>
+      ranges[path] ??= _codeRanges(path, text, css: css);
 
   void add(
     String id,
@@ -265,18 +286,23 @@ List<PrivacyFinding> checkPrivacy(
     PrivacyFix fix, {
     String? placeholder,
     String? shown,
+    bool wordsOnly = false,
   }) {
     final locations = <PrivacyLocation>[];
     var count = 0;
     String? first;
     for (final e in sections.entries) {
+      final skip = wordsOnly ? codeOf(e.key, e.value) : const <_Range>[];
       for (final m in pattern.allMatches(e.value)) {
+        if (_inCode(m, skip)) continue;
         count++;
         first ??= m.group(0);
         locations.add((section: e.key, line: _lineOf(e.value, m.start)));
       }
     }
     if (count == 0) return;
+    // A title has no placeholders: "$company.name invoice" is what would show.
+    final inNameOnly = locations.every((l) => l.section == 'name');
     findings.add(
       PrivacyFinding(
         id: id,
@@ -288,9 +314,12 @@ List<PrivacyFinding> checkPrivacy(
             ? PrivacyFix.none
             // Portal CSS is printed as it is: a `$company.*` there would
             // reach every portal as that literal text.
-            : (css && fix == PrivacyFix.placeholder ? PrivacyFix.remove : fix),
+            : ((css || inNameOnly) && fix == PrivacyFix.placeholder
+                  ? PrivacyFix.remove
+                  : fix),
         pattern: pattern,
-        placeholder: css ? null : placeholder,
+        placeholder: css || inNameOnly ? null : placeholder,
+        wordsOnly: wordsOnly,
       ),
     );
   }
@@ -299,17 +328,22 @@ List<PrivacyFinding> checkPrivacy(
   for (final (key, raw, placeholder) in _detailsOf(company)) {
     final value = raw?.trim() ?? '';
     if (value.length < 4 || !seen.add(value.toLowerCase())) continue;
+    final pattern = switch (key) {
+      'gallery_privacy_website' => _websitePattern(value),
+      'gallery_privacy_phone' => _phonePattern(value),
+      'gallery_privacy_vat_number' ||
+      'gallery_privacy_id_number' => _numberPattern(value),
+      _ when _linkable.contains(key) => _inLink(value),
+      _ => _exact(value),
+    };
+    if (pattern == null) continue;
     add(
       'detail_${i++}',
       key,
-      switch (key) {
-        'gallery_privacy_website' => _websitePattern(value),
-        'gallery_privacy_phone' => _phonePattern(value),
-        _ when _linkable.contains(key) => _inLink(value),
-        _ => _exact(value),
-      },
+      pattern,
       PrivacyFix.placeholder,
       placeholder: placeholder,
+      wordsOnly: !_linkable.contains(key),
     );
   }
 
@@ -371,11 +405,153 @@ GalleryShareDraft applyPrivacyFix(
   final replacement = finding.fix == PrivacyFix.placeholder
       ? finding.placeholder ?? ''
       : '';
-  return draft.withSections({
+  final css = draft.kind == GalleryShareKind.portalStyle;
+  final fixed = draft.withSections({
     for (final e in draft.sections.entries)
-      e.key: e.value.replaceAll(finding.pattern, replacement),
+      e.key: _replaceIn(
+        e.key,
+        e.value,
+        finding,
+        e.key == 'name' ? '' : replacement,
+        css: css,
+      ),
   });
+  return _logoBlocks(fixed);
 }
+
+String _replaceIn(
+  String path,
+  String text,
+  PrivacyFinding finding,
+  String replacement, {
+  required bool css,
+}) {
+  final skip = finding.wordsOnly
+      ? _codeRanges(path, text, css: css)
+      : const <_Range>[];
+  final out = text.replaceAllMapped(
+    finding.pattern,
+    (m) => _inCode(m, skip) ? m.group(0)! : replacement,
+  );
+  if (path != 'name' || out == text) return out;
+  // "Acme Ltd - invoice" → "invoice".
+  return out
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .replaceAll(RegExp(r'^[\s·,|:–—-]+|[\s·,|:–—-]+$'), '');
+}
+
+/// An image block whose picture became `$company.logo` is a logo block: the
+/// server fills a variable into a logo's source alone ([wireBlockType]).
+GalleryShareDraft _logoBlocks(GalleryShareDraft draft) {
+  final blocks = draft.content['blocks'];
+  if (blocks is! List) return draft;
+  return GalleryShareDraft(
+    kind: draft.kind,
+    name: draft.name,
+    content: {
+      ...draft.content,
+      'blocks': [
+        for (final b in blocks)
+          if (b is Map && b['type'] is String && b['properties'] is Map)
+            {
+              ...b,
+              'type': wireBlockType(
+                b['type'] as String,
+                (b['properties'] as Map).map((k, v) => MapEntry('$k', v)),
+              ),
+            }
+          else
+            b,
+      ],
+    },
+  );
+}
+
+typedef _Range = ({int start, int end});
+
+/// A match that touches code without taking in the whole of it: part of an
+/// entity, a word in a style sheet. One that spans a `<br>` is still words.
+bool _inCode(Match m, List<_Range> code) => code.any(
+  (r) =>
+      m.start < r.end &&
+      m.end > r.start &&
+      !(m.start <= r.start && m.end >= r.end),
+);
+
+final RegExp _styleSheet = RegExp(
+  r'<style\b[^>]*>([\s\S]*?)</style>',
+  caseSensitive: false,
+);
+final RegExp _tag = RegExp(r'<[a-zA-Z/][^>]*>');
+final RegExp _readAttribute = RegExp(
+  r'''\b(?:href|src|alt|title|content|placeholder|aria-label|value)\s*=\s*("[^"]*"|'[^']*')''',
+  caseSensitive: false,
+);
+final RegExp _entity = RegExp(r'&#?[a-zA-Z0-9]{2,8};');
+final RegExp _cssWords = RegExp(r'''"[^"]*"|'[^']*'|/\*[\s\S]*?\*/''');
+
+/// A visual design's settings, as against its words: a block's id, type,
+/// colour, alignment.
+final RegExp _blockSetting = RegExp(
+  r'^(?:id|type|key|field|.*(?:align|color|colour|weight|style|size|width|height|font|border|position|format|layout|justify|fit|variant|display|padding|margin).*)$',
+  caseSensitive: false,
+);
+
+/// The parts of [text] that are code rather than words — a style sheet outside
+/// its quotes and comments, a tag but for the attributes people read or
+/// follow, an HTML entity. A plain detail (a name, a city, a postal code)
+/// found there is a coincidence, and replacing it breaks the design.
+List<_Range> _codeRanges(String path, String text, {required bool css}) {
+  if (path == 'name') return const [];
+  // Wider than the text, so a match that is all of it is still inside.
+  final whole = [(start: -1, end: text.length + 1)];
+  if (path.startsWith('blocks.')) {
+    final key = path.split('.').lastWhere((s) => int.tryParse(s) == null);
+    if (_blockSetting.hasMatch(key)) return whole;
+  }
+  final out = <_Range>[];
+  void addBut(int start, int end, Iterable<_Range> words) {
+    var from = start;
+    for (final w in words) {
+      if (w.start > from) out.add((start: from, end: w.start));
+      from = w.end;
+    }
+    if (end > from) out.add((start: from, end: end));
+  }
+
+  void addCss(int start, int end) => addBut(start, end, [
+    for (final m in _cssWords.allMatches(text.substring(start, end)))
+      (start: start + m.start, end: start + m.end),
+  ]);
+
+  if (css) {
+    addCss(0, text.length);
+    return out;
+  }
+  for (final m in _styleSheet.allMatches(text)) {
+    final end = m.end - '</style>'.length;
+    addCss(end - m.group(1)!.length, end);
+  }
+  for (final m in _tag.allMatches(text)) {
+    addBut(m.start, m.end, [
+      for (final a in _readAttribute.allMatches(m.group(0)!))
+        (start: m.start + a.end - a.group(1)!.length, end: m.start + a.end),
+    ]);
+  }
+  for (final m in _entity.allMatches(text)) {
+    out.add((start: m.start, end: m.end));
+  }
+  return out;
+}
+
+/// [value] as HTML may spell it: `&` as `&amp;`, a space as a line break or
+/// `&nbsp;`.
+String _asWritten(String value) => [
+  for (final word in value.split(RegExp(r'\s+')))
+    RegExp.escape(word)
+        .replaceAll('&', '(?:&amp;|&#38;|&)')
+        .replaceAll("'", "(?:'|’|&#0?39;|&apos;|&rsquo;)"),
+].join(r'(?:\s|&nbsp;|&#160;|<br\s*/?>)+');
 
 /// [value] on its own: not inside a longer word or number, case-insensitive
 /// for letters.
@@ -384,38 +560,54 @@ GalleryShareDraft applyPrivacyFix(
 /// `https://acme.com/logo.png` is a link to fix as the website, and replacing
 /// it as the name would break the link.
 RegExp _exact(String value) => RegExp(
-  '(?<![\\w@./:-])${RegExp.escape(value)}(?![\\w@]|\\.\\w)',
+  '(?<![\\w@./-])${_asWritten(value)}(?![\\w@]|\\.\\w)',
   caseSensitive: false,
 );
 
-/// The hosted service's own hosts: every hosted design may name them.
-const Set<String> _sharedHosts = {'invoicing.co', 'app.invoicing.co'};
-
-/// The website by its host, with or without a scheme or `www.`: `acme.com`
-/// is found in `https://www.acme.com/about` and the other way round.
-RegExp _websitePattern(String website) {
-  var host = website.trim().toLowerCase();
-  host = host.replaceFirst(RegExp(r'^[a-z]+://'), '');
-  host = host.replaceFirst(RegExp(r'^www\.'), '');
-  host = host.split('/').first;
+/// A VAT or ID number by its letters and digits, however it is spaced:
+/// `GB 123 4567 89` is `GB123456789`.
+RegExp _numberPattern(String value) {
+  final bare = value.replaceAll(RegExp(r'[^A-Za-z0-9]'), '');
+  if (bare.length < 6 || !bare.contains(RegExp(r'\d'))) return _exact(value);
   return RegExp(
-    '(?<![\\w@.-])(?:https?://)?(?:www\\.)?${RegExp.escape(host)}(?![\\w@]|\\.\\w)',
+    '(?<![\\w@./-])${bare.split('').join(r'(?:[\s./-]|&nbsp;)*')}(?![\\w@])',
     caseSensitive: false,
   );
 }
 
-/// The phone by its digits, whatever the separators (`+1 (206) 555-0142`,
-/// `206.555.0142`, `tel:+12065550142`): its last ten digits (all, when
-/// fewer), each allowed a space, dot, dash or bracket between, with an
-/// optional `+country` in front.
+/// The hosted service's own hosts: every hosted design may name them.
+const Set<String> _sharedHosts = {'invoicing.co', 'app.invoicing.co'};
+
+/// The website by its host, with or without a scheme, `www.` or another
+/// subdomain: `acme.com` is found in `https://shop.acme.com/about`, and
+/// `www.acme.com` in `acme.com`. Null when there is no host in it at all
+/// (`https://`) — an empty one would match everywhere.
+RegExp? _websitePattern(String website) {
+  var host = website.trim().toLowerCase();
+  host = host.replaceFirst(RegExp(r'^[a-z]+://'), '');
+  host = host.replaceFirst(RegExp(r'^www\.'), '');
+  host = host.split(RegExp(r'[/?#]')).first;
+  if (host.length < 4 || !host.contains('.')) return null;
+  return RegExp(
+    '(?<![\\w@.-])(?:https?://)?(?:[\\w-]+\\.)*${RegExp.escape(host)}(?![\\w@]|\\.\\w)',
+    caseSensitive: false,
+  );
+}
+
+/// The phone by its digits, whatever the separators and however it is
+/// prefixed: its last nine digits, after up to five more — a country code, an
+/// area code's trunk `0`, both — so `+44 20 7946 0958`, `020 7946 0958` and
+/// `tel:+442079460958` are one number.
 RegExp _phonePattern(String phone) {
-  final digits = phone.replaceAll(RegExp(r'\D'), '');
-  final core = digits.length > 10
-      ? digits.substring(digits.length - 10)
-      : digits;
+  final digits = phone
+      .replaceAll(RegExp(r'\D'), '')
+      .replaceFirst(RegExp('^0+'), '');
+  final core = digits.length > 9 ? digits.substring(digits.length - 9) : digits;
   if (core.length < 7) return _inLink(phone.trim());
-  final body = core.split('').join(r'[\s().-]*');
-  return RegExp('(?<![\\w@.-])(?:\\+\\d{1,3}[\\s.-]*)?\\(?$body(?!\\d)');
+  const gap = r'(?:[\s()./-]|&nbsp;)*';
+  return RegExp(
+    '(?<![\\w@.-])\\+?\\(?(?:\\d$gap){0,5}${core.split('').join(gap)}(?!\\d)',
+  );
 }
 
 /// Details that live inside links too — `mailto:`, `tel:`, `https://` — so

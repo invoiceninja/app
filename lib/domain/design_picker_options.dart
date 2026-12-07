@@ -10,7 +10,9 @@
 ///  * **statement** — `Client\Statement` renders a template through
 ///    `templateStatement` and anything else through `getDesign()`, and every
 ///    built-in carries the `#statement-*-table` sections. So built-ins, every
-///    plain custom design and the templates written for clients. A statement
+///    HTML custom design and the templates written for clients. **Not a visual
+///    design**: that path joins the HTML sections and never reads `blocks`, so
+///    one prints a blank statement. A statement
 ///    template is stored with the entity **`client`**: the server has no
 ///    `statement` entity (`DesignFilters::entities` maps `statement` →
 ///    `client`), which is why filtering on `'statement'` hid every one.
@@ -63,7 +65,8 @@ class DesignPickerOption {
   final String id;
   final String name;
 
-  /// True for a saved value the server ignores for this setting.
+  /// True for a saved value that doesn't work for this setting: one the server
+  /// ignores, prints blank, or can't read.
   final bool ignored;
 
   @override
@@ -89,7 +92,7 @@ bool designServesUse(Design d, DesignPickerUse use) {
     return d.entities.isEmpty || d.entities.contains(use.entity);
   }
   if (use.templatesOnly) return false;
-  if (use == DesignPickerUse.statement) return true;
+  if (use == DesignPickerUse.statement) return d.template.blocks.isEmpty;
   // A built-in (`is_custom = false`) works for every document; a custom design
   // is offered where its `entities` name the document or name nothing.
   return !d.isCustom || d.entities.isEmpty || d.entities.contains(use.entity);
@@ -100,8 +103,10 @@ bool designServesUse(Design d, DesignPickerUse use) {
 ///
 /// [designs] are the company's active designs (`DesignRepository.watchAll`);
 /// [builtIns] is the static catalog that lets the picker render before the
-/// bundle lands — a bundled row wins on id collision. [currentId] is the saved
-/// value: if it names a design the server ignores here, it is kept and marked
+/// bundle lands; once [designs] carries the server's own built-ins it is left
+/// out altogether, since its ids need not be this server's — merged by id, it
+/// listed every built-in twice. [currentId] is the saved value: if it names a
+/// design that doesn't work here, it is kept and marked
 /// [DesignPickerOption.ignored].
 List<DesignPickerOption> designPickerOptions({
   required DesignPickerUse use,
@@ -114,7 +119,8 @@ List<DesignPickerOption> designPickerOptions({
   // Names of every design this picker could be holding, whether or not the
   // server uses it here — to name an ignored saved value.
   final known = <String, String>{};
-  for (final d in builtIns) {
+  final serverBuiltIns = designs.any((d) => !d.isCustom);
+  for (final d in serverBuiltIns ? const <BuiltInDesign>[] : builtIns) {
     known[d.id] = d.name;
     if (!use.templatesOnly) {
       byId[d.id] = DesignPickerOption(id: d.id, name: d.name);
@@ -138,11 +144,26 @@ List<DesignPickerOption> designPickerOptions({
   if (current.isNotEmpty &&
       !byId.containsKey(current) &&
       known.containsKey(current)) {
-    final isTemplate = designs.any((d) => d.id == current && d.isTemplate);
+    final saved = designs.where((d) => d.id == current).firstOrNull;
+    final isTemplate = saved?.isTemplate ?? false;
+    final blankStatement =
+        use == DesignPickerUse.statement &&
+        !isTemplate &&
+        (saved?.template.blocks.isNotEmpty ?? false);
     byId[current] = DesignPickerOption(
       id: current,
       name: known[current]!,
-      ignored: use.templatesOnly && !isTemplate,
+      ignored: (use.templatesOnly && !isTemplate) || blankStatement,
+    );
+  }
+  // One of the ids no server can read: shown, so the field isn't blank over a
+  // stored value, and flagged.
+  final unreadable = kUnreadableBuiltInDesignIds[current];
+  if (unreadable != null && !known.containsKey(current)) {
+    byId[current] = DesignPickerOption(
+      id: current,
+      name: unreadable,
+      ignored: true,
     );
   }
   final list = byId.values.toList()

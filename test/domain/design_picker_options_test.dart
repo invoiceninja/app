@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/data/models/domain/design.dart';
+import 'package:admin/data/static/built_in_designs_catalog.dart';
 import 'package:admin/domain/design_picker_options.dart';
 
 Design _design(
@@ -9,6 +10,7 @@ Design _design(
   bool isCustom = true,
   bool isTemplate = false,
   List<String> entities = const [],
+  DesignTemplate template = const DesignTemplate(),
 }) => Design(
   id: id,
   name: name,
@@ -17,7 +19,7 @@ Design _design(
   isTemplate: isTemplate,
   isFree: true,
   entities: entities,
-  template: const DesignTemplate(),
+  template: template,
   updatedAt: DateTime.utc(2026),
   createdAt: DateTime.utc(2026),
   archivedAt: null,
@@ -79,6 +81,44 @@ void main() {
         _ids(DesignPickerUse.statement),
         containsAll(['b_clean', 'b_plain', 'd_plain']),
       );
+    });
+
+    final visual = _design(
+      'd_visual',
+      'Visual',
+      entities: ['invoice', 'quote', 'credit', 'purchase_order'],
+      template: const DesignTemplate(
+        blocks: [
+          DesignBlock(
+            id: 'b1',
+            type: 'text',
+            gridPosition: GridPosition(x: 0, y: 0, w: 12, h: 1),
+            properties: {'content': 'Hi'},
+          ),
+        ],
+      ),
+    );
+
+    test('leaves out a visual design: Client\\Statement never reads its '
+        'blocks, so it prints a blank statement', () {
+      final designs = [..._all, visual];
+      expect(
+        _ids(DesignPickerUse.statement, designs: designs),
+        isNot(contains('d_visual')),
+      );
+      expect(
+        _ids(DesignPickerUse.invoice, designs: designs),
+        contains('d_visual'),
+      );
+    });
+
+    test('a visual design already saved stays, marked', () {
+      final saved = designPickerOptions(
+        use: DesignPickerUse.statement,
+        designs: [..._all, visual],
+        currentId: 'd_visual',
+      ).singleWhere((o) => o.id == 'd_visual');
+      expect(saved.ignored, isTrue);
     });
 
     test('leaves out templates for other records', () {
@@ -215,6 +255,50 @@ void main() {
         builtIns: _builtIns,
       );
       expect(options.any((o) => o.ignored), isFalse);
+    });
+  });
+
+  group('built-ins', () {
+    // What a server returns, under a hash salt of its own.
+    final server = [
+      _design('srv_clean', 'Clean', isCustom: false),
+      _design('srv_bold', 'Bold', isCustom: false),
+    ];
+
+    test('are listed once, with the ids the server sent', () {
+      final options = designPickerOptions(
+        use: DesignPickerUse.invoice,
+        designs: server,
+      );
+      expect(options.map((o) => o.id), ['srv_bold', 'srv_clean']);
+    });
+
+    test('come from the catalog until the server has sent its own', () {
+      final options = designPickerOptions(
+        use: DesignPickerUse.invoice,
+        designs: [_plain],
+      );
+      expect(options, hasLength(kBuiltInDesigns.length + 1));
+    });
+
+    test('a saved id no server can read says so, under its old name', () {
+      for (final MapEntry(:key, :value)
+          in kUnreadableBuiltInDesignIds.entries) {
+        final saved = designPickerOptions(
+          use: DesignPickerUse.invoice,
+          designs: server,
+          currentId: key,
+        ).singleWhere((o) => o.id == key);
+        expect(saved.ignored, isTrue);
+        expect(saved.name, value);
+      }
+      expect(
+        kBuiltInDesigns
+            .map((d) => d.id)
+            .toSet()
+            .intersection(kUnreadableBuiltInDesignIds.keys.toSet()),
+        isEmpty,
+      );
     });
   });
 

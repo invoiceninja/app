@@ -44,7 +44,11 @@ class GalleryRepository {
   Future<bool>? _inFlight;
   DateTime? _retryAt;
   List<GalleryCategory>? _categories;
-  final Map<String, GalleryItem> _items = {};
+  final Map<String, ({GalleryItem item, DateTime at})> _items = {};
+
+  /// How long a fetched item is served again without asking: the gallery's
+  /// own cache time, so a withdrawn item stops being offered.
+  static const Duration itemFreshFor = Duration(minutes: 5);
 
   /// True once the gallery answered; false after a failed check; null before
   /// the first.
@@ -66,6 +70,14 @@ class GalleryRepository {
     return probe.whenComplete(() => _inFlight = null);
   }
 
+  /// A check asked for now would really run: never checked, or the last
+  /// failure's back-off is over.
+  bool get checkDue {
+    if (_available.value == true) return false;
+    final retryAt = _retryAt;
+    return retryAt == null || !_clock().isBefore(retryAt);
+  }
+
   bool _lastFailureTransient = false;
 
   /// The last failed check got no real answer (offline, rate-limited, a
@@ -82,7 +94,9 @@ class GalleryRepository {
   Future<bool> _probe() async {
     try {
       final categories = await _client.categories();
-      if (categories.isEmpty) {
+      // Every category is listed even with nothing in it, so a gallery not
+      // filled yet is not live either.
+      if (categories.every((c) => c.count == 0)) {
         throw const GalleryException(GalleryException.invalid);
       }
       _categories = categories;
@@ -149,14 +163,19 @@ class GalleryRepository {
     limit: limit,
   );
 
-  /// One item with its content. Kept for the session: a published version is
-  /// immutable, and the detail screen re-reads it on Retry ([refresh]).
+  /// One item with its content. Kept for [itemFreshFor] — a published version
+  /// is immutable, but it can be withdrawn or replaced — and the detail screen
+  /// re-reads it on Retry ([refresh]).
   Future<GalleryItem> item(String id, {bool refresh = false}) async {
     final key = id.toLowerCase();
     final cached = _items[key];
-    if (cached != null && !refresh) return cached;
+    if (cached != null &&
+        !refresh &&
+        _clock().difference(cached.at) < itemFreshFor) {
+      return cached.item;
+    }
     final item = await _client.item(key);
-    _items[key] = item;
+    _items[key] = (item: item, at: _clock());
     return item;
   }
 

@@ -34,6 +34,7 @@ class GalleryBrowseViewModel extends ChangeNotifier {
   String? _nextCursor;
   bool _loading = false;
   bool _loadingMore = false;
+  bool _moreFailed = false;
   String? _errorCode;
   Timer? _debounce;
   int _generation = 0;
@@ -53,6 +54,11 @@ class GalleryBrowseViewModel extends ChangeNotifier {
   bool get loadingMore => _loadingMore;
   bool get hasMore => _nextCursor != null;
 
+  /// The last further page failed. It is then asked for again only by the user
+  /// (a scroll, Retry) — a page that asks for it because the screen isn't full
+  /// would ask on every frame.
+  bool get moreFailed => _moreFailed;
+
   /// Why the last load failed (a [GalleryException] code), or null.
   String? get errorCode => _errorCode;
 
@@ -68,6 +74,7 @@ class GalleryBrowseViewModel extends ChangeNotifier {
     // A page still in flight belongs to the old category, sort or search: its
     // answer is dropped, so nothing may stay marked as loading more.
     _loadingMore = false;
+    _moreFailed = false;
     _errorCode = null;
     _notify();
     try {
@@ -108,6 +115,7 @@ class GalleryBrowseViewModel extends ChangeNotifier {
     if (cursor == null || _loading || _loadingMore || showingSets) return;
     final generation = _generation;
     _loadingMore = true;
+    _moreFailed = false;
     _notify();
     try {
       final page = await _repo.browse(
@@ -121,6 +129,7 @@ class GalleryBrowseViewModel extends ChangeNotifier {
       _nextCursor = page.nextCursor;
     } on GalleryException {
       // The loaded pages stay; scrolling to the end again retries.
+      if (generation == _generation) _moreFailed = true;
     } finally {
       if (generation == _generation) {
         _loadingMore = false;

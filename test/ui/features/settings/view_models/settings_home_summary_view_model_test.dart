@@ -220,9 +220,9 @@ void main() {
         id: 'c1',
         enabledModules: _allModules,
         settings: CompanySettings(
-          invoiceDesignId: 'Wpmbk5ezJn', // Plain
+          invoiceDesignId: 'Wpmbk5ezJn', // Clean
           quoteDesignId: 'Wpmbk5ezJn',
-          creditDesignId: 'VolejRejNm', // Clean
+          creditDesignId: 'VolejRejNm', // Plain
           purchaseOrderDesignId: 'custom1',
         ),
       ),
@@ -231,7 +231,7 @@ void main() {
     await pumpEventQueue();
     expect(
       value('invoice_design'),
-      const SettingsHomeValue.text('Plain · Clean +1'),
+      const SettingsHomeValue.text('Clean · Plain +1'),
     );
 
     // A module that is off doesn't count its design.
@@ -245,7 +245,7 @@ void main() {
         ),
       ),
     );
-    expect(value('invoice_design'), const SettingsHomeValue.text('Plain'));
+    expect(value('invoice_design'), const SettingsHomeValue.text('Clean'));
   });
 
   test('Client Portal shows the portal host, or Disabled', () async {

@@ -358,7 +358,193 @@ void main() {
       );
       final f = checkPrivacy(draft, _company).single;
       expect(f.locations.single.section, 'name');
-      expect(applyPrivacyFix(draft, f).name, r'$company.name email');
+      // A title has no placeholders: the name is taken out.
+      expect(f.fix, PrivacyFix.remove);
+      expect(applyPrivacyFix(draft, f).name, 'email');
     });
+
+    bool finds(CompanySettings company, String html) => checkPrivacy(
+      shareDraftFromDesign(_design(body: html)),
+      company,
+    ).isNotEmpty;
+
+    for (final (stored, written) in const [
+      ('020 7946 0958', '020 7946 0958'),
+      ('020 7946 0958', 'tel:02079460958'),
+      ('+44 20 7946 0958', '020 7946 0958'),
+      ('020 7946 0958', '+44 (0)20 7946 0958'),
+      ('0171 2345678', '0171 2345678'),
+      ('030 901820123', '+49 30 901820123'),
+      ('1-206-555-0142', '1-206-555-0142'),
+      ('206-555-0142', '206/555-0142'),
+      ('06 12 34 56 78', '+33 6 12 34 56 78'),
+    ]) {
+      test('the phone $stored is found in $written', () {
+        expect(
+          finds(CompanySettings(phone: stored), '<p>$written</p>'),
+          isTrue,
+        );
+      });
+    }
+
+    for (final (what, company, html) in const [
+      ('& as &amp;', CompanySettings(name: 'Smith & Sons'), 'Smith &amp; Sons'),
+      (
+        'an address over two lines',
+        CompanySettings(address1: '48 Harbor Lane'),
+        '48 Harbor\n  Lane',
+      ),
+      (
+        'an address over a <br>',
+        CompanySettings(address1: '48 Harbor Lane'),
+        '48 Harbor<br>Lane',
+      ),
+      (
+        'a VAT number after a colon',
+        CompanySettings(vatNumber: 'GB123456789'),
+        'VAT:GB123456789',
+      ),
+      (
+        'a VAT number spaced otherwise',
+        CompanySettings(vatNumber: 'GB 123 4567 89'),
+        'GB123456789',
+      ),
+      (
+        "the website's other hosts",
+        CompanySettings(website: 'acme.com'),
+        '<a href="https://shop.acme.com">x</a>',
+      ),
+      (
+        'a name in an attribute people read',
+        CompanySettings(name: 'Acme Ltd'),
+        '<img alt="Acme Ltd">',
+      ),
+      (
+        'a name in a comment',
+        CompanySettings(name: 'Acme Ltd'),
+        '<!-- Acme Ltd -->',
+      ),
+      (
+        'a name quoted in a style sheet',
+        CompanySettings(name: 'Acme Ltd'),
+        '<style>.a::after{content:"Acme Ltd"}</style>',
+      ),
+    ]) {
+      test('$what is found', () => expect(finds(company, html), isTrue));
+    }
+
+    for (final (what, company, html) in const [
+      (
+        'a postal code is not a z-index',
+        CompanySettings(postalCode: '1000'),
+        '<style>.a{z-index: 1000}</style>',
+      ),
+      (
+        'a postal code is not an HTML entity',
+        CompanySettings(postalCode: '8212'),
+        '<p>a &#8212; b</p>',
+      ),
+      (
+        'a city is not a colour',
+        CompanySettings(city: 'Orange'),
+        '<style>.a{color: orange}</style><p style="color: orange">x</p>',
+      ),
+      (
+        'a name is not a class or a tag',
+        CompanySettings(name: 'Center'),
+        '<center class="center">x</center>',
+      ),
+      (
+        'a website with no host matches nothing',
+        CompanySettings(website: 'https://'),
+        '<p>hi</p>',
+      ),
+    ]) {
+      test(what, () => expect(finds(company, html), isFalse));
+    }
+
+    test("a block's own settings are not words", () {
+      final draft = GalleryShareDraft(
+        kind: GalleryShareKind.design,
+        name: 'x',
+        content: const {
+          'design': {'body': ''},
+          'blocks': [
+            {
+              'id': 'b1',
+              'type': 'text',
+              'properties': {'content': 'From Orange', 'color': 'orange'},
+            },
+          ],
+        },
+      );
+      final f = checkPrivacy(
+        draft,
+        const CompanySettings(city: 'Orange'),
+      ).single;
+      expect(f.count, 1);
+      final block =
+          (applyPrivacyFix(draft, f).content['blocks']! as List).single as Map;
+      expect(block['properties'], {
+        'content': r'From $company.city',
+        'color': 'orange',
+      });
+    });
+  });
+
+  test('a visual design sends only the sections the gallery takes', () {
+    final draft = shareDraftFromDesign(
+      _design().copyWith(
+        template: const DesignTemplate(
+          blocks: [
+            DesignBlock(
+              id: 'b1',
+              type: 'text',
+              gridPosition: GridPosition(x: 0, y: 0, w: 12, h: 1),
+              properties: {'content': 'Hi'},
+            ),
+          ],
+          documentSettings: DocumentSettings(),
+        ),
+      ),
+    );
+    expect((draft.content['design']! as Map).keys.toSet(), {
+      'includes',
+      'header',
+      'body',
+      'footer',
+      'product',
+      'task',
+    });
+    expect(draft.content['blocks'], hasLength(1));
+  });
+
+  test("an image block given the logo's placeholder becomes a logo block: the "
+      'server fills a variable into no other', () {
+    final draft = shareDraftFromDesign(
+      _design().copyWith(
+        template: DesignTemplate(
+          blocks: [
+            DesignBlock(
+              id: 'b1',
+              type: 'image',
+              gridPosition: const GridPosition(x: 0, y: 0, w: 12, h: 1),
+              properties: {'source': 'data:image/png;base64,${'A' * 3000}'},
+            ),
+          ],
+        ),
+      ),
+    );
+    final image = checkPrivacy(draft, const CompanySettings()).single;
+    final block =
+        (applyPrivacyFix(draft, image).content['blocks']! as List).single
+            as Map;
+    expect(block['type'], 'logo');
+    expect((block['properties'] as Map)['source'], r'$company.logo');
+  });
+
+  test('a long name is cut to what the gallery takes', () {
+    final draft = shareDraftFromDesign(_design().copyWith(name: 'é' * 100));
+    expect((draft.toJson()['name']! as String).length, 80);
   });
 }

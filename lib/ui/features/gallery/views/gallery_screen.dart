@@ -52,18 +52,49 @@ class _GalleryScreenState extends State<GalleryScreen> {
     unawaited(_vm.load());
   }
 
+  /// The last link this page was opened with, or moved to.
+  late (String?, String?) _link = (widget.initialCategory, widget.initialQuery);
+
+  /// Off screen: another branch is showing, or an item page is on top.
+  bool _hidden = false;
+
   /// The branch stays mounted and go_router keys the page on its path, so a
   /// second link (`/gallery?category=statements` after `…=invoices`) lands
   /// here rather than on a fresh screen.
+  ///
+  /// **A link that names nothing changes nothing.** An item page's URL has no
+  /// `?category=`, and go_router hands a parent route the whole URL: taken as a
+  /// link to All, opening a template reset the category and the search under
+  /// it. The same goes for the item page's way up, a bare `/gallery`.
   @override
   void didUpdateWidget(GalleryScreen old) {
     super.didUpdateWidget(old);
-    if (old.initialCategory == widget.initialCategory &&
-        old.initialQuery == widget.initialQuery) {
-      return;
+    final link = (widget.initialCategory, widget.initialQuery);
+    if (link == (null, null) || link == _link) return;
+    _follow(link);
+  }
+
+  /// The same link followed again ("Find more" under the same picker, after
+  /// the user moved to another tab) leaves the widget as it was, so it is seen
+  /// as the page coming back on screen.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final hidden = !TickerMode.valuesOf(context).enabled;
+    final back = _hidden && !hidden;
+    _hidden = hidden;
+    final link = (widget.initialCategory, widget.initialQuery);
+    if (back &&
+        link != (null, null) &&
+        link != (_vm.category, _vm.query.isEmpty ? null : _vm.query)) {
+      _follow(link);
     }
-    _search.text = widget.initialQuery ?? '';
-    _vm.applyLink(category: widget.initialCategory, query: widget.initialQuery);
+  }
+
+  void _follow((String?, String?) link) {
+    _link = link;
+    _search.text = link.$2 ?? '';
+    _vm.applyLink(category: link.$1, query: link.$2);
   }
 
   void _onScroll() {
@@ -107,6 +138,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
       if (_vm.hasMore &&
           !_vm.loading &&
           !_vm.loadingMore &&
+          !_vm.moreFailed &&
           _scroll.position.maxScrollExtent <= 0) {
         unawaited(_vm.loadMore());
       }
@@ -279,6 +311,22 @@ class _GalleryScreenState extends State<GalleryScreen> {
           child: Padding(
             padding: EdgeInsets.only(bottom: 32),
             child: Center(child: CircularProgressIndicator()),
+          ),
+        )
+      else if (_vm.moreFailed)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 32),
+            child: Center(
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(64, 40),
+                ),
+                onPressed: () => unawaited(_vm.loadMore()),
+                icon: const Icon(Icons.refresh),
+                label: Text(context.tr('retry')),
+              ),
+            ),
           ),
         ),
     ];

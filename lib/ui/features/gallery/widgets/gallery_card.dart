@@ -134,7 +134,15 @@ class GalleryCreatorLine extends StatelessWidget {
     final s = style ?? TextStyle(fontSize: 12, color: t.ink3);
     return Row(
       children: [
-        if (prefix != null) Text('${prefix!}  ·  ', maxLines: 1, style: s),
+        if (prefix != null)
+          Flexible(
+            child: Text(
+              '${prefix!}  ·  ',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: s,
+            ),
+          ),
         Flexible(
           child: Text(
             creator.name,

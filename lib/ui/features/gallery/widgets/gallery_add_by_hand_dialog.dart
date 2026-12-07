@@ -26,24 +26,17 @@ Future<void> showGalleryAddByHandDialog(
   required GalleryItem item,
 }) {
   final repo = context.read<GalleryRepository?>();
+  final blocked = _blockedText(context, item.kind);
+  if (blocked != null) return _showBlocked(context, item.name, blocked);
   // A hosted account has no Custom CSS box yet (hosted portal CSS is server
   // PR B): no steps that end at a field it hasn't got.
   final hosted =
       context.read<Services?>()?.auth.session.value?.isHosted ?? false;
   if (hosted && item.kind == GalleryKind.portalStyle) {
-    return showDialog<void>(
-      context: context,
-      anchorPoint: foldAnchorPoint(context),
-      builder: (dialogContext) => AlertDialog(
-        title: Text(dialogContext.tr('gallery_add_title', {'name': item.name})),
-        content: Text(dialogContext.tr('gallery_portal_hosted_unavailable')),
-        actions: [
-          PrimaryDialogAction(
-            label: dialogContext.tr('close'),
-            onPressed: () => Navigator.of(dialogContext).pop(),
-          ),
-        ],
-      ),
+    return _showBlocked(
+      context,
+      item.name,
+      context.tr('gallery_portal_hosted_unavailable'),
     );
   }
   return showDialog<void>(
@@ -52,6 +45,44 @@ Future<void> showGalleryAddByHandDialog(
     builder: (_) => _AddByHandDialog(item: item, repository: repo),
   );
 }
+
+/// Why this user can't follow the by-hand steps, or null: every one of them
+/// ends at a setting only an admin has, and a design's at New Design, which a
+/// hosted plan without custom designs doesn't offer.
+String? _blockedText(BuildContext context, GalleryKind kind) {
+  final session = context.read<Services?>()?.auth.session.value;
+  final company = session?.currentCompany;
+  if (session == null || company == null) return null;
+  if (!company.isAdmin && !company.isOwner) {
+    return context.tr('gallery_add_no_permission', {
+      'company': company.displayName,
+    });
+  }
+  final design = kind == GalleryKind.design || kind == GalleryKind.template;
+  return design && !session.hasProAccess
+      ? context.tr('gallery_add_needs_pro')
+      : null;
+}
+
+Future<void> _showBlocked(BuildContext context, String name, String text) =>
+    showDialog<void>(
+      context: context,
+      anchorPoint: foldAnchorPoint(context),
+      builder: (dialogContext) => AlertDialog(
+        title: Semantics(
+          header: true,
+          headingLevel: 1,
+          child: Text(dialogContext.tr('gallery_add_title', {'name': name})),
+        ),
+        content: Text(text),
+        actions: [
+          PrimaryDialogAction(
+            label: dialogContext.tr('close'),
+            onPressed: () => Navigator.of(dialogContext).pop(),
+          ),
+        ],
+      ),
+    );
 
 class _AddByHandDialog extends StatefulWidget {
   const _AddByHandDialog({required this.item, required this.repository});

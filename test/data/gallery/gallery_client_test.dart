@@ -254,6 +254,44 @@ void main() {
       expect(repo.available.value, isTrue);
     });
 
+    test('a gallery with nothing in it yet is not live', () async {
+      final repo = GalleryRepository(
+        GalleryClient(
+          httpClient: MockClient(
+            (_) async => _json({
+              'categories': [
+                {'slug': 'invoices', 'label': 'Invoices', 'count': 0},
+              ],
+            }),
+          ),
+        ),
+      );
+      expect(await repo.ensureAvailable(), isFalse);
+    });
+
+    test(
+      'an item is asked for again after a while: it may be withdrawn',
+      () async {
+        var now = DateTime.utc(2027);
+        var calls = 0;
+        final repo = GalleryRepository(
+          GalleryClient(
+            httpClient: MockClient((_) async {
+              calls++;
+              return _json({'id': 'ts2', 'version': 1, 'kind': 'template'});
+            }),
+          ),
+          clock: () => now,
+        );
+        await repo.item('ts2');
+        await repo.item('ts2');
+        expect(calls, 1);
+        now = now.add(GalleryRepository.itemFreshFor);
+        await repo.item('ts2');
+        expect(calls, 2);
+      },
+    );
+
     test('offline retries sooner', () async {
       var now = DateTime.utc(2026, 12, 3, 12);
       var calls = 0;

@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:admin/app/router.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/repositories/gallery_repository.dart';
+import 'package:admin/domain/gallery/gallery_links.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/empty_state.dart';
 import 'package:admin/ui/features/gallery/widgets/gallery_scaffold.dart';
@@ -40,6 +41,20 @@ class _GalleryGateState extends State<GalleryGate> {
     }
   }
 
+  /// The branch stays mounted when the user leaves it, and go_router doesn't
+  /// rebuild a page it already has, so a link back to the same gallery page
+  /// only brings this one back on screen — where a check that failed has to run
+  /// again, or its spinner never ends.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final onScreen = TickerMode.valuesOf(context).enabled;
+    final repo = _repo;
+    if (onScreen && repo != null && !_checking && !_offline && repo.checkDue) {
+      unawaited(_check(force: false));
+    }
+  }
+
   Future<void> _check({required bool force}) async {
     final repo = _repo!;
     setState(() {
@@ -65,6 +80,10 @@ class _GalleryGateState extends State<GalleryGate> {
   void _leave() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      // Only off a gallery page: the check can outlast the visit, and the user
+      // may be in the middle of something else by now.
+      final at = GoRouter.of(context).routerDelegate.currentConfiguration.uri;
+      if (!_isGalleryPath(at.path)) return;
       final services = context.read<Services?>();
       context.go(defaultPostLoginRoute(services?.auth.session.value));
     });
@@ -78,34 +97,40 @@ class _GalleryGateState extends State<GalleryGate> {
       valueListenable: repo.available,
       builder: (context, available, _) {
         if (available == true) return widget.child;
+        if (!_offline || _checking) {
+          // Nothing of the gallery, not even its title: until the check
+          // passes there may be no gallery.
+          return Scaffold(
+            body: Center(
+              child: Semantics(
+                label: context.tr('loading'),
+                child: const CircularProgressIndicator(),
+              ),
+            ),
+          );
+        }
         return GalleryScaffold(
           title: context.tr('templates'),
           isRoot: true,
-          body: _offline && !_checking
-              ? EmptyState(
-                  icon: Icons.cloud_off_outlined,
-                  title: context.tr('gallery_offline_title'),
-                  subtitle: context.tr('gallery_offline_body'),
-                  action: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(64, 40),
-                    ),
-                    onPressed: () => _check(force: true),
-                    icon: const Icon(Icons.refresh),
-                    label: Text(context.tr('retry')),
-                  ),
-                )
-              : Center(
-                  child: Semantics(
-                    label: context.tr('gallery_gate_checking'),
-                    child: const CircularProgressIndicator(),
-                  ),
-                ),
+          body: EmptyState(
+            icon: Icons.cloud_off_outlined,
+            title: context.tr('gallery_offline_title'),
+            subtitle: context.tr('gallery_offline_body'),
+            action: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(64, 40)),
+              onPressed: () => _check(force: true),
+              icon: const Icon(Icons.refresh),
+              label: Text(context.tr('retry')),
+            ),
+          ),
         );
       },
     );
   }
 }
+
+bool _isGalleryPath(String path) =>
+    path == kGalleryRoute || path.startsWith('$kGalleryRoute/');
 
 /// Builds with whether the gallery is live, running the check the first
 /// time it is drawn — for a surface whose *layout* changes with it (an intro

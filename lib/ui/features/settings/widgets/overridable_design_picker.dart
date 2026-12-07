@@ -17,8 +17,8 @@ import 'package:admin/ui/features/settings/widgets/settings_field_bindings.dart'
 /// does with the setting ([use]): a delivery note, receipt or refund uses only
 /// a template, a statement takes templates written for clients, and so on.
 /// The static [kBuiltInDesigns] catalog lets the picker render before the
-/// first /refresh delivers `data[N].company.designs`; bundled rows win on id
-/// collision (the server is authoritative).
+/// first /refresh delivers `data[N].company.designs`, and gives way to the
+/// server's own built-ins after it.
 ///
 /// When [allowBlank] is true (used for the optional pickers — delivery_note,
 /// statement, payment_receipt, payment_refund) the user can clear the field
@@ -57,7 +57,13 @@ class OverridableDesignPicker extends StatelessWidget {
       use: use,
       designs: bundledDesigns,
       currentId: value,
-      blankName: allowBlank ? _blankName(context) : null,
+      // Below the company, blank removes the override: the company's own
+      // design applies, whatever it is, so it must not say "None".
+      blankName: !allowBlank
+          ? null
+          : host.isCascadeScope
+          ? '—'
+          : _blankName(context),
     );
     final selectedIgnored = items.any((o) => o.ignored && o.id == value);
     final galleryCategory = kGalleryCategoryForPicker[apiKey];
@@ -68,7 +74,7 @@ class OverridableDesignPicker extends StatelessWidget {
       items: items,
       displayString: (d) => d.name,
       idOf: (d) => d.id,
-      helperText: selectedIgnored ? _ignoredHelp(context) : null,
+      helperText: selectedIgnored ? _ignoredHelp(context, value ?? '') : null,
       onChanged: (id) {
         if (id == null || id.isEmpty) {
           // Required pickers (invoice/quote/credit/PO design) have no blank
@@ -112,7 +118,11 @@ class OverridableDesignPicker extends StatelessWidget {
     _ => '—',
   };
 
-  String? _ignoredHelp(BuildContext context) => switch (use) {
+  String? _ignoredHelp(BuildContext context, String id) => switch (use) {
+    _ when kUnreadableBuiltInDesignIds.containsKey(id) => context.tr(
+      'design_choose_again',
+    ),
+    DesignPickerUse.statement => context.tr('statement_design_visual'),
     DesignPickerUse.deliveryNote => context.tr('delivery_note_design_ignored'),
     DesignPickerUse.paymentReceipt => context.tr(
       'payment_receipt_design_ignored',

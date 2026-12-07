@@ -113,14 +113,16 @@ class PrimaryDialogAction extends StatelessWidget {
             children: [
               Icon(icon, size: 18),
               const SizedBox(width: 8),
-              Text(label),
+              // A long label wraps rather than running past the button on a
+              // narrow phone.
+              Flexible(child: Text(label)),
             ],
           );
     if (!showEnterHint) return text;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        text,
+        Flexible(child: text),
         const SizedBox(width: 8),
         // `↵` is the app's standard Enter glyph (command palette, filter menu,
         // KeyCap). A bare dimmed glyph — not a bordered KeyCap chip, which

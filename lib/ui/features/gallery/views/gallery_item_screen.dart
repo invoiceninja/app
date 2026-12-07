@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -270,19 +271,43 @@ class _GalleryPreviewPaneState extends State<GalleryPreviewPane> {
               LayoutBuilder(
                 builder: (context, c) => SizedBox(
                   height: (c.maxWidth / ratio).clamp(160.0, 520.0),
-                  child: PageView.builder(
-                    controller: _pages,
-                    itemCount: previews.isEmpty ? 1 : previews.length,
-                    onPageChanged: (i) => setState(() => _page = i),
-                    itemBuilder: (context, i) => Center(
-                      child: sheet(previews.isEmpty ? null : previews[i]),
+                  // A narrow desktop window gets this layout too, and a mouse
+                  // doesn't drag a page by default.
+                  child: ScrollConfiguration(
+                    behavior: ScrollConfiguration.of(
+                      context,
+                    ).copyWith(dragDevices: PointerDeviceKind.values.toSet()),
+                    child: PageView.builder(
+                      controller: _pages,
+                      itemCount: previews.isEmpty ? 1 : previews.length,
+                      onPageChanged: (i) => setState(() => _page = i),
+                      itemBuilder: (context, i) => Center(
+                        child: sheet(previews.isEmpty ? null : previews[i]),
+                      ),
                     ),
                   ),
                 ),
               ),
               if (previews.length > 1) ...[
                 const SizedBox(height: 10),
-                _Dots(count: previews.length, index: _page),
+                _Dots(
+                  count: previews.length,
+                  index: _page,
+                  onTap: (i) {
+                    final motion = InMotion.of(context)(InMotion.base);
+                    if (motion == Duration.zero) {
+                      _pages.jumpToPage(i);
+                    } else {
+                      unawaited(
+                        _pages.animateToPage(
+                          i,
+                          duration: motion,
+                          curve: InMotion.move,
+                        ),
+                      );
+                    }
+                  },
+                ),
               ],
               if (page != null && _labelOf(page) != null) ...[
                 const SizedBox(height: 6),
@@ -428,10 +453,11 @@ class _PageThumb extends StatelessWidget {
 }
 
 class _Dots extends StatelessWidget {
-  const _Dots({required this.count, required this.index});
+  const _Dots({required this.count, required this.index, required this.onTap});
 
   final int count;
   final int index;
+  final ValueChanged<int> onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -445,13 +471,27 @@ class _Dots extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           for (var i = 0; i < count; i++)
-            Container(
-              width: 6,
-              height: 6,
-              margin: const EdgeInsets.symmetric(horizontal: 3),
-              decoration: BoxDecoration(
-                color: i == index ? t.accent : t.ink4,
-                borderRadius: BorderRadius.circular(3),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              // The row is announced as one ("Page 2 of 3").
+              excludeFromSemantics: true,
+              onTap: () => onTap(i),
+              child: MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 8,
+                  ),
+                  child: Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: i == index ? t.accent : t.ink4,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                ),
               ),
             ),
         ],

@@ -282,8 +282,12 @@ Future<void> _promptImportJson(BuildContext context) async {
   if (pasted == null || pasted.trim().isEmpty || !context.mounted) return;
   // Asked again now, not when the box opened: a check still running then has
   // usually answered by the time something is pasted (single-flight; a
-  // failed one is not repeated before its back-off).
-  final galleryLive = gallery != null && await gallery.ensureAvailable();
+  // failed one is not repeated before its back-off). Only for what would open
+  // the gallery — a pasted design never waits on invoiceninja.org.
+  final wantsGallery =
+      resolveDesignImport(pasted, galleryLive: true) is OpenGalleryImport;
+  final galleryLive =
+      wantsGallery && gallery != null && await gallery.ensureAvailable();
   if (!context.mounted) return;
   final resolved = resolveDesignImport(pasted, galleryLive: galleryLive);
   if (resolved is OpenGalleryImport) {

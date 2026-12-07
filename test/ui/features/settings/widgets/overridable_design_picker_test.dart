@@ -16,17 +16,19 @@ import 'package:admin/ui/features/settings/widgets/overridable_design_picker.dar
 import '../../../../_localization_helper.dart';
 
 /// Minimal company-scope host (`draft != null` ⇒ `isCascadeScope == false`),
-/// mirroring the one in overridable_number_field_test.dart.
+/// mirroring the one in overridable_number_field_test.dart; a group or client
+/// when [cascade].
 class _FakeHost extends SettingsDraftHost {
-  _FakeHost(this._settings);
+  _FakeHost(this._settings, {this.cascade = false});
   CompanySettings _settings;
+  final bool cascade;
 
   @override
   CompanySettings get settings => _settings;
   @override
   CompanySettings get draftSettings => _settings;
   @override
-  Company? get draft => const Company();
+  Company? get draft => cascade ? null : const Company();
   @override
   Map<String, List<String>> get fieldErrors => const {};
   @override
@@ -76,8 +78,9 @@ final _designs = [
 Future<void> _pump(
   WidgetTester tester,
   CompanySettings settings,
-  OverridableDesignPicker picker,
-) async {
+  OverridableDesignPicker picker, {
+  bool cascade = false,
+}) async {
   await tester.pumpWidget(
     MaterialApp(
       theme: buildInTheme(InTheme.light),
@@ -90,7 +93,7 @@ Future<void> _pump(
               value: SettingsLevelController(),
             ),
             ChangeNotifierProvider<SettingsDraftHost>.value(
-              value: _FakeHost(settings),
+              value: _FakeHost(settings, cascade: cascade),
             ),
           ],
           child: SizedBox(width: 480, child: picker),
@@ -126,6 +129,37 @@ void main() {
     final ids = _inner(tester).items.map((o) => o.id);
     expect(ids, contains('t_stmt'));
     expect(ids, isNot(contains('t_dn')));
+  });
+
+  testWidgets("a group or client's blank row promises nothing: it falls back "
+      "to the company's design", (tester) async {
+    await _pump(
+      tester,
+      const CompanySettings(),
+      OverridableDesignPicker(
+        label: 'Delivery Note Design',
+        apiKey: 'delivery_note_design_id',
+        use: DesignPickerUse.deliveryNote,
+        allowBlank: true,
+        bundledDesigns: _designs,
+      ),
+      cascade: true,
+    );
+    expect(_inner(tester).items.first.name, '—');
+  });
+
+  testWidgets('a built-in saved under an id no server can read says to choose '
+      'again', (tester) async {
+    await _pump(
+      tester,
+      const CompanySettings(invoiceDesignId: 'Vnalrejny5'),
+      const OverridableDesignPicker(
+        label: 'Invoice Design',
+        apiKey: 'invoice_design_id',
+        use: DesignPickerUse.invoice,
+      ),
+    );
+    expect(find.textContaining('Choose it again'), findsOneWidget);
   });
 
   testWidgets('the delivery note picker names its blank row for what the '

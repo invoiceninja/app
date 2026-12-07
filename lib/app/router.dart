@@ -1548,52 +1548,55 @@ StatefulShellBranch _buildFixedBranch(FixedBranchKind kind) {
         ],
       );
     case FixedBranchKind.gallery:
-      return StatefulShellBranch(
-        routes: [
-          GoRoute(
-            path: kGalleryRoute,
-            // Nothing of the gallery shows until invoiceninja.org serves it
-            // (docs/template-gallery.md): a known "not live" goes home at
-            // once, an unknown one is checked by [GalleryGate].
-            redirect: (context, state) {
-              final repo = context.read<GalleryRepository?>();
-              if (repo != null && repo.available.value != false) return null;
-              return defaultPostLoginRoute(
-                context.read<Services>().auth.session.value,
-              );
-            },
-            builder: (context, state) => GalleryGate(
-              child: GalleryScreen(
-                initialCategory: state.uri.queryParameters['category'],
-                initialQuery: state.uri.queryParameters['q'],
-              ),
-            ),
-            routes: [
-              // Before `:id` — `set` itself fits the item-ID pattern.
-              GoRoute(
-                path: '$kGallerySetSegment/:setId',
-                redirect: (context, state) => galleryRecordRedirect(
-                  state.pathParameters['setId'],
-                  set: true,
-                ),
-                builder: (context, state) => GalleryGate(
-                  child: GallerySetScreen(id: state.pathParameters['setId']!),
-                ),
-              ),
-              GoRoute(
-                path: ':id',
-                redirect: (context, state) =>
-                    galleryRecordRedirect(state.pathParameters['id']),
-                builder: (context, state) => GalleryGate(
-                  child: GalleryItemScreen(id: state.pathParameters['id']!),
-                ),
-              ),
-            ],
-          ),
-        ],
-      );
+      return StatefulShellBranch(routes: [galleryRoute()]);
   }
 }
+
+/// The template gallery's routes, apart so a test can run the real ones.
+@visibleForTesting
+GoRoute galleryRoute() => GoRoute(
+  path: kGalleryRoute,
+  // Nothing of the gallery shows until invoiceninja.org serves it
+  // (docs/template-gallery.md): a known "not live" goes home at
+  // once; one not checked yet, or due another check, is
+  // [GalleryGate]'s.
+  redirect: (context, state) {
+    final repo = context.read<GalleryRepository?>();
+    if (repo != null && (repo.available.value == true || repo.checkDue)) {
+      return null;
+    }
+    return defaultPostLoginRoute(context.read<Services?>()?.auth.session.value);
+  },
+  builder: (context, state) => GalleryGate(
+    child: GalleryScreen(
+      initialCategory: state.uri.queryParameters['category'],
+      initialQuery: state.uri.queryParameters['q'],
+    ),
+  ),
+  routes: [
+    // Before `:id` — `set` itself fits the item-ID pattern.
+    GoRoute(
+      path: '$kGallerySetSegment/:setId',
+      redirect: (context, state) =>
+          galleryRecordRedirect(state.pathParameters['setId'], set: true),
+      // Keyed by id: go_router keys the page on the pattern, so a
+      // second link would otherwise keep showing the first set.
+      builder: (context, state) => GalleryGate(
+        key: ValueKey('gallery-set:${state.pathParameters['setId']}'),
+        child: GallerySetScreen(id: state.pathParameters['setId']!),
+      ),
+    ),
+    GoRoute(
+      path: ':id',
+      redirect: (context, state) =>
+          galleryRecordRedirect(state.pathParameters['id']),
+      builder: (context, state) => GalleryGate(
+        key: ValueKey('gallery-item:${state.pathParameters['id']}'),
+        child: GalleryItemScreen(id: state.pathParameters['id']!),
+      ),
+    ),
+  ],
+);
 
 /// Rendered for any URL go_router can't match — a stale bookmark, a bad deep
 /// link, or a routing bug. Sits at the root, outside the `StatefulShellRoute`,

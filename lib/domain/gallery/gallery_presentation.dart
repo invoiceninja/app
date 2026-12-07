@@ -74,7 +74,9 @@ List<String> galleryKindKeys(GalleryItem item) {
   }
   // A template verified as an invoice design too (UX review 3.3):
   // "Statement · also invoices".
-  return forDocuments ? [primary, 'gallery_also_invoices'] : [primary];
+  if (w.contains('invoice')) return [primary, 'gallery_also_invoices'];
+  if (w.contains('quote')) return [primary, 'gallery_also_quotes'];
+  return [primary];
 }
 
 /// One "Works for" row: what it's used for, where that is in the app, and an

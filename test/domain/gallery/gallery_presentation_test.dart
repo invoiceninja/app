@@ -27,6 +27,13 @@ GalleryItem _item({
 
 void main() {
   group('galleryKindKeys', () {
+    test('a template for quotes says quotes, not invoices', () {
+      expect(galleryKindKeys(_item(worksFor: ['quote', 'run_template'])), [
+        'run_template',
+        'gallery_also_quotes',
+      ]);
+    });
+
     test('an invoice design', () {
       expect(
         galleryKindKeys(
