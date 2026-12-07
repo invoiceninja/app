@@ -3,12 +3,14 @@
 // invoice a payment just paid was otherwise a search away (beta feedback,
 // 2026-12-05). The harness is `test/_support/record_screen_harness.dart`.
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/api/client_api_model.dart';
 import 'package:admin/data/models/api/invoice_api_model.dart';
 import 'package:admin/data/models/api/payment_api_model.dart';
+import 'package:admin/ui/features/payments/views/payment_detail_screen.dart';
 import 'package:admin/ui/features/payments/views/payment_edit_screen.dart';
 import 'package:admin/ui/features/payments/widgets/payment_applied_to.dart';
 
@@ -108,6 +110,62 @@ void main() {
         ),
         findsNWidgets(2),
       );
+    },
+  );
+
+  // Every row of the record's Invoices tab read "Invoice" on a payment whose
+  // payload names none of its invoices: one just entered (beta feedback,
+  // 2026-12-07).
+  recordScreenTest(
+    "the record's Invoices tab takes a number the payment leaves out from the "
+    'invoice, with its date',
+    seed: (services) => _seed(services, _payment(), withInvoices: true),
+    screen: () => const PaymentDetailScreen(id: 'p1'),
+    ready: () => find.text('Invoices'),
+    body: (tester, screen) async {
+      await screen.untilFound(find.text('Invoice #0031'), 'the number');
+      expect(find.text('Invoice #0032'), findsOneWidget);
+      expect(find.text('Invoice'), findsNWidgets(2), reason: 'Details labels');
+      expect(
+        find.descendant(
+          of: find.byType(PaymentAppliedToRow),
+          matching: find.textContaining('2001'),
+        ),
+        findsNWidgets(2),
+      );
+    },
+  );
+
+  recordScreenTest(
+    'a long press on a row copies the bare invoice number',
+    seed: (services) => _seed(services, _payment(), withInvoices: true),
+    screen: () => const PaymentDetailScreen(id: 'p1'),
+    ready: () => find.text('Invoices'),
+    body: (tester, screen) async {
+      await screen.untilFound(find.text('Invoice #0031'), 'the number');
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      final row = find.text('Invoice #0031');
+      await tester.ensureVisible(row);
+      await tester.longPress(row);
+      await tester.pump();
+      expect(copied, '0031');
+      // Let the toast's timers run out.
+      await tester.pump(const Duration(seconds: 10));
     },
   );
 }

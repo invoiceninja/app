@@ -10,6 +10,7 @@ import 'package:admin/data/models/domain/payment.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/widgets/copyable_value.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/features/payments/widgets/detail/payment_detail_allocations_tab.dart';
 import 'package:admin/utils/formatting.dart';
@@ -96,12 +97,17 @@ class PaymentAppliedToRow extends StatefulWidget {
     required this.companyId,
     required this.currencyId,
     required this.formatter,
+    this.inset = 0,
   });
 
   final PaymentAllocation allocation;
   final String companyId;
   final String currencyId;
   final Formatter? formatter;
+
+  /// Space at the row's ends, inside what is tapped: for a row that reaches
+  /// its card's edges.
+  final double inset;
 
   @override
   State<PaymentAppliedToRow> createState() => _PaymentAppliedToRowState();
@@ -190,7 +196,10 @@ class _PaymentAppliedToRowState extends State<PaymentAppliedToRow> {
         minHeight: Env.isTouchPrimary ? InSizes.touchTarget : 40,
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: InSpacing.sm),
+        padding: EdgeInsets.symmetric(
+          horizontal: widget.inset,
+          vertical: InSpacing.sm,
+        ),
         child: Row(
           children: [
             Icon(
@@ -206,13 +215,22 @@ class _PaymentAppliedToRowState extends State<PaymentAppliedToRow> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: onTap == null ? tokens.ink : tokens.accentInk,
-                      fontWeight: FontWeight.w500,
+                  // Copies the bare number: a button on hover with a mouse, a
+                  // long press on touch, where a tap opens the record.
+                  CopyableValue(
+                    value: number,
+                    fillWidth: false,
+                    floatIcon: true,
+                    enableTapToCopy: false,
+                    enableLongPressToCopy: true,
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: onTap == null ? tokens.ink : tokens.accentInk,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
                   if (dateText.isNotEmpty)
@@ -269,9 +287,13 @@ class _PaymentAppliedToRowState extends State<PaymentAppliedToRow> {
       button: true,
       label: [title, dateText, amount].where((s) => s.isNotEmpty).join(' '),
       onTap: onTap,
+      onCopy: number.isEmpty ? null : () => copyToClipboard(context, number),
       excludeSemantics: true,
       child: InkWell(
-        borderRadius: BorderRadius.circular(InRadii.r1),
+        // A row that reaches the card's edges has square corners of its own.
+        borderRadius: widget.inset > 0
+            ? null
+            : BorderRadius.circular(InRadii.r1),
         onTap: onTap,
         child: row,
       ),

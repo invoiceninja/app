@@ -208,8 +208,11 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen>
           count: allocations,
           label: context.tr('invoices'),
           icon: Icons.receipt_long_outlined,
-          bodyBuilder: (_) =>
-              PaymentDetailAllocationsTab(payment: p, formatter: formatter),
+          bodyBuilder: (_) => PaymentDetailAllocationsTab(
+            payment: p,
+            companyId: _companyId,
+            formatter: formatter,
+          ),
         ),
         buildStandardDocumentsTab(
           context: context,

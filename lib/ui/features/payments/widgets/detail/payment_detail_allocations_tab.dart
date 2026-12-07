@@ -1,17 +1,13 @@
 import 'package:decimal/decimal.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 
 import 'package:admin/app/design_tokens.dart';
-import 'package:admin/app/env.dart';
-import 'package:admin/app/router.dart';
-import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/payment.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/empty_state.dart';
+import 'package:admin/ui/features/payments/widgets/payment_applied_to.dart';
 import 'package:admin/utils/formatting.dart';
-import 'package:admin/ui/core/widgets/ltr_value.dart';
 
 /// One thing a payment was put against: an invoice it paid, or a credit that
 /// was used alongside it.
@@ -77,10 +73,12 @@ class PaymentDetailAllocationsTab extends StatelessWidget {
   const PaymentDetailAllocationsTab({
     super.key,
     required this.payment,
+    required this.companyId,
     required this.formatter,
   });
 
   final Payment payment;
+  final String companyId;
   final Formatter? formatter;
 
   @override
@@ -96,13 +94,6 @@ class PaymentDetailAllocationsTab extends StatelessWidget {
       );
     }
     final tokens = context.inTheme;
-    final me = context.read<Services>().auth.session.value?.currentCompany;
-    bool canOpen(EntityType type) =>
-        (me?.moduleEnabled(type) ?? false) &&
-        (me?.can(type == EntityType.invoice ? 'view_invoice' : 'view_credit') ??
-            false);
-    String money(Decimal amount) =>
-        formatter?.money(amount, clientCurrencyId: payment.currencyId) ?? '';
     return Padding(
       padding: EdgeInsets.only(top: InSpacing.md(context)),
       child: Container(
@@ -123,122 +114,23 @@ class PaymentDetailAllocationsTab extends StatelessWidget {
               for (var i = 0; i < rows.length; i++) ...[
                 if (i > 0)
                   Divider(height: 1, thickness: 1, color: tokens.border),
-                _AllocationRow(
+                // Looks up a number the payment doesn't carry: a payment just
+                // entered names none of its invoices, and every row of this
+                // tab read "Invoice" (beta feedback, 2026-12-07).
+                PaymentAppliedToRow(
+                  // The index too, as in [PaymentAppliedToList].
+                  key: ValueKey('$i:${rows[i].type.name}:${rows[i].id}'),
                   allocation: rows[i],
-                  amount: money(rows[i].amount),
-                  refunded: rows[i].refunded == Decimal.zero
-                      ? null
-                      : money(rows[i].refunded),
-                  onTap: canOpen(rows[i].type)
-                      ? () => goEntityFullDetail(
-                          context,
-                          rows[i].type == EntityType.invoice
-                              ? '/invoices'
-                              : '/credits',
-                          rows[i].id,
-                        )
-                      : null,
+                  companyId: companyId,
+                  currencyId: payment.currencyId,
+                  formatter: formatter,
+                  inset: InSpacing.lg(context),
                 ),
               ],
             ],
           ),
         ),
       ),
-    );
-  }
-}
-
-class _AllocationRow extends StatelessWidget {
-  const _AllocationRow({
-    required this.allocation,
-    required this.amount,
-    required this.refunded,
-    required this.onTap,
-  });
-
-  final PaymentAllocation allocation;
-  final String amount;
-
-  /// Null when nothing of this allocation has been refunded.
-  final String? refunded;
-
-  /// Null draws a plain row — the user may not open the record.
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final tokens = context.inTheme;
-    final isInvoice = allocation.type == EntityType.invoice;
-    final kind = context.tr(isInvoice ? 'invoice' : 'credit');
-    final title = allocation.number.isEmpty
-        ? kind
-        : '$kind #${allocation.number}';
-    final row = ConstrainedBox(
-      constraints: BoxConstraints(
-        minHeight: Env.isTouchPrimary ? InSizes.touchTarget : 40,
-      ),
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: InSpacing.lg(context),
-          vertical: InSpacing.sm,
-        ),
-        child: Row(
-          children: [
-            Icon(
-              isInvoice
-                  ? Icons.receipt_long_outlined
-                  : Icons.credit_card_outlined,
-              size: 18,
-              color: tokens.ink2,
-            ),
-            const SizedBox(width: InSpacing.sm),
-            Expanded(
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: onTap == null ? tokens.ink : tokens.accentInk,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-            const SizedBox(width: InSpacing.sm),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                LtrText(
-                  amount,
-                  style: theme.textTheme.bodyMedium
-                      ?.copyWith(color: tokens.ink, fontWeight: FontWeight.w600)
-                      .merge(moneyTextStyle()),
-                ),
-                if (refunded != null)
-                  Text(
-                    '${context.tr('refunded')}: $refunded',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: tokens.ink2,
-                    ),
-                  ),
-              ],
-            ),
-            if (onTap != null) ...[
-              const SizedBox(width: InSpacing.xs),
-              Icon(Icons.chevron_right, size: 18, color: tokens.ink3),
-            ],
-          ],
-        ),
-      ),
-    );
-    if (onTap == null) return row;
-    return Semantics(
-      button: true,
-      label: '$title $amount',
-      onTap: onTap,
-      excludeSemantics: true,
-      child: InkWell(onTap: onTap, child: row),
     );
   }
 }
