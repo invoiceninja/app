@@ -3486,5 +3486,7 @@
   "expected_payments_how": "Based on how long each client usually takes to pay",
   "needs_newer_server": "Needs a newer version of Invoice Ninja",
   "client_usually_pays": "Usually pays in :count days",
-  "client_usually_pays_day": "Usually pays within a day"
+  "client_usually_pays_day": "Usually pays within a day",
+  "past_prices": "Past Prices",
+  "past_prices_none": "Not found on this client's invoices"
 }

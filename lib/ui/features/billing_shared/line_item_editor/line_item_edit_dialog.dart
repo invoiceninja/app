@@ -15,6 +15,7 @@ import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/core/widgets/spell_check.dart';
 import 'package:admin/ui/features/billing_shared/edit/tax_rate_tier_picker.dart';
 import 'package:admin/ui/features/billing_shared/line_item_editor/line_item_column_config.dart';
+import 'package:admin/ui/features/billing_shared/line_item_editor/past_prices_dialog.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 
@@ -64,6 +65,7 @@ Future<LineItem?> showLineItemEditDialog(
   bool autofocusProduct = false,
   Stream<List<TaxRate>>? taxRates,
   bool allowOptional = false,
+  PastPricesSource? pastPrices,
 }) {
   return showDialog<LineItem>(
     context: context,
@@ -80,6 +82,7 @@ Future<LineItem?> showLineItemEditDialog(
       // A line already optional keeps the switch, so the flag can be cleared
       // on a document that doesn't otherwise offer it.
       allowOptional: allowOptional || initial.isOptional,
+      pastPrices: pastPrices,
     ),
   );
 }
@@ -95,6 +98,7 @@ class _LineItemEditDialog extends StatefulWidget {
     required this.autofocusProduct,
     required this.taxRates,
     required this.allowOptional,
+    required this.pastPrices,
   });
 
   final LineItem initial;
@@ -109,6 +113,9 @@ class _LineItemEditDialog extends StatefulWidget {
   /// Show the Optional switch ([LineItem.isOptional]) — quotes, or a line
   /// that already has it set.
   final bool allowOptional;
+
+  /// Offers what the client was charged before, beside the price.
+  final PastPricesSource? pastPrices;
 
   @override
   State<_LineItemEditDialog> createState() => _LineItemEditDialogState();
@@ -196,6 +203,15 @@ class _LineItemEditDialogState extends State<_LineItemEditDialog> {
     taxRate3: _parseOrZero(_taxRate3),
   );
 
+  Future<void> _pickPastPrice() async {
+    final price = await widget.pastPrices?.pick(
+      context,
+      _productKey.text.trim(),
+    );
+    if (price == null || !mounted) return;
+    _cost.text = _decimalText(price);
+  }
+
   /// Commits a typed-but-unblurred field before reading the draft, as
   /// `EntityEditScaffold._runSave` does. A date-typed custom field commits
   /// only on blur or Enter, and on iOS / Android a tap on Save never takes
@@ -270,6 +286,29 @@ class _LineItemEditDialogState extends State<_LineItemEditDialog> {
                           controller: _cost,
                           decoration: InputDecoration(
                             labelText: label('unit_cost'),
+                            // No taller than the field: Quantity beside it
+                            // has no icon, and their text has to line up.
+                            suffixIconConstraints: const BoxConstraints(
+                              minWidth: 44,
+                              maxHeight: 36,
+                            ),
+                            suffixIcon: widget.pastPrices == null
+                                ? null
+                                : ListenableBuilder(
+                                    listenable: _productKey,
+                                    builder: (context, _) => IconButton(
+                                      icon: const Icon(Icons.history, size: 20),
+                                      padding: EdgeInsets.zero,
+                                      style: IconButton.styleFrom(
+                                        tapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                      ),
+                                      tooltip: context.tr('past_prices'),
+                                      onPressed: _productKey.text.trim().isEmpty
+                                          ? null
+                                          : _pickPastPrice,
+                                    ),
+                                  ),
                           ),
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,

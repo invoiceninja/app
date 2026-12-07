@@ -29,6 +29,7 @@ import 'package:admin/ui/core/widgets/form_save_scope.dart';
 import 'package:admin/ui/core/widgets/in_date_field.dart';
 import 'package:admin/ui/core/widgets/party_money_cell.dart';
 import 'package:admin/ui/core/widgets/shortcut_hint_scope.dart';
+import 'package:admin/ui/features/billing_shared/line_item_editor/past_prices_dialog.dart';
 import 'package:admin/ui/features/billing_shared/edit/billing_service_dates_field.dart';
 import 'package:admin/ui/features/billing_shared/billing_doc_type.dart';
 import 'package:admin/ui/features/billing_shared/billing_edit_totals.dart';
@@ -381,6 +382,9 @@ class _BillingDocEditLayoutState<T extends BillingDocFields>
       config: config.forCompany(company),
       onChanged: vm.replaceLineItems,
       allowOptional: _offersOptionalLines,
+      pastPrices: _type.party == BillingDocParty.client
+          ? _pastPricesOf(context, vm)
+          : null,
     );
   }
 
@@ -839,6 +843,9 @@ class _Totals<T extends BillingDocFields> extends StatelessWidget {
         d.customSurcharge3,
         d.customSurcharge4,
       ],
+      lineItems: client && type != BillingDocType.credit
+          ? d.lineItems
+          : const [],
       partial: type.hasPartial ? _partialOf(type, d) : null,
       paidToDate: paidToDate,
       balanceIsOpen: paidToDate == null
@@ -1496,23 +1503,36 @@ class _ItemsEditor<T extends BillingDocFields> extends StatelessWidget {
     if (type.party == BillingDocParty.vendor) {
       return _VendorItemsEditor<T>(vm: vm, onPickItems: onPickItems);
     }
-    return BillingDocItemsTabs(
-      vm: vm,
-      companyId: vm.companyId,
-      lineItems: vm.draft.lineItems,
-      onChanged: vm.replaceLineItems,
-      newItemFactory: emptyLineItem,
-      rowErrors: vm.lineItemRowErrors,
-      onPickItems: onPickItems,
-      showStockQuantity: type.showsProductStock,
-      offerTasksTab: type.offersTasksTable,
-      alwaysOfferTasksTab: type.alwaysOffersTasksTable,
-      onCreateTaskFromLineItem: onCreateTask,
-      allowOptionalLines: allowOptionalLines,
-      isQuote: type == BillingDocType.quote,
+    return PastPricesScope(
+      source: _pastPricesOf(context, vm),
+      child: BillingDocItemsTabs(
+        vm: vm,
+        companyId: vm.companyId,
+        lineItems: vm.draft.lineItems,
+        onChanged: vm.replaceLineItems,
+        newItemFactory: emptyLineItem,
+        rowErrors: vm.lineItemRowErrors,
+        onPickItems: onPickItems,
+        showStockQuantity: type.showsProductStock,
+        offerTasksTab: type.offersTasksTable,
+        alwaysOfferTasksTab: type.alwaysOffersTasksTable,
+        onCreateTaskFromLineItem: onCreateTask,
+        allowOptionalLines: allowOptionalLines,
+        isQuote: type == BillingDocType.quote,
+      ),
     );
   }
 }
+
+PastPricesSource? _pastPricesOf(
+  BuildContext context,
+  BillingDocEditViewModel<BillingDocFields> vm,
+) => PastPricesSource.of(
+  context.read<Services>(),
+  companyId: vm.companyId,
+  clientId: vm.draft.clientId,
+  documentId: vm.draft.id,
+);
 
 class _VendorItemsEditor<T extends BillingDocFields> extends StatefulWidget {
   const _VendorItemsEditor({required this.vm, required this.onPickItems});

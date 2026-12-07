@@ -7,6 +7,7 @@ import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/billing_shared/line_item_editor/line_item_column_config.dart';
 import 'package:admin/ui/features/billing_shared/line_item_editor/line_item_edit_dialog.dart';
 import 'package:admin/ui/features/billing_shared/line_item_editor/line_item_text_dialog.dart';
+import 'package:admin/ui/features/billing_shared/line_item_editor/past_prices_dialog.dart';
 
 /// Edit the existing line at [index] of [items] in a dialog, handing the
 /// changed list to [onChanged] — nothing on Cancel.
@@ -17,6 +18,8 @@ import 'package:admin/ui/features/billing_shared/line_item_editor/line_item_text
 ///
 /// A text line opens the text editor, whose `More Fields` hands over to the
 /// full one — committing the text first, so a Cancel there keeps it.
+///
+/// [pastPrices] is for a caller above the [PastPricesScope].
 Future<void> editLineItemAt(
   BuildContext context, {
   required String companyId,
@@ -25,8 +28,10 @@ Future<void> editLineItemAt(
   required LineItemColumnConfig config,
   required ValueChanged<List<LineItem>> onChanged,
   bool allowOptional = false,
+  PastPricesSource? pastPrices,
 }) async {
   if (index < 0 || index >= items.length) return;
+  final prices = pastPrices ?? PastPricesScope.read(context);
   var initial = items[index];
   var current = items;
   if (initial.isTextOnly) {
@@ -53,6 +58,7 @@ Future<void> editLineItemAt(
     useComma: useComma,
     formatter: fmt,
     allowOptional: allowOptional,
+    pastPrices: prices,
   );
   if (result == null) return;
   // The dialog is a route, so the host can go away under it — a company

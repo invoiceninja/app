@@ -224,12 +224,17 @@ class InvoiceRepository extends BaseEntityRepository<Invoice, InvoiceApi>
   Stream<List<Invoice>> watchForClient({
     required String companyId,
     required String clientId,
+    Set<EntityState> states = const {EntityState.active},
   }) {
     if (clientId.isEmpty) {
       return Stream<List<Invoice>>.value(const <Invoice>[]);
     }
     return db.invoiceDao
-        .watchForClient(companyId: companyId, clientId: clientId)
+        .watchForClient(
+          companyId: companyId,
+          clientId: clientId,
+          states: states,
+        )
         .map((rows) => rows.map(_fromRow).toList(growable: false));
   }
 

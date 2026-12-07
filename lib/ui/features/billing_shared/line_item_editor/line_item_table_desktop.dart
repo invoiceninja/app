@@ -40,6 +40,7 @@ import 'package:admin/ui/core/widgets/wide_picker_popover.dart';
 import 'package:admin/ui/features/billing_shared/line_item_editor/edit_line_item_flow.dart';
 import 'package:admin/ui/features/billing_shared/line_item_editor/line_item_column_config.dart';
 import 'package:admin/ui/features/billing_shared/line_item_editor/line_item_table_columns.dart';
+import 'package:admin/ui/features/billing_shared/line_item_editor/past_prices_dialog.dart';
 import 'package:admin/ui/features/billing_shared/line_item_find.dart';
 import 'package:admin/ui/features/billing_shared/line_item_editor/product_stock_label.dart';
 import 'package:admin/ui/features/billing_shared/line_item_picker/quick_product_dialog.dart';
@@ -1025,6 +1026,23 @@ class _LineItemTableDesktopState extends State<LineItemTableDesktop> {
     );
   }
 
+  Future<void> _pickPastPrice(int index) async {
+    final items = _flushAll();
+    if (index >= items.length) return;
+    final line = items[index];
+    final price = await PastPricesScope.read(
+      context,
+    )?.pick(context, line.productKey);
+    if (price == null || !mounted) return;
+    final next = List<LineItem>.from(_flushAll());
+    // The same row, still that product: the lines can change behind a dialog.
+    if (index >= next.length || next[index].productKey != line.productKey) {
+      return;
+    }
+    next[index] = next[index].copyWith(cost: price);
+    _emit(next);
+  }
+
   void _onReorder(int oldIndex, int newIndex) {
     // Skip reorders dragging the synthetic trailing row itself.
     if (oldIndex >= _items.length) return;
@@ -1609,6 +1627,8 @@ class _LineItemTableDesktopState extends State<LineItemTableDesktop> {
                               switch (action) {
                                 case _RowAction.moreFields:
                                   unawaited(_editInDialog(index));
+                                case _RowAction.pastPrices:
+                                  unawaited(_pickPastPrice(index));
                                 case _RowAction.createTask:
                                   _createTask(index);
                                 case _RowAction.clone:
@@ -2531,6 +2551,7 @@ class _RowState {
 
 enum _RowAction {
   moreFields,
+  pastPrices,
   createTask,
   clone,
   toggleOptional,
@@ -3140,6 +3161,7 @@ class _RowStateW extends State<_Row> {
                               ? 1.0
                               : 0.0,
                           child: _RowMenu(
+                            item: currentItem,
                             onSelected: onMenuAction,
                             canMoveUp: index > 0,
                             canMoveDown: index < lastRealIndex,
@@ -3197,6 +3219,7 @@ class _RowStateW extends State<_Row> {
           value: _RowAction.moreFields,
           child: Text(ctx.tr('more_fields')),
         ),
+        ?_pastPricesMenuItem(ctx, currentItem),
         if (canCreateTask) ...[
           PopupMenuItem(
             value: _RowAction.createTask,
@@ -3231,6 +3254,17 @@ class _RowStateW extends State<_Row> {
   }
 }
 
+/// Past Prices, on a line with a product where the document has a client.
+PopupMenuItem<_RowAction>? _pastPricesMenuItem(
+  BuildContext context,
+  LineItem item,
+) => item.productKey.trim().isEmpty || PastPricesScope.read(context) == null
+    ? null
+    : PopupMenuItem<_RowAction>(
+        value: _RowAction.pastPrices,
+        child: Text(context.tr('past_prices')),
+      );
+
 /// The row menu's Optional toggle, ticked while the line is optional — one
 /// item, so the overflow and right-click menus can't drift apart.
 PopupMenuItem<_RowAction> _optionalMenuItem(
@@ -3247,6 +3281,7 @@ PopupMenuItem<_RowAction> _optionalMenuItem(
 /// items.
 class _RowMenu extends StatelessWidget {
   const _RowMenu({
+    required this.item,
     required this.onSelected,
     required this.canMoveUp,
     required this.canMoveDown,
@@ -3258,6 +3293,7 @@ class _RowMenu extends StatelessWidget {
     required this.isOptional,
   });
 
+  final LineItem item;
   final ValueChanged<_RowAction> onSelected;
   final bool canMoveUp;
   final bool canMoveDown;
@@ -3287,6 +3323,7 @@ class _RowMenu extends StatelessWidget {
           value: _RowAction.moreFields,
           child: Text(context.tr('more_fields')),
         ),
+        ?_pastPricesMenuItem(context, item),
         if (canCreateTask) ...[
           PopupMenuItem(
             value: _RowAction.createTask,

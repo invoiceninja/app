@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/data/models/domain/custom_field_types.dart';
+import 'package:admin/domain/billing/billing_profit.dart';
 import 'package:admin/domain/billing/totals_calculator.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/utils/formatting.dart';
@@ -33,6 +34,7 @@ class TotalsWidget extends StatelessWidget {
     this.balanceLabelKey = 'balance',
     this.paidToDateLabelKey = 'paid_to_date',
     this.leadBalance = false,
+    this.profit,
     this.editor,
     this.padded = true,
     this.dense = false,
@@ -76,6 +78,10 @@ class TotalsWidget extends StatelessWidget {
   /// while the document is open): drawn even when it equals the total, last
   /// and larger. Ignored in [dense].
   final bool leadBalance;
+
+  /// What the document makes, under everything else and quieter: it is for
+  /// the user, and is on no document. Null draws nothing.
+  final BillingProfit? profit;
 
   /// Inputs drawn inside the breakdown, after its rows and before the rule
   /// over the total — the edit form's document taxes, inclusive-tax switch
@@ -193,6 +199,16 @@ class TotalsWidget extends StatelessWidget {
           amount: balance!,
           strong: true,
         ),
+      if (profit case final p?)
+        _row(
+          context,
+          label: p.percent == null
+              ? context.tr('profit')
+              : '${context.tr('profit')} '
+                    '(${formatter?.percent(p.percent!.toDouble()) ?? '${p.percent}%'})',
+          amount: p.amount,
+          quiet: true,
+        ),
     ];
     // In dense mode the totals widget is the sticky strip pinned to the
     // bottom of the edit screen — render flat (no border / radius) on
@@ -249,10 +265,11 @@ class TotalsWidget extends StatelessWidget {
     String? rawText,
     bool strong = false,
     bool subtractive = false,
+    bool quiet = false,
   }) {
     final tokens = context.inTheme;
     final amountText = rawText ?? _formatAmount(amount, subtractive);
-    final color = subtractive ? tokens.ink3 : tokens.ink;
+    final color = subtractive || quiet ? tokens.ink3 : tokens.ink;
     final size = dense ? 13.0 : 14.0;
     return Padding(
       padding: EdgeInsets.symmetric(vertical: dense ? 2 : InSpacing.xs),

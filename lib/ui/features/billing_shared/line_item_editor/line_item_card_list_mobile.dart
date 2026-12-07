@@ -15,6 +15,7 @@ import 'package:admin/ui/features/billing_shared/line_item_editor/edit_line_item
 import 'package:admin/ui/features/billing_shared/line_item_editor/line_item_column_config.dart';
 import 'package:admin/ui/features/billing_shared/line_item_editor/line_item_edit_dialog.dart';
 import 'package:admin/ui/features/billing_shared/line_item_editor/line_item_text_dialog.dart';
+import 'package:admin/ui/features/billing_shared/line_item_editor/past_prices_dialog.dart';
 import 'package:admin/ui/features/billing_shared/line_item_find.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
@@ -145,6 +146,7 @@ class LineItemCardListMobile extends StatelessWidget {
       actionKey: 'add',
       autofocusProduct: true,
       allowOptional: allowOptionalLines,
+      pastPrices: PastPricesScope.read(context),
     );
     if (result == null) return;
     if (!context.mounted) return;

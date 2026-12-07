@@ -5,8 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'package:admin/app/services.dart';
+import 'package:admin/data/models/domain/billing/line_item.dart';
 import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/data/repositories/client_settings_cascade.dart';
+import 'package:admin/domain/billing/billing_profit.dart';
 import 'package:admin/domain/billing/totals_calculator.dart';
 import 'package:admin/ui/core/widgets/formatter_scope.dart';
 import 'package:admin/utils/formatting.dart';
@@ -37,6 +39,7 @@ class BillingEditTotals extends StatefulWidget {
     this.clientId,
     this.vendorId,
     this.surchargeAmounts = const <Decimal>[],
+    this.lineItems = const <LineItem>[],
     this.paidToDate,
     this.balanceIsOpen,
     this.balanceLabelKey = 'balance',
@@ -64,6 +67,10 @@ class BillingEditTotals extends StatefulWidget {
   /// without the rows the footer showed a Total that didn't reconcile with the
   /// lines above it.
   final List<Decimal> surchargeAmounts;
+
+  /// The lines, for the Profit row: shown while the company uses product costs
+  /// and a line has one. Empty shows none.
+  final List<LineItem> lineItems;
 
   /// Currency source for client-billed docs (invoice / quote / credit /
   /// recurring). Empty / null falls back to the company default currency.
@@ -126,11 +133,12 @@ class _BillingEditTotalsState extends State<BillingEditTotals> {
     final companyId = services.auth.currentCompanyId ?? '';
     final vendorId = widget.vendorId ?? '';
     final clientId = widget.clientId ?? '';
-    // Lazy: only a doc that actually carries a surcharge needs the company
-    // (for its labels), and this keeps the widget usable without a Services
+    // Lazy: only a doc that actually carries a surcharge (for its labels) or a
+    // product cost (for the profit) needs the company, and this keeps the widget usable without a Services
     // provider in tests.
     if (_company == null &&
-        widget.surchargeAmounts.any((a) => a != Decimal.zero)) {
+        (widget.surchargeAmounts.any((a) => a != Decimal.zero) ||
+            widget.lineItems.any((l) => l.productCost != Decimal.zero))) {
       _company = services.company.watchCompany(companyId);
     }
     final key = vendorId.isNotEmpty ? 'v:$vendorId' : 'c:$clientId';
@@ -177,23 +185,23 @@ class _BillingEditTotalsState extends State<BillingEditTotals> {
         // Resolved party currency (client or vendor) → explicit slot, so the
         // precision is right for vendor docs (purchase orders) as well.
         final precision = formatter?.precisionFor(currencyId: currencyId) ?? 2;
-        final companyStream = _company;
-        if (companyStream == null) {
-          return _totals(
-            formatter,
-            currencyId,
-            precision,
-            const <TotalsSurcharge>[],
-          );
-        }
+        // Always here, even with no stream yet: [TotalsWidget.editor] has the
+        // surcharge fields, and typing the first one is what starts it
+        // (docs/form-fields.md: a focused field never changes its place).
         return StreamBuilder<Company?>(
-          stream: companyStream,
+          stream: _company,
           builder: (context, companySnap) {
             final surchargeRows = buildSurchargeRows(
               customFields: companySnap.data?.customFields,
               amounts: widget.surchargeAmounts,
             );
-            return _totals(formatter, currencyId, precision, surchargeRows);
+            return _totals(
+              formatter,
+              currencyId,
+              precision,
+              surchargeRows,
+              companySnap.data,
+            );
           },
         );
       },
@@ -205,12 +213,25 @@ class _BillingEditTotalsState extends State<BillingEditTotals> {
     String? currencyId,
     int precision,
     List<TotalsSurcharge> surchargeRows,
+    Company? company,
   ) {
     final totals = widget.totalsAt(precision);
     final paid = widget.paidToDate;
     final isOpen = widget.balanceIsOpen;
     final balance = paid == null || isOpen == null ? null : totals.total - paid;
     final open = balance != null && isOpen!(balance);
+    // A product's cost is in the company's currency, so on a document in
+    // another one there is nothing it can be taken from.
+    final profit =
+        company != null &&
+            company.enableProductCost &&
+            (currencyId == null || currencyId == company.settings.currencyId)
+        ? billingProfit(
+            totals,
+            lineItems: widget.lineItems,
+            surcharges: widget.surchargeAmounts,
+          )
+        : null;
     return TotalsWidget(
       totals: totals,
       paidToDate: paid,
@@ -226,6 +247,7 @@ class _BillingEditTotalsState extends State<BillingEditTotals> {
       formatter: formatter,
       currencyId: currencyId,
       surcharges: surchargeRows,
+      profit: profit,
       dense: widget.dense,
       slim: widget.slim,
       bordered: widget.bordered,
