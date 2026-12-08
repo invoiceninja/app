@@ -15,10 +15,12 @@ import 'package:admin/ui/core/widgets/toast_controller.dart';
 /// already delivered: [PurchaseDelivery.activity] holds what happened before
 /// its first listener and hands it over, so that refusal is told too.
 ///
-/// Only a refusal is told: the hosted service's own words (a test purchase,
-/// one already linked to another account) under a localized title. A
-/// purchase applied in the background — every renewal is one — says nothing,
-/// and one left for a later try is retried on the next launch without a word.
+/// A refusal is told, in the hosted service's own words (a test purchase, one
+/// already linked to another account) under a localized title. So is what
+/// becomes of a purchase the user started and whose sheet they then closed
+/// ([PurchaseDelivery.progress]): active, or paid and not active yet. Any
+/// other purchase applied in the background — every renewal is one — says
+/// nothing, and one left for a later try is retried without a word.
 class PurchaseNotices {
   PurchaseNotices({
     required PurchaseDelivery delivery,
@@ -28,6 +30,7 @@ class PurchaseNotices {
        _toasts = toasts,
        _contextOf = contextOf {
     _sub = delivery.activity.listen(_onActivity);
+    delivery.progress.addListener(_onProgress);
   }
 
   final PurchaseDelivery _delivery;
@@ -39,6 +42,33 @@ class PurchaseNotices {
   void _onActivity(PurchaseActivity a) {
     if (a.kind != PurchaseActivityKind.rejected || _delivery.sheetOpen) return;
     _show(a, 0);
+  }
+
+  void _onProgress() {
+    if (_disposed || _delivery.sheetOpen) return;
+    final (key, kind) = switch (_delivery.progress.value?.phase) {
+      PurchasePhase.active => ('store_plan_active', LocalizedToastKind.success),
+      PurchasePhase.delayed => (
+        'store_purchase_delayed_body',
+        LocalizedToastKind.warning,
+      ),
+      PurchasePhase.failed => (
+        'store_purchase_failed',
+        LocalizedToastKind.error,
+      ),
+      // A refusal is [_onActivity]'s to tell.
+      _ => (null, LocalizedToastKind.info),
+    };
+    if (key != null) {
+      showLocalizedToast(
+        toasts: _toasts,
+        context: _contextOf(),
+        key: key,
+        kind: kind,
+        log: _log,
+      );
+    }
+    _delivery.settleProgress();
   }
 
   /// How many frames a refusal waits for a context to say it in: one held
@@ -68,6 +98,7 @@ class PurchaseNotices {
 
   Future<void> dispose() {
     _disposed = true;
+    _delivery.progress.removeListener(_onProgress);
     return _sub.cancel();
   }
 }

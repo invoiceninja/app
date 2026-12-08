@@ -94,6 +94,22 @@ class FakeBilling implements StoreBilling {
   /// Thrown by [buyNonConsumable] when set — a purchase that never starts.
   Object? buyError;
 
+  /// What [buyNonConsumable] answers: false is Play's sheet not opening.
+  bool buyStarts = true;
+
+  /// Held by [buyNonConsumable] until completed, when set: StoreKit's own
+  /// sheet, up.
+  Completer<void>? buyGate;
+
+  /// What [restorePurchases] puts on the stream.
+  List<StorePurchase> toRestore = const [];
+
+  /// Thrown by [restorePurchases] when set.
+  Object? restoreError;
+
+  /// What [isAvailable] answers.
+  bool available = true;
+
   List<StoreProduct> products = const [
     StoreProduct(
       id: 'pro_plan',
@@ -110,7 +126,7 @@ class FakeBilling implements StoreBilling {
   ];
 
   @override
-  Future<bool> isAvailable() async => true;
+  Future<bool> isAvailable() async => available;
 
   @override
   Stream<List<StorePurchase>> get purchaseStream {
@@ -128,13 +144,15 @@ class FakeBilling implements StoreBilling {
   final List<Set<String>> queried = [];
 
   @override
-  Future<void> buyNonConsumable(
+  Future<bool> buyNonConsumable(
     StoreProduct product, {
     String? applicationUserName,
   }) async {
     final error = buyError;
     if (error != null) throw error;
     bought.add((product, applicationUserName));
+    await buyGate?.future;
+    return buyStarts;
   }
 
   @override
@@ -144,7 +162,12 @@ class FakeBilling implements StoreBilling {
   Future<Set<String>> activeSubscriptionProductIds() async => entitlements;
 
   @override
-  Future<void> restorePurchases() async => restores++;
+  Future<void> restorePurchases() async {
+    restores++;
+    final error = restoreError;
+    if (error != null) throw error;
+    if (toRestore.isNotEmpty) purchases.add(toRestore);
+  }
 
   /// What [completePurchase] answers — false is Play refusing the
   /// acknowledgement.
@@ -268,6 +291,9 @@ class FakeAuth implements AuthRepository {
   /// Thrown by [refresh] when set.
   Object? refreshError;
 
+  /// Held by [refresh] until completed, when set.
+  Completer<void>? refreshGate;
+
   @override
   final ValueNotifier<AuthSession?> session;
 
@@ -286,6 +312,7 @@ class FakeAuth implements AuthRepository {
   @override
   Future<void> refresh({bool fullSync = false}) async {
     refreshes++;
+    await refreshGate?.future;
     final error = refreshError;
     if (error != null) throw error;
   }

@@ -59,10 +59,10 @@ class StoreBilling {
   Future<StoreProductQuery> queryProducts(Set<String> ids) async =>
       const StoreProductQuery(products: []);
 
-  Future<void> buyNonConsumable(
+  Future<bool> buyNonConsumable(
     StoreProduct product, {
     String? applicationUserName,
-  }) async {}
+  }) async => false;
 
   Future<List<StorePurchase>> unfinishedPurchases() async => const [];
 

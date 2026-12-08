@@ -1,21 +1,24 @@
 // The purchase sheet's disclosure — App Review 3.1.2 / Schedule 2 and Play's
 // subscriptions policy want each plan's name, its billing period and the
 // billed amount, the store's auto-renew and cancel terms, and the privacy
-// policy and terms next to the buy buttons — and the sheet closing once a
-// purchase is applied.
+// policy and terms next to the buy buttons — and what it says at every step
+// of a purchase.
+
+import 'dart:async';
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:store_services/store_services.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/theme.dart';
 import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/domain/upgrade/purchase_delivery.dart';
 import 'package:admin/domain/upgrade/purchase_service.dart';
-import 'package:admin/domain/upgrade/upgrade_launcher.dart';
+import 'package:admin/domain/upgrade/upgrade_sheet.dart';
 import 'package:admin/ui/core/widgets/toast_controller.dart';
 
 import '../../_localization_helper.dart';
@@ -43,10 +46,27 @@ void main() {
     bool alreadySubscribed = false,
     bool replacesLegacyPlay = false,
     bool overPlanPage = false,
+    void Function()? prepare,
   }) async {
     billing = FakeBilling();
     api = FakeApi();
-    final auth = FakeAuth();
+    if (alreadySubscribed) billing.entitlements = {'v2_pro_plan'};
+    final auth = FakeAuth(
+      replacesLegacyPlay
+          ? testSession().copyWith(
+              plan: 'pro',
+              planExpires: '2099-01-01',
+              hasIapPlan: true,
+            )
+          : null,
+    );
+    if (replacesLegacyPlay) {
+      api.iapConfig = <String, dynamic>{
+        ...api.iapConfig! as Map<String, dynamic>,
+        'replaces_v1_play': true,
+      };
+    }
+    prepare?.call();
     delivery = PurchaseDelivery(
       apiClient: api,
       auth: auth,
@@ -54,11 +74,10 @@ void main() {
       platform: platform,
       // Retries are fired by hand; a real 30 s timer would outlive the test.
       timer: FakeTimers().call,
+      restoreGrace: Duration.zero,
     )..start();
     svc = PurchaseService(auth: auth, delivery: delivery);
     toasts = ToastController();
-    await svc.loadConfig();
-    await svc.init();
     addTearDown(() async {
       toasts.clearAll();
       toasts.dispose();
@@ -81,13 +100,8 @@ void main() {
                 onPressed: () => showModalBottomSheet<void>(
                   context: context,
                   isScrollControlled: true,
-                  builder: (_) => UpgradeSheet(
-                    service: svc,
-                    store: delivery.store,
-                    alreadySubscribed: alreadySubscribed,
-                    replacesLegacyPlay: replacesLegacyPlay,
-                  ),
-                ),
+                  builder: (_) => UpgradeSheet(service: svc),
+                ).then((_) => svc.dispose()),
                 child: const Text('open'),
               );
               if (!overPlanPage) return Scaffold(body: opener(context));
@@ -210,18 +224,223 @@ void main() {
     expect(billing.bought.single.$2, kTestAccountToken);
   });
 
-  testWidgets('closes once a purchase is applied (200)', (tester) async {
-    await openSheet(tester, TargetPlatform.iOS);
+  Future<void> buyPro(WidgetTester tester) async {
+    await tester.tap(find.text('Pro'));
+    await tester.pump();
+  }
 
+  Finder key(String k) => find.byKey(ValueKey(k));
+
+  testWidgets('tapping a plan shows at once that the store is opening', (
+    tester,
+  ) async {
+    await openSheet(tester, TargetPlatform.iOS);
+    billing.buyGate = Completer<void>();
+    await buyPro(tester);
+
+    expect(find.text('Opening the App Store…'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: key('plan_pro_plan'),
+        matching: find.byType(CircularProgressIndicator),
+      ),
+      findsOneWidget,
+    );
+    // The others, and Restore, wait.
+    expect(
+      tester.widget<ListTile>(key('plan_enterprise_plan_annual_5')).enabled,
+      isFalse,
+    );
+    expect(
+      tester.widget<TextButton>(key('upgrade_sheet_restore')).onPressed,
+      isNull,
+    );
+
+    billing.buyGate!.complete();
+    billing.purchases.add([
+      const StorePurchase(
+        productId: 'pro_plan',
+        status: StorePurchaseStatus.canceled,
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    expect(
+      find.text("Purchase cancelled. You weren't charged."),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<ListTile>(key('plan_enterprise_plan_annual_5')).enabled,
+      isTrue,
+    );
+  });
+
+  testWidgets('Android names its own store', (tester) async {
+    await openSheet(tester, TargetPlatform.android);
+    await buyPro(tester);
+    expect(find.text('Opening Google Play…'), findsOneWidget);
+    expect(find.textContaining('App Store'), findsNothing);
+  });
+
+  testWidgets('on a Mac, a wait says where to look', (tester) async {
+    await openSheet(tester, TargetPlatform.macOS);
+    billing.buyGate = Completer<void>();
+    await buyPro(tester);
+    await tester.pump(const Duration(seconds: 6));
+    expect(find.textContaining('It may be behind this one'), findsOneWidget);
+    billing.buyGate!.complete();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('paid: the plans give way to what is happening, then done', (
+    tester,
+  ) async {
+    await openSheet(tester, TargetPlatform.iOS);
+    await buyPro(tester);
+    api.postGate = Completer<void>();
+    billing.purchases.add([applePurchase()]);
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Purchase complete'), findsOneWidget);
+    expect(find.text('Activating your plan…'), findsOneWidget);
+    expect(find.text('Pro'), findsNothing);
+    expect(key('purchase_close'), findsNothing);
+
+    await tester.pump(const Duration(seconds: 11));
+    expect(find.textContaining('taking longer than usual'), findsOneWidget);
+    expect(key('purchase_close'), findsOneWidget);
+
+    api.postGate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Your plan is active'), findsOneWidget);
+
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.byType(UpgradeSheet), findsNothing);
+    expect(toasts.toasts, isEmpty);
+    expect(delivery.progress.value, isNull);
+  });
+
+  testWidgets('a renewal while it is open thanks no one', (tester) async {
+    await openSheet(tester, TargetPlatform.iOS);
     billing.purchases.add([applePurchase()]);
     await tester.pumpAndSettle();
 
     expect(api.posts, hasLength(1));
-    expect(find.byType(UpgradeSheet), findsNothing);
-    expect(
-      toasts.toasts.map((t) => t.message),
-      contains('Thank you for your purchase!'),
+    expect(find.byType(UpgradeSheet), findsOneWidget);
+    expect(find.text('Pro'), findsOneWidget);
+    expect(toasts.toasts, isEmpty);
+  });
+
+  testWidgets('waiting for an approval says not to buy again, with a way out', (
+    tester,
+  ) async {
+    await openSheet(tester, TargetPlatform.iOS);
+    await buyPro(tester);
+    billing.purchases.add([
+      const StorePurchase(
+        productId: 'pro_plan',
+        status: StorePurchaseStatus.pending,
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.text('Waiting for approval'), findsOneWidget);
+    expect(find.textContaining("Don't buy it again"), findsOneWidget);
+    expect(find.text('Pro'), findsNothing);
+
+    await tester.tap(key('purchase_choose_again'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pro'), findsOneWidget);
+  });
+
+  testWidgets('paid but not applied: no plans, and Retry', (tester) async {
+    await openSheet(tester, TargetPlatform.iOS);
+    await buyPro(tester);
+    api.postError = const ServerException(500, 'Server Error');
+    billing.purchases.add([applePurchase()]);
+    await tester.pumpAndSettle();
+
+    expect(find.text("Your plan isn't active yet"), findsOneWidget);
+    expect(find.text('Pro'), findsNothing);
+    expect(toasts.toasts, isEmpty);
+
+    api.postError = null;
+    billing.unfinished = [applePurchase()];
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your plan is active'), findsOneWidget);
+  });
+
+  testWidgets('a sheet closed half way and opened again shows the same', (
+    tester,
+  ) async {
+    await openSheet(tester, TargetPlatform.iOS);
+    await buyPro(tester);
+    api.postError = const ServerException(500, 'Server Error');
+    billing.purchases.add([applePurchase()]);
+    await tester.pumpAndSettle();
+    await tester.tap(key('purchase_close'));
+    await tester.pumpAndSettle();
+
+    svc = PurchaseService(auth: FakeAuth(), delivery: delivery);
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text("Your plan isn't active yet"), findsOneWidget);
+    expect(find.text('Pro'), findsNothing);
+  });
+
+  testWidgets('a sheet opened on a purchase that is then cancelled lists the '
+      'plans', (tester) async {
+    await openSheet(tester, TargetPlatform.iOS);
+    billing.buyGate = Completer<void>();
+    await buyPro(tester);
+    // Our sheet closed, with the store's still up.
+    await tester.tap(key('upgrade_sheet_close'));
+    await tester.pumpAndSettle();
+    svc = PurchaseService(auth: FakeAuth(), delivery: delivery);
+    await tester.tap(find.text('open'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Opening the App Store…'), findsOneWidget);
+
+    billing.buyGate!.complete();
+    billing.purchases.add([
+      const StorePurchase(
+        productId: 'pro_plan',
+        status: StorePurchaseStatus.canceled,
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.text('Pro'), findsOneWidget);
+    expect(find.textContaining("weren't charged"), findsOneWidget);
+  });
+
+  testWidgets('the wait for the plans shows, and a failed one can be '
+      'retried', (tester) async {
+    await openSheet(
+      tester,
+      TargetPlatform.iOS,
+      prepare: () => billing.available = false,
     );
+    expect(find.textContaining("isn't reachable right now"), findsOneWidget);
+    billing.available = true;
+    await tester.tap(key('upgrade_sheet_retry'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pro'), findsOneWidget);
+  });
+
+  testWidgets('Restore always says what came of it', (tester) async {
+    await openSheet(tester, TargetPlatform.iOS);
+    await tester.tap(find.text('Restore Purchases'));
+    await tester.pumpAndSettle();
+    expect(toasts.toasts.single.message, 'Nothing to restore');
+    expect(find.byType(UpgradeSheet), findsOneWidget);
+
+    toasts.clearAll();
+    billing.toRestore = [applePurchase(status: StorePurchaseStatus.restored)];
+    await tester.tap(find.text('Restore Purchases'));
+    await tester.pumpAndSettle();
+    expect(toasts.toasts.single.message, 'Your purchases are restored');
+    expect(find.byType(UpgradeSheet), findsNothing);
   });
 
   testWidgets('closes from its own header, buying nothing', (tester) async {
@@ -251,57 +470,47 @@ void main() {
 
     expect(find.byType(UpgradeSheet), findsNothing);
     expect(find.text('Plan'), findsOneWidget);
-    expect(
-      toasts.toasts.map((t) => t.message),
-      contains('Thank you for your purchase!'),
-    );
   });
 
-  testWidgets('stays open on a refusal, and says why', (tester) async {
+  testWidgets('a refusal says why, and offers no plans', (tester) async {
     await openSheet(tester, TargetPlatform.iOS);
+    await buyPro(tester);
     api.postError = const ConflictException(
       'Test purchases are not applied to this account.',
       {'reason': 'sandbox'},
     );
-
     billing.purchases.add([applePurchase()]);
     await tester.pumpAndSettle();
 
-    expect(find.byType(UpgradeSheet), findsOneWidget);
-    final toast = toasts.toasts.single;
-    expect(toast.message, "Your purchase wasn't applied to this account.");
-    expect(toast.detail, 'Test purchases are not applied to this account.');
+    expect(
+      find.text("Your purchase wasn't applied to this account."),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Test purchases are not applied to this account.'),
+      findsOneWidget,
+    );
+    expect(find.text('Contact Us'), findsOneWidget);
+    expect(find.text('Pro'), findsNothing);
+    expect(toasts.toasts, isEmpty);
   });
 
   testWidgets('a purchase the store refuses to start says so', (tester) async {
     await openSheet(tester, TargetPlatform.iOS);
     billing.buyError = PlatformException(
-      code: 'storekit_duplicate_product_object',
-      message: 'There is a pending transaction for the same product.',
+      code: 'storekit2_purchase_error',
+      message: 'IAPError(raw text)',
     );
-
-    await tester.tap(find.text('Pro'));
+    await buyPro(tester);
     await tester.pumpAndSettle();
 
-    final toast = toasts.toasts.single;
-    expect(toast.message, "The store couldn't complete the purchase.");
-    expect(svc.busy.value, isFalse);
-  });
-
-  testWidgets('"applied later" is said once, however many tries fail', (
-    tester,
-  ) async {
-    await openSheet(tester, TargetPlatform.iOS);
-    api.postError = const ServerException(500, 'Server Error');
-
-    billing.purchases.add([applePurchase()]);
-    await tester.pumpAndSettle();
-    billing.purchases.add([applePurchase()]);
-    await tester.pumpAndSettle();
-
-    expect(api.posts, hasLength(2));
-    expect(toasts.toasts, hasLength(1));
-    expect(find.byType(UpgradeSheet), findsOneWidget);
+    expect(
+      find.text("The store couldn't complete the purchase."),
+      findsOneWidget,
+    );
+    expect(find.textContaining('IAPError'), findsNothing);
+    expect(find.textContaining('charged'), findsNothing);
+    expect(find.text('Pro'), findsOneWidget);
   });
 
   testWidgets('an Apple Account that already subscribes is offered Restore, '
@@ -316,7 +525,7 @@ void main() {
     expect(find.text('Restore Purchases'), findsOneWidget);
 
     await tester.tap(find.text('Restore Purchases'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(billing.restores, 1);
   });
 
@@ -353,7 +562,9 @@ void main() {
     tester,
   ) async {
     await openSheet(tester, TargetPlatform.iOS);
-    // Rebuild the open sheet under an RTL ambient direction.
+    // A sheet of its own, under an RTL ambient direction.
+    final rtl = PurchaseService(auth: FakeAuth(), delivery: delivery);
+    addTearDown(rtl.dispose);
     await tester.pumpWidget(
       ChangeNotifierProvider<ToastController>.value(
         value: toasts,
@@ -363,9 +574,7 @@ void main() {
           supportedLocales: kTestSupportedLocales,
           home: Directionality(
             textDirection: TextDirection.rtl,
-            child: Scaffold(
-              body: UpgradeSheet(service: svc, store: delivery.store),
-            ),
+            child: Scaffold(body: UpgradeSheet(service: rtl)),
           ),
         ),
       ),

@@ -1,10 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:in_app_purchase_android/billing_client_wrappers.dart'
-    show BillingResponse;
+    show BillingResponse, PurchaseStateWrapper;
 import 'package:in_app_purchase_android/in_app_purchase_android.dart'
     show
         GooglePlayProductDetails,
+        GooglePlayPurchaseDetails,
         InAppPurchaseAndroidPlatform,
         InAppPurchaseAndroidPlatformAddition;
 import 'package:in_app_purchase_platform_interface/in_app_purchase_platform_interface.dart'
@@ -72,7 +73,9 @@ class StorePurchase {
 
   StorePurchase._(PurchaseDetails details)
     : productId = details.productID,
-      status = _statusOf(details.status),
+      status = _isUnpaidPlayPurchase(details)
+          ? StorePurchaseStatus.pending
+          : _statusOf(details.status),
       error = details.error?.toString(),
       purchaseId = details.purchaseID,
       localVerificationData = details.verificationData.localVerificationData,
@@ -156,7 +159,11 @@ class StoreBilling {
   /// account on our side: StoreKit 2 sends it as the transaction's
   /// `appAccountToken`, which must be a UUID (StoreKit drops anything else
   /// without a word), and Play as the `obfuscatedAccountId`.
-  Future<void> buyNonConsumable(
+  ///
+  /// False when the store would not start it: Play's billing sheet did not
+  /// open, and nothing will follow on [purchaseStream]. On Apple it returns
+  /// only once the store's own sheet is done with.
+  Future<bool> buyNonConsumable(
     StoreProduct product, {
     String? applicationUserName,
   }) async {
@@ -164,7 +171,7 @@ class StoreBilling {
     if (details == null) {
       throw StateError('buyNonConsumable needs a product from queryProducts');
     }
-    await _iap.buyNonConsumable(
+    return _iap.buyNonConsumable(
       purchaseParam: PurchaseParam(
         productDetails: details,
         applicationUserName: applicationUserName,
@@ -275,6 +282,12 @@ class StoreBilling {
     return true;
   }
 }
+
+/// A Play payment that hasn't gone through yet. Restore marks everything it
+/// hands back as restored, these included.
+bool _isUnpaidPlayPurchase(PurchaseDetails details) =>
+    details is GooglePlayPurchaseDetails &&
+    details.billingClientPurchase.purchaseState == PurchaseStateWrapper.pending;
 
 /// The product's Play offer, as [playBasePlanOfferIndexes] reads it; no base
 /// plan for anything that is not a Play subscription.

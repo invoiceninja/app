@@ -29,6 +29,7 @@ void main() {
       auth: FakeAuth(),
       billing: billing,
       platform: TargetPlatform.iOS,
+      timer: FakeTimers().call,
     )..start();
     toasts = ToastController();
     await tester.pumpWidget(
@@ -168,5 +169,39 @@ void main() {
     }
     expect(api.posts, hasLength(1));
     expect(toasts.toasts, hasLength(1));
+  });
+
+  group('a purchase whose sheet the user closed', () {
+    Future<void> paid(WidgetTester tester) async {
+      await mount(tester);
+      await delivery.buy(billing.products.first, token: kTestAccountToken);
+      billing.purchases.add([applePurchase()]);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('is told once it is active', (tester) async {
+      await paid(tester);
+      expect(toasts.toasts.single.message, 'Your plan is active');
+      expect(delivery.progress.value, isNull);
+    });
+
+    testWidgets('is left to the sheet while one is open', (tester) async {
+      await mount(tester);
+      final release = delivery.holdSheet();
+      await delivery.buy(billing.products.first, token: kTestAccountToken);
+      billing.purchases.add([applePurchase()]);
+      await tester.pumpAndSettle();
+      expect(toasts.toasts, isEmpty);
+      expect(delivery.progress.value?.phase, PurchasePhase.active);
+      release();
+    });
+
+    testWidgets('a renewal is not', (tester) async {
+      await mount(tester);
+      billing.purchases.add([applePurchase()]);
+      await tester.pumpAndSettle();
+      expect(api.posts, hasLength(1));
+      expect(toasts.toasts, isEmpty);
+    });
   });
 }

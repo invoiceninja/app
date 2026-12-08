@@ -3,6 +3,8 @@
 // `PurchaseDelivery`'s (purchase_delivery_test.dart); this checks that the
 // sheet follows it.
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
@@ -47,14 +49,23 @@ void main() {
     await pumpEventQueue();
   }
 
+  PurchasePhase? phase() => svc.progress.value?.phase;
+
   group('buying', () {
     setUp(() async {
       delivery.start();
-      await svc.loadConfig();
-      await svc.init();
+      await svc.load();
     });
 
+    StoreProduct pro() => svc.products.value.first;
+    StoreProduct enterprise() => svc.products.value.last;
+    StorePurchase update(
+      StorePurchaseStatus status, {
+      String id = 'pro_plan',
+    }) => StorePurchase(productId: id, status: status);
+
     test('lists the store products', () {
+      expect(svc.plans.value, PlansState.ready);
       expect(svc.products.value.map((p) => p.id), [
         'pro_plan',
         'enterprise_plan_annual_5',
@@ -64,14 +75,14 @@ void main() {
     test(
       'ties the purchase to the account with its app account token',
       () async {
-        await svc.buy(svc.products.value.first);
+        await svc.buy(pro());
 
         final (product, token) = billing.bought.single;
         expect(product.id, 'pro_plan');
         // Apple's appAccountToken / Play's obfuscatedAccountId. Never the
         // account key.
         expect(token, kTestAccountToken);
-        expect(svc.busy.value, isTrue);
+        expect(phase(), PurchasePhase.opening);
       },
     );
 
@@ -81,107 +92,178 @@ void main() {
 
       expect(svc.saleRefusal, SaleRefusal.otherAccount);
       expect(svc.sellsToActiveAccount, isFalse);
-      await svc.buy(svc.products.value.first);
+      await svc.buy(pro());
 
       expect(billing.bought, isEmpty);
-      expect(svc.busy.value, isFalse);
+      expect(phase(), isNull);
     });
 
-    test(
-      'a purchase that never starts clears busy and says the store failed',
-      () async {
-        final outcomes = <PurchaseActivity>[];
-        svc.outcomes.listen(outcomes.add);
-        // StoreKit throws `storekit_duplicate_product_object` for a product that
-        // still has an unfinished transaction; no stream event follows.
-        billing.buyError = PlatformException(
-          code: 'storekit_duplicate_product_object',
-          message: 'There is a pending transaction for the same product.',
-        );
-
-        await svc.buy(svc.products.value.first);
-        await pumpEventQueue();
-
-        expect(svc.busy.value, isFalse);
-        expect(billing.bought, isEmpty);
-        expect(outcomes.single.kind, PurchaseActivityKind.failed);
-        expect(
-          outcomes.single.message,
-          'There is a pending transaction for the same product.',
-        );
-      },
-    );
-
-    test('a cancelled store sheet clears busy', () async {
-      await svc.buy(svc.products.value.first);
-      expect(svc.busy.value, isTrue);
-
-      await emit(
-        const StorePurchase(
-          productId: 'pro_plan',
-          status: StorePurchaseStatus.canceled,
-        ),
-      );
-
-      expect(svc.busy.value, isFalse);
+    test('a cancelled store sheet, or one that failed, may be tried again, '
+        'on Play with no product named', () async {
+      for (final id in ['pro_plan', '']) {
+        for (final (status, expected) in [
+          (StorePurchaseStatus.canceled, PurchasePhase.canceled),
+          (StorePurchaseStatus.error, PurchasePhase.failed),
+        ]) {
+          billing.bought.clear();
+          await svc.buy(pro());
+          expect(billing.bought, hasLength(1));
+          await emit(update(status, id: id));
+          expect(phase(), expected, reason: '"$id" $status');
+        }
+      }
       expect(api.posts, isEmpty);
     });
 
-    test('a store error clears busy and is reported', () async {
-      final outcomes = <PurchaseActivity>[];
-      svc.outcomes.listen(outcomes.add);
-      await svc.buy(svc.products.value.first);
+    test('a store that will not start it has failed', () async {
+      billing.buyStarts = false;
+      await svc.buy(pro());
+      expect(phase(), PurchasePhase.failed);
 
-      await emit(
-        const StorePurchase(
-          productId: 'pro_plan',
-          status: StorePurchaseStatus.error,
-          error: 'payment declined',
-        ),
-      );
-
-      expect(svc.busy.value, isFalse);
-      expect(outcomes.single.kind, PurchaseActivityKind.failed);
+      billing
+        ..buyStarts = true
+        ..buyError = PlatformException(code: 'storekit_network');
+      await svc.buy(pro());
+      expect(phase(), PurchasePhase.failed);
     });
 
-    test('a delivered purchase is reported applied, through the app-wide '
-        'delivery', () async {
-      final outcomes = <PurchaseActivity>[];
-      svc.outcomes.listen(outcomes.add);
-      await svc.buy(svc.products.value.first);
-
+    test('paid is said before the server is asked anything, and active once '
+        'it answers', () async {
+      await svc.buy(pro());
+      final gate = api.postGate = Completer<void>();
       await emit(applePurchase());
+      expect(phase(), PurchasePhase.activating);
 
-      expect(api.posts, hasLength(1));
-      expect(outcomes.single.kind, PurchaseActivityKind.applied);
-      expect(svc.busy.value, isFalse);
-    });
-
-    test('a refused purchase is reported with the server message', () async {
-      final outcomes = <PurchaseActivity>[];
-      svc.outcomes.listen(outcomes.add);
-      api.postError = const ConflictException(
-        'Already linked to another account.',
-        {'reason': 'linked'},
-      );
-
-      await emit(applePurchase());
-
-      expect(outcomes.single.kind, PurchaseActivityKind.rejected);
-      expect(outcomes.single.message, 'Already linked to another account.');
+      gate.complete();
+      await pumpEventQueue();
+      expect(phase(), PurchasePhase.active);
     });
 
     test(
-      'restore asks the store; the delivery posts what it hands back',
+      'nothing more is sold once paid for, or while it may yet be',
       () async {
-        await svc.restore();
-        expect(billing.restores, 1);
+        Future<void> expectNoSale(PurchasePhase expected) async {
+          expect(phase(), expected);
+          final before = billing.bought.length;
+          await svc.buy(enterprise());
+          expect(billing.bought, hasLength(before), reason: '$expected');
+          expect(phase(), expected);
+        }
+
+        await svc.buy(pro());
+        await expectNoSale(PurchasePhase.opening);
+        await emit(update(StorePurchaseStatus.pending));
+        await expectNoSale(PurchasePhase.pending);
+        // The server is down: paid, and not on the account.
+        api.postError = const ServerException(500, 'Server Error');
+        await emit(applePurchase());
+        await expectNoSale(PurchasePhase.delayed);
+        api.postError = const ConflictException('Linked elsewhere.', {
+          'reason': 'linked',
+        });
+        // The store can't be asked, and so holds nothing.
+        await svc.retryPurchase();
+        await expectNoSale(PurchasePhase.delayed);
+        billing.unfinished = [applePurchase()];
+        await svc.retryPurchase();
+        await expectNoSale(PurchasePhase.refused);
+        expect(svc.progress.value!.message, 'Linked elsewhere.');
       },
     );
+
+    test('a purchase that is delayed becomes active once the server takes '
+        'it', () async {
+      await svc.buy(pro());
+      api.postError = const ServerException(500, 'Server Error');
+      await emit(applePurchase());
+      expect(phase(), PurchasePhase.delayed);
+
+      billing.unfinished = [applePurchase()];
+      await svc.retryPurchase();
+      expect(phase(), PurchasePhase.delayed, reason: 'still down');
+
+      api.postError = null;
+      await svc.retryPurchase();
+      expect(phase(), PurchasePhase.active);
+    });
+
+    test('a product already paid for is delivered, never called a '
+        'failure', () async {
+      // StoreKit refuses to sell a product whose last transaction the app
+      // hasn't finished: it has been paid for.
+      billing
+        ..unfinished = [applePurchase()]
+        ..buyError = PlatformException(
+          code: 'storekit_duplicate_product_object',
+          message: 'There is a pending transaction for the same product.',
+        );
+      await svc.buy(pro());
+      await pumpEventQueue();
+
+      expect(api.posts, hasLength(1));
+      expect(phase(), PurchasePhase.active);
+    });
+
+    test("another product's news is not this purchase's", () async {
+      await svc.buy(enterprise());
+      await emit(applePurchase());
+      expect(api.posts, hasLength(1), reason: 'a renewal, delivered');
+      expect(phase(), PurchasePhase.opening);
+    });
+
+    test('a renewal with nothing bought here shows nothing', () async {
+      await emit(applePurchase());
+      expect(api.posts, hasLength(1));
+      expect(phase(), isNull);
+    });
+
+    test('closing the sheet forgets one that is over, and keeps one that '
+        "isn't", () async {
+      svc.holdSheet();
+      await svc.buy(pro());
+      await emit(update(StorePurchaseStatus.pending));
+      await svc.dispose();
+      expect(delivery.progress.value?.phase, PurchasePhase.pending);
+
+      svc = PurchaseService(auth: auth, delivery: delivery)..holdSheet();
+      await emit(applePurchase());
+      expect(phase(), PurchasePhase.active);
+      await svc.dispose();
+      expect(delivery.progress.value, isNull);
+      // A fresh one for tearDown to dispose.
+      svc = PurchaseService(auth: auth, delivery: delivery);
+    });
+
+    test("StoreKit's own sheet outlives ours", () async {
+      svc.holdSheet();
+      billing.buyGate = Completer<void>();
+      unawaited(svc.buy(pro()));
+      await pumpEventQueue();
+      await svc.dispose();
+      expect(delivery.progress.value?.phase, PurchasePhase.opening);
+      billing.buyGate!.complete();
+      svc = PurchaseService(auth: auth, delivery: delivery);
+    });
+
+    test('an approval that may never come can be given up on', () async {
+      await svc.buy(pro());
+      await emit(update(StorePurchaseStatus.pending));
+      await svc.chooseAgain();
+      expect(phase(), isNull);
+      expect(svc.plans.value, PlansState.ready);
+    });
+
+    test('signing out forgets it', () async {
+      await svc.buy(pro());
+      await emit(update(StorePurchaseStatus.pending));
+      auth.session.value = null;
+      expect(phase(), isNull);
+    });
 
     test(
       'the open sheet is known to the delivery until it is disposed',
       () async {
+        svc.holdSheet();
         expect(delivery.sheetOpen, isTrue);
         await svc.dispose();
         expect(delivery.sheetOpen, isFalse);
@@ -191,18 +273,246 @@ void main() {
     );
   });
 
+  test('a store that says nothing once its sheet is done with is not waited '
+      'on for ever', () async {
+    final timers = FakeTimers();
+    final d = PurchaseDelivery(
+      apiClient: api,
+      auth: auth,
+      billing: billing,
+      platform: TargetPlatform.iOS,
+      timer: timers.call,
+    )..start();
+    addTearDown(d.dispose);
+    await d.buy(billing.products.first, token: kTestAccountToken);
+    expect(d.progress.value?.phase, PurchasePhase.opening);
+    expect(timers.delays, [kStoreAnswerGrace]);
+    timers.fireLast();
+    expect(d.progress.value, isNull);
+  });
+
+  test("a cancelled purchase's wait never ends the next one", () async {
+    final timers = FakeTimers();
+    final d = PurchaseDelivery(
+      apiClient: api,
+      auth: auth,
+      billing: billing,
+      platform: TargetPlatform.iOS,
+      timer: timers.call,
+    )..start();
+    addTearDown(d.dispose);
+    final pro = billing.products.first;
+    await d.buy(pro, token: kTestAccountToken);
+    billing.purchases.add([
+      const StorePurchase(
+        productId: 'pro_plan',
+        status: StorePurchaseStatus.canceled,
+      ),
+    ]);
+    await pumpEventQueue();
+    // Tapped again, with the store's sheet up.
+    billing.buyGate = Completer<void>();
+    unawaited(d.buy(pro, token: kTestAccountToken));
+    await pumpEventQueue();
+    timers.scheduled.first.$2();
+    expect(d.progress.value?.phase, PurchasePhase.opening);
+    billing.buyGate!.complete();
+  });
+
+  test(
+    'a sweep that meets a purchase as it lands never calls it refused',
+    () async {
+      final timers = FakeTimers();
+      final d = PurchaseDelivery(
+        apiClient: api,
+        auth: auth,
+        billing: billing,
+        platform: TargetPlatform.iOS,
+        timer: timers.call,
+      )..start();
+      addTearDown(d.dispose);
+      final phases = <PurchasePhase?>[];
+      d.progress.addListener(() => phases.add(d.progress.value?.phase));
+      await d.buy(billing.products.first, token: kTestAccountToken);
+      final refresh = auth.refreshGate = Completer<void>();
+      billing.purchases.add([applePurchase()]);
+      await pumpEventQueue();
+      // Applied, and the session is being refreshed: the app comes back to the
+      // foreground and is handed the same transaction.
+      billing.purchases.add([applePurchase()]);
+      await pumpEventQueue();
+      refresh.complete();
+      await pumpEventQueue();
+      expect(phases, isNot(contains(PurchasePhase.refused)));
+      expect(d.progress.value?.phase, PurchasePhase.active);
+      expect(api.posts, hasLength(1));
+    },
+  );
+
+  test("another account's unfinished purchase on this Apple ID is not this "
+      "user's payment", () async {
+    delivery.start();
+    await svc.load();
+    billing
+      ..unfinished = [
+        applePurchase(appAccountToken: '00000000-0000-5000-8000-000000000000'),
+      ]
+      ..buyError = PlatformException(code: 'storekit_duplicate_product_object');
+    await svc.buy(svc.products.value.first);
+    await pumpEventQueue();
+    expect(svc.progress.value?.phase, PurchasePhase.failed);
+    expect(api.posts, isEmpty);
+  });
+
+  test('a tap on plans that are no longer for sale says so', () async {
+    delivery.start();
+    await svc.load();
+    auth.session.value = testSession().copyWith(
+      plan: 'pro',
+      planExpires: '2099-01-01',
+      hasIapPlan: true,
+    );
+    await svc.buy(svc.products.value.first);
+    expect(billing.bought, isEmpty);
+    expect(svc.plans.value, PlansState.activeStorePlan);
+  });
+
+  group('load', () {
+    test('says why there is nothing to sell', () async {
+      billing.available = false;
+      await svc.load();
+      expect(svc.plans.value, PlansState.unreachable);
+
+      billing
+        ..available = true
+        ..entitlements = {'v2_pro_plan'};
+      await svc.load();
+      expect(svc.plans.value, PlansState.alreadySubscribed);
+
+      billing
+        ..entitlements = const {}
+        ..products = const [];
+      await svc.load();
+      expect(svc.plans.value, PlansState.unreachable);
+
+      auth.session.value = testSession(accountKey: 'company-acct');
+      await svc.load();
+      expect(svc.plans.value, PlansState.otherAccount);
+    });
+
+    test('a hosted service that is not selling is unavailable', () async {
+      api.iapConfig = const {'purchases_enabled': false};
+      await svc.load();
+      expect(svc.plans.value, PlansState.unavailable);
+    });
+  });
+
+  group('restore', () {
+    late PurchaseDelivery d;
+
+    setUp(() {
+      d = PurchaseDelivery(
+        apiClient: api,
+        auth: auth,
+        billing: billing,
+        platform: TargetPlatform.iOS,
+        timer: FakeTimers().call,
+        restoreGrace: Duration.zero,
+      )..start();
+    });
+    tearDown(() => d.dispose());
+
+    Future<RestoreOutcome> outcome() async => (await d.restore()).outcome;
+
+    test('always answers', () async {
+      expect(await outcome(), RestoreOutcome.nothing);
+
+      billing.toRestore = [applePurchase(status: StorePurchaseStatus.restored)];
+      api.postError = const ServerException(500, 'Server Error');
+      expect(await outcome(), RestoreOutcome.later);
+
+      api.postError = null;
+      expect(await outcome(), RestoreOutcome.restored);
+      expect(await outcome(), RestoreOutcome.alreadyHere);
+
+      billing.restoreError = PlatformException(code: 'offline');
+      expect(await outcome(), RestoreOutcome.failed);
+    });
+
+    test('a refusal comes with its reason, and one bought for another account '
+        'says so', () async {
+      billing.toRestore = [applePurchase(status: StorePurchaseStatus.restored)];
+      api.postError = const ConflictException('Linked elsewhere.', {
+        'reason': 'linked',
+      });
+      final result = await d.restore();
+      expect(result.outcome, RestoreOutcome.refused);
+      expect(result.message, 'Linked elsewhere.');
+
+      billing.toRestore = [
+        applePurchase(
+          status: StorePurchaseStatus.restored,
+          transactionId: '2',
+          appAccountToken: '00000000-0000-5000-8000-000000000000',
+        ),
+      ];
+      expect(await outcome(), RestoreOutcome.otherAccount);
+    });
+
+    test('the best of several is the answer', () async {
+      billing.toRestore = [
+        applePurchase(
+          status: StorePurchaseStatus.restored,
+          transactionId: '2',
+          appAccountToken: '00000000-0000-5000-8000-000000000000',
+        ),
+        applePurchase(status: StorePurchaseStatus.restored),
+      ];
+      expect(await outcome(), RestoreOutcome.restored);
+    });
+
+    test("Play: another account's subscription is not on this one", () async {
+      final play = PurchaseDelivery(
+        apiClient: api,
+        auth: auth,
+        billing: billing,
+        platform: TargetPlatform.android,
+        timer: FakeTimers().call,
+        restoreGrace: Duration.zero,
+      )..start();
+      addTearDown(play.dispose);
+      StorePurchase owned(String? token) => googlePurchase(
+        status: StorePurchaseStatus.restored,
+        acknowledged: true,
+        obfuscatedAccountId: token,
+      );
+      billing.toRestore = [owned('00000000-0000-5000-8000-000000000000')];
+      expect((await play.restore()).outcome, RestoreOutcome.otherAccount);
+      billing.toRestore = [owned(kTestAccountToken)];
+      expect((await play.restore()).outcome, RestoreOutcome.alreadyHere);
+    });
+
+    test('one at a time, and the caller says it, not the notices', () async {
+      final first = d.restore();
+      expect(d.sheetOpen, isTrue);
+      expect(identical(d.restore(), first), isTrue);
+      await first;
+      expect(d.sheetOpen, isFalse);
+      expect(billing.restores, 1);
+    });
+  });
+
   test('with no app account token, a purchase never starts', () async {
     api.iapConfig = const {
       'purchases_enabled': true,
       'account_key': 'acct-key',
     };
     expect(await svc.loadConfig(), isFalse);
-    await svc.init();
 
-    await svc.buy(svc.products.value.first);
+    await svc.buy(billing.products.first);
 
     expect(billing.bought, isEmpty);
-    expect(svc.busy.value, isFalse);
+    expect(phase(), isNull);
   });
 
   // Purchases fail closed: the store sheet opens only when the hosted
@@ -247,12 +557,12 @@ void main() {
     test('is refused when the config replaces nothing (a new-app '
         'subscriber), and a purchase never starts', () async {
       auth.session.value = storePlan();
-      await svc.loadConfig();
-      await svc.init();
+      await svc.load();
 
+      expect(svc.plans.value, PlansState.activeStorePlan);
       expect(svc.saleRefusal, SaleRefusal.activeStorePlan);
       expect(svc.replacesLegacyPlay, isFalse);
-      await svc.buy(svc.products.value.first);
+      await svc.buy(billing.products.first);
       expect(billing.bought, isEmpty);
     });
 
@@ -301,8 +611,7 @@ void main() {
       expect(svc.saleRefusal, SaleRefusal.unavailable);
       expect(svc.sellsToActiveAccount, isFalse);
 
-      await svc.init();
-      await svc.buy(svc.products.value.first);
+      await svc.buy(billing.products.first);
       expect(billing.bought, isEmpty);
     });
 
@@ -410,7 +719,7 @@ void main() {
         platform: platform,
       );
       final s = PurchaseService(auth: a, delivery: d);
-      await s.init();
+      await s.load();
       expect(b.queried.single, ids, reason: '$platform');
       await s.dispose();
       await d.dispose();

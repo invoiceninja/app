@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter/widgets.dart'
     show AppLifecycleState, WidgetsBindingObserver;
 import 'package:logging/logging.dart';
@@ -71,6 +72,107 @@ class PurchaseActivity {
 
   @override
   String toString() => 'PurchaseActivity($kind, $productId)';
+}
+
+/// Where the purchase the user started here stands ([PurchaseDelivery.buy]).
+enum PurchasePhase {
+  /// The store has been asked; its own sheet is on its way, or up.
+  opening,
+
+  /// Waiting on someone else: Ask to Buy, a Play pending payment.
+  pending,
+
+  /// Paid; not yet on the account.
+  activating,
+
+  /// On the account.
+  active,
+
+  /// Paid, but the hosted service couldn't be reached or couldn't take it
+  /// yet. Still being tried.
+  delayed,
+
+  /// Paid, and the hosted service refused it.
+  refused,
+
+  /// The user closed the store's sheet: the only one of these that may say
+  /// nothing was charged.
+  canceled,
+
+  /// The store would not, or could not, sell it.
+  failed,
+}
+
+/// The purchase the user started here, for the purchase sheet to show. Kept
+/// by [PurchaseDelivery] for the app's life, so a sheet closed half way and
+/// opened again shows the same one.
+@immutable
+class PurchaseProgress {
+  const PurchaseProgress(this.phase, {required this.productId, this.message});
+
+  final PurchasePhase phase;
+  final String productId;
+
+  /// The hosted service's own words, when it [PurchasePhase.refused].
+  final String? message;
+
+  /// Whether anything may be sold over it: no, once the user has paid or may
+  /// be about to. Play stops only the same product being bought twice.
+  bool get blocksSale =>
+      phase != PurchasePhase.canceled && phase != PurchasePhase.failed;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PurchaseProgress &&
+      other.phase == phase &&
+      other.productId == productId &&
+      other.message == message;
+
+  @override
+  int get hashCode => Object.hash(phase, productId, message);
+
+  @override
+  String toString() => 'PurchaseProgress($phase, $productId)';
+}
+
+/// What came of handing a store purchase to the account: one delivery, or a
+/// whole Restore ([PurchaseDelivery.restore]), which answers with the best of
+/// its deliveries. In that order: the first that happened is the answer.
+enum RestoreOutcome {
+  /// Applied to this account.
+  restored,
+
+  /// The hosted service refused it ([RestoreResult.message]).
+  refused,
+
+  /// Couldn't be applied yet; still being tried.
+  later,
+
+  /// Bought for another account on the same store account.
+  otherAccount,
+
+  /// The active company is not the user's own account's.
+  otherCompany,
+
+  /// Already on this account.
+  alreadyHere,
+
+  /// The store had nothing to hand back.
+  nothing,
+
+  /// The store couldn't be asked.
+  failed,
+}
+
+@immutable
+class RestoreResult {
+  const RestoreResult(this.outcome, {this.message});
+
+  final RestoreOutcome outcome;
+  final String? message;
+
+  @override
+  String toString() => 'RestoreResult($outcome)';
 }
 
 /// Which store a purchase was made in, as `POST` [kSubscriptionPath] names it
@@ -193,6 +295,14 @@ const kPurchaseRetryBackoff = [
   Duration(minutes: 10),
 ];
 
+/// How long StoreKit has to say what became of a purchase once its sheet is
+/// done with, before the app stops waiting and offers the plans again.
+const kStoreAnswerGrace = Duration(seconds: 5);
+
+/// StoreKit's refusal to sell a product that has a paid transaction the app
+/// has not finished yet (in_app_purchase_storekit).
+const _kUnfinishedPurchaseCode = 'storekit_duplicate_product_object';
+
 /// How long a return to the foreground trusts the last answer to whether
 /// purchases are offered ([PurchaseDelivery.offer]) before asking the hosted
 /// config again. A failed ask is not an answer, so the next resume asks.
@@ -263,6 +373,7 @@ class PurchaseDelivery {
     TargetPlatform? platform,
     Timer Function(Duration, void Function())? timer,
     DateTime Function()? now,
+    this.restoreGrace = const Duration(seconds: 1),
   }) : _apiClient = apiClient,
        _auth = auth,
        billing = billing ?? StoreBilling(),
@@ -275,6 +386,10 @@ class PurchaseDelivery {
   final TargetPlatform _platform;
   final Timer Function(Duration, void Function()) _timer;
   final DateTime Function() _now;
+
+  /// How long [restore] waits, once the store says it has handed everything
+  /// back, for it to arrive on the purchase stream.
+  final Duration restoreGrace;
   final _log = Logger('PurchaseDelivery');
 
   /// Whether the hosted service offers an in-app purchase to the active
@@ -327,6 +442,25 @@ class PurchaseDelivery {
       _activity.add(a);
     }
   }
+
+  final ValueNotifier<PurchaseProgress?> _progress = ValueNotifier(null);
+
+  /// The purchase the user started here, or null. Only [buy] starts one: a
+  /// renewal or a purchase found at launch never shows.
+  ValueListenable<PurchaseProgress?> get progress => _progress;
+
+  /// Whether the store's own sheet may still be up ([buy] has not returned).
+  bool _storeOpen = false;
+
+  /// The account token [progress]'s purchase was started with.
+  String? _buyerToken;
+
+  /// Updates from the purchase stream still being worked through.
+  final _work = <Future<void>>{};
+
+  /// The [restore] running now, and what its deliveries came to.
+  Future<RestoreResult>? _restoring;
+  List<RestoreResult>? _restored;
 
   StreamSubscription<List<StorePurchase>>? _sub;
   bool _started = false;
@@ -440,15 +574,17 @@ class PurchaseDelivery {
       _offerConfig = null;
       _offerAskedAt = null;
       offer.update(false, open: false);
+      _progress.value = null;
       _retry?.cancel();
       _retry = null;
       _retries = 0;
       return;
     }
-    _sub ??= billing.purchaseStream.listen(
-      _onPurchases,
-      onError: (Object e) => _log.warning('purchaseStream error: $e'),
-    );
+    _sub ??= billing.purchaseStream.listen((list) {
+      final work = _onPurchases(list);
+      _work.add(work);
+      unawaited(work.whenComplete(() => _work.remove(work)));
+    }, onError: (Object e) => _log.warning('purchaseStream error: $e'));
     final planState = _planStateOf(session!);
     final planChanged = _planState != null && _planState != planState;
     if (planChanged) _forgetConfig();
@@ -591,12 +727,14 @@ class PurchaseDelivery {
   /// Delivers what the store still holds unfinished. A purchase already
   /// answered for good is only finished; one refused but left with the store
   /// is posted again only when [repostRefused] (a new sign-in's sweep).
-  Future<void> _sweep(String owner, {bool repostRefused = false}) async {
+  /// Answers whether the store held any; none is no proof of that, since a
+  /// store that can't be asked says the same.
+  Future<bool> _sweep(String owner, {bool repostRefused = false}) async {
     try {
       final all = await billing.unfinishedPurchases();
       if (all.isEmpty) {
         _retries = 0;
-        return;
+        return false;
       }
       final unfinished = <StorePurchase>[];
       for (final p in all) {
@@ -611,7 +749,7 @@ class PurchaseDelivery {
           unfinished.add(p);
         }
       }
-      if (unfinished.isEmpty) return;
+      if (unfinished.isEmpty) return true;
       final answer = await _configAnswer();
       if (answer == null) {
         // Left unfinished, and swept again on the next session update (a
@@ -628,7 +766,7 @@ class PurchaseDelivery {
           _emit(PurchaseActivityKind.retryLater, p);
         }
         _scheduleRetry();
-        return;
+        return true;
       }
       if (!answer.canDeliver) {
         // An answer, not a failure: nothing to retry until the company
@@ -640,13 +778,14 @@ class PurchaseDelivery {
         for (final p in unfinished) {
           _emit(PurchaseActivityKind.retryLater, p);
         }
-        return;
+        return true;
       }
       _log.info('delivering ${unfinished.length} unfinished purchase(s)');
       await _onPurchases(unfinished);
     } catch (e) {
       _log.warning('unfinished purchase sweep failed: $e');
     }
+    return true;
   }
 
   /// Sweeps again after the next [kPurchaseRetryBackoff] step, unless one is
@@ -735,16 +874,222 @@ class PurchaseDelivery {
     return answer;
   }
 
+  /// Starts the user's purchase of [product], tied to their account by
+  /// [token], and follows it on [progress]. Refused while another is
+  /// unsettled ([PurchaseProgress.blocksSale]).
+  Future<void> buy(StoreProduct product, {required String token}) async {
+    if (_disposed || (_progress.value?.blocksSale ?? false)) return;
+    // First: [settleProgress] keeps one whose store sheet may be up.
+    _storeOpen = true;
+    _buyerToken = token;
+    _setProgress(PurchasePhase.opening, product.id);
+    try {
+      final started = await billing.buyNonConsumable(
+        product,
+        applicationUserName: token,
+      );
+      _storeOpen = false;
+      if (!_isOpening(product.id)) return;
+      if (!started) {
+        _log.warning('the store did not start ${product.id}');
+        _setProgress(PurchasePhase.failed, product.id);
+      } else if (store == PurchaseStore.appStore) {
+        // StoreKit is done with its sheet, and says what came of it on the
+        // stream a moment later. Should it not, nothing is left waiting: a
+        // paid one is handed over by the next sweep. This purchase only: one
+        // cancelled and tapped again is opening the same product too.
+        final mine = _progress.value;
+        _timer(kStoreAnswerGrace, () {
+          if (!_disposed && identical(_progress.value, mine)) {
+            _progress.value = null;
+          }
+        });
+      }
+    } catch (e) {
+      _storeOpen = false;
+      _log.warning('buyNonConsumable: $e');
+      if (_disposed || !_isOpening(product.id)) return;
+      if (e is PlatformException && e.code == _kUnfinishedPurchaseCode) {
+        // Paid already, and never applied: deliver that one. Unless it is
+        // another account's on this Apple ID, which is not this user's to
+        // apply, nor their payment.
+        if (await _unfinishedIsAnothers(product.id)) {
+          if (_isOpening(product.id)) {
+            _setProgress(PurchasePhase.failed, product.id);
+          }
+        } else {
+          await retryPurchase();
+        }
+      } else {
+        _setProgress(PurchasePhase.failed, product.id);
+      }
+    }
+  }
+
+  /// Tries again, now, to apply the purchase the user has paid for.
+  Future<void> retryPurchase() async {
+    final now = _progress.value;
+    final session = _auth.session.value;
+    if (_disposed || now == null || !_canDeliverTo(session)) return;
+    _setProgress(PurchasePhase.activating, now.productId);
+    _retry?.cancel();
+    _retry = null;
+    _forgetConfig();
+    final held = await _sweep(_ownerOf(session!), repostRefused: true);
+    if (_disposed || _progress.value?.phase != PurchasePhase.activating) return;
+    // Another delivery has it, and says what came of it.
+    if (_inFlight.isNotEmpty) return;
+    if (!held) {
+      // The store holds nothing unfinished: applied already, perhaps on
+      // another device. The account says.
+      try {
+        await _auth.refresh();
+      } catch (e) {
+        _log.info('refresh after a retry failed: $e');
+      }
+      if (_disposed || _progress.value?.phase != PurchasePhase.activating) {
+        return;
+      }
+    }
+    if (_auth.session.value?.hasActiveIapPlan ?? false) {
+      _setProgress(PurchasePhase.active, now.productId);
+      return;
+    }
+    // Never back to the plans: a store that couldn't be asked also holds
+    // nothing, and the user has paid.
+    _setProgress(PurchasePhase.delayed, now.productId);
+    _scheduleRetry();
+  }
+
+  /// The sheet showing [progress] has closed: forget one that is over. One
+  /// still under way is kept, for the next sheet.
+  void settleProgress() {
+    if (_disposed) return;
+    switch (_progress.value?.phase) {
+      case PurchasePhase.active:
+      case PurchasePhase.refused:
+      case PurchasePhase.canceled:
+      case PurchasePhase.failed:
+        _progress.value = null;
+      case PurchasePhase.opening when !_storeOpen:
+        _progress.value = null;
+      case PurchasePhase.opening:
+      case PurchasePhase.pending:
+      case PurchasePhase.activating:
+      case PurchasePhase.delayed:
+      case null:
+        break;
+    }
+  }
+
+  /// The user would rather choose again than wait for an approval that may
+  /// never come: neither store says when one is declined.
+  void forgetPending() {
+    if (_disposed || _progress.value?.phase != PurchasePhase.pending) return;
+    _progress.value = null;
+  }
+
+  /// Whether every transaction of [productId] the store holds unfinished was
+  /// bought for another account.
+  Future<bool> _unfinishedIsAnothers(String productId) async {
+    final held = [
+      for (final p in await billing.unfinishedPurchases())
+        if (p.productId == productId) p,
+    ];
+    return held.isNotEmpty && held.every((p) => _isAnothers(p, _buyerToken));
+  }
+
+  /// Whether [p] was bought for another account than the one [mine] names, on
+  /// the same Apple ID or Google account. Unknown is no: the server checks
+  /// the token itself (`token_mismatch`).
+  bool _isAnothers(StorePurchase p, String? mine) {
+    final token = purchaseAccountToken(p, store);
+    return token != null &&
+        mine != null &&
+        token.toLowerCase() != mine.toLowerCase();
+  }
+
+  bool _isOpening(String productId) =>
+      _progress.value?.phase == PurchasePhase.opening &&
+      _progress.value?.productId == productId;
+
+  void _setProgress(PurchasePhase phase, String productId, {String? message}) {
+    if (_disposed) return;
+    _progress.value = PurchaseProgress(
+      phase,
+      productId: productId,
+      message: message,
+    );
+  }
+
+  /// Moves [progress] on when [p] is the purchase it follows. Play names no
+  /// product when its sheet is cancelled or fails.
+  void _advance(PurchaseActivityKind kind, StorePurchase p, {String? message}) {
+    final now = _progress.value;
+    if (_disposed || now == null) return;
+    if (p.productId != now.productId &&
+        !(p.productId.isEmpty && now.phase == PurchasePhase.opening)) {
+      return;
+    }
+    if (_isAnothers(p, _buyerToken)) return;
+    final from = now.phase;
+    final waiting =
+        from == PurchasePhase.opening || from == PurchasePhase.pending;
+    final over = from == PurchasePhase.active || from == PurchasePhase.refused;
+    final to = switch (kind) {
+      PurchaseActivityKind.pending =>
+        from == PurchasePhase.opening ? PurchasePhase.pending : null,
+      PurchaseActivityKind.canceled => waiting ? PurchasePhase.canceled : null,
+      PurchaseActivityKind.failed => waiting ? PurchasePhase.failed : null,
+      // A retry of one that is delayed is not news.
+      PurchaseActivityKind.delivering =>
+        over || from == PurchasePhase.delayed ? null : PurchasePhase.activating,
+      PurchaseActivityKind.applied => PurchasePhase.active,
+      PurchaseActivityKind.rejected =>
+        from == PurchasePhase.active ? null : PurchasePhase.refused,
+      PurchaseActivityKind.retryLater => over ? null : PurchasePhase.delayed,
+    };
+    if (to != null) {
+      _setProgress(
+        to,
+        now.productId,
+        message: to == PurchasePhase.refused ? message : null,
+      );
+    }
+  }
+
   /// Asks the store to hand back this account's purchases (Restore); each one
   /// arrives on the purchase stream and is delivered like any other, so only
   /// once the hosted config has been confirmed. Never gated on
   /// `purchases_enabled`: it re-delivers purchases already paid for.
-  Future<void> restore() async {
+  ///
+  /// Answers what came of it, once they all have been: the caller says so, so
+  /// the app-wide notices don't ([holdSheet]). One at a time.
+  Future<RestoreResult> restore() => _restoring ??= _restore().whenComplete(() {
+    _restoring = null;
+  });
+
+  Future<RestoreResult> _restore() async {
+    final release = holdSheet();
+    final results = _restored = <RestoreResult>[];
     try {
-      await billing.restorePurchases();
+      await billing.restorePurchases().timeout(const Duration(seconds: 30));
+      await Future<void>.delayed(restoreGrace);
+      while (_work.isNotEmpty) {
+        await Future.wait([..._work]);
+      }
+      // The last of what was emitted reaches its listeners before the hold
+      // below is let go, or the notices would say it too.
+      await Future<void>.delayed(Duration.zero);
     } catch (e) {
       _log.warning('restorePurchases: $e');
+      if (results.isEmpty) return const RestoreResult(RestoreOutcome.failed);
+    } finally {
+      _restored = null;
+      release();
     }
+    if (results.isEmpty) return const RestoreResult(RestoreOutcome.nothing);
+    return results.reduce((a, b) => b.outcome.index < a.outcome.index ? b : a);
   }
 
   Future<void> _onPurchases(List<StorePurchase> list) async {
@@ -753,6 +1098,7 @@ class PurchaseDelivery {
       switch (p.status) {
         case StorePurchaseStatus.pending:
           _emit(PurchaseActivityKind.pending, p);
+          _restored?.add(const RestoreResult(RestoreOutcome.later));
         case StorePurchaseStatus.error:
           _log.warning('purchase error: ${p.error}');
           _emit(PurchaseActivityKind.failed, p, message: p.error);
@@ -768,15 +1114,30 @@ class PurchaseDelivery {
           // restored transaction finishable, and Restore is how a purchase
           // reaches an account on a new device, so Apple's all go.
           if (store == PurchaseStore.googlePlay && !p.pendingCompletePurchase) {
+            final restored = _restored;
+            if (restored != null) {
+              final mine = (await _configAnswer())?.appAccountToken;
+              restored.add(
+                RestoreResult(
+                  _isAnothers(p, mine)
+                      ? RestoreOutcome.otherAccount
+                      : RestoreOutcome.alreadyHere,
+                ),
+              );
+            }
             continue;
           }
-          await _deliver(p);
+          // Paid: said at once, before anything is asked of the server.
+          _advance(PurchaseActivityKind.delivering, p);
+          final result = await _deliver(p);
+          _restored?.add(result);
       }
     }
   }
 
   void _emit(PurchaseActivityKind kind, StorePurchase p, {String? message}) {
     if (_disposed) return;
+    _advance(kind, p, message: message);
     final a = PurchaseActivity(kind, productId: p.productId, message: message);
     final held = _unheard;
     if (held != null && !_activity.hasListener) {
@@ -837,14 +1198,25 @@ class PurchaseDelivery {
   /// doc). A purchase is finished with the store only once the server has
   /// answered for good: a finished Apple transaction is never handed back,
   /// and Google never refunds an acknowledged one.
-  Future<void> _deliver(StorePurchase p) async {
+  Future<RestoreResult> _deliver(StorePurchase p) async {
     final key = _transactionKey(p);
     // Answered for good already (a sweep that read the store's list before
     // the purchase stream's delivery finished it, a retry after a failed
     // acknowledgement): only the finish is left, never a second post.
     if (key != null && _answered.containsKey(key)) {
       await _finishAnswered(p, key);
-      return;
+      // The store sold the user what they already had: the account says
+      // whether they have it here.
+      if (_progress.value?.phase == PurchasePhase.activating &&
+          _inFlight.isEmpty) {
+        _advance(
+          (_auth.session.value?.hasActiveIapPlan ?? false)
+              ? PurchaseActivityKind.applied
+              : PurchaseActivityKind.rejected,
+          p,
+        );
+      }
+      return const RestoreResult(RestoreOutcome.alreadyHere);
     }
     final session = _auth.session.value;
     if (!_canDeliverTo(session)) {
@@ -854,7 +1226,7 @@ class PurchaseDelivery {
         'no hosted account to deliver ${p.productId} to, left unfinished',
       );
       _emit(PurchaseActivityKind.retryLater, p);
-      return;
+      return const RestoreResult(RestoreOutcome.later);
     }
     final owner = _ownerOf(session!);
     // Nothing paid is posted or finished until the hosted service has
@@ -863,21 +1235,22 @@ class PurchaseDelivery {
     if (config == null) {
       _log.info('iap config not confirmed, ${p.productId} left unfinished');
       _retryLater(p);
-      return;
+      return const RestoreResult(RestoreOutcome.later);
     }
     if (!config.canDeliver) {
       // No account to apply it to under this company: said, never retried
       // on a timer (asking again would get the same answer).
       _log.info('iap config names no account here, ${p.productId} left');
       _emit(PurchaseActivityKind.retryLater, p);
-      return;
+      return const RestoreResult(RestoreOutcome.otherCompany);
     }
     // A refunded or upgraded-away Apple transaction has nothing to apply.
     if (store == PurchaseStore.appStore &&
         appleTransactionIsClosed(p.localVerificationData)) {
       _log.info('${p.productId} was revoked or upgraded, finished unposted');
       await _finish(p);
-      return;
+      _advance(PurchaseActivityKind.rejected, p);
+      return const RestoreResult(RestoreOutcome.nothing);
     }
     // Bought for another account (another user on this Apple ID or Google
     // account): not this user's to apply, and not ours to finish. Only when
@@ -885,14 +1258,10 @@ class PurchaseDelivery {
     // compare, and the server checks the token itself (`token_mismatch`) —
     // skipping it would never deliver a renewal (purchases_enabled gates only
     // the sale, never a delivery).
-    final token = purchaseAccountToken(p, store);
-    final mine = config.appAccountToken;
-    if (token != null &&
-        mine != null &&
-        token.toLowerCase() != mine.toLowerCase()) {
+    if (_isAnothers(p, config.appAccountToken)) {
       _log.info('${p.productId} was bought for another account, left alone');
       _emit(PurchaseActivityKind.retryLater, p);
-      return;
+      return const RestoreResult(RestoreOutcome.otherAccount);
     }
     // The hosted endpoint requires `inapp_transaction_id`. Play can hand over
     // a purchase with no order id yet: never posted (it would be a 422) and
@@ -907,9 +1276,11 @@ class PurchaseDelivery {
         _log.warning('no transaction id for ${p.productId}, left unfinished');
       }
       _retryLater(p);
-      return;
+      return const RestoreResult(RestoreOutcome.later);
     }
-    if (!_inFlight.add(key)) return;
+    if (!_inFlight.add(key)) {
+      return const RestoreResult(RestoreOutcome.alreadyHere);
+    }
     // Refused before for this user: re-posted (a sign-in, Restore) without a
     // word, so the refusal is said once.
     final refusedKey = '$owner|$key';
@@ -943,22 +1314,19 @@ class PurchaseDelivery {
         } else {
           _refused.add(refusedKey);
         }
+        final message = e is ApiException ? e.message : null;
         if (quiet) {
           _log.info('${p.productId} refused again, already said');
-          return;
+          _advance(PurchaseActivityKind.rejected, p, message: message);
+        } else {
+          _emit(PurchaseActivityKind.rejected, p, message: message);
         }
-        _emit(
-          PurchaseActivityKind.rejected,
-          p,
-          message: e is ApiException ? e.message : null,
-        );
-      } else {
-        _log.warning('subscription deliver failed, left unfinished: $e');
-        _retryLater(p);
+        return RestoreResult(RestoreOutcome.refused, message: message);
       }
-      return;
+      _log.warning('subscription deliver failed, left unfinished: $e');
+      _retryLater(p);
+      return const RestoreResult(RestoreOutcome.later);
     }
-    _inFlight.remove(key);
     _refused.remove(refusedKey);
     _answered[key] = false;
     // The account's plan is this purchase now: a kept `replaces_v1_play`
@@ -972,7 +1340,11 @@ class PurchaseDelivery {
     } catch (e) {
       _log.warning('refresh after subscription deliver failed: $e');
     }
+    // Only now: a sweep meeting it before the session knows of the plan would
+    // take it for one the account never got.
+    _inFlight.remove(key);
     _emit(PurchaseActivityKind.applied, p);
+    return const RestoreResult(RestoreOutcome.restored);
   }
 
   Future<void> dispose() async {
@@ -985,6 +1357,7 @@ class PurchaseDelivery {
       _auth.credentials.removeListener(_onSession);
     }
     offer.dispose();
+    _progress.dispose();
     await _sub?.cancel();
     await _activity.close();
   }

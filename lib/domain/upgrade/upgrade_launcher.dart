@@ -4,9 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
-import 'package:store_services/store_services.dart';
 
-import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/repositories/auth/auth_session.dart';
 import 'package:admin/domain/upgrade/purchase_delivery.dart';
@@ -14,10 +12,9 @@ import 'package:admin/domain/upgrade/purchase_offer.dart';
 import 'package:admin/domain/upgrade/purchase_service.dart';
 import 'package:admin/domain/upgrade/store_build.dart';
 import 'package:admin/domain/upgrade/upgrade_route.dart';
+import 'package:admin/domain/upgrade/upgrade_sheet.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/utils/external_url.dart';
-import 'package:admin/ui/core/widgets/legal_links.dart';
-import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/features/auth/widgets/name_required_dialog.dart';
 import 'package:admin/utils/url_safety.dart';
@@ -236,343 +233,33 @@ Future<void> openStoreSubscriptions({
   );
 }
 
-/// Bottom sheet listing the store products. Owns a [PurchaseService] for its
-/// lifetime, which lists the products and starts a purchase; the purchase
-/// itself is delivered by the app-lifetime [PurchaseDelivery]
-/// (`Services.purchases`), and the sheet closes once one is applied.
+/// The purchase sheet ([UpgradeSheet]), open at once: it finds out what there
+/// is to buy with the user watching, rather than leaving the tap unanswered.
+/// Owns a [PurchaseService] for its lifetime; the purchase itself is delivered
+/// by the app-lifetime [PurchaseDelivery] (`Services.purchases`).
 Future<void> showUpgradeSheet(BuildContext context) async {
   final services = context.read<Services>();
   final delivery = services.purchases;
-  final svc = delivery == null
-      ? null
-      : PurchaseService(auth: services.auth, delivery: delivery);
-  if (svc == null || !await svc.isAvailable) {
-    // Store billing unreachable (no Play Services, not signed in to the
-    // store). Only store builds open this sheet ([resolveUpgradeRoute]; the
-    // F-Droid build takes the portal path), and a store build may not send
-    // anyone to an external purchase, so: say so, and offer to try again.
-    await svc?.dispose();
-    if (context.mounted) {
-      Notify.error(
-        context,
-        context.tr('store_billing_unreachable'),
-        retryOp: () async {
-          if (context.mounted) await showUpgradeSheet(context);
-        },
-      );
-    }
+  if (delivery == null) {
+    // Only store builds open this sheet ([resolveUpgradeRoute]; the F-Droid
+    // build takes the portal path), and a store build may not send anyone to
+    // an external purchase.
+    Notify.error(context, context.tr('store_billing_unreachable'));
     return;
   }
-  // Purchases stay off until the hosted service says it takes them, and has
-  // given this account a token to tie one to (it fails closed): no store
-  // sheet, so nobody pays for a plan that can't be applied.
-  if (!await svc.loadConfig()) {
-    if (context.mounted) {
-      Notify.info(context, context.tr('in_app_purchases_unavailable'));
-    }
-    await svc.dispose();
-    return;
-  }
-  // The hosted service applies a purchase to the user's own account (the
-  // config's `account_key`); while a company of another account is active,
-  // a plan bought here would never reach that company. A session that does
-  // not know its account key yet is not "another account".
-  //
-  // A live store plan is sold over only when the purchase replaces a Legacy
-  // Play subscription (the config's `replaces_v1_play`): anything else is
-  // managed in the store, never billed twice.
-  if (svc.saleRefusal case final refusal?) {
-    await svc.dispose();
-    final message = switch (refusal) {
-      SaleRefusal.unavailable => 'in_app_purchases_unavailable',
-      SaleRefusal.otherAccount => 'store_purchase_own_account_only',
-      SaleRefusal.activeStorePlan => null,
-    };
-    if (message == null) {
-      if (context.mounted) {
-        Notify.info(context, context.tr('plan_billed_in_app_store'));
-      }
-      await openManageSubscriptions();
-    } else if (context.mounted) {
-      Notify.info(context, context.tr(message));
-    }
-    return;
-  }
-  // A store account that already subscribes in this app would be billed
-  // twice: the sheet offers only Restore then.
-  final alreadySubscribed = await svc.hasActiveStoreSubscription();
-  await svc.init();
-  if (!context.mounted) {
-    await svc.dispose();
-    return;
-  }
-  await showModalBottomSheet<void>(
+  final service = PurchaseService(auth: services.auth, delivery: delivery);
+  final manage = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (sheetContext) => UpgradeSheet(
-      service: svc,
-      store: delivery!.store,
-      alreadySubscribed: alreadySubscribed,
-      replacesLegacyPlay: svc.replacesLegacyPlay,
-    ),
+    builder: (_) => UpgradeSheet(service: service),
   );
-  await svc.dispose();
-}
-
-/// The purchase sheet's body. Lists each plan with what App Review 3.1.2 and
-/// Play's subscriptions policy require next to a subscription's buy button:
-/// its name, how often it bills, the billed amount as the most prominent
-/// figure, the store's auto-renew and cancel terms, and the privacy policy
-/// and terms of service.
-@visibleForTesting
-class UpgradeSheet extends StatefulWidget {
-  const UpgradeSheet({
-    super.key,
-    required this.service,
-    required this.store,
-    this.alreadySubscribed = false,
-    this.replacesLegacyPlay = false,
-  });
-
-  final PurchaseService service;
-
-  /// Whose renewal terms to state. Never the other store's: App Review
-  /// rejects a build that names Google Play, and the reverse reads as wrong.
-  final PurchaseStore store;
-
-  /// This store account already subscribes in this app (StoreKit's current
-  /// entitlements, Play's owned subscriptions): say so and offer Restore,
-  /// instead of selling a second.
-  final bool alreadySubscribed;
-
-  /// A plan bought here replaces the account's Legacy-app Google Play
-  /// subscription ([PurchaseService.replacesLegacyPlay]): say that the Legacy
-  /// one is cancelled, and its unused time refunded, once the new one is
-  /// active.
-  final bool replacesLegacyPlay;
-
-  @override
-  State<UpgradeSheet> createState() => _UpgradeSheetState();
-}
-
-class _UpgradeSheetState extends State<UpgradeSheet> {
-  StreamSubscription<PurchaseActivity>? _sub;
-  bool _closed = false;
-
-  /// "Will be applied later" is said once per sheet: the delivery tries
-  /// again with a backoff, and each try that fails reports it again.
-  bool _toldRetryLater = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _sub = widget.service.outcomes.listen(_onOutcome);
+  await service.dispose();
+  if (manage != true) return;
+  // A live store plan is managed in the store, never billed twice. Said
+  // before the app switches away, or the store simply appears.
+  if (context.mounted) {
+    Notify.info(context, context.tr('plan_billed_in_app_store'));
   }
-
-  @override
-  void dispose() {
-    unawaited(_sub?.cancel());
-    super.dispose();
-  }
-
-  void _onOutcome(PurchaseActivity a) {
-    if (!mounted) return;
-    switch (a.kind) {
-      case PurchaseActivityKind.applied:
-        // The first applied purchase ends the sale; the plan is on the
-        // account now (the delivery refreshed the session).
-        if (_closed) return;
-        _closed = true;
-        Notify.success(context, context.tr('thank_you_for_your_purchase'));
-        // Only a sheet still on screen: one the user closed (its own close
-        // button, a swipe) stays mounted while it animates out, and a pop
-        // then would close the page under it (Plan, Account Management).
-        if (ModalRoute.of(context)?.isCurrent ?? false) {
-          Navigator.of(context).pop();
-        }
-      case PurchaseActivityKind.rejected:
-        Notify.error(
-          context,
-          context.tr('store_purchase_not_applied'),
-          detail: _nonBlank(a.message),
-        );
-      case PurchaseActivityKind.retryLater:
-        if (_toldRetryLater) return;
-        _toldRetryLater = true;
-        Notify.warning(context, context.tr('store_purchase_retry_later'));
-      case PurchaseActivityKind.failed:
-        Notify.error(
-          context,
-          context.tr('store_purchase_failed'),
-          detail: _nonBlank(a.message),
-        );
-      case PurchaseActivityKind.pending:
-      case PurchaseActivityKind.delivering:
-      case PurchaseActivityKind.canceled:
-        break;
-    }
-  }
-
-  static String? _nonBlank(String? s) =>
-      (s == null || s.trim().isEmpty) ? null : s.trim();
-
-  @override
-  Widget build(BuildContext context) {
-    final service = widget.service;
-    final tokens = context.inTheme;
-    final textTheme = Theme.of(context).textTheme;
-    final caption = textTheme.bodySmall?.copyWith(color: tokens.ink2);
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: EdgeInsets.all(InSpacing.lg(context)),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // The sheet can fill the screen, leaving no barrier to tap, so
-            // it closes from its own header as well as by a swipe down.
-            Row(
-              children: [
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    headingLevel: 1,
-                    child: Text(
-                      context.tr('upgrade'),
-                      style: textTheme.titleLarge,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  key: const ValueKey('upgrade_sheet_close'),
-                  tooltip: context.tr('close'),
-                  icon: const Icon(Icons.close),
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ],
-            ),
-            SizedBox(height: InSpacing.md(context)),
-            if (widget.alreadySubscribed)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text(
-                  key: const ValueKey('store_subscription_already_active'),
-                  context.tr(switch (widget.store) {
-                    PurchaseStore.appStore =>
-                      'store_subscription_already_active',
-                    PurchaseStore.googlePlay =>
-                      'store_subscription_already_active_google',
-                  }),
-                ),
-              )
-            else ...[
-              if (widget.replacesLegacyPlay)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text(
-                    key: const ValueKey('store_replaces_legacy_play'),
-                    context.tr('store_legacy_play_replaced_on_subscribe'),
-                  ),
-                ),
-              ValueListenableBuilder<bool>(
-                valueListenable: service.busy,
-                builder: (context, busy, _) => ValueListenableBuilder(
-                  valueListenable: service.products,
-                  builder: (context, products, _) {
-                    if (busy && products.isEmpty) {
-                      return const Padding(
-                        padding: EdgeInsets.all(24),
-                        child: Center(child: CircularProgressIndicator()),
-                      );
-                    }
-                    if (products.isEmpty) {
-                      return Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Text(context.tr('no_results')),
-                      );
-                    }
-                    return Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (final p in products)
-                          _PlanTile(
-                            product: p,
-                            onTap: busy ? null : () => service.buy(p),
-                          ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-              SizedBox(height: InSpacing.md(context)),
-              Text(
-                context.tr(switch (widget.store) {
-                  PurchaseStore.appStore => 'store_auto_renew_terms_apple',
-                  PurchaseStore.googlePlay => 'store_auto_renew_terms_google',
-                }),
-                key: const ValueKey('store_auto_renew_terms'),
-                style: caption,
-              ),
-            ],
-            const LegalLinks(alignment: WrapAlignment.center),
-            TextButton(
-              onPressed: () => service.restore(),
-              child: Text(context.tr('restore_purchases')),
-            ),
-            // A Legacy-app subscription can't be restored here, and needn't
-            // be: the plan is on the account already.
-            Text(
-              context.tr('restore_purchases_help'),
-              textAlign: TextAlign.center,
-              style: caption,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// One plan: its name and billing period, and the price it bills — the
-/// largest figure on the row.
-class _PlanTile extends StatelessWidget {
-  const _PlanTile({required this.product, required this.onTap});
-
-  final StoreProduct product;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.inTheme;
-    final textTheme = Theme.of(context).textTheme;
-    final description = product.description.trim();
-    return ListTile(
-      title: Text(product.title),
-      subtitle: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            context.tr(switch (billingPeriodOf(product.id)) {
-              PlanBillingPeriod.monthly => 'store_billed_monthly',
-              PlanBillingPeriod.yearly => 'store_billed_yearly',
-            }),
-          ),
-          if (description.isNotEmpty) Text(description),
-        ],
-      ),
-      // A store-formatted amount: laid out left-to-right in every language,
-      // unless the store wrote it in an RTL script.
-      trailing: LtrText(
-        product.price,
-        keepRtlScript: true,
-        style: textTheme.titleMedium?.copyWith(
-          color: tokens.accentInk,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-      onTap: onTap,
-    );
-  }
+  await openManageSubscriptions();
 }

@@ -3538,5 +3538,21 @@
   "export_before_deleting": "Wait for the email and download your data before you delete anything.",
   "signup_terms_sentence": "By creating an account you agree to our :terms and :privacy.",
   "password_min_length": "At least :count characters",
-  "signup_heading": "Create your account"
+  "signup_heading": "Create your account",
+  "store_opening_apple": "Opening the App Store…",
+  "store_opening_google": "Opening Google Play…",
+  "store_finish_in_window": "Finish in the App Store window. It may be behind this one.",
+  "store_purchase_canceled": "Purchase cancelled. You weren't charged.",
+  "store_purchase_complete": "Purchase complete",
+  "store_plan_activating": "Activating your plan…",
+  "store_plan_activating_long": "This is taking longer than usual. You can close this, and your plan will still be activated.",
+  "store_plan_active": "Your plan is active",
+  "store_pending_body": "Your plan starts once it's approved. Don't buy it again.",
+  "store_purchase_delayed": "Your plan isn't active yet",
+  "store_purchase_delayed_body": "You've paid, but your plan couldn't be activated yet. We'll keep trying, so don't buy it again.",
+  "store_choose_another_plan": "Choose another plan",
+  "store_restored": "Your purchases are restored",
+  "store_restore_already": "Your purchases are already on this account",
+  "store_restore_other_account": "Your purchase was made for another Invoice Ninja account",
+  "store_restore_later": "A purchase was found but couldn't be applied yet. We'll keep trying."
 }

@@ -12,6 +12,7 @@ import 'package:admin/domain/upgrade/purchase_delivery.dart';
 import 'package:admin/domain/upgrade/store_build.dart';
 import 'package:admin/domain/upgrade/upgrade_launcher.dart';
 import 'package:admin/domain/upgrade/upgrade_route.dart';
+import 'package:admin/domain/upgrade/upgrade_sheet.dart';
 import 'package:admin/domain/upgrade/white_label.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/field_label.dart';
@@ -647,8 +648,25 @@ class _HostedActionsCardState extends State<_HostedActionsCard> {
 /// back this store account's purchases, and the app-wide delivery applies
 /// any the account doesn't have yet. Works while new purchases are switched
 /// off, since it only re-delivers what was already paid for.
-class _RestorePurchasesButton extends StatelessWidget {
+class _RestorePurchasesButton extends StatefulWidget {
   const _RestorePurchasesButton();
+
+  @override
+  State<_RestorePurchasesButton> createState() =>
+      _RestorePurchasesButtonState();
+}
+
+class _RestorePurchasesButtonState extends State<_RestorePurchasesButton> {
+  bool _busy = false;
+
+  Future<void> _restore() async {
+    final delivery = context.read<Services>().purchases;
+    if (delivery == null) return;
+    final tell = restoreTeller(context);
+    setState(() => _busy = true);
+    tell(await delivery.restore());
+    if (mounted) setState(() => _busy = false);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -656,14 +674,14 @@ class _RestorePurchasesButton extends StatelessWidget {
       alignment: AlignmentDirectional.centerStart,
       child: TextButton.icon(
         key: const ValueKey('plan_restore_purchases'),
-        icon: const Icon(Icons.restore, size: 18),
+        icon: _busy
+            ? const SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.restore, size: 18),
         label: Text(context.tr('restore_purchases')),
-        onPressed: () {
-          final delivery = context.read<Services>().purchases;
-          if (delivery == null) return;
-          Notify.info(context, context.tr('store_restore_requested'));
-          unawaited(delivery.restore());
-        },
+        onPressed: _busy ? null : _restore,
       ),
     );
   }

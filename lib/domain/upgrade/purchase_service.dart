@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart' show PlatformException;
 import 'package:logging/logging.dart';
 import 'package:store_services/store_services.dart';
 
@@ -95,15 +94,41 @@ PlanBillingPeriod billingPeriodOf(String productId) =>
     ? PlanBillingPeriod.yearly
     : PlanBillingPeriod.monthly;
 
-/// The upgrade sheet's side of an in-app purchase: lists the store products
-/// and starts a purchase. Created when the sheet opens, disposed when it
-/// closes.
+/// What the purchase sheet has to offer ([PurchaseService.plans]).
+enum PlansState {
+  loading,
+
+  /// [PurchaseService.products] can be bought.
+  ready,
+
+  /// The store or the hosted service didn't answer. Worth another try.
+  unreachable,
+
+  /// [SaleRefusal.unavailable].
+  unavailable,
+
+  /// [SaleRefusal.otherAccount].
+  otherAccount,
+
+  /// [SaleRefusal.activeStorePlan]: managed in the store instead.
+  activeStorePlan,
+
+  /// The store account already subscribes in this app, so another would bill
+  /// twice: only Restore.
+  alreadySubscribed,
+}
+
+/// How long the sheet waits for each thing it needs before it can sell.
+const kPlansTimeout = Duration(seconds: 15);
+
+/// The upgrade sheet's side of an in-app purchase: finds out whether a plan
+/// may be sold, lists them, and starts a purchase. Created when the sheet
+/// opens, disposed when it closes.
 ///
 /// It never delivers anything. Every purchase update — this sheet's purchase,
 /// a renewal, an Ask to Buy approved days later — reaches the app-lifetime
-/// [PurchaseDelivery], which posts it to `/api/admin/subscription` and
-/// reports on [PurchaseDelivery.activity]; this follows that to keep [busy]
-/// right and to tell the sheet when a purchase was [applied].
+/// [PurchaseDelivery], which posts it to `/api/admin/subscription`, and
+/// follows the one the user started on [progress].
 ///
 /// The SDK itself sits behind [StoreBilling] (`package:store_services`), so
 /// the F-Droid build can drop Play Billing — there it reports unavailable, and
@@ -126,19 +151,18 @@ class PurchaseService {
 
   StoreBilling get _iap => _delivery.billing;
 
-  StreamSubscription<PurchaseActivity>? _sub;
   VoidCallback? _releaseSheet;
+  bool _disposed = false;
+  final ValueNotifier<PlansState> plans = ValueNotifier(PlansState.loading);
   final ValueNotifier<List<StoreProduct>> products = ValueNotifier(const []);
-  final ValueNotifier<bool> busy = ValueNotifier(false);
+
+  /// The purchase the user started, here or in a sheet since closed.
+  ValueListenable<PurchaseProgress?> get progress => _delivery.progress;
+
+  PurchaseStore get store => _delivery.store;
 
   /// What [loadConfig] last answered; [IapConfig.closed] until it has.
   IapConfig _config = IapConfig.closed;
-
-  final _outcomes = StreamController<PurchaseActivity>.broadcast();
-
-  /// The delivery outcomes the sheet tells the user about: applied, rejected
-  /// (with the server's message), retry later, and a failed store purchase.
-  Stream<PurchaseActivity> get outcomes => _outcomes.stream;
 
   /// True only on store platforms with a reachable billing backend.
   Future<bool> get isAvailable => _iap.isAvailable();
@@ -202,89 +226,98 @@ class PurchaseService {
     return ids.any((id) => kProductPlans.contains(planSlugOf(id)));
   }
 
-  /// Follows the delivery and lists the products.
-  Future<void> init() async {
+  /// The sheet is open: it says what happens to a purchase, so the app-wide
+  /// notices don't. Until [dispose].
+  void holdSheet() {
+    if (_releaseSheet != null) return;
+    _delivery.settleProgress();
     _releaseSheet = _delivery.holdSheet();
-    _sub = _delivery.activity.listen(_onActivity);
-    await _queryProducts();
   }
 
-  Future<void> _queryProducts() async {
-    busy.value = true;
+  /// Finds out what there is to offer, on [plans].
+  Future<void> load() async {
+    if (_disposed) return;
+    plans.value = PlansState.loading;
+    PlansState state;
     try {
-      final resp = await _iap.queryProducts(productIdsFor(_delivery.store));
-      if (resp.error != null) {
-        _log.warning('queryProductDetails: ${resp.error}');
-      }
-      products.value = inPlanOrder(resp.products);
-    } finally {
-      busy.value = false;
+      state = await _load();
+    } catch (e) {
+      _log.warning('loading the plans: $e');
+      state = PlansState.unreachable;
     }
+    if (!_disposed) plans.value = state;
   }
 
+  Future<PlansState> _load() async {
+    // Store billing unreachable: no Play Services, not signed in to the store.
+    if (!await isAvailable.timeout(kPlansTimeout)) {
+      return PlansState.unreachable;
+    }
+    // Purchases stay off until the hosted service says it takes them, and has
+    // given this account a token to tie one to (it fails closed), so nobody
+    // pays for a plan that can't be applied.
+    await loadConfig().timeout(kPlansTimeout);
+    // A plan bought while a company of another account is active would never
+    // reach that company. A session that does not know its account key yet is
+    // not "another account". A live store plan is sold over only when the
+    // purchase replaces a Legacy Play subscription.
+    switch (saleRefusal) {
+      case SaleRefusal.unavailable:
+        return PlansState.unavailable;
+      case SaleRefusal.otherAccount:
+        return PlansState.otherAccount;
+      case SaleRefusal.activeStorePlan:
+        return PlansState.activeStorePlan;
+      case null:
+        break;
+    }
+    if (await hasActiveStoreSubscription().timeout(kPlansTimeout)) {
+      return PlansState.alreadySubscribed;
+    }
+    final resp = await _iap
+        .queryProducts(productIdsFor(store))
+        .timeout(kPlansTimeout);
+    if (resp.error != null) {
+      _log.warning('queryProductDetails: ${resp.error}');
+    }
+    if (_disposed) return PlansState.loading;
+    products.value = inPlanOrder(resp.products);
+    return products.value.isEmpty ? PlansState.unreachable : PlansState.ready;
+  }
+
+  /// Starts a purchase; what comes of it is on [progress].
   Future<void> buy(StoreProduct product) async {
     // Never take money that could not be credited to this account, nor money
     // the store can't tie to it.
     if (!sellsToActiveAccount) {
       _log.warning('the config does not sell to this account, no purchase');
+      // Something changed since the plans were listed (one landed on the
+      // account, another company became active): show what.
+      await load();
       return;
     }
-    final token = _config.appAccountToken!;
-    busy.value = true;
-    try {
-      await _iap.buyNonConsumable(product, applicationUserName: token);
-    } catch (e) {
-      // A purchase that never started sends no purchase-stream event to clear
-      // [busy], so the sheet would stay disabled; and nothing would say why.
-      // StoreKit refuses a product that still has an unfinished transaction
-      // this way (`storekit_duplicate_product_object`,
-      // in_app_purchase_storekit 0.4.10).
-      busy.value = false;
-      _log.warning('buyNonConsumable: $e');
-      if (!_outcomes.isClosed) {
-        _outcomes.add(
-          PurchaseActivity(
-            PurchaseActivityKind.failed,
-            productId: product.id,
-            message: e is PlatformException ? (e.message ?? e.code) : null,
-          ),
-        );
-      }
-    }
+    await _delivery.buy(product, token: _config.appAccountToken!);
+  }
+
+  /// Tries again to apply a purchase that has been paid for.
+  Future<void> retryPurchase() => _delivery.retryPurchase();
+
+  /// Stops waiting on an approval, and offers the plans again.
+  Future<void> chooseAgain() {
+    _delivery.forgetPending();
+    return load();
   }
 
   /// Asks the store to hand back this account's purchases; each one reaches
   /// [PurchaseDelivery]. Never gated on [loadConfig].
-  Future<void> restore() => _delivery.restore();
-
-  void _onActivity(PurchaseActivity a) {
-    if (busy.value != _busyAfter(a.kind)) busy.value = _busyAfter(a.kind);
-    switch (a.kind) {
-      case PurchaseActivityKind.applied:
-      case PurchaseActivityKind.rejected:
-      case PurchaseActivityKind.retryLater:
-      case PurchaseActivityKind.failed:
-        if (!_outcomes.isClosed) _outcomes.add(a);
-      case PurchaseActivityKind.pending:
-      case PurchaseActivityKind.delivering:
-      case PurchaseActivityKind.canceled:
-        break;
-    }
-  }
-
-  // A cancelled store sheet sends `canceled`, not `error` (StoreKit 2, and
-  // Play's user-cancelled) — it must clear [busy] too, or every plan tile
-  // stayed disabled until the sheet was reopened.
-  static bool _busyAfter(PurchaseActivityKind kind) => switch (kind) {
-    PurchaseActivityKind.pending || PurchaseActivityKind.delivering => true,
-    _ => false,
-  };
+  Future<RestoreResult> restore() => _delivery.restore();
 
   Future<void> dispose() async {
+    if (_disposed) return;
+    _disposed = true;
     _releaseSheet?.call();
-    await _sub?.cancel();
-    await _outcomes.close();
+    if (!_delivery.sheetOpen) _delivery.settleProgress();
+    plans.dispose();
     products.dispose();
-    busy.dispose();
   }
 }

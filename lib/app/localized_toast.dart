@@ -4,7 +4,7 @@ import 'package:logging/logging.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/toast_controller.dart';
 
-enum LocalizedToastKind { info, warning, error }
+enum LocalizedToastKind { success, info, warning, error }
 
 /// Toast a localized [key] straight onto the context-free [ToastController]
 /// (rather than `Notify`, which needs a context to find it) — for code that
@@ -52,6 +52,8 @@ void showLocalizedToast({
   }(), 'toast "$key" has placeholders with no params passed.');
   final message = loc.lookup(key, params);
   switch (kind) {
+    case LocalizedToastKind.success:
+      toasts.success(message, detail: detail);
     case LocalizedToastKind.info:
       toasts.info(message, detail: detail);
     case LocalizedToastKind.warning:

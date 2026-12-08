@@ -1,6 +1,6 @@
 # In-app purchases
 
-Companion to CLAUDE.md § Strict rules. How the store builds sell a hosted plan in-app and deliver it to the account: which builds sell, what the app waits for before it posts or finishes a purchase, which answers finish one, which key a purchase is posted under, and where the copy lives. The code is `lib/domain/upgrade/` (`store_build.dart`, `upgrade_route.dart`, `upgrade_launcher.dart`, `purchase_delivery.dart`, `purchase_service.dart`) over `StoreBilling` in `packages/store_services` (docs/fdroid.md for the FOSS twin).
+Companion to CLAUDE.md § Strict rules. How the store builds sell a hosted plan in-app and deliver it to the account: which builds sell, what the app waits for before it posts or finishes a purchase, which answers finish one, which key a purchase is posted under, and where the copy lives. The code is `lib/domain/upgrade/` (`store_build.dart`, `upgrade_route.dart`, `upgrade_launcher.dart`, `upgrade_sheet.dart`, `purchase_delivery.dart`, `purchase_service.dart`) over `StoreBilling` in `packages/store_services` (docs/fdroid.md for the FOSS twin).
 
 ## Store builds never link to an external purchase
 
@@ -75,6 +75,33 @@ Tests: `test/domain/upgrade/purchase_delivery_test.dart`.
 | 403, 429, 5xx, a 400 entity-missing, no network | left unfinished and tried again | left unacknowledged and tried again |
 
 Finished too early, a purchase the account never got is gone: StoreKit never hands back a finished transaction, and Play never refunds an acknowledged one.
+
+## The user always sees where their purchase stands, and nothing is sold over one that isn't settled
+
+Tapping a plan used to change nothing on screen: the rows stopped taking taps, and a `ListTile` with no `onTap` doesn't look any different. Every later state was that same invisible flag. Worse, a paid purchase the server couldn't take yet, or refused, cleared the flag, so the plans could be bought again; Play stops only the same product being bought twice.
+
+`PurchaseDelivery.progress` (`PurchaseProgress`) is the one purchase the user started here, kept for the app's life. Only `buy` starts one, so a renewal or a purchase found at launch never shows. The sheet (`upgrade_sheet.dart`) draws it, `PurchaseNotices` tells it when the sheet has been closed, and `blocksSale` refuses a second sale.
+
+| Phase | What the sheet shows | Sold over? |
+|---|---|---|
+| `opening` | a spinner on the plan, the rest dimmed, "Opening the App Store…" (on a Mac, after 5 s, that its window may be behind) | no |
+| `canceled` | the plans, "You weren't charged" | yes |
+| `failed` | the plans, "The store couldn't complete the purchase" | yes |
+| `pending` (Ask to Buy) | a panel, with "Choose another plan": neither store says when an approval is declined | no |
+| `activating` | a panel, from the moment the store says paid, before the server is asked anything | no |
+| `active` | a panel with Done | no |
+| `delayed` | a panel with Retry: paid, still being tried | no |
+| `refused` | a panel with the server's reason and Contact Us | no |
+
+- **Only a cancel may say nothing was charged.** A failure can be StoreKit refusing a product that has a paid, unfinished transaction (`storekit_duplicate_product_object`): that one is delivered, never called a failure.
+- **A retry never goes back to the plans.** A store that can't be asked answers "nothing unfinished" too (`StoreBilling.unfinishedPurchases`), so no answer is no proof.
+- **Play names no product when its sheet is cancelled or fails,** so a blank id belongs to the purchase being opened.
+- **StoreKit's `buyNonConsumable` returns once its sheet is done with, and the outcome follows on the stream;** Play's returns as its sheet opens. An Apple purchase that hears nothing for `kStoreAnswerGrace` stops waiting.
+- **Closing the sheet** forgets a purchase that is over (`settleProgress`) and keeps one that isn't, so opening it again shows the same one.
+- **The sheet opens at once** and finds out what it can sell with the user watching (`PurchaseService.load`, `PlansState`), with Retry when the store or the server doesn't answer. It used to open only once all of that had answered.
+- **Restore always answers** (`RestoreResult`), "Nothing to restore" included. It holds the sheet, so the caller says it and the notices don't say it twice.
+
+Tests: `purchase_service_test.dart`, `upgrade_sheet_test.dart`, `test/app/purchase_notices_test.dart`.
 
 ## The delivery key is the config's account_key
 
