@@ -1,4 +1,6 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -195,4 +197,35 @@ void main() {
     expect(find.byType(LinkText), findsNothing);
     expect(tester.widget<Text>(find.text('Acme Corp')).style, _base);
   });
+
+  testWidgets('keeps the hand cursor where the text is selectable', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildInTheme(InTheme.light),
+        home: Scaffold(
+          body: SelectionArea(
+            child: Column(
+              children: [
+                LinkText(label: 'a link', onTap: () {}),
+                const Text('plain'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    Future<MouseCursor?> over(String text) async {
+      await mouse.moveTo(tester.getCenter(find.text(text)));
+      await tester.pump();
+      return RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1);
+    }
+
+    expect(await over('a link'), SystemMouseCursors.click);
+    expect(await over('plain'), SystemMouseCursors.text);
+  }, variant: TargetPlatformVariant.desktop());
 }

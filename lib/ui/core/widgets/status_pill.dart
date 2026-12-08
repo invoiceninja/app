@@ -201,6 +201,8 @@ class _LinkPillState extends State<_LinkPill> {
             type: MaterialType.transparency,
             child: InkWell(
               onTap: pill.onTap,
+              // Its own default is the arrow on desktop, over the hand above.
+              mouseCursor: SystemMouseCursors.click,
               borderRadius: BorderRadius.circular(InRadii.r2),
               // Three states, three answers. Hover is transparent because the
               // MouseRegion above owns it; pressed darkens; focus is a border

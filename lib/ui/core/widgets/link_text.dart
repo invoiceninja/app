@@ -107,7 +107,12 @@ class _LinkTextState extends State<LinkText> {
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovering = true),
       onExit: (_) => setState(() => _hovering = false),
-      child: text,
+      // Selectable text (a record's page) sets a cursor of its own, the
+      // I-beam, which is nearer the pointer than the hand above and wins.
+      child: DefaultSelectionStyle.merge(
+        mouseCursor: SystemMouseCursors.click,
+        child: text,
+      ),
     );
   }
 }
