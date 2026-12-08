@@ -3562,6 +3562,7 @@
   "menu_bar": "Menu Bar",
   "menu_bar_animations": "Animate the Icon",
   "menu_bar_animations_help": "The ninja reacts when you start, switch or stop a task. It stays still if your Mac's Reduce Motion is on.",
+  "stops_named_task": "Stops “:task”",
   "menu_bar_timer": "Show Timer in Menu Bar",
   "menu_bar_timer_help": "See your running timer and recent tasks. While it's shown, closing the window keeps Invoice Ninja running.",
   "menu_bar_close_hint": "Invoice Ninja is still running. Find it here or in the Dock. To quit, press ⌘Q.",

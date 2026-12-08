@@ -161,6 +161,27 @@ void main() {
       );
     });
 
+    testWidgets('a new task is made running, In progress', (tester) async {
+      final (fixture, _) = await setUpTask(tester, statusId: 'st1');
+      addTearDown(fixture.dispose);
+      final made = await tester.runAsync(
+        () => TaskActions.createInBackground(
+          fixture.services,
+          companyId: 'co1',
+          description: 'Paint the gate',
+          tr: (key) => key,
+        ),
+      );
+      expect(made, isTrue);
+      final running = await tester.runAsync(
+        () => fixture.services.tasks
+            .watchRunningList(companyId: 'co1', limit: 5)
+            .first,
+      );
+      expect(running!.single.description, 'Paint the gate');
+      expect(running.single.statusId, 'st3');
+    });
+
     testWidgets('a booking is left for the app to ask about', (tester) async {
       final (fixture, _) = await setUpTask(tester, statusId: 'st1');
       addTearDown(fixture.dispose);

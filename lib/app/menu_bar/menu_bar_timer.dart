@@ -43,6 +43,7 @@ class MenuBarTimer {
     required this.military,
     required this.start,
     required this.openTask,
+    required this.create,
     required this.newTask,
     required this.refresh,
     DateTime Function()? now,
@@ -75,6 +76,12 @@ class MenuBarTimer {
     Future<void> Function()? andStart,
   })
   openTask;
+
+  /// Makes a running task called [name], with nothing on screen. False when it
+  /// could not be saved.
+  final Future<bool> Function(String companyId, String name) create;
+
+  /// Opens the new task form.
   final VoidCallback newTask;
 
   /// Asks the server for what changed — a timer started on the phone.
@@ -350,7 +357,7 @@ class MenuBarTimer {
         case 'view':
           openTask(companyId, id);
         case 'newTask' when !locked.value:
-          newTask();
+          await _create(companyId, args);
       }
     } catch (e, st) {
       _log.warning('menu bar timer "$method" failed', e, st);
@@ -364,24 +371,33 @@ class MenuBarTimer {
     String id,
     Map<String, Object?> args,
   ) async {
-    Future<void> stopOld() async {
-      final old = args['stopId'] as String? ?? '';
-      if (old.isEmpty) return;
-      await _stop(companyId, old, since: args['since']);
-    }
-
     // Its open form would save over the time log this writes.
     if (id == _editingTaskId) return bridge.showWindow();
-    if (await start(companyId, id)) return stopOld();
+    if (await start(companyId, id)) return _stopOld(companyId, args);
     await bridge.showWindow();
     openTask(
       companyId,
       id,
       andStart: () async {
         final task = await tasks.watch(companyId: companyId, id: id).first;
-        if (task?.isRunning ?? false) await stopOld();
+        if (task?.isRunning ?? false) await _stopOld(companyId, args);
       },
     );
+  }
+
+  /// The same, for a task that doesn't exist yet.
+  Future<void> _create(String companyId, Map<String, Object?> args) async {
+    if (!(_company?.can('create_task') ?? false)) return;
+    final name = args['name'] as String? ?? '';
+    if (await create(companyId, name)) return _stopOld(companyId, args);
+    await bridge.showWindow();
+    newTask();
+  }
+
+  Future<void> _stopOld(String companyId, Map<String, Object?> args) async {
+    final old = args['stopId'] as String? ?? '';
+    if (old.isEmpty) return;
+    await _stop(companyId, old, since: args['since']);
   }
 
   bool _mayStop(Task t) => t.id != _editingTaskId && _canEdit(t);

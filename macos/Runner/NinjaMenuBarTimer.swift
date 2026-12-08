@@ -77,6 +77,7 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
   var showWindow: () -> Void = {}
 
   private var state = State()
+  private let prompt = NinjaTaskPrompt()
   private var item: NSStatusItem?
   private var visibility: NSKeyValueObservation?
   private var appearance: NSKeyValueObservation?
@@ -118,6 +119,7 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
   func apply(_ map: [String: Any]) {
     let old = state
     state = State(map)
+    if state.locked || !state.visible || state.companyId != old.companyId { prompt.close() }
     guard state.visible else { remove(); return }
     installIfNeeded()
     if let slept = sleptAt, !state.timers.contains(where: { $0.since < slept }) {
@@ -466,6 +468,9 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     }
 
     var recents = state.recents
+    // "Switch To" stops the one timer it switches from.
+    let from =
+      timers.count == 1 && timers[0].canStop && !timers[0].editing ? timers[0] : nil
     if timers.isEmpty {
       if let due = state.due {
         menu.addItem(row("\(text("dueNow")): \(due.title)…") { [weak self] in
@@ -477,16 +482,15 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
         let first = recents.removeFirst()
         menu.addItem(startRow(first, title: text("resume").replacingOccurrences(of: "{task}", with: first.title)))
       }
+      if state.canCreate { menu.addItem(newTaskRow()) }
     }
-    if !recents.isEmpty {
+    if !recents.isEmpty || (state.canCreate && !timers.isEmpty) {
       menu.addItem(.separator())
       menu.addItem(header(text(
         timers.isEmpty ? "recent" : timers.count == 1 ? "switchTo" : "startAnother")))
-      for recent in recents {
-        let item = startRow(
-          recent, title: recent.title,
-          // "Switch To" stops the one timer it switches from.
-          from: timers.count == 1 && timers[0].canStop && !timers[0].editing ? timers[0] : nil)
+      var rows = recents.map { startRow($0, title: $0.title, from: from) }
+      if state.canCreate && !timers.isEmpty { rows.insert(newTaskRow(from: from), at: 0) }
+      for item in rows {
         item.indentationLevel = 1
         menu.addItem(item)
       }
@@ -500,12 +504,6 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     }
     menu.addItem(today)
     menu.addItem(.separator())
-    if state.canCreate {
-      menu.addItem(row(text("newTask")) { [weak self] in
-        self?.showWindow()
-        self?.choose("newTask", "")
-      })
-    }
     menu.addItem(row(text("open")) { [weak self] in self?.showWindow() })
     addQuit(menu)
   }
@@ -585,6 +583,30 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
         extra["since"] = Self.ms(from.since)
       }
       self?.choose("start", task.id, extra)
+    }
+  }
+
+  /// Asks what to call it, and starts it; nothing of the app's own opens.
+  private func newTaskRow(from: RunningTimer? = nil) -> NSMenuItem {
+    row(text("newTask") + "…") { [weak self] in
+      // Once the menu has gone, or it takes the keyboard back as it closes.
+      DispatchQueue.main.async { self?.askForTask(from: from) }
+    }
+  }
+
+  private func askForTask(from: RunningTimer?) {
+    guard let button = item?.button, let window = button.window else { return }
+    let note = from.map { text("stops").replacingOccurrences(of: "{task}", with: $0.title) }
+    prompt.show(
+      under: window.convertToScreen(button.convert(button.bounds, to: nil)),
+      question: text("question"), note: note ?? "", rtl: state.rtl
+    ) { [weak self] name in
+      var extra: [String: Any] = ["name": name]
+      if let from = from {
+        extra["stopId"] = from.id
+        extra["since"] = Self.ms(from.since)
+      }
+      self?.choose("newTask", "", extra)
     }
   }
 

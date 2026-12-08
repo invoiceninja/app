@@ -172,6 +172,10 @@ void main() {
         calls.add('open $id${andStart == null ? '' : ' and start'}');
         opened = andStart;
       },
+      create: (company, name) async {
+        calls.add('create $name');
+        return startSucceeds;
+      },
       newTask: () => calls.add('new'),
       refresh: () => calls.add('refresh'),
       now: () => _now,
@@ -302,6 +306,26 @@ void main() {
     await tasks.save(companyId: 'co', task: _task('b', running: true));
     await opened!();
     expect((await read('a')).isRunning, isFalse);
+  });
+
+  test('a new task replaces the running one, with nothing opened', () async {
+    await begin([_task('a', running: true)]);
+    final choice = {
+      ...about('', since: _started),
+      'name': 'Fix the gate',
+      'stopId': 'a',
+    };
+
+    startSucceeds = false;
+    await bridge.choose!('newTask', choice);
+    expect((await read('a')).isRunning, isTrue);
+    expect(calls, ['create Fix the gate', 'new'], reason: 'the form instead');
+    expect(bridge.windows, 1);
+
+    startSucceeds = true;
+    await bridge.choose!('newTask', choice);
+    expect((await read('a')).isRunning, isFalse);
+    expect(bridge.windows, 1);
   });
 
   test('a task open in its editor is never started behind its form', () async {

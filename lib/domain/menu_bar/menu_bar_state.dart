@@ -144,6 +144,8 @@ Map<String, Object?> buildMenuBarState({
       'dueNow': tr('due_now'),
       'today': tr('today'),
       'newTask': tr('new_task'),
+      'question': tr('what_are_you_working_on'),
+      'stops': tr('stops_named_task', {'task': '{task}'}),
       'open': tr('open_invoice_ninja'),
       'unlock': tr('unlock_invoice_ninja'),
       'quit': tr('quit_invoice_ninja'),

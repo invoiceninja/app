@@ -2,7 +2,7 @@
 
 Companion to CLAUDE.md § Architecture — at a glance. The running task's timer in the macOS menu bar (invoiceninja/invoiceninja#3142): what it shows, whose timers count, and why closing the window stops quitting the app.
 
-- `macos/Runner/NinjaMenuBarTimer.swift` draws the icon and the menu, and counts the time; `NinjaMenuBarIcon.swift` holds the icon's shapes and moves.
+- `macos/Runner/NinjaMenuBarTimer.swift` draws the icon and the menu, and counts the time; `NinjaTaskPrompt.swift` asks what to time; `NinjaMenuBarIcon.swift` holds the icon's shapes and moves.
 - `lib/app/menu_bar/menu_bar_timer.dart` decides what is drawn and carries out what is chosen; `lib/domain/menu_bar/menu_bar_state.dart` builds the state it sends.
 - `lib/app/menu_bar/menu_bar_timer_host.dart` connects that to the strings and the router. Only `main.dart` mounts it, on macOS.
 
@@ -23,6 +23,10 @@ The menu is built as it opens and never changes under the pointer, so it can be 
 ## A menu bar start stays in the background, or opens the app to ask
 
 `TaskActions.startInBackground` writes only a plain start. A booking to claim, or a task that can't be started, returns false having written nothing, and the app comes forward on the record, where the question and the Undo live. **Switch To** starts the new task first and stops the old one only if that worked, so a switch that fails loses no time.
+
+## A new task is named in a box under the icon, not in the app
+
+New Task opens `NinjaTaskPrompt` ("What are you working on?"), and Return makes the task, already running (`TaskActions.createInBackground`). It is a non-activating panel: it takes the keyboard without bringing the app forward, which would pull the user out of their work and reopen a window they had closed. It says which timer it will stop, and stops it only once the new task is saved. The form would not do: its timer is a draft until Save, so the menu bar couldn't show it.
 
 ## A task open in its edit form is stopped there
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -45,9 +46,13 @@ import 'package:admin/ui/features/billing_shared/add_unbilled/unbilled_line_item
 import 'package:admin/ui/features/billing_shared/seed_billing_create_defaults.dart';
 import 'package:admin/ui/features/invoices/view_models/invoice_edit_view_model.dart';
 import 'package:admin/ui/features/invoices/widgets/detail/run_template_dialog.dart';
+import 'package:admin/ui/features/tasks/task_create_defaults.dart';
 import 'package:admin/ui/features/tasks/task_round_up_lookup.dart';
+import 'package:admin/ui/features/tasks/view_models/task_edit_view_model.dart';
 import 'package:admin/ui/features/tasks/widgets/task_status_dialog.dart';
 import 'package:admin/utils/formatting.dart';
+
+final _log = Logger('TaskActions');
 
 /// Action set surfaced for a task. Mirrors `ProductAction` — only the
 /// edit / archive / restore / delete / purge branches are wired through
@@ -256,6 +261,46 @@ class TaskActions {
     );
     return result == TaskStartResult.started ||
         result == TaskStartResult.resumed;
+  }
+
+  /// The menu bar's New Task: one already running, In progress, and named
+  /// [description] — or, left blank, the company's default, as the form starts
+  /// with. False when it could not be saved.
+  static Future<bool> createInBackground(
+    Services services, {
+    required String companyId,
+    required String description,
+    required String Function(String key) tr,
+  }) async {
+    if (services.auth.session.value?.currentCompanyId != companyId) {
+      return false;
+    }
+    try {
+      // The clock starts when it was asked for.
+      final now = DateTime.now();
+      var words = description;
+      if (words.isEmpty) {
+        words = defaultTaskDescriptionSetting(
+          await services.settings.resolved(companyId: companyId),
+        );
+      }
+      var draft = emptyTask().copyWith(
+        description: words,
+        timeLog: planTaskStart(const [], now: now).entries,
+        updatedAt: now.toUtc(),
+      );
+      final statuses = await services.taskStatuses
+          .watchAll(companyId: companyId)
+          .first;
+      // Never blank where there is one: see `ProjectQuickAddTask`.
+      final status = _inProgressIn(statuses, draft, tr) ?? statuses.firstOrNull;
+      draft = draft.copyWith(statusId: status?.id ?? '');
+      await services.tasks.create(companyId: companyId, draft: draft);
+      return true;
+    } catch (e, st) {
+      _log.warning('menu bar task not created', e, st);
+      return false;
+    }
   }
 
   /// Display label for the "Are you sure?" prompt, so a confirm fired

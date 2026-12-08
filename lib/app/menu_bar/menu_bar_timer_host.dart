@@ -64,6 +64,12 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
       tr: (key) => _localization?.lookupBundled(key) ?? key,
     ),
     openTask: _openTask,
+    create: (companyId, name) => TaskActions.createInBackground(
+      _services,
+      companyId: companyId,
+      description: name,
+      tr: (key) => _localization?.lookupBundled(key) ?? key,
+    ),
     newTask: () => widget.router.go('/tasks/new'),
     refresh: () => unawaited(_services.refreshScheduler.requestSoon()),
   );
