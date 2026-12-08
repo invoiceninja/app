@@ -266,7 +266,7 @@ class _DailyList extends StatelessWidget {
       wide: wide,
       child: ListView.separated(
         addAutomaticKeepAlives: false,
-        // Clear the screen's `+` (invoiceninja/flutter#167). Inside the scroll
+        // Clear the screen's `+` (invoiceninja/app#167). Inside the scroll
         // view rather than around it, so rows travel *through* the padded region
         // instead of stopping short of it. `fabScrollClearance` carries the
         // bottom safe inset — zero here, under the panel — which a non-null

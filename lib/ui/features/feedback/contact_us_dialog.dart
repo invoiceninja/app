@@ -252,7 +252,7 @@ class _ContactUsDialogState extends State<_ContactUsDialog> {
         final root = Navigator.of(context, rootNavigator: true).context;
         // The message goes out through the user's own server's mailer, so a
         // self-hosted server without mail set up fails here. Say so, and
-        // offer the forum instead of a bare "Error" (invoiceninja/flutter#191).
+        // offer the forum instead of a bare "Error" (invoiceninja/app#191).
         Notify.error(
           context,
           _tr('contact_us_send_failed'),

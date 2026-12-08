@@ -1,7 +1,7 @@
 // SQLite caps host parameters at SQLITE_MAX_VARIABLE_NUMBER, and a statement
 // past it fails to even prepare. Nothing hit that while the only callers of the
 // `WHERE id IN (...)` helpers were page-sized (<= 50 rows), but the `/refresh`
-// delta (invoiceninja/flutter#170) hands them every row the server changed
+// delta (invoiceninja/app#170) hands them every row the server changed
 // since the last sync — unbounded after a long absence on a busy account.
 //
 // Measured before `chunkIdsForSqlIn` existed: 5 000 ids fine, 60 000 threw

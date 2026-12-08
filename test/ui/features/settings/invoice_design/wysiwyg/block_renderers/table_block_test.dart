@@ -51,7 +51,7 @@ void main() {
     await tester.pump();
     // The spec stores localization keys (`item`, `qty`, `unit_cost`); the
     // canvas used to paint them raw, so the header read "unit_cost" while the
-    // property panel beside it read "Unit Cost" (invoiceninja/flutter#84).
+    // property panel beside it read "Unit Cost" (invoiceninja/app#84).
     // Default product columns: item / description / qty / unit_cost /
     // line_total.
     expect(find.text('Item'), findsOneWidget);

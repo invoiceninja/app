@@ -27,7 +27,7 @@ String platformHistoryModifierLabel([TargetPlatform? override]) {
 /// the `?` dialog — used to hand-roll `.replaceAll('+', '')`, which quietly
 /// depends on there being at most one modifier: a future `'Ctrl+Shift+'` would
 /// collapse into a single `CtrlShift` cap, which is the concatenated-label
-/// defect invoiceninja/flutter#103 removed. Splitting can't do that.
+/// defect invoiceninja/app#103 removed. Splitting can't do that.
 List<String> platformHistoryModifierGlyphs([TargetPlatform? override]) =>
     platformHistoryModifierLabel(
       override,

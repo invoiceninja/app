@@ -117,7 +117,7 @@ class _SystemLogRowState extends State<SystemLogRow> {
           );
 
     // Colour-code the row itself, not just the badge dot — a failure buried in
-    // a long feed needs to be findable by scanning (invoiceninja/flutter#58).
+    // a long feed needs to be findable by scanning (invoiceninja/app#58).
     // Success stays flat on purpose: tinting everything green is the "a lot of
     // green 'everything is fine'" the issue objects to, and it would leave a
     // failure no louder than its neighbours.

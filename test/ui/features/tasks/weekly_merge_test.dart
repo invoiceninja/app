@@ -155,7 +155,7 @@ void main() {
       expect(out.first.billable, isFalse);
     });
   });
-  group('a booking is not logged time (flutter#149)', () {
+  group('a booking is not logged time (app#149)', () {
     final due = Date(2026, 9, 14);
     final now = DateTime(2026, 9, 14, 10);
 

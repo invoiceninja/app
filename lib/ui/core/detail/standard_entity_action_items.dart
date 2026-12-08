@@ -183,7 +183,7 @@ EntityActionItem<A> pdfGroupActionItem<A>({
 
 /// "Share Internal Link" on touch, "Copy Internal Link" everywhere else — hands a
 /// colleague a link that opens straight on the record instead of an id to
-/// search for (invoiceninja/flutter#96).
+/// search for (invoiceninja/app#96).
 ///
 /// "App", never a bare "Link": on an invoice a bare one reads as the link to
 /// send the customer, who then meets a sign-in page. That link is the portal's
@@ -191,7 +191,7 @@ EntityActionItem<A> pdfGroupActionItem<A>({
 ///
 /// The label follows what the tap actually does: `copyEntityLink` raises the
 /// system share sheet on touch and writes the clipboard on pointer devices
-/// (invoiceninja/flutter#144). Keeping one action rather than two is why the
+/// (invoiceninja/app#144). Keeping one action rather than two is why the
 /// `copyLink` name stays on both sides — see that function's doc.
 ///
 /// Returns null — i.e. the item doesn't exist — for a record that has no

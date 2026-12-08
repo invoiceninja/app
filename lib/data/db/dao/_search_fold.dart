@@ -144,7 +144,7 @@ const kLineItemSearchKeys = ['notes', 'product_key'];
 /// (`notes`) or product key matching [search], the way [searchLike] matches.
 ///
 /// The five billing lists' local search left line items out, so every server
-/// match found through one was fetched and then hidden (invoiceninja/flutter
+/// match found through one was fetched and then hidden (invoiceninja/app
 /// #185). Each value is matched on its own, so one search word never spans two
 /// items or two fields (a list search calls this once per word, through
 /// [everyWordMatches], so different words may match different items); a

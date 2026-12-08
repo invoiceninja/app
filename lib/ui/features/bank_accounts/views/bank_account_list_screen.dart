@@ -155,7 +155,7 @@ class _BankAccountRow extends StatelessWidget {
               // *connected*: with no integration type it will never produce a
               // transaction on its own. Say so on the row, and make the fix
               // one tap away instead of buried in the ⋮ menu
-              // (invoiceninja/flutter#70).
+              // (invoiceninja/app#70).
               if (!_isArchived && bankAccountNeedsConnecting(account))
                 const _ConnectChip(),
             ],

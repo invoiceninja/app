@@ -882,7 +882,7 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
   );
 
   // Bridges files shared into the app from other apps (Android share target,
-  // iOS Share Extension) into `services.sharedFiles` — invoiceninja/flutter#173.
+  // iOS Share Extension) into `services.sharedFiles` — invoiceninja/app#173.
   late final AppShareIntake _appShareIntake = AppShareIntake(
     widget.services.sharedFiles,
   );
@@ -1491,7 +1491,7 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
                               ),
                               // Paints nothing — it watches the app lifecycle and
                               // raises the "log this call?" toast when the user comes
-                              // back from the dialer (invoiceninja/flutter#120). A
+                              // back from the dialer (invoiceninja/app#120). A
                               // widget rather than a fourth `WidgetsBindingObserver`
                               // above, because the offer opens a form and enqueues
                               // through the repositories, so it needs a context under

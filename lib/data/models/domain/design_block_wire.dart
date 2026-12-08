@@ -81,7 +81,7 @@ String upgradeLegacyTitle(String title) =>
 /// server's `convertImageBlock` substitutes variables only into a `logo`'s
 /// source and fetches an `image`'s verbatim, so `$company.logo` on an image
 /// block printed an `<img>` with no `src` — while the canvas, which resolves
-/// the token for both, showed the logo (invoiceninja/flutter#184). The image
+/// the token for both, showed the logo (invoiceninja/app#184). The image
 /// block's own "Use Company Logo" button writes exactly that, and its field's
 /// hint suggests typing it. A `logo` prints an image the same way otherwise,
 /// so converting changes nothing else, a plain URL or uploaded image included.

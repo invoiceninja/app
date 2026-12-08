@@ -7,7 +7,7 @@ import 'package:admin/app/app_share_intake.dart';
 import 'package:admin/data/services/home_widget_bridge.dart';
 import 'package:admin/data/services/shared_intake_files.dart';
 
-/// Sharing files into the app (invoiceninja/flutter#173) — and, on Android,
+/// Sharing files into the app (invoiceninja/app#173) — and, on Android,
 /// deep links, which take the same engine-free route — is split across five
 /// languages' worth of files that agree on three strings by convention only:
 ///

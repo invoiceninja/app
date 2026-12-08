@@ -4,7 +4,7 @@ import 'package:super_editor/super_editor.dart';
 import 'package:admin/domain/email_template_variables.dart';
 import 'package:admin/ui/core/widgets/template_variables/template_variable_chip.dart';
 
-// The super_editor seam for template-variable chips (invoiceninja/flutter#139)
+// The super_editor seam for template-variable chips (invoiceninja/app#139)
 // plus the linkify guard every markdown field needs. `MarkdownTextField` is the
 // only caller; everything here is pure over super_editor's document model so it
 // can be tested without pumping an editor.

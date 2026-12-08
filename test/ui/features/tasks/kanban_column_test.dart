@@ -13,7 +13,7 @@ import 'package:admin/ui/features/tasks/widgets/kanban/kanban_column.dart';
 
 import '../shell/_shell_test_helpers.dart';
 
-/// [KanbanColumn]'s two independent gates (invoiceninja/flutter#135).
+/// [KanbanColumn]'s two independent gates (invoiceninja/app#135).
 ///
 /// `canEdit` is "may rearrange the board" — the board folds `!filtersActive`
 /// into it, so it goes false the moment a Client / Project / Assignee filter is

@@ -32,7 +32,7 @@ import Vision
   }
 }
 
-/// The app's half of the iOS share target (invoiceninja/flutter#173).
+/// The app's half of the iOS share target (invoiceninja/app#173).
 ///
 /// The Share Extension can't write into this app's sandbox, so it leaves each
 /// share in the App Group container — the files in `SharedIntake/<uuid>/`, and

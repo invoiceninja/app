@@ -127,7 +127,7 @@ String taskInvoiceNotes(
     // A booking never reaches the invoice. `Task.billableDuration` already
     // excludes it from the quantity, so printing its window here would list a
     // block of work the line isn't charging for — and, on a quote-seeded task
-    // (invoiceninja/flutter#88), one nobody has done yet.
+    // (invoiceninja/app#88), one nobody has done yet.
     if (entry.stop!.isAfter(asOf)) continue;
     final hours = entry.durationUpTo(asOf).inSeconds / 3600;
     final hoursText = _hoursText(hours, formatter, hourLabel, hoursLabel);

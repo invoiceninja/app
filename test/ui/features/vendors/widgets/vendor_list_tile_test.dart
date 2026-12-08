@@ -13,12 +13,12 @@ import '../../../../_responsive_helper.dart';
 import '../../../../_support/fake_url_launcher.dart';
 import '../../../../_support/phone_actions_test_services.dart';
 
-/// The narrow vendor row's call button (invoiceninja/flutter#111) — the
+/// The narrow vendor row's call button (invoiceninja/app#111) — the
 /// `ClientListTile` twin. Deliberately lighter: the shared behaviour is pinned
 /// in `client_list_tile_test.dart` and `party_call_button_test.dart`; what is
 /// worth asserting here is that the wiring reached this tile at all, that the
 /// picker doesn't claim to know a vendor's local time, and that the subtitle's
-/// blank fallback (invoiceninja/flutter#112) didn't stay behind on this side.
+/// blank fallback (invoiceninja/app#112) didn't stay behind on this side.
 void main() {
   late FakeUrlLauncher launcher;
   late PhoneActionsTestServices services;
@@ -119,7 +119,7 @@ void main() {
   });
 
   group('the subtitle identity', () {
-    // invoiceninja/flutter#118, the client twin's case with a sharper edge:
+    // invoiceninja/app#118, the client twin's case with a sharper edge:
     // `VendorApi` carries no `display_name` at all, so `_displayName` runs the
     // name -> contact-name -> contact-email cascade itself. For a nameless
     // vendor the title and this line are the same string *by construction* —

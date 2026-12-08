@@ -11,7 +11,7 @@ final _log = Logger('PhoneActionsController');
 
 /// Owns the device-local "Phone numbers" preferences — tap-to-call, the
 /// optional in-app confirm, and the outside-business-hours warning window
-/// (invoiceninja/flutter#109).
+/// (invoiceninja/app#109).
 ///
 /// One JSON blob (`DevicePrefKeys.phoneActions`). A [ChangeNotifier] rather
 /// than a `ValueNotifier<bool>` because it holds five fields — and because

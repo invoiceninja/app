@@ -155,7 +155,7 @@ void main() {
     expect(find.byIcon(Icons.add), findsNothing);
   });
 
-  /// Regression (invoiceninja/flutter): a tag created inline rendered its chip
+  /// Regression (invoiceninja/app): a tag created inline rendered its chip
   /// as `tmp_1f3c…` instead of the name that was typed.
   ///
   /// `create` writes an optimistic row under a `tmp_` id and hands that id to
@@ -261,7 +261,7 @@ void main() {
     });
   });
 
-  // invoiceninja/flutter#130. This field is wired by
+  // invoiceninja/app#130. This field is wired by
   // `test/lint/picker_popover_wiring_test.dart`, but that lint only counts
   // occurrences — it cannot tell whether the hook landed on the right
   // `TextField`. This is the behavioural half.

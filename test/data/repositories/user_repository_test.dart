@@ -92,7 +92,7 @@ void main() {
 
     UserRepository makeRepo() => UserRepository(db: db, api: _FakeUsersApi());
 
-    // ── invoiceninja/flutter#46 ──────────────────────────────────────────
+    // ── invoiceninja/app#46 ──────────────────────────────────────────
     //
     // The roster used to be stripped of the account owner and the caller, at
     // the wire (`hideOwnerUsers=true&without=<authId>`) and again in the local
@@ -238,7 +238,7 @@ void main() {
 
     test(
       'a repeat resendEmail collapses onto the pending row — two taps are one '
-      'email (invoiceninja/flutter#48)',
+      'email (invoiceninja/app#48)',
       () async {
         // Resend moved onto the unconfirmed-email notice, where it is the most
         // prominent control on the screen, so a double-tap stopped being
@@ -511,7 +511,7 @@ void main() {
       // on the first local save — invisible until the *second* one (the #116
       // `portalPlaceholderEmail` failure mode). Here that would silently flip
       // an ordinary colleague into "never onboarded" and hide them from every
-      // Assigned User field (invoiceninja/flutter#150).
+      // Assigned User field (invoiceninja/app#150).
       //
       // It is also why `@JsonKey(includeToJson: false)` is not an option for
       // keeping this server-computed column off the PUT body: `toJson()` is

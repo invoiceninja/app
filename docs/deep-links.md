@@ -8,7 +8,7 @@ Companion to CLAUDE.md § Deep links. The main file carries the link shapes and 
 linkifies one — WhatsApp, Element, Slack and every mail client match `http(s)`
 and a few well-known schemes — so a shared `invoiceninja://` URL arrived as inert
 text the recipient had to select, copy and paste into ⌘K, which is
-invoiceninja/flutter#144. Nothing the app declares changes what a third-party
+invoiceninja/app#144. Nothing the app declares changes what a third-party
 linkifier matches, so the shape had to change. `buildEntityDeepLink` emits the
 https form whenever the session has a usable base URL (`appLinkBaseFrom`, which
 keeps a sub-path install's own path and drops `userInfo` — a credentialed base

@@ -24,7 +24,7 @@ enum CommentRowAction { copy, viewRecord, delete }
 /// the optimistic `PendingCommentRow` so the two cannot drift apart the way the
 /// twin add-comment dialogs once did.
 ///
-/// This is the answer to invoiceninja/flutter#123 ("doesn't seem interactive").
+/// This is the answer to invoiceninja/app#123 ("doesn't seem interactive").
 /// The row was inert: no tap, no menu, no copy — on React and the legacy Flutter
 /// app too, where an activity row is a hover colour and a navigation-only
 /// `ListTile` respectively. What it can honestly offer is *not* Edit and Delete,
@@ -37,7 +37,7 @@ enum CommentRowAction { copy, viewRecord, delete }
 /// outside would strand 8 px at the end of a row with no button, the mirror of
 /// the double-gap trap CLAUDE.md records for the detail cards grids. A comment
 /// with no text and no source ref, on a synced row, mounts nothing at all
-/// (invoiceninja/flutter#111's rule for the list-row call button).
+/// (invoiceninja/app#111's rule for the list-row call button).
 class CommentRowMenu extends StatelessWidget {
   const CommentRowMenu({
     super.key,

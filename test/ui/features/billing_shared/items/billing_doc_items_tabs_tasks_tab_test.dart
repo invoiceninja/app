@@ -342,7 +342,7 @@ void main() {
 
   // Hours are typed, not only picked from logged time — and with "Show Tasks
   // Table" off (the default) there was nowhere to type them
-  // (invoiceninja/flutter#231). React always renders the tab.
+  // (invoiceninja/app#231). React always renders the tab.
   group('the Tasks tab is always offered', () {
     testWidgets('"Show Tasks Table" off → Products | Tasks', (tester) async {
       final vm = await pump(

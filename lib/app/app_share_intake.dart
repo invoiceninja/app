@@ -7,7 +7,7 @@ import 'package:logging/logging.dart';
 
 import 'package:admin/app/shared_file_intake.dart';
 
-/// Bridges files shared into the app from other apps (invoiceninja/flutter#173)
+/// Bridges files shared into the app from other apps (invoiceninja/app#173)
 /// into [SharedFileIntake]. Android and iOS only.
 ///
 /// The native side has already copied every file into the app's own

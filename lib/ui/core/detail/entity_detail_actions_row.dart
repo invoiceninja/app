@@ -122,7 +122,7 @@ class EntityActionItem<A> {
 
   /// Gate this action behind an "Are you sure?" dialog when the user has
   /// **Confirm actions** on (Settings → Device Settings → Security; on by
-  /// default — invoiceninja/flutter#49).
+  /// default — invoiceninja/app#49).
   ///
   /// Set it for a verb that (a) fires a mutation immediately with no further
   /// UI step and (b) is outward-facing, financially significant, or hard to

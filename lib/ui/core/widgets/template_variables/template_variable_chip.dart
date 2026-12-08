@@ -137,7 +137,7 @@ Color templateVariableChipFill(
 
 /// One `$variable` rendered as a chip — the filter bar's `FilterTokenChip`
 /// anatomy (`surfaceAlt`, a border, `InRadii.r1`), sized to sit inside a line
-/// of running text (invoiceninja/flutter#139).
+/// of running text (invoiceninja/app#139).
 ///
 /// Three looks, all from [TemplateVariableDisplay]:
 ///  * **label only** (Templates & Reminders): the label in `ink` w600 — not

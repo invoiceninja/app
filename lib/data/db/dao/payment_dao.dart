@@ -482,7 +482,7 @@ class PaymentDao extends BaseEntityDao<$PaymentsTable, PaymentRow>
   }
 
   /// The type of [clientId]'s most recent manual payment, or null when the
-  /// client has none on this device (invoiceninja/flutter#191 — a new payment
+  /// client has none on this device (invoiceninja/app#191 — a new payment
   /// for the client defaults to it; docs/payment-types.md).
   ///
   /// Manual only: an online charge (`is_manual = false`) says nothing about

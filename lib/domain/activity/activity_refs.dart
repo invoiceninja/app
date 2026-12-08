@@ -126,7 +126,7 @@ ActivityRef? activityNoteSourceRef(Activity a, {required String? host}) {
 }
 
 /// The record a **templated** activity row navigates to, or null for a row that
-/// must stay inert (invoiceninja/flutter#143).
+/// must stay inert (invoiceninja/app#143).
 ///
 /// [namedTokens] is the set of template tokens the rendered sentence actually
 /// substituted (`ActivitySpans.refTokens`), and filtering on it is load-bearing

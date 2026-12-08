@@ -14,7 +14,7 @@ import 'package:admin/ui/core/list/generic_list_view_model.dart';
 /// embedded list — a record screen's Invoices, Quotes, Payments… tab — has no
 /// header of its own and swaps its slim toolbar for this while selecting.
 /// Without it the rows there could be ticked with nothing to act on them
-/// (invoiceninja/flutter#186).
+/// (invoiceninja/app#186).
 class EntityListSelectionRow<T> extends StatelessWidget {
   const EntityListSelectionRow({
     super.key,

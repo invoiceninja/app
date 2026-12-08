@@ -14,12 +14,12 @@ import 'package:admin/ui/features/shell/widgets/command_palette.dart';
 /// Customize. Search opens the command palette — on a phone the drawer's
 /// search box is two taps away, and there is no ⌘K.
 /// Wide layouts use the bespoke `DashboardTopBar` inside the body instead — see
-/// `DashboardScreen`. Since flutter#51 a phone renders this bar in *either*
+/// `DashboardScreen`. Since app#51 a phone renders this bar in *either*
 /// orientation, so the landscape case arrives here through `Breakpoints.isPhone`
 /// rather than through a narrow pane — and with the rail up (window ≥ 600) it
 /// arrives in the no-hamburger shape below.
 ///
-/// **The title is the page name, not the company name** (flutter#50). It used
+/// **The title is the page name, not the company name** (app#50). It used
 /// to be the active company, which truncated on most real company names and
 /// made this the only screen in the app whose mobile bar isn't its own page
 /// name — every other one titles with a localized key
@@ -31,7 +31,7 @@ import 'package:admin/ui/features/shell/widgets/command_palette.dart';
 /// row for the space (issue #104) and shows the name in the picker sheet it
 /// opens rather than in the drawer itself.
 ///
-/// **There is no create action here** (invoiceninja/flutter#164). The bar
+/// **There is no create action here** (invoiceninja/app#164). The bar
 /// used to end in a `+` that went straight to New Invoice. It is now the
 /// screen's bottom-right `DashboardCreateFab`, which opens a choice of
 /// everything the user may create and sits where a thumb can reach it.
@@ -93,10 +93,10 @@ class DashboardMobileAppBar extends StatelessWidget
       // 320 dp handset; it carries two actions now (Search and Customize), and
       // the gap still matters there.
       // "Dashboard" measures 104 dp in Inter Tight, so the default truncates it
-      // to "Dashboa…", the exact ellipsis flutter#50 was filed about. When
-      // flutter#50 was filed it took a 360 dp phone to do this, because the
+      // to "Dashboa…", the exact ellipsis app#50 was filed about. When
+      // app#50 was filed it took a 360 dp phone to do this, because the
       // bar had a fourth action (New Invoice). That action became the
-      // screen's FAB in flutter#164.
+      // screen's FAB in app#164.
       //
       // Conditional, because `NavigationToolbar` starts the title at
       // `leadingWidth + middleSpacing`: with no hamburger that is 0 + 0, and

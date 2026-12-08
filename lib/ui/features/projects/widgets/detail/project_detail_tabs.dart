@@ -181,7 +181,7 @@ class ProjectDetailTabs extends StatelessWidget {
         // The record's own history leads the strip on every entity that has
         // one: Comments is a filtered view of Activity, and on a project the
         // pair used to sit 7th and 8th of 8, i.e. behind a horizontal scroll
-        // (invoiceninja/flutter#122).
+        // (invoiceninja/app#122).
         EntityDetailTab(
           id: DetailTabIds.comments,
           label: context.tr('comments'),

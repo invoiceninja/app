@@ -172,7 +172,7 @@ void main() {
     });
   });
 
-  // invoiceninja/flutter#62 — the Clone action navigates to the create route
+  // invoiceninja/app#62 — the Clone action navigates to the create route
   // with `PaymentLinkActions.cloneDraftFor(...)` as `state.extra`, which both
   // route registrations hand to the VM as `cloneFrom`. The draft must be
   // seeded from it while the VM stays in *create* mode, so Save issues a

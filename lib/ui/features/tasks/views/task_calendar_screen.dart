@@ -294,7 +294,7 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
                   onEditFilters: _openFilters,
                 ),
                 TaskCalendarHeader(formatter: _formatter, wide: wide),
-                // Clear the `+` above (invoiceninja/flutter#167) with whatever
+                // Clear the `+` above (invoiceninja/app#167) with whatever
                 // height is going spare. Around the grid, because the month
                 // grid never scrolls — its six week rows are `Expanded`, so
                 // this is the only way to get the bottom-right day cell out

@@ -5,7 +5,7 @@ import 'package:admin/ui/features/tasks/widgets/running_timer_pill.dart';
 
 /// The shell paints `RunningTimerPill` above every screen, so its offset
 /// decides whether it covers a screen's bottom-right FAB. A screen shows one
-/// whenever its pane is narrow, and since invoiceninja/flutter#164 the
+/// whenever its pane is narrow, and since invoiceninja/app#164 the
 /// dashboard shows one on any phone, including in landscape, where the shell
 /// has already switched to its railed layout.
 void main() {

@@ -8,7 +8,7 @@
 #include <set>
 #include <string>
 
-// Why this exists (invoiceninja/flutter#194, docs/upstream-workarounds.md).
+// Why this exists (invoiceninja/app#194, docs/upstream-workarounds.md).
 //
 // The engine builds Skia's fontconfig font manager on the platform thread
 // while the view is realized, and its constructor reads every installed font's
@@ -114,7 +114,7 @@ void ninja_guard_fonts() {
   if (before.files.empty()) {
     g_warning(
         "%d installed font(s) have no family name and no file name; the app "
-        "may not start (invoiceninja/flutter#194).",
+        "may not start (invoiceninja/app#194).",
         before.unusable);
     return;
   }
@@ -145,7 +145,7 @@ void ninja_guard_fonts() {
       !g_file_set_contents(path, xml->str, xml->len, &error)) {
     g_warning(
         "%d installed font(s) have no family name and %s could not be "
-        "written (%s); the app may not start (invoiceninja/flutter#194).",
+        "written (%s); the app may not start (invoiceninja/app#194).",
         before.unusable, path, error != nullptr ? error->message : "mkdir");
     return;
   }
@@ -158,7 +158,7 @@ void ninja_guard_fonts() {
   if (after.unusable != 0) {
     g_warning(
         "%d font(s) with no family name are still listed; the app may not "
-        "start (invoiceninja/flutter#194).",
+        "start (invoiceninja/app#194).",
         after.unusable);
   }
 }

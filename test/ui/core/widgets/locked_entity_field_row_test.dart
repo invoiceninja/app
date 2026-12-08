@@ -22,7 +22,7 @@ import '../../../_localization_helper.dart';
 
 /// `LockedEntityFieldRow` is what a field the SERVER refuses to change looks
 /// like — the invoice / quote / credit / recurring client, the purchase-order
-/// vendor, the payment client, the project client (invoiceninja/flutter#158).
+/// vendor, the payment client, the project client (invoiceninja/app#158).
 ///
 /// Three of the assertions below are the reason the widget exists at all rather
 /// than a fourth hand-rolled `StreamBuilder` + `Text(name ?? id)`: it must never

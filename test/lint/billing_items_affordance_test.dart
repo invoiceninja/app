@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Source-level guards for the Items tab's add affordances on the five
-/// billing-doc edit layouts (invoiceninja/flutter#141 + #142).
+/// billing-doc edit layouts (invoiceninja/app#141 + #142).
 ///
 /// Scanned rather than exercised because pumping one of these layouts for real
 /// needs a live `Services`, a Drift-backed repository per picker and a

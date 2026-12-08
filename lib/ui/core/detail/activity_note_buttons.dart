@@ -56,7 +56,7 @@ class EntityNoteActions {
 /// card whose whole design is about staying short.
 /// Each button is **latched while its own callback is in flight**, and that is
 /// not cosmetic. `promptLogCallFor` resolves the record's party from Drift
-/// before it opens anything (invoiceninja/flutter#129), so unlike
+/// before it opens anything (invoiceninja/app#129), so unlike
 /// `promptAddCommentFor` — whose `showAddCommentDialog` pushes with no
 /// preceding await — the modal barrier no longer goes up inside the tapping
 /// frame. Left live, a second tap during that window stacks a second sheet,

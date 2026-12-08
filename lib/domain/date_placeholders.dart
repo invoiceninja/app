@@ -11,7 +11,7 @@ import 'package:admin/utils/formatting.dart';
 /// `[MONTHYEAR|MONTHYEAR+12]`, which the server turns into "August 2026 -
 /// August 2027" when it renders the invoice (`Helpers::processReservedKeywords`,
 /// `app/Utils/Helpers.php`). Until then the raw token is what a list row shows,
-/// and it reads as noise to anyone who didn't write it (invoiceninja/flutter#93).
+/// and it reads as noise to anyone who didn't write it (invoiceninja/app#93).
 ///
 /// **Display only.** Never run this over text bound to an editable field — the
 /// token is the value there, and expanding it would hand the user the rendered

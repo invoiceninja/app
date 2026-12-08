@@ -108,7 +108,7 @@ void main() {
   });
 
   test('empty panels are hidden through the shared builder everywhere', () {
-    // invoiceninja/flutter#161. A section emission only notifies its own card,
+    // invoiceninja/app#161. A section emission only notifies its own card,
     // so a surface that filtered on `emptyPanels` without
     // `HiddenEmptyPanelsBuilder` would never update — and one that skipped it
     // entirely would show a panel on one body that the other hides, or a
@@ -175,7 +175,7 @@ void main() {
   });
 
   test('the dashboard view model hears a completed Sync pass', () {
-    // invoiceninja/flutter#162. The parameter is optional, so dropping it still
+    // invoiceninja/app#162. The parameter is optional, so dropping it still
     // compiles and every other test still passes — while a mounted dashboard
     // never learns a pass finished and keeps its pre-sync totals, chart and
     // "Updated N ago". The wide body's screen is the one construction site.

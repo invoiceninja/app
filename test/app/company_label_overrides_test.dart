@@ -13,7 +13,7 @@ import 'package:admin/data/repositories/company_repository.dart';
 import 'package:admin/data/repositories/statics_repository.dart';
 
 /// The active company's Custom Labels, as the app's own strings read them
-/// (invoiceninja/flutter#84): what `CompanyLabelsScope` hands to
+/// (invoiceninja/app#84): what `CompanyLabelsScope` hands to
 /// `Localization.of`.
 
 class _FakeAuth implements AuthRepository {

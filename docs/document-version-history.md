@@ -4,7 +4,7 @@ Companion to CLAUDE.md § Document version history. The main file carries the ru
 this doc carries the evidence — what the server actually stores, why only one include works, and
 the three server limits the UI has to admit.
 
-Shipped for invoiceninja/flutter#168, which asked for WordPress-style revisions on `invoice`,
+Shipped for invoiceninja/app#168, which asked for WordPress-style revisions on `invoice`,
 `quote` **and `client`**, plus git-style "what changed" detail in the Activity log. Only part of
 that is possible, and the boundary is a server one — see § What the server does not store.
 

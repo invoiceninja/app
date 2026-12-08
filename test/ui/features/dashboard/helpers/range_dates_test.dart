@@ -10,7 +10,7 @@ import 'package:admin/utils/formatting.dart';
 
 import '../../../../_localization_helper.dart';
 
-/// flutter#37: every dashboard figure is scoped to the selected window, but the
+/// app#37: every dashboard figure is scoped to the selected window, but the
 /// window itself was invisible on mobile and misreported on desktop (the top
 /// bar named only the range's *end* month, so "Last quarter" read "June 2026").
 /// This helper is the one place that turns the filter into the header string.

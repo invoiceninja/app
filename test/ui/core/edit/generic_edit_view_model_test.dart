@@ -67,7 +67,7 @@ void main() {
         // It used to be nulled here on the theory that the inline errors were
         // the whole story — but a 422 can name keys no field on the form
         // renders, and then the banner said "fix the errors below" with
-        // nothing below and Discard as the only exit (invoiceninja/flutter#36).
+        // nothing below and Discard as the only exit (invoiceninja/app#36).
         // The screen still suppresses the toast when fieldErrors is non-empty;
         // the banner is what consumes this.
         expect(vm.submitError, 'The given data was invalid.');

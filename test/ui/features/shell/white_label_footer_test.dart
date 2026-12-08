@@ -151,7 +151,7 @@ void main() {
       expect(find.text('Purchase White Label'), findsNothing);
     });
 
-    // invoiceninja/flutter#124. The card had never painted its fill, its
+    // invoiceninja/app#124. The card had never painted its fill, its
     // border or its tap ripple: it used `Ink(decoration:)`, which registers an
     // `InkDecoration` on the *nearest ancestor* `Material`, and a `Material`
     // draws its ink features BELOW its whole child subtree. In the app that

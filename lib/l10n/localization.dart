@@ -49,7 +49,7 @@ class Localization {
   /// keys are in every locale file today), and a plain `??` chain would return
   /// that empty string instead of falling through to English — rendering
   /// nothing at all, which for a toast means a blank card
-  /// (invoiceninja/flutter#30).
+  /// (invoiceninja/app#30).
   ///
   /// The company's Custom Labels come first: a company that calls a quote an
   /// "Estimate" sees "Estimate" wherever the app says `quote`, as React does

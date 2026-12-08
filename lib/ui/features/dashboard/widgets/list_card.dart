@@ -93,7 +93,7 @@ class DashboardListCard<T> extends StatelessWidget {
 
   // The state order is `ListSectionState`'s, shared with the mobile cards and
   // with the view model that hides a panel exactly when this would render its
-  // empty state (invoiceninja/flutter#161).
+  // empty state (invoiceninja/app#161).
   Widget _body(BuildContext context) {
     switch (section.listState) {
       case ListSectionState.failed:

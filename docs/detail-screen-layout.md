@@ -123,7 +123,7 @@ Tests: `test/ui/core/detail/record_details_cards_test.dart` (the four cases), an
 
 **On a phone the record layout is the same order, denser: the standing card's secondary figures on one line with its footnote, created / updated as one muted line above the tabs, and no icons in the tab strip — all gated on `isPhoneRecordLayout`; the header avatar and the action tiles stay where they are.**
 
-invoiceninja/flutter#187 measured it. At 390 × 844 the task screen spent 56 px on the app bar, ~103 on the header, 68 on the tiles, ~163 on the standing card and ~121 on a Details card that held only Created and Updated. The time log started at ~615 px, so ~230 px of it showed. The tiles and the avatar were not where the space went. Four changes, one predicate (`lib/ui/core/detail/record_timestamps.dart`):
+invoiceninja/app#187 measured it. At 390 × 844 the task screen spent 56 px on the app bar, ~103 on the header, 68 on the tiles, ~163 on the standing card and ~121 on a Details card that held only Created and Updated. The time log started at ~615 px, so ~230 px of it showed. The tiles and the avatar were not where the space went. Four changes, one predicate (`lib/ui/core/detail/record_timestamps.dart`):
 
 | Change | Where | What it saves |
 |---|---|---|

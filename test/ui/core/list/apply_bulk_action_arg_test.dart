@@ -156,7 +156,7 @@ void main() {
   // eligibility check and the apply, and the selection does not survive that
   // gap (priming the cache drains the outbox, whose sync edge re-arms the
   // list). Re-reading `_selectedIds` afterwards therefore found nothing
-  // (invoiceninja/flutter#89).
+  // (invoiceninja/app#89).
   group('a selection cleared mid-dialog', () {
     test('still applies when the caller captured the ids first', () async {
       final vm = build();
@@ -224,7 +224,7 @@ void main() {
     );
   });
 
-  // invoiceninja/flutter#89: the selection toolbar used to advertise every
+  // invoiceninja/app#89: the selection toolbar used to advertise every
   // permitted verb whatever was selected, so Delete over an all-already-deleted
   // selection walked the user to a dead end — "Nothing to delete", rows still
   // there. `EntityListScreenScaffold._bulkActionApplies` hides a verb no

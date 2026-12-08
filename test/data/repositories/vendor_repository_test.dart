@@ -176,7 +176,7 @@ void main() {
 
     test(
       'server-minted portal placeholder email is blanked on read and carried '
-      'back out untouched (invoiceninja/flutter#116)',
+      'back out untouched (invoiceninja/app#116)',
       () {
         const minted = 'dq9GHaI6Dncm0Zd@example.com';
         final api = VendorApi.fromJson({
@@ -507,7 +507,7 @@ void main() {
         // `vendors.display_name` is empty for a vendor with no name of its own
         // — its seeded blank contact contributes nothing, and a contact whose
         // only email was a minted placeholder is scrubbed to '' too
-        // (invoiceninja/flutter#116). The pickers order by this column and
+        // (invoiceninja/app#116). The pickers order by this column and
         // render it verbatim, so an empty value is a blank, unselectable-
         // looking row sorted to the top.
         final repo = VendorRepository(db: db, api: _FakeVendorsApi());

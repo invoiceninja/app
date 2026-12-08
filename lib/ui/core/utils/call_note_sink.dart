@@ -13,7 +13,7 @@ import 'package:admin/domain/entity_type.dart';
 ///
 /// The one place an [EntityType] is resolved back to a repository's
 /// `addComment`. It exists because the post-call offer
-/// (invoiceninja/flutter#120) is raised by an app-level widget that has no idea
+/// (invoiceninja/app#120) is raised by an app-level widget that has no idea
 /// which screen placed the call — every other caller already holds its own
 /// repository and calls it directly.
 ///

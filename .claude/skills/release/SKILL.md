@@ -68,7 +68,7 @@ Follow `docs/release-notes.md` § Writing release notes in full (steps 1-5). In 
 2. `git log <latest-tag>..HEAD --oneline`; read the commits (and any referenced
    issue with `gh issue view <n>`) closely enough to describe them accurately.
 3. Write 1-7 user-facing bullets, each `Added:` / `Updated:` / `Fixed:`, issues
-   linked inline as `[#N](https://github.com/invoiceninja/flutter/issues/N)`.
+   linked inline as `[#N](https://github.com/invoiceninja/app/issues/N)`.
    Skip test/CI/dependency/version-bump-only commits; merge related ones.
 4. Print the notes in chat (version title + bullets) and write the same text to
    `release-notes-v<version>.md` in the repo root (gitignored, not committed).

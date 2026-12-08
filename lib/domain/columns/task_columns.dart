@@ -108,7 +108,7 @@ final List<TaskColumn> kAllTaskColumns = <TaskColumn>[
     //
     // Hours that run past 24 (`36:30`), seconds only with the device's Show
     // Seconds preference — the phone row's format, so a task reads the same
-    // at both widths (invoiceninja/flutter#183).
+    // at both widths (invoiceninja/app#183).
     cellBuilder: (t, ctx) => (t.isRunning && t.timeLog.isNotEmpty)
         ? RunningDurationLabel(
             start: t.timeLog.last.start!,

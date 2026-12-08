@@ -401,7 +401,7 @@ class _Row extends _RowSpec {
   /// The nesting is load-bearing. This field used to be a flat
   /// `List<String>` of *alternatives* whose chords were pre-joined into one
   /// string (`'⌘S'`), which painted `Ctrl/` with no gap on Windows
-  /// (invoiceninja/flutter#103). Flattening an alternatives row back into a
+  /// (invoiceninja/app#103). Flattening an alternatives row back into a
   /// single chord — `[['↑', '↓']]` instead of `[['↑'], ['↓']]` — silently
   /// turns "press either arrow" into "press both".
   final List<List<String>> chords;

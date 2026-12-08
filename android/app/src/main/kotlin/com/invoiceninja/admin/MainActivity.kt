@@ -15,7 +15,7 @@ import org.json.JSONArray
  * A `FragmentActivity` because `local_auth` needs one.
  *
  * Also the receiving end of the two engine-free trampolines —
- * [ShareReceiverActivity] (files shared in, invoiceninja/flutter#173) and
+ * [ShareReceiverActivity] (files shared in, invoiceninja/app#173) and
  * [DeepLinkReceiverActivity] (deep links). Each arrives as a launcher-shaped
  * intent carrying a [Handoff] token — on the launching intent for a cold start,
  * through [onNewIntent] for a running app. The token is claimed into

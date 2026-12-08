@@ -30,7 +30,7 @@ Widget _wrap(Widget child, {InTheme tokens = InTheme.light}) => MaterialApp(
 /// real widget, never a lookalike or a `SizedBox`: its `iconSize`, padding,
 /// tap-target size, density and `constraints` all participate in the final
 /// size, and a stand-in proves the row arithmetic while hiding the Material
-/// sizing rules that actually bite (invoiceninja/flutter#171 shipped behind a
+/// sizing rules that actually bite (invoiceninja/app#171 shipped behind a
 /// `SizedBox` stand-in).
 Widget _rowButton({
   required IconData icon,
@@ -456,14 +456,14 @@ void main() {
         // measure on a real touch platform, not the test host's.
       }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
-      // invoiceninja/flutter#171: an iPad with a trackpad (or an Android
+      // invoiceninja/app#171: an iPad with a trackpad (or an Android
       // device with a mouse) *hovers*, so the hover `+` mounts on a touch row
       // under the `padded` touch theme. Without `shrinkWrap` it laid out at
       // 40 px and every hover-in turned the 44-px row into a 54-px one,
       // shoving each row below it down by 10 px.
       testWidgets(
         'hovering a touch row with a pointer does not grow or move it '
-        '@ ${width.toInt()}px (invoiceninja/flutter#171)',
+        '@ ${width.toInt()}px (invoiceninja/app#171)',
         (tester) async {
           await pumpAtWidth(
             tester,
@@ -654,7 +654,7 @@ void main() {
       }
     });
 
-    // invoiceninja/flutter#171 was three private copies of one button, two of
+    // invoiceninja/app#171 was three private copies of one button, two of
     // which had dropped the `shrinkWrap` the third carried. `\b` keeps
     // `SidebarRowIconButton(` itself from matching; the optional `.name`
     // catches `IconButton.filled(` and friends, which take the same `padded`
@@ -820,7 +820,7 @@ void main() {
     );
   });
 
-  group('tile (grid menu layout, invoiceninja/flutter#125)', () {
+  group('tile (grid menu layout, invoiceninja/app#125)', () {
     /// The tile's border-only Container — the one carrying a `Border`.
     Container borderBoxOf(WidgetTester tester) => tester
         .widgetList<Container>(
@@ -1181,7 +1181,7 @@ void main() {
 
   // The two rows pinned below the nav list — Settings and Outbox — are chrome
   // rather than destinations, so their selected state drops the accent for the
-  // sidebar's own quiet language (invoiceninja/flutter#131: on the grid layout
+  // sidebar's own quiet language (invoiceninja/app#131: on the grid layout
   // an accent fill on a full-width row under a tile block reads as one more
   // tile, and it was reported as "the blue draws the eye").
   //
@@ -1189,7 +1189,7 @@ void main() {
   // saved-views Drift watch deadlocks `AppDatabase.close()`. The wiring is
   // source-scanned in `test/lint/sidebar_menu_wiring_test.dart`; the appearance
   // is here.
-  group('neutral selection (invoiceninja/flutter#131)', () {
+  group('neutral selection (invoiceninja/app#131)', () {
     Material materialOf(WidgetTester tester) => tester.widget<Material>(
       find
           .descendant(

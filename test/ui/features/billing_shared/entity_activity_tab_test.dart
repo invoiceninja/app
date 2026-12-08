@@ -19,7 +19,7 @@ import 'package:admin/ui/features/billing_shared/activity/entity_activity_view_m
 import '../../../_localization_helper.dart';
 import '../../../_responsive_helper.dart';
 
-/// The Activity tab's write affordances (invoiceninja/flutter#120) and its
+/// The Activity tab's write affordances (invoiceninja/app#120) and its
 /// comments-only mode (#121).
 ///
 /// `onAddComment` shipped as a declared-but-never-passed parameter, so the
@@ -357,7 +357,7 @@ void main() {
   });
   group('ActivityNoteButtons latching', () {
     // `promptLogCallFor` resolves the record's party from Drift BEFORE it opens
-    // anything (invoiceninja/flutter#129), so the modal barrier no longer goes
+    // anything (invoiceninja/app#129), so the modal barrier no longer goes
     // up inside the tapping frame. Left live, a second tap during that window
     // stacks a second sheet and can post the same permanent call note twice.
 
@@ -437,7 +437,7 @@ void main() {
     });
   });
 
-  group('row navigation (invoiceninja/flutter#143)', () {
+  group('row navigation (invoiceninja/app#143)', () {
     testWidgets('a row naming another record is a tap target', (tester) async {
       // `activity_19` = ":user updated quote :quote", read on a client.
       final vm = vmWith(
@@ -475,7 +475,7 @@ void main() {
   });
 
   // -------------------------------------------------------------------
-  // Revealing a view activity (invoiceninja/flutter#154).
+  // Revealing a view activity (invoiceninja/app#154).
   //
   // The header's `Viewed` pill selects this tab and asks for the newest
   // `VIEW_INVOICE` row. Everything load-bearing here is about *timing*: on the

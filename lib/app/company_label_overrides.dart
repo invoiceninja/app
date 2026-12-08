@@ -11,7 +11,7 @@ import 'package:admin/data/repositories/statics_repository.dart';
 
 /// The active company's Custom Labels — `settings.translations`, edited under
 /// Settings → Localization → Custom Labels — as the app's own strings should
-/// read them (invoiceninja/flutter#84). `CompanyLabelsScope` carries the value
+/// read them (invoiceninja/app#84). `CompanyLabelsScope` carries the value
 /// to `Localization.of`, which looks every key up here first.
 ///
 /// The server applies the map to everything it renders (PDFs, emails, the

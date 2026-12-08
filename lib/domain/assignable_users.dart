@@ -1,12 +1,12 @@
 /// Who an "Assigned User" field may offer, and the one rule behind the
-/// device-local "Hide unverified users" preference (invoiceninja/flutter#150).
+/// device-local "Hide unverified users" preference (invoiceninja/app#150).
 ///
 /// A leaf on purpose — `User` in, `User` out — so the whole policy is unit
 /// testable and so the two surfaces that render it ([isHiddenFromAssignment] is
 /// called by the picker *and* by the User Management roster badge) cannot
 /// drift apart.
 ///
-/// **This is not a re-run of the owner exclusion invoiceninja/flutter#46
+/// **This is not a re-run of the owner exclusion invoiceninja/app#46
 /// removed.** `test/lint/no_user_list_owner_filter_test.dart` fails the build
 /// on any attempt to send the server's `hideOwnerUsers` / `without=` params,
 /// because doing so made the account owner unassignable app-wide for everyone,

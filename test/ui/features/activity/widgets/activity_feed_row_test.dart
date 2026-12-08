@@ -12,7 +12,7 @@ import '../../../../_localization_helper.dart';
 /// The row's semantics contract.
 ///
 /// `ActivityFeedRow` is the shape `ActivityRecordRow` copied for
-/// invoiceninja/flutter#143, and it carried the same latent defect: a
+/// invoiceninja/app#143, and it carried the same latent defect: a
 /// `Semantics(button: true)` whose subtree — and with it the `InkWell`'s own
 /// `SemanticsAction.tap` — is dropped by `ExcludeSemantics`. Three surfaces
 /// mount this widget (`/activity`, the dashboard card, the User Details audit

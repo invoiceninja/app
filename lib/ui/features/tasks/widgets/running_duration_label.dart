@@ -60,7 +60,7 @@ class RunningDurationLabel extends StatefulWidget {
 
   /// Render total hours that run past 24 (`36:30`, never `1d 12h`), with
   /// seconds only while the device's Show Seconds preference is on — the task
-  /// list's format, which a stopped row shares (invoiceninja/flutter#183). The
+  /// list's format, which a stopped row shares (invoiceninja/app#183). The
   /// ticker still runs at [precision], so the minute rolls over on time; the
   /// label repaints only when its text changes. Overrides [compactDays] and
   /// [secondsPastDay].
@@ -94,7 +94,7 @@ class _RunningDurationLabelState extends State<RunningDurationLabel>
   /// frames by itself only once the app is `hidden`, and a Wayland compositor
   /// never tells the window it was minimized or covered, so there the pulse
   /// kept the GPU busy in the background for as long as a timer ran
-  /// (invoiceninja/flutter#189). Losing focus is the one signal every platform
+  /// (invoiceninja/app#189). Losing focus is the one signal every platform
   /// sends. A null state (no lifecycle reported yet, and every widget test)
   /// counts as resumed.
   bool get _shouldPulse {

@@ -1,4 +1,4 @@
-// invoiceninja/flutter#167: the create `+` sat on top of the last entry of
+// invoiceninja/app#167: the create `+` sat on top of the last entry of
 // every entity list, and no amount of scrolling freed it. On a narrow row the
 // trailing edge is where the `⋮` overflow menu lives, so the last record's
 // whole action menu was unreachable — the reporter's screenshot is the Quotes

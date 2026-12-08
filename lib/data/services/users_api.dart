@@ -9,7 +9,7 @@ import 'package:admin/data/services/base_entity_api.dart';
 /// the per-(user, company) permissions + notifications round-trip on every
 /// response. The list call sends nothing else — it used to mirror React's
 /// `hideOwnerUsers=true&without=<authId>`, which hid the account owner and the
-/// caller from User Management (invoiceninja/flutter#46). Note those params
+/// caller from User Management (invoiceninja/app#46). Note those params
 /// were never set here; they came from `UserRepository.ensurePageLoaded`'s
 /// `staticFilters`.
 ///

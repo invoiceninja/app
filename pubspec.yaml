@@ -91,7 +91,7 @@ dependencies:
   re_highlight: ^0.0.3
   # Record links go out through the system share sheet on touch, where
   # "copy, leave the app, paste" is three steps for what the platform
-  # does in one (invoiceninja/flutter#144). Desktop still copies.
+  # does in one (invoiceninja/app#144). Desktop still copies.
   share_plus: ^13.3.1
   sign_in_with_apple: ^8.2.0
   sqlite3: ^3.9.3
@@ -215,7 +215,7 @@ flutter:
 # `logo_path` is REQUIRED for branding: without it msix copies its bundled
 # FLUTTER-logo assets into the AppxManifest visual tree (Start tile, taskbar,
 # Search) — app_icon.ico only covers the exe/window icon. That shipped once and
-# is what invoiceninja/flutter#25 reported, so test/lint/app_icons_test.dart now
+# is what invoiceninja/app#25 reported, so test/lint/app_icons_test.dart now
 # fails the build if this key goes missing. The PNG is the baked 1024² raster
 # emitted by `dart run tools/gen_app_icons.dart` (the macOS source is an alpha
 # matte, unusable raw); `trim_logo: false` keeps msix from re-cropping art whose

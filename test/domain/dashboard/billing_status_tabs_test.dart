@@ -6,7 +6,7 @@ import 'package:admin/domain/list_status_tabs.dart';
 import 'package:admin/domain/sidebar_badge_modes.dart';
 
 /// The union behind the dashboard's Invoices & Quotes strip
-/// (invoiceninja/flutter#155).
+/// (invoiceninja/app#155).
 ///
 /// Everything asserted here is silent if it breaks. A tab that borrows the
 /// wrong entity's mode id still renders, still highlights and still counts —

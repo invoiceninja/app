@@ -21,7 +21,7 @@ import 'package:admin/ui/features/billing_shared/seed_billing_create_defaults.da
 ///      `invoice_edit_vm.dart:204-212` cascade. The picker filter (Round 2)
 ///      already prevents cross-client picks, so this only fires when the draft
 ///      is genuinely client-less. The `isCreate` half is the back door
-///      invoiceninja/flutter#158 left open: the server freezes `client_id` on
+///      invoiceninja/app#158 left open: the server freezes `client_id` on
 ///      UPDATE, so on a saved document — where the picker is now a locked row —
 ///      silently seeding one here would 422 on a field the user cannot see.
 ///   5. The picked tasks'/expenses' `taskId → clientId` maps are pushed

@@ -97,7 +97,7 @@ class EntityDetailHeader extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        // Kept on a phone too (invoiceninja/flutter#187 tried dropping it):
+        // Kept on a phone too (invoiceninja/app#187 tried dropping it):
         // it sits beside the name, so it costs width, never height, and it is
         // the colour that ties the record to its list row.
         _Avatar(

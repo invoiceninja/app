@@ -1,4 +1,4 @@
-// End-to-end wiring for the `/refresh` delta top-up (invoiceninja/flutter#170).
+// End-to-end wiring for the `/refresh` delta top-up (invoiceninja/app#170).
 //
 // `refresh_delta_coverage_test` asserts every browsable entity HAS an applier;
 // this asserts the appliers are actually reached, land rows in Drift, and are

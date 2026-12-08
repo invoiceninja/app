@@ -276,7 +276,7 @@ abstract class GenericEditViewModel<T> extends ChangeNotifier {
 
   // ── Documents attached before the record exists ──────────────────────
   //
-  // invoiceninja/flutter#173, docs/attaching-documents.md. Every
+  // invoiceninja/app#173, docs/attaching-documents.md. Every
   // document-bearing entity's create form holds files the user picks before
   // Save; each Save queues exactly these as uploads of the record.
 
@@ -584,7 +584,7 @@ abstract class GenericEditViewModel<T> extends ChangeNotifier {
   /// no field on the form renders (`invitations.*.client_contact_id`,
   /// `location_id`, `tags.*`, `number`), and then the banner told the user to
   /// "fix the errors below" with nothing below and Discard as the only exit
-  /// (invoiceninja/flutter#36). Always keep the message; the banner renders it
+  /// (invoiceninja/app#36). Always keep the message; the banner renders it
   /// alongside whatever field errors did map.
   String? get submitError => _submitError;
 
@@ -721,7 +721,7 @@ abstract class GenericEditViewModel<T> extends ChangeNotifier {
   /// password before enqueuing (the server 412-gates every user mutation), and
   /// asking someone to authenticate in order to save a form that was never
   /// valid is the wrong order — that shipped briefly as the interaction of
-  /// invoiceninja/flutter#64 and #66.
+  /// invoiceninja/app#64 and #66.
   ///
   /// [save] re-runs [validate] itself, so calling this first is belt-and-
   /// braces rather than a precondition; nothing downstream depends on it.
@@ -1646,7 +1646,7 @@ abstract class GenericEditViewModel<T> extends ChangeNotifier {
       // Keep the top-level message even when per-field errors exist. Rejected
       // keys often name no field this form renders, and nulling the message
       // there left the banner saying "fix the errors below" with nothing below
-      // (invoiceninja/flutter#36).
+      // (invoiceninja/app#36).
       _submitError = e.message;
       return null;
     } catch (e) {

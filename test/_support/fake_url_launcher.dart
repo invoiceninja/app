@@ -14,7 +14,7 @@ import 'package:url_launcher_platform_interface/url_launcher_platform_interface.
 /// package-visibility question and says no on plenty of devices where the
 /// launch itself works — which is how Payment Links' View button came to
 /// report "Couldn't open the link" for a URL that pasted into a browser fine
-/// (invoiceninja/flutter#80). A fake that answered true would let a
+/// (invoiceninja/app#80). A fake that answered true would let a
 /// reintroduced gate pass every test.
 ///
 /// Shared by every test that asserts on a launch — `external_url_test`,

@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// Source-level guards for the flutter#32 wiring.
+/// Source-level guards for the app#32 wiring.
 ///
 /// Scans rather than runtime tests because reaching these paths for real needs
 /// the whole app graph (`Services`, a router, a mounted scaffold with a live

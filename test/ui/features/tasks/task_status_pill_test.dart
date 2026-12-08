@@ -148,7 +148,7 @@ void main() {
   testWidgets('the colorless built-ins each get their own color', (
     tester,
   ) async {
-    // invoiceninja/flutter#33 — before this, all four fell back to `ink3`
+    // invoiceninja/app#33 — before this, all four fell back to `ink3`
     // because `#fff` never parsed, so the list read as one grey block.
     final backlog = await pumpPill(tester, 's_backlog');
     expect(backlog.fgColor, tokens.draft);

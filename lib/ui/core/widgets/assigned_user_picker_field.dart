@@ -14,7 +14,7 @@ import 'package:admin/ui/core/widgets/entity_picker_field.dart';
 /// shapes — five hand-rolling a linear scan of a window for the selection, and
 /// `task_filter_bar.dart` getting it right. All six of those assignment call
 /// sites are on this leaf now, and so are the two expense Details cards that
-/// gained the field with invoiceninja/flutter#172. It reads [Services]
+/// gained the field with invoiceninja/app#172. It reads [Services]
 /// directly rather than taking streams, which is the trade `UserNameLabel` and
 /// `UserAvatar` in this same directory already make: the leaf property
 /// [EntityPickerField] guards is worth one line at a call site only while the
@@ -24,7 +24,7 @@ import 'package:admin/ui/core/widgets/entity_picker_field.dart';
 /// `user`, `auth` **and** `hideUnverifiedUsers`.)
 ///
 /// `task_filter_bar.dart` keeps its own copy, and since
-/// invoiceninja/flutter#150 that copy is **no longer byte-identical and must
+/// invoiceninja/app#150 that copy is **no longer byte-identical and must
 /// not be "restored to parity"**: a *filter* has to offer every user the data
 /// might reference, or work already assigned to a hidden person becomes
 /// unfindable. Only the fields that *write* an `assigned_user_id` filter.
@@ -54,7 +54,7 @@ import 'package:admin/ui/core/widgets/entity_picker_field.dart';
 ///  * **The hide rule is applied here and nowhere else.** With
 ///    `services.hideUnverifiedUsers` on, `assignableUsers` drops users the
 ///    payload shows no evidence have ever signed in — never the account owner
-///    (invoiceninja/flutter#46), never the signed-in user, and never the
+///    (invoiceninja/app#46), never the signed-in user, and never the
 ///    currently-selected one, which [EntityPickerField] splices back in. The
 ///    flag rides in the `cacheKey`, because `WatchBuilder` re-creates the
 ///    stream only when that changes.

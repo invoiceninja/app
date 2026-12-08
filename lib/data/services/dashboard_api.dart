@@ -259,7 +259,7 @@ class DashboardApi {
   // Every dashboard list states its lifecycle `status`. The server's
   // `QueryFilters::apply` ends in `withTrashed()`, so a list that leaves it out
   // gets archived and deleted records too — and on a soonest-first list an old
-  // deleted one sorts to the top (invoiceninja/flutter#181). React sends it as
+  // deleted one sorts to the top (invoiceninja/app#181). React sends it as
   // well, invisibly: its `DataTable` defaults `status` to `active`.
   //
   // Invoices and payments keep archived records: an archived invoice is still

@@ -29,7 +29,7 @@ final _formatter = Formatter(
 
 /// Every `format_dart` the server seeds (`DateFormatsSeeder.php`), so the
 /// placeholder is exercised against the real catalog rather than one sample.
-/// Id 1 — the server's *default*, and the one invoiceninja/flutter#127 was
+/// Id 1 — the server's *default*, and the one invoiceninja/app#127 was
 /// filed against — is `dd/MMM/yyyy`.
 const _serverDateFormats = <String, String>{
   '1': 'dd/MMM/yyyy',
@@ -259,7 +259,7 @@ void main() {
       // already set (a blank due date looked like one in the year 2000).
       expect(_hintOf(tester), 'e.g. 31/Jan/2000');
       // The bug: `MMM` is an abbreviated month NAME, so showing the pattern
-      // reads as a typo ("one too many M"). invoiceninja/flutter#127.
+      // reads as a typo ("one too many M"). invoiceninja/app#127.
       expect(_hintOf(tester), isNot('d/MMM/yyyy'));
     });
 

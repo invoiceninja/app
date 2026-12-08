@@ -185,7 +185,7 @@ class _PurchaseOrderListTileState extends State<PurchaseOrderListTile> {
     // "Acme Supplies" over "#0012 · Due 3 Nov 2026" — see
     // `BillingRowIdentity`. Never in the overdue ink: a purchase order has no
     // past-due status for the colour to agree with. Not a link —
-    // invoiceninja/flutter#128, see `InvoiceListTile`.
+    // invoiceninja/app#128, see `InvoiceListTile`.
     return BillingRowIdentity(
       number: p.number,
       partyId: p.vendorId,

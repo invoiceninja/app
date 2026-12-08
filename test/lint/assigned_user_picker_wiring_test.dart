@@ -49,7 +49,7 @@ void main() {
 
   /// Every host that writes an `assigned_user_id`. The four below were the
   /// hand-rolled window scans CLAUDE.md used to list as "owed the migration";
-  /// they came onto the leaf with invoiceninja/flutter#150, because the hide
+  /// they came onto the leaf with invoiceninja/app#150, because the hide
   /// rule cannot be applied to a picker that resolves its selection by scanning
   /// `items` — narrowing the list there blanks a field that holds a value.
   ///
@@ -65,7 +65,7 @@ void main() {
     'lib/ui/features/payment_links/widgets/edit/payment_link_overview_tab.dart',
     'lib/ui/features/billing_shared/edit/billing_doc_settings_tab.dart',
     // The expense forms had no Assigned User field at all until
-    // invoiceninja/flutter#172 surfaced it on the leaf.
+    // invoiceninja/app#172 surfaced it on the leaf.
     'lib/ui/features/expenses/widgets/edit/expense_edit_identity_section.dart',
     'lib/ui/features/recurring_expenses/widgets/edit/'
         'recurring_expense_edit_identity_section.dart',

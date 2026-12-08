@@ -830,7 +830,7 @@ class _OverlayView extends StatelessWidget implements PreferredSizeWidget {
                 // Keycaps, not `↑↓ navigate · ↵ insert · esc close` as one
                 // flat string — the app's shared vocabulary for keyboard
                 // hints, and the same treatment the command palette's footer
-                // got (invoiceninja/flutter#103). `dense` because this
+                // got (invoiceninja/app#103). `dense` because this
                 // popover is a fixed 320 px wide. Also localizes a row that
                 // was hardcoded English; `select` rather than a new "insert"
                 // key, since it is a real translated string in every locale.

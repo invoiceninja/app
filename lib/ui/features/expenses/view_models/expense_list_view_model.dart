@@ -212,7 +212,7 @@ class ExpenseListViewModel extends GenericListViewModel<Expense> {
     BulkAction<Expense>(
       id: 'add_to_invoice',
       // `action_add_to_invoice`: `add_to_invoice` is "Add to invoice :invoice"
-      // and nothing here can fill the token (invoiceninja/flutter#35).
+      // and nothing here can fill the token (invoiceninja/app#35).
       labelKey: 'action_add_to_invoice',
       // Wide for the same reason; the handler needs a client too — the
       // invoice picker is client-scoped.

@@ -196,7 +196,7 @@ class _FilterAction extends StatelessWidget {
 /// `Services.tasksView` and navigates to a bare `/tasks`; `TaskListScreen`
 /// resolves the body from that preference, so closing a task pane, re-tapping
 /// the sidebar row, switching company and relaunching all come back on the same
-/// view instead of the plain list (invoiceninja/flutter#133). Switching views
+/// view instead of the plain list (invoiceninja/app#133). Switching views
 /// drops any `?date=` focus; each time-oriented view re-defaults to today (a
 /// calendar day-cell tap deep-links into daily with an explicit
 /// `?view=daily&date=…`, which `TaskListScreen` mirrors back into the

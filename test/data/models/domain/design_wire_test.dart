@@ -123,7 +123,7 @@ void main() {
     });
   });
 
-  // invoiceninja/flutter#184: the server substitutes variables into a `logo`
+  // invoiceninja/app#184: the server substitutes variables into a `logo`
   // block's source only, and fetches an `image` block's verbatim — so an image
   // block on `$company.logo` (its own "Use Company Logo" button) printed an
   // `<img>` with no `src`, while the canvas showed the logo. Measured on the

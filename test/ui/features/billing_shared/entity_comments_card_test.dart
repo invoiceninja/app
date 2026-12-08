@@ -20,7 +20,7 @@ import 'package:admin/ui/features/billing_shared/activity/pending_comment_row.da
 import '../../../_localization_helper.dart';
 import '../../../_responsive_helper.dart';
 
-/// The Comments card (invoiceninja/flutter#121) — the surface that answers
+/// The Comments card (invoiceninja/app#121) — the surface that answers
 /// "I added a comment and can't see where it went".
 class _FakeApi implements ActivitiesApi {
   _FakeApi([this.rows = const []]);
@@ -217,7 +217,7 @@ void main() {
   });
 
   group('View All is gated on rows being held back '
-      '(invoiceninja/flutter#145)', () {
+      '(invoiceninja/app#145)', () {
     // The link used to be gated only on `onViewAll != null`, i.e. never — so on
     // the great majority of commented records it pointed at a Comments tab
     // rendering exactly the rows already on screen, which is what the reporter
@@ -524,7 +524,7 @@ void main() {
     }
   });
 
-  group('row actions (invoiceninja/flutter#123)', () {
+  group('row actions (invoiceninja/app#123)', () {
     testWidgets('every row on the card carries its own menu', (tester) async {
       // The card is where a comment is read, so it is where the report's
       // "doesn't seem interactive" has to be answered — not only in the tab.

@@ -206,7 +206,7 @@ class _UserEditBody extends StatelessWidget {
     final vm = context.watch<UserEditViewModel>();
     // Deliberately not gated on the required fields being filled: a disabled
     // Save button can't say *why*, and `validate()` names the missing field
-    // inline instead (invoiceninja/flutter#66).
+    // inline instead (invoiceninja/app#66).
     final canSave = !vm.isSaving;
     return DefaultTabController(
       length: 3,
@@ -281,7 +281,7 @@ class _UserEditBody extends StatelessWidget {
     // *before* the row is enqueued: otherwise the drain parks it, the sheet
     // pops after the form has already claimed success, and cancelling leaves a
     // dead row in the outbox behind a "Successfully created user" toast
-    // (invoiceninja/flutter#64). Edit mode primes at load, but the cache holds
+    // (invoiceninja/app#64). Edit mode primes at load, but the cache holds
     // for 5 minutes and a long edit can outlive it.
     if (!services.passwordCache.isPrimed) {
       final ok = await showConfirmPasswordSheet(
@@ -327,7 +327,7 @@ class _DetailsTab extends StatelessWidget {
     // A brand-new draft has emailVerifiedAt == 0 too, but hasn't been mailed
     // anything yet, so the banner must not show in create mode. Beyond that
     // the flag only means "email unconfirmed" — see `User.isEmailUnconfirmed`,
-    // and invoiceninja/flutter#47 for what reading it as "pending invite" cost.
+    // and invoiceninja/app#47 for what reading it as "pending invite" cost.
     final showUnconfirmed = !vm.isCreate && vm.draft.isEmailUnconfirmed;
     return SettingsFormShell(
       sections: [
@@ -350,7 +350,7 @@ class _DetailsTab extends StatelessWidget {
               textCapitalization: TextCapitalization.words,
             ),
             // Required by `StoreUserRequest` just like the other two — the
-            // star and the inline error say so now (flutter#66).
+            // star and the inline error say so now (app#66).
             _LabeledField(
               labelKey: 'last_name',
               initial: vm.draft.lastName,

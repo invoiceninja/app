@@ -8,7 +8,7 @@ import '../../../_responsive_helper.dart';
 /// The layout the eight detail KPI strips used to hand-copy. Five of those
 /// copies indexed `cells[0..3]` directly and would have thrown `RangeError`
 /// the first time a strip dropped a cell — which is exactly what Product
-/// (invoiceninja/flutter#91) and then Payment (#113) needed to do. This is the
+/// (invoiceninja/app#91) and then Payment (#113) needed to do. This is the
 /// coverage those copies never had.
 void main() {
   const narrow = 500.0;

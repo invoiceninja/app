@@ -155,7 +155,7 @@ void main() {
   // `updated_at >= W` watermark ANDed onto the filter, so the server returned
   // only slice rows changed since the last sync — and after a full resync (W ≈
   // now) it returned nothing at all, leaving a false "No records found" a short
-  // list has no scroll extent to page out of. flutter#32.
+  // list has no scroll extent to page out of. app#32.
   group('shouldReadCursor', () {
     bool read({
       bool ignoreCursor = false,
@@ -334,7 +334,7 @@ void main() {
       expect(cursor.id, 'i1');
     });
 
-    // The flutter#32 regression assertions: with a warm watermark, a NARROWED
+    // The app#32 regression assertions: with a warm watermark, a NARROWED
     // page 1 must go out un-narrowed by the cursor, or the server ANDs the two
     // and older matches never reach the local cache.
     Future<void> seedWarmCursor() => db.syncStateDao.writeCursor(

@@ -440,7 +440,7 @@ void main() {
     expect(enabled(items, QuoteAction.printPdf), isTrue);
   });
 
-  group('confirm gating (invoiceninja/flutter#49)', () {
+  group('confirm gating (invoiceninja/app#49)', () {
     // Approve is the action the issue names. The rule: gate a verb that fires
     // immediately and is outward-facing or hard to reverse; leave alone
     // anything that navigates to a screen with its own action button.

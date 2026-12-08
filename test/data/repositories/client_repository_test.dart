@@ -2283,7 +2283,7 @@ void main() {
 
     test(
       'email column drops a server-minted portal placeholder — and the API and '
-      'local-save writers agree (invoiceninja/flutter#116)',
+      'local-save writers agree (invoiceninja/app#116)',
       () async {
         Map<String, dynamic> json() => {
           'id': 'c1',
@@ -2337,7 +2337,7 @@ void main() {
       () async {
         // Same reason as the vendor twin: `clients.display_name` can be empty
         // for a nameless client whose server-computed value was a minted
-        // placeholder (invoiceninja/flutter#116), and the pickers order by it
+        // placeholder (invoiceninja/app#116), and the pickers order by it
         // and render it verbatim.
         final (:repo, :api) = makeRepo();
         await repo.applyUpdateResponse(

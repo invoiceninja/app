@@ -56,7 +56,7 @@ final _formatter = Formatter(
 );
 
 void main() {
-  // invoiceninja/flutter#132 — the Add-items footer's bottom-left slot is
+  // invoiceninja/app#132 — the Add-items footer's bottom-left slot is
   // unlabelled and its non-zero form is money, so a bare `0` there read as an
   // amount with the currency symbol missing. `_Footer` is private and pumping
   // `LineItemPickerBody` needs a fake `Services` plus four async loads, so the

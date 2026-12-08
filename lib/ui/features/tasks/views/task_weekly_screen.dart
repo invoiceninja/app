@@ -263,7 +263,7 @@ class _TaskWeeklyScreenState extends State<TaskWeeklyScreen> {
           hoursMinutes: hoursMinutes,
           mayCreate: _mayCreateTask,
         ),
-        // Clear the `+` above (invoiceninja/flutter#167). Around the
+        // Clear the `+` above (invoiceninja/app#167). Around the
         // grid, not inside its scroll view: the totals row is pinned
         // *outside* that scroll so it stays at the bottom, and padding
         // the scroll could never lift it off the button. The whole grid

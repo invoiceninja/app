@@ -44,7 +44,7 @@ final List<ProductColumn> kAllProductColumns = <ProductColumn>[
     width: 220,
     // Reserved date keywords render as the dates they will become on the
     // invoice — `[MONTHYEAR|MONTHYEAR+12]` in a list cell is noise to anyone
-    // who didn't write it (invoiceninja/flutter#93). `valueBuilder` keeps the
+    // who didn't write it (invoiceninja/app#93). `valueBuilder` keeps the
     // raw text: it backs sorting, copy-to-clipboard and export, all of which
     // want the stored value.
     cellBuilder: (p, context) => cellText(

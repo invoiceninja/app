@@ -306,7 +306,7 @@ void main() {
     });
   });
 
-  /// invoiceninja/flutter#30 — "floating status messages ... occasionally are
+  /// invoiceninja/app#30 — "floating status messages ... occasionally are
   /// empty but vertically long". The card gives the message 2 lines and the
   /// detail 3, and a blank line still occupies a full line box, so blank or
   /// newline-laden strings painted an empty card up to ~2.4× the normal height.

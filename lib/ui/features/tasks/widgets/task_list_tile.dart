@@ -81,7 +81,7 @@ class TaskListTile extends StatefulWidget {
   /// (`TaskListViewModel.anyTaskAssigned`). On a touch device's narrow row
   /// the leading assignee column is then dropped for every row — never one
   /// row's slot, so the rows stay aligned — and the task name gets its 44 px
-  /// (invoiceninja/flutter#183). A pointer keeps it: the slot is where
+  /// (invoiceninja/app#183). A pointer keeps it: the slot is where
   /// hover-to-select happens. Selection mode brings it back as the checkbox.
   final bool showAssignee;
 
@@ -271,7 +271,7 @@ class _TaskListTileState extends State<TaskListTile> {
         // The task's whole logged time, as hours that run past 24 (`36:30`,
         // never `1d 12h 30m`) and without seconds unless the device's Show
         // Seconds preference is on — and never cut off: the name beside it is
-        // the `Expanded` that gives way (invoiceninja/flutter#183). It used
+        // the `Expanded` that gives way (invoiceninja/app#183). It used
         // to be clamped to 76 px, which ate "1d 12h…" and "13:15:…".
         if (t.isRunning && t.timeLog.isNotEmpty)
           RunningDurationLabel(
@@ -341,7 +341,7 @@ class _TaskListTileState extends State<TaskListTile> {
       onSelectTap: w.onSelectTap,
       // Who the task is assigned to, as a tinted initials badge — the slot is
       // reserved on every row anyway, and it makes assigned vs unassigned
-      // scannable without opening a task (invoiceninja/flutter#57). The name
+      // scannable without opening a task (invoiceninja/app#57). The name
       // itself lives in the opt-in `assigned_user` column and on the detail
       // screen; a tooltip here can't work, since hovering the slot swaps this
       // out for the selection checkbox.

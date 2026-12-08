@@ -336,7 +336,7 @@ void main() {
     expect(vm.draft.invitations.map((i) => i.clientContactId), ['ct-9']);
   });
 
-  // ── The client is frozen once the document exists (flutter#158) ──────
+  // ── The client is frozen once the document exists (app#158) ──────
   //
   // Every one of the four server UPDATE requests pins `client_id` to its
   // current value, so a changed client 422s into a `SaveFailedBanner` the user

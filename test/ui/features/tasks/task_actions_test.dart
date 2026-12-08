@@ -132,7 +132,7 @@ void main() {
     expect(enabledOf(items, TaskAction.newInvoice), isFalse);
   });
 
-  testWidgets('addToInvoice label carries no :placeholder (flutter#35)', (
+  testWidgets('addToInvoice label carries no :placeholder (app#35)', (
     tester,
   ) async {
     final items = await resolveItems(tester, task: _task());
@@ -146,7 +146,7 @@ void main() {
     expect(label, 'Add To Invoice');
     expect(label, isNot(contains(':')));
   });
-  group('Start vs Resume (flutter#149)', () {
+  group('Start vs Resume (app#149)', () {
     // "Resume" claims previously-worked time. Offering it on a task whose log
     // is a booking — which `timeLog.isNotEmpty` and `hasStoppedEntries` both
     // answer yes to — was the issue's opening complaint. Exercised through
@@ -496,7 +496,7 @@ void main() {
     });
   });
 
-  // invoiceninja/flutter#229.
+  // invoiceninja/app#229.
   test('a list sorts by first and last entry, and by due date', () async {
     final fixture = await buildFixture(
       companies: [const FakeCompany(id: 'co1', name: 'Co')],

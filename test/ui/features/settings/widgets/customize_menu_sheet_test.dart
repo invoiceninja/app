@@ -17,7 +17,7 @@ const int _allModulesExceptTasks = 32767 - 8;
 const double _kHomeIndicator = 34;
 
 /// Drives the real Customize menu editor against a real `Services` + Drift
-/// (invoiceninja/flutter#125). Mutations apply instantly, so every assertion is
+/// (invoiceninja/app#125). Mutations apply instantly, so every assertion is
 /// against the controller and the `nav_state` row rather than a Save button.
 void main() {
   late ShellFixture fixture;

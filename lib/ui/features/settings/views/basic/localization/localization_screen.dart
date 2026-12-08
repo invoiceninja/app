@@ -167,7 +167,7 @@ class LocalizationSettingsBody extends StatelessWidget {
             // Rappen is the Swiss centime and the option rounds to 5 cents, so
             // it is noise on any other currency — the server only defaults it
             // on for Switzerland (CountryDefaults '756'). Gated on the
-            // *resolved* cascade currency (invoiceninja/flutter#78). Stays
+            // *resolved* cascade currency (invoiceninja/app#78). Stays
             // visible while it is switched on, so a company that deliberately
             // enabled 5-cent rounding on another currency can still find it
             // and turn it back off rather than being stranded with an
@@ -289,7 +289,7 @@ class LocalizationSettingsBody extends StatelessWidget {
   /// the numeric formats stay tellable apart — on 2026-09-08 `MM/dd/yyyy` and
   /// `dd/MM/yyyy` both rendered two 2-digit slots, which is exactly the
   /// question this dropdown exists to answer. Same sample the date fields'
-  /// placeholders use (invoiceninja/flutter#127), so the picker and the field
+  /// placeholders use (invoiceninja/app#127), so the picker and the field
   /// agree.
   static String _dateFormatPreview(DatetimeFormat f, [String? locale]) =>
       f.format.isEmpty ? f.id : dateFormatSample(f.format, locale: locale);

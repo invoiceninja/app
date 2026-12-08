@@ -15,7 +15,7 @@ import 'package:admin/ui/features/billing_shared/activity/pending_comment_row.da
 import '../shell/_shell_test_helpers.dart';
 
 /// The one surface in the app that can really delete a comment
-/// (invoiceninja/flutter#123).
+/// (invoiceninja/app#123).
 ///
 /// The API has no update or delete route for an activity note and the
 /// `activities` table has no soft-delete column, so a note that has reached the

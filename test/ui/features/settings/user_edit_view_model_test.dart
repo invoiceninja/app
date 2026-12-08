@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// `StoreUserRequest` marks first name, last name and email `required|bail`,
 /// but the create form only gated the first and third — so saving without a
 /// last name toasted "Successfully created user" and left a dead 422 row in
-/// the outbox (invoiceninja/flutter#66).
+/// the outbox (invoiceninja/app#66).
 class _FakeUsersApi implements UsersApi {
   @override
   Object? noSuchMethod(Invocation i) => throw UnimplementedError();
@@ -83,7 +83,7 @@ void main() {
     // The screen calls this before it opens the account-password sheet.
     // Without it, a blank New User form answered Save with a password prompt
     // and only then said "Please enter a first name" — authenticate first,
-    // find out it was pointless second (invoiceninja/flutter#64 + #66).
+    // find out it was pointless second (invoiceninja/app#64 + #66).
     test('publishes the errors and reports false, without saving', () async {
       final vm = vmFor();
 

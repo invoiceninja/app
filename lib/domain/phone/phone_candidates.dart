@@ -44,7 +44,7 @@ List<PhoneCandidate> vendorPhoneCandidates(Vendor vendor) =>
     _vendorCandidates(vendor, includeNumberless: false);
 
 /// Every contact worth **naming** in a logged call for [client]
-/// (invoiceninja/flutter#129) — the same walk and the same order as
+/// (invoiceninja/app#129) — the same walk and the same order as
 /// [clientPhoneCandidates], widened because the log-call form's Contact field
 /// answers *"who did you speak to"*, not *"which number do I dial"*.
 ///

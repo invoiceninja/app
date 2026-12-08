@@ -611,7 +611,7 @@ class _NotifyCard extends StatelessWidget {
                         // `trim()`, not `isNotEmpty`: a whitespace-only detail
                         // ("\n\n", "   ") passes an emptiness check and then
                         // paints blank rows that stretch the card
-                        // (invoiceninja/flutter#30). `ToastController` already
+                        // (invoiceninja/app#30). `ToastController` already
                         // normalizes; this is the backstop for a `ToastData`
                         // built directly.
                         if (data.detail?.trim().isNotEmpty ?? false) ...[

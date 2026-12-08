@@ -1,5 +1,5 @@
 // A new payment for a client defaults to the type of that client's last
-// manual payment (invoiceninja/flutter#191, docs/payment-types.md). This pins
+// manual payment (invoiceninja/app#191, docs/payment-types.md). This pins
 // which payment counts as "last".
 
 import 'package:drift/drift.dart' hide isNull;

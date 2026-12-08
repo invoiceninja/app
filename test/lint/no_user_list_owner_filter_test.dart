@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// CI lint for the product decision behind invoiceninja/flutter#46: the user
+/// CI lint for the product decision behind invoiceninja/app#46: the user
 /// roster shows **every** company user, the account owner and the logged-in
 /// user included.
 ///
@@ -46,7 +46,7 @@ void main() {
       reason:
           'The users list must not send `hideOwnerUsers` or `without=` — that '
           'hides the account owner from User Management and from every '
-          'assigned-user picker (invoiceninja/flutter#46). Found:\n'
+          'assigned-user picker (invoiceninja/app#46). Found:\n'
           '  ${offenders.join('\n  ')}',
     );
   });

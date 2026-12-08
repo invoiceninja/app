@@ -15,7 +15,7 @@ import 'package:admin/ui/features/settings/views/advanced/invoice_design/wysiwyg
 /// user's own text and is passed through **verbatim**.
 ///
 /// Both the canvas and the property panel's column list call this so they
-/// can't disagree (invoiceninja/flutter#84).
+/// can't disagree (invoiceninja/app#84).
 String resolveTableHeaderLabel(
   BuildContext context,
   String? header, {

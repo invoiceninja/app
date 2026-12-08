@@ -20,7 +20,7 @@ const String _kAllowNoBackDismiss = 'lint: allow-no-back-dismiss';
 /// `PointerDeviceKind.touch` event on android / iOS / fuchsia unless `kIsWeb`.
 /// An options list that has anything in it therefore had **no dismissal path**
 /// on a phone or tablet — it stayed up until the user picked something or left
-/// the screen (invoiceninja/flutter#130). `dismissPickerOnTapOutside`
+/// the screen (invoiceninja/app#130). `dismissPickerOnTapOutside`
 /// (`lib/ui/core/widgets/picker_dismissal.dart`) is the one hook; its dartdoc
 /// carries the full argument, including why a tap on an option row can't trip
 /// it. A picker shipped without it looks perfect on every desktop review.
@@ -32,7 +32,7 @@ const String _kAllowNoBackDismiss = 'lint: allow-no-back-dismiss';
 /// `NavHistoryController.back()` and navigated off the screen — or called
 /// `SystemNavigator.pop()` and **exited the app**, on the common case of a
 /// session restored straight onto the screen in question
-/// (invoiceninja/flutter#134). `BackDismissiblePickerOverlay`
+/// (invoiceninja/app#134). `BackDismissiblePickerOverlay`
 /// (`lib/ui/core/widgets/picker_dismissal.dart`) claims a
 /// `ChildBackButtonDispatcher` for exactly as long as the overlay child is
 /// mounted, which is the only layer that runs BEFORE the `Router` pops; a

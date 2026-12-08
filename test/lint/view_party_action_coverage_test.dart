@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// CI lint: every entity whose record belongs to a client or a vendor offers
 /// **View client** / **View vendor** in its actions menu, and dispatches it.
 ///
-/// This is the replacement home for the shortcut invoiceninja/flutter#128
+/// This is the replacement home for the shortcut invoiceninja/app#128
 /// removed from the narrow list row, so an entity that loses it has no path to
 /// the party from the list at all.
 ///

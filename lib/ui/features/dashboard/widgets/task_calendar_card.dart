@@ -29,7 +29,7 @@ const double kMiniCalendarMaxWidth = 440;
 
 /// Dashboard panel: a month at a glance, each day coloured by how much time is
 /// already booked on it, so a user on the phone can see whether they are free
-/// before agreeing to a date (invoiceninja/flutter#137).
+/// before agreeing to a date (invoiceninja/app#137).
 ///
 /// Three things about this widget are load-bearing and none of them is visible
 /// at the call site.

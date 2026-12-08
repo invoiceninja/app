@@ -118,7 +118,7 @@ void main() {
   });
 
   // The collapsed rail used to show only the expand toggle, which left a
-  // desktop user no way to send feedback (invoiceninja/flutter#191). The
+  // desktop user no way to send feedback (invoiceninja/app#191). The
   // actions now sit in one Help menu above it.
   testWidgets('collapsed rail: a Help menu holds every footer action', (
     tester,

@@ -59,7 +59,7 @@ class EntityActivityTab extends StatefulWidget {
   final String? hostWireName;
 
   /// "Scroll to and flash the newest activity of this type", pushed by the
-  /// detail header's `Viewed` status pill (invoiceninja/flutter#154).
+  /// detail header's `Viewed` status pill (invoiceninja/app#154).
   ///
   /// Passed only to the **full** tab, never the `commentsOnly` one. There is no
   /// race between the two even so: a view event is not a comment, so it can

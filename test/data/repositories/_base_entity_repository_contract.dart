@@ -76,7 +76,7 @@ abstract class EntityRepositoryContractFixture<TDomain, TApi> {
   EntityRepositoryContractFixture();
 
   /// The entity's `applyRefreshDelta`, when it is one of the fourteen browsable
-  /// tables topped up from a `/refresh` delta (invoiceninja/flutter#170). Null
+  /// tables topped up from a `/refresh` delta (invoiceninja/app#170). Null
   /// for a bundled/reference entity, whose delta path is `applyBundle` instead
   /// — those already have their own cursor tests.
   Future<void> Function(
@@ -914,7 +914,7 @@ void runEntityRepositoryContract<TDomain, TApi>(
       expect(fixture.idOf(seen.last as TDomain), 'real_2');
     });
 
-    // -- /refresh delta top-up (invoiceninja/flutter#170) --------------------
+    // -- /refresh delta top-up (invoiceninja/app#170) --------------------
     //
     // Only the fourteen browsable tables wire this; a bundled entity leaves
     // `applyRefreshDelta` null and these are skipped.

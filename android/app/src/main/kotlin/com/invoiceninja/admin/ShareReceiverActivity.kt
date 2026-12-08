@@ -32,7 +32,7 @@ import org.json.JSONObject
 
 /**
  * The app's share target: "Share → Invoice Ninja" from Gmail, Photos, Files…
- * opens New Expense with the files attached (invoiceninja/flutter#173).
+ * opens New Expense with the files attached (invoiceninja/app#173).
  *
  * Deliberately NOT MainActivity, and never a Flutter activity. The share sheet
  * starts its target in the *sender's* task, and MainActivity is `singleTop` with

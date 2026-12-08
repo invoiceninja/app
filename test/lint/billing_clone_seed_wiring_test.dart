@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 /// A cloned billing document copies its source's tax rates; a new one takes
-/// the Default Tax Rates (invoiceninja/flutter#178) — even one built with
+/// the Default Tax Rates (invoiceninja/app#178) — even one built with
 /// lines from a product, task, expense or project. Both reach the create
 /// screen through the one staged-draft slot on `Services`, so the difference
 /// rides on a single flag, and both ends of it are pinned here:

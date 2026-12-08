@@ -8,7 +8,7 @@ import 'package:admin/data/models/domain/vendor.dart';
 import 'package:admin/domain/phone/phone_candidates.dart';
 
 /// The ordering + filtering rule behind the billing-doc header's call button
-/// (invoiceninja/flutter#110). Pure — no Drift, no `Services`, no widget tree,
+/// (invoiceninja/app#110). Pure — no Drift, no `Services`, no widget tree,
 /// which is the reason it lives in `lib/domain/` rather than beside the widget.
 void main() {
   ContactApi contact({
@@ -225,7 +225,7 @@ void main() {
   });
   group('clientCallLogCandidates', () {
     // The log-call form's Contact field answers "who did you speak to", not
-    // "which number do I dial" (invoiceninja/flutter#129), so this walk keeps
+    // "which number do I dial" (invoiceninja/app#129), so this walk keeps
     // rows the dialer's deliberately drops. Same order, same deleted-contact
     // filter, same stored-string rule.
 

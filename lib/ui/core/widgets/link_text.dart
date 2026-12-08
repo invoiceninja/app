@@ -140,7 +140,7 @@ Color? linkAtRestColor(BuildContext context) =>
 /// The link variant is a touch bolder (`w500`) than the surrounding cell, and
 /// **on touch it also underlines and recolours at rest** — because the hover
 /// underline that carries "this is a link" on a pointer platform can never
-/// fire there (invoiceninja/flutter#128).
+/// fire there (invoiceninja/app#128).
 ///
 /// The underline is the affordance and the colour only rides along: `accent`
 /// is user-overridable per (company, user), `_deriveAccentInk` re-derives this

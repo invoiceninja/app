@@ -163,7 +163,7 @@ class ProjectListScreen extends StatelessWidget {
           icon: Icons.playlist_add,
           // `action_add_to_invoice` throughout: `add_to_invoice` is
           // "Add to invoice :invoice" and the bulk bar fires before an
-          // invoice is picked (invoiceninja/flutter#35). `actionId` stays —
+          // invoice is picked (invoiceninja/app#35). `actionId` stays —
           // it's the wire id matched against the VM's `BulkAction.id`.
           tooltipKey: 'action_add_to_invoice',
           // Unused: `onSelection` handlers do their own toasting.

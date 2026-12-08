@@ -4,7 +4,7 @@ Companion to CLAUDE.md § Detail screens. How read-only text is selected and cop
 
 ## A detail body is selectable on every platform
 
-**A detail body (and the `/activity` feed) is wrapped in `AppSelectionArea` (`lib/ui/core/widgets/app_selection_area.dart`), never a bare `SelectionArea`, on every platform.** Long-press selects a word on touch, with handles and the Copy / Select all menu; drag selects with a mouse. Until invoiceninja/flutter#188 both sites read `Env.isMobile ? body : SelectionArea(child: body)`, so on a phone the only way to copy part of a record, such as a project's description to paste into a task, was to open its edit screen. Tap-to-copy (below) covers a whole labelled value, but nothing else on the page had it, and nothing on screen says that a tap copies.
+**A detail body (and the `/activity` feed) is wrapped in `AppSelectionArea` (`lib/ui/core/widgets/app_selection_area.dart`), never a bare `SelectionArea`, on every platform.** Long-press selects a word on touch, with handles and the Copy / Select all menu; drag selects with a mouse. Until invoiceninja/app#188 both sites read `Env.isMobile ? body : SelectionArea(child: body)`, so on a phone the only way to copy part of a record, such as a project's description to paste into a task, was to open its edit screen. Tap-to-copy (below) covers a whole labelled value, but nothing else on the page had it, and nothing on screen says that a tap copies.
 
 The old gate's stated reason was that "selection handles would fight" tap-to-copy. Measured on android under `flutter test` (`defaultTargetPlatform` is android there), they don't:
 

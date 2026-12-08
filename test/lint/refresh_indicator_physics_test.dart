@@ -16,7 +16,7 @@ const String _kAllowMarker = 'lint: allow-controlled-refresh-scroll';
 /// only ever starts on a drag, so a list shorter than the screen can then never
 /// be pulled. Nothing throws; a long list hides it completely; and a desktop
 /// review with a mouse never pulls at all. It shipped as
-/// invoiceninja/flutter#163 — "pull-to-refresh doesn't work in Quotes", for a
+/// invoiceninja/app#163 — "pull-to-refresh doesn't work in Quotes", for a
 /// user whose quotes happened to fit on one phone screen, while every
 /// standalone entity list had the same bug at that length.
 ///
@@ -76,7 +76,7 @@ void main() {
           'these vertical scroll views take a `controller:` in a file that '
           'builds a `RefreshIndicator`, so they no longer default to '
           '`AlwaysScrollableScrollPhysics` — a list shorter than its viewport '
-          'can then never be pulled (invoiceninja/flutter#163). Add '
+          'can then never be pulled (invoiceninja/app#163). Add '
           '`physics: const AlwaysScrollableScrollPhysics()`, or '
           '`// $_kAllowMarker <reason>` on that line or the one above.',
     );

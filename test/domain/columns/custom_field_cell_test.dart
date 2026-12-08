@@ -23,7 +23,7 @@ import '../../_localization_helper.dart';
 
 /// A custom-field cell renders through the slot's *configured type*: a date
 /// slot in the company's date format, a switch slot as localized Yes / No,
-/// everything else verbatim. Before invoiceninja/flutter#106 every slot
+/// everything else verbatim. Before invoiceninja/app#106 every slot
 /// rendered the raw stored string, so a date column showed `2026-01-05` and a
 /// switch column showed `yes`.
 final _formatter = Formatter(

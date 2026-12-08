@@ -34,7 +34,7 @@ import 'package:admin/ui/core/fold_geometry.dart';
 /// never empty in practice — the API enforces at least one contact per client,
 /// so a client the user never gave contact details to still carries an
 /// all-blank one — which is why the question is [ContactIdentity.isBlank] per
-/// row rather than `contacts.isEmpty` (invoiceninja/flutter#115). React's
+/// row rather than `contacts.isEmpty` (invoiceninja/app#115). React's
 /// `clients/show/components/Contacts.tsx` filters rows the same way.
 ///
 /// The wide/narrow decision uses `MediaQuery.sizeOf(context).width` rather than

@@ -1678,7 +1678,7 @@ void main() {
       'supported for this route" — i.e. the client built a bad URL or verb. '
       'Mapping that to "deleted server-side" told the user their record was '
       'gone and, on the sheet\'s only forward option, hard-deleted the local '
-      'row (invoiceninja/flutter#36).',
+      'row (invoiceninja/app#36).',
       () async {
         final fake = MockClient(
           (_) async => http.Response('{"message":"Route does not exist"}', 404),

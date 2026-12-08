@@ -166,7 +166,7 @@ class _BillingDocEmailScreenState extends State<BillingDocEmailScreen> {
   late final PreviewController _preview;
 
   /// Which `$variables` this document's emails can use
-  /// (invoiceninja/flutter#139).
+  /// (invoiceninja/app#139).
   late final TemplateVariableScope _scope = templateVariableScopeForEntity(
     widget.type.wireName,
   );
@@ -204,7 +204,7 @@ class _BillingDocEmailScreenState extends State<BillingDocEmailScreen> {
 
   /// What the chips show — the document's own values. Only when the preview is
   /// bound to it; unbound, the server answers with another record's
-  /// (invoiceninja/flutter#31).
+  /// (invoiceninja/app#31).
   TemplateVariableValuesController? _values;
   bool _previewBound = false;
 
@@ -1048,7 +1048,7 @@ class _BillingDocEmailScreenState extends State<BillingDocEmailScreen> {
         SizedBox(height: InSpacing.md(context)),
         // Variables render as chips carrying this document's values, so
         // "$company.name" reads as the company's name rather than as code
-        // someone has to replace by hand (invoiceninja/flutter#139). Both
+        // someone has to replace by hand (invoiceninja/app#139). Both
         // fields show the server's own template, muted, until the user edits:
         // it is what will actually be sent, and posting a snapshot of it back
         // would freeze the per-client language the server resolves at send.

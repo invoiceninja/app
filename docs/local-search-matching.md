@@ -4,7 +4,7 @@ Companion to CLAUDE.md § Sync — non-obvious rules. That section carries the r
 
 ## Every local search predicate goes through searchLike
 
-**What shipped.** A German user reported that searching for `Müller` "does not always work", and that typing `mue` sometimes did (invoiceninja/flutter, Oct 2026). The `mue` hit was luck: it matched an ASCII email such as `mueller@…`.
+**What shipped.** A German user reported that searching for `Müller` "does not always work", and that typing `mue` sometimes did (invoiceninja/app, Oct 2026). The `mue` hit was luck: it matched an ASCII email such as `mueller@…`.
 
 **Why.** A list shows only what the local Drift `watchPage(search:)` returns. The server's `filter=` matches are upserted into Drift and then read back through that same local predicate. So the local SQL has the final say, and anything it rejects disappears, even a row the server found. That local SQL was SQLite, and SQLite folds case **for ASCII only**:
 
@@ -63,7 +63,7 @@ Pinned by `client_vendor_name_search_test.dart` (the fallback path: rows inserte
 
 ## Line items are matched per value, from the payload
 
-The server's search on all five billing documents — `InvoiceFilters`, `QuoteFilters`, `CreditFilters`, `RecurringInvoiceFilters` and `PurchaseOrderFilters` → `filter()` — matches `line_items[*].notes` and `line_items[*].product_key`. The local predicates left line items out, so a document the server found through one was fetched and then hidden: searching a product or a work description found nothing (invoiceninja/flutter#185).
+The server's search on all five billing documents — `InvoiceFilters`, `QuoteFilters`, `CreditFilters`, `RecurringInvoiceFilters` and `PurchaseOrderFilters` → `filter()` — matches `line_items[*].notes` and `line_items[*].product_key`. The local predicates left line items out, so a document the server found through one was fetched and then hidden: searching a product or a work description found nothing (invoiceninja/app#185).
 
 `lineItemSearchMatches` (`_search_fold.dart`) is the last term of each DAO's search, so a row a cheaper field already matched never walks its JSON. It is an `EXISTS` over `json_tree(jsonb(<payload>), '$.line_items')`, keeping only the `notes` and `product_key` nodes and running `searchLike` on each value:
 

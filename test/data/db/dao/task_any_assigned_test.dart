@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:admin/data/db/app_database.dart';
 
 /// `TaskDao.watchAnyAssigned` decides whether the phone task list shows its
-/// assignee column at all (invoiceninja/flutter#183): company-wide, not the
+/// assignee column at all (invoiceninja/app#183): company-wide, not the
 /// visible rows, and read out of the payload — the table has no
 /// `assigned_user_id` column.
 void main() {

@@ -235,7 +235,7 @@ void main() {
     _json(applied: '1250.00'),
     (tester, screen) async {
       expect(find.text('APPLIED'), findsOneWidget);
-      // The label was the alarm (flutter#113): no "Refunded" over a zero, and
+      // The label was the alarm (app#113): no "Refunded" over a zero, and
       // no "Unapplied" on a payment with nothing left on it.
       expect(find.text('Refunded'), findsNothing);
       expect(find.text('Unapplied'), findsNothing);

@@ -198,7 +198,7 @@ class ClientRepository extends BaseEntityRepository<Client, ClientApi>
   /// A row whose name resolves to nothing falls back to its **id** — the
   /// denormalized column can be empty for a record with no name of its own
   /// (a nameless vendor's seeded blank contact, or one whose only contact
-  /// email was a minted placeholder, invoiceninja/flutter#116), and these
+  /// email was a minted placeholder, invoiceninja/app#116), and these
   /// rows are ordered by that column, so an empty one is a blank,
   /// unselectable-looking row sorted to the top of every picker. The id and
   /// not `(no name)`: this seam has no `BuildContext`, it is what the rest of

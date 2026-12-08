@@ -19,7 +19,7 @@ const int _kQuickValueLimitPerKey = 3;
 /// same instance.
 ///
 /// **The dimension is never empty**, so archived and deleted rows appear only
-/// when someone asks for them (invoiceninja/flutter#126). Clearing lands on
+/// when someone asks for them (invoiceninja/app#126). Clearing lands on
 /// the default instead of dropping the dimension; `setStates` on the VM
 /// normalizes as the backstop, and the two methods below say so where a
 /// reader looks for the product rule.

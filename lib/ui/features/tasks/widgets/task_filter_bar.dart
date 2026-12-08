@@ -23,7 +23,7 @@ const int _kFilterIdleResults = 50;
 const double kTaskFilterBarGutter = 24;
 
 /// Whether the three pickers render side by side in the body, or collapse
-/// behind the AppBar's filter action (invoiceninja/flutter#136).
+/// behind the AppBar's filter action (invoiceninja/app#136).
 ///
 /// A pure function, and both of its terms are load-bearing:
 ///
@@ -36,7 +36,7 @@ const double kTaskFilterBarGutter = 24;
 ///   that *scrolls rather than ellipsises*, so a long name would clip silently.
 /// * **[isPhone].** A handset in landscape is a ~890 px window, so the rail
 ///   comes up and the ~658 px pane reads as "desktop" on a viewport only
-///   ~412 px tall — flutter#51, and CLAUDE.md's "A landscape phone is not a
+///   ~412 px tall — app#51, and CLAUDE.md's "A landscape phone is not a
 ///   small desktop", which asks for this gate to be wired in per screen
 ///   deliberately. `Breakpoints.isPhone` is orientation-independent, so a phone
 ///   collapses either way up while a tablet still gets the width answer.
@@ -100,7 +100,7 @@ List<Widget> taskFilterDropdowns(
 ///
 /// Both renderings resolve the selection the way `EntityPickerField` does,
 /// not with a `StreamBuilder` + dropdown pair, and that is load-bearing in
-/// three ways this file learned the hard way (the invoiceninja/flutter#134
+/// three ways this file learned the hard way (the invoiceninja/app#134
 /// follow-up).
 ///
 /// **The selection is resolved by id, not by scanning the visible list.** The
@@ -264,14 +264,14 @@ List<TaskFilterDimension> taskFilterDimensions(
 ///    filters as `Project · Any ▾` dropdowns, and a Clear link while any of it
 ///    narrows the view.
 ///  * **[inline] false** — `SizedBox.shrink()` while nothing is filtered (the
-///    whole point of invoiceninja/flutter#136: three stacked full-width pickers
+///    whole point of invoiceninja/app#136: three stacked full-width pickers
 ///    cost ~180 px of a 412×915 phone and ~230 once a filter adds the Clear
 ///    row, up to 42 % of the viewport once the view
 ///    header is counted, and the calendar grid never scrolls so it comes
 ///    straight out of the day cells), and one row of removable chips once
 ///    something is. The pickers themselves move to `openTaskFilters`, reached
 ///    from the AppBar's filter icon — the same "a box that only opens another
-///    surface should be an icon" answer as invoiceninja/flutter#101.
+///    surface should be an icon" answer as invoiceninja/app#101.
 ///
 /// The early return sits **above** the `Container`: inside it, the free case
 /// still costs a ~17 px bordered slab.

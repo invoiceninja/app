@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/list_status_tabs.dart';
 
-/// Source-level guards for the status-tab wiring (invoiceninja/flutter#98).
+/// Source-level guards for the status-tab wiring (invoiceninja/app#98).
 ///
 /// Scanned rather than exercised because every failure here is **silent at
 /// runtime**: the strip still renders, the tabs still highlight, the counts are

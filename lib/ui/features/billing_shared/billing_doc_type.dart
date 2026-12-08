@@ -87,7 +87,7 @@ enum BillingDocType {
   /// Table" says: every document that has one, as React renders it on its
   /// invoice, quote and recurring invoice pages and reads the setting nowhere.
   /// With the setting off (the default) an hourly line could only be picked
-  /// from logged time, never typed (invoiceninja/flutter#231).
+  /// from logged time, never typed (invoiceninja/app#231).
   bool get alwaysOffersTasksTable => offersTasksTable;
 
   // ── The record screen's spec ────────────────────────────────────────
@@ -234,7 +234,7 @@ enum BillingDocType {
       this == BillingDocType.invoice || this == BillingDocType.quote;
 
   /// Whether a line item's row menu offers "create a task from this"
-  /// (invoiceninja/flutter#88).
+  /// (invoiceninja/app#88).
   bool get supportsCreateTaskFromLineItem =>
       this == BillingDocType.invoice || this == BillingDocType.quote;
 

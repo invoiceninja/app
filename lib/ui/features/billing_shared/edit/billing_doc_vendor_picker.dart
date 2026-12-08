@@ -11,7 +11,7 @@ import 'package:admin/ui/features/vendors/widgets/vendor_picker_field.dart';
 /// **Frozen once the document exists.** `UpdatePurchaseOrderRequest` pins it —
 /// `$rules['vendor_id'] = ['bail','sometimes', Rule::in([$this->purchase_order->vendor_id])]`
 /// — so a changed vendor 422s into a dead outbox row the user can only discard
-/// (invoiceninja/flutter#158). Note this is the PO's `vendor_id` only: its
+/// (invoiceninja/app#158). Note this is the PO's `vendor_id` only: its
 /// `client_id` is NOT frozen server-side, and neither is the `vendor_id` the
 /// other four billing docs carry on their Settings tab.
 ///

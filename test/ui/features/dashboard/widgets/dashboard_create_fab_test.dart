@@ -12,7 +12,7 @@ import 'package:admin/ui/features/dashboard/widgets/dashboard_create_fab.dart';
 
 import '../../../../_localization_helper.dart';
 
-/// invoiceninja/flutter#164: the narrow dashboard's `+` is a bottom-right FAB
+/// invoiceninja/app#164: the narrow dashboard's `+` is a bottom-right FAB
 /// that opens a choice of what to create, where it used to be an app-bar icon
 /// that could only start an invoice.
 ///

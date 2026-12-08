@@ -10,7 +10,7 @@ import 'package:image/image.dart';
 /// has the app pinned to their taskbar:
 ///   * Dropping `msix_config.logo_path` makes `msix` copy its own bundled
 ///     FLUTTER-logo assets into the AppxManifest visual tree. That shipped, and
-///     is what invoiceninja/flutter#25 reported: a blue Flutter 'F' on the
+///     is what invoiceninja/app#25 reported: a blue Flutter 'F' on the
 ///     Windows 11 taskbar.
 ///   * `web/icons/*` shipped the stock Flutter template logo for the same
 ///     reason — nothing ever regenerated them, and they feed the PWA install
@@ -44,7 +44,7 @@ void main() {
           'pubspec.yaml msix_config is missing `logo_path`. Without it '
           '`dart run msix:create` packages the msix package\'s own Flutter-logo '
           'assets as the Start tile / taskbar / Search icons — see '
-          'https://github.com/invoiceninja/flutter/issues/25.',
+          'https://github.com/invoiceninja/app/issues/25.',
     );
     expect(
       File(logoPath!).existsSync(),

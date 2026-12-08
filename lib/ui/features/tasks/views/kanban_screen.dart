@@ -131,7 +131,7 @@ class _KanbanScreenState extends State<KanbanScreen> {
           // `Log time` button — a different verb that pre-fills a time entry — so
           // dropping their FAB would make a plain new task unreachable there;
           // calendar's only other create is convert-this-event. React's kanban has
-          // no page-level create control either (invoiceninja/flutter#135).
+          // no page-level create control either (invoiceninja/app#135).
           // `test/lint/tasks_view_wiring_test.dart` fails the build if one returns.
           // The board doesn't go through `EntityListScreenScaffold`, which is
           // what provides this everywhere else — so without it a card's booked

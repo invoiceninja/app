@@ -15,7 +15,7 @@ const kDashboardPanelsSearchKeys = <String>[
 ];
 
 /// Device Settings row for the "Hide empty panels" preference
-/// (invoiceninja/flutter#161): leave a dashboard panel off the dashboard while
+/// (invoiceninja/app#161): leave a dashboard panel off the dashboard while
 /// it has nothing to show, instead of rendering "No upcoming quotes".
 ///
 /// The same controller as the switch in the dashboard's Customize → Panels

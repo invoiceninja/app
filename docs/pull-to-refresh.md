@@ -4,7 +4,7 @@ Companion to CLAUDE.md § Design system (v2) (the pull-to-refresh rule). Why a `
 
 ## A controlled scroll view under a `RefreshIndicator` must ask for `AlwaysScrollableScrollPhysics`
 
-**The symptom.** invoiceninja/flutter#163, on the Android beta: pull-to-refresh "works everywhere else" but did nothing on Quotes. Nothing about the Quotes screen was different — it is a plain `EntityListScreenScaffold` config, and its rows are the same `SelectableListRow` Invoices uses. The reporter simply had fewer quotes than fill a phone screen (a row is at least `kEntityListRowHeight` = 72 px, so about eight of them), and at that length **every** standalone entity list refused the pull. A long list hides the bug completely, which is why it read as a Quotes problem.
+**The symptom.** invoiceninja/app#163, on the Android beta: pull-to-refresh "works everywhere else" but did nothing on Quotes. Nothing about the Quotes screen was different — it is a plain `EntityListScreenScaffold` config, and its rows are the same `SelectableListRow` Invoices uses. The reporter simply had fewer quotes than fill a phone screen (a row is at least `kEntityListRowHeight` = 72 px, so about eight of them), and at that length **every** standalone entity list refused the pull. A long list hides the bug completely, which is why it read as a Quotes problem.
 
 **The mechanism** (Flutter 3.44, `packages/flutter/lib/src/`):
 

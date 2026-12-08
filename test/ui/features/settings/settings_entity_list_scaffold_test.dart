@@ -9,7 +9,7 @@ import 'package:provider/provider.dart';
 import '../../../_localization_helper.dart';
 
 /// A brand-new company was offered a "Show archived" filter over an empty
-/// list, which reveals nothing (invoiceninja/flutter#63). The toggle is now
+/// list, which reveals nothing (invoiceninja/app#63). The toggle is now
 /// gated on an archived row actually existing — which is only knowable
 /// because the scaffold always subscribes to the archived-inclusive stream
 /// and splits the two sections locally.

@@ -10,9 +10,9 @@
 /// (`strlen($name) > 1`), and `ClientContactPresenter::name()` does the exact
 /// reverse: whichever side is empty borrows the other. `clientDisplayNameOf`
 /// passes that straight through, rejecting only a server-minted placeholder
-/// *email* (invoiceninja/flutter#116), never a contact's *name*. So a row that
+/// *email* (invoiceninja/app#116), never a contact's *name*. So a row that
 /// stacks the party's display name over its primary contact's name printed the
-/// same string twice for every individual (invoiceninja/flutter#118).
+/// same string twice for every individual (invoiceninja/app#118).
 /// `VendorListTile` did it without the server's help — its `_displayName` runs
 /// the same cascade client-side.
 ///

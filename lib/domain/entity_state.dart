@@ -64,7 +64,7 @@ const Set<EntityState> kDefaultListStates = {EntityState.active};
 /// pass their own literal set. Normalizing there would silently change what
 /// all of those mean.
 ///
-/// invoiceninja/flutter#126: on a *list*, an empty set was reachable by three
+/// invoiceninja/app#126: on a *list*, an empty set was reachable by three
 /// gestures that read as "stop filtering" — the `×` on the `State: Active`
 /// chip, the `×` on the aggregate chip, and Backspace in an empty search box —
 /// and it showed deleted rows while rendering no chip AND hiding the

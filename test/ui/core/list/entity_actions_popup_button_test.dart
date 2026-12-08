@@ -315,7 +315,7 @@ void main() {
     expect(edited, 0);
   });
 
-  // invoiceninja/flutter#89. `flutter test` reports TargetPlatform.android, so
+  // invoiceninja/app#89. `flutter test` reports TargetPlatform.android, so
   // the touch branch — the one that was broken — is the default path here.
   group('wide-table actions slot', () {
     testWidgets('the cluster fits the slot it is given', (tester) async {

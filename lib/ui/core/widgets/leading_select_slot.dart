@@ -49,7 +49,7 @@ class LeadingSelectSlot extends StatefulWidget {
   /// avatar, no logo — `defaultChild: SizedBox.shrink()`) lays the slot out
   /// at all. With a pointer it always does: hovering it is how a row is
   /// selected. On touch nothing hovers, so at rest the slot was 44 px of a
-  /// 360 px row drawing nothing (invoiceninja/flutter#183 found it first on
+  /// 360 px row drawing nothing (invoiceninja/app#183 found it first on
   /// tasks); multi-select brings it back as the checkbox. Rows with an
   /// avatar keep it either way.
   static bool reservedOnNarrow({required bool selecting}) =>

@@ -8,7 +8,7 @@ import 'package:admin/utils/formatting.dart';
 /// The dashboard's active window as literal dates — `Apr 1, 2026 — Jun 30,
 /// 2026`. Every figure on the dashboard is scoped to this window, so the page
 /// headers state it rather than baking a period into individual tile labels
-/// (flutter#37: the "Paid" tile used to read "Paid this month" under every
+/// (app#37: the "Paid" tile used to read "Paid this month" under every
 /// range, and on mobile the window appeared nowhere at all).
 ///
 /// A preset is deliberately rendered as its resolved dates, not its name: the

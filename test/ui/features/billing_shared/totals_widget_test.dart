@@ -85,7 +85,7 @@ void main() {
     expect(hasBorderedBox(tester), isTrue);
   });
 
-  // The edit form's bottom bar (invoiceninja/flutter edit review, F8).
+  // The edit form's bottom bar (invoiceninja/app edit review, F8).
   testWidgets('slim mode adds the balance due beside a differing total', (
     tester,
   ) async {

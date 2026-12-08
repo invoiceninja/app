@@ -122,7 +122,7 @@ void main() {
       // The email that made this a bug: EVENT_MAIL_SEND (30) is neutral, and
       // the "Failure" lived on TYPE_FAILURE (303) — so the row painted grey
       // and the outcome hid in the muted type caption
-      // (invoiceninja/flutter#58, #59).
+      // (invoiceninja/app#58, #59).
       SystemLogTone toneOf(int typeId) =>
           _log(categoryId: 2, eventId: 30, typeId: typeId).tone;
 

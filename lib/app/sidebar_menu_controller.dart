@@ -12,7 +12,7 @@ final _log = Logger('SidebarMenuController');
 /// Owns the main menu's layout, order and per-row visibility — read by
 /// `InSidebar` (rail and mobile drawer alike) and by the Menu card in Device
 /// Settings, written by that card and its Customize sheet
-/// (invoiceninja/flutter#125).
+/// (invoiceninja/app#125).
 ///
 /// Device-local, one JSON blob (`DevicePrefKeys.sidebarMenu`) — an account
 /// preference, so a deliberate sign-out forgets it, in memory as well as on

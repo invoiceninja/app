@@ -1,6 +1,6 @@
 /// Email-template `$variables` — the catalog behind the chips Settings →
 /// Templates & Reminders and the Send Email composer render in place of raw
-/// tokens (invoiceninja/flutter#139), plus the pure string helpers the value
+/// tokens (invoiceninja/app#139), plus the pure string helpers the value
 /// probe is built from.
 ///
 /// Imports nothing, so the data layer (the probe) and the UI (chips, picker,

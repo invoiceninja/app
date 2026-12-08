@@ -38,7 +38,7 @@ import 'package:admin/ui/core/fold_geometry.dart';
 ///
 /// [titleKey] / [actionKey] let a caller name the verb it is serving. They
 /// default to the edit wording, and the *create* caller passes `add_line` /
-/// `add`: since invoiceninja/flutter#142 the phone opens this dialog BEFORE
+/// `add`: since invoiceninja/app#142 the phone opens this dialog BEFORE
 /// the row exists, so "Save" on a record the user has never seen — and a
 /// Cancel that silently adds nothing — would both be lying about what the
 /// buttons do.

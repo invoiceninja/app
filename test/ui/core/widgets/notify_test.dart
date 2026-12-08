@@ -64,7 +64,7 @@ void main() {
     });
   });
 
-  /// invoiceninja/flutter#30 — `ToastController` drops a toast with nothing
+  /// invoiceninja/app#30 — `ToastController` drops a toast with nothing
   /// renderable. That's right for a confirmation and wrong for a failure, so
   /// the two variants that carry a `BuildContext` substitute a generic string.
   group('Notify — blank message policy', () {

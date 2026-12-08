@@ -13,7 +13,7 @@ final _log = Logger('OutboxViewModel');
 
 /// State for the Outbox screen: the live queue plus the per-row actions.
 ///
-/// Two things here are deliberate, both from invoiceninja/flutter#44 ("Discard
+/// Two things here are deliberate, both from invoiceninja/app#44 ("Discard
 /// doesn't remove the item from view; requires re-entering Outbox"):
 ///
 /// 1. **The Drift watch is subscribed once**, here, not rebuilt inside a
@@ -162,7 +162,7 @@ class OutboxViewModel extends ChangeNotifier {
       final rearmed = await dao.retryDead(id: row.id, now: now);
       if (!rearmed) return false;
       // A rejected create took its record's uploads down with it (the
-      // receipts attached on its create form, invoiceninja/flutter#173).
+      // receipts attached on its create form, invoiceninja/app#173).
       // Retried from here rather than from the form, nothing else would bring
       // them back: they'd land re-keyed and still dead. They were queued after
       // the create, so the same pass sends them once it lands.

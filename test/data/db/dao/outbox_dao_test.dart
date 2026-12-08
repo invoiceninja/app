@@ -1200,7 +1200,7 @@ void main() {
   });
 
   group('referencedLocalPaths', () {
-    // What `SharedIntakeFiles.sweep` must keep (invoiceninja/flutter#173):
+    // What `SharedIntakeFiles.sweep` must keep (invoiceninja/app#173):
     // the file of every upload still in the outbox, whatever its state — a
     // dead one can still be re-sent, and needs its file to be.
     Future<void> upload(String path, String state, {String key = 'k'}) =>

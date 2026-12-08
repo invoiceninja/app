@@ -8,7 +8,7 @@ import 'package:admin/ui/core/widgets/link_text.dart';
 
 /// A cross-entity link must carry its affordance **at rest** on touch, because
 /// the hover underline that carries it on a pointer platform can never fire
-/// there (invoiceninja/flutter#128).
+/// there (invoiceninja/app#128).
 ///
 /// Assertions are deliberately about *relationships*, not literal token values.
 /// `accent` is user-overridable per (company, user) and `buildInTheme`

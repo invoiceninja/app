@@ -20,7 +20,7 @@ import 'package:provider/provider.dart';
 import '../../../_localization_helper.dart';
 
 /// The line-item columns follow `enabled_item_tax_rates`
-/// (invoiceninja/flutter#85), so *something* has to read the company. This
+/// (invoiceninja/app#85), so *something* has to read the company. This
 /// section sits inside the edit layout's `AnimatedBuilder(animation: vm)` and
 /// rebuilds on every VM notification, and `watchCompany` hands back a fresh
 /// stream per call — so a `StreamBuilder` built here would restart the Drift

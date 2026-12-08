@@ -2,7 +2,7 @@
 
 Companion to CLAUDE.md § Strict rules. This doc covers how the F-Droid build differs from the store
 build, why each difference exists, the recipe F-Droid runs, and how the APK F-Droid publishes is
-built, signed and checked (invoiceninja/flutter#175).
+built, signed and checked (invoiceninja/app#175).
 
 F-Droid builds the app from source on its own servers. It rejects proprietary code (Play
 Services, Play Billing) and prebuilt binaries. The store build contains both, so the F-Droid
@@ -589,7 +589,7 @@ Decisions (2026-10):
 
 **Submitting.** Once a Release carries pinned APKs, open a merge request on fdroiddata adding this
 file as `metadata/com.invoiceninja.admin.yml`, or hand it, with the fingerprint, to the maintainer
-on invoiceninja/flutter#175. Use the "App inclusion" template and the title `New app: Invoice Ninja`.
+on invoiceninja/app#175. Use the "App inclusion" template and the title `New app: Invoice Ninja`.
 
 - **The submitted copy names the full commit hash, not the tag.** fdroiddata's template asks for
   that: "The `commit` field should be the full hash. Please don't use tag or branch."

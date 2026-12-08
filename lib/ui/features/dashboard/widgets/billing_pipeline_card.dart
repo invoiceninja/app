@@ -42,7 +42,7 @@ int billingPipelineWideRows(BuildContext context) =>
     dashboardDense(context) ? kDensePanelRows : 5;
 
 /// The Invoices or the Quotes panel: [entity]'s most recent documents behind a
-/// status strip with live counts (invoiceninja/flutter#155).
+/// status strip with live counts (invoiceninja/app#155).
 ///
 /// It was one Invoices & Quotes card across the whole dashboard, drawn as a
 /// six-column table — and a short row stretched over ~1,100 px put all the

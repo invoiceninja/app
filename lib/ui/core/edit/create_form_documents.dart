@@ -31,7 +31,7 @@ typedef PendingDocumentReceiptReading = ({
 });
 
 /// Files to attach to a new record, uploaded as its documents on Save
-/// (invoiceninja/flutter#173, docs/attaching-documents.md). A record's
+/// (invoiceninja/app#173, docs/attaching-documents.md). A record's
 /// documents otherwise live on its record screen, which a record that was
 /// never saved does not have — before this, the only way was to save first
 /// and upload from there.

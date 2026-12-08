@@ -112,7 +112,7 @@ final List<ProjectColumn> kAllProjectColumns = <ProjectColumn>[
   ),
   colUpdatedAt<Project>(ProjectFieldIds.updatedAt, (p) => p.updatedAt),
   // Every field the Projects edit screen can set is selectable here — that
-  // is what invoiceninja/flutter#106 asked for. Notes and the money budget
+  // is what invoiceninja/app#106 asked for. Notes and the money budget
   // live only in the payload JSON, so they are display-only.
   colNotes<Project>(
     ProjectFieldIds.publicNotes,

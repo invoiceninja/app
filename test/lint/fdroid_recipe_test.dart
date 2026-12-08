@@ -221,7 +221,7 @@ void main() {
       }
       expect(
         _one(b, r'^    binary:\s+(\S+)$'),
-        'https://github.com/invoiceninja/flutter/releases/download/'
+        'https://github.com/invoiceninja/app/releases/download/'
         'v%v/InvoiceNinja-%v-$abi.apk',
         reason: '$abi: tools/fdroid_build.sh sign names the asset from this',
       );

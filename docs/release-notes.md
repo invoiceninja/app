@@ -4,7 +4,7 @@ Companion to CLAUDE.md § Release Notes. The full procedure for "release notes" 
 
 ## Writing release notes
 
-When the user asks for "release notes" (or "releasenotes"), generate the notes for the **next** version of the app and print the markdown in chat. Do not create a GitHub release/tag and do not bump version files unless explicitly asked separately. Follow the established style at <https://github.com/invoiceninja/flutter/releases>.
+When the user asks for "release notes" (or "releasenotes"), generate the notes for the **next** version of the app and print the markdown in chat. Do not create a GitHub release/tag and do not bump version files unless explicitly asked separately. Follow the established style at <https://github.com/invoiceninja/app/releases>.
 
 **Steps:**
 
@@ -18,7 +18,7 @@ When the user asks for "release notes" (or "releasenotes"), generate the notes f
    - Keep it short and sweet (aim for ~1-7 bullets). Describe user-facing impact, not implementation details.
    - Skip internal-only commits (test-only changes, version bumps, CI, dependency bumps, no-op refactors).
    - Merge related commits into a single bullet.
-   - When a commit references an issue/PR number (e.g. `#7`), link it inline: `[#7](https://github.com/invoiceninja/flutter/issues/7)`.
+   - When a commit references an issue/PR number (e.g. `#7`), link it inline: `[#7](https://github.com/invoiceninja/app/issues/7)`.
 
 4. **Output.** Print the version as the title followed by the bullet body, as markdown in chat, ready to paste into GitHub's release form — **and** write the same text to `release-notes-vX.Y.Z.md` in the repo root (gitignored) so it can be copied. Pasting is needed only to edit a Release after the fact: **Deploy to GitHub Releases** writes the new Release's body itself, from the version's `kReleaseNotes` items (step 5) via `tools/release_notes_markdown.py`, ahead of GitHub's Full Changelog link. `--generate-notes` alone left the body empty, because it lists merged PRs and releases are committed straight to `main`. `test/tools/release_notes_markdown_test.dart` checks the script reads every release exactly as the compiler does.
 
@@ -37,7 +37,7 @@ v5.1.6
 
 - Added: Keyboard shortcuts across the app for faster navigation and saving.
 - Updated: Login now supports a shared login secret.
-- Fixed: Adding a payment to an invoice now marks the invoice as paid [#7](https://github.com/invoiceninja/flutter/issues/7)
+- Fixed: Adding a payment to an invoice now marks the invoice as paid [#7](https://github.com/invoiceninja/app/issues/7)
 ```
 
 ## Release notes never use an em dash

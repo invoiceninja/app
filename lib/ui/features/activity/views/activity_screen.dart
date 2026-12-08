@@ -61,7 +61,7 @@ const double kActivityTitleSearchWidth = 340;
 /// redraw it — instead of in the filters.
 const double kActivityChipsUnderChartMinWidth = 600;
 
-/// The company-wide activity feed at `/activity` (invoiceninja/flutter#53).
+/// The company-wide activity feed at `/activity` (invoiceninja/app#53).
 ///
 /// Reads the same Drift cache row as the dashboard's Activity card, so it
 /// paints from cache immediately and refreshing either surface updates both.

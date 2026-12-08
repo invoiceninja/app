@@ -11,7 +11,7 @@ import 'package:admin/domain/columns/project_columns.dart';
 import 'package:admin/domain/columns/quote_columns.dart';
 import 'package:admin/domain/columns/recurring_expense_columns.dart';
 
-/// The company-aware half of invoiceninja/flutter#106.
+/// The company-aware half of invoiceninja/app#106.
 ///
 /// A list column for a custom-field slot has to answer three questions the
 /// registry alone can't: what the company calls it, how the value renders, and

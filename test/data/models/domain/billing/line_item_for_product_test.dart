@@ -281,7 +281,7 @@ void main() {
     });
   });
 
-  // invoiceninja/flutter#178. With no document-level tiers the Tax Settings
+  // invoiceninja/app#178. With no document-level tiers the Tax Settings
   // "Default Tax Rate" picker is the line default, and the server never
   // applies it — so a product saved without a tax must pick it up here.
   group('default item taxes', () {

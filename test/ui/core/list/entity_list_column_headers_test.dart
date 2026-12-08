@@ -22,7 +22,7 @@ import 'package:admin/ui/core/widgets/selection_checkbox.dart';
 
 import '../../../_localization_helper.dart';
 
-/// The table header is the other half of invoiceninja/flutter#106's custom-field
+/// The table header is the other half of invoiceninja/app#106's custom-field
 /// fix (the Columns picker being the first): it has to render the company's
 /// configured label, not `CUSTOM1`, while staying a live sort control.
 class _Row {

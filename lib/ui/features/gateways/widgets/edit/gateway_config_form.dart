@@ -203,7 +203,7 @@ class _GatewayConfigFormState extends State<GatewayConfigForm> {
     // A Custom gateway's `text` is the blurb shown on the portal's payment
     // page, and it is HTML there — React edits it with its rich editor. So the
     // stored value is shown as text and written back as HTML, or a typed line
-    // break would vanish (invoiceninja/flutter#159). Deliberately only `text`:
+    // break would vanish (invoiceninja/app#159). Deliberately only `text`:
     // `appleDomainVerification` shares this branch and is a verification token
     // that must go on the wire byte for byte.
     final isHtml = name == 'text';

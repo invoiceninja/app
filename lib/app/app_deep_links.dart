@@ -14,7 +14,7 @@ import 'package:admin/app/entity_links.dart';
 /// The OS hands us two shapes. A **record link** a colleague shared, which is
 /// now an ordinary `https://<instance>/app/clients/<id>?company=<id>` — a
 /// custom scheme is not hyperlinked by any messenger, so that is the only form
-/// that survives being sent to someone (invoiceninja/flutter#144) — and reaches
+/// that survives being sent to someone (invoiceninja/app#144) — and reaches
 /// us on the one host the manifest and entitlements claim. And the
 /// `invoiceninja://` scheme, still carrying the calendar OAuth return
 /// (`invoiceninja://calendar_connection/complete?…handoff=…`), every record

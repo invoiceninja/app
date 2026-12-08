@@ -773,7 +773,7 @@ class _RowMenu extends StatelessWidget {
           case 'discard':
             // Discard throws away a local edit the server has never seen —
             // the one action in the app with no recovery path at all — so it
-            // prompts when Confirm actions is on (invoiceninja/flutter#49).
+            // prompts when Confirm actions is on (invoiceninja/app#49).
             if (context.read<Services>().confirmActions.value) {
               final ok = await showConfirmActionDialog(
                 context,

@@ -9,7 +9,7 @@ import 'package:admin/data/db/app_database.dart';
 /// `RecurringInvoiceFilters` has no `balance`, `QuoteFilters` none of them).
 /// The local search the lists render from left them out, so a document the
 /// server found through a typed date or amount was fetched and then hidden —
-/// the same bug as line items (invoiceninja/flutter#185).
+/// the same bug as line items (invoiceninja/app#185).
 ///
 /// MySQL renders a `decimal(20,6)` with six places, so the server matches
 /// `150.00` against an amount of 150; the local text is `150`.

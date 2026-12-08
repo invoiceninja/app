@@ -144,7 +144,7 @@ void main() {
     });
   });
 
-  // invoiceninja/flutter#181: without `status` the server also returns deleted
+  // invoiceninja/app#181: without `status` the server also returns deleted
   // records, and an old deleted recurring invoice sorted to the top of this
   // soonest-first panel. Archived ones are left out too: they never send.
   test('upcoming recurring — active, next-send asc', () async {

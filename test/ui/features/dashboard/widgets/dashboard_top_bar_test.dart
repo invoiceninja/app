@@ -429,7 +429,7 @@ void main() {
 
   // ---------------------------------------------------------------------------
   // The subtitle is how fresh the data is, and nothing else. It used to lead
-  // with the selected window (flutter#37); the window is stated beside the
+  // with the selected window (app#37); the window is stated beside the
   // control that changes it now, and repeating it up here would put one fact
   // in two places that can only disagree in how they phrase it.
 

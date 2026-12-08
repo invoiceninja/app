@@ -634,7 +634,7 @@ void main() {
       // `UserRepository._fromRow` overlays these COLUMNS over the payload, so
       // omitting them made a fresh INSERT read back `isOwner == false` for the
       // account owner. Latent while the auth user's row was filtered out of
-      // User Management; once it renders (invoiceninja/flutter#46) it both
+      // User Management; once it renders (invoiceninja/app#46) it both
       // mislabels the owner's role badge and — worse — lets their row pass the
       // screen's bulk-action guard. `applyBundle` fixes it up, but only on a
       // full sync; the delta path carries no `company.users`.

@@ -27,7 +27,7 @@ const int kCommentsCardInlineLimit = 2;
 
 /// The most recent comments on a record, shown high in the detail body.
 ///
-/// This is the answer to invoiceninja/flutter#121: a comment was only ever
+/// This is the answer to invoiceninja/app#121: a comment was only ever
 /// readable in the Activity tab — 14th of 14 on a client, at the bottom of a
 /// page, mixed in with every system row. Measured on a 390×844 phone, a card
 /// placed *below* the detail cards grid starts at ~732 px against a ~698 px
@@ -115,7 +115,7 @@ class _EntityCommentsCardState extends State<EntityCommentsCard> {
 
   /// Whether the Comments tab holds anything this card is not already showing
   /// — the only thing that earns `View All` its place
-  /// (invoiceninja/flutter#145, which reported it as a link that "doesn't do
+  /// (invoiceninja/app#145, which reported it as a link that "doesn't do
   /// anything when tapped").
   ///
   /// The exact complement of what [_body] renders, rather than a second rule
@@ -291,7 +291,7 @@ class _EntityCommentsCardState extends State<EntityCommentsCard> {
       // `party_call_button.dart` gates its secondary gestures on the same flag
       // for the same reason, and carries the same warning: no test sees it,
       // because `flutter test` reports android. On touch the body is
-      // selectable too (invoiceninja/flutter#188) and both coexist: selection
+      // selectable too (invoiceninja/app#188) and both coexist: selection
       // there is a long-press, tap-to-place is not the touch interaction, and
       // `AppSelectionArea` dismisses a showing selection on the header's tap.
       onHeaderTap: Env.isTouchPrimary ? onViewAllTap : null,

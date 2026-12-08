@@ -32,7 +32,7 @@ const double kColWPillSlot = 96;
 /// visual-density adjustment whenever `ThemeData.materialTapTargetSize` is
 /// `padded` (its default on Android/iOS) — 48 − 8 = 40 under
 /// `VisualDensity.compact` — which is both wider than the slot allowed for and
-/// *under* the app's own 44 px touch floor. See invoiceninja/flutter#89.
+/// *under* the app's own 44 px touch floor. See invoiceninja/app#89.
 double actionButtonSize() => Env.isTouchPrimary ? InSizes.touchTarget : 32;
 
 /// Gap between the circled edit pencil and the `…` overflow menu. Material

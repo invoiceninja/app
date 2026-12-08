@@ -75,7 +75,7 @@ class KeyCap extends StatelessWidget {
 /// **One cap per glyph** — `[⌘][/]`, never a single `⌘/` cap — so a hint reads
 /// the same wherever it appears. The command palette shipped a concatenated
 /// `Ctrl/` chip directly above a row of flat, middot-separated text: two
-/// treatments of one idea ~40 px apart (invoiceninja/flutter#103). Runs of
+/// treatments of one idea ~40 px apart (invoiceninja/app#103). Runs of
 /// hints separate on **spacing**, never a middot — a bordered cap is already
 /// its own visual unit, and a dot between two of them invites the reading
 /// "↑↓ *then* Enter".

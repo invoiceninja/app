@@ -79,7 +79,7 @@ four-wide limiter. Each response of 256 KB or less is decoded on the UI isolate.
 `updated_at=0` — goes through `LoginResponseApi.fromFullSnapshot`, which drops the fourteen
 browsable arrays before parsing; a new delta field must join `kBrowsableDeltaJsonKeys`.**
 
-invoiceninja/flutter#170 typed those arrays on `CompanyEnvelopeApi` so a *delta* refresh could top
+invoiceninja/app#170 typed those arrays on `CompanyEnvelopeApi` so a *delta* refresh could top
 the lists up. A full sync was deliberately excluded from applying them — every applier is wrapped
 in `_deltaOnly` (`docs/sync.md` § The refresh delta tops up the browsable tables, invariant 4) —
 but the envelope was still parsed whole. Every cold start therefore built a typed object for

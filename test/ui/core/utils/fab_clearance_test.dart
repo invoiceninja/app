@@ -5,7 +5,7 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/ui/core/utils/fab_clearance.dart';
 
 /// `Scaffold` never insets its body for the floating action button, so every
-/// scrollable under one has to pay the inset itself (invoiceninja/flutter#167).
+/// scrollable under one has to pay the inset itself (invoiceninja/app#167).
 /// These pin the arithmetic that decides how much — the same shape
 /// `running_timer_pill_bottom_test.dart` uses for the sibling 112.
 void main() {

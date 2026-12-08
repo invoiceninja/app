@@ -509,7 +509,7 @@ void main() {
     });
   });
 
-  /// invoiceninja/flutter#162 — the label follows the cache row, so every writer
+  /// invoiceninja/app#162 — the label follows the cache row, so every writer
   /// of that row moves it: the Sync pass's tail and the dashboard's refreshes
   /// as well as this screen's own. It used to be a stamp only [refresh] set, and
   /// read "Updated 2h ago" over rows a Sync had just rewritten.

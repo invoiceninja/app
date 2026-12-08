@@ -40,7 +40,7 @@ const kTestForeignTimezone = Timezone(
 );
 
 /// The smallest `Services` a detail card needs now that phone numbers are
-/// tap-to-call (invoiceninja/flutter#109): `PhoneActionsScope` reads
+/// tap-to-call (invoiceninja/app#109): `PhoneActionsScope` reads
 /// `Provider<Services>` on every phone surface, so a card carrying a number no
 /// longer renders under a bare `MaterialApp`.
 ///
@@ -67,7 +67,7 @@ class PhoneActionsTestServices implements Services {
   /// the "no timezone configured" case.
   ///
   /// [client] / [vendor] install a one-record stub repository each, for the
-  /// party lookup `promptLogCallFor` does (invoiceninja/flutter#129). Left
+  /// party lookup `promptLogCallFor` does (invoiceninja/app#129). Left
   /// null, [clients] / [vendors] keep throwing — which is the point: it is what
   /// pins that the lookup is reached only via an id a caller opted into. A
   /// stubbed repo still answers `null` for any OTHER id, so "no repository

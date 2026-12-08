@@ -369,7 +369,7 @@ class WiredEntities {
   /// already carries each of them filtered to `updated_at >= <watermark>`
   /// because the server parses the full `first_load` include set
   /// unconditionally, and v2 used to discard it — which is why a long-lived
-  /// session showed days-old data (invoiceninja/flutter#170).
+  /// session showed days-old data (invoiceninja/app#170).
   ///
   /// A map rather than a list so `refresh_delta_coverage_test` can assert every
   /// workspace-sidebar entity has one; a new list entity shipping with no delta

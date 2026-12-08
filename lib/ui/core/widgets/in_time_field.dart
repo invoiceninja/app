@@ -118,7 +118,7 @@ class _InTimeFieldState extends State<InTimeField> {
 
   /// Placeholder for an empty field: a worked example clock time, not a
   /// format pattern — the sibling of `InDateField`'s example hint
-  /// (invoiceninja/flutter#127). Shares [formatTimeOfDay] with [_format], so
+  /// (invoiceninja/app#127). Shares [formatTimeOfDay] with [_format], so
   /// the hint is exactly the shape a committed value takes.
   ///
   /// Worded as an example ("e.g. 13:45", `exampleHint`), so an empty

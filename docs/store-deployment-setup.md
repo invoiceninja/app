@@ -68,7 +68,7 @@ Accounts and **roles** that must exist before any credential can be minted. The 
 | **Google Play** | Play Console access to `com.invoiceninja.admin`, plus a Google Cloud project | The **Google Play Android Developer API** must be enabled on that GCP project, and you need rights to create a service account in it. |
 | **Microsoft** | Partner Center account owning `InvoiceNinja.AdminPortal` | Registering the Entra app needs **Microsoft Entra tenant admin** — a different directory role from your Partner Center role. |
 | **Snap** | Snap Store account with upload rights on the `invoiceninja` snap | — |
-| **GitHub** | **Admin** on `invoiceninja/flutter` (required to add secrets) | AppImage additionally needs Settings → Actions → General → **Workflow permissions = Read and write** (§3A). |
+| **GitHub** | **Admin** on `invoiceninja/app` (required to add secrets) | AppImage additionally needs Settings → Actions → General → **Workflow permissions = Read and write** (§3A). |
 | **Sentry** | A project DSN | Optional. An empty or unset `IN_SENTRY_DSN` is a safe no-op — `Env.sentryDsn` defaults to `''` and Sentry stays disabled. |
 
 > **Shared record links need two console steps of their own**, and one of them
@@ -77,7 +77,7 @@ Accounts and **roles** that must exist before any credential can be minted. The 
 > the Play **app signing** SHA-256 from Play Console → Setup → App integrity.
 > Both, plus the order they go in, are in **`APP_LINKS.md`**.
 
-> **Sharing files into the app (invoiceninja/flutter#173) adds a second signed
+> **Sharing files into the app (invoiceninja/app#173) adds a second signed
 > iOS target**, the Share Extension, and an **App Group** both targets use. The
 > group must be registered and enabled on both App IDs before
 > `ios/Runner/Runner.entitlements` will sign, and the extension needs its own
@@ -209,7 +209,7 @@ Ordered easiest → hardest. Working in this order means you validate the pipeli
 
 The only workflow that needs no store credential — it still reads the optional `IN_SENTRY_DSN`, but authenticates with the built-in `GITHUB_TOKEN`. It's also the one workflow that writes back to the repo (it creates the `v<version>` tag and GitHub Release), so what it needs is a repo *setting* rather than a secret.
 
-> **The release it creates is public.** `invoiceninja/flutter` is a public repo, so the attached AppImage is downloadable by anyone as soon as the release exists, and it becomes the "Latest release". Use the dry run below for validation; a real dispatch is a real release.
+> **The release it creates is public.** `invoiceninja/app` is a public repo, so the attached AppImage is downloadable by anyone as soon as the release exists, and it becomes the "Latest release". Use the dry run below for validation; a real dispatch is a real release.
 
 **One-time setup**
 
@@ -347,7 +347,7 @@ The App IDs must have the capabilities the entitlements files declare, or `xcode
 
 For the home-screen widgets: create **one** explicit App ID, `com.invoiceninja.admin.HomeWidgets`, for both platforms (tick iOS and macOS), with **App Groups** enabled, then **Configure** → `group.com.invoiceninja.admin` for iOS. The Mac group `NPC44Y2C98.com.invoiceninja.admin.widgets` is team-prefixed: it is not registered under Identifiers → App Groups and won't appear in the Configure list, and that is correct — the App Groups capability on the App ID is all macOS needs. `com.invoiceninja.admin` already has App Groups (from the Share Extension), so its capabilities don't change; mint its Mac App Store profile after this step anyway (step 3), because the Runner's entitlements now claim the group.
 
-For the Share Extension (invoiceninja/flutter#173): first register the App Group `group.com.invoiceninja.admin` (Identifiers → App Groups), then create the extension's App ID, then enable App Groups on both iOS App IDs and assign that group. **Do this before merging the Share Extension**, and then regenerate and re-upload **both** existing App Store profiles: changing an App ID's capabilities marks every profile minted against it Invalid, and the macOS app shares the `com.invoiceninja.admin` App ID (`macos/Runner/Configs/AppInfo.xcconfig`). The iOS archive fails outright with the old profile (`Runner.entitlements` now claims App Groups); regenerate the macOS one (`MACOS_APPSTORE_PROVISIONING_PROFILE_BASE64`) too rather than find out at the next macOS release. A developer's first device build with Automatic signing registers the new App ID and group itself — which needs the Admin or App Manager role.
+For the Share Extension (invoiceninja/app#173): first register the App Group `group.com.invoiceninja.admin` (Identifiers → App Groups), then create the extension's App ID, then enable App Groups on both iOS App IDs and assign that group. **Do this before merging the Share Extension**, and then regenerate and re-upload **both** existing App Store profiles: changing an App ID's capabilities marks every profile minted against it Invalid, and the macOS app shares the `com.invoiceninja.admin` App ID (`macos/Runner/Configs/AppInfo.xcconfig`). The iOS archive fails outright with the old profile (`Runner.entitlements` now claims App Groups); regenerate the macOS one (`MACOS_APPSTORE_PROVISIONING_PROFILE_BASE64`) too rather than find out at the next macOS release. A developer's first device build with Automatic signing registers the new App ID and group itself — which needs the Admin or App Manager role.
 
 #### Step 2 — Certificates
 

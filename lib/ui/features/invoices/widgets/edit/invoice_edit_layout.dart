@@ -30,7 +30,7 @@ class InvoiceEditLayout extends StatelessWidget {
   final InvoiceEditViewModel vm;
 
   /// Whether the narrow strip carries a `PDF` tab — see
-  /// [BillingDocEditLayout.showPdfTab] (invoiceninja/flutter#140).
+  /// [BillingDocEditLayout.showPdfTab] (invoiceninja/app#140).
   final bool showPdfTab;
 
   /// See [BillingDocEditLayout.openLineItem].

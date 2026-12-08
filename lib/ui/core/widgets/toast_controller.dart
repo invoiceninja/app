@@ -245,7 +245,7 @@ class ToastController extends ChangeNotifier {
     }
     if (text.isEmpty) {
       // Nothing renderable. Painting anyway gives the blank, vertically
-      // stretched card of invoiceninja/flutter#30. Name the caller in debug so
+      // stretched card of invoiceninja/app#30. Name the caller in debug so
       // the producer is identifiable from the diagnostics log.
       if (kDebugMode) {
         _log.warning(
@@ -478,7 +478,7 @@ final _lineBreak = RegExp(r'\r\n|\r|\n');
 /// from elsewhere — a raw server body (`ApiClient._raiseFromResponse` splices
 /// 240 bytes of a 5xx page into the message), a joined error list, a
 /// whitespace-only field error. Those paint as empty rows and stretch the card
-/// (invoiceninja/flutter#30), so flatten them here rather than at each caller.
+/// (invoiceninja/app#30), so flatten them here rather than at each caller.
 String _normalizeMessage(String value) =>
     value.replaceAll(_whitespaceRun, ' ').trim();
 

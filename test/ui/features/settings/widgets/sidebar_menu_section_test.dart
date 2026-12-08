@@ -10,7 +10,7 @@ import '../../shell/_shell_test_helpers.dart';
 
 /// Renders the real Menu card against a real `Services` + Drift, so the chain
 /// from the segmented control through the controller to `nav_state` is
-/// exercised end to end (invoiceninja/flutter#125).
+/// exercised end to end (invoiceninja/app#125).
 void main() {
   late ShellFixture fixture;
 

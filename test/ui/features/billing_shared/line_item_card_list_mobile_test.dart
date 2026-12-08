@@ -19,7 +19,7 @@ import '../../../_localization_helper.dart';
 /// The phone editor only offered the picker, which can add nothing that isn't
 /// already a Product / Task / Expense — so a one-off line item, which the
 /// desktop table has always allowed, could not be entered at all
-/// (invoiceninja/flutter#87). The converse is invoiceninja/flutter#142: the
+/// (invoiceninja/app#87). The converse is invoiceninja/app#142: the
 /// picker button then disappeared the moment a row existed, and the FAB that
 /// covered it on this branch is gone.
 ///
@@ -119,7 +119,7 @@ void main() {
       // The picker button used to render only while the list was empty, and
       // the FAB that covered the gap is gone from this branch — so on a phone
       // there was no way to reach the picker at all once a row existed
-      // (invoiceninja/flutter#142).
+      // (invoiceninja/app#142).
       items = [emptyLineItem().copyWith(notes: 'existing')];
       await pump(tester);
 
@@ -214,7 +214,7 @@ void main() {
     });
   });
 
-  group('the empty state is centred (invoiceninja/flutter#141)', () {
+  group('the empty state is centred (invoiceninja/app#141)', () {
     testWidgets('horizontally, within whatever width it is given', (
       tester,
     ) async {

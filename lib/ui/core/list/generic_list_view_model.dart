@@ -420,7 +420,7 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
 
   /// Whether the SERVER may have another page. Deliberately NOT the gate for
   /// widening the Drift window — see [canWidenLocally] / [canLoadMore]
-  /// (flutter#32).
+  /// (app#32).
   bool hasMore = true;
   bool isLoadingPage = false;
   String? initialError;
@@ -435,7 +435,7 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
   /// "does the server have another page?"; this is "does Drift have more rows
   /// than the window shows?". The list renders entirely from Drift, so only the
   /// second one can decide whether widening is worthwhile. Conflating them was
-  /// flutter#32: a filtered list latches `hasMore = false` early (a filter
+  /// app#32: a filtered list latches `hasMore = false` early (a filter
   /// narrows the set, so page 2 comes back short), and from then on nothing
   /// could widen the window — a Sync would land thousands of rows in Drift that
   /// the list could never reach, and only clearing the filter (which resets
@@ -476,7 +476,7 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
   /// The lifecycle dimension. **Never empty** — every write goes through
   /// [normalizeListStates], so "no State filter" and the default are one state
   /// rather than two, and deleted rows can only ever be reached by asking for
-  /// them (invoiceninja/flutter#126).
+  /// them (invoiceninja/app#126).
   Set<EntityState> _states = kDefaultListStates;
   Set<EntityState> get states => _states;
 
@@ -1363,7 +1363,7 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
       // `refreshAll` sweeps the whole entity into Drift and returns; without
       // this the list is left with whatever `loadedPages`/`hasMore` it had, so
       // pull-to-refresh on an exhausted filtered list dead-ends exactly like a
-      // Sync used to (flutter#32).
+      // Sync used to (app#32).
       if (!_disposed) onRemoteDataResynced();
     } catch (e) {
       _flashError('refresh', e);
@@ -1637,7 +1637,7 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
   /// the chip `×`, the checkbox picker, and Backspace on an empty search box),
   /// plus `toggleState` and the tests. Normalizing here is what makes "the
   /// dimension is never empty" true by construction for all of them
-  /// (invoiceninja/flutter#126).
+  /// (invoiceninja/app#126).
   ///
   /// It is not the only writer: `_applyDecoded` (nav_state hydrate + saved-view
   /// apply) and `_applyIntentState` (dashboard deep links) assign `_states`
@@ -2372,7 +2372,7 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
   /// gap: priming the password cache lets parked outbox rows drain, and the
   /// resulting sync edge re-arms the list, which clears it. Re-reading
   /// afterwards therefore found nothing and the op reported "Nothing to
-  /// delete" over a row that was still sitting there (invoiceninja/flutter#89
+  /// delete" over a row that was still sitting there (invoiceninja/app#89
   /// — recurring invoices, but the same for every password-gated bulk verb).
   Set<String> eligibleSelectedIds(BulkAction<T> action) {
     if (_selectedIds.isEmpty) return const <String>{};
@@ -2389,7 +2389,7 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
   /// Without it the toolbar advertised every permitted verb regardless of the
   /// selection, so Delete over an all-already-deleted selection walked the
   /// user to a dead end: `_onBulk`'s own guard answered "Nothing to delete"
-  /// and the rows stayed put (invoiceninja/flutter#89). The per-row `⋮` menu
+  /// and the rows stayed put (invoiceninja/app#89). The per-row `⋮` menu
   /// has always hidden an inapplicable verb (`deleteActionItem` returns null);
   /// this is the same rule for the bulk surface.
   ///

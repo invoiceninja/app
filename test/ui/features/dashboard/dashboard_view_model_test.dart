@@ -782,7 +782,7 @@ void main() {
     });
   });
 
-  // invoiceninja/flutter#161. The panel lists are built under the global
+  // invoiceninja/app#161. The panel lists are built under the global
   // notify, which a section emission never fires (first test in this file) —
   // so "this panel has nothing to show" travels on a notifier of its own, and
   // only the six cache-backed panels can ever be on it.
@@ -1419,7 +1419,7 @@ void main() {
     });
   });
 
-  /// invoiceninja/flutter#162 — the dashboard branch stays mounted for the
+  /// invoiceninja/app#162 — the dashboard branch stays mounted for the
   /// whole session, so a completed Sync pass is the only thing that reaches the
   /// totals, the chart, the configured cards and the "Updated N ago" stamp.
   /// Driven here by a plain notifier; `resync_wiring_test` runs the real

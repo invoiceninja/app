@@ -532,7 +532,7 @@ void main() {
       expect(noCascade.single.cost, Decimal.zero);
     });
   });
-  group('billing a booking (flutter#149)', () {
+  group('billing a booking (app#149)', () {
     /// A block two hours from now: booked, not worked.
     String booked() {
       final start = DateTime.now().add(const Duration(hours: 2));

@@ -12,7 +12,7 @@ import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/permissions.dart';
 import 'package:admin/domain/quick_create.dart';
 
-/// invoiceninja/flutter#164: the dashboard's `+` opens a choice of what to
+/// invoiceninja/app#164: the dashboard's `+` opens a choice of what to
 /// create. This file pins what that choice contains, in what order, and who
 /// gets offered each entry. The gate runs against the real `AuthCompany.can`
 /// and module mask rather than hand-written predicates, because the traps are

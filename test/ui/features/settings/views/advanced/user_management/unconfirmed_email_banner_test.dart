@@ -1,4 +1,4 @@
-// Layout contract for the unconfirmed-email notice (invoiceninja/flutter#48).
+// Layout contract for the unconfirmed-email notice (invoiceninja/app#48).
 //
 // The notice gained a Resend Email action, and on a phone the message already
 // wraps to two lines — so the action has to move under it rather than squeeze

@@ -21,7 +21,7 @@ import 'package:admin/ui/features/expenses/widgets/edit/expense_edit_documents_s
 
 import '../../../_localization_helper.dart';
 
-/// New Expense's Documents card (invoiceninja/flutter#173): where a receipt
+/// New Expense's Documents card (invoiceninja/app#173): where a receipt
 /// shared into the app shows up, and where files are attached before the
 /// expense exists.
 

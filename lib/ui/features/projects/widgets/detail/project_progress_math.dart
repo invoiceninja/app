@@ -28,7 +28,7 @@ List<({DateTime t, double hours})> buildCumulativeSeries(
       // A booking is a plan, not logged hours — a stopped entry ending in the
       // future contributes nothing, matching `Task.billableDuration`. Without
       // this a project reads "over budget" from work nobody has started
-      // (invoiceninja/flutter#149).
+      // (invoiceninja/app#149).
       final stop = entry.stop;
       if (stop != null && stop.isAfter(now)) continue;
       final duration = entry.durationUpTo(now);

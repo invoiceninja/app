@@ -739,7 +739,7 @@ class LineItemsReadonlyTable extends StatelessWidget {
   String _qty(Decimal v) => formatter?.decimal(v.toDouble()) ?? v.toString();
 
   /// Strip the PDF's presentational markup, then render any reserved date
-  /// keyword as the date it becomes (invoiceninja/flutter#93).
+  /// keyword as the date it becomes (invoiceninja/app#93).
   ///
   /// Both passes are needed and in this order: `lineItemNotesPlainText` drops
   /// the `<div class="project-header">` wrapper a task-generated note opens

@@ -11,7 +11,7 @@ import 'package:admin/ui/core/fold_geometry.dart';
 /// Opens the task filter surface — a centered dialog on a wide window, a
 /// bottom sheet on a narrow one — holding the same three pickers
 /// [TaskFilterBar] renders inline when there is room for them
-/// (invoiceninja/flutter#136). The same split `openActivityFilters` and
+/// (invoiceninja/app#136). The same split `openActivityFilters` and
 /// `openManageDashboardCards` use, so the three read as one family.
 ///
 /// Mutations apply live against [filters]; there is no Apply gate.
@@ -65,7 +65,7 @@ Future<void> openTaskFilters(
     showDragHandle: true,
     builder: (ctx) {
       // Keyboard-aware in both directions, the arithmetic
-      // `line_item_picker_sheet.dart` worked out for flutter#86: lifting the
+      // `line_item_picker_sheet.dart` worked out for app#86: lifting the
       // sheet by the inset keeps it visible, and subtracting the inset from the
       // cap as well stops the ceiling being measured against a screen height
       // the keyboard has already taken half of.

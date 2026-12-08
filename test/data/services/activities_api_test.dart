@@ -119,7 +119,7 @@ void main() {
 
     test('keeps only the requested actor, with real per-row labels', () async {
       // The server ignores `user_id` and returns the whole company feed
-      // (invoiceninja/flutter#45) — the filter has to happen here.
+      // (invoiceninja/app#45) — the filter has to happen here.
       final fake = _clientReturning({
         'data': [
           _reactRow(
@@ -253,7 +253,7 @@ void main() {
       expect(rows.map((r) => r.id), ['0', '1', '2']);
     });
 
-    // invoiceninja/flutter#47 — "a user who is `Pending invite` should not
+    // invoiceninja/app#47 — "a user who is `Pending invite` should not
     // have any `Activity` displayed". Someone who has never acted owns no rows
     // in the company feed, so the actor filter alone empties their log; there
     // is deliberately no `isEmailUnconfirmed` short-circuit above it: that flag

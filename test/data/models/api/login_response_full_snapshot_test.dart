@@ -7,7 +7,7 @@ import 'package:admin/data/models/api/login_response_api_model.dart';
 /// A full snapshot — `/login`, an OAuth or token sign-in, a signup, a
 /// `/refresh` sent with `updated_at=0` — carries every browsable record of
 /// every company, and the delta appliers skip it (`_deltaOnly`). Since
-/// invoiceninja/flutter#170 typed those fourteen arrays, a cold start built an
+/// invoiceninja/app#170 typed those fourteen arrays, a cold start built an
 /// object for every client, invoice and payment in the account on the UI
 /// isolate and threw them all away. `LoginResponseApi.fromFullSnapshot` parses
 /// the envelope without them; these tests pin that, and that the list of keys

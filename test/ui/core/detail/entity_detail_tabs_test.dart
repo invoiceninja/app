@@ -164,7 +164,7 @@ void main() {
   });
 
   group('selectTab', () {
-    // Drives the Comments card's `View All` (invoiceninja/flutter#121).
+    // Drives the Comments card's `View All` (invoiceninja/app#121).
     Future<TabSelectionController> pumpStrip(
       WidgetTester tester, {
       int count = 4,
@@ -239,7 +239,7 @@ void main() {
     // ~15 tabs on a client and about three visible in a 440-560 px pane, so a
     // tab is routinely *selected without being on screen* — by a restored
     // `lastTab`, or by the Comments card's `View All`. Until
-    // invoiceninja/flutter#122 the strip had no `ScrollController` at all and
+    // invoiceninja/app#122 the strip had no `ScrollController` at all and
     // so never moved: the body changed under an unchanged, un-underlined strip.
     List<EntityDetailTab> manyTabs(int count) => [
       for (var i = 0; i < count; i++)

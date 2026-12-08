@@ -1,4 +1,4 @@
-/// The dashboard's create menu (invoiceninja/flutter#164) — what its `+`
+/// The dashboard's create menu (invoiceninja/app#164) — what its `+`
 /// offers, in what order, and who is offered each entry.
 ///
 /// A leaf, like `enabled_panel_kinds.dart`: the gate takes predicates rather

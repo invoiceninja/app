@@ -9,7 +9,7 @@
 /// viewport leaves its last row permanently underneath — and on a list row
 /// that is exactly where the `⋮` overflow menu lives, so the row's whole
 /// action menu becomes unreachable at any scroll offset
-/// (invoiceninja/flutter#167, reported on Quotes; #164 was the same bug on the
+/// (invoiceninja/app#167, reported on Quotes; #164 was the same bug on the
 /// dashboard).
 ///
 /// ## The arithmetic

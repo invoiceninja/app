@@ -193,7 +193,7 @@ class _CreditListTileState extends State<CreditListTile> {
   Widget _identity(BuildContext context, InTheme tokens) {
     final c = widget.credit;
     // "Acme Ltd" over "#0012" — see `BillingRowIdentity`. Not a link —
-    // invoiceninja/flutter#128, see `InvoiceListTile`.
+    // invoiceninja/app#128, see `InvoiceListTile`.
     return BillingRowIdentity(
       number: c.number,
       partyId: c.clientId,

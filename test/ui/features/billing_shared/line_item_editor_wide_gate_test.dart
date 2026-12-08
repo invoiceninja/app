@@ -1,6 +1,6 @@
 // The Items-tab FAB is mounted by `BillingDocEditItemsBody` exactly where
 // `LineItemEditor` renders the desktop table, because that table has no inline
-// picker affordance of its own (invoiceninja/flutter#142). Two widgets, one
+// picker affordance of its own (invoiceninja/app#142). Two widgets, one
 // question — so the predicate is shared, and this is what stops the editor
 // drifting away from it. A drift is silent in both directions: a FAB over the
 // card list is the duplicate #142 asked to remove, and no FAB over the table

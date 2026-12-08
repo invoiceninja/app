@@ -117,7 +117,7 @@ class PaymentLinkListTile extends StatelessWidget {
   /// Name over billing frequency, with the price trailing — the same anatomy
   /// as the Products tile. A phone row had nothing but the name in it, so
   /// quoting a client on a call meant opening every link in turn
-  /// (invoiceninja/flutter#72, #73). `cellMoney` rather than a local format
+  /// (invoiceninja/app#72, #73). `cellMoney` rather than a local format
   /// call so the figure matches the wide table's Price column exactly, dash-
   /// for-zero included.
   Widget _narrow(BuildContext context, InTheme tokens) {

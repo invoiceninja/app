@@ -6,10 +6,10 @@ Settings → Device Settings → **Phone numbers**. Tapping a phone number opens
 contact rows also get a Message button, a billing document's header offers a call button beside the
 client's name, and on a phone a Clients / Vendors row with a number stored carries one too. Device-local, with two
 optional guards. From
-[invoiceninja/flutter#109](https://github.com/invoiceninja/flutter/issues/109), where field workers
+[invoiceninja/app#109](https://github.com/invoiceninja/app/issues/109), where field workers
 were copy-pasting numbers into the phone app, extended by
-[#110](https://github.com/invoiceninja/flutter/issues/110) and
-[#111](https://github.com/invoiceninja/flutter/issues/111).
+[#110](https://github.com/invoiceninja/app/issues/110) and
+[#111](https://github.com/invoiceninja/app/issues/111).
 
 ## The shape
 
@@ -34,8 +34,8 @@ ClientListTile._callButton / VendorListTile._callButton   callers, not children:
 
 Detail screens and contact cards: client detail (its own phone + every contact), vendor detail
 (same), a team member's User Details row, and — from
-[#110](https://github.com/invoiceninja/flutter/issues/110) — the header of every billing-doc detail
-screen (see below). From [#111](https://github.com/invoiceninja/flutter/issues/111), also the
+[#110](https://github.com/invoiceninja/app/issues/110) — the header of every billing-doc detail
+screen (see below). From [#111](https://github.com/invoiceninja/app/issues/111), also the
 **narrow Clients and Vendors list rows** (see below).
 
 **Still not list table *cells*.** A phone cell whose *text* dials would swallow the row tap that
@@ -279,7 +279,7 @@ dialer *pre-filled* and the user still presses the call button, and iOS shows it
 alert. An in-app prompt on top of that is the double-prompt CLAUDE.md warns against under
 § Action confirmations. The switch exists because the issue asked for it.
 
-## Logging a call (invoiceninja/flutter#120)
+## Logging a call (invoiceninja/app#120)
 
 The other half of the loop #119 started: find the client to chase, ring them, write down what was
 said. Two entry points, one form, and no new storage.
@@ -306,7 +306,7 @@ Task and Project mounted the same tab read-only, with `EntityNoteActions.none`, 
 repositories gained `addComment`; a task or project note's party is its client.
 `test/lint/call_note_wiring_test.dart` pins those call sites, because a dark button is silent.
 
-**Whose contacts the form offers (invoiceninja/flutter#129).** `promptLogCallFor` takes the
+**Whose contacts the form offers (invoiceninja/app#129).** `promptLogCallFor` takes the
 record's party — `clientId` / `vendorId` — and resolves it from Drift itself, so wherever the party
 has a named contact or a stored number the Contact field seeds and the picker icon appears. Before
 this only Client and Vendor passed a candidate list, because only those two screens hold a resolved

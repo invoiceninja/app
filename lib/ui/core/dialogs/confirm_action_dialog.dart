@@ -16,7 +16,7 @@ import 'package:admin/ui/core/fold_geometry.dart';
 /// rather than saying a bare "OK". [subject] names *what* is about to be
 /// acted on ("Acme Corp", "#0012", "12 records selected") — without it a
 /// prompt fired from a long list on a phone can't tell the user which row
-/// they hit, which is the whole point (invoiceninja/flutter#49).
+/// they hit, which is the whole point (invoiceninja/app#49).
 ///
 /// Returns `true` only on an explicit confirm; a barrier dismiss, Escape, and
 /// Cancel all return `false`.

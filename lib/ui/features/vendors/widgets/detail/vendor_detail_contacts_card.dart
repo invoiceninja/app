@@ -27,7 +27,7 @@ import 'package:admin/ui/core/widgets/phone_number_value.dart';
 /// empty in practice — the server keeps one all-blank contact on a vendor the
 /// user never gave contact details to — so the question is
 /// [VendorContactIdentity.isBlank] per row, not `contacts.isEmpty`
-/// (invoiceninja/flutter#115).
+/// (invoiceninja/app#115).
 ///
 /// "Show N more" expands **inline at every width**, and "Show less" puts it
 /// back. The
@@ -59,7 +59,7 @@ class VendorDetailContactsCard extends StatefulWidget {
   final List<VendorContact> contacts;
 
   /// The vendor these contacts belong to — a call placed from a row here is
-  /// logged against it (invoiceninja/flutter#120).
+  /// logged against it (invoiceninja/app#120).
   final String vendorId;
 
   /// For contact custom-field labels; null draws none.

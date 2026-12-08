@@ -1437,7 +1437,7 @@ void main() {
     test('a bare 404 marks the row dead and emits NO ConflictEvent — on this '
         'server a 404 means we built a bad URL/verb, not that the entity '
         'vanished, and the deleted-server-side sheet hard-deletes the local row '
-        'when the user discards (invoiceninja/flutter#36)', () async {
+        'when the user discards (invoiceninja/app#36)', () async {
       final disp = _ProgrammableDispatcher()
         ..queueThrow(const ServerException(404, 'Route does not exist'));
       final engine = makeEngine(disp, nowMs: 1000);
@@ -1848,7 +1848,7 @@ void main() {
     );
   });
 
-  // invoiceninja/flutter#173: New Expense queues its attached files as uploads
+  // invoiceninja/app#173: New Expense queues its attached files as uploads
   // of the record before the record exists — under its `tmp_` id, right
   // behind its create. Nothing else pinned that this chain works.
   test('an upload queued against a record that does not exist yet waits for '
@@ -3023,7 +3023,7 @@ void main() {
 
     test('a ghost create whose local delete throws still drops its outbox '
         'rows — a stranded row surfaces as a tile that never goes away '
-        '(invoiceninja/flutter#44)', () async {
+        '(invoiceninja/app#44)', () async {
       final repo = _TestRepo(db: db)..throwOnLocalDelete = true;
       final engine = engineWith(repo);
       final createId = await enqueueClient(
@@ -3468,7 +3468,7 @@ void main() {
 
     test(
       'discarding a NON-edit row keeps is_dirty while a dead edit still needs '
-      'it (invoiceninja/flutter#123)',
+      'it (invoiceninja/app#123)',
       () async {
         // `hasActiveRowsForEntity` matches only `pending` / `in_flight`, so a
         // **dead** edit is invisible to it — and a dead edit is the user's
@@ -4598,7 +4598,7 @@ void main() {
   });
 
   group('a change that could not be sent goes again when its wait is up', () {
-    // invoiceninja/flutter#228: every drain trigger was an event, so on a
+    // invoiceninja/app#228: every drain trigger was an event, so on a
     // quiet desktop a 5 s backoff waited out the 5-minute refresh. Real clock
     // and timers, with the row moved to within a moment of due.
     Future<void> settle(Duration d) => Future<void>.delayed(d);

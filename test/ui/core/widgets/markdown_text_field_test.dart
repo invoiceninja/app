@@ -188,7 +188,7 @@ void main() {
   testWidgets('reader mode scrolls a value taller than the box', (
     tester,
   ) async {
-    // invoiceninja/flutter#107: the read-only reader used to sit under a
+    // invoiceninja/app#107: the read-only reader used to sit under a
     // box-level IgnorePointer that also switched off its own CustomScrollView,
     // so anything past the fixed height was cut off with no way to reach it —
     // by drag on a phone or by wheel on desktop.
@@ -388,7 +388,7 @@ void main() {
   });
 
   testWidgets('a pasted email keeps its line breaks, as HTML', (tester) async {
-    // invoiceninja/flutter#159: a note pasted from an email looked right here
+    // invoiceninja/app#159: a note pasted from an email looked right here
     // and ran together on the web, because these fields are HTML there and a
     // bare `\n` — or a markdown hard break — is whitespace to an HTML
     // renderer. What a save persists now says the breaks out loud.
@@ -711,7 +711,7 @@ void main() {
   testWidgets('the mobile caret and handles are the accent, not the surface', (
     tester,
   ) async {
-    // invoiceninja/flutter#108. On Android/iOS super_editor paints the caret
+    // invoiceninja/app#108. On Android/iOS super_editor paints the caret
     // and drag handles with `Theme.of(context).primaryColor`, which
     // `buildInTheme` leaves Flutter to derive — `colorScheme.surface` in dark
     // mode, i.e. this field's own background, so the caret was invisible.

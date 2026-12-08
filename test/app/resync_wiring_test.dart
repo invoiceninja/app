@@ -237,7 +237,7 @@ String _refreshEnvelope() => jsonEncode({
   ],
 });
 
-/// invoiceninja/flutter#160 — a Sync pass used to walk the fourteen entity
+/// invoiceninja/app#160 — a Sync pass used to walk the fourteen entity
 /// tables and nothing else, leaving three caches that hang off exactly those
 /// rows on pre-sync state: the `dashboard_cache` row both activity surfaces
 /// watch, the in-memory per-record feed cache, and the memoized `Formatter`.
@@ -399,7 +399,7 @@ void _syncTailTests() {
   });
 }
 
-/// invoiceninja/flutter#162 — a pass re-downloads the entity tables and, through
+/// invoiceninja/app#162 — a pass re-downloads the entity tables and, through
 /// its #160 tail, the list cards; the dashboard's totals, chart and configured
 /// cards are keyed by a filter only its view model holds, and so is the
 /// "Updated N ago" stamp. The dashboard branch stays mounted all session, so

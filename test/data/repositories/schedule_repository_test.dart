@@ -378,7 +378,7 @@ void main() {
       // Verified live against demo.invoiceninja.com: posting these as ''
       // returns 422 "The parameters.start date is not a valid date.",
       // while omitting both keys succeeds. Every non-custom email_report
-      // create was rejected because of it (invoiceninja/flutter#43).
+      // create was rejected because of it (invoiceninja/app#43).
       expect(params.containsKey('start_date'), isFalse);
       expect(params.containsKey('end_date'), isFalse);
       // Other blank strings are `nullable`/`sometimes` server-side and must

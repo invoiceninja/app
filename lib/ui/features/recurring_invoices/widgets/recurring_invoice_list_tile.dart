@@ -185,7 +185,7 @@ class _RecurringInvoiceListTileState extends State<RecurringInvoiceListTile> {
   Widget _identity(BuildContext context, InTheme tokens) {
     final r = widget.recurringInvoice;
     // "Acme Ltd" over "#0012" — see `BillingRowIdentity`. Not a link —
-    // invoiceninja/flutter#128, see `InvoiceListTile`.
+    // invoiceninja/app#128, see `InvoiceListTile`.
     return BillingRowIdentity(
       number: r.number,
       partyId: r.clientId,

@@ -171,7 +171,7 @@ int compareRows(BillingPipelineRow a, BillingPipelineRow b) {
 }
 
 /// Drives the dashboard's consolidated Invoices & Quotes panel
-/// (invoiceninja/flutter#155).
+/// (invoiceninja/app#155).
 ///
 /// Drift-backed, like the task calendar: it watches the local tables and tops
 /// the cache up per tab, rather than reading a `dashboard_cache` row.

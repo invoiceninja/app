@@ -36,7 +36,7 @@ const String _kInFlight = 'in_flight';
 /// the Comments card is not a third copy.
 ///
 /// **This is the only row in the app that can really delete a comment**
-/// (invoiceninja/flutter#123). The API has no update or delete route for an
+/// (invoiceninja/app#123). The API has no update or delete route for an
 /// activity note, so the sole undo the client owns is the outbox: while the
 /// mutation is still queued, dropping its row means the note never reaches the
 /// server at all. See [_kInFlight] for the one state that is excluded, and

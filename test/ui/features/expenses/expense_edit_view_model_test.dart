@@ -594,7 +594,7 @@ void main() {
     });
   });
 
-  group('documents (invoiceninja/flutter#173)', () {
+  group('documents (invoiceninja/app#173)', () {
     Future<List<OutboxRow>> all() =>
         (db.select(db.outbox)..orderBy([(o) => OrderingTerm.asc(o.id)])).get();
 

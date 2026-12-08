@@ -69,7 +69,7 @@ import '../_fake_dashboard_repo.dart';
 /// window), so the harness sets them separately: `setSurfaceSize` for the
 /// window, a `SizedBox` for the pane. That is exactly how the shell drives it —
 /// content is inset by the rail via `Positioned.fill(left: railWidth)`. Since
-/// flutter#51 there is a third input: `wide` also asks `Breakpoints.isPhone`,
+/// app#51 there is a third input: `wide` also asks `Breakpoints.isPhone`,
 /// which reads the window's `shortestSide` *and* `Env.isTouchPrimary` — hence
 /// the `height` parameter below and the one platform override at the bottom.
 class _FakeAuth implements AuthRepository {
@@ -283,7 +283,7 @@ void main() {
   /// screen's LayoutBuilder). The shell makes them differ by insetting content
   /// behind the 232 px rail, so `pane` defaults to the full window.
   ///
-  /// [height] is load-bearing since flutter#51: `Breakpoints.isPhone` reads
+  /// [height] is load-bearing since app#51: `Breakpoints.isPhone` reads
   /// `shortestSide`, so a 890x412 window is a phone and a 890x820 one is not,
   /// at the same width and the same pane.
   Future<void> pumpScreen(
@@ -392,12 +392,12 @@ void main() {
     expect(
       find.text('Acme Corporation'),
       findsOneWidget,
-      reason: 'flutter#50 changed the mobile bar only',
+      reason: 'app#50 changed the mobile bar only',
     );
   });
 
   // ---------------------------------------------------------------------------
-  // flutter#51 — a phone in landscape is a ~890 px *window*, so the rail is up
+  // app#51 — a phone in landscape is a ~890 px *window*, so the rail is up
   // and its 232 px still leaves a ~658 px pane: wide by width alone, and the
   // desktop bar that earned it truncated the company name and wrapped its five
   // full-label buttons onto two runs of a 412 px-tall viewport. The branch now
@@ -416,7 +416,7 @@ void main() {
     expect(
       find.text('Acme Corporation'),
       findsNothing,
-      reason: 'the truncated company name is what flutter#51 was filed about',
+      reason: 'the truncated company name is what app#51 was filed about',
     );
     // Same shape as the rail band above, reached by a different route: the
     // window is ≥ 600, so the global rail is already on screen and a drawer
@@ -458,7 +458,7 @@ void main() {
   });
 
   // ---------------------------------------------------------------------------
-  // flutter#164 — the narrow dashboard's `+` is a bottom-right FAB that opens a
+  // app#164 — the narrow dashboard's `+` is a bottom-right FAB that opens a
   // choice of what to create. It replaced an app-bar icon that went straight
   // to New Invoice. The button and its sheet are covered by
   // `dashboard_create_fab_test.dart`. These tests cover what only the screen

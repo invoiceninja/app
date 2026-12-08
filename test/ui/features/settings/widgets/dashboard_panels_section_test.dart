@@ -1,5 +1,5 @@
 // The Device Settings card for "Hide empty panels"
-// (invoiceninja/flutter#161).
+// (invoiceninja/app#161).
 //
 // Worth pumping where its sibling `ListStatusTabsTile` is not, because the
 // switch shows a *resolved* value: the stored preference is null until the

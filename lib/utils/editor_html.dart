@@ -9,7 +9,7 @@
 /// through `Purify::clean` on write. Markdown is honoured only when a company
 /// sets `markdown_enabled`, which defaults to **false**
 /// (`CompanyFactory.php:50`) — so what this app used to send rendered as run
-/// together text with literal `**asterisks**` (invoiceninja/flutter#159).
+/// together text with literal `**asterisks**` (invoiceninja/app#159).
 /// `notes_html.dart` carries the rest of that evidence.
 ///
 /// **Why a document walker and not `serializeDocumentToMarkdown` +
@@ -46,7 +46,7 @@ import 'package:admin/utils/notes_html.dart';
 /// Canonical HTML for a value held by a field that has **no editor behind it**
 /// but *is* seeded from a stored one — a Custom gateway's `text` config. (The
 /// Send Email body was the other, until it became a `MarkdownTextField` and
-/// took over both conversions itself — invoiceninja/flutter#139.)
+/// took over both conversions itself — invoiceninja/app#139.)
 ///
 /// Those fields show `markdownFromLegacyHtml`'s output so the user reads words
 /// rather than tags, which means whatever comes back is markdown; this is its
@@ -70,7 +70,7 @@ String htmlFromEditableValue(String value) => htmlFromEditorDocument(
 
 /// Whether a stored [value] must be shown as HTML source, because putting it
 /// through the rich editor would rewrite or delete part of it
-/// (invoiceninja/flutter#174). `MarkdownTextField` asks this on every seed.
+/// (invoiceninja/app#174). `MarkdownTextField` asks this on every seed.
 ///
 /// Two reasons, and they are different kinds of reason:
 ///

@@ -387,7 +387,7 @@ void main() {
     expect(text, contains('made payment'));
   });
 
-  group('a logged call (invoiceninja/flutter#120)', () {
+  group('a logged call (invoiceninja/app#120)', () {
     // Composed the way the sheet composes it: marker, `·`-joined header,
     // newline, summary. Nothing parses this back — the row only splits it.
     final call = _activity(
@@ -461,7 +461,7 @@ void main() {
     // `Tooltip` — long-press only on touch. "3w" is not an answer to "when did
     // they promise Friday?".
     //
-    // This applied to comments only until invoiceninja/flutter#154, guarded by
+    // This applied to comments only until invoiceninja/app#154, guarded by
     // a case named "a system row keeps relative time however old" — inverted
     // below, on purpose. Deep-linking the `Viewed` pill exists to answer *when*
     // the client looked; landing the user on a row reading `3w` would move the
@@ -550,7 +550,7 @@ void main() {
   });
 
   // ---------------------------------------------------------------------
-  // The row's `⋯` menu — invoiceninja/flutter#123.
+  // The row's `⋯` menu — invoiceninja/app#123.
   //
   // The report was "seemingly no way to delete or edit a comment … doesn't
   // seem interactive". Edit and Delete are impossible: the API registers no
@@ -595,7 +595,7 @@ void main() {
       await _render(tester, _activity(typeId: 6));
       // Deliberately absent rather than empty: a templated sentence has
       // nothing to copy and nothing to delete, and reserving width for a dead
-      // affordance is what flutter#111 decided against for the call button.
+      // affordance is what app#111 decided against for the call button.
       expect(
         find.byType(EntityActionsPopupButton<CommentRowAction>),
         findsNothing,
@@ -758,7 +758,7 @@ void main() {
     });
   });
 
-  group('the row opens the record it is about (invoiceninja/flutter#143)', () {
+  group('the row opens the record it is about (invoiceninja/app#143)', () {
     // `activity_19` = ":user updated quote :quote" — the reported row, read on
     // a client's Activity tab.
     Activity quoteRow() => _activity(
@@ -1172,7 +1172,7 @@ void main() {
   });
 
   // -------------------------------------------------------------------
-  // The reveal flash (invoiceninja/flutter#154).
+  // The reveal flash (invoiceninja/app#154).
   group('highlighted', () {
     Future<ScrollController> pumpInList(
       WidgetTester tester, {

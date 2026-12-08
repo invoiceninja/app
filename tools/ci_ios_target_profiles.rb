@@ -8,7 +8,7 @@
 #
 # WHY NOT `xcodebuild … PROVISIONING_PROFILE_SPECIFIER=…`: a build setting on
 # the xcodebuild command line applies to EVERY target. Since the Share Extension
-# (invoiceninja/flutter#173) the Runner embeds a second signed target with its
+# (invoiceninja/app#173) the Runner embeds a second signed target with its
 # own bundle id, and a profile is bound to one bundle id — the global override
 # made the extension sign with the app's profile and the archive fail.
 #

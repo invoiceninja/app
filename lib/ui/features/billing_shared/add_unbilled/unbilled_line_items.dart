@@ -59,7 +59,7 @@ class TaskNoteLabels {
 /// line and invoiced before anyone turns up has zero worked seconds, and the
 /// bare `1` silently billed one hour for a two-hour booking — quietly breaking
 /// the quote → dated task → invoice round trip
-/// (`line_item_task_seed.dart`, invoiceninja/flutter#88). Both scheduling
+/// (`line_item_task_seed.dart`, invoiceninja/app#88). Both scheduling
 /// sheets seed `estimated_duration` from the booked block's own length, so
 /// "nothing logged yet, bill what was budgeted" restores it exactly. The `1`
 /// remains for a task with neither, where the appended row is a sane editable

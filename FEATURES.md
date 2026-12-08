@@ -139,11 +139,11 @@ the honest default.
 | Hide empty dashboard panels — list panels with nothing to show are left off, with an "N empty panels hidden" link on phones (device-local; on by default on phones, off on tablets / desktop) | — | — | ✅ | | |
 | Dashboard prefs synced server-side (cross-device) | ✅ | ✅ | ✅ | ✅ | v2: the cards, the chart grouping, the legend and the panel arrangement, under its own `flutter_dashboard` key in `company_user.settings` (not shared with React's `react_settings`, which v2 never writes); the date range stays per device. v1 keeps its cards in `company_user.settings` in another format, which v2 leaves alone (`docs/dashboard-panels.md`) |
 | Task calendar panel — month grid, days colour-coded by hours booked | — | — | ✅ | | |
-| Invoices and Quotes panels — a half-width card each, status tabs with live counts, most recent first | ❌ | ❌ | ✅ | | flutter#155 |
+| Invoices and Quotes panels — a half-width card each, status tabs with live counts, most recent first | ❌ | ❌ | ✅ | | app#155 |
 | A list panel spanning a two-column row flows its rows into two columns | — | — | ✅ | | |
 | Dashboard panel order — a new panel lands at its declared slot, not last | — | — | ✅ | | |
 | Dashboard — Expected Payments panel: what unpaid invoices should bring in over 90 days, week by week, by how long each client usually takes to pay (server 5.13.10+) | ❌ | ❌ | ✅ | | |
-| Quick-create `+` — a floating button (phone layout) opens a sheet of everything the user may create, gated by module and `create_*` permission; replaces the app-bar New Invoice icon and the New Client / Enter Expense tiles (flutter#164). The wide layout shows the same creates as buttons in its fixed top bar | ✅ | ❌ | ✅ | | |
+| Quick-create `+` — a floating button (phone layout) opens a sheet of everything the user may create, gated by module and `create_*` permission; replaces the app-bar New Invoice icon and the New Client / Enter Expense tiles (app#164). The wide layout shows the same creates as buttons in its fixed top bar | ✅ | ❌ | ✅ | | |
 | Panel → filtered list deep-links (View All / KPI cards carry matching filters) | — | — | ✅ | ✅ | |
 | "View All (N)" carries the server's count; upcoming invoices and quotes are listed soonest-first | — | — | ✅ | | |
 | Date range, currency and Include Drafts shown in the page above the figures they change (no settings cog) | — | — | ✅ | | |
@@ -192,7 +192,7 @@ the honest default.
 | Phone numbers — tap to call, plus a Message (SMS) action on contact rows | ❌ | 🟡 | ✅ | | |
 | Client/Vendor — contact CC-only | ✅ | ✅ | ✅ | — | — |
 | Client — multiple shipping / billing locations | ✅ | ✅ | ✅ | ✅ | |
-| Invoice / quote / credit / recurring invoice — choose one of the client's locations | ✅ | ✅ | ✅ | | flutter#227 |
+| Invoice / quote / credit / recurring invoice — choose one of the client's locations | ✅ | ✅ | ✅ | | app#227 |
 | Client — shipping address on the record (billing + shipping, Copy Billing) | ✅ | ✅ | ✅ | ✅ | |
 | Client — settings editor (currency / language / classification / size / industry / tax flags) | ✅ | ✅ | ✅ | ✅ | |
 | Client — saved payment methods (gateway tokens) card | ✅ | ✅ | ✅ | ✅ | |
@@ -230,7 +230,7 @@ the honest default.
 | Line items — find on the record screen (⌘F / Ctrl+F, or the Find button on a long document): searches item, description, custom values and figures, highlights every hit, steps between them; invoice / quote / credit / recurring invoice / purchase order | ✅ | — | ✅ | | Browser Ctrl+F in React; a Flutter web page has no text for the browser to find (docs/find-in-line-items.md) |
 | Line items — find on the edit screen (⌘F / Ctrl+F with no click first, from any field): switches to the Items tab on a phone, tints every matching line and outlines the current one, counts matching lines ("2 of 4"), steps between them (following a hit onto the Products / Tasks / Expenses tab it is on); desktop table and phone cards; invoice / quote / credit / recurring invoice / purchase order | ✅ | — | ✅ | | Beta feedback: Ctrl+F in the editor did nothing. Rows are tinted, not characters marked, because each line is a row of editable fields (docs/find-in-line-items.md) |
 | Line item — tap a line on the record screen (invoice / quote / credit / purchase order / recurring invoice Overview) to open the edit screen with that line's editor up; inert for a deleted record or one the user may not edit, and a locked invoice gets its dialog | — | ✅ | ✅ | | |
-| Billing-doc edit — Products / Tasks line-item tabs: an invoice, quote or recurring invoice always offers Tasks (React parity, flutter#231); new Tasks rows are hourly (`type_id` 2, the PDF task table) with Service / Rate / Hours columns, and Hours takes `1:30` / `90m` | ✅ | ✅ | ✅ | | |
+| Billing-doc edit — Products / Tasks line-item tabs: an invoice, quote or recurring invoice always offers Tasks (React parity, app#231); new Tasks rows are hourly (`type_id` 2, the PDF task table) with Service / Rate / Hours columns, and Hours takes `1:30` / `90m` | ✅ | ✅ | ✅ | | |
 | Line item — optional quote lines (`is_optional`): an Optional toggle in the row menu (wide) or the line editor (phone), the line marked and left out of the quote's subtotal, taxes and total; kept only when cloning to a quote. Offered only once the server is seen to model the field (its saved lines carry `is_optional: false`), so it turns itself on when the server ships it | ❌ | ❌ | ✅ | | Server and React do not model it yet (2026-11) |
 | Line item — Past Prices: what this client was charged for the product before, from the row menu or beside the price; tap one to use it | ❌ | ❌ | ✅ | | invoiceninja#11016 |
 | Document totals — the profit and its share of the price, where product costs are used (edit screen only, never printed) | ❌ | ❌ | ✅ | | invoiceninja#2002 |
@@ -251,7 +251,7 @@ the honest default.
 | Billing-doc detail — the document's private notes as a highlighted callout (lock, the chosen tone, amber by default) under the standing card, above the fold, instead of a card at the foot of the profile — invoice / quote / credit / recurring / PO | ❌ | ✅ | ✅ | | v1: `IconMessage` at the head of the overview; docs/detail-screen-layout.md |
 | Billing-doc detail — who viewed it and when: a `Viewed <date>` line in the header on every status, and a `Viewed` pill that opens the Activity tab and flashes the entry — invoice / quote / credit / PO | ❌ | ❌ | ✅ | | |
 | Billing-doc edit — document-level tax rates (1–3) + custom surcharges (1–4) + inclusive-taxes toggle (Settings tab), gated on company `enabled_tax_rates` / surcharge custom-fields — invoice / quote / credit / recurring / PO | ✅ | ✅ | ✅ | | |
-| Billing-doc edit — a new document takes the Default Tax Rates (client → group → company), re-applied when the client (a PO's vendor) changes and cleared for a tax-exempt one; with line-item taxes only, a picked product's blank tax slots take the company default — invoice / quote / credit / recurring / PO | ✅ | 🟡 | ✅ | | v1 has no line-item default and doesn't clear for an exempt vendor. A clone (Clone, Clone to …, Rectify) keeps its source's rates; a draft built from a product / task / expense / project takes the defaults (invoiceninja/flutter#178) |
+| Billing-doc edit — a new document takes the Default Tax Rates (client → group → company), re-applied when the client (a PO's vendor) changes and cleared for a tax-exempt one; with line-item taxes only, a picked product's blank tax slots take the company default — invoice / quote / credit / recurring / PO | ✅ | 🟡 | ✅ | | v1 has no line-item default and doesn't clear for an exempt vendor. A clone (Clone, Clone to …, Rectify) keeps its source's rates; a draft built from a product / task / expense / project takes the defaults (invoiceninja/app#178) |
 | Billing-doc edit — a new document shows the defaults the server fills in for a blank field: terms and footer muted in their fields, payment terms (`Net 30` / Due on Receipt) or quote validity under the due date — invoice / quote / credit / recurring / PO | 🟡 | ✅ | ✅ | | React shows only a payment-terms tooltip |
 | Billing-doc edit — the client's (a PO's vendor's) private and public notes, read-only under the picker, on a new and a saved document; the private notes as a highlighted account alert (lock, the chosen tone, clamped with More, copyable) — invoice / quote / credit / recurring / PO | ❌ | ✅ | ✅ | | v1's phone layout showed them only on a new document (invoiceninja/app#201); docs/detail-screen-layout.md |
 | Billing-doc detail — Maximize in the side PDF pane's toolbar opens the document (or the version it shows) full size | — | — | ✅ | | |
@@ -431,7 +431,7 @@ the honest default.
 | Payment — refund (partial / full) | ✅ | ✅ | ✅ | ✅ | |
 | Payment — email receipt | ✅ | ✅ | ✅ | ✅ | |
 | Email — no address on file: inline Add email (writes the invited contact), bulk sends skip those documents; recurring Send Now offers Send anyway (the invoice is still created) | ✅ | — | ✅ | | |
-| Payment — new payment for a client defaults its Type to that client's last manual payment type (a type set on the client wins; then the group / company default), with a "Last used for this client" hint | ❌ | ❌ | ✅ | | flutter#191 — `docs/payment-types.md` |
+| Payment — new payment for a client defaults its Type to that client's last manual payment type (a type set on the client wins; then the group / company default), with a "Last used for this client" hint | ❌ | ❌ | ✅ | | app#191 — `docs/payment-types.md` |
 | Payment — Type picker shows every type without typing, under the company's own names, with hidden types left out (still searchable) and a Manage payment types link | 🟡 | ❌ | ✅ | | React's create dropdown shows renamed types; neither hides types |
 | Payment — view payment method / gateway used | ✅ | ✅ | ✅ | ✅ | |
 | Payment — activities / audit trail | ✅ | ✅ | ✅ | ✅ | |
@@ -513,10 +513,10 @@ the honest default.
 | Task — `Overdue` status tab + sidebar counter (due date passed, not invoiced; local-only) | ✅ | ❌ | ✅ |  | |
 | Task — due-date range filter (`due_date:` → `due_date_range`) | ✅ | ❌ | ✅ |  | |
 | Task — estimated duration (`tasks.estimated_duration`) | ✅ | ❌ | ✅ |  | Allocated time, beside worked time on the detail strip; React on its develop branch, unreleased |
-| Task — booked time vs. time worked (a future time-log block is a booking, not hours) | ❌ | ❌ | ✅ |  | flutter#149; billing counts worked time only |
+| Task — booked time vs. time worked (a future time-log block is a booking, not hours) | ❌ | ❌ | ✅ |  | app#149; billing counts worked time only |
 | Task — starting a booked job claims the booking instead of overlapping it | ❌ | ❌ | ✅ |  | The server rejects a running entry beside a future block |
-| Task — `Upcoming` status tab + sidebar counter | ❌ | ❌ | ✅ |  | flutter#149 |
-| Task — "Due now" on the shell timer pill | ❌ | ❌ | ✅ |  | flutter#149 |
+| Task — `Upcoming` status tab + sidebar counter | ❌ | ❌ | ✅ |  | app#149 |
+| Task — "Due now" on the shell timer pill | ❌ | ❌ | ✅ |  | app#149 |
 | Task — the shell's floating timer minimizes (duration and Stop only) and moves to the other bottom corner by its grip, both remembered on the device | — | — | ✅ | | Beta request: it covered a side pane's last field on desktop |
 | Task — kanban drag-to-reorder within status | ✅ | ✅ | ✅ | ✅ | |
 | Task — kanban filter by project / client / assignee | ✅ | ✅ | ✅ | ✅ | |
@@ -547,7 +547,7 @@ the honest default.
 | Task — status colors | ✅ | ✅ | ✅ | ✅ | |
 | Task — change the status from a list row's or kanban card's ⋮ menu | ❌ | ❌ | ✅ | | Beta feedback |
 | Task list — sort by status, in the board's column order | ❌ | ❌ | ✅ | | Beta feedback |
-| Task list — sort by date and due date | ✅ | ❌ | ✅ | | flutter#229 |
+| Task list — sort by date and due date | ✅ | ❌ | ✅ | | app#229 |
 | Task list — End Date column and sort: when the task was last worked on | ❌ | ❌ | ✅ | | app#233 |
 | Task — colour-coded built-in statuses (Backlog / Ready to do / In progress / Done) | ❌ | ❌ | ✅ | | |
 | Task — assignee | ✅ | ✅ | ✅ | ✅ | |
@@ -647,7 +647,7 @@ the honest default.
 | Expense — list | ✅ | ✅ | ✅ | ✅ | 🟡 |
 | Expense — detail | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Expense — edit | ✅ | ✅ | ✅ | ✅ | |
-| Expense — edit date / number / assigned user (the form had none of the three until flutter#172) | ✅ | ✅ | ✅ | | |
+| Expense — edit date / number / assigned user (the form had none of the three until app#172) | ✅ | ✅ | ✅ | | |
 | Expense — new expense takes the company's Expense Settings defaults (mark paid + default payment type, invoiceable, invoice documents, tax by amount; not on a clone) | ✅ | ✅ | ✅ | | |
 | Expense — mark paid defaults the payment date to the expense date, which follows date changes until edited | — | — | ✅ | | |
 | Expense — create | ✅ | ✅ | ✅ | ✅ | |
@@ -666,7 +666,7 @@ the honest default.
 | Expense — run template | ✅ | ✅ | ✅ | ✅ | |
 | Expense — documents / receipts attachment | ✅ | ✅ | ✅ | ✅ | |
 | Expense (and every record's Documents tab, Company Details → Documents) — on a phone or tablet, take a photo or pick from the photo library: Camera / Photos / Files; a photo survives until an offline upload is sent (v1's library picker was iOS-only) | — | ✅ | ✅ | | |
-| Expense — attach documents while creating (queued with the form, uploaded on save; works offline) — flutter#173 | — | — | ✅ | | |
+| Expense — attach documents while creating (queued with the form, uploaded on save; works offline) — app#173 | — | — | ✅ | | |
 | Expense — Scan Receipt in the dashboard's create menu: camera, then New Expense with the photo attached (phone / tablet) | — | — | ✅ | | |
 | Expense — read a receipt photo or PDF into New Expense on the device (amount, date, tax, vendor match, currency; Undo; iOS, Android store builds, macOS, Windows) | — | — | ✅ | | |
 | Expense — comments | ✅ | ✅ | ✅ | ✅ | |
@@ -1054,7 +1054,7 @@ Field-level breakdown of every option under each settings panel. Source of truth
 | Feature | React | Flutter v1 | Flutter v2 | AI review | Live E2E |
 |---|---|---|---|---|---|
 | Predefined label overrides (~40 keys: address, amount, balance, country, credit, date, description, discount, due date, email, hours, ID number, invoice, item, line total, paid to date, partial due, phone, PO number, product, quantity, quote, rate, statement, subtotal, surcharge, tax, terms, total, unit cost, valid until, VAT number, website, etc.) | ✅ | ✅ | ✅ | ✅ | |
-|  ↳ overrides applied in-app (not just stored + sent to the server) | ✅ | 🟡 | ✅ | — | | invoiceninja/flutter#84. v2 applies the company's labels to every string in the app, following saves, syncs and company switches; withheld while the app shows another language than the company's (React applies them in any language). v1 applies them at the line-item table only. Server-rendered output (PDF, email, portal) honors the full set on all three |
+|  ↳ overrides applied in-app (not just stored + sent to the server) | ✅ | 🟡 | ✅ | — | | invoiceninja/app#84. v2 applies the company's labels to every string in the app, following saves, syncs and company switches; withheld while the app shows another language than the company's (React applies them in any language). v1 applies them at the line-item table only. Server-rendered output (PDF, email, portal) honors the full set on all three |
 | Free-form custom labels | ✅ | ✅ | ✅ | ✅ | |
 | Country-specific label aliases | ✅ | ✅ | ✅ | ✅ | |
 
@@ -1095,7 +1095,7 @@ Field-level breakdown of every option under each settings panel. Source of truth
 
 | Feature | React | Flutter v1 | Flutter v2 | AI review | Live E2E |
 |---|---|---|---|---|---|
-| Hide payment types the company never uses from the payment and expense Type pickers (`settings.hidden_payment_types`) | ❌ | ❌ | ✅ | | flutter#191; the selected value always shows |
+| Hide payment types the company never uses from the payment and expense Type pickers (`settings.hidden_payment_types`) | ❌ | ❌ | ✅ | | app#191; the selected value always shows |
 | Rename a payment type (`settings.translations`, which the server prints on PDFs, the portal and emails) | 🟡 | ❌ | ✅ | | React shows a company translation in its create dropdown but has no screen to set one; FPX and Stripe Bank Transfer can't be renamed |
 
 #### Online Payments — Emails tab
@@ -1962,7 +1962,7 @@ Shown only once the new invoiceninja.org serves the gallery API (docs/template-g
 | Contact-us dialog | ✅ | ✅ | ✅ | ✅ | |
 | About dialog | ✅ | ✅ | ✅ | ✅ | |
 | Contact Us — attach images and an opt-in screenshot of the app, marked up with pen, box and redact | 🟡 | ❌ | ✅ | | React attaches images and a screenshot without markup; `docs/feedback-screenshots.md` |
-| Contact Us from a collapsed sidebar (Help menu), the command palette ("feedback", "help") and About; a failed send offers the support forum | ❌ | ❌ | ✅ | | flutter#191 |
+| Contact Us from a collapsed sidebar (Help menu), the command palette ("feedback", "help") and About; a failed send offers the support forum | ❌ | ❌ | ✅ | | app#191 |
 | What's new dialog after an update (bundled release notes, highlights that open the feature; About and the command palette reopen it) | — | — | ✅ | | |
 | Health check dialog (self-hosted diagnostics) | ✅ | ✅ | ✅ | ✅ | |
 | Self-hosted server update (Update Available card in the sidebar, Update App / Force Update in About, password-confirmed `/self-update`; Docker shows the pull commands) | ✅ | ✅ | ✅ | | |
@@ -1972,7 +1972,7 @@ Shown only once the new invoiceninja.org serves the gallery API (docs/template-g
 | Clipboard copy actions | ✅ | ✅ | ✅ | ✅ | |
 | Toast notifications | ✅ | ✅ | ✅ | ✅ | |
 | Markdown editor (rich text) | ✅ | ✅ | ✅ | ✅ | |
-| HTML source view for notes / terms / footer / templates — a table is kept intact instead of flattened (invoiceninja/flutter#174) | ✅ | ✅ | ✅ | | |
+| HTML source view for notes / terms / footer / templates — a table is kept intact instead of flattened (invoiceninja/app#174) | ✅ | ✅ | ✅ | | |
 | Restore-on-restart (resume last screen) | 🟡 | ✅ | ✅ | ✅ | |
 | Encrypted local persistence | — | ❌ | ✅ | ✅ | |
 
@@ -1985,7 +1985,7 @@ Shown only once the new invoiceninja.org serves the gallery API (docs/template-g
 | Biometric lock (Touch ID / Face ID / fingerprint) | — | ✅ | ✅ | ✅ | |
 | Push notifications (FCM / APNs) | — | ❌ | ❌ |  | |
 | Native share sheet | — | ✅ | ✅ | ✅ | v2: PDFs via `Printing.sharePdf`, record links via `share_plus` on touch |
-| Share files into the app → New Expense with them attached (Android share target, iOS Share Extension) — flutter#173 | — | — | ✅ | | images + PDFs; HEIC/HEIF etc. converted to JPEG; iOS needs the App Group + extension profile (`docs/store-deployment-setup.md` §3E) |
+| Share files into the app → New Expense with them attached (Android share target, iOS Share Extension) — app#173 | — | — | ✅ | | images + PDFs; HEIC/HEIF etc. converted to JPEG; iOS needs the App Group + extension profile (`docs/store-deployment-setup.md` §3E) |
 | Home-screen widgets (Business snapshot, Needs attention, Running timer with one-tap Stop and Start) | — | 🟡 | ✅ | | v1: one macOS dashboard number, disabled Aug 2025. v2: iOS, Android and macOS (three widgets; one-tap Stop, Start on a recent task, today's total, past-due bar, Remind on a past-due invoice; iOS also on the lock screen and a Control Center Stop), Device Settings → Home-screen widgets (Android: add one in a tap) — `docs/home-screen-widgets.md` |
 | App-icon quick actions, iOS 18 Control Center controls, Siri / Shortcuts actions | — | — | ✅ | | New Invoice / Task / Expense on both platforms' icons; Control Center New Invoice / New Task; Siri / Shortcuts: new invoice, task, expense, unpaid invoices |
 | OS deep links (custom scheme) | — | ❌ | ✅ | ✅ | `invoiceninja://app/…`, now the fallback behind the https form; v1 registers a scheme for Google OAuth only |

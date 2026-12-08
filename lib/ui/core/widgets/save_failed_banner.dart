@@ -27,7 +27,7 @@ import 'package:admin/ui/core/widgets/notify.dart';
 /// form doesn't render (`invitations.*.client_contact_id`, `location_id`,
 /// `tags.*`, `number`), or carrying no field errors at all, left the user with
 /// no stated reason, nothing to fix, and discard as the only exit. That is the
-/// symptom behind invoiceninja/flutter#36. Three things prevent it now:
+/// symptom behind invoiceninja/app#36. Three things prevent it now:
 ///
 ///   * the reason is always shown (`vm.submitError`, plus every field-error
 ///     message, whether or not a field claimed it);

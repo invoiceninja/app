@@ -41,19 +41,19 @@
   </description>
   <screenshots>
     <screenshot type="default">
-      <image type="source" width="2000" height="1400">https://raw.githubusercontent.com/invoiceninja/flutter/049695d8775afa8979aa8738bb7b6039275f1481/appimage/screenshots/1.png</image>
+      <image type="source" width="2000" height="1400">https://raw.githubusercontent.com/invoiceninja/app/049695d8775afa8979aa8738bb7b6039275f1481/appimage/screenshots/1.png</image>
       <caption>See what needs your attention, with this month&apos;s totals</caption>
     </screenshot>
     <screenshot>
-      <image type="source" width="2000" height="1400">https://raw.githubusercontent.com/invoiceninja/flutter/049695d8775afa8979aa8738bb7b6039275f1481/appimage/screenshots/2.png</image>
+      <image type="source" width="2000" height="1400">https://raw.githubusercontent.com/invoiceninja/app/049695d8775afa8979aa8738bb7b6039275f1481/appimage/screenshots/2.png</image>
       <caption>Invoices at a glance, in dark mode</caption>
     </screenshot>
     <screenshot>
-      <image type="source" width="2000" height="1400">https://raw.githubusercontent.com/invoiceninja/flutter/049695d8775afa8979aa8738bb7b6039275f1481/appimage/screenshots/3.png</image>
+      <image type="source" width="2000" height="1400">https://raw.githubusercontent.com/invoiceninja/app/049695d8775afa8979aa8738bb7b6039275f1481/appimage/screenshots/3.png</image>
       <caption>Clients and their balances</caption>
     </screenshot>
     <screenshot>
-      <image type="source" width="2000" height="1400">https://raw.githubusercontent.com/invoiceninja/flutter/049695d8775afa8979aa8738bb7b6039275f1481/appimage/screenshots/4.png</image>
+      <image type="source" width="2000" height="1400">https://raw.githubusercontent.com/invoiceninja/app/049695d8775afa8979aa8738bb7b6039275f1481/appimage/screenshots/4.png</image>
       <caption>Reports on invoices, payments, quotes and credits</caption>
     </screenshot>
   </screenshots>
@@ -62,8 +62,8 @@
     <name>Invoice Ninja</name>
   </developer>
   <url type="homepage">https://invoiceninja.com</url>
-  <url type="bugtracker">https://github.com/invoiceninja/flutter/issues</url>
-  <url type="vcs-browser">https://github.com/invoiceninja/flutter</url>
+  <url type="bugtracker">https://github.com/invoiceninja/app/issues</url>
+  <url type="vcs-browser">https://github.com/invoiceninja/app</url>
   <url type="help">https://invoiceninja.github.io/</url>
   <url type="translate">https://explore.transifex.com/invoice-ninja/invoice-ninja/</url>
   <categories>

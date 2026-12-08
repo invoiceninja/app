@@ -48,7 +48,7 @@ class _FakeHost extends SettingsDraftHost {
   Future<void> load() async {}
 }
 
-/// `MarkdownTextField`'s HTML source mode (invoiceninja/flutter#174): a value
+/// `MarkdownTextField`'s HTML source mode (invoiceninja/app#174): a value
 /// the document cannot hold — a table, or anything the fold would delete text
 /// from — is shown as its own HTML, verbatim, and any other field can be
 /// switched to its source and back.
@@ -494,7 +494,7 @@ void main() {
       tester,
     ) async {
       // `enabled: false` on a TextField wraps it in an IgnorePointer and takes
-      // its scrolling with it — invoiceninja/flutter#107 again.
+      // its scrolling with it — invoiceninja/app#107 again.
       final tall = [
         for (var i = 0; i < 200; i++) '<tr><td>row $i</td></tr>',
       ].join('\n');

@@ -155,7 +155,7 @@ void main() {
   // The date-range popover is shared by the dashboard, client statements,
   // reports and every list's filter / segment menus, and it gets squeezed
   // hardest — a 320 px device leaves it 288 px to fit a preset rail, a
-  // calendar and two date fields (invoiceninja/flutter#38).
+  // calendar and two date fields (invoiceninja/app#38).
   //
   // A local width list rather than `kResponsiveWidths`: the phone widths below
   // matter for this widget specifically, and adding them to the shared list

@@ -115,7 +115,7 @@ void main() {
     });
 
     test('blanks the server-minted portal placeholder email and carries it '
-        'back out untouched (invoiceninja/flutter#116)', () {
+        'back out untouched (invoiceninja/app#116)', () {
       const minted = 'dq9GHaI6Dncm0Zd@example.com';
       final api = ClientApi.fromJson({
         'id': 'a',

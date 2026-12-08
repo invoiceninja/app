@@ -19,7 +19,7 @@ import 'package:admin/domain/email_template_names.dart';
 /// unordered pick of the company's oldest matching record, soft-deleted rows
 /// included. That fallback is what rendered another client's name, a
 /// `0001_Deleted` number and a 0.00 amount in the email composer
-/// (invoiceninja/flutter#31). React and v1 both pass the entity from their
+/// (invoiceninja/app#31). React and v1 both pass the entity from their
 /// send-email screens (Mailer.tsx:126-145, admin-portal
 /// `lib/utils/templates.dart:17-78`).
 ///

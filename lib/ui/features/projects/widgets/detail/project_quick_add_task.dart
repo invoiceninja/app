@@ -199,7 +199,7 @@ class _ProjectQuickAddTaskState extends State<ProjectQuickAddTask> {
             // Disabled while a create is in flight: a second tap would start a
             // second running task.
             onPressed: _busy ? null : () => _create(start: true),
-            // The app's one Start glyph (flutter#153), as on every task surface.
+            // The app's one Start glyph (app#153), as on every task surface.
             icon: const Icon(Icons.play_circle_outlined, size: 18),
             label: Text(context.tr('start')),
             // In a Row the theme's infinite-width minimum would crash it; the

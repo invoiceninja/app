@@ -183,7 +183,7 @@ class _QuoteListTileState extends State<QuoteListTile> {
     // "Acme Ltd" over "#0012 · Valid until 3 Nov 2026" — see
     // `BillingRowIdentity` — the date in the overdue ink exactly when the
     // Expired pill shows (`Quote.isExpired`). Not a link —
-    // invoiceninja/flutter#128, see `InvoiceListTile`.
+    // invoiceninja/app#128, see `InvoiceListTile`.
     return BillingRowIdentity(
       number: q.number,
       partyId: q.clientId,

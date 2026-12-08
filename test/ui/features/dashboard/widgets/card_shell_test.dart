@@ -8,7 +8,7 @@ import 'package:admin/app/theme.dart';
 import 'package:admin/ui/features/dashboard/widgets/card_shell.dart';
 
 /// `DashboardCardShell.onHeaderTap` — the forgiving tap band added for
-/// invoiceninja/flutter#145, where a 12 px `View All` link sitting ~25 dp tall
+/// invoiceninja/app#145, where a 12 px `View All` link sitting ~25 dp tall
 /// was indistinguishable from a dead link on a phone.
 ///
 /// Note `flutter test` reports `TargetPlatform.android`, so `Env.isTouchPrimary`

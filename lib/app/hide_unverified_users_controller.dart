@@ -7,7 +7,7 @@ import 'package:admin/data/prefs/device_prefs_store.dart';
 /// (`DevicePrefKeys.hideUnverifiedUsers`, device-local).
 ///
 /// Defaults to **off**, which is the opposite of its two bool siblings and is
-/// deliberate. invoiceninja/flutter#150 asked for the toggle, but
+/// deliberate. invoiceninja/app#150 asked for the toggle, but
 /// `email_verified_at` conflates four states (BACKEND.md § F4) and three of
 /// them are active, working users — so the cost of a wrong default here is a
 /// colleague silently missing from every assignee field, not a little extra

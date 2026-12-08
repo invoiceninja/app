@@ -12,7 +12,7 @@ import 'package:admin/ui/core/widgets/save_failed_banner.dart';
 
 import '../../../_responsive_helper.dart';
 
-/// invoiceninja/flutter#36 — "the server rejects the changes and only option
+/// invoiceninja/app#36 — "the server rejects the changes and only option
 /// given is to `discard` them".
 ///
 /// The banner used to render ONLY when `fieldErrors` was non-empty, tell the

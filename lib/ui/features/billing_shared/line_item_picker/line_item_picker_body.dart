@@ -1536,7 +1536,7 @@ class _ProductsTab extends StatelessWidget {
             itemBuilder: (context, i) {
               final p = products[i];
               // Reserved date keywords read as the dates they become, same as
-              // the Products list (invoiceninja/flutter#93).
+              // the Products list (invoiceninja/app#93).
               final notesLine = p.notes.trim().isNotEmpty
                   ? expandDatePlaceholders(
                       p.notes.trim(),

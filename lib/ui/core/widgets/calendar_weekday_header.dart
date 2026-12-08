@@ -16,7 +16,7 @@ import 'package:admin/app/design_tokens.dart';
 /// The traps:
 ///
 ///  * **`narrowWeekdays` is two characters in ru / uk / pl** (`вс`, `пн`), so
-///    a column can starve exactly the way the day cells did (flutter#38) —
+///    a column can starve exactly the way the day cells did (app#38) —
 ///    hence `FittedBox(scaleDown)` + `maxLines: 1` + `softWrap: false`, which
 ///    degrade the size and never the legibility.
 ///  * **The row's height must scale with the text scaler**, or it clips Inter

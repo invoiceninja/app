@@ -15,7 +15,7 @@ import '../../../_localization_helper.dart';
 import '../../../_support/phone_actions_test_services.dart';
 
 /// The lifecycle gate behind the post-call "Log call?" offer
-/// (invoiceninja/flutter#120).
+/// (invoiceninja/app#120).
 ///
 /// Every assertion here is about a *false positive*: the offer is raised by an
 /// app-level widget with no idea what the user was doing, so the cost of

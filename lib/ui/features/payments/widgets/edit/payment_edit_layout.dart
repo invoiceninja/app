@@ -474,7 +474,7 @@ class _CustomFieldsSection extends StatelessWidget {
 /// Rule::in([$this->payment->client_id])]`), and the invoices and credits a
 /// payment is applied to are validated against that same client. A changed
 /// client 422s into a dead outbox row the user can only discard
-/// (invoiceninja/flutter#158).
+/// (invoiceninja/app#158).
 ///
 /// Payment is the one locked host with no Clone action, so it gets the plain
 /// copy rather than the one that names Clone as the way out.

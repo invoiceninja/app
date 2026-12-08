@@ -225,7 +225,7 @@ void main() {
     expect(controller.value.isRunningFor(''), isFalse);
   });
 
-  /// invoiceninja/flutter#162 — the signal a screen refetches on. Unlike the
+  /// invoiceninja/app#162 — the signal a screen refetches on. Unlike the
   /// idle falling edge, it must stay silent for every pass that did not run to
   /// its end: those mean logout (the Drift wipe is under way) or a company
   /// switch (the next request carries the other company's token).

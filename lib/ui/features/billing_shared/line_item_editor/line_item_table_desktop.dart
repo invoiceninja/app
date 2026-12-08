@@ -382,7 +382,7 @@ class LineItemTableDesktop extends StatefulWidget {
   final bool showStockQuantity;
 
   /// When set, each row's menu offers "Create Task" — schedule the work this
-  /// line describes as a dated task (invoiceninja/flutter#88). Injected by the
+  /// line describes as a dated task (invoiceninja/app#88). Injected by the
   /// invoice / quote layouts so `billing_shared` stays free of task imports;
   /// null everywhere else, and the menu item simply doesn't render.
   final ValueChanged<LineItem>? onCreateTaskFromLineItem;
@@ -4310,7 +4310,7 @@ class _ProductCellState extends State<_ProductCell> {
                                             // The dates the keyword becomes, as
                                             // in the picker sheet and the
                                             // Products list
-                                            // (invoiceninja/flutter#93).
+                                            // (invoiceninja/app#93).
                                             expandDatePlaceholders(
                                               product.notes,
                                               formatter: widget.formatter,

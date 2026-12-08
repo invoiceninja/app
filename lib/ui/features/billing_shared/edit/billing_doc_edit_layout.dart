@@ -169,7 +169,7 @@ class BillingDocEditLayout<T extends BillingDocFields> extends StatefulWidget {
   ///
   /// False below `Breakpoints.wide`, where the strip is over its width budget
   /// and the PDF moves to the header's preview button
-  /// (invoiceninja/flutter#140). The **screen** computes this once and threads
+  /// (invoiceninja/app#140). The **screen** computes this once and threads
   /// it here: the AppBar is built outside the body, so no `LayoutBuilder` in
   /// this file could inform it, and reading the width in both places yields a
   /// band showing both chromes or neither. Ignored by the >= 1024 desktop
@@ -512,7 +512,7 @@ class _BillingDocEditLayoutState<T extends BillingDocFields>
     );
   }
 
-  /// invoiceninja/flutter#88 — schedule the work a line item describes as a
+  /// invoiceninja/app#88 — schedule the work a line item describes as a
   /// dated task, without leaving this (possibly dirty) document. Null when the
   /// document doesn't offer it, the company has Tasks off or the user can't
   /// create one, which hides the affordance in every row menu.
@@ -2418,7 +2418,7 @@ class _PdfTab<T extends BillingDocFields> extends StatelessWidget {
 }
 
 /// The narrow edit header's draft-PDF button, sitting between `Save` and the
-/// `⋮` (invoiceninja/flutter#140). Built by each edit screen's
+/// `⋮` (invoiceninja/app#140). Built by each edit screen's
 /// `actionsBuilder` under the same `narrow` bool that drops
 /// [BillingDocEditLayout.showPdfTab], so exactly one of the two surfaces
 /// exists at any width. Gated on the document's party: the server cannot

@@ -1,4 +1,4 @@
-// Regression for invoiceninja/flutter#84. Settings → Localization → Custom
+// Regression for invoiceninja/app#84. Settings → Localization → Custom
 // Labels writes `company.settings.translations`, and the server applies that
 // map to everything it renders (PDFs, emails, the client portal); React pushes
 // it into i18next at app start and admin-portal reads it inline at the

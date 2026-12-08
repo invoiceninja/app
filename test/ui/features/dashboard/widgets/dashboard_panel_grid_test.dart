@@ -16,7 +16,7 @@ import '../../../../_localization_helper.dart';
 /// The headline rule is the key: the grid is rows of unkeyed
 /// `IntrinsicHeight(Row([Expanded, …]))`, so a card that changes row or column
 /// keeps its element only through a `GlobalKey`. The `ValueKey` it used to
-/// carry never matched anything, and since invoiceninja/flutter#161 a
+/// carry never matched anything, and since invoiceninja/app#161 a
 /// neighbour emptying out is enough to move a card — which, for the two
 /// Drift-backed panels, meant a disposed view model and a refetch.
 class _Probe extends StatefulWidget {

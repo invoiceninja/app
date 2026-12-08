@@ -7,7 +7,7 @@ import 'package:admin/utils/formatting.dart';
 ///
 /// Blank until something is picked. That slot is *unlabelled* and its
 /// non-zero form is money (`3 · $45.00`), so a bare `0` sitting there reads as
-/// an amount whose currency symbol went missing — invoiceninja/flutter#132.
+/// an amount whose currency symbol went missing — invoiceninja/app#132.
 /// Nothing at all is the house rule for an empty value in an unlabelled slot;
 /// the caller keeps its `Text` mounted and feeds it `''` (blank, not absent).
 ///

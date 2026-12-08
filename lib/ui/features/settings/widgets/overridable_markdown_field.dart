@@ -79,7 +79,7 @@ class OverridableMarkdownField extends StatelessWidget {
     // `OverridableField`'s `IgnorePointer` below and uses `readOnly` instead:
     // an `IgnorePointer` wrapped around this widget would also switch off the
     // editor's internal scroll view, so an inherited Terms longer than the box
-    // could not be read at all — invoiceninja/flutter#107 reappearing in the
+    // could not be read at all — invoiceninja/app#107 reappearing in the
     // settings cascade. `readOnly` blocks editing while leaving the reader
     // live, which is exactly the state an inherited value wants.
     final isCompany =

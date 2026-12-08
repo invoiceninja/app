@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// `item.onTap` directly.
 ///
 /// `guardedOnTap` is what puts the "Are you sure?" dialog in front of a tagged
-/// action (invoiceninja/flutter#49). Reading `onTap` straight off the item
+/// action (invoiceninja/app#49). Reading `onTap` straight off the item
 /// still compiles, still runs, and still passes every other test — the action
 /// just silently loses its guard. That invisibility is why this needs a
 /// build-time check rather than a convention in CLAUDE.md.

@@ -21,7 +21,7 @@ const double kKpiStripWideBreakpoint = 1100;
 /// This exists because the same two layout classes had been hand-copied into
 /// **eight** files, five of which still indexed `cells[0..3]` directly — a
 /// `RangeError` waiting for the first conditional cell. Product hit it
-/// (invoiceninja/flutter#91), then Payment hit it again (#113) and copied the
+/// (invoiceninja/app#91), then Payment hit it again (#113) and copied the
 /// fix rather than sharing it. The count-agnostic loop below is that fix, once:
 /// a strip may now drop a cell without touching its layout.
 ///

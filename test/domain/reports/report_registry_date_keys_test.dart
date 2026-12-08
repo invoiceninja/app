@@ -9,7 +9,7 @@ import '../../_localization_helper.dart';
 /// `ReportDefinition.dateRangeKey` mirrors each export's own
 /// `public string $date_key` (`app/Export/CSV/*.php`,
 /// `app/Services/Report/*.php`). It exists so the Date Range control can say
-/// *which* date it filters on — invoiceninja/flutter#138's first ask turned
+/// *which* date it filters on — invoiceninja/app#138's first ask turned
 /// out to already work, it just never said so.
 void main() {
   group('report date range keys', () {

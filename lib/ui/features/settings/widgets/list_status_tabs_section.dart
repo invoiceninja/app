@@ -11,7 +11,7 @@ import 'package:admin/ui/features/settings/widgets/setting_row.dart';
 const kListStatusTabsSearchKeys = <String>['status_tabs', 'status_tabs_help'];
 
 /// Device Settings switch for the status tab strip above entity lists
-/// (invoiceninja/flutter#98) — the first row of Device Settings → Appearance →
+/// (invoiceninja/app#98) — the first row of Device Settings → Appearance →
 /// Lists & dashboard, beside the other switches about what a list shows.
 ///
 /// A row, not a card of its own any more, and still not folded into Sidebar

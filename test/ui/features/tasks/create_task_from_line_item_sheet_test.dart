@@ -123,7 +123,7 @@ class _FakeServices implements Services {
 
   // Both reached by `AssignedUserPickerField`, which this sheet mounts:
   // `auth` for the signed-in id the hide rule exempts, and the preference
-  // itself (invoiceninja/flutter#150).
+  // itself (invoiceninja/app#150).
   @override
   final AuthRepository auth = FakeAuthRepo();
 
@@ -372,7 +372,7 @@ void main() {
 
     final draft = tasks.created.single;
     // `statusId: ''` would put the task in NO kanban column until the create
-    // round-trips — i.e. never, offline (invoiceninja/flutter#135's defect).
+    // round-trips — i.e. never, offline (invoiceninja/app#135's defect).
     expect(draft.statusId, 's1');
     expect(draft.assignedUserId, '');
   });

@@ -8,7 +8,7 @@ import 'package:admin/ui/core/detail/copy_entity_link.dart';
 
 import '../../features/shell/_shell_test_helpers.dart';
 
-/// The one line that arms invoiceninja/flutter#144, and the branch that spends
+/// The one line that arms invoiceninja/app#144, and the branch that spends
 /// it.
 ///
 /// `baseUrl` is an *optional* parameter on `buildEntityDeepLink`, so dropping it

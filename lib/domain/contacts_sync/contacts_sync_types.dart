@@ -1,6 +1,6 @@
 /// Which clients a contacts-sync pass covers.
 ///
-/// The issue this feature came from ([invoiceninja/flutter#54]) asked for it
+/// The issue this feature came from ([invoiceninja/app#54]) asked for it
 /// explicitly — *"can't just have any and every user syncing the entire list of
 /// contacts"* — so a staff user on a shared account can push only their own
 /// book rather than the whole company's.
@@ -42,7 +42,7 @@ enum ContactsSyncOutcome {
   /// Scope is "assigned to me" but the signed-in user has no id, so there is
   /// nothing to filter on. **Fails closed on purpose**: the alternative is
   /// syncing every client in the company, which is the precise outcome the
-  /// scope picker exists to prevent (invoiceninja/flutter#54).
+  /// scope picker exists to prevent (invoiceninja/app#54).
   noUser,
 
   /// Stopped at a chunk boundary — logout, or the user switched it off

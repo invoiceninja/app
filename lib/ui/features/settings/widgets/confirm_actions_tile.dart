@@ -10,7 +10,7 @@ import 'package:admin/ui/features/settings/widgets/setting_row.dart';
 /// Device-local, on by default. When on, actions tagged
 /// `EntityActionItem.confirm` (Approve, Mark Sent, Cancel, Send Now, Archive,
 /// Delete, …) open an "Are you sure?" dialog first — see
-/// invoiceninja/flutter#49, where users reported fat-fingering Approve and
+/// invoiceninja/app#49, where users reported fat-fingering Approve and
 /// Archive while working from a phone in the field.
 class ConfirmActionsTile extends StatelessWidget {
   const ConfirmActionsTile({super.key});

@@ -17,7 +17,7 @@ import '../../../_localization_helper.dart';
 /// Escape (a hardware keyboard) or on focus loss. So on Android, back with a
 /// picker popover open reached `SystemBackGate` and navigated off the screen —
 /// or exited the app outright, since that gate calls `SystemNavigator.pop()`
-/// when there is no history to go back to. That was invoiceninja/flutter#134.
+/// when there is no history to go back to. That was invoiceninja/app#134.
 ///
 /// These drive a real `MaterialApp.router` + `GoRouter`, because the fix hangs
 /// off `Router.backButtonDispatcher`: a bare `MaterialApp` has none, and

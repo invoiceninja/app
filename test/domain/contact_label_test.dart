@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/domain/contact_label.dart';
 
-/// invoiceninja/flutter#118. The predicate behind the Clients / Vendors row
+/// invoiceninja/app#118. The predicate behind the Clients / Vendors row
 /// de-duplication — pure strings, so it is unit-tested here rather than pumped
 /// (the same reason `test/domain/phone/phone_candidates_test.dart` sits beside
 /// its own helper). The tile tests pin the *wiring*; the subtlety is here.

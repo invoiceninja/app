@@ -2,7 +2,7 @@ import 'package:admin/data/models/value/payment_type.dart';
 import 'package:admin/l10n/localization.dart';
 
 /// Payment types: their company-renamed names, and the ones a company hides
-/// from the Type pickers (invoiceninja/flutter#191, docs/payment-types.md).
+/// from the Type pickers (invoiceninja/app#191, docs/payment-types.md).
 
 /// Payment type id → the translation key the server names it by, mirrored
 /// from `PaymentType::$type_names` (`app/Models/PaymentType.php`). A company

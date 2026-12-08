@@ -118,7 +118,7 @@ Pinned by `api_client_test.dart` ("ApiClient 403 Invalid token: a dead token end
 
 ## The server does not 404 for a missing entity — it 400s
 
-**This server does not 404 for a missing entity — it 400s.** `app/Exceptions/Handler.php` renders `ModelNotFoundException` as **400** `{"message":"No query results for model [App\\Models\\Quote] <id>"}` and emits **404 only** for `NotFoundHttpException` / `MethodNotAllowedHttpException` (`"Route does not exist"` / `"Method not supported for this route"`) — i.e. a 404 means *we* built a bad URL or verb. So `ApiClient._raiseFromResponse` sniffs the 400 body (`kEntityMissingMessageFragment`) to raise `NotFoundException`, and a bare 404 is a plain permanent `ServerException`. Getting this backwards was invoiceninja/flutter#36: any 404 opened the "record deleted on the server" sheet whose only forward option, Discard, **hard-deletes the local row** (`SyncEventListener._handleConflict` → `deleteLocalRecord`) — a client-side routing bug that destroyed user data. That branch is now gated on the explicit `ConflictEvent.isDeletedServerSide` flag, never on a status code; keep it that way. Entity-missing on drain still parks as a conflict (sheet: "delete locally" / "recreate"); on a delete/purge/archive the dispatcher still treats it as idempotent success.
+**This server does not 404 for a missing entity — it 400s.** `app/Exceptions/Handler.php` renders `ModelNotFoundException` as **400** `{"message":"No query results for model [App\\Models\\Quote] <id>"}` and emits **404 only** for `NotFoundHttpException` / `MethodNotAllowedHttpException` (`"Route does not exist"` / `"Method not supported for this route"`) — i.e. a 404 means *we* built a bad URL or verb. So `ApiClient._raiseFromResponse` sniffs the 400 body (`kEntityMissingMessageFragment`) to raise `NotFoundException`, and a bare 404 is a plain permanent `ServerException`. Getting this backwards was invoiceninja/app#36: any 404 opened the "record deleted on the server" sheet whose only forward option, Discard, **hard-deletes the local row** (`SyncEventListener._handleConflict` → `deleteLocalRecord`) — a client-side routing bug that destroyed user data. That branch is now gated on the explicit `ConflictEvent.isDeletedServerSide` flag, never on a status code; keep it that way. Entity-missing on drain still parks as a conflict (sheet: "delete locally" / "recreate"); on a delete/purge/archive the dispatcher still treats it as idempotent success.
 
 ## A soft-deleted record can't be edited; an archived one can
 
@@ -143,7 +143,7 @@ What the bounded walk can't tell reads as landing, the answer from before it loo
 
 ## A narrowed fetch neither reads nor advances the cursor
 
-**A narrowed fetch neither reads nor advances the cursor** — one predicate, `BaseEntityRepository.isNarrowedFetch`, backs both `shouldReadCursor` and `shouldAdvanceCursor`. Narrowing = parent scope, active search, any non-empty `extraFilters`, or a `states` set that isn't a baseline (`{active}`, `{}`, or all-states). Reading the cursor on a narrowed page ANDs `updated_at >= W` onto the user's filter, so the server returns only slice rows changed since the last sync — and after a Sync (W ≈ now) essentially nothing, leaving a false "No records found" a short list has no scroll extent to page out of. Advancing from one walks the shared watermark past rows the filter excluded. **No repo hand-rolls `ensurePageLoaded` any more** — all 28 delegate to `ensurePageLoadedTemplate`, which is the only place the gate expression exists. Six used to (invoice, quote, credit, recurring invoice, purchase order, group setting), each carrying a ~95-line copy that differed from the template only in its DAO name; five of them also carried a comment reading "same gate as `ensurePageLoadedTemplate`" while never calling it. `list_pagination_wiring_test` now fails the build on a repo that declares `ensurePageLoaded` without delegating — it matches the CALL, not the import, for exactly that reason. The two gates disagreed once and that was flutter#32.
+**A narrowed fetch neither reads nor advances the cursor** — one predicate, `BaseEntityRepository.isNarrowedFetch`, backs both `shouldReadCursor` and `shouldAdvanceCursor`. Narrowing = parent scope, active search, any non-empty `extraFilters`, or a `states` set that isn't a baseline (`{active}`, `{}`, or all-states). Reading the cursor on a narrowed page ANDs `updated_at >= W` onto the user's filter, so the server returns only slice rows changed since the last sync — and after a Sync (W ≈ now) essentially nothing, leaving a false "No records found" a short list has no scroll extent to page out of. Advancing from one walks the shared watermark past rows the filter excluded. **No repo hand-rolls `ensurePageLoaded` any more** — all 28 delegate to `ensurePageLoadedTemplate`, which is the only place the gate expression exists. Six used to (invoice, quote, credit, recurring invoice, purchase order, group setting), each carrying a ~95-line copy that differed from the template only in its DAO name; five of them also carried a comment reading "same gate as `ensurePageLoadedTemplate`" while never calling it. `list_pagination_wiring_test` now fails the build on a repo that declares `ensurePageLoaded` without delegating — it matches the CALL, not the import, for exactly that reason. The two gates disagreed once and that was app#32.
 
 ## A delta asks for every state and pages to its end
 
@@ -223,7 +223,7 @@ Pinned by `full_download_scheduler_test`.
 
 ## A parked change goes again when its wait is up
 
-**A change that could not be sent goes again when its wait is up, on `SyncRepository`'s own timer (`startRetries` / `_armRetry`).** Every drain trigger used to be an event: an edit, a reconnect, the app coming back, the 5-minute refresh. So a row parked for 5 or 60 seconds really waited for the refresh on a quiet desktop, and on Flatpak and Snap, where the app can't see the network, there was no reconnect either (invoiceninja/flutter#228: a task's timer that would not sync until the user pressed Sync). Now the end of every pass reads the next row's due time and starts a pass then.
+**A change that could not be sent goes again when its wait is up, on `SyncRepository`'s own timer (`startRetries` / `_armRetry`).** Every drain trigger used to be an event: an edit, a reconnect, the app coming back, the 5-minute refresh. So a row parked for 5 or 60 seconds really waited for the refresh on a quiet desktop, and on Flatpak and Snap, where the app can't see the network, there was no reconnect either (invoiceninja/app#228: a task's timer that would not sync until the user pressed Sync). Now the end of every pass reads the next row's due time and starts a pass then.
 
 - **On only while signed in and in front:** started by `onActiveCompanyChanged` and a resume, stopped by a sign-out, `paused` and app teardown. And only `main.dart` asks for it (`Services.build(timedRetries: true)`): a test that fails a send would be left with a timer pending.
 - **A wait past `kRefreshInterval` is the refresh tick's**, and so are rows a retry cannot help: refused for a password (412) or a session (401), behind an `unconfirmed` change, or naming a record whose create has not landed (that create's own wait decides; once it lands the row is freed and goes about a second later).
@@ -394,7 +394,7 @@ Pinned by `outbox_dao_test` › "a settings row that only re-sends the appearanc
 `Services.syncNow` pushes the outbox, then `resyncAllEntities` walks the fifteen types in
 `_resyncSteps` — and for a long time that was the whole pass. Three caches hang off exactly the
 rows it rewrites, and none of them were re-seeded, which shipped as
-[invoiceninja/flutter#160](https://github.com/invoiceninja/flutter/issues/160): tapping **Sync
+[invoiceninja/app#160](https://github.com/invoiceninja/app/issues/160): tapping **Sync
 now** left the Activity screen showing pre-sync rows, and the AppBar refresh button was the only
 way out. The reporter's users were told new information was available, checked Activity, and saw
 nothing.
@@ -418,7 +418,7 @@ a Sync pass listens to `lastCompletion`.)
    by a `DashboardFilter` that is UI state owned by `DashboardViewModel`, and a caller with no
    dashboard mounted would have to invent one and would write a row under a hash nothing watches.
    A *mounted* dashboard refetches them itself once the pass completes
-   ([invoiceninja/flutter#162](https://github.com/invoiceninja/flutter/issues/162)) — see § A screen
+   ([invoiceninja/app#162](https://github.com/invoiceninja/app/issues/162)) — see § A screen
    that refetches after a Sync pass listens to `lastCompletion`.
 2. **`ActivitiesApi._feedCache`** — the in-memory per-record feed behind the Activity / Comments
    tabs, dropped with `clearCache()`. This fixes the *next* record opened; a tab already on screen
@@ -482,7 +482,7 @@ will see them where it previously did not.
 
 ## A screen that refetches after a Sync pass listens to `lastCompletion`
 
-[invoiceninja/flutter#162](https://github.com/invoiceninja/flutter/issues/162), the follow-on to
+[invoiceninja/app#162](https://github.com/invoiceninja/app/issues/162), the follow-on to
 #160: after **Sync now** the dashboard still read *"… · UPDATED 2H AGO"*, and its KPIs, chart and
 configured cards were pre-sync. The #160 tail had refreshed the seven list cards and deliberately
 left the filter-keyed half to the dashboard's Refresh button — and that stamp,
@@ -613,7 +613,7 @@ first refresh runs, rather than "Loading…".
 **A `/refresh` delta carries the fourteen browsable entity tables too, and they are applied as an
 upsert-only top-up — never on a full sync, and never over a newer local row.**
 
-Shipped as [invoiceninja/flutter#170](https://github.com/invoiceninja/flutter/issues/170): an iOS
+Shipped as [invoiceninja/app#170](https://github.com/invoiceninja/app/issues/170): an iOS
 beta user was chasing invoices that had already been marked paid, days earlier. Tapping **Sync**
 revealed the discrepancy; nothing else would have.
 
@@ -622,7 +622,7 @@ list: the shell is a `StatefulShellRoute.indexedStack` (`router.dart`), so once 
 visited its `GenericListViewModel` lives for the session and `_loadInitialPage()` never runs again.
 Within one long session a list only re-fetches on pull-to-refresh, a filter/sort/tab change, or a
 manual Sync — the same structural reason `ActivityViewModel` went stale in
-[#160](https://github.com/invoiceninja/flutter/issues/160). Second, the refresh that *was* already
+[#160](https://github.com/invoiceninja/app/issues/160). Second, the refresh that *was* already
 running carried the answer and threw it away.
 
 **The bytes were always on the wire.** `RefreshScheduler` fires `auth.refresh()` every

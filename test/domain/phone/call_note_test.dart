@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/domain/phone/call_note.dart';
 
-/// The composed-note string behind "Log call" (invoiceninja/flutter#120).
+/// The composed-note string behind "Log call" (invoiceninja/app#120).
 ///
 /// Pure — no Drift, no `Services`, no widget tree — which is why the composer
 /// takes already-localized, already-formatted strings and lives in

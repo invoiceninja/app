@@ -141,7 +141,7 @@ Future<void> showAppAboutDialog(BuildContext context) async {
             }
           : null,
       // About is where a desktop user looks for a way to reach us
-      // (invoiceninja/flutter#191).
+      // (invoiceninja/app#191).
       onContactUs: () {
         // About's own exit, so it isn't in Contact Us's screenshot.
         final closing = (ModalRoute.of(ctx) as TransitionRoute?)?.completed;

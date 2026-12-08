@@ -8,7 +8,7 @@ import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 
 import '../../../_localization_helper.dart';
 
-/// Contract for the shared "Are you sure?" gate (invoiceninja/flutter#49):
+/// Contract for the shared "Are you sure?" gate (invoiceninja/app#49):
 ///   * confirm ⇒ true, Cancel / barrier dismiss ⇒ false;
 ///   * the title doubles as the confirm button's label, so the button restates
 ///     the verb instead of a bare "OK";

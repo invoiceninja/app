@@ -6,7 +6,7 @@ import 'package:admin/ui/features/dashboard/helpers/hide_empty_panels.dart';
 import 'package:admin/ui/features/dashboard/view_models/dashboard_view_model.dart';
 
 /// Hands [builder] the panel kinds this device is leaving off the dashboard
-/// right now because they have nothing to show (invoiceninja/flutter#161) —
+/// right now because they have nothing to show (invoiceninja/app#161) —
 /// empty whenever the "Hide empty panels" preference resolves to off.
 ///
 /// The one place the three readers — the wide `DashboardPanelGrid`, the

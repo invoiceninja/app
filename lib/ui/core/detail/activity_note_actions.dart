@@ -61,7 +61,7 @@ Future<void> promptAddCommentFor(
 ///
 /// [clientId] / [vendorId] name the record's **party**, whose contacts seed the
 /// form's Contact field and fill its picker. This is the one place that
-/// resolution happens (invoiceninja/flutter#129): before it, only the Client
+/// resolution happens (invoiceninja/app#129): before it, only the Client
 /// and Vendor screens passed a candidate list — they hold a resolved record
 /// with `contacts` on it — while all eight document entities fell through to an
 /// empty default at every one of their 15 call sites (two each, bar recurring

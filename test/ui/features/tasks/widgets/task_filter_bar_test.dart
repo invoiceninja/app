@@ -28,7 +28,7 @@ void main() {
     test('a phone stays collapsed in both orientations', () {
       expect(at(412, isPhone: true), isFalse); // portrait, no rail
       // Landscape: a ~890 px window, so the rail is up and the pane is ~658 —
-      // wide by every width test, on a viewport only ~412 px tall (flutter#51).
+      // wide by every width test, on a viewport only ~412 px tall (app#51).
       expect(at(658, isPhone: true), isFalse);
     });
 
@@ -106,7 +106,7 @@ void main() {
 
     testWidgets('collapsed and unfiltered, it costs nothing and touches no '
         'Services', (tester) async {
-      // The headline assertion of invoiceninja/flutter#136: three stacked
+      // The headline assertion of invoiceninja/app#136: three stacked
       // pickers were ~180 px of a 412x915 phone, ~230 with the Clear row.
       // Pumped with no
       // `Provider<Services>` in the tree at all, so a `ProviderNotFound`

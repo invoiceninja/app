@@ -154,7 +154,7 @@ void main() {
     expect(submitted, isNull);
   });
   group('the party behind a record', () {
-    // invoiceninja/flutter#129: a document carries only a `clientId` /
+    // invoiceninja/app#129: a document carries only a `clientId` /
     // `vendorId`, so `promptLogCallFor` resolves the party itself and hands its
     // contacts to the sheet. Before this only Client and Vendor passed a
     // candidate list — every document opened the form with a blank Contact

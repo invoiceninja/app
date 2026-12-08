@@ -31,7 +31,7 @@ const kPaymentTypesSearchKeys = <String>[
   'show_all',
 ];
 
-/// Settings → Payment Types (invoiceninja/flutter#191, docs/payment-types.md).
+/// Settings → Payment Types (invoiceninja/app#191, docs/payment-types.md).
 ///
 /// The server's payment types are a fixed list a company can't add to. This
 /// page lets the company hide the ones it never uses from the Type pickers

@@ -93,7 +93,7 @@ class SettingsEntityListScaffold<T> extends StatefulWidget {
   /// Repo watch. **Must include archived rows** — the scaffold splits them
   /// out locally via [isArchivedOf] and needs to know whether any exist
   /// before it can decide to render the Show Archived toggle at all
-  /// (invoiceninja/flutter#63). Callers wire as
+  /// (invoiceninja/app#63). Callers wire as
   /// `() => services.[repo].watchAllIncludingArchived(companyId: ...)`.
   final Stream<List<T>> Function() stream;
 
@@ -128,7 +128,7 @@ class SettingsEntityListScaffold<T> extends StatefulWidget {
   /// When true, the body can render a second FormSection for archived rows
   /// and the AppBar carries a Show Archived / Show Active toggle — but only
   /// once an archived row actually exists, so a brand-new company isn't
-  /// offered a filter over nothing (invoiceninja/flutter#63).
+  /// offered a filter over nothing (invoiceninja/app#63).
   final bool supportsArchive;
 
   /// Optional reorder hook. When non-null, the active section becomes a
@@ -271,7 +271,7 @@ class _SettingsEntityListScaffoldState<T>
     // exists before it can decide whether the toggle is worth rendering, and
     // an active-only stream can't answer that — so a company with nothing at
     // all still got a "Show archived" button that revealed nothing
-    // (invoiceninja/flutter#63). Reading the superset costs nothing here:
+    // (invoiceninja/app#63). Reading the superset costs nothing here:
     // every caller is a bundled settings entity with a handful of rows, and
     // the split below was already local.
     return WatchBuilder<List<T>>(

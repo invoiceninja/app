@@ -22,7 +22,7 @@ const String _kAllowMarker = 'lint: allow-semantics-no-ontap';
 /// been broken six times: `detail_info_row.dart` (#109),
 /// `phone_number_value.dart` (#128), the #137 calendar cell, and then
 /// `activity_feed_row.dart`, `kpi_card.dart` and `activity_record_row.dart`
-/// (invoiceninja/flutter#143).
+/// (invoiceninja/app#143).
 ///
 /// **Both spellings have gone wrong, and only one of them was ever named.** The
 /// first three are `excludeSemantics: true` — the property form the rule is

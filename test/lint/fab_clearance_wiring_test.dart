@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// covers the bottom 72 px of whatever is under it. Every screen that mounts a
 /// create FAB over content therefore has to pay that inset itself, or its last
 /// row is unreachable at any scroll offset — which on a list row is exactly
-/// where the `⋮` menu lives (invoiceninja/flutter#167, reported on Quotes;
+/// where the `⋮` menu lives (invoiceninja/app#167, reported on Quotes;
 /// #164 was the same bug on the dashboard).
 ///
 /// That one argument is the part of the fix no widget test can reach on most of

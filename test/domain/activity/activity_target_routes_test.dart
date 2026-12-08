@@ -6,7 +6,7 @@ import 'package:admin/data/models/domain/activity.dart';
 import 'package:admin/domain/activity/activity_refs.dart';
 
 /// Every token an activity row can navigate to must resolve to an entity with a
-/// record route (invoiceninja/flutter#143).
+/// record route (invoiceninja/app#143).
 ///
 /// `goEntityRecord` returns **without navigating** for a type the registry
 /// doesn't carry, or one whose `routePath` is empty — so a token added to

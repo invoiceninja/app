@@ -18,7 +18,7 @@ import 'package:admin/utils/url_safety.dart';
 
 /// Action set surfaced for a Payment Link. The standard minimum surface —
 /// edit / archive / restore / delete — plus `clone`, which duplicates a
-/// link into a fresh create form (invoiceninja/flutter#62: setting up
+/// link into a fresh create form (invoiceninja/app#62: setting up
 /// per-duration tiers of the same product otherwise means rebuilding all
 /// four tabs by hand).
 enum PaymentLinkAction {

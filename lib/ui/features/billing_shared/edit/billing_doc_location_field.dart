@@ -9,7 +9,7 @@ import 'package:admin/ui/core/widgets/searchable_dropdown_field.dart';
 import 'package:admin/ui/features/billing_shared/view_models/billing_doc_edit_view_model.dart';
 
 /// Which of the client's locations the document is for, under its client
-/// picker (invoiceninja/flutter#227): the PDF prints that address in place of
+/// picker (invoiceninja/app#227): the PDF prints that address in place of
 /// the client's own. Admin-portal and React both offer it.
 ///
 /// **Owns its leading [gap].** Nothing is drawn, the gap included, until the

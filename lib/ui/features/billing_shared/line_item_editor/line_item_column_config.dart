@@ -177,7 +177,7 @@ class LineItemColumnConfig {
   /// the moment the row landed. The tax count was hard-coded to 1 by all five
   /// edit layouts before this existed, so a company with line-item taxes off
   /// still got Tax Name 1 / Tax Rate 1 on every row
-  /// (invoiceninja/flutter#85). Clamped to the three slots the editor renders.
+  /// (invoiceninja/app#85). Clamped to the three slots the editor renders.
   ///
   /// And where the custom fields arrive: `product1..4`, or `task1..4` for a
   /// task table, the labels React and admin-portal use for the same columns.

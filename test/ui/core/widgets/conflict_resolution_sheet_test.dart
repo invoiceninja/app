@@ -17,7 +17,7 @@ import '../../../_responsive_helper.dart';
 /// The variant is keyed on the explicit [ConflictEvent.isDeletedServerSide]
 /// flag, never on `statusCode == 404`: Invoice Ninja reports a missing entity
 /// as **400** and reserves 404 for routing mistakes, and this sheet's discard
-/// hard-deletes the local row (invoiceninja/flutter#36).
+/// hard-deletes the local row (invoiceninja/app#36).
 void main() {
   Future<void> pumpSheet(WidgetTester tester, ConflictEvent event) async {
     await pumpAt(

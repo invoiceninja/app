@@ -1,4 +1,4 @@
-// Regression tests for invoiceninja/flutter#45 — "All Activity shown in a user
+// Regression tests for invoiceninja/app#45 — "All Activity shown in a user
 // in User Management is incorrectly attributed to every user".
 //
 // The screen used to hand `ActivityFormatter` a `seedLabels: {'user': <the
@@ -273,7 +273,7 @@ void main() {
     expect(find.text('No records found'), findsOneWidget);
   });
 
-  // invoiceninja/flutter#47 — "a user who is `Pending invite` should not have
+  // invoiceninja/app#47 — "a user who is `Pending invite` should not have
   // any `Activity` displayed in `User Management`".
   //
   // Two halves, and they pull in opposite directions on purpose. A user who
@@ -282,7 +282,7 @@ void main() {
   // an owner who never clicked the verify email and anyone who has ever
   // changed their address. Gating the feed on that flag — the tempting reading
   // of this issue — would erase those people's real audit trail.
-  group('unconfirmed-email users (flutter#47)', () {
+  group('unconfirmed-email users (app#47)', () {
     User unconfirmed(User u) => u.copyWith(emailVerifiedAt: 0);
     User confirmed(User u) => u.copyWith(emailVerifiedAt: 1787472002);
 
@@ -359,10 +359,10 @@ void main() {
     });
   });
 
-  // invoiceninja/flutter#48 — the notice announced that a confirmation email
+  // invoiceninja/app#48 — the notice announced that a confirmation email
   // had been sent, while the only way to send another was a ListTile at the
   // bottom of the page, behind Details, Custom Fields and Recent Activity.
-  group('resend from the notice (flutter#48)', () {
+  group('resend from the notice (app#48)', () {
     User unconfirmed(User u) => u.copyWith(emailVerifiedAt: 0);
 
     Finder noticeAction() => find.descendant(

@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:admin/ui/core/list/standard_crud_bulk_actions.dart';
 
 /// Guards the "never stack two modals in front of one bulk action" rule that
-/// the Confirm-actions feature depends on (invoiceninja/flutter#49).
+/// the Confirm-actions feature depends on (invoiceninja/app#49).
 ///
 /// `EntityListScreenScaffold._onBulk` opens an "Are you sure?" dialog when
 /// `BulkAction.confirm` is set, and separately opens `ConfirmPasswordSheet`
@@ -146,7 +146,7 @@ void main() {
       // `onSelection` handler. Its own comment records that this is "safe
       // today only because no `onSelection` action sets `confirm: true` — a
       // coincidence across two files, not an invariant". Tagging one re-opens
-      // invoiceninja/flutter#89.
+      // invoiceninja/app#89.
       // Scans `lib/ui` WHOLE, not just the per-entity list VMs: a verb minted
       // by a shared factory in `lib/ui/core/list/` (as archive was, until its
       // confirm gave way to an Undo) is declared by no per-entity file, so a

@@ -225,7 +225,7 @@ void main() {
           'TextField derives `TextInputAction.newline` from maxLines. Setting '
           'any other action makes Return move focus / submit instead of '
           'inserting a newline, so the box silently stops being multi-line on '
-          'touch (invoiceninja/flutter, danger_zone_screen feedback field). '
+          'touch (invoiceninja/app, danger_zone_screen feedback field). '
           'Delete the textInputAction. Found:\n  ${offenders.join('\n  ')}',
     );
   });

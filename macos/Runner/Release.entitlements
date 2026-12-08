@@ -12,7 +12,7 @@
 -->
 <plist version="1.0">
 <dict>
-	<!-- Universal Links for shared record links, invoiceninja/flutter#144.
+	<!-- Universal Links for shared record links, invoiceninja/app#144.
 	     Release-only, like applesignin above: Debug/Profile sign with Apple
 	     Development provisioning that doesn't carry the capability, and adding it
 	     there breaks `flutter run -d macos` for everyone. Nothing is lost — a

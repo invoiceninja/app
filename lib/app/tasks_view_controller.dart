@@ -12,7 +12,7 @@ import 'package:admin/domain/tasks/tasks_view_mode.dart';
 /// tapping "New task" from the kanban board and cancelling landed the user on
 /// the plain list, along with closing a task's detail pane, re-tapping the
 /// already-active Tasks sidebar row, and switching company from a task record
-/// (invoiceninja/flutter#133). The URL is still the *override*; this is the
+/// (invoiceninja/app#133). The URL is still the *override*; this is the
 /// fallback a bare `/tasks` resolves through. The legacy admin-portal persists
 /// the same choice (`prefState.showKanban`).
 ///

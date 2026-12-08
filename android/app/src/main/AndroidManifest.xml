@@ -127,7 +127,7 @@
                 <data android:scheme="invoiceninja" android:host="calendar_connection"/>
             </intent-filter>
             <!-- https App Links for shared record links
-                 (invoiceninja/flutter#144), e.g.
+                 (invoiceninja/app#144), e.g.
                  https://invoicing.co/app/invoices/<id>?company=<id>.
                  Its own filter, per the note above: a <data> added to the
                  filter above would cross-product into https://app/... too.
@@ -152,7 +152,7 @@
             </intent-filter>
         </activity>
         <!-- The share target: "Share -> Invoice Ninja" opens New Expense with
-             the files attached (invoiceninja/flutter#173). NEVER put a SEND
+             the files attached (invoiceninja/app#173). NEVER put a SEND
              filter on MainActivity: the share sheet starts its target in the
              sender's task, so a singleTop MainActivity would get a second
              instance there - a second Flutter engine in this process, opening
@@ -325,7 +325,7 @@
         </intent>
 
         <!-- Tap-to-call / tap-to-message on phone numbers, added for
-             invoiceninja/flutter#109 (see docs/tap-to-call.md). These launch
+             invoiceninja/app#109 (see docs/tap-to-call.md). These launch
              as ACTION_VIEW, NOT ACTION_CALL: ACTION_VIEW hands the number to
              the dialer pre-filled and the user still presses the call button,
              which is both permission-free and the reason the in-app "Confirm

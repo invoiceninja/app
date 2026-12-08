@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Source-level guards for the sidebar footer's inset ownership
-/// (invoiceninja/flutter#124).
+/// (invoiceninja/app#124).
 ///
 /// Scanned rather than pumped, for the reason `sidebar_search_box_test.dart`
 /// records at its own source scan: a widget test of `InSidebar` was tried and

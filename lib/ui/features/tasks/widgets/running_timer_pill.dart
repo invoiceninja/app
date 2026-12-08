@@ -29,7 +29,7 @@ import 'package:admin/utils/formatting.dart';
 ///
 ///  * a timer is running → the description + live duration + stop button;
 ///  * nothing running, but a booked block's window is open → "Due now" and a
-///    start button (invoiceninja/flutter#149). This is the app's only task
+///    start button (invoiceninja/app#149). This is the app's only task
 ///    control reachable from every screen, which is the point: the alternative
 ///    is finding the Tasks list, picking a view and scrolling.
 ///
@@ -73,7 +73,7 @@ class RunningTimerPill extends StatefulWidget {
 /// [Breakpoints.wide] — in the railed shell, the 600–832 px window band. The
 /// dashboard also shows one on any phone, including in landscape, where the
 /// window is wide enough for the shell's railed layout
-/// (invoiceninja/flutter#164). Anywhere else the corner is free, and the pill
+/// (invoiceninja/app#164). Anywhere else the corner is free, and the pill
 /// sits 16 from the bottom. (Below [Breakpoints.wide] the shell docks the timer
 /// instead — [RunningTimerDock] — and this offset is not used.)
 ///
@@ -367,7 +367,7 @@ class _RunningTimerPillState extends State<RunningTimerPill>
               // control. This pill is the only task affordance reachable from
               // every screen, and for someone standing outside a customer's
               // house it beats finding the Tasks list, picking a view and
-              // scrolling (invoiceninja/flutter#149).
+              // scrolling (invoiceninja/app#149).
               return _DueNowPill(
                 key: ValueKey(_resumes),
                 services: services,

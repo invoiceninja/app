@@ -202,7 +202,7 @@ class _TimerButton extends StatelessWidget {
         ? (Icons.stop_circle_outlined, 'stop', vm.stopTimer)
         // `hasStoppedEntries` is true for a booking too, so it alone offered
         // "Resume" on a task that has never been worked — the mislabel
-        // invoiceninja/flutter#149 opens with.
+        // invoiceninja/app#149 opens with.
         : (vm.hasStoppedEntries && vm.scheduleState == TaskScheduleState.none)
         ? (Icons.play_circle_outlined, 'resume', vm.resumeTimer)
         : (Icons.play_circle_outlined, 'start', vm.startTimer);

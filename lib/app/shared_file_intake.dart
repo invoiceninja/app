@@ -57,7 +57,7 @@ class SharedFile {
 }
 
 /// What to do with files shared into the app from another one
-/// (invoiceninja/flutter#173): open New Expense with them attached.
+/// (invoiceninja/app#173): open New Expense with them attached.
 ///
 /// The platform bridge (`AppShareIntake`) only transports; this decides. It
 /// is shaped like `DeepLinkRouter`, its sibling, and for the same reasons:

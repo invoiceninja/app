@@ -34,7 +34,7 @@ abstract class DocumentBearingRepository {
 /// A [DocumentBearingRepository] whose NEW records can take documents before
 /// they exist: the create form queues the files as uploads under the record's
 /// `tmp_` id, behind its create, and the outbox rewrites the id once the
-/// create lands (invoiceninja/flutter#173, docs/attaching-documents.md).
+/// create lands (invoiceninja/app#173, docs/attaching-documents.md).
 ///
 /// The two outbox methods are `BaseEntityRepository`'s; declaring them here
 /// is what lets `GenericEditViewModel` reach them without knowing the entity.

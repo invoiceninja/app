@@ -270,7 +270,7 @@ class TaskActions {
           task.scheduleStateAt(DateTime.now()) != TaskScheduleState.late) {
         // "Resume" claims previously-worked time, so it may only appear when
         // there IS some. A task whose log is a booking has never been worked
-        // — offering to resume it was invoiceninja/flutter#149's opening
+        // — offering to resume it was invoiceninja/app#149's opening
         // complaint, and the word is the part that misleads.
         timerItem = EntityActionItem(
           kind: TaskAction.resume,
@@ -361,7 +361,7 @@ class TaskActions {
           kind: TaskAction.addToInvoice,
           icon: Icons.playlist_add,
           // `action_add_to_invoice`, not `add_to_invoice` — the latter is
-          // "Add to invoice :invoice" (invoiceninja/flutter#35).
+          // "Add to invoice :invoice" (invoiceninja/app#35).
           label: context.tr('action_add_to_invoice'),
           // Mirrors admin-portal: only an un-invoiced, non-running task
           // tied to a client can be appended to an existing invoice.

@@ -345,7 +345,7 @@ void main() {
         isTrue,
         reason:
             'one cap per glyph — `[Ctrl][/]`, never a single `Ctrl/` cap '
-            '(invoiceninja/flutter#103)',
+            '(invoiceninja/app#103)',
       );
       // Scoped to the chip, NOT `slot`: the close button four lines later
       // legitimately dims its icon with the same token.
@@ -883,7 +883,7 @@ void main() {
     });
 
     // A desktop user with the sidebar collapsed found no way to send
-    // feedback (invoiceninja/flutter#191); typing it is the other way in.
+    // feedback (invoiceninja/app#191); typing it is the other way in.
     testWidgets('"feedback" finds Contact Us, offline too', (tester) async {
       await search(tester, 'feedback');
       expect(find.text('Contact Us'), findsOneWidget);

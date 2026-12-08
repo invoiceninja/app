@@ -14,7 +14,7 @@ import 'package:admin/ui/features/dashboard/widgets/card_shell.dart';
 /// the stored string as markup. So they use the same editor the billing screens
 /// do, which folds inbound HTML to markdown and writes HTML back out. As plain
 /// text fields they lost every line break the moment the record was opened on
-/// the web (invoiceninja/flutter#159), and painted React's `<strong>` at the
+/// the web (invoiceninja/app#159), and painted React's `<strong>` at the
 /// user as raw tags.
 class ClientEditNotesSection extends StatelessWidget {
   const ClientEditNotesSection({super.key, required this.vm});

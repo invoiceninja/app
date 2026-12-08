@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 ///
 /// The command palette shipped a bordered `KeyCap` reading `Ctrl/` directly
 /// above a row of flat text — `↑↓ · ↵ · esc` — so one modal spoke two visual
-/// dialects ~40 px apart (invoiceninja/flutter#103). The invoice-design
+/// dialects ~40 px apart (invoiceninja/app#103). The invoice-design
 /// autocomplete popover had the same defect in its own footer.
 ///
 /// Both now build from `KeyCapRow`, which renders one `KeyCap` per glyph. The
@@ -59,7 +59,7 @@ void main() {
   // The defect the reporter actually filed: a chord flattened into one cap
   // label, which paints `Ctrl/` with no gap on Windows and Linux. The arrow
   // check above never saw this shape — it caught the two *footers*, not the
-  // chip — so without this the guard misses invoiceninja/flutter#103 itself.
+  // chip — so without this the guard misses invoiceninja/app#103 itself.
   test('no lib/ source concatenates a chord into one cap label', () {
     // A modifier is only ever its own cap. Catches the three spellings that
     // shipped: an interpolated platform modifier, a literal ⌘/⇧/Ctrl/Alt
@@ -100,7 +100,7 @@ void main() {
       reason:
           'A chord is one KeyCap per glyph. A single cap carrying `⌘/` or '
           '`\${mod}S` reads as one key and renders `Ctrl/` with no gap on '
-          'Windows and Linux — that was invoiceninja/flutter#103. Use '
+          'Windows and Linux — that was invoiceninja/app#103. Use '
           'KeyCapRow(keys: [platformModifierLabel(), ...]) instead.',
     );
   });

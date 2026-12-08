@@ -11,7 +11,7 @@ import 'package:admin/ui/features/billing_shared/billing_doc_type.dart';
 /// unordered pick of the company's oldest matching record, soft-deleted rows
 /// included. That fallback is what made the composer preview show another
 /// client's name, a `0001_Deleted` number and a 0.00 amount
-/// (invoiceninja/flutter#31).
+/// (invoiceninja/app#31).
 ///
 /// Two cases stay **unbound** on purpose. Neither degrades server-side — both
 /// are a hard 500, verified against the demo API:

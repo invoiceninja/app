@@ -27,7 +27,7 @@ const kSidebarMenuSearchKeys = <String>[
 
 /// Device Settings → Appearance → Main menu, its first card: how the
 /// sidebar's nav block is laid out, and the order and visibility of its items
-/// (invoiceninja/flutter#125).
+/// (invoiceninja/app#125).
 ///
 /// The section's title and description are this card's; the counters card
 /// after it (`SidebarCountersSection`) is title-less, so beside a wide page's

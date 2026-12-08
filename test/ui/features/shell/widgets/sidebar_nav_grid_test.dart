@@ -48,7 +48,7 @@ void main() {
   group('sidebarMenuColumns', () {
     // This is the table `kSidebarMenuMinTileWidth`'s doc comment records, and
     // the reason it is a test: every wrong answer here still renders a
-    // perfectly tidy grid, just a less dense one than invoiceninja/flutter#125
+    // perfectly tidy grid, just a less dense one than invoiceninja/app#125
     // asked for. A reviewer cannot see the difference.
     test('the drawer keeps three columns through Large text', () {
       expect(sidebarMenuColumns(width: _drawerContent, textScale: 1.0), 3);

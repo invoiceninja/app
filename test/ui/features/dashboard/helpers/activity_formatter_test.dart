@@ -7,7 +7,7 @@
 // `Activity::activity_string()` emits a single `user` object. The formatter's
 // blanket token substitution therefore stamped the actor into both slots and
 // produced "Alice created user Alice" — a sibling of the misattribution behind
-// invoiceninja/flutter#45 / #47, and just as alarming to read in an audit log.
+// invoiceninja/app#45 / #47, and just as alarming to read in an audit log.
 //
 // Blanking the trailing token is not an available fix: German and Japanese put
 // the second `:user` mid-string ("… がユーザー :user を作成しました。"), where a
@@ -289,7 +289,7 @@ void main() {
     });
   });
 
-  group('logged calls (invoiceninja/flutter#120)', () {
+  group('logged calls (invoiceninja/app#120)', () {
     // A logged call and a typed comment are the same `activity_type_id = 141`;
     // only the marker at the head of the note separates them, and it drives
     // both the row glyph and the Calls lens on `/activity`.
@@ -324,7 +324,7 @@ void main() {
   });
 
   // -------------------------------------------------------------------
-  // The tone catalog (invoiceninja/flutter#154).
+  // The tone catalog (invoiceninja/app#154).
   //
   // `kActivityTones` mapped 10 and 25 to `viewed` — `CREATE_PAYMENT` and
   // `RESTORE_INVOICE` per the server's `Activity.php` — while the four real

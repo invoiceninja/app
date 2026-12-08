@@ -8,15 +8,15 @@ AuthorName: Invoice Ninja
 AuthorEmail: contact@invoiceninja.com
 AuthorWebSite: https://www.invoiceninja.com/
 WebSite: https://www.invoiceninja.org/
-SourceCode: https://github.com/invoiceninja/flutter
-IssueTracker: https://github.com/invoiceninja/flutter/issues
+SourceCode: https://github.com/invoiceninja/app
+IssueTracker: https://github.com/invoiceninja/app/issues
 Translation: https://explore.transifex.com/invoice-ninja/invoice-ninja/
-Changelog: https://github.com/invoiceninja/flutter/releases
+Changelog: https://github.com/invoiceninja/app/releases
 
 AutoName: Invoice Ninja
 
 RepoType: git
-Repo: https://github.com/invoiceninja/flutter.git
+Repo: https://github.com/invoiceninja/app.git
 
 Builds:
   - versionName: 5.1.40
@@ -27,7 +27,7 @@ Builds:
       - chown -R vagrant /build
     output: build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
     binary: 
-      https://github.com/invoiceninja/flutter/releases/download/v%v/InvoiceNinja-%v-armeabi-v7a.apk
+      https://github.com/invoiceninja/app/releases/download/v%v/InvoiceNinja-%v-armeabi-v7a.apk
     srclibs:
       - flutter@stable
     rm:
@@ -76,7 +76,7 @@ Builds:
       - chown -R vagrant /build
     output: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
     binary: 
-      https://github.com/invoiceninja/flutter/releases/download/v%v/InvoiceNinja-%v-arm64-v8a.apk
+      https://github.com/invoiceninja/app/releases/download/v%v/InvoiceNinja-%v-arm64-v8a.apk
     srclibs:
       - flutter@stable
     rm:
@@ -125,7 +125,7 @@ Builds:
       - chown -R vagrant /build
     output: build/app/outputs/flutter-apk/app-x86_64-release.apk
     binary: 
-      https://github.com/invoiceninja/flutter/releases/download/v%v/InvoiceNinja-%v-x86_64.apk
+      https://github.com/invoiceninja/app/releases/download/v%v/InvoiceNinja-%v-x86_64.apk
     srclibs:
       - flutter@stable
     rm:

@@ -7,7 +7,7 @@ import 'package:admin/app/env.dart';
 
 /// A [SelectionArea] for a read-only surface (a record's detail body, the
 /// activity feed), on **every** platform — long-press selects on touch, drag
-/// selects with a mouse (invoiceninja/flutter#188).
+/// selects with a mouse (invoiceninja/app#188).
 ///
 /// With a mouse (`!Env.isTouchPrimary`) it **is** a bare [SelectionArea] —
 /// nothing else is built, so desktop behaves exactly as it did. On touch it

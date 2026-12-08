@@ -3,10 +3,10 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Source-level guards for the Tasks layout preference
-/// (invoiceninja/flutter#133), for the kanban screen's deliberate lack of a
-/// create FAB (invoiceninja/flutter#135), and for the one responsive gate the
+/// (invoiceninja/app#133), for the kanban screen's deliberate lack of a
+/// create FAB (invoiceninja/app#135), and for the one responsive gate the
 /// four custom views feed to both their AppBar and their filter bar
-/// (invoiceninja/flutter#136).
+/// (invoiceninja/app#136).
 ///
 /// Scanned rather than exercised because reaching any of it for real needs the
 /// whole app graph — a router, a live `Services`, and a `KanbanScreen` that
@@ -149,7 +149,7 @@ void main() {
     // nothing (so a task saved with the picker left blank landed in no column
     // until the server assigned one) and on a phone sat over a column's own
     // footer. React's kanban has no page-level create control either
-    // (invoiceninja/flutter#135).
+    // (invoiceninja/app#135).
     //
     // Scanned rather than pumped: `KanbanScreen` builds a `KanbanViewModel`
     // over two live Drift watch streams, and re-adding the FAB "for consistency
@@ -166,7 +166,7 @@ void main() {
       isFalse,
       reason:
           'KanbanScreen has a FAB again — the per-column "+ New Task" is the '
-          'board\'s create affordance (invoiceninja/flutter#135).',
+          'board\'s create affordance (invoiceninja/app#135).',
     );
   });
 
@@ -200,7 +200,7 @@ void main() {
       reason:
           'a filter reached a board gate again — drag works under a filter, '
           'and a filtered board must still be able to create a task '
-          '(invoiceninja/flutter#135).',
+          '(invoiceninja/app#135).',
     );
     expect(
       read('lib/ui/features/tasks/widgets/kanban/kanban_column.dart'),
@@ -274,7 +274,7 @@ void main() {
   /// the *window*, while the header lives in the *pane* — so in the 600-832 px
   /// band (rail up, pane under 600) they drew full-label chrome into a narrow
   /// pane. `TaskCalendarHeader` had no width branch at all and clipped outright
-  /// (invoiceninja/flutter#136); `task_calendar_header_test.dart` sweeps that.
+  /// (invoiceninja/app#136); `task_calendar_header_test.dart` sweeps that.
   test('the three view headers take the screen\'s pane bool', () {
     const headers = {
       'lib/ui/features/tasks/views/task_daily_screen.dart': 'TaskDailyHeader(',

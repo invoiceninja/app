@@ -114,7 +114,7 @@ class OverridableField extends StatelessWidget {
   ///
   /// `OverridableMarkdownField` passes false: its editor owns an internal
   /// scroll view, and blocking pointers around it means an inherited value
-  /// taller than the box can't be read at all — the invoiceninja/flutter#107
+  /// taller than the box can't be read at all — the invoiceninja/app#107
   /// failure, reappearing in the settings cascade. It renders itself
   /// non-editable via `MarkdownTextField.readOnly` instead; the dimming here
   /// still applies, so the two don't compound.

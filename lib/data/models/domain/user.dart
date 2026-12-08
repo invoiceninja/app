@@ -131,7 +131,7 @@ abstract class User with _$User {
   /// `true` when this user's email address has not been confirmed.
   ///
   /// **Not** "pending invite", though it was rendered as one until
-  /// invoiceninja/flutter#47. Nothing on the wire expresses a pending invite;
+  /// invoiceninja/app#47. Nothing on the wire expresses a pending invite;
   /// `email_verified_at` is null for four different situations:
   ///
   ///  * an invited user who never accepted — the only one the old label fit;

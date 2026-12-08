@@ -50,7 +50,7 @@ class DashboardCardShell extends StatelessWidget {
 
   /// Makes the whole header band a tap target for whatever [trailing] already
   /// links to, at no extra height wherever [trailing] is present
-  /// (invoiceninja/flutter#145).
+  /// (invoiceninja/app#145).
   ///
   /// **Only valid when [trailing] NAVIGATES to a superset of the card body**,
   /// and that is a narrow licence: of the shells that pass a [trailing]

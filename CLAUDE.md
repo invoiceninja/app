@@ -267,7 +267,7 @@ Every text input declares the keyboard, capitalization and autofill its data nee
 
 ### Template variable fields
 
-Email-template `$variables` render as chips wherever a template is edited, because users read raw tokens as code to replace (invoiceninja/flutter#139). → `docs/template-variables.md`
+Email-template `$variables` render as chips wherever a template is edited, because users read raw tokens as code to replace (invoiceninja/app#139). → `docs/template-variables.md`
 
 - **Template variable rules** (supported variables come from the server engine, chips only where the field can hold them, defaults shown never saved, values exactly from the server, dirty edges, labelled field actions, late defaults) → `docs/template-variables.md`
 
@@ -404,7 +404,7 @@ Every surface calls `guardedOnTap(context, item)`, never `item.onTap`; surfaces 
 ## Document version history
 
 The five billing documents list their saved versions on a **History** tab, each opening that
-version's PDF (invoiceninja/flutter#168). Every rule below is invisible at the call site.
+version's PDF (invoiceninja/app#168). Every rule below is invisible at the call site.
 
 - **Backups, the activities include, the 50-row cap, `download_entity` 404s and the wide / narrow PDF swap** → `docs/document-version-history.md`
 - **The `history` object is serialized even when there is no backup, so `history.id` non-empty is the gate — never `history != null`.** → `docs/document-version-history.md`
@@ -444,7 +444,7 @@ Rule of thumb: small / mostly-read / company-shared (≲ a few hundred rows) →
 
 ## List status tabs
 
-A one-tap status strip above every entity list (invoiceninja/flutter#98) — a **view over the sidebar-counter catalog**, not a second one: `lib/domain/list_status_tabs.dart` adds only the tab order and the optional server translation. → `docs/entity-lists.md`
+A one-tap status strip above every entity list (invoiceninja/app#98) — a **view over the sidebar-counter catalog**, not a second one: `lib/domain/list_status_tabs.dart` adds only the tab order and the optional server translation. → `docs/entity-lists.md`
 
 - **The count and the rows are one predicate** — `list_status_tab_filter_test` asserts `rows == count` for every entity × mode; that test is the feature.
 - **The whole state is `extraFilters['badge_mode'] = {modeId}`, and it never reaches the wire.**
@@ -489,7 +489,7 @@ Panels are ordered and hidden per user — `DashboardKind.panelKinds` is the reg
 
 ## Tap to call
 
-Tapping a phone number opens the dialer (invoiceninja/flutter#109), behind a device-local preference blob (`DevicePrefKeys.phoneActions`). → `docs/tap-to-call.md`
+Tapping a phone number opens the dialer (invoiceninja/app#109), behind a device-local preference blob (`DevicePrefKeys.phoneActions`). → `docs/tap-to-call.md`
 
 - **Phone actions** (`tapToCall` defaults, `tel:` / `sms:` bypass `isSafeWebUrl`, `cleanPhoneNumber`, `PhoneActionsScope`, call-button sizing, call notes, the post-call offer on `Env.isMobile`) → `docs/tap-to-call.md`
 
@@ -562,7 +562,7 @@ Debug-only (not web) capture of uncaught errors and `WARNING`+ `Logger` records 
 
 ## Deep links
 
-A record's actions menu offers **Share Internal Link** (touch) / **Copy Internal Link** (elsewhere): a link that opens the app on that record, switching company first (invoiceninja/flutter#96). The same `app_links` subscription carries the calendar OAuth return.
+A record's actions menu offers **Share Internal Link** (touch) / **Copy Internal Link** (elsewhere): a link that opens the app on that record, switching company first (invoiceninja/app#96). The same `app_links` subscription carries the calendar OAuth return.
 
 ```
 https://<instance>/app/<in-app route>?company=<companyId>   <- what ships

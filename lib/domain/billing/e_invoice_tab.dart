@@ -7,7 +7,7 @@
 /// company. It is the widest label in the narrow strip (58 px in English,
 /// 77 in German) and dead weight for the large majority who never file one —
 /// half the reason that strip ran 1.4 screens wide
-/// (invoiceninja/flutter#140).
+/// (invoiceninja/app#140).
 ///
 /// The predicate mirrors React's, clause for clause
 /// (`pages/invoices/common/hooks/useTabs.tsx`):

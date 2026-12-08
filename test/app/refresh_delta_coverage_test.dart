@@ -1,4 +1,4 @@
-// Completeness guard for the `/refresh` delta top-up (invoiceninja/flutter#170).
+// Completeness guard for the `/refresh` delta top-up (invoiceninja/app#170).
 //
 // The server's `refreshResponse()` parses the full `first_load` include set
 // unconditionally, so every delta refresh already carries each browsable entity

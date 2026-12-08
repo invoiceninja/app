@@ -25,7 +25,7 @@ import 'package:admin/utils/search_fold.dart';
 /// `RawAutocomplete` filters by the field's text, and the text of an untouched
 /// picker IS the selected item's own name — so filtering by it would offer only
 /// the value the user already has, and the only way out would be the ✕ (which
-/// also clears the value). That was invoiceninja/flutter#34. Two rules fix it:
+/// also clears the value). That was invoiceninja/app#34. Two rules fix it:
 ///
 ///  * [_isPristine] — while the text still equals the committed item's label the
 ///    user has typed nothing, so the query counts as empty and the whole list is
@@ -408,7 +408,7 @@ class _SearchableDropdownFieldState<T extends Object>
   (List<T>, bool) _optionsFor(String text) {
     // While the field still shows the committed item's own name the user has
     // typed nothing, so there is no query — offer the whole list rather than
-    // the one item they already have (invoiceninja/flutter#34).
+    // the one item they already have (invoiceninja/app#34).
     if (_isPristine(text)) return (_idleOptions(), false);
     // Every word, in any order (`acme ltd` finds "Acme Holdings Ltd"), the
     // rule the list searches follow; the whole text, whitespace collapsed,
@@ -803,7 +803,7 @@ class _SearchableDropdownFieldState<T extends Object>
                 // sits where the hint would have been, and the user gets an
                 // outlined, un-tappable box with no ✕, no ▾ and no explanation —
                 // which is what a company with no projects saw on the Tasks
-                // filter bar (invoiceninja/flutter#134 follow-up). Floating the
+                // filter bar (invoiceninja/app#134 follow-up). Floating the
                 // label withdraws it and lets the hint paint.
                 //
                 // Testing this needs care, and the obvious two ways both LIE.
@@ -1335,7 +1335,7 @@ class _SearchableDropdownFieldState<T extends Object>
                   // unfocuses. Without this the opposite happens: `clear()` is
                   // a text change, `_onChangedField` recomputes, the idle list
                   // comes back non-empty, the field still has focus, and the
-                  // SDK OPENS the popover (invoiceninja/flutter#130). The
+                  // SDK OPENS the popover (invoiceninja/app#130). The
                   // `_optionsVisible` above is only our own bookkeeping — the
                   // SDK's OverlayPortalController never sees it. It also
                   // strands a stale `_options`: `optionsBuilder` ran inside
@@ -1363,7 +1363,7 @@ class _SearchableDropdownFieldState<T extends Object>
             // and Project pickers with no tap-to-close at all, and cost the
             // Assigned User picker its own the moment a company hired a
             // seventh user: the one control that looks like a toggle wasn't
-            // one (invoiceninja/flutter#134). An `IconButton` in the suffix
+            // one (invoiceninja/app#134). An `IconButton` in the suffix
             // wins its own tap, so `TextField.onTap: _reopenOptions` does not
             // also run — the ✕ has worked that way in this Row since it
             // shipped.

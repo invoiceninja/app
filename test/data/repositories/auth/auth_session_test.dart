@@ -571,7 +571,7 @@ void main() {
 
   group('AuthSession.canAttachDocuments', () {
     // One rule for the Documents tab, New Expense's Documents card and the
-    // share sheet's intake (invoiceninja/flutter#173).
+    // share sheet's intake (invoiceninja/app#173).
     test('hosted free cannot; a trial, enterprise or self-hosted can', () {
       expect(_session().canAttachDocuments, isFalse);
       expect(_session(plan: 'pro').canAttachDocuments, isFalse);

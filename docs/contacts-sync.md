@@ -2,7 +2,7 @@
 
 Settings → Device Settings → **Contacts**. One-way, device-local, opt-in: Invoice Ninja client
 contacts are written into the phone's own address book so an incoming call resolves to a name and a
-company on the call screen. From [invoiceninja/flutter#54](https://github.com/invoiceninja/flutter/issues/54).
+company on the call screen. From [invoiceninja/app#54](https://github.com/invoiceninja/app/issues/54).
 
 **Android + iOS only.** `DeviceContactsService.canSync` is `Env.isMobile`, and the settings card
 renders nothing at all where that's false — there is nothing a desktop or web user could do about it.

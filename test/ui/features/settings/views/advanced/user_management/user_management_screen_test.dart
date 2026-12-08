@@ -1,4 +1,4 @@
-// Regression + safety tests for invoiceninja/flutter#46 — "`owner` user
+// Regression + safety tests for invoiceninja/app#46 — "`owner` user
 // doesn't appear in `Users`".
 //
 // The roster used to be stripped of the account owner and the logged-in user,
@@ -106,7 +106,7 @@ class _FakeServices implements Services {
   final UserRepository user;
 
   /// Read by the roster to decide whether to badge a row "Hidden from
-  /// assignment" (invoiceninja/flutter#150). Memory-only.
+  /// assignment" (invoiceninja/app#150). Memory-only.
   @override
   final HideUnverifiedUsersController hideUnverifiedUsers;
 
@@ -121,7 +121,7 @@ User _user(
   bool isOwner = false,
   bool archived = false,
   // Defaults match `const User()` — i.e. unverified and password-less — because
-  // the flutter#47 badge tests below are built on that premise. The #150 group
+  // the app#47 badge tests below are built on that premise. The #150 group
   // opts in explicitly instead.
   bool onboarded = false,
 }) => const User().copyWith(
@@ -365,7 +365,7 @@ void main() {
     },
   );
 
-  // Regression tests for invoiceninja/flutter#47 — "a user who is `Pending
+  // Regression tests for invoiceninja/app#47 — "a user who is `Pending
   // invite` should not have any `Activity` displayed".
   //
   // The reported symptom was #45 (every user's Activity section listed the
@@ -381,7 +381,7 @@ void main() {
   // It is deliberately NOT suppressed per-platform — the invite path
   // (`POST /users` → `UserFactory::create`) leaves the column null on hosted
   // and self-hosted alike, so hiding it anywhere would drop a real signal.
-  group('unconfirmed-email badge (flutter#47)', () {
+  group('unconfirmed-email badge (app#47)', () {
     User verified(User u) => u.copyWith(emailVerifiedAt: 1787472002);
 
     testWidgets('an unconfirmed row says verification is pending', (
@@ -442,7 +442,7 @@ void main() {
       expect(find.text('Riley Staff'), findsOneWidget);
     });
   });
-  group('hidden-from-assignment badge (invoiceninja/flutter#150)', () {
+  group('hidden-from-assignment badge (invoiceninja/app#150)', () {
     /// The badge and the `verification_pending` chip beside it deliberately do
     /// NOT cover the same rows, and this screen is the only place that is
     /// visible — so each exemption gets its own case.

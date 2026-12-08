@@ -25,7 +25,7 @@ const int kDashboardCreateStripMaxButtons = 3;
 ///
 /// It lives in the dashboard's fixed top bar, not in the page. A row of create
 /// buttons in the scrolling body is what the phone layout once had and lost
-/// (invoiceninja/flutter#164): it scrolled away with the page, so the one thing
+/// (invoiceninja/app#164): it scrolled away with the page, so the one thing
 /// a user comes to the dashboard to do most was off screen as soon as they
 /// read anything.
 ///

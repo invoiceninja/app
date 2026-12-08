@@ -228,7 +228,7 @@ void main() {
     await teardownTree(tester);
   });
 
-  group('feed filters (invoiceninja/flutter#60)', () {
+  group('feed filters (invoiceninja/app#60)', () {
     // A quiet account gets no filter chrome at all: with one category and one
     // outcome there is nothing to narrow.
     testWidgets('stay hidden when there is nothing to narrow', (tester) async {

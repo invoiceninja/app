@@ -181,7 +181,7 @@ class _BulkUpdateDialogState extends State<_BulkUpdateDialog> {
     if (!_canSubmit) return;
     // Rich-text notes / terms / footer are HTML on the wire — React edits them
     // with a rich editor and every consumer renders the stored string as
-    // markup, so a typed line break would vanish (invoiceninja/flutter#159).
+    // markup, so a typed line break would vanish (invoiceninja/app#159).
     // The field itself stays plain text: a WYSIWYG editor inside a dialog buys
     // nothing here, and the value is short. Markdown is deliberately *not*
     // interpreted, so a note reading `5 * 3 * 2` writes exactly that.

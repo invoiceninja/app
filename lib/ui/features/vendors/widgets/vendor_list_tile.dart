@@ -138,7 +138,7 @@ class _VendorListTileState extends State<VendorListTile> {
     );
   }
 
-  /// The narrow row's dial affordance (invoiceninja/flutter#111) — the
+  /// The narrow row's dial affordance (invoiceninja/app#111) — the
   /// `ClientListTile._callButton` twin; see there for why the candidate walk
   /// runs before the preference check and why it hides in multi-select.
   ///
@@ -296,7 +296,7 @@ class _SubtitleLine extends StatelessWidget {
   /// duplicate from the server; here [_displayName] runs the same
   /// name -> contact-name -> contact-email cascade itself, so a nameless vendor
   /// printed its contact's name twice with no help at all
-  /// (invoiceninja/flutter#118).
+  /// (invoiceninja/app#118).
   final String partyName;
 
   @override
@@ -326,7 +326,7 @@ class _SubtitleLine extends StatelessWidget {
       color = tokens.ink3;
     } else {
       // Blank rather than a dash, matching `ClientListTile`'s subtitle
-      // (invoiceninja/flutter#112). Still a rendered `Text`: an empty one keeps
+      // (invoiceninja/app#112). Still a rendered `Text`: an empty one keeps
       // its full line box at the current text scale, so the name above holds
       // its vertical position instead of zigzagging down a scrolled list.
       text = '';

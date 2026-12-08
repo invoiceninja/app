@@ -61,7 +61,7 @@ void main() {
     // sidebar whose visibility resolves inside a StreamBuilder
     // (`hideWhenZero`), so it stays out of the block — otherwise a cell could
     // collapse to nothing and leave an empty column behind it, the failure
-    // invoiceninja/flutter#124 already paid for once.
+    // invoiceninja/app#124 already paid for once.
     final start = sidebar.indexOf('List<_NavEntry> _buildMenuEntries(');
     expect(start, isNonNegative, reason: '_buildMenuEntries went away');
     final end = sidebar.indexOf('Widget _entityNav(', start);
@@ -90,7 +90,7 @@ void main() {
     );
   });
 
-  group('pinned chrome rows (invoiceninja/flutter#131)', () {
+  group('pinned chrome rows (invoiceninja/app#131)', () {
     // Settings and Outbox are chrome, not menu destinations: they render below
     // the nav scroller so they cannot scroll away, and in grid mode so the tile
     // block no longer runs straight into a full-width row.

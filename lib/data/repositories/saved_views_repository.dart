@@ -37,7 +37,7 @@ const int kSavedViewSnapshotVersion = 1;
 /// have to import UI code.
 const Set<String> kDisplayOnlySnapshotKeys = {'groupField', 'collapsedGroups'};
 
-/// Heal a filter snapshot written before invoiceninja/flutter#126, where the
+/// Heal a filter snapshot written before invoiceninja/app#126, where the
 /// lifecycle dimension could be persisted empty.
 ///
 /// `GenericListViewModel` now normalizes an empty set to `{active}` on read,

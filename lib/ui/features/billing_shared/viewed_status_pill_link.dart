@@ -38,7 +38,7 @@ String viewedByTooltip({
 }
 
 /// Turns a billing doc's `Viewed` status pill into the way into the activity
-/// that recorded the view (invoiceninja/flutter#154).
+/// that recorded the view (invoiceninja/app#154).
 ///
 /// A **builder**, not a wrapper, and that is forced: the tap and the tooltip
 /// have to be *inside* `StatusPill`'s decorated box — around it the ink paints

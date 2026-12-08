@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/db/dao/_search_fold.dart';
 
-/// invoiceninja/flutter#185: the server's search on all five billing documents
+/// invoiceninja/app#185: the server's search on all five billing documents
 /// matches line items' `notes` and `product_key`, while the local search the
 /// lists render from left them out — so a document found through a line item
 /// was fetched and then hidden. `lineItemSearchMatches` puts them back.

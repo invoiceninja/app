@@ -58,7 +58,7 @@ class TaskListViewModel extends GenericListViewModel<Task> {
   StreamSubscription<bool>? _anyAssignedSub;
 
   /// Whether any task in the company has an assignee — the phone row's
-  /// leading assignee column is dropped when none does (flutter#183). True
+  /// leading assignee column is dropped when none does (app#183). True
   /// until the cache answers, so a team that assigns never sees the column
   /// flicker out; a solo user's goes once, on the first frame or two.
   ///
@@ -194,7 +194,7 @@ class TaskListViewModel extends GenericListViewModel<Task> {
   /// all — which arms the auto-chain to page the whole task list hunting for
   /// future blocks. On a large account the tab then reads "Upcoming 3" over
   /// "No records found" while burning the page budget, the shape
-  /// invoiceninja/flutter#119 documents for Clients → Overdue. The server
+  /// invoiceninja/app#119 documents for Clients → Overdue. The server
   /// *can* narrow by date, and `TaskCalendarViewModel.ensureMonthLoaded`
   /// already proves the filter, so ask for the window this tab is about.
   ///
@@ -366,7 +366,7 @@ class TaskListViewModel extends GenericListViewModel<Task> {
     BulkAction<Task>(
       id: 'add_to_invoice',
       // `action_add_to_invoice`: `add_to_invoice` is "Add to invoice :invoice"
-      // and nothing here can fill the token (invoiceninja/flutter#35).
+      // and nothing here can fill the token (invoiceninja/app#35).
       labelKey: 'action_add_to_invoice',
       // Plus a client — the invoice picker is client-scoped.
       eligible: (t) => _billable(t) && t.clientId.isNotEmpty,

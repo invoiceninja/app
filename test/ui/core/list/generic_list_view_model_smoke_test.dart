@@ -851,7 +851,7 @@ void main() {
     expect(vm.states, {EntityState.active});
     expect(vm.hasActiveFilters, isFalse);
 
-    // invoiceninja/flutter#126: an empty set used to mean "no restriction",
+    // invoiceninja/app#126: an empty set used to mean "no restriction",
     // i.e. show deleted rows — from a gesture (`×` on the only chip, or
     // Backspace in an empty search box) that reads as "stop filtering". It
     // rendered no chip AND hid the clear-filters button, so the user had no
@@ -1209,7 +1209,7 @@ void main() {
     });
   });
 
-  // flutter#32. `hasMore` answers "does the SERVER have another page?", but it
+  // app#32. `hasMore` answers "does the SERVER have another page?", but it
   // used to gate widening the LOCAL Drift window too. A filtered list latches
   // `hasMore = false` early (a filter narrows the set, so page 2 comes back
   // short) and from then on nothing could widen: a Sync landed thousands of
@@ -1321,7 +1321,7 @@ void main() {
     });
   });
 
-  // flutter#32, second half: a Sync re-downloads everything into Drift but
+  // app#32, second half: a Sync re-downloads everything into Drift but
   // never touched a list VM, so an already-scrolled/filtered list kept its
   // stale `hasMore`/budget and the new rows stayed unreachable.
   group('bulk re-download re-arms pagination (#32)', () {
@@ -1526,7 +1526,7 @@ class _UnpaidOnlyInvoiceListViewModel extends FakeInvoiceListViewModel {
 /// Fake for the local-only-filter auto-chain (M4): a controllable watch
 /// stream plus a fetch that reports more pages, so tests can drive the
 /// emission → loadMore chain step by step.
-/// flutter#32 fake: a small [pageSize] so "the window is saturated" is two
+/// app#32 fake: a small [pageSize] so "the window is saturated" is two
 /// rows, a controller so the test drives emissions by hand, and a `hasMore`
 /// the test can pin to the exhausted-server case.
 class _WindowFakeVm extends FakeInvoiceListViewModel {

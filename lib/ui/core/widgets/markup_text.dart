@@ -6,7 +6,7 @@ import 'package:flutter/widgets.dart';
 /// cost</b>"`, and ~45 more keys carry a tag of some kind.
 ///
 /// Flutter's [Text] has no HTML layer, so `Text(context.tr(key))` paints the
-/// tags to the user verbatim. That shipped as invoiceninja/flutter#75. Render
+/// tags to the user verbatim. That shipped as invoiceninja/app#75. Render
 /// those strings with [MarkupText] instead; `test/lint/no_raw_html_markup_test`
 /// fails the build if a markup-bearing key goes back through a plain [Text].
 ///

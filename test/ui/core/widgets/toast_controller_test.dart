@@ -137,7 +137,7 @@ void main() {
     });
   });
 
-  /// invoiceninja/flutter#30 — a toast whose strings were blank or newline-laden
+  /// invoiceninja/app#30 — a toast whose strings were blank or newline-laden
   /// painted a card that was empty but stretched (the card gives the message 2
   /// lines and the detail 3, and blank lines occupy full line boxes).
   group('ToastController — blank / multi-line normalization', () {

@@ -1,4 +1,4 @@
-/// Booked time vs. worked time — the rules behind invoiceninja/flutter#149.
+/// Booked time vs. worked time — the rules behind invoiceninja/app#149.
 ///
 /// A task carries no stored start *time*: scheduling one means seeding a
 /// future [TimeEntry] (`line_item_task_seed.dart`, `calendar_event_seed.dart`),

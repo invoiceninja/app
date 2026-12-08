@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 /// A record's custom fields come above its Documents card on its edit form
-/// (invoiceninja/flutter#226). They used to be below it on most forms, so a
+/// (invoiceninja/app#226). They used to be below it on most forms, so a
 /// field filled in on every task sat under a drop zone used on few. A company
 /// with no custom fields shows no section, so nothing on screen gives the
 /// order away until someone sets one up.

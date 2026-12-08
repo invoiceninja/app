@@ -10,7 +10,7 @@ import 'package:admin/ui/core/list/entity_list_status_tabs.dart';
 
 import '../../../_localization_helper.dart';
 
-/// The strip's own contract (invoiceninja/flutter#98). It holds no filter state
+/// The strip's own contract (invoiceninja/app#98). It holds no filter state
 /// — selection arrives as an index and taps go straight back out — so what
 /// there is to pin is what it renders and when it refuses to act.
 void main() {

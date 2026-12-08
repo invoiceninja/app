@@ -12,7 +12,7 @@ import '../_localization_helper.dart';
 /// :invoice") and a plain verb for the case where it doesn't
 /// (`action_add_to_invoice` = "Add To Invoice"). Pointing a menu label at the
 /// former renders the raw token to the user; that shipped as
-/// invoiceninja/flutter#35 and a sweep found ~24 more instances of the same
+/// invoiceninja/app#35 and a sweep found ~24 more instances of the same
 /// defect (copy toasts, gateway field labels, confirm dialogs).
 ///
 /// The fix at a call site is always one of: pass the params, point at a

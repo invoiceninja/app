@@ -14,7 +14,7 @@ import 'package:admin/ui/features/billing_shared/pdf/billing_doc_pdf_screen.dart
 import '../../../../_localization_helper.dart';
 
 /// The affordance that replaced the `PDF` tab in the narrow billing-doc edit
-/// strip (invoiceninja/flutter#140).
+/// strip (invoiceninja/app#140).
 Future<void> _pump(
   WidgetTester tester, {
   required bool enabled,

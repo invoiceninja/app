@@ -263,7 +263,7 @@ void main() {
     expect(amount.width, greaterThan(0));
   });
 
-  // invoiceninja/flutter beta feedback: a credit could not be applied to a
+  // invoiceninja/app beta feedback: a credit could not be applied to a
   // draft invoice. The server takes a payment on a draft up to its amount.
   testWidgets('a draft is listed, marked, and allocates its amount', (
     tester,

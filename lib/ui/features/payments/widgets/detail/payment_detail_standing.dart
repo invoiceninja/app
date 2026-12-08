@@ -14,7 +14,7 @@ import 'package:admin/utils/formatting.dart';
 /// between them printed the unapplied amount in a callout of its own and the
 /// word "Refunded" over `0.00` on a payment recorded a minute ago — the label
 /// was the alarm, read before the eye reached the value
-/// (invoiceninja/flutter#113).
+/// (invoiceninja/app#113).
 ///
 /// **Refunded is `!= zero`, never `> zero`** ([PaymentStatusExt.hasRefund]): a
 /// negative figure is an anomaly, and exactly the one a user needs to see.

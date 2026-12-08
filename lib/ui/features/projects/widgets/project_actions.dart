@@ -209,7 +209,7 @@ class ProjectActions {
             kind: ProjectAction.addToInvoice,
             icon: Icons.playlist_add,
             // `action_add_to_invoice`, not `add_to_invoice` — the latter is
-            // "Add to invoice :invoice" (invoiceninja/flutter#35).
+            // "Add to invoice :invoice" (invoiceninja/app#35).
             label: context.tr('action_add_to_invoice'),
             // Same billable set as "Invoice Project", appended to one of the
             // client's existing invoices instead of a new one — so a period's

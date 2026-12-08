@@ -53,7 +53,7 @@ import '../_fake_dashboard_repo.dart';
 /// row and its figures, the user's metric cards, the chart, the list panels,
 /// then the activity feed.
 ///
-/// flutter#37 was filed against the Android beta, and mobile was the worse
+/// app#37 was filed against the Android beta, and mobile was the worse
 /// half of it: the AppBar carried a bare filter *icon*, so the selected window
 /// appeared nowhere on the page. Every figure was scoped to a range the user
 /// could not see — "even more confusing when you start using filters like
@@ -271,14 +271,14 @@ void main() {
   /// [width] is the body's own extent and defaults to an iPhone-class portrait
   /// width. [surface] sizes the render surface behind it — they differ once the
   /// shell's rail takes its share, which is exactly the landscape-phone case
-  /// flutter#51 routes here.
+  /// app#51 routes here.
   ///
   /// [surface] does **not** move `MediaQuery`: `setSurfaceSize` replaces the
   /// render view's configuration, while `MediaQuery.fromView` keeps reporting
   /// the test view's default 800x600 (`dashboard_screen_test.dart` has the full
   /// story). [media] overrides it, and it is what `Breakpoints.isPhone` and
   /// `InSpacing.lg` read — so without it no test here is on a phone, and the
-  /// "Hide empty panels" default (flutter#161) resolves to off.
+  /// "Hide empty panels" default (app#161) resolves to off.
   Future<void> pumpBody(
     WidgetTester tester, {
     DashboardDateRange? range,
@@ -502,7 +502,7 @@ void main() {
     expect(find.text('Nothing past due'), findsOneWidget);
   });
 
-  // flutter#51 routes a phone here in landscape too, so this body is laid out
+  // app#51 routes a phone here in landscape too, so this body is laid out
   // past 600 px for the first time. The risk runs the opposite way to the rest
   // of the file, which guards against a layout that is too *narrow*. Both pane
   // widths a rotated handset produces: 890 − 232 with the rail expanded,
@@ -549,9 +549,9 @@ void main() {
     }
   });
 
-  // flutter#164: the row under the hero carried New Client, Enter Expense and
+  // app#164: the row under the hero carried New Client, Enter Expense and
   // Reports. The two creates are entries in the screen's `+` sheet now, and
-  // Reports is in the main menu. flutter#52 had already dropped a New Invoice
+  // Reports is in the main menu. app#52 had already dropped a New Invoice
   // tile from the same row.
   //
   // The mask is load-bearing. Before this change, Enter Expense rendered only
@@ -652,7 +652,7 @@ void main() {
     expect(find.text('Task calendar'), findsNothing);
   });
 
-  // invoiceninja/flutter#161 — "Hide empty panels". Automatic (the state every
+  // invoiceninja/app#161 — "Hide empty panels". Automatic (the state every
   // device starts in) means on for a phone, so each case says which window it
   // is on; `media` is what makes it a phone (see `pumpBody`).
   group('hide empty panels', () {

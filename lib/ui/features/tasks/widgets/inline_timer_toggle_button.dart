@@ -76,7 +76,7 @@ class _InlineTimerToggleButtonState extends State<InlineTimerToggleButton> {
         // kanban card, the detail KPI strip, the daily timeline, the edit
         // screen, the bulk toolbar and the ⋮ menu. They used to split between
         // a circled play here and a bare `play_arrow_outlined` on Daily and
-        // the edit form, which is invoiceninja/flutter#153: the same verb
+        // the edit form, which is invoiceninja/app#153: the same verb
         // wearing two glyphs one tab apart. The circled pair wins because the
         // stop glyph has no un-circled sibling in Material, so the other
         // direction leaves Start and Stop mismatched wherever they alternate

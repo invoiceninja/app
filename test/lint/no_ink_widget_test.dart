@@ -21,7 +21,7 @@ const String _kAllowMarker = 'lint: allow-ink';
 /// `InSidebar` has none of its own — so `InSidebar`'s opaque
 /// `AnimatedContainer(color: tokens.surface)` hid the card completely, and
 /// "Purchase White Label" shipped for months as a bare line of text with no
-/// card and no ripple (invoiceninja/flutter#124). Nothing catches this: it
+/// card and no ripple (invoiceninja/app#124). Nothing catches this: it
 /// analyzes clean, it throws nothing, and a widget test that pumps the widget
 /// on its own — where the Scaffold's Material *is* directly above it — renders
 /// it perfectly.

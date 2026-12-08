@@ -65,7 +65,7 @@ class DashboardPeriodBar extends StatelessWidget {
   ///
   /// The first half is what a preset's name leaves unsaid — "This Month" on
   /// the 7th is seven days, set against the first seven of the month before
-  /// (flutter#37 was a header that named only the window's last month). A
+  /// (app#37 was a header that named only the window's last month). A
   /// custom range already prints its own dates on the button, so there it is
   /// only the compared window that needs saying — unless the range is still in
   /// progress: the figures then sum it only up to today

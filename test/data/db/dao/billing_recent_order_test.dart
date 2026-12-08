@@ -7,7 +7,7 @@ import 'package:admin/data/db/dao/invoice_dao.dart';
 import 'package:admin/data/db/dao/quote_dao.dart';
 
 /// The ordering behind "most recent at the top" on the dashboard's Invoices &
-/// Quotes panel (invoiceninja/flutter#155).
+/// Quotes panel (invoiceninja/app#155).
 ///
 /// `date` is date-only, so every document a company issued today ties on it and
 /// the `id` backstop — a hashid, ascending — decides. That silently returns an

@@ -53,7 +53,7 @@ class _SystemLogsScreenState extends State<SystemLogsScreen> {
   // active company changes — mirroring SettingsCompanyScopedHost.
   String _scopedCompanyId = '';
 
-  /// System Logs filters (invoiceninja/flutter#60). Null = "All". Both are
+  /// System Logs filters (invoiceninja/app#60). Null = "All". Both are
   /// view-only — the feed is a cached read model, so filtering is a local
   /// `where` over what `watch` already emitted, with no refetch.
   int? _categoryFilter;
@@ -562,7 +562,7 @@ class _SystemLogsScreenState extends State<SystemLogsScreen> {
 }
 
 /// Category + outcome filters for the System Logs feed
-/// (invoiceninja/flutter#60).
+/// (invoiceninja/app#60).
 ///
 /// Both dropdowns are built from the rows actually loaded, so the account
 /// never gets to pick a filter that can only return nothing — and the bar

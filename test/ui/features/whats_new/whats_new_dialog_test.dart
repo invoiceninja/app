@@ -40,7 +40,7 @@ const _withHighlights = ReleaseNotes(
     ReleaseNoteItem('Added: Reports rebuilt.'),
     ReleaseNoteItem(
       'Fixed: Big amounts keep their cents '
-      '[#176](https://github.com/invoiceninja/flutter/issues/176)',
+      '[#176](https://github.com/invoiceninja/app/issues/176)',
     ),
     ReleaseNoteItem('Updated: Search finds more.'),
   ],

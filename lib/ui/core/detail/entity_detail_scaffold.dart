@@ -642,7 +642,7 @@ class _EntityDetailScaffoldState<T> extends State<EntityDetailScaffold<T>> {
             builder: (context) {
               final body = widget.bodyBuilder(context, item);
               // Selectable on every platform: drag + Cmd/Ctrl+C with a mouse,
-              // long-press on touch (invoiceninja/flutter#188), where a value's
+              // long-press on touch (invoiceninja/app#188), where a value's
               // tap-to-copy still copies the whole value in one tap.
               return AppSelectionArea(child: body);
             },

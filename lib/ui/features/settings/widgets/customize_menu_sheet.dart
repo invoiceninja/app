@@ -15,7 +15,7 @@ import 'package:admin/ui/features/shell/widgets/sidebar_menu_entries.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 
 /// Open the main-menu editor: drag to reorder, switch to hide
-/// (invoiceninja/flutter#125).
+/// (invoiceninja/app#125).
 ///
 /// Wide (≥600) → a centred dialog capped at the settings 720 width. Narrow → a
 /// scroll-controlled bottom sheet. Both host the same live editor, and both

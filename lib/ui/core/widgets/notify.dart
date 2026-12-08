@@ -149,7 +149,7 @@ class Notify {
   /// Guarantee a *failure* still says something.
   ///
   /// [ToastController.show] drops a toast with nothing renderable (that blank,
-  /// stretched card is invoiceninja/flutter#30), which is right for a
+  /// stretched card is invoiceninja/app#30), which is right for a
   /// confirmation but wrong for an error: several call sites hand us a raw
   /// server string that can legitimately be `""` (`ApiException.message` is
   /// non-nullable, so `{"message":""}` arrives as an empty title, and `??`

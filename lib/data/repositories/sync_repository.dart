@@ -820,7 +820,7 @@ class SyncRepository {
   /// because a discard the user asked for can't be vetoed by cleanup — a
   /// throw here used to abandon the whole discard, leaving the row queued
   /// with no feedback at all (the symptom reported in
-  /// invoiceninja/flutter#44, though never confirmed as that report's cause).
+  /// invoiceninja/app#44, though never confirmed as that report's cause).
   /// It can fail on a DAO/DB error, or on a repo that hasn't overridden
   /// `BaseEntityRepository.deleteLocalById`, which throws by default.
   /// WARNING lands in the diagnostics log, so the next report names the
@@ -941,7 +941,7 @@ class SyncRepository {
         // Said only for the active company: another company's rows are in
         // its own Outbox, and the shell's View opens this one's. Not for an
         // upload of the parent record itself (a receipt attached on its create
-        // form, invoiceninja/flutter#173): the parent's own event already
+        // form, invoiceninja/app#173): the parent's own event already
         // speaks for the record, and one modal per attachment on top of the
         // form's inline error was a storm. The form re-queues them on its
         // next Save (`BaseEntityRepository.replaceUnsentDocumentUploads`).
@@ -1482,7 +1482,7 @@ class SyncRepository {
   /// Every drain trigger was an event — an edit, a reconnect, the app coming
   /// back, the 5-minute refresh — so a 5 s backoff on a quiet desktop waited
   /// out the refresh, and where the app can't see the network (Flatpak, Snap)
-  /// no reconnect ever came (invoiceninja/flutter#228). Takes effect at the
+  /// no reconnect ever came (invoiceninja/app#228). Takes effect at the
   /// end of the next pass, which every caller makes or has coming.
   void startRetries() => _retriesOn = true;
 
@@ -1525,7 +1525,7 @@ class SyncRepository {
   /// Not while the device is known to be offline, when every row would fail:
   /// a photo waiting to go is read and cleaned of its location on each try.
   /// The reconnect sends them. Where the app can't see the network it reads as
-  /// online, so those (invoiceninja/flutter#228) still go.
+  /// online, so those (invoiceninja/app#228) still go.
   Future<void> _timedRetry(String companyId) async {
     if (!_mayRetry(companyId) || !await _probablyOnline()) return;
     if (!_mayRetry(companyId)) return;

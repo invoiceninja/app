@@ -8,7 +8,7 @@ Companion to CLAUDE.md § Sync — non-obvious rules (the real-time bullet). Wha
 
 **Why not apply the payload.** Most events carry the full transformed record (`DefaultResourceBroadcast::broadcastWith` runs the entity's `Transformer`). Applying it directly would be a second write path into Drift, and every guard the delta path already has would have to be rebuilt on it: upsert-only, never over a newer or dirty local row, bound to the company whose token fetched it, dropped when a logout lands mid-flight (`_sessionGeneration`). The delta costs one request per burst of events. Re-deriving those guards would cost a correctness bug nobody would see until it overwrote an unsynced edit. The payload is a doorbell.
 
-**Why it exists at all.** invoiceninja/flutter#170: a colleague chased invoices that had already been paid, because the app showed days-old data. The 5-minute foreground poll narrowed that window but didn't close it. With the channel open, a payment made in the portal reaches the invoice list, the detail screen and the dashboard in about the debounce plus one request.
+**Why it exists at all.** invoiceninja/app#170: a colleague chased invoices that had already been paid, because the app showed days-old data. The 5-minute foreground poll narrowed that window but didn't close it. With the channel open, a payment made in the portal reaches the invoice list, the detail screen and the dashboard in about the debounce plus one request.
 
 **What still relies on the poll.** Anything the server doesn't broadcast (most edits made in another client), and every self-hosted install. The poll is unchanged and stays the fallback.
 

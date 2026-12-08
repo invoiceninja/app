@@ -51,7 +51,7 @@ import 'package:admin/ui/features/dashboard/widgets/upcoming_recurring_invoices_
 /// the app bar, and the range was shown as an untappable line of small
 /// capitals at the top of this list.
 ///
-/// **There are no quick-action tiles** (invoiceninja/flutter#164): creating is
+/// **There are no quick-action tiles** (invoiceninja/app#164): creating is
 /// the screen's `+` sheet (`DashboardCreateFab`), which stays on screen while
 /// the page scrolls.
 /// Rows a list panel shows on the narrow layout.
@@ -165,7 +165,7 @@ class MobileDashboardBody extends StatelessWidget {
       can: (p) => me?.can(p) ?? false,
     );
     // `hidden` is the set of panels this device is leaving out because they
-    // have nothing to show (invoiceninja/flutter#161) — on by default on a
+    // have nothing to show (invoiceninja/app#161) — on by default on a
     // phone. The builder is what rebuilds this list when a panel empties: a
     // section emission only reaches its own card.
     return HiddenEmptyPanelsBuilder(
@@ -326,7 +326,7 @@ class MobileDashboardBody extends StatelessWidget {
       dashboardDense(context) ? InSpacing.sm : InSpacing.lg(context);
 
   /// "2 empty panels hidden", closing the page — the one hint a phone gives
-  /// that "Hide empty panels" is leaving something out (invoiceninja/flutter#161).
+  /// that "Hide empty panels" is leaving something out (invoiceninja/app#161).
   /// The preference is on by default here, so an upgraded user's empty panels
   /// simply vanish; this line is how they find out why, and it opens Customize
   /// on the Panels tab, where each hidden row says so and the switch lives.

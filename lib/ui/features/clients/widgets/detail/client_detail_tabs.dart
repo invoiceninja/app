@@ -39,7 +39,7 @@ import 'package:admin/ui/features/tasks/views/task_list_screen.dart';
 /// `react/src/pages/clients/show/hooks/useTabs.tsx`, but the record's own
 /// history leads the strip: Comments then Activity, both views of one feed.
 /// Activity used to sit 15th of 15, which on the 440-560 px pane is four
-/// screens of horizontal scrolling away (invoiceninja/flutter#122). React
+/// screens of horizontal scrolling away (invoiceninja/app#122). React
 /// diverges here anyway — it puts `History / Activity` 10th of 12, ahead of
 /// Documents and Settings.
 /// Tab scaffolding is delegated to [EntityDetailTabs] in

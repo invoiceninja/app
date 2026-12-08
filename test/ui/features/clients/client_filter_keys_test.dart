@@ -254,7 +254,7 @@ void main() {
     test('removeValue lands on the default, never the empty set', () async {
       final vm = await makeVm();
       const key = IsFilterKey();
-      // invoiceninja/flutter#126: removing the last state used to clear the
+      // invoiceninja/app#126: removing the last state used to clear the
       // dimension entirely, which meant "no restriction" — deleted rows, from
       // a gesture that reads as "stop filtering", with no chip and no
       // clear-filters button left to undo it. Remove the state the default

@@ -152,7 +152,7 @@ const _kRateAppTerms = ['rate', 'rating', 'review', 'star', 'feedback'];
 
 /// The group of the palette's Help hits — Contact Us, User Guide, Support
 /// Forum — and its heading's key. A desktop user with the sidebar collapsed
-/// found no way to send feedback (invoiceninja/flutter#191); typing it is the
+/// found no way to send feedback (invoiceninja/app#191); typing it is the
 /// other way in.
 const String kHelpSearchGroup = 'help';
 
@@ -255,7 +255,7 @@ double _macCaptionInset() {
 ///    a permanent 56-px `PreferredSize`). At rest the card shrink-wrapped to
 ///    just its field, so the two landed ~20 px apart and read as one control:
 ///    users thought they were searching the page behind
-///    (invoiceninja/flutter#102). The page reuses the `Dialog.fullscreen` +
+///    (invoiceninja/app#102). The page reuses the `Dialog.fullscreen` +
 ///    `Scaffold` + `AppBar` shape the app already gives every other
 ///    phone-width modal (`ClientCreateDialog._fullscreen`,
 ///    `DesignEditScreen`) and narrow *list* search
@@ -1454,7 +1454,7 @@ class _CommandPaletteState extends State<_CommandPalette> {
   /// the `?` dialog and this card's own field use. It was flat
   /// `↑↓ · ↵ · esc` text, which put two treatments of one idea ~40 px apart:
   /// this row, and the keycap directly above it
-  /// (invoiceninja/flutter#103). The middots went with it — a bordered cap is
+  /// (invoiceninja/app#103). The middots went with it — a bordered cap is
   /// already its own visual unit, so the runs separate on space. `Enter` and
   /// `Esc` are spelled out rather than drawn as `↵` / `⎋`, matching the `?`
   /// dialog and what `KeyBinding.displayGlyphs` produces for a rebind.
@@ -1563,7 +1563,7 @@ class _CommandPaletteState extends State<_CommandPalette> {
         decoration: InputDecoration(
           // `search_placeholder` ("Find invoices, clients, and more"), not the
           // bare `search`: saying what this searches is the other half of
-          // flutter#102, whose reporter's users read a lone magnifier as
+          // app#102, whose reporter's users read a lone magnifier as
           // "search *this page*". A real Transifex key, so it keeps its
           // translation everywhere the bundle has one.
           hintText: context.tr('search_placeholder'),
@@ -1614,7 +1614,7 @@ class _CommandPaletteState extends State<_CommandPalette> {
               // One cap per glyph — `[⌘][K]`, not a single `⌘K` cap, which
               // rendered `CtrlK` with no gap on Windows and Linux. Default
               // ink, like every other KeyCap in the app; this chip was the
-              // only dimmed one (invoiceninja/flutter#103). The user's own
+              // only dimmed one (invoiceninja/app#103). The user's own
               // binding, so a rebound palette shows what they set and an
               // unbound one shows nothing.
               if (_paletteGlyphs(context) case final keys?)

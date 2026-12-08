@@ -12,7 +12,7 @@ import '../../../../../_localization_helper.dart';
 /// `public_notes` / `private_notes` are HTML on the wire — this app writes it,
 /// the React client writes it, and the pre-v5 apps wrote it — so a read-only
 /// card has to render the words rather than the markup. Before
-/// invoiceninja/flutter#159 anything authored on the web painted raw `<p>`
+/// invoiceninja/app#159 anything authored on the web painted raw `<p>`
 /// tags at the user here.
 
 Client _client({String privateNotes = '', String publicNotes = ''}) =>

@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:admin/domain/activity/activity_view_events.dart';
 import 'package:admin/ui/core/detail/detail_tab_indices.dart';
 
-/// Source-level guards for the comments surfaces (invoiceninja/flutter#121).
+/// Source-level guards for the comments surfaces (invoiceninja/app#121).
 ///
 /// Scanned rather than exercised, for the reason `call_note_wiring_test.dart`
 /// and `status_tab_wiring_test.dart` are: every failure here is **silent**.
@@ -89,7 +89,7 @@ void main() {
   });
 
   test('the strip leads with Comments then Activity', () {
-    // invoiceninja/flutter#122: Activity used to sit LAST — 15th of 15 on a
+    // invoiceninja/app#122: Activity used to sit LAST — 15th of 15 on a
     // client, four screens of horizontal scrolling away on the 440-560 px
     // pane — while Comments, which is only a filtered view of the same feed,
     // sat first. Nothing in the type system notices a twelfth host, or a new
@@ -140,7 +140,7 @@ void main() {
     // Comments sat second-to-last there; a host that reorders its strip
     // without re-aiming this opens the wrong tab, silently.
     //
-    // Three things changed with invoiceninja/flutter#154, each making this
+    // Three things changed with invoiceninja/app#154, each making this
     // stricter rather than looser:
     //
     // 1. The literal `0` became `kCommentsTabIndex`, and a second channel
@@ -244,7 +244,7 @@ void main() {
   });
 
   test('every billing doc with a viewed status links its pill', () {
-    // invoiceninja/flutter#154. Nothing in the type system notices a fifth
+    // invoiceninja/app#154. Nothing in the type system notices a fifth
     // billing doc gaining a viewed status with no link, or one of the four
     // losing its — and there is no widget test on any of the four detail
     // headers to catch it either. Derived from the id map rather than a list,
@@ -381,7 +381,7 @@ void main() {
   test('every host names itself, because that now decides navigation', () {
     // `hostWireName` started as a label — which record a *note* was filed
     // against (#121) — so a host that forgot it lost a meta-line suffix and
-    // nothing else. Since invoiceninja/flutter#143 it also decides whether a
+    // nothing else. Since invoiceninja/app#143 it also decides whether a
     // row is a navigation target at all: the record on screen is skipped when
     // resolving one, so a host that omits it ships a chevron on every row
     // about itself, opening the screen the user is already standing on.

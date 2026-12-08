@@ -18,7 +18,7 @@ import '../../../../../_support/phone_actions_test_services.dart';
 
 /// The vendor record screen's Contacts card.
 ///
-/// invoiceninja/flutter#115: a vendor carries an all-blank contact the user
+/// invoiceninja/app#115: a vendor carries an all-blank contact the user
 /// never filled in, so `contacts.isEmpty` is never the question — the card
 /// used to render that row as `(no name)` beside a primary star.
 ///
@@ -58,7 +58,7 @@ void main() {
 
   /// A contact whose ONLY content is the address the **server** minted when it
   /// first reached the vendor portal (`Str::random(15) . '@example.com'`) —
-  /// blanked by `VendorContact.fromApi` (invoiceninja/flutter#116).
+  /// blanked by `VendorContact.fromApi` (invoiceninja/app#116).
   VendorContact placeholderOnly({
     String email = 'dq9GHaI6Dncm0Zd@example.com',
   }) => contact(email: email, isPrimary: true);

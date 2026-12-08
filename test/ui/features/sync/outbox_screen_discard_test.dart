@@ -23,7 +23,7 @@ import 'package:admin/data/prefs/device_pref_keys.dart';
 import '../../../_localization_helper.dart';
 import '../../../_support/device_prefs_test_support.dart';
 
-/// invoiceninja/flutter#44: "Discard doesn't immediately remove the item from
+/// invoiceninja/app#44: "Discard doesn't immediately remove the item from
 /// view; requires re-entering Outbox."
 ///
 /// The pin is the *first* test: with the discard held open, the tile must
@@ -95,7 +95,7 @@ class _FakeServices implements Services {
   final SyncRepository sync;
 
   /// Discard drops a local edit the server has never seen, so it sits behind
-  /// the "Confirm actions" gate (invoiceninja/flutter#49).
+  /// the "Confirm actions" gate (invoiceninja/app#49).
   @override
   final ConfirmActionsController confirmActions;
 
@@ -263,7 +263,7 @@ void main() {
     await teardownTree(tester);
   });
 
-  group('confirm gate (invoiceninja/flutter#49)', () {
+  group('confirm gate (invoiceninja/app#49)', () {
     // Discard is the one action in the app that destroys a local edit the
     // server has never seen, and unlike document/bulk delete it has no
     // password sheet standing in for a confirmation.

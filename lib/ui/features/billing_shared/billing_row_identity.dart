@@ -8,7 +8,7 @@ import 'package:admin/ui/features/billing_shared/billing_row_subtitle.dart';
 
 /// Builds the party's name label (`ClientNameLabel` / `VendorNameLabel`) in
 /// the [style] and [maxLines] [BillingRowIdentity] hands it. Never
-/// `link: true` — invoiceninja/flutter#128, `no_list_tile_name_link_test`.
+/// `link: true` — invoiceninja/app#128, `no_list_tile_name_link_test`.
 typedef BillingPartyLabelBuilder =
     Widget Function(TextStyle style, int maxLines);
 

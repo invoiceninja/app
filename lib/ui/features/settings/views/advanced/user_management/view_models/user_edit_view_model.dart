@@ -223,7 +223,7 @@ class UserEditViewModel extends GenericEditViewModel<User> {
   /// `StoreUserRequest` requires first name, last name and email — all three
   /// `required|bail`. Only the first two were gated client-side (and last name
   /// not at all), so saving without one toasted "Successfully created user"
-  /// and left a dead 422 row in the outbox (invoiceninja/flutter#66).
+  /// and left a dead 422 row in the outbox (invoiceninja/app#66).
   ///
   /// Create-only: `UpdateUserRequest` marks email `sometimes` and does not
   /// mention the names, so an existing record with a blank one stays editable.

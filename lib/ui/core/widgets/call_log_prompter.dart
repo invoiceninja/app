@@ -23,7 +23,7 @@ const Duration kMinCallAwayDuration = Duration(seconds: 20);
 const Duration kMaxCallAwayDuration = Duration(hours: 4);
 
 /// Offers to log a call when the user comes back from the dialer
-/// (invoiceninja/flutter#120).
+/// (invoiceninja/app#120).
 ///
 /// Mounted beside `ToastHost` in `main.dart` so it can raise a toast over any
 /// route, and — like `ShortcutHintOverlay` next to it — it paints nothing. It

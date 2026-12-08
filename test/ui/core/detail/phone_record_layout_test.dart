@@ -1,4 +1,4 @@
-// The phone form of the record layout (invoiceninja/flutter#187,
+// The phone form of the record layout (invoiceninja/app#187,
 // `docs/detail-screen-layout.md` § The phone record layout): the same order,
 // denser — and only on a phone. Every case runs both ways, because the
 // pointer layout must not move.

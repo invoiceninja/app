@@ -14,7 +14,7 @@
 /// reads `defaultTargetPlatform`, and on web that derives from the *browser's
 /// OS*. Headless Chrome on a Mac reports `macOS`, so a 390 px capture would
 /// render the narrow *layout* with *desktop* hit targets, and the whole class
-/// of "touch target too small" bug (invoiceninja/flutter#11) would be
+/// of "touch target too small" bug (invoiceninja/app#11) would be
 /// invisible. The override is checked on every call and is unconditional on
 /// web (`_platform_web.dart` reads it straight off the getter, no `assert`
 /// wrapper), so it works here. `Env.isMobile` / `Env.isDesktop` short-circuit

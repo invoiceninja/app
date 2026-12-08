@@ -9,7 +9,7 @@ import 'package:admin/data/prefs/device_prefs_store.dart';
 import '../_support/device_prefs_test_support.dart';
 
 /// Tests target the HideEmptyPanelsController persistence contract
-/// (invoiceninja/flutter#161):
+/// (invoiceninja/app#161):
 ///   * null means automatic — nothing is stored, and a fresh controller
 ///     carries no choice of its own
 ///   * [HideEmptyPanelsController.effectiveFor] turns automatic into the

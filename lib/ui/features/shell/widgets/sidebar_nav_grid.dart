@@ -21,7 +21,7 @@ const double kSidebarMenuTileGap = InSpacing.sm;
 ///
 /// A larger value silently costs the whole feature. At **84** the *drawer*
 /// renders two columns even at normal text scale, which is barely denser than
-/// the list layout it replaces and is not the grid invoiceninja/flutter#125
+/// the list layout it replaces and is not the grid invoiceninja/app#125
 /// asked for. At **76** it is three at normal scale but drops to two the moment
 /// the user picks Large — the app offers four text sizes and the OS scaler
 /// passes through unclamped, so that is an ordinary state, not an edge case.
@@ -48,7 +48,7 @@ int sidebarMenuColumns({required double width, required double textScale}) {
   return fits.clamp(2, 4);
 }
 
-/// The "pills" layout for the sidebar's nav block (invoiceninja/flutter#125):
+/// The "pills" layout for the sidebar's nav block (invoiceninja/app#125):
 /// [tiles] laid out in equal-width columns, icon-above-label cards rather than
 /// full-width rows.
 ///

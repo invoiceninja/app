@@ -831,7 +831,7 @@ void main() {
   });
 
   /// The `/activity` screen's "Updated N ago" follows this, so every writer of
-  /// the row moves it (invoiceninja/flutter#162).
+  /// the row moves it (invoiceninja/app#162).
   group('watchActivitiesFetchedAt (issue #162)', () {
     test('emits null, then each write time of the activities row — and nothing '
         'for a write to another kind', () async {
@@ -881,7 +881,7 @@ void main() {
 
   /// The Sync pass calls [DashboardRepository.refreshListCards] so the
   /// `/activity` screen and the dashboard's list cards stop showing pre-sync
-  /// rows (invoiceninja/flutter#160).
+  /// rows (invoiceninja/app#160).
   group('refreshListCards (issue #160)', () {
     /// Seed every list-card endpoint. Totals and chart are deliberately left
     /// unseeded — half of what these tests pin is what `refreshListCards`

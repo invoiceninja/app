@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<!-- The container the extension hands shared files to the app through
-	     (invoiceninja/flutter#173). Same group as Runner.entitlements; it must
+	     (invoiceninja/app#173). Same group as Runner.entitlements; it must
 	     be registered and enabled on both App IDs before a device or App Store
 	     build can be provisioned — docs/store-deployment-setup.md. -->
 	<key>com.apple.security.application-groups</key>

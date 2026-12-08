@@ -446,7 +446,7 @@ abstract class BaseEntityRepository<TDomain, TApi> {
   }
 
   /// Move the record's unsent document uploads behind a create of it that was
-  /// just re-sent under [tempId] (invoiceninja/flutter#173 — New Expense queues
+  /// just re-sent under [tempId] (invoiceninja/app#173 — New Expense queues
   /// its attached files under the record's temp id). Returns how many moved.
   ///
   /// A create the server rejected takes its uploads down with it
@@ -500,7 +500,7 @@ abstract class BaseEntityRepository<TDomain, TApi> {
 
   /// Replace whatever uploads earlier create attempts of the record [tempId]
   /// left unsent with the ones [enqueue] queues now, in one transaction
-  /// (invoiceninja/flutter#173). For a create form that holds its own
+  /// (invoiceninja/app#173). For a create form that holds its own
   /// attachments (New Expense): the form's list is the truth for each attempt.
   ///
   /// The rows can't be: a rejected create's uploads die with it, the
@@ -1508,7 +1508,7 @@ abstract class BaseEntityRepository<TDomain, TApi> {
   /// One predicate, two consumers, so the cursor READ gate and the cursor
   /// ADVANCE gate can never disagree again (they did: the read gate ignored
   /// `extraFilters` / `states` while the advance gate honoured both, which is
-  /// flutter#32):
+  /// app#32):
   ///
   ///  * **READ** ([shouldReadCursor]) — a narrowed page-1 fetch must NOT apply
   ///    the `updated_at >=` keyset cursor. The server ANDs the watermark onto
@@ -1759,7 +1759,7 @@ abstract class BaseEntityRepository<TDomain, TApi> {
     //    as a contract every call site owes you; a new scope param is safe the
     //    moment it lands in `extraFilters`.
     //    It is written out anyway because DIVERGENCE between this gate and
-    //    `isNarrowedFetch` is precisely what flutter#32 was — the two
+    //    `isNarrowedFetch` is precisely what app#32 was — the two
     //    disagreed, and a stale enumeration is how they start to.
     final hasClientScope =
         resolvedExtra.containsKey('client_id') ||
@@ -2623,7 +2623,7 @@ abstract class BaseEntityRepository<TDomain, TApi> {
   /// `refreshResponse()` parses the full `first_load` include set
   /// unconditionally, so every delta refresh ships each of these tables
   /// filtered to `updated_at >= <watermark>`. Dropping it on the floor is what
-  /// let a long-lived session show days-old data (invoiceninja/flutter#170).
+  /// let a long-lived session show days-old data (invoiceninja/app#170).
   ///
   /// Two things this adds on top of [applyBundleUpsertOnly]:
   ///

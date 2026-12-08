@@ -296,7 +296,7 @@ class DashboardViewModel extends ChangeNotifier {
 
   /// The panel kinds whose section has **loaded and holds no rows** — exactly
   /// the panels whose card would render its "No …" state
-  /// (`ListSectionState.empty`, invoiceninja/flutter#161). Both dashboard
+  /// (`ListSectionState.empty`, invoiceninja/app#161). Both dashboard
   /// bodies and the Customize sheet read it through `HiddenEmptyPanelsBuilder`
   /// to leave those panels out when the device hides empty panels.
   ///
@@ -681,7 +681,7 @@ class DashboardViewModel extends ChangeNotifier {
       _runRefresh(reportGlobalError: true, rearmPanels: true);
 
   /// A Sync pass for this company ran to its end: refetch everything, exactly
-  /// as the Refresh button does (invoiceninja/flutter#162).
+  /// as the Refresh button does (invoiceninja/app#162).
   ///
   /// The pass re-downloads the entity tables and — through its #160 tail — the
   /// list cards, but the totals, chart and configured cards are keyed by

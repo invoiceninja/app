@@ -7,7 +7,7 @@ import 'package:admin/ui/core/list/entity_actions_popup_button.dart';
 
 import '../../features/shell/_shell_test_helpers.dart';
 
-/// End-to-end contract for the "Confirm actions" gate (invoiceninja/flutter#49).
+/// End-to-end contract for the "Confirm actions" gate (invoiceninja/app#49).
 ///
 /// Covers the two halves that can drift apart:
 ///   * the *interception* — every `EntityActionItem` surface must route

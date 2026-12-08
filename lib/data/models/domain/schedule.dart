@@ -328,7 +328,7 @@ const _kDateParameterKeys = <String>{'start_date', 'end_date'};
 /// only renders them when `date_range == 'custom'`, every non-custom
 /// `email_report` create 422'd: the row landed in Drift, the outbox POST was
 /// rejected, and the list showed a schedule that was never saved
-/// (invoiceninja/flutter#43).
+/// (invoiceninja/app#43).
 ///
 /// Scoped deliberately to these two keys: they are the only date params in
 /// the API surface declared without `sometimes`/`nullable`. Every other date

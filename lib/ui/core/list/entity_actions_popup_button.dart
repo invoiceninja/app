@@ -61,7 +61,7 @@ class EntityActionsPopupButton<A> extends StatelessWidget {
   /// overflow that painted across the neighbouring select slot and put the
   /// `…` button's right edge outside its parent's bounds, where it can't be
   /// hit-tested. They were also 40, under the app's own 44 px touch floor.
-  /// Both halves of invoiceninja/flutter#89's "no way to delete" report.
+  /// Both halves of invoiceninja/app#89's "no way to delete" report.
   ///
   /// Three details make this exact rather than approximate, and dropping any
   /// one of them silently changes the size instead of failing:

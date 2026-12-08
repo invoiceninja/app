@@ -816,7 +816,7 @@ const kSettingsSearchCatalog = <String, List<SettingsSearchTab>>{
     ),
     // Its own page under Payment Settings (company scope only): hide unused
     // payment types from the Type pickers and rename one
-    // (invoiceninja/flutter#191, docs/payment-types.md).
+    // (invoiceninja/app#191, docs/payment-types.md).
     SettingsSearchTab(
       'payment_types',
       kPaymentTypesSearchKeys,
@@ -1306,7 +1306,7 @@ const kSettingsSearchCatalog = <String, List<SettingsSearchTab>>{
       // "Verification Pending" and went looking lands on User Management,
       // where Resend Email is, rather than on the Device Settings toggle that
       // merely hides such users from Assigned User fields
-      // (invoiceninja/flutter#150).
+      // (invoiceninja/app#150).
       'verification_pending',
       'new_user',
       'edit_user',
@@ -1329,7 +1329,7 @@ const kSettingsSearchCatalog = <String, List<SettingsSearchTab>>{
   ],
   'system_logs': [
     SettingsSearchTab('', [
-      // Feed filters (invoiceninja/flutter#60).
+      // Feed filters (invoiceninja/app#60).
       'category',
       'status',
       ...kDebugPanelSearchKeys,

@@ -17,7 +17,7 @@ enum TasksViewMode { list, daily, weekly, calendar, kanban }
 ///
 /// Null — not [TasksViewMode.list] — is the whole point: the caller then falls
 /// back to the remembered preference (see [resolveTasksViewMode]), which is what
-/// fixes invoiceninja/flutter#133.
+/// fixes invoiceninja/app#133.
 ///
 /// `'full'` must land in the null arm, and that is not defensive coding: the
 /// `view` key is **overloaded**. `MasterDetailLayout` writes `?view=full` for

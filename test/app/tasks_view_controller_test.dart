@@ -8,7 +8,7 @@ import 'package:admin/data/prefs/device_prefs_store.dart';
 import 'package:admin/domain/tasks/tasks_view_mode.dart';
 
 /// The persistence contract for the Tasks layout preference
-/// (invoiceninja/flutter#133):
+/// (invoiceninja/app#133):
 ///   * null until the user picks something — `resolveTasksViewMode` owns the
 ///     `list` default, so "fresh install", "cleared" and "unreadable" are one
 ///     state rather than three

@@ -16,7 +16,7 @@ import 'package:admin/ui/features/billing_shared/line_item_find.dart';
 ///
 /// Six things here are load-bearing and every one of them fails silently.
 ///
-/// **1. `StackFit.expand` is the fix for invoiceninja/flutter#141.** The
+/// **1. `StackFit.expand` is the fix for invoiceninja/app#141.** The
 /// default `StackFit.loose` hands a non-positioned child `constraints
 /// .loosen()`, so the scroll view shrink-wrapped to its content and the
 /// `Stack` parked it at its default `AlignmentDirectional.topStart`. A
@@ -40,7 +40,7 @@ import 'package:admin/ui/features/billing_shared/line_item_find.dart';
 /// removing the FAB there would leave those users no way to open the picker
 /// and no ⌘N to fall back on. Below the threshold the mobile card list carries
 /// `Add Items` in both its states, which is the same-verb substitute
-/// CLAUDE.md's flutter#135 rule requires before a FAB may go.
+/// CLAUDE.md's app#135 rule requires before a FAB may go.
 ///
 /// **4. One width read, two consumers.** Both the FAB gate and the min-height
 /// come off this single `LayoutBuilder`, and the gate subtracts the same

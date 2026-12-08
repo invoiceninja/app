@@ -24,7 +24,7 @@ import 'package:admin/ui/features/clients/widgets/client_create_dialog.dart';
 /// invalid", and the user is left with a `SaveFailedBanner` offering Retry and
 /// Discard, neither of which can ever succeed. Worse, the optimistic Drift
 /// write has already landed the new client, so the record reads wrong locally
-/// until the dead row is discarded. That is invoiceninja/flutter#158; the fix
+/// until the dead row is discarded. That is invoiceninja/app#158; the fix
 /// is to stop offering the edit and say why.
 ///
 /// The predicate is `!vm.isCreate` and nothing else. It freezes only a record

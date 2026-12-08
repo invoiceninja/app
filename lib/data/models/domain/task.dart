@@ -131,10 +131,10 @@ extension TaskDerived on Task {
   ///
   /// Delegates to `workedDuration`, so a booking — a stopped entry that ends
   /// in the future — contributes **nothing**. Before that, converting a quote
-  /// line into a dated task (invoiceninja/flutter#88) and then invoicing it
+  /// line into a dated task (invoiceninja/app#88) and then invoicing it
   /// billed the schedule: the hours were counted the moment they were booked,
   /// and again when the work was actually logged. That is the money half of
-  /// invoiceninja/flutter#149's "allocated vs. worked", and it is why
+  /// invoiceninja/app#149's "allocated vs. worked", and it is why
   /// [loggedDuration] — which still totals every entry — must not be used
   /// for an invoice.
   /// Where this task sits relative to its own bookings at [now].

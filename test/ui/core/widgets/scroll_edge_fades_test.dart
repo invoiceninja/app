@@ -5,7 +5,7 @@ import 'package:admin/ui/core/widgets/scroll_edge_fades.dart';
 
 /// [ScrollEdgeFades] backs the billing-doc edit strips, which still scroll in
 /// German, on a 360 px phone and at large text scale after
-/// invoiceninja/flutter#140. Before it there was no fade, no scroll
+/// invoiceninja/app#140. Before it there was no fade, no scroll
 /// controller and no reveal anywhere on those strips: the last tab was simply
 /// cut off, which is what the reporter charitably read as a deliberate hint.
 Future<void> _pump(

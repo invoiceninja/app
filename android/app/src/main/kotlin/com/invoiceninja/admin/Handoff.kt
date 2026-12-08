@@ -7,7 +7,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Carries what an engine-free trampoline received — a share
- * ([ShareReceiverActivity], invoiceninja/flutter#173) or a deep link
+ * ([ShareReceiverActivity], invoiceninja/app#173) or a deep link
  * ([DeepLinkReceiverActivity]) — to [MainActivity] inside the process. The
  * intent between them holds only a one-time token ([EXTRA_TOKEN]); the payload
  * never travels in it.

@@ -405,7 +405,7 @@ void main() {
 
       testWidgets('tablet Items-tab picker FAB hero tag', (tester) async {
         // Over the wide table only — phones add items inline, so there is no
-        // FAB there at all (invoiceninja/flutter#142).
+        // FAB there at all (invoiceninja/app#142).
         final fixture = await mount(tester, doc, 900);
         await showTab(tester, tabBarLabels(tester).first.indexOf('Items'));
         expect(

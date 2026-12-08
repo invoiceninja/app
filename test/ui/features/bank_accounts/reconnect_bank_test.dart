@@ -118,7 +118,7 @@ void main() {
       () async {
         // Regression guard: the connect flow still sends exactly {context} —
         // adding the optional param must not alter it, and `platform` must
-        // stay gone (invoiceninja/flutter#69).
+        // stay gone (invoiceninja/app#69).
         final c = _capture();
         await BankAccountsApi(c.client).oneTimeToken(context: 'yodlee');
         expect(c.bodies.single.keys.toSet(), {'context'});

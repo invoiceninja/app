@@ -5,7 +5,7 @@ import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/tasks/task_day.dart';
 import 'package:admin/domain/tasks/task_schedule.dart';
 
-/// Booked-vs-worked rules (invoiceninja/flutter#149).
+/// Booked-vs-worked rules (invoiceninja/app#149).
 ///
 /// Fixtures are built with the LOCAL `DateTime(...)` constructor and compared
 /// against a local `now`, so every calendar-day derivation here is

@@ -228,7 +228,7 @@ class _ProductListTileState extends State<ProductListTile> {
           const SizedBox(height: 2),
           Text(
             // Same reasoning as the Description column — a reserved date
-            // keyword reads as the date it becomes (invoiceninja/flutter#93).
+            // keyword reads as the date it becomes (invoiceninja/app#93).
             expandDatePlaceholders(
               p.notes,
               formatter: FormatterScope.maybeOf(context),

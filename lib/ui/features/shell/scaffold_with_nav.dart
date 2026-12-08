@@ -571,7 +571,7 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
   /// its own body — URL first, then the remembered preference — because a view
   /// restored from `nav_state` carries no `?view=` at all, and reading just the
   /// URL would leave the pill back on top of the FAB on exactly the path
-  /// invoiceninja/flutter#133 exists to support.
+  /// invoiceninja/app#133 exists to support.
   /// [remembered] is passed in rather than read off `Services` so the caller can
   /// supply it from a `ValueListenableBuilder`: the Tasks view toggle changes the
   /// preference **without a router notification** (it `go`s an unchanged

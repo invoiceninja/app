@@ -347,12 +347,12 @@ const List<ReleaseNotes> kReleaseNotes = [
       ReleaseNoteItem(
         'Added: Choose a client\'s location on invoices, quotes, credits and '
         'recurring invoices '
-        '[#227](https://github.com/invoiceninja/flutter/issues/227)',
+        '[#227](https://github.com/invoiceninja/app/issues/227)',
       ),
       ReleaseNoteItem(
         'Added: Change a task\'s status from its menu, and sort tasks by '
         'status, date or due date '
-        '[#229](https://github.com/invoiceninja/flutter/issues/229)',
+        '[#229](https://github.com/invoiceninja/app/issues/229)',
       ),
       ReleaseNoteItem(
         'Added: Sort Add Items by price or a custom field, and filter reports '
@@ -360,12 +360,12 @@ const List<ReleaseNotes> kReleaseNotes = [
       ),
       ReleaseNoteItem(
         'Updated: Invoices and recurring invoices always have a Tasks tab '
-        '[#231](https://github.com/invoiceninja/flutter/issues/231), and the '
+        '[#231](https://github.com/invoiceninja/app/issues/231), and the '
         'floating timer can be minimized and moved',
       ),
       ReleaseNoteItem(
         'Fixed: Typing in the notes, terms and footer fields '
-        '[#230](https://github.com/invoiceninja/flutter/issues/230)',
+        '[#230](https://github.com/invoiceninja/app/issues/230)',
       ),
       ReleaseNoteItem(
         'Fixed: Line totals in the editor include the discount, long menus '
@@ -587,7 +587,7 @@ const List<ReleaseNotes> kReleaseNotes = [
       ReleaseNoteItem(
         'Updated: With task rounding on, Start or Resume just after stopping '
         'a timer continues that entry instead of being refused for an overlap '
-        '[#220](https://github.com/invoiceninja/flutter/issues/220)',
+        '[#220](https://github.com/invoiceninja/app/issues/220)',
       ),
       ReleaseNoteItem(
         "Updated: On a wide screen the dashboard shows the period's figures "
@@ -665,13 +665,13 @@ const List<ReleaseNotes> kReleaseNotes = [
         'Edit Columns picks the custom fields it shows, Move Top and Bottom '
         'reach the whole document, More Fields opens the full line, and Find '
         'works in the editor too '
-        '[#216](https://github.com/invoiceninja/flutter/issues/216) '
-        '[#217](https://github.com/invoiceninja/flutter/issues/217)',
+        '[#216](https://github.com/invoiceninja/app/issues/216) '
+        '[#217](https://github.com/invoiceninja/app/issues/217)',
       ),
       ReleaseNoteItem(
         'Updated: Private notes stand out near the top of a record, a new '
         "payment's invoice list follows the client "
-        '[#213](https://github.com/invoiceninja/flutter/issues/213), Log time '
+        '[#213](https://github.com/invoiceninja/app/issues/213), Log time '
         'in the daily and weekly task views can add to an existing task, and '
         'scroll bars are easier to find on desktop',
       ),
@@ -679,10 +679,10 @@ const List<ReleaseNotes> kReleaseNotes = [
         'Fixed: Dates in English (UK) and other languages use the right '
         'language, a quote with confirmed optional lines saves again, the '
         'template editor copies a whole selection '
-        '[#212](https://github.com/invoiceninja/flutter/issues/212), the SEPA '
+        '[#212](https://github.com/invoiceninja/app/issues/212), the SEPA '
         'QR code shows in email previews on web and Linux, and the app icon '
         'stays white in Dark icon mode '
-        '[#218](https://github.com/invoiceninja/flutter/issues/218)',
+        '[#218](https://github.com/invoiceninja/app/issues/218)',
       ),
     ],
   ),
@@ -728,8 +728,8 @@ const List<ReleaseNotes> kReleaseNotes = [
         "Added: An existing record's edit screen shows its documents, "
         'documents can be renamed, and photos and PDFs show thumbnails '
         '(Device Settings > Show Document Preview) '
-        '[#205](https://github.com/invoiceninja/flutter/issues/205) '
-        '[#206](https://github.com/invoiceninja/flutter/issues/206)',
+        '[#205](https://github.com/invoiceninja/app/issues/205) '
+        '[#206](https://github.com/invoiceninja/app/issues/206)',
       ),
       ReleaseNoteItem(
         "Updated: The Free plan's 5-client limit is shown up front, and a "
@@ -749,13 +749,13 @@ const List<ReleaseNotes> kReleaseNotes = [
       ),
       ReleaseNoteItem(
         'Fixed: A paid and archived invoice now leaves Unpaid and Outstanding '
-        '[#208](https://github.com/invoiceninja/flutter/issues/208), Add to '
+        '[#208](https://github.com/invoiceninja/app/issues/208), Add to '
         'invoice reaches an invoice already open in the editor '
-        '[#207](https://github.com/invoiceninja/flutter/issues/207), a '
+        '[#207](https://github.com/invoiceninja/app/issues/207), a '
         'restarted timer starts a blank time entry '
-        '[#210](https://github.com/invoiceninja/flutter/issues/210), signing '
+        '[#210](https://github.com/invoiceninja/app/issues/210), signing '
         'out keeps your preferences for when you sign back in '
-        '[#209](https://github.com/invoiceninja/flutter/issues/209), and on '
+        '[#209](https://github.com/invoiceninja/app/issues/209), and on '
         'Linux with an NVIDIA GPU the app draws on the GPU again',
       ),
     ],
@@ -803,17 +803,17 @@ const List<ReleaseNotes> kReleaseNotes = [
         'Added: Device Settings > Forms > After Saving chooses whether Save '
         'keeps the editor open or goes to the record. Tablets and desktops '
         'stay in the editor by default, phones go to the record '
-        '[#202](https://github.com/invoiceninja/flutter/issues/202)',
+        '[#202](https://github.com/invoiceninja/app/issues/202)',
       ),
       ReleaseNoteItem(
         'Added: Your theme, palettes and custom colours sync with your '
         'account, so they follow you to every device '
-        '[#199](https://github.com/invoiceninja/flutter/issues/199)',
+        '[#199](https://github.com/invoiceninja/app/issues/199)',
       ),
       ReleaseNoteItem(
         'Added: The invoice, quote, credit, recurring invoice and purchase '
         "order editors show the client's (or vendor's) notes under the "
-        'picker [#201](https://github.com/invoiceninja/flutter/issues/201)',
+        'picker [#201](https://github.com/invoiceninja/app/issues/201)',
       ),
       ReleaseNoteItem(
         'Updated: Search ranks and groups its results, with top hits and a '
@@ -829,8 +829,8 @@ const List<ReleaseNotes> kReleaseNotes = [
       ReleaseNoteItem(
         'Fixed: Typing into the new item row no longer drops keys, and a '
         'two-digit year such as 20.11.26 now reads as 2026 '
-        '[#203](https://github.com/invoiceninja/flutter/issues/203) '
-        '[#200](https://github.com/invoiceninja/flutter/issues/200)',
+        '[#203](https://github.com/invoiceninja/app/issues/203) '
+        '[#200](https://github.com/invoiceninja/app/issues/200)',
       ),
       ReleaseNoteItem(
         "Fixed: When a sign-in elsewhere replaces this device's session, the "
@@ -881,7 +881,7 @@ const List<ReleaseNotes> kReleaseNotes = [
       ReleaseNoteItem(
         'Added: Run Template returns the PDF, offers only the templates that '
         'match the record, and runs on clients, payments and tasks too '
-        '[#197](https://github.com/invoiceninja/flutter/issues/197)',
+        '[#197](https://github.com/invoiceninja/app/issues/197)',
       ),
       ReleaseNoteItem(
         'Added: Settings > Generated Numbers > File Names sets how invoice, '
@@ -984,8 +984,8 @@ const List<ReleaseNotes> kReleaseNotes = [
         'Fixed: On Linux with NVIDIA graphics the window showed the app in '
         'its lower-left quarter, and WOFF fonts went missing when the app '
         'rebuilt its font cache '
-        '[#196](https://github.com/invoiceninja/flutter/issues/196) '
-        '[#194](https://github.com/invoiceninja/flutter/issues/194)',
+        '[#196](https://github.com/invoiceninja/app/issues/196) '
+        '[#194](https://github.com/invoiceninja/app/issues/194)',
         hiddenOn: {ReleaseNoteSurface.appleStore},
       ),
       ReleaseNoteItem(
@@ -1003,7 +1003,7 @@ const List<ReleaseNotes> kReleaseNotes = [
         'each card, and adds collapsible columns, lanes by client, project '
         'or assignee, column time totals, a choice of card fields and an '
         'inline add '
-        '[#195](https://github.com/invoiceninja/flutter/issues/195)',
+        '[#195](https://github.com/invoiceninja/app/issues/195)',
       ),
       ReleaseNoteItem(
         'Fixed: The app could freeze when leaving a record, for example '
@@ -1013,7 +1013,7 @@ const List<ReleaseNotes> kReleaseNotes = [
         'Updated: On Linux, the window now appears after five seconds even '
         'when the app has drawn nothing, and starting the app with '
         'INVOICENINJA_NO_IMPELLER=1 uses the older renderer '
-        '[#194](https://github.com/invoiceninja/flutter/issues/194)',
+        '[#194](https://github.com/invoiceninja/app/issues/194)',
         hiddenOn: {ReleaseNoteSurface.appleStore},
       ),
     ],
@@ -1026,7 +1026,7 @@ const List<ReleaseNotes> kReleaseNotes = [
         'when the app has drawn nothing, so a launch that fails to draw is no '
         'longer invisible, and starting the app with '
         'INVOICENINJA_NO_IMPELLER=1 uses the older renderer '
-        '[#194](https://github.com/invoiceninja/flutter/issues/194)',
+        '[#194](https://github.com/invoiceninja/app/issues/194)',
         hiddenOn: {ReleaseNoteSurface.appleStore},
       ),
     ],
@@ -1038,7 +1038,7 @@ const List<ReleaseNotes> kReleaseNotes = [
         'Fixed: On Linux, the app closed at launch without showing a window '
         'when it could not reach the system keyring. It now opens on the '
         'screen that explains how to fix the keyring '
-        '[#194](https://github.com/invoiceninja/flutter/issues/194)',
+        '[#194](https://github.com/invoiceninja/app/issues/194)',
         hiddenOn: {ReleaseNoteSurface.appleStore},
       ),
     ],
@@ -1166,7 +1166,7 @@ const List<ReleaseNotes> kReleaseNotes = [
       ReleaseNoteItem(
         "Added: A new payment's type defaults to the client's last payment "
         'type, then to the Default Payment Type setting '
-        '[#191](https://github.com/invoiceninja/flutter/issues/191).',
+        '[#191](https://github.com/invoiceninja/app/issues/191).',
       ),
       ReleaseNoteItem(
         'Added: Settings > Payment Types hides the types you never use and '
@@ -1275,8 +1275,8 @@ const List<ReleaseNotes> kReleaseNotes = [
       ReleaseNoteItem(
         'Fixed: The AppImage opens again, and a running timer no longer keeps '
         'the Linux app busy in the background '
-        '[#189](https://github.com/invoiceninja/flutter/issues/189) '
-        '[#190](https://github.com/invoiceninja/flutter/issues/190)',
+        '[#189](https://github.com/invoiceninja/app/issues/189) '
+        '[#190](https://github.com/invoiceninja/app/issues/190)',
         hiddenOn: {ReleaseNoteSurface.appleStore},
       ),
       ReleaseNoteItem(
@@ -1324,7 +1324,7 @@ const List<ReleaseNotes> kReleaseNotes = [
       ReleaseNoteItem(
         'Added: Documents can be attached while creating any record, not just '
         'an expense, and upload when it is saved '
-        '[#173](https://github.com/invoiceninja/flutter/issues/173)',
+        '[#173](https://github.com/invoiceninja/app/issues/173)',
       ),
       ReleaseNoteItem(
         "Added: A report can add fields from each row's client, contact or "
@@ -1337,8 +1337,8 @@ const List<ReleaseNotes> kReleaseNotes = [
       ReleaseNoteItem(
         'Updated: Record screens are denser on phones, and their text can be '
         'selected and copied with a long-press '
-        '[#187](https://github.com/invoiceninja/flutter/issues/187) '
-        '[#188](https://github.com/invoiceninja/flutter/issues/188)',
+        '[#187](https://github.com/invoiceninja/app/issues/187) '
+        '[#188](https://github.com/invoiceninja/app/issues/188)',
       ),
       ReleaseNoteItem(
         'Updated: Device Settings is split into tabs: Appearance, Security, '
@@ -1347,14 +1347,14 @@ const List<ReleaseNotes> kReleaseNotes = [
       ReleaseNoteItem(
         'Fixed: Invoices and quotes can be found by their line items again, '
         "and selecting records on a client's screen shows the bulk actions "
-        '[#185](https://github.com/invoiceninja/flutter/issues/185) '
-        '[#186](https://github.com/invoiceninja/flutter/issues/186)',
+        '[#185](https://github.com/invoiceninja/app/issues/185) '
+        '[#186](https://github.com/invoiceninja/app/issues/186)',
       ),
       ReleaseNoteItem(
         "Fixed: A phone's task list shows the full duration, and a designer "
         'image block set to the company logo now prints on the invoice '
-        '[#183](https://github.com/invoiceninja/flutter/issues/183) '
-        '[#184](https://github.com/invoiceninja/flutter/issues/184)',
+        '[#183](https://github.com/invoiceninja/app/issues/183) '
+        '[#184](https://github.com/invoiceninja/app/issues/184)',
       ),
       ReleaseNoteItem(
         "Fixed: A payment for less than an invoice's balance saves instead of "
@@ -1411,7 +1411,7 @@ const List<ReleaseNotes> kReleaseNotes = [
       ReleaseNoteItem(
         'Fixed: Deleted records no longer appear in the dashboard lists, such '
         'as Upcoming Recurring Invoices '
-        '[#181](https://github.com/invoiceninja/flutter/issues/181)',
+        '[#181](https://github.com/invoiceninja/app/issues/181)',
       ),
       ReleaseNoteItem(
         "Fixed: Invoicing a task keeps its project's name on the line, even "
@@ -1480,7 +1480,7 @@ const List<ReleaseNotes> kReleaseNotes = [
         'Fixed: An invoice or quote with a negative total can be saved, an '
         'expense with only a payment type shows as Paid, and a new logo block '
         "in the invoice designer starts at the stock designs' size "
-        '[#179](https://github.com/invoiceninja/flutter/issues/179)',
+        '[#179](https://github.com/invoiceninja/app/issues/179)',
       ),
     ],
   ),
@@ -1566,7 +1566,7 @@ const List<ReleaseNotes> kReleaseNotes = [
         'Updated: New invoices, quotes, credits, purchase orders and recurring '
         'invoices start with the default tax rates, and show the default '
         'terms, footer and payment terms '
-        '[#178](https://github.com/invoiceninja/flutter/issues/178)',
+        '[#178](https://github.com/invoiceninja/app/issues/178)',
       ),
       ReleaseNoteItem(
         'Updated: The list search box has a button to clear what is typed, the '
@@ -1757,11 +1757,11 @@ const List<ReleaseNotes> kReleaseNotes = [
       ),
       ReleaseNoteItem(
         'Added: Custom labels now apply throughout the app, not just on '
-        'documents [#84](https://github.com/invoiceninja/flutter/issues/84)',
+        'documents [#84](https://github.com/invoiceninja/app/issues/84)',
       ),
       ReleaseNoteItem(
         'Added: F-Droid builds, reproducible and signed by Invoice Ninja '
-        '[#175](https://github.com/invoiceninja/flutter/issues/175)',
+        '[#175](https://github.com/invoiceninja/app/issues/175)',
         hiddenOn: {ReleaseNoteSurface.appleStore},
       ),
       ReleaseNoteItem(
@@ -1800,7 +1800,7 @@ const List<ReleaseNotes> kReleaseNotes = [
       ),
       ReleaseNoteItem(
         'Fixed: Very large amounts no longer lose cents when shown '
-        '[#176](https://github.com/invoiceninja/flutter/issues/176)',
+        '[#176](https://github.com/invoiceninja/app/issues/176)',
       ),
     ],
   ),

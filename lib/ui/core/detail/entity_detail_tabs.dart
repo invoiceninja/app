@@ -123,7 +123,7 @@ class EntityDetailTabs extends StatefulWidget {
   /// module-gated can say "second to last" without recomputing the gates. The
   /// value is clamped, never thrown on. No production caller needs it since
   /// Comments took index 0 on Project and Task too
-  /// (invoiceninja/flutter#122); it stays supported, and pinned by
+  /// (invoiceninja/app#122); it stays supported, and pinned by
   /// `entity_detail_tabs_test.dart`, for the next module-gated host.
   ///
   /// The *strip* is scrolled into view alongside, without which tapping a link
@@ -598,7 +598,7 @@ class _TabStripState extends State<_TabStrip> {
   /// would centre the **landing** tab and scroll the head of the strip out of
   /// view: with the Comments + Activity pair leading, `initialIndex: 2` would
   /// arrive with "Comments" already clipped off the left edge — exactly the
-  /// visibility the pair is there to buy (invoiceninja/flutter#122). The
+  /// visibility the pair is there to buy (invoiceninja/app#122). The
   /// `the landing tab leaves the head of the strip visible` test pins that;
   /// no measurement is quoted here because the widths move with the font,
   /// the text scale and the locale.
@@ -981,7 +981,7 @@ class _TabButton extends StatelessWidget {
                   children: [
                     // No icon in the strip, at any width: it is decoration
                     // that costs 24 px a tab. On a 390 px phone that was a
-                    // fourth tab pushed behind the ▾ (invoiceninja/flutter#187),
+                    // fourth tab pushed behind the ▾ (invoiceninja/app#187),
                     // and in a 785 px pane beside the PDF it was the sixth. The
                     // label says which tab it is; the all-tabs menu keeps its
                     // icons.

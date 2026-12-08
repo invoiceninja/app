@@ -13,7 +13,7 @@ import 'package:admin/utils/formatting.dart';
 
 import '../../../../_localization_helper.dart';
 
-/// flutter#22: the dashboard told a GBP-only company its untouched GBP totals
+/// app#22: the dashboard told a GBP-only company its untouched GBP totals
 /// were "Converted to GBP". The caption may only appear when the company
 /// genuinely trades in a second currency — i.e. when the server's `currencies`
 /// map (which always carries the company currency) holds more than the base.
@@ -84,7 +84,7 @@ Future<String?> _caption(
 }
 
 void main() {
-  testWidgets('single-currency company gets no caption (flutter#22)', (
+  testWidgets('single-currency company gets no caption (app#22)', (
     tester,
   ) async {
     expect(

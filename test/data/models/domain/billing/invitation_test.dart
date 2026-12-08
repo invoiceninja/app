@@ -40,7 +40,7 @@ void main() {
   group('hasSendHistory', () {
     // The server seeds one invitation per send-email contact when the
     // DOCUMENT is saved, so this — not `invitations.isNotEmpty` — is what the
-    // Email History tab filters on (invoiceninja/flutter#146).
+    // Email History tab filters on (invoiceninja/app#146).
     test('a freshly seeded invitation has none', () {
       const inv = Invitation(id: 'i1', clientContactId: 'cc1');
       expect(inv.hasSendHistory, isFalse);
@@ -242,7 +242,7 @@ void main() {
     });
   });
 
-  group('who viewed it, and when (invoiceninja/flutter#154)', () {
+  group('who viewed it, and when (invoiceninja/app#154)', () {
     test('orders by parsed instant, not by string compare', () {
       // The trap this exists for: `viewedDate` is a raw wire String and the
       // server sends a MySQL datetime (space-separated). A lexical sort is

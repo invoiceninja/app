@@ -1,5 +1,5 @@
 // Payment types under the company's own names, and the hidden list
-// (invoiceninja/flutter#191, docs/payment-types.md).
+// (invoiceninja/app#191, docs/payment-types.md).
 
 import 'dart:convert';
 import 'dart:io';

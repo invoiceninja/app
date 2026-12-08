@@ -1,4 +1,4 @@
-// Settings → Payment Types (invoiceninja/flutter#191, docs/payment-types.md):
+// Settings → Payment Types (invoiceninja/app#191, docs/payment-types.md):
 // hiding writes the comma list, Show all writes '' (never null), and a
 // rename writes — and a Reset removes — the type's `translations` key.
 

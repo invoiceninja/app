@@ -190,7 +190,7 @@ void main() {
       expect(find.byIcon(Icons.play_circle_outlined), findsOneWidget);
     });
   }
-  group('the booked-time slot (flutter#149)', () {
+  group('the booked-time slot (app#149)', () {
     // A booked-but-unstarted task renders WHEN in the slot the duration
     // normally occupies, never a second chip — the narrow row's identity
     // column has no width to give up.
@@ -256,16 +256,16 @@ void main() {
 
     testWidgets('a task with nothing booked is untouched', (tester) async {
       await pumpTile(tester, task: _task(log: _stopped), wide: false);
-      // The plain logged total — in hours and minutes since flutter#183,
+      // The plain logged total — in hours and minutes since app#183,
       // which drops seconds unless the device's Show Seconds is on.
       expect(find.text('1:00'), findsOneWidget);
     });
   });
 
-  // invoiceninja/flutter#183: the phone row's duration was clamped to 76 px
+  // invoiceninja/app#183: the phone row's duration was clamped to 76 px
   // and rolled into days, so it read "1d 12h…"; and every row carried a grey
   // unassigned placeholder the task name needed the room of.
-  group('the narrow row (flutter#183)', () {
+  group('the narrow row (app#183)', () {
     final long = [
       TimeEntry(
         start: DateTime.utc(2026, 1, 1, 9),

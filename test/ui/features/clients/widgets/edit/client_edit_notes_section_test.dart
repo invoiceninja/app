@@ -18,7 +18,7 @@ import '../../../../../_localization_helper.dart';
 /// Client notes are HTML on the wire, exactly like a billing document's, so
 /// they use the same editor rather than a plain text field — which is what
 /// dropped every line break the moment the record was opened on the web
-/// (invoiceninja/flutter#159).
+/// (invoiceninja/app#159).
 
 class _NoopApi implements ClientsApi {
   @override

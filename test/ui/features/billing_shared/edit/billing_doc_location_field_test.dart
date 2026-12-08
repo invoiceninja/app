@@ -9,7 +9,7 @@ import 'package:admin/ui/features/invoices/view_models/invoice_edit_view_model.d
 import '../../shell/_shell_test_helpers.dart';
 import '_billing_edit_harness.dart';
 
-/// invoiceninja/flutter#227: a client's location could be added but not
+/// invoiceninja/app#227: a client's location could be added but not
 /// chosen on an invoice.
 void main() {
   final field = find.byKey(const ValueKey('billing-location'));

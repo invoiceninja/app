@@ -129,7 +129,7 @@ const kDeviceSettingsFormsSearchKeys = <String>[
 const kDeviceSettingsDataSearchKeys = <String>[
   'sync',
   // Absorbed from Account Management → Overview, which used to carry its own
-  // Data card firing the same action (invoiceninja/flutter#71). Kept
+  // Data card firing the same action (invoiceninja/app#71). Kept
   // searchable under the old name so "force full sync" still finds it.
   'force_full_sync',
   'keep_all_data',
@@ -883,7 +883,7 @@ class _DataSectionState extends State<_DataSection> {
       children: [
         // Names the action the button performs. Absorbed from the duplicate
         // Data card on Account Management → Overview, which fired the same
-        // `forceResync` from a second place (invoiceninja/flutter#71).
+        // `forceResync` from a second place (invoiceninja/app#71).
         SettingRow(
           icon: const Icon(Icons.cloud_sync_outlined),
           title: context.tr('force_full_sync'),

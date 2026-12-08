@@ -70,7 +70,7 @@ extension ValueSectionStateOf<T> on AsyncSection<T> {
 /// What a list card should render for its section — the one ordering every
 /// dashboard list surface follows, so "this panel has nothing to show" means
 /// the same thing to the card that renders it and to the view model that
-/// hides it (invoiceninja/flutter#161). Three hand-written copies of this
+/// hides it (invoiceninja/app#161). Three hand-written copies of this
 /// order had already drifted once: the mobile cards printed "No …" while
 /// still loading and after a failed fetch.
 enum ListSectionState {

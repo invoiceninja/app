@@ -7,7 +7,7 @@ import 'package:admin/ui/core/widgets/detail_info_row.dart';
 import 'package:admin/utils/formatting.dart';
 
 /// Whether a record screen is laid out for a phone: the denser form of the
-/// record layout (invoiceninja/flutter#187) — the standing card's secondary
+/// record layout (invoiceninja/app#187) — the standing card's secondary
 /// figures on one line with its status, created / updated as one muted line at
 /// the foot of the profile rather than two rows of a Details card, and no icons
 /// in the tab strip.

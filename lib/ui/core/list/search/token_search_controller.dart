@@ -1151,7 +1151,7 @@ class TokenSearchController {
   /// on `isAtDefault` inside its own `tokensFrom`. It changes exactly one
   /// chip — `IsFilterKey`'s `State: Active`, whose `×` would otherwise reset
   /// the dimension to a value it already holds and appear to do nothing
-  /// (invoiceninja/flutter#126). It also settles the mismatch
+  /// (invoiceninja/app#126). It also settles the mismatch
   /// `TokenSearchField` documents at its clear button: that chip rendered
   /// while `hasActiveFilters` reported none, so the button hid itself.
   ///

@@ -1,6 +1,6 @@
 # Payment types
 
-Companion to CLAUDE.md § Searchable pickers. How a payment's Type is chosen for a new payment, how a company renames a type, and how it hides the ones it never uses (invoiceninja/flutter#191). Code: `lib/domain/payment_types.dart`, `lib/ui/features/payments/seed_payment_create_defaults.dart`, `lib/ui/features/payments/widgets/payment_type_picker_field.dart`, `lib/ui/features/settings/views/basic/payment_types_screen.dart`.
+Companion to CLAUDE.md § Searchable pickers. How a payment's Type is chosen for a new payment, how a company renames a type, and how it hides the ones it never uses (invoiceninja/app#191). Code: `lib/domain/payment_types.dart`, `lib/ui/features/payments/seed_payment_create_defaults.dart`, `lib/ui/features/payments/widgets/payment_type_picker_field.dart`, `lib/ui/features/settings/views/basic/payment_types_screen.dart`.
 
 Payment types are a fixed, global server list (ids 1–53, `app/Models/PaymentType.php` → `getDefaultPaymentTypes()`). A company cannot add one; `/statics` serves the list with each name already translated into the user's language (`Statics.php`, `ctrans('texts.payment_type_…')`).
 

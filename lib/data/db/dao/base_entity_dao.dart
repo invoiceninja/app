@@ -971,7 +971,7 @@ bool _sqlValueEquals(Object? a, Object? b) {
 /// builds we ship), and past it the statement fails to even prepare:
 /// `SqliteException(1): too many SQL variables`. Nothing hit that while the
 /// only callers were page-sized (<= 50 rows), but the `/refresh` delta
-/// (invoiceninja/flutter#170) hands these helpers **every row the server
+/// (invoiceninja/app#170) hands these helpers **every row the server
 /// changed since the last sync** — after a long absence on a busy account that
 /// is unbounded. Measured: 5 000 ids is fine, 60 000 throws.
 ///

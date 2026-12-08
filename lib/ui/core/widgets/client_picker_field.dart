@@ -388,7 +388,7 @@ class _ClientPickerFieldState extends State<ClientPickerField> {
     if (!widget.enabled) return const <_ClientOption>[];
     // Searching for the committed client's own name would offer only that one
     // client back — the value the user already has — so tapping a populated
-    // field would look broken (invoiceninja/flutter#34, same defect as
+    // field would look broken (invoiceninja/app#34, same defect as
     // `SearchableDropdownField`). An untouched field means "show me the list".
     final query = _isPristine(rawQuery) ? '' : rawQuery;
     if (_quietFocus) {
@@ -796,7 +796,7 @@ class _ClientPickerFieldState extends State<ClientPickerField> {
                   // unfocuses. Without this `clear()` is a text change, the
                   // (never-empty, once create is available) option list comes
                   // back, the field still has focus, and the SDK OPENS the
-                  // popover — invoiceninja/flutter#130, and the same mechanism
+                  // popover — invoiceninja/app#130, and the same mechanism
                   // `_handleCreate` already documents a few hundred lines up.
                   //
                   // A half-typed query keeps focus: there the ✕ means "erase

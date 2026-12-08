@@ -390,7 +390,7 @@ abstract class CompanyEnvelopeApi with _$CompanyEnvelopeApi {
     // set unconditionally, so every `/refresh` already ships each entity
     // filtered to `updated_at >= <the delta watermark>` — v2 used to drop it on
     // the floor, which is why a long session showed days-old data
-    // (invoiceninja/flutter#170). Applied by `refreshDeltaAppliers` on a DELTA
+    // (invoiceninja/app#170). Applied by `refreshDeltaAppliers` on a DELTA
     // refresh only; a full snapshot is parsed without them
     // (`LoginResponseApi.fromFullSnapshot`). See `docs/sync.md` § The refresh
     // delta tops up the browsable tables. A new field here must also join

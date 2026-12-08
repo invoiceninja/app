@@ -1,9 +1,9 @@
 // The hide rule behind Settings → Device Settings → Users → "Hide unverified
-// users" (invoiceninja/flutter#150).
+// users" (invoiceninja/app#150).
 //
 // `email_verified_at == null` means four different things (BACKEND.md § F4),
 // and three of them are active, working users — badging all four "Pending
-// invite" is what invoiceninja/flutter#47 was reported as, and *hiding* all
+// invite" is what invoiceninja/app#47 was reported as, and *hiding* all
 // four would be the same mistake somewhere worse. So there is one case per
 // conjunct here, each named after the real person it protects, and only the
 // never-accepted invite is actually hidden.
@@ -70,7 +70,7 @@ void main() {
     // § F4 case 2 / 4 — a hosted owner who never clicked verify, and a
     // self-hosted one created before the 2021-03 auto-verify. Both have a
     // password, so `!hasPassword` alone already saves them; the owner check is
-    // what makes invoiceninja/flutter#46's guarantee structural.
+    // what makes invoiceninja/app#46's guarantee structural.
     test('keeps an unverified account owner (password)', () {
       final u = _user('u1', emailVerifiedAt: 0, isOwner: true);
       expect(isHiddenFromAssignment(u, signedInUserId: 'me'), isFalse);

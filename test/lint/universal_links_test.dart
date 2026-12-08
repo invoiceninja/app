@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:admin/app/entity_links.dart';
 import 'package:admin/app/env.dart';
 
-/// Guards the platform half of shared https links (invoiceninja/flutter#144).
+/// Guards the platform half of shared https links (invoiceninja/app#144).
 ///
 /// Every assertion here fails silently in every way that matters: the build
 /// succeeds, `flutter analyze` is clean, every widget test passes, and the app
@@ -152,7 +152,7 @@ void main() {
       expect(link, isNot(contains('flutter_deeplinking_enabled')));
     });
 
-    // invoiceninja/flutter#173. The share sheet starts its target in the
+    // invoiceninja/app#173. The share sheet starts its target in the
     // SENDER's task, so a SEND filter on singleTop MainActivity would start a
     // second instance — a second Flutter engine opening the store twice. Only
     // the engine-free trampoline may receive shares.

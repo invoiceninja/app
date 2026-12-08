@@ -308,13 +308,13 @@ class AppDatabase extends _$AppDatabase {
     // an upgraded install simply has the feature switched off.
     //
     // v5 → v6: add `nav_state.status_tabs` (device-local "show the status tab
-    // strip above lists" preference, invoiceninja/flutter#98). Same shape as
+    // strip above lists" preference, invoiceninja/app#98). Same shape as
     // `confirm_actions`: non-nullable with a `true` default, so SQLite's
     // `ADD COLUMN ... DEFAULT 1` backfills installed databases and existing
     // users get the strip switched on, matching a fresh install.
     //
     // v6 → v7: add `nav_state.phone_actions_json` (device-local tap-to-call
-    // preference, invoiceninja/flutter#109). Nullable with no backfill, and
+    // preference, invoiceninja/app#109). Nullable with no backfill, and
     // deliberately NOT the `confirm_actions` bool shape: null has to mean
     // "ask this device", because the tap-to-call default follows
     // `Env.isTouchPrimary` (on for a phone, off for a desktop with no `tel:`
@@ -322,7 +322,7 @@ class AppDatabase extends _$AppDatabase {
     // `PhoneActionsSettings.deviceDefaults` and `docs/tap-to-call.md`.
     //
     // v7 → v8: add `nav_state.sidebar_menu_json` (device-local main-menu layout
-    // + order + per-row visibility, invoiceninja/flutter#125). Nullable with no
+    // + order + per-row visibility, invoiceninja/app#125). Nullable with no
     // backfill: null means "the app's own order, list layout, everything
     // shown", which is exactly what every installed database renders today, so
     // an upgraded install is byte-identical to a fresh one until the user opens
@@ -332,7 +332,7 @@ class AppDatabase extends _$AppDatabase {
     //
     // v8 → v9: add `nav_state.tasks_view` (device-local Tasks layout — the
     // `TasksViewMode.name` last picked from the Tasks AppBar toggle,
-    // invoiceninja/flutter#133). Nullable with no backfill: null means "never
+    // invoiceninja/app#133). Nullable with no backfill: null means "never
     // chosen", which resolves to the list — exactly what every installed
     // database renders today, so an upgraded install is identical to a fresh
     // one until the user picks a view. Not the `status_tabs` bool shape (five
@@ -340,7 +340,7 @@ class AppDatabase extends _$AppDatabase {
     //
     // v9 → v10: add `nav_state.hide_unverified_users` (device-local "keep
     // people who have never confirmed their email address out of Assigned
-    // User fields", invoiceninja/flutter#150). The `confirm_actions` /
+    // User fields", invoiceninja/app#150). The `confirm_actions` /
     // `status_tabs` bool shape, but with a **false** default: SQLite's
     // `ADD COLUMN ... DEFAULT 0` backfills installed databases to off, which
     // is what a fresh install gets too, so an upgraded app behaves exactly as
@@ -349,7 +349,7 @@ class AppDatabase extends _$AppDatabase {
     //
     // v10 → v11: add `nav_state.hide_empty_panels` (device-local "leave
     // dashboard panels with nothing to show off the dashboard",
-    // invoiceninja/flutter#161). Nullable with no backfill: null means
+    // invoiceninja/app#161). Nullable with no backfill: null means
     // "automatic" — on for a phone, off everywhere else — which a SQL default
     // could not express (the `phone_actions_json` reasoning), so an upgraded
     // install lands on exactly the answer a fresh one gets on the same device.

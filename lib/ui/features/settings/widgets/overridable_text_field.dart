@@ -88,7 +88,7 @@ class OverridableTextField extends StatefulWidget {
   /// `enableSuggestions`, which travels with it.
   final bool autocorrect;
 
-  /// Makes this an email-template subject (invoiceninja/flutter#139): its
+  /// Makes this an email-template subject (invoiceninja/app#139): its
   /// `$variables` render as chips at rest (tap one to change or remove it)
   /// and as tinted raw text while editing — [TemplateVariableFieldShell].
   final TemplateVariableScope? templateVariables;

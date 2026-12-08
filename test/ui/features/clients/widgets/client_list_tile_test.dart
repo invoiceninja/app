@@ -23,8 +23,8 @@ import '../../../../_responsive_helper.dart';
 import '../../../../_support/fake_url_launcher.dart';
 import '../../../../_support/phone_actions_test_services.dart';
 
-/// The narrow client row: its call button (invoiceninja/flutter#111) and its
-/// money column (invoiceninja/flutter#112).
+/// The narrow client row: its call button (invoiceninja/app#111) and its
+/// money column (invoiceninja/app#112).
 ///
 /// Both features are *narrow*-branch behaviour, and the wide data table is
 /// deliberately untouched by either: a #111 trailing slot there would have to be
@@ -283,7 +283,7 @@ void main() {
       // The number, not the name: the row's own subtitle line already shows
       // the primary contact's name — when it isn't the client's own, which is
       // why this fixture pairs `Acme Corporation` with `Jane Smith`
-      // (invoiceninja/flutter#118 made that conditional).
+      // (invoiceninja/app#118 made that conditional).
       expect(find.text('+1 415 555 2671'), findsOneWidget);
       expect(find.text('+1 800 555 0100'), findsOneWidget);
       expect(launcher.launched, isEmpty, reason: 'not until a row is picked');
@@ -332,7 +332,7 @@ void main() {
   });
 
   group('the money column', () {
-    // invoiceninja/flutter#112. The narrow row omits an empty money line
+    // invoiceninja/app#112. The narrow row omits an empty money line
     // instead of dashing it; the wide table deliberately still dashes, because
     // its columns are labelled. Balances are Strings, never `Decimal` — see
     // the fixture note above `client()`.
@@ -605,7 +605,7 @@ void main() {
   });
 
   group('the subtitle identity', () {
-    // invoiceninja/flutter#118. `ClientPresenter::name()` returns the first
+    // invoiceninja/app#118. `ClientPresenter::name()` returns the first
     // contact's full name whenever `client.name` is blank *or one character*,
     // so `display_name` IS the primary contact's name for every sole trader —
     // and the row stacked it on itself. These pin the *wiring*: that the

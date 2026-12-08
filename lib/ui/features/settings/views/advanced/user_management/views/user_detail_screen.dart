@@ -30,16 +30,16 @@ import 'package:admin/ui/core/fold_geometry.dart';
 ///
 /// Action chips: edit, resend email, detach, archive/restore, delete, purge.
 /// Resend also hangs off the unconfirmed-email notice at the top of the page
-/// (invoiceninja/flutter#48) — the notice states a problem, so its fix should
+/// (invoiceninja/app#48) — the notice states a problem, so its fix should
 /// not be a full page-scroll away. Both routes call `_resendEmail`.
 ///
 /// Owner-protection: `canModify = !isOwner && !isSelf` greys out every action
 /// when the target is the account owner or you. This screen is now reachable
-/// for those users — the list stopped hiding them in invoiceninja/flutter#46 —
+/// for those users — the list stopped hiding them in invoiceninja/app#46 —
 /// so the tiles carry `enabled: canModify` and not just a null `onTap`, which
 /// would still paint them as tappable.
 ///
-/// **Resend email is exempt** (invoiceninja/flutter#48). The gate exists
+/// **Resend email is exempt** (invoiceninja/app#48). The gate exists
 /// because `UserController::destroy` and `::detach` both answer
 /// `401 "Cannot detach owner."`, and a 401 here means forced logout plus a
 /// local DB wipe — a hazard `POST /users/{id}/invite` does not have: it has no
@@ -119,7 +119,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
               // null for an owner who never clicked the verify link and for
               // anyone who has changed their address, so this section must not
               // imply the user never accepted an invite
-              // (invoiceninja/flutter#47). Note it deliberately does NOT gate
+              // (invoiceninja/app#47). Note it deliberately does NOT gate
               // the activity feed below — those users are active.
               if (user.isEmailUnconfirmed)
                 FormSection(
@@ -406,7 +406,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
 /// Read-only actor-scoped activity feed for this user.
 ///
 /// `ActivitiesApi.fetchUserActivities` does the actor scoping client-side —
-/// the server has no `user_id` filter on `/activities` (invoiceninja/flutter#45)
+/// the server has no `user_id` filter on `/activities` (invoiceninja/app#45)
 /// — and returns rows carrying their own `user` label, so every row here is
 /// genuinely this user's and names the real actor. Rendered through the shared
 /// dashboard `ActivityFormatter`.

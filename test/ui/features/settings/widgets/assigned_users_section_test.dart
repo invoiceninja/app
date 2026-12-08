@@ -1,5 +1,5 @@
 // The Device Settings card for "Hide unverified users"
-// (invoiceninja/flutter#150).
+// (invoiceninja/app#150).
 //
 // Worth pumping where its sibling `ListStatusTabsTile` is not, because this
 // one is data-bound: the count line is the ONLY place in the app that shows the

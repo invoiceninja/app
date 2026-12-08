@@ -30,7 +30,7 @@ import 'package:admin/utils/formatting.dart';
 /// hasSendHistory]). The server creates one invitation per send-email contact
 /// at *document-save* time, so a draft listed every contact with nothing
 /// beneath it under a heading saying "Email History" — read by testers as
-/// proof the contact had been emailed (invoiceninja/flutter#146).
+/// proof the contact had been emailed (invoiceninja/app#146).
 ///
 /// That filter applies **here only**. Everywhere else `invitations` means the
 /// *recipient set*, and narrowing it is a hard regression:

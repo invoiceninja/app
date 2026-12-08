@@ -118,7 +118,7 @@ extension InvitationAccessors on Invitation {
   /// predicate. Spelled out separately they drift: this admitted *any*
   /// non-empty `emailStatus` while [sendState] mapped three, so a fourth
   /// server value would have rendered a name, an email and nothing else —
-  /// invoiceninja/flutter#146 by construction. Unreachable today (the column
+  /// invoiceninja/app#146 by construction. Unreachable today (the column
   /// is a strict MySQL enum of those three), and now unreachable by shape.
   bool get hasSendHistory =>
       hasBeenSent ||
@@ -224,7 +224,7 @@ extension InvitationClone on Invitation {
 }
 
 /// Who looked at the document, and when — the one home for that scan
-/// (invoiceninja/flutter#154).
+/// (invoiceninja/app#154).
 ///
 /// Three surfaces need it and they need different parts of the same row: the
 /// header caption wants [newestViewed]'s `viewedDate`, the pill's tooltip wants

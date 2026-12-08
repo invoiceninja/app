@@ -325,7 +325,7 @@ class ActivitiesApi {
   /// `ActivityFilters` class, `Activity` doesn't use the `Filterable` trait,
   /// and `QueryFilters::apply` skips unknown params silently — so the endpoint
   /// returns the whole company feed no matter what is passed. That was
-  /// invoiceninja/flutter#45: every user's Activity section listed every
+  /// invoiceninja/app#45: every user's Activity section listed every
   /// action. See BACKEND.md for the server-side ask.
   ///
   /// Two consequences shape this method:

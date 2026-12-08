@@ -66,12 +66,12 @@ class MarkdownFieldController {
 /// settings templates are HTML to every other Invoice Ninja client, so the
 /// stored string is folded to markdown on the way in by `markdownFromLegacyHtml`
 /// and written back out by `htmlFromEditorDocument` — each of which carries the
-/// evidence for that in its own library comment (invoiceninja/flutter#159).
+/// evidence for that in its own library comment (invoiceninja/app#159).
 /// Plain text and legacy markdown still load correctly; they are rewritten to
 /// HTML on the user's first real edit, never merely by being opened.
 ///
 /// **A value the document cannot hold is shown as its own HTML instead**
-/// (invoiceninja/flutter#174): one containing a table, or one the fold would
+/// (invoiceninja/app#174): one containing a table, or one the fold would
 /// silently delete text from — see `richEditorCannotHold`. The frame then
 /// hosts a plain source box holding the stored string verbatim, and nothing
 /// about it is converted in either direction except line breaks on the way out
@@ -172,7 +172,7 @@ class MarkdownTextField extends StatefulWidget {
   /// Keystroke-rate edits get coalesced into a single VM write.
   final Duration debounce;
 
-  /// Makes this an email-template body (invoiceninja/flutter#139): the
+  /// Makes this an email-template body (invoiceninja/app#139): the
   /// `$variables` [scope] recognises render as chips — tap one to change or
   /// remove it — the label row gets an "Insert variable" button, and a token
   /// typed or pasted in converts to a chip. Null (every other markdown field)
@@ -473,7 +473,7 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
   /// editing back to the default restores it), and otherwise **HTML**.
   ///
   /// Markdown is this editor's private representation; these fields are HTML
-  /// on the wire, which is the whole of invoiceninja/flutter#159 — see
+  /// on the wire, which is the whole of invoiceninja/app#159 — see
   /// `htmlFromEditorDocument`. The markdown still drives every *internal*
   /// comparison ([_lastSerialized], [_defaultSerialized], the chip-undo
   /// staleness guard), so only the value handed to the parent changes.
@@ -1469,7 +1469,7 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
     // — and `buildInTheme` leaves `primaryColor` unset, so Flutter derives it
     // (`isDark ? colorScheme.surface : colorScheme.primary`). In dark mode
     // that lands on `surface`, i.e. exactly this field's own background: the
-    // caret was painted invisible (invoiceninja/flutter#108). Light mode
+    // caret was painted invisible (invoiceninja/app#108). Light mode
     // already resolved to the accent, so nothing changes there. Three reasons
     // it's this seam and not another:
     //
@@ -1744,7 +1744,7 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
   /// **`readOnly`, never `enabled: false`.** A disabled `TextField` wraps
   /// itself in an `IgnorePointer`, which switches off its own scrolling too —
   /// a footer longer than the box could then not be read at all, which is
-  /// invoiceninja/flutter#107 over again. A field that is disabled or showing
+  /// invoiceninja/app#107 over again. A field that is disabled or showing
   /// an inherited value is read-only and still scrolls; the frame's dim is
   /// what says "disabled".
   ///
@@ -1958,7 +1958,7 @@ class _EditorHostState extends State<_EditorHost> {
       // This MUST block at the sliver, never around the scroll host. An
       // `IgnorePointer` there also switches off the `CustomScrollView`, so a
       // value taller than the box could not be scrolled into view by drag or
-      // by mouse wheel — it was simply cut off (invoiceninja/flutter#107).
+      // by mouse wheel — it was simply cut off (invoiceninja/app#107).
       // `SliverIgnorePointer` is a sliver-to-sliver proxy, so it satisfies the
       // rule above that only slivers sit between the host and the editor, and
       // it covers super_editor's gesture detectors, which are box children

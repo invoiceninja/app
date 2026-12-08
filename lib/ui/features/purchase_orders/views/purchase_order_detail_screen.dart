@@ -77,7 +77,7 @@ class _PurchaseOrderDetailScreenState extends State<PurchaseOrderDetailScreen>
 
   /// Carries "reveal the view activity" from the header's `Viewed` pill to the
   /// Activity tab, which is not mounted when the tap happens
-  /// (invoiceninja/flutter#154).
+  /// (invoiceninja/app#154).
   final ActivityRevealController _revealActivity = ActivityRevealController();
 
   /// Which saved version the wide layout's PDF pane is showing; null is the

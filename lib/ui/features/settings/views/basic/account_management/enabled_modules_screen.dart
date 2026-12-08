@@ -71,7 +71,7 @@ class _AccountManagementEnabledModulesScreenState
               if (!ready) const CompanySettingsLockedBanner(),
               FormSection(
                 // Not `enabled_modules`: the card holds every module with its
-                // switch, on or off (invoiceninja/flutter#82).
+                // switch, on or off (invoiceninja/app#82).
                 title: context.tr('modules'),
                 spacing: 0,
                 children: [

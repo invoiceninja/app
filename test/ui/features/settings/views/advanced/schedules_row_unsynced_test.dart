@@ -25,7 +25,7 @@ import '../../../../../_localization_helper.dart';
 
 /// A schedule the server rejected still lands in Drift as an optimistic local
 /// row, so before this pill the list rendered it identically to a saved one —
-/// which is what invoiceninja/flutter#43 reported ("oddly, the added schedule
+/// which is what invoiceninja/app#43 reported ("oddly, the added schedule
 /// appears in Schedules despite that").
 ///
 /// The 360 dp case is the one that earns its keep: `ListTile` splits its width

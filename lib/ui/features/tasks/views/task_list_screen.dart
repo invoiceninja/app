@@ -40,7 +40,7 @@ export 'package:admin/domain/tasks/tasks_view_mode.dart' show TasksViewMode;
 ///
 /// The layout is resolved here rather than taken as a given: `?view=` on the
 /// URL is the override, and the device-local `Services.tasksView` preference is
-/// the fallback for a bare `/tasks`. Before invoiceninja/flutter#133 the URL was
+/// the fallback for a bare `/tasks`. Before invoiceninja/app#133 the URL was
 /// the only carrier, and since every structural "up" navigation drops the query
 /// string, tapping "New task" from the kanban board and cancelling put the user
 /// back on the plain list.
@@ -309,7 +309,7 @@ class TaskListScreen extends StatelessWidget {
           icon: Icons.playlist_add,
           // `action_add_to_invoice` throughout: `add_to_invoice` is
           // "Add to invoice :invoice" and the bulk bar fires before an
-          // invoice is picked (invoiceninja/flutter#35). `actionId` stays —
+          // invoice is picked (invoiceninja/app#35). `actionId` stays —
           // it's the wire id matched against the VM's `BulkAction.id`.
           tooltipKey: 'action_add_to_invoice',
           // Unused: `onSelection` handlers do their own toasting.

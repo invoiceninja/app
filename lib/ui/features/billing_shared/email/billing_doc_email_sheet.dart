@@ -171,7 +171,7 @@ class _EmailSheetState extends State<_EmailSheet> {
       // HTML on the wire, like every other email body: the server renders a
       // non-`custom` template body through CommonMark and injects a custom one
       // raw, so a typed line break survives neither
-      // (invoiceninja/flutter#159). This sheet never seeds from a template, so
+      // (invoiceninja/app#159). This sheet never seeds from a template, so
       // there is nothing to fold on the way in.
       body: htmlFromPlainText(_bodyController.text),
       ccEmail: _ccController.text.trim(),

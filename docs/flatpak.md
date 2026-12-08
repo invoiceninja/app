@@ -33,7 +33,7 @@ filled.
 
 What lives where:
 
-| Here (`invoiceninja/flutter`) | There (`flathub/com.invoiceninja.InvoiceNinja`, hand-written) |
+| Here (`invoiceninja/app`) | There (`flathub/com.invoiceninja.InvoiceNinja`, hand-written) |
 |---|---|
 | `appimage/com.invoiceninja.InvoiceNinja.metainfo.xml` and `.desktop`, `snap/gui/invoiceninja.png` (512 px) | the flatpak-flutter input manifest, `foreign.json`, `flathub.json` |
 | `tools/prepare_foss.sh --offline`, the pins it holds | the generated offline manifest and sources |
@@ -198,7 +198,7 @@ collaborators. So each side does its half:
    Weekly is Flathub's ask for a custom update workflow (flathub/flathub#11108, 2026-11-12), so a
    release reaches Flathub promptly only because the release skill dispatches it once the
    GitHub Release exists (`.claude/skills/release/SKILL.md` § 3).
-   - It finds the newest `invoiceninja/flutter` release tag. Every release up to 5.1.25 was
+   - It finds the newest `invoiceninja/app` release tag. Every release up to 5.1.25 was
      published as a GitHub *pre-release* (docs/going-live.md § GitHub Releases), so it must not
      filter those out, or it would never have fired.
    - It compares versions as numbers, after stripping `-flathub…` from the manifest's current

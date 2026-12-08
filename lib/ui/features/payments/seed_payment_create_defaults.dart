@@ -44,7 +44,7 @@ class PaymentClientLookups {
 /// Seed a new payment's Type — the server never fills it in: a payment saved
 /// with a blank type stays blank.
 ///
-/// Precedence (invoiceninja/flutter#191, docs/payment-types.md):
+/// Precedence (invoiceninja/app#191, docs/payment-types.md):
 ///
 ///  1. a Default Payment Type set on the CLIENT itself;
 ///  2. the type of the client's last manual payment (unless the company

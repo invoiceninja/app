@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// CI lint: a **narrow list row has exactly one destination**, so a
 /// cross-entity `*NameLabel(link: true)` may never appear on one.
 ///
-/// invoiceninja/flutter#128. `linkOrText` builds a `LinkText` whose
+/// invoiceninja/app#128. `linkOrText` builds a `LinkText` whose
 /// `GestureDetector` is `HitTestBehavior.opaque`, and it sits *inside* the
 /// row's own `InkWell` — so it wins the gesture arena for every tap that lands
 /// on the name and the row's "open this record" tap never fires. Nine tiles
@@ -97,7 +97,7 @@ void main() {
       isEmpty,
       reason:
           'a *NameLabel `link: true` inside a row/card steals the row tap '
-          '(invoiceninja/flutter#128). Leave it off; the client is reached '
+          '(invoiceninja/app#128). Leave it off; the client is reached '
           'from `⋮ → View client`, the detail header, and the wide table:\n'
           '  ${offenders.join('\n  ')}',
     );

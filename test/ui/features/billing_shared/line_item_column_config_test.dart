@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// The tax column count was hard-coded to 1 in all five billing edit layouts,
 /// so Tax Name 1 / Tax Rate 1 sat on every line item even for a company that
-/// had line-item taxes switched off (invoiceninja/flutter#85). `forCompany` is
+/// had line-item taxes switched off (invoiceninja/app#85). `forCompany` is
 /// the narrowing `LineItemEditor` applies to the host's declared config.
 void main() {
   const host = LineItemColumnConfig(showDiscount: true, taxColumnCount: 1);

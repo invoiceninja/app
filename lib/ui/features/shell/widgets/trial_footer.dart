@@ -68,7 +68,7 @@ class TrialFooter extends StatelessWidget {
         final withheld = purchasesWithheld(context, session: value);
         // Shares its slot with `WhiteLabelFooter`, so the two must carry the
         // same insets: no top (the footer icon row above already ends with
-        // 8 px — invoiceninja/flutter#124), 12 at the bottom.
+        // 8 px — invoiceninja/app#124), 12 at the bottom.
         return Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
           child: Container(
@@ -119,7 +119,7 @@ class TrialFooter extends StatelessWidget {
                   // the Scaffold's: the `Container` just above, and
                   // `InSidebar`'s `AnimatedContainer(color: tokens.surface)`.
                   // Without a local ink layer the tap is completely silent.
-                  // Same mechanism as invoiceninja/flutter#124's third defect,
+                  // Same mechanism as invoiceninja/app#124's third defect,
                   // and the reason every other InkWell in the sidebar carries
                   // one (`sidebar_nav_item.dart`, `sidebar_footer_actions.dart`).
                   Material(

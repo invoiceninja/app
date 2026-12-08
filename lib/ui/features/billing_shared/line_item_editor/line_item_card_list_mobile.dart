@@ -32,7 +32,7 @@ import 'package:admin/ui/core/widgets/reorder_edge_auto_scroll.dart';
 /// Both add affordances render in BOTH states — empty and populated — via
 /// [_AddItemActions] (`Add Line` only where [allowNewRows]). That is not
 /// cosmetic: the Items-tab FAB that used to carry the picker is gone on this
-/// branch (invoiceninja/flutter#142), so `Add Items` here is the only door to
+/// branch (invoiceninja/app#142), so `Add Items` here is the only door to
 /// it on a phone, and it used to exist only while the list was empty.
 class LineItemCardListMobile extends StatelessWidget {
   const LineItemCardListMobile({
@@ -78,7 +78,7 @@ class LineItemCardListMobile extends StatelessWidget {
   final VoidCallback? onPickItems;
 
   /// When set, each card gets a "Create Task" button — schedule the work the
-  /// line describes as a dated task (invoiceninja/flutter#88). The desktop
+  /// line describes as a dated task (invoiceninja/app#88). The desktop
   /// table's equivalent lives in its per-row menu. Null on credit / recurring
   /// invoice / purchase order, where the button never renders.
   final ValueChanged<LineItem>? onCreateTaskFromLineItem;
@@ -125,7 +125,7 @@ class LineItemCardListMobile extends StatelessWidget {
   /// find the resulting "Untitled" card and tap it — the modal now comes
   /// first, so values are set up front and Cancel adds nothing at all. The
   /// dialog is told which verb it is serving so its title and primary action
-  /// say "Add" rather than "Save" (invoiceninja/flutter#142).
+  /// say "Add" rather than "Save" (invoiceninja/app#142).
   ///
   /// `newItemFactory()` still seeds it, so a host that pre-fills defaults
   /// (e.g. the company's tax-rate names) keeps them; `emptyLineItem()` carries
@@ -181,7 +181,7 @@ class LineItemCardListMobile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (items.isEmpty) {
-      // Centred rather than top-left (invoiceninja/flutter#141). The
+      // Centred rather than top-left (invoiceninja/app#141). The
       // horizontal half comes from the host no longer loosening this
       // subtree's constraints; the vertical half from `Center` shrink-wrapping
       // to `max(child, minHeight)` under the `ConstrainedBox` that
@@ -282,8 +282,8 @@ class LineItemCardListMobile extends StatelessWidget {
 /// Two doors, because they do different things: the picker only offers rows
 /// that already exist as a Product / Task / Expense, so with it as the sole
 /// affordance there was no way to type a one-off line item at all on a phone —
-/// the desktop table has always allowed it (invoiceninja/flutter#87). The
-/// converse is invoiceninja/flutter#142: `Add Items` used to disappear once a
+/// the desktop table has always allowed it (invoiceninja/app#87). The
+/// converse is invoiceninja/app#142: `Add Items` used to disappear once a
 /// row existed, and with the FAB gone from this branch that left the picker
 /// unreachable on a phone.
 ///
@@ -360,7 +360,7 @@ class _AddItemActions extends StatelessWidget {
 /// over the app's own 44 px touch floor and wider than this row can spare. With
 /// two buttons in the cluster that is 96 px taken out of a ~320 px row, and the
 /// `Expanded` identity column pays for all of it. Same trap, same fix, as
-/// invoiceninja/flutter#89: `fixedSize` is *clamped by* min/max, so both must be
+/// invoiceninja/app#89: `fixedSize` is *clamped by* min/max, so both must be
 /// neutralised for it to take effect, and `shrinkWrap` stops the box being
 /// re-inflated afterwards.
 ///

@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// `MarkupText` exists because Transifex ships `<b>` inside translated copy
-/// and Flutter's `Text` paints it verbatim (invoiceninja/flutter#75).
+/// and Flutter's `Text` paints it verbatim (invoiceninja/app#75).
 void main() {
   String plainText(List<InlineSpan> spans) =>
       spans.map((s) => (s as TextSpan).text).join();

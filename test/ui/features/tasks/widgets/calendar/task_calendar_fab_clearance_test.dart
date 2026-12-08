@@ -4,7 +4,7 @@ import 'package:admin/ui/core/utils/fab_clearance.dart';
 import 'package:admin/ui/features/tasks/widgets/calendar/task_calendar_day_cell.dart';
 import 'package:admin/ui/features/tasks/widgets/calendar/task_calendar_grid.dart';
 
-/// The month grid never scrolls, so the FAB clearance (invoiceninja/flutter#167)
+/// The month grid never scrolls, so the FAB clearance (invoiceninja/app#167)
 /// comes straight out of its six week rows — and the day cells clip **silently**
 /// rather than throwing, so nothing would report the loss. These pin the clamp
 /// that keeps a short viewport from spending height it does not have.

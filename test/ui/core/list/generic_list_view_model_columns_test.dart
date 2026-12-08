@@ -13,7 +13,7 @@ import 'package:admin/domain/entity_state.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/ui/core/list/generic_list_view_model.dart';
 
-/// `GenericListViewModel`'s half of invoiceninja/flutter#106: the active
+/// `GenericListViewModel`'s half of invoiceninja/app#106: the active
 /// company decides what the custom-field columns are called and whether they
 /// exist at all, and that answer has to reach the table AND the Columns picker
 /// without either re-deriving it per frame or destroying a user's saved layout.

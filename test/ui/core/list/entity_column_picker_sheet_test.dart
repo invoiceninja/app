@@ -10,7 +10,7 @@ import 'package:admin/ui/core/list/entity_column_picker_sheet.dart';
 
 import '../../../_localization_helper.dart';
 
-/// The Columns picker is the surface invoiceninja/flutter#106 was filed
+/// The Columns picker is the surface invoiceninja/app#106 was filed
 /// against ("I cannot select all project fields"), so it gets the first widget
 /// test it has ever had.
 ///

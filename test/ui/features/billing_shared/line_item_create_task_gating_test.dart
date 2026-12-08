@@ -1,4 +1,4 @@
-// invoiceninja/flutter#88 — "Create Task" on a line item. The action is
+// invoiceninja/app#88 — "Create Task" on a line item. The action is
 // injected by the invoice / quote layouts, so `billing_shared` must render it
 // only when a host wired it, and never on a row that already IS a task.
 //
@@ -225,7 +225,7 @@ void main() {
       // Left implicit, an IconButton's layout box floors at
       // kMinInteractiveDimension (48) — 96 for the pair, out of a ~320 px row,
       // and the Expanded identity column pays for all of it. Same trap as
-      // invoiceninja/flutter#89.
+      // invoiceninja/app#89.
       await pumpMobile(tester, wired: true);
       final side = actionButtonSize();
       for (final icon in [Icons.more_time, Icons.delete_outline]) {

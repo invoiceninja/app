@@ -1,8 +1,8 @@
-/// Stored footers shared by the HTML-source tests (invoiceninja/flutter#174).
+/// Stored footers shared by the HTML-source tests (invoiceninja/app#174).
 library;
 
 /// The footers `MarkdownTextField` used to destroy, by what happened to each
-/// (invoiceninja/flutter#174). Every one is a three-column table; they differ
+/// (invoiceninja/app#174). Every one is a three-column table; they differ
 /// only in who wrote the markup.
 ///
 /// What the web app's TipTap editor writes: flattened to three paragraphs.

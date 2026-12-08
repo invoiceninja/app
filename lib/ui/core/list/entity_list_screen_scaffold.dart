@@ -888,7 +888,7 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
       // Disarming on a call that immediately no-ops used to strand a user
       // parked at the bottom of an exhausted list: the latch re-arms only on
       // the way back OUT of the band, so once more rows became reachable
-      // (a Sync landing rows behind an active filter — flutter#32) no further
+      // (a Sync landing rows behind an active filter — app#32) no further
       // trigger ever fired. Now any later scroll re-evaluates.
       if (_loadMoreArmed && _vm.canLoadMore) {
         _loadMoreArmed = false;
@@ -958,7 +958,7 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
   /// Maps the entity's [EntityListBulkAction] descriptors onto the shared
   /// overflow `EntityActionItem` surface (`A == String` actionId). Actions
   /// the user lacks permission for — or that nothing in the selection can
-  /// take (invoiceninja/flutter#89, the same rule the per-row `⋮` menu has
+  /// take (invoiceninja/app#89, the same rule the per-row `⋮` menu has
   /// always applied) — are dropped entirely; the rest are gated off (without
   /// a misleading "coming soon" tooltip) while a bulk op is in flight.
   List<EntityActionItem<String>> _bulkActionItems(BuildContext context) => [
@@ -998,7 +998,7 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
     // particular primes the cache, which drains the outbox, whose sync edge
     // re-arms the list and clears it). Re-reading afterwards is what made a
     // bulk delete answer "Nothing to delete" and leave the row in place
-    // (invoiceninja/flutter#89).
+    // (invoiceninja/app#89).
     var eligibleIds = _vm.eligibleSelectedIds(bulk);
     if (eligibleIds.isEmpty) {
       Notify.info(context, context.tr(action.nothingKey));
@@ -1658,7 +1658,7 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
                     // Selecting swaps the toolbar for the selection row, as
                     // the standalone header does: without it the rows of a
                     // record screen's tab could be ticked with nothing to act
-                    // on them (invoiceninja/flutter#186). Stacked, not
+                    // on them (invoiceninja/app#186). Stacked, not
                     // swapped, so the search field keeps its state and the
                     // row its height.
                     child: IndexedStack(
@@ -1908,7 +1908,7 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
     );
   }
 
-  /// The status tab strip (invoiceninja/flutter#98), or null when this list
+  /// The status tab strip (invoiceninja/app#98), or null when this list
   /// doesn't get one.
   ///
   /// Deliberately built HERE rather than inside [_body]: that method returns
@@ -2211,7 +2211,7 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
     // The FAB (see the `Scaffold` above) floats over the bottom-right of the
     // body, and `Scaffold` never insets the body for it — so without this the
     // last row sits under the button at every scroll offset, which on a narrow
-    // row is exactly where its `⋮` menu lives (invoiceninja/flutter#167).
+    // row is exactly where its `⋮` menu lives (invoiceninja/app#167).
     //
     // Gated on the FAB's *stable* conditions only. It is also hidden while
     // `selecting`, but the padding deliberately is not: the status strip above
@@ -2242,7 +2242,7 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
       // switches off the AlwaysScrollableScrollPhysics a controller-less
       // vertical list defaults to, and the platform physics it falls back to
       // refuse a drag on rows that fit the viewport — so a short list could
-      // never be pulled to refresh (invoiceninja/flutter#163). Bare, so
+      // never be pulled to refresh (invoiceninja/app#163). Bare, so
       // `Scrollable` layers it over the platform's own clamping / bouncing.
       // See `docs/pull-to-refresh.md`.
       physics: widget.embedded

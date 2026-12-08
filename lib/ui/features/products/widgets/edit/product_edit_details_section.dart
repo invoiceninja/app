@@ -63,7 +63,7 @@ class ProductEditDetailsSection extends StatelessWidget {
                 ));
         // The eye lands on the currency mark before the digits, which is what
         // stops Price / Cost reading as just two more numbers next to Quantity
-        // and Stock Quantity (invoiceninja/flutter#90). Empty until the
+        // and Stock Quantity (invoiceninja/app#90). Empty until the
         // statics resolve, so the field simply has no prefix for a frame
         // rather than flashing a placeholder.
         final symbol = services.formatterIfReady(vm.companyId)?.currencySymbol;

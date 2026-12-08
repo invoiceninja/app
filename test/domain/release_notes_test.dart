@@ -182,7 +182,7 @@ void main() {
       expect(
         releaseNoteDisplayText(
           'Fixed: Very large amounts no longer lose cents '
-          '[#176](https://github.com/invoiceninja/flutter/issues/176)',
+          '[#176](https://github.com/invoiceninja/app/issues/176)',
         ),
         'Very large amounts no longer lose cents',
       );

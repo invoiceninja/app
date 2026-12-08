@@ -87,7 +87,7 @@ StatusStripDecision decideStatusStrip({
   );
 }
 
-/// The one-tap status strip above an entity list (invoiceninja/flutter#98).
+/// The one-tap status strip above an entity list (invoiceninja/app#98).
 ///
 /// Each tab is one of the entity's sidebar-counter buckets, so the number here
 /// and the number on the rail are the same query — and, because the list is

@@ -42,7 +42,7 @@ import 'package:admin/ui/features/dashboard/widgets/manage_dashboard_cards_sheet
 /// it is the last thing before the rule.
 ///
 /// Mobile uses a standard `AppBar` instead — see `DashboardScreen` for the
-/// narrow path, which since flutter#51 is "narrow pane **or** phone".
+/// narrow path, which since app#51 is "narrow pane **or** phone".
 class DashboardTopBar extends StatelessWidget {
   const DashboardTopBar({
     super.key,

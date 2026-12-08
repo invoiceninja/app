@@ -88,7 +88,7 @@ jobs:
       # Install the App Store profiles: com.invoiceninja.admin's MUST embed the
       # cert above AND the Sign in with Apple, Associated Domains and App Groups
       # capabilities; the Share Extension's (com.invoiceninja.admin.ShareExtension,
-      # invoiceninja/flutter#173) and the home-screen widgets'
+      # invoiceninja/app#173) and the home-screen widgets'
       # (com.invoiceninja.admin.HomeWidgets, docs/home-screen-widgets.md) the
       # cert and App Groups — or the archive fails.
       # Mirrors the Android keystore-from-base64 injection: CI holds zero signing

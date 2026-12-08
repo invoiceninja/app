@@ -8,7 +8,7 @@ import 'package:admin/ui/core/widgets/formatter_scope.dart';
 import 'package:admin/utils/formatting.dart';
 
 /// What a task row shows in place of a duration when the task is booked but
-/// not yet started (invoiceninja/flutter#149).
+/// not yet started (invoiceninja/app#149).
 ///
 /// Returns null when there is nothing booked — the caller then renders the
 /// duration exactly as before, so a task nobody has scheduled is untouched.
@@ -66,7 +66,7 @@ import 'package:admin/utils/formatting.dart';
       // Signed, because an unsigned `2:10` in a column of durations reads as
       // time logged — the opposite of what it means.
       return (
-        // Hours past 24, like the durations around it (flutter#183): a day
+        // Hours past 24, like the durations around it (app#183): a day
         // form ran to `+1d 02h 15m`, which the row cut off.
         text: '+${formatDuration(by, showSeconds: false)}',
         color: tokens.overdue,

@@ -3,7 +3,7 @@ import 'package:admin/data/prefs/device_pref_keys.dart';
 
 import '_device_pref_controller_contract.dart';
 
-/// Defaults to ON — invoiceninja/flutter#98 asked for the strip because the
+/// Defaults to ON — invoiceninja/app#98 asked for the strip because the
 /// filter menu costs three or four taps.
 void main() {
   devicePrefControllerContract(

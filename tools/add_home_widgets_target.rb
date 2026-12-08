@@ -8,7 +8,7 @@
 #
 #   ruby tools/add_home_widgets_target.rb
 #
-# What it does, mirroring the Share Extension (invoiceninja/flutter#173):
+# What it does, mirroring the Share Extension (invoiceninja/app#173):
 #   * an app-extension target `HomeWidgets` (iOS 17 — AppIntentConfiguration,
 #     interactive buttons), bundle id com.invoiceninja.admin.HomeWidgets, its
 #     version from Flutter/Generated.xcconfig (HomeWidgets.xcconfig);

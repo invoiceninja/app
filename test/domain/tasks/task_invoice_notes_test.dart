@@ -311,7 +311,7 @@ void main() {
       expect(notes, startsWith('<div class="task-time-details">'));
     });
   });
-  group('a booking is never printed on the invoice (flutter#149)', () {
+  group('a booking is never printed on the invoice (app#149)', () {
     test('a future block is skipped, so the note matches the quantity', () {
       // `Task.billableDuration` excludes a booking from the quantity, so
       // printing its window here would list a block the line isn't charging

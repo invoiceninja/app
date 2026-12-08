@@ -1,6 +1,6 @@
 # App Links — the steps only a person can do
 
-Shared record links (invoiceninja/flutter#144) are ordinary https URLs:
+Shared record links (invoiceninja/app#144) are ordinary https URLs:
 
 ```
 https://invoicing.co/app/invoices/rlNbW6Jayg?company=VolejRejNm        (hosted)

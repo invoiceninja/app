@@ -11,7 +11,7 @@ import 'package:admin/domain/email_template_variables.dart';
 final _log = Logger('TemplateVariableValuesController');
 
 /// What each `$variable` resolves to for the document being emailed — the
-/// values the Send Email subject's chips show (invoiceninja/flutter#139).
+/// values the Send Email subject's chips show (invoiceninja/app#139).
 ///
 /// Exact, not estimated: it asks the server through
 /// [resolveTemplateVariables], which renders the tokens with the same engine

@@ -47,7 +47,7 @@ _harness() {
 void main() {
   group('TemplatesApi.render', () {
     test('binds the render to the document when entity + id are supplied '
-        '(invoiceninja/flutter#31)', () async {
+        '(invoiceninja/app#31)', () async {
       final h = _harness();
 
       await h.api.render(

@@ -433,7 +433,7 @@ void main() {
     expect(find.text('Fruit'), findsOneWidget);
   });
 
-  // invoiceninja/flutter#34: the text of an untouched picker is the selected
+  // invoiceninja/app#34: the text of an untouched picker is the selected
   // item's own name, so filtering by it used to offer only the value the user
   // already had — the ✕ (which also cleared the value) was the only way to see
   // the alternatives.
@@ -976,7 +976,7 @@ void main() {
     });
   });
 
-  // invoiceninja/flutter#130: on native touch the popover had no dismissal
+  // invoiceninja/app#130: on native touch the popover had no dismissal
   // path at all. `_canShowOptionsView` is `hasFocus && options.isNotEmpty`, so
   // it closes only on a pick, on Escape (a hardware keyboard) or on focus
   // loss — and Flutter's `_EditableTextTapOutsideAction` deliberately does not
@@ -1208,7 +1208,7 @@ void main() {
     /// could shut the popover — the arrow was a bare `Icon` whose taps fell
     /// through to the field and only ever re-opened. On the Tasks filter bar
     /// that left the Client and Project pickers with no tap-to-close at all
-    /// (invoiceninja/flutter#134). Locate it on the `IconButton`, not the icon:
+    /// (invoiceninja/app#134). Locate it on the `IconButton`, not the icon:
     /// `find.byIcon` alone would also match the glyph before it was a button.
     testWidgets('the ▾ toggles a typable picker shut, and open again', (
       tester,

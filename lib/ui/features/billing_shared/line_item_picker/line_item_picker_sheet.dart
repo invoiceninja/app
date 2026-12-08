@@ -101,7 +101,7 @@ Future<LineItemPickerResult?> showLineItemPickerSheet(
       // sizes to its content, so as soon as the filter matched nothing the
       // body shrank to the empty-state message — and the whole picker slid in
       // behind the on-screen keyboard, looking like it had vanished
-      // (invoiceninja/flutter#86). `showModalBottomSheet` applies no
+      // (invoiceninja/app#86). `showModalBottomSheet` applies no
       // `viewInsets` padding of its own, and `SafeArea` covers system chrome,
       // not the keyboard. Lifting the sheet by the inset keeps it visible;
       // subtracting the inset from the cap stops the 85 % ceiling being

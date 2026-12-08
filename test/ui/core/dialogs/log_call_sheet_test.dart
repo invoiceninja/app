@@ -13,7 +13,7 @@ import 'package:admin/utils/formatting.dart';
 import '../../../_localization_helper.dart';
 import '../../../_support/phone_actions_test_services.dart';
 
-/// The capture form behind "Log call" (invoiceninja/flutter#120).
+/// The capture form behind "Log call" (invoiceninja/app#120).
 ///
 /// It resolves with the **composed note**, not a value object, so these assert
 /// on the string that would be handed to `repo.addComment` — the same thing the
@@ -322,7 +322,7 @@ void main() {
     // `subject` is `#0064` on a document, and it titles the form correctly —
     // but it used to title the picker too, which then read "Call #0064": the
     // wrong thing named, with a verb claiming an action that isn't happening
-    // (invoiceninja/flutter#129).
+    // (invoiceninja/app#129).
     await open(
       tester,
       subject: '#0064',

@@ -560,7 +560,7 @@ class _ActionsMenu extends StatelessWidget {
             await onToggleVisibility?.call(doc);
           case _RowAction.delete:
             // Deliberately NOT behind the "Confirm actions" gate
-            // (invoiceninja/flutter#49): `MutationKind.documentDelete` is in
+            // (invoiceninja/app#49): `MutationKind.documentDelete` is in
             // every document-bearing entity's `requiresPasswordFor`, so the
             // sync engine already raises `ConfirmPasswordSheet` — and a
             // password prompt *is* the confirmation. Same reasoning keeps bulk

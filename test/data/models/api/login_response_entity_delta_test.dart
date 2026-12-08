@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/data/models/api/login_response_api_model.dart';
 
-/// invoiceninja/flutter#170 — the `/refresh` envelope carries a DELTA for the
+/// invoiceninja/app#170 — the `/refresh` envelope carries a DELTA for the
 /// fourteen browsable entity tables, and v2 used to drop every one of them.
 ///
 /// The server's `refreshResponse()` parses the full `first_load` include set

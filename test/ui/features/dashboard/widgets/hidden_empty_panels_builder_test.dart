@@ -16,7 +16,7 @@ import '../_fake_dashboard_repo.dart';
 
 /// `HiddenEmptyPanelsBuilder` is the one place the dashboard's three panel
 /// surfaces learn which panels "Hide empty panels" is leaving out
-/// (invoiceninja/flutter#161). Three of its properties are invisible from the
+/// (invoiceninja/app#161). Three of its properties are invisible from the
 /// surfaces themselves:
 ///
 /// * it follows [DashboardViewModel.emptyPanels] *and* the preference, with

@@ -303,7 +303,7 @@ class ActivityViewModel extends ChangeNotifier {
   ///
   /// It used to be one, set only by [refresh], so the label went on reading
   /// "Updated 2h ago" over rows the Sync pass had just rewritten
-  /// (invoiceninja/flutter#162); every dashboard load of the same feed left it
+  /// (invoiceninja/app#162); every dashboard load of the same feed left it
   /// alone too. Following the row moves it for every writer. The price is on a
   /// cold start with a cached row: the label shows that row's age while the
   /// first refresh runs, rather than "Loading…".

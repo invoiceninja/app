@@ -25,7 +25,7 @@ class ActivitySpans {
   ///
   /// It exists because `Activity.refs` is broader than the template — the
   /// server stamps related ids the sentence never mentions — and a row may
-  /// only open a record it names (invoiceninja/flutter#143). Collected by the
+  /// only open a record it names (invoiceninja/app#143). Collected by the
   /// substitution loop itself, so nothing is parsed twice; empty for a missing
   /// template, which is what makes an `activity_unknown` row correctly inert.
   final Set<String> refTokens;
@@ -52,7 +52,7 @@ class ActivitySpans {
 /// - Missing template → `activity_unknown` ("Activity #N").
 ///
 /// [linkRefs] is false on touch, where an inline span link is unusable and the
-/// row owns the tap instead (invoiceninja/flutter#143). `RenderParagraph`
+/// row owns the tap instead (invoiceninja/app#143). `RenderParagraph`
 /// dispatches a span's recognizer only when the pointer lands inside
 /// `glyph.graphemeClusterLayoutBounds` — the font-metric line box, ~17 dp tall
 /// for `bodyMedium` inside a 72 dp row — with no slop, and `hitTestSelf` then

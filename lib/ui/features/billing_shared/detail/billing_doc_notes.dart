@@ -50,7 +50,7 @@ class BillingDocPrintedNotesCard extends StatelessWidget {
             // These keep their raw date keywords until the PDF renders
             // (`:MONTH`, `[MONTH+1]`…) — the server never persists the
             // expansion — so show what they will say
-            // (invoiceninja/flutter#93). On a recurring invoice that previews
+            // (invoiceninja/app#93). On a recurring invoice that previews
             // the next run.
             body: expandDatePlaceholders(
               text,

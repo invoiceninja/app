@@ -62,7 +62,7 @@ class VendorNameLabel extends StatefulWidget {
   /// detail header). Off by default, and it must stay off in a **narrow list
   /// row**: the row owns the tap there, and this widget's `LinkText` is
   /// `HitTestBehavior.opaque`, so it would steal every tap that landed on the
-  /// name — invoiceninja/flutter#128, pinned by
+  /// name — invoiceninja/app#128, pinned by
   /// `test/lint/no_list_tile_name_link_test.dart`.
   final bool link;
 

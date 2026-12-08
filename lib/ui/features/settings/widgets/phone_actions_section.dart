@@ -27,7 +27,7 @@ const kPhoneActionsSearchKeys = <String>[
 ];
 
 /// Device Settings card for tap-to-call on phone numbers
-/// (invoiceninja/flutter#109, `docs/tap-to-call.md`).
+/// (invoiceninja/app#109, `docs/tap-to-call.md`).
 ///
 /// Sits immediately above Contacts: that card makes an *incoming* call show a
 /// name, this one makes an outgoing one one tap — the same phone, both

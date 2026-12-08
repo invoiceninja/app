@@ -227,7 +227,7 @@ class _InDateFieldState extends State<InDateField> {
 
   /// Placeholder for an empty field: a worked example of the company's date
   /// format, NOT the format's intl pattern. Rendering the pattern is what
-  /// invoiceninja/flutter#127 was — `dd/MMM/yyyy` (the server's default) read
+  /// invoiceninja/app#127 was — `dd/MMM/yyyy` (the server's default) read
   /// as a typo, since `MMM` is an abbreviated month name rather than a
   /// two-digit number. `Formatter.dateExample` renders it through the same
   /// path as a committed value, so the example always matches what the field

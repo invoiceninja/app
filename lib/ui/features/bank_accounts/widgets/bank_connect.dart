@@ -33,7 +33,7 @@ bool _connecting = false;
 /// The provider's hosted connect page, opened in the browser.
 ///
 /// Single implementation behind three surfaces — the list's overflow
-/// "Connect Accounts", the per-row Connect chip (invoiceninja/flutter#70), and
+/// "Connect Accounts", the per-row Connect chip (invoiceninja/app#70), and
 /// `ReconnectBanner`.
 ///
 /// The provider and the server own the bank picker and the OAuth exchange;
@@ -214,7 +214,7 @@ void resetBankConnectForTest() => _connecting = false;
 /// Turn a failed connect into something the user can act on.
 ///
 /// "An error occurred: The given data was invalid." told the reporter nothing
-/// (invoiceninja/flutter#69) — the actionable detail was sitting in the 422's
+/// (invoiceninja/app#69) — the actionable detail was sitting in the 422's
 /// per-field messages, unread. Those are flattened out here.
 ///
 /// A 5xx deliberately does **not** get its message surfaced:

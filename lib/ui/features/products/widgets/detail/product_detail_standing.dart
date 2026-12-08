@@ -22,7 +22,7 @@ import 'package:admin/ui/core/widgets/ltr_value.dart';
 /// * **Cost is drawn only when one was entered.** It is optional (a company
 ///   can switch the field off altogether), and an unentered cost shown as
 ///   `$0.00` — or as a dash under the word "Cost" — claims the product costs
-///   nothing (invoiceninja/flutter#92).
+///   nothing (invoiceninja/app#92).
 /// * **Stock is drawn only for a company that tracks inventory**, or for a
 ///   product that carries a figure anyway: never hide a number the product
 ///   actually has (#91). It sits under the prices as a line of its own, led

@@ -185,7 +185,7 @@ class _TaskSettingsBody extends StatelessWidget {
               // Task statuses are a company-level list, so this nav button is
               // company-scope only. It lives here rather than in the Rounding
               // card (where it used to sit) because statuses belong to tasks in
-              // general, not to rounding — invoiceninja/flutter#55. Mirrors
+              // general, not to rounding — invoiceninja/app#55. Mirrors
               // "Configure payment terms" at the foot of Online Payments →
               // Defaults. Note `/settings/task_statuses` has no settings-sidebar
               // row, so this is the screen's only entry point.

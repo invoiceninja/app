@@ -32,7 +32,7 @@ import 'package:admin/ui/core/widgets/example_hint.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 
 /// "Create Task" from an invoice / quote line item — schedule the work a line
-/// describes onto a day, without leaving the document (invoiceninja/flutter#88).
+/// describes onto a day, without leaving the document (invoiceninja/app#88).
 ///
 /// A task carries no stored date: its calendar day is the local date of its
 /// earliest time-entry start (`TaskDay.day`), so scheduling one means seeding a
@@ -235,7 +235,7 @@ class _CreateTaskFromLineItemSheetState
   /// groups strictly on that key, so the task sits in **no** column until the
   /// server's `TaskRepository::setDefaultStatus` assigns one on the round trip
   /// — i.e. never, offline. Same defect the kanban FAB had
-  /// (invoiceninja/flutter#135), in a second place.
+  /// (invoiceninja/app#135), in a second place.
   ///
   /// Four things here are load-bearing:
   ///
@@ -510,7 +510,7 @@ class _CreateTaskFromLineItemSheetState
               ),
               SizedBox(height: InSpacing.md(context)),
               // Below the scheduling block, not above it. This sheet exists to
-              // answer "when does this work happen" (invoiceninja/flutter#88),
+              // answer "when does this work happen" (invoiceninja/app#88),
               // so Date / Start time / Duration stay in the first screenful of
               // a phone bottom sheet; Status and Assigned User are the
               // secondary decision. The full task form agrees about the

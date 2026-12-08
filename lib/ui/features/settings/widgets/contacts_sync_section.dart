@@ -39,7 +39,7 @@ const kContactsSyncSearchKeys = <String>[
 bool contactsSyncSectionShown() => Env.isMobile;
 
 /// Device Settings card for pushing client contacts into this device's address
-/// book (invoiceninja/flutter#54 — "know who was calling at any given moment").
+/// book (invoiceninja/app#54 — "know who was calling at any given moment").
 ///
 /// Renders **only where the app can actually write contacts** — native iOS and
 /// Android. On desktop and web `canSync` is false and the whole card is absent

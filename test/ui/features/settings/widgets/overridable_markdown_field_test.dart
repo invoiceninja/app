@@ -22,7 +22,7 @@ import '../../../../_localization_helper.dart';
 /// `IgnorePointer`, which is right — a `TextField` has nothing to interact
 /// with when it's read-only. The markdown editor owns an internal scroll view,
 /// so the same wrapper made a long inherited Terms unreadable: the
-/// invoiceninja/flutter#107 defect, reappearing in the settings cascade.
+/// invoiceninja/app#107 defect, reappearing in the settings cascade.
 
 class _FakeHost extends SettingsDraftHost {
   _FakeHost(this._settings);

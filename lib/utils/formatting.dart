@@ -361,7 +361,7 @@ String formatTimeOfDay(
 /// **Never show a user the raw intl pattern.** `dd/MMM/yyyy` is the server's
 /// *default* format (`date_formats` id 1) and reads as a typo — "one too many
 /// M" — because `MMM` is an abbreviated month NAME, not a two-digit number.
-/// That was invoiceninja/flutter#127, reported against an empty Due Date
+/// That was invoiceninja/app#127, reported against an empty Due Date
 /// field whose placeholder was the pattern itself.
 ///
 /// Day 31 can only be a day, so the day/month slot order is unambiguous in

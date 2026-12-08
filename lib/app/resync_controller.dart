@@ -198,7 +198,7 @@ class ResyncController extends ValueNotifier<ResyncProgress> {
   bool get isRunning => value.isRunning;
 
   /// The most recent pass that ran to its end — the signal for anything that
-  /// has to *fetch* off the back of one (invoiceninja/flutter#162: the mounted
+  /// has to *fetch* off the back of one (invoiceninja/app#162: the mounted
   /// dashboard refetches the filter-keyed sections the pass can't know about).
   /// Null until a pass has completed.
   ///

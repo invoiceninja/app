@@ -6,7 +6,7 @@ import 'package:admin/app/app_share_intake.dart';
 import 'package:admin/app/entity_links.dart';
 import 'package:admin/app/shared_file_intake.dart';
 
-/// The platform half of sharing files into the app (invoiceninja/flutter#173):
+/// The platform half of sharing files into the app (invoiceninja/app#173):
 /// it only pulls the native queue and hands it on — at start, on the native
 /// ping, and on every resume.
 

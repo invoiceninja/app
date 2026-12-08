@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// Every field setter an expense edit view model declares must be reachable
 /// from that feature's screens.
 ///
-/// invoiceninja/flutter#172 was a setter with no caller: `setDate` lived on
+/// invoiceninja/app#172 was a setter with no caller: `setDate` lived on
 /// `ExpenseEditViewModel`, `emptyExpense()` seeded `date`, `toApiJson` wrote
 /// it — and no widget ever called it, so the edit form had no Date field on
 /// any platform. `setNumber` and `setAssignedUserId` were orphaned the same

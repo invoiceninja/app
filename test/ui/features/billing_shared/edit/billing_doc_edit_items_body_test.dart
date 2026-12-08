@@ -52,7 +52,7 @@ void main() {
     // `StackFit.loose` — the default, and what shipped — hands a
     // non-positioned child `constraints.loosen()`, so the scroll view
     // collapsed to its content and the Stack parked it at its default
-    // top-START. That is invoiceninja/flutter#141: a populated list hid it
+    // top-START. That is invoiceninja/app#141: a populated list hid it
     // (its ListView fills the cross axis) while the empty state hugged the
     // corner. A 100 px-wide child is what discriminates the two.
     await pump(tester, surface: const Size(400, 800));

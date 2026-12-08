@@ -66,7 +66,7 @@ void main() {
     // Transifex ships unfinished entries as `""`, and three such keys are in
     // every bundled locale file today. A plain `??` chain returns that empty
     // string instead of falling through — which for a toast means a blank card
-    // (invoiceninja/flutter#30).
+    // (invoiceninja/app#30).
     test('an empty bundled value falls through to English', () {
       final loc = Localization.forTesting(
         strings: const {'save': ''},

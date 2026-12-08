@@ -106,7 +106,7 @@ class TaskDao extends BaseEntityDao<$TasksTable, TaskRow> with _$TaskDaoMixin {
   }) => switch (modeId) {
     // Same predicate as `watchRunningCount` — work literally in progress.
     'running' => tasks.isRunning.equals(true),
-    // Booked but not started (invoiceninja/flutter#149).
+    // Booked but not started (invoiceninja/app#149).
     // `invoice_id = ''` to match `watchBooked`: an invoiced task is
     // server-immutable, so Start is a no-op on it — listing one under a tab
     // whose whole point is "these are startable" is a dead row.
@@ -222,7 +222,7 @@ class TaskDao extends BaseEntityDao<$TasksTable, TaskRow> with _$TaskDaoMixin {
   );
 
   /// When the first time entry started, in epoch seconds, or null with none —
-  /// the Date column's value, for its sort (invoiceninja/flutter#229). The log
+  /// the Date column's value, for its sort (invoiceninja/app#229). The log
   /// is stored oldest first. Guarded as [_startsInTheFuture] explains.
   static const Expression<int> _firstStart = CustomExpression<int>(
     'CASE WHEN json_valid(payload) THEN '
@@ -660,7 +660,7 @@ class TaskDao extends BaseEntityDao<$TasksTable, TaskRow> with _$TaskDaoMixin {
   }
 
   /// Whether any non-deleted task in the company has an assignee. The phone
-  /// task list drops its assignee column when none does (flutter#183): for a
+  /// task list drops its assignee column when none does (app#183): for a
   /// solo user, or a team that doesn't assign, it was a grey placeholder on
   /// every row, 44 px the task name needed. Company-wide, not the visible rows,
   /// so the column can't come and go as pages load or a filter changes.

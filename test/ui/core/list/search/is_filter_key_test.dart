@@ -22,7 +22,7 @@ import '../../../../_localization_helper.dart';
 /// it opts in to the checkbox picker and `selectExclusive` collapses the
 /// applied set to a single state in one `setStates` write.
 ///
-/// Also pins invoiceninja/flutter#126: the lifecycle dimension is never empty
+/// Also pins invoiceninja/app#126: the lifecycle dimension is never empty
 /// (clearing lands on `{active}`, so deleted rows are opt-in only), and a key
 /// sitting at its default renders no chip — while still reporting itself as
 /// applied to the value picker, which is the half no other test would catch.

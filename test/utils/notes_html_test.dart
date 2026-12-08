@@ -91,7 +91,7 @@ void main() {
     test('the cells of a table do not run together', () {
       // TipTap writes a table with nothing between the cells, so with only
       // `tr` treated as a boundary a three-column footer read
-      // `CompanyBankVAT` (invoiceninja/flutter#174).
+      // `CompanyBankVAT` (invoiceninja/app#174).
       const table =
           '<table><tbody><tr><td><p>Company</p></td><td><p>Bank</p></td>'
           '<th>VAT</th></tr></tbody></table>';

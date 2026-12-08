@@ -212,7 +212,7 @@ class _InvoiceListTileState extends State<InvoiceListTile> {
     // `isPastDueOn` measures from), in the overdue ink exactly when the Past
     // Due pill shows.
     //
-    // Deliberately NOT `link: true` — invoiceninja/flutter#128. A narrow row
+    // Deliberately NOT `link: true` — invoiceninja/app#128. A narrow row
     // has exactly one destination; a nested `LinkText` is
     // `HitTestBehavior.opaque`, so it stole every tap that landed on the name
     // (including, in multi-select, the toggle). The client is reached from

@@ -8,7 +8,7 @@ import 'package:admin/data/prefs/device_prefs_store.dart';
 import 'package:admin/domain/sidebar_menu.dart';
 
 /// Tests target the SidebarMenuController persistence contract
-/// (invoiceninja/flutter#125):
+/// (invoiceninja/app#125):
 ///   * defaults to the list layout in the app's own order, everything shown
 ///   * writes land in `DevicePrefKeys.sidebarMenu`
 ///   * a relaunch reads them back, and survives a corrupt blob

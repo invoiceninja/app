@@ -14,7 +14,7 @@ import 'package:admin/ui/core/widgets/toast_controller.dart';
 
 import '../../../_localization_helper.dart';
 
-/// A `MarkdownTextField` as an email-template body (invoiceninja/flutter#139):
+/// A `MarkdownTextField` as an email-template body (invoiceninja/app#139):
 /// its `$variables` are chips.
 
 const _caption =

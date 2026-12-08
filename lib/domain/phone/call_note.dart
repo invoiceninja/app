@@ -1,5 +1,5 @@
 /// A manually-logged phone call, and the one place its activity-note string is
-/// built and recognised (invoiceninja/flutter#120).
+/// built and recognised (invoiceninja/app#120).
 ///
 /// ## Where a logged call lives
 ///

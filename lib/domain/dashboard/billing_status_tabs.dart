@@ -1,5 +1,5 @@
 /// The tab sets for the dashboard's Invoices and Quotes panels
-/// (invoiceninja/flutter#155). They were one consolidated panel, whose mixed
+/// (invoiceninja/app#155). They were one consolidated panel, whose mixed
 /// tabs (`All`, `Draft`) summed both entities; the machinery for that is kept
 /// because it costs nothing, but each panel now passes one entity.
 ///

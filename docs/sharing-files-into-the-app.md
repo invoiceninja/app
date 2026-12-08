@@ -2,7 +2,7 @@
 
 Companion to CLAUDE.md § Deep links. "Share → Invoice Ninja" from another app (Mail, Gmail,
 Photos, Files…) opens **New Expense** with the shared images / PDFs attached
-(invoiceninja/flutter#173). The rule lives in CLAUDE.md; this doc carries the mechanism on each
+(invoiceninja/app#173). The rule lives in CLAUDE.md; this doc carries the mechanism on each
 platform, the traps each piece exists for, and the manual Apple setup the iOS half depends on.
 
 ```

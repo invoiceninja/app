@@ -18,7 +18,7 @@ import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 
-/// Capture form for a manually-logged phone call (invoiceninja/flutter#120).
+/// Capture form for a manually-logged phone call (invoiceninja/app#120).
 /// Resolves with the composed note body — ready to hand straight to
 /// `repo.addComment(text: …)` — or null if the user cancelled.
 ///
@@ -123,7 +123,7 @@ class _LogCallForm extends StatefulWidget {
   ///
   /// Separate from [subject] because on a document that is `#0064`, and a
   /// picker headed "Call #0064" both names the wrong thing and claims an action
-  /// that isn't happening (invoiceninja/flutter#129). Empty falls back to a
+  /// that isn't happening (invoiceninja/app#129). Empty falls back to a
   /// plain "Contacts".
   final String partyName;
   final List<PhoneCandidate> candidates;

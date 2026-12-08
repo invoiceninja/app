@@ -248,7 +248,7 @@ const List<SidebarBadgeMode> kTaskBadgeModes = [
     tone: SidebarBadgeTone.danger,
   ),
   // Booked work that hasn't started: a future `time_log` block with no timer
-  // running (invoiceninja/flutter#149). Neutral, not `warning` — a count of
+  // running (invoiceninja/app#149). Neutral, not `warning` — a count of
   // jobs on the calendar is information, not an alarm, and the row itself
   // carries the "due now" tone.
   SidebarBadgeMode(kBadgeModeUpcoming, labelKey: 'upcoming'),

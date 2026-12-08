@@ -57,7 +57,7 @@ void main() {
     expect(dot, findsNothing);
   });
 
-  // invoiceninja/flutter#189: the pulse repeats forever, so it is the one
+  // invoiceninja/app#189: the pulse repeats forever, so it is the one
   // thing in the app that draws sixty frames a second for as long as a timer
   // runs. A Wayland compositor never reports a minimized or covered window as
   // hidden, so the framework's own "no frames while hidden" never applied.
@@ -179,7 +179,7 @@ void main() {
       expect(find.text('1d 03h 12m'), findsOneWidget);
     });
 
-    // invoiceninja/flutter#183: the task list's format — the task's total as
+    // invoiceninja/app#183: the task list's format — the task's total as
     // hours past 24, seconds only with the preference, and still ticking
     // every second so the minute rolls over on time.
     group('hoursOnly', () {

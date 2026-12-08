@@ -78,7 +78,7 @@ void main() {
   /// A contact whose ONLY content is the address the **server** minted when it
   /// first reached the portal (`Str::random(15) . '@example.com'`) — blanked by
   /// `Contact.fromApi`, so this row carries no user content at all
-  /// (invoiceninja/flutter#116).
+  /// (invoiceninja/app#116).
   Contact placeholderOnly({
     String id = 'minted',
     String email = 'dq9GHaI6Dncm0Zd@example.com',
@@ -340,7 +340,7 @@ void main() {
     expect(find.textContaining('more'), findsOneWidget);
   });
 
-  // ─────────── invoiceninja/flutter#115: blank contacts ───────────
+  // ─────────── invoiceninja/app#115: blank contacts ───────────
   //
   // The API enforces at least one contact per client, so `contacts.isEmpty` is
   // never the question — the seeded all-blank row rendered as `(no name)`.

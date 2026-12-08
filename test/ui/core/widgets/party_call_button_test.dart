@@ -195,7 +195,7 @@ void main() {
 
     testWidgets('parks the call for the post-call offer when a target is '
         'supplied', (tester) async {
-      // invoiceninja/flutter#120 — `CallLogPrompter` reads this slot on the
+      // invoiceninja/app#120 — `CallLogPrompter` reads this slot on the
       // next resume. Parked only on a *successful* launch; the record, not a
       // closure, so it survives the background trip without pinning the tree.
       await services.phoneActions.setTapToCall(true);
@@ -541,7 +541,7 @@ void main() {
     });
   });
 
-  // The list-row variant (invoiceninja/flutter#111) inverts the header's
+  // The list-row variant (invoiceninja/app#111) inverts the header's
   // trade: the row has vertical room the header didn't, and it owns the
   // long-press.
   group('the listRow variant', () {
@@ -702,7 +702,7 @@ void main() {
     });
   });
   group('the picker with a numberless candidate', () {
-    // Only the log-call chooser can produce one (invoiceninja/flutter#129) —
+    // Only the log-call chooser can produce one (invoiceninja/app#129) —
     // the dialer's own builders still require a dialable number, and
     // `PhoneCallButton` asserts against it. So this exercises
     // `showPhoneCandidatePicker` directly.

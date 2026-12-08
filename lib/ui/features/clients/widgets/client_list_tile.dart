@@ -146,7 +146,7 @@ class _ClientListTileState extends State<ClientListTile> {
     final overdue =
         outstandingPositive &&
         OverdueClientsScope.isOverdue(context, w.client.id);
-    // `zeroIsNull` is what hides an empty money line (invoiceninja/flutter#112):
+    // `zeroIsNull` is what hides an empty money line (invoiceninja/app#112):
     // it blanks exactly zero while formatting a negative normally, so a client
     // in credit renders and one with no activity renders nothing. One predicate
     // for both lines, and it covers the transient null-formatter state for
@@ -211,7 +211,7 @@ class _ClientListTileState extends State<ClientListTile> {
     );
   }
 
-  /// The narrow row's dial affordance (invoiceninja/flutter#111), or null when
+  /// The narrow row's dial affordance (invoiceninja/app#111), or null when
   /// there is nothing to offer — in which case the row mounts no phone widget
   /// at all, not even the `PhoneActionsScope` listener inside one.
   ///
@@ -454,7 +454,7 @@ class _ClientListTileState extends State<ClientListTile> {
   /// One money line, or null when there is nothing to show.
   ///
   /// The narrow row omits an empty line entirely rather than rendering the `—`
-  /// the wide table uses (invoiceninja/flutter#112). Don't "unify" the two: the
+  /// the wide table uses (invoiceninja/app#112). Don't "unify" the two: the
   /// dash is right in a table cell, where the column header says what the value
   /// is and a column of blanks would read as broken — same for the detail KPI
   /// strip's labelled tiles. Here the two figures carry no labels at all, so a
@@ -498,7 +498,7 @@ class _SubtitleLine extends StatelessWidget {
   /// The title rendered directly above this line. Passed in rather than
   /// recomputed so the two can be compared: for an individual the client's
   /// `display_name` *is* the primary contact's name, and the row printed it
-  /// twice (invoiceninja/flutter#118).
+  /// twice (invoiceninja/app#118).
   final String partyName;
 
   @override
@@ -527,7 +527,7 @@ class _SubtitleLine extends StatelessWidget {
       text = client.number;
       color = tokens.ink3;
     } else {
-      // Blank rather than a dash (invoiceninja/flutter#112), but still a
+      // Blank rather than a dash (invoiceninja/app#112), but still a
       // rendered `Text`: an empty one occupies a full line box at the current
       // text scale, so the name above keeps its vertical position and the name
       // column doesn't zigzag down a scrolled list — which is what dropping the
@@ -597,7 +597,7 @@ class _Pill extends StatelessWidget {
 /// contact name (`please_enter_a_client_or_contact_name`) and seeds
 /// `copyWith(name:, displayName:)` from the former alone, so a client saved with
 /// only a contact name has both empty — and the row titled it `(no name)`
-/// directly above that very contact's name, which is invoiceninja/flutter#118
+/// directly above that very contact's name, which is invoiceninja/app#118
 /// inverted (and not something the dedupe can catch, the two strings differing
 /// genuinely). Convergent, not divergent: `ClientPresenter::name()` performs the
 /// identical fallback, so this is what the round-trip will send back, and the

@@ -17,7 +17,7 @@ import 'package:admin/ui/core/utils/session_permissions.dart';
 ///
 /// Deliberately **not** a disabled picker. A greyed-out combobox reads as
 /// "temporarily unavailable, try again" — which is a lie the user keeps
-/// tapping, and is precisely the confusing UX invoiceninja/flutter#158 was
+/// tapping, and is precisely the confusing UX invoiceninja/app#158 was
 /// filed about. A lock plus a sentence is the honest rendering of "not ever".
 ///
 /// An **empty** id is rendered, not refused: the value falls back to a muted em
@@ -181,7 +181,7 @@ class LockedEntityFieldRow extends StatelessWidget {
 ///
 /// On touch it underlines and recolours, because the hover underline that
 /// carries "this is a link" on a pointer platform can never fire there
-/// (invoiceninja/flutter#128) — and an `InkWell` shows nothing at rest either.
+/// (invoiceninja/app#128) — and an `InkWell` shows nothing at rest either.
 /// On a pointer platform the `InkWell`'s own hover highlight and click cursor
 /// are the affordance, so the text is left alone.
 TextStyle? lockedValueLinkStyle(BuildContext context) {

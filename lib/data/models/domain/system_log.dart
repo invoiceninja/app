@@ -135,7 +135,7 @@ abstract class SystemLog with _$SystemLog {
   /// (303)`. Reading only the event painted that row grey and buried the word
   /// "Failure" in the muted type/time caption, so a failure looked like every
   /// other line and the success/failure cue moved column depending on
-  /// category (invoiceninja/flutter#58, #59). The event wins when it says
+  /// category (invoiceninja/app#58, #59). The event wins when it says
   /// something; otherwise the type does.
   SystemLogTone get tone {
     final fromEvent = _eventTone;

@@ -10,7 +10,7 @@ import 'package:uuid/uuid.dart';
 import 'package:admin/data/services/upload_source.dart';
 
 /// The app-owned copies of files shared into the app from other apps
-/// (invoiceninja/flutter#173) — and of photos taken or picked on a phone's
+/// (invoiceninja/app#173) — and of photos taken or picked on a phone's
 /// document surfaces ([adopt]) — and the only code that deletes them.
 ///
 /// A shared file arrives as a grant that dies with the activity / extension

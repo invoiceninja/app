@@ -95,7 +95,7 @@ The detail record rows also tighten in the overview's Comments card, which hosts
 row widgets. That is intended: the card shows the same records.
 
 The record-screen rows are the one place Compact reaches above a record's tabs
-(invoiceninja/flutter#187). The phone layout already removes what was wasted there for
+(invoiceninja/app#187). The phone layout already removes what was wasted there for
 everyone (`docs/detail-screen-layout.md` § The phone record layout); what is left is taste —
 a tile 8 px shorter and tighter cards — so it rides the preference rather than being a
 default. The profile cards are `DashboardCardShell`s, the same widget as the dashboard's,

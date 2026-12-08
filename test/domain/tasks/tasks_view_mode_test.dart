@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/domain/tasks/tasks_view_mode.dart';
 
-/// The two pure halves of invoiceninja/flutter#133's fix. Both are tested here
+/// The two pure halves of invoiceninja/app#133's fix. Both are tested here
 /// rather than by pumping `TaskListScreen`, which needs a real `Services`, a
 /// router and four async loads to reach a decision that is arithmetic.
 void main() {

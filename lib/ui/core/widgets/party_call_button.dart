@@ -53,7 +53,7 @@ const double _kCaretWidth = 12;
 /// secondary gesture. Four knobs that always move together, so one parameter
 /// rather than four booleans a caller could mix incoherently.
 enum PhoneCallButtonVariant {
-  /// Beside a party's name in a detail header (invoiceninja/flutter#110).
+  /// Beside a party's name in a detail header (invoiceninja/app#110).
   ///
   /// [_kTriggerHeight] tall so it can never drive the name row's cross axis;
   /// glyph start-aligned so it reads as attached to the name it acts on;
@@ -62,7 +62,7 @@ enum PhoneCallButtonVariant {
   inline,
 
   /// A standalone control in an entity-list row's trailing action cluster
-  /// (invoiceninja/flutter#111).
+  /// (invoiceninja/app#111).
   ///
   /// Four deliberate differences from [inline], each the mirror image of a
   /// header constraint that doesn't apply here:
@@ -87,7 +87,7 @@ enum PhoneCallButtonVariant {
 }
 
 /// The phone affordance beside a billing document's client / vendor name
-/// (invoiceninja/flutter#110).
+/// (invoiceninja/app#110).
 ///
 /// Resolves the party from Drift, builds its [PhoneCandidate] list and hands it
 /// to [PhoneCallButton]. Exactly one of [clientId] / [vendorId] should be set.
@@ -108,7 +108,7 @@ class PartyCallButton extends StatefulWidget {
   final String? clientId;
   final String? vendorId;
 
-  /// Record a completed call can be logged against (invoiceninja/flutter#120).
+  /// Record a completed call can be logged against (invoiceninja/app#120).
   ///
   /// The billing-doc headers pass their **document** rather than letting this
   /// default to the party: the server stamps `client_id` on a note filed
@@ -330,7 +330,7 @@ class _PhoneCallButtonState extends State<PhoneCallButton> {
         // Touch-only. On desktop the tooltip below already claims long-press,
         // and an unconditional handler would put a second consumer beside it —
         // no test would see it, since `flutter test` reports android. On touch
-        // the detail body is a `SelectionArea` too (invoiceninja/flutter#188):
+        // the detail body is a `SelectionArea` too (invoiceninja/app#188):
         // with nothing selected this, the deeper recognizer, wins the
         // long-press; with a selection showing the region does, and extends it.
         onLongPress: Env.isTouchPrimary ? secondary : null,
@@ -516,7 +516,7 @@ Future<void> pickAndCallPhone(
 ///
 /// [title] overrides the default `Call <party>` heading. It exists for the one
 /// caller that is not dialling — the log-call form's contact chooser
-/// (invoiceninja/flutter#129), which picks who a *past* call was with, so the
+/// (invoiceninja/app#129), which picks who a *past* call was with, so the
 /// verb would be a claim about an action that isn't happening. Note this
 /// function applies no `tapToCall` gate of its own (only
 /// `_PhoneCallButtonState._build` does), which is what keeps that chooser
@@ -683,7 +683,7 @@ class _CandidateRow extends StatelessWidget {
         ? context.tr('no_name_fallback')
         : candidate.label;
     // The log-call chooser can offer a contact with no stored number
-    // (invoiceninja/flutter#129), so every number-derived affordance here is
+    // (invoiceninja/app#129), so every number-derived affordance here is
     // conditional. The dialer's own lists never reach this branch.
     final phone = candidate.phone.trim();
     return InkWell(

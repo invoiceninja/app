@@ -125,7 +125,7 @@ extension VendorContactPayload on VendorContact {
 /// seeds `contacts: const []`, and `VendorContactRepository::save` then creates
 /// one (`//always made sure we have one blank contact to maintain state`) for
 /// any vendor that has none. The detail card rendered it as `(no name)` beside
-/// a primary star (invoiceninja/flutter#115). Unlike the client factory this
+/// a primary star (invoiceninja/app#115). Unlike the client factory this
 /// one leaves `email` at `''` rather than `' '`, but keep the `trim()` in step
 /// with the twin regardless.
 extension VendorContactIdentity on VendorContact {

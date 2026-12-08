@@ -78,7 +78,7 @@ class MobileAppPromoFooter extends StatelessWidget {
         final tokens = context.inTheme;
         // Same insets as `WhiteLabelFooter`, whose slot this shares, and the
         // same local `Material` + `InkWell` — never `Ink`, which painted under
-        // the sidebar's opaque background (invoiceninja/flutter#124).
+        // the sidebar's opaque background (invoiceninja/app#124).
         return Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
           child: Material(

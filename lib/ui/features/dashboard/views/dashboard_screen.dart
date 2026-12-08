@@ -85,8 +85,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   late DashboardViewModel _vm;
   late String _companyId;
   // Empty when the active company has neither a `displayName` nor a `name`.
-  // Wide-layout only since flutter#50 — the mobile bar titles with the page
-  // name now, so this feeds `DashboardTopBar` alone, and since flutter#51 a
+  // Wide-layout only since app#50 — the mobile bar titles with the page
+  // name now, so this feeds `DashboardTopBar` alone, and since app#51 a
   // phone never reaches that bar in either orientation. `_resolveCompanyName`
   // still falls back to the localized 'Dashboard' string at render time, so
   // an unnamed company degrades to a sensible header in the active locale.
@@ -156,7 +156,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     // devices (and share the cards with the React client).
     userSettings: _services.userSettings,
     // A completed Sync pass refetches the sections only this view model can
-    // key (invoiceninja/flutter#162). Passed here, the single construction
+    // key (invoiceninja/app#162). Passed here, the single construction
     // site, so the company-switch rebuild in `_onSessionChanged` keeps it.
     resyncCompletions: _services.resync.lastCompletion,
     // A pushed server change refetches the same sections, rate-limited.
@@ -256,7 +256,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       false;
 
   /// What the active user may create from the dashboard, in menu order
-  /// (invoiceninja/flutter#164). Both layouts read this one gate. The narrow
+  /// (invoiceninja/app#164). Both layouts read this one gate. The narrow
   /// `+` sheet lists every entry, and the wide bar shows New Invoice only when
   /// invoices are on the list. So the two cannot disagree about who may start
   /// an invoice.
@@ -616,8 +616,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         // window is ~890 px there, so the persistent rail comes up and its 232
         // still leaves ~660 here — a company name this truncates plus five
         // full-label buttons that wrap onto two runs of a ~412 px-tall viewport
-        // (flutter#51). A phone takes the narrow branch in either orientation,
-        // so flutter#50's portrait fix applies in landscape too.
+        // (app#51). A phone takes the narrow branch in either orientation,
+        // so app#50's portrait fix applies in landscape too.
         final wide =
             Breakpoints.isWide(constraints) && !Breakpoints.isPhone(context);
         final globalNav = Breakpoints.isGlobalNavVisible(context);
@@ -640,7 +640,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               // inside the body so the company name + subtitle + full-label
               // buttons render the way `screens.jsx:196-201` calls for.
               appBar: wide ? null : _buildMobileAppBar(globalNav: globalNav),
-              // invoiceninja/flutter#164. This is the narrow dashboard's only
+              // invoiceninja/app#164. This is the narrow dashboard's only
               // create affordance. It is left off when the user may create
               // nothing, rather than opening an empty sheet.
               floatingActionButton: wide || createOptions.isEmpty
@@ -1261,7 +1261,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     };
 
     // The builder is what rebuilds this grid when a panel empties or fills
-    // (invoiceninja/flutter#161): a section emission only reaches its own
+    // (invoiceninja/app#161): a section emission only reaches its own
     // card, never the view model this method runs under. Wrapped always — even
     // with the preference off — so the grid's element, and the `GlobalKey`s it
     // owns, never change identity with the setting.

@@ -8,7 +8,7 @@ import 'package:admin/utils/formatting.dart';
 
 /// `[MONTHYEAR|MONTHYEAR+12]` on a product description is what the reporter
 /// saw in a list — the server expands it when the invoice renders, so until
-/// then it reads as noise (invoiceninja/flutter#93).
+/// then it reads as noise (invoiceninja/app#93).
 void main() {
   // The app gets its intl date symbols from `GlobalMaterialLocalizations` at
   // boot; a plain Dart test has no such boot, so load them here.

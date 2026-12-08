@@ -58,7 +58,7 @@ abstract class Activity with _$Activity {
   bool get isComment => activityTypeId == kCommentActivityTypeId;
 
   /// A comment this app composed for a manually-logged phone call
-  /// (invoiceninja/flutter#120).
+  /// (invoiceninja/app#120).
   ///
   /// There is no wire field for a note subtype — a logged call and a typed
   /// comment are the same `activity_type_id = 141` row — so the only signal is

@@ -43,14 +43,14 @@ class WhiteLabelFooter extends StatelessWidget {
         final tokens = context.inTheme;
         // No top inset: `SidebarFooterActions` above already ends with 8 px,
         // and paying its 8 plus a 12 here is half of what made the gap in
-        // invoiceninja/flutter#124 read as a layout failure. The 12 at the
+        // invoiceninja/app#124 read as a layout failure. The 12 at the
         // bottom is the card's own breathing room; the gesture-bar inset is a
         // separate gutter the sidebar's outer SafeArea pays below it.
         return Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
           // The fill rides on a **local `Material`**, and the border on a
           // colour-less `Container` inside the `InkWell`. This was an `Ink`,
-          // which was invoiceninja/flutter#124's third defect: `Ink` registers
+          // which was invoiceninja/app#124's third defect: `Ink` registers
           // an `InkDecoration` on the *nearest ancestor* `Material` — here the
           // Scaffold's or the Drawer's, since `InSidebar` has none of its own —
           // and `_RenderInkFeatures.paint` draws every ink feature *before* its

@@ -23,7 +23,7 @@ typedef TemplateVariableFieldBuilder =
     );
 
 /// A single-line template field that shows its `$variables` as chips at rest
-/// and as raw, tinted text while being edited (invoiceninja/flutter#139) —
+/// and as raw, tinted text while being edited (invoiceninja/app#139) —
 /// the Templates & Reminders subject and the Send Email subject.
 ///
 /// **Why two modes.** A chip `WidgetSpan` standing in for a 13-character token

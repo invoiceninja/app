@@ -133,7 +133,7 @@ class FakeCalendarConnectionRepo implements CalendarConnectionRepository {
 /// silent live call.
 ///
 /// [hideUnverifiedUsers] is the one non-repository member, because
-/// `AssignedUserPickerField` reads it directly (invoiceninja/flutter#150) and
+/// `AssignedUserPickerField` reads it directly (invoiceninja/app#150) and
 /// the create-task sheet mounts that picker. Callers may flip its value; its
 /// store is memory-only.
 class FakeServices implements Services {

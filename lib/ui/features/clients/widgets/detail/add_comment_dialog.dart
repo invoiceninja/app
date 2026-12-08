@@ -89,7 +89,7 @@ class _AddCommentDialogState extends State<_AddCommentDialog> {
             // exposes no update or delete route for an activity note and the
             // `activities` table has no soft-delete column, so a saved comment
             // is permanent on every client there is — and
-            // invoiceninja/flutter#123 is someone going looking for the Edit
+            // invoiceninja/app#123 is someone going looking for the Edit
             // button that cannot exist. The row's `⋯` menu offers Copy so a
             // typo can be re-posted corrected; this stops the hunt before it
             // starts. Delete this line the day BACKEND.md § F3d ships.

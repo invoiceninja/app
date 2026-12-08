@@ -8,7 +8,7 @@ import 'package:admin/l10n/localization.dart';
 ///
 /// Extracted from `activity_screen.dart`'s private `_FilterButton` when the
 /// four custom Tasks views needed the same affordance
-/// (invoiceninja/flutter#136), so the two surfaces cannot drift on the dot's
+/// (invoiceninja/app#136), so the two surfaces cannot drift on the dot's
 /// size, colour or placement.
 ///
 /// Takes the **count**, not a bool, even though nothing renders the number:

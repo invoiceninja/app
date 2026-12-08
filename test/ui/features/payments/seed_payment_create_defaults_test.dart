@@ -179,7 +179,7 @@ void main() {
     expect(vm.draft.typeId, '6');
   });
 
-  // invoiceninja/flutter#191: remember each client's payment type.
+  // invoiceninja/app#191: remember each client's payment type.
   group('the client\'s last payment', () {
     late _Lookups client;
     setUp(() {

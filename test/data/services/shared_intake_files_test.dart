@@ -7,7 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:admin/data/services/shared_intake_files.dart';
 import 'package:admin/data/services/upload_source.dart';
 
-/// The copies of files shared into the app (invoiceninja/flutter#173). The
+/// The copies of files shared into the app (invoiceninja/app#173). The
 /// failure that matters most is deleting something that isn't ours — a file
 /// the user picked from their own storage — or a copy an outbox upload still
 /// needs; the next is a receipt left on disk forever.

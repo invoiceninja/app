@@ -63,7 +63,7 @@ class UserDao extends BaseEntityDao<$UsersTable, UserRow> with _$UserDaoMixin {
   /// Returns the **whole** company roster — the account owner and the
   /// logged-in user included. This used to strip both (`excludeOwner` /
   /// `excludeIds`, mirroring the `hideOwnerUsers` + `without=<authId>` server
-  /// filters the fetch sent), which was invoiceninja/flutter#46: the owner was
+  /// filters the fetch sent), which was invoiceninja/app#46: the owner was
   /// absent from User Management *and* unselectable in every assignee picker,
   /// since all of them read this one query. Restricting what may be *done* to
   /// the owner is the screen's job (see `user_management_screen.dart`), not

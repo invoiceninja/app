@@ -5,7 +5,7 @@ import 'package:admin/data/prefs/device_prefs_store.dart';
 
 /// Owns the user's "leave dashboard panels with nothing to show off the
 /// dashboard" preference (`DevicePrefKeys.hideEmptyPanels`, device-local,
-/// invoiceninja/flutter#161).
+/// invoiceninja/app#161).
 ///
 /// **Null means automatic**, and automatic depends on the device: on for a
 /// phone, off for a tablet or a desktop, because the issue is about a phone's

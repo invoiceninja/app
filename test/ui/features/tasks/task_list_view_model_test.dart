@@ -11,7 +11,7 @@ import 'package:admin/domain/sidebar_badge_modes.dart';
 import 'package:admin/ui/features/tasks/view_models/task_edit_view_model.dart';
 import 'package:admin/ui/features/tasks/view_models/task_list_view_model.dart';
 
-/// The Upcoming tab tops the local cache up itself (invoiceninja/flutter#149).
+/// The Upcoming tab tops the local cache up itself (invoiceninja/app#149).
 ///
 /// Its predicate reads the payload, so the tab has no server mapping and the
 /// auto-chain would otherwise page the whole task list hunting for future

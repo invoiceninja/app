@@ -46,7 +46,7 @@ void main() {
   }
 
   testWidgets('says a saved comment is permanent', (tester) async {
-    // invoiceninja/flutter#123. The API exposes no update or delete route for
+    // invoiceninja/app#123. The API exposes no update or delete route for
     // an activity note and `activities` has no soft-delete column, so a saved
     // comment cannot be edited or removed by any client — React and the legacy
     // Flutter app included. Saying so here is the only honest place: it stops

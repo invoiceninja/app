@@ -2,7 +2,7 @@ import 'package:admin/data/models/value/parsing.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('isPortalPlaceholderEmail (invoiceninja/flutter#116)', () {
+  group('isPortalPlaceholderEmail (invoiceninja/app#116)', () {
     test(
       'matches the 15-char address the portal invitation controller mints',
       () {

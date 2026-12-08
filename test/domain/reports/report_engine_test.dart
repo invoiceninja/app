@@ -509,7 +509,7 @@ void main() {
       type: ReportColumnType.dateTime,
     );
 
-    // invoiceninja/flutter#138. The Reports screen sets the group *before*
+    // invoiceninja/app#138. The Reports screen sets the group *before*
     // the run that fetches the optional date column, so `ui.group` can name a
     // column the preview doesn't carry yet. Without the existence check
     // `_bucket` returns `[]` while `renderedRows` is still forced to `[]` —

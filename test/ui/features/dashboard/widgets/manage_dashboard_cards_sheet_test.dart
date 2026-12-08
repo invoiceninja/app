@@ -266,7 +266,7 @@ void main() {
     });
   });
 
-  // invoiceninja/flutter#161. The switch shares the footer's single run with
+  // invoiceninja/app#161. The switch shares the footer's single run with
   // Reset — a second row would push the last panel row off screen, which the
   // two handle counts above would catch.
   group('hide empty panels', () {

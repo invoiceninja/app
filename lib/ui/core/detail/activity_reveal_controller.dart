@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 /// A one-shot "reveal the newest activity of this type" request
-/// (invoiceninja/flutter#154), pushed by a detail header's status pill and
+/// (invoiceninja/app#154), pushed by a detail header's status pill and
 /// consumed by that screen's Activity tab.
 ///
 /// Two properties are load-bearing and neither is obvious:

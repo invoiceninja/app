@@ -1,5 +1,5 @@
 /// The two halves of `MarkdownTextField`'s **HTML source mode**
-/// (invoiceninja/flutter#174): deciding that a stored value contains a table,
+/// (invoiceninja/app#174): deciding that a stored value contains a table,
 /// and turning what the user typed in the source box into the string that goes
 /// on the wire.
 ///

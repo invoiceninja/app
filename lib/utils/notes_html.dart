@@ -9,7 +9,7 @@
 /// server sanitizes each of them through `Purify::clean` on write
 /// (`app/Http/Requests/Request.php:212`), whose whitelist is an editor-output
 /// one. A bare `\n` is insignificant whitespace to all of them — which is why
-/// a pasted email lost its paragraphs on the web (invoiceninja/flutter#159).
+/// a pasted email lost its paragraphs on the web (invoiceninja/app#159).
 ///
 /// The editor's own conversion is `htmlFromEditorDocument` (`editor_html.dart`);
 /// this file covers the surfaces that have no editor: a plain text field whose
@@ -105,7 +105,7 @@ String plainTextFromHtml(String input, {bool singleLine = false}) {
 /// `td` / `th` are here because a table need not be pretty-printed: TipTap
 /// writes `<td>Company</td><td>Bank</td>` with nothing between the cells, and
 /// with only `tr` in this set a three-column footer read `CompanyBankVAT` on
-/// every read-only surface (invoiceninja/flutter#174).
+/// every read-only surface (invoiceninja/app#174).
 const _kTextBlockTags = <String>{
   'address',
   'blockquote',

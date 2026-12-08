@@ -224,7 +224,7 @@ class UserRepository extends BaseEntityRepository<User, UserApi> {
   /// Returns the full roster, owner and logged-in user included. It used to
   /// mirror React's `?hideOwnerUsers=true&without=<authId>` exclusion, which
   /// meant the owner could be neither managed nor assigned anything
-  /// (invoiceninja/flutter#46).
+  /// (invoiceninja/app#46).
   Stream<List<User>> watchPage({
     required String companyId,
     int loadedPages = 1,
@@ -270,7 +270,7 @@ class UserRepository extends BaseEntityRepository<User, UserApi> {
   /// Sends `include=company_user` and nothing else. It used to add
   /// `hideOwnerUsers=true&without=<authId>`; both are honoured server-side, so
   /// the owner and the caller never reached Drift from this sync at all
-  /// (invoiceninja/flutter#46). Company scoping does not depend on them —
+  /// (invoiceninja/app#46). Company scoping does not depend on them —
   /// `UserFilters::entityFilter()` is applied unconditionally by
   /// `QueryFilters::apply()`. Never send `showAccountUsers=true`: for an owner
   /// that makes `entityFilter()` return the builder unscoped, leaking every
@@ -381,7 +381,7 @@ class UserRepository extends BaseEntityRepository<User, UserApi> {
   /// `dedupPendingMutations` only deletes rows whose state is still `pending`
   /// (`OutboxDao.deletePendingForEntity`), so an `in_flight` or `dead` row is
   /// untouched and a genuine second resend after the first has drained still
-  /// sends. Matters more since invoiceninja/flutter#48 put Resend on the
+  /// sends. Matters more since invoiceninja/app#48 put Resend on the
   /// unconfirmed-email notice, where it is the most prominent control on the
   /// screen.
   Future<void> resendEmail({

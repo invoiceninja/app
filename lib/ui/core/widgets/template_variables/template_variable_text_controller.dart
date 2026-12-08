@@ -5,7 +5,7 @@ import 'package:admin/domain/email_template_variables.dart';
 
 /// A [TextEditingController] that tints the `$variables` it recognises while
 /// the text is being edited raw — the edit mode of the subject field and the
-/// Send Email body (invoiceninja/flutter#139).
+/// Send Email body (invoiceninja/app#139).
 ///
 /// Styling only: every token keeps its own characters, so text offsets map
 /// 1:1 onto the layout and the caret, selection and IME behave exactly as in

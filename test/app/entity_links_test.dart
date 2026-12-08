@@ -11,7 +11,7 @@ import 'package:admin/domain/docuninja/docuninja_settings_tabs.dart';
 import 'package:admin/domain/entity_registry.dart';
 import 'package:admin/domain/entity_type.dart';
 
-/// The link grammar for shared record deep links (invoiceninja/flutter#96).
+/// The link grammar for shared record deep links (invoiceninja/app#96).
 ///
 /// Every case here is a silent failure if it regresses: a link that parses to
 /// the wrong route opens the wrong record, and one that reaches `router.go`

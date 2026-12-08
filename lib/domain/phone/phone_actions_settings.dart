@@ -1,13 +1,13 @@
 import 'package:flutter/foundation.dart';
 
 /// Device-local preferences for the tap-to-call / tap-to-message affordances
-/// on phone numbers (invoiceninja/flutter#109).
+/// on phone numbers (invoiceninja/app#109).
 ///
 /// Persisted as one JSON blob (`DevicePrefKeys.phoneActions`) — six related
 /// fields, same reasoning as `contacts_sync_json`: none of it is ever queried
 /// by SQL, and one column is one migration instead of six. That is also what
 /// made [offerToLogCalls] free to add after the schema shipped
-/// (invoiceninja/flutter#120).
+/// (invoiceninja/app#120).
 ///
 /// Owned by `PhoneActionsController`; the quiet-hours predicate lives here so
 /// it can be unit-tested without Drift, `Services`, or a widget tree.
@@ -70,7 +70,7 @@ class PhoneActionsSettings {
 
   /// After the dialer has been opened from the app, offer — once, in a
   /// dismissible toast, when the user comes back — to record what was said on
-  /// the record's activity feed (invoiceninja/flutter#120).
+  /// the record's activity feed (invoiceninja/app#120).
   ///
   /// On by default, but the *offer itself* is additionally gated on
   /// `Env.isMobile` at the call site: it hangs off an app-lifecycle round

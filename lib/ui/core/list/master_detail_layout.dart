@@ -756,7 +756,7 @@ class _MasterDetailLayoutState extends State<MasterDetailLayout>
   ///    it a form's viewport keeps full height under the on-screen keyboard,
   ///    `EditableText` sees the caret as already visible and never scrolls,
   ///    and a field low in the form stays behind the keyboard
-  ///    (invoiceninja/flutter#105 — payment Private Notes). Geometry is
+  ///    (invoiceninja/app#105 — payment Private Notes). Geometry is
   ///    unchanged with no keyboard up, and the 600–1024 band can't
   ///    double-inset: the wide shell Scaffold already zeroed the inset for its
   ///    body.

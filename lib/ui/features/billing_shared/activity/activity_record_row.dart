@@ -37,7 +37,7 @@ import 'package:admin/utils/formatting.dart';
 /// header (a contact name may contain the separator, and the labels are frozen
 /// in the author's locale), and a note with no newline renders whole.
 ///
-/// **The row opens the record it is about** (invoiceninja/flutter#143). An
+/// **The row opens the record it is about** (invoiceninja/app#143). An
 /// inline span link cannot be hit by a finger: `RenderParagraph` dispatches a
 /// `TextSpan` recognizer only when the pointer lands inside
 /// `glyph.graphemeClusterLayoutBounds` — the ~17 dp font-metric line box inside
@@ -112,7 +112,7 @@ class ActivityRecordRow extends StatefulWidget {
 
   /// Flashes the row and scrolls it into view — set by [EntityActivityTab] for
   /// the row an [ActivityRevealController] request resolved to
-  /// (invoiceninja/flutter#154).
+  /// (invoiceninja/app#154).
   ///
   /// **The row scrolls itself**, from its own `State.context`, and that is not
   /// a convenience. `EntityDetailTabs` arms a post-frame
@@ -215,7 +215,7 @@ class _ActivityRecordRowState extends State<ActivityRecordRow> {
   ///
   /// This used to apply to **comments only** (`|| !a.isComment`), and that was
   /// pinned by a test named "a system row keeps relative time however old".
-  /// invoiceninja/flutter#154 reversed it deliberately: the whole point of
+  /// invoiceninja/app#154 reversed it deliberately: the whole point of
   /// deep-linking the `Viewed` pill is to answer *when* the client looked, and
   /// landing the user on a row that says `3w` relocates the complaint rather
   /// than fixing it. No reason was ever recorded for holding system rows to the
@@ -397,7 +397,7 @@ class _ActivityRecordRowState extends State<ActivityRecordRow> {
           // `⋯` beside a hundred audit lines to reach two notes. The
           // ragged right edge that leaves in the Activity tab is the same
           // trade the narrow list rows make for the call button
-          // (invoiceninja/flutter#111): mount nothing rather than reserve
+          // (invoiceninja/app#111): mount nothing rather than reserve
           // width for an affordance that would be dead.
           if (a.isComment)
             CommentRowMenu(

@@ -2542,7 +2542,7 @@ class AuthRepository {
             // payload, so omitting them made a fresh INSERT read back
             // `isOwner == false` for the account owner. Harmless while the
             // auth user's row was filtered out of User Management; once it
-            // renders (invoiceninja/flutter#46) that mislabels the owner and,
+            // renders (invoiceninja/app#46) that mislabels the owner and,
             // worse, makes their row pass the screen's bulk-action guard.
             // `applyBundle` corrects it, but only on a full sync —
             // `first_load=true` isn't sent on the delta path.

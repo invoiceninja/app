@@ -12,7 +12,7 @@ import 'package:admin/ui/core/widgets/toast_controller.dart';
 
 import '../_localization_helper.dart';
 
-/// What a file shared into the app does (invoiceninja/flutter#173). Every
+/// What a file shared into the app does (invoiceninja/app#173). Every
 /// failure guarded here is a silent one: a share acted on over the lock
 /// screen, a share dropped because it arrived before the router or the first
 /// frame, and an app-owned copy of a receipt left on disk — or handed to the

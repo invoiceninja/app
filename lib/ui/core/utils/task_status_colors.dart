@@ -18,7 +18,7 @@
 ///
 /// Unset + a recognised built-in name ⇒ the matching invoice/quote status token
 /// pair, so the four defaults read grey / blue / amber / green instead of one
-/// undifferentiated grey (invoiceninja/flutter#33). Anything else unset keeps
+/// undifferentiated grey (invoiceninja/app#33). Anything else unset keeps
 /// the neutral `ink3`. A user-picked hex always wins.
 library;
 

@@ -12,8 +12,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// only on `ActivityNotFoundException`. Gating on the query therefore refused
 /// launches that would have worked, which is exactly how Payment Links' View
 /// button came to report "Couldn't open the link" for a URL that pasted into
-/// a browser fine (invoiceninja/flutter#80). Every external link in the app
-/// carried the same copy-pasted gate; flutter#12 was an earlier symptom of it.
+/// a browser fine (invoiceninja/app#80). Every external link in the app
+/// carried the same copy-pasted gate; app#12 was an earlier symptom of it.
 ///
 /// Prefer the shared helpers in `lib/ui/core/utils/external_url.dart`, which
 /// own the launch-mode fallback, the `isSafeWebUrl` check, and the failure

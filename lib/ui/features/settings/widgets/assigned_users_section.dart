@@ -28,7 +28,7 @@ const kAssignedUsersSearchKeys = <String>[
 ];
 
 /// Device Settings card for the "Hide unverified users" preference
-/// (invoiceninja/flutter#150).
+/// (invoiceninja/app#150).
 ///
 /// **The heading is `users`, not `assigned_user`**, and that is a correctness
 /// choice rather than a stylistic one. `assigned_user` is the literal label of

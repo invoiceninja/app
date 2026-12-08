@@ -100,7 +100,7 @@ class BillingDocItemsTabs extends StatefulWidget {
   final bool alwaysOfferTasksTab;
 
   /// Invoice / quote hosts only — schedule a line's work as a dated task
-  /// (invoiceninja/flutter#88). Forwarded to ALL THREE tabs: an expense line is
+  /// (invoiceninja/app#88). Forwarded to ALL THREE tabs: an expense line is
   /// still schedulable, and the "already a task" gate lives at the row, so one
   /// rule holds for the tabbed and untabbed cases alike.
   final ValueChanged<LineItem>? onCreateTaskFromLineItem;
@@ -645,7 +645,7 @@ class _BillingDocItemsTabsState extends State<BillingDocItemsTabs>
       // What this host *wants* to show. `LineItemEditor` narrows it to what
       // the company actually enables — it watches the company row for the
       // discount column, so the tax count rides that read rather than opening
-      // another subscription per editor (invoiceninja/flutter#85). The tabs'
+      // another subscription per editor (invoiceninja/app#85). The tabs'
       // own read above is a different question — which tabs exist — asked once.
       config: _hostConfig(
         isTaskTable: kind == _LineKind.tasks,

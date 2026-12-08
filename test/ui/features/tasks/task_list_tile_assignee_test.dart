@@ -19,7 +19,7 @@ import 'package:admin/ui/features/tasks/widgets/task_list_tile.dart';
 
 import '../../../_localization_helper.dart';
 
-/// The leading assigned-user badge on task rows (invoiceninja/flutter#57):
+/// The leading assigned-user badge on task rows (invoiceninja/app#57):
 /// present in both layouts, empty-but-reserved when unassigned, and yielding
 /// to the selection checkbox in multi-select.
 ///

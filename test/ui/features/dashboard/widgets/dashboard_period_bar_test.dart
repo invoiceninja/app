@@ -152,7 +152,7 @@ void main() {
       expect(find.byIcon(Icons.filter_alt_outlined), findsNothing);
     });
 
-    // flutter#37: a preset's name leaves its dates unsaid, and the header that
+    // app#37: a preset's name leaves its dates unsaid, and the header that
     // used to state them named only the window's last month. Both windows are
     // derived from the view model rather than hardcoded — a quarter boundary
     // depends on today, and CI runs in UTC while the dev machines do not.

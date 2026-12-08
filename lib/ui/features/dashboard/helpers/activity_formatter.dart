@@ -81,7 +81,7 @@ class ActivityFormatter {
   /// Token labels come from the row itself (`a.labels`), never from the
   /// caller. A caller-supplied seed used to fill `:user` on the user-activity
   /// screen, on the assumption that its feed was actor-scoped — it wasn't, so
-  /// every row was stamped with the viewed user's name (invoiceninja/flutter#45).
+  /// every row was stamped with the viewed user's name (invoiceninja/app#45).
   /// Feed the denormalized `?reactv2` shape instead; it labels each row itself.
   ActivityRender format(DashboardActivity a) {
     final l = Localization.of(context);
@@ -175,7 +175,7 @@ class ActivityFormatter {
 
     final tone = activityToneFor(a.activityTypeId);
     // A logged call is an ordinary user note carrying a marker
-    // (invoiceninja/flutter#120) — the wire has no note subtype — so the glyph
+    // (invoiceninja/app#120) — the wire has no note subtype — so the glyph
     // is the only thing that separates "someone rang this client" from the rest
     // of the feed here. Plain comments keep the tone icon they have always had;
     // changing those is a different decision.

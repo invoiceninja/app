@@ -7,7 +7,7 @@
 // So nothing consumed `MediaQuery.viewInsets.bottom`, the form's viewport kept
 // its full window height under the keyboard, `EditableText` decided the caret
 // was already visible, and a field low in the form stayed behind the keyboard
-// — invoiceninja/flutter#105, reported against payment Private Notes.
+// — invoiceninja/app#105, reported against payment Private Notes.
 //
 // The narrow pane now owns the Scaffold, which is what makes it shrink.
 //
@@ -146,7 +146,7 @@ void main() {
 
   testWidgets(
     'narrow viewport: the full-page pane lays its body out ABOVE the on-screen '
-    'keyboard (invoiceninja/flutter#105)',
+    'keyboard (invoiceninja/app#105)',
     (tester) async {
       final router = await pumpApp(
         tester,
@@ -198,7 +198,7 @@ void main() {
 
   testWidgets(
     'narrow viewport: focusing a field the keyboard covers scrolls it back into '
-    'view — the symptom reported in invoiceninja/flutter#105',
+    'view — the symptom reported in invoiceninja/app#105',
     (tester) async {
       final focusNode = FocusNode();
       addTearDown(focusNode.dispose);

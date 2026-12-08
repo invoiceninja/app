@@ -100,7 +100,7 @@ void main() {
         expect(body!['context'], 'yodlee');
         // `OneTimeTokenRequest` allows only `flutter_native` / `react`, so the
         // `'flutter'` this used to send 422'd every connect attempt
-        // (invoiceninja/flutter#69). Nothing on the bank-connect route reads
+        // (invoiceninja/app#69). Nothing on the bank-connect route reads
         // the key, so the fix is to omit it.
         expect(body!.containsKey('platform'), isFalse);
         expect(hash, 'H123');
@@ -138,7 +138,7 @@ void main() {
 }
 
 /// "An error occurred: The given data was invalid." named nothing the user
-/// could act on (invoiceninja/flutter#69); the useful text was in the 422's
+/// could act on (invoiceninja/app#69); the useful text was in the 422's
 /// per-field messages.
 void _bankConnectErrorMessageTests() {
   const fallback = 'An error occurred';

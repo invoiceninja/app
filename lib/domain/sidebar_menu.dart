@@ -1,6 +1,6 @@
 /// The user's main-menu preference — how the sidebar's nav block is laid out,
 /// what order its destinations appear in, and which of them are shown
-/// (invoiceninja/flutter#125).
+/// (invoiceninja/app#125).
 ///
 /// The block this describes is Dashboard + the entity rows + Reports +
 /// Activity. Saved views, Settings and Outbox are deliberately outside it —

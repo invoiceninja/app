@@ -153,7 +153,7 @@ class StandingCard extends StatelessWidget {
   /// On a phone the secondary figures and the footnote share one wrapping
   /// line, with no divider: a lone Rate under a rule, then a status pill on a
   /// line of its own, cost a task ~50 px of a 844 px screen
-  /// (invoiceninja/flutter#187).
+  /// (invoiceninja/app#187).
   ///
   /// The secondaries lead and the footnote trails because the footnote can
   /// turn out to draw nothing after layout (the client's past-due line waits

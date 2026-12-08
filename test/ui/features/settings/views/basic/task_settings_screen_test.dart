@@ -311,7 +311,7 @@ void main() {
     },
   );
 
-  // invoiceninja/flutter#55: the Configure Statuses button used to hang off
+  // invoiceninja/app#55: the Configure Statuses button used to hang off
   // the bottom of the Rounding card, which has nothing to do with statuses —
   // and since `/settings/task_statuses` has no settings-sidebar row, that
   // button is the screen's only entry point. It belongs in the Tasks card,

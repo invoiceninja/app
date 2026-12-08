@@ -5,7 +5,7 @@ import 'package:admin/ui/features/dashboard/view_models/async_section.dart';
 /// `ListSectionState` is the one order every dashboard list surface renders in
 /// — the wide `DashboardListCard`, `ActivityCard`, the mobile list cards — and
 /// the one `DashboardViewModel.emptyPanels` hides by
-/// (invoiceninja/flutter#161). "Empty" must mean exactly the state a card
+/// (invoiceninja/app#161). "Empty" must mean exactly the state a card
 /// renders as "No …", or a hidden panel would have had something to say.
 void main() {
   test('nothing loaded yet is loading, not empty', () {

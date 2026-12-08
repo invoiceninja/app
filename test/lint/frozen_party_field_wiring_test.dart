@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Source-level guards for the fields the SERVER freezes once a record exists
-/// (invoiceninja/flutter#158).
+/// (invoiceninja/app#158).
 ///
 /// The Laravel UPDATE requests pin these to their current value —
 /// `$rules['client_id'] = ['bail','sometimes','integer', Rule::in([$this->invoice->client_id])]`

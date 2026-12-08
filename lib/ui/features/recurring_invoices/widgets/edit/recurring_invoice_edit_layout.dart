@@ -27,7 +27,7 @@ import 'package:admin/ui/features/recurring_invoices/view_models/recurring_invoi
 /// Details), its auto-bill mode, its PDF fetcher and an E-Invoice tab.
 ///
 /// Note this is the one strip that still scrolls on a phone after
-/// invoiceninja/flutter#140: six sections plus Schedule is ~472 px of a
+/// invoiceninja/app#140: six sections plus Schedule is ~472 px of a
 /// ~411 px viewport. Hence the edge fades — the residue is meant to look
 /// scrollable, which is what it never did before.
 class RecurringInvoiceEditLayout extends StatelessWidget {
@@ -41,7 +41,7 @@ class RecurringInvoiceEditLayout extends StatelessWidget {
   final RecurringInvoiceEditViewModel vm;
 
   /// Whether the narrow strip carries a `PDF` tab — see
-  /// [BillingDocEditLayout.showPdfTab] (invoiceninja/flutter#140).
+  /// [BillingDocEditLayout.showPdfTab] (invoiceninja/app#140).
   final bool showPdfTab;
 
   /// See [BillingDocEditLayout.openLineItem].

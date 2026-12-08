@@ -10,7 +10,7 @@ import 'package:admin/ui/core/widgets/status_pill.dart';
 /// drift between the entity detail header and the ~11 list rows that show it.
 /// Without it a rejected save is invisible: the optimistic Drift row renders
 /// exactly like a saved one, which is how a schedule the server had refused
-/// still appeared under Settings → Schedules (invoiceninja/flutter#43).
+/// still appeared under Settings → Schedules (invoiceninja/app#43).
 ///
 /// Sizing note for callers: this is wider than the bare chevron / drag handle
 /// it sits beside (~76 px at 1.0 text scale). `ListTile` divides its width

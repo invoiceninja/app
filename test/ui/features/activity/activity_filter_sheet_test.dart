@@ -25,7 +25,7 @@ import '../../../_responsive_helper.dart';
 import '../dashboard/_fake_dashboard_repo.dart';
 
 /// Layout coverage for the `/activity` filter surface — which had none at all
-/// until the lens (invoiceninja/flutter#120) replaced its `SwitchListTile` with
+/// until the lens (invoiceninja/app#120) replaced its `SwitchListTile` with
 /// a three-segment `SegmentedButton`. A switch cannot overflow; three labelled
 /// segments in a 320 px sheet at `kTextScaleMax` can, and
 /// `SegmentedButton` does not wrap.

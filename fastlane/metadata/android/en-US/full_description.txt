@@ -31,6 +31,6 @@ This build contains no Google services and no crash reporting. Sign in with your
 
 Switching from the Google Play version? The two are signed with different keys, so Android makes you uninstall one before installing the other, and uninstalling deletes the app's local data. Sync first: open the Outbox and make sure every change has been sent.
 
-Source code: https://github.com/invoiceninja/flutter
+Source code: https://github.com/invoiceninja/app
 Terms of Service: https://www.invoiceninja.com/terms/
 Privacy Policy: https://www.invoiceninja.com/privacy-policy/

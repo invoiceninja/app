@@ -5,7 +5,7 @@ import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/phone/pending_call_log.dart';
 
 /// The one-slot holder behind the post-call "Log call?" offer
-/// (invoiceninja/flutter#120).
+/// (invoiceninja/app#120).
 void main() {
   PendingCallLog call({String companyId = 'co', String id = 'c1'}) =>
       PendingCallLog(

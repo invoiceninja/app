@@ -36,7 +36,7 @@ import '../_fake_dashboard_repo.dart';
 /// * **Unknown is not zero.** The row this replaced formatted `amount ?? zero`,
 ///   so a figure that had not loaded — or could not be — read `$0.00`, which is
 ///   an answer.
-/// * **Labels never bake in the range** (flutter#37 — "Paid this month" under a
+/// * **Labels never bake in the range** (app#37 — "Paid this month" under a
 ///   quarter's figure).
 /// * **Outstanding is not a period figure**: it reads its own section, carries
 ///   no trend, and a new date range does not blank it.

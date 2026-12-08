@@ -9,7 +9,7 @@ import 'package:admin/data/models/value/date.dart';
 
 /// `tasks.due_date` + `tasks.estimated_duration` — the 2026-08-31 server
 /// fields that carry a booking's *plan*, and the only part of it that survives
-/// the booked block being claimed (invoiceninja/flutter#149).
+/// the booked block being claimed (invoiceninja/app#149).
 void main() {
   TaskApi api(Map<String, dynamic> overrides) =>
       TaskApi.fromJson(<String, dynamic>{'id': 't1', ...overrides});

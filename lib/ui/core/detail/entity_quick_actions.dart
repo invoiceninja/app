@@ -356,7 +356,7 @@ class _QuickActionTile<A> extends StatelessWidget {
 const double kQuickTileHeight = 56;
 
 /// The floor under the Compact density preference (`DevicePrefKeys.listDensity`)
-/// — still above the 44 px touch target (invoiceninja/flutter#187).
+/// — still above the 44 px touch target (invoiceninja/app#187).
 const double kQuickTileCompactHeight = 48;
 
 /// The inline button's floor: the touch target on touch, 36 with a pointer

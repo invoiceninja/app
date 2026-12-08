@@ -12,7 +12,7 @@ import '../../../_support/fake_url_launcher.dart';
 /// Payment Links' View button reported "Couldn't open the link" for a URL that
 /// pasted into a browser fine, because every external link in the app gated on
 /// `canLaunchUrl` — a package-visibility query that answers false on plenty of
-/// Android devices where the launch itself works (invoiceninja/flutter#80).
+/// Android devices where the launch itself works (invoiceninja/app#80).
 /// That is why `FakeUrlLauncher.canLaunch` returns a flat false and why
 /// `canLaunchCalls` is asserted to be 0 below.
 void main() {

@@ -348,7 +348,7 @@ class _TemplatesRemindersBodyState extends State<TemplatesRemindersBody> {
 
     // Preview sits on the intro row, the first thing on the page, so it is
     // reachable without scrolling the whole template past
-    // (invoiceninja/flutter#83, which superseded the in-body ordering fix
+    // (invoiceninja/app#83, which superseded the in-body ordering fix
     // from #77) — and it costs no row of its own.
     return SettingsFormShell(
       subtitle: subtitle,
@@ -379,7 +379,7 @@ class _Editor extends StatelessWidget {
   Widget build(BuildContext context) {
     // Most companies never customise a template, so an empty subject and body
     // are the common case — and the server's default is what they send. Show
-    // that default, as muted chips, at company scope (invoiceninja/flutter#139);
+    // that default, as muted chips, at company scope (invoiceninja/app#139);
     // editing works on a copy and only a real edit saves one. At group/client
     // scope the override machinery in `OverridableField.bind` already shows
     // the inherited value. The statics key isn't always the template id

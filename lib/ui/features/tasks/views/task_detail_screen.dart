@@ -195,7 +195,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen>
       tabs: [
         // The record's own history leads the strip on every entity that has
         // one: Comments is a filtered view of Activity, and burying either
-        // behind a horizontal scroll is what invoiceninja/flutter#122 was
+        // behind a horizontal scroll is what invoiceninja/app#122 was
         // about.
         EntityDetailTab(
           id: DetailTabIds.comments,

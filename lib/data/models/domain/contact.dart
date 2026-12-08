@@ -127,7 +127,7 @@ extension ContactCopy on Contact {
 /// `//always made sure we have one blank contact to maintain state` in
 /// `ClientContactRepository::save` — so a client the user never gave contact
 /// details to still carries a row the detail card used to render
-/// (invoiceninja/flutter#115). Read as "nothing was typed here" by both that
+/// (invoiceninja/app#115). Read as "nothing was typed here" by both that
 /// card (which filters these out) and `ClientEditViewModel`'s discard prompt.
 ///
 /// **The `trim()` is load-bearing, not defensive.** That server-side factory
@@ -148,7 +148,7 @@ extension ContactCopy on Contact {
 /// inherited unchanged from the two `_isBlankContact` twins it replaced. A card
 /// that starts rendering them must widen its own `hasContent`, never this.
 ///
-/// invoiceninja/flutter#116 widened what this hides: [Contact.email] is blanked
+/// invoiceninja/app#116 widened what this hides: [Contact.email] is blanked
 /// when the server minted it (see `isPortalPlaceholderEmail`), so a contact
 /// whose *only* content was such an address now reads as blank and its card row
 /// — including its own "View portal" button — is filtered out. Deliberate. For

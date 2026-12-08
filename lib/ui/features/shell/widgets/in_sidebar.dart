@@ -68,7 +68,7 @@ const double kInSidebarWidth = 232.0;
 const double kInSidebarCollapsedWidth = 64.0;
 
 /// Sidebar height below which the footer's white-label upsell card is dropped
-/// (invoiceninja/flutter#124). A phone in landscape is a ~890x412 window, and
+/// (invoiceninja/app#124). A phone in landscape is a ~890x412 window, and
 /// the sidebar's fixed chrome already costs ~243 px of that — header 111,
 /// footer 132 — leaving the nav list about three and a half of its ~12 rows.
 /// The card is ~49 px of that footer, so dropping it is worth roughly one row.
@@ -456,7 +456,7 @@ class _InSidebarState extends State<InSidebar> {
             // note on the height gate above).
             //
             // Bottom used to be `false`, ceded to `SidebarFooterActions`' own
-            // SafeArea. That was invoiceninja/flutter#124: the footer renders
+            // SafeArea. That was invoiceninja/app#124: the footer renders
             // three siblings — the icon row, then TrialFooter, then
             // WhiteLabelFooter — so an inset owned by the *first* of them
             // padded the middle of the footer instead of the end of it. On a
@@ -681,7 +681,7 @@ class _InSidebarState extends State<InSidebar> {
                   Container(height: 1, color: tokens.border),
                   // Settings and Outbox: chrome, so they sit below the rule
                   // with the help actions instead of scrolling away at the tail
-                  // of the menu (invoiceninja/flutter#131 — in grid mode the
+                  // of the menu (invoiceninja/app#131 — in grid mode the
                   // tile block ran straight into a full-width Settings row with
                   // no gap at all, and hundreds of pixels of dead space below
                   // it).
@@ -781,7 +781,7 @@ class _InSidebarState extends State<InSidebar> {
                   // the outer SafeArea's (see its comment above), so a widget
                   // appended here would paint inside the Android gesture bar /
                   // iPhone home indicator — which is exactly the half of
-                  // invoiceninja/flutter#124 that was hardest to see.
+                  // invoiceninja/app#124 that was hardest to see.
                 ],
               ),
             );
@@ -842,7 +842,7 @@ class _InSidebarState extends State<InSidebar> {
   /// (`hideWhenZero`, inside a `StreamBuilder`), where every entry in the block
   /// above is gated synchronously at build time, so no cell can collapse to
   /// nothing and strand an empty column. That is a failure mode
-  /// invoiceninja/flutter#124 paid for once already.
+  /// invoiceninja/app#124 paid for once already.
   List<Widget> _buildItems(
     BuildContext context,
     Services services,
@@ -888,7 +888,7 @@ class _InSidebarState extends State<InSidebar> {
   }
 
   /// Settings and Outbox, pinned below the scroller — app chrome rather than
-  /// menu destinations (invoiceninja/flutter#131).
+  /// menu destinations (invoiceninja/app#131).
   ///
   /// **Where this method lives is load-bearing.** It must stay between
   /// [_buildItems] and [_buildMenuEntries]: `sidebar_menu_wiring_test.dart`
@@ -906,7 +906,7 @@ class _InSidebarState extends State<InSidebar> {
   /// row height — 44 px on touch — under the user's thumb.
   ///
   /// **The wrapper can never render empty**, unlike the footer group of
-  /// invoiceninja/flutter#124: Settings has no `hideWhenZero`, and `_fixedNav`
+  /// invoiceninja/app#124: Settings has no `hideWhenZero`, and `_fixedNav`
   /// returns a row even when `_findFixedBranch` yields null (just with a null
   /// `onTap`). That is why a group-level `Padding` is safe here.
   ///
@@ -1010,7 +1010,7 @@ class _InSidebarState extends State<InSidebar> {
   }
 
   /// The user's main menu: the app's default block, permuted and filtered by
-  /// [SidebarMenuController] (invoiceninja/flutter#125).
+  /// [SidebarMenuController] (invoiceninja/app#125).
   ///
   /// The default order handed to `entriesFor` holds only what this company can
   /// actually render — a module the company has switched off contributes no
@@ -1121,7 +1121,7 @@ class _InSidebarState extends State<InSidebar> {
           ),
         ),
       // Activity — the company-wide feed at `/activity`
-      // (invoiceninja/flutter#53). Deliberately *navigation*, not a feed
+      // (invoiceninja/app#53). Deliberately *navigation*, not a feed
       // embedded in this sidebar: the whitespace above the footer only exists
       // on a tall device with few modules, the drawer closes on the first tap,
       // and the 64 px collapsed rail has no room at all.

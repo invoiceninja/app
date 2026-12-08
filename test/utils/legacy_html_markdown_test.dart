@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// block-level tag is parsed as a raw HTML block running to the next blank
 /// line and then dropped — so `<ul>` used to delete the list and everything
 /// after it — while an inline tag survives as literal text. Either way the
-/// loss is persisted by the next edit (invoiceninja/flutter#107).
+/// loss is persisted by the next edit (invoiceninja/app#107).
 
 void main() {
   group('markdownFromLegacyHtml', () {

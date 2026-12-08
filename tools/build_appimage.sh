@@ -214,7 +214,7 @@ export LDAI_RUNTIME_FILE="$tools_dir/runtime-x86_64"
 # But it also moves the engine into usr/lib and points the executable's rpath
 # there, so the loader no longer searches usr/bin/lib and the app died at
 # startup with "libsqlite3mc.so: cannot open shared object file"
-# (invoiceninja/flutter#190). Deploy each one explicitly, next to the engine.
+# (invoiceninja/app#190). Deploy each one explicitly, next to the engine.
 # The names come from the bundle's own manifest, which is what the engine
 # reads: {"...libsqlite3.g.dart":["absolute","libsqlite3mc.so"]}.
 native_asset_args=()

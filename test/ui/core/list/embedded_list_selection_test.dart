@@ -1,4 +1,4 @@
-// invoiceninja/flutter#186: the rows of an embedded list — a record screen's
+// invoiceninja/app#186: the rows of an embedded list — a record screen's
 // Invoices, Quotes, Payments… tab — could be selected, but only the
 // standalone list's header showed what to do with them, so nothing did. The
 // embedded toolbar now swaps for the same selection row while selecting.

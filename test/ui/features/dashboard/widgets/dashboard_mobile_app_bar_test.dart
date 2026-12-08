@@ -19,7 +19,7 @@ import 'package:admin/ui/features/shell/widgets/app_drawer.dart';
 import '../../../../_localization_helper.dart';
 import '../_fake_dashboard_repo.dart';
 
-/// flutter#50: the mobile dashboard bar used to title with the active company
+/// app#50: the mobile dashboard bar used to title with the active company
 /// name, which truncated on most real names and made this the only screen in
 /// the app whose bar isn't its own page name. It now reads "Dashboard" — the
 /// same `'dashboard'` key the sidebar nav row uses.
@@ -31,7 +31,7 @@ import '../_fake_dashboard_repo.dart';
 /// the spacing stays and 'the title is not truncated on a 320 dp handset'
 /// still pins the outcome.
 ///
-/// The fourth action was a `+` to New Invoice. flutter#164 moved it to the
+/// The fourth action was a `+` to New Invoice. app#164 moved it to the
 /// screen's bottom-right `DashboardCreateFab`, and 'carries no create action'
 /// pins that it did not come back.
 ///
@@ -250,7 +250,7 @@ void main() {
     expect(find.byIcon(Icons.settings_outlined), findsNothing);
   });
 
-  // flutter#164: the `+` that ended this bar went straight to New Invoice. It
+  // app#164: the `+` that ended this bar went straight to New Invoice. It
   // is now the screen's FAB, which offers everything the user may create. A
   // second copy up here would bring back the reach-across-the-screen target
   // that the issue was filed about.
@@ -279,7 +279,7 @@ void main() {
 
   // The measurement that reflects what a user actually sees.
   //
-  // 320 dp is the narrowest handset. flutter#50 was reported at 360 dp, when
+  // 320 dp is the narrowest handset. app#50 was reported at 360 dp, when
   // the bar had four actions and the title slot was 80 dp; it has one now. The
   // test is sensitive to Inter Tight's metrics by design: if a font bump or a
   // new action pushes the word past the slot, the title starts truncating
@@ -293,7 +293,7 @@ void main() {
       greaterThanOrEqualTo(box.getMaxIntrinsicWidth(double.infinity)),
       reason:
           'the whole word must fit — a trailing ellipsis here is the bug '
-          'flutter#50 reported',
+          'app#50 reported',
     );
   });
 

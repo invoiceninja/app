@@ -131,7 +131,7 @@ void main() {
     expect(rows.map((t) => t.description).toSet(), {'first', 'last'});
   });
 
-  group('startTimer vs. a booking (flutter#149)', () {
+  group('startTimer vs. a booking (app#149)', () {
     TimeEntry block(DateTime start, Duration length) =>
         TimeEntry(start: start, stop: start.add(length));
 
@@ -900,7 +900,7 @@ void main() {
     expect(after.userId, 'u_9', reason: 'the created-by column needs this');
   });
 
-  // -- /refresh delta top-up (invoiceninja/flutter#170) ----------------------
+  // -- /refresh delta top-up (invoiceninja/app#170) ----------------------
   //
   // Tasks are the one browsable entity not registered against the shared
   // `BaseEntityRepository` contract, so the delta behaviour the contract

@@ -8,7 +8,7 @@ import 'package:admin/ui/features/payment_links/widgets/payment_link_actions.dar
 
 import '../shell/_shell_test_helpers.dart';
 
-/// Coverage for the Payment Link clone action (invoiceninja/flutter#62).
+/// Coverage for the Payment Link clone action (invoiceninja/app#62).
 ///
 /// Two halves:
 ///   * `cloneDraftFor` is pure — what it strips is what keeps the server's

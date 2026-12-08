@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// The shell's railed (wide) branch pins `RunningTimerPill` above every
 /// screen; where it pins the pill decides whether the pill covers a screen's
-/// create FAB. invoiceninja/flutter#164 gave the dashboard a FAB on a phone in
+/// create FAB. invoiceninja/app#164 gave the dashboard a FAB on a phone in
 /// landscape, where the shell is in its railed branch and used to put the pill
 /// in exactly that corner. The narrow branch DOCKS the timer under the content
 /// instead (`RunningTimerDock`, pumped in `running_timer_dock_test.dart`).

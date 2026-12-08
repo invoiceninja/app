@@ -12,7 +12,7 @@
 /// * A **block-level** tag makes `markdown`'s `HtmlBlockSyntax` treat the line
 ///   as a raw HTML block running to the next blank line, and super_editor's
 ///   block visitor drops raw text nodes — so a `<ul>` took the whole list, and
-///   everything after it, out of the document (invoiceninja/flutter#107).
+///   everything after it, out of the document (invoiceninja/app#107).
 /// * An **inline** tag survives as literal text. `InlineHtmlSyntax` is not in
 ///   `markdown`'s default inline syntaxes, and super_editor's
 ///   `defaultInlineHtmlSyntaxes` run only on `md.Element`s (which come from
@@ -30,7 +30,7 @@
 /// flatten to paragraphs, and HTML inside a fenced code block is rewritten
 /// like any other (there is no fence tracking). **A table is no longer
 /// expected to arrive here at all** — `MarkdownTextField` shows a value that
-/// contains one as HTML source instead (invoiceninja/flutter#174), because
+/// contains one as HTML source instead (invoiceninja/app#174), because
 /// flattening is the *good* outcome: a cell tag written in a shape
 /// [kHtmlTagPattern] refuses (`<td nowrap>`) is left raw, and the deserializer
 /// then deletes its text. [foldLeftRawHtmlBlock] is how a caller finds that
@@ -213,7 +213,7 @@ final _kRawBlockLine = RegExp(
 /// visitor drops raw text — so the words on it are about to be **deleted**,
 /// and the first edit persists the deletion.
 ///
-/// That is the whole of "the footer appears empty" in invoiceninja/flutter#174:
+/// That is the whole of "the footer appears empty" in invoiceninja/app#174:
 /// React's source-code view stores pasted HTML exactly as typed, so a
 /// hand-written three-column table whose every cell opened with such a tag
 /// reached the editor as a blank document. The pattern stays strict — loosening

@@ -72,7 +72,7 @@ class DashboardKind {
   static const String taskCalendar = 'task_calendar';
 
   /// The Invoices panel: a status strip with live counts over the most recent
-  /// invoices (invoiceninja/flutter#155, split from the one Invoices & Quotes
+  /// invoices (invoiceninja/app#155, split from the one Invoices & Quotes
   /// panel so each half-width card keeps the shared row grammar). Like
   /// [taskCalendar] it is **Drift-backed** — it watches the local invoices and
   /// quotes tables — so it belongs in [panelKinds] only, never in [listKinds]
@@ -131,7 +131,7 @@ class DashboardKind {
   /// install and first on a fresh one.)
   ///
   /// Only the kinds also in [listKinds] can be left off the dashboard for
-  /// having nothing to show ("Hide empty panels", invoiceninja/flutter#161);
+  /// having nothing to show ("Hide empty panels", invoiceninja/app#161);
   /// `DashboardViewModel` derives that set from these two lists.
   static const List<String> panelKinds = [
     pastDue,
@@ -214,7 +214,7 @@ class DashboardRepository {
   /// Every refresh here writes under the `companyId` it was *called* with,
   /// while `ApiClient` sends whatever token is live — and nothing cancels a
   /// dashboard fetch: the refetch a completed Sync starts
-  /// (invoiceninja/flutter#162) is outside the pass `resync.cancel()` stops.
+  /// (invoiceninja/app#162) is outside the pass `resync.cancel()` stops.
   /// So a company switch filed B's figures under A, and a sign-out let a late
   /// response land after `logout()` had wiped the database and forgotten the
   /// identity, where the next sign-in's identity check can no longer see it.
@@ -355,7 +355,7 @@ class DashboardRepository {
   /// pass's tail, and by every dashboard load of the feed — its boot and
   /// company-switch load, its Refresh button, a card retry, and its refetch
   /// when a pass completes. A stamp only the screen set stayed on "Updated 2h
-  /// ago" over rows a Sync had just replaced (invoiceninja/flutter#162).
+  /// ago" over rows a Sync had just replaced (invoiceninja/app#162).
   ///
   /// `distinct` because Drift re-runs this query on every `dashboard_cache`
   /// write, and a totals or chart refresh must not repaint the label.
@@ -964,7 +964,7 @@ class DashboardRepository {
   /// `(company, activities, '_')` row — kept painting pre-sync rows until the
   /// user pressed a refresh button. Neither screen re-runs its constructor:
   /// the shell is a `StatefulShellRoute.indexedStack`, so both stay mounted
-  /// for the whole session (invoiceninja/flutter#160). See `docs/sync.md`
+  /// for the whole session (invoiceninja/app#160). See `docs/sync.md`
   /// § A Sync pass re-downloads the entity tables and nothing else.
   ///
   /// Deliberately NOT totals / chart / configured cards: those are keyed by a
@@ -1217,7 +1217,7 @@ class DashboardRepository {
   /// any `dashboard_cache` write, so each refresh job re-decoded — and
   /// re-emitted — every section, including the 250-row activity feed in both
   /// of its view models, and a Sync now issues two rounds of those writes
-  /// (invoiceninja/flutter#162). The generated row `==` compares the payload
+  /// (invoiceninja/app#162). The generated row `==` compares the payload
   /// *and* `fetched_at`, so a real rewrite still comes through. It also stops
   /// an unrelated write from quietly clearing a section's error state, since a
   /// data emission is what resets it.

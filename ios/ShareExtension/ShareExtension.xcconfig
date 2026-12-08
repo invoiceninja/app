@@ -1,4 +1,4 @@
-// The Share Extension's base configuration (invoiceninja/flutter#173).
+// The Share Extension's base configuration (invoiceninja/app#173).
 //
 // Only here for FLUTTER_BUILD_NAME / FLUTTER_BUILD_NUMBER, which Info.plist
 // uses so the extension's version always matches the app's — App Store

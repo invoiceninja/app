@@ -216,7 +216,7 @@ void main() {
   });
 
   /// The "View vendor" item is the replacement home for the shortcut
-  /// invoiceninja/flutter#128 removed from the narrow row, so it has to be
+  /// invoiceninja/app#128 removed from the narrow row, so it has to be
   /// present — and it is a *labelled* "go to the vendor" affordance, so it is
   /// permission-gated the way the vendor's name under the expense's number is
   /// (`expensePartySegments`). `can()` short-circuits true for an admin or

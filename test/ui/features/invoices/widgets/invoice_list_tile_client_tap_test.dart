@@ -7,7 +7,7 @@ import 'package:admin/ui/features/invoices/widgets/invoice_list_tile.dart';
 
 import '../../shell/_shell_test_helpers.dart';
 
-/// invoiceninja/flutter#128 — tapping the client name on a narrow invoice row
+/// invoiceninja/app#128 — tapping the client name on a narrow invoice row
 /// opened the **client** instead of the invoice.
 ///
 /// The client name was a `ClientNameLabel(link: true)`, i.e. a `LinkText` whose

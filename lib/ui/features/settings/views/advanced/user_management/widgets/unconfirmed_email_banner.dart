@@ -20,7 +20,7 @@ import 'package:admin/l10n/localization.dart';
 /// would give no touch feedback at all.
 ///
 /// Pass [onResend] to hang Resend Email off the notice. Until
-/// invoiceninja/flutter#48 the only Resend was a `ListTile` at the bottom of the
+/// invoiceninja/app#48 the only Resend was a `ListTile` at the bottom of the
 /// detail page's Actions section: the notice stated a problem whose fix was a
 /// full page-scroll away. Pass null to render the notice alone — the *edit*
 /// screen does, because a typed-but-unsaved email change would otherwise mail

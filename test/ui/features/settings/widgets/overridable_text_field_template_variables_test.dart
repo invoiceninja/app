@@ -18,7 +18,7 @@ import 'package:admin/ui/features/settings/widgets/overridable_text_field.dart';
 import '../../../../_localization_helper.dart';
 
 /// `OverridableTextField` as a Templates & Reminders subject
-/// (invoiceninja/flutter#139): chips at rest, the server's default template
+/// (invoiceninja/app#139): chips at rest, the server's default template
 /// shown for an empty value at company scope.
 
 const _default = r'New invoice $number';

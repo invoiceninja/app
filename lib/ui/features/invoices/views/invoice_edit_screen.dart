@@ -152,7 +152,7 @@ class InvoiceEditScreen extends StatelessWidget {
     //
     // Below `Breakpoints.wide` the narrow tab strip is over its width budget,
     // so the `PDF` tab moves to a preview button beside `Save`
-    // (invoiceninja/flutter#140). Those two must agree exactly — one appears
+    // (invoiceninja/app#140). Those two must agree exactly — one appears
     // iff the other does — and the AppBar is built outside the body, so no
     // `LayoutBuilder` inside `InvoiceEditLayout` could inform it. Both
     // closures are created in this one `build`, so threading a bool is all it

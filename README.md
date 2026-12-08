@@ -7,7 +7,7 @@ v2 client application for [Invoice Ninja](https://github.com/invoiceninja/invoic
 - macOS: [invoiceninja.com/apps/mac](https://invoiceninja.com/apps/mac/)
 - Linux (Flathub): [flathub.org/apps/com.invoiceninja.InvoiceNinja](https://flathub.org/apps/com.invoiceninja.InvoiceNinja)
 - Linux (Snap): `sudo snap install invoiceninja`
-- Linux (AppImage): [Releases](https://github.com/invoiceninja/flutter/releases)
+- Linux (AppImage): [Releases](https://github.com/invoiceninja/app/releases)
 
 #### Mobile Apps
 - iOS: [invoiceninja.com/apps/iphone-ipad](https://invoiceninja.com/apps/iphone-ipad/)

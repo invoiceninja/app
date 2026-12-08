@@ -17,7 +17,7 @@ import '../../../_localization_helper.dart';
 /// and it is HTML there — React edits it with its rich editor. So the field
 /// shows the words and writes markup back. Getting the pair wrong is how the
 /// Send Email body silently turned `<strong>` into `**asterisks**`
-/// (invoiceninja/flutter#159), and this field has exactly that shape.
+/// (invoiceninja/app#159), and this field has exactly that shape.
 
 class _FakeGatewayRepo implements CompanyGatewayRepository {
   @override

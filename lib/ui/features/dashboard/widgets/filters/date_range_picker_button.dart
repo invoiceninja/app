@@ -42,7 +42,7 @@ class DateRangePickerButton extends StatelessWidget {
 
   /// The days the selection resolves to ("Nov 1 - Nov 17"), drawn after the
   /// label behind a rule, as a second segment of the same button. What a
-  /// preset's name leaves unsaid (flutter#37); the caller passes null where
+  /// preset's name leaves unsaid (app#37); the caller passes null where
   /// the label already says it (a finished custom range) or there are no
   /// dates to say (All Time).
   final String? resolvedDates;
@@ -841,7 +841,7 @@ class _MonthHeader extends StatelessWidget {
 
 /// The calendar body: two months side by side, or a single swipeable month
 /// when [compact]. Two months only fit above [_kTwoMonthMinWidth] — below it
-/// the 14 day columns starve and the day numbers wrap (flutter#38).
+/// the 14 day columns starve and the day numbers wrap (app#38).
 class _CalendarPane extends StatelessWidget {
   const _CalendarPane({
     required this.compact,
@@ -1065,7 +1065,7 @@ class _DayCell extends StatelessWidget {
 
     // A day column can get narrow (a compact month on a 320 px device is ~20 px
     // per cell), and the number must never break across two lines the way it
-    // did in flutter#38. `maxLines` + `softWrap: false` make wrapping
+    // did in app#38. `maxLines` + `softWrap: false` make wrapping
     // impossible and `scaleDown` shrinks the glyphs a hair if the column is
     // genuinely too tight — degrade the size, never the legibility.
     Widget label = Center(
@@ -1262,7 +1262,7 @@ double _responsivePopoverWidth(double screenWidth) =>
 /// The pane left for the calendars is `width - rail - 2 * padding`, split
 /// across two months and then seven `Expanded` cells each — so at 328 px (a
 /// 360 px phone minus margins) a cell is ~10 px and a two-digit day soft-wraps
-/// to two lines (invoiceninja/flutter#38). Below this we render one month,
+/// to two lines (invoiceninja/app#38). Below this we render one month,
 /// which keeps a cell above ~20 px even on a 320 px device. 520 is the point
 /// where the *two*-month layout still leaves every cell ≈24 px (23 when
 /// `InSpacing.md` is at its wide 12 px value, 24 at the narrow 8).

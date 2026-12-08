@@ -116,7 +116,7 @@ void main() {
     });
   });
 
-  /// flutter#22: a single-currency company was told its untouched totals were
+  /// app#22: a single-currency company was told its untouched totals were
   /// "Converted to <its own currency>". The server's `currencies` map always
   /// carries the company currency, so one entry means nothing can convert.
   group('hasForeignCurrency', () {
@@ -130,7 +130,7 @@ void main() {
       );
     });
 
-    test('false for a single-currency company — the flutter#22 case', () {
+    test('false for a single-currency company — the app#22 case', () {
       expect(hasForeignCurrency(currencies(const {'2': 'GBP'}), '2'), isFalse);
     });
 

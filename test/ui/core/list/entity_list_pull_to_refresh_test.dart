@@ -1,4 +1,4 @@
-// invoiceninja/flutter#163: pull-to-refresh "works everywhere else" but did
+// invoiceninja/app#163: pull-to-refresh "works everywhere else" but did
 // nothing on Quotes (Android beta). Nothing about Quotes was special — the
 // reporter simply had fewer quotes than fill a phone screen, and every
 // standalone entity list refused the pull at that length.

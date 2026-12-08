@@ -84,7 +84,7 @@ void main() {
   });
 
   // The payment detail strip hides its Refunded / Refundable pair on this
-  // predicate (invoiceninja/flutter#113), so what counts as "a refund exists"
+  // predicate (invoiceninja/app#113), so what counts as "a refund exists"
   // is load-bearing for what the user can see.
   group('hasRefund — the detail strip\'s refund-pair gate', () {
     test('no refund recorded', () {

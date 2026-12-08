@@ -1109,7 +1109,7 @@ void main() {
     });
   });
 
-  // invoiceninja/flutter — the label is derived from the company *name*, so
+  // invoiceninja/app — the label is derived from the company *name*, so
   // resolving the group by name handed two same-named companies one group. The
   // reconcile then deleted every group member it didn't recognise, so each
   // pass wiped the other company's cards off the phone. Groups key on the

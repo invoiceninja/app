@@ -82,7 +82,7 @@ class PhoneDetailRow extends StatelessWidget {
   /// Resolves the per-client timezone override for the out-of-hours warning.
   final String? clientId;
 
-  /// Record a completed call can be logged against (invoiceninja/flutter#120).
+  /// Record a completed call can be logged against (invoiceninja/app#120).
   /// Null = don't offer to log — a team member's own number, say, which has no
   /// activity feed of its own.
   final CallLogTarget? logTarget;
@@ -165,7 +165,7 @@ class PhoneNumberValue extends StatelessWidget {
   /// contact of a client shares the client's timezone.
   final bool showLocalTime;
 
-  /// Record a completed call can be logged against (invoiceninja/flutter#120).
+  /// Record a completed call can be logged against (invoiceninja/app#120).
   /// Null = don't offer to log — a team member's own number, say, which has no
   /// activity feed of its own.
   final CallLogTarget? logTarget;

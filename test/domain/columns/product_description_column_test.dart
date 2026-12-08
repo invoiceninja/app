@@ -13,7 +13,7 @@ import 'package:admin/utils/formatting.dart';
 
 import '../../_localization_helper.dart';
 
-/// The Description column is the surface invoiceninja/flutter#93 reported, and
+/// The Description column is the surface invoiceninja/app#93 reported, and
 /// the only place the `FormatterScope` → `expandDatePlaceholders` wiring is
 /// exercised end to end. The regression it guards: the column used to pass
 /// `settings.locale` straight into `DateFormat`, and that field is `''` for

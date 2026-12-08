@@ -8,7 +8,7 @@ import 'package:admin/app/design_tokens.dart';
 ///
 /// One widget because the sizing is where these go wrong, and three private
 /// copies of it had already drifted: the `⋮` carried the `shrinkWrap` below
-/// and the two hover buttons did not, which is invoiceninja/flutter#171. A
+/// and the two hover buttons did not, which is invoiceninja/app#171. A
 /// button handed to `SidebarNavItem.trailing` / `trailingHover` sits inside
 /// the row's `Row`, so its *layout* height drives the row's (CLAUDE.md
 /// § Design system, trap 4) — it has to fit the row's content box.

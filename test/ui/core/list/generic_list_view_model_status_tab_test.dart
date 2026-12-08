@@ -11,7 +11,7 @@ import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/list_status_tabs.dart';
 import 'package:admin/ui/core/list/generic_list_view_model.dart';
 
-/// The ViewModel half of the status-tab strip (invoiceninja/flutter#98).
+/// The ViewModel half of the status-tab strip (invoiceninja/app#98).
 ///
 /// The tab is stored as a single `extraFilters['badge_mode']` entry so it rides
 /// nav_state and saved views for free — but that key is app-private and must

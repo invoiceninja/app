@@ -23,7 +23,7 @@ const int _kDescriptionLines = 2;
 /// tab. It is held to two lines with an in-place More, so a paragraph does
 /// not push the page down; a reserved date keyword (`:MONTH`) is shown as the
 /// date it stands for, as the list's Description column shows it
-/// (invoiceninja/flutter#93). A product with no description has no line at
+/// (invoiceninja/app#93). A product with no description has no line at
 /// all, rather than the created / updated dates other headers fall back to:
 /// those are the last two rows of the Details card a few lines down, and the
 /// same two dates twice on one screen is noise.

@@ -139,7 +139,7 @@ void main() {
   testWidgets(
     'the search placeholder shows while no chip does — and yields to a chip',
     (tester) async {
-      // invoiceninja/flutter#126, second-order effect. All three search
+      // invoiceninja/app#126, second-order effect. All three search
       // surfaces gate their placeholder on `active.isEmpty`
       // (`filter_entry_sheet.dart:481`, `token_search_field.dart:853` and the
       // narrow summary bar's whole branch at `:1034`). `IsFilterKey` used to

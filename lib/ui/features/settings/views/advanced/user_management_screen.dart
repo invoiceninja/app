@@ -23,7 +23,7 @@ import 'package:admin/ui/core/fold_geometry.dart';
 /// Settings → User Management.
 ///
 /// Lists the **whole** company roster, account owner and yourself included.
-/// Both used to be filtered out (invoiceninja/flutter#46) — on an account
+/// Both used to be filtered out (invoiceninja/app#46) — on an account
 /// where every user is an owner that left the screen completely empty.
 /// Visibility and mutability are separate concerns here: those two rows render
 /// like any other but are **not selectable**, so a bulk Archive / Delete can
@@ -495,7 +495,7 @@ class _UserRow extends StatelessWidget {
       if (isSelf) _Badge(labelKey: 'current_user', tone: _BadgeTone.muted),
       // "Verification pending", never "Pending invite": an unconfirmed email
       // does not mean the invite was never accepted, and claiming it did made
-      // long-active accounts look compromised (invoiceninja/flutter#47). Shown
+      // long-active accounts look compromised (invoiceninja/app#47). Shown
       // on every platform — the invite path leaves the column null on hosted
       // and self-hosted alike, so there is nowhere it is safe to suppress.
       if (user.isEmailUnconfirmed)

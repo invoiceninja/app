@@ -14,7 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// flow, gateway and QuickBooks OAuth, and bank reconnect.
 ///
 /// `lib/` no longer *gates* on that query — `canLaunchUrl` refused launches
-/// that would have worked, which is invoiceninja/flutter#80, and
+/// that would have worked, which is invoiceninja/app#80, and
 /// `no_can_launch_url_test` now forbids it — so these intents are a belt to
 /// that fix's braces rather than the load-bearing part. They stay because the
 /// declaration is free, plugins and any future `canLaunch` still read it, and
@@ -25,7 +25,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// reaches `launchUrl`. `tel:` / `sms:` are the deliberate exception — the
 /// tap-to-call affordance on phone numbers builds those URIs itself from a
 /// normalised number rather than from a server-supplied string, so it bypasses
-/// that predicate (invoiceninja/flutter#109, docs/tap-to-call.md) and needs its
+/// that predicate (invoiceninja/app#109, docs/tap-to-call.md) and needs its
 /// own declarations. `mailto:` is the third such exception, added with the
 /// record screens' Email action: one address, validated by
 /// `cleanEmailAddress` before a URI is ever built. A future change that starts

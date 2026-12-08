@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/ui/features/shell/widgets/in_sidebar.dart';
 
-/// The white-label upsell's viewport gate (invoiceninja/flutter#124).
+/// The white-label upsell's viewport gate (invoiceninja/app#124).
 ///
 /// A pure function precisely so it can be tested here: `InSidebar` itself
 /// cannot be pumped (`sidebar_search_box_test.dart` records the tear-down

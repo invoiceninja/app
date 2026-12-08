@@ -268,7 +268,7 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
 // The window is shown on the first frame, so a launch that never draws one
 // (the GPU driver refusing the context inside a sandbox, or the Dart side
 // stalling before runApp) used to leave a running process with no window and
-// nothing on screen to close or report (invoiceninja/flutter#194). After
+// nothing on screen to close or report (invoiceninja/app#194). After
 // kFirstFrameTimeoutSeconds the window is shown regardless: empty, but there,
 // with a line on stderr saying why. A frame that comes later draws into it.
 static gboolean first_frame_timeout_cb(gpointer data) {
@@ -361,7 +361,7 @@ static void my_application_activate(GApplication* application) {
   fl_dart_project_set_dart_entrypoint_arguments(
       project, self->dart_entrypoint_arguments);
   // A way to run on the older renderer when Impeller draws nothing on a
-  // machine (invoiceninja/flutter#194). The engine's own
+  // machine (invoiceninja/app#194). The engine's own
   // FLUTTER_ENGINE_SWITCHES are compiled out of a release build, so this is
   // the only switch a user of a published build has.
   if (g_strcmp0(g_getenv("INVOICENINJA_NO_IMPELLER"), "1") == 0) {

@@ -324,7 +324,7 @@ void main() {
       (tester) async {
         // The invariant `TokenSearchController._isAtDefaultForChips` rests on:
         // skipping a key that reports `isAtDefault` can only ever drop a chip
-        // that would have been empty anyway (invoiceninja/flutter#126). Break
+        // that would have been empty anyway (invoiceninja/app#126). Break
         // the alignment in a NEW key and the chip the user applied silently
         // stops rendering — nothing else in the suite would notice.
         //

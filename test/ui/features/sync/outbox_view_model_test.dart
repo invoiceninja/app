@@ -102,7 +102,7 @@ void main() {
   });
 
   test('discard drops the row from the list before the delete lands — the '
-      'invoiceninja/flutter#44 regression', () async {
+      'invoiceninja/app#44 regression', () async {
     final gate = Completer<void>();
     final id = await enqueue(entityId: 'a', idempotencyKey: 'k1');
     await enqueue(entityId: 'b', idempotencyKey: 'k2');
@@ -200,7 +200,7 @@ void main() {
   });
 
   test('retrying a rejected create of a new record re-arms the uploads it '
-      'took down with it (invoiceninja/flutter#173)', () async {
+      'took down with it (invoiceninja/app#173)', () async {
     const tmp = 'tmp_00000000-0000-4000-8000-00000000c0de';
     await enqueue(
       entityId: tmp,

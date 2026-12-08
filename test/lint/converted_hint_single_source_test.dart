@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// four widgets (KPI row, chart hero, mobile hero, configured metric cards)
 /// and every copy asked only "is the currency filter on All?" — so a
 /// single-currency company was permanently told its untouched totals had been
-/// "Converted to GBP" (flutter#22). A fifth inlined copy would silently
+/// "Converted to GBP" (app#22). A fifth inlined copy would silently
 /// reintroduce it, so the key itself is the thing we pin down.
 const _allowedFile = 'lib/ui/features/dashboard/helpers/converted_hint.dart';
 

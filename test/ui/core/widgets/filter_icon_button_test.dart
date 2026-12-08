@@ -9,7 +9,7 @@ import 'package:admin/ui/core/widgets/filter_icon_button.dart';
 import '../../../_localization_helper.dart';
 
 /// The AppBar filter affordance shared by `/activity` and the four custom Tasks
-/// views (invoiceninja/flutter#136). No `Services`, no fakes — the whole point
+/// views (invoiceninja/app#136). No `Services`, no fakes — the whole point
 /// of extracting it is that it is a leaf.
 void main() {
   final dot = find.byWidgetPredicate(

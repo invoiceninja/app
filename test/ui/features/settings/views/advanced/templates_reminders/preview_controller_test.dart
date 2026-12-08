@@ -120,7 +120,7 @@ void main() {
 
     test('forwards entity + entityId to the API, empty when omitted', () async {
       // The send-email composer binds the render to its own document; the
-      // settings preview leaves it empty (invoiceninja/flutter#31).
+      // settings preview leaves it empty (invoiceninja/app#31).
       final api = _FakeTemplatesApi();
       final controller = PreviewController(
         api: api,

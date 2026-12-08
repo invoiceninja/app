@@ -266,7 +266,7 @@ class _KanbanBoardState extends State<KanbanBoard> {
     // cannot create — and `create_task` is both what the server authorizes a
     // create against and what React's `Kanban.tsx` gates its own per-column
     // `+` on. Never folded with a filter: with no FAB
-    // (invoiceninja/flutter#135) this is the board's only create path.
+    // (invoiceninja/app#135) this is the board's only create path.
     final canCreate = me?.can('create_task') ?? false;
 
     final prefs = widget.prefs;

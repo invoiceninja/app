@@ -143,7 +143,7 @@ server gains the renderer (`BACKEND.md`).
 `max-width: <maxWidth>` (default `100%`), under `body { zoom: 80% }`. The logo
 used to be seeded with `150px`, so it printed at about 120px whatever its
 column — a third of the stock designs, which size it as `max-width:
-$company_logo_size` (`65%` by default) of theirs (invoiceninja/flutter#179).
+$company_logo_size` (`65%` by default) of theirs (invoiceninja/app#179).
 A new logo block is seeded with `65%`. `ImageBlock` draws a percentage as a
 `FractionallySizedBox` of the block's width, with the image at its own size
 inside it, and Max Width's `PxInput` takes `allowPercent` (0–100, a px/% menu
@@ -157,7 +157,7 @@ a `logo` block only; an `image` block's `source` goes to `ImageFetcher`
 verbatim. So an image block on `$company.logo` — what its own **Use Company
 Logo** button writes, and what its field's hint suggests typing — printed an
 `<img>` with no `src`, while the canvas, which resolves the token for both
-types, showed the logo (invoiceninja/flutter#184). Measured on the demo server
+types, showed the logo (invoiceninja/app#184). Measured on the demo server
 (`/api/v1/preview?html=true`): the image block came back with no `src`, the
 same block typed `logo` with the image inlined, and a `logo` on a plain https
 URL inlined it too.

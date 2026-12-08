@@ -4,7 +4,7 @@ import 'package:admin/app/hide_empty_panels_controller.dart';
 import 'package:admin/ui/core/adaptive.dart';
 
 /// Whether "Hide empty panels" is on by default on the device showing
-/// [context] — the one definition of *automatic* (invoiceninja/flutter#161).
+/// [context] — the one definition of *automatic* (invoiceninja/app#161).
 ///
 /// A phone, and only a phone: the issue asks for the default where a scroll
 /// is expensive and says it "wouldn't make sense on desktops, laptops or

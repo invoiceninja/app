@@ -45,7 +45,7 @@ class RecurringInvoiceEditScreen extends StatelessWidget {
     // ONE width read, threaded into BOTH halves below: the strip and the
     // header button must appear together or not at all, and the AppBar is
     // built outside the body so no `LayoutBuilder` in the layout could inform
-    // it (invoiceninja/flutter#140). `InvoiceEditScreen` carries the full
+    // it (invoiceninja/app#140). `InvoiceEditScreen` carries the full
     // note — the threshold, and the separate measurement
     // `EntityEditScaffold` makes for its own spread-vs-compact branch.
     return LayoutBuilder(

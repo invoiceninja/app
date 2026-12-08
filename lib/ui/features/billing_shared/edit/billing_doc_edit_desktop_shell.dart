@@ -60,7 +60,7 @@ class BillingDocEditDesktopShell extends StatelessWidget {
   ///
   /// It was `(h * 0.16).clamp(120, 150)` — sized on that same "scrolls
   /// internally" reasoning at a time when a read-mode markdown editor
-  /// *couldn't* actually be scrolled (invoiceninja/flutter#107), which made a
+  /// *couldn't* actually be scrolled (invoiceninja/app#107), which made a
   /// 120 px window over Terms a peephole with no way out. Raised now that the
   /// scrolling works.
   static double notesPaneHeight(BuildContext context) {

@@ -221,11 +221,11 @@ void main() {
       expect(prefs.read(DevicePrefKeys.tasksView), isNull);
       // The v10 column's `ADD COLUMN ... DEFAULT 0` backfilled an upgraded
       // install to off — the same state a fresh one gets, so the feature never
-      // switches itself on under an existing user (invoiceninja/flutter#150).
+      // switches itself on under an existing user (invoiceninja/app#150).
       expect(prefs.read(DevicePrefKeys.hideUnverifiedUsers), isFalse);
       // The v11 column had no backfill either: absent is "automatic" (on for a
       // phone, off elsewhere), so an upgraded install resolves exactly as a
-      // fresh one on the same device (invoiceninja/flutter#161).
+      // fresh one on the same device (invoiceninja/app#161).
       expect(prefs.read(DevicePrefKeys.hideEmptyPanels), isNull);
       await db.close();
     });

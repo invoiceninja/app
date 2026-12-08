@@ -29,7 +29,7 @@ import 'package:admin/utils/formatting.dart';
 import '../../../../_localization_helper.dart';
 
 /// The Email History tab drops invitations nothing was ever sent to
-/// (invoiceninja/flutter#146).
+/// (invoiceninja/app#146).
 ///
 /// The server seeds one invitation per send-email contact when the *document*
 /// is saved, so a draft listed every contact with nothing beneath it under a

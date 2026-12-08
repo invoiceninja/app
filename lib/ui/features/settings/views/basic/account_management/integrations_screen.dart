@@ -148,7 +148,7 @@ class AccountManagementIntegrationsScreen extends StatelessWidget {
         ),
         // "Further reading" sits beneath the list of actionable integrations,
         // matching the View Docs button on Templates & Reminders
-        // (invoiceninja/flutter#76).
+        // (invoiceninja/app#76).
         // Its own bottom gap, as a FormSection has, so a card after it
         // doesn't sit flush against it.
         Padding(

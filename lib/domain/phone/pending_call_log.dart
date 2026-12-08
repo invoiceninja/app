@@ -4,7 +4,7 @@ import 'package:admin/domain/entity_type.dart';
 
 /// A call the app has just handed to the platform dialer, held until the user
 /// comes back so they can be offered a chance to log it
-/// (invoiceninja/flutter#120).
+/// (invoiceninja/app#120).
 ///
 /// A plain value, never a captured closure: it is held across an app-lifecycle
 /// round trip, so anything it carried into the background would keep a widget

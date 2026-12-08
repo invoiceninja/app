@@ -12,7 +12,7 @@ import 'package:admin/app/theme.dart';
 import 'package:admin/ui/core/widgets/app_selection_area.dart';
 import 'package:admin/ui/core/widgets/copyable_value.dart';
 
-/// invoiceninja/flutter#188: read-only text was not selectable on a phone —
+/// invoiceninja/app#188: read-only text was not selectable on a phone —
 /// the detail body skipped its `SelectionArea` on native mobile. It now has
 /// one everywhere, and on touch [AppSelectionArea] adds the two dismissals
 /// Flutter's selection lacks: a tap a child claims (a row, a tab, a

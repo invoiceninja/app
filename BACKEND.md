@@ -27,20 +27,20 @@ the Flutter app) so they are explicitly **out of scope** here.
 - Company write — partial login envelope + full-replace PUT force a client fetch-gate (**O**).
 - A Google, Microsoft or Apple sign-up drops `utm_*`, `rc`, `platform` and `token_name` (`LoginController` `$new_account`), so the tracking plan can't attribute an OAuth signup (**O**, § Signup attribution; the server ask to Dave; the client already sends them).
 - E-Invoice PEPPOL — Singapore "government" classification rejected by `StoreEntityRequest` (**SHIPPED** 2026-09-08; the `in:` list now carries `government`).
-- Dashboard net (ex-tax) chart totals — chart endpoints have no `net` param (**O**, feature request flutter#4).
+- Dashboard net (ex-tax) chart totals — chart endpoints have no `net` param (**O**, feature request app#4).
 - Purchase-order PDF line-item currency — a PO with an attached client prints line items in the *client's* currency while totals stay in the *vendor's* (**R**, PDF correctness).
 - Company setting `documents_public_by_default` — no server-side default for a new document's `is_public` (**SHIPPED** 2026-09-08; the prop, its cast and the `SavesDocuments` fallback all landed, so the v2 toggle should now persist).
-- `GET /api/v1/activities` — accepted **no filters at all**, incl. `user_id` (§ F3; caused flutter#45, client works around it); its `reactv2` window had **no cursor**, so Load more re-sent every row; the `user_id` filter, the restricted-user 500 and a `before` cursor are **SHIPPED** in v5.13.50 ([invoiceninja#13368](https://github.com/invoiceninja/invoiceninja/pull/13368), merged 2026-10-20; § F3, § F3f).
-- `users.email_verified_at` — the only per-user verification signal, and it conflates four states, so no client can render a true "pending invite" (**O**, § F4; caused flutter#47, client now under-claims instead).
+- `GET /api/v1/activities` — accepted **no filters at all**, incl. `user_id` (§ F3; caused app#45, client works around it); its `reactv2` window had **no cursor**, so Load more re-sent every row; the `user_id` filter, the restricted-user 500 and a `before` cursor are **SHIPPED** in v5.13.50 ([invoiceninja#13368](https://github.com/invoiceninja/invoiceninja/pull/13368), merged 2026-10-20; § F3, § F3f).
+- `users.email_verified_at` — the only per-user verification signal, and it conflates four states, so no client can render a true "pending invite" (**O**, § F4; caused app#47, client now under-claims instead).
 - `last_login` never means "last login" — `Carbon::parse(null)` reports **now**, and `UserFactory` seeds the column at creation (**SHIPPED** 2026-09-08, § F5; both halves fixed, but the transformer emits `0` rather than `null` for "never").
-- `POST /api/v1/activities/entity` has **no notes filter** and its `rows` window covers all activity for the record, so a comment can fall out of it entirely (**SHIPPED** 2026-10-19 ([invoiceninja#13365](https://github.com/invoiceninja/invoiceninja/pull/13365)), 2026-10-18, § F3b — the client already sends the filter when the window is full); it **narrows by user instead of 403-ing**, so a restricted user silently sees only their own (**R**, § F3c); a note can never be **edited or deleted** (**O**, § F3d — [flutter#123](https://github.com/invoiceninja/flutter/issues/123)); and adding one **notifies nobody** (**O**, § F3e — [flutter#121](https://github.com/invoiceninja/flutter/issues/121)).
+- `POST /api/v1/activities/entity` has **no notes filter** and its `rows` window covers all activity for the record, so a comment can fall out of it entirely (**SHIPPED** 2026-10-19 ([invoiceninja#13365](https://github.com/invoiceninja/invoiceninja/pull/13365)), 2026-10-18, § F3b — the client already sends the filter when the window is full); it **narrows by user instead of 403-ing**, so a restricted user silently sees only their own (**R**, § F3c); a note can never be **edited or deleted** (**O**, § F3d — [app#123](https://github.com/invoiceninja/app/issues/123)); and adding one **notifies nobody** (**O**, § F3e — [app#121](https://github.com/invoiceninja/app/issues/121)).
 - "Restored quote" activities (type 24) — `QuoteRestoredActivity` never sets `quote_id`, and overwrites the restoring user with the quote's owner (**O**, § F3g; the client prints "restored quote —").
 - Activity types 48–52 (user lifecycle) — the target's name now lands in `notes` (`fd8cd8ad6c`), but the template still reads `":user created user :user"` (**half shipped**, § F6; the client fills the second slot from `notes`).
-- `TaskAssigned` is **dead code** — `TaskRepository::save` runs `fill()` before the `assigned_user_id` comparison that guards the dispatch, so assigning (or reassigning) a task has never notified anyone (**SHIPPED** 2026-10-19 ([invoiceninja#13365](https://github.com/invoiceninja/invoiceninja/pull/13365)), § F7 — [flutter#148](https://github.com/invoiceninja/flutter/issues/148); no client change).
+- `TaskAssigned` is **dead code** — `TaskRepository::save` runs `fill()` before the `assigned_user_id` comparison that guards the dispatch, so assigning (or reassigning) a task has never notified anyone (**SHIPPED** 2026-10-19 ([invoiceninja#13365](https://github.com/invoiceninja/invoiceninja/pull/13365)), § F7 — [app#148](https://github.com/invoiceninja/app/issues/148); no client change).
 - App Links — the two `.well-known` documents and the `/app/{path}` bridge page that make a shared record link open the app (**merged** as #12278, v5.13.44, but not yet live on `invoicing.co`: both documents 404 on 2026-10-15; § App Links). The F-Droid signing key joined the default fingerprints in [invoiceninja#13365](https://github.com/invoiceninja/invoiceninja/pull/13365) (merged 2026-10-19).
 - Client / vendor contacts — portal login **persists** a `Str::random(6|15) . '@example.com'` address onto a contact that had none, so the user sees an email they never typed (**O**; client now hides it, and a forward fix needs a backfill).
 - `POST /login/precheck` reports `secret_required` even in hosted mode, where `ApiSecretCheck` checks nothing (**O**, § H2; the client only labels the field, never blocks on it).
-- Entity **revisions** — `Backup` stores a rendered HTML document, never an entity snapshot, and only for the five billing docs, so no client can offer client revisions or field-level diffs (**O**, § Entity revisions — [flutter#168](https://github.com/invoiceninja/flutter/issues/168)); the version list is also capped at 50 activities with no pagination, and free/trialing hosted accounts get no backups at all with no wire signal.
+- Entity **revisions** — `Backup` stores a rendered HTML document, never an entity snapshot, and only for the five billing docs, so no client can offer client revisions or field-level diffs (**O**, § Entity revisions — [app#168](https://github.com/invoiceninja/app/issues/168)); the version list is also capped at 50 activities with no pagination, and free/trialing hosted accounts get no backups at all with no wire signal.
 - Visual (block) designs — five renderer gaps the client now works around: no `tasks-table` renderer, an empty `blocks` list read as a block design, unguarded `properties`, a lone block's width ignored, unknown page sizes dropping the orientation; plus an archived design never reaching the refresh bundle (**O**, § Visual designer).
 - Documents list — `GET /api/v1/documents` names no parent record, a deleted document leaves no trace a delta can see, `status=archived|deleted` reads a column the table doesn't have, and `type=` ANDs its values (the parent is **SHIPPED** 2026-10-19 ([invoiceninja#13365](https://github.com/invoiceninja/invoiceninja/pull/13365)), the rest **O**, § Documents list; the client fills "Linked to" from the records it has cached, and reads the parent once a server sends it).
 - Run Template — the PDF is behind the *reports* permission while the job needs only `view`, a failed job polls as "still working" forever, and eight of the nine controllers authorize only the first record (**O**, § Run Template; found fixing [app#197](https://github.com/invoiceninja/app/issues/197)).
@@ -290,7 +290,7 @@ official clients expose a "Rejected" filter chip. Requested: add
 `if (in_array('rejected', $status_parameters)) $query->orWhere('status_id',
 Quote::STATUS_REJECTED);`.
 
-**Raised from low priority (2026-09-14, invoiceninja/flutter#155.)** The closing
+**Raised from low priority (2026-09-14, invoiceninja/app#155.)** The closing
 note here used to say the v2 client "already filters `rejected` locally as a
 deliberate approximation (the chip narrows cached rows)" — that is no longer
 true in either half. The chip was **removed**, precisely because it put
@@ -358,7 +358,7 @@ Live-probed 2026-08-23 vs `demo.invoiceninja.com`: `?user_id=<real actor>`,
 `?user_id=<bogus>`, `?client_id=<real>`, `?entity=invoice` and no param at all
 each return the **identical** 83-row company feed. Same silent-no-op as § F2.
 
-This caused **invoiceninja/flutter#45** — the v2 client's per-user activity log
+This caused **invoiceninja/app#45** — the v2 client's per-user activity log
 (`/settings/users/:id`) sent `?user_id=` and, trusting it, stamped every row
 with the viewed user's name. Every user's Activity section listed every action
 in the company, attributed to whoever was on screen.
@@ -426,7 +426,7 @@ One SQL statement, so the LIMIT applies to the record-scoped query — but there
 **notes only**. A comment is `activity_type_id = 141` and the client filters for it after the fetch,
 so on a record whose newest rows are all invoice-created / email-sent / payment-applied, an existing
 comment falls out of the window entirely and the app's Comments card and Comments tab both render a
-silent zero. That is the surface invoiceninja/flutter#121 exists to make prominent, so the failure
+silent zero. That is the surface invoiceninja/app#121 exists to make prominent, so the failure
 is now visible rather than buried.
 
 **Fixed client-side as far as it can be:** `kEntityActivityRows` sends `rows=200`, moving the cliff
@@ -460,7 +460,7 @@ same install.
 **R.** Either 403 (consistent with the rest of the API) or return the narrowing in `meta` so a
 client can say "showing only your own". The current shape is silent under-reporting.
 
-### F3d. A comment can never be edited or deleted — **O** ([flutter#123](https://github.com/invoiceninja/flutter/issues/123))
+### F3d. A comment can never be edited or deleted — **O** ([app#123](https://github.com/invoiceninja/app/issues/123))
 
 `routes/api.php:181-184` exposes `activities` (index), `activities/entity`, `activities/notes` and
 `activities/download_entity/{activity}` — and nothing else. No `Route::resource`, no bulk route, no
@@ -475,10 +475,10 @@ purge. React and the legacy Flutter app are add-only for the same reason (neithe
 permanent on every client there is.
 
 That was tolerable while comments were buried in an audit tab. They now sit above the fold on eleven
-detail screens (invoiceninja/flutter#121), so the cost of a mistake is higher and more visible — and
-flutter#123 is a beta user going to look for the buttons.
+detail screens (invoiceninja/app#121), so the cost of a mistake is higher and more visible — and
+app#123 is a beta user going to look for the buttons.
 
-**Shipped client-side in the meantime** (flutter#123), which is the whole of what the app can do
+**Shipped client-side in the meantime** (app#123), which is the whole of what the app can do
 honestly: a comment row carries a `⋯` menu with **Copy** (so a typo can be re-posted corrected) and
 **View record**; a comment still queued in the outbox — and only while it has not gone on the wire —
 can really be **deleted**, because dropping the outbox row means the note is never sent; and the Add
@@ -492,14 +492,14 @@ survives. Note this needs a `deleted_at` column on `activities` and `SoftDeletes
 - Accept: `DELETE /activities/notes/{activity}` on someone else's note returns 403; on your own it
   returns 200 and the row stops appearing in `POST /activities/entity`.
 
-### F3e. Adding a comment sends no notification — **O (feature request, [flutter#121](https://github.com/invoiceninja/flutter/issues/121))**
+### F3e. Adding a comment sends no notification — **O (feature request, [app#121](https://github.com/invoiceninja/app/issues/121))**
 
 `ActivityController::note()` (`:227-338`) validates, saves the `Activity` row, stamps the parent's
 `client_id` / `project_id` / `vendor_id`, and returns `itemResponse`. There is no mail, no
 notification, no event dispatch — so a comment left for a colleague is only seen if they happen to
 open that record.
 
-The reporter of flutter#121 asked for exactly this ("a proper convo system with email
+The reporter of app#121 asked for exactly this ("a proper convo system with email
 notifications, ideally (internal and external would be cool)"). The client cannot do it; the app's
 comments empty state now says so in as many words, which is the honest interim answer.
 
@@ -606,7 +606,7 @@ un-accepted invite, and hosted is where it is noisiest.
 
 Cases 2-4 are active, working users. The v2 client badged all of them
 "Pending invite" on the roster, which put an alarming label next to a live
-audit trail — **invoiceninja/flutter#47**, reported as "this looks like the
+audit trail — **invoiceninja/app#47**, reported as "this looks like the
 account was compromised".
 
 `confirmation_code` can't rescue it either: `UserRepository::save()` mints one
@@ -627,7 +627,7 @@ distinguishes case 3 and could stay as-is.
 
 **Fixed client-side (no PR required):** the roster badge now says only what the
 flag supports — verification pending — on every platform. Since
-invoiceninja/flutter#150 the client also *acts* on the flag, for the optional
+invoiceninja/app#150 the client also *acts* on the flag, for the optional
 "hide unverified users from Assigned User fields" preference, and it separates
 case 1 from cases 2-4 without any server change by conjoining three fields the
 transformer already sends: `has_password` (`UserFactory::create`, the invite
@@ -745,7 +745,7 @@ actor-only sentence ("Alice created a user") when the template still carries
 two `:user` tokens. The check counts tokens rather than hardcoding the types,
 so the translated template comes back on its own once this ships.
 
-### F7. `TaskAssigned` never fires — assigning a task notifies nobody — **SHIPPED** 2026-10-19 ([invoiceninja#13365](https://github.com/invoiceninja/invoiceninja/pull/13365)) ([flutter#148](https://github.com/invoiceninja/flutter/issues/148))
+### F7. `TaskAssigned` never fires — assigning a task notifies nobody — **SHIPPED** 2026-10-19 ([invoiceninja#13365](https://github.com/invoiceninja/invoiceninja/pull/13365)) ([app#148](https://github.com/invoiceninja/app/issues/148))
 
 `TaskRepository::save` has two branches — the calendar-event one under a cache lock
 (`app/Repositories/TaskRepository.php:181-196`) and the ordinary one (`:197-202`) — and **both** run
@@ -765,7 +765,7 @@ differ. `grep -rn "TaskAssigned" app/` finds exactly one dispatch site, so
 create **or** on reassignment — the latter being the case a user is most likely to report.
 
 Nothing changes client-side. The app has always sent `assigned_user_id` on every task write
-(`Task.toApiJson`), and flutter#148 added the picker that makes an assignment easy to set from an
+(`Task.toApiJson`), and app#148 added the picker that makes an assignment easy to set from an
 invoice or quote line, which is what surfaced this.
 
 **SHIPPED** 2026-10-19 (invoiceninja#13365), as proposed here, dispatching after the final save so a new task has its
@@ -1100,7 +1100,7 @@ are `$fillable`, validated `bail|sometimes|nullable|…`, and in `TaskTransforme
 (read from the server checkout, not asserted from memory). A demo-server `GET
 /api/v1/tasks` row carries both keys — `due_date: ''`, `estimated_duration: null`
 — so the fields are deployed on hosted. This client reads and writes them
-(invoiceninja/flutter#149).
+(invoiceninja/app#149).
 
 **The gap: there is no scheduled start *time*.** `due_date` is date-only and
 `estimated_duration` has no anchor, so a job booked for 14:00–16:00 can only be
@@ -1798,9 +1798,9 @@ case. Tracked as low-severity client polish.
 **Government** entity type returns `200` (legal entity created) instead of a
 `422` on `classification`.
 
-## Dashboard net (ex-tax) chart totals — chart endpoints have no `net` param — **O (feature request, [flutter#4](https://github.com/invoiceninja/flutter/issues/4))**
+## Dashboard net (ex-tax) chart totals — chart endpoints have no `net` param — **O (feature request, [app#4](https://github.com/invoiceninja/app/issues/4))**
 
-**Provenance** — 2026-07-03, feature request flutter#4 ("Dashboard with net
+**Provenance** — 2026-07-03, feature request app#4 ("Dashboard with net
 values"): *"a setting to see the dashboard with net values only (without
 taxes)."* Source-read of `app/Services/Chart/*` + `app/Http/Controllers/ChartController.php`
 + `app/Http/Requests/Chart/*` against `~/Code/invoiceninja` (`v5-develop`).
@@ -2367,7 +2367,7 @@ for a recurring invoice (`last_sent_date` is its cycle cursor), adds the
 Separately, `entity=payment` passes validation and then 500s (`Payment` has no
 `invitations()`); not in the PR.
 
-Found 2026-09-14 by source inspection while fixing invoiceninja/flutter#146.
+Found 2026-09-14 by source inspection while fixing invoiceninja/app#146.
 Was client-triggerable: the v2 client offered **Send Email** on a recurring
 invoice (`/recurring_invoices/:id/email`), which enqueued an `emailEntity`
 outbox row that could only die.
@@ -2442,7 +2442,7 @@ activity 66 already accept both spellings. Test: `InvoiceEmailTest`.
 > selected status tab's own keyword wins the status dimension. Nothing server-side
 > is needed; § F (`status_id` parity) stays optional.
 
-Found while auditing filter semantics for the list status tabs (invoiceninja/flutter#98).
+Found while auditing filter semantics for the list status tabs (invoiceninja/app#98).
 
 `status_id()` exists on `app/Filters/InvoiceFilters.php` alone; it is **not** on
 `QueryFilters`, so no other entity inherits it. The app nonetheless sends it for two
@@ -2475,7 +2475,7 @@ its own PR; tracked here so the next person auditing filter coverage doesn't re-
 > (company, user) pair this section asked for. The client's tolerance stays.
 
 **Provenance** — 2026-08-11, tracing
-[flutter#16](https://github.com/invoiceninja/flutter/issues/16) ("Couldn't switch
+[app#16](https://github.com/invoiceninja/app/issues/16) ("Couldn't switch
 companies") through `~/Code/invoiceninja` (`v5-develop`).
 
 `CompanyUserTransformer::includeToken` resolves the session token for the
@@ -2680,7 +2680,7 @@ safer fix keeps the slash as text when the division isn't exact. Its own PR.
 > untouched.
 
 Found while implementing client-side rendering of these keywords for
-[flutter#93](https://github.com/invoiceninja/flutter/issues/93). All line
+[app#93](https://github.com/invoiceninja/app/issues/93). All line
 references are `app/Utils/Helpers.php` on `v5-develop` unless noted. Nothing
 here blocks the client — we render only the unambiguous half of the grammar and
 leave the rest as the raw token — but each one is visible to a paying customer
@@ -2756,7 +2756,7 @@ fixed-window literals, and `±n` arithmetic on `:MONTHYEAR` / `:MONTH` / `:YEAR`
 
 **Symptom.** A contact the user left without an email comes back from the API
 carrying one — `dq9GHaI6Dncm0Zd@example.com` — which then renders in every admin
-client as if the user had typed it (invoiceninja/flutter#116). It is not
+client as if the user had typed it (invoiceninja/app#116). It is not
 transient: it is written to `client_contacts.email` and returned on every
 subsequent `GET`, for ever.
 
@@ -2813,7 +2813,7 @@ quota, for an address the customer never entered.
    already written into existing databases in place.
 
 **Client status.** `admin` (v2) hides these client-side as of
-invoiceninja/flutter#116 — `isPortalPlaceholderEmail`
+invoiceninja/app#116 — `isPortalPlaceholderEmail`
 (`lib/data/models/value/parsing.dart`) matches the generator's exact shape (6 or
 15 `[A-Za-z0-9]` with at least one uppercase, at `example.com`) at the
 `Contact.fromApi` / `VendorContact.fromApi` seam, and **re-emits the raw value
@@ -2837,7 +2837,7 @@ Correction to the section below: the client did **not** send the edits; since
 the scheduler won't split a comma string). Older servers store and ignore them,
 so the composer keeps its `scheduled_email_ignores_edits` warning.
 
-**Provenance** — 2026-09-11, found while working on invoiceninja/flutter#139
+**Provenance** — 2026-09-11, found while working on invoiceninja/app#139
 (template variables as chips in the Send Email composer), verified against
 `v5-develop`.
 
@@ -2862,7 +2862,7 @@ included"), rather than dropping the edit silently. Remove that confirmation
 
 ## Reports: no entity report exposes a "date created" column — **O (client works around it; also affects React)**
 
-**Provenance** — 2026-09-11, invoiceninja/flutter#138 ("a `report` to show new
+**Provenance** — 2026-09-11, invoiceninja/app#138 ("a `report` to show new
 `clients` in a given period"), verified against `v5-develop` and live against
 `demo.invoiceninja.com`.
 
@@ -2980,7 +2980,7 @@ routes in `routes/web.php`, config under `ninja.app_links.*`). Not deployed on
 `/.well-known/apple-app-site-association` returned 404 on 2026-10-15. See
 `APP_LINKS.md` for the deploy order once they serve.
 
-**Provenance** — 2026-09-14, invoiceninja/flutter#144, written against `v5-develop`
+**Provenance** — 2026-09-14, invoiceninja/app#144, written against `v5-develop`
 and verified with live probes of `invoicing.co`.
 
 A record link shared out of the apps was `invoiceninja://app/invoices/<id>?company=<id>`,
@@ -3047,7 +3047,7 @@ on the F-Droid build: same manifest, same `autoVerify` filter.
 
 ## Entity revisions — backups are rendered HTML, not data, and cover five entity types — **O (client ships PDF-only history)**
 
-[flutter#168](https://github.com/invoiceninja/flutter/issues/168) asks for WordPress-style revisions
+[app#168](https://github.com/invoiceninja/app/issues/168) asks for WordPress-style revisions
 on `invoice`, `quote` **and `client`**: keep the old values when a record is edited badly, and show
 what changed, "comparable to how Git commits or WordPress revisions document modifications".
 

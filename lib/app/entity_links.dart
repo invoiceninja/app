@@ -108,7 +108,7 @@ const String kCalendarCompleteRoute = '/calendar_connection/complete';
 
 /// What the iOS Share Extension opens (`invoiceninja://share`) to bring the
 /// app forward once it has copied a shared file into the App Group container
-/// (invoiceninja/flutter#173). It carries nothing: the files travel through
+/// (invoiceninja/app#173). It carries nothing: the files travel through
 /// the `invoice_ninja/share_intake` channel. iOS claims the whole scheme, so
 /// no plist change; Android never sees it (its share target is an activity).
 const String kShareHandoffHost = 'share';
@@ -187,7 +187,7 @@ String _withoutTrailingSlashes(String path) {
 ///
 /// Two shapes, one grammar. With a usable [baseUrl] this is the **https** form,
 /// `<base>/app/<route>?company=<id>` — the only kind a messenger will linkify,
-/// which is the whole of invoiceninja/flutter#144, and the only kind an OS can
+/// which is the whole of invoiceninja/app#144, and the only kind an OS can
 /// hand back to the app. Without one it falls back to the `invoiceninja://`
 /// form, which is what every link already in the wild looks like.
 ///

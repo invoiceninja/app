@@ -11,7 +11,7 @@ import 'package:admin/ui/features/billing_shared/edit/billing_doc_edit_tab_strip
 
 import '../../../../_localization_helper.dart';
 
-/// The width budget behind invoiceninja/flutter#140, measured against the
+/// The width budget behind invoiceninja/app#140, measured against the
 /// real [BillingDocEditTabStrip] rather than a hand-built `TabBar` — the
 /// alignment, the fades and the controller all ship from that one widget, so
 /// that is what has to be measured.

@@ -48,7 +48,7 @@ class UserDetailsConnectScreen extends StatelessWidget {
     // hosted Google/Microsoft projects, and React gates the same buttons on
     // `isHosted()` (`Connect.tsx`). Offering "Connect Google" on a
     // self-hosted instance advertised something that could not work
-    // (invoiceninja/flutter#79); say why instead.
+    // (invoiceninja/app#79); say why instead.
     final isHosted =
         context.read<Services>().auth.session.value?.isHosted ?? true;
     return SettingsFormShell(

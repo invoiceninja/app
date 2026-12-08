@@ -18,8 +18,8 @@ import 'package:admin/utils/url_safety.dart';
 /// `ActivityNotFoundException`. So the gate was strictly less accurate than
 /// the thing it guarded, and it was the gate that failed — Payment Links'
 /// View button said "Couldn't open the link" while Copy handed over a URL
-/// that pasted into a browser fine (invoiceninja/flutter#80; the manifest
-/// half of the same defect was flutter#12). Every external link in the app
+/// that pasted into a browser fine (invoiceninja/app#80; the manifest
+/// half of the same defect was app#12). Every external link in the app
 /// had the same latent bug, so they all route through here now, and
 /// `test/lint/no_can_launch_url_test.dart` keeps the gate from coming back.
 ///

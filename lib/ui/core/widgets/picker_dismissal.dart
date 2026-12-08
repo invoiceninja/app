@@ -29,7 +29,7 @@ import 'package:flutter/widgets.dart';
 ///     for, so it rescues nobody.
 ///
 /// Net: on native touch a picker's popover had **no dismissal path** — it stayed
-/// up until the user picked something or left the screen (invoiceninja/flutter#130,
+/// up until the user picked something or left the screen (invoiceninja/app#130,
 /// reported against Activity's User filter but true of every picker in the app).
 ///
 /// This is safe **because** `RawAutocomplete` wraps both the field and the
@@ -231,7 +231,7 @@ class _BackDismissibleOverlayState extends State<BackDismissibleOverlay> {
 /// `BackButtonListener` or `NavigatorPopHandler` at all, and
 /// `_canShowOptionsView` closes the overlay only on a `_select`, a
 /// `DismissIntent` (Escape, i.e. a hardware keyboard) or focus loss. That was
-/// invoiceninja/flutter#134, reported against the Tasks filter bar's Assigned
+/// invoiceninja/app#134, reported against the Tasks filter bar's Assigned
 /// User picker but true of all five hosts.
 ///
 /// It bites hardest on a **keyboard-less** picker (`_suppressKeyboard`, ≤ 6

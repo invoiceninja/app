@@ -1,7 +1,7 @@
 import 'package:admin/data/models/domain/activity.dart';
 
 /// The `activity_type_id` the server writes when a *recipient* opens a billing
-/// document, keyed by the entity's wire name (invoiceninja/flutter#154).
+/// document, keyed by the entity's wire name (invoiceninja/app#154).
 ///
 /// Values are the server's own constants (`app/Models/Activity.php`):
 /// `VIEW_INVOICE` 7, `VIEW_QUOTE` 21, `VIEW_CREDIT` 60,

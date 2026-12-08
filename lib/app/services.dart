@@ -905,7 +905,7 @@ class Services implements SidebarBadgeContext {
 
   /// Device-local "keep people who have never confirmed their email address
   /// out of Assigned User fields" preference (Settings → Device Settings →
-  /// Users, invoiceninja/flutter#150). Off by default.
+  /// Users, invoiceninja/app#150). Off by default.
   ///
   /// Read live via a `ValueListenableBuilder` — `AssignedUserPickerField` and
   /// the User Management roster stay mounted behind `/settings/**` while the
@@ -923,7 +923,7 @@ class Services implements SidebarBadgeContext {
   /// `ValueListenableBuilder` in `TaskListScreen` — picking "List" from a
   /// preference-driven board navigates to the *same* bare `/tasks` URL, which
   /// `GoRouterDelegate.setNewRoutePath` short-circuits, so the repaint cannot
-  /// depend on the router noticing. See invoiceninja/flutter#133.
+  /// depend on the router noticing. See invoiceninja/app#133.
   final TasksViewController tasksView;
 
   /// How the kanban board is drawn — card fields, lanes, collapsed columns
@@ -932,7 +932,7 @@ class Services implements SidebarBadgeContext {
 
   /// Device-local "leave dashboard panels with nothing to show off the
   /// dashboard" preference (Settings → Device Settings → Dashboard, and the
-  /// dashboard's Customize → Panels tab, invoiceninja/flutter#161). Null means
+  /// dashboard's Customize → Panels tab, invoiceninja/app#161). Null means
   /// automatic — on for a phone, off elsewhere — so read it through
   /// `effectiveFor(isPhone: Breakpoints.isPhone(context))`, never `value`.
   ///
@@ -979,7 +979,7 @@ class Services implements SidebarBadgeContext {
 
   /// Device-local "Phone numbers" preferences — tap-to-call, the optional
   /// in-app confirm, and the outside-business-hours warning window
-  /// (invoiceninja/flutter#109, `docs/tap-to-call.md`). Every phone surface
+  /// (invoiceninja/app#109, `docs/tap-to-call.md`). Every phone surface
   /// listens to it: a detail screen mounted behind the settings route must
   /// restyle its numbers when the switch flips, not on the next unrelated
   /// rebuild.
@@ -1065,7 +1065,7 @@ class Services implements SidebarBadgeContext {
 
   /// The one call awaiting a "log this?" offer, parked by `callPhoneNumber`
   /// and consumed by `CallLogPrompter` on the next resume
-  /// (invoiceninja/flutter#120). In-memory — see [PendingCallLog].
+  /// (invoiceninja/app#120). In-memory — see [PendingCallLog].
   final PendingCallController pendingCall;
 
   /// Device-local "sync client contacts to this device's address book"
@@ -1099,7 +1099,7 @@ class Services implements SidebarBadgeContext {
   ///
   /// A screen that has to refetch once a pass is over listens to
   /// [ResyncController.lastCompletion], not to this notifier going idle — idle
-  /// also follows a cancelled pass (invoiceninja/flutter#162).
+  /// also follows a cancelled pass (invoiceninja/app#162).
   final ResyncController resync;
 
   /// "Keep all data on this device": runs [resync] on its own so the active
@@ -1256,7 +1256,7 @@ class Services implements SidebarBadgeContext {
   );
 
   /// What a file shared into the app from another one does: open New Expense
-  /// with it attached (invoiceninja/flutter#173). Fed by `AppShareIntake`;
+  /// with it attached (invoiceninja/app#173). Fed by `AppShareIntake`;
   /// `late` for the same reason as [deepLinks] — the app state calls
   /// `attach(...)` once the router exists.
   late final SharedFileIntake sharedFiles = SharedFileIntake(
@@ -1675,7 +1675,7 @@ class Services implements SidebarBadgeContext {
   /// queued and retry on their own schedule (and conflicts / 412s raised by the
   /// drain surface through `SyncEventListener` as usual).
   ///
-  /// The tail is the **cache** half, and its absence was invoiceninja/flutter
+  /// The tail is the **cache** half, and its absence was invoiceninja/app
   /// #160: [resyncAllEntities] walks the fifteen browsable entity tables and
   /// nothing else, while three caches hang off exactly the rows it rewrites.
   /// The `/activity` screen and the dashboard's Activity card share one
@@ -2526,7 +2526,7 @@ class Services implements SidebarBadgeContext {
           // one watch-fire wave; the entity tables are untouched on a quiet
           // tick, because every applier short-circuits on an empty array. Each
           // is wrapped in `_deltaOnly`, so this whole loop is a no-op on a full
-          // sync. invoiceninja/flutter#170.
+          // sync. invoiceninja/app#170.
           //
           // Isolated per entity, unlike the reference bundles above. The whole
           // hook runs inside ONE `_db.transaction` whose only try/catch sits

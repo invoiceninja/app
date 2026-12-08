@@ -405,7 +405,7 @@ void main() {
   });
 
   // ---------------------------------------------------------------------
-  // Narrow-width layout (invoiceninja/flutter#38). At a phone width the old
+  // Narrow-width layout (invoiceninja/app#38). At a phone width the old
   // fixed two-pane / two-month tree gave each of its 14 day columns ~10 px,
   // so two-digit day numbers soft-wrapped mid-number ("20" → "2" / "0"), the
   // month header wrapped, and the From/To values were clipped.

@@ -5,7 +5,7 @@ import 'package:admin/data/prefs/device_prefs_store.dart';
 /// Owns the user's "prompt before running a risky action?" preference
 /// (`DevicePrefKeys.confirmActions`, device-local).
 ///
-/// Defaults to **on**: invoiceninja/flutter#49 reported users fat-fingering
+/// Defaults to **on**: invoiceninja/app#49 reported users fat-fingering
 /// Approve on a quote and Archive on a record while working from a phone in
 /// the field. When on, actions tagged `confirm: true` (see
 /// `EntityActionItem`) open an "Are you sure?" dialog first. An account

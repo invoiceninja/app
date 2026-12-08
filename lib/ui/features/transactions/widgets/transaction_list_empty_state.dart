@@ -12,7 +12,7 @@ import 'package:admin/ui/features/transactions/view_models/transaction_list_view
 
 /// Empty-state copy that matches the active filter set.
 ///
-/// The base case is bank-account aware (invoiceninja/flutter#67, #68). A
+/// The base case is bank-account aware (invoiceninja/app#67, #68). A
 /// company with nothing linked is told to connect a bank and handed a button
 /// that goes there, rather than being left to find Settings on its own; a
 /// company that *has* a bank account is not told to connect one it already

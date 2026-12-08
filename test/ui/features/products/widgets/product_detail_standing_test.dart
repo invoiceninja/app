@@ -14,7 +14,7 @@ import '../../../../_responsive_helper.dart';
 /// The standing card's three reported problems, each about what a number
 /// *means* — carried over from the KPI strip it replaced: Price / Cost read
 /// as bare figures next to Quantity and Stock Quantity
-/// (invoiceninja/flutter#90), an unentered Cost claimed the product costs
+/// (invoiceninja/app#90), an unentered Cost claimed the product costs
 /// nothing (#92), and Stock Quantity sat there dashed on companies that don't
 /// track inventory at all (#91).
 final _formatter = Formatter(

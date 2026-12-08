@@ -41,7 +41,7 @@ final RegExp _kPortalPlaceholderEmail = RegExp(
 /// portal, the backend writes one so Laravel's `contact` guard has a username
 /// to log in with — then **persists** it and returns it on every `GET` for
 /// ever after, so the user sees an address they never entered
-/// (invoiceninja/flutter#116). The app's own "View portal" button on the
+/// (invoiceninja/app#116). The app's own "View portal" button on the
 /// contacts card is one of the triggers. Fourteen mint sites in the server
 /// source, every one of them followed by a `save()`:
 ///

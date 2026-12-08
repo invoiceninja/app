@@ -8,7 +8,7 @@ import 'package:admin/ui/features/vendors/view_models/vendor_edit_view_model.dar
 
 /// "Notes" card on the vendor edit screen — private + public notes. Mirror
 /// of `ClientEditNotesSection`, including why these are markdown fields and
-/// not plain text (invoiceninja/flutter#159).
+/// not plain text (invoiceninja/app#159).
 class VendorEditNotesSection extends StatelessWidget {
   const VendorEditNotesSection({super.key, required this.vm});
 

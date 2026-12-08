@@ -30,7 +30,7 @@ const double kLineItemWideTableMinWidth = 700;
 /// Exported because `BillingDocEditItemsBody` has to answer the same question
 /// one level up: the desktop table has no inline picker affordance of its own,
 /// so the Items-tab FAB survives exactly where this is true and is dropped
-/// where it is false (invoiceninja/flutter#142). Two reads of one expression,
+/// where it is false (invoiceninja/app#142). Two reads of one expression,
 /// never two expressions — the trap CLAUDE.md's Tasks filter-bar rule records.
 ///
 /// 700 already implies `Breakpoints.wide` (600), which is why the gate is a
@@ -127,7 +127,7 @@ class LineItemEditor extends StatefulWidget {
   /// Forwarded to the mobile card list, where it backs the `Add Items` button
   /// in BOTH the empty state and the populated footer — on a phone that button
   /// is now the only door to the picker, since the Items-tab FAB is gone below
-  /// [kLineItemWideTableMinWidth] (invoiceninja/flutter#142). The desktop table
+  /// [kLineItemWideTableMinWidth] (invoiceninja/app#142). The desktop table
   /// has no inline picker; there the affordance is the FAB the items section
   /// still mounts, which shares this same closure.
   final VoidCallback? onPickItems;
@@ -138,7 +138,7 @@ class LineItemEditor extends StatefulWidget {
   final bool showStockQuantity;
 
   /// When set, each row offers "Create Task" — schedule the work the line
-  /// describes as a dated task (invoiceninja/flutter#88). Injected by the
+  /// describes as a dated task (invoiceninja/app#88). Injected by the
   /// invoice / quote layouts, the way `ClientPickerField.onCreateRequested` is,
   /// so this widget stays free of task-feature imports. Null on credit /
   /// recurring invoice / purchase order, where the affordance never renders.
@@ -254,7 +254,7 @@ class _LineItemEditorState extends State<LineItemEditor> {
         // The tax columns ride along on the same read: `enabled_item_tax_rates`
         // used to be hard-coded to 1 by all five edit layouts, so a company
         // with line-item taxes off still got Tax Name 1 / Tax Rate 1 on every
-        // row (invoiceninja/flutter#85). Same null-means-keep-the-host's-config
+        // row (invoiceninja/app#85). Same null-means-keep-the-host's-config
         // rule as the discount column, and for the same reason — a first frame
         // that guesses 0 would reflow the table once the company lands.
         final effectiveConfig = widget.config.forCompany(company);

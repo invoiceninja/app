@@ -12,7 +12,7 @@ import '../_localization_helper.dart';
 /// `fill_products_help` is `"Selecting a product will automatically <b>fill in
 /// the description and cost</b>"`. Flutter's [Text] has no HTML layer, so a
 /// plain `Text(context.tr(key))` paints `<b>` and `</b>` to the user. That
-/// shipped as invoiceninja/flutter#75 on Product Settings, and a sweep found
+/// shipped as invoiceninja/app#75 on Product Settings, and a sweep found
 /// the same defect behind the Reports "Email" toast (which was pointed at
 /// `email_sent`, a *notification-preference label*, not a confirmation).
 ///

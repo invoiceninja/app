@@ -5,7 +5,7 @@ import 'package:admin/data/prefs/device_prefs_store.dart';
 /// Owns the user's "show the status tab strip above lists" preference
 /// (`DevicePrefKeys.statusTabs`, device-local).
 ///
-/// Defaults to **on**. invoiceninja/flutter#98 asked for the strip precisely
+/// Defaults to **on**. invoiceninja/app#98 asked for the strip precisely
 /// because surfacing a draft through the search field's filter menu is three or
 /// four taps; shipping it off by default would leave that cost in place for
 /// everyone who never opens Settings. The switch is for people who would rather

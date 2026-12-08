@@ -28,7 +28,7 @@ final class TemplateVariableRemoved extends TemplateVariablePick {
 
 /// Searchable, grouped list of the variables [scope] can use — the "change
 /// the variable" surface behind every chip, and the "Insert variable" one
-/// behind the fields' buttons (invoiceninja/flutter#139).
+/// behind the fields' buttons (invoiceninja/app#139).
 ///
 /// With [currentToken] it is a *change*: titled accordingly, the current
 /// variable pinned first with a ✓ (tapping it just closes), a "Did you mean …"
@@ -75,7 +75,7 @@ Future<TemplateVariablePick?> showTemplateVariablePicker(
     useSafeArea: true,
     showDragHandle: true,
     builder: (ctx) {
-      // Keyboard-aware both ways (`line_item_picker_sheet.dart`, flutter#86):
+      // Keyboard-aware both ways (`line_item_picker_sheet.dart`, app#86):
       // lift by the inset, and measure the cap against what the keyboard left.
       final insets = MediaQuery.viewInsetsOf(ctx).bottom;
       final maxHeight = (MediaQuery.sizeOf(ctx).height - insets) * 0.85;
@@ -163,7 +163,7 @@ class _TemplateVariablePickerBodyState
 
   /// Enter picks the first visible row only when the user has typed
   /// something — on an empty query it would silently insert whatever sorts
-  /// first (the lesson of invoiceninja/flutter#34).
+  /// first (the lesson of invoiceninja/app#34).
   void _submit(String raw) {
     final query = raw.trim().toLowerCase();
     if (query.isEmpty) return;

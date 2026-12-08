@@ -59,7 +59,7 @@ class ClientNameLabel extends StatefulWidget {
   /// detail header). Off by default, and it must stay off in a **narrow list
   /// row**: the row owns the tap there, and this widget's `LinkText` is
   /// `HitTestBehavior.opaque`, so it would steal every tap that landed on the
-  /// name — invoiceninja/flutter#128, pinned by
+  /// name — invoiceninja/app#128, pinned by
   /// `test/lint/no_list_tile_name_link_test.dart`.
   final bool link;
 
@@ -143,7 +143,7 @@ class _ClientNameLabelState extends State<ClientNameLabel> {
         // Resolved but nameless is NOT unresolved. `Client.displayName` is
         // empty only when the client has no name of its own AND the server's
         // computed `display_name` was dropped as a minted placeholder
-        // (`clientDisplayNameOf`, invoiceninja/flutter#116) — the record loaded
+        // (`clientDisplayNameOf`, invoiceninja/app#116) — the record loaded
         // fine, so claiming it can't be resolved is a lie the user can't act
         // on. Same distinction `ClientListTile._displayName` makes.
         if (client.displayName.isEmpty) {

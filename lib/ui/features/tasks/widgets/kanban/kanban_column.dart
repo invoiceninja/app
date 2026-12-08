@@ -90,7 +90,7 @@ class KanbanColumn extends StatefulWidget {
   /// Split from [canEdit] because the two ask different questions. This one is
   /// `create_task` (the token the server authorizes a create against; `can()`
   /// never derives it from `edit_task`). Since the kanban screen has no FAB
-  /// (invoiceninja/flutter#135) this footer is the board's only create path,
+  /// (invoiceninja/app#135) this footer is the board's only create path,
   /// so conflating the two would leave a create-only user with no way to add a
   /// task at all.
   final bool canCreate;
@@ -289,7 +289,7 @@ class _KanbanColumnState extends State<KanbanColumn> {
           ),
           // Per-column quick-add (admin-portal + React parity): seeds the new
           // task with this column's status so it lands in the right column.
-          // Since invoiceninja/flutter#135 removed the screen's FAB this is the
+          // Since invoiceninja/app#135 removed the screen's FAB this is the
           // board's only create path — hence [canCreate] rather than [canEdit].
           if (widget.canCreate) ...[
             Divider(height: 1, color: tokens.border),

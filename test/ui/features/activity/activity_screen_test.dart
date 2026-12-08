@@ -33,7 +33,7 @@ import 'package:admin/utils/formatting.dart';
 import '../../../_localization_helper.dart';
 import '../dashboard/_fake_dashboard_repo.dart';
 
-/// Covers the `/activity` screen's own behaviour (invoiceninja/flutter#53):
+/// Covers the `/activity` screen's own behaviour (invoiceninja/app#53):
 /// the four async states, the recoverable filtered-empty state, the window
 /// footer, day headers, and — the reason the shared row widget exists — that a
 /// row referencing no entity renders inert instead of as a dead tap.

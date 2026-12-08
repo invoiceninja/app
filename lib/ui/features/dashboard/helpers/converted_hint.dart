@@ -18,7 +18,7 @@ import 'package:admin/utils/formatting.dart';
 ///   * The company actually trades in a second currency
 ///     ([hasForeignCurrency]). A GBP-only company was being told its untouched
 ///     GBP totals were "Converted to GBP", which reads as a caveat about
-///     numbers nothing ever happened to (flutter#22).
+///     numbers nothing ever happened to (app#22).
 ///   * The base currency code resolves out of statics (cold-start guard).
 ///
 /// Takes plain values rather than the `DashboardViewModel` so it stays

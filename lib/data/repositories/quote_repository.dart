@@ -152,7 +152,7 @@ class QuoteRepository extends BaseEntityRepository<Quote, QuoteApi>
   );
 
   /// The [limit] most recent rows for the dashboard's Invoices & Quotes panel
-  /// (invoiceninja/flutter#155), optionally narrowed to one status bucket.
+  /// (invoiceninja/app#155), optionally narrowed to one status bucket.
   ///
   /// Not expressible through [watchPage]: that one takes `loadedPages` and
   /// translates to `limit: pageSize * loadedPages`, so it cannot ask for five

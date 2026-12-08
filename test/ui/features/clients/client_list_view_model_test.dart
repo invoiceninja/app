@@ -229,7 +229,7 @@ void main() {
       vm.dispose();
     });
 
-    // flutter#32, end to end. Once the server latched `hasMore = false` the
+    // app#32, end to end. Once the server latched `hasMore = false` the
     // Drift window (`LIMIT pageSize * loadedPages`) was frozen forever: a Sync
     // could land thousands of rows the list would never show, and only clearing
     // the filter — which resets loadedPages/hasMore — brought them back.
@@ -314,7 +314,7 @@ void main() {
       expect(api.calls.single.sinceUpdatedAt, isNull);
     });
 
-    // flutter#32. The cursor READ gate used to ignore `extraFilters` and a
+    // app#32. The cursor READ gate used to ignore `extraFilters` and a
     // narrowed `states` set even though the ADVANCE gate honoured both, so a
     // filter chip went out as `filter AND updated_at >= W`. The server then
     // returned only slice rows changed since the last sync — and after a Sync
@@ -354,7 +354,7 @@ void main() {
         final vm = vmFor('co');
         await settle();
 
-        // invoiceninja/flutter#126: `{}` used to reach the wire as "no
+        // invoiceninja/app#126: `{}` used to reach the wire as "no
         // `status` param", which the server answers with active + archived +
         // deleted. It is now the default instead, so a cleared State filter
         // fetches exactly what a fresh list fetches.
@@ -695,7 +695,7 @@ void main() {
     });
   });
 
-  // invoiceninja/flutter#119. The `overdue` tab's Drift predicate is a subquery
+  // invoiceninja/app#119. The `overdue` tab's Drift predicate is a subquery
   // over the LOCAL invoices table, and login prefetches page 1 only — so the
   // tab read 0 over a false "No records found" on any account whose overdue
   // invoices weren't among the 50 newest, while the auto-chain paged through
@@ -725,7 +725,7 @@ void main() {
 
     test('never reads or advances the shared invoice delta cursor', () async {
       // A narrowed fetch that moved the watermark would walk it past every
-      // invoice the filter excluded — flutter#32's failure, one entity over.
+      // invoice the filter excluded — app#32's failure, one entity over.
       api.pages[1] = [_row('c1')];
       final vm = vmFor('co');
       await settle();

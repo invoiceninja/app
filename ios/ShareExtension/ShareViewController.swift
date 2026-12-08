@@ -3,7 +3,7 @@ import UIKit
 import UniformTypeIdentifiers
 
 /// The app's iOS share target: "Share → Invoice Ninja" from Mail, Photos or
-/// Files opens New Expense with the files attached (invoiceninja/flutter#173).
+/// Files opens New Expense with the files attached (invoiceninja/app#173).
 ///
 /// An extension runs in its own process and can't reach the app's sandbox, so
 /// it hands the files over through the App Group container: each share's

@@ -325,7 +325,7 @@ class QuoteDao extends BaseEntityDao<$QuotesTable, QuoteRow>
                 search: word,
                 includeContacts: true,
               ) |
-              // invoiceninja/flutter#185: the server searches line items too.
+              // invoiceninja/app#185: the server searches line items too.
               // Notes and line items share one payload pre-check.
               billingPayloadMatches(
                 payload: e.payload,

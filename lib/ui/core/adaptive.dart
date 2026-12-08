@@ -56,7 +56,7 @@ class Breakpoints {
   /// the window is then ~890 px, so the persistent rail comes up and its 232
   /// still leaves the content pane ~660 — which reads as "desktop" on a viewport
   /// only ~412 px tall, and a wide layout spends that width on full-label chrome
-  /// the handset can't carry (flutter#51).
+  /// the handset can't carry (app#51).
   ///
   /// [Env.isTouchPrimary], not `isMobile`, for the same reason touch sizing uses
   /// it: a phone browser is still a phone, and `defaultTargetPlatform` is
@@ -76,7 +76,7 @@ class Breakpoints {
   ///   `taskFiltersInline`, which collapses a phone's filter row in either
   ///   orientation instead of laying it out inline;
   /// * `hidesEmptyPanelsByDefault`, the "Hide empty panels" default
-  ///   (invoiceninja/flutter#161) — on for phones only, which
+  ///   (invoiceninja/app#161) — on for phones only, which
   ///   `Env.isTouchPrimary` alone can't express, since a tablet is
   ///   touch-primary too.
   static bool isPhone(BuildContext context) =>

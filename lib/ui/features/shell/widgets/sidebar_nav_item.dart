@@ -14,7 +14,7 @@ import 'package:admin/ui/core/widgets/shortcut_tooltip.dart';
 ///   * [neutral] — the sidebar's own quiet chrome language instead, for the two
 ///     rows pinned below the nav list (Settings / Outbox). An accent fill on a
 ///     full-width row sitting under a tile grid reads as one more tile, which
-///     is what invoiceninja/flutter#131 was reported about.
+///     is what invoiceninja/app#131 was reported about.
 ///
 /// Inert while [SidebarNavItem.active] is false: an unselected row paints
 /// identically either way (bar a 1-px border inset — see `shapedBody`).
@@ -91,10 +91,10 @@ class SidebarNavItem extends StatefulWidget {
   /// dot at the icon's top-end (numbers don't fit in 64 px).
   final bool compact;
 
-  /// Grid variant for the "pills" menu layout (invoiceninja/flutter#125): a
+  /// Grid variant for the "pills" menu layout (invoiceninja/app#125): a
   /// bordered card with the icon above a centred two-line label. It was
   /// modelled on the dashboard's quick-action tiles. Those are now the tiles in
-  /// the dashboard's `+` sheet (flutter#164), and the two read as one system.
+  /// the dashboard's `+` sheet (app#164), and the two read as one system.
   ///
   /// Ignored when [compact] — the 64-px rail is already denser than any grid.
   /// A tile has no room for a hover slot, so [trailingHover] is dropped; the
@@ -118,7 +118,7 @@ class SidebarNavItem extends StatefulWidget {
   ///
   /// Not gated on [touch]: an iPad with a trackpad hovers. Whatever goes here
   /// must fit the row's content box (30 px on touch) or the row grows on every
-  /// hover — pass a `SidebarRowIconButton` (invoiceninja/flutter#171).
+  /// hover — pass a `SidebarRowIconButton` (invoiceninja/app#171).
   final Widget? trailingHover;
 
   /// Always-visible secondary action at the row's end edge (no hover
@@ -168,7 +168,7 @@ class _SidebarNavItemState extends State<SidebarNavItem> {
       // flips its neutral tone to `accent` digits on a `surface` chip when
       // active — tuned for an accentSoft row, and the highest-chroma thing that
       // could otherwise survive a fix whose whole point is that the blue draws
-      // the eye (invoiceninja/flutter#131). The chip's fill then matches the
+      // the eye (invoiceninja/app#131). The chip's fill then matches the
       // row's, so the count reads on the fill rather than in a filled chip —
       // it keeps its own `border` outline and its `ink3` digits; accepted,
       // because `SidebarBadge` is shared with the Sidebar-counters live preview

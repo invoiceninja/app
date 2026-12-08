@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// Source guards for how a task timer starts (invoiceninja/flutter#149).
+/// Source guards for how a task timer starts (invoiceninja/app#149).
 ///
 /// Scanned rather than exercised because **every failure here is silent**. A
 /// start path that skips `planTaskStart` compiles, runs, and writes a
@@ -87,7 +87,7 @@ void main() {
     );
   });
 
-  test('one Start glyph across every task surface (flutter#153)', () {
+  test('one Start glyph across every task surface (app#153)', () {
     // The reporter's "one uses a circle around the play symbol, the other
     // doesn't". `stop_circle_outlined` has no un-circled Material sibling, so
     // the pair is settled in the circled direction and the bare arrow is out.

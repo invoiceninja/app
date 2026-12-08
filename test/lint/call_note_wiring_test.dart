@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// Source-level guards for the log-a-call wiring (invoiceninja/flutter#120).
+/// Source-level guards for the log-a-call wiring (invoiceninja/app#120).
 ///
 /// Scanned rather than exercised, for the two reasons this repo already writes
 /// tests this way (`status_tab_wiring_test.dart`, `list_pagination_wiring_test.dart`):
@@ -177,7 +177,7 @@ void main() {
   });
 
   test('every promptLogCallFor call site names the right party', () {
-    // invoiceninja/flutter#129. The log-call sheet seeds its Contact field from
+    // invoiceninja/app#129. The log-call sheet seeds its Contact field from
     // the candidate list it is handed and renders the contacts picker only when
     // that list is non-empty — so an arm that names no party opens a form with a
     // blank Contact field and no way to fill it but typing. That shipped on all
@@ -291,7 +291,7 @@ void main() {
           'so its Contact field is blank and its picker icon absent — and '
           'nothing else in the suite can see it. One that names the WRONG party '
           'silently files the note against the wrong contact, into a row that '
-          'is append-only (invoiceninja/flutter#129).\n${offenders.join('\n')}',
+          'is append-only (invoiceninja/app#129).\n${offenders.join('\n')}',
     );
     expect(
       found,

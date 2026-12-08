@@ -21,7 +21,7 @@ import 'package:admin/domain/entity_registry.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/sync/base_entity_sync_dispatcher.dart';
 
-/// End-to-end regression guard for invoiceninja/flutter#7: adding a payment
+/// End-to-end regression guard for invoiceninja/app#7: adding a payment
 /// must flip its invoice to Paid AND refresh its client's balance locally —
 /// without a manual full resync — because a payment mutation now force-refetches
 /// its affected invoice(s) + client through the injected

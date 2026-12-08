@@ -178,7 +178,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  group('hide unverified users (invoiceninja/flutter#150)', () {
+  group('hide unverified users (invoiceninja/app#150)', () {
     testWidgets('off by default — an un-onboarded user is still offered', (
       tester,
     ) async {

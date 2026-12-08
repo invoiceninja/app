@@ -5,7 +5,7 @@ import 'package:admin/domain/email_template_variables.dart';
 import 'package:admin/l10n/transifex_php_parser.dart' show decodeHtmlEntities;
 
 /// What each of [tokens] renders as in an email about one document, straight
-/// from the server (invoiceninja/flutter#139).
+/// from the server (invoiceninja/app#139).
 ///
 /// A free function over [TemplatesApi.render] rather than a method on it:
 /// four tests fake `TemplatesApi` with `implements`, so widening its surface
@@ -22,7 +22,7 @@ import 'package:admin/l10n/transifex_php_parser.dart' show decodeHtmlEntities;
 ///
 /// Throws [ArgumentError] when [entity] / [entityId] is empty: unbound, the
 /// server renders an arbitrary other record's values — the
-/// invoiceninja/flutter#31 failure — so a value from an unbound probe would be
+/// invoiceninja/app#31 failure — so a value from an unbound probe would be
 /// a confident lie. Returns an empty map when the response doesn't carry every
 /// marker; no value is better than a misattributed one.
 Future<Map<String, TemplateVariableValue>> resolveTemplateVariables(

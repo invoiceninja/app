@@ -50,7 +50,7 @@ class QuickCreateOption {
   String get nounKey => action == null ? quickCreateNounKey(type) : labelKey;
 }
 
-/// The narrow dashboard's `+` (invoiceninja/flutter#164). It is the same
+/// The narrow dashboard's `+` (invoiceninja/app#164). It is the same
 /// bottom-right button every list screen carries, but it opens
 /// [showQuickCreateSheet], a choice of what to create, instead of a single
 /// create screen.

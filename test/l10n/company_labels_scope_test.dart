@@ -7,7 +7,7 @@ import 'package:admin/l10n/localization.dart';
 import '../_localization_helper.dart';
 
 /// The company's Custom Labels over the app's own strings
-/// (invoiceninja/flutter#84): `Localization` looks them up first, and
+/// (invoiceninja/app#84): `Localization` looks them up first, and
 /// `CompanyLabelsScope` carries them to every `context.tr` below it.
 void main() {
   group('Localization with overrides', () {

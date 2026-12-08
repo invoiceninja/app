@@ -65,7 +65,7 @@ PartyContacts contactsOfVendor(Vendor? vendor) => vendor == null
 ///
 /// The single home for a lookup two surfaces need: the Email History tab, which
 /// names the recipient of every send, and the `Viewed` status pill's tooltip
-/// (invoiceninja/flutter#154), which names who looked. Before this they were
+/// (invoiceninja/app#154), which names who looked. Before this they were
 /// the same three helpers written twice.
 ///
 /// **No `ensureLoaded` here, deliberately.** Both mount points sit under a

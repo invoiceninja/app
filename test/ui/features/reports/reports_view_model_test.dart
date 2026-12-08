@@ -864,7 +864,7 @@ void main() {
     );
   });
 
-  // invoiceninja/flutter#138. The clients report's date range filters on
+  // invoiceninja/app#138. The clients report's date range filters on
   // `clients.created_at`, but the server's default column set carries no
   // `created_at` — so there is nothing to group or chart by until the app
   // asks for that column by name. Everything here is about asking for it

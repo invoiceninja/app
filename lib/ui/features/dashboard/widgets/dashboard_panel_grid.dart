@@ -10,7 +10,7 @@ import 'package:admin/ui/features/dashboard/helpers/panel_rows.dart';
 ///
 /// Extracted from `DashboardScreen._bottomGrid` for two reasons, both about
 /// what happens when the set of rendered panels changes — which, since
-/// invoiceninja/flutter#161, it does whenever a panel empties out, not just
+/// invoiceninja/app#161, it does whenever a panel empties out, not just
 /// when the user hides or reorders one:
 ///
 /// * **Every panel is keyed with a `GlobalKey` owned by this `State`.** The

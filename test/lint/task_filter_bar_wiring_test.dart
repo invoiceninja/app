@@ -43,7 +43,7 @@ const String _kControlsFile =
 /// arrives bundled on `/refresh` and always holds at least the signed-in user,
 /// so an empty list there really is a loading state. Hence two, not three.
 ///
-/// Since invoiceninja/flutter#136 it also pins the *absence* of a second
+/// Since invoiceninja/app#136 it also pins the *absence* of a second
 /// responsive gate here — see the last test.
 void main() {
   late final String src = File(_kFile).readAsStringSync();

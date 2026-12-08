@@ -15,7 +15,7 @@ import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/utils/formatting.dart';
 
 /// The record a placed call can be logged against, threaded from whichever
-/// surface owns the call button (invoiceninja/flutter#120).
+/// surface owns the call button (invoiceninja/app#120).
 ///
 /// A record, not an object: it exists only to be copied into a
 /// [PendingCallLog] and held across the dialer round trip. `subject` is the

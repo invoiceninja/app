@@ -16,7 +16,7 @@ import 'package:admin/ui/core/widgets/notify.dart';
 ///
 /// On touch the platform's own answer is the **share sheet**: "copy, leave the
 /// app, paste" is three steps for what one tap does, and sharing a record with
-/// a colleague is the whole point of the action (invoiceninja/flutter#144).
+/// a colleague is the whole point of the action (invoiceninja/app#144).
 /// Everywhere else it copies, because a desktop share sheet is either absent or
 /// worse than the clipboard. The gate is `Env.isTouchPrimary`, the app's
 /// input-device gate — a narrow desktop window still has a mouse.

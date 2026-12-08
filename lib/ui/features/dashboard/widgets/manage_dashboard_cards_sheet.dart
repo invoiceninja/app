@@ -839,7 +839,7 @@ class _PanelsPaneState extends State<_PanelsPane> {
   }
 }
 
-/// The device's "Hide empty panels" preference (invoiceninja/flutter#161),
+/// The device's "Hide empty panels" preference (invoiceninja/app#161),
 /// beside Reset in the Panels footer — the same controller Device Settings →
 /// Dashboard writes, surfaced where people decide what the dashboard shows.
 ///

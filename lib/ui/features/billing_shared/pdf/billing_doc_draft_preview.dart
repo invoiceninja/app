@@ -10,7 +10,7 @@ import 'package:admin/ui/features/billing_shared/pdf/billing_doc_pdf_screen.dart
 typedef BillingDocPdfFetcher =
     Future<Uint8List> Function({String? designId, required bool deliveryNote});
 
-/// Open a full-screen preview of the **unsaved draft** (invoiceninja/flutter#140).
+/// Open a full-screen preview of the **unsaved draft** (invoiceninja/app#140).
 ///
 /// A modal sub-flow, not page navigation — the same `MaterialPageRoute(
 /// fullscreenDialog: true)` push `showCascadeFullScreenPreview` uses (see the

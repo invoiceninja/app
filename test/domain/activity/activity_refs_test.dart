@@ -19,7 +19,7 @@ const _payment = ActivityRef(label: '0001', type: EntityType.payment, id: 'p1');
 const _client = ActivityRef(label: 'Acme', type: EntityType.client, id: 'c1');
 
 void main() {
-  group('activityRowTargetRef (invoiceninja/flutter#143)', () {
+  group('activityRowTargetRef (invoiceninja/app#143)', () {
     test('opens the document the sentence names', () {
       // The reported row: `activity_19` = ":user updated quote :quote", read on
       // the client's Activity tab.
@@ -167,7 +167,7 @@ void main() {
     });
   });
 
-  group('activityNoteSourceRef (invoiceninja/flutter#121, #123)', () {
+  group('activityNoteSourceRef (invoiceninja/app#121, #123)', () {
     test('names the document a note was filed against', () {
       expect(
         activityNoteSourceRef(

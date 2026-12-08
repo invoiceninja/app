@@ -13,7 +13,7 @@ import 'package:admin/utils/formatting.dart';
 /// fallback), everything else verbatim — except that a text or dropdown value
 /// under a prefix the server expands reserved date keywords in
 /// ([customFieldExpandsDateKeywords]) shows the dates it will print as, the
-/// same as a product's description does (invoiceninja/flutter#93).
+/// same as a product's description does (invoiceninja/app#93).
 ///
 /// [values] are `customValue1..4` in order; [prefix] is the entity key prefix
 /// (e.g. `'client'`, `'task'`, `'expense'`). Returns `const []` while the

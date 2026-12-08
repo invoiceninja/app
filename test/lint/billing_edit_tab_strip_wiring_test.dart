@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Source-level guards for the narrow billing-doc edit strip
-/// (invoiceninja/flutter#140).
+/// (invoiceninja/app#140).
 ///
 /// Scanned rather than exercised because pumping one of these layouts for
 /// real needs a live `Services`, a Drift-backed repository per picker and a

@@ -54,7 +54,7 @@ const String _kDocsBaseUrl = 'https://invoiceninja.github.io/en';
 /// iPhone-landscape side inset would crush them — so a horizontal inset is
 /// still nobody's, exactly as before.
 /// This widget used to wrap itself in `SafeArea(top: false)`, which was
-/// invoiceninja/flutter#124 — it is not the last thing in the footer
+/// invoiceninja/app#124 — it is not the last thing in the footer
 /// (`TrialFooter` and `WhiteLabelFooter` follow it), so the inset padded the
 /// middle of the footer rather than the end of it. Don't add one back.
 class SidebarFooterActions extends StatelessWidget {
@@ -159,7 +159,7 @@ class SidebarFooterActions extends StatelessWidget {
       // The menu is there because the actions are: hiding them left a
       // collapsed rail with no way to Contact Us at all, and a desktop user
       // reported exactly that ("I cannot send feedback",
-      // invoiceninja/flutter#191).
+      // invoiceninja/app#191).
       body = Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.end,

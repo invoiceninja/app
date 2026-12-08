@@ -99,7 +99,7 @@ class _FakeClientRepo implements ClientRepository {
     // Controller-backed, not `Stream.value`: `ClientDao.watchById` is a plain
     // table-grained drift watch, so it re-emits on *any* write to `clients`.
     // A single-shot fake cannot express that, and the reverting-selection bug
-    // (invoiceninja/flutter#94) only appears on the second emission of a
+    // (invoiceninja/app#94) only appears on the second emission of a
     // subscription that should already have been re-pointed. Idle controllers
     // schedule no frames, so `pumpAndSettle` still settles.
     final controller = StreamController<Client?>();
@@ -663,7 +663,7 @@ void main() {
       );
     });
 
-    // invoiceninja/flutter#34: the field's text is the committed client's own
+    // invoiceninja/app#34: the field's text is the committed client's own
     // name, so searching by it used to offer that one client straight back —
     // leaving "clear the field first" as the only way to reach the others.
     testWidgets('tapping a populated field offers the other clients', (
@@ -697,7 +697,7 @@ void main() {
       expect(createRequests, isEmpty);
     });
 
-    // invoiceninja/flutter#130. This picker is a separate implementation from
+    // invoiceninja/app#130. This picker is a separate implementation from
     // `SearchableDropdownField` — async `optionsBuilder`, `_suppressBlurSnap`,
     // and an option list that is NEVER empty once create is available — so it
     // gets its own coverage rather than inheriting the other file's.
@@ -910,7 +910,7 @@ void main() {
     // another field without confirming anything. The field must still read the
     // client that was picked. It used to revert on blur — the stale watch
     // re-emitted the PREVIOUS client — so the only way forward was to reopen
-    // the field, clear it with the ✕, and pick again (invoiceninja/flutter#94).
+    // the field, clear it with the ✕, and pick again (invoiceninja/app#94).
     testWidgets('a committed client survives blurring onto another field', (
       tester,
     ) async {
