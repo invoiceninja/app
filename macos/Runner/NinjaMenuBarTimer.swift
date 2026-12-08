@@ -79,6 +79,7 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
   private var state = State()
   private var item: NSStatusItem?
   private var visibility: NSKeyValueObservation?
+  private var appearance: NSKeyValueObservation?
   private var ticker: Timer?
   private var liveRows: [(item: NSMenuItem, update: () -> Void)] = []
   private var menuOpen = false
@@ -86,7 +87,6 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
   /// The stops chosen here and the time each was to end at: only these are
   /// confirmed with a ✓, since the length of any other is not known here.
   private var chosenStops: [String: Date] = [:]
-  private var blinking = false
 
   private static let hintKey = "ninja.menuBarTimer.closeHintShown"
 
@@ -106,6 +106,7 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
   deinit {
     NSWorkspace.shared.notificationCenter.removeObserver(self)
     ticker?.invalidate()
+    frames?.invalidate()
   }
 
   /// Whether closing the window should hide it rather than quit.
@@ -134,7 +135,7 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     let after = Set(state.timers.map(\.id))
     if !after.subtracting(before).isEmpty {
       justStopped = nil
-      blink()
+      play(before.isEmpty ? NinjaMenuBarIcon.wake : NinjaMenuBarIcon.spin)
       speak("started")
     } else if !before.subtracting(after).isEmpty {
       speak("stopped")
@@ -142,6 +143,7 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
         chosenStops = [:]
         justStopped = Self.format(
           max(0, end.timeIntervalSince(last.since)), seconds: state.showSeconds)
+        play(NinjaMenuBarIcon.wink)
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
           self?.justStopped = nil
           self?.renderBar()
@@ -162,13 +164,21 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     menu.autoenablesItems = false
     menu.delegate = self
     item.menu = menu
-    item.button?.imagePosition = .imageLeading
+    // Asleep, to wake with the timer that brought it here.
+    pose = .asleep
+    item.button?.imagePosition = .imageOnly
     visibility = item.observe(\.isVisible, options: [.new]) { [weak self] _, change in
       guard change.newValue == false else { return }
       DispatchQueue.main.async { self?.send("removed", [:]) }
     }
+    // The bar turns light or dark with the wallpaper behind it.
+    appearance = item.button?.observe(\.effectiveAppearance) { [weak self] _, _ in
+      self?.drawIcon()
+    }
     self.item = item
+    drawIcon()
     showInWindowMenu(true)
+    if !state.timers.isEmpty { play(NinjaMenuBarIcon.wake) }
   }
 
   private func remove() {
@@ -177,6 +187,8 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     justStopped = nil
     sleptAt = nil
     visibility = nil
+    appearance = nil
+    stopFrames()
     if let item = item { NSStatusBar.system.removeStatusItem(item) }
     item = nil
     showInWindowMenu(false)
@@ -234,8 +246,7 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     } else if let stopped = justStopped {
       title = "✓ \(stopped)"
     }
-    let awake = !state.timers.isEmpty && !blinking
-    button.image = Self.glyph(awake: awake)
+    settle()
     button.userInterfaceLayoutDirection = state.rtl ? .rightToLeft : .leftToRight
     button.attributedTitle = NSAttributedString(
       string: title.isEmpty ? "" : " " + ltr(title),
@@ -253,12 +264,67 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
       ofSize: NSFont.menuBarFont(ofSize: 0).pointSize, weight: .regular)
   }
 
-  private func blink() {
-    guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
-    blinking = true
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { [weak self] in
-      self?.blinking = false
-      self?.renderBar()
+  // MARK: The eyes
+
+  private var pose = NinjaMenuBarIcon.Pose.asleep
+  private var move = NinjaMenuBarIcon.Move(to: .asleep)
+  private var moveFrom = NinjaMenuBarIcon.Pose.asleep
+  private var moveStart: TimeInterval = 0
+  private var frames: Timer?
+
+  private var stillness: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
+  /// How the icon sits with nothing happening.
+  private var restingPose: NinjaMenuBarIcon.Pose {
+    if state.timers.isEmpty { return justStopped == nil ? .asleep : .awake }
+    return sleptAt == nil ? .awake : .wary
+  }
+
+  /// Plays [move] from wherever the icon is, then settles.
+  private func play(_ move: NinjaMenuBarIcon.Move) {
+    guard !stillness else { return settle() }
+    self.move = move
+    moveFrom = pose
+    moveStart = ProcessInfo.processInfo.systemUptime
+    guard frames == nil else { return }
+    let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in self?.frame() }
+    RunLoop.main.add(timer, forMode: .common)
+    frames = timer
+  }
+
+  private func frame() {
+    let time = ProcessInfo.processInfo.systemUptime - moveStart
+    pose = move.pose(at: time, from: moveFrom)
+    drawIcon()
+    guard time >= move.duration else { return }
+    stopFrames()
+    // The state may have moved on while this played.
+    settle()
+  }
+
+  private func drawIcon() {
+    guard let button = item?.button else { return }
+    let bar = button.effectiveAppearance.bestMatch(
+      from: [.aqua, .vibrantLight, .darkAqua, .vibrantDark])
+    button.image = NinjaMenuBarIcon.image(
+      state.rtl ? pose.mirrored : pose, darkBar: bar == .darkAqua || bar == .vibrantDark)
+  }
+
+  private func stopFrames() {
+    frames?.invalidate()
+    frames = nil
+  }
+
+  /// Brings the icon to [restingPose], unless it is busy.
+  private func settle() {
+    guard frames == nil || stillness else { return }
+    let rest = restingPose
+    if stillness {
+      stopFrames()
+      pose = rest
+      drawIcon()
+    } else if pose != rest {
+      play(NinjaMenuBarIcon.settle(to: rest))
     }
   }
 
@@ -274,71 +340,15 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
       ])
   }
 
-  /// The logo, redrawn for the menu bar: the envelope, its flap for a brow and
-  /// the X of its folds, with the eyes given more room than the logo's own,
-  /// which close up at this size. Looking while a timer runs, asleep when none
-  /// does.
-  static func glyph(awake: Bool) -> NSImage {
-    let image = NSImage(size: NSSize(width: 24, height: 18), flipped: true) { _ in
-      guard let context = NSGraphicsContext.current else { return false }
-      let left: CGFloat = 0.5, top: CGFloat = 1.5, bottom: CGFloat = 16.5
-      NSColor.black.set()
-      NSBezierPath(
-        roundedRect: NSRect(x: left, y: top, width: 23, height: bottom - top),
-        xRadius: 0.8, yRadius: 0.8
-      ).fill()
-      context.saveGraphicsState()
-      // Every line is cut out of the envelope, so the bar shows through.
-      context.compositingOperation = .destinationOut
-      let brow = NSBezierPath()
-      for (i, point) in [
-        NSPoint(x: 0.2, y: top), NSPoint(x: 12, y: top + 4),
-        NSPoint(x: 23.8, y: top), NSPoint(x: 23.8, y: top + 0.9),
-        NSPoint(x: 12, y: top + 5.15), NSPoint(x: 0.2, y: top + 0.9),
-      ].enumerated() {
-        if i == 0 { brow.move(to: point) } else { brow.line(to: point) }
-      }
-      brow.close()
-      brow.fill()
-      let fold: CGFloat = top + 10.6
-      for mirrored in [false, true] {
-        func p(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: mirrored ? 24 - x : x, y: y) }
-        let seam = NSBezierPath()
-        seam.lineJoinStyle = .round
-        seam.move(to: p(0.1, top + 0.7))
-        seam.line(to: p(10.1, fold))
-        seam.line(to: p(0.1, bottom + 0.2))
-        seam.stroke()
-        let eye = NSBezierPath()
-        if awake {
-          eye.appendOval(in: NSRect(origin: .zero, size: NSSize(width: 3.5, height: 3.5)))
-          let center = p(7.7, top + 5.2)
-          eye.transform(
-            using: AffineTransform(translationByX: center.x - 1.75, byY: center.y - 1.75))
-          eye.fill()
-        } else {
-          eye.lineWidth = 1.2
-          eye.lineCapStyle = .round
-          eye.move(to: p(7.0, top + 5.5))
-          eye.curve(
-            to: p(9.9, top + 6.1),
-            controlPoint1: p(7.5, top + 6.9), controlPoint2: p(9.0, top + 7.3))
-          eye.stroke()
-        }
-      }
-      NSBezierPath.strokeLine(from: NSPoint(x: 10, y: fold), to: NSPoint(x: 14, y: fold))
-      context.restoreGraphicsState()
-      return true
-    }
-    image.isTemplate = true
-    return image
-  }
-
   // MARK: The menu
 
   func menuWillOpen(_ menu: NSMenu) {
     menuOpen = true
     chosenStops = [:]
+    if frames == nil {
+      if pose == .awake { play(NinjaMenuBarIcon.notice) }
+      if pose == .asleep { play(NinjaMenuBarIcon.peek) }
+    }
     tick()
     send("opened", [:])
   }

@@ -2,7 +2,7 @@
 
 Companion to CLAUDE.md § Architecture — at a glance. The running task's timer in the macOS menu bar (invoiceninja/invoiceninja#3142): what it shows, whose timers count, and why closing the window stops quitting the app.
 
-- `macos/Runner/NinjaMenuBarTimer.swift` draws the icon (the logo, redrawn: scaled down, its eyes disappear) and the menu, and counts the time.
+- `macos/Runner/NinjaMenuBarTimer.swift` draws the icon and the menu, and counts the time; `NinjaMenuBarIcon.swift` holds the icon's shapes and moves.
 - `lib/app/menu_bar/menu_bar_timer.dart` decides what is drawn and carries out what is chosen; `lib/domain/menu_bar/menu_bar_state.dart` builds the state it sends.
 - `lib/app/menu_bar/menu_bar_timer_host.dart` connects that to the strings and the router. Only `main.dart` mounts it, on macOS.
 
@@ -43,3 +43,9 @@ Asleep (system or display) for 30 minutes with a timer running, the bar adds a `
 ## The bar shows hours and minutes, and never a name or money
 
 A notched Mac hides what doesn't fit, and the bar is on every shared screen. Show Seconds adds seconds; the menu always ticks them.
+
+## The menu bar icon is the logo at its own proportions, and moves only when something changes
+
+Its shapes are traced from the logo, and 28 pt wide because at 23 the eyes close up; the circle is left out, since inside it the envelope would be 13 pt. The eyes are dark on every bar: on a dark one they are cut out of a solid envelope, and on a light one, where that would make them white, the envelope is drawn in lines and the eyes filled in. `drawIcon` follows the bar's own appearance, which the wallpaper decides, not the system's.
+
+It acts with its flap: shut is the plain envelope (no timer), lifted is the logo's brow (a timer running), thrown back is wide-eyed. A timer starting makes it hop, its flap fly open and its eyes pop up; a change of task spins it round; a stop from the menu gets a wink; with nothing left to time it nods off; and it looks up as the menu opens. Each `Move` plays once, in under a second and a half, starts from wherever the last one had got to, and is skipped with Reduce Motion. The image is one size throughout, or the time beside it would shift. Nothing moves while a timer merely runs.
