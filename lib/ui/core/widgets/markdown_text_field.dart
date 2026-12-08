@@ -2237,6 +2237,13 @@ class _HtmlSourceStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.inTheme;
     final onRichText = this.onRichText;
+    final preview = onPreview == null
+        ? null
+        : FieldActionButton(
+            icon: previewing ? Icons.code : Icons.visibility_outlined,
+            label: context.tr(previewing ? 'html' : 'preview'),
+            onPressed: onPreview,
+          );
     return Container(
       decoration: BoxDecoration(
         color: t.surfaceAlt,
@@ -2278,20 +2285,25 @@ class _HtmlSourceStrip extends StatelessWidget {
                       style: TextStyle(color: t.ink3, fontSize: 12),
                     ),
                   )
-                : const SizedBox.shrink(),
+                : Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    // Two buttons are wider than a phone in most languages.
+                    child: Wrap(
+                      alignment: WrapAlignment.end,
+                      children: [
+                        ?preview,
+                        if (!forced && onRichText != null)
+                          FieldActionButton(
+                            icon: Icons.notes,
+                            label: context.tr('rich_text'),
+                            onPressed: onRichText,
+                          ),
+                      ],
+                    ),
+                  ),
           ),
-          if (onPreview != null)
-            FieldActionButton(
-              icon: previewing ? Icons.code : Icons.visibility_outlined,
-              label: context.tr(previewing ? 'html' : 'preview'),
-              onPressed: onPreview,
-            ),
-          if (!forced && onRichText != null)
-            FieldActionButton(
-              icon: Icons.notes,
-              label: context.tr('rich_text'),
-              onPressed: onRichText,
-            ),
+          // Beside the reason, which wraps on its own.
+          if (forced && !previewing) ?preview,
         ],
       ),
     );

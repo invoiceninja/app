@@ -396,7 +396,7 @@ void main() {
       expect(find.text('home'), findsNothing);
     });
 
-    testWidgets("the old website: not live, so home", (tester) async {
+    testWidgets('the old website: not live, so home', (tester) async {
       await pumpGate(
         tester,
         () => http.Response('<html>WordPress</html>', 404),

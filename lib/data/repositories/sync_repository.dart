@@ -1518,14 +1518,22 @@ class SyncRepository {
         ? null
         : Timer(delay, () {
             _retryTimer = null;
-            if (!_mayRetry(companyId)) return;
-            unawaited(
-              drainOnce(companyId: companyId).catchError((Object e) {
-                _log.fine('timed retry failed: $e');
-                return 0;
-              }),
-            );
+            unawaited(_timedRetry(companyId));
           });
+  }
+
+  /// Not while the device is known to be offline, when every row would fail:
+  /// a photo waiting to go is read and cleaned of its location on each try.
+  /// The reconnect sends them. Where the app can't see the network it reads as
+  /// online, so those (invoiceninja/flutter#228) still go.
+  Future<void> _timedRetry(String companyId) async {
+    if (!_mayRetry(companyId) || !await _probablyOnline()) return;
+    if (!_mayRetry(companyId)) return;
+    try {
+      await drainOnce(companyId: companyId);
+    } catch (e) {
+      _log.fine('timed retry failed: $e');
+    }
   }
 
   Future<Duration?> _nextRetryIn(String companyId) async {

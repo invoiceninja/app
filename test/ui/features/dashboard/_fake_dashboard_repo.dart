@@ -126,12 +126,13 @@ class FakeDashboardRepo extends DashboardRepository {
   /// Calls of the forecast-only refresh, and whether each full one took it in.
   int refreshForecastCalls = 0;
   final forecastInRefresh = <bool>[];
+  Duration? lastForecastMaxAge;
 
   @override
   Stream<DashboardForecast?> watchForecast(String c) => forecast.stream;
 
   @override
-  Future<void> refreshForecast(String c) async {
+  Future<void> refreshForecast(String c, {Duration? maxAge}) async {
     refreshForecastCalls++;
   }
 
@@ -197,9 +198,11 @@ class FakeDashboardRepo extends DashboardRepository {
     DashboardFilter f, {
     List<DashboardCardConfig> cards = const [],
     bool forecast = false,
+    Duration? forecastMaxAge,
   }) async {
     refreshAllCalls++;
     forecastInRefresh.add(forecast);
+    lastForecastMaxAge = forecastMaxAge;
     refreshedCardKeys
       ..clear()
       ..addAll(cards.map((e) => e.key));

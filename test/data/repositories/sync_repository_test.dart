@@ -4638,6 +4638,22 @@ void main() {
       expect(await waiting(), 0);
     });
 
+    test('but not while the device is known to be offline', () async {
+      final disp = _ProgrammableDispatcher()..queueSuccess();
+      final engine = liveEngine(disp)
+        ..isOnline = (() async => false)
+        ..startRetries();
+      await park(await enqueueClient(entityId: 'c1'));
+
+      await engine.drainOnce(companyId: 'co');
+      await settle(const Duration(milliseconds: 1600));
+      expect(disp.dispatches, 0);
+      expect(await waiting(), 1);
+
+      // The reconnect's own drain.
+      expect(await engine.drainOnce(companyId: 'co'), 1);
+    });
+
     test('it goes again after a failed pass, on its own backoff', () async {
       final disp = _ProgrammableDispatcher()
         ..queueThrow(

@@ -852,6 +852,7 @@ class DashboardViewModel extends ChangeNotifier {
         _filter,
         cards: dashboardCards,
         forecast: _showsForecast,
+        forecastMaxAge: reportGlobalError ? null : kForecastMaxAge,
       );
       // The aging bar is optional by design — it hides on any failure, and an
       // older server has no endpoint for it — so its failure is filed on its

@@ -12,7 +12,6 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/app/theme.dart';
 import 'package:admin/data/models/gallery/gallery_models.dart';
-import 'package:admin/data/repositories/auth/auth_session.dart';
 import 'package:admin/data/repositories/auth_repository.dart';
 import 'package:admin/data/repositories/gallery_repository.dart';
 import 'package:admin/data/services/gallery/gallery_client.dart';

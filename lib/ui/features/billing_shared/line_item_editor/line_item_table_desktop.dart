@@ -1062,7 +1062,10 @@ class _LineItemTableDesktopState extends State<LineItemTableDesktop> {
       // Unnarrowed by the hidden custom fields: the dialog shows them all.
       config: widget.config,
       onChanged: (next) {
-        if (mounted) _emit(next);
+        if (!mounted) return;
+        // Removed there, the rows below move up: theirs is no line to show.
+        if (next.length == items.length) _rows[index].show(next[index]);
+        _emit(next);
       },
       allowOptional: widget.allowOptionalLines || items[index].isOptional,
     );
@@ -1082,6 +1085,7 @@ class _LineItemTableDesktopState extends State<LineItemTableDesktop> {
       return;
     }
     next[index] = next[index].copyWith(cost: price);
+    _rows[index].show(next[index]);
     _emit(next);
   }
 
@@ -2489,6 +2493,21 @@ class _RowState {
         // value they just deleted.
         _seedCustom[i] = value;
       }
+    }
+  }
+
+  /// Puts [item] in the cells whatever they hold: the user chose it in a
+  /// dialog. [syncFrom] leaves a cell alone while the line is as it last set
+  /// it, so a price typed over and then chosen back was shown, and saved, as
+  /// the one typed.
+  void show(LineItem item) {
+    product.text = _seedProduct = item.productKey;
+    notes.text = _seedNotes = item.notes;
+    cost.text = _seedCost = _seedFor(item.cost);
+    quantity.text = _seedQty = _seedFor(item.quantity);
+    discount.text = _seedDiscount = _seedFor(item.discount);
+    for (var i = 0; i < 4; i++) {
+      custom[i].text = _seedCustom[i] = lineItemCustomValue(item, i + 1);
     }
   }
 

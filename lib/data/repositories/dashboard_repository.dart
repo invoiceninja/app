@@ -178,6 +178,10 @@ const String kDashboardForecastHash = 'forecast';
 /// kind.
 typedef _RefreshJob = (String, Future<void> Function());
 
+/// How old the forecast may be when the dashboard refetches on its own: a
+/// pushed event, a Sync, a change leaving the outbox.
+const Duration kForecastMaxAge = Duration(minutes: 10);
+
 /// Source of truth for dashboard data. The UI watches per-kind streams; the
 /// network only writes. There is no outbox path — the dashboard is read-only.
 ///
@@ -550,25 +554,31 @@ class DashboardRepository {
         decode: DashboardForecast.fromJson,
       );
 
-  Future<void> refreshForecast(String companyId) => _refresh(
-    companyId: companyId,
-    kind: DashboardKind.forecast,
-    filterHash: kDashboardForecastHash,
-    fetch: () async {
-      final now = DateTime.fromMillisecondsSinceEpoch(_now());
-      final today = Date(now.year, now.month, now.day);
-      try {
-        return await api.fetchForecast(
-          from: today.addDays(-1),
-          to: today.addDays(kForecastDays),
-        );
-      } on ApiException catch (e) {
-        if (!_isMissingRoute(e)) rethrow;
-        _log.info('No forecast on this server ($e); the panel stays hidden');
-        return const {DashboardForecast.unsupportedMarker: true};
-      }
-    },
-  );
+  /// The server works this out from the company's payments each time it is
+  /// asked, so a refetch nobody asked for passes [kForecastMaxAge].
+  Future<void> refreshForecast(String companyId, {Duration? maxAge}) =>
+      _refresh(
+        companyId: companyId,
+        kind: DashboardKind.forecast,
+        filterHash: kDashboardForecastHash,
+        maxAge: maxAge,
+        fetch: () async {
+          final now = DateTime.fromMillisecondsSinceEpoch(_now());
+          final today = Date(now.year, now.month, now.day);
+          try {
+            return await api.fetchForecast(
+              from: today.addDays(-1),
+              to: today.addDays(kForecastDays),
+            );
+          } on ApiException catch (e) {
+            if (!_isMissingRoute(e)) rethrow;
+            _log.info(
+              'No forecast on this server ($e); the panel stays hidden',
+            );
+            return const {DashboardForecast.unsupportedMarker: true};
+          }
+        },
+      );
 
   /// How [clientId] pays, or null when there is too little to go on or nothing
   /// is cached. See [refreshClientPayments].
@@ -915,12 +925,17 @@ class DashboardRepository {
     DashboardFilter filter, {
     List<DashboardCardConfig> cards = const [],
     bool forecast = false,
+    Duration? forecastMaxAge,
   }) => _runJobs([
     ..._totalsAndChartJobs(companyId, filter),
     // Not filter-keyed, so here and not in [_totalsAndChartJobs]: a new date
     // range must not refetch it.
     (DashboardKind.aging, () => refreshAging(companyId)),
-    if (forecast) (DashboardKind.forecast, () => refreshForecast(companyId)),
+    if (forecast)
+      (
+        DashboardKind.forecast,
+        () => refreshForecast(companyId, maxAge: forecastMaxAge),
+      ),
     ..._listCardJobs(companyId),
     ..._calculatedFieldJobs(companyId, filter, cards),
   ]);

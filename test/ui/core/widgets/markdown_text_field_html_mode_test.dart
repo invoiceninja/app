@@ -682,5 +682,23 @@ void main() {
       await _pump(tester, table, enabled: false);
       expect(find.text('Preview'), findsNothing);
     });
+
+    testWidgets('both buttons fit a narrow phone at large text', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 700);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await _pump(tester, 'Plain', readOnly: false);
+      await _switchToSource(tester);
+      expect(find.text('Preview'), findsOneWidget);
+      expect(find.text('Rich text'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      for (final label in ['Preview', 'Rich text']) {
+        expect(tester.getRect(find.text(label)).right, lessThanOrEqualTo(320));
+      }
+    });
   });
 }

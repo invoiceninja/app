@@ -471,6 +471,11 @@ abstract class GenericEditViewModel<T> extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The files the subclass still holds from [setDocumentsAside]. A save
+  /// leaves their copies alone, though an earlier, rejected one queued them.
+  @protected
+  Iterable<UploadSource> get documentsSetAside => const [];
+
   /// Hands back the app-owned copies among [sources] ([discardDocumentFiles]).
   @protected
   void discardFiles(Iterable<UploadSource> sources) => _discardFiles(sources);
@@ -516,7 +521,10 @@ abstract class GenericEditViewModel<T> extends ChangeNotifier {
       );
       // A file removed from the form after an earlier attempt: its row named
       // it until now, so the ✕ couldn't hand it back then.
-      final kept = batch.map(SharedIntakeFiles.localPathOf).nonNulls.toSet();
+      final kept = [
+        ...batch,
+        ...documentsSetAside,
+      ].map(SharedIntakeFiles.localPathOf).nonNulls.toSet();
       final dropped = replaced.where((p) => !kept.contains(p)).toList();
       if (dropped.isNotEmpty) unawaited(discardDocumentFiles?.call(dropped));
     } else if (retryingTempId != null) {

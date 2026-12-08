@@ -470,6 +470,17 @@ void main() {
         expect(to.differenceInDays(from), kForecastDays + 1);
         final forecast = await repo.watchForecast('co_a').first;
         expect(forecast!.unsupported, isFalse);
+
+        // A refetch nobody asked for makes do with that one.
+        await repo.refreshAll(
+          'co_a',
+          filter,
+          forecast: true,
+          forecastMaxAge: kForecastMaxAge,
+        );
+        expect(api.calls['forecast'], 1);
+        await repo.refreshAll('co_a', filter, forecast: true);
+        expect(api.calls['forecast'], 2);
       });
 
       test(

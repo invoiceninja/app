@@ -1531,7 +1531,9 @@ PastPricesSource? _pastPricesOf(
   context.read<Services>(),
   companyId: vm.companyId,
   clientId: vm.draft.clientId,
-  documentId: vm.draft.id,
+  // Only an invoice is among the prices looked through, and a quote's id can
+  // be an invoice's too.
+  documentId: vm.draft is Invoice ? vm.draft.id : '',
 );
 
 class _VendorItemsEditor<T extends BillingDocFields> extends StatefulWidget {

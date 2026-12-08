@@ -167,6 +167,54 @@ void main() {
     await done(tester);
   });
 
+  testWidgets('a price typed over and then picked back is the one picked', (
+    tester,
+  ) async {
+    final f = await fixtureFor(tester);
+    var items = [
+      emptyLineItem().copyWith(
+        productKey: 'Widget',
+        notes: 'x',
+        cost: Decimal.fromInt(8),
+      ),
+    ];
+    await tester.pumpWidget(
+      wrapWithShell(
+        f.services,
+        PastPricesScope(
+          source: sourceFor(f),
+          child: StatefulBuilder(
+            builder: (context, setState) => LineItemTableDesktop(
+              companyId: 'co1',
+              items: items,
+              onChanged: (next) => setState(() => items = next),
+              newItemFactory: emptyLineItem,
+              config: const LineItemColumnConfig(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await settle(tester);
+    Finder cell(String text) => find.byWidgetPredicate(
+      (w) => w is EditableText && w.controller.text == text,
+    );
+    await tester.enterText(cell('8'), '120');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(items.single.cost, Decimal.fromInt(120));
+
+    await tester.tap(find.byIcon(Icons.more_vert).first);
+    await settle(tester);
+    await tester.tap(find.text('Past Prices'));
+    await settle(tester);
+    await tester.tap(find.textContaining('INV-old'));
+    await settle(tester);
+    expect(items.single.cost, Decimal.fromInt(8));
+    expect(cell('8'), findsOneWidget);
+    expect(cell('120'), findsNothing);
+    await done(tester);
+  });
+
   testWidgets('the line editor has it beside the price', (tester) async {
     final f = await fixtureFor(tester);
     LineItem? saved;

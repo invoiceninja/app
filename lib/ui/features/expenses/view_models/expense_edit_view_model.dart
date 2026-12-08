@@ -117,6 +117,9 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
   final List<UploadSource> _laterReceipts;
   List<UploadSource> get laterReceipts => List.unmodifiable(_laterReceipts);
 
+  @override
+  Iterable<UploadSource> get documentsSetAside => _laterReceipts;
+
   bool get _mayMoveReceipts => isCreate && acceptsDocuments && !isSaving;
 
   /// Whether there are files here to make separate expenses of.

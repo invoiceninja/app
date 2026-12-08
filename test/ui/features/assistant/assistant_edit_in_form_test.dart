@@ -53,6 +53,7 @@ class _Services implements Services {
     Object? draft, {
     bool isClone = false,
     List<UploadSource> attachments = const [],
+    List<UploadSource> laterReceipts = const [],
   }) => staged.add((basePath, draft));
   @override
   Formatter? formatterIfReady(String companyId) => null;

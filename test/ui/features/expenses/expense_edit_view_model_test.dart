@@ -1038,6 +1038,33 @@ void main() {
         });
       }
 
+      test('a receipt set aside before the re-save is not sent, nor its file '
+          'thrown away', () async {
+        final discarded = <String>[];
+        final vm = ExpenseEditViewModel(
+          repo: repo,
+          companyId: 'co',
+          initialDocuments: [
+            for (final n in ['a', 'b', 'c']) fileUploadSource('/x/$n.jpg'),
+          ],
+          discardFiles: (paths) async => discarded.addAll(paths),
+          sync: _ScriptedSync(db, [
+            SyncRowOutcome.validationFailed,
+            SyncRowOutcome.success,
+          ]),
+          connectivity: ConnectivityWatcher.fixed(online: true),
+        )..setVendorId('v1');
+        await vm.save();
+        expect(await uploads(), hasLength(3));
+
+        vm.separateReceipts();
+        await vm.save();
+        expect(pathsOf(await uploads()), ['/x/a.jpg']);
+        expect(vm.takeLaterReceipts(), hasLength(2));
+        expect(discarded, isEmpty);
+        vm.dispose();
+      });
+
       test('a file removed before the re-save is not sent', () async {
         final vm = rejectedOnce(SyncRowOutcome.validationFailed);
         addTearDown(vm.dispose);

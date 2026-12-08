@@ -4,7 +4,6 @@ import 'package:admin/data/models/domain/client.dart';
 import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/domain/columns/client_columns.dart';
 import 'package:admin/domain/columns/custom_field_columns.dart';
-import 'package:admin/domain/columns/ids/client_column_ids.dart';
 import 'package:admin/ui/core/list/entity_sort_filter_sheet.dart';
 
 /// The narrow sort sheet's short list is curated per entity, and before
