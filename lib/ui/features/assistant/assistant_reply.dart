@@ -1207,6 +1207,17 @@ class _NoticeView extends StatelessWidget {
                 Text(message, style: TextStyle(color: theme.ink, height: 1.4)),
                 if (onWhatCan != null && _deadEnds.contains(notice))
                   AssistantWhatCanButton(onPressed: onWhatCan!),
+                // Too many words to share the message's line.
+                if (notice == AssistantNotice.otherReply && onRetry != null)
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: theme.accentInk,
+                      padding: EdgeInsets.zero,
+                      minimumSize: Size(0, Env.isTouchPrimary ? 44 : 32),
+                    ),
+                    onPressed: onRetry,
+                    child: Text(context.tr('assistant_stop_and_send')),
+                  ),
               ],
             ),
           ),
@@ -1217,7 +1228,9 @@ class _NoticeView extends StatelessWidget {
               child: Text(context.tr('assistant_continue_button')),
             ),
           ],
-          if (notice != AssistantNotice.roundCap && onRetry != null) ...[
+          if (notice != AssistantNotice.roundCap &&
+              notice != AssistantNotice.otherReply &&
+              onRetry != null) ...[
             const SizedBox(width: InSpacing.sm),
             TextButton(onPressed: onRetry, child: Text(context.tr('retry'))),
           ],
@@ -1283,6 +1296,7 @@ String assistantNoticeKey(AssistantNotice notice) => switch (notice) {
   AssistantNotice.tooLong => 'assistant_long',
   AssistantNotice.limit => 'assistant_limit',
   AssistantNotice.busy => 'assistant_busy',
+  AssistantNotice.otherReply => 'assistant_other_reply',
   AssistantNotice.off => 'assistant_off',
   AssistantNotice.consentRequired => 'assistant_consent_title',
   AssistantNotice.planRequired => 'assistant_plan',

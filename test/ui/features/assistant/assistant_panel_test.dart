@@ -499,6 +499,82 @@ void main() {
     expect(copied, [said]);
   }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
 
+  testWidgets('the composer stays open while a reply is written: sending stops '
+      'it', (tester) async {
+    final sent = <String>[];
+    final controller = _controller(_agreed, (req) async {
+      sent.add(req.body);
+      return http.Response(_sse(_turn(text: 'Answer ${sent.length}.')), 200);
+    }, firstFetchEmpty: true);
+    await _pump(tester, controller);
+    await tester.enterText(find.byType(TextField), 'One?');
+    await tester.pump();
+    expect(find.text('Sending stops this reply.'), findsNothing);
+    await tester.tap(find.byTooltip('Send'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump();
+
+    // Written: Stop, and Send beside it once there is something to send.
+    expect(controller.conversation.isStreaming, isTrue);
+    expect(find.byTooltip('Stop'), findsOneWidget);
+    expect(find.byTooltip('Send'), findsNothing);
+    final field = tester.state(find.byType(EditableText));
+    await tester.enterText(find.byType(TextField), 'Two?');
+    await tester.pump();
+    expect(find.byTooltip('Stop'), findsOneWidget);
+    expect(find.text('Sending stops this reply.'), findsOneWidget);
+    // The field it is typed in is the same one throughout.
+    expect(tester.state(find.byType(EditableText)), same(field));
+
+    await tester.tap(find.byTooltip('Send'));
+    await tester.pump();
+    await _settleReply(tester, controller);
+    expect(sent, hasLength(2));
+    expect(sent.last, contains('Two?'));
+    expect(sent.last, isNot(contains('One?')));
+    expect(find.text('Stopped.'), findsOneWidget);
+    expect(find.textContaining('Answer 2.'), findsOneWidget);
+    expect(find.text('Sending stops this reply.'), findsNothing);
+  });
+
+  testWidgets('a reply running elsewhere can be stopped from its notice', (
+    tester,
+  ) async {
+    final seen = <String>[];
+    var busy = true;
+    final controller = _controller(_agreed, (req) async {
+      seen.add('${req.method} ${req.url.path}');
+      if (req.method == 'DELETE') {
+        busy = false;
+        return http.Response('{"status":"stopped"}', 200);
+      }
+      return busy
+          ? http.Response(
+              '{"error_type":"message_in_progress","message_id":"m9"}',
+              409,
+            )
+          : http.Response(_sse(_turn(text: 'Here it is.')), 200);
+    });
+    await _pump(tester, controller);
+    await tester.enterText(find.byType(TextField), 'One?');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Send'));
+    await _settleReply(tester, controller);
+    expect(find.text('Another reply is still running.'), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
+
+    await tester.tap(find.text('Stop it and send'));
+    await _settleReply(tester, controller);
+    expect(seen, [
+      'POST /api/v1/assistant/messages',
+      'DELETE /api/v1/assistant/messages/m9',
+      'POST /api/v1/assistant/messages',
+    ]);
+    expect(find.textContaining('Here it is.'), findsOneWidget);
+  });
+
   testWidgets('the empty chat leads with what is overdue', (tester) async {
     final sent = <String>[];
     final controller = _controller(
@@ -727,7 +803,8 @@ void main() {
       await tester.pump();
       await tester.tap(find.byTooltip('Send'));
       await _settleReply(tester, controller);
-      expect('invoice A1'.allMatches(sent.last), hasLength(2));
+      expect(sent.last, contains('And the tax?'));
+      expect('invoice A1'.allMatches(sent.last), hasLength(1));
     });
 
     testWidgets('in the middle of a conversation, which goes on', (

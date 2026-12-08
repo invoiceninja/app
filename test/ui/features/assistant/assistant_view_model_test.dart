@@ -13,58 +13,46 @@ import 'package:admin/domain/assistant/assistant_loop.dart';
 import 'package:admin/domain/assistant/assistant_payment.dart';
 import 'package:admin/domain/assistant/assistant_suggestions.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
+import 'package:admin/domain/assistant/assistant_transcript.dart';
 import 'package:admin/domain/assistant/assistant_write_plan.dart';
 import 'package:admin/domain/assistant/assistant_writes.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/ui/features/assistant/assistant_view_model.dart';
 
-class _Model implements AssistantModelPort {
-  _Model(this.turns);
-  final List<Object> turns;
+import '../../../_assistant_server.dart';
+
+class _Model extends ScriptedAssistantModel {
+  _Model(super.turns);
   final contexts = <String>[];
-  final sent = <String>[];
-  _Stream? current;
 
   /// What each turn's first tool result said.
   final results = <String>[];
 
   @override
-  Future<AssistantModelStream> open({
-    required String messagesJson,
+  Future<AssistantModelStream> send(
+    AssistantRequest request, {
     required String toolsHash,
-  }) async {
-    sent.add(messagesJson);
-    final messages = jsonDecode(messagesJson) as List;
-    final first = ((messages.last as Map)['content'] as List).first as Map;
-    if (first['type'] == 'text') contexts.add(first['text'] as String);
-    if (first['type'] == 'tool_result') {
-      results.add('${first['content']}');
-    }
-    final turn = turns.removeAt(0);
-    if (turn is AssistantModelRefused) throw turn;
-    return current = _Stream(turn as List<Map<String, Object?>>);
+  }) {
+    if (request.context.isNotEmpty) contexts.add(request.context);
+    if (request.results.isNotEmpty) results.add(request.results.first.content);
+    return super.send(request, toolsHash: toolsHash);
   }
 }
 
-class _Stream implements AssistantModelStream {
-  _Stream(List<Map<String, Object?>> script) {
-    scheduleMicrotask(() async {
-      for (final e in script) {
-        if (controller.isClosed || e['type'] == '__hang') return;
-        controller.add((event: e['type'] as String?, data: jsonEncode(e)));
-        await Future<void>.delayed(Duration.zero);
-      }
-      await controller.close();
-    });
+/// A model the server is slow to take a message for.
+class _SlowModel extends _Model {
+  _SlowModel(super.turns, this.gate);
+  final Completer<void> gate;
+
+  @override
+  Future<AssistantModelStream> send(
+    AssistantRequest request, {
+    required String toolsHash,
+  }) async {
+    final stream = await super.send(request, toolsHash: toolsHash);
+    await gate.future;
+    return stream;
   }
-
-  final controller = StreamController<({String? event, String data})>();
-
-  @override
-  Stream<({String? event, String data})> get events => controller.stream;
-
-  @override
-  void cancel() => controller.close();
 }
 
 class _Tools implements AssistantToolPort {
@@ -930,33 +918,197 @@ void main() {
     expect(vm.isWorking, isFalse);
   });
 
-  test('a reply ended because the app went to the background reads '
-      'interrupted, and can be tried again', () async {
-    final model = _Model([
-      [
-        {'type': 'message_start', 'message': <String, Object?>{}},
-        {'type': '__hang'},
-      ],
-      _turn(text: 'Two are overdue.'),
-    ]);
-    final vm = _vm(model);
-    final run = vm.send('q');
-    await Future<void>.delayed(const Duration(milliseconds: 10));
-    vm.interrupt();
-    await run;
+  test(
+    'a reply being written when the app goes to the background carries on',
+    () async {
+      final model = _Model([
+        [
+          {'type': 'message_start', 'message': <String, Object?>{}},
+          {'type': '__hang'},
+        ],
+      ]);
+      final vm = _vm(model);
+      final run = vm.send('q');
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      vm.interrupt();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(vm.isStreaming, isTrue);
+      expect(model.current!.cancelled, isFalse);
+      vm.stop();
+      await run;
+      // Their own stop is a stop.
+      expect(
+        (vm.items.last as AssistantReplyItem).notice,
+        AssistantNotice.stopped,
+      );
+    },
+  );
 
-    expect(
-      (vm.items.last as AssistantReplyItem).notice,
-      AssistantNotice.interrupted,
+  group('a message sent while a reply is written', () {
+    const hanging = <Map<String, Object?>>[
+      {'type': 'message_start', 'message': <String, Object?>{}},
+      {'type': '__hang'},
+    ];
+
+    test('stops it, then goes', () async {
+      final model = _Model([hanging, _turn(text: 'Two.')]);
+      final vm = _vm(model);
+      unawaited(vm.send('one'));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      final next = vm.send('two', interrupts: true);
+      expect(vm.isInterrupting, isTrue);
+      // Once.
+      unawaited(vm.send('three', interrupts: true));
+      await next;
+
+      expect(vm.isInterrupting, isFalse);
+      expect(model.requests.map((r) => r.text), ['one', 'two']);
+      expect(vm.items.whereType<AssistantUserItem>().map((i) => i.text), [
+        'one',
+        'two',
+      ]);
+      final [first, last] = vm.items.whereType<AssistantReplyItem>().toList();
+      expect(first.notice, AssistantNotice.stopped);
+      expect('${last.text}', 'Two.');
+    });
+
+    test('is not held up by one still being sent', () async {
+      final gate = Completer<void>();
+      final model = _SlowModel([_turn(text: 'x'), _turn(text: 'Two.')], gate);
+      final vm = _vm(model);
+      unawaited(vm.send('one'));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      final next = vm.send('two', interrupts: true);
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      // Said, though it goes only once the first was taken.
+      expect(vm.items.whereType<AssistantUserItem>().last.text, 'two');
+      expect(vm.isInterrupting, isFalse);
+      expect(model.requests, hasLength(1));
+      gate.complete();
+      await next;
+      expect(model.requests.map((r) => r.text), ['one', 'two']);
+      expect('${(vm.items.last as AssistantReplyItem).text}', 'Two.');
+    });
+
+    test('is ignored while a change is being made', () async {
+      final release = Completer<void>();
+      final model = _Model([
+        _turn(tool: 'mark_invoices_paid', input: _markPaid),
+        _turn(text: 'Done.'),
+      ]);
+      final vm = _vm(
+        model,
+        phase: AssistantPhase.pitchWrites,
+        runWrite: (_, {card, expectedTotal}) async {
+          await release.future;
+          return const AssistantWriteOutcome(
+            status: AssistantWriteStatus.done,
+            modelText: 'ok',
+          );
+        },
+      );
+      await vm.send('mark A paid');
+      await Future<void>.delayed(Duration.zero);
+      final card = (vm.items.last as AssistantReplyItem).writes.single;
+      final approving = vm.approve(card);
+      await vm.send('wait', interrupts: true);
+      expect(model.requests, hasLength(1));
+      expect(card.state, AssistantWriteState.running);
+      release.complete();
+      await approving;
+      expect(model.results, ['ok']);
+    });
+  });
+
+  test(
+    'a reply in progress elsewhere can be stopped, and the message sent',
+    () async {
+      final model = _Model([
+        const AssistantModelRefused('message_in_progress', messageId: 'm9'),
+        _turn(text: 'Hi'),
+      ]);
+      final vm = _vm(model);
+      await vm.send('q');
+      expect(
+        (vm.items.last as AssistantReplyItem).notice,
+        AssistantNotice.otherReply,
+      );
+      expect(vm.canRetry, isFalse);
+      expect(vm.canStopOther, isTrue);
+      await vm.stopOtherAndSend();
+      expect(model.stopped, ['m9']);
+      expect('${(vm.items.last as AssistantReplyItem).text}', 'Hi');
+      expect(vm.canStopOther, isFalse);
+    },
+  );
+
+  test('a chat that takes no more gives back what was said', () async {
+    for (final code in [
+      'conversation_not_found',
+      'invalid_request',
+      'tools_changed',
+      'too_long',
+    ]) {
+      final model = _Model([
+        _turn(text: 'Hi'),
+        AssistantModelRefused(code),
+        AssistantModelRefused(code),
+      ]);
+      final vm = _vm(model);
+      final filled = <String>[];
+      vm.fillComposer = filled.add;
+      await vm.send('hello');
+      await vm.send('a long question');
+      expect((vm.items.last as AssistantReplyItem).notice, isNotNull);
+      expect(filled, ['a long question'], reason: code);
+      // Sent there again, it is not said twice.
+      vm.draft = '';
+      await vm.send('a long question');
+      expect(filled.last, 'a long question');
+      expect(model.requests.last.text, 'a long question');
+      // For New chat.
+      vm.newChat();
+      expect(vm.draft, 'a long question');
+    }
+  });
+
+  test('what comes back goes ahead of what was typed since', () async {
+    final vm = _vm(
+      _Model([const AssistantModelRefused('conversation_not_found')]),
     );
-    expect(vm.canRetry, isTrue);
-    await vm.retry();
-    expect(
-      (vm.items.last as AssistantReplyItem).text.toString(),
-      'Two are overdue.',
+    final run = vm.send('one');
+    vm.draft = 'two';
+    await run;
+    expect(vm.draft, 'one\n\ntwo');
+  });
+
+  test('New chat deletes the last one only once something is said', () async {
+    final models = <_Model>[];
+    final vm = AssistantViewModel(
+      newLoop: () {
+        final model = _Model([_turn(text: 'a'), _turn(text: 'b')]);
+        models.add(model);
+        return AssistantLoop(
+          model: model,
+          tools: _Tools(),
+          projector: AssistantResultProjector(clientLookup: (_) => null),
+          toolsHash: 'h',
+          phase: AssistantPhase.readOnly,
+        );
+      },
+      contextBlock: (_) => '',
     );
-    // A later Stop is a stop again.
-    vm.interrupt();
+    await vm.send('one');
+    vm.newChat();
+    expect(models.first.forgotten, isFalse);
+    vm.undoNewChat();
+    await vm.send('two');
+    expect(models.first.forgotten, isFalse);
+    vm.newChat();
+    await vm.send('three');
+    expect(models.first.forgotten, isTrue);
+    expect(models.last.forgotten, isFalse);
   });
 
   test('interrupted in the middle of a lookup, Retry says so: nobody told the '

@@ -226,12 +226,36 @@ class AssistantViewModel extends ChangeNotifier {
     return null;
   }
 
+  /// A message is waiting for the reply it stops to end.
+  bool get isInterrupting => _interrupting;
+  bool _interrupting = false;
+
   /// Sends [text], about [screen] (`invoice <id>`) when the user kept the
-  /// chip for the record on screen. Ignored while a run is going or for
-  /// blank text.
-  Future<void> send(String text, {String? screen}) async {
+  /// chip for the record on screen. Ignored for blank text, while a change is
+  /// being made, and while a reply is written, unless it [interrupts] that:
+  /// the reply is stopped first.
+  Future<void> send(
+    String text, {
+    String? screen,
+    bool interrupts = false,
+  }) async {
     final trimmed = text.trim();
-    if (trimmed.isEmpty || isWorking || _closed) return;
+    if (trimmed.isEmpty || isWriting || _interrupting || _closed) return;
+    if (isStreaming) {
+      if (!interrupts) return;
+      final loop = _loop;
+      _interrupting = true;
+      loop.stop();
+      _changed();
+      await _lastRun;
+      _interrupting = false;
+      if (_closed) return;
+      if (!identical(loop, _loop)) {
+        // New chat meanwhile: what was typed waits there.
+        _giveBack(trimmed);
+        return;
+      }
+    }
     // The loop answers a change still waiting as declined by this message; one
     // that couldn't be approved is answered with why.
     for (final card in _cards()) {
@@ -249,6 +273,7 @@ class AssistantViewModel extends ChangeNotifier {
     final reply = AssistantReplyItem();
     _sends++;
     _attachedNew = false;
+    _putAway?.loop.forget();
     _putAway = null;
     _items
       ..add(AssistantUserItem(trimmed))
@@ -280,10 +305,30 @@ class AssistantViewModel extends ChangeNotifier {
         }.contains(last.notice);
   }
 
-  /// Tries the last message again: the conversation still ends with it, so
-  /// the model is simply asked once more.
+  /// Tries the last message again: sent again if the server never took it,
+  /// else its reply is asked for once more.
   Future<void> retry() async {
     if (!canRetry || _closed) return;
+    await _retry();
+  }
+
+  /// Whether the last message waits for a reply written elsewhere (another
+  /// device), which [stopOtherAndSend] stops.
+  bool get canStopOther {
+    final last = _items.lastOrNull;
+    return last is AssistantReplyItem &&
+        !isWorking &&
+        last.notice == AssistantNotice.otherReply;
+  }
+
+  /// Stops that reply and sends the message.
+  Future<void> stopOtherAndSend() async {
+    final other = _loop.lastRefusal?.messageId;
+    if (!canStopOther || _closed || other == null) return;
+    await _retry(stopping: other);
+  }
+
+  Future<void> _retry({String? stopping}) async {
     final loop = _loop;
     final reply = AssistantReplyItem();
     final mayBeEmpty = switch (_items.lastOrNull) {
@@ -295,7 +340,10 @@ class AssistantViewModel extends ChangeNotifier {
     await _run(
       reply,
       loop,
-      () => loop.resume(onEvent: (e) => _onEvent(e, reply, loop)),
+      () => loop.resume(
+        onEvent: (e) => _onEvent(e, reply, loop),
+        stopping: stopping,
+      ),
       mayBeEmpty: mayBeEmpty,
     );
   }
@@ -723,9 +771,10 @@ class AssistantViewModel extends ChangeNotifier {
   /// never a run New chat replaced finishing late.
   AssistantLoop? _interrupted;
 
-  /// Ends a streaming reply as Interrupted; nothing when none streams.
+  /// Ends the lookups a reply asked for as Interrupted; nothing when none
+  /// run. A reply still being written is the server's to finish.
   void interrupt() {
-    if (!_loop.isRunning) return;
+    if (!_loop.isLookingUp) return;
     _interrupted = _loop;
     // Retry asks again: nobody said no to what it was looking up.
     _loop.stop(
@@ -773,12 +822,22 @@ class AssistantViewModel extends ChangeNotifier {
     _changed();
   }
 
+  /// The run in progress, or the last one.
+  Future<void> _lastRun = Future.value();
+
+  Future<void> _run(
+    AssistantReplyItem reply,
+    AssistantLoop loop,
+    Future<AssistantLoopEnd> Function() run, {
+    bool mayBeEmpty = false,
+  }) => _lastRun = _runOne(reply, loop, run, mayBeEmpty: mayBeEmpty);
+
   /// Runs one send or resume. Its events and its ending belong to [reply]
   /// and [loop] only: a run New chat replaced still ends, in the chat its Undo
   /// brings back, but changes nothing the user now sees. One that says nothing
   /// is an error, unless it [mayBeEmpty] (a change's own card says what became of it) or drew an
   /// answer.
-  Future<void> _run(
+  Future<void> _runOne(
     AssistantReplyItem reply,
     AssistantLoop loop,
     Future<AssistantLoopEnd> Function() run, {
@@ -804,6 +863,11 @@ class AssistantViewModel extends ChangeNotifier {
     if (end == AssistantLoopEnd.refused) {
       final code = loop.lastRefusal?.code;
       if (code != null) onRefused?.call(code);
+      // The chat takes no more: what was said goes back where it can be said
+      // again.
+      if (_endsChat.contains(code) && identical(loop, _loop)) {
+        _giveBack(loop.takeBack());
+      }
     }
     reply
       ..showHeld()
@@ -837,6 +901,22 @@ class AssistantViewModel extends ChangeNotifier {
     _changed();
   }
 
+  /// The refusals after which a chat takes nothing more.
+  static const _endsChat = {
+    'conversation_not_found',
+    'invalid_request',
+    'tools_changed',
+    'too_long',
+  };
+
+  /// Puts [text] back in the composer, ahead of anything typed since.
+  void _giveBack(String text) {
+    if (text.isEmpty) return;
+    draft = draft.trim().isEmpty ? text : '$text\n\n$draft';
+    fillComposer?.call(draft);
+    _changed();
+  }
+
   static AssistantNotice? _noticeFor(
     AssistantLoopEnd end,
     AssistantLoop loop,
@@ -855,9 +935,8 @@ class AssistantViewModel extends ChangeNotifier {
 
   static AssistantNotice _refusalNotice(String? code) => switch (code) {
     'budget_exhausted' => AssistantNotice.limit,
-    'rate_limited' ||
-    'stream_in_progress' ||
-    'upstream_busy' => AssistantNotice.busy,
+    'rate_limited' || 'upstream_busy' => AssistantNotice.busy,
+    'message_in_progress' => AssistantNotice.otherReply,
     'assistant_disabled' => AssistantNotice.off,
     'consent_required' => AssistantNotice.consentRequired,
     'plan_required' => AssistantNotice.planRequired,
@@ -866,7 +945,7 @@ class AssistantViewModel extends ChangeNotifier {
     'offline' => AssistantNotice.offline,
     'company_switched' => AssistantNotice.companySwitched,
     'tools_changed' => AssistantNotice.toolsChanged,
-    'invalid_request' => AssistantNotice.chatEnded,
+    'invalid_request' || 'conversation_not_found' => AssistantNotice.chatEnded,
     _ => AssistantNotice.error,
   };
 
@@ -885,8 +964,6 @@ class AssistantViewModel extends ChangeNotifier {
         reply.addText(delta);
         // A link just closed: find what to call its record.
         if (delta.contains(']')) _nameRecords(reply);
-      case AssistantFellBack():
-        break;
       case AssistantToolsCalled(:final changes):
         reply.dropPreamble(changes: changes);
       case AssistantWriteProposed(:final write):
@@ -1240,6 +1317,9 @@ enum AssistantNotice {
   tooLong,
   limit,
   busy,
+
+  /// One is being written for this user elsewhere (another device).
+  otherReply,
   off,
   consentRequired,
   planRequired,
@@ -1248,7 +1328,7 @@ enum AssistantNotice {
   companySwitched,
   toolsChanged,
 
-  /// The server refuses this chat's history, for good.
+  /// The server no longer has this chat, or will take nothing more for it.
   chatEnded,
   error,
 }

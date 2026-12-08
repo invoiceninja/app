@@ -1,6 +1,3 @@
-import 'dart:convert';
-
-import 'package:admin/data/services/api_client.dart';
 import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/data/services/assistant/assistant_api.dart';
 import 'package:admin/data/services/assistant/assistant_turn_stream.dart';
@@ -11,12 +8,13 @@ import 'package:admin/domain/assistant/assistant_device_records.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
 import 'package:admin/domain/assistant/assistant_payers_answer.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
+import 'package:admin/domain/assistant/assistant_transcript.dart';
 import 'package:admin/domain/assistant/assistant_write_runner.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 
-/// The loop's model port over the server's proxy: a turn is started with a
-/// POST (202), and its events arrive on the user's socket channel, with the
-/// turn fetch as the fallback ([AssistantTurnStream]).
+/// The loop's model port over the server: one conversation there. A message
+/// is sent with a POST (202), and its reply arrives on the user's socket
+/// channel, with the fetch as the fallback ([AssistantTurnStream]).
 ///
 /// Each request runs in a fresh [RequestScope] for [companyId], so one sent
 /// after a company switch is refused rather than sent with the other
@@ -27,65 +25,141 @@ class AssistantApiModelPort implements AssistantModelPort {
     this.companyId = '',
     this.socket,
     this.timings = const AssistantTurnTimings(),
-  });
+    Set<String>? started,
+  }) : _started = started ?? {};
 
   final AssistantApi _api;
   final String companyId;
 
-  /// Where the turn's messages are broadcast; null polls every turn.
+  /// Where replies are broadcast; null polls every one.
   final AssistantTurnSocket? socket;
   final AssistantTurnTimings timings;
 
+  /// Every message this app sent, in any conversation: a reply to one of them
+  /// still in progress is this app's to stop.
+  final Set<String> _started;
+
+  String? _conversationId;
+  String? _messageId;
+
+  Future<T> _scoped<T>(Future<T> Function() body) =>
+      RequestScope(companyId).run(body);
+
   @override
-  Future<AssistantModelStream> open({
-    required String messagesJson,
+  Future<AssistantModelStream> send(
+    AssistantRequest request, {
     required String toolsHash,
-  }) async {
-    // Listening before the POST: a fast turn's first messages can beat the
-    // 202 back.
+  }) => _open(
+    () => _api.send(
+      request,
+      toolsHash: toolsHash,
+      conversationId: _conversationId,
+    ),
+  );
+
+  @override
+  Future<AssistantModelStream> retry() {
+    final id = _messageId;
+    if (id == null) throw StateError('Nothing was sent');
+    return _open(() => _api.retry(id));
+  }
+
+  @override
+  Future<void> stop(String messageId) =>
+      _refusing(() => _scoped(() => _stopped(messageId)));
+
+  /// Stops [messageId]; one whose conversation is gone is stopped too.
+  Future<void> _stopped(String messageId) async {
+    try {
+      await _api.stop(messageId);
+    } on AssistantRefusal catch (e) {
+      if (e.type != AssistantErrorType.conversationNotFound) rethrow;
+    }
+  }
+
+  @override
+  void forget() {
+    final id = _conversationId;
+    if (id == null) return;
+    _conversationId = null;
+    // It is deleted within a day anyway.
+    _scoped(() => _api.deleteConversation(id)).ignore();
+  }
+
+  Future<AssistantModelStream> _open(
+    Future<AssistantTicket> Function() post,
+  ) async {
+    // Listening before the POST: a fast reply's first parts can beat the 202
+    // back.
     final socket = this.socket;
     final inbox = socket == null
         ? null
         : AssistantTurnInbox(socket.assistantTurns);
     var handedOver = false;
     try {
-      // Spliced, never re-encoded: the blocks replay exactly as they came.
-      final ticket = await RequestScope(companyId).run(
-        () => _api.send(
-          RawJson(
-            '{"tools_hash":${jsonEncode(toolsHash)},"messages":$messagesJson}',
-          ),
-        ),
-      );
-      final turnId = ticket.turnId;
+      final ticket = await _refusing(() => _post(post));
+      final id = ticket.messageId;
+      _conversationId = ticket.conversationId;
+      _messageId = id;
+      _started.add(id);
       handedOver = true;
       return AssistantTurnStream(
-        turnId: turnId,
-        fetch: (after) => RequestScope(
-          companyId,
-        ).run(() => _api.fetchTurn(turnId, after: after)),
+        messageId: id,
+        attempt: ticket.attempt,
+        fetch: () => _scoped(() => _api.fetch(id)),
         // After a company switch this is refused before it is sent
-        // (CompanySwitchedException, swallowed by the stream): `ApiClient`
-        // sends only with the live company's token, and the server finds a
-        // turn only for its own company, so such a turn runs to its end.
-        stop: () => RequestScope(companyId).run(() => _api.cancelTurn(turnId)),
+        // (CompanySwitchedException): `ApiClient` sends only with the live
+        // company's token, and the server finds a message only for its own
+        // company, so such a reply runs to its end.
+        stop: () => _scoped(() => _api.stop(id)),
         inbox: inbox,
         socketLive: socket?.carries(ticket.channel) ?? false,
         timings: timings,
       );
+    } finally {
+      if (!handedOver) inbox?.close();
+    }
+  }
+
+  /// [post], after stopping a reply of this app's that is in its way: one
+  /// whose stop was lost, or that a company switch left behind.
+  Future<AssistantTicket> _post(Future<AssistantTicket> Function() post) async {
+    try {
+      return await _scoped(post);
+    } on AssistantRefusal catch (e) {
+      final id = e.messageId;
+      if (e.type != AssistantErrorType.messageInProgress ||
+          !_started.contains(id)) {
+        rethrow;
+      }
+      await _scoped(() => _stopped(id!));
+      return _scoped(post);
+    }
+  }
+
+  static Future<T> _refusing<T>(Future<T> Function() body) async {
+    try {
+      return await body();
     } on AssistantRefusal catch (e) {
       throw AssistantModelRefused(
         e.type == AssistantErrorType.unknown ? 'unknown' : e.type.wire,
         retryAfter: e.retryAfter,
+        messageId: e.messageId,
+        fromServer: e.fromServer,
+        mayHaveLanded: !e.fromServer,
       );
     } on ClientTooOldException {
       throw const AssistantModelRefused('client_too_old');
+    } on RequestNotSentException {
+      throw const AssistantModelRefused('offline', fromServer: false);
     } on NetworkException {
-      throw const AssistantModelRefused('offline');
+      throw const AssistantModelRefused(
+        'offline',
+        fromServer: false,
+        mayHaveLanded: true,
+      );
     } on CompanySwitchedException {
-      throw const AssistantModelRefused('company_switched');
-    } finally {
-      if (!handedOver) inbox?.close();
+      throw const AssistantModelRefused('company_switched', fromServer: false);
     }
   }
 }

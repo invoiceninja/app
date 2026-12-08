@@ -313,7 +313,6 @@ void main() {
         'comment_reads_json',
         'private_notes_tone',
         'portal_links_notice_seen',
-        'assistant_session',
         'assistant_seen',
         'assistant_install_consent',
         'timer_pill_minimized',

@@ -3,35 +3,104 @@ import 'dart:async';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/assistant/assistant_device_tools.dart';
 import 'package:admin/domain/assistant/assistant_record.dart';
-import 'package:admin/domain/assistant/assistant_stream_assembler.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/assistant_transcript.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 
-/// Opens one model turn on the server's proxy. Implemented over
-/// `AssistantApi`; the eval harness and tests pass their own.
+/// The model, through the server, which keeps the conversation: one per
+/// conversation. Implemented over `AssistantApi`; the eval harness and tests
+/// pass their own.
+///
+/// Each throws [AssistantModelRefused] when the server will not.
 abstract interface class AssistantModelPort {
-  /// Throws [AssistantModelRefused] when the server will not start the turn.
-  Future<AssistantModelStream> open({
-    required String messagesJson,
+  /// Sends [request]; its reply, once the server has taken it.
+  Future<AssistantModelStream> send(
+    AssistantRequest request, {
     required String toolsHash,
   });
+
+  /// The reply to the last request the server took: as it is if it finished
+  /// after all or is still being written, written again if it stopped or
+  /// failed.
+  Future<AssistantModelStream> retry();
+
+  /// Stops reply [messageId], another app's, so that this one may send.
+  Future<void> stop(String messageId);
+
+  /// Deletes the conversation, best effort.
+  void forget();
 }
 
-/// One turn's events (`event`, `data`), and the way to stop it. The events
-/// may fail with [AssistantModelRefused] (refused after it was accepted, read
-/// like a refused [AssistantModelPort.open]); any other error interrupts the
-/// turn.
+/// A reply as the server writes it.
 abstract interface class AssistantModelStream {
-  Stream<({String? event, String data})> get events;
-  void cancel();
+  /// Its text, as it arrives; closes when the reply ends.
+  Stream<String> get text;
+
+  /// How it ended. Fails with [AssistantModelRefused] when the server no
+  /// longer has it; any other error means it could not be read.
+  Future<AssistantModelReply> get reply;
+
+  /// Ends it here at once, [AssistantReplyStatus.stopped], and completes when
+  /// the server has stopped it too (best effort).
+  Future<void> stop();
 }
 
-/// The server refused to start a turn; [code] is its `error_type`.
+enum AssistantReplyStatus {
+  done,
+
+  /// By the user, or at the server's time limit: the text so far stands.
+  stopped,
+  failed,
+
+  /// The model declined.
+  refused,
+}
+
+/// A reply that ended.
+class AssistantModelReply {
+  const AssistantModelReply(
+    this.status, {
+    this.toolUses = const [],
+    this.stopReason,
+    this.errorType,
+    this.retryAfter,
+  });
+
+  final AssistantReplyStatus status;
+
+  /// The calls to run, in order, when [status] is done.
+  final List<AssistantToolUse> toolUses;
+
+  /// Why the model stopped, when it got that far.
+  final String? stopReason;
+
+  /// The server's reason for one that failed; null when the model's own
+  /// reply could not be used.
+  final String? errorType;
+  final Duration? retryAfter;
+}
+
+/// The server refused a request; [code] is its `error_type`.
 class AssistantModelRefused implements Exception {
-  const AssistantModelRefused(this.code, {this.retryAfter});
+  const AssistantModelRefused(
+    this.code, {
+    this.retryAfter,
+    this.messageId,
+    this.fromServer = true,
+    this.mayHaveLanded = false,
+  });
   final String code;
   final Duration? retryAfter;
+
+  /// The reply in progress elsewhere, for `message_in_progress`.
+  final String? messageId;
+
+  /// The assistant's own answer, so the request was not taken. False when
+  /// none came back, which says nothing of an earlier try at it.
+  final bool fromServer;
+
+  /// None came back, and this try may have been taken.
+  final bool mayHaveLanded;
 
   @override
   String toString() => 'AssistantModelRefused($code)';
@@ -78,11 +147,6 @@ class AssistantTurnStarted extends AssistantLoopEvent {
 class AssistantTextArrived extends AssistantLoopEvent {
   const AssistantTextArrived(this.delta);
   final String delta;
-}
-
-/// The reply restarted on a fallback model; text shown so far stays.
-class AssistantFellBack extends AssistantLoopEvent {
-  const AssistantFellBack();
 }
 
 /// The turn's words are over and it calls tools, [changes] when one of them
@@ -157,10 +221,10 @@ enum AssistantLoopEnd {
   stopped,
 
   /// A refusal, a `max_tokens` stop, an unknown stop reason or an empty
-  /// reply: nothing was stored or run.
+  /// reply: nothing was run.
   discarded,
 
-  /// The stream broke or reported an error: nothing was stored or run.
+  /// The reply broke off, or could not be read: nothing was run.
   interrupted,
 
   /// The server refused the turn ([AssistantLoop.lastRefusal] says why).
@@ -221,6 +285,26 @@ class AssistantLoop {
 
   AssistantModelStream? _stream;
 
+  /// The last stop, until the server has made it: nothing is sent before.
+  Future<void>? _stopping;
+
+  /// What the server has not taken yet, which the next message carries
+  /// ([send]) or [resume] sends: a message it refused, or results no reply
+  /// has been asked for. Never dropped, as it may say how a change went.
+  AssistantRequest? _unsent;
+
+  /// The server may have taken [_unsent] after all.
+  bool _mayHaveLanded = false;
+
+  /// What goes after [_unsent], which must be settled first.
+  AssistantRequest? _next;
+
+  /// The user's words the server has not taken.
+  String get unsentText => [
+    _unsent?.text ?? '',
+    _next?.text ?? '',
+  ].where((t) => t.isNotEmpty).join('\n\n');
+
   /// Results for the last turn's tool calls, held while its changes wait
   /// (and, when every change was declined, until the user's next message).
   final List<AssistantToolResult> _held = [];
@@ -248,6 +332,10 @@ class AssistantLoop {
 
   bool get isRunning => _running;
 
+  /// Running the model's calls, rather than waiting for its reply.
+  bool get isLookingUp => _lookingUp;
+  bool _lookingUp = false;
+
   /// Sends the user's message and runs until the model answers.
   Future<AssistantLoopEnd> send(
     String text, {
@@ -257,20 +345,26 @@ class AssistantLoop {
     if (_running) throw StateError('A run is already in progress');
     // A change still waiting is declined by the new message (the composer
     // says so); results already held ride along before the text.
-    transcript.addUserTurn(
-      text: text,
-      context: context,
-      results: List.of(_held),
+    final results = transcript.answer(
+      _held,
       unansweredReason: 'Not done: the user sent a new message instead.',
     );
     _clearWrites();
-    return _run(onEvent);
+    transcript.said(text);
+    return _run(
+      onEvent,
+      AssistantRequest(text: text, context: context ?? '', results: results),
+    );
   }
 
-  /// Runs another round after [AssistantLoopEnd.roundCap].
+  /// Sends what the server has not taken yet (a message it refused, or the
+  /// results the round cap held back); else asks for the last reply again.
+  ///
+  /// [stopping] first stops that reply, another app's.
   Future<AssistantLoopEnd> resume({
     required void Function(AssistantLoopEvent) onEvent,
-  }) => _run(onEvent);
+    String? stopping,
+  }) => _run(onEvent, null, stopping: stopping);
 
   /// Records what became of the pending change [toolUseId]: [result] is the
   /// outcome the model reads (done, failed, declined, opened in the editor).
@@ -304,9 +398,9 @@ class AssistantLoop {
   }) {
     if (_running) throw StateError('A run is already in progress');
     if (!continuesAfterWrites) throw StateError('Nothing to continue');
-    transcript.addUserTurn(results: List.of(_held));
+    final results = transcript.answer(_held);
     _clearWrites();
-    return _run(onEvent);
+    return _run(onEvent, AssistantRequest(results: results));
   }
 
   void _clearWrites() {
@@ -315,17 +409,33 @@ class AssistantLoop {
     _approved.clear();
   }
 
-  /// Stops the run: the stream is cancelled and no further call starts.
+  /// Gives the user's unsent words back, for a conversation that takes no
+  /// more: nothing of it is sent again.
+  String takeBack() {
+    final text = unsentText;
+    _unsent = _next = null;
+    _mayHaveLanded = false;
+    return text;
+  }
+
+  /// Deletes the conversation from the server.
+  void forget() => model.forget();
+
+  /// Stops the run: the reply is stopped and no further call starts.
   /// [reason] is what the model reads of the calls it leaves open, the user's
   /// own stop unless given.
   void stop({String? reason}) {
     _stopRequested = true;
     _stopReason = reason ?? _userStopped;
     if (!_stopped.isCompleted) _stopped.complete();
-    _stream?.cancel();
+    _stopping = _stream?.stop() ?? _stopping;
   }
 
-  Future<AssistantLoopEnd> _run(void Function(AssistantLoopEvent) emit) async {
+  Future<AssistantLoopEnd> _run(
+    void Function(AssistantLoopEvent) emit,
+    AssistantRequest? next, {
+    String? stopping,
+  }) async {
     if (_running) throw StateError('A run is already in progress');
     _running = true;
     _stopRequested = false;
@@ -333,102 +443,159 @@ class AssistantLoop {
     lastRefusal = null;
     lastDiscardReason = null;
     try {
+      await _stopping;
+      _stopping = null;
+      if (stopping != null) await model.stop(stopping);
+      if (next != null) _next = _next?.followedBy(next) ?? next;
+      await _settle();
       for (var round = 1; round <= maxRounds; round++) {
         if (_stopRequested) return AssistantLoopEnd.stopped;
         emit(AssistantTurnStarted(round));
-        final assembler = AssistantStreamAssembler();
-        try {
-          _stream = await model.open(
-            messagesJson: transcript.encodeMessages(),
-            toolsHash: toolsHash,
-          );
-        } on AssistantModelRefused catch (e) {
-          lastRefusal = e;
-          return AssistantLoopEnd.refused;
-        }
-        // Stop pressed while the turn was opening: there was no stream to
-        // cancel then, so cancel it now rather than read and pay for it.
-        if (_stopRequested) {
-          _stream?.cancel();
-          _stream = null;
+        final asking = _ask();
+        final stream = await Future.any<AssistantModelStream?>([
+          asking,
+          _stopped.future.then((_) => null),
+        ]);
+        // Stop pressed while it was being sent: that can't be cut short, but
+        // need not be waited for. Once it has been, its reply is stopped.
+        if (stream == null || _stopRequested) {
+          _stopping = asking.then((s) => s.stop()).catchError((Object _) {});
           return AssistantLoopEnd.stopped;
         }
-        try {
-          await for (final e in _stream!.events) {
-            final update = assembler.add(e.event, e.data);
-            switch (update) {
-              case AssistantTextDelta(:final delta):
-                emit(AssistantTextArrived(delta));
-              case AssistantFallbackStarted():
-                emit(const AssistantFellBack());
-              case AssistantToolStarted():
-              case AssistantThinkingDelta():
-              case AssistantStreamFailed():
-              case null:
-                break;
-            }
-          }
-        } on AssistantModelRefused catch (e) {
-          // The turn was accepted, then refused upstream before it streamed
-          // (the server's `refused` outcome): the same as a refused open.
-          if (_stopRequested) return AssistantLoopEnd.stopped;
-          lastRefusal = e;
-          return AssistantLoopEnd.refused;
-        } catch (_) {
-          if (_stopRequested) return AssistantLoopEnd.stopped;
-          return AssistantLoopEnd.interrupted;
-        } finally {
-          _stream = null;
+        _stream = stream;
+        await for (final text in stream.text) {
+          emit(AssistantTextArrived(text));
         }
+        final reply = await stream.reply;
+        _stream = null;
         if (_stopRequested) return AssistantLoopEnd.stopped;
-        if (!assembler.isComplete) return AssistantLoopEnd.interrupted;
 
-        final outcome = transcript.addAssistantTurn(
-          assembler.blocks,
-          stopReason: assembler.stopReason,
-        );
-        if (!outcome.stored) {
-          lastDiscardReason = assembler.stopReason;
-          return AssistantLoopEnd.discarded;
+        switch (reply.status) {
+          case AssistantReplyStatus.done:
+            break;
+          case AssistantReplyStatus.stopped:
+            return AssistantLoopEnd.interrupted;
+          case AssistantReplyStatus.refused:
+            transcript.declined();
+            lastDiscardReason = 'refusal';
+            return AssistantLoopEnd.discarded;
+          case AssistantReplyStatus.failed:
+            final error = reply.errorType;
+            if (error == null) {
+              lastDiscardReason = reply.stopReason;
+              return AssistantLoopEnd.discarded;
+            }
+            // It broke off partway.
+            if (error == 'upstream_unavailable' && reply.retryAfter == null) {
+              return AssistantLoopEnd.interrupted;
+            }
+            lastRefusal = AssistantModelRefused(
+              error,
+              retryAfter: reply.retryAfter,
+            );
+            return AssistantLoopEnd.refused;
         }
-        if (outcome.toolUses.isEmpty) return AssistantLoopEnd.answered;
+
+        transcript.replied(reply.toolUses);
+        if (reply.toolUses.isEmpty) return AssistantLoopEnd.answered;
 
         emit(
           AssistantToolsCalled(
-            changes: outcome.toolUses.any(
+            changes: reply.toolUses.any(
               (use) => assistantTool(use.name)?.isWrite ?? false,
             ),
           ),
         );
-        final results = await _runTools(outcome.toolUses, emit);
-        if (_pending.isNotEmpty) {
-          if (_stopRequested) {
-            // Stop while the turn ran: nothing is proposed.
-            _pending.clear();
-            transcript.addUserTurn(
-              results: results,
-              unansweredReason: 'Not done. $_stopReason',
-            );
-            return AssistantLoopEnd.stopped;
-          }
+        final results = await _runTools(reply.toolUses, emit);
+        if (_pending.isNotEmpty && !_stopRequested) {
           _held.addAll(results);
           for (final w in _pending) {
             emit(AssistantWriteProposed(w));
           }
           return AssistantLoopEnd.awaitingApproval;
         }
-        transcript.addUserTurn(results: results);
+        // Stopped while the turn ran: nothing is proposed.
+        _pending.clear();
+        _unsent = AssistantRequest(
+          results: transcript.answer(
+            results,
+            unansweredReason: 'Not done. $_stopReason',
+          ),
+        );
         if (_stopRequested) return AssistantLoopEnd.stopped;
       }
       return AssistantLoopEnd.roundCap;
+    } on AssistantModelRefused catch (e) {
+      if (_stopRequested) return AssistantLoopEnd.stopped;
+      lastRefusal = e;
+      return AssistantLoopEnd.refused;
+    } catch (_) {
+      if (_stopRequested) return AssistantLoopEnd.stopped;
+      return AssistantLoopEnd.interrupted;
     } finally {
+      _stream = null;
       _running = false;
+    }
+  }
+
+  /// Makes [_next] what is sent, with what the server has not taken yet. That
+  /// first goes again on its own if it may have landed, so that the server
+  /// never takes it twice.
+  Future<void> _settle() async {
+    final next = _next;
+    if (next == null) return;
+    final earlier = _unsent;
+    if (earlier != null && _mayHaveLanded) {
+      try {
+        final stream = await model.send(earlier, toolsHash: toolsHash);
+        _unsent = null;
+        // Moved on from: whatever it says is not waited for.
+        await stream.stop();
+      } on AssistantModelRefused catch (e) {
+        // It never did, so it goes with [next]; or there is still no telling.
+        if (!e.fromServer) rethrow;
+      }
+      _mayHaveLanded = false;
+    }
+    _unsent = _unsent?.followedBy(next) ?? next;
+    _next = null;
+  }
+
+  /// Sends what the server has not taken yet, or asks for the last reply
+  /// again.
+  Future<AssistantModelStream> _ask() async {
+    final request = _unsent;
+    if (request == null) return model.retry();
+    try {
+      final stream = await model.send(request, toolsHash: toolsHash);
+      _unsent = null;
+      _mayHaveLanded = false;
+      return stream;
+    } on AssistantModelRefused catch (e) {
+      // A try that was never sent says nothing of an earlier one.
+      _mayHaveLanded = e.mayHaveLanded || (_mayHaveLanded && !e.fromServer);
+      rethrow;
+    } catch (_) {
+      _mayHaveLanded = true;
+      rethrow;
     }
   }
 
   /// Runs the reads, and turns each valid write into a pending change
   /// (which has no result yet). Results come back in call order.
   Future<List<AssistantToolResult>> _runTools(
+    List<AssistantToolUse> uses,
+    void Function(AssistantLoopEvent) emit,
+  ) async {
+    _lookingUp = true;
+    try {
+      return await _runEach(uses, emit);
+    } finally {
+      _lookingUp = false;
+    }
+  }
+
+  Future<List<AssistantToolResult>> _runEach(
     List<AssistantToolUse> uses,
     void Function(AssistantLoopEvent) emit,
   ) async {

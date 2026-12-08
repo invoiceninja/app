@@ -11,68 +11,29 @@ import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/assistant_transcript.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 
-/// A scripted model: each turn is a list of events, or a refusal.
-class _Model implements AssistantModelPort {
-  _Model(this.turns);
-  final List<Object> turns;
-  final sent = <String>[];
-  _Stream? current;
+import '../../_assistant_server.dart';
 
-  @override
-  Future<AssistantModelStream> open({
-    required String messagesJson,
-    required String toolsHash,
-  }) async {
-    sent.add(messagesJson);
-    final turn = turns.removeAt(0);
-    if (turn is AssistantModelRefused) throw turn;
-    return current = _Stream(turn as List<Map<String, Object?>>);
-  }
-}
+typedef _Model = ScriptedAssistantModel;
 
-class _Stream implements AssistantModelStream {
-  _Stream(List<Map<String, Object?>> script) {
-    scheduleMicrotask(() async {
-      for (final e in script) {
-        if (controller.isClosed) return;
-        if (e['type'] == '__hang') return;
-        controller.add((event: e['type'] as String?, data: jsonEncode(e)));
-        await Future<void>.delayed(Duration.zero);
-      }
-      await controller.close();
-    });
-  }
-
-  final controller = StreamController<({String? event, String data})>();
-  bool cancelled = false;
-
-  @override
-  Stream<({String? event, String data})> get events => controller.stream;
-
-  @override
-  void cancel() {
-    cancelled = true;
-    controller.close();
-  }
-}
-
-/// A model whose turn opens only when the test says so.
-class _SlowModel implements AssistantModelPort {
-  _SlowModel(this.opened, this.release);
+/// A model that takes a message only when the test says so.
+class _SlowModel extends ScriptedAssistantModel {
+  _SlowModel(this.opened, this.release)
+    : super([
+        <Map<String, Object?>>[
+          {'type': '__hang'},
+        ],
+      ]);
   final Completer<void> opened;
   final Completer<void> release;
-  _Stream? stream;
 
   @override
-  Future<AssistantModelStream> open({
-    required String messagesJson,
+  Future<AssistantModelStream> send(
+    AssistantRequest request, {
     required String toolsHash,
   }) async {
     opened.complete();
     await release.future;
-    return stream = _Stream([
-      {'type': '__hang'},
-    ]);
+    return super.send(request, toolsHash: toolsHash);
   }
 }
 
@@ -733,18 +694,16 @@ void main() {
 
   test('a stream cut before message_stop stores and runs nothing', () async {
     final tools = _Tools((_) async => const AssistantToolSucceeded(null));
-    final loop = _loop(
-      _Model([
-        _turn(
-          tools: [('tu_1', 'find_clients', <String, Object?>{})],
-          stop: false,
-        ),
-      ]),
-      tools,
-    );
+    final model = _Model([
+      _turn(
+        tools: [('tu_1', 'find_clients', <String, Object?>{})],
+        stop: false,
+      ),
+    ]);
+    final loop = _loop(model, tools);
     expect(await loop.send('q', onEvent: (_) {}), AssistantLoopEnd.interrupted);
     expect(tools.calls, isEmpty);
-    expect(loop.transcript.messages, hasLength(1));
+    expect(model.messages, hasLength(1));
   });
 
   test('a refusal stop is discarded', () async {
@@ -809,35 +768,356 @@ void main() {
     final run = loop.send('q', onEvent: (_) {});
     await opened.future;
     loop.stop();
-    release.complete();
+    // Not held up by it...
     expect(await run, AssistantLoopEnd.stopped);
-    expect(model.stream!.cancelled, isTrue);
+    expect(loop.isRunning, isFalse);
+    expect(model.current, isNull);
+    // ...and stopped once it was taken, before the next is sent.
+    release.complete();
+    await Future<void>.delayed(Duration.zero);
+    expect(model.current!.cancelled, isTrue);
   });
 
-  test('a new message answers tool calls left unanswered', () async {
-    final model = _Model([_turn(text: 'later')]);
+  group('what the server has not taken is never lost', () {
+    const read = ('tu_1', 'find_clients', <String, Object?>{});
+    _Tools tools() => _Tools((_) async => AssistantToolSucceeded(_page(1)));
+    const refused = AssistantModelRefused('upstream_busy');
+    const offline = AssistantModelRefused('offline', fromServer: false);
+    const lost = AssistantModelRefused(
+      'offline',
+      fromServer: false,
+      mayHaveLanded: true,
+    );
+
+    test('a message it refused is sent again as it was', () async {
+      final model = _Model([offline, _turn(text: 'Hi')]);
+      final loop = _loop(model, tools());
+      expect(await loop.send('q', onEvent: (_) {}), AssistantLoopEnd.refused);
+      expect(loop.unsentText, 'q');
+      expect(await loop.resume(onEvent: (_) {}), AssistantLoopEnd.answered);
+      expect(loop.unsentText, '');
+      expect(model.requests.map((r) => r.key).toSet(), hasLength(1));
+      expect(model.retries, 0);
+    });
+
+    test('one it refused goes with the next, as one', () async {
+      final model = _Model([offline, _turn(text: 'Hi')]);
+      final loop = _loop(model, tools());
+      await loop.send('one', context: 'c1', onEvent: (_) {});
+      expect(
+        await loop.send('two', context: 'c2', onEvent: (_) {}),
+        AssistantLoopEnd.answered,
+      );
+      final sent = model.requests.last;
+      expect((sent.text, sent.context), ('one\n\ntwo', 'c2'));
+      expect(model.requests, hasLength(2));
+      expect(sent.key, isNot(model.requests.first.key));
+    });
+
+    test('one that may have landed is settled before the next', () async {
+      final model = _Model([lost, _turn(text: 'One'), _turn(text: 'Two')]);
+      final loop = _loop(model, tools());
+      await loop.send('one', onEvent: (_) {});
+      final heard = StringBuffer();
+      expect(
+        await loop.send(
+          'two',
+          onEvent: (e) {
+            if (e is AssistantTextArrived) heard.write(e.delta);
+          },
+        ),
+        AssistantLoopEnd.answered,
+      );
+      // The same request, with its own key, then the new one alone.
+      expect(model.requests.map((r) => r.text), ['one', 'one', 'two']);
+      expect(model.requests[1].key, model.requests[0].key);
+      expect('$heard', 'Two');
+    });
+
+    test('while there is no telling, both wait', () async {
+      final model = _Model([lost, lost, _turn(text: '1'), _turn(text: '2')]);
+      final loop = _loop(model, tools());
+      await loop.send('one', onEvent: (_) {});
+      expect(await loop.send('two', onEvent: (_) {}), AssistantLoopEnd.refused);
+      expect(loop.unsentText, 'one\n\ntwo');
+      expect(await loop.resume(onEvent: (_) {}), AssistantLoopEnd.answered);
+      expect(model.requests.map((r) => r.text), ['one', 'one', 'one', 'two']);
+      expect(model.requests.take(3).map((r) => r.key).toSet(), hasLength(1));
+    });
+
+    test(
+      'a try that never left says nothing of one that may have landed',
+      () async {
+        // Lost, then offline: by Retry, or by the next message.
+        for (final typed in [false, true]) {
+          final model = _Model([
+            lost,
+            offline,
+            _turn(text: '1'),
+            _turn(text: '2'),
+          ]);
+          final loop = _loop(model, tools());
+          await loop.send('one', onEvent: (_) {});
+          if (typed) {
+            await loop.send('two', onEvent: (_) {});
+            await loop.resume(onEvent: (_) {});
+          } else {
+            await loop.resume(onEvent: (_) {});
+            await loop.send('two', onEvent: (_) {});
+          }
+          expect(model.requests.map((r) => r.text), [
+            'one',
+            'one',
+            'one',
+            'two',
+          ]);
+          expect(
+            model.requests.take(3).map((r) => r.key).toSet(),
+            hasLength(1),
+          );
+        }
+      },
+    );
+
+    test('once the server says no, it did not land', () async {
+      final model = _Model([lost, refused, _turn(text: 'both')]);
+      final loop = _loop(model, tools());
+      await loop.send('one', onEvent: (_) {});
+      await loop.resume(onEvent: (_) {});
+      await loop.send('two', onEvent: (_) {});
+      expect(model.requests.last.text, 'one\n\ntwo');
+    });
+
+    test('given back, it is not sent again', () async {
+      final model = _Model([refused, _turn(text: 'Hi')]);
+      final loop = _loop(model, tools());
+      await loop.send('one', onEvent: (_) {});
+      expect(loop.takeBack(), 'one');
+      expect(loop.takeBack(), '');
+      await loop.send('two', onEvent: (_) {});
+      expect(model.requests.last.text, 'two');
+    });
+
+    test(
+      'what a change came to survives a lost answer, and is sent once',
+      () async {
+        for (final refusal in [refused, offline, lost]) {
+          final model = _Model([
+            _turn(
+              tools: [
+                (
+                  'tu_1',
+                  'mark_invoices_paid',
+                  {
+                    'invoice_ids': ['A1'],
+                  },
+                ),
+              ],
+            ),
+            refusal,
+            if (refusal.mayHaveLanded) _turn(text: 'Done.'),
+            _turn(text: 'Sure.'),
+          ]);
+          final loop = _loop(model, tools(), phase: AssistantPhase.pitchWrites);
+          expect(
+            await loop.send('pay', onEvent: (_) {}),
+            AssistantLoopEnd.awaitingApproval,
+          );
+          loop.settleWrite(
+            'tu_1',
+            const AssistantToolResult(toolUseId: 'tu_1', content: 'Paid 0042.'),
+            approved: true,
+          );
+          expect(
+            await loop.continueAfterWrites(onEvent: (_) {}),
+            AssistantLoopEnd.refused,
+          );
+          expect(
+            await loop.send('thanks', onEvent: (_) {}),
+            AssistantLoopEnd.answered,
+          );
+          // However it went, the server was told, and never that it wasn't.
+          final results = [
+            for (final r in model.requests) ...r.results,
+          ].map((r) => (r.toolUseId, r.content)).toSet();
+          expect(results, {('tu_1', 'Paid 0042.')});
+          expect(
+            jsonEncode(model.messages.last.blocks.map((b) => b.json).toList()),
+            isNot(contains('Not run')),
+          );
+          expect('Paid 0042.'.allMatches(model.sent.last), hasLength(1));
+        }
+      },
+    );
+
+    test('results a stop left go with the next message', () async {
+      final release = Completer<void>();
+      final model = _Model([
+        _turn(tools: [read]),
+        _turn(text: 'OK'),
+      ]);
+      final loop = _loop(
+        model,
+        _Tools((_) async {
+          await release.future;
+          return const AssistantToolSucceeded(null);
+        }),
+      );
+      final run = loop.send(
+        'q',
+        onEvent: (e) {
+          if (e is AssistantToolRunning) loop.stop();
+        },
+      );
+      expect(await run, AssistantLoopEnd.stopped);
+      release.complete();
+      await loop.send('never mind', onEvent: (_) {});
+      final sent = model.requests.last;
+      expect(sent.text, 'never mind');
+      expect(sent.results.single.toolUseId, 'tu_1');
+      expect(sent.results.single.content, contains('stopped'));
+    });
+
+    test('results the round cap held back are sent by Continue', () async {
+      final model = _Model([
+        _turn(tools: [read]),
+        _turn(text: 'OK'),
+      ]);
+      final loop = _loop(model, tools(), maxRounds: 1);
+      expect(await loop.send('q', onEvent: (_) {}), AssistantLoopEnd.roundCap);
+      expect(await loop.resume(onEvent: (_) {}), AssistantLoopEnd.answered);
+      expect(model.requests.last.results.single.toolUseId, 'tu_1');
+    });
+  });
+
+  test(
+    'a message the server took is asked about again, not sent again',
+    () async {
+      final model = _Model([
+        _turn(text: 'half', stop: false),
+        _turn(text: 'whole'),
+      ]);
+      final loop = _loop(
+        model,
+        _Tools((_) async => const AssistantToolSucceeded(null)),
+      );
+      expect(
+        await loop.send('q', onEvent: (_) {}),
+        AssistantLoopEnd.interrupted,
+      );
+      expect(await loop.resume(onEvent: (_) {}), AssistantLoopEnd.answered);
+      expect(model.requests, hasLength(1));
+      expect(model.retries, 1);
+    },
+  );
+
+  test('another app\'s reply is stopped first, when asked', () async {
+    final model = _Model([
+      const AssistantModelRefused('message_in_progress', messageId: 'm9'),
+      _turn(text: 'Hi'),
+    ]);
     final loop = _loop(
       model,
       _Tools((_) async => const AssistantToolSucceeded(null)),
     );
-    // A tool call whose results never came (the app was stopped).
-    loop.transcript
-      ..addUserTurn(text: 'first')
-      ..addAssistantTurn([
-        jsonEncode({
-          'type': 'tool_use',
-          'id': 'tu_1',
-          'name': 'find_clients',
-          'input': <String, Object?>{},
-        }),
-      ], stopReason: 'tool_use');
+    expect(await loop.send('q', onEvent: (_) {}), AssistantLoopEnd.refused);
+    expect(loop.lastRefusal!.messageId, 'm9');
+    expect(
+      await loop.resume(onEvent: (_) {}, stopping: 'm9'),
+      AssistantLoopEnd.answered,
+    );
+    expect(model.stopped, ['m9']);
+    expect(model.requests.map((r) => r.key).toSet(), hasLength(1));
+  });
 
+  test(
+    'nothing is sent before the server has stopped the last reply',
+    () async {
+      final gate = Completer<void>();
+      final model = _GatedModel(gate);
+      final loop = _loop(
+        model,
+        _Tools((_) async => const AssistantToolSucceeded(null)),
+      );
+      final run = loop.send(
+        'one',
+        onEvent: (e) {
+          if (e is AssistantTextArrived) loop.stop();
+        },
+      );
+      expect(await run, AssistantLoopEnd.stopped);
+      final next = loop.send('two', onEvent: (_) {});
+      await Future<void>.delayed(Duration.zero);
+      expect(model.requests, hasLength(1));
+      gate.complete();
+      expect(await next, AssistantLoopEnd.answered);
+      expect(model.requests, hasLength(2));
+    },
+  );
+
+  test('a new message answers tool calls left unanswered', () async {
+    final model = _Model([
+      _turn(
+        tools: [
+          (
+            'tu_1',
+            'mark_invoices_paid',
+            {
+              'invoice_ids': ['A1'],
+            },
+          ),
+        ],
+      ),
+      _turn(text: 'later'),
+    ]);
+    final loop = _loop(
+      model,
+      _Tools((_) async => const AssistantToolSucceeded(null)),
+      phase: AssistantPhase.pitchWrites,
+    );
+    await loop.send('first', onEvent: (_) {});
     await loop.send('second', onEvent: (_) {});
 
-    final last = (jsonDecode(model.sent.single) as List).last as Map;
+    final last = (jsonDecode(model.sent.last) as List).last as Map;
     expect((last['content'] as List).map((b) => (b as Map)['type']), [
       'tool_result',
       'text',
     ]);
   });
+}
+
+/// A model whose replies the server is slow to stop.
+class _GatedModel extends ScriptedAssistantModel {
+  _GatedModel(this.gate)
+    : super([
+        [
+          ..._turn(text: 'half').take(3),
+          {'type': '__hang'},
+        ],
+        _turn(text: 'Hi'),
+      ]);
+  final Completer<void> gate;
+
+  @override
+  Future<AssistantModelStream> send(
+    AssistantRequest request, {
+    required String toolsHash,
+  }) async =>
+      _GatedReply(await super.send(request, toolsHash: toolsHash), gate);
+}
+
+class _GatedReply implements AssistantModelStream {
+  _GatedReply(this.inner, this.gate);
+  final AssistantModelStream inner;
+  final Completer<void> gate;
+
+  @override
+  Stream<String> get text => inner.text;
+  @override
+  Future<AssistantModelReply> get reply => inner.reply;
+  @override
+  Future<void> stop() async {
+    await inner.stop();
+    await gate.future;
+  }
 }

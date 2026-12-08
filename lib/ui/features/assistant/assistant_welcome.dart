@@ -332,6 +332,11 @@ class _AssistantWelcomeState extends State<AssistantWelcome> {
           const SizedBox(height: InSpacing.xs),
           _Words(context.tr('assistant_consent_body')),
           const SizedBox(height: InSpacing.sm),
+          // What a build agrees to: the server stores chats from version 3.
+          if (kAssistantConsentVersion >= 3) ...[
+            _Words(context.tr('assistant_consent_saved')),
+            const SizedBox(height: InSpacing.sm),
+          ],
           _Words(context.tr('assistant_consent_body_2')),
           const SizedBox(height: InSpacing.sm),
           _Words(context.tr('assistant_consent_off_note')),

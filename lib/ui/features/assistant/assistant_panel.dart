@@ -446,10 +446,13 @@ class _ChatView extends StatelessWidget {
                                       ? vm.continueRun
                                       : null,
                                   onRetry:
-                                      controller.isOnline &&
-                                          vm.canRetry &&
-                                          identical(item, items.last)
+                                      !controller.isOnline ||
+                                          !identical(item, items.last)
+                                      ? null
+                                      : vm.canRetry
                                       ? vm.retry
+                                      : vm.canStopOther
+                                      ? vm.stopOtherAndSend
                                       : null,
                                   onCopy: () => _copy(context, vm, item),
                                   onReport: controller.canReport
@@ -1096,14 +1099,20 @@ class _ComposerState extends State<_Composer> {
     super.dispose();
   }
 
+  /// Whether a message can go now: one that arrives while a reply is being
+  /// written stops it, but nothing stops a change being made.
+  bool get _canSend =>
+      !widget.vm.isWriting && !widget.vm.isInterrupting && !widget.offline;
+
   void _send() {
     final text = _text.text;
-    if (text.trim().isEmpty || widget.vm.isWorking || widget.offline) return;
+    if (text.trim().isEmpty || !_canSend) return;
     final record = widget.record;
     _text.clear();
     widget.vm.send(
       text,
       screen: record == null ? null : '${record.type} ${record.id}',
+      interrupts: true,
     );
     _focus.requestFocus();
   }
@@ -1154,7 +1163,6 @@ class _ComposerState extends State<_Composer> {
   @override
   Widget build(BuildContext context) {
     final theme = context.inTheme;
-    final working = widget.vm.isWorking;
     final streaming = widget.vm.isStreaming;
     final pending = widget.vm.hasWaitingChange;
     // On a hardware keyboard Enter sends and Shift+Enter is a new line; on
@@ -1216,18 +1224,26 @@ class _ComposerState extends State<_Composer> {
                 ),
               ),
             ),
-          if (widget.offline || pending)
-            Padding(
-              padding: const EdgeInsets.only(bottom: InSpacing.xs),
-              child: Text(
-                context.tr(
-                  widget.offline
-                      ? 'assistant_offline'
-                      : 'assistant_pending_replaces',
+          ValueListenableBuilder(
+            valueListenable: _text,
+            builder: (context, value, _) {
+              final note = widget.offline
+                  ? 'assistant_offline'
+                  : pending
+                  ? 'assistant_pending_replaces'
+                  : streaming && value.text.trim().isNotEmpty
+                  ? 'assistant_sending_stops'
+                  : null;
+              if (note == null) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(bottom: InSpacing.xs),
+                child: Text(
+                  context.tr(note),
+                  style: TextStyle(fontSize: 12, color: theme.ink2),
                 ),
-                style: TextStyle(fontSize: 12, color: theme.ink2),
-              ),
-            ),
+              );
+            },
+          ),
           Container(
             padding: const EdgeInsetsDirectional.only(
               start: 12,
@@ -1264,29 +1280,32 @@ class _ComposerState extends State<_Composer> {
                 ),
                 const SizedBox(width: InSpacing.sm),
                 TextFieldTapRegion(
-                  child: streaming
-                      ? IconButton.outlined(
-                          style: _squareish,
-                          tooltip: context.tr('assistant_stop'),
-                          icon: const Icon(Icons.stop_rounded, size: 18),
-                          onPressed: widget.vm.stop,
-                        )
-                      : ValueListenableBuilder(
-                          valueListenable: _text,
-                          builder: (context, value, _) => IconButton.filled(
-                            style: _squareish,
-                            tooltip: context.tr('assistant_send'),
-                            icon: const Icon(Icons.arrow_upward, size: 18),
-                            // A change being made can't be stopped; the
-                            // composer waits for it.
-                            onPressed:
-                                working ||
-                                    widget.offline ||
-                                    value.text.trim().isEmpty
-                                ? null
-                                : _send,
-                          ),
-                        ),
+                  child: ValueListenableBuilder(
+                    valueListenable: _text,
+                    builder: (context, value, _) {
+                      final typed = value.text.trim().isNotEmpty;
+                      return Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: InSpacing.xs,
+                        children: [
+                          if (streaming)
+                            IconButton.outlined(
+                              style: _squareish,
+                              tooltip: context.tr('assistant_stop'),
+                              icon: const Icon(Icons.stop_rounded, size: 18),
+                              onPressed: widget.vm.stop,
+                            ),
+                          if (!streaming || typed)
+                            IconButton.filled(
+                              style: _squareish,
+                              tooltip: context.tr('assistant_send'),
+                              icon: const Icon(Icons.arrow_upward, size: 18),
+                              onPressed: typed && _canSend ? _send : null,
+                            ),
+                        ],
+                      );
+                    },
+                  ),
                 ),
               ],
             ),
@@ -1750,7 +1769,8 @@ class _AnnouncedReplyState extends State<_AnnouncedReply> {
       );
       final notice = widget.reply.notice;
       final text = [
-        widget.text().trim(),
+        // Not what they just stopped, often to say something else.
+        if (notice != AssistantNotice.stopped) widget.text().trim(),
         if (waiting) context.tr('assistant_awaiting'),
         // A reply that failed usually has no words: the notice is what
         // there is to hear (and when the allowance resets).

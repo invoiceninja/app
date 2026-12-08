@@ -15,6 +15,7 @@ import 'package:admin/data/services/password_cache.dart';
 import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_loop.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
+import 'package:admin/domain/assistant/assistant_transcript.dart';
 import 'package:admin/domain/assistant/assistant_write_runner.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 
@@ -275,7 +276,7 @@ void main() {
       });
 
       final loop = AssistantLoop(
-        model: AssistantApiModelPort(AssistantApi(api, sessionId: 's1')),
+        model: AssistantApiModelPort(AssistantApi(api)),
         tools: McpToolPort(McpClient(api)),
         projector: AssistantResultProjector(
           clientLookup: (_) =>
@@ -291,14 +292,16 @@ void main() {
       // The MCP call is the mapped one.
       final args = (mcpCalls.single['params'] as Map)['arguments'] as Map;
       expect((args['query'] as Map)['overdue'], 'true');
-      // The second proxy body replays the signed thinking block exactly and
-      // carries the projected result, without the private notes.
-      final second = proxyBodies[1];
-      expect(jsonDecode(second)['tools_hash'], 'h1');
-      expect(second, contains('"signature":"sig/1"'));
-      expect(second, contains('Pinecrest'));
-      expect(second, isNot(contains('never sent to the model')));
-      expect(loop.transcript.messages, hasLength(4));
+      // The second message carries the projected result, without the private
+      // notes, and nothing of what came before: the server keeps that.
+      final second = jsonDecode(proxyBodies[1]) as Map;
+      expect(second['tools_hash'], 'h1');
+      expect(second['conversation_id'], 'conversation-1');
+      expect(second.containsKey('text'), isFalse);
+      expect(proxyBodies[1], contains('Pinecrest'));
+      expect(proxyBodies[1], isNot(contains('never sent to the model')));
+      expect(proxyBodies[1], isNot(contains('What is overdue?')));
+      expect(jsonDecode(proxyBodies[0]), isNot(contains('conversation_id')));
     },
   );
 
@@ -307,9 +310,9 @@ void main() {
       (_) async =>
           http.Response('{"error_type":"consent_required","message":"x"}', 403),
     );
-    final port = AssistantApiModelPort(AssistantApi(api, sessionId: 's'));
+    final port = AssistantApiModelPort(AssistantApi(api));
     await expectLater(
-      port.open(messagesJson: '[]', toolsHash: 'h'),
+      port.send(_question, toolsHash: 'h'),
       throwsA(
         isA<AssistantModelRefused>().having(
           (e) => e.code,
@@ -320,33 +323,21 @@ void main() {
     );
   });
 
-  test('a turn refused upstream after its 202 ends the loop refused, with '
-      'the server\'s reason and wait', () async {
+  test('a reply that fails ends the loop refused, with the server\'s reason '
+      'and wait', () async {
     final api = _api((req) async {
-      if (req.url.path == AssistantApi.messagesPath) {
-        return http.Response('{"turn_id":"t9","channel":"","event":"x"}', 202);
-      }
+      if (req.url.path == AssistantApi.messagesPath) return _ticket('m9');
       return http.Response(
         jsonEncode({
-          'turn_id': 't9',
-          'messages': [
-            {
-              'turn_id': 't9',
-              'seq': 1,
-              'events': <Object?>[],
-              'done': true,
-              'status': 'refused',
-              'error_type': 'upstream_busy',
-              'retry_after': 15,
-            },
-          ],
-          'done': true,
+          'status': 'failed',
+          'error_type': 'upstream_busy',
+          'retry_after': 15,
         }),
         200,
       );
     });
     final loop = AssistantLoop(
-      model: AssistantApiModelPort(AssistantApi(api, sessionId: 's')),
+      model: AssistantApiModelPort(AssistantApi(api)),
       tools: McpToolPort(McpClient(api)),
       projector: AssistantResultProjector(clientLookup: (_) => null),
       toolsHash: 'h',
@@ -358,43 +349,33 @@ void main() {
     expect(loop.lastRefusal?.retryAfter, const Duration(seconds: 15));
   });
 
-  test('over a joined socket, the turn arrives there and is never fetched; '
-      'a stop is a DELETE in the turn\'s company', () async {
+  test('over a joined socket the text arrives there; a stop is a DELETE in '
+      'the conversation\'s company', () async {
     final seen = <String>[];
     final api = _api((req) async {
       seen.add('${req.method} ${req.url.path}');
-      if (req.url.path == AssistantApi.messagesPath) {
-        return http.Response(
-          '{"turn_id":"t2","channel":"private-user-a-u","event":"assistant.turn"}',
-          202,
-        );
-      }
-      return http.Response('', 204);
+      return req.url.path == AssistantApi.messagesPath
+          ? _ticket('m2', channel: 'private-user-a-u')
+          : http.Response('{"status":"stopped"}', 200);
     });
     final socket = _FakeSocket(joined: 'private-user-a-u');
     final port = AssistantApiModelPort(
-      AssistantApi(api, sessionId: 's'),
+      AssistantApi(api),
       companyId: 'co1',
       socket: socket,
     );
-    final stream = await port.open(messagesJson: '[]', toolsHash: 'h');
-    final events = <String?>[];
-    final read = stream.events.forEach((e) => events.add(e.event));
-    socket.add(
-      const AssistantTurnMessage(
-        turnId: 't2',
-        seq: 1,
-        events: [(event: 'message_start', data: '{}')],
-      ),
-    );
+    final stream = await port.send(_question, toolsHash: 'h');
+    final text = <String>[];
+    final read = stream.text.forEach(text.add);
+    socket.add(const AssistantReplyPart(messageId: 'm2', text: 'Hi'));
     await Future<void>.delayed(Duration.zero);
-    stream.cancel();
+    await stream.stop();
     await read;
-    await Future<void>.delayed(Duration.zero);
-    expect(events, ['message_start']);
+    expect(text, ['Hi']);
+    expect((await stream.reply).status, AssistantReplyStatus.stopped);
     expect(seen, [
       'POST ${AssistantApi.messagesPath}',
-      'DELETE ${AssistantApi.turnsPath}/t2',
+      'DELETE ${AssistantApi.messagesPath}/m2',
     ]);
   });
 
@@ -402,24 +383,135 @@ void main() {
     final seen = <String>[];
     final api = _api((req) async {
       seen.add('${req.method} ${req.url.path}');
-      return http.Response(
-        '{"turn_id":"t3","channel":"private-user-b-u","event":"assistant.turn"}',
-        202,
-      );
+      return req.method == 'POST'
+          ? _ticket('m3', channel: 'private-user-b-u')
+          : http.Response('{"status":"running"}', 200);
     });
     final port = AssistantApiModelPort(
-      AssistantApi(api, sessionId: 's'),
+      AssistantApi(api),
       companyId: 'co1',
       socket: _FakeSocket(joined: 'private-user-a-u'),
     );
-    final stream = await port.open(messagesJson: '[]', toolsHash: 'h');
+    final stream = await port.send(_question, toolsHash: 'h');
     await Future<void>.delayed(const Duration(milliseconds: 50));
-    stream.cancel();
-    // Fetched at once, not after the socket's two seconds.
+    await stream.stop();
+    // Fetched at once, not after the socket's four seconds.
     expect(seen.take(2), [
       'POST ${AssistantApi.messagesPath}',
-      'GET ${AssistantApi.turnsPath}/t3',
+      'GET ${AssistantApi.messagesPath}/m3',
     ]);
+  });
+
+  test('a conversation goes on, is asked again and deleted by its ids', () async {
+    final seen = <String>[];
+    final api = _api((req) async {
+      seen.add(
+        '${req.method} ${req.url.path} '
+        '${req.body.isEmpty ? '' : (jsonDecode(req.body) as Map)['conversation_id'] ?? ''}',
+      );
+      if (req.method == 'POST') return _ticket('m${seen.length}');
+      return http.Response('{"status":"done"}', 200);
+    });
+    final port = AssistantApiModelPort(AssistantApi(api), companyId: 'co1');
+    // Nothing there yet.
+    port.forget();
+    for (final open in [
+      () => port.send(_question, toolsHash: 'h'),
+      () => port.send(_question, toolsHash: 'h'),
+      port.retry,
+    ]) {
+      final stream = await open();
+      await stream.text.drain<void>();
+      expect((await stream.reply).status, AssistantReplyStatus.done);
+    }
+    port.forget();
+    // Once.
+    port.forget();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(seen.where((s) => !s.startsWith('GET')), [
+      'POST ${AssistantApi.messagesPath} ',
+      'POST ${AssistantApi.messagesPath} c1',
+      'POST ${AssistantApi.messagesPath}/m3/retry ',
+      'DELETE ${AssistantApi.conversationsPath}/c1 ',
+    ]);
+  });
+
+  test('a reply of its own in the way is stopped, and the message sent; '
+      'another app\'s is not', () async {
+    final seen = <String>[];
+    final bodies = <String>[];
+    var busy = '';
+    final api = _api((req) async {
+      seen.add('${req.method} ${req.url.path}');
+      if (req.method == 'DELETE') {
+        busy = '';
+        return http.Response('{"status":"stopped"}', 200);
+      }
+      if (req.method == 'GET') return http.Response('{"status":"done"}', 200);
+      bodies.add(req.body);
+      return busy.isEmpty
+          ? _ticket('m1')
+          : http.Response(
+              '{"error_type":"message_in_progress","message_id":"$busy"}',
+              409,
+            );
+    });
+    // Another conversation's port (before a company switch) started it.
+    final started = <String>{};
+    AssistantApiModelPort port() => AssistantApiModelPort(
+      AssistantApi(api),
+      companyId: 'co1',
+      started: started,
+    );
+    await (await port().send(_question, toolsHash: 'h')).stop();
+    seen.clear();
+    bodies.clear();
+
+    busy = 'm1';
+    await (await port().send(_question, toolsHash: 'h')).stop();
+    expect(seen.take(3), [
+      'POST ${AssistantApi.messagesPath}',
+      'DELETE ${AssistantApi.messagesPath}/m1',
+      'POST ${AssistantApi.messagesPath}',
+    ]);
+    expect(bodies.first, bodies.last);
+
+    busy = 'm7';
+    seen.clear();
+    await expectLater(
+      port().send(_question, toolsHash: 'h'),
+      throwsA(
+        isA<AssistantModelRefused>()
+            .having((e) => e.code, 'code', 'message_in_progress')
+            .having((e) => e.messageId, 'messageId', 'm7'),
+      ),
+    );
+    expect(seen, ['POST ${AssistantApi.messagesPath}']);
+    await port().stop('m7');
+    expect(seen.last, 'DELETE ${AssistantApi.messagesPath}/m7');
+  });
+
+  test('a reply whose conversation is gone counts as stopped', () async {
+    var busy = false;
+    final api = _api((req) async {
+      if (req.method == 'GET') return http.Response('{"status":"done"}', 200);
+      if (req.method == 'DELETE') {
+        busy = false;
+        return http.Response('{"error_type":"conversation_not_found"}', 404);
+      }
+      return busy
+          ? http.Response(
+              '{"error_type":"message_in_progress","message_id":"m1"}',
+              409,
+            )
+          : _ticket('m1');
+    });
+    final port = AssistantApiModelPort(AssistantApi(api), companyId: 'co1');
+    await (await port.send(_question, toolsHash: 'h')).stop();
+    await port.stop('m1');
+    busy = true;
+    final stream = await port.send(_question, toolsHash: 'h');
+    expect((await stream.reply).status, AssistantReplyStatus.done);
   });
 
   test('a request after a company switch is refused, not sent', () async {
@@ -430,11 +522,11 @@ void main() {
     });
     // The session's credentials belong to another company than the port's.
     final port = AssistantApiModelPort(
-      AssistantApi(api, sessionId: 's'),
+      AssistantApi(api),
       companyId: 'other-company',
     );
     await expectLater(
-      port.open(messagesJson: '[]', toolsHash: 'h'),
+      port.send(_question, toolsHash: 'h'),
       throwsA(
         isA<AssistantModelRefused>().having(
           (e) => e.code,
@@ -451,16 +543,39 @@ void main() {
     expect(sent, 0);
   });
 
-  test('an unreachable server is offline, not a crash', () async {
-    final api = _api(
+  test('an unreachable server is offline, not a crash, and may have taken the '
+      'message unless it surely was not sent', () async {
+    Future<AssistantModelRefused> refusal(
+      Future<http.Response> Function(http.Request) handler,
+    ) async {
+      try {
+        await AssistantApiModelPort(
+          AssistantApi(_api(handler)),
+        ).send(_question, toolsHash: 'h');
+      } on AssistantModelRefused catch (e) {
+        return e;
+      }
+      throw StateError('Not refused');
+    }
+
+    final down = await refusal(
       (req) async => throw http.ClientException('down', req.url),
     );
-    final port = AssistantApiModelPort(AssistantApi(api, sessionId: 's'));
-    await expectLater(
-      port.open(messagesJson: '[]', toolsHash: 'h'),
-      throwsA(
-        isA<AssistantModelRefused>().having((e) => e.code, 'code', 'offline'),
-      ),
+    expect(
+      (down.code, down.mayHaveLanded, down.fromServer),
+      ('offline', true, false),
+    );
+    final gateway = await refusal((_) async => http.Response('<html>', 504));
+    expect(
+      (gateway.code, gateway.mayHaveLanded),
+      ('upstream_unavailable', true),
+    );
+    final busy = await refusal(
+      (_) async => http.Response('{"error_type":"upstream_busy"}', 503),
+    );
+    expect(
+      (busy.code, busy.mayHaveLanded, busy.fromServer),
+      ('upstream_busy', false, true),
     );
   });
 
@@ -655,17 +770,29 @@ void main() {
   });
 }
 
+final _question = AssistantRequest(text: 'q');
+
+http.Response _ticket(String messageId, {String channel = ''}) => http.Response(
+  jsonEncode({
+    'conversation_id': 'c1',
+    'message_id': messageId,
+    'channel': channel,
+    'event': 'assistant.turn',
+  }),
+  202,
+);
+
 /// A user channel, joined on [joined].
 class _FakeSocket implements AssistantTurnSocket {
   _FakeSocket({required this.joined});
 
   final String joined;
-  final _messages = StreamController<AssistantTurnMessage>.broadcast();
+  final _messages = StreamController<AssistantReplyPart>.broadcast();
 
-  void add(AssistantTurnMessage m) => _messages.add(m);
+  void add(AssistantReplyPart m) => _messages.add(m);
 
   @override
-  Stream<AssistantTurnMessage> get assistantTurns => _messages.stream;
+  Stream<AssistantReplyPart> get assistantTurns => _messages.stream;
 
   @override
   bool carries(String channel) => channel.isEmpty || channel == joined;

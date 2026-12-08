@@ -51,11 +51,11 @@ const String kUserChannelSlot = 'user';
 ///
 /// It also listens on the signed-in user's own channel
 /// (`private-user-{account_key}-{user_id}`), which is where the server says a
-/// requested download is ready (React #3340) and where an AI assistant turn's
-/// messages arrive (`assistant.turn`, docs/ai-assistant.md § Streaming).
+/// requested download is ready (React #3340) and where an AI assistant reply's
+/// parts arrive (`assistant.turn`, docs/ai-assistant.md § Streaming).
 /// Those two are the exceptions to the doorbell rule below: they change no
 /// entity, so they trigger no refresh — a download is surfaced on
-/// [downloads] for the shell to show, a turn's messages on [assistantTurns].
+/// [downloads] for the shell to show, a reply's parts on [assistantTurns].
 ///
 /// **A push never writes an entity.** The events carry full records, but
 /// applying them would be a second write path around every guard the delta
@@ -135,13 +135,13 @@ class RealtimeService implements AssistantTurnSocket {
   /// show a toast; the shell listens.
   Stream<DownloadReady> get downloads => _downloads.stream;
 
-  final StreamController<AssistantTurnMessage> _assistantTurns =
-      StreamController<AssistantTurnMessage>.broadcast();
+  final StreamController<AssistantReplyPart> _assistantTurns =
+      StreamController<AssistantReplyPart>.broadcast();
 
-  /// The AI assistant's turn messages on the user channel, every turn; the
-  /// turn reader picks out its own by `turn_id`.
+  /// The parts of the AI assistant's replies on the user channel, every
+  /// reply's; the reader picks out its own by `message_id`.
   @override
-  Stream<AssistantTurnMessage> get assistantTurns => _assistantTurns.stream;
+  Stream<AssistantReplyPart> get assistantTurns => _assistantTurns.stream;
 
   /// Whether the user channel is joined on a live socket right now.
   bool get userChannelJoined =>
@@ -310,7 +310,7 @@ class RealtimeService implements AssistantTurnSocket {
       // A reply being written, not a change to any record: never a refresh.
       // Only the user's own channel carries the user's turns.
       if (event.channel != _userChannel || _assistantTurns.isClosed) return;
-      final message = AssistantTurnMessage.fromJson(event.data);
+      final message = AssistantReplyPart.fromJson(event.data);
       if (message != null) _assistantTurns.add(message);
       return;
     }

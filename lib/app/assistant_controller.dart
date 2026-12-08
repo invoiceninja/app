@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'dart:ui' show Locale;
 
@@ -345,8 +344,8 @@ class AssistantController extends ChangeNotifier {
 
   bool get isConsentBusy => _consentBusy;
 
-  /// Ends a reply still streaming as Interrupted (the app went to the
-  /// background on a phone); a change being made carries on.
+  /// Ends a reply's lookups as Interrupted (the app went to the background on
+  /// a phone); a reply being written and a change being made carry on.
   void interruptReply() => _conversation?.interrupt();
 
   /// The active company's conversation; created on first use.
@@ -1144,19 +1143,11 @@ class AssistantController extends ChangeNotifier {
     if (!_entry.showsEntry) _open = false;
   }
 
-  String _sessionId() {
-    final stored = _prefs.read(DevicePrefKeys.assistantSession);
-    if (stored != null && stored.isNotEmpty) return stored;
-    final random = Random.secure();
-    final id = [
-      for (var i = 0; i < 16; i++)
-        random.nextInt(256).toRadixString(16).padLeft(2, '0'),
-    ].join();
-    _prefs.write(DevicePrefKeys.assistantSession, id);
-    return id;
-  }
+  /// Every message this app sent: a reply to one, still being written, is
+  /// its own to stop.
+  final Set<String> _startedMessages = {};
 
-  AssistantApi _apiFor() => AssistantApi(_api, sessionId: _sessionId());
+  AssistantApi _apiFor() => AssistantApi(_api);
 
   AssistantLoop _newLoop({required bool writes}) {
     final companyId = _companyId;
@@ -1186,6 +1177,7 @@ class AssistantController extends ChangeNotifier {
         _apiFor(),
         companyId: companyId,
         socket: _turnSocket,
+        started: _startedMessages,
       ),
       tools: ClientPrefetchingToolPort(
         McpToolPort(McpClient(_api), companyId: companyId),

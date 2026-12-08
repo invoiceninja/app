@@ -4,7 +4,7 @@
 // assistant on, so it never runs in CI:
 //
 //   ASSISTANT_EVAL_URL=https://... ASSISTANT_EVAL_TOKEN=... \
-//   ASSISTANT_EVAL_SESSION=eval-1 ASSISTANT_EVAL_RUNS=5 \
+//   ASSISTANT_EVAL_RUNS=5 \
 //   flutter test tool/assistant_eval/assistant_eval_test.dart
 //
 // Optional: ASSISTANT_EVAL_CURRENCY_ID (company currency, default 1),
@@ -50,9 +50,8 @@ void main() {
   final env = Platform.environment;
   final url = env['ASSISTANT_EVAL_URL'];
   final token = env['ASSISTANT_EVAL_TOKEN'];
-  final session = env['ASSISTANT_EVAL_SESSION'];
-  final skip = url == null || token == null || session == null
-      ? 'set ASSISTANT_EVAL_URL, ASSISTANT_EVAL_TOKEN and ASSISTANT_EVAL_SESSION'
+  final skip = url == null || token == null
+      ? 'set ASSISTANT_EVAL_URL and ASSISTANT_EVAL_TOKEN'
       : null;
 
   // The settings search reads the platform through the binding, whose fake
@@ -100,10 +99,9 @@ void main() {
         final seconds = <double>[];
         for (var run = 0; run < runs; run++) {
           final results = <String, AssistantProjection>{};
+          final answer = _Answer();
           final loop = AssistantLoop(
-            model: AssistantApiModelPort(
-              AssistantApi(api, sessionId: '$session-${task.name}-$run'),
-            ),
+            model: AssistantApiModelPort(AssistantApi(api)),
             tools: _PrefetchingTools(McpToolPort(mcp), clients),
             projector: AssistantResultProjector(
               clientLookup: clients.lookup,
@@ -118,6 +116,7 @@ void main() {
             task.question,
             context: context,
             onEvent: (e) {
+              answer.hear(e);
               if (e is AssistantToolFinished && e.projection != null) {
                 results[e.projection!.ref] = e.projection!;
               }
@@ -128,7 +127,7 @@ void main() {
             reasons.add('ended ${end.name} ${loop.lastRefusal?.code ?? ''}');
             continue;
           }
-          final grade = grader(AnswerFacts.read(_lastAnswer(loop), results));
+          final grade = grader(AnswerFacts.read('${answer.text}', results));
           if (grade.passed) {
             passed++;
           } else {
@@ -185,10 +184,7 @@ void main() {
       final service = AssistantWriteService(
         reads: McpToolPort(mcp),
         writes: McpWritePort(mcp, companyId: ''),
-        log: AssistantApiWriteLog(
-          AssistantApi(api, sessionId: '$session-writes'),
-          companyId: '',
-        ),
+        log: AssistantApiWriteLog(AssistantApi(api), companyId: ''),
         gates: () => const AssistantWriteGates(
           canCreatePayment: true,
           maySendEmails: true,
@@ -246,9 +242,7 @@ void main() {
           final run = WriteRun();
           try {
             final loop = AssistantLoop(
-              model: AssistantApiModelPort(
-                AssistantApi(api, sessionId: '$session-${task.name}-$i'),
-              ),
+              model: AssistantApiModelPort(AssistantApi(api)),
               tools: _PrefetchingTools(McpToolPort(mcp), clients),
               projector: AssistantResultProjector(
                 clientLookup: clients.lookup,
@@ -262,7 +256,9 @@ void main() {
                   e.key: [e.value.substring('payment_type_'.length)],
               }),
             );
+            final answer = _Answer();
             void onEvent(AssistantLoopEvent e) {
+              answer.hear(e);
               if (e is AssistantToolRunning) run.toolsRun.add(e.name);
             }
 
@@ -327,7 +323,7 @@ void main() {
             }
             run
               ..end = end
-              ..answer = _lastAnswer(loop);
+              ..answer = '${answer.text}';
             final grade = await setUp.grade(run);
             if (grade.passed) {
               passed++;
@@ -363,13 +359,14 @@ void main() {
   );
 }
 
-/// The final answer's text.
-String _lastAnswer(AssistantLoop loop) {
-  final last = loop.transcript.messages.last;
-  return [
-    for (final b in last.blocks)
-      if (b.type == 'text') b.decoded['text'] as String,
-  ].join('\n');
+/// The final answer: the text of the last turn.
+class _Answer {
+  final text = StringBuffer();
+
+  void hear(AssistantLoopEvent e) {
+    if (e is AssistantTurnStarted) text.clear();
+    if (e is AssistantTextArrived) text.write(e.delta);
+  }
 }
 
 Future<String> _toolsHash(ApiClient api, [String key = 'tools_hash']) async {

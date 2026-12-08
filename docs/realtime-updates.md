@@ -32,7 +32,7 @@ Probed against production on 2026-09-28 with a throwaway `dart:io` script (scrat
 
   Each arrives under its class name (`App\Events\Invoice\InvoiceWasPaid`). The app switches on the name for two events, and **neither refreshes anything** — neither changes an entity:
   - `DownloadAvailable` is surfaced on `RealtimeService.downloads`, which the shell's `SyncEventListener` turns into a long-lived success toast with a Download action (the URL is checked by `openExternalUrl` / `isSafeWebUrl`).
-  - `assistant.turn`, only from the user channel, is decoded (`AssistantTurnMessage`) onto `RealtimeService.assistantTurns` for the assistant's turn reader; from any other channel it is dropped. `RealtimeService.carries(channel)` tells the reader whether the channel a turn named is joined right now (`userChannelJoined`), so it knows whether to wait for the socket or poll. A turn's content is never logged: the service logs an event by its name only (`test/lint/assistant_content_not_logged_test.dart`).
+  - `assistant.turn`, only from the user channel, is decoded (`AssistantReplyPart`) onto `RealtimeService.assistantTurns` for the assistant's reply reader; from any other channel it is dropped. `RealtimeService.carries(channel)` tells the reader whether the channel a turn named is joined right now (`userChannelJoined`), so it knows whether to wait for the socket or poll. A turn's content is never logged: the service logs an event by its name only (`test/lint/assistant_content_not_logged_test.dart`).
 
   Every other non-protocol event, on either channel, is a reason to refresh.
 - **Hosted only**, like React (`isHosted()` gates its private subscription). A self-hosted server may run no socket at all, and the app has no way to know where one would be.

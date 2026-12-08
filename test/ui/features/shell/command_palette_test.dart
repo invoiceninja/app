@@ -41,7 +41,11 @@ class _Conversation implements AssistantViewModel {
   @override
   bool get hasWaitingChange => false;
   @override
-  Future<void> send(String text, {String? screen}) async => sent.add(text);
+  Future<void> send(
+    String text, {
+    String? screen,
+    bool interrupts = false,
+  }) async => sent.add(text);
   @override
   dynamic noSuchMethod(Invocation i) =>
       throw UnimplementedError('${i.memberName}');

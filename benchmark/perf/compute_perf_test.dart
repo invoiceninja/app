@@ -4,9 +4,9 @@
 //
 // docs/performance-tracking.md. Run through `dart tools/perf/main.dart run`.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math' show min;
 
 import 'package:flutter_test/flutter_test.dart';
 
@@ -14,8 +14,8 @@ import 'package:admin/data/models/api/invoice_api_model.dart';
 import 'package:admin/data/models/api/login_response_api_model.dart';
 import 'package:admin/data/models/domain/search_result.dart';
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/data/services/assistant/assistant_api.dart';
 import 'package:admin/data/services/assistant/assistant_turn_stream.dart';
-import 'package:admin/domain/assistant/assistant_stream_assembler.dart';
 import 'package:admin/domain/assistant/assistant_tools.dart';
 import 'package:admin/domain/assistant/assistant_transcript.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
@@ -221,18 +221,17 @@ void main() {
     ).total,
   );
 
-  // One model turn of the AI assistant as the server broadcasts it
-  // (docs/ai-assistant.md § Streaming): socket frames of batched events,
-  // each decoded as the Pusher client and the turn reader do, through the
-  // stream assembler, then stored in the transcript and re-encoded for the
-  // next request — everything between the socket and the tool call, minus
-  // the widgets. (The id predates the socket: the turn was an SSE response.)
+  // One reply of the AI assistant as the server delivers it
+  // (docs/ai-assistant.md § Streaming): socket frames of its text, each
+  // decoded as the Pusher client and the reply reader do, then the fetch of
+  // the whole reply — everything between the socket and the tool call, minus
+  // the widgets. (The id predates the socket: the reply was an SSE response.)
   final sseChunks = _assistantTurnFrames();
   benchmark(
     'compute.assistant_sse_parse',
     title:
-        'AI assistant — one turn (300 text deltas, a thinking block and a '
-        'tool call) decoded from its socket frames and assembled',
+        'AI assistant — one reply (300 parts of its text and a tool call) '
+        'decoded from its socket frames and read',
     setUp: () async {
       final turn = await _assembleAssistantTurn(sseChunks);
       expect(turn.toolUses, hasLength(1));
@@ -417,194 +416,74 @@ List<SearchResult> _fallbackSearchAnswer() {
   ];
 }
 
-/// One assistant turn as the server broadcasts Anthropic's stream: a
-/// thinking block, a 300-delta answer and a `find_invoices` call whose input
-/// arrives in pieces, batched into `assistant.turn` messages of at most 8 KB
-/// and wrapped in Pusher frames (the message JSON-encoded again as the
-/// frame's `data`), the way the socket hands them over.
+/// One assistant reply as the server delivers it: 300 `assistant.turn` parts
+/// of its text, each wrapped in a Pusher frame (the part JSON-encoded again as
+/// the frame's `data`), the way the socket hands them over; then what the
+/// fetch answers, with the `find_invoices` call it ends in.
 List<String> _assistantTurnFrames() {
-  final out = <Map<String, Object?>>[];
-  void event(Map<String, Object?> data) =>
-      out.add({'event': data['type'], 'data': jsonEncode(data)});
-  void delta(int index, Map<String, Object?> d) =>
-      event({'type': 'content_block_delta', 'index': index, 'delta': d});
-
-  event({
-    'type': 'message_start',
-    'message': {
-      'id': 'msg_01XFDUDYJgAACzvnptvVoYEL',
-      'type': 'message',
-      'role': 'assistant',
-      'model': 'claude-opus-5-5',
-      'content': <Object?>[],
-      'stop_reason': null,
-      'stop_sequence': null,
-      'usage': {
-        'input_tokens': 4210,
-        'cache_read_input_tokens': 3900,
-        'output_tokens': 1,
-      },
-    },
+  String frame(Map<String, Object?> part) => jsonEncode({
+    'event': kAssistantTurnEvent,
+    'channel': 'private-user-acc-u1',
+    'data': jsonEncode({'message_id': 'VolejRejNm', ...part}),
   });
-  event({
-    'type': 'content_block_start',
-    'index': 0,
-    'content_block': {'type': 'thinking', 'thinking': '', 'signature': ''},
-  });
-  for (var i = 0; i < 40; i++) {
-    delta(0, {
-      'type': 'thinking_delta',
-      'thinking': 'The user wants overdue invoices, step $i; ',
-    });
-  }
-  delta(0, {
-    'type': 'signature_delta',
-    'signature': base64Encode(List.generate(256, (i) => (i * 37) % 256)),
-  });
-  event({'type': 'content_block_stop', 'index': 0});
-
-  event({
-    'type': 'content_block_start',
-    'index': 1,
-    'content_block': {'type': 'text', 'text': ''},
-  });
-  const words = [
-    'Here ',
-    'are ',
-    'the ',
-    'invoices ',
-    'that ',
-    'are ',
-    'past ',
-    'due — ',
-    'the ',
-    'oldest ',
-    'first. ',
-    'Pinecrest ',
-    'Hotels ',
-    'owes ',
-    '€1.520,00 ',
-    'across ',
-    'three ',
-    'of ',
-    'them; ',
-    'Lumen ',
-    'GmbH ',
-    'has ',
-    'one ',
-    'from ',
-    'März. ',
-    '\n\n- ',
-    'Invoice ',
-    '[[invoice:inv_1]] ',
-    'is ',
-    '[[money:1520.00|3]] ',
-    'and ',
-    'was ',
-    'due ',
-    '[[date:2026-10-25]]. ',
-  ];
-  for (var i = 0; i < 300; i++) {
-    if (i % 50 == 0) event({'type': 'ping'});
-    // Two tokens a delta, as the API sends them.
-    delta(1, {
-      'type': 'text_delta',
-      'text': '${words[i % words.length]}${words[(i * 7 + 3) % words.length]}',
-    });
-  }
-  event({'type': 'content_block_stop', 'index': 1});
-
-  event({
-    'type': 'content_block_start',
-    'index': 2,
-    'content_block': {
-      'type': 'tool_use',
-      'id': 'toolu_01A09q90qw90lq917835lq9',
-      'name': 'find_invoices',
-      'input': <String, Object?>{},
-    },
-  });
-  final input = jsonEncode({
-    'status': 'overdue',
-    'sort': 'due_date_asc',
-    'date_field': 'due_date',
-    'search': 'Pinecrest Hotels',
-  });
-  for (var i = 0; i < input.length; i += 6) {
-    delta(2, {
-      'type': 'input_json_delta',
-      'partial_json': input.substring(i, min(i + 6, input.length)),
-    });
-  }
-  event({'type': 'content_block_stop', 'index': 2});
-  event({
-    'type': 'message_delta',
-    'delta': {'stop_reason': 'tool_use', 'stop_sequence': null},
-    'usage': {'output_tokens': 912},
-  });
-  event({'type': 'message_stop'});
-
+  final text = StringBuffer();
   final frames = <String>[];
-  var batch = <Map<String, Object?>>[];
-  var size = 0;
-  void flush({bool done = false}) {
-    final message = {
-      'turn_id': '6f1c2d4e-0b7a-4c39-9d2e-5a8b1f0c3e77',
-      'seq': frames.length + 1,
-      'events': batch,
-      'done': done,
-      if (done) ...{'status': 'completed', 'error_type': null},
-    };
+  for (var i = 0; i < 300; i++) {
+    final part = i % 7 == 0
+        ? ' [[invoice:${_hashId(1000 + i)}]] for €1,2$i.00,'
+        : ' is $i days late';
     frames.add(
-      jsonEncode({
-        'event': kAssistantTurnEvent,
-        'channel': 'private-user-acc-u1',
-        'data': jsonEncode(message),
-      }),
+      frame({'offset': '$text'.runes.length, 'text': part, 'done': false}),
     );
-    batch = [];
-    size = 0;
+    text.write(part);
   }
-
-  for (final e in out) {
-    final length = jsonEncode(e).length;
-    if (size + length > 7800 && batch.isNotEmpty) flush();
-    batch.add(e);
-    size += length;
-  }
-  flush(done: true);
-  return frames;
+  frames.add(
+    frame({
+      'offset': '$text'.runes.length,
+      'text': '',
+      'done': true,
+      'status': 'done',
+    }),
+  );
+  return [
+    ...frames,
+    jsonEncode({
+      'status': 'done',
+      'stop_reason': 'tool_use',
+      'error_type': null,
+      'retry_after': null,
+      'text': '$text',
+      'tool_calls': [
+        {
+          'id': 'toolu_01A09q90qw90lq917835lq9',
+          'name': 'find_invoices',
+          'input': {'status': 'overdue', 'sort': 'due_date'},
+        },
+      ],
+    }),
+  ];
 }
 
-/// What the app does with one turn's socket frames: decode each (the frame,
-/// then its message), assemble (counting the text the UI is shown as it
-/// streams), store the finished turn and encode the transcript for the next
-/// request.
+/// What the app does with one reply: decode each frame (then its part), hand
+/// on the text it adds, and read the whole reply once it ended.
 Future<({List<AssistantToolUse> toolUses, int textLength})>
 _assembleAssistantTurn(List<String> frames) async {
-  final assembler = AssistantStreamAssembler();
+  final socket = StreamController<AssistantReplyPart>(sync: true);
+  final stream = AssistantTurnStream(
+    messageId: 'VolejRejNm',
+    fetch: () async => AssistantReplyState.fromJson(jsonDecode(frames.last))!,
+    stop: () async {},
+    inbox: AssistantTurnInbox(socket.stream),
+    socketLive: true,
+  );
   var shown = 0;
-  for (final frame in frames) {
+  final read = stream.text.forEach((text) => shown += text.length);
+  for (final frame in frames.take(frames.length - 1)) {
     final data = (jsonDecode(frame) as Map)['data'] as String;
-    final message = AssistantTurnMessage.fromJson(jsonDecode(data))!;
-    for (final e in message.events) {
-      if (assembler.add(e.event, e.data) case AssistantTextDelta(
-        :final delta,
-      )) {
-        shown += delta.length;
-      }
-    }
+    socket.add(AssistantReplyPart.fromJson(jsonDecode(data))!);
   }
-  final transcript = AssistantTranscript()
-    ..addUserTurn(text: 'Which invoices are overdue, and by how much?');
-  final turn = transcript.addAssistantTurn(
-    assembler.blocks,
-    stopReason: assembler.stopReason,
-  );
-  return (
-    toolUses: turn.toolUses,
-    textLength: shown + transcript.encodeMessages().length,
-  );
+  await read;
+  return (toolUses: (await stream.reply).toolUses, textLength: shown);
 }
 
 /// `GET /api/v1/invoices?per_page=25` as the server returns it to MCP: full

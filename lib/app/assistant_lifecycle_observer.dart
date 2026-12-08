@@ -3,14 +3,14 @@ import 'package:flutter/widgets.dart';
 import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/env.dart';
 
-/// Ends an assistant reply that is still streaming when a phone or tablet
-/// app goes to the background: the OS is about to cut the connection, and a
-/// reply cut that way would sit "working" until its idle timeout. Ending it
-/// now marks it Interrupted, with Retry, and drops the partial turn
-/// (docs/ai-assistant.md § Motion and feel).
+/// Ends the lookups of an assistant reply when a phone or tablet app goes to
+/// the background: the OS is about to cut their connections, and one cut that
+/// way would sit "working" until its timeout. Ending them now marks the reply
+/// Interrupted, with Retry (docs/ai-assistant.md § Motion and feel).
 ///
-/// Desktop and web keep streaming: a window in the background still runs.
-/// A change being made is never stopped — only the reply.
+/// A reply still being written carries on: the server finishes it, and it is
+/// there when the app comes back. Desktop and web keep running, and a change
+/// being made is never stopped.
 class AssistantLifecycleObserver with WidgetsBindingObserver {
   AssistantLifecycleObserver(this.assistant);
 

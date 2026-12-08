@@ -1,106 +1,112 @@
 import 'package:admin/data/services/api_client.dart';
-import 'package:admin/data/services/assistant/assistant_turn_stream.dart';
+import 'package:admin/domain/assistant/assistant_loop.dart';
+import 'package:admin/domain/assistant/assistant_transcript.dart';
 
-/// The server's AI assistant routes (docs/ai-assistant.md): a model turn
-/// (started here, delivered on the socket and fetched from the turn's
-/// cache), the per-user consent record and the write log.
+/// The server's AI assistant routes (docs/ai-assistant.md): a conversation's
+/// messages and their replies (written there, delivered on the socket and
+/// fetched), the per-user consent record and the write log.
 ///
 /// Like [McpClient]'s writes, these are accepted exceptions to the outbox
 /// and Drift-only rules: a chat is online by nature, its reply is shown as
 /// it arrives, and nothing here is a record the app stores.
 class AssistantApi {
-  AssistantApi(this._api, {required this.sessionId});
+  AssistantApi(this._api);
 
   final ApiClient _api;
 
-  /// One per install, sent as `X-Assistant-Session`: a new turn with the
-  /// same id replaces the old one on the server, so a restarted app is never
-  /// locked out by its own abandoned turn.
-  final String sessionId;
-
   static const messagesPath = '/api/v1/assistant/messages';
-  static const turnsPath = '/api/v1/assistant/turns';
+  static const conversationsPath = '/api/v1/assistant/conversations';
   static const consentPath = '/api/v1/assistant/consent';
   static const writesPath = '/api/v1/assistant/writes';
 
-  Map<String, String> get _headers => {'X-Assistant-Session': sessionId};
-
-  /// Starts one model turn. [body] is `{messages, tools_hash}`; the server
-  /// adds the model, system prompt and tools, queues the turn and answers
-  /// 202 with its id. Throws [AssistantRefusal] when the server will not
-  /// start the turn — every refusal it can decide before queueing comes
-  /// back here, as it did when the reply was the response.
-  Future<AssistantTurnTicket> send(Object body) async {
-    final res = await _api.postJsonRaw(
+  /// Adds [request] to [conversationId] (null starts one) and has its reply
+  /// written. Sent again with the same key, it is answered the same. Throws
+  /// [AssistantRefusal] when the server will not.
+  Future<AssistantTicket> send(
+    AssistantRequest request, {
+    required String toolsHash,
+    String? conversationId,
+  }) async => _ticket(
+    await _api.postJsonRaw(
       messagesPath,
-      body: body,
-      headers: _headers,
+      body: {
+        ...request.toJson(),
+        'conversation_id': ?conversationId,
+        'tools_hash': toolsHash,
+      },
+    ),
+  );
+
+  /// Has the reply to [messageId] written again, when it stopped or failed;
+  /// any other stays as it is.
+  Future<AssistantTicket> retry(String messageId) async => _ticket(
+    await _api.postJsonRaw(
+      '${_message(messageId)}/retry',
+      body: const <String, Object?>{},
+    ),
+  );
+
+  /// Where [messageId]'s reply has got to. Throws [AssistantRefusal] on a
+  /// non-2xx (a 404 `conversation_not_found` once it was deleted).
+  Future<AssistantReplyState> fetch(String messageId) async => _state(
+    await _api.postJsonRaw(_message(messageId), method: 'GET', readOnly: true),
+  );
+
+  /// Stops [messageId]'s reply; one that ended stays as it did.
+  Future<AssistantReplyState> stop(String messageId) async =>
+      _state(await _api.postJsonRaw(_message(messageId), method: 'DELETE'));
+
+  /// Deletes a conversation.
+  Future<void> deleteConversation(String id) async {
+    final res = await _api.postJsonRaw(
+      '$conversationsPath/${Uri.encodeComponent(id)}',
+      method: 'DELETE',
     );
     if (!res.isSuccess) throw AssistantRefusal.from(res);
+  }
+
+  static String _message(String id) =>
+      '$messagesPath/${Uri.encodeComponent(id)}';
+
+  static AssistantTicket _ticket(ApiRawResponse res) {
+    if (!res.isSuccess) throw AssistantRefusal.from(res);
     final json = res.json;
-    final turnId = json is Map ? json['turn_id'] : null;
-    if (turnId is! String || turnId.isEmpty) {
-      throw AssistantRefusal(
-        AssistantErrorType.unknown,
-        statusCode: res.statusCode,
-        message: 'No turn_id',
+    if (json case {
+      'conversation_id': final String conversationId,
+      'message_id': final String messageId,
+    }) {
+      final channel = json['channel'];
+      final attempt = json['attempt'];
+      return AssistantTicket(
+        conversationId: conversationId,
+        messageId: messageId,
+        channel: channel is String ? channel : '',
+        attempt: attempt is num ? attempt.toInt() : 1,
       );
     }
-    final channel = (json as Map)['channel'];
-    final event = json['event'];
-    return AssistantTurnTicket(
-      turnId: turnId,
-      channel: channel is String ? channel : '',
-      event: event is String && event.isNotEmpty ? event : kAssistantTurnEvent,
+    throw AssistantRefusal(
+      AssistantErrorType.unknown,
+      statusCode: res.statusCode,
+      message: 'No message_id',
     );
   }
 
-  /// The turn's stored messages after [after], from the server's cache: the
-  /// way to fill a gap in what the socket delivered, and the whole delivery
-  /// where there is no socket. Throws [AssistantRefusal] on a non-2xx (a 404
-  /// `turn_not_found` for a turn that expired or isn't this user's).
-  Future<AssistantTurnPage> fetchTurn(String turnId, {int after = 0}) async {
-    final res = await _api.postJsonRaw(
-      '$turnsPath/${Uri.encodeComponent(turnId)}?after=$after',
-      method: 'GET',
-      headers: _headers,
-      readOnly: true,
-    );
+  static AssistantReplyState _state(ApiRawResponse res) {
     if (!res.isSuccess) throw AssistantRefusal.from(res);
-    final json = res.json;
-    final raw = json is Map ? json['messages'] : null;
-    return AssistantTurnPage(
-      messages: [
-        if (raw is List)
-          for (final m in raw)
-            if (AssistantTurnMessage.fromJson(m) case final message?) message,
-      ],
-      done: json is Map && json['done'] == true,
+    final state = AssistantReplyState.fromJson(res.json);
+    if (state != null) return state;
+    throw AssistantRefusal(
+      AssistantErrorType.unknown,
+      statusCode: res.statusCode,
+      message: 'No status',
     );
-  }
-
-  /// Asks the server to stop the turn (the user's Stop). It ends
-  /// `cancelled`; a turn already gone (404) is stopped too.
-  Future<void> cancelTurn(String turnId) async {
-    final res = await _api.postJsonRaw(
-      '$turnsPath/${Uri.encodeComponent(turnId)}',
-      method: 'DELETE',
-      headers: _headers,
-    );
-    if (!res.isSuccess && res.statusCode != 404) {
-      throw AssistantRefusal.from(res);
-    }
   }
 
   /// Records this user's consent to [version] of the consent text. Only the
   /// current version is accepted (an older one is
   /// [AssistantErrorType.clientTooOld]).
   Future<void> giveConsent(int version) async {
-    final res = await _api.postJsonRaw(
-      consentPath,
-      body: {'version': version},
-      headers: _headers,
-    );
+    final res = await _api.postJsonRaw(consentPath, body: {'version': version});
     if (!res.isSuccess) throw AssistantRefusal.from(res);
   }
 
@@ -110,7 +116,6 @@ class AssistantApi {
       consentPath,
       method: 'DELETE',
       body: const <String, Object?>{},
-      headers: _headers,
     );
     if (!res.isSuccess) throw AssistantRefusal.from(res);
   }
@@ -134,7 +139,6 @@ class AssistantApi {
         'tool_use_id': toolUseId,
         'args_hash': argsHash,
       },
-      headers: _headers,
     );
     if (!res.isSuccess) throw AssistantRefusal.from(res);
     final json = res.json;
@@ -167,7 +171,6 @@ class AssistantApi {
           'executed_ids': executedIds,
           'skipped_ids': skippedIds,
         },
-        headers: _headers,
       );
     } catch (_) {
       // Best effort by design (see above).
@@ -175,18 +178,71 @@ class AssistantApi {
   }
 }
 
-/// A started turn: its id, and the socket channel and event its messages
-/// are broadcast on.
-class AssistantTurnTicket {
-  const AssistantTurnTicket({
-    required this.turnId,
+/// A message the server took: where it is, and the socket channel its reply
+/// is broadcast on.
+class AssistantTicket {
+  const AssistantTicket({
+    required this.conversationId,
+    required this.messageId,
     required this.channel,
-    required this.event,
+    this.attempt = 1,
   });
 
-  final String turnId;
+  final String conversationId;
+  final String messageId;
+
+  /// Which try at the reply this is: Retry asks for another.
+  final int attempt;
   final String channel;
-  final String event;
+}
+
+/// A reply, as the server has it: [end] once it ended.
+class AssistantReplyState {
+  const AssistantReplyState({required this.text, this.end});
+
+  final String text;
+  final AssistantModelReply? end;
+
+  /// Reads one, or null when it isn't one.
+  static AssistantReplyState? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final status = switch (json['status']) {
+      'queued' || 'running' => null,
+      'done' => AssistantReplyStatus.done,
+      'stopped' => AssistantReplyStatus.stopped,
+      'refused' => AssistantReplyStatus.refused,
+      // `failed`, and anything newer.
+      String() => AssistantReplyStatus.failed,
+      _ => null,
+    };
+    if (json['status'] is! String) return null;
+    final calls = json['tool_calls'];
+    final error = json['error_type'];
+    final reason = json['stop_reason'];
+    final retryAfter = json['retry_after'];
+    return AssistantReplyState(
+      text: json['text'] is String ? json['text'] as String : '',
+      end: status == null
+          ? null
+          : AssistantModelReply(
+              status,
+              toolUses: [
+                if (calls is List)
+                  for (final c in calls)
+                    if (c case {
+                      'id': final String id,
+                      'name': final String name,
+                    })
+                      AssistantToolUse(id: id, name: name, input: c['input']),
+              ],
+              errorType: error is String ? error.toLowerCase() : null,
+              stopReason: reason is String ? reason : null,
+              retryAfter: retryAfter is num && retryAfter >= 0
+                  ? Duration(seconds: retryAfter.toInt())
+                  : null,
+            ),
+    );
+  }
 }
 
 /// Every `error_type` the assistant routes answer with
@@ -196,21 +252,22 @@ enum AssistantErrorType {
   assistantDisabled('assistant_disabled'),
   consentRequired('consent_required'),
   writeDisabled('write_disabled'),
-  streamInProgress('stream_in_progress'),
+  messageInProgress('message_in_progress'),
   toolsChanged('tools_changed'),
   tooLong('too_long'),
   clientTooOld('client_too_old'),
 
-  /// The request itself was refused: for a turn, the chat's history, which
-  /// every later message would send again.
+  /// The request itself was refused: it does not fit the conversation, and
+  /// neither would any later one.
   invalidRequest('invalid_request'),
   budgetExhausted('budget_exhausted'),
   rateLimited('rate_limited'),
   upstreamBusy('upstream_busy'),
   upstreamUnavailable('upstream_unavailable'),
 
-  /// The turn fetch or stop named a turn that expired or isn't this user's.
-  turnNotFound('turn_not_found'),
+  /// The conversation was deleted (a day after its last message, or by the
+  /// user), or isn't this user's.
+  conversationNotFound('conversation_not_found'),
   unknown('');
 
   const AssistantErrorType(this.wire);
@@ -231,6 +288,8 @@ class AssistantRefusal implements Exception {
     required this.statusCode,
     this.message,
     this.retryAfter,
+    this.messageId,
+    this.fromServer = true,
   });
 
   /// Reads a refusal from its `error_type`, falling back on the status for
@@ -252,6 +311,11 @@ class AssistantRefusal implements Exception {
       statusCode: res.statusCode,
       message: res.message,
       retryAfter: res.retryAfter,
+      messageId: switch (res.json) {
+        {'message_id': final String id} => id,
+        _ => null,
+      },
+      fromServer: res.errorType != null,
     );
   }
 
@@ -259,6 +323,13 @@ class AssistantRefusal implements Exception {
   final int statusCode;
   final String? message;
   final Duration? retryAfter;
+
+  /// The reply in progress, for [AssistantErrorType.messageInProgress].
+  final String? messageId;
+
+  /// The assistant's own answer, rather than one in its place (a proxy's error
+  /// page, a throttle): the request was not taken.
+  final bool fromServer;
 
   @override
   String toString() =>

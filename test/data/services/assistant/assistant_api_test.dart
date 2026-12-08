@@ -9,6 +9,8 @@ import 'package:admin/data/services/api_client.dart';
 import 'package:admin/data/services/api_credentials.dart';
 import 'package:admin/data/services/assistant/assistant_api.dart';
 import 'package:admin/data/services/password_cache.dart';
+import 'package:admin/domain/assistant/assistant_loop.dart';
+import 'package:admin/domain/assistant/assistant_transcript.dart';
 
 AssistantApi _api(Future<http.Response> Function(http.Request) handler) =>
     AssistantApi(
@@ -20,146 +22,193 @@ AssistantApi _api(Future<http.Response> Function(http.Request) handler) =>
         onUnauthorized: () async {},
         httpClient: MockClient(handler),
       ),
-      sessionId: 'install-1',
     );
 
 void main() {
-  test('a turn starts with a 202 naming it, with the session header and '
-      'the body as written', () async {
-    late http.Request req;
+  const ticket = {
+    'conversation_id': 'c1',
+    'message_id': 'm1',
+    'channel': 'private-user-acc-u1',
+    'event': 'assistant.turn',
+  };
+  final question = AssistantRequest(text: 'q', context: 'ctx', key: 'k1');
+
+  test('a message is sent on its own, in its conversation', () async {
+    final seen = <http.Request>[];
     final api = _api((r) async {
-      req = r;
-      return http.Response(
-        jsonEncode({
-          'turn_id': 't-1',
-          'channel': 'private-user-acc-u1',
-          'event': 'assistant.turn',
-        }),
-        202,
-      );
+      seen.add(r);
+      return http.Response(jsonEncode(ticket), 202);
     });
-    final ticket = await api.send(
-      const RawJson('{"tools_hash":"h","messages":[]}'),
-    );
-    expect(ticket.turnId, 't-1');
-    expect(ticket.channel, 'private-user-acc-u1');
-    expect(ticket.event, 'assistant.turn');
-    expect(req.method, 'POST');
-    expect(req.url.path, AssistantApi.messagesPath);
-    expect(req.headers['X-Assistant-Session'], 'install-1');
-    expect(req.body, '{"tools_hash":"h","messages":[]}');
+    final sent = await api.send(question, toolsHash: 'h');
+    expect(sent.conversationId, 'c1');
+    expect(sent.messageId, 'm1');
+    expect(sent.channel, 'private-user-acc-u1');
+    await api.send(question, toolsHash: 'h', conversationId: 'c1');
+
+    expect(seen.first.method, 'POST');
+    expect(seen.first.url.path, AssistantApi.messagesPath);
+    expect(jsonDecode(seen.first.body), {
+      'idempotency_key': 'k1',
+      'text': 'q',
+      'context': 'ctx',
+      'tools_hash': 'h',
+    });
+    expect(jsonDecode(seen.last.body), containsPair('conversation_id', 'c1'));
   });
 
-  test('a 2xx without a turn id is a refusal, never a turn', () async {
-    // An older server answers with the reply itself (SSE).
-    final api = _api(
-      (_) async => http.Response(
-        'event: message_start\ndata: {}\n\n',
-        200,
-        headers: {'content-type': 'text/event-stream'},
-      ),
-    );
-    await expectLater(
-      api.send(const {}),
-      throwsA(
-        isA<AssistantRefusal>().having(
-          (r) => r.type,
-          'type',
-          AssistantErrorType.unknown,
+  test('a 2xx that names no message is a refusal', () async {
+    for (final body in ['', '[]', '{"turn_id":"t1"}']) {
+      final api = _api((_) async => http.Response(body, 202));
+      await expectLater(
+        api.send(question, toolsHash: 'h'),
+        throwsA(
+          isA<AssistantRefusal>().having(
+            (r) => r.type,
+            'type',
+            AssistantErrorType.unknown,
+          ),
         ),
-      ),
-    );
+      );
+    }
   });
 
-  test('a turn is fetched after a sequence, its events kept as text', () async {
-    late http.Request req;
-    const data = '{"type":"content_block_delta","delta":{"text":"€ 1,0"}}';
+  test('a reply is fetched, stopped and asked for again by its id', () async {
+    final seen = <String>[];
     final api = _api((r) async {
-      req = r;
+      seen.add('${r.method} ${r.url.path}');
       return http.Response.bytes(
         utf8.encode(
-          jsonEncode({
-            'turn_id': 't/1',
-            'messages': [
-              {
-                'turn_id': 't/1',
-                'seq': 3,
-                'events': [
-                  {'event': 'content_block_delta', 'data': data},
-                ],
-                'done': false,
-              },
-              {
-                'turn_id': 't/1',
-                'seq': 4,
-                'events': <Object?>[],
-                'done': true,
-                'status': 'refused',
-                'error_type': 'UPSTREAM_BUSY',
-                'retry_after': 20,
-              },
-              {'seq': 5},
-            ],
-            'done': true,
-          }),
+          jsonEncode(
+            r.method == 'POST'
+                ? ticket
+                : {
+                    'status': 'done',
+                    'stop_reason': 'tool_use',
+                    'error_type': null,
+                    'retry_after': null,
+                    'text': 'Acmé 💶',
+                    'tool_calls': [
+                      {
+                        'id': 'tu_1',
+                        'name': 'find_invoices',
+                        'input': {'a': <String, Object?>{}, 'b': 1.0},
+                      },
+                      {'name': 'no id'},
+                    ],
+                  },
+          ),
         ),
-        200,
+        r.method == 'POST' ? 202 : 200,
         headers: {'content-type': 'application/json; charset=utf-8'},
       );
     });
-    final page = await api.fetchTurn('t/1', after: 2);
-    expect(req.method, 'GET');
-    expect(req.url.path, '${AssistantApi.turnsPath}/t%2F1');
-    expect(req.url.queryParameters, {'after': '2'});
-    expect(req.headers['X-Assistant-Session'], 'install-1');
-    expect(req.body, isEmpty);
-    expect(page.done, isTrue);
-    // The malformed one is dropped.
-    expect(page.messages.map((m) => m.seq), [3, 4]);
-    expect(page.messages.first.events.single.event, 'content_block_delta');
-    expect(page.messages.first.events.single.data, data);
-    final last = page.messages.last;
-    expect(last.done, isTrue);
-    expect(last.status, 'refused');
-    expect(last.errorType, 'upstream_busy');
-    expect(last.retryAfter, const Duration(seconds: 20));
+    final state = await api.fetch('m/1');
+    expect(state.text, 'Acmé 💶');
+    expect(state.end!.status, AssistantReplyStatus.done);
+    expect(state.end!.stopReason, 'tool_use');
+    final call = state.end!.toolUses.single;
+    expect((call.id, call.name), ('tu_1', 'find_invoices'));
+    expect(call.input, {'a': <String, Object?>{}, 'b': 1.0});
+    await api.stop('m/1');
+    expect((await api.retry('m/1')).messageId, 'm1');
+    expect(seen, [
+      'GET ${AssistantApi.messagesPath}/m%2F1',
+      'DELETE ${AssistantApi.messagesPath}/m%2F1',
+      'POST ${AssistantApi.messagesPath}/m%2F1/retry',
+    ]);
   });
 
-  test('an expired turn is turn_not_found', () async {
+  test('each status the server gives', () {
+    AssistantReplyState? read(String status, [Map<String, Object?>? more]) =>
+        AssistantReplyState.fromJson({'status': status, ...?more});
+    for (final status in ['queued', 'running']) {
+      expect(read(status, {'text': 'Hi'})!.end, isNull);
+      expect(read(status, {'text': 'Hi'})!.text, 'Hi');
+    }
+    expect(read('done')!.end!.status, AssistantReplyStatus.done);
+    expect(read('stopped')!.end!.status, AssistantReplyStatus.stopped);
+    expect(read('refused')!.end!.status, AssistantReplyStatus.refused);
+    expect(read('from_the_future')!.end!.status, AssistantReplyStatus.failed);
+    final failed = read('failed', {
+      'error_type': 'UPSTREAM_BUSY',
+      'retry_after': 20,
+    })!.end!;
+    expect(failed.status, AssistantReplyStatus.failed);
+    expect(failed.errorType, 'upstream_busy');
+    expect(failed.retryAfter, const Duration(seconds: 20));
+    expect(AssistantReplyState.fromJson(const {'text': 'x'}), isNull);
+    expect(AssistantReplyState.fromJson('nope'), isNull);
+  });
+
+  test('a conversation that was deleted is told apart', () async {
     final api = _api(
-      (_) async => http.Response('{"error_type":"turn_not_found"}', 404),
+      (_) async =>
+          http.Response('{"error_type":"conversation_not_found"}', 404),
     );
-    await expectLater(
-      api.fetchTurn('t1'),
-      throwsA(
-        isA<AssistantRefusal>().having(
-          (r) => r.type,
-          'type',
-          AssistantErrorType.turnNotFound,
+    for (final call in [
+      () => api.fetch('m1'),
+      () => api.stop('m1'),
+      () => api.retry('m1'),
+    ]) {
+      await expectLater(
+        call(),
+        throwsA(
+          isA<AssistantRefusal>().having(
+            (r) => r.type,
+            'type',
+            AssistantErrorType.conversationNotFound,
+          ),
         ),
-      ),
+      );
+    }
+  });
+
+  test('a conversation is deleted by its id', () async {
+    late http.Request req;
+    final api = _api((r) async {
+      req = r;
+      return http.Response('', 204);
+    });
+    await api.deleteConversation('c/1');
+    expect(
+      '${req.method} ${req.url.path}',
+      'DELETE ${AssistantApi.conversationsPath}/c%2F1',
     );
   });
 
-  test('a stop sends DELETE; a turn already gone is stopped too', () async {
-    final seen = <String>[];
-    var status = 204;
-    final api = _api((r) async {
-      seen.add('${r.method} ${r.url.path} ${r.body}');
-      return http.Response('', status);
-    });
-    await api.cancelTurn('t1');
-    status = 404;
-    await api.cancelTurn('t1');
-    status = 500;
-    await expectLater(api.cancelTurn('t1'), throwsA(isA<AssistantRefusal>()));
-    expect(seen.first, 'DELETE ${AssistantApi.turnsPath}/t1 ');
+  test('a refusal names the reply in its way, and whether the assistant '
+      'itself refused', () async {
+    Future<AssistantRefusal> refusal(int status, String body) async {
+      try {
+        await _api(
+          (_) async => http.Response(body, status),
+        ).send(question, toolsHash: 'h');
+      } on AssistantRefusal catch (e) {
+        return e;
+      }
+      throw StateError('Not refused');
+    }
+
+    final busy = await refusal(
+      409,
+      '{"error_type":"message_in_progress","message_id":"m9"}',
+    );
+    expect(busy.type, AssistantErrorType.messageInProgress);
+    expect(busy.messageId, 'm9');
+    expect(busy.fromServer, isTrue);
+    expect(
+      (await refusal(503, '{"error_type":"upstream_busy"}')).fromServer,
+      isTrue,
+    );
+    // A gateway's page: the request may have got through.
+    expect((await refusal(504, '<html>')).fromServer, isFalse);
+    expect((await refusal(429, '{"message":"Too many"}')).fromServer, isFalse);
   });
 
   for (final (status, wire, type) in [
     (403, 'consent_required', AssistantErrorType.consentRequired),
     (403, 'assistant_disabled', AssistantErrorType.assistantDisabled),
-    (409, 'stream_in_progress', AssistantErrorType.streamInProgress),
+    (409, 'message_in_progress', AssistantErrorType.messageInProgress),
     (413, 'too_long', AssistantErrorType.tooLong),
     (422, 'invalid_request', AssistantErrorType.invalidRequest),
     (426, 'client_too_old', AssistantErrorType.clientTooOld),
@@ -175,7 +224,7 @@ void main() {
         ),
       );
       await expectLater(
-        api.send(const {}),
+        api.send(question, toolsHash: 'h'),
         throwsA(
           isA<AssistantRefusal>()
               .having((r) => r.type, 'type', type)
@@ -195,7 +244,7 @@ void main() {
       (_) async => http.Response('<html>bad gateway</html>', 502),
     );
     await expectLater(
-      api.send(const {}),
+      api.send(question, toolsHash: 'h'),
       throwsA(
         isA<AssistantRefusal>().having(
           (r) => r.type,
@@ -286,7 +335,6 @@ void main() {
           (r) async => throw http.ClientException('down', r.url),
         ),
       ),
-      sessionId: 's',
     );
     await broken.finishWrite('w1', outcome: 'failed');
   });

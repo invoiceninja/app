@@ -12,16 +12,15 @@ AssistantController (lib/app)       entry, panel open, one conversation per comp
  └─ AssistantViewModel (ui)         the transcript the panel draws
      └─ AssistantLoop (domain)      model turns → tool calls → results → model
          ├─ AssistantModelPort      AssistantApiModelPort → AssistantApi → POST /api/v1/assistant/messages (202)
-         │                            └─ AssistantTurnStream ← socket `assistant.turn` + GET /api/v1/assistant/turns/{id}
+         │                            └─ AssistantTurnStream ← socket `assistant.turn` + GET /api/v1/assistant/messages/{id}
          ├─ AssistantToolPort       ClientPrefetchingToolPort → McpToolPort → McpClient → POST /api/v1/mcp
          └─ AssistantDevicePort     AssistantDeviceTools (lib/app) → a handler on this device
 ```
 
-- The **server** (invoiceninja/invoiceninja#13549) holds the Anthropic key,
-  adds the model, system prompt and tools to each turn, runs the turn in a
-  queued job that relays the stream byte for byte over the user's socket
-  channel (and into a cache the app can fetch), meters it and enforces
-  consent and the switches. It never runs a tool.
+- The **server** (invoiceninja/invoiceninja#13549) holds the Anthropic key and
+  the conversation, adds the model, system prompt and tools, writes each reply
+  in a queued job that sends its text over the user's socket channel, meters it
+  and enforces consent and the switches. It never runs a tool.
 - The **app** runs every tool call itself through the MCP endpoint, with the
   user's own token, or answers it on the device (§ Tools run on the device),
   so the assistant can see and do only what the user can, and a write can only
@@ -88,14 +87,37 @@ no query, its five schedule keys always sent, and `auto_bill` only ever `off`
 
 ## Transcript
 
-`AssistantTranscript` keeps every block as the JSON it arrived as and splices
-them back unchanged (`RawJson`): thinking blocks are signed against the
-conversation. Only `end_turn`, `tool_use` and `stop_sequence` turns are
-stored, and only when they say or call something (an empty one is an error
-with Retry); a refusal drops the user text that caused it and withholds the tool
-results it followed. Every `tool_use` gets exactly one `tool_result`, before
-any user text. Blank text blocks are dropped (the API refuses them on
-replay; the server replays with `drop_block`).
+The server keeps the conversation (`assistant_conversations`, and
+`assistant_messages`: a row is a message and its reply, encrypted), and the app
+sends only what is new: the user's words, the results of the calls the last
+reply made, or both (`AssistantRequest`). A user has one message in progress
+per company, which the database enforces. It is deleted within a day of its
+last message, when a new chat's first message replaces it, and when the user
+turns the assistant off for themselves.
+
+What Anthropic insists on is the server's to keep (its `AssistantTranscript`
+and `AssistantReply`): the user and the model take turns; every `tool_use` has
+one `tool_result`, before any user text; each block is replayed as the JSON it
+arrived as, since thinking is signed against everything before it; only a whole
+reply that says or calls something is kept, or the text shown of one that was
+stopped; a refusal drops the words that caused it and withholds the results it
+followed, but never a change's outcome.
+
+The app's `AssistantTranscript` keeps the rest: the calls still open, and what
+the user typed, which the taint check reads. `AssistantLoop` owns what the
+server has not taken yet, so that nothing is lost, the outcome of a change least
+of all:
+
+- **A request the server refused** stays (`_unsent`). Retry sends it as it was;
+  a new message carries it along.
+- **One whose answer never came** may have landed. It is sent again under its
+  own `idempotency_key`, which the server takes once, before anything else is.
+- **One the server took** is never sent again: Retry asks for its reply
+  (`/retry`), which the server writes again only if it stopped or failed.
+- **The app sends a result for every call**, with its own reason for one that
+  didn't run. The server fills in what is missing, but says of a change in the
+  write log that its outcome is unknown, never that it wasn't made, or the model
+  would propose the payment or email again.
 
 ## Result projection
 
@@ -516,83 +538,63 @@ only ever what the user typed and chose: no link or URL carries one.
 ## Streaming
 
 A reply is not the response to a request. Holding a PHP-FPM worker open for a
-whole streamed reply didn't scale, so the server answers the turn's POST at
-once and a queued job makes the one streaming call to Anthropic, broadcasting
-its events on the user's existing socket channel and appending them to a
-cache the app can read (agreed with the server maintainer on #13549).
+whole reply didn't scale, so the server takes the message and answers at once,
+and a queued job makes the one streaming call to Anthropic, saving the reply's
+text as it goes and broadcasting it on the user's existing socket channel
+(agreed with the server maintainer on #13549).
 
-- **Start.** `AssistantApi.send` posts the turn (`postJsonRaw`) and gets
-  **202** `{turn_id, channel, event}`. Every refusal the server can decide
-  before queueing — consent, plan, limits, `tools_changed`, `too_long`,
-  `stream_in_progress`, the server's stream cap — still comes back on the
-  POST, mapped by `AssistantRefusal.from` exactly as before. A 2xx without a
-  `turn_id` (an older server answering with SSE) is a refusal, not a turn.
-- **Messages.** Each socket message (event `assistant.turn` on
-  `private-user-{account_key}-{user_id}`, the **user's own** account key —
-  the one `routes/channels.php` authorizes — never the company's, which
-  differs for a user invited from another account) is
-  `{turn_id, seq, events, done}`:
-  `seq` counts 1, 2, 3… per turn with no gaps, and `events` are the upstream
-  `{event, data}` pairs with `data` the raw JSON text of the SSE data line —
-  never re-encoded, so thinking signatures and tool input arrive byte for
-  byte. A turn sent upstream starts with an empty **started** message
-  (`seq` 1, `events: []`): the job picked it up and is asking Anthropic. A
-  message too big for the socket arrives as
-  `{events: [], overflow: true}` and is fetched. The last has `done: true`
-  and a `status`.
-- **Fetch.** `GET /assistant/turns/{id}?after={seq}` returns every stored
-  message after `seq` (overflow ones with their events) and `done`; 404
-  `turn_not_found` for an expired turn or another user's.
-- **Stop.** `DELETE /assistant/turns/{id}` (204; 404 when already gone). The
-  job ends the turn `cancelled`.
+- **Send.** `POST /assistant/messages` gets **202** `{conversation_id,
+  message_id, attempt, channel, event}`. Every refusal the server can decide first
+  (consent, plan, limits, `tools_changed`, `too_long`) comes back on the POST.
+  `message_in_progress` (409) names the reply in the way: one this app started,
+  in any conversation, is stopped and the message sent; another app's is the
+  user's to stop ("Stop it and send").
+- **Parts.** A socket message (event `assistant.turn` on
+  `private-user-{account_key}-{user_id}`, the **user's own** account key, the one
+  `routes/channels.php` authorizes, never the company's, which differs for a
+  user invited from another account) is `{message_id, attempt, offset, text,
+  done}`: `attempt` is the 202's (one left over from before a Retry is dropped),
+  `offset` counts the characters (code points, not UTF-16 units) before `text`.
+  The first, sent before Anthropic is asked, is empty; the last is `done`. What
+  is broadcast was saved first. The event keeps its name: an app that doesn't
+  know one refreshes.
+- **Fetch.** `GET /assistant/messages/{id}` is `{status, stop_reason,
+  error_type, retry_after, text, tool_calls}`, the thinking left out; 404
+  `conversation_not_found` once it was deleted.
+- **Stop.** `DELETE /assistant/messages/{id}`: the user can send again at once,
+  and the job hangs up on Anthropic at its next look (`flush_ms`).
 
 `AssistantTurnStream` (`lib/data/services/assistant/assistant_turn_stream.dart`)
-is one turn as the loop's `AssistantModelStream`:
+is one reply as the loop's `AssistantModelStream`:
 
-- It merges socket messages and fetched ones **by `seq`**: a duplicate is
-  dropped; a gap, or an overflow message, is fetched `after` the last
-  contiguous one. A fetched copy replaces an overflow placeholder.
-- It **polls** the fetch every 1 s when there is no socket (self-hosted, the
-  channel not joined, the connection down) — then until the turn ends — and
-  when no message arrives within 4 s of the 202 or after 10 s of silence
-  mid-turn (the wait for the reply's first byte is often one). A socket
-  message that lands meanwhile is merged, and one that leaves no gap hands
-  the turn back to the socket: the poll stops and the silence watch re-arms,
-  so a turn that fell back once doesn't poll to its end. A fetch that fails on the
-  link, a 429 or a 5xx is tried again on the next poll; anything else (404,
-  the session ending, a company switch) interrupts the turn. All timings are
-  `AssistantTurnTimings`, injectable for tests.
-- **How it ends** is the last message's `status`: `completed` and `cancelled`
-  close the stream; `refused` (upstream answered non-200 before streaming)
-  fails it with `AssistantModelRefused(error_type, retryAfter)`, which the
-  loop reads exactly as a refused POST (an unnamed reason is
-  `upstream_unavailable`, as an unreadable 502–504 was); `failed` and
-  `replaced` fail it with `AssistantTurnInterrupted`, which the loop reads as
-  interrupted. So does a turn still open after **200 s**, which is also
-  stopped on the server.
-- **Stop** (`cancel`) ends the stream at once and sends the DELETE, best
-  effort. Every request runs in the conversation company's `RequestScope`,
-  so after a company switch the DELETE is refused before it is sent
-  (`ApiClient` sends only with the live company's token, and the server
-  finds a turn only for its own company): that turn runs to its end, billed.
+- **The server's copy is what counts.** A part that follows on from what is held
+  is shown; one that doesn't, or that says the reply ended, is a reason to
+  fetch, and so is silence: 4 s without a first part, 10 s after one, then every
+  5 s (the model can think for a while). Without a socket it is polled every
+  second. All of it is `AssistantTurnTimings`.
+- **It is never given up on a clock alone**: only once a fetch, four minutes
+  after it was sent, finds it unfinished (or a few in a row fail). So a phone put away for an hour comes
+  back to its reply.
+- **How it ends** is `status`: `done` runs its calls; `stopped` is the user's
+  Stop, or else reads interrupted; `refused` is the model's; `failed` is the
+  server's `error_type`, read as a refusal on the POST is (a reply that broke
+  off partway reads interrupted), or, with none, a reply that couldn't be used
+  (`stop_reason` says why).
+- **Stop** ends it here at once; the next message waits until the server has
+  stopped it too. Every request runs in the conversation company's
+  `RequestScope`, so after a company switch the DELETE is refused before it is
+  sent: that reply runs to its end.
 - **Socket wiring.** `RealtimeService` implements `AssistantTurnSocket`: it
-  decodes user-channel events named `assistant.turn` onto `assistantTurns`
-  (and, like the download notice, never schedules the `/refresh` doorbell —
-  docs/realtime-updates.md), and `carries(channel)` says whether the channel
-  the 202 named is the user channel and joined right now; if not, the turn is
-  polled from the start. The port listens **before** the POST
-  (`AssistantTurnInbox`), since a fast turn's first messages can beat the 202
-  back, and drops other turns' messages by `turn_id`.
+  decodes user-channel events named `assistant.turn` onto `assistantTurns` (and,
+  like the download notice, never schedules the `/refresh` doorbell,
+  docs/realtime-updates.md), and `carries(channel)` says whether the channel the
+  202 named is joined right now. The port listens **before** the POST
+  (`AssistantTurnInbox`), since a fast reply's first parts can beat the 202 back.
 
-`AssistantStreamAssembler` then rebuilds each content block from the events,
-exactly as it did from the SSE body; a turn is stored only after
-`message_stop`. Tests: `assistant_turn_stream_test.dart` (socket only,
-polling, back to the socket after polling, gaps / duplicates / overflow,
-each ending, deadline, stop, other turns), `assistant_api_test.dart`,
-`assistant_ports_test.dart` and
-`realtime_service_test.dart`. Widget and controller tests script a turn as
-an SSE body through `test/_assistant_turn_harness.dart`, which serves it as a
-202 plus a fetch.
+Tests script the model's own events and read what it was sent through
+`test/_assistant_server.dart`, the server's side of a conversation in Dart;
+widget and controller tests script a reply as an SSE body through
+`test/_assistant_turn_harness.dart`.
 
 ## ViewModel
 
@@ -612,7 +614,7 @@ keeps anything with a figure or markup; on a turn that proposes a change, or
 once the reply has read something, it drops only what reads as an announcement
 ("Let me look that up."); otherwise also any other short text, which such a
 turn can hardly mean as an answer. What is kept is its own paragraph. The
-transcript sent back to the model keeps every block.
+conversation the server keeps has every block.
 
 **A link reads by what the app knows.** `recordLabel`: the rows this
 conversation read, else this device's record (`AssistantDeviceRecords`: an
@@ -777,7 +779,11 @@ approval" when it proposed a change. On touch the records a reply links are
 chips under it, not inline links, but for those its rows or answer already show
 (or, a client, whose they are); then its next steps, the first picked out, then
 Copy and Report. Text direction follows each message's own
-text. Offline, nothing can be sent or approved — the composer says so —
+text. The composer stays open while a reply is written: Send appears beside Stop
+once there is something to send, with "Sending stops this reply", and stops it,
+waits, then sends (`AssistantViewModel.send`, `interrupts:`). Only the composer
+does: a suggestion's chip still waits, and nothing interrupts a change being
+made. Offline, nothing can be sent or approved — the composer says so —
 while the transcript stays readable and its records still open. A user with
 more than one company sees the company's name under the panel's title: a
 conversation belongs to one company.
@@ -1416,10 +1422,10 @@ A request the server says it just took (429 "Duplicate request") is an unknown
 outcome, settled by reading back. A refused one says why: the first field's
 error, not "The given data was invalid."
 
-On a phone, a reply still streaming when the app goes to the background
-ends as **Interrupted**, with Retry (`AssistantLifecycleObserver`, which
-`main.dart` registers): the OS is about to suspend the app and close its
-socket, so the turn is stopped on the server too (its DELETE, best effort).
+On a phone, a reply still being written when the app goes to the background
+carries on: the server finishes it, and it is there when the app comes back. The
+lookups it asked for are ended as Interrupted, with Retry, since the OS is about
+to cut them (`AssistantLifecycleObserver`).
 A change being made carries on.
 
 ## Motion and feel
@@ -1453,9 +1459,10 @@ motion changes state without moving anything:
   panel follows the company's formats as they load
   (`AssistantCompanyFormatter`). A phone in landscape opens the phone page,
   never the desktop sheet.
-- New chat shows once there is a chat to leave, and forgets it only when
-  something is said in the new one: until then Undo stands in its place
-  (`undoNewChat`), in memory like every chat. "Turn off for me" asks first.
+- New chat shows once there is a chat to leave, and forgets it, and deletes it
+  from the server, only when something is said in the new one: until then Undo
+  stands in its place (`undoNewChat`). The app itself keeps a chat only in
+  memory. "Turn off for me" asks first.
 
 ## Consent
 
@@ -1476,7 +1483,7 @@ the server record is enough; "Turn off for me" clears it.
 `tool/assistant_eval/assistant_eval_test.dart` runs the real loop against a
 real server and grades each answer against the truth read from that server
 (linked records, amounts to the cent). It is skipped unless
-`ASSISTANT_EVAL_URL`, `_TOKEN` and `_SESSION` are set, so CI never runs it.
+`ASSISTANT_EVAL_URL` and `_TOKEN` are set, so CI never runs it.
 The read eval pins the reads-only tool set, as a phase-1 user has, and is
 safe on a shared server. Its device tools (`device.dart`) answer as the app
 would for an English admin with every module, and a question about the app is
@@ -1499,25 +1506,30 @@ decline anything proposed instead of running it, and the plant is restored.
 turns one back; read through a 60-second cache, cleared on every change):
 
 - Everything off: `php artisan ninja:assistant off` (`on` undoes it). Every
-  turn is then refused `assistant_disabled`; the app stays and says it is
-  turned off right now (a refresh doesn't carry this switch).
+  message is then refused `assistant_disabled`, one already queued too; the app
+  stays and says it is turned off right now (a refresh doesn't carry this
+  switch).
 - One change kind: `ninja:assistant off --tool=email_invoices` — cards for
   it are refused at tap time (`write_disabled`, "This action is turned off").
 - One account: `ninja:assistant block --account=<key>` (`allow` lets an
   account in during the beta, `clear` drops the override).
 - The beta: `ninja:assistant beta-on` / `beta-off`; off opens it to every
   eligible plan.
+- **Trying it in production:** `ASSISTANT_ACCOUNT_KEYS` in `.env`, account keys
+  separated by commas. While it is set only those accounts have the assistant,
+  whatever the beta says, and nobody else sees any sign of it.
 - A bad app version, for one change: `ninja:assistant block-version
   --tool=<tool> --client-version=<x.y.z>` (`unblock-version` undoes it).
 - `ninja:assistant status` prints them all.
 - Limits per account in `config/assistant.php`: `requests_per_minute`,
   `input_tokens_per_minute` (0 turns it off; the first turn of a minute
   always passes), the daily budgets and breakers.
-- **The consent text is version 2 on both sides** (the server's
-  `config/assistant.php`, the app's `kAssistantConsentVersion`): it covers company
-  settings and reports. Nobody had agreed to version 1; an app that carries only
-  that one, from before these tools, asks to be updated. When the text changes
-  again, raise both, in the release that carries it: everyone is asked again.
+- **The consent text is version 3 on the server** (`config/assistant.php`), the
+  first to store the conversation there, and 2 in the app
+  (`kAssistantConsentVersion`) until the server's side is agreed: an app at 2 or
+  below, which speaks the older protocol, asks to be updated. Raising the app's
+  to 3 also shows `assistant_consent_saved`. When the text changes again, raise
+  both, in the release that carries it: everyone is asked again.
 - A tool an older app can't handle: `tools.<name>.min_client_version` in
   `config/assistant.php` — an app below it never sees the tool (its tool
   set and hash leave it out; `/refresh` hashes for the requesting app's
@@ -1532,17 +1544,16 @@ turns one back; read through a 60-second cache, cleared on every change):
 
 **Hosting** (hosted and self-hosted):
 
-- A turn runs in a queued job (`StreamAssistantTurn`, `tries` 1, `timeout`
-  `stream_seconds` + 30): the POST answers 202 at once, and no PHP-FPM or
-  nginx timeout bounds a reply any more. **On hosted, give it a dedicated
-  queue** — `ASSISTANT_QUEUE=assistant` and a Horizon supervisor (or
-  `queue:work --queue=assistant`) with `timeout` ≥ 210 s and `tries` 1 —
-  sized to `ASSISTANT_MAX_STREAMS` across all servers: each turn holds its
-  worker for up to 210 s, so on the shared default queue a handful of
-  replies would starve every other job (`max_streams` is global). The queue
-  connection's `retry_after` must exceed the job timeout, or a turn is
-  handed out twice (a job delivered twice still runs once: the first to
-  claim `assistant:turn:{id}:claimed` wins).
+- A reply is written by a queued job (`StreamAssistantTurn`, `tries` 1,
+  `timeout` `stream_seconds` + 30): the POST answers 202 at once, and no PHP-FPM
+  or nginx timeout bounds a reply. **On hosted, give it a queue of its own** —
+  `ASSISTANT_QUEUE=assistant` and a supervisor (or `queue:work
+  --queue=assistant`) with `timeout` ≥ 210 s, `tries` 1 and `stopwaitsecs` above
+  that: each reply holds its worker until it is written, so on the shared queue
+  a few would hold up every other job, invoice emails among them. How many
+  workers it has is how many replies run at once; nothing else caps them. The
+  connection's `retry_after` must exceed the job timeout (a job delivered twice
+  still runs once: only one can claim its message).
 - **Streaming as it is written needs a real worker.** On the `sync`
   connection (upstream's default, a self-hosted server with no worker) the
   controller runs the job *after* the 202 is sent
@@ -1550,66 +1561,35 @@ turns one back; read through a 60-second cache, cleared on every change):
   limit), in the request's own PHP-FPM process: it works, but the reply
   arrives by polling, and that process is held for the reply. That needs
   FastCGI (PHP-FPM) to send the 202 first; under mod_php the client waits
-  for the whole turn.
-- The **started** message: a picked-up turn's first message is empty
-  (`seq` 1, `events: []`), sent before Anthropic is asked. The app waits 4 s
-  for a first message on a joined channel, then polls; a later socket
-  message with no gap returns it to the socket.
-- A turn that waits longer than `queue_wait_seconds` for a worker
-  (`ASSISTANT_QUEUE_WAIT_SECONDS`; unset, 60 s hosted and 120 s
-  self-hosted, where the worker may be a cron `queue:work --stop-when-empty`
-  that starts once a minute; never more than 135 s, so a turn is not sent
-  with no time left to reply) is not sent: it ends `refused` /
-  `upstream_busy` (retry after 10 s), unbilled. The locks' first heartbeat
-  and the reservation outlast that wait. The deadline counts from the
-  request, so queue time comes out of the 180 s (and the app gives up at
-  200 s).
-- **A job that never runs** (its queue lost it, its process died before it
-  started) is ended by `SweepAssistantTurns`, scheduled every five minutes:
-  a turn still on `assistant:turns:pending` (written at dispatch, cleared at
-  pickup) past the wait + 60 s ends `refused` / `upstream_busy`, its
-  provisional charge refunded, its reservation and locks released
-  (`ended_by` `never_run`). A turn whose user left the company before its
-  job started ends `refused` / `assistant_disabled`, unbilled
-  (`ended_by` `user_left`).
-- A same-session replacement that can't take the old turn's lock within 8 s
-  (its job hasn't started) is refused 409, but the old turn stays asked to
-  stop: its job ends it `replaced` on pickup, never sent, never billed.
-- Live delivery needs a real broadcaster (`BROADCAST_DRIVER=pusher` on
-  hosted); with `log` or `null` nothing is broadcast (the log broadcaster
-  would write the conversation to the log) and the app polls the turn once
-  a second. Socket messages stay under `message_max_bytes` (8192), below
-  Pusher's 10 KB cap.
-- The cache must be shared by web and worker hosts (Redis): the job
-  restores the POST's locks by owner token. Each turn keeps up to
-  `turn_cache_max_bytes` (2 MB) for `turn_cache_seconds` (900); the
-  conversation itself waits in the cache (`assistant:turn:{id}:body`), never
-  in the queue payload or a `failed_jobs` row.
-- The turn log line of a served turn has `status` 202, `outcome` and
-  `queue_ms`; `ended_by` adds `client` (the app's DELETE), `too_long`,
-  `queue_wait`, `unreachable`, `refused`, `body_lost`, `job_failed`,
-  `user_left` and `never_run`.
-- Stream locks live on a 90 s heartbeat (`BEAT_SECONDS`, beat every 5 s;
-  the first one at least the queue wait + 30 s) and spend reservations on
-  150 s (`AssistantMeter::RESERVATION_SECONDS`, at least the queue wait +
-  60 s when new; extended at the start and every 30 s, put back if one
-  lapsed). The POST
-  takes both and hands them to the job, which restores them by owner token,
-  beats them and releases them in its `finally` (the controller releases and
-  refunds them when the dispatch fails); the comments carry the arithmetic.
-- A killed worker (a reload, a timeout, OOM) still bills its turn's input,
-  recorded when the turn is admitted; its locks free themselves within
-  about 90 s, its reservation within 150 s.
-- A cut turn (deadline, stopped by the app's DELETE, replaced,
-  `upstream_cut`) is billed
-  the output it ran, hidden thinking included: per model attempt, the
-  larger of the relayed characters and the seconds run ×
-  `cut_output_tokens_per_second` (default 60), capped at `max_tokens`. A
-  turn stopped before it started is billed its input estimate at the
-  account's 7-day cache-read share (`assumed_cache_read_share`, default
-  0.8, below 20k tokens of history).
-- The per-minute request and input-token limits count only admitted turns:
-  a 409, 503 or budget 429 spends none of them.
+  for the whole reply.
+- Live delivery needs a real broadcaster (`BROADCAST_DRIVER=pusher` on hosted);
+  with `log` or `null` nothing is broadcast (the log broadcaster would write the
+  conversation to the log) and the app polls.
+- Every `flush_ms` (`ASSISTANT_FLUSH_MS`, 500) a running reply reads its row,
+  and writes it if there is new text: about 40 small writes a second at 20
+  replies.
+- A message that waits longer than `queue_wait_seconds` for a worker
+  (`ASSISTANT_QUEUE_WAIT_SECONDS`; unset, 60 s hosted and 120 s self-hosted,
+  where the worker may be a cron `queue:work --stop-when-empty` that starts once
+  a minute; never more than 135 s) fails `upstream_busy`, unsent. The deadline
+  counts from the request, so queue time comes out of the 180 s.
+- **A lost job or a killed worker locks nobody out.** Its message is overdue
+  once it has waited that long, or run 210 s, and fails when it is next read or
+  another is sent; Stop frees the user at once. A worker that comes back after
+  finds its attempt over, and writes nothing.
+- Conversations idle for `conversation_hours` (23) are over, and deleted hourly
+  on every database (`PruneAssistantConversations`). A changed `APP_KEY` ends
+  them all: the app starts a new chat.
+- **What is counted** (`AssistantMeter`), in `assistant_usages`: a finished
+  reply's reported usage, in the transaction that saves it; one stopped, or out
+  of time, with text shown, its input and at least the output it ran (per model
+  attempt, the larger of the relayed characters and the seconds run ×
+  `cut_output_tokens_per_second`, so hidden thinking counts). A reply that
+  failed, was declined or never sent is not. One the user stopped before any text
+  costs them nothing, but it costs us: it goes in `unanswered_micros`, and an
+  account that runs up a whole day's allowance that way waits for tomorrow.
+- The per-minute request and input-token limits count only messages that are
+  taken: a 409, 503 or budget 429 spends none of them.
 - Sentry filters the `X-API-TOKEN`, `X-API-PASSWORD(-BASE64)` and
   `X-API-SECRET` headers on every route (the scrubber; the installed SDK
   can't take `pii_sanitize_headers` from config). The turn log's `model` is
@@ -1621,9 +1601,11 @@ turns one back; read through a 60-second cache, cleared on every change):
   `ASSISTANT_GLOBAL_DAILY_CENTS` unset, hosted defaults to 5000 / 50000
   cents ($50 an hour, $500 a day); 0 turns one off; self-hosted is
   unlimited unless set.
-- `ended_by` in the turn log: `upstream_cut` (the connection ended mid-reply,
-  billed what was relayed) vs `upstream_error` (Anthropic's own error event,
-  billed what it reported).
+- `ended_by` in the turn log: `upstream` (it finished), `client` (it was
+  stopped), `deadline`, `upstream_cut` (the connection ended mid-reply),
+  `upstream_error` (Anthropic's own error event), `refused` and `unreachable`
+  (Anthropic never began), `queue_wait`, `gate` (turned off while it waited) and
+  `error`.
 - A conversation pinned to a tools hash the server doesn't recognise gets
   409 `tools_changed` with the current hashes, never the current tool set.
 - Consent changes are limited to 10 a minute per user (429
@@ -1649,12 +1631,12 @@ turns one back; read through a 60-second cache, cleared on every change):
 a hashed user, client version and platform, status, `error_type`,
 `stop_reason`, how the stream ended, model, cost in micro dollars, input
 and cache-read tokens, `cache_read_percent`, `ttfb_ms` (first byte
-relayed), `reads_proposed` / writes proposed, Anthropic's `request-id`,
-seconds. Every refusal writes it too — with `error_type`, and
-`input_tokens_estimate` on a 413 or a token-limit 429 — so a spike of
-refusals shows in the same place. Useful alerts:
+relayed), `queue_ms`, `reads_proposed` / writes proposed, Anthropic's
+`request-id`, seconds. A message that was taken has `status` 202 and, as
+`outcome`, how its reply ended. Every refusal writes the line too, with its
+`error_type`, so a spike of refusals shows in the same place. Useful alerts:
 spend per hour above twice the week's usual; a spend breaker tripping;
-`upstream_*` errors above 5% for 5 minutes; streams near `max_streams`;
+`upstream_*` errors above 5% for 5 minutes; `queue_ms` climbing (too few workers);
 writes `failed` or `unknown` above 2% an hour.
 
 **Canned replies for support**
@@ -1674,8 +1656,11 @@ writes `failed` or `unknown` above 2% an hour.
 
 - **Translations.** The 44 `_app_pending_<locale>.json` overlays have the
   strings of the first phase; the rest are English until they are translated.
-  The three that say what data goes where (`assistant_consent_body`,
-  `assistant_optin_body`, `assistant_report_body`) wait for the legal sign-off.
+  The four that say what data goes where (`assistant_consent_body`,
+  `assistant_consent_saved`, `assistant_optin_body`, `assistant_report_body`)
+  wait for the legal sign-off.
+- **Past chats.** The server keeps a chat only while it goes on (a day at most),
+  and the app starts a new one each time it is opened.
 - **"New chat for :company".** The header already names the company for a
   user with more than one, so the empty state doesn't repeat it.
 - **Payment chips on a mark-paid receipt** (the bulk answer carries the

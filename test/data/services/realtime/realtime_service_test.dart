@@ -403,61 +403,36 @@ void main() {
       expect(scheduler.requests, 0);
     });
 
-    test('an assistant turn message is decoded and passed on, and refreshes '
+    test('a part of an assistant reply is decoded and passed on, and refreshes '
         'nothing', () async {
       final service = build();
       auth.sess.value = session();
       auth.creds.value = _hosted('co1');
-      final got = <AssistantTurnMessage>[];
+      final got = <AssistantReplyPart>[];
       final sub = service.assistantTurns.listen(got.add);
       addTearDown(sub.cancel);
 
-      const data = '{"type":"content_block_delta","delta":{"text":"Hi"}}';
-      conn.pushEvent(
-        const PusherEvent(
-          channel: 'private-user-ACCT-u1',
-          event: kAssistantTurnEvent,
-          data: {
-            'turn_id': 't1',
-            'seq': 2,
-            'events': [
-              {'event': 'content_block_delta', 'data': data},
-            ],
-            'done': true,
-            'status': 'refused',
-            'error_type': 'upstream_busy',
-            'retry_after': 9,
-            'overflow': false,
-          },
-        ),
+      void push(String channel, Object? data) => conn.pushEvent(
+        PusherEvent(channel: channel, event: kAssistantTurnEvent, data: data),
       );
-      // On another channel (the company's), or malformed: dropped, and still
-      // no refresh.
-      conn.pushEvent(
-        const PusherEvent(
-          channel: 'private-company-k',
-          event: kAssistantTurnEvent,
-          data: {'turn_id': 't1', 'seq': 3, 'events': <Object?>[]},
-        ),
-      );
-      conn.pushEvent(
-        const PusherEvent(
-          channel: 'private-user-ACCT-u1',
-          event: kAssistantTurnEvent,
-          data: 'junk',
-        ),
-      );
+      const part = {
+        'message_id': 'm1',
+        'offset': 2,
+        'text': 'Hi',
+        'done': false,
+      };
+      push('private-user-ACCT-u1', part);
+      // On another channel (the company's), malformed, or an older server's:
+      // dropped, and still no refresh.
+      push('private-company-k', part);
+      push('private-user-ACCT-u1', 'junk');
+      push('private-user-ACCT-u1', {'turn_id': 't1', 'seq': 1});
       await Future<void>.delayed(Duration.zero);
 
-      final m = got.single;
-      expect(m.turnId, 't1');
-      expect(m.seq, 2);
-      expect(m.events.single.event, 'content_block_delta');
-      expect(m.events.single.data, data);
-      expect(m.done, isTrue);
-      expect(m.status, 'refused');
-      expect(m.errorType, 'upstream_busy');
-      expect(m.retryAfter, const Duration(seconds: 9));
+      expect(got.single.messageId, 'm1');
+      expect(got.single.offset, 2);
+      expect(got.single.text, 'Hi');
+      expect(got.single.done, isFalse);
       expect(scheduler.requests, 0);
     });
 
