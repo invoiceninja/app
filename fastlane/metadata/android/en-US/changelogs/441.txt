@@ -1,0 +1,8 @@
+- Enter expenses from mileage or several receipts
+- See what a client paid for a product before
+- Estimate when unpaid invoices will be paid
+- Merge tasks and move time between them
+- Record a payment's fee, or a deposit as a percentage
+- Save email messages to use again
+- Location removed from uploaded photos
+- Products picked on the Tasks tab stay there

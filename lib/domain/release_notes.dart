@@ -309,6 +309,93 @@ List<ReleaseNotes> releasesToShow({
 
 const List<ReleaseNotes> kReleaseNotes = [
   ReleaseNotes(
+    version: '5.1.41',
+    highlights: [
+      ReleaseHighlight(
+        icon: Icons.receipt_outlined,
+        title: 'Mileage and receipts',
+        body:
+            'Work out an expense from the distance driven, or make one for '
+            'each receipt.',
+        target: ReleaseHighlightRoute('/expenses', module: EntityType.expense),
+      ),
+      ReleaseHighlight(
+        icon: Icons.payments_outlined,
+        title: 'Expected Payments',
+        body: 'See what your unpaid invoices should bring in, week by week.',
+        target: ReleaseHighlightRoute(
+          '/dashboard',
+          permission: 'view_dashboard',
+        ),
+      ),
+      ReleaseHighlight(
+        icon: Icons.history,
+        title: 'Past Prices',
+        body:
+            'See what a client paid for a product before, from the line\'s '
+            'menu.',
+        target: ReleaseHighlightRoute('/invoices', module: EntityType.invoice),
+      ),
+      ReleaseHighlight(
+        icon: Icons.merge_outlined,
+        title: 'Merge tasks and move time',
+        body:
+            'Make several tasks into one, or move time logged on the wrong '
+            'task.',
+        target: ReleaseHighlightRoute('/tasks', module: EntityType.task),
+      ),
+    ],
+    items: [
+      ReleaseNoteItem(
+        'Added: Enter an expense from mileage, from several receipts at '
+        'once, or from a supplier\'s e-invoice',
+      ),
+      ReleaseNoteItem(
+        'Added: Past Prices shows what a client paid for a product before, '
+        'and invoices and quotes can show their profit',
+      ),
+      ReleaseNoteItem(
+        'Added: Expected Payments on the dashboard estimates what your '
+        'unpaid invoices will bring in, week by week',
+      ),
+      ReleaseNoteItem(
+        'Added: Merge tasks, move time between tasks, and sort tasks by '
+        'End Date [#233](https://github.com/invoiceninja/app/issues/233)',
+      ),
+      ReleaseNoteItem(
+        'Added: Record a payment\'s fee, set a deposit as a percentage, and '
+        'type sums in amount fields',
+      ),
+      ReleaseNoteItem(
+        'Added: Save email messages to use again, preview notes written in '
+        'HTML, and Shift-click to select several rows',
+      ),
+      ReleaseNoteItem(
+        'Updated: Faster keyboard entry on invoices, where Tab keeps what '
+        'you typed and Enter picks a product or moves on '
+        '[#235](https://github.com/invoiceninja/app/issues/235) '
+        '[#236](https://github.com/invoiceninja/app/issues/236) '
+        '[#238](https://github.com/invoiceninja/app/issues/238)',
+        hiddenOn: {ReleaseNoteSurface.nativePhone},
+      ),
+      ReleaseNoteItem(
+        'Updated: The location is removed from photos you upload, and '
+        'changes that fail to send are retried sooner '
+        '[#228](https://github.com/invoiceninja/app/issues/228)',
+      ),
+      ReleaseNoteItem(
+        'Fixed: A product picked on the Tasks tab stays there as an hourly '
+        'line and keeps the task\'s custom fields '
+        '[#232](https://github.com/invoiceninja/app/issues/232) '
+        '[#234](https://github.com/invoiceninja/app/issues/234)',
+      ),
+      ReleaseNoteItem(
+        'Fixed: Leaving a group\'s or client\'s settings on a phone, and '
+        'What\'s New opens the right settings tab',
+      ),
+    ],
+  ),
+  ReleaseNotes(
     version: '5.1.40',
     highlights: [
       ReleaseHighlight(
