@@ -41,15 +41,10 @@ class DashboardSetupChecklistSlot extends StatefulWidget {
     super.key,
     required this.companyId,
     required this.onNavigate,
-    this.onEmptyChanged,
   });
 
   final String companyId;
   final void Function(String route) onNavigate;
-
-  /// Told whether the card is showing over a company with no invoices — the
-  /// dashboard then lets its zero figures step back.
-  final ValueChanged<bool>? onEmptyChanged;
 
   @override
   State<DashboardSetupChecklistSlot> createState() =>
@@ -67,7 +62,6 @@ class _DashboardSetupChecklistSlotState
   /// All four done was seen in this session: the card stays to say so, and
   /// Done (or the next visit) retires it.
   bool _celebrated = false;
-  bool? _lastEmpty;
 
   @override
   void didChangeDependencies() {
@@ -150,7 +144,6 @@ class _DashboardSetupChecklistSlotState
     } else if (!_collapsing) {
       _dropVm();
     }
-    _reportEmpty();
   }
 
   void _onVm() {
@@ -165,26 +158,7 @@ class _DashboardSetupChecklistSlotState
         unawaited(_welcome?.noteChecklistCompleted(widget.companyId));
       }
     }
-    _reportEmpty();
     setState(() {});
-  }
-
-  void _reportEmpty() {
-    final vm = _vm;
-    // Only for a company that is new: an old company named in /setup can
-    // have invoices on the server that this device hasn't downloaded yet.
-    final fresh = _welcome?.checklistFor(widget.companyId)?.fresh ?? false;
-    final empty =
-        fresh && vm != null && vm.loaded && vm.hasNoInvoices && !_collapsing;
-    if (empty != _lastEmpty) {
-      _lastEmpty = empty;
-      final cb = widget.onEmptyChanged;
-      if (cb != null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) cb(empty);
-        });
-      }
-    }
   }
 
   void _dropVm() {
@@ -203,7 +177,6 @@ class _DashboardSetupChecklistSlotState
 
   Future<void> _collapse(Future<void> Function() then) async {
     setState(() => _collapsing = true);
-    _reportEmpty();
     await Future<void>.delayed(
       InMotion.of(context)(const Duration(milliseconds: 280)),
     );

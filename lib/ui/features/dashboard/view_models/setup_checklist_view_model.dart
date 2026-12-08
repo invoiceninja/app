@@ -105,10 +105,6 @@ class SetupChecklistViewModel extends ChangeNotifier {
 
   List<SetupChecklistRow> get rows => setupChecklistRows(facts);
 
-  /// The company has no invoice at all — the dashboard behind the card is
-  /// all zeros, so it steps back.
-  bool get hasNoInvoices => (_invoices ?? 1) == 0;
-
   /// Items that became done since the card was last drawn.
   Set<String> get newlyDone {
     final before = _shownBefore;

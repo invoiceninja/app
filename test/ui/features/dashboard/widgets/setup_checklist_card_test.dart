@@ -244,37 +244,6 @@ void main() {
     expect(opened, [kChecklistInvoiceRoute]);
   });
 
-  testWidgets('only a fresh company lets the zero figures step back', (
-    tester,
-  ) async {
-    final f = await fixture();
-    addTearDown(f.dispose);
-    // Armed, not fresh: an old company named in /setup.
-    await welcome.noteSetupCompleted(userKey: null, companyId: 'c1');
-    final reported = <bool>[];
-    await tester.pumpWidget(
-      wrapWithShell(
-        f.services,
-        ChangeNotifierProvider<WelcomeController?>.value(
-          value: welcome,
-          child: ListView(
-            children: [
-              DashboardSetupChecklistSlot(
-                companyId: 'c1',
-                onNavigate: (_) {},
-                onEmptyChanged: reported.add,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    for (var i = 0; i < 6; i++) {
-      await tester.pump(const Duration(milliseconds: 200));
-    }
-    expect(reported.where((e) => e), isEmpty);
-  });
-
   testWidgets('a non-admin never sees it', (tester) async {
     final f = await buildFixture(
       companies: const [

@@ -169,7 +169,6 @@ class WelcomeController extends ChangeNotifier {
       companyId,
       (_state.checklists[companyId] ?? const ChecklistState()).copyWith(
         armedAt: _now(),
-        fresh: isNew,
       ),
     );
     if (userKey != null && isNew) {
@@ -360,7 +359,6 @@ class WelcomeUser {
 class ChecklistState {
   const ChecklistState({
     this.armedAt,
-    this.fresh = false,
     this.hidden = false,
     this.completedAt,
     this.doneShown = const {},
@@ -368,23 +366,17 @@ class ChecklistState {
 
   final DateTime? armedAt;
 
-  /// The company was created with the account just signed up — so "no
-  /// invoices on this device" really means none, and the dashboard's zero
-  /// figures may step back behind the checklist.
-  final bool fresh;
   final bool hidden;
   final DateTime? completedAt;
   final Set<String> doneShown;
 
   ChecklistState copyWith({
     DateTime? armedAt,
-    bool? fresh,
     bool? hidden,
     DateTime? completedAt,
     Set<String>? doneShown,
   }) => ChecklistState(
     armedAt: armedAt ?? this.armedAt,
-    fresh: fresh ?? this.fresh,
     hidden: hidden ?? this.hidden,
     completedAt: completedAt ?? this.completedAt,
     doneShown: doneShown ?? this.doneShown,
@@ -392,7 +384,6 @@ class ChecklistState {
 
   Map<String, dynamic> toJson() => {
     if (armedAt != null) 'armedAt': armedAt!.toUtc().millisecondsSinceEpoch,
-    if (fresh) 'fresh': true,
     if (hidden) 'hidden': true,
     if (completedAt != null)
       'completedAt': completedAt!.toUtc().millisecondsSinceEpoch,
@@ -406,7 +397,6 @@ class ChecklistState {
     final done = raw['doneShown'];
     return ChecklistState(
       armedAt: ms(raw['armedAt']),
-      fresh: raw['fresh'] == true,
       hidden: raw['hidden'] == true,
       completedAt: ms(raw['completedAt']),
       doneShown: done is List ? done.whereType<String>().toSet() : const {},
@@ -417,7 +407,6 @@ class ChecklistState {
   bool operator ==(Object other) =>
       other is ChecklistState &&
       other.armedAt == armedAt &&
-      other.fresh == fresh &&
       other.hidden == hidden &&
       other.completedAt == completedAt &&
       setEquals(other.doneShown, doneShown);
@@ -425,7 +414,6 @@ class ChecklistState {
   @override
   int get hashCode => Object.hash(
     armedAt,
-    fresh,
     hidden,
     completedAt,
     Object.hashAllUnordered(doneShown),

@@ -98,17 +98,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   /// new object each time and would re-subscribe on every rebuild.
   late Stream<int> _failedSaves;
 
-  /// The setup checklist is leading a company with no invoices yet: the zero
-  /// figures and empty panels step back behind it
-  /// (docs/first-run-welcome.md).
-  bool _checklistOverEmpty = false;
-
-  void _onChecklistEmpty(bool empty) {
-    if (empty != _checklistOverEmpty && mounted) {
-      setState(() => _checklistOverEmpty = empty);
-    }
-  }
-
   /// The first child of both bodies — always one child.
   Widget _checklistSlot() => DashboardSetupChecklistSlot(
     key: ValueKey('setup_checklist_$_companyId'),
@@ -121,7 +110,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       kChecklistTapToPayRoute => showTapToPayEnableScreen(context),
       _ => _safeNavigate(route),
     },
-    onEmptyChanged: _onChecklistEmpty,
   );
 
   @override
@@ -727,7 +715,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       vm: _vm,
       formatter: _formatter!,
       leading: _checklistSlot(),
-      forceHideEmpty: _checklistOverEmpty,
       fabClearance: fabClearance,
       showFigures: _showsFigures,
       attentionActions: _attentionActions(),
@@ -765,9 +752,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   /// `view_dashboard`, so for them those sections could only ever show a
   /// retry; the band and the list panels are ordinary list requests and stay.
   bool get _showsFigures =>
-      !_checklistOverEmpty &&
-      (_services.auth.session.value?.currentCompany?.can('view_dashboard') ??
-          false);
+      _services.auth.session.value?.currentCompany?.can('view_dashboard') ??
+      false;
 
   bool _panelVisible(String kind) =>
       _vm.panelPrefs.any((p) => p.kind == kind && p.visible);
@@ -1039,7 +1025,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       HiddenEmptyPanelsBuilder(
         vm: _vm,
         pref: _services.hideEmptyPanels,
-        force: _checklistOverEmpty,
         builder: (context, hidden) => ListenableBuilder(
           // Tap-to-call decides whether rows carry a call button.
           listenable: _services.phoneActions,
@@ -1268,7 +1253,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return HiddenEmptyPanelsBuilder(
       vm: _vm,
       pref: _services.hideEmptyPanels,
-      force: _checklistOverEmpty,
       builder: (context, hidden) => DashboardPanelGrid(
         panelPrefs: _vm.panelPrefs,
         // Each panel gets its Hide / Customize `⋮` (`DashboardPanelMenuScope`).

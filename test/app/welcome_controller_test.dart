@@ -191,18 +191,6 @@ void main() {
       },
     );
 
-    test('only a new account\'s company is fresh', () async {
-      // Fresh lets the dashboard's zero figures step back; an old company
-      // named in /setup may have invoices this device hasn't downloaded.
-      final c = controller()..noteSignIn(facts(alice, isSignup: true));
-      await c.noteSetupCompleted(userKey: alice, companyId: 'new');
-      expect(c.checklistFor('new')?.fresh, isTrue);
-      signedIn = bob;
-      c.noteSignIn(facts(bob, companies: 3));
-      await c.noteSetupCompleted(userKey: bob, companyId: 'old');
-      expect(c.checklistFor('old')?.fresh, isFalse);
-    });
-
     test('a previous-app user keeps theirs', () async {
       final c = controller()..noteSignIn(facts(alice, oldApp: true));
       await c.noteSetupCompleted(userKey: alice, companyId: 'c1');

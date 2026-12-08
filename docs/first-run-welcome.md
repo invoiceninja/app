@@ -113,7 +113,7 @@ The first child of both dashboard bodies, above the needs-attention band — and
 - A tick finished on another screen animates when the dashboard is next seen, once (`doneShown`).
 - **Hide** collapses it, with Undo; Getting started (About, the palette) brings an incomplete one back.
 - All five done: the record is marked complete at once (one success haptic, never again) and the card stays for that visit with **Done**; the next visit shows nothing.
-- While it leads a **fresh** company (`ChecklistState.fresh`: set up by an account just created) with no invoices at all, the zero figures and empty panels step back (`HiddenEmptyPanelsBuilder.force`): a grid of $0.00 under it only dilutes the one thing to do. An old company named in `/setup` is never fresh — its invoices may be on the server but not yet on this device.
+- **The figures and the chart under it show, as zeros.** Until 2026-12-08 they stepped back while a new company had no invoices, and Hillel, on a test account, took the dashboard for broken.
 
 ## The Welcome opens on arrival or not at all, and holds the other prompts back
 
