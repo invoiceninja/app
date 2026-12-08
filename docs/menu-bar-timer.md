@@ -2,7 +2,7 @@
 
 Companion to CLAUDE.md § Architecture — at a glance. The running task's timer in the macOS menu bar (invoiceninja/invoiceninja#3142): what it shows, whose timers count, and why closing the window stops quitting the app.
 
-- `macos/Runner/NinjaMenuBarTimer.swift` draws the icon and the menu, and counts the time; `NinjaTaskPrompt.swift` asks what to time; `NinjaMenuBarIcon.swift` holds the icon's shapes and moves.
+- `macos/Runner/NinjaMenuBarTimer.swift` draws the icon and the menu, and counts the time; `NinjaTaskPrompt.swift` asks what to time; `NinjaMenuBarIcon.swift` draws the icon and `NinjaMenuBarMoves.swift` holds its moves.
 - `lib/app/menu_bar/menu_bar_timer.dart` decides what is drawn and carries out what is chosen; `lib/domain/menu_bar/menu_bar_state.dart` builds the state it sends.
 - `lib/app/menu_bar/menu_bar_timer_host.dart` connects that to the strings and the router. Only `main.dart` mounts it, on macOS.
 
@@ -26,7 +26,7 @@ The menu is built as it opens and never changes under the pointer, so it can be 
 
 ## A new task is named in a box under the icon, not in the app
 
-New Task opens `NinjaTaskPrompt` ("What are you working on?"), and Return makes the task, already running (`TaskActions.createInBackground`). It is a non-activating panel: it takes the keyboard without bringing the app forward, which would pull the user out of their work and reopen a window they had closed. It says which timer it will stop, and stops it only once the new task is saved. The form would not do: its timer is a draft until Save, so the menu bar couldn't show it.
+New Task opens `NinjaTaskPrompt` ("What are you working on?"), and Return makes the task, already running (`TaskActions.createInBackground`). With the company's Auto Start Tasks on, the task is made and running as soon as New Task is clicked (`beginTask`), and the box only names it; Esc leaves it running, unnamed. It is a non-activating panel: it takes the keyboard without bringing the app forward, which would pull the user out of their work and reopen a window they had closed. It says which timer it will stop, and stops it only once the new task is saved. The form would not do: its timer is a draft until Save, so the menu bar couldn't show it.
 
 ## A task open in its edit form is stopped there
 
@@ -46,7 +46,7 @@ Asleep (system or display) for 30 minutes with a timer running, the bar adds a `
 
 ## The bar shows the time, to the second, and never a name or money
 
-The bar is on every shared screen. The time ticks seconds, as a running timer does everywhere in the app: in hours and minutes it sat at 0:00 for its first minute and read as stuck.
+The bar is on every shared screen. The time ticks seconds, as a running timer does everywhere in the app: in hours and minutes it sat at 0:00 for its first minute and read as stuck. The hour stays (0:01:01, not 1:01): a ✓ 42:17 doesn't tick, and could be minutes or hours of somebody's bill.
 
 ## The time sits on the side the menu bar grows towards
 
@@ -56,4 +56,6 @@ Left of the icon, or right of it on a Mac in a right-to-left language. An item's
 
 Its shapes are traced from the logo, and 28 pt wide because at 23 the eyes close up; the circle is left out, since inside it the envelope would be 13 pt. The eyes are dark on every bar: on a dark one they are cut out of a solid envelope, and on a light one, where that would make them white, the envelope is drawn in lines and the eyes filled in. `drawIcon` follows the bar's own appearance, which the wallpaper decides, not the system's.
 
-Device Settings → Appearance → Animate the Icon stills it. It acts with its flap: shut is the plain envelope (no timer), lifted is the logo's brow (a timer running), thrown back is wide-eyed. A timer starting makes it hop, its flap fly open and its eyes pop up; a change of task spins it round; a stop from the menu gets a wink; with nothing left to time it nods off; and it looks up as the menu opens. Each has two or three versions, picked at random and never the same one twice running. A `Move` plays once, in under a second and a half, starts from wherever the last one had got to, and is skipped with Reduce Motion. The image is one size throughout, or the time beside it would shift. Nothing moves while a timer merely runs.
+It acts with its flap: shut is the plain envelope (no timer), lifted is the logo's brow (a timer running), thrown back is wide-eyed. Every edge is cut back a little from the trace, because at this size the logo's own weight reads light.
+
+Each event (a start, a switch, a stop, nodding off, the menu opening, the Mac having slept) has a cast of moves in `NinjaMenuBarMoves.swift`. `NinjaMenuBarCast.next(event, date, random)` picks one by tier, favourites most often and a few less than one time in a hundred, and none again until three others have played; some moments have moves of their own, such as the first start of the day. A `Move` plays once, in at most two and a half seconds, starts from wherever the last one had got to, and is skipped with Reduce Motion or Device Settings → Appearance → Animate the Icon off. The image is one size throughout, or the time beside it would shift. Nothing moves unless something has just happened.

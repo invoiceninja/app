@@ -29,10 +29,25 @@ struct NinjaMenuBarIcon {
     /// How far a sword has cut across it, and how far apart that left its halves.
     var blade: CGFloat = 0
     var split: CGFloat = 0
-    /// Something behind it: how big, and how far out.
+    /// Down through a slot, in points.
+    var sink: CGFloat = 0
+    /// Something with it: how big, where, in points from the middle, and how far
+    /// along and round.
     var prop = Prop.sparks
     var propSize: CGFloat = 0
     var propWay: CGFloat = 0
+    var propX: CGFloat = 0
+    var propY: CGFloat = 0
+    var propTurn: CGFloat = 0
+    /// What it has turned into, how far, where, and how far round.
+    var form = Form.star
+    var folded: CGFloat = 0
+    var formX: CGFloat = 0
+    var formY: CGFloat = 0
+    var formTurn: CGFloat = 0
+    var formWay: CGFloat = 0
+    /// Which way a thing with a front faces.
+    var facing: CGFloat = 1
 
     /// The logo.
     static let awake = Pose()
@@ -50,11 +65,30 @@ struct NinjaMenuBarIcon {
       pose.tilt = -tilt
       pose.turn = -turn
       pose.side = -side
+      pose.propX = -propX
+      pose.propTurn = -propTurn
+      pose.formX = -formX
+      pose.formTurn = -formTurn
+      pose.facing = -facing
       return pose
     }
   }
 
-  enum Prop { case sparks, zed }
+  enum Prop {
+    case sparks, zed, sun, moon, fireworks, bubble, child
+    case smoke, slot
+    case letter, shades, disguise, tick
+
+    /// The rest go in front of it, or are a part of it.
+    var isBehind: Bool {
+      switch self {
+      case .sparks, .zed, .sun, .moon, .fireworks, .bubble, .child: return true
+      default: return false
+      }
+    }
+  }
+
+  enum Form { case star, plane, crane, ball, log, trio, runner }
 
   enum Ease {
     case rise, fall, glide, spring
@@ -90,14 +124,17 @@ struct NinjaMenuBarIcon {
   struct Move {
     let end: Pose
     let prop: Prop?
+    let form: Form?
     let keys: [WritableKeyPath<Pose, CGFloat>: [Key]]
     let duration: TimeInterval
 
     init(
-      to end: Pose, with prop: Prop? = nil, _ keys: [WritableKeyPath<Pose, CGFloat>: [Key]] = [:]
+      to end: Pose, with prop: Prop? = nil, as form: Form? = nil,
+      _ keys: [WritableKeyPath<Pose, CGFloat>: [Key]] = [:]
     ) {
       self.end = end
       self.prop = prop
+      self.form = form
       self.keys = keys
       duration = keys.values.joined().map { $0.at + $0.over }.max() ?? Move.quick
     }
@@ -105,7 +142,9 @@ struct NinjaMenuBarIcon {
     private static let quick: TimeInterval = 0.2
     private static let parts: [WritableKeyPath<Pose, CGFloat>] = [
       \.flap, \.rise, \.look, \.eyes, \.left, \.right, \.lift, \.tall, \.tilt, \.turn, \.flip,
-      \.side, \.blade, \.split, \.propSize, \.propWay,
+      \.side, \.blade, \.split, \.sink, \.propSize, \.propWay, \.propX,
+      \.propY, \.propTurn, \.folded, \.formX, \.formY, \.formTurn,
+      \.formWay,
     ]
 
     func pose(at time: TimeInterval, from start: Pose) -> Pose {
@@ -114,8 +153,12 @@ struct NinjaMenuBarIcon {
       // Caught in a turn, it goes the short way round.
       pose.turn -= pose.turn.rounded()
       pose.flip -= pose.flip.rounded()
+      pose.formTurn -= pose.formTurn.rounded()
       // By when an earlier move's is gone.
-      if let prop = prop, time >= Move.quick { pose.prop = prop }
+      if time >= Move.quick {
+        pose.prop = prop ?? pose.prop
+        pose.form = form ?? pose.form
+      }
       for part in Move.parts {
         var keys = self.keys[part] ?? []
         // Whatever an earlier move left of it goes home first.
@@ -130,432 +173,6 @@ struct NinjaMenuBarIcon {
       }
       return pose
     }
-  }
-
-  /// The versions of a move, the favourite first: the likeliest, though none is
-  /// played twice running.
-  struct Versions {
-    let all: [Move]
-    private var last: Int?
-
-    init(_ all: Move...) { self.all = all }
-
-    mutating func next<R: RandomNumberGenerator>(using random: inout R) -> Move {
-      let odds = all.indices.map { $0 == last ? 0 : $0 == 0 ? 4 : 1 }
-      var draw = Int.random(in: 0..<odds.reduce(0, +), using: &random)
-      let pick = odds.firstIndex { odd in
-        draw -= odd
-        return draw < 0
-      }!
-      last = pick
-      return all[pick]
-    }
-  }
-
-  // MARK: Moves
-
-  /// A timer started: the envelope crouches and hops, and as it lands the flap
-  /// flies open and out pop the eyes. They find the time, blink, and down comes
-  /// the brow: game face.
-  static let wake = Move(
-    to: .awake,
-    [
-      \.tall: [
-        Key(0, to: 0.84, over: 0.17), Key(0.2, to: 1.08, over: 0.06, .rise),
-        Key(0.25, to: 0.98, over: 0.08), Key(0.36, to: 1.05, over: 0.06),
-        Key(0.42, to: 0.84, over: 0.06, .rise), Key(0.48, to: 1, over: 0.3, .spring),
-        // The brow lands.
-        Key(0.98, to: 0.92, over: 0.05, .rise), Key(1.04, to: 1, over: 0.36, .spring),
-      ],
-      \.lift: [Key(0.23, to: 2, over: 0.1, .rise), Key(0.33, to: 0, over: 0.09, .fall)],
-      \.flap: [
-        Key(0, to: 0, over: 0.15), Key(0.36, to: 3, over: 0.12, .rise),
-        Key(0.48, to: 2, over: 0.3, .spring), Key(0.86, to: 2.2, over: 0.07, .rise),
-        Key(0.93, to: 0.7, over: 0.07, .fall), Key(1.02, to: 1, over: 0.36, .spring),
-      ],
-      \.rise: [Key(0, to: 0, over: 0.15), Key(0.41, to: 1, over: 0.3, .spring)],
-      \.eyes: [Key(0.41, to: 1.15, over: 0.1), Key(0.9, to: 1, over: 0.1)],
-      \.look: [Key(0.64, to: 1, over: 0.07, .rise), Key(0.9, to: 0, over: 0.08)],
-      \.tilt: [Key(0.68, to: 2.5, over: 0.16, .rise), Key(0.84, to: 0, over: 0.12)],
-      \.left: blink(0.87), \.right: blink(0.87),
-    ])
-
-  /// Changed to another task: it spins round, showing the side with the stamp,
-  /// and comes back in character.
-  static let spin = Move(
-    to: .awake,
-    [
-      \.look: [Key(0, to: -1, over: 0.1), Key(0.2, to: 1, over: 0.06), Key(0.5, to: 0, over: 0.12)],
-      \.tall: [
-        Key(0.03, to: 0.87, over: 0.15), Key(0.19, to: 1.07, over: 0.06, .rise),
-        Key(0.25, to: 0.98, over: 0.1), Key(0.42, to: 1.05, over: 0.08),
-        Key(0.5, to: 0.86, over: 0.06, .rise),
-        Key(0.56, to: 1, over: 0.4, .spring),
-      ],
-      \.tilt: [Key(0.02, to: -3, over: 0.15), Key(0.18, to: 0, over: 0.1)],
-      \.turn: [Key(0.17, to: 1, over: 0.36)],
-      \.lift: [Key(0.22, to: 2, over: 0.14, .rise), Key(0.36, to: 0, over: 0.15, .fall)],
-      \.flap: [
-        Key(0.02, to: 0.75, over: 0.14), Key(0.4, to: 1.9, over: 0.15, .rise),
-        Key(0.58, to: 1, over: 0.4, .spring),
-      ],
-    ])
-
-  /// Stopped from the menu: a job well done.
-  static let wink = Move(
-    to: .awake,
-    [
-      \.tall: [
-        Key(0, to: 0.9, over: 0.12), Key(0.12, to: 1.02, over: 0.1, .rise),
-        Key(0.22, to: 1, over: 0.2, .spring), Key(0.66, to: 0.96, over: 0.08),
-        Key(0.76, to: 1, over: 0.24, .spring),
-      ],
-      \.tilt: [
-        Key(0, to: -1.5, over: 0.12), Key(0.12, to: 4.8, over: 0.14, .rise),
-        Key(0.26, to: 4, over: 0.3), Key(0.66, to: 0, over: 0.34, .spring),
-      ],
-      \.flap: [
-        Key(0, to: 0.85, over: 0.12), Key(0.14, to: 1.4, over: 0.14, .rise),
-        Key(0.66, to: 1, over: 0.34, .spring),
-      ],
-      \.right: [Key(0.12, to: -1, over: 0.1), Key(0.66, to: 1, over: 0.1)],
-    ])
-
-  /// Nothing left to time: it nods off, catches itself, and is gone.
-  static let doze = Move(
-    to: .asleep,
-    [
-      \.left: drowse, \.right: drowse,
-      \.flap: [
-        Key(0, to: 1.25, over: 0.3), Key(0.4, to: 1.5, over: 0.08, .rise),
-        Key(0.6, to: 0, over: 0.34, .fall),
-      ],
-      \.rise: [
-        Key(0, to: 0.97, over: 0.34), Key(0.4, to: 1.05, over: 0.08, .rise),
-        Key(0.66, to: 0, over: 0.26, .fall),
-      ],
-      \.tilt: [
-        Key(0.04, to: 3.5, over: 0.34, .fall), Key(0.4, to: -1, over: 0.1, .rise),
-        Key(0.52, to: 0, over: 0.2),
-      ],
-      \.tall: [
-        Key(0, to: 0.94, over: 0.36), Key(0.4, to: 1.05, over: 0.08, .rise),
-        Key(0.5, to: 1, over: 0.1), Key(0.62, to: 0.93, over: 0.34), Key(0.98, to: 1, over: 0.22),
-      ],
-    ])
-
-  private static let drowse = [
-    Key(0, to: 0.12, over: 0.34), Key(0.4, to: 1, over: 0.06, .rise), Key(0.56, to: 0, over: 0.16),
-  ]
-
-  /// The menu opens under it.
-  static let notice = Move(
-    to: .awake,
-    [
-      \.flap: [Key(0, to: 1.5, over: 0.1, .rise), Key(0.3, to: 1, over: 0.3, .spring)],
-      \.tall: [Key(0, to: 1.04, over: 0.1, .rise), Key(0.24, to: 1, over: 0.3, .spring)],
-      \.left: blink(0.18), \.right: blink(0.18),
-    ])
-
-  /// The same, asleep: the ninja takes a look.
-  static let peek = Move(
-    to: .asleep,
-    [
-      \.flap: [Key(0, to: 0.8, over: 0.16, .rise), Key(0.52, to: 0, over: 0.12, .fall)],
-      \.rise: [Key(0.08, to: 0.9, over: 0.2, .spring), Key(0.48, to: 0, over: 0.14, .fall)],
-      \.look: [Key(0.2, to: -0.8, over: 0.06), Key(0.36, to: 0.8, over: 0.08)],
-      \.tall: [
-        Key(0, to: 1.03, over: 0.16), Key(0.6, to: 0.95, over: 0.06, .rise),
-        Key(0.66, to: 1, over: 0.24, .spring),
-      ],
-    ])
-
-  /// Its eyes narrow, and then slide over to the time.
-  static let suspect = Move(
-    to: .wary,
-    [
-      \.flap: [Key(0, to: Pose.wary.flap, over: 0.2, .rise)],
-      \.look: [Key(0.26, to: Pose.wary.look, over: 0.18)],
-    ])
-
-  // MARK: Now and then, instead
-
-  /// A start: something inside wants out.
-  static let rattle = Move(
-    to: .awake,
-    [
-      \.tilt: [
-        Key(0, to: -4, over: 0.07, .rise), Key(0.07, to: 0, over: 0.1, .fall),
-        Key(0.28, to: 4, over: 0.07, .rise), Key(0.35, to: 0, over: 0.1, .fall),
-      ],
-      \.side: [
-        Key(0, to: -1, over: 0.07, .rise), Key(0.28, to: 1, over: 0.07, .rise),
-        Key(0.42, to: 0, over: 0.1),
-      ],
-      \.lift: hop(0, 0.7, 0.17) + hop(0.28, 0.7, 0.17),
-      \.flap: [
-        Key(0, to: 0, over: 0.06), Key(0.63, to: 3, over: 0.1, .rise),
-        Key(0.73, to: 1.95, over: 0.24, .spring), Key(1.05, to: 0.7, over: 0.07, .fall),
-        Key(1.12, to: 1, over: 0.36, .spring),
-      ],
-      \.rise: [Key(0, to: 0, over: 0.06), Key(0.66, to: 1, over: 0.28, .spring)],
-      \.eyes: [Key(0.66, to: 1.15, over: 0.1), Key(1, to: 1, over: 0.1)],
-      \.tall: [
-        Key(0.47, to: 0.8, over: 0.13), Key(0.62, to: 1.08, over: 0.06, .rise),
-        Key(0.69, to: 1, over: 0.3, .spring), Key(1.1, to: 0.92, over: 0.05, .rise),
-        Key(1.15, to: 1, over: 0.33, .spring),
-      ],
-      \.left: blink(0.98), \.right: blink(0.98),
-    ])
-
-  /// A start: is the coast clear?
-  static let periscope = Move(
-    to: .awake,
-    [
-      \.flap: [
-        Key(0, to: 0.8, over: 0.2, .rise), Key(0.68, to: 0, over: 0.08, .fall),
-        Key(0.9, to: 2.4, over: 0.1, .rise), Key(1.03, to: 0.7, over: 0.08, .fall),
-        Key(1.12, to: 1, over: 0.36, .spring),
-      ],
-      \.rise: [
-        Key(0, to: 0, over: 0.05), Key(0.06, to: 0.8, over: 0.24, .spring),
-        Key(0.64, to: 0, over: 0.1, .fall), Key(0.9, to: 1, over: 0.2, .spring),
-      ],
-      \.look: [
-        Key(0.22, to: -1, over: 0.07), Key(0.44, to: 1, over: 0.08), Key(0.7, to: 0, over: 0.05),
-      ],
-      \.tall: [
-        Key(0.7, to: 0.82, over: 0.12), Key(0.86, to: 1.08, over: 0.06, .rise),
-        Key(0.94, to: 1, over: 0.1), Key(1.06, to: 0.88, over: 0.05, .rise),
-        Key(1.12, to: 1, over: 0.36, .spring),
-      ],
-      \.lift: hop(0.87, 2, 0.2),
-    ])
-
-  /// A switch: head over heels.
-  static let somersault = Move(
-    to: .awake,
-    [
-      \.tall: [
-        Key(0, to: 0.82, over: 0.16), Key(0.18, to: 1.06, over: 0.06, .rise),
-        Key(0.25, to: 1, over: 0.1), Key(0.54, to: 0.84, over: 0.06, .rise),
-        Key(0.6, to: 1, over: 0.36, .spring),
-      ],
-      \.flip: [Key(0.2, to: 1, over: 0.33)],
-      \.lift: hop(0.2, 1.6, 0.34),
-      \.flap: [
-        Key(0, to: 0.75, over: 0.16), Key(0.44, to: 1.9, over: 0.12, .rise),
-        Key(0.62, to: 1, over: 0.36, .spring),
-      ],
-      \.left: blink(0.66), \.right: blink(0.66),
-    ])
-
-  /// A switch: the wrong way round. Nobody saw that.
-  static let whoops = Move(
-    to: .awake,
-    [
-      \.look: [Key(0, to: -1, over: 0.1), Key(0.18, to: 1, over: 0.06), Key(0.6, to: 0, over: 0.1)],
-      \.tilt: [Key(0.02, to: -3, over: 0.14), Key(0.17, to: 0, over: 0.08)]
-        + shake(0.64, 1.6, 2, each: 0.07),
-      \.tall: [
-        Key(0.02, to: 0.87, over: 0.14), Key(0.18, to: 1.06, over: 0.06, .rise),
-        Key(0.24, to: 1, over: 0.1), Key(0.54, to: 0.86, over: 0.05, .rise),
-        Key(0.59, to: 1, over: 0.2, .spring), Key(0.8, to: 0.9, over: 0.09),
-        Key(0.89, to: 1.04, over: 0.06, .rise), Key(0.97, to: 1, over: 0.08),
-        Key(1.11, to: 0.86, over: 0.05, .rise), Key(1.16, to: 1, over: 0.34, .spring),
-      ],
-      \.turn: [Key(0.16, to: 1.5, over: 0.42), Key(0.88, to: 2, over: 0.22)],
-      \.lift: hop(0.2, 2, 0.34) + hop(0.89, 1.4, 0.22),
-      \.flap: [
-        Key(0.02, to: 0.75, over: 0.14), Key(0.6, to: 1.45, over: 0.2),
-        Key(1.16, to: 1, over: 0.34, .spring),
-      ],
-      \.left: blink(1.18), \.right: blink(1.18),
-    ])
-
-  /// A stop: hooray!
-  static let glee = Move(
-    to: .awake, with: .sparks,
-    [
-      \.tall: [
-        Key(0, to: 0.84, over: 0.14), Key(0.15, to: 1.05, over: 0.06, .rise),
-        Key(0.22, to: 1, over: 0.1), Key(0.38, to: 0.74, over: 0.06, .rise),
-        Key(0.46, to: 0.8, over: 0.16), Key(0.66, to: 1, over: 0.4, .spring),
-      ],
-      \.lift: hop(0.16, 2, 0.22),
-      \.flap: [Key(0.08, to: 1.4, over: 0.1), Key(0.9, to: 1, over: 0.3, .spring)],
-      \.left: [Key(0.06, to: -1, over: 0.1), Key(0.9, to: 1, over: 0.1)],
-      \.right: [Key(0.06, to: -1, over: 0.1), Key(0.9, to: 1, over: 0.1)],
-      \.propSize: [Key(0.38, to: 1, over: 0.14, .rise), Key(0.58, to: 0, over: 0.12, .fall)],
-      \.propWay: [Key(0.38, to: 1, over: 0.12, .rise), Key(0.58, to: 0, over: 0.14, .fall)],
-    ])
-
-  /// A stop: a clean cut.
-  static let slash = Move(
-    to: .awake,
-    [
-      \.flap: [
-        Key(0, to: 0.72, over: 0.16), Key(0.64, to: 1.45, over: 0.1, .rise),
-        Key(1.12, to: 1, over: 0.36, .spring),
-      ],
-      \.tall: [
-        Key(0, to: 0.9, over: 0.18), Key(0.2, to: 1, over: 0.06),
-        Key(1.08, to: 0.9, over: 0.05, .rise), Key(1.13, to: 1, over: 0.36, .spring),
-      ],
-      \.blade: [Key(0.22, to: 1, over: 0.1), Key(1.07, to: 0, over: 0.01)],
-      \.split: [Key(0.5, to: 1, over: 0.12, .rise), Key(1, to: 0, over: 0.08, .fall)],
-      \.rise: [Key(0.7, to: 0.82, over: 0.08), Key(0.98, to: 1, over: 0.08)],
-      \.look: [
-        Key(0.7, to: 0.6, over: 0.08), Key(0.85, to: -0.6, over: 0.08),
-        Key(0.98, to: 0, over: 0.06),
-      ],
-      \.tilt: shake(1.09, 2, 4, each: 0.06),
-      \.left: blink(1.14), \.right: blink(1.14),
-    ])
-
-  /// Nodding off: a yawn, and it's snoring.
-  static let yawn = Move(
-    to: .asleep, with: .zed,
-    [
-      \.left: [Key(0, to: 0, over: 0.24)], \.right: [Key(0, to: 0, over: 0.24)],
-      \.flap: [
-        Key(0, to: 2.6, over: 0.4), Key(0.62, to: 0, over: 0.22, .fall),
-      ],
-      \.tall: [
-        Key(0, to: 0.9, over: 0.12), Key(0.12, to: 0.98, over: 0.34),
-        Key(0.62, to: 0.76, over: 0.26), Key(0.9, to: 0.82, over: 0.24),
-        Key(1.16, to: 0.77, over: 0.24), Key(1.46, to: 1, over: 0.34),
-      ],
-      \.rise: [Key(0, to: 1.08, over: 0.3), Key(0.6, to: 0, over: 0.2, .fall)],
-      \.propSize: [Key(0.94, to: 1, over: 0.2, .rise), Key(1.4, to: 0, over: 0.14, .fall)],
-      \.propWay: [Key(0.94, to: 1, over: 0.56, .rise)],
-    ])
-
-  /// Nodding off: out like a light.
-  static let faint = Move(
-    to: .asleep,
-    [
-      \.flap: [
-        Key(0, to: 1.5, over: 0.1, .rise), Key(0.42, to: 0, over: 0.12, .fall),
-      ],
-      \.rise: [Key(0, to: 1, over: 0.05), Key(0.42, to: 0, over: 0.12, .fall)],
-      \.left: [Key(0.16, to: 0, over: 0.2)], \.right: [Key(0.16, to: 0, over: 0.2)],
-      \.tilt: [
-        Key(0, to: -2, over: 0.16), Key(0.18, to: 3.5, over: 0.26),
-        Key(0.44, to: 0, over: 0.1, .fall),
-      ],
-      \.tall: [
-        Key(0.02, to: 1.05, over: 0.14), Key(0.44, to: 0.74, over: 0.1, .fall),
-        Key(0.56, to: 1, over: 0.4, .spring),
-      ],
-    ])
-
-  /// The menu, awake: at your service.
-  static let salute = Move(
-    to: .awake,
-    [
-      \.tall: [
-        Key(0, to: 0.9, over: 0.08), Key(0.08, to: 1.06, over: 0.06, .rise),
-        Key(0.15, to: 1, over: 0.08), Key(0.26, to: 0.92, over: 0.05, .rise),
-        Key(0.31, to: 1, over: 0.3, .spring),
-      ],
-      \.lift: hop(0.09, 1.8, 0.18),
-      \.flap: [Key(0.06, to: 1.9, over: 0.1, .rise), Key(0.36, to: 1, over: 0.3, .spring)],
-    ])
-
-  /// The menu, awake: a look at what's on it.
-  static let peer = Move(
-    to: .awake,
-    [
-      \.rise: [Key(0, to: 0.72, over: 0.12, .rise), Key(0.5, to: 1, over: 0.14)],
-      \.flap: [Key(0, to: 1.4, over: 0.12, .rise), Key(0.5, to: 1, over: 0.3, .spring)],
-      \.tall: [Key(0, to: 0.95, over: 0.14), Key(0.48, to: 1, over: 0.3, .spring)],
-      \.look: [
-        Key(0.16, to: -0.5, over: 0.1), Key(0.32, to: 0.5, over: 0.12), Key(0.5, to: 0, over: 0.1),
-      ],
-    ])
-
-  /// The menu, asleep: caught napping.
-  static let startle = Move(
-    to: .asleep,
-    [
-      \.lift: hop(0.02, 2, 0.2),
-      \.tall: [
-        Key(0.22, to: 0.86, over: 0.05, .rise), Key(0.27, to: 1, over: 0.3, .spring),
-        Key(0.7, to: 0.92, over: 0.1), Key(0.82, to: 1, over: 0.2),
-      ],
-      \.flap: [
-        Key(0.02, to: 2.2, over: 0.1, .rise), Key(0.6, to: 1.2, over: 0.1),
-        Key(0.74, to: 0, over: 0.12, .fall),
-      ],
-      \.rise: [Key(0.04, to: 1, over: 0.2, .spring), Key(0.72, to: 0, over: 0.12, .fall)],
-      \.eyes: [Key(0.04, to: 1.2, over: 0.1), Key(0.56, to: 1, over: 0.1)],
-      \.left: [Key(0.56, to: 0, over: 0.1)], \.right: [Key(0.56, to: 0, over: 0.1)],
-    ])
-
-  /// One eye only.
-  static let oneEye = Move(
-    to: .asleep,
-    [
-      \.left: [Key(0, to: 0, over: 0.01)],
-      \.flap: [Key(0, to: 1.1, over: 0.24), Key(1.06, to: 0, over: 0.2, .fall)],
-      \.rise: [Key(0.04, to: 1, over: 0.22), Key(1.06, to: 0, over: 0.18, .fall)],
-      \.right: [
-        Key(0.02, to: 0.1, over: 0.02), Key(0.28, to: 1, over: 0.12), Key(0.96, to: 0, over: 0.12),
-      ],
-      \.look: [Key(0.46, to: 1, over: 0.08), Key(0.72, to: -0.6, over: 0.1)],
-      \.tall: [Key(1.1, to: 0.94, over: 0.12), Key(1.22, to: 1, over: 0.2)],
-    ])
-
-  /// Animations have just been turned on.
-  static func hello(_ end: Pose) -> Move {
-    let eyes = [Key(0.3, to: -1, over: 0.1), Key(1.1, to: end.left, over: 0.1)]
-    return Move(
-      to: end,
-      [
-        \.tall: [
-          Key(0, to: 0.86, over: 0.13), Key(0.13, to: 1.06, over: 0.08, .rise),
-          Key(0.22, to: 1, over: 0.3, .spring),
-        ],
-        \.flap: [
-          Key(0.12, to: 2, over: 0.12, .rise), Key(1.14, to: end.flap, over: 0.3),
-        ],
-        \.rise: [Key(0.14, to: 1, over: 0.26, .spring), Key(1.18, to: end.rise, over: 0.24)],
-        \.left: eyes, \.right: eyes,
-        \.tilt: [
-          Key(0.32, to: 4.5, over: 0.14), Key(0.46, to: -4, over: 0.2), Key(0.66, to: 4, over: 0.2),
-          Key(0.86, to: -3, over: 0.18), Key(1.04, to: 0, over: 0.16),
-        ],
-      ])
-  }
-
-  // MARK: Versions
-
-  static let starts = Versions(wake, rattle, periscope)
-  static let switches = Versions(spin, somersault, whoops)
-  static let stops = Versions(wink, glee, slash)
-  static let naps = Versions(doze, yawn, faint)
-  static let greetings = Versions(notice, salute, peer)
-  static let peeks = Versions(peek, oneEye, startle)
-
-  // MARK: Keys
-
-  private static func blink(_ at: TimeInterval) -> [Key] {
-    [Key(at, to: 0, over: 0.06, .fall), Key(at + 0.1, to: 1, over: 0.09, .rise)]
-  }
-
-  private static func hop(_ at: TimeInterval, _ high: CGFloat, _ over: TimeInterval) -> [Key] {
-    [Key(at, to: high, over: over / 2, .rise), Key(at + over / 2, to: 0, over: over / 2, .fall)]
-  }
-
-  /// To and fro, less each time.
-  private static func shake(
-    _ at: TimeInterval, _ by: CGFloat, _ times: Int, each: TimeInterval
-  ) -> [Key] {
-    (0..<times).map { i in
-      let less = by * (1 - CGFloat(i) / CGFloat(times + 2))
-      return Key(at + each * Double(i), to: i % 2 == 0 ? less : -less, over: each)
-    } + [Key(at + each * Double(times), to: 0, over: each)]
   }
 
   // MARK: Drawing
@@ -577,24 +194,27 @@ struct NinjaMenuBarIcon {
 
       // It stands on its bottom edge, tips onto a corner, and goes no further
       // than there is room.
-      let scale: CGFloat = darkBar ? 28 / 478 : 26.6 / 478
+      let scale: CGFloat = darkBar ? 28 / 470 : 26.6 / 478
       let body =
         darkBar
-        ? NSRect(x: 96, y: 205.7, width: 478, height: 247.7)
+        ? NSRect(x: 100, y: 209.7, width: 470, height: 239.7)
         : NSRect(x: 75, y: 185, width: 520, height: 289)
       let floor = size.height / 2 + (body.maxY - 329.5) * scale
-      let tilt = pose.tilt * .pi / 180
       let around = cos(pose.turn * 2 * .pi)
       let over = cos(pose.flip * 2 * .pi)
-      let wide = max(0.08, abs(around)) * min(1.13, 1 / sqrt(pose.tall))
-      let high = max(0.12, abs(over)) * pose.tall
+      let shrunk = max(0.3, 1 - 1.4 * pose.folded)
+      let wide = max(0.09, abs(around)) * min(1.13, 1 / sqrt(pose.tall)) * shrunk
+      let lean = max(0, 16.5 - 14.5 * wide) / 16
+      let tilt = min(lean, max(-lean, pose.tilt * .pi / 180))
+      let high = max(0.1, max(0.12, abs(over)) * pose.tall * shrunk)
       let room = floor - 0.9 - body.height * scale * pose.tall - 28 * abs(sin(tilt))
       let lift = max(0, min(pose.lift, room))
-      let sway = max(0, 16.2 - 14.5 * wide - 16 * abs(sin(tilt)))
+      let sway = max(0, 16.2 - 14.5 * wide - 16 * abs(sin(tilt)) - 2 * pose.split)
       let corner = tilt < 0 ? -14 * wide : 14 * wide
       let stage = NSAffineTransform()
       stage.translateX(
-        by: size.width / 2 + corner + min(sway, max(-sway, pose.side)), yBy: floor - lift)
+        by: size.width / 2 + corner + min(sway, max(-sway, pose.side)),
+        yBy: floor - lift + pose.sink)
       stage.rotate(byRadians: tilt)
       stage.translateX(by: -corner, yBy: (329.5 - body.maxY) * scale * pose.tall)
       stage.scaleX(by: scale * wide, yBy: scale * (over < 0 ? -high : high))
@@ -604,7 +224,7 @@ struct NinjaMenuBarIcon {
       // open above it: without one, it is somebody else.
       let lifted = min(1, max(0, pose.flap))
       let raised = min(1, max(0, (pose.flap - 1) / 0.5))
-      let edgeOn = abs(around) < 0.45 || abs(over) < 0.7
+      let edgeOn = abs(around) < 0.45 || abs(over) < 0.7 || high < 0.45 || shrunk < 0.8
       let thrown =
         around < 0 || edgeOn
         ? 0 : min(max(0, pose.flap - 1.5) * 64, max(0, room - lift) / scale / pose.tall)
@@ -616,11 +236,18 @@ struct NinjaMenuBarIcon {
         ? [(100, 205.7), (564, 205.7)]
         : folds.map { ($0.x, 205.7 - ($0.brow - 205.7) / 61.7 * thrown) }
 
-      func lay(_ points: Points, sides: Bool = false) {
+      // Each piece of paper is cut back all round, or at this size the lines
+      // between look lighter than the logo's; less when squashed, or they fill it.
+      let trim = min(1, max(0, (min(wide, high) - 0.6) / 0.35)) * scale
+      func lay(_ points: Points, back: CGFloat = 4, sides: Bool = false) {
+        let shape = stage.transform(path(points))
         context.compositingOperation = paper
-        stage.transform(path(points)).fill()
-        // The lines keep their weight, however it is squashed.
+        shape.fill()
         context.compositingOperation = ink
+        shape.lineWidth = 2 * back * trim
+        shape.lineJoinStyle = .round
+        if trim > 0 { shape.stroke() }
+        // They keep their weight, however it is squashed.
         for (a, b) in zip(points, points.dropFirst() + points.prefix(1)) {
           let (dx, dy) = (b.0 - a.0, b.1 - a.1)
           let edge =
@@ -628,10 +255,98 @@ struct NinjaMenuBarIcon {
           let across = wide * high * hypot(dx, dy) / max(0.01, hypot(dx * wide, dy * high))
           guard edge ? !darkBar : sides, across < 0.97, hypot(dx, dy) > 1 else { continue }
           let line = stage.transform(path([a, b]))
-          line.lineWidth = 2.2 * (1 - across)
+          line.lineWidth = 2 * back * trim + 2.2 * (1 - across)
           line.lineCapStyle = .round
           line.stroke()
         }
+      }
+
+      // Pen, for what isn't the envelope: a shape in paper, a line, and a blot.
+      func sheet(_ shape: NSBezierPath) {
+        context.compositingOperation = .destinationOut
+        shape.lineWidth = 2.2
+        shape.fill()
+        shape.stroke()
+        context.compositingOperation = .sourceOver
+        shape.lineWidth = 1.3
+        shape.lineJoinStyle = .round
+        if darkBar { shape.fill() } else { shape.stroke() }
+      }
+      func line(_ points: Points, _ width: CGFloat, _ at: NSAffineTransform) {
+        context.compositingOperation = ink
+        let line = NSBezierPath()
+        for (i, p) in points.enumerated() {
+          let p = at.transform(NSPoint(x: p.0, y: p.1))
+          if i == 0 { line.move(to: p) } else { line.line(to: p) }
+        }
+        line.lineWidth = width
+        line.lineCapStyle = .round
+        line.lineJoinStyle = .round
+        line.stroke()
+      }
+      func blot(_ shape: NSBezierPath) {
+        context.compositingOperation = ink
+        shape.fill()
+      }
+      func small(_ width: CGFloat, _ look: CGFloat, _ at: NSAffineTransform) {
+        let (w, h) = (width / 2, width * 0.28)
+        sheet(at.transform(path([(-w, -h), (w, -h), (w, h), (-w, h)])))
+        line([(-w, -h), (0, -h * 0.1), (w, -h)], 0.8, at)
+        for side in [-1, 1] as [CGFloat] {
+          blot(at.transform(circle(side * w * 0.36 + look * w * 0.12, h * 0.2, width * 0.085)))
+        }
+      }
+      func spot(_ x: CGFloat, _ y: CGFloat, turn: CGFloat = 0, size k: CGFloat = 1)
+        -> NSAffineTransform
+      {
+        let at = NSAffineTransform()
+        at.translateX(by: size.width / 2 + x, yBy: size.height / 2 - y)
+        at.rotate(byRadians: turn * 2 * .pi)
+        at.scale(by: max(0.01, k))
+        return at
+      }
+
+      // On its face, coming up from the bottom edge.
+      func wear() {
+        context.saveGraphicsState()
+        outline(of: body, stage).addClip()
+        let at = NSAffineTransform(transform: stage as AffineTransform)
+        at.translateX(by: 0, yBy: 130 * (1 - pose.propSize))
+        for side in [-1, 1] as [CGFloat] {
+          if pose.prop == .shades {
+            blot(
+              at.transform(
+                path([
+                  (332 + side * 22, 262), (332 + side * 146, 254), (332 + side * 138, 312),
+                  (332 + side * 110, 330), (332 + side * 58, 330), (332 + side * 30, 312),
+                ])))
+            line([(300, 268), (364, 268)], 1.1, at)
+            continue
+          }
+          let lens = circle(332 + side * 87.8, 288, 52, at)
+          context.compositingOperation = paper
+          lens.fill()
+          context.compositingOperation = ink
+          lens.lineWidth = 1
+          lens.stroke()
+          var pupil = pose
+          pupil.eyes = 0.8
+          let open = side < 0 ? pose.left : pose.right
+          at.transform(eye(x: 332 + side * 87.8, open: open, pupil)).fill()
+          line([(318, 282), (346, 282)], 1, at)
+        }
+        if pose.prop == .disguise {
+          let half = [(44, 346), (92, 372), (134, 352), (112, 404), (56, 410)] as Points
+          let whole = at.transform(
+            path(
+              [(332, 362)] + half.map { (332 + $0.0, $0.1) } + [(332, 388)]
+                + half.reversed().map { (332 - $0.0, $0.1) }))
+          context.compositingOperation = paper
+          whole.lineWidth = 2
+          whole.stroke()
+          blot(whole)
+        }
+        context.restoreGraphicsState()
       }
 
       func envelope() {
@@ -653,25 +368,100 @@ struct NinjaMenuBarIcon {
         if edgeOn { return lay(back) }
         if around < 0 {
           lay(back)
-          context.compositingOperation = ink
-          address.forEach { stage.transform(NSBezierPath(rect: $0)).fill() }
+          if pose.prop == .tick, pose.propSize > 0 {
+            let k = pose.propSize
+            line(
+              [(335 - 85 * k, 335), (335 - 25 * k, 335 + 55 * k), (335 + 95 * k, 335 - 75 * k)],
+              3 * k, stage)
+          } else {
+            context.compositingOperation = ink
+            address.forEach { stage.transform(NSBezierPath(rect: $0)).fill() }
+          }
           return
         }
+        let hair = 0.8 / scale
         let face = zip(brow, folds).map { (brow, fold) -> Point in
           let gap = (fold.under - fold.brow) / min(1, high)
-          return (brow.0, brow.1 + min(gap, (fold.shut - brow.1) * (0.6 + 0.4 * lifted)))
+          let open = fold.shut - brow.1
+          return (brow.0, brow.1 + min(open, max(hair, min(gap, open * (0.6 + 0.4 * lifted)))))
         }
-        lay(face + folds.reversed().map { ($0.x, $0.shut) })
+        lay(face + folds.reversed().map { ($0.x, $0.shut) }, back: 1.5)
         context.compositingOperation = ink
         stage.transform(eye(x: 244.2, open: pose.left, pose)).fill()
         stage.transform(eye(x: 419.8, open: pose.right, pose)).fill()
         // Over the eyes, which look out from between them.
         lay(roof.reversed() + brow)
         for (i, panel) in panels.enumerated() { lay(panel, sides: i < 2) }
+        if pose.prop == .shades || pose.prop == .disguise, pose.propSize > 0.02 {
+          wear()
+        }
       }
 
-      if pose.propSize > 0.3 {
-        props(pose).fill()
+      func letter() {
+        let top = max(345 - 190 * pose.propSize, body.maxY - (floor - lift - 1) / scale / pose.tall)
+        context.saveGraphicsState()
+        stage.transform(path(folds.map { ($0.x, $0.shut) } + [(564, 60), (100, 60)])).addClip()
+        sheet(stage.transform(path([(196, top), (474, top), (474, 400), (196, 400)])))
+        for (i, end) in ([424, 442, 396] as [CGFloat]).enumerated() {
+          let y = top + 46 + 36 * CGFloat(i)
+          line([(240, y), (end, y)], 1.1, stage)
+        }
+        context.restoreGraphicsState()
+      }
+
+      if pose.prop.isBehind, pose.propSize > (pose.prop == .sparks ? 0.6 : 0.2) {
+        let at = spot(pose.propX, pose.propY, turn: pose.propTurn, size: pose.propSize)
+        context.compositingOperation = .sourceOver
+        switch pose.prop {
+        case .sun:
+          circle(0, 0, 3.1, at).fill()
+          for i in 0..<8 {
+            let angle = CGFloat(i) / 8 * 2 * .pi
+            let ray = at.transform(
+              path([
+                (4.6 * cos(angle - 0.13), 4.6 * sin(angle - 0.13)),
+                (6.6 * cos(angle), 6.6 * sin(angle)),
+                (4.6 * cos(angle + 0.13), 4.6 * sin(angle + 0.13)),
+              ]))
+            ray.lineWidth = 0.5
+            ray.fill()
+            ray.stroke()
+          }
+        case .moon:
+          circle(0, 0, 3.9, at).fill()
+          context.compositingOperation = .destinationOut
+          circle(1.9 * pose.facing, -1.3, 3.5, at).fill()
+        case .fireworks:
+          for (i, x) in ([-9, 8, 0] as [CGFloat]).enumerated() {
+            let t = pose.propWay - CGFloat(i) * 0.8
+            guard t > 0, t < 1 else { continue }
+            for j in 0..<8 {
+              let angle = (CGFloat(j) + 0.5) / 8 * 2 * .pi
+              let (near, far) = (4.4 * t * t, 4.4 * t * (2 - t))
+              let ray = NSBezierPath()
+              let from = spot(x, 5.9)
+              ray.move(to: from.transform(NSPoint(x: near * cos(angle), y: near * sin(angle))))
+              ray.line(to: from.transform(NSPoint(x: far * cos(angle), y: far * sin(angle))))
+              ray.lineWidth = 1.3 * (1 - 0.5 * t)
+              ray.lineCapStyle = .round
+              ray.stroke()
+            }
+          }
+        case .bubble:
+          let bubble = circle(0, 0, 3.7, at)
+          bubble.lineWidth = 1.2
+          bubble.stroke()
+          let shine = NSBezierPath()
+          shine.appendArc(
+            withCenter: at.transform(NSPoint.zero), radius: 2 * pose.propSize, startAngle: 195,
+            endAngle: 260)
+          shine.lineWidth = 0.8
+          shine.stroke()
+        case .child:
+          small(10, pose.propWay * pose.facing, at)
+        default:
+          props(pose).fill()
+        }
         // Behind it, with a little air between.
         context.compositingOperation = .destinationOut
         for shape in [outline(of: body, stage), stage.transform(path(roof))] {
@@ -680,6 +470,7 @@ struct NinjaMenuBarIcon {
           shape.stroke()
         }
       }
+
       func slice(_ width: CGFloat, _ way: CGFloat) {
         outline(of: body, stage).addClip()
         context.compositingOperation = ink
@@ -687,23 +478,114 @@ struct NinjaMenuBarIcon {
         line.lineWidth = width
         line.stroke()
       }
-      if pose.split > 0 {
+      context.saveGraphicsState()
+      if pose.sink > 0 { NSRect(x: 0, y: 0, width: size.width, height: 18.9).clip() }
+      if pose.folded >= 0.5 {
+        let k = 1.3 * pose.folded - 0.3
+        let at = spot(pose.formX, pose.formY, turn: pose.formTurn, size: k)
+        switch pose.form {
+        case .star:
+          sheet(at.transform(path(glint(0, 0, 9.7, turn: 0, waist: 0.4))))
+          for i in 0..<4 {
+            let angle = (CGFloat(i) / 4 + 0.125) * 2 * .pi
+            line([(0, 0), (4 * sin(angle), -4 * cos(angle))], 1.1, at)
+          }
+          blot(circle(0, 0, 1.5, at))
+        case .plane:
+          at.scaleX(by: pose.facing, yBy: 1)
+          sheet(at.transform(path([(8.4, 0), (-7, -5), (-4, 0.4), (-5.4, 4.6)])))
+          line([(7.6, 0.1), (-4, 0.4)], 1.1, at)
+        case .crane:
+          at.scaleX(by: pose.facing, yBy: 1)
+          let beat = cos(pose.formWay * 2 * .pi)
+          sheet(
+            at.transform(
+              path([
+                (-11, -3.4), (-3.2, 0.8), (3, 0.8), (6.8, -6.4), (11, -4), (8.2, -4), (2.6, 4.6),
+                (0, 6.4), (-2.6, 4.8),
+              ])))
+          sheet(at.transform(path([(-3.6, 1.6), (-0.6, 0.4 - 8 * beat), (3.4, 1.4)])))
+        case .ball:
+          sheet(
+            at.transform(
+              path(
+                crumple.enumerated().map {
+                  let angle = CGFloat($0.offset) / CGFloat(crumple.count) * 2 * .pi
+                  return ($0.element * cos(angle), $0.element * sin(angle))
+                })))
+          line([(-4.5, -3), (-0.5, -1), (1, -5)], 1.1, at)
+          line([(-0.5, -1), (-2, 3.6), (-5.4, 3)], 1.1, at)
+          line([(2.4, 4.8), (2, 1), (5.8, -0.8)], 1.1, at)
+        case .log:
+          let bark = NSBezierPath(
+            roundedRect: NSRect(x: -12, y: -5, width: 24, height: 10), xRadius: 3, yRadius: 4)
+          sheet(at.transform(path([(-4, -2), (-6, -7.4), (-3.6, -8), (-0.4, -2)])))
+          context.compositingOperation = .destinationOut
+          if !darkBar { at.transform(bark).fill() }
+          context.compositingOperation = .sourceOver
+          let log = at.transform(bark)
+          log.lineWidth = 1.3
+          if darkBar { log.fill() } else { log.stroke() }
+          let end = NSBezierPath(ovalIn: NSRect(x: 6, y: -4.2, width: 5, height: 8.4))
+          context.compositingOperation = ink
+          let ring = at.transform(end)
+          ring.lineWidth = 0.9
+          ring.stroke()
+          circle(8.5, 0, 1, at).fill()
+          line([(-9, -1.6), (-2, -1.6)], 1.1, at)
+          line([(-6, 1.6), (3.4, 1.6)], 1.1, at)
+        case .trio:
+          for p in trio(pose.formWay) { small(9.6, 0, spot(pose.facing * p.x * k, p.y)) }
+        case .runner:
+          let p = lap(pose.formWay)
+          let near = (k - 0.35) / 0.65
+          small(
+            10.2, pose.facing,
+            spot(pose.facing * p.x * near, p.y * near, turn: pose.facing * p.turn))
+        }
+      } else if pose.split > 0 {
         for half in [-1, 1] as [CGFloat] {
           context.saveGraphicsState()
           let apart = NSAffineTransform()
           apart.translateX(by: half * pose.split * 1.5, yBy: -half * pose.split * 1.2)
           apart.concat()
-          let (near, far) = (darkBar ? half * 10 : 0, half * 900)
+          let (near, far) = (darkBar ? half * 13 : 0, half * 900)
           stage.transform(
             path([(454 + near, -14), (216 + near, 674), (335 + far, 674), (335 + far, -14)])
           ).addClip()
           envelope()
-          if !darkBar { slice(2.2, 1) }
+          if !darkBar { slice(2.7, 1) }
           context.restoreGraphicsState()
         }
       } else {
+        context.saveGraphicsState()
         envelope()
-        if pose.blade > 0 { slice(1.1, pose.blade) }
+        if pose.blade > 0 { slice(1.5, pose.blade) }
+        context.restoreGraphicsState()
+        if pose.prop == .letter, pose.propSize > 0, !edgeOn, around > 0 { letter() }
+      }
+      context.restoreGraphicsState()
+
+      if !pose.prop.isBehind, pose.propSize > 0.12 {
+        switch pose.prop {
+        case .smoke:
+          for p in smoke where p.r * pose.propSize > 2.6 {
+            sheet(
+              circle(
+                0, 0, p.r * pose.propSize,
+                spot(
+                  p.x * pose.propWay, p.y * pose.propWay + 22 * max(0, pose.propWay - 1))))
+          }
+        case .slot:
+          context.compositingOperation = .sourceOver
+          let w = 16 * pose.propSize
+          NSBezierPath(
+            roundedRect: NSRect(x: size.width / 2 - w, y: 19.7, width: 2 * w, height: 1.8),
+            xRadius: 0.9, yRadius: 0.9
+          ).fill()
+        default:
+          break
+        }
       }
       context.restoreGraphicsState()
       return true
@@ -714,11 +596,11 @@ struct NinjaMenuBarIcon {
 
   /// A round eye, flattened to a line as it shuts, that can bend into a smile.
   private static func eye(x: CGFloat, open: CGFloat, _ pose: Pose) -> NSBezierPath {
-    let radius = 33 * pose.eyes
+    let radius = 34.5 * pose.eyes
     let smile = max(0, -open)
     let open = min(1, max(0, open))
     let y = 287 + 90 * (1 - pose.rise) + 6 * (1 - open)
-    let half = 8 + (radius - 8) * open + 3 * smile
+    let half = 9 + (radius - 9) * open + 3 * smile
     // From a circle to a bar with round ends.
     let square = 1 - 0.35 * (1 - open)
     func round(_ v: CGFloat) -> CGFloat { v < 0 ? -pow(-v, square) : pow(v, square) }
@@ -735,28 +617,81 @@ struct NinjaMenuBarIcon {
   private static func props(_ pose: Pose) -> NSBezierPath {
     let (size, out) = (pose.propSize, pose.propWay)
     let middle = (x: NinjaMenuBarIcon.size.width / 2, y: NinjaMenuBarIcon.size.height / 2)
-    switch pose.prop {
-    case .sparks:
+    if pose.prop == .sparks {
       let shape = NSBezierPath()
       for x in [-10.5, 0, 10.5] as [CGFloat] {
         shape.append(
           path(
-            (0..<8).map {
-              let angle = (CGFloat($0) / 8 + (out - 1) / 8) * 2 * .pi
-              let r = $0 % 2 == 0 ? 2.9 * size : size
-              return (middle.x + x + r * sin(angle), middle.y - 1 - 6.7 * out - r * cos(angle))
-            }))
+            glint(middle.x + x, middle.y - 1 - 6.7 * out, 2.9 * size, turn: (out - 1) / 8)))
       }
       return shape
-    case .zed:
-      let (x, y) = (middle.x + 4 + 5 * out, middle.y - 2 - 5.8 * out)
-      let (w, h, bar) = (2.2 * size, 2.5 * size, 1.15 * size)
-      return path([
-        (x - w, y - h), (x + w, y - h), (x + w, y - h + bar), (x - w + 1.4 * bar, y + h - bar),
-        (x + w, y + h - bar), (x + w, y + h), (x - w, y + h), (x - w, y + h - bar),
-        (x + w - 1.4 * bar, y - h + bar), (x - w, y - h + bar),
-      ])
     }
+    let (x, y) = (middle.x + 4 + 5 * out, middle.y - 2 - 5.8 * out)
+    let (w, h, bar) = (2.2 * size, 2.5 * size, 1.15 * size)
+    return path([
+      (x - w, y - h), (x + w, y - h), (x + w, y - h + bar), (x - w + 1.4 * bar, y + h - bar),
+      (x + w, y + h - bar), (x + w, y + h), (x - w, y + h), (x - w, y + h - bar),
+      (x + w - 1.4 * bar, y - h + bar), (x - w, y - h + bar),
+    ])
+  }
+
+  /// A star of four points.
+  private static func glint(
+    _ x: CGFloat, _ y: CGFloat, _ radius: CGFloat, turn: CGFloat, waist: CGFloat = 0.345
+  ) -> Points {
+    (0..<8).map {
+      let angle = (CGFloat($0) / 8 + turn) * 2 * .pi
+      let r = $0 % 2 == 0 ? radius : radius * waist
+      return (x + r * sin(angle), y - r * cos(angle))
+    }
+  }
+
+  private static func circle(
+    _ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ at: NSAffineTransform = NSAffineTransform()
+  ) -> NSBezierPath {
+    at.transform(NSBezierPath(ovalIn: NSRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)))
+  }
+
+  private static let crumple: [CGFloat] = [8, 6.6, 8.2, 7, 8.4, 7.4, 6.6, 8.2, 7, 8.3, 6.8, 7.8]
+  private static let smoke: [(x: CGFloat, y: CGFloat, r: CGFloat)] = [
+    (-11, 3.8, 4.6), (11, 3.8, 4.6), (-11, -3.8, 4.8), (11, -3.8, 4.8), (-4.6, 3.6, 5.2),
+    (4.6, 3.6, 5.2), (0, -2.4, 6.2),
+  ]
+
+  /// Three cups and a ball: after each whole number, two of them have swapped.
+  private static func trio(_ way: CGFloat) -> [(x: CGFloat, y: CGFloat)] {
+    var order = [0, 1, 2]
+    let swaps = [(0, 2), (1, 2), (0, 1), (0, 2)]
+    let done = min(swaps.count, max(0, Int(way)))
+    for (a, b) in swaps.prefix(done) { order.swapAt(a, b) }
+    var places = order.map { (x: CGFloat($0 - 1) * 11, y: CGFloat(0)) }
+    if done < swaps.count {
+      let t = way - CGFloat(done)
+      let (a, b) = swaps[done]
+      let (from, to) = (places[a].x, places[b].x)
+      places[a] = (from + (to - from) * t, 5.5 * sin(.pi * t))
+      places[b] = (to + (from - to) * t, -5.5 * sin(.pi * t))
+    }
+    return places
+  }
+
+  /// Once round the inside of the box, feet to the wall.
+  private static func lap(_ way: CGFloat) -> (x: CGFloat, y: CGFloat, turn: CGFloat) {
+    let corners: [(CGFloat, CGFloat, CGFloat)] = [
+      (0, -6.6, 0), (7, -6.6, 0), (9.5, -3.9, -0.125), (12.5, -1, -0.25), (12.5, 1, -0.25),
+      (9.5, 3.9, -0.375), (7, 6.6, -0.5), (-7, 6.6, -0.5), (-9.5, 3.9, -0.625), (-12.5, 1, -0.75),
+      (-12.5, -1, -0.75), (-9.5, -3.9, -0.875), (-7, -6.6, -1), (0, -6.6, -1),
+    ]
+    let lengths = zip(corners, corners.dropFirst()).map { hypot($1.0 - $0.0, $1.1 - $0.1) }
+    var left = min(1, max(0, way)) * lengths.reduce(0, +)
+    for (i, length) in lengths.enumerated() {
+      if left <= length || i == lengths.count - 1 {
+        let (a, b, t) = (corners[i], corners[i + 1], min(1, left / length))
+        return (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t, a.2 + (b.2 - a.2) * t)
+      }
+      left -= length
+    }
+    return (0, -6.6, 0)
   }
 
   /// Its corners stay round, however it is squashed.
@@ -768,7 +703,10 @@ struct NinjaMenuBarIcon {
     let path = NSBezierPath()
     path.move(
       to: NSPoint(x: (corners[3].x + corners[0].x) / 2, y: (corners[3].y + corners[0].y) / 2))
-    for i in 0..<4 { path.appendArc(from: corners[i], to: corners[(i + 1) % 4], radius: 0.89) }
+    let high = hypot(corners[3].x - corners[0].x, corners[3].y - corners[0].y)
+    let wide = hypot(corners[1].x - corners[0].x, corners[1].y - corners[0].y)
+    let radius = min(0.89, high / 2, wide / 2)
+    for i in 0..<4 { path.appendArc(from: corners[i], to: corners[(i + 1) % 4], radius: radius) }
     path.close()
     return path
   }
@@ -812,8 +750,8 @@ struct NinjaMenuBarIcon {
   ]
   /// The other side: a stamp, and where it's going.
   private static let address = [
-    NSRect(x: 478, y: 238, width: 62, height: 72), NSRect(x: 215, y: 335, width: 190, height: 20),
-    NSRect(x: 215, y: 384, width: 140, height: 20),
+    NSRect(x: 474, y: 238, width: 64, height: 74), NSRect(x: 215, y: 333, width: 190, height: 25),
+    NSRect(x: 215, y: 382, width: 140, height: 25),
   ]
 
   /// The edge of the flap from corner to corner, at every x where any of its

@@ -172,13 +172,21 @@ void main() {
           tr: (key) => key,
         ),
       );
-      expect(made, isTrue);
+      expect(made, isNotNull);
+      await tester.runAsync(
+        () => TaskActions.renameInBackground(
+          fixture.services,
+          companyId: 'co1',
+          taskId: made!,
+          description: 'Paint the fence',
+        ),
+      );
       final running = await tester.runAsync(
         () => fixture.services.tasks
             .watchRunningList(companyId: 'co1', limit: 5)
             .first,
       );
-      expect(running!.single.description, 'Paint the gate');
+      expect(running!.single.description, 'Paint the fence');
       expect(running.single.statusId, 'st3');
     });
 

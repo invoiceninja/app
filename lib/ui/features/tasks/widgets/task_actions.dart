@@ -265,15 +265,15 @@ class TaskActions {
 
   /// The menu bar's New Task: one already running, In progress, and named
   /// [description] — or, left blank, the company's default, as the form starts
-  /// with. False when it could not be saved.
-  static Future<bool> createInBackground(
+  /// with. Its id, or null when it could not be saved.
+  static Future<String?> createInBackground(
     Services services, {
     required String companyId,
     required String description,
     required String Function(String key) tr,
   }) async {
     if (services.auth.session.value?.currentCompanyId != companyId) {
-      return false;
+      return null;
     }
     try {
       // The clock starts when it was asked for.
@@ -295,12 +295,33 @@ class TaskActions {
       // Never blank where there is one: see `ProjectQuickAddTask`.
       final status = _inProgressIn(statuses, draft, tr) ?? statuses.firstOrNull;
       draft = draft.copyWith(statusId: status?.id ?? '');
-      await services.tasks.create(companyId: companyId, draft: draft);
-      return true;
+      final made = await services.tasks.create(
+        companyId: companyId,
+        draft: draft,
+      );
+      return made.entity.id;
     } catch (e, st) {
       _log.warning('menu bar task not created', e, st);
-      return false;
+      return null;
     }
+  }
+
+  /// Names a task [createInBackground] made. It may have reached the server,
+  /// and so changed its id, since.
+  static Future<void> renameInBackground(
+    Services services, {
+    required String companyId,
+    required String taskId,
+    required String description,
+  }) async {
+    if (services.auth.session.value?.currentCompanyId != companyId) return;
+    final id = await services.db.idRemapDao.resolveAnyType(taskId) ?? taskId;
+    final task = await services.tasks.watch(companyId: companyId, id: id).first;
+    if (task == null) return;
+    await services.tasks.save(
+      companyId: companyId,
+      task: task.copyWith(description: description),
+    );
   }
 
   /// Display label for the "Are you sure?" prompt, so a confirm fired

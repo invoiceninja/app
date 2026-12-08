@@ -15,9 +15,9 @@ class MenuBarBridge {
   /// Brings the app's window forward, reopening one the user closed.
   Future<void> showWindow() => _channel.invokeMethod<void>('showWindow');
 
-  /// What the user chose. Null stops listening.
+  /// What the user chose, and what to answer. Null stops listening.
   void listen(
-    Future<void> Function(String method, Map<String, Object?> arguments)?
+    Future<Object?> Function(String method, Map<String, Object?> arguments)?
     onChoice,
   ) {
     _channel.setMethodCallHandler(

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
 import 'package:admin/app/entity_links.dart';
 import 'package:admin/app/menu_bar/menu_bar_timer.dart';
@@ -11,6 +12,7 @@ import 'package:admin/data/prefs/device_pref.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/data/services/menu_bar_bridge.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/features/settings/state/settings_reveal_controller.dart';
 import 'package:admin/ui/features/tasks/widgets/running_timer_pill.dart'
     show taskIdBeingEdited;
 import 'package:admin/ui/features/tasks/widgets/task_actions.dart';
@@ -64,12 +66,21 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
       tr: (key) => _localization?.lookupBundled(key) ?? key,
     ),
     openTask: _openTask,
+    autoStarts: (companyId) async =>
+        (await _services.company.get(companyId))?.autoStartTasks ?? false,
     create: (companyId, name) => TaskActions.createInBackground(
       _services,
       companyId: companyId,
       description: name,
       tr: (key) => _localization?.lookupBundled(key) ?? key,
     ),
+    rename: (companyId, taskId, name) => TaskActions.renameInBackground(
+      _services,
+      companyId: companyId,
+      taskId: taskId,
+      description: name,
+    ),
+    openSettings: _openSettings,
     newTask: () => widget.router.go('/tasks/new'),
     refresh: () => unawaited(_services.refreshScheduler.requestSoon()),
   );
@@ -106,6 +117,19 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
   void _onRoute() => _timer.setEditingTask(
     taskIdBeingEdited(widget.router.routerDelegate.currentConfiguration.uri),
   );
+
+  /// Device Settings, at the menu bar's own card.
+  void _openSettings() {
+    const route = '/settings/device_settings';
+    final label = _localization?.lookup('menu_bar_timer');
+    if (label != null) {
+      context.read<SettingsRevealController?>()?.reveal(
+        route: route,
+        label: label,
+      );
+    }
+    widget.router.go(route);
+  }
 
   /// By its link, which waits behind the lock.
   void _openTask(

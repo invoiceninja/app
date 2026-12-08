@@ -43,7 +43,7 @@ class _FakeBridge implements MenuBarBridge {
   Map<String, Object?> state = const {};
   int updates = 0;
   int windows = 0;
-  Future<void> Function(String, Map<String, Object?>)? choose;
+  Future<Object?> Function(String, Map<String, Object?>)? choose;
 
   @override
   Future<void> update(Map<String, Object?> state) async {
@@ -56,7 +56,7 @@ class _FakeBridge implements MenuBarBridge {
 
   @override
   void listen(
-    Future<void> Function(String method, Map<String, Object?> arguments)?
+    Future<Object?> Function(String method, Map<String, Object?> arguments)?
     onChoice,
   ) => choose = onChoice;
 
@@ -138,6 +138,7 @@ void main() {
   late MenuBarTimer timer;
   late List<String> calls;
   late bool startSucceeds;
+  late bool autoStarts;
   Future<void> Function()? opened;
 
   setUp(() {
@@ -151,6 +152,7 @@ void main() {
     usedOn = ValueNotifier('');
     calls = [];
     startSucceeds = true;
+    autoStarts = false;
     timer = MenuBarTimer(
       bridge: bridge,
       tasks: tasks,
@@ -174,8 +176,11 @@ void main() {
       },
       create: (company, name) async {
         calls.add('create $name');
-        return startSucceeds;
+        return startSucceeds ? 'tmp_new' : null;
       },
+      autoStarts: (_) async => autoStarts,
+      rename: (company, id, name) async => calls.add('name $id $name'),
+      openSettings: () => calls.add('settings'),
       newTask: () => calls.add('new'),
       refresh: () => calls.add('refresh'),
       now: () => _now,
@@ -326,6 +331,27 @@ void main() {
     await bridge.choose!('newTask', choice);
     expect((await read('a')).isRunning, isFalse);
     expect(bridge.windows, 1);
+  });
+
+  test('with Auto Start Tasks, a new task runs before it has a name', () async {
+    await begin([_task('a', running: true)]);
+    final click = {...about('', since: _started), 'stopId': 'a'};
+    expect(await bridge.choose!('beginTask', click), isNull);
+    expect(calls, isEmpty, reason: 'off: its name is asked for first');
+    expect((await read('a')).isRunning, isTrue);
+
+    autoStarts = true;
+    expect(await bridge.choose!('beginTask', click), 'tmp_new');
+    expect((await read('a')).isRunning, isFalse);
+    await bridge.choose!('nameTask', {...about('tmp_new'), 'name': 'Gate'});
+    await bridge.choose!('nameTask', {...about('tmp_new'), 'name': ''});
+    expect(calls, ['create ', 'name tmp_new Gate']);
+  });
+
+  test('Settings opens the settings', () async {
+    await begin([_task('a', running: true)]);
+    await bridge.choose!('settings', about(''));
+    expect(calls, ['settings']);
   });
 
   test('a task open in its editor is never started behind its form', () async {

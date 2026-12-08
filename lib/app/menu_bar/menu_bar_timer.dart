@@ -43,8 +43,11 @@ class MenuBarTimer {
     required this.military,
     required this.start,
     required this.openTask,
+    required this.autoStarts,
     required this.create,
+    required this.rename,
     required this.newTask,
+    required this.openSettings,
     required this.refresh,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
@@ -77,9 +80,15 @@ class MenuBarTimer {
   })
   openTask;
 
-  /// Makes a running task called [name], with nothing on screen. False when it
-  /// could not be saved.
-  final Future<bool> Function(String companyId, String name) create;
+  /// The company's Auto Start Tasks.
+  final Future<bool> Function(String companyId) autoStarts;
+
+  /// Makes a running task called [name], with nothing on screen, and returns
+  /// its id; null when it could not be saved.
+  final Future<String?> Function(String companyId, String name) create;
+  final Future<void> Function(String companyId, String taskId, String name)
+  rename;
+  final VoidCallback openSettings;
 
   /// Opens the new task form.
   final VoidCallback newTask;
@@ -329,21 +338,21 @@ class MenuBarTimer {
     );
   }
 
-  Future<void> _onChoice(String method, Map<String, Object?> args) async {
+  Future<Object?> _onChoice(String method, Map<String, Object?> args) async {
     try {
       switch (method) {
         case 'refresh':
           _onRefresh();
-          return;
+          return null;
         case 'removed':
           // Dragged off the menu bar: the Mac's own way to say no.
           await setEnabled(false);
-          return;
+          return null;
       }
       final companyId = args['companyId'] as String? ?? '';
       final id = args['id'] as String? ?? '';
       // Chosen from a menu drawn for another company, or another sign-in.
-      if (companyId.isEmpty || companyId != _companyId) return;
+      if (companyId.isEmpty || companyId != _companyId) return null;
       switch (method) {
         case 'stop':
           await _stop(companyId, id, since: args['since'], at: args['at']);
@@ -356,12 +365,20 @@ class MenuBarTimer {
           await _start(companyId, id, args);
         case 'view':
           openTask(companyId, id);
+        case 'beginTask' when !locked.value:
+          return await _begin(companyId, args);
+        case 'nameTask' when !locked.value:
+          final name = args['name'] as String? ?? '';
+          if (name.isNotEmpty) await rename(companyId, id, name);
+        case 'settings' when !locked.value:
+          openSettings();
         case 'newTask' when !locked.value:
           await _create(companyId, args);
       }
     } catch (e, st) {
       _log.warning('menu bar timer "$method" failed', e, st);
     }
+    return null;
   }
 
   /// Starts [id], then stops the timer it was switched from — only once the
@@ -385,11 +402,24 @@ class MenuBarTimer {
     );
   }
 
-  /// The same, for a task that doesn't exist yet.
+  /// New Task was clicked: where the company starts new tasks by itself, one is
+  /// running before its name is asked for. Returns its id, or null to ask
+  /// first.
+  Future<String?> _begin(String companyId, Map<String, Object?> args) async {
+    if (!(_company?.can('create_task') ?? false)) return null;
+    if (!await autoStarts(companyId)) return null;
+    final id = await create(companyId, '');
+    if (id != null) await _stopOld(companyId, args);
+    return id;
+  }
+
+  /// [_start], for a task that doesn't exist yet.
   Future<void> _create(String companyId, Map<String, Object?> args) async {
     if (!(_company?.can('create_task') ?? false)) return;
     final name = args['name'] as String? ?? '';
-    if (await create(companyId, name)) return _stopOld(companyId, args);
+    if (await create(companyId, name) != null) {
+      return _stopOld(companyId, args);
+    }
     await bridge.showWindow();
     newTask();
   }

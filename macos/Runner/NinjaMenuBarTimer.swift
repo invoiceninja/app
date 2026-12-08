@@ -72,8 +72,11 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     }
   }
 
-  /// What the user chose, for Dart.
-  var send: (_ method: String, _ arguments: [String: Any]) -> Void = { _, _ in }
+  /// What the user chose, for Dart, and what it answers.
+  var send:
+    (_ method: String, _ arguments: [String: Any], _ reply: ((Any?) -> Void)?) -> Void = {
+      _, _, _ in
+    }
   var showWindow: () -> Void = {}
 
   private var state = State()
@@ -141,14 +144,16 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     let after = Set(state.timers.map(\.id))
     if !after.subtracting(before).isEmpty {
       justStopped = nil
-      play(before.isEmpty ? starts.next(using: &random) : switches.next(using: &random))
+      play(for: before.isEmpty ? .start(first: isFirstToday()) : .switched(after: sinceBegan()))
+      began = Date()
       speak("started")
     } else if !before.subtracting(after).isEmpty {
       speak("stopped")
       if after.isEmpty, let last = newest(of: old.timers), let end = chosenStops[last.id] {
         chosenStops = [:]
-        justStopped = Self.format(max(0, end.timeIntervalSince(last.since)), seconds: true)
-        play(stops.next(using: &random))
+        let length = max(0, end.timeIntervalSince(last.since))
+        justStopped = Self.format(length, seconds: true)
+        play(for: .stopped(after: length))
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
           self?.justStopped = nil
           self?.renderBar()
@@ -174,7 +179,7 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     item.button?.imagePosition = .imageOnly
     visibility = item.observe(\.isVisible, options: [.new]) { [weak self] _, change in
       guard change.newValue == false else { return }
-      DispatchQueue.main.async { self?.send("removed", [:]) }
+      DispatchQueue.main.async { self?.send("removed", [:], nil) }
     }
     // The bar turns light or dark with the wallpaper behind it.
     appearance = item.button?.observe(\.effectiveAppearance) { [weak self] _, _ in
@@ -185,7 +190,7 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     lastSpoken = ""
     drawIcon()
     showInWindowMenu(true)
-    if !state.timers.isEmpty { play(starts.next(using: &random)) }
+    if !state.timers.isEmpty { play(for: .start(first: false)) }
   }
 
   private func remove() {
@@ -303,13 +308,14 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
   private var moveStart: TimeInterval = 0
   private var frames: Timer?
 
-  private var starts = NinjaMenuBarIcon.starts
-  private var switches = NinjaMenuBarIcon.switches
-  private var stops = NinjaMenuBarIcon.stops
-  private var naps = NinjaMenuBarIcon.naps
-  private var greetings = NinjaMenuBarIcon.greetings
-  private var peeks = NinjaMenuBarIcon.peeks
+  private var cast = NinjaMenuBarCast()
   private var random = SystemRandomNumberGenerator()
+  /// The last start or switch.
+  private var began: Date?
+  private var menuOpened: Date?
+  private var menuTimes = 0
+
+  private static let startedKey = "ninja.menuBarTimer.lastStart"
 
   private var stillness: Bool {
     !state.animated || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -319,6 +325,22 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
   private var restingPose: NinjaMenuBarIcon.Pose {
     if state.timers.isEmpty { return justStopped == nil ? .asleep : .awake }
     return sleptAt == nil ? .awake : .wary
+  }
+
+  private func play(for event: NinjaMenuBarCast.Event) {
+    guard !stillness else { return settle() }
+    play(cast.next(for: event, at: Date(), using: &random).move)
+  }
+
+  private func isFirstToday() -> Bool {
+    let defaults = UserDefaults.standard
+    let last = defaults.object(forKey: Self.startedKey) as? Date
+    defaults.set(Date(), forKey: Self.startedKey)
+    return !(last.map(Calendar.current.isDateInToday) ?? false)
+  }
+
+  private func sinceBegan() -> TimeInterval {
+    began.map { Date().timeIntervalSince($0) } ?? .infinity
   }
 
   /// Plays [move] from wherever the icon is, then settles.
@@ -373,8 +395,8 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
       drawIcon()
     } else if pose != rest {
       switch rest {
-      case .asleep: play(naps.next(using: &random))
-      case .wary: play(NinjaMenuBarIcon.suspect)
+      case .asleep: play(for: .nap)
+      case .wary: play(for: .slept)
       default: play(NinjaMenuBarIcon.Move(to: rest))
       }
     }
@@ -397,9 +419,11 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
   func menuWillOpen(_ menu: NSMenu) {
     menuOpen = true
     chosenStops = [:]
-    if frames == nil {
-      if pose == .awake { play(greetings.next(using: &random)) }
-      if pose == .asleep { play(peeks.next(using: &random)) }
+    let again = menuOpened.map { Date().timeIntervalSince($0) < 15 } ?? false
+    menuTimes = again ? menuTimes + 1 : 1
+    menuOpened = Date()
+    if frames == nil, pose == .awake || pose == .asleep {
+      play(for: .menu(awake: pose == .awake, times: menuTimes))
     }
     tick()
   }
@@ -410,7 +434,7 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     tick()
     // A timer started on a phone. Not as it opens, which would stall the menu
     // for news it can't show until the next time.
-    send("refresh", [:])
+    send("refresh", [:], nil)
   }
 
   /// Built only as it opens: a state that lands while it is open waits for
@@ -505,6 +529,10 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     menu.addItem(today)
     menu.addItem(.separator())
     menu.addItem(row(text("open")) { [weak self] in self?.showWindow() })
+    menu.addItem(row(text("settings") + "…") { [weak self] in
+      self?.showWindow()
+      self?.choose("settings", "")
+    })
     addQuit(menu)
   }
 
@@ -586,27 +614,35 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     }
   }
 
-  /// Asks what to call it, and starts it; nothing of the app's own opens.
+  /// Asks what to call it; nothing of the app's own opens. With Auto Start
+  /// Tasks on the task is already running by then, and only its name is asked.
   private func newTaskRow(from: RunningTimer? = nil) -> NSMenuItem {
     row(text("newTask") + "…") { [weak self] in
-      // Once the menu has gone, or it takes the keyboard back as it closes.
-      DispatchQueue.main.async { self?.askForTask(from: from) }
+      var stop: [String: Any] = [:]
+      if let from = from { stop = ["stopId": from.id, "since": Self.ms(from.since)] }
+      // Answered once the menu has gone, or it would take the keyboard back
+      // as it closes.
+      self?.choose("beginTask", "", stop) { started in
+        self?.askForTask(started: started as? String, from: from, stop: stop)
+      }
     }
   }
 
-  private func askForTask(from: RunningTimer?) {
+  private func askForTask(started: String?, from: RunningTimer?, stop: [String: Any]) {
     guard let button = item?.button, let window = button.window else { return }
-    let note = from.map { text("stops").replacingOccurrences(of: "{task}", with: $0.title) }
+    let note =
+      started != nil
+      ? text("counting")
+      : from.map { text("stops").replacingOccurrences(of: "{task}", with: $0.title) } ?? ""
     prompt.show(
       under: window.convertToScreen(button.convert(button.bounds, to: nil)),
-      question: text("question"), note: note ?? "", rtl: state.rtl
+      question: text("question"), note: note, rtl: state.rtl
     ) { [weak self] name in
-      var extra: [String: Any] = ["name": name]
-      if let from = from {
-        extra["stopId"] = from.id
-        extra["since"] = Self.ms(from.since)
+      if let started = started {
+        self?.choose("nameTask", started, ["name": name])
+      } else {
+        self?.choose("newTask", "", stop.merging(["name": name]) { $1 })
       }
-      self?.choose("newTask", "", extra)
     }
   }
 
@@ -630,11 +666,14 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     ActionItem(title: title, action: action)
   }
 
-  private func choose(_ method: String, _ id: String, _ extra: [String: Any] = [:]) {
+  private func choose(
+    _ method: String, _ id: String, _ extra: [String: Any] = [:],
+    reply: ((Any?) -> Void)? = nil
+  ) {
     var arguments = extra
     arguments["id"] = id
     arguments["companyId"] = state.companyId
-    send(method, arguments)
+    send(method, arguments, reply)
   }
 
   /// A row with a time at its far edge, kept current while the menu is open.
@@ -727,7 +766,7 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
       break
     }
     tick()
-    if item != nil { send("refresh", [:]) }
+    if item != nil { send("refresh", [:], nil) }
   }
 
   // MARK: Closing the window

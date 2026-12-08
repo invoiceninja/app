@@ -602,8 +602,8 @@ extension MainFlutterWindow {
     let channel = FlutterMethodChannel(
       name: "invoice_ninja/menu_bar_timer", binaryMessenger: messenger)
     menuBarChannel = channel
-    menuBarTimer.send = { method, arguments in
-      channel.invokeMethod(method, arguments: arguments)
+    menuBarTimer.send = { method, arguments, reply in
+      channel.invokeMethod(method, arguments: arguments, result: reply)
     }
     menuBarTimer.showWindow = { [weak self] in self?.bringBack() }
     channel.setMethodCallHandler { [weak self] call, result in
