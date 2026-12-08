@@ -3292,5 +3292,6 @@
   "assistant_risk_draft": "تُحفظ كمسودة. لا يُرسل شيء إلى العميل، ويمكنك التراجع.",
   "assistant_hint_draft": "مثال: اجعلها مستحقة خلال 14 يومًا",
   "assistant_pending_draft": "اطلب تعديلات وسأحدّث المسودة",
-  "assistant_consent_heading_on": "قبل أن تبدأ"
+  "assistant_consent_heading_on": "قبل أن تبدأ",
+  "assistant_continue": "متابعة"
 }

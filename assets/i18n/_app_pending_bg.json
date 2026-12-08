@@ -3293,5 +3293,6 @@
   "assistant_risk_draft": "Запазва се като чернова. Нищо не се изпраща на клиента и можете да го отмените.",
   "assistant_hint_draft": "напр. Нека падежът е след 14 дни",
   "assistant_pending_draft": "Поискайте промени и ще обновя черновата",
-  "assistant_consent_heading_on": "Преди да започнете"
+  "assistant_consent_heading_on": "Преди да започнете",
+  "assistant_continue": "Продължаване"
 }

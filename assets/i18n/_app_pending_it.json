@@ -3377,5 +3377,6 @@
   "assistant_risk_draft": "Salvata come bozza. Non viene inviato nulla al cliente e puoi annullare.",
   "assistant_hint_draft": "es. Imposta la scadenza tra 14 giorni",
   "assistant_pending_draft": "Chiedi delle modifiche e aggiornerò la bozza",
-  "assistant_consent_heading_on": "Prima di iniziare"
+  "assistant_consent_heading_on": "Prima di iniziare",
+  "assistant_continue": "Continua"
 }

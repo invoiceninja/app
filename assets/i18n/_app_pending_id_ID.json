@@ -3298,5 +3298,6 @@
   "assistant_risk_draft": "Disimpan sebagai draf. Tidak ada yang dikirim ke klien, dan Anda bisa mengurungkannya.",
   "assistant_hint_draft": "mis. Buat jatuh tempo dalam 14 hari",
   "assistant_pending_draft": "Minta perubahan dan saya akan memperbarui drafnya",
-  "assistant_consent_heading_on": "Sebelum Anda mulai"
+  "assistant_consent_heading_on": "Sebelum Anda mulai",
+  "assistant_continue": "Lanjutkan"
 }

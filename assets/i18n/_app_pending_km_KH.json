@@ -3292,5 +3292,6 @@
   "assistant_risk_draft": "រក្សាទុកជាសេចក្តីព្រាង។ គ្មានអ្វីត្រូវបានផ្ញើទៅអតិថិជនទេ ហើយអ្នកអាចត្រឡប់វិញបាន។",
   "assistant_hint_draft": "ឧ. ឱ្យដល់កំណត់ក្នុង 14 ថ្ងៃ",
   "assistant_pending_draft": "ស្នើការកែប្រែ ហើយខ្ញុំនឹងធ្វើបច្ចុប្បន្នភាពសេចក្តីព្រាង",
-  "assistant_consent_heading_on": "មុនពេលអ្នកចាប់ផ្តើម"
+  "assistant_consent_heading_on": "មុនពេលអ្នកចាប់ផ្តើម",
+  "assistant_continue": "បន្ត"
 }

@@ -19,7 +19,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 /// The assistant where there is no chat yet (docs/ai-assistant.md § Welcome):
-/// what it is good for, then the one thing between the user and it. An admin
+/// what it is good for, then, on a page of its own, the one thing between the
+/// user and it, so that nobody agrees to what they were not shown. An admin
 /// turns it on for the company, and each person agrees for themselves, in
 /// that order and in the same place; a plan without it says which plans have
 /// it.
@@ -55,8 +56,13 @@ class _AssistantWelcomeState extends State<AssistantWelcome> {
   late AssistantEntry _step = widget.controller.entry;
   bool _second = false;
 
-  /// The second step's button lands where the first one's was: a second click
-  /// of that one is not an answer to this one.
+  /// Whether what it is good for was read, and left.
+  bool _read = false;
+
+  bool get _pitching => !_read && _step != AssistantEntry.upsell;
+
+  /// A page's button lands where the last one's was: a second click of that
+  /// one is not an answer to this one.
   Timer? _arming;
   static const _armDelay = Duration(milliseconds: 500);
 
@@ -104,10 +110,24 @@ class _AssistantWelcomeState extends State<AssistantWelcome> {
       _second = onward;
       // What was wrong with the last one.
       _errorKey = null;
-      _arming?.cancel();
-      _arming = onward ? Timer(_armDelay, () => _arming = null) : null;
+      if (onward) {
+        _turnPage();
+      } else {
+        _arming?.cancel();
+        _arming = null;
+      }
     });
-    if (!onward) return;
+  }
+
+  /// To what is asked.
+  void _onRead() => setState(() {
+    _read = true;
+    _turnPage();
+  });
+
+  void _turnPage() {
+    _arming?.cancel();
+    _arming = Timer(_armDelay, () => _arming = null);
     // The button that led here is gone, and the focus with it.
     if (!Env.isTouchPrimary) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -118,6 +138,7 @@ class _AssistantWelcomeState extends State<AssistantWelcome> {
   }
 
   Future<void> _turnOn() async {
+    if (_arming != null) return;
     setState(() => _errorKey = null);
     String? error;
     try {
@@ -192,44 +213,61 @@ class _AssistantWelcomeState extends State<AssistantWelcome> {
   Widget build(BuildContext context) {
     final theme = context.inTheme;
     const gap = 20.0;
-    // Read on the step before.
-    final pitch = _second
-        ? null
-        : _Pitch(
-            examples: _examples(),
-            offersChanges: _controller.offersChanges,
-            onWhatCan: widget.onWhatCan,
-          );
-    final ask = AnimatedSwitcher(
-      duration: InMotion.of(context)(InMotion.base),
-      layoutBuilder: (child, leaving) => Stack(
-        alignment: AlignmentDirectional.topStart,
-        children: [...leaving, ?child],
-      ),
-      child: KeyedSubtree(
-        key: ValueKey(_step),
-        child: _second
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [const _TurnedOn(), _ask(context)],
-              )
-            : _ask(context),
-      ),
+    final pitch = _Pitch(
+      examples: _examples(),
+      offersChanges: _controller.offersChanges,
+      onWhatCan: widget.onWhatCan,
     );
+    final upsell = _step == AssistantEntry.upsell;
     return Focus(
       focusNode: _focus,
       skipTraversal: true,
       child: LayoutBuilder(
         builder: (context, box) {
           final large = _isLargeText(context);
-          // A phone on its side: what it does beside what is asked, so neither
-          // is out of sight.
-          final beside = pitch != null && box.maxWidth >= 640 && !large;
+          // A phone on its side: what it does beside which plans have it, so
+          // neither is out of sight.
+          final beside = upsell && box.maxWidth >= 640 && !large;
+          final asks = !upsell && !_pitching;
           // The buttons stay in view while the words scroll, but not where
-          // that leaves the words no room: there they come after them.
-          final pinned = beside || (box.maxHeight >= 480 && !large);
+          // that leaves the words no room, nor where they are what is agreed
+          // to: there they come after them.
+          final pinned = !asks && (beside || (box.maxHeight >= 480 && !large));
           // Side by side where height is short.
           final actions = _actions(context, inRow: beside);
+          final ask = _ask(context);
+          final words = AnimatedSwitcher(
+            duration: InMotion.of(context)(InMotion.base),
+            layoutBuilder: (child, leaving) => Stack(
+              alignment: AlignmentDirectional.topStart,
+              children: [...leaving, ?child],
+            ),
+            child: KeyedSubtree(
+              key: ValueKey((_step, _pitching)),
+              child: _pitching
+                  ? pitch
+                  : beside
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: pitch),
+                        const SizedBox(width: gap),
+                        Expanded(child: ask),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (upsell) ...[
+                          pitch,
+                          Divider(height: 29, color: theme.border),
+                        ],
+                        if (_second) const _TurnedOn(),
+                        ask,
+                      ],
+                    ),
+            ),
+          );
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -243,33 +281,24 @@ class _AssistantWelcomeState extends State<AssistantWelcome> {
                           onNotification: (n) => _onMetrics(n.metrics),
                           child: SingleChildScrollView(
                             controller: _scroll,
-                            child: _Sized([
-                              if (beside)
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Expanded(child: pitch),
-                                    const SizedBox(width: gap),
-                                    Expanded(child: ask),
-                                  ],
-                                )
-                              else ...[
-                                if (pitch != null) ...[
-                                  pitch,
-                                  Divider(height: 29, color: theme.border),
-                                ],
-                                ask,
+                            child: _Sized(
+                              [
+                                words,
+                                if (!pinned && actions != null)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: gap),
+                                    child: actions,
+                                  ),
                               ],
-                              if (!pinned && actions != null) ...[
-                                const SizedBox(height: gap),
-                                actions,
-                              ],
-                            ]),
+                              maxWidth: beside ? 960 : 560,
+                              // At the end of the page, where that is in view.
+                              minHeight: asks ? box.maxHeight : 0,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                    // What is agreed to goes on under the buttons.
+                    // It goes on below.
                     PositionedDirectional(
                       start: 0,
                       end: 0,
@@ -294,13 +323,20 @@ class _AssistantWelcomeState extends State<AssistantWelcome> {
   Widget _ask(BuildContext context) {
     final theme = context.inTheme;
     return switch (_step) {
-      AssistantEntry.optIn => _Box(
-        icon: Icons.lock_outline,
+      AssistantEntry.optIn => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Words(
-            context.tr('assistant_optin_body', {
-              'company': _controller.companyName,
-            }),
+          _Heading(context.tr('assistant_consent_heading')),
+          const SizedBox(height: 12),
+          _Box(
+            icon: Icons.lock_outline,
+            children: [
+              _Words(
+                context.tr('assistant_optin_body', {
+                  'company': _controller.companyName,
+                }),
+              ),
+            ],
           ),
         ],
       ),
@@ -321,23 +357,12 @@ class _AssistantWelcomeState extends State<AssistantWelcome> {
       _ => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(
-            header: true,
-            headingLevel: 2,
-            // Arriving from the first step, it is what there is to hear.
-            liveRegion: _second,
-            child: Text(
-              // Turned on by now, it is only theirs to start.
-              context.tr(
-                _second
-                    ? 'assistant_consent_heading_on'
-                    : 'assistant_consent_heading',
-              ),
-              style: TextStyle(
-                color: theme.ink,
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-              ),
+          _Heading(
+            // Turned on by now, it is only theirs to start.
+            context.tr(
+              _second
+                  ? 'assistant_consent_heading_on'
+                  : 'assistant_consent_heading',
             ),
           ),
           const SizedBox(height: InSpacing.xs),
@@ -356,8 +381,8 @@ class _AssistantWelcomeState extends State<AssistantWelcome> {
     };
   }
 
-  /// Not now under the one way on, or beside it ([inRow]), under what stands in its way; null where
-  /// there is none (a build that may not sell the plan).
+  /// Not now under the one way on, or beside it ([inRow]), under what stands in
+  /// its way; null where there is none (a build that may not sell the plan).
   Widget? _actions(BuildContext context, {required bool inRow}) {
     if (_step == AssistantEntry.upsell) {
       if (!_offersUpgrade(context)) return null;
@@ -370,6 +395,16 @@ class _AssistantWelcomeState extends State<AssistantWelcome> {
           onNotNow: widget.onNotNow,
           onPressed: () => unawaited(_upgrade()),
         ),
+      );
+    }
+    if (_pitching) {
+      return _Actions(
+        key: const ValueKey('pitch'),
+        inRow: inRow,
+        label: context.tr('assistant_continue'),
+        busy: false,
+        onNotNow: widget.onNotNow,
+        onPressed: _onRead,
       );
     }
     final optIn = _step == AssistantEntry.optIn;
@@ -397,23 +432,50 @@ bool _isLargeText(BuildContext context) =>
     MediaQuery.textScalerOf(context).scale(14) > 20;
 
 /// [children] down the middle: a phone on its side is far wider than they need.
+/// The first at the top of [minHeight], the last at its end.
 class _Sized extends StatelessWidget {
-  const _Sized(this.children, {this.maxWidth = 960});
+  const _Sized(this.children, {required this.maxWidth, this.minHeight = 0});
 
   final List<Widget> children;
   final double maxWidth;
+  final double minHeight;
 
   @override
   Widget build(BuildContext context) => Center(
     heightFactor: 1,
     child: ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: maxWidth),
+      constraints: BoxConstraints(maxWidth: maxWidth, minHeight: minHeight),
       child: Padding(
         padding: const EdgeInsets.all(kAssistantPad),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: children,
         ),
+      ),
+    ),
+  );
+}
+
+/// What a page asks, which is what there is to hear as it is turned to.
+class _Heading extends StatelessWidget {
+  const _Heading(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    headingLevel: 2,
+    liveRegion: true,
+    child: Text(
+      text,
+      style: TextStyle(
+        color: context.inTheme.ink,
+        fontSize: 24,
+        fontWeight: FontWeight.w700,
+        height: 1.2,
       ),
     ),
   );

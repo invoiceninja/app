@@ -3259,5 +3259,6 @@
   "assistant_risk_draft": "Được lưu dưới dạng bản nháp. Không gửi gì cho khách hàng và bạn có thể hoàn tác.",
   "assistant_hint_draft": "vd: Cho đến hạn sau 14 ngày",
   "assistant_pending_draft": "Hãy yêu cầu chỉnh sửa, tôi sẽ cập nhật bản nháp",
-  "assistant_consent_heading_on": "Trước khi bắt đầu"
+  "assistant_consent_heading_on": "Trước khi bắt đầu",
+  "assistant_continue": "Tiếp tục"
 }

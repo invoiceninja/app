@@ -3380,5 +3380,6 @@
   "assistant_risk_draft": "Uloží se jako koncept. Klientovi se nic neodešle a můžete to vrátit zpět.",
   "assistant_hint_draft": "např. Nastav splatnost na 14 dní",
   "assistant_pending_draft": "Řekněte si o změny a koncept upravím",
-  "assistant_consent_heading_on": "Než začnete"
+  "assistant_consent_heading_on": "Než začnete",
+  "assistant_continue": "Pokračovat"
 }

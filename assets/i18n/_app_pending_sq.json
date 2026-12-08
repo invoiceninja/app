@@ -3378,5 +3378,6 @@
   "assistant_risk_draft": "Ruhet si draft. Klientit nuk i dërgohet asgjë dhe mund ta zhbësh.",
   "assistant_hint_draft": "p.sh. Caktoje afatin pas 14 ditësh",
   "assistant_pending_draft": "Më thuaj çfarë të ndryshoj dhe do ta përditësoj draftin",
-  "assistant_consent_heading_on": "Para se të fillosh"
+  "assistant_consent_heading_on": "Para se të fillosh",
+  "assistant_continue": "Vazhdo"
 }

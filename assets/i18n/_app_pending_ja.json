@@ -3376,5 +3376,6 @@
   "assistant_risk_draft": "下書きとして保存されます。顧客には何も送信されず、元に戻せます。",
   "assistant_hint_draft": "例: 支払期日を14日後にして",
   "assistant_pending_draft": "変更を伝えていただければ、下書きを更新します",
-  "assistant_consent_heading_on": "始める前に"
+  "assistant_consent_heading_on": "始める前に",
+  "assistant_continue": "続ける"
 }

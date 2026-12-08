@@ -3381,5 +3381,6 @@
   "assistant_risk_draft": "保存为草稿。不会向客户发送任何内容，并且可以撤销。",
   "assistant_hint_draft": "例如：改为 14 天后到期",
   "assistant_pending_draft": "告诉我要改什么，我会更新草稿",
-  "assistant_consent_heading_on": "开始之前"
+  "assistant_consent_heading_on": "开始之前",
+  "assistant_continue": "继续"
 }

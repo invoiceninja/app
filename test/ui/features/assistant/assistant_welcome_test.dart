@@ -60,6 +60,7 @@ const _unagreed = AssistantAvailability(
 
 const _turnOn = 'Turn on the AI assistant';
 const _allow = 'Allow and continue';
+const _continue = 'Continue';
 
 class _Auth implements AuthRepository {
   _Auth(this.session);
@@ -295,13 +296,28 @@ class _App {
   }
 
   /// Opens it as the user does, from its row or, on a phone, the app bar.
-  Future<void> open(WidgetTester tester, {bool appBar = false}) async {
+  Future<void> open(
+    WidgetTester tester, {
+    bool appBar = false,
+    bool read = true,
+  }) async {
     await tester.tap(
       appBar
           ? find.byTooltip(RegExp('^AI assistant'))
           : find.text('AI assistant').first,
     );
     await tester.pumpAndSettle();
+    if (read) await this.read(tester);
+  }
+
+  /// On from what it is good for, where that is what shows.
+  Future<void> read(WidgetTester tester) async {
+    if (find.text(_continue).evaluate().isEmpty) return;
+    await tester.ensureVisible(find.text(_continue));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(_continue));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 600));
   }
 }
 
@@ -316,14 +332,23 @@ void main() {
     (tester) async {
       final app = _App(_off);
       await app.pump(tester);
-      await app.open(tester);
+      await app.open(tester, read: false);
 
-      // What it is good for, then exactly what they are asked.
+      // What it is good for, then, on its own, exactly what they are asked.
       expect(
         find.text('Ask questions, check records, prepare changes'),
         findsOneWidget,
       );
       expect(find.text('“Create an invoice for…”'), findsOneWidget);
+      expect(find.textContaining('sub-processor for Acme'), findsNothing);
+      expect(find.text(_turnOn), findsNothing);
+      await tester.tap(find.text(_continue));
+      await tester.pump();
+      // A second click of it turns nothing on.
+      await tester.tap(find.text(_turnOn));
+      await tester.pump();
+      expect(app.saves, isEmpty);
+      await tester.pump(const Duration(milliseconds: 600));
       expect(find.textContaining('People in Acme can ask'), findsOneWidget);
       expect(find.textContaining('sub-processor for Acme'), findsOneWidget);
       expect(find.text(_allow), findsNothing);
@@ -377,12 +402,21 @@ void main() {
     (tester) async {
       final app = _App(_unagreed, admin: false, owner: false);
       await app.pump(tester);
-      await app.open(tester);
+      await app.open(tester, read: false);
 
       expect(
         find.text('Ask questions, check records, prepare changes'),
         findsOneWidget,
       );
+      expect(find.text(_allow), findsNothing);
+      expect(find.text("What's sent to Anthropic"), findsNothing);
+      await tester.tap(find.text(_continue));
+      await tester.pump();
+      // A second click of it agrees to nothing.
+      await tester.tap(find.text(_allow));
+      await tester.pumpAndSettle();
+      expect(app.requests, isEmpty);
+      await tester.pump(const Duration(milliseconds: 600));
       expect(find.text('Before you turn it on'), findsOneWidget);
       for (final fact in [
         'The assistant is AI: Claude, made by Anthropic.',
@@ -524,6 +558,7 @@ void main() {
         app.switchTo('co2');
         await tester.pumpAndSettle();
         // The other company's own welcome, and its button works.
+        await app.read(tester);
         expect(find.textContaining('People in Globex can ask'), findsOneWidget);
         expect(find.text(_turnOn), findsOneWidget);
 
@@ -614,8 +649,8 @@ void main() {
   );
 
   testWidgets(
-    'words that go on under the buttons fade out, until they are '
-    'read',
+    'what is agreed to comes before the button that agrees, and fades out '
+    'until it is read',
     variant: _desktop,
     (tester) async {
       double fade() => tester
@@ -630,6 +665,7 @@ void main() {
       await app.pump(tester, size: const Size(1200, 560));
       await app.open(tester);
       expect(fade(), 1);
+      expect(find.text(_allow).hitTestable(), findsNothing);
       final words = find.descendant(
         of: find.byType(AssistantWelcome),
         matching: find.byType(SingleChildScrollView),
@@ -637,6 +673,17 @@ void main() {
       await tester.drag(words, const Offset(0, -2000));
       await tester.pumpAndSettle();
       expect(fade(), 0);
+      // They come after all of it.
+      expect(
+        tester.getTopLeft(find.text(_allow)).dy,
+        greaterThan(
+          tester
+              .getBottomLeft(
+                find.text("Just for you, from the assistant's menu."),
+              )
+              .dy,
+        ),
+      );
 
       // All of it in view.
       tester.view.physicalSize = const Size(1200, 1400);
@@ -650,11 +697,12 @@ void main() {
   ) async {
     final app = _App(_unagreed);
     await app.pump(tester);
-    await app.open(tester);
+    await app.open(tester, read: false);
     for (final heading in [
       'Ask questions, check records, prepare changes',
       'Before you turn it on',
     ]) {
+      if (heading.startsWith('Before')) await app.read(tester);
       final data = tester.getSemantics(find.text(heading)).getSemanticsData();
       expect(data.flagsCollection.isHeader, isTrue, reason: heading);
       expect(data.headingLevel, 2, reason: heading);
@@ -674,6 +722,7 @@ void main() {
       // The page waited for the server's copy of the company already.
       expect(app.saves, [('co1', true, false)]);
       expect(find.byType(AssistantWelcome), findsOneWidget);
+      await app.read(tester);
       expect(find.text(_allow), findsOneWidget);
       expect(app.services.toasts.toasts, isEmpty);
     });

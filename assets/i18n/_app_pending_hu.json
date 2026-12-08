@@ -3331,5 +3331,6 @@
   "assistant_risk_draft": "Vázlatként mentődik. Az ügyfél nem kap semmit, és a művelet visszavonható.",
   "assistant_hint_draft": "pl. Legyen 14 nap múlva esedékes",
   "assistant_pending_draft": "Kérjen módosítást, és frissítem a vázlatot",
-  "assistant_consent_heading_on": "Mielőtt elkezdi"
+  "assistant_consent_heading_on": "Mielőtt elkezdi",
+  "assistant_continue": "Folytatás"
 }

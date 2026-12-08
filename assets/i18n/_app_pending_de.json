@@ -3379,5 +3379,6 @@
   "assistant_risk_draft": "Wird als Entwurf gespeichert. Der Kunde erhält nichts, und Sie können es rückgängig machen.",
   "assistant_hint_draft": "z. B. Fällig in 14 Tagen",
   "assistant_pending_draft": "Nennen Sie Änderungen und ich passe den Entwurf an",
-  "assistant_consent_heading_on": "Bevor Sie beginnen"
+  "assistant_consent_heading_on": "Bevor Sie beginnen",
+  "assistant_continue": "Weiter"
 }

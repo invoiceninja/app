@@ -3297,5 +3297,6 @@
   "assistant_risk_draft": "Es desa com a esborrany. No s'envia res al client i ho podeu desfer.",
   "assistant_hint_draft": "p. ex. Fes que venci d'aquí a 14 dies",
   "assistant_pending_draft": "Demaneu canvis i actualitzaré l'esborrany",
-  "assistant_consent_heading_on": "Abans de començar"
+  "assistant_consent_heading_on": "Abans de començar",
+  "assistant_continue": "Continua"
 }

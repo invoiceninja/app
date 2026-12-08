@@ -3334,5 +3334,6 @@
   "assistant_risk_draft": "Išsaugoma kaip juodraštis. Klientui nieko nesiunčiama, galite tai atšaukti.",
   "assistant_hint_draft": "pvz., Nustatyk terminą po 14 dienų",
   "assistant_pending_draft": "Paprašykite pakeitimų ir aš atnaujinsiu juodraštį",
-  "assistant_consent_heading_on": "Prieš pradedant"
+  "assistant_consent_heading_on": "Prieš pradedant",
+  "assistant_continue": "Tęsti"
 }

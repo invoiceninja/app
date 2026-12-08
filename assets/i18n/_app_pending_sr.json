@@ -3292,5 +3292,6 @@
   "assistant_risk_draft": "Čuva se kao nacrt. Klijentu se ništa ne šalje, a možete i da poništite.",
   "assistant_hint_draft": "npr. Neka dospeva za 14 dana",
   "assistant_pending_draft": "Recite šta da promenim i ažuriraću nacrt",
-  "assistant_consent_heading_on": "Pre nego što počnete"
+  "assistant_consent_heading_on": "Pre nego što počnete",
+  "assistant_continue": "Nastavi"
 }

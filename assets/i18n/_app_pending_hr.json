@@ -3295,5 +3295,6 @@
   "assistant_risk_draft": "Sprema se kao skica. Klijentu se ništa ne šalje, a radnju možete poništiti.",
   "assistant_hint_draft": "npr. Neka dospijeva za 14 dana",
   "assistant_pending_draft": "Zatražite izmjene i ažurirat ću skicu",
-  "assistant_consent_heading_on": "Prije početka"
+  "assistant_consent_heading_on": "Prije početka",
+  "assistant_continue": "Nastavi"
 }

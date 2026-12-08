@@ -3384,5 +3384,6 @@
   "assistant_risk_draft": "به‌صورت پیش‌نویس ذخیره می‌شود. چیزی برای مشتری ارسال نمی‌شود و می‌توانید آن را واگرد کنید.",
   "assistant_hint_draft": "مثلاً سررسید را ۱۴ روز دیگر بگذار",
   "assistant_pending_draft": "تغییرات را بخواهید تا پیش‌نویس را به‌روز کنم",
-  "assistant_consent_heading_on": "پیش از شروع"
+  "assistant_consent_heading_on": "پیش از شروع",
+  "assistant_continue": "ادامه"
 }

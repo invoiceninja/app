@@ -3363,5 +3363,6 @@
   "assistant_risk_draft": "Sparas som utkast. Inget skickas till kunden, och du kan ångra det.",
   "assistant_hint_draft": "t.ex. Låt den förfalla om 14 dagar",
   "assistant_pending_draft": "Säg vad som ska ändras så uppdaterar jag utkastet",
-  "assistant_consent_heading_on": "Innan du börjar"
+  "assistant_consent_heading_on": "Innan du börjar",
+  "assistant_continue": "Fortsätt"
 }

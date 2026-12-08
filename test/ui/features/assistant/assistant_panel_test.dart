@@ -255,6 +255,9 @@ void main() {
     );
     await _pump(tester, controller);
 
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Before you turn it on'), findsOneWidget);
     expect(requests, isEmpty, reason: 'nothing leaves before consent');
 

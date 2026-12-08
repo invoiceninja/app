@@ -3376,5 +3376,6 @@
   "assistant_risk_draft": "Сохраняется как черновик. Клиенту ничего не отправляется, и это можно отменить.",
   "assistant_hint_draft": "напр. Поставь срок оплаты через 14 дней",
   "assistant_pending_draft": "Скажите, что изменить, и я обновлю черновик",
-  "assistant_consent_heading_on": "Прежде чем начать"
+  "assistant_consent_heading_on": "Прежде чем начать",
+  "assistant_continue": "Продолжить"
 }

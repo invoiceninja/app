@@ -3377,5 +3377,6 @@
   "assistant_risk_draft": "Wordt opgeslagen als concept. Er gaat niets naar de klant en je kunt het ongedaan maken.",
   "assistant_hint_draft": "bijv. Laat hem over 14 dagen vervallen",
   "assistant_pending_draft": "Vraag om wijzigingen en ik werk het concept bij",
-  "assistant_consent_heading_on": "Voordat je begint"
+  "assistant_consent_heading_on": "Voordat je begint",
+  "assistant_continue": "Doorgaan"
 }

@@ -3365,5 +3365,6 @@
   "assistant_risk_draft": "Se salvează ca schiță. Nu se trimite nimic clientului și puteți anula.",
   "assistant_hint_draft": "ex. Pune scadența peste 14 zile",
   "assistant_pending_draft": "Cereți modificări și actualizez schița",
-  "assistant_consent_heading_on": "Înainte de a începe"
+  "assistant_consent_heading_on": "Înainte de a începe",
+  "assistant_continue": "Continuă"
 }

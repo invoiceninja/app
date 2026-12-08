@@ -3378,5 +3378,6 @@
   "assistant_risk_draft": "Се зачувува како нацрт. Ништо не се испраќа до клиентот и можете да го вратите.",
   "assistant_hint_draft": "на пр. Постави рок од 14 дена",
   "assistant_pending_draft": "Побарајте промени и ќе го ажурирам нацртот",
-  "assistant_consent_heading_on": "Пред да започнете"
+  "assistant_consent_heading_on": "Пред да започнете",
+  "assistant_continue": "Продолжи"
 }

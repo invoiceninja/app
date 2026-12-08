@@ -3296,5 +3296,6 @@
   "assistant_risk_draft": "Tallennetaan luonnoksena. Asiakkaalle ei lähetetä mitään, ja voit kumota tämän.",
   "assistant_hint_draft": "esim. Aseta eräpäivä 14 päivän päähän",
   "assistant_pending_draft": "Pyydä muutoksia, niin päivitän luonnoksen",
-  "assistant_consent_heading_on": "Ennen kuin aloitat"
+  "assistant_consent_heading_on": "Ennen kuin aloitat",
+  "assistant_continue": "Jatka"
 }

@@ -3297,5 +3297,6 @@
   "assistant_risk_draft": "Gemmes som kladde. Intet sendes til kunden, og du kan fortryde det.",
   "assistant_hint_draft": "f.eks. Sæt forfald til om 14 dage",
   "assistant_pending_draft": "Bed om ændringer, så opdaterer jeg kladden",
-  "assistant_consent_heading_on": "Før du starter"
+  "assistant_consent_heading_on": "Før du starter",
+  "assistant_continue": "Fortsæt"
 }

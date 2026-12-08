@@ -3294,5 +3294,6 @@
   "assistant_risk_draft": "נשמרת כטיוטה. שום דבר לא נשלח ללקוח, ואפשר לבטל את הפעולה.",
   "assistant_hint_draft": "לדוגמה קבע מועד פירעון בעוד 14 ימים",
   "assistant_pending_draft": "בקש שינויים ואעדכן את הטיוטה",
-  "assistant_consent_heading_on": "לפני שמתחילים"
+  "assistant_consent_heading_on": "לפני שמתחילים",
+  "assistant_continue": "המשך"
 }

@@ -3299,5 +3299,6 @@
   "assistant_risk_draft": "Word as konsep gestoor. Niks word aan die kliënt gestuur nie, en jy kan dit ontdoen.",
   "assistant_hint_draft": "bv. Maak dit oor 14 dae betaalbaar",
   "assistant_pending_draft": "Vra vir veranderinge en ek werk die konsep by",
-  "assistant_consent_heading_on": "Voordat jy begin"
+  "assistant_consent_heading_on": "Voordat jy begin",
+  "assistant_continue": "Gaan voort"
 }

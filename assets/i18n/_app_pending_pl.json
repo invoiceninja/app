@@ -3295,5 +3295,6 @@
   "assistant_risk_draft": "Zapisywana jako wersja robocza. Nic nie jest wysyłane do klienta i możesz to cofnąć.",
   "assistant_hint_draft": "np. Ustaw termin za 14 dni",
   "assistant_pending_draft": "Poproś o zmiany, a zaktualizuję wersję roboczą",
-  "assistant_consent_heading_on": "Zanim zaczniesz"
+  "assistant_consent_heading_on": "Zanim zaczniesz",
+  "assistant_continue": "Dalej"
 }

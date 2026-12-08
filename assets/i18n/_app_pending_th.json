@@ -3378,5 +3378,6 @@
   "assistant_risk_draft": "บันทึกเป็นดราฟ ไม่มีการส่งสิ่งใดถึงลูกค้า และคุณเลิกทำได้",
   "assistant_hint_draft": "เช่น ให้ครบกำหนดใน 14 วัน",
   "assistant_pending_draft": "บอกสิ่งที่ต้องการแก้ แล้วฉันจะอัปเดตดราฟให้",
-  "assistant_consent_heading_on": "ก่อนเริ่มใช้งาน"
+  "assistant_consent_heading_on": "ก่อนเริ่มใช้งาน",
+  "assistant_continue": "ดำเนินการต่อ"
 }

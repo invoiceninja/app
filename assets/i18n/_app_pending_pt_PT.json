@@ -3293,5 +3293,6 @@
   "assistant_risk_draft": "Guardada como rascunho. Nada é enviado ao cliente e pode desfazer.",
   "assistant_hint_draft": "ex.: Coloca o vencimento a 14 dias",
   "assistant_pending_draft": "Peça alterações e eu atualizo o rascunho",
-  "assistant_consent_heading_on": "Antes de começar"
+  "assistant_consent_heading_on": "Antes de começar",
+  "assistant_continue": "Continuar"
 }

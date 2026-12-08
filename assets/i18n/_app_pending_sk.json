@@ -3293,5 +3293,6 @@
   "assistant_risk_draft": "Uloží sa ako návrh. Zákazníkovi sa nič neodošle a môžete to vrátiť späť.",
   "assistant_hint_draft": "napr. Nastav splatnosť o 14 dní",
   "assistant_pending_draft": "Povedzte, čo zmeniť, a návrh upravím",
-  "assistant_consent_heading_on": "Skôr než začnete"
+  "assistant_consent_heading_on": "Skôr než začnete",
+  "assistant_continue": "Pokračovať"
 }

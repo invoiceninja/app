@@ -3376,5 +3376,6 @@
   "assistant_risk_draft": "Shrani se kot osnutek. Stranki se nič ne pošlje in to lahko razveljavite.",
   "assistant_hint_draft": "npr. Nastavi rok plačila na 14 dni",
   "assistant_pending_draft": "Povejte, kaj naj spremenim, in posodobim osnutek",
-  "assistant_consent_heading_on": "Preden začnete"
+  "assistant_consent_heading_on": "Preden začnete",
+  "assistant_continue": "Nadaljuj"
 }

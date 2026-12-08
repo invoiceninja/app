@@ -3380,5 +3380,6 @@
   "assistant_risk_draft": "Taslak olarak kaydedilir. Müşteriye hiçbir şey gönderilmez ve geri alabilirsiniz.",
   "assistant_hint_draft": "örn. Vadesini 14 gün sonra yap",
   "assistant_pending_draft": "Değişiklik isteyin, taslağı güncelleyeyim",
-  "assistant_consent_heading_on": "Başlamadan önce"
+  "assistant_consent_heading_on": "Başlamadan önce",
+  "assistant_continue": "Devam et"
 }

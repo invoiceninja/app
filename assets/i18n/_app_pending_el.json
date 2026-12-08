@@ -3293,5 +3293,6 @@
   "assistant_risk_draft": "Αποθηκεύεται ως πρόχειρο. Δεν στέλνεται τίποτα στον πελάτη και μπορείτε να το αναιρέσετε.",
   "assistant_hint_draft": "π.χ. Να λήγει σε 14 ημέρες",
   "assistant_pending_draft": "Ζητήστε αλλαγές και θα ενημερώσω το πρόχειρο",
-  "assistant_consent_heading_on": "Πριν ξεκινήσετε"
+  "assistant_consent_heading_on": "Πριν ξεκινήσετε",
+  "assistant_continue": "Συνέχεια"
 }

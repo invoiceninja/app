@@ -736,13 +736,18 @@ it would flip each time (why `Breakpoints.assistantDock` is where it is).
 ## Welcome
 
 Where there is no chat yet the panel shows `AssistantWelcome`: what it is good
-for, with three things to say to it, then the one thing in the way (the consent's
-points numbered, `_Facts`), then the way on with Not now under it.
+for, with three things to say to it, and Continue; then, on a page of its own, the
+one thing in the way (the consent's points numbered, `_Facts`). A plan without it
+has both on one page.
+
+- **What is agreed to is never behind the button that agrees**: that button is
+  pinned to nothing. It comes after the words, at the end of the page where they
+  fit, else past all of them.
 
 - **An admin whose company has it off** turns it on there, and then agrees for
   themselves, two steps in one place: the widget is the same one, so the second
-  replaces the first where it stood. The second button ignores half a second of
-  clicks, and the keyboard starts on neither.
+  replaces the first where it stood. A page's button ignores half a second of
+  clicks, as the last page's was where it is, and the keyboard starts on none.
 - **The switch saves the whole company** (`saveAssistantSwitch`, which the
   Settings page uses too), so it reads the server's copy first and saves nothing
   it couldn't read; the consent is asked for only once the server has the switch,
@@ -750,9 +755,9 @@ points numbered, `_Facts`), then the way on with Not now under it.
   turn it off again here. Turned on in Settings, the assistant opens.
 - **A plan without it** says which plans have it, with Upgrade only where the
   store rules and the user's role let it (`planGateCopyOf`).
-- The buttons stay in view while the words scroll, but for very large text and
-  short windows, where they come after them; a phone on its side puts the two
-  halves side by side.
+- The first page's buttons, and the upgrade's, stay in view while the words
+  scroll, but for very large text and short windows, where they come after them; a
+  phone on its side puts a plan's two halves side by side.
 
 ## Composer
 

@@ -3378,5 +3378,6 @@
   "assistant_risk_draft": "Se guarda como borrador. No se envía nada al cliente y puede deshacerlo.",
   "assistant_hint_draft": "p. ej., Que venza en 14 días",
   "assistant_pending_draft": "Pida cambios y actualizaré el borrador",
-  "assistant_consent_heading_on": "Antes de empezar"
+  "assistant_consent_heading_on": "Antes de empezar",
+  "assistant_continue": "Continuar"
 }

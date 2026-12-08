@@ -3293,5 +3293,6 @@
   "assistant_risk_draft": "Salvestatakse mustandina. Kliendile ei saadeta midagi ja saate selle tagasi võtta.",
   "assistant_hint_draft": "nt Pane tähtajaks 14 päeva",
   "assistant_pending_draft": "Paluge muudatusi ja ma uuendan mustandit",
-  "assistant_consent_heading_on": "Enne alustamist"
+  "assistant_consent_heading_on": "Enne alustamist",
+  "assistant_continue": "Jätka"
 }

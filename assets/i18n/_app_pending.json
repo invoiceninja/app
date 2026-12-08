@@ -3617,5 +3617,6 @@
   "assistant_todo_tax_number": "Add your tax number",
   "assistant_risk_draft": "Saved as a draft. Nothing is sent to the client, and you can undo it.",
   "assistant_hint_draft": "e.g. Make it due in 14 days",
-  "assistant_pending_draft": "Ask for changes and I'll update the draft"
+  "assistant_pending_draft": "Ask for changes and I'll update the draft",
+  "assistant_continue": "Continue"
 }

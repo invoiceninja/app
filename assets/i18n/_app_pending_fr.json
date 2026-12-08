@@ -3376,5 +3376,6 @@
   "assistant_risk_draft": "Enregistrée comme brouillon. Rien n'est envoyé au client et vous pouvez annuler.",
   "assistant_hint_draft": "ex. Échéance dans 14 jours",
   "assistant_pending_draft": "Demandez des modifications et je mettrai à jour le brouillon",
-  "assistant_consent_heading_on": "Avant de commencer"
+  "assistant_consent_heading_on": "Avant de commencer",
+  "assistant_continue": "Continuer"
 }
