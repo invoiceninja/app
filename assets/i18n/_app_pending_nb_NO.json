@@ -2589,6 +2589,7 @@
   "assistant_unknown_create": "Kunne ikke bekrefte om fakturaen ble lagret. Sjekk fakturaene til :client før du prøver igjen.",
   "assistant_limit_at": "Du har brukt opp dagens kvote for assistenten. Den fornyes kl. :time.",
   "assistant_limit_tomorrow": "Du har brukt opp dagens kvote for assistenten. Den fornyes i morgen kl. :time.",
+  "assistant_limit_on": "Du har brukt opp kvoten din for assistenten. Den fornyes :date.",
   "assistant_emailed_to": "Sendt til :recipients. E-post kan ikke angres.",
   "assistant_and_more": ":names og :count til",
   "assistant_other_records": "Inneholder detaljer fra andre oppføringer",

@@ -404,9 +404,7 @@ class _ChatView extends StatelessWidget {
                               ),
                               AssistantReplyItem() => _AnnouncedReply(
                                 reply: item,
-                                military:
-                                    formatter?.settings.enableMilitaryTime ??
-                                    false,
+                                formatter: formatter,
                                 text: () => _plain(
                                   context,
                                   vm,
@@ -1743,10 +1741,10 @@ class _AnnouncedReply extends StatefulWidget {
     required this.reply,
     required this.text,
     required this.child,
-    this.military = false,
+    this.formatter,
   });
 
-  final bool military;
+  final Formatter? formatter;
   final AssistantReplyItem reply;
   final String Function() text;
   final Widget child;
@@ -1779,7 +1777,7 @@ class _AnnouncedReplyState extends State<_AnnouncedReply> {
             context,
             notice,
             resetsAt: widget.reply.resetsAt,
-            military: widget.military,
+            formatter: widget.formatter,
           ),
       ].where((t) => t.isNotEmpty).join('. ');
       if (text.isNotEmpty) {

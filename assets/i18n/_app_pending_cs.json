@@ -2589,6 +2589,7 @@
   "assistant_unknown_create": "Nepodařilo se ověřit, zda se faktura uložila. Než to zkusíte znovu, zkontrolujte faktury klienta :client.",
   "assistant_limit_at": "Vyčerpali jste dnešní limit asistenta. Obnoví se v :time.",
   "assistant_limit_tomorrow": "Vyčerpali jste dnešní limit asistenta. Obnoví se zítra v :time.",
+  "assistant_limit_on": "Vyčerpali jste svůj limit asistenta. Obnoví se :date.",
   "assistant_emailed_to": "Odesláno na :recipients. E-maily nelze vzít zpět.",
   "assistant_and_more": ":names a další (:count)",
   "assistant_other_records": "Obsahuje údaje z jiných záznamů",

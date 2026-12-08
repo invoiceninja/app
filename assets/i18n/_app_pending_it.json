@@ -2589,6 +2589,7 @@
   "assistant_unknown_create": "Impossibile confermare se la fattura è stata salvata. Controlla le fatture di :client prima di riprovare.",
   "assistant_limit_at": "Hai esaurito la quota giornaliera dell'assistente. Si azzera alle :time.",
   "assistant_limit_tomorrow": "Hai esaurito la quota giornaliera dell'assistente. Si azzera domani alle :time.",
+  "assistant_limit_on": "Hai esaurito la tua quota dell'assistente. Si azzera il :date.",
   "assistant_emailed_to": "Inviata a :recipients. Le e-mail non possono essere annullate.",
   "assistant_and_more": ":names e altri :count",
   "assistant_other_records": "Contiene dettagli di altri record",

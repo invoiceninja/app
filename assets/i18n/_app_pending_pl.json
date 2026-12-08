@@ -2508,6 +2508,7 @@
   "assistant_unknown_create": "Nie udało się potwierdzić, czy faktura została zapisana. Sprawdź faktury klienta :client, zanim spróbujesz ponownie.",
   "assistant_limit_at": "Wykorzystano dzisiejszy limit asystenta. Odnowi się o :time.",
   "assistant_limit_tomorrow": "Wykorzystano dzisiejszy limit asystenta. Odnowi się jutro o :time.",
+  "assistant_limit_on": "Wykorzystano Twój limit asystenta. Odnowi się :date.",
   "assistant_emailed_to": "Wysłano do: :recipients. Wysłanych e-maili nie da się cofnąć.",
   "assistant_and_more": ":names i :count innych",
   "assistant_other_records": "Zawiera dane z innych rekordów",

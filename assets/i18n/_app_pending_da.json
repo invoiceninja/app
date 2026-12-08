@@ -2510,6 +2510,7 @@
   "assistant_unknown_create": "Kunne ikke bekræfte, om fakturaen blev gemt. Tjek fakturaerne for :client, før du prøver igen.",
   "assistant_limit_at": "Du har brugt dagens kvote for assistenten. Den nulstilles kl. :time.",
   "assistant_limit_tomorrow": "Du har brugt dagens kvote for assistenten. Den nulstilles i morgen kl. :time.",
+  "assistant_limit_on": "Du har brugt din kvote for assistenten. Den nulstilles den :date.",
   "assistant_emailed_to": "Sendt til :recipients. E-mails kan ikke trækkes tilbage.",
   "assistant_and_more": ":names og :count mere",
   "assistant_other_records": "Indeholder oplysninger fra andre poster",

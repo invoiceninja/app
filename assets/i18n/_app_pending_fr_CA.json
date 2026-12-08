@@ -2475,6 +2475,7 @@
   "assistant_unknown_create": "Impossible de confirmer si la facture a été enregistrée. Vérifiez les factures de :client avant de réessayer.",
   "assistant_limit_at": "Vous avez utilisé le quota de l'assistant pour aujourd'hui. Il sera réinitialisé à :time.",
   "assistant_limit_tomorrow": "Vous avez utilisé le quota de l'assistant pour aujourd'hui. Il sera réinitialisé demain à :time.",
+  "assistant_limit_on": "Vous avez utilisé votre quota de l'assistant. Il sera réinitialisé le :date.",
   "assistant_emailed_to": "Envoyé à :recipients. Les courriels ne peuvent pas être annulés.",
   "assistant_and_more": ":names et :count autres",
   "assistant_other_records": "Contient des détails d'autres enregistrements",

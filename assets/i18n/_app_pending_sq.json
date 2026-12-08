@@ -2589,6 +2589,7 @@
   "assistant_unknown_create": "Nuk u konfirmua dot nëse fatura u ruajt. Kontrollo faturat e :client para se të provosh përsëri.",
   "assistant_limit_at": "E ke përdorur kuotën e sotme të asistentit. Rinovohet në :time.",
   "assistant_limit_tomorrow": "E ke përdorur kuotën e sotme të asistentit. Rinovohet nesër në :time.",
+  "assistant_limit_on": "E ke përdorur kuotën tënde të asistentit. Rinovohet më :date.",
   "assistant_emailed_to": "U dërgua te :recipients. Emailet e dërguara nuk mund të zhbëhen.",
   "assistant_and_more": ":names dhe :count të tjerë",
   "assistant_other_records": "Përmban të dhëna nga regjistrime të tjera",

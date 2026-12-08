@@ -2577,6 +2577,7 @@
   "assistant_unknown_create": "Nu s-a putut confirma dacă factura a fost salvată. Verificați facturile clientului :client înainte de a încerca din nou.",
   "assistant_limit_at": "Ați folosit cota de azi a asistentului. Se resetează la :time.",
   "assistant_limit_tomorrow": "Ați folosit cota de azi a asistentului. Se resetează mâine la :time.",
+  "assistant_limit_on": "Ați folosit cota dvs. pentru asistent. Se resetează pe :date.",
   "assistant_emailed_to": "Trimisă către :recipients. E-mailurile nu pot fi anulate.",
   "assistant_and_more": ":names și încă :count",
   "assistant_other_records": "Conține detalii din alte înregistrări",

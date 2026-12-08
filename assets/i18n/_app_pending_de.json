@@ -2596,6 +2596,7 @@
   "assistant_unknown_create": "Es ließ sich nicht bestätigen, ob die Rechnung gespeichert wurde. Prüfen Sie die Rechnungen von :client, bevor Sie es erneut versuchen.",
   "assistant_limit_at": "Sie haben Ihr heutiges Kontingent für den Assistenten aufgebraucht. Es wird um :time zurückgesetzt.",
   "assistant_limit_tomorrow": "Sie haben Ihr heutiges Kontingent für den Assistenten aufgebraucht. Es wird morgen um :time zurückgesetzt.",
+  "assistant_limit_on": "Sie haben Ihr Kontingent für den Assistenten aufgebraucht. Es wird am :date zurückgesetzt.",
   "assistant_emailed_to": "An :recipients gesendet. E-Mails lassen sich nicht zurücknehmen.",
   "assistant_and_more": ":names und :count weitere",
   "assistant_other_records": "Enthält Angaben aus anderen Datensätzen",

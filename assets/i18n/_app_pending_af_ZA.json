@@ -2507,6 +2507,7 @@
   "assistant_unknown_create": "Kon nie bevestig of die faktuur gestoor is nie. Kontroleer :client se fakture voordat jy weer probeer.",
   "assistant_limit_at": "Jy het vandag se assistent-toelaag opgebruik. Dit word om :time teruggestel.",
   "assistant_limit_tomorrow": "Jy het vandag se assistent-toelaag opgebruik. Dit word môre om :time teruggestel.",
+  "assistant_limit_on": "Jy het jou assistent-toelaag opgebruik. Dit word op :date teruggestel.",
   "assistant_emailed_to": "Na :recipients gestuur. E-posse kan nie teruggetrek word nie.",
   "assistant_and_more": ":names en :count meer",
   "assistant_other_records": "Bevat besonderhede uit ander rekords",

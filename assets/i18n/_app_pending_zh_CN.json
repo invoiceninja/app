@@ -2590,6 +2590,7 @@
   "assistant_unknown_create": "无法确认账单是否已保存。请先检查 :client 的账单再重试。",
   "assistant_limit_at": "您已用完今天的助手额度。额度将于 :time 重置。",
   "assistant_limit_tomorrow": "您已用完今天的助手额度。额度将于明天 :time 重置。",
+  "assistant_limit_on": "您已用完您的助手额度。额度将于 :date 重置。",
   "assistant_emailed_to": "已发送给 :recipients。已发送的邮件无法撤回。",
   "assistant_and_more": ":names 及另外 :count 位",
   "assistant_other_records": "包含来自其他记录的信息",

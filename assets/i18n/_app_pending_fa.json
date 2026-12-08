@@ -2591,6 +2591,7 @@
   "assistant_unknown_create": "تأیید نشد که فاکتور ذخیره شده یا نه. پیش از تلاش دوباره، فاکتورهای :client را بررسی کنید.",
   "assistant_limit_at": "سهمیه امروز دستیار را مصرف کرده‌اید. در ساعت :time بازنشانی می‌شود.",
   "assistant_limit_tomorrow": "سهمیه امروز دستیار را مصرف کرده‌اید. فردا ساعت :time بازنشانی می‌شود.",
+  "assistant_limit_on": "سهمیه دستیار خود را مصرف کرده‌اید. در تاریخ :date بازنشانی می‌شود.",
   "assistant_emailed_to": "برای :recipients ارسال شد. ایمیل‌ها قابل بازگشت نیستند.",
   "assistant_and_more": ":names و :count مورد دیگر",
   "assistant_other_records": "شامل جزئیاتی از رکوردهای دیگر است",

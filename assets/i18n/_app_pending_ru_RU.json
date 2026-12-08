@@ -2589,6 +2589,7 @@
   "assistant_unknown_create": "Не удалось подтвердить, сохранён ли счёт. Проверьте счета клиента :client, прежде чем пробовать снова.",
   "assistant_limit_at": "Вы израсходовали дневной лимит ассистента. Он обновится в :time.",
   "assistant_limit_tomorrow": "Вы израсходовали дневной лимит ассистента. Он обновится завтра в :time.",
+  "assistant_limit_on": "Вы израсходовали свой лимит ассистента. Он обновится :date.",
   "assistant_emailed_to": "Отправлено: :recipients. Отправку e-mail нельзя отменить.",
   "assistant_and_more": ":names и ещё :count",
   "assistant_other_records": "Содержит данные из других записей",

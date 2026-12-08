@@ -2507,6 +2507,7 @@
   "assistant_unknown_create": "Ei voitu varmistaa, tallennettiinko lasku. Tarkista asiakkaan :client laskut ennen kuin yrität uudelleen.",
   "assistant_limit_at": "Olet käyttänyt avustajan tämän päivän kiintiön. Se nollautuu klo :time.",
   "assistant_limit_tomorrow": "Olet käyttänyt avustajan tämän päivän kiintiön. Se nollautuu huomenna klo :time.",
+  "assistant_limit_on": "Olet käyttänyt avustajan kiintiösi. Se nollautuu :date.",
   "assistant_emailed_to": "Lähetetty: :recipients. Sähköposteja ei voi perua.",
   "assistant_and_more": ":names ja :count muuta",
   "assistant_other_records": "Sisältää tietoja muista tietueista",

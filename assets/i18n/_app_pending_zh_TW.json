@@ -2506,6 +2506,7 @@
   "assistant_unknown_create": "無法確認發票是否已儲存。請先檢查 :client 的發票再重試。",
   "assistant_limit_at": "您已用完今天的助理額度。額度將於 :time 重設。",
   "assistant_limit_tomorrow": "您已用完今天的助理額度。額度將於明天 :time 重設。",
+  "assistant_limit_on": "您已用完您的助理額度。額度將於 :date 重設。",
   "assistant_emailed_to": "已寄給 :recipients。已寄出的電子郵件無法撤回。",
   "assistant_and_more": ":names 及另外 :count 位",
   "assistant_other_records": "包含來自其他紀錄的資訊",

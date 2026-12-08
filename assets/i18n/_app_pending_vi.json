@@ -2472,6 +2472,7 @@
   "assistant_unknown_create": "Không thể xác nhận hóa đơn đã được lưu hay chưa. Hãy kiểm tra hóa đơn của :client trước khi thử lại.",
   "assistant_limit_at": "Bạn đã dùng hết hạn mức trợ lý hôm nay. Hạn mức sẽ được đặt lại lúc :time.",
   "assistant_limit_tomorrow": "Bạn đã dùng hết hạn mức trợ lý hôm nay. Hạn mức sẽ được đặt lại vào :time ngày mai.",
+  "assistant_limit_on": "Bạn đã dùng hết hạn mức trợ lý của mình. Hạn mức sẽ được đặt lại vào ngày :date.",
   "assistant_emailed_to": "Đã gửi tới :recipients. Email đã gửi không thể thu hồi.",
   "assistant_and_more": ":names và :count người khác",
   "assistant_other_records": "Chứa thông tin từ các bản ghi khác",

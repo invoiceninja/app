@@ -2506,6 +2506,7 @@
   "assistant_unknown_create": "Nije moguće potvrditi je li račun spremljen. Provjerite račune klijenta :client prije ponovnog pokušaja.",
   "assistant_limit_at": "Iskoristili ste današnju kvotu asistenta. Obnavlja se u :time.",
   "assistant_limit_tomorrow": "Iskoristili ste današnju kvotu asistenta. Obnavlja se sutra u :time.",
+  "assistant_limit_on": "Iskoristili ste svoju kvotu asistenta. Obnavlja se :date.",
   "assistant_emailed_to": "Poslano na: :recipients. E-pošta se ne može poništiti.",
   "assistant_and_more": ":names i još :count",
   "assistant_other_records": "Sadrži podatke iz drugih zapisa",

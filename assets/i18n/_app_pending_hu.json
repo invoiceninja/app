@@ -2544,6 +2544,7 @@
   "assistant_unknown_create": "Nem sikerült megerősíteni, hogy a számla mentésre került-e. Ellenőrizze :client számláit, mielőtt újra próbálja.",
   "assistant_limit_at": "Elhasználta az asszisztens mai keretét. :time órakor újraindul.",
   "assistant_limit_tomorrow": "Elhasználta az asszisztens mai keretét. Holnap :time órakor újraindul.",
+  "assistant_limit_on": "Elhasználta az asszisztens keretét. Ekkor indul újra: :date.",
   "assistant_emailed_to": "Elküldve: :recipients. Az e-mailek nem vonhatók vissza.",
   "assistant_and_more": ":names és további :count",
   "assistant_other_records": "Más rekordokból származó adatokat tartalmaz",

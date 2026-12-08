@@ -2505,6 +2505,7 @@
   "assistant_unknown_create": "Nije moguće potvrditi da li je račun snimljen. Proverite račune klijenta :client pre ponovnog pokušaja.",
   "assistant_limit_at": "Iskoristili ste današnju kvotu asistenta. Obnavlja se u :time.",
   "assistant_limit_tomorrow": "Iskoristili ste današnju kvotu asistenta. Obnavlja se sutra u :time.",
+  "assistant_limit_on": "Iskoristili ste svoju kvotu asistenta. Obnavlja se :date.",
   "assistant_emailed_to": "Poslato: :recipients. Poslata e-pošta ne može da se poništi.",
   "assistant_and_more": ":names i još :count",
   "assistant_other_records": "Sadrži podatke iz drugih zapisa",

@@ -2589,6 +2589,7 @@
   "assistant_unknown_create": "No se pudo confirmar si la factura se guardó. Revise las facturas de :client antes de intentarlo de nuevo.",
   "assistant_limit_at": "Ha usado el cupo de hoy del asistente. Se restablece a las :time.",
   "assistant_limit_tomorrow": "Ha usado el cupo de hoy del asistente. Se restablece mañana a las :time.",
+  "assistant_limit_on": "Ha usado su cupo del asistente. Se restablece el :date.",
   "assistant_emailed_to": "Enviada a :recipients. Los correos no se pueden deshacer.",
   "assistant_and_more": ":names y :count más",
   "assistant_other_records": "Contiene datos de otros registros",

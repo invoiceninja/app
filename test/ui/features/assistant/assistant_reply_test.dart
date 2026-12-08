@@ -1000,4 +1000,34 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('one that is spent for the month says the day it resets', (
+    tester,
+  ) async {
+    late BuildContext context;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: kTestLocalizationsDelegates,
+        home: Builder(
+          builder: (c) {
+            context = c;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    String at(DateTime resets) => assistantNoticeMessage(
+      context,
+      AssistantNotice.limit,
+      resetsAt: resets,
+    );
+    final now = DateTime.now();
+    final day = DateTime(now.year, now.month, now.day + 2);
+    final iso = Date(day.year, day.month, day.day).toIso();
+    expect(at(day), "You've used your assistant allowance. It resets on $iso.");
+    expect(
+      at(day.subtract(const Duration(minutes: 1))),
+      contains('resets tomorrow at 11:59'),
+    );
+  });
 }

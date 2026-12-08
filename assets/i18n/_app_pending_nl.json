@@ -2589,6 +2589,7 @@
   "assistant_unknown_create": "Kon niet bevestigen of de factuur is opgeslagen. Controleer de facturen van :client voordat je het opnieuw probeert.",
   "assistant_limit_at": "Je hebt het tegoed van de assistent voor vandaag opgebruikt. Het wordt om :time weer aangevuld.",
   "assistant_limit_tomorrow": "Je hebt het tegoed van de assistent voor vandaag opgebruikt. Het wordt morgen om :time weer aangevuld.",
+  "assistant_limit_on": "Je hebt je tegoed voor de assistent opgebruikt. Het wordt op :date weer aangevuld.",
   "assistant_emailed_to": "Verstuurd naar :recipients. E-mails kunnen niet worden teruggedraaid.",
   "assistant_and_more": ":names en nog :count",
   "assistant_other_records": "Bevat gegevens uit andere records",

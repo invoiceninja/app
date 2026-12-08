@@ -140,7 +140,7 @@ class AssistantReplyView extends StatelessWidget {
           onWhatCan: onWhatCan,
           onNewChat: onNewChat,
           resetsAt: reply.resetsAt,
-          military: formatter?.settings.enableMilitaryTime ?? false,
+          formatter: formatter,
         ),
       ?followUps,
       if (done && (onCopy != null || onReport != null))
@@ -1150,7 +1150,7 @@ class _NoticeView extends StatelessWidget {
     this.onWhatCan,
     this.onNewChat,
     this.resetsAt,
-    this.military = false,
+    this.formatter,
   });
 
   /// Opens "What can the assistant do?": the way on from a notice that
@@ -1166,15 +1166,12 @@ class _NoticeView extends StatelessWidget {
 
   /// When a spent allowance resets, which the limit notice names.
   final DateTime? resetsAt;
-  final bool military;
+  final Formatter? formatter;
 
   final AssistantNotice notice;
   final VoidCallback? onContinue;
   final VoidCallback? onRetry;
   final VoidCallback? onNewChat;
-
-  /// The limit notice with the local time the allowance resets: today's
-  /// time, or tomorrow's.
 
   @override
   Widget build(BuildContext context) {
@@ -1184,7 +1181,7 @@ class _NoticeView extends StatelessWidget {
       context,
       notice,
       resetsAt: resetsAt,
-      military: military,
+      formatter: formatter,
     );
     if (quiet) {
       return Text(message, style: TextStyle(color: theme.ink2, fontSize: 12.5));
@@ -1267,17 +1264,29 @@ class AssistantWhatCanButton extends StatelessWidget {
 }
 
 /// What a notice says on screen, and to a screen reader: the limit names
-/// the local time the allowance resets — today's, or tomorrow's.
+/// the local time the allowance resets, today's or tomorrow's, or the day a
+/// longer one does.
 String assistantNoticeMessage(
   BuildContext context,
   AssistantNotice notice, {
   DateTime? resetsAt,
-  bool military = false,
+  Formatter? formatter,
 }) {
   final at = resetsAt?.toLocal();
   if (notice == AssistantNotice.limit && at != null) {
     final now = DateTime.now();
-    final time = formatTimeOfDay(at.hour, at.minute, military: military);
+    // From the start of the day after tomorrow.
+    if (!at.isBefore(DateTime(now.year, now.month, now.day + 2))) {
+      final iso = Date(at.year, at.month, at.day).toIso();
+      return context.tr('assistant_limit_on', {
+        'date': formatter?.date(iso) ?? iso,
+      });
+    }
+    final time = formatTimeOfDay(
+      at.hour,
+      at.minute,
+      military: formatter?.settings.enableMilitaryTime ?? false,
+    );
     final sameDay =
         at.year == now.year && at.month == now.month && at.day == now.day;
     return context.tr(

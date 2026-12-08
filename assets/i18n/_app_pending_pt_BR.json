@@ -2589,6 +2589,7 @@
   "assistant_unknown_create": "Não foi possível confirmar se a fatura foi salva. Confira as faturas de :client antes de tentar novamente.",
   "assistant_limit_at": "Você usou a cota diária do assistente. Ela é renovada às :time.",
   "assistant_limit_tomorrow": "Você usou a cota diária do assistente. Ela é renovada amanhã às :time.",
+  "assistant_limit_on": "Você usou sua cota do assistente. Ela é renovada em :date.",
   "assistant_emailed_to": "Enviada para :recipients. E-mails não podem ser desfeitos.",
   "assistant_and_more": ":names e mais :count",
   "assistant_other_records": "Contém detalhes de outros registros",

@@ -2591,6 +2591,7 @@
   "assistant_unknown_create": "Neizdevās apstiprināt, vai rēķins tika saglabāts. Pārbaudiet klienta :client rēķinus, pirms mēģināt vēlreiz.",
   "assistant_limit_at": "Esat izmantojis šodienas asistenta limitu. Tas atjaunosies plkst. :time.",
   "assistant_limit_tomorrow": "Esat izmantojis šodienas asistenta limitu. Tas atjaunosies rīt plkst. :time.",
+  "assistant_limit_on": "Esat izmantojis savu asistenta limitu. Tas atjaunosies :date.",
   "assistant_emailed_to": "Nosūtīts: :recipients. E-pastus nevar atsaukt.",
   "assistant_and_more": ":names un vēl :count",
   "assistant_other_records": "Satur informāciju no citiem ierakstiem",

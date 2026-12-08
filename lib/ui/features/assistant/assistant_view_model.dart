@@ -891,7 +891,11 @@ class AssistantViewModel extends ChangeNotifier {
     if (end == AssistantLoopEnd.refused &&
         refusal?.code == 'budget_exhausted' &&
         refusal?.retryAfter != null) {
-      reply.resetsAt = DateTime.now().add(refusal!.retryAfter!);
+      // Counted from when it was answered: without the moment that took, a
+      // reset at midnight would be named as the day before.
+      reply.resetsAt = DateTime.now().add(
+        refusal!.retryAfter! + const Duration(seconds: 30),
+      );
     }
     for (final tool in reply.tools) {
       if (tool.state == AssistantToolState.running) {

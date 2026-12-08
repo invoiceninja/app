@@ -2506,6 +2506,7 @@
   "assistant_unknown_create": "Nepodarilo sa overiť, či sa faktúra uložila. Pred ďalším pokusom skontrolujte faktúry zákazníka :client.",
   "assistant_limit_at": "Vyčerpali ste dnešný limit asistenta. Obnoví sa o :time.",
   "assistant_limit_tomorrow": "Vyčerpali ste dnešný limit asistenta. Obnoví sa zajtra o :time.",
+  "assistant_limit_on": "Vyčerpali ste svoj limit asistenta. Obnoví sa :date.",
   "assistant_emailed_to": "Odoslané: :recipients. Odoslané e-maily sa nedajú vrátiť.",
   "assistant_and_more": ":names a ďalší (:count)",
   "assistant_other_records": "Obsahuje údaje z iných záznamov",

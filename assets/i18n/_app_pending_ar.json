@@ -2505,6 +2505,7 @@
   "assistant_unknown_create": "تعذر التأكد مما إذا حُفظت الفاتورة. تحقق من فواتير :client قبل المحاولة مرة أخرى.",
   "assistant_limit_at": "لقد استهلكت حصة المساعد لهذا اليوم. يُعاد ضبطها في :time.",
   "assistant_limit_tomorrow": "لقد استهلكت حصة المساعد لهذا اليوم. يُعاد ضبطها غدًا في :time.",
+  "assistant_limit_on": "لقد استهلكت حصتك من المساعد. يُعاد ضبطها في :date.",
   "assistant_emailed_to": "أُرسلت إلى :recipients. لا يمكن استرجاع رسائل البريد الإلكتروني.",
   "assistant_and_more": ":names و:count آخرون",
   "assistant_other_records": "يحتوي على تفاصيل من سجلات أخرى",

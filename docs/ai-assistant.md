@@ -839,7 +839,8 @@ menu's **What can the assistant do?** says what this conversation can read,
 change (only with changes on) and never do. A model's `` `code` `` reads in
 the mono face, its `- ` lists as bullets, `**bold**` as bold; nothing else
 of markdown is rendered (no links, images or HTML). A spent allowance names
-the local time it resets (`Retry-After`), today's or tomorrow's.
+the local time it resets (`Retry-After`), today's or tomorrow's, or the day a
+monthly one does.
 
 Nothing the user says to the assistant, and nothing it reads, reaches a log,
 Sentry, the diagnostics log or the Debug Panel's request capture: the
@@ -1589,6 +1590,12 @@ turns one back; read through a 60-second cache, cleared on every change):
   costs them nothing but costs us: it goes in `unanswered_micros`, limited to
   the same daily amounts. Anthropic's own failures go in neither. The hourly
   limit counts every reply.
+- **What hosted may cost** (`monthly_share`, `ASSISTANT_MONTHLY_SHARE`, 0.25):
+  an account may spend that share of its plan's price (`plan_prices`, kept in
+  step with the pricing page by hand) in a calendar month (UTC), both columns
+  counted; a trial `trial_cents` ($1) in all. Past it, `budget_exhausted` with a
+  `Retry-After` of the month's, or the trial's, end. The daily amounts still
+  apply, and a self-hosted server has none.
 - The per-minute request and input-token limits count only messages that are
   taken: a 409, 503 or budget 429 spends none of them.
 - Sentry filters the `X-API-TOKEN`, `X-API-PASSWORD(-BASE64)` and

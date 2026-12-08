@@ -2854,6 +2854,7 @@
   "assistant_unknown_create": "Couldn't confirm whether the invoice was saved. Check :client's invoices before trying again.",
   "assistant_limit_at": "You've used today's assistant allowance. It resets at :time.",
   "assistant_limit_tomorrow": "You've used today's assistant allowance. It resets tomorrow at :time.",
+  "assistant_limit_on": "You've used your assistant allowance. It resets on :date.",
   "assistant_emailed_to": "Sent to :recipients. Emails can't be unsent.",
   "assistant_remind_one": "Send reminder",
   "assistant_remind_many": "Send :count reminders",

@@ -2589,6 +2589,7 @@
   "assistant_unknown_create": "ไม่สามารถยืนยันได้ว่าบันทึกใบแจ้งหนี้แล้วหรือไม่ ตรวจสอบใบแจ้งหนี้ของ :client ก่อนลองอีกครั้ง",
   "assistant_limit_at": "คุณใช้โควตาผู้ช่วยของวันนี้หมดแล้ว จะรีเซ็ตเวลา :time",
   "assistant_limit_tomorrow": "คุณใช้โควตาผู้ช่วยของวันนี้หมดแล้ว จะรีเซ็ตพรุ่งนี้เวลา :time",
+  "assistant_limit_on": "คุณใช้โควตาผู้ช่วยของคุณหมดแล้ว จะรีเซ็ตวันที่ :date",
   "assistant_emailed_to": "ส่งถึง :recipients แล้ว ไม่สามารถยกเลิกการส่งอีเมลได้",
   "assistant_and_more": ":names และอีก :count ราย",
   "assistant_other_records": "มีรายละเอียดจากรายการข้อมูลอื่น",

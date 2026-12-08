@@ -2589,6 +2589,7 @@
   "assistant_unknown_create": "Faturanın kaydedilip kaydedilmediği doğrulanamadı. Tekrar denemeden önce :client faturalarını kontrol edin.",
   "assistant_limit_at": "Bugünkü asistan kotanızı kullandınız. :time saatinde sıfırlanır.",
   "assistant_limit_tomorrow": "Bugünkü asistan kotanızı kullandınız. Yarın :time saatinde sıfırlanır.",
+  "assistant_limit_on": "Asistan kotanızı kullandınız. Sıfırlanma tarihi: :date.",
   "assistant_emailed_to": ":recipients adresine gönderildi. Gönderilen e-postalar geri alınamaz.",
   "assistant_and_more": ":names ve :count kişi daha",
   "assistant_other_records": "Başka kayıtlardan bilgiler içeriyor",

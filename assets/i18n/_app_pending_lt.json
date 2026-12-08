@@ -2545,6 +2545,7 @@
   "assistant_unknown_create": "Nepavyko patvirtinti, ar sąskaita išsaugota. Patikrinkite kliento :client sąskaitas prieš bandydami dar kartą.",
   "assistant_limit_at": "Išnaudojote šiandienos asistento limitą. Jis atsinaujins :time.",
   "assistant_limit_tomorrow": "Išnaudojote šiandienos asistento limitą. Jis atsinaujins rytoj :time.",
+  "assistant_limit_on": "Išnaudojote savo asistento limitą. Jis atsinaujins :date.",
   "assistant_emailed_to": "Išsiųsta: :recipients. El. laiškų atšaukti negalima.",
   "assistant_and_more": ":names ir dar :count",
   "assistant_other_records": "Yra duomenų iš kitų įrašų",

@@ -2505,6 +2505,7 @@
   "assistant_unknown_create": "לא ניתן היה לוודא אם החשבונית נשמרה. בדוק את החשבוניות של :client לפני שתנסה שוב.",
   "assistant_limit_at": "ניצלת את מכסת העוזר להיום. היא תתאפס ב-:time.",
   "assistant_limit_tomorrow": "ניצלת את מכסת העוזר להיום. היא תתאפס מחר ב-:time.",
+  "assistant_limit_on": "ניצלת את מכסת העוזר שלך. היא תתאפס ב-:date.",
   "assistant_emailed_to": "נשלח אל :recipients. אי אפשר לבטל שליחת דוא\"ל.",
   "assistant_and_more": ":names ועוד :count",
   "assistant_other_records": "מכיל פרטים מרשומות אחרות",
