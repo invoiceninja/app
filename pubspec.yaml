@@ -28,6 +28,7 @@ dependencies:
   crop_your_image: ^2.0.1
   crypto: ^3.0.7
   cupertino_ui: ^1.1.6
+  dbus: ^0.7.15
   decimal: ^3.2.6
   desktop_drop: ^0.8.4
   drift: ^2.35.2
@@ -166,6 +167,7 @@ flutter:
     - assets/i18n/
     - assets/images/
     - assets/images/gateway_logos/
+    - assets/tray/
     # Script fallbacks (Noto, OFL, variable) for the scripts Inter Tight and
     # JetBrains Mono lack. Plain assets, loaded after the first frame by
     # `ScriptFonts` (lib/app/script_fonts.dart) — declared under `fonts:`, the

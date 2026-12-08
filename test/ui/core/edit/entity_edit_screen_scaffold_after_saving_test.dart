@@ -168,6 +168,16 @@ class _Vm extends GenericEditViewModel<_Rec> {
   }
 }
 
+/// With the tree taken down while its timers can still run: the strip over a
+/// record that isn't saved yet (`SyncFirstBanner`) watches the database, and
+/// Drift ends a watch with a timer.
+void testScreen(String description, WidgetTesterCallback body) =>
+    testWidgets(description, (tester) async {
+      await body(tester);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
+    });
+
 void main() {
   late AppDatabase db;
 
@@ -361,7 +371,7 @@ void main() {
   }
 
   group('Edit Record', () {
-    testWidgets('an existing record stays open, reloaded from the stored '
+    testScreen('an existing record stays open, reloaded from the stored '
         'copy', (tester) async {
       final router = await pump(tester, stay: true);
       expect(saveEnabled(tester), isTrue, reason: 'Save is never disabled');
@@ -395,7 +405,7 @@ void main() {
       expect(pathOf(router), '/clients');
     });
 
-    testWidgets('a new record moves to its own edit route, under its tmp_ id '
+    testScreen('a new record moves to its own edit route, under its tmp_ id '
         'while its create has not landed', (tester) async {
       final router = await pump(
         tester,
@@ -410,7 +420,7 @@ void main() {
       expect(built.last.isCreate, isFalse, reason: 'no second create');
     });
 
-    testWidgets('a new client goes to its page; saved again, it stays open', (
+    testScreen('a new client goes to its page; saved again, it stays open', (
       tester,
     ) async {
       var router = await pump(
@@ -431,7 +441,7 @@ void main() {
       expect(pathOf(router), '/clients/c1/edit');
     });
 
-    testWidgets('a new record whose create landed opens under the real id', (
+    testScreen('a new record whose create landed opens under the real id', (
       tester,
     ) async {
       await db.idRemapDao.remember(
@@ -450,7 +460,7 @@ void main() {
 
     // docs/after-saving.md § Save never waits for the server: the move to
     // the real id never tears the form from under the user's hands.
-    testWidgets('an editor whose create landed moves only once focus leaves '
+    testScreen('an editor whose create landed moves only once focus leaves '
         'the form', (tester) async {
       final router = await pump(
         tester,
@@ -484,7 +494,7 @@ void main() {
 
     // A create landing while the user is in another section must not pull
     // them back to its editor: the move waits until the editor is shown.
-    testWidgets('an editor whose create landed while it was out of sight '
+    testScreen('an editor whose create landed while it was out of sight '
         'moves only once it is shown again', (tester) async {
       final onStage = ValueNotifier(true);
       addTearDown(onStage.dispose);
@@ -527,7 +537,7 @@ void main() {
     // A new record's Save moves its form to the record's editor while the
     // create is still out; a 422 that comes back later is shown there, and
     // the shell leaves the notice to it.
-    testWidgets('a new record whose create is refused after its editor opened '
+    testScreen('a new record whose create is refused after its editor opened '
         'shows the refusal in the form', (tester) async {
       await pump(
         tester,
@@ -572,7 +582,7 @@ void main() {
       expect(EntityEditScreenScaffold.showsFailuresOf(_tmpId), isFalse);
     });
 
-    testWidgets('a record that may no longer be edited goes to the record', (
+    testScreen('a record that may no longer be edited goes to the record', (
       tester,
     ) async {
       final router = await pump(
@@ -592,7 +602,7 @@ void main() {
       expect(fetches, 1, reason: 'no reload');
     });
 
-    testWidgets('a save an action made goes to the record', (tester) async {
+    testScreen('a save an action made goes to the record', (tester) async {
       final router = await pump(tester, stay: true);
       await tester.tap(find.text('Mark Sent'));
       await tester.pumpAndSettle();
@@ -605,7 +615,7 @@ void main() {
       expect(pathOf(router), '/clients/c1');
     });
 
-    testWidgets("a new record's action that goes nowhere itself keeps the "
+    testScreen("a new record's action that goes nowhere itself keeps the "
         'editor open (invoiceninja/app#237)', (tester) async {
       final router = await pump(tester, stay: true, initial: '/clients/new');
       built.single.setName('Globex');
@@ -618,7 +628,7 @@ void main() {
       expect(pathOf(router), endsWith('/edit'));
     });
 
-    testWidgets('Save on an unchanged record saves — a re-save can make the '
+    testScreen('Save on an unchanged record saves — a re-save can make the '
         'server recalculate', (tester) async {
       await pump(tester, stay: true);
       final form = tester.element(find.byKey(const ValueKey('body')));
@@ -638,7 +648,7 @@ void main() {
   // record as it was sent, the common case — keeps the form and its view
   // model, rebased on that copy, instead of rebuilding them.
   group('Edit Record, a record the server kept as sent', () {
-    testWidgets('stays on the same form, rebased on the stored copy', (
+    testScreen('stays on the same form, rebased on the stored copy', (
       tester,
     ) async {
       final controller = TextEditingController();
@@ -684,7 +694,7 @@ void main() {
       expect(vm.isDirty, isFalse);
     });
 
-    testWidgets('a stored copy the server changed still rebuilds the form', (
+    testScreen('a stored copy the server changed still rebuilds the form', (
       tester,
     ) async {
       await pump(
@@ -702,7 +712,7 @@ void main() {
   });
 
   group('Edit Record, the reload', () {
-    testWidgets('an edit made while the save was out is kept: no reload, the '
+    testScreen('an edit made while the save was out is kept: no reload, the '
         'form stays dirty', (tester) async {
       final router = await pump(
         tester,
@@ -718,7 +728,7 @@ void main() {
       expect(built, hasLength(1));
     });
 
-    testWidgets('a new record carries an edit typed while its create was out '
+    testScreen('a new record carries an edit typed while its create was out '
         'into its editor, dirty', (tester) async {
       final router = await pump(
         tester,
@@ -738,7 +748,7 @@ void main() {
       expect(built.last.isDirty, isTrue);
     });
 
-    testWidgets('keeps the scroll position when another scroll view comes '
+    testScreen('keeps the scroll position when another scroll view comes '
         'late, as a PDF pane does after its spinner', (tester) async {
       await pump(
         tester,
@@ -777,7 +787,7 @@ void main() {
       expect(primary().pixels, 1200);
     });
 
-    testWidgets('a carried edit for a record that is not there is dropped, '
+    testScreen('a carried edit for a record that is not there is dropped, '
         'not adopted by a later visit', (tester) async {
       _Rec? record;
       final router = await pump(
@@ -805,7 +815,7 @@ void main() {
       expect(built.last.isDirty, isFalse);
     });
 
-    testWidgets("a text field's own scroll is not carried", (tester) async {
+    testScreen("a text field's own scroll is not carried", (tester) async {
       final controller = TextEditingController(
         text: [for (var i = 0; i < 30; i++) 'line $i'].join('\n'),
       );
@@ -836,7 +846,7 @@ void main() {
       expect(field().pixels, 0);
     });
 
-    testWidgets('keeps the scroll position', (tester) async {
+    testScreen('keeps the scroll position', (tester) async {
       await pump(
         tester,
         stay: true,
@@ -867,7 +877,7 @@ void main() {
       );
     });
 
-    testWidgets('Enter in a field, a Save that stays: the focus is back in '
+    testScreen('Enter in a field, a Save that stays: the focus is back in '
         'that field', (tester) async {
       await pump(
         tester,
@@ -899,7 +909,7 @@ void main() {
       expect(name.widget.focusNode.hasFocus, isTrue);
     });
 
-    testWidgets('an edit typed while the record was read back keeps the form: '
+    testScreen('an edit typed while the record was read back keeps the form: '
         'no reload over it', (tester) async {
       final router = await pump(
         tester,
@@ -921,7 +931,7 @@ void main() {
   });
 
   group('View Record', () {
-    testWidgets('an existing record goes to the record', (tester) async {
+    testScreen('an existing record goes to the record', (tester) async {
       final router = await pump(tester, stay: false);
       built.single.setName('Acme Inc');
       await tester.pump();
@@ -931,7 +941,7 @@ void main() {
       expect(fetches, 1);
     });
 
-    testWidgets('a new record goes to the record', (tester) async {
+    testScreen('a new record goes to the record', (tester) async {
       final router = await pump(tester, stay: false, initial: '/clients/new');
       built.single.setName('Globex');
       await tester.pump();
@@ -953,7 +963,7 @@ void main() {
   }
 
   group('Print After Saving', () {
-    testWidgets('Edit Record: an existing record prints, then stays open, '
+    testScreen('Edit Record: an existing record prints, then stays open, '
         'reloaded', (tester) async {
       final router = await pump(tester, stay: true, printAfterSaving: true);
       built.single.setName('Acme Inc');
@@ -967,7 +977,7 @@ void main() {
       expect(built.last.isDirty, isFalse);
     });
 
-    testWidgets('View Record: an existing record prints before the editor '
+    testScreen('View Record: an existing record prints before the editor '
         'leaves for the record', (tester) async {
       final router = await pump(tester, stay: false, printAfterSaving: true);
       built.single.setName('Acme Inc');
@@ -978,7 +988,7 @@ void main() {
       expect(pathOf(router), '/clients/c1');
     });
 
-    testWidgets('Edit Record: a new record prints, then moves to its own '
+    testScreen('Edit Record: a new record prints, then moves to its own '
         'edit route', (tester) async {
       final router = await pump(
         tester,
@@ -994,7 +1004,7 @@ void main() {
       expect(pathOf(router), '/clients/$_tmpId/edit');
     });
 
-    testWidgets('View Record: a new record prints, then goes to the record', (
+    testScreen('View Record: a new record prints, then goes to the record', (
       tester,
     ) async {
       final router = await pump(
@@ -1011,7 +1021,7 @@ void main() {
       expect(pathOf(router), '/clients/$_tmpId');
     });
 
-    testWidgets('off: Save prints nothing', (tester) async {
+    testScreen('off: Save prints nothing', (tester) async {
       final router = await pump(tester, stay: false);
       built.single.setName('Acme Inc');
       await tester.pump();

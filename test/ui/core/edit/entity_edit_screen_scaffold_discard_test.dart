@@ -283,6 +283,16 @@ class _AwaitedVm extends GenericEditViewModel<String> {
   }
 }
 
+/// With the tree taken down while its timers can still run: the strip over a
+/// record that isn't saved yet (`SyncFirstBanner`) watches the database, and
+/// Drift ends a watch with a timer.
+void testScreen(String description, WidgetTesterCallback body) =>
+    testWidgets(description, (tester) async {
+      await body(tester);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
+    });
+
 void main() {
   late AppDatabase db;
 
@@ -383,7 +393,7 @@ void main() {
   }
 
   group('a create form', () {
-    testWidgets('Discard after a server error drops the queued create — it '
+    testScreen('Discard after a server error drops the queued create — it '
         'would otherwise still go out — and keeps the draft', (tester) async {
       final sync = _FakeSync(removesRecord: true);
       final vm = _CreateVm(
@@ -403,7 +413,7 @@ void main() {
       );
     });
 
-    testWidgets('a rejection links its dead row, so Discard drops it', (
+    testScreen('a rejection links its dead row, so Discard drops it', (
       tester,
     ) async {
       final sync = _FakeSync(removesRecord: true);
@@ -424,7 +434,7 @@ void main() {
       expect(uriOf(router), '/clients/new');
     });
 
-    testWidgets('discarding a create that may already have gone through '
+    testScreen('discarding a create that may already have gone through '
         'leaves the form for the list', (tester) async {
       // Its draft, saved again, could make the record twice. The pop that
       // was meant to leave never ran here: `/clients/new` is a sibling route.
@@ -443,7 +453,7 @@ void main() {
       expect(find.text('Discard changes?'), findsNothing);
     });
 
-    testWidgets('a create that went unconfirmed behind the form is shown, not '
+    testScreen('a create that went unconfirmed behind the form is shown, not '
         'dropped unseen', (tester) async {
       final sync = _FakeSync(removesRecord: true);
       final vm = _CreateVm(
@@ -464,7 +474,7 @@ void main() {
     });
   });
 
-  testWidgets('discarding the failed create of a record the server has never '
+  testScreen('discarding the failed create of a record the server has never '
       'seen leaves its edit form for the list, without asking to discard '
       'changes', (tester) async {
     // The pop landed on the deleted record's detail, behind a "Discard
@@ -483,7 +493,7 @@ void main() {
     expect(uriOf(router), '/clients');
   });
 
-  testWidgets('with Confirm actions on, it asks first — the discard takes the '
+  testScreen('with Confirm actions on, it asks first — the discard takes the '
       'record, and whatever was queued that needs it', (tester) async {
     // It used to go on one tap. The Outbox's Discard of the same row asks.
     final sync = _FakeSync(removesRecord: true);
@@ -515,7 +525,7 @@ void main() {
     expect(uriOf(router), '/clients');
   });
 
-  testWidgets('…but not on a form discarding an edit — that drops only the '
+  testScreen('…but not on a form discarding an edit — that drops only the '
       'edit', (tester) async {
     final sync = _FakeSync();
     final deadEdit = await _enqueue(
@@ -534,7 +544,7 @@ void main() {
     expect(sync.discarded, [deadEdit]);
   });
 
-  testWidgets('Discard after a failed re-save releases the record — the failed '
+  testScreen('Discard after a failed re-save releases the record — the failed '
       'save the form opened on goes too', (tester) async {
     // The form opened on dead D; the re-save queued P, which hit a 5xx.
     // Discarding P alone left D holding the record's dirty flag.
@@ -567,7 +577,7 @@ void main() {
     expect(disp.clearedDirty, ['c1']);
   });
 
-  testWidgets('saving an edit of a record whose create was rejected sends the '
+  testScreen('saving an edit of a record whose create was rejected sends the '
       'create again, and only then drops the rejected one', (tester) async {
     // Saved as an update, the edit waited behind the rejected create for
     // ever. The repository keeps a rejected temp-id create until a newer
@@ -591,7 +601,7 @@ void main() {
     expect(resent.state, 'pending');
   });
 
-  testWidgets('a create that fails after the form opened turns the next save '
+  testScreen('a create that fails after the form opened turns the next save '
       'into a re-send of it — each Retry queued an edit that could never go', (
     tester,
   ) async {
@@ -638,7 +648,7 @@ void main() {
       expect(uriOf(router), '/clients');
     }
 
-    testWidgets('drops the save that failed on this visit', (tester) async {
+    testScreen('drops the save that failed on this visit', (tester) async {
       final disp = _NoopDispatcher();
       final sync = _AwaitFailSync(db, disp);
       final vm = _AwaitedVm(db: db, sync: sync, entityId: 'c1');
@@ -660,7 +670,7 @@ void main() {
       expect(disp.clearedDirty, ['c1'], reason: 'the record is released');
     });
 
-    testWidgets('keeps a save queued on an earlier visit — it is not the '
+    testScreen('keeps a save queued on an earlier visit — it is not the '
         'draft being thrown away', (tester) async {
       final disp = _NoopDispatcher();
       final sync = _AwaitFailSync(db, disp);
@@ -687,7 +697,7 @@ void main() {
       expect(await db.outboxDao.byId(earlier), isNotNull);
     });
 
-    testWidgets('keeps the failed save the form opened onto when nothing was '
+    testScreen('keeps the failed save the form opened onto when nothing was '
         'saved on this visit', (tester) async {
       final disp = _NoopDispatcher();
       final sync = _AwaitFailSync(db, disp);
@@ -715,7 +725,7 @@ void main() {
       expect(await db.outboxDao.byId(dead), isNotNull);
     });
 
-    testWidgets('on a create form, drops the create and its ghost record', (
+    testScreen('on a create form, drops the create and its ghost record', (
       tester,
     ) async {
       final disp = _NoopDispatcher();
@@ -731,7 +741,7 @@ void main() {
       expect(await db.outboxDao.byId(vm.rowId!), isNull);
     });
 
-    testWidgets('keeps the re-sent create of a record the server never saw — '
+    testScreen('keeps the re-sent create of a record the server never saw — '
         'discarding it takes the record, and only the banner asks first', (
       tester,
     ) async {
@@ -757,7 +767,7 @@ void main() {
     });
 
     for (final state in ['in_flight', 'unconfirmed']) {
-      testWidgets('leaves a failed save that is now $state', (tester) async {
+      testScreen('leaves a failed save that is now $state', (tester) async {
         final disp = _NoopDispatcher();
         final sync = _AwaitFailSync(db, disp);
         final vm = _AwaitedVm(db: db, sync: sync, entityId: 'c1');
@@ -784,7 +794,7 @@ void main() {
     }
   });
 
-  testWidgets('saving an edit still supersedes a dead create under the real '
+  testScreen('saving an edit still supersedes a dead create under the real '
       'id — the record exists, so that row is stale', (tester) async {
     // Left behind by a newer attempt re-keyed when an older one landed; a
     // Retry of it would create the record a second time.

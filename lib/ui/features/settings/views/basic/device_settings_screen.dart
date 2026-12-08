@@ -92,6 +92,9 @@ const kDeviceSettingsAppearanceSearchKeys = <String>[
   'taskbar',
   'taskbar_timer',
   'taskbar_timer_help',
+  'system_tray',
+  'system_tray_timer',
+  'system_tray_timer_help',
   ...kDashboardPanelsSearchKeys,
   ...kSidebarMenuSearchKeys,
   ...kSidebarCountersSearchKeys,
@@ -798,7 +801,7 @@ class _PrivateNotesToneRow extends StatelessWidget {
 /// fading it when the scrolling stops — the other half of the beta report
 /// that the scroll bar was hard to find (docs/scrollbars.md). Beside Density,
 /// the other "how the screen reads" control. Pointer platforms only.
-/// The timer in the Mac's menu bar or Windows' taskbar
+/// The timer in the Mac's menu bar, Windows' taskbar or Linux's system tray
 /// (docs/menu-bar-timer.md): whether it shows and, on the Mac, whether it moves.
 class _MenuBarSection extends StatelessWidget {
   const _MenuBarSection();
@@ -808,20 +811,33 @@ class _MenuBarSection extends StatelessWidget {
     final services = context.read<Services>();
     final shown = services.menuBarTimer;
     final animated = services.menuBarAnimations;
+    final (title, label, help) = switch (menuBarNameKey) {
+      'taskbar' => (
+        context.tr('taskbar'),
+        context.tr('taskbar_timer'),
+        context.tr('taskbar_timer_help'),
+      ),
+      'system_tray' => (
+        context.tr('system_tray'),
+        context.tr('system_tray_timer'),
+        context.tr('system_tray_timer_help'),
+      ),
+      _ => (
+        context.tr('menu_bar'),
+        context.tr('menu_bar_timer'),
+        context.tr('menu_bar_timer_help'),
+      ),
+    };
     return ListenableBuilder(
       listenable: Listenable.merge([shown, animated]),
       builder: (context, _) => FormSection(
-        title: context.tr(menuBarIsMac ? 'menu_bar' : 'taskbar'),
+        title: title,
         flush: true,
         children: withSettingDividers([
           SettingRow.toggle(
             icon: const Icon(Icons.more_time),
-            title: context.tr(
-              menuBarIsMac ? 'menu_bar_timer' : 'taskbar_timer',
-            ),
-            subtitle: context.tr(
-              menuBarIsMac ? 'menu_bar_timer_help' : 'taskbar_timer_help',
-            ),
+            title: label,
+            subtitle: help,
             value: shown.value,
             onChanged: shown.set,
           ),

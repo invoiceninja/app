@@ -604,6 +604,9 @@ const _kDeviceSettingsKeyGates = <String, bool Function(SettingsSearchScope?)>{
   'taskbar': _taskbarShown,
   'taskbar_timer': _taskbarShown,
   'taskbar_timer_help': _taskbarShown,
+  'system_tray': _systemTrayShown,
+  'system_tray_timer': _systemTrayShown,
+  'system_tray_timer_help': _systemTrayShown,
   // kSidebarCountersSearchKeys: the tip names the input this device has.
   'menu_counters_help_pointer': _menuCountersPointerHelpShown,
   'menu_counters_help_touch': _menuCountersTouchHelpShown,
@@ -615,11 +618,12 @@ bool _menuCountersPointerHelpShown(SettingsSearchScope? _) =>
 bool _menuCountersTouchHelpShown(SettingsSearchScope? _) =>
     menuCountersHelpKey() == 'menu_counters_help_touch';
 
-bool _menuBarShown(SettingsSearchScope? _) =>
-    menuBarTimerSupported && menuBarIsMac;
+bool _menuBarShown(SettingsSearchScope? _) => menuBarNameKey == 'menu_bar';
 
-bool _taskbarShown(SettingsSearchScope? _) =>
-    menuBarTimerSupported && !menuBarIsMac;
+bool _taskbarShown(SettingsSearchScope? _) => menuBarNameKey == 'taskbar';
+
+bool _systemTrayShown(SettingsSearchScope? _) =>
+    menuBarNameKey == 'system_tray';
 
 bool _spellCheckShown(SettingsSearchScope? _) => platformSupportsSpellCheck;
 

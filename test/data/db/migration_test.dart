@@ -279,6 +279,12 @@ void main() {
       // Keys added after v12 have no `nav_state` column to carry from — they
       // start unset, which is what their defaults are for.
       const addedAfterV12 = {
+        'menu_bar_timer',
+        'menu_bar_timer_used_on',
+        'menu_bar_animations',
+        'menu_bar_totals',
+        'menu_bar_totals_fetch_json',
+        'tray_hint_shown',
         'product_picker_sort',
         'default_items_tab',
         'list_density',

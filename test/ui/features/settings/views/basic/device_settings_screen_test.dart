@@ -397,6 +397,14 @@ void main() {
       await _pump(tester, await _fixture(), width: 1440, height: 3600);
       expect(find.text('Menu Bar'), findsNothing);
       expect(find.text('Taskbar'), findsNothing);
+      expect(find.text('System Tray'), findsNothing);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+    testWidgets('on Linux: the system tray', (tester) async {
+      await _pump(tester, await _fixture(), width: 1440, height: 3600);
+      expect(find.text('System Tray'), findsOneWidget);
+      expect(find.text('Show Timer in System Tray'), findsOneWidget);
+      expect(find.text('Animate the Icon'), findsNothing);
     }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
   });
 

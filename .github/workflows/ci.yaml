@@ -362,6 +362,16 @@ jobs:
       - name: Build Windows (compile gate, --release)
         run: flutter build windows --release
 
+      # The one place CI runs the Windows build: its tray timer, whose native
+      # code starts with the app for everyone, put through what could crash it
+      # (docs/menu-bar-timer.md).
+      - name: Build the tray's crash test
+        run: flutter build windows --release -t tools/tray_smoke/main.dart
+
+      - name: Run it
+        shell: pwsh
+        run: tools/tray_smoke/check_windows.ps1
+
   # The macOS runners (10x billed) — the iOS and macOS release-build gates, one
   # job each because they need different Xcodes. iOS links the iOS 27.1 SDK,
   # which only the separate `xcode-27` image carries: an iOS-26-SDK build is

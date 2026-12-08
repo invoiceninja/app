@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/app/menu_bar/tray_bridge.dart';
+import 'package:admin/app/menu_bar/tray_host.dart';
 import 'package:admin/domain/menu_bar/tray_menu.dart';
 
 /// The Windows taskbar timer, from the state `buildMenuBarState` makes to what
@@ -77,6 +78,25 @@ Map<String, Object?> _state({
   },
 };
 
+class _KeepingHost implements TrayHost {
+  final List<String> sent = [];
+  Object? label;
+
+  @override
+  bool get keeps => true;
+
+  @override
+  void listen(
+    Future<Object?> Function(String method, Object? arguments)? onCall,
+  ) {}
+
+  @override
+  Future<void> send(String method, [Object? arguments]) async {
+    sent.add(method);
+    if (method == 'tray') label = (arguments! as Map)['label'];
+  }
+}
+
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
   late TrayBridge bridge;
@@ -103,7 +123,7 @@ void main() {
       return null;
     });
     bridge = TrayBridge(
-      channel: _channel,
+      host: ChannelTrayHost(_channel),
       now: () => now,
       ask: ({required question, note = ''}) async {
         notes.add(note);
@@ -176,6 +196,48 @@ void main() {
     await bridge.update(const {'visible': false});
     expect(icon(), containsPair('visible', false));
     expect(await menu(), isEmpty);
+  });
+
+  test('a desktop that keeps the menu is told as its times change', () async {
+    final host = _KeepingHost();
+    bridge = TrayBridge(
+      host: host,
+      now: () => now,
+      ask: ({required question, note = ''}) async => null,
+      hintShown: () => true,
+      setHintShown: () async {},
+    );
+    listen();
+    await bridge.update(_state(timers: [_timer('a')]));
+    expect(host.sent, ['tray', 'menuChanged']);
+    expect(host.label, '1:30:00');
+
+    now = now.add(const Duration(seconds: 1));
+    bridge.tick();
+    await pumpEventQueue();
+    expect(host.sent.skip(2), ['tray'], reason: 'only the clock');
+    expect(host.label, '1:30:01');
+
+    now = now.add(const Duration(seconds: 59));
+    bridge.tick();
+    await pumpEventQueue();
+    expect(host.sent.skip(3), ['tray', 'menuChanged']);
+  });
+
+  test('the same choice has the same key each time', () async {
+    listen();
+    await bridge.update(_state(timers: [_timer('a')]));
+    Future<Object?> stop() async =>
+        (await menu()).firstWhere((r) => r['title'] == 'stop')['key'];
+    final key = await stop();
+    now = now.add(const Duration(minutes: 5));
+    expect(await stop(), key);
+
+    // The menu that said Stop is still on screen.
+    await bridge.update(_state());
+    await menu();
+    await from('chosen', key);
+    expect(choices().single.$1, 'stop');
   });
 
   test('nothing is sent while nothing changes', () async {

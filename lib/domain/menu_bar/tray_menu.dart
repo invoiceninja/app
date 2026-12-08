@@ -33,13 +33,13 @@ class TrayAction {
   final Map<String, Object?> args;
 }
 
-/// A row of the timer's menu on Windows (docs/menu-bar-timer.md).
+/// A row of the timer's menu on Windows and Linux (docs/menu-bar-timer.md).
 class TrayRow {
   const TrayRow(
     this.title, {
     this.time = '',
     this.action,
-    this.checked = false,
+    this.checked,
     this.rows,
   }) : separator = false;
 
@@ -48,7 +48,7 @@ class TrayRow {
       title = '',
       time = '',
       action = null,
-      checked = false,
+      checked = null,
       rows = null;
 
   final bool separator;
@@ -59,7 +59,10 @@ class TrayRow {
 
   /// Null for a row that only says something.
   final TrayAction? action;
-  final bool checked;
+
+  /// Null for a row that is never ticked.
+  final bool? checked;
+  bool get checkable => checked != null;
 
   /// A submenu.
   final List<TrayRow>? rows;
@@ -106,6 +109,16 @@ class TrayState {
 
   static bool canStop(Map<String, Object?> timer) =>
       timer['canStop'] == true && timer['editing'] != true;
+
+  /// The newest timer, to the second as the app has it, for a desktop that
+  /// shows it beside the icon.
+  String label(DateTime now) {
+    if (timers.isEmpty) return '';
+    final elapsed = now.difference(since(timers.first));
+    final seconds = elapsed.isNegative ? 0 : elapsed.inSeconds;
+    return '${trayDuration(elapsed)}:${(seconds % 60).toString().padLeft(2, '0')}'
+        '${timers.length > 1 ? ' +${timers.length - 1}' : ''}';
+  }
 
   /// What hovering over the icon says.
   String tip(DateTime now) {

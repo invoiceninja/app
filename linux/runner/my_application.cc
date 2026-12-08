@@ -6,11 +6,16 @@
 #include <cerrno>
 
 #include "flutter/generated_plugin_registrant.h"
+#include "running_copy.h"
 
 // Channel behind the app-painted title bar. The window is frameless (client-
 // side decorations with an empty titlebar), so every affordance a header bar
 // used to provide is routed back here from Flutter.
 static constexpr char kWindowChannel[] = "invoice_ninja/native_window";
+
+// The window's part in the system tray timer, whose icon and menu are Dart's
+// (docs/menu-bar-timer.md).
+static constexpr char kTrayChannel[] = "invoice_ninja/menu_bar_timer";
 
 // Flattens the CSD titlebar we install in place of the GtkHeaderBar. Without
 // it a theme can still allocate the `.titlebar` node a minimum height, leaving
@@ -26,6 +31,10 @@ struct _MyApplication {
   char** dart_entrypoint_arguments;
   GtkWindow* window;
   FlMethodChannel* window_channel;
+  FlMethodChannel* tray_channel;
+  // Closing the window hides it: a timer is running, and shows in the tray.
+  gboolean tray_keeps_running;
+  gboolean tray_is_quitting;
   gboolean is_fullscreen;
   // Last pointer press, cached for gtk_window_begin_move_drag. See
   // ninja_event_handler.
@@ -249,6 +258,67 @@ static void window_method_cb(FlMethodChannel* channel,
   }
 }
 
+static void show_window(const gchar* token, gpointer data) {
+  MyApplication* self = MY_APPLICATION(data);
+  if (self->window == nullptr) return;
+  // Lets it take the focus on Wayland, which otherwise only says it wants to.
+  if (token != nullptr) gtk_window_set_startup_id(self->window, token);
+  gtk_window_present(self->window);
+}
+
+// Connected ahead of Flutter's own handler, which asks Dart whether to quit.
+static gboolean delete_event_cb(GtkWidget* widget, GdkEvent* event,
+                                gpointer data) {
+  MyApplication* self = MY_APPLICATION(data);
+  if (self->tray_is_quitting || !self->tray_keeps_running) {
+    // It is going, and can't be what another copy brings forward.
+    ninja_stop_listening_for_copies();
+    return FALSE;
+  }
+  gtk_widget_hide(widget);
+  if (self->tray_channel != nullptr) {
+    fl_method_channel_invoke_method(self->tray_channel, "closed", nullptr,
+                                    nullptr, nullptr, nullptr);
+  }
+  return TRUE;
+}
+
+static void tray_method_cb(FlMethodChannel* channel, FlMethodCall* method_call,
+                           gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  const gchar* method = fl_method_call_get_name(method_call);
+  g_autoptr(FlMethodResponse) response =
+      FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+
+  if (g_strcmp0(method, "keepRunning") == 0) {
+    FlValue* args = fl_method_call_get_args(method_call);
+    self->tray_keeps_running = args != nullptr &&
+                               fl_value_get_type(args) == FL_VALUE_TYPE_BOOL &&
+                               fl_value_get_bool(args);
+  } else if (g_strcmp0(method, "showWindow") == 0) {
+    show_window(nullptr, self);
+  } else if (g_strcmp0(method, "showIfHidden") == 0) {
+    // The icon has gone, and with it the way back. Not before the first frame,
+    // which is what shows it then.
+    if (self->window != nullptr && self->first_frame_timeout_id == 0 &&
+        !gtk_widget_get_visible(GTK_WIDGET(self->window))) {
+      show_window(nullptr, self);
+    }
+  } else if (g_strcmp0(method, "quit") == 0) {
+    // As its close button does, so that Dart is asked, and saves what it has to.
+    self->tray_is_quitting = TRUE;
+    if (self->window != nullptr) gtk_window_close(self->window);
+  } else {
+    g_clear_object(&response);
+    response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+  }
+
+  g_autoptr(GError) error = nullptr;
+  if (!fl_method_call_respond(method_call, response, &error)) {
+    g_warning("Failed to respond to %s: %s", method, error->message);
+  }
+}
+
 // How long the window stays hidden waiting for the first frame.
 static constexpr guint kFirstFrameTimeoutSeconds = 5;
 
@@ -262,6 +332,8 @@ static void cancel_first_frame_timeout(MyApplication* self) {
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
   cancel_first_frame_timeout(self);
+  // Dart has a data directory by now, where the first launch had none.
+  ninja_listen_for_copies(show_window, self);
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
 }
 
@@ -355,6 +427,10 @@ static void my_application_activate(GApplication* application) {
   g_signal_connect(window, "window-state-event",
                    G_CALLBACK(window_state_cb), self);
 
+  // Before the view, for the reason at delete_event_cb.
+  g_signal_connect(window, "delete-event", G_CALLBACK(delete_event_cb), self);
+  ninja_listen_for_copies(show_window, self);
+
   gtk_window_set_default_size(window, 1280, 720);
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
@@ -401,6 +477,13 @@ static void my_application_activate(GApplication* application) {
       FL_METHOD_CODEC(codec));
   fl_method_channel_set_method_call_handler(self->window_channel,
                                             window_method_cb, self, nullptr);
+
+  g_clear_object(&self->tray_channel);
+  self->tray_channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)), kTrayChannel,
+      FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(self->tray_channel, tray_method_cb,
+                                            self, nullptr);
 
   // Must be installed before the first drag; see ninja_event_handler.
   gdk_event_handler_set(ninja_event_handler, self, nullptr);
@@ -466,8 +549,14 @@ static void my_application_dispose(GObject* object) {
     fl_method_channel_set_method_call_handler(self->window_channel, nullptr,
                                               nullptr, nullptr);
   }
+  if (self->tray_channel != nullptr) {
+    fl_method_channel_set_method_call_handler(self->tray_channel, nullptr,
+                                              nullptr, nullptr);
+  }
+  ninja_stop_listening_for_copies();
   gdk_event_handler_set(default_event_handler, nullptr, nullptr);
   g_clear_object(&self->window_channel);
+  g_clear_object(&self->tray_channel);
   if (self->window != nullptr) {
     g_object_remove_weak_pointer(G_OBJECT(self->window),
                                  reinterpret_cast<gpointer*>(&self->window));

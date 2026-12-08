@@ -1,4 +1,4 @@
-// Draws the Windows tray icon (docs/menu-bar-timer.md): the logo, zoomed until
+// Draws the tray icon for Windows and Linux (docs/menu-bar-timer.md): the logo, zoomed until
 // its envelope spans the circle, with bolder eyes and folds the fewer pixels it
 // has. Writes a PNG per mood, taskbar colour and size, for make_icons.sh to
 // pack.

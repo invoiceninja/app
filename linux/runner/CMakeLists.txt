@@ -10,6 +10,7 @@ add_executable(${BINARY_NAME}
   "main.cc"
   "font_guard.cc"
   "my_application.cc"
+  "running_copy.cc"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
 )
 

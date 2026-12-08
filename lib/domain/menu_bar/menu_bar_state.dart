@@ -63,8 +63,8 @@ String _short(String value) {
   return '${cut.trimRight()}…';
 }
 
-/// What `macos/Runner/NinjaMenuBarTimer.swift` draws, and on Windows `TrayState`
-/// reads (docs/menu-bar-timer.md).
+/// What `macos/Runner/NinjaMenuBarTimer.swift` draws, and on Windows and Linux
+/// `TrayState` reads (docs/menu-bar-timer.md).
 ///
 /// While [locked] no name leaves this function: the menu bar is readable by
 /// anyone who walks past a locked app.
@@ -169,6 +169,7 @@ Map<String, Object?> buildMenuBarState({
       'quitKeepRunning': tr('quit_keep_timer_running'),
       'closeHint': tr('menu_bar_close_hint'),
       'trayHint': tr('taskbar_close_hint'),
+      'linuxTrayHint': tr('system_tray_close_hint'),
       'started': tr('started_task'),
       'stopped': tr('stopped_task'),
     },

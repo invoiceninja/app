@@ -103,6 +103,16 @@ class _FakeServices implements Services {
       throw UnimplementedError(invocation.memberName.toString());
 }
 
+/// With the tree taken down while its timers can still run: the strip over a
+/// record that isn't saved yet (`SyncFirstBanner`) watches the database, and
+/// Drift ends a watch with a timer.
+void testScreen(String description, WidgetTesterCallback body) =>
+    testWidgets(description, (tester) async {
+      await body(tester);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
+    });
+
 void main() {
   late AppDatabase db;
   late ClientRepository repo;
@@ -191,7 +201,7 @@ void main() {
     return vm;
   }
 
-  testWidgets('an edit of a client whose create failed opens on the create\'s '
+  testScreen('an edit of a client whose create failed opens on the create\'s '
       'own rejection, not the edit that died of it', (tester) async {
     final (:tmpId, :createRow) = await failedCreate();
     final edit = await repo.save(
@@ -211,7 +221,7 @@ void main() {
     expect(find.text('The name has already been taken.'), findsOneWidget);
   });
 
-  testWidgets('saves as a create under its temp id, and the failed create is '
+  testScreen('saves as a create under its temp id, and the failed create is '
       'superseded', (tester) async {
     final (:tmpId, :createRow) = await failedCreate();
     await pumpEdit(tester, tmpId);
@@ -227,7 +237,7 @@ void main() {
     expect(rows.single.state, 'pending');
   });
 
-  testWidgets('an edit whose create is still queued saves as an update behind '
+  testScreen('an edit whose create is still queued saves as an update behind '
       'it', (tester) async {
     final created = await repo.create(
       companyId: 'co',

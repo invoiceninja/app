@@ -1,6 +1,7 @@
 #!/bin/zsh
-# Draws the Windows tray icons and packs them into
-# windows/runner/resources/tray. Needs a Mac; the .ico files are committed.
+# Draws the tray icons: Windows' go into windows/runner/resources/tray, and
+# Linux's, whose panel could be any colour, into assets/tray. Needs a Mac; what
+# it makes is committed.
 set -e
 here=${0:A:h}; root=$here/../..; tmp=$(mktemp -d)
 swiftc -o $tmp/draw $here/draw.swift
@@ -19,4 +20,10 @@ for mood in ('awake', 'asleep', 'wary'):
             at += len(data)
         open(f'{out}/{mood}_{bar}.ico', 'wb').write(head + b''.join(images))
 PY
+mkdir -p $root/assets/tray
+for mood in awake asleep wary; do
+  for px in 24 32 48 64; do
+    cp $tmp/${mood}_dark_$px.png $root/assets/tray/${mood}_$px.png
+  done
+done
 rm -rf $tmp

@@ -1,10 +1,10 @@
 # The menu bar timer
 
-Companion to CLAUDE.md § Architecture — at a glance. The running task's timer in the Mac's menu bar, and in Windows' taskbar (invoiceninja/invoiceninja#3142): what it shows, whose timers count, and why closing the window stops quitting the app. Windows differs only as § On Windows says.
+Companion to CLAUDE.md § Architecture — at a glance. The running task's timer in the Mac's menu bar, Windows' taskbar and Linux's system tray (invoiceninja/invoiceninja#3142): what it shows, whose timers count, and why closing the window stops quitting the app. Windows and Linux differ only as their own sections say.
 
 - `macos/Runner/NinjaMenuBarTimer.swift` draws the icon and the menu, and counts the time; `NinjaTaskPrompt.swift` asks what to time; `NinjaMenuBarIcon.swift` draws the icon and `NinjaMenuBarMoves.swift` holds its moves.
 - `lib/app/menu_bar/menu_bar_timer.dart` decides what is drawn and carries out what is chosen; `lib/domain/menu_bar/menu_bar_state.dart` builds the state it sends.
-- `lib/app/menu_bar/menu_bar_timer_host.dart` connects that to the strings and the router. Only `main.dart` mounts it, on macOS and Windows.
+- `lib/app/menu_bar/menu_bar_timer_host.dart` connects that to the strings and the router. Only `main.dart` mounts it, on macOS, Windows and Linux.
 
 They talk over `invoice_ninja/menu_bar_timer`: Dart sends one whole state (`update`), and the Mac sends back `stop`, `stopAll`, `start`, `view`, `newTask`, `refresh` and `removed`. Nothing is sent while a timer merely runs.
 
@@ -81,3 +81,16 @@ Each event (a start, a switch, a stop, nodding off, the menu opening, the Mac ha
 - **Sleep** is a 30-second timer that stood still for half an hour, or the display being off that long (`kDisplayState`). A computer that wakes with its screen off, for an update at 3 AM, is still asleep: the offer is from when the screen went off.
 
 The icon is the logo zoomed until its envelope fills the circle, since the whole logo at 16 px is a smudge, with a gray ring on a dark taskbar. `tools/tray_icons/make_icons.sh` draws the `.ico` files. The window's title must stay `Invoice Ninja`: `main.cpp` finds the running copy by it, hidden or not.
+
+`tools/tray_smoke` is the Windows build's crash test: `main.dart` is the runner and the tray with nothing else of the app, and `check_windows.ps1`, run by `ci.yaml`, opens its menu, closes its window, restarts Explorer under it and quits it.
+
+## On Linux the timer is in the system tray, over D-Bus, where there is one
+
+As on Windows, with `TrayBridge` and `TrayState` between, and another `TrayHost` at the far end: `LinuxTrayHost` (`lib/app/menu_bar/linux_tray_host_io.dart`), in Dart throughout. `StatusNotifier` (`lib/data/services/status_notifier.dart`) is the icon and menu, as `org.kde.StatusNotifierItem` and `com.canonical.dbusmenu`; `linux/runner/my_application.cc` hides, shows and quits the window. No tray package: they bring native libraries, and this is two objects on a bus. `linux_tray_host_test.dart` runs it against a real one.
+
+- **Not every desktop has a tray.** KDE, Xfce and Ubuntu do; plain GNOME needs the AppIndicator extension. Without one nothing shows, and closing the window quits as it always did (`keepRunning` is sent only once a tray has taken the icon). If the tray goes, a hidden window stays hidden: GNOME takes its own away each time the screen locks, and opening the app is the way back. It comes back when the app takes the icon away.
+- **The time is beside the icon where the desktop does that** (Ubuntu's `XAyatanaLabel`), to the second, and in the tooltip everywhere. The menu has no column for times, so they follow the name.
+- **A row's id is never used for another row.** A desktop keeps the menu it was given, so a click can be of an older one; it still means what it said. Where only the wording has changed (the times, each minute) the rows keep their ids; where the rows have, an open menu keeps its old ones until it closes, since desktops would move them under the pointer.
+- **It registers by object path, at Ayatana's** (`/org/ayatana/NotificationItem/…`): a snap may own no bus name and use no other path. A Flatpak needs `--talk-name=org.kde.StatusNotifierWatcher`, which is added by hand (docs/flatpak.md); without it there is no tray.
+- **Opening the app again brings the running copy forward** (`linux/runner/running_copy.cc`), which is also the way back to a hidden window; it used to stop at the "already running" screen. Over a socket beside the store, not GApplication's own uniqueness, which needs a bus name. The second copy passes on its activation token, or Wayland won't let the window come to the front, and which screen it is on: a copy running at the office isn't brought forward by one opened from home.
+- **Sleep** is noticed by the timer that stood still, and not by the display going off.

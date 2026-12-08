@@ -1,23 +1,24 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 
+import 'package:admin/app/menu_bar/tray_host.dart';
 import 'package:admin/data/services/menu_bar_bridge.dart';
 import 'package:admin/domain/menu_bar/tray_menu.dart';
 
-/// [MenuBarBridge] for Windows, whose end of the channel
-/// (`windows/runner/tray_timer.cpp`) only draws an icon and a menu: what they
-/// say, and the computer having slept, are worked out here.
+/// [MenuBarBridge] for Windows and Linux, where the far end ([TrayHost]) only
+/// draws an icon and a menu: what they say, and the computer having slept, are
+/// worked out here.
 class TrayBridge implements MenuBarBridge {
   TrayBridge({
     required this.ask,
     required this.hintShown,
     required this.setHintShown,
-    MethodChannel? channel,
+    required TrayHost host,
+    this.hintKey = 'trayHint',
     DateTime Function()? now,
-  }) : _channel =
-           channel ?? const MethodChannel('invoice_ninja/menu_bar_timer'),
+  }) : _host = host,
        _now = now ?? DateTime.now;
 
   /// Asks what to call a new task; null when that was cancelled.
@@ -26,13 +27,20 @@ class TrayBridge implements MenuBarBridge {
   /// Whether closing the window has been explained.
   final bool Function() hintShown;
   final Future<void> Function() setHintShown;
-  final MethodChannel _channel;
+
+  /// Which of the state's strings explains it.
+  final String hintKey;
+  final TrayHost _host;
   final DateTime Function() _now;
 
   Future<Object?> Function(String method, Map<String, Object?> arguments)?
   _choose;
   TrayState _state = TrayState(const {});
-  Map<String, TrayAction> _actions = const {};
+  final Map<String, TrayAction> _actions = {};
+
+  /// A key for each thing chosen, and the same one each time: a menu on screen
+  /// can be older than the last one made.
+  final Map<String, String> _keys = {};
   bool _asking = false;
   Timer? _ticker;
 
@@ -49,13 +57,16 @@ class TrayBridge implements MenuBarBridge {
       _ticker = null;
     } else if (_ticker == null) {
       _lastTick = _now();
-      _ticker = Timer.periodic(const Duration(seconds: 30), (_) => tick());
+      _ticker = Timer.periodic(
+        Duration(seconds: _host.keeps ? 1 : 30),
+        (_) => tick(),
+      );
     }
-    return _draw();
+    return _drawAll();
   }
 
   @override
-  Future<void> showWindow() => _channel.invokeMethod<void>('showWindow');
+  Future<void> showWindow() => _host.send('showWindow');
 
   @override
   void listen(
@@ -67,7 +78,7 @@ class TrayBridge implements MenuBarBridge {
       _ticker?.cancel();
       _ticker = null;
     }
-    _channel.setMethodCallHandler(onChoice == null ? null : _onCall);
+    _host.listen(onChoice == null ? null : _onCall);
   }
 
   Map<String, Object?>? _drawn;
@@ -84,32 +95,38 @@ class TrayBridge implements MenuBarBridge {
           ? 'awake'
           : 'wary',
       'tip': _state.tip(_now()),
+      if (_host.keeps) 'label': _state.label(_now()),
     };
     if (mapEquals(next, _drawn)) return;
     _drawn = next;
     try {
-      await _channel.invokeMethod<void>('tray', next);
+      await _host.send('tray', next);
     } catch (_) {
       _drawn = null;
       rethrow;
     }
   }
 
-  Future<Object?> _onCall(MethodCall call) async {
-    switch (call.method) {
+  Future<void> _drawAll() async {
+    await _draw();
+    if (_host.keeps && _state.visible) await _host.send('menuChanged');
+  }
+
+  Future<Object?> _onCall(String method, Object? arguments) async {
+    switch (method) {
       case 'menu':
         return _menu();
       case 'chosen':
-        final action = _actions[call.arguments as String? ?? ''];
+        final action = _actions[arguments as String? ?? ''];
         if (action != null) await _run(action);
         // A timer started on a phone.
         await _choose?.call('refresh', const {});
       case 'closed':
         if (hintShown()) return null;
         await setHintShown();
-        await _channel.invokeMethod<void>('notify', _state.text('trayHint'));
+        await _host.send('notify', _state.text(hintKey));
       case 'display':
-        if (call.arguments == false) {
+        if (arguments == false) {
           _displayOff ??= _now();
         } else if (_displayOff case final off?) {
           _displayOff = null;
@@ -121,31 +138,31 @@ class TrayBridge implements MenuBarBridge {
 
   List<Object?> _menu() {
     if (!_state.visible) return const [];
-    final actions = <String, TrayAction>{};
-    Map<String, Object?> encode(TrayRow row) {
-      final action = row.action;
-      var key = '';
-      if (action != null) {
-        key = '${actions.length + 1}';
-        actions[key] = action;
-      }
-      return {
-        'separator': row.separator,
-        'title': row.title,
-        'time': row.time,
-        'checked': row.checked,
-        'key': key,
-        if (row.rows case final rows?)
-          'rows': [for (final child in rows) encode(child)],
-      };
-    }
-
-    final rows = [
+    Map<String, Object?> encode(TrayRow row) => {
+      'separator': row.separator,
+      'title': row.title,
+      'time': row.time,
+      'checkable': row.checkable,
+      'checked': row.checked ?? false,
+      'key': row.action == null ? '' : _keyFor(row.action!),
+      if (row.rows case final rows?)
+        'rows': [for (final child in rows) encode(child)],
+    };
+    return [
       for (final row in _state.menu(now: _now(), sleptAt: _sleptAt))
         encode(row),
     ];
-    _actions = actions;
-    return rows;
+  }
+
+  String _keyFor(TrayAction action) {
+    final content = jsonEncode([
+      action.choice.name,
+      action.method,
+      action.args,
+    ]);
+    final key = _keys[content] ??= '${_keys.length + 1}';
+    _actions[key] = action;
+    return key;
   }
 
   Future<void> _run(TrayAction action) async {
@@ -168,9 +185,9 @@ class TrayBridge implements MenuBarBridge {
         await _newTask(action);
       case TrayChoice.keepAllTime:
         _sleptAt = null;
-        await _draw();
+        await _drawAll();
       case TrayChoice.quit:
-        await _channel.invokeMethod<void>('quit');
+        await _host.send('quit');
     }
   }
 
@@ -230,7 +247,17 @@ class TrayBridge implements MenuBarBridge {
         _woke(last);
       }
     }
-    unawaited(_draw());
+    unawaited(_tick());
+  }
+
+  /// The menu says the time too, to the minute, and not every desktop asks for
+  /// it as it opens.
+  Future<void> _tick() async {
+    final tip = _drawn?['tip'];
+    await _draw();
+    if (_drawn?['tip'] != tip && _host.keeps && _state.visible) {
+      await _host.send('menuChanged');
+    }
   }
 
   void _woke(DateTime asleep) {
@@ -255,7 +282,7 @@ class TrayBridge implements MenuBarBridge {
       _sleptAt = candidate;
       break;
     }
-    unawaited(_draw());
+    unawaited(_drawAll());
     if (_state.visible) unawaited(_choose?.call('refresh', const {}));
   }
 }

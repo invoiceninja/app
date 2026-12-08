@@ -3618,5 +3618,9 @@
   "assistant_risk_draft": "Saved as a draft. Nothing is sent to the client, and you can undo it.",
   "assistant_hint_draft": "e.g. Make it due in 14 days",
   "assistant_pending_draft": "Ask for changes and I'll update the draft",
-  "assistant_continue": "Continue"
+  "assistant_continue": "Continue",
+  "system_tray": "System Tray",
+  "system_tray_timer": "Show Timer in System Tray",
+  "system_tray_timer_help": "See your running timer and recent tasks. While a timer runs, closing the window keeps Invoice Ninja running. On GNOME this needs the AppIndicator extension.",
+  "system_tray_close_hint": "Invoice Ninja is still running, because a timer is. Find it in the system tray."
 }

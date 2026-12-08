@@ -6,8 +6,11 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import 'package:admin/app/entity_links.dart';
+import 'package:admin/app/menu_bar/linux_tray_host.dart'
+    if (dart.library.io) 'package:admin/app/menu_bar/linux_tray_host_io.dart';
 import 'package:admin/app/menu_bar/menu_bar_timer.dart';
 import 'package:admin/app/menu_bar/tray_bridge.dart';
+import 'package:admin/app/menu_bar/tray_host.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/prefs/device_pref.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
@@ -21,11 +24,21 @@ import 'package:admin/ui/features/tasks/widgets/running_timer_pill.dart'
 import 'package:admin/ui/features/tasks/widgets/task_actions.dart';
 
 /// Whether this device has somewhere outside the window for the timer to sit:
-/// the Mac's menu bar, or Windows' taskbar.
-bool get menuBarTimerSupported => !kIsWeb && (menuBarIsMac || _onWindows);
+/// the Mac's menu bar, Windows' taskbar, or Linux's system tray.
+bool get menuBarTimerSupported => menuBarNameKey != null;
 
 bool get menuBarIsMac => defaultTargetPlatform == TargetPlatform.macOS;
-bool get _onWindows => defaultTargetPlatform == TargetPlatform.windows;
+bool get _onLinux => defaultTargetPlatform == TargetPlatform.linux;
+
+/// What that is called: a string's key, and the start of its setting's.
+String? get menuBarNameKey => kIsWeb
+    ? null
+    : switch (defaultTargetPlatform) {
+        TargetPlatform.macOS => 'menu_bar',
+        TargetPlatform.windows => 'taskbar',
+        TargetPlatform.linux => 'system_tray',
+        _ => null,
+      };
 
 /// Connects [MenuBarTimer] to the widget tree: the app's strings, and the
 /// router. Draws nothing; `main.dart` mounts it where
@@ -117,6 +130,8 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
   TextDirection? _direction;
 
   TrayBridge _trayBridge() => TrayBridge(
+    host: _onLinux ? linuxTrayHost() : ChannelTrayHost(),
+    hintKey: _onLinux ? 'linuxTrayHint' : 'trayHint',
     ask: ({required question, note = ''}) async {
       final context = widget.router.routerDelegate.navigatorKey.currentContext;
       if (context == null) return null;
@@ -161,9 +176,7 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
   /// Device Settings, at the menu bar's own card.
   void _openSettings() {
     const route = '/settings/device_settings';
-    final label = _localization?.lookup(
-      menuBarIsMac ? 'menu_bar_timer' : 'taskbar_timer',
-    );
+    final label = _localization?.lookup('${menuBarNameKey}_timer');
     if (label != null) {
       context.read<SettingsRevealController?>()?.reveal(
         route: route,
