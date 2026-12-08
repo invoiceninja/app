@@ -1,8 +1,5 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
-
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/app/services.dart';
@@ -11,12 +8,15 @@ import 'package:admin/domain/assistant/assistant_findings_answer.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
-import 'package:admin/ui/features/assistant/answers/answer_parts.dart';
 import 'package:admin/ui/features/assistant/answers/assistant_answer_view.dart';
 import 'package:admin/ui/features/assistant/answers/links_answer.dart';
 import 'package:admin/ui/features/assistant/assistant_reply.dart';
+import 'package:admin/ui/features/assistant/assistant_style.dart';
+import 'package:admin/ui/features/assistant/assistant_suggestion_chips.dart';
 import 'package:admin/ui/features/assistant/tools/account_tools.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 /// How the account review is drawn, copied and read aloud.
 final AssistantAnswerSpec kAssistantFindingsSpec = AssistantAnswerSpec(
@@ -188,6 +188,14 @@ class _AssistantFindingsViewState extends State<AssistantFindingsView> {
     f.check.isOptional,
   );
 
+  /// A new account's: only things to set up, as a list to work through.
+  bool get _isSetup =>
+      !_answer.suggestions &&
+      _answer.findings.isNotEmpty &&
+      _answer.findings.every(
+        (f) => f.check.section == AssistantFindingSection.setup,
+      );
+
   @override
   Widget build(BuildContext context) {
     final theme = context.inTheme;
@@ -202,138 +210,201 @@ class _AssistantFindingsViewState extends State<AssistantFindingsView> {
         if (!_answer.dismissed.contains(f.check) && _hasButton(f)) f,
     ].firstOrNull;
     final rule = Divider(height: 1, thickness: 1, color: theme.border);
-    return Material(
-      color: theme.surface,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(InRadii.r2),
-        side: BorderSide(color: theme.border),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (findings.isEmpty)
-            _AllClear(answer: _answer)
-          else
-            _Headline(answer: _answer),
-          if (_answer.suggestions) const SizedBox(height: InSpacing.xs),
-          for (final (i, f) in shown.indexed) ...[
-            if (!_answer.suggestions &&
-                (i == 0 || shown[i - 1].check.section != f.check.section))
-              _SectionHeading(f.check.section),
+    Widget row(AssistantFinding f) => _answer.dismissed.contains(f.check)
+        ? _Dismissed(
+            finding: f,
+            onUndo: () => unawaited(_dismiss(f.check, dismissed: false)),
+          )
+        : _FindingRow(
+            finding: f,
+            fix: _answer.fixes[f.check],
+            scope: widget.scope,
+            leads: identical(f, first),
+            ticks: _isSetup,
+            onDismiss: f.check.isOptional
+                ? () => _dismiss(f.check, dismissed: true)
+                : null,
+          );
+    // The rest of the checks, under the last of the cards.
+    final rest = [
+      if (shown.length < findings.length) ...[
+        rule,
+        AssistantShowAllRow(count: findings.length, onTap: _showAll),
+      ],
+      if (_answer.passed.isNotEmpty || _answer.unproven.isNotEmpty) ...[
+        rule,
+        _Checks(
+          answer: _answer,
+          onToggle: () =>
+              setState(() => _answer.showsChecks = !_answer.showsChecks),
+        ),
+      ],
+      if (_answer.notForThem.isNotEmpty) ...[
+        rule,
+        _FoldRow(
+          text: _notForThem(
+            Localization.of(context)!,
+            _answer.notForThem.length,
+          ),
+          onTap: () => setState(
+            () => _answer.showsNotForThem = !_answer.showsNotForThem,
+          ),
+          open: _answer.showsNotForThem,
+        ),
+        if (_answer.showsNotForThem)
+          for (final f in _answer.notForThem)
             if (_answer.dismissed.contains(f.check))
-              _Dismissed(
+              _PutAway(
                 finding: f,
-                onUndo: () => unawaited(_dismiss(f.check, dismissed: false)),
+                onShow: () => _dismiss(f.check, dismissed: false),
               )
             else
               _FindingRow(
                 finding: f,
                 fix: _answer.fixes[f.check],
                 scope: widget.scope,
-                leads: identical(f, first),
-                onDismiss: f.check.isOptional
-                    ? () => _dismiss(f.check, dismissed: true)
-                    : null,
+                onDismiss: () => _dismiss(f.check, dismissed: true),
               ),
-          ],
-          if (findings.isNotEmpty) const SizedBox(height: InSpacing.sm),
-          if (shown.length < findings.length) ...[
-            rule,
-            AssistantShowAllRow(count: findings.length, onTap: _showAll),
-          ],
-          if (_answer.passed.isNotEmpty || _answer.unproven.isNotEmpty) ...[
-            rule,
-            _Checks(
-              answer: _answer,
-              onToggle: () =>
-                  setState(() => _answer.showsChecks = !_answer.showsChecks),
-            ),
-          ],
-          if (_answer.notForThem.isNotEmpty) ...[
-            rule,
-            AssistantTapRow(
-              icon: Icons.visibility_off_outlined,
-              iconColor: theme.ink3,
-              text: _notForThem(
-                Localization.of(context)!,
-                _answer.notForThem.length,
-              ),
-              onTap: () => setState(
-                () => _answer.showsNotForThem = !_answer.showsNotForThem,
-              ),
-              open: _answer.showsNotForThem,
-            ),
-            if (_answer.showsNotForThem)
-              for (final f in _answer.notForThem)
-                if (_answer.dismissed.contains(f.check))
-                  _PutAway(
-                    finding: f,
-                    onShow: () => _dismiss(f.check, dismissed: false),
-                  )
-                else
-                  _FindingRow(
-                    finding: f,
-                    fix: _answer.fixes[f.check],
-                    scope: widget.scope,
-                    onDismiss: () => _dismiss(f.check, dismissed: true),
-                  ),
-          ],
-          // Nothing wrong is when there is time for something new.
-          if (_answer.offersSuggestions &&
-              !_answer.suggestions &&
-              say != null) ...[
-            rule,
-            AssistantTapRow(
-              icon: Icons.lightbulb_outline,
-              text: context.tr('assistant_starter_usage'),
-              onTap: () => say(context.tr('assistant_starter_usage')),
-            ),
-          ],
-        ],
+      ],
+    ];
+    final sections = [
+      for (final section in AssistantFindingSection.values)
+        if (shown.where((f) => f.check.section == section).toList()
+            case final some when some.isNotEmpty)
+          (section, some),
+    ];
+    Widget card(List<Widget> children) => AssistantCard(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
       ),
     );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 14,
+      children: [
+        if (sections.isEmpty) card([_AllClear(answer: _answer), ...rest]),
+        for (final (i, (section, some)) in sections.indexed)
+          card([
+            if (_isSetup)
+              _Progress(answer: _answer)
+            else
+              _SectionHeading(
+                section,
+                total: section == AssistantFindingSection.money
+                    ? _sum(findings)
+                    : '',
+              ),
+            for (final (j, f) in some.indexed) ...[
+              if (j > 0 || _isSetup) rule,
+              row(f),
+            ],
+            if (i == sections.length - 1) ...rest,
+          ]),
+        // Nothing wrong is when there is time for something new.
+        if (_answer.offersSuggestions && !_answer.suggestions && say != null)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AssistantChip(
+              label: context.tr('assistant_starter_usage'),
+              onPressed: widget.scope.busy
+                  ? null
+                  : () => say(context.tr('assistant_starter_usage')),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// What the money at risk comes to; nothing where that is in two currencies,
+  /// or is one amount, which its own row says.
+  String _sum(List<AssistantFinding> findings) {
+    final amounts = [
+      for (final f in findings)
+        if (f.check.section == AssistantFindingSection.money)
+          ...f.tally.amounts.entries,
+    ];
+    final formatter = widget.scope.formatter;
+    if (formatter == null ||
+        amounts.length < 2 ||
+        {for (final e in amounts) e.key}.length > 1) {
+      return '';
+    }
+    return context.tr('assistant_amount_total', {
+      'amount':
+          '\u2066${formatter.money(amounts.map((e) => e.value).reduce((a, b) => a + b), currencyId: amounts.first.key)}\u2069',
+    });
   }
 }
 
-/// How many things there are to look at.
-class _Headline extends StatelessWidget {
-  const _Headline({required this.answer});
+/// How far along a new account is: what is left to set up, of all there is.
+class _Progress extends StatelessWidget {
+  const _Progress({required this.answer});
 
   final AssistantFindingsAnswer answer;
 
   @override
   Widget build(BuildContext context) {
     final theme = context.inTheme;
-    final pad = InSpacing.lg(context);
+    final l10n = Localization.of(context)!;
+    final left = answer.findings
+        .where((f) => !answer.dismissed.contains(f.check))
+        .length;
+    final done = answer.passed.length;
+    final all = done + answer.findings.length;
     return Padding(
-      padding: EdgeInsetsDirectional.fromSTEB(pad, pad, pad, 0),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsetsDirectional.fromSTEB(_kPad, _kPad, _kPad, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
         children: [
-          Icon(
-            answer.suggestions
-                ? Icons.lightbulb_outline
-                : Icons.fact_check_outlined,
-            size: 18,
-            color: theme.accentInk,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            children: [
+              Semantics(
+                header: true,
+                headingLevel: 2,
+                child: Text(
+                  left == 0
+                      ? l10n.lookup('assistant_review_clear')
+                      : _counted(l10n, 'assistant_setup_left', left),
+                  style: TextStyle(
+                    color: theme.ink,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              if (done > 0)
+                Text(
+                  l10n.lookup('assistant_done_of', {
+                    'done': '$done',
+                    'total': '$all',
+                  }),
+                  style: TextStyle(
+                    color: theme.ink2,
+                    fontSize: 13,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+            ],
           ),
-          const SizedBox(width: InSpacing.sm + 2),
-          Expanded(
-            child: Semantics(
-              header: true,
-              headingLevel: 2,
-              child: Text(
-                _headline(Localization.of(context)!, answer),
-                style: TextStyle(
-                  color: theme.ink,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
+          if (done > 0)
+            ExcludeSemantics(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(InRadii.r0),
+                child: LinearProgressIndicator(
+                  value: done / all,
+                  minHeight: 6,
+                  color: theme.paid,
+                  backgroundColor: theme.border,
                 ),
               ),
             ),
-          ),
         ],
       ),
     );
@@ -406,30 +477,47 @@ class _AllClear extends StatelessWidget {
 }
 
 class _SectionHeading extends StatelessWidget {
-  const _SectionHeading(this.section);
+  const _SectionHeading(this.section, {this.total = ''});
 
   final AssistantFindingSection section;
 
+  /// What all of it comes to.
+  final String total;
+
   @override
   Widget build(BuildContext context) {
-    final pad = InSpacing.lg(context);
+    final theme = context.inTheme;
     return Padding(
-      padding: EdgeInsetsDirectional.fromSTEB(pad, InSpacing.sm + 4, pad, 0),
-      child: Semantics(
-        header: true,
-        headingLevel: 3,
-        child: Text(
-          context.tr('assistant_findings_${section.name}'),
-          style: TextStyle(
-            color: context.inTheme.ink2,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
+      padding: const EdgeInsetsDirectional.fromSTEB(_kPad, _kPad, _kPad, 2),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 12,
+        children: [
+          AssistantCaps(
+            context.tr('assistant_findings_${section.name}'),
+            level: 2,
+            color: section == AssistantFindingSection.money
+                ? theme.warning
+                : null,
           ),
-        ),
+          if (total.isNotEmpty)
+            Text(
+              total,
+              style: TextStyle(
+                color: theme.ink2,
+                fontSize: 13,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+        ],
       ),
     );
   }
 }
+
+/// A card's inset.
+const double _kPad = 16;
 
 /// One finding: what, how much, why it matters, and the way to deal with it.
 /// One node to a screen reader, whose action is that way; "Not for me" is its
@@ -441,10 +529,14 @@ class _FindingRow extends StatelessWidget {
     required this.scope,
     required this.onDismiss,
     this.leads = false,
+    this.ticks = false,
   });
 
   final AssistantFinding finding;
   final AssistantFix? fix;
+
+  /// One of a list to work through: worded, and marked, as something to do.
+  final bool ticks;
   final AssistantAnswerScope scope;
   final VoidCallback? onDismiss;
 
@@ -490,7 +582,10 @@ class _FindingRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.inTheme;
     final l10n = Localization.of(context)!;
-    final title = _title(l10n, finding);
+    final title = switch (_todo[finding.check]) {
+      final key? when ticks => l10n.lookup(key),
+      _ => _title(l10n, finding),
+    };
     final why = _why(l10n, finding);
     final who = _who(finding);
     final amounts = _amounts(finding, scope.formatter);
@@ -498,20 +593,36 @@ class _FindingRow extends StatelessWidget {
     final button = buttonOf(fix, scope, onDismiss != null) ? action : null;
     final open = button == null ? action?.$2 : null;
     final plan = fix?.link.plan;
+    // A question first, where it has both: the list is there to look at.
+    final view = switch (fix) {
+      AssistantSayFix(:final otherwise)
+          when button != null &&
+              onDismiss == null &&
+              scope.onSay != null &&
+              scope.onOpenLink != null &&
+              otherwise.labelKey == 'view' =>
+        () => scope.onOpenLink!(otherwise.link),
+      _ => null,
+    };
+    final money = finding.check.section == AssistantFindingSection.money;
 
+    final size = leads && money ? 16.0 : 15.0;
+    final under =
+        amounts.length > 1 || MediaQuery.textScalerOf(context).scale(14) > 20;
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 2,
       children: [
-        // The amounts in a column at the end, or under the title where there's
-        // no room beside it.
-        SizedBox(
-          width: double.infinity,
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: InSpacing.sm,
-            children: [
-              Wrap(
+        // The amounts in a column at the end, or under the title at large text,
+        // or where there are several.
+        Flex(
+          direction: under ? Axis.vertical : Axis.horizontal,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Flexible(
+              flex: under ? 0 : 1,
+              fit: under ? FlexFit.loose : FlexFit.tight,
+              child: Wrap(
                 spacing: InSpacing.sm,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
@@ -519,175 +630,165 @@ class _FindingRow extends StatelessWidget {
                     title,
                     style: TextStyle(
                       color: theme.ink,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
+                      fontSize: size,
+                      fontWeight: FontWeight.w600,
+                      height: 1.35,
                     ),
                   ),
                   if (plan != null) AssistantPlanBadge(plan),
                 ],
               ),
-              if (amounts.isNotEmpty)
-                Wrap(
-                  spacing: InSpacing.sm,
-                  children: [
-                    for (final amount in amounts)
-                      LtrText(
-                        amount,
-                        style: moneyTextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          color: theme.ink,
-                        ),
-                      ),
-                  ],
-                ),
+            ),
+            if (amounts.isNotEmpty) ...[
+              if (!under) const SizedBox(width: 12),
+              Wrap(
+                spacing: InSpacing.sm,
+                children: [
+                  for (final amount in amounts)
+                    LtrText(
+                      amount,
+                      style: assistantAmountStyle(
+                        fontSize: size,
+                        color: leads && money ? theme.warning : theme.ink,
+                      ).copyWith(height: 1.35),
+                    ),
+                ],
+              ),
             ],
-          ),
+          ],
         ),
-        Text(why, style: TextStyle(color: theme.ink2, fontSize: 13)),
+        Text(
+          why,
+          style: TextStyle(color: theme.ink2, fontSize: 14, height: 1.45),
+        ),
         if (who.isNotEmpty)
           Text(
             who,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: theme.ink2, fontSize: 12.5),
+            style: TextStyle(color: theme.ink2, fontSize: 13),
           ),
       ],
     );
-    final height = Size(64, Env.isTouchPrimary ? InSizes.touchTarget : 32);
+    final height = Env.isTouchPrimary ? InSizes.touchTarget : 36.0;
     final buttonStyle = ButtonStyle(
-      minimumSize: WidgetStatePropertyAll(height),
+      minimumSize: WidgetStatePropertyAll(Size(64, height)),
       padding: const WidgetStatePropertyAll(
-        EdgeInsets.symmetric(horizontal: 12),
+        EdgeInsets.symmetric(horizontal: 16),
+      ),
+      shape: WidgetStatePropertyAll(
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(InRadii.r3)),
       ),
       // A desktop's density would make it a pill.
       visualDensity: VisualDensity.standard,
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
-    final chevron = Icon(Icons.chevron_right, size: 18, color: theme.ink3);
-    final row = Padding(
-      padding: EdgeInsetsDirectional.fromSTEB(
-        InSpacing.lg(context),
-        InSpacing.sm,
-        InSpacing.lg(context),
-        button == null ? InSpacing.sm : InSpacing.xs,
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 1),
-            child: Icon(
-              assistantCheckIcon(finding.check),
-              size: 18,
-              color: theme.accentInk,
-            ),
+    final buttons = [
+      if (button case (final labelKey, final onTap))
+        (leads ? FilledButton.new : OutlinedButton.new)(
+          style: buttonStyle,
+          onPressed: onTap,
+          child: Text(
+            context.tr(labelKey),
+            // On the text: a button's own `textStyle` would lose the app's
+            // font.
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+            semanticsLabel: [
+              title,
+              ...amounts,
+              if (plan != null)
+                context.tr(plan.name == 'enterprise' ? 'enterprise' : 'pro'),
+              why,
+              who,
+              context.tr(labelKey),
+            ].where((s) => s.isNotEmpty).join('. '),
           ),
-          const SizedBox(width: InSpacing.sm + 2),
-          Expanded(
-            child: Column(
+        ),
+      if (view != null)
+        OutlinedButton(
+          style: buttonStyle,
+          onPressed: view,
+          child: Text(
+            context.tr('view'),
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+            semanticsLabel: '${context.tr('view')}, $title',
+          ),
+        ),
+      if (onDismiss case final dismiss?)
+        TextButton(
+          style: buttonStyle.copyWith(
+            padding: const WidgetStatePropertyAll(
+              EdgeInsets.symmetric(horizontal: 12),
+            ),
+            foregroundColor: WidgetStatePropertyAll(theme.ink2),
+          ),
+          onPressed: dismiss,
+          child: Text(
+            context.tr('skip'),
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+            semanticsLabel: '${context.tr('skip')}, $title',
+          ),
+        ),
+    ];
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: buttons.isEmpty ? 0 : (view == null ? 10 : 12),
+      children: [
+        Row(
+          children: [
+            Expanded(
+              // The button says all of it: read here too, the row would be
+              // two nodes saying one thing.
+              child: button == null
+                  ? MergeSemantics(child: words)
+                  : ExcludeSemantics(child: words),
+            ),
+            if (open != null) ...[
+              const SizedBox(width: 12),
+              Icon(Icons.chevron_right, size: 18, color: theme.ink3),
+            ],
+          ],
+        ),
+        if (view != null)
+          // What it is about takes the line, however the words run.
+          Row(
+            spacing: InSpacing.sm,
+            children: [
+              Expanded(child: buttons.first),
+              ...buttons.skip(1),
+            ],
+          )
+        else if (buttons.isNotEmpty)
+          Wrap(
+            spacing: InSpacing.sm,
+            runSpacing: InSpacing.xs,
+            children: buttons,
+          ),
+      ],
+    );
+    final row = Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: _kPad,
+        vertical: buttons.isEmpty ? 14 : 12,
+      ),
+      child: !ticks
+          ? content
+          : Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // The chevron's room on every row, so that the amounts line
-                // up.
-                Row(
-                  children: [
-                    Expanded(
-                      // The button says all of it: read here too, the row
-                      // would be two nodes saying one thing.
-                      child: button == null
-                          ? MergeSemantics(child: words)
-                          : ExcludeSemantics(child: words),
-                    ),
-                    SizedBox(
-                      width: 18 + InSpacing.xs,
-                      child: open == null
-                          ? null
-                          : Align(
-                              alignment: AlignmentDirectional.centerEnd,
-                              child: chevron,
-                            ),
-                    ),
-                  ],
-                ),
-                if (button != null || onDismiss != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: InSpacing.xs + 2),
-                    child: Wrap(
-                      spacing: InSpacing.sm,
-                      runSpacing: InSpacing.xs,
-                      children: [
-                        if (button case (final labelKey, final onTap))
-                          OutlinedButton(
-                            // Picked out as the first follow-up is: filled
-                            // is for what happens at the tap, and this only
-                            // leads there.
-                            style: leads
-                                ? buttonStyle.copyWith(
-                                    backgroundColor: WidgetStatePropertyAll(
-                                      theme.accentSoft,
-                                    ),
-                                    foregroundColor: WidgetStatePropertyAll(
-                                      theme.accentInk,
-                                    ),
-                                    side: WidgetStatePropertyAll(
-                                      BorderSide(
-                                        color: theme.accent.withValues(
-                                          alpha: 0.4,
-                                        ),
-                                      ),
-                                    ),
-                                  )
-                                : buttonStyle,
-                            onPressed: onTap,
-                            child: Text(
-                              context.tr(labelKey),
-                              // On the text: a button's own `textStyle` would
-                              // lose the app's font.
-                              style: const TextStyle(fontSize: 13),
-                              semanticsLabel: [
-                                title,
-                                ...amounts,
-                                if (plan != null)
-                                  context.tr(
-                                    plan.name == 'enterprise'
-                                        ? 'enterprise'
-                                        : 'pro',
-                                  ),
-                                why,
-                                who,
-                                context.tr(labelKey),
-                              ].where((s) => s.isNotEmpty).join('. '),
-                            ),
-                          ),
-                        if (onDismiss case final dismiss?)
-                          TextButton(
-                            style: TextButton.styleFrom(
-                              minimumSize: height,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: InSpacing.sm,
-                              ),
-                              visualDensity: VisualDensity.standard,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              foregroundColor: theme.ink2,
-                            ),
-                            onPressed: dismiss,
-                            child: Text(
-                              context.tr('assistant_not_for_me'),
-                              style: const TextStyle(fontSize: 13),
-                              semanticsLabel:
-                                  '${context.tr('assistant_not_for_me')}, '
-                                  '$title',
-                            ),
-                          ),
-                      ],
-                    ),
+                // Nothing to press: the button does it.
+                Padding(
+                  padding: const EdgeInsets.only(top: 1),
+                  child: Icon(
+                    Icons.radio_button_unchecked,
+                    size: 20,
+                    color: theme.ink4,
                   ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(child: content),
               ],
             ),
-          ),
-        ],
-      ),
     );
     if (open == null) return row;
     return MergeSemantics(
@@ -697,6 +798,15 @@ class _FindingRow extends StatelessWidget {
       ),
     );
   }
+
+  /// What there is to do, where a title only says what is missing.
+  static const _todo = {
+    AssistantCheck.onlinePayments: 'assistant_todo_online_payments',
+    AssistantCheck.reminders: 'assistant_todo_reminders',
+    AssistantCheck.logo: 'assistant_todo_logo',
+    AssistantCheck.address: 'assistant_todo_address',
+    AssistantCheck.taxNumber: 'assistant_todo_tax_number',
+  };
 }
 
 /// A suggestion the user said is not for them, until they leave: with the way
@@ -762,13 +872,11 @@ class _PutAway extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.inTheme;
     final title = _title(Localization.of(context)!, finding);
-    final pad = InSpacing.lg(context);
     return Padding(
-      // Under the words, not the icon.
-      padding: EdgeInsetsDirectional.fromSTEB(
-        pad + 18 + InSpacing.sm + 2,
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        _kPad,
         0,
-        pad - InSpacing.sm,
+        _kPad - InSpacing.sm,
         InSpacing.xs,
       ),
       // Beside it, or under it at a large text size.
@@ -798,6 +906,62 @@ class _PutAway extends StatelessWidget {
   }
 }
 
+/// A part of a card put away, and the way to open it.
+class _FoldRow extends StatelessWidget {
+  const _FoldRow({required this.text, required this.onTap, required this.open});
+
+  final String text;
+  final VoidCallback onTap;
+  final bool open;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.inTheme;
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        expanded: open,
+        child: Material(
+          color: theme.assistantPage,
+          child: InkWell(
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: Env.isTouchPrimary ? 48 : 40,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: _kPad,
+                  vertical: InSpacing.sm,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        text,
+                        style: TextStyle(color: theme.ink, fontSize: 14),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      context.tr(open ? 'hide' : 'show'),
+                      style: TextStyle(
+                        color: theme.accentInk,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The checks that found nothing: how many passed, and, opened, which. Those
 /// that found nothing here and prove nothing by it are never counted with
 /// them: inside, they are said to be what they are.
@@ -811,7 +975,6 @@ class _Checks extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.inTheme;
     final l10n = Localization.of(context)!;
-    final pad = InSpacing.lg(context);
     final passed = answer.passed;
     final unproven = answer.unproven;
     // A note under the card already says what a Sync would do for them.
@@ -832,11 +995,7 @@ class _Checks extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AssistantTapRow(
-          icon: passed.isEmpty
-              ? Icons.radio_button_unchecked
-              : Icons.check_circle_outline,
-          iconColor: passed.isEmpty ? theme.ink3 : theme.paid,
+        _FoldRow(
           text: passed.isEmpty
               ? _unproven(l10n, unproven.length)
               : _passed(l10n, passed.length),
@@ -845,17 +1004,39 @@ class _Checks extends StatelessWidget {
         ),
         if (answer.showsChecks)
           Padding(
-            // Under the words, not the icon.
-            padding: EdgeInsetsDirectional.fromSTEB(
-              pad + 18 + InSpacing.sm + 2,
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              _kPad,
               0,
-              pad,
-              InSpacing.sm + 2,
+              _kPad,
+              InSpacing.sm + 4,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                for (final check in passed) line(context.tr(check.nameKey)),
+                if (passed.isNotEmpty)
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final check in passed)
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: theme.paidSoft,
+                            borderRadius: BorderRadius.circular(InRadii.r2),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            child: Text(
+                              context.tr(check.nameKey),
+                              style: TextStyle(color: theme.ink, fontSize: 13),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 if (passed.isNotEmpty && unproven.isNotEmpty)
                   line(_unproven(l10n, unproven.length), strong: true),
                 for (final check in unproven) line(context.tr(check.nameKey)),
@@ -867,36 +1048,3 @@ class _Checks extends StatelessWidget {
     );
   }
 }
-
-/// What a check looks at, as the app draws it elsewhere.
-IconData assistantCheckIcon(AssistantCheck check) => switch (check) {
-  AssistantCheck.overdue => Icons.schedule,
-  AssistantCheck.failedPayments => Icons.credit_card_off_outlined,
-  AssistantCheck.undelivered => Icons.unsubscribe_outlined,
-  AssistantCheck.drafts => Icons.drafts_outlined,
-  AssistantCheck.tasks || AssistantCheck.useTasks => Icons.timer_outlined,
-  AssistantCheck.expenses ||
-  AssistantCheck.useExpenses => Icons.receipt_outlined,
-  AssistantCheck.expiringQuotes ||
-  AssistantCheck.expiredQuotes ||
-  AssistantCheck.useQuotes => Icons.request_quote_outlined,
-  AssistantCheck.deletedClients => Icons.person_off_outlined,
-  AssistantCheck.onlinePayments ||
-  AssistantCheck.testPayments ||
-  AssistantCheck.useOnlinePayments => Icons.credit_card_outlined,
-  AssistantCheck.reminders ||
-  AssistantCheck.useReminders => Icons.notifications_outlined,
-  AssistantCheck.bankConnections ||
-  AssistantCheck.useBankFeeds => Icons.account_balance_outlined,
-  AssistantCheck.logo => Icons.image_outlined,
-  AssistantCheck.address => Icons.business_outlined,
-  AssistantCheck.taxNumber => Icons.badge_outlined,
-  AssistantCheck.unsynced => Icons.cloud_off_outlined,
-  AssistantCheck.unapplied => Icons.payments_outlined,
-  AssistantCheck.credits => Icons.credit_score_outlined,
-  AssistantCheck.clientEmails => Icons.alternate_email,
-  AssistantCheck.pausedRecurring => Icons.pause_circle_outline,
-  AssistantCheck.endingRecurring => Icons.event_busy_outlined,
-  AssistantCheck.useRecurring => Icons.autorenew,
-  AssistantCheck.useEInvoicing => Icons.electric_bolt_outlined,
-};

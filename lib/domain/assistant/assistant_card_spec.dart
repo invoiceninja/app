@@ -440,7 +440,7 @@ const Map<String, AssistantCardSpec> kAssistantCardSpecs = {
     body: AssistantCardBody.lines,
     titleKey: 'assistant_create_invoice',
     effectKey: 'assistant_create_invoice_effect',
-    primaryOneKey: 'assistant_create_invoice',
+    primaryOneKey: 'assistant_save_draft',
     doneKey: 'assistant_created_invoice',
     undo: AssistantCardUndo.deleteDraft,
     editsInForm: true,
@@ -515,7 +515,7 @@ const Map<String, AssistantCardSpec> kAssistantCardSpecs = {
     body: AssistantCardBody.lines,
     titleKey: 'assistant_create_quote',
     effectKey: 'assistant_create_invoice_effect',
-    primaryOneKey: 'assistant_create_quote',
+    primaryOneKey: 'assistant_save_draft',
     doneKey: 'assistant_created_quote',
     undo: AssistantCardUndo.deleteDraft,
     record: kAssistantQuoteRecord,
@@ -927,6 +927,10 @@ int assistantCardClients(AssistantCardData? data) {
         plan!.doc == AssistantDoc.client ? r.record.id : r.record.clientId,
   }.length;
 }
+
+/// Whether [tool] only saves a new draft, which its button says.
+bool assistantSavesDraft(String tool) =>
+    tool == 'create_invoice' || tool == 'create_quote';
 
 /// Whether Cmd/Ctrl+Enter in the composer may approve [tool]'s card: never
 /// what a client receives (its own button, or the chord on the focused card),

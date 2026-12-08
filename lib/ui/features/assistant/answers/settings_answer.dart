@@ -1,5 +1,3 @@
-import 'package:material_ui/material_ui.dart';
-
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/domain/assistant/assistant_answer.dart';
@@ -7,6 +5,8 @@ import 'package:admin/domain/assistant/assistant_settings_answer.dart';
 import 'package:admin/ui/features/assistant/answers/assistant_answer_view.dart';
 import 'package:admin/ui/features/assistant/answers/links_answer.dart';
 import 'package:admin/ui/features/assistant/assistant_reply.dart';
+import 'package:admin/ui/features/assistant/assistant_style.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// How the company's settings are drawn, copied and read aloud.
 final AssistantAnswerSpec kAssistantSettingsSpec = AssistantAnswerSpec(
@@ -67,13 +67,7 @@ class _AssistantSettingsViewState extends State<AssistantSettingsView> {
     final shown = _all
         ? settings
         : settings.take(assistantRowsShown(settings.length, _kShown)).toList();
-    return Material(
-      color: theme.surface,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(InRadii.r2),
-        side: BorderSide(color: theme.border),
-      ),
+    return AssistantCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

@@ -1,9 +1,5 @@
 import 'dart:async';
 
-import 'package:decimal/decimal.dart';
-import 'package:flutter/widgets.dart';
-import 'package:provider/provider.dart';
-
 import 'package:admin/app/assistant_device_tools.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/enabled_modules.dart';
@@ -35,6 +31,9 @@ import 'package:admin/ui/features/reports/views/reports_gallery_screen.dart';
 import 'package:admin/ui/features/reports/widgets/report_cell_text.dart';
 import 'package:admin/ui/features/reports/widgets/report_summary_card.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:decimal/decimal.dart';
+import 'package:flutter/widgets.dart';
+import 'package:provider/provider.dart';
 
 /// Longer than a report is polled for (60 s), and shorter than any tool may
 /// take (75 s): this one still has a way on to offer.

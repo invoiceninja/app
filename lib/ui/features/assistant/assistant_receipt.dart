@@ -1,6 +1,3 @@
-import 'package:decimal/decimal.dart';
-import 'package:material_ui/material_ui.dart';
-
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/domain/assistant/assistant_card_spec.dart';
@@ -12,8 +9,11 @@ import 'package:admin/domain/assistant/assistant_writes.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/assistant/assistant_card_body.dart';
 import 'package:admin/ui/features/assistant/assistant_reply.dart';
+import 'package:admin/ui/features/assistant/assistant_style.dart';
 import 'package:admin/ui/features/assistant/assistant_view_model.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:decimal/decimal.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// What to ask next after a change, under its receipt.
 typedef AssistantFollowUpsBuilder =
@@ -277,11 +277,11 @@ class AssistantReceipt extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: _done ? theme.surfaceAlt : theme.warningSoft,
+        color: _done ? theme.assistantCard : theme.warningSoft,
         border: Border.all(color: _done ? theme.border : Colors.transparent),
-        borderRadius: BorderRadius.circular(InRadii.r3),
+        borderRadius: BorderRadius.circular(kAssistantRadius),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

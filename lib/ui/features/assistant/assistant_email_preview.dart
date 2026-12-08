@@ -1,8 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart';
-
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/data/services/api_exception.dart';
@@ -18,6 +15,8 @@ import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/features/assistant/assistant_card_body.dart';
 import 'package:admin/ui/features/assistant/assistant_view_model.dart';
 import 'package:admin/ui/features/settings/views/advanced/templates_reminders/widgets/template_preview_panel.dart';
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Shows the emails a card would send, one record at a time, as the server
 /// renders them (docs/ai-assistant.md § Confirm cards). Nothing here sends,

@@ -1,6 +1,3 @@
-import 'package:decimal/decimal.dart';
-import 'package:material_ui/material_ui.dart';
-
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/data/models/domain/billing/line_item.dart';
@@ -11,6 +8,8 @@ import 'package:admin/ui/features/assistant/answers/answer_parts.dart';
 import 'package:admin/ui/features/assistant/answers/assistant_answer_view.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/utils/notes_html.dart';
+import 'package:decimal/decimal.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// How a document's total, taken apart, is drawn, copied and read aloud.
 final AssistantAnswerSpec kAssistantBreakdownSpec = AssistantAnswerSpec(

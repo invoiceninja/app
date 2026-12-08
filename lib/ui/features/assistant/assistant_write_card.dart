@@ -1,9 +1,6 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
-import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
-
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/data/models/domain/billing/billing_doc_fields.dart';
@@ -25,9 +22,12 @@ import 'package:admin/ui/features/assistant/assistant_motion.dart';
 import 'package:admin/ui/features/assistant/assistant_receipt.dart';
 import 'package:admin/ui/features/assistant/assistant_record_draft.dart';
 import 'package:admin/ui/features/assistant/assistant_reply.dart';
+import 'package:admin/ui/features/assistant/assistant_style.dart';
 import 'package:admin/ui/features/assistant/assistant_view_model.dart';
 import 'package:admin/ui/features/dashboard/widgets/dashboard_figures.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A change the assistant proposed (docs/ai-assistant.md § Confirm cards):
 /// what will happen, in full, and a button named for it — or, once settled,
@@ -494,21 +494,16 @@ class _ProposalState extends State<_Proposal> {
         : assistantRecurringTotal(card, view.formatter)?.toString();
     // Kept for the composer's chord, which approves without this widget —
     // only once drawn from the card's data, never a total from before it.
+    final notes = _exceptions(seed);
     if (data != null) {
       card
         ..expectedTotal = expectedTotal
+        ..drawnWithNotes = notes.isNotEmpty
         ..drawnData = data;
     }
     final loading = assistantCardLoading(card, spec);
     final tier = assistantCardTier(spec, data);
-    final count = data?.plan?.sendIds.length ?? 0;
-    // Nothing left (0) reads as the plain action, never "Mark 0 …".
-    final primary = count <= 1 || spec.primaryManyKey == null
-        ? context.tr(spec.primaryOneKey)
-        : context.tr(spec.primaryManyKey!, {
-            'count': '$count',
-            'records': assistantCountLabel(context, spec, count),
-          });
+    final primary = assistantCardPrimary(context, card, spec);
     final canApprove = !running && !view.busy && !loading && card.approvable;
     void approve() => view.onApprove(expectedTotal);
     // Nothing here to approve: there is no risk to name either.
@@ -523,31 +518,34 @@ class _ProposalState extends State<_Proposal> {
     final offersRetry = card.dataFailed && view.onRetry != null;
     final secondary = TextButton.styleFrom(
       foregroundColor: theme.accentInk,
-      minimumSize: const Size(0, 40),
+      minimumSize: Size(0, _kButton),
       padding: const EdgeInsets.symmetric(horizontal: _kSecondaryPad),
     );
 
-    final content = Container(
-      decoration: BoxDecoration(
-        color: theme.surface,
-        border: Border.all(color: theme.borderStrong),
-        borderRadius: BorderRadius.circular(InRadii.r3),
-      ),
-      clipBehavior: Clip.antiAlias,
+    // A new draft: its number is under its name, and what saving it does is by
+    // the button that does.
+    final drafts = assistantSavesDraft(card.write.name);
+    final content = AssistantCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _Header(
-            icon: spec.icon,
             title: _titleOf(context, card, spec),
             company: view.companyLabel,
+            onEdit: !offersForm || running
+                ? null
+                // Made as it is tapped: a timer it starts, starts then.
+                : () => view.onEditInForm!(
+                    record == null ? seed! : assistantRecordDraft(record)!,
+                  ),
+            showsEdit: offersForm,
             onTechnicalDetails: running
                 ? null
                 : () => _showTechnicalDetails(context, card),
           ),
           _Subject(
             subject: assistantCardSubject(context, card, spec),
-            effect: context.tr(spec.effectKey),
+            effect: drafts ? null : context.tr(spec.effectKey),
           ),
           AssistantCardBodyView(
             card: card,
@@ -565,31 +563,22 @@ class _ProposalState extends State<_Proposal> {
                   ),
           ),
           _Exceptions(
-            notes: _exceptions(seed),
+            notes: notes,
             expanded: card.notesExpanded,
             onExpand: () => setState(() => card.notesExpanded = true),
           ),
-          if (offersForm)
-            AssistantCardLink(
-              icon: Icons.edit_outlined,
-              label: context.tr('assistant_edit_in_form'),
-              onPressed: running
-                  ? null
-                  // Made as it is tapped: a timer it starts, starts then.
-                  : () => view.onEditInForm!(
-                      record == null ? seed! : assistantRecordDraft(record)!,
-                    ),
-            ),
           Container(
             decoration: BoxDecoration(
+              color: theme.assistantPage,
               border: Border(top: BorderSide(color: theme.border)),
             ),
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (!blocked) ...[
                   _RiskFooter(
+                    drafts: drafts,
                     spec: spec,
                     tier: tier,
                     data: data,
@@ -603,7 +592,7 @@ class _ProposalState extends State<_Proposal> {
                       null => false,
                     },
                   ),
-                  SizedBox(height: InSpacing.md(context)),
+                  const SizedBox(height: 10),
                 ],
                 _Buttons(
                   labels: [
@@ -616,7 +605,9 @@ class _ProposalState extends State<_Proposal> {
                     OutlinedButton(
                       focusNode: _cancel,
                       style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(64, 40),
+                        minimumSize: Size(64, _kButton),
+                        shape: _kButtonShape,
+                        backgroundColor: theme.assistantCard,
                       ),
                       onPressed: running ? null : view.onDecline,
                       child: Text(context.tr('cancel')),
@@ -677,73 +668,82 @@ class _ProposalState extends State<_Proposal> {
   }
 }
 
-/// The action's icon and name, the company it changes at the end, and the ⋮.
+/// What it is a proposal to do, the company it changes, and at the end its form
+/// and the ⋮.
 class _Header extends StatelessWidget {
   const _Header({
-    required this.icon,
     required this.title,
     required this.company,
+    required this.showsEdit,
+    required this.onEdit,
     required this.onTechnicalDetails,
   });
 
-  final IconData icon;
   final String title;
   final String? company;
+
+  /// Whether it can be edited in its form, and just now.
+  final bool showsEdit;
+  final VoidCallback? onEdit;
   final VoidCallback? onTechnicalDetails;
 
   @override
   Widget build(BuildContext context) {
     final theme = context.inTheme;
-    final name = Semantics(
-      header: true,
-      headingLevel: 2,
-      child: Text(
-        title,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: theme.ink2,
-        ),
-      ),
-    );
+    final touch = Env.isTouchPrimary;
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 4, 0),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 4, 0),
       child: Row(
         children: [
-          Icon(icon, size: 16, color: theme.ink3),
-          const SizedBox(width: 8),
           Expanded(
-            child: company == null
-                ? name
-                // The name takes what it needs, up to most of the line; the
-                // company has the rest, and is cut short only past that.
-                : LayoutBuilder(
-                    builder: (context, constraints) => Row(
-                      children: [
-                        ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxWidth: constraints.maxWidth * 0.6,
-                          ),
-                          child: name,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Align(
-                            alignment: AlignmentDirectional.centerEnd,
-                            child: Text(
-                              company!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 12, color: theme.ink2),
-                            ),
-                          ),
-                        ),
-                      ],
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 2,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: theme.accentSoft,
+                    borderRadius: BorderRadius.circular(InRadii.r1),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    child: AssistantCaps(
+                      title,
+                      color: theme.accentInk,
+                      level: 2,
                     ),
                   ),
+                ),
+                if (company case final company?)
+                  Text(
+                    company,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 13, color: theme.ink2),
+                  ),
+              ],
+            ),
           ),
+          if (showsEdit)
+            TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: theme.accentInk,
+                padding: const EdgeInsets.symmetric(horizontal: InSpacing.sm),
+                minimumSize: Size(0, touch ? InSizes.touchTarget : 36),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              onPressed: onEdit,
+              child: Text(
+                context.tr('assistant_edit_in_form'),
+                style: const TextStyle(fontSize: 14),
+              ),
+            ),
           SizedBox.square(
-            dimension: Env.isTouchPrimary ? 44 : 32,
+            dimension: touch ? InSizes.touchTarget : 32,
             child: PopupMenuButton<void>(
               icon: const Icon(Icons.more_vert),
               iconSize: 18,
@@ -770,29 +770,41 @@ class _Subject extends StatelessWidget {
 
   /// Null until it is read.
   final String? subject;
-  final String effect;
+
+  /// Null where the card says it further down.
+  final String? effect;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsetsDirectional.fromSTEB(14, 2, 14, 10),
+    padding: EdgeInsetsDirectional.fromSTEB(16, 6, 16, effect == null ? 2 : 14),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (subject case final subject?)
           Text(
             subject,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              height: 1.25,
+            ),
           )
         else
           const Padding(
-            padding: EdgeInsets.symmetric(vertical: 4),
-            child: FigureSkeletonBar(width: 148, height: 14),
+            padding: EdgeInsets.symmetric(vertical: 5),
+            child: FigureSkeletonBar(width: 148, height: 15),
           ),
-        const SizedBox(height: 2),
-        Text(
-          effect,
-          style: TextStyle(fontSize: 12.5, color: context.inTheme.ink2),
-        ),
+        if (effect case final effect?) ...[
+          const SizedBox(height: 2),
+          Text(
+            effect,
+            style: TextStyle(
+              fontSize: 14,
+              height: 1.4,
+              color: context.inTheme.ink2,
+            ),
+          ),
+        ],
       ],
     ),
   );
@@ -837,7 +849,7 @@ class _Exceptions extends StatelessWidget {
               child: TextButton(
                 style: TextButton.styleFrom(
                   foregroundColor: theme.ink,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
                   minimumSize: Size(0, Env.isTouchPrimary ? 44 : 32),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
@@ -864,6 +876,7 @@ class _RiskFooter extends StatelessWidget {
     required this.tier,
     required this.data,
     required this.updatesProducts,
+    this.drafts = false,
     this.emailsAgain = false,
     this.undoMayCharge = false,
   });
@@ -871,6 +884,9 @@ class _RiskFooter extends StatelessWidget {
   final AssistantCardSpec spec;
   final AssistantRiskTier tier;
   final AssistantCardData? data;
+
+  /// It saves a new draft, and does nothing else.
+  final bool drafts;
 
   /// Automatic emails start again with what is restored.
   final bool emailsAgain;
@@ -919,7 +935,7 @@ class _RiskFooter extends StatelessWidget {
       ),
       AssistantRiskTier.internal => (
         Icons.undo,
-        context.tr('assistant_risk_internal'),
+        context.tr(drafts ? 'assistant_risk_draft' : 'assistant_risk_internal'),
       ),
       AssistantRiskTier.books => (
         Icons.account_balance_outlined,
@@ -945,14 +961,20 @@ class _RiskFooter extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 16, color: theme.ink3),
-        const SizedBox(width: 8),
+        // Only what reaches outside has one, so that it stands out.
+        if (tier == AssistantRiskTier.outward) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(icon, size: 16, color: theme.ink2),
+          ),
+          const SizedBox(width: 8),
+        ],
         Expanded(
           child: Text(
             updatesProducts && tier != AssistantRiskTier.internal
                 ? '$text ${context.tr('assistant_products_stay')}'
                 : text,
-            style: TextStyle(fontSize: 12, color: theme.ink2),
+            style: TextStyle(fontSize: 13, height: 1.45, color: theme.ink2),
           ),
         ),
       ],
@@ -991,7 +1013,10 @@ class _Primary extends StatelessWidget {
           DoNothingAndStopPropagationIntent(),
     },
     child: FilledButton(
-      style: FilledButton.styleFrom(minimumSize: const Size(64, 44)),
+      style: FilledButton.styleFrom(
+        minimumSize: Size(64, _kButton),
+        shape: _kButtonShape,
+      ),
       onPressed: onPressed,
       child: running
           ? SizedBox.square(
@@ -1041,6 +1066,12 @@ class _Primary extends StatelessWidget {
     ),
   );
 }
+
+/// A card's buttons.
+double get _kButton => Env.isTouchPrimary ? 48 : 44;
+final _kButtonShape = RoundedRectangleBorder(
+  borderRadius: BorderRadius.circular(InRadii.r3),
+);
 
 /// A card's secondary button, which has no border to keep its words off.
 const double _kSecondaryPad = InSpacing.sm;

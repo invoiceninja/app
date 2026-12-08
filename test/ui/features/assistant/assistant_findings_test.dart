@@ -219,7 +219,6 @@ void main() {
           expect(text, isNot(contains(':')), reason: key);
         }
       }
-      assistantCheckIcon(check);
     }
     for (final section in AssistantFindingSection.values) {
       final key = 'assistant_findings_${section.name}';
@@ -713,11 +712,10 @@ void main() {
     ) async {
       final opened = <String>[];
       await pump(tester, _answer(), onOpen: (l) => opened.add(l.route));
-      expect(find.text('3 things to look at'), findsOneWidget);
-      expect(find.text('Money at risk'), findsOneWidget);
-      expect(find.text('Setup'), findsOneWidget);
-      expect(find.text('Housekeeping'), findsOneWidget);
-      expect(find.text('Could help you'), findsNothing);
+      expect(find.text('MONEY AT RISK'), findsOneWidget);
+      expect(find.text('SETUP'), findsOneWidget);
+      expect(find.text('HOUSEKEEPING'), findsOneWidget);
+      expect(find.text('COULD HELP YOU'), findsNothing);
       expect(find.text('3 invoices are overdue'), findsOneWidget);
       // Never added together.
       expect(find.textContaining('9,840'), findsOneWidget);
@@ -751,7 +749,7 @@ void main() {
       expect(find.text('View'), findsNothing);
       expect(find.byIcon(Icons.chevron_right), findsOneWidget);
       final row = find.ancestor(
-        of: find.text('2 draft invoices are over a week old'),
+        of: find.text('2 drafts are over a week old'),
         matching: find.byType(InkWell),
       );
       final height = tester.getSize(row).height;
@@ -760,22 +758,14 @@ void main() {
       );
       expect(opened, ['/drafts']);
 
-      // Picked out, but not filled: it only leads there.
       bool leads(String label) =>
-          tester
-              .widget<OutlinedButton>(
-                find.widgetWithText(OutlinedButton, label),
-              )
-              .style!
-              .backgroundColor !=
-          null;
+          find.widgetWithText(FilledButton, label).evaluate().isNotEmpty;
       expect((leads('Set up'), leads('Add')), (true, false));
-      expect(find.byType(FilledButton), findsNothing);
       await tester.tap(find.text('Set up'));
       expect(opened.last, '/pay');
 
       // Not for them, so the next one does.
-      await tester.tap(find.text('Not for me').first);
+      await tester.tap(find.text('Skip').first);
       await tester.pump();
       expect(leads('Add'), isTrue);
 
@@ -784,6 +774,64 @@ void main() {
       expect(find.byIcon(Icons.chevron_right), findsNothing);
       debugDefaultTargetPlatformOverride = null;
       expect(height, greaterThanOrEqualTo(InSizes.touchTarget));
+    });
+
+    testWidgets('what the money comes to, only in one currency and of more '
+        'than one', (tester) async {
+      AssistantFinding of(AssistantCheck check, Map<String, int> amounts) =>
+          AssistantFinding(
+            check,
+            tally: AssistantTally(
+              2,
+              amounts: {
+                for (final e in amounts.entries)
+                  e.key: Decimal.fromInt(e.value),
+              },
+            ),
+          );
+      for (final (second, total) in const [
+        ({'1': 250}, true),
+        ({'2': 250}, false),
+        (<String, int>{}, false),
+      ]) {
+        await pump(
+          tester,
+          _answer(
+            findings: [
+              of(AssistantCheck.overdue, const {'1': 1000}),
+              of(AssistantCheck.drafts, second),
+            ],
+          ),
+        );
+        expect(
+          find.textContaining(RegExp(r'1,250.* total')),
+          total ? findsOneWidget : findsNothing,
+        );
+        expect(find.textContaining(' total'), total ? findsOne : findsNothing);
+      }
+    });
+
+    testWidgets('a new account has a list to work through', (tester) async {
+      await pump(
+        tester,
+        _answer(
+          findings: const [
+            AssistantFinding(AssistantCheck.onlinePayments),
+            AssistantFinding(AssistantCheck.logo),
+          ],
+          passed: const [AssistantCheck.address, AssistantCheck.taxNumber],
+        ),
+        onOpen: (_) {},
+      );
+      expect(find.text('2 things left to set up'), findsOneWidget);
+      expect(find.text('2 of 4 done'), findsOneWidget);
+      expect(find.text('Add your logo'), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      // Skipped, it is no longer left; nor is it done.
+      await tester.tap(find.text('Skip').first);
+      await tester.pump();
+      expect(find.text('1 thing left to set up'), findsOneWidget);
+      expect(find.text('2 of 4 done'), findsOneWidget);
     });
 
     testWidgets('what passed is put away, and opens', (tester) async {
@@ -869,7 +917,7 @@ void main() {
         find.text('There is nothing to chase, send or set up right now.'),
         findsNothing,
       );
-      expect(find.byIcon(Icons.check_circle_outline), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle_outline), findsNothing);
       expect(find.text('Nothing found on this device'), findsOneWidget);
       // Offline there is nobody to ask.
       expect(find.text('What else could help me?'), findsNothing);
@@ -981,8 +1029,8 @@ void main() {
         onOpen: (_) {},
       );
       // Money at risk and housekeeping can't be waved away.
-      expect(find.text('Not for me'), findsOneWidget);
-      await tester.tap(find.text('Not for me'));
+      expect(find.text('Skip'), findsOneWidget);
+      await tester.tap(find.text('Skip'));
       await tester.pump();
       expect(services.userSettings.patches.single, {
         'company': 'co1',
@@ -1003,16 +1051,16 @@ void main() {
         'flutter_assistant.dismissed.use_reminders': null,
       });
       expect(find.text('Show again'), findsNothing);
-      expect(find.text('Not for me'), findsOneWidget);
+      expect(find.text('Skip'), findsOneWidget);
     });
 
     testWidgets('what couldn\'t be saved isn\'t said to be', (tester) async {
       final services = await pump(tester, _answer(), onOpen: (_) {});
       services.userSettings.fails = true;
-      await tester.tap(find.text('Not for me'));
+      await tester.tap(find.text('Skip'));
       await tester.pumpAndSettle();
       expect(find.text("Online payments won't be checked again"), findsNothing);
-      expect(find.text('Not for me'), findsOneWidget);
+      expect(find.text('Skip'), findsOneWidget);
     });
 
     testWidgets('a fix by the assistant is said for the user; offline it opens '
@@ -1039,12 +1087,12 @@ void main() {
         onSay: said.add,
         onOpen: (l) => opened.add(l.route),
       );
-      await tester.tap(find.text('Send reminders'));
+      await tester.tap(find.text('Draft reminders'));
       expect(said, ['Send reminders for my overdue invoices']);
       expect(opened, isEmpty);
 
       await pump(tester, answer, onOpen: (l) => opened.add(l.route));
-      expect(find.text('Send reminders'), findsNothing);
+      expect(find.text('Draft reminders'), findsNothing);
       await tester.tap(find.text('3 invoices are overdue'));
       expect(opened, ['/invoices']);
     });
@@ -1064,15 +1112,15 @@ void main() {
       passed: const [],
     );
 
-    testWidgets('"Not for me" is remembered for the user, and can be taken '
+    testWidgets('a skip is remembered for the user, and can be taken '
         'back', (tester) async {
       final services = await pump(tester, suggestions(), onOpen: (_) {});
-      expect(find.text('Could help you'), findsOneWidget);
+      expect(find.text('COULD HELP YOU'), findsOneWidget);
       expect(
         find.textContaining('You sent 24 invoices in the last 3 months'),
         findsOneWidget,
       );
-      await tester.tap(find.text('Not for me').first);
+      await tester.tap(find.text('Skip').first);
       await tester.pump();
       expect(services.userSettings.patches, [
         {
@@ -1084,7 +1132,7 @@ void main() {
         find.text("Online payments won't be suggested again"),
         findsOneWidget,
       );
-      expect(find.text('Not for me'), findsOneWidget);
+      expect(find.text('Skip'), findsOneWidget);
       await tester.tap(find.text('Undo'));
       await tester.pump();
       expect(services.userSettings.patches.last, {
@@ -1092,7 +1140,7 @@ void main() {
         'flutter_assistant.dismissed.use_online_payments': null,
         'flutter_assistant.dismissed.online_payments': null,
       });
-      expect(find.text('Not for me'), findsNWidgets(2));
+      expect(find.text('Skip'), findsNWidgets(2));
     });
 
     testWidgets('a long list starts short', (tester) async {
@@ -1106,25 +1154,20 @@ void main() {
         ),
         onOpen: (_) {},
       );
-      final icons = {
-        for (final c in AssistantCheck.values) assistantCheckIcon(c),
-      };
-      int shown() => tester
-          .widgetList<Icon>(find.byType(Icon))
-          .where((i) => icons.contains(i.icon))
-          .length;
-      expect(shown(), 6);
+      final dividers = find.byType(Divider);
+      final short = dividers.evaluate().length;
       await tester.ensureVisible(find.text('Show all 9'));
       await tester.tap(find.text('Show all 9'));
       await tester.pump();
-      expect(shown(), 9);
+      expect(find.text('Show all 9'), findsNothing);
+      expect(dividers.evaluate().length, greaterThan(short));
     });
 
     testWidgets('to a screen reader each is one node, with what it does; the '
         'sections are headings', (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, suggestions(), onOpen: (_) {});
-      final button = tester.getSemantics(find.byType(OutlinedButton).first);
+      final button = tester.getSemantics(find.byType(FilledButton).first);
       expect(
         button.label,
         allOf(
@@ -1135,8 +1178,8 @@ void main() {
       );
       expect(button.flagsCollection.isButton, isTrue);
       expect(
-        tester.getSemantics(find.text('Not for me').first).label,
-        'Not for me, Online payments',
+        tester.getSemantics(find.text('Skip').first).label,
+        'Skip, Online payments',
       );
       // Read once: by its button.
       expect(
@@ -1155,7 +1198,7 @@ void main() {
       expect(row.flagsCollection.isButton, isTrue);
       expect(
         tester
-            .getSemantics(find.text('Money at risk'))
+            .getSemantics(find.text('MONEY AT RISK'))
             .flagsCollection
             .isHeader,
         isTrue,
@@ -1221,11 +1264,13 @@ void main() {
           direction: direction,
         );
         final card = tester.getRect(find.byType(AssistantFindingsView));
-        final icon = tester.getCenter(find.byIcon(Icons.schedule)).dx;
+        final chevron = tester
+            .getCenter(find.byIcon(Icons.chevron_right).first)
+            .dx;
         expect(
-          icon < card.center.dx,
+          chevron > card.center.dx,
           direction == TextDirection.ltr,
-          reason: 'the icon starts the row',
+          reason: 'the chevron ends the row',
         );
       });
     }
@@ -1254,9 +1299,9 @@ void main() {
       expect(height, greaterThanOrEqualTo(32));
     });
 
-    testWidgets('amounts end in a column where they fit, else go under the '
-        'title', (tester) async {
-      Future<(Rect, Rect)> at(double width) async {
+    testWidgets('amounts end in a column, or go under the title at large '
+        'text', (tester) async {
+      Future<(Rect, Rect)> at(double width, {double scale = 1}) async {
         await pump(
           tester,
           _answer(
@@ -1269,6 +1314,7 @@ void main() {
           ),
           onOpen: (_) {},
           width: width,
+          scale: scale,
         );
         return (
           tester.getRect(find.text('3 invoices are overdue')),
@@ -1284,6 +1330,8 @@ void main() {
         lessThan(48),
       );
       (title, amount) = await at(300);
+      expect(amount.left, greaterThanOrEqualTo(title.right));
+      (title, amount) = await at(300, scale: 2);
       expect(amount.top, greaterThanOrEqualTo(title.bottom));
       expect(amount.left, moreOrLessEquals(title.left, epsilon: 1));
     });

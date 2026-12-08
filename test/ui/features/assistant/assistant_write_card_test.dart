@@ -1214,7 +1214,7 @@ void _cardTests() {
         'what marking sent does, and skips one already sent', (tester) async {
       await _pump(tester, markSentCard());
 
-      expect(find.text('Mark sent'), findsOneWidget);
+      expect(find.text('MARK SENT'), findsOneWidget);
       expect(find.text('0042 · Pinecrest Hotels'), findsOneWidget);
       expect(find.text('Number assigned when sent'), findsOneWidget);
       expect(find.text('Skipped: Already sent'), findsOneWidget);
@@ -1482,7 +1482,7 @@ void _cardTests() {
         'invoice, skips a draft, and shows the recipients', (tester) async {
       await _pump(tester, reminderCard());
 
-      expect(find.text('Second Reminder'), findsOneWidget);
+      expect(find.text('SECOND REMINDER'), findsOneWidget);
       expect(find.text('Already had this reminder'), findsOneWidget);
       expect(find.text('Not due yet'), findsOneWidget);
       expect(
@@ -1537,7 +1537,7 @@ void _cardTests() {
     expect(tester.takeException(), isNull);
     // The primary takes its own full-width line.
     expect(
-      tester.getSize(find.widgetWithText(FilledButton, 'Create invoice')).width,
+      tester.getSize(find.widgetWithText(FilledButton, 'Save draft')).width,
       greaterThan(250),
     );
   });
@@ -1635,10 +1635,16 @@ void _cardTests() {
       await _pump(tester, quoteCard(), onEditInForm: (draft) => edited = draft);
 
       expect(find.text('Acme Corp'), findsOneWidget);
-      expect(find.text('Saves a new draft. Nothing is sent.'), findsOneWidget);
+      expect(
+        find.text(
+          'Saved as a draft. Nothing is sent to the client, and you can undo '
+          'it.',
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Consulting'), findsOneWidget);
       expect(find.text('1549'), findsWidgets);
-      expect(_primary('Create quote'), findsOneWidget);
+      expect(_primary('Save draft'), findsOneWidget);
       expect(find.textContaining('nvoice'), findsNothing);
 
       await tester.ensureVisible(find.text('Edit in form'));
@@ -1675,12 +1681,7 @@ void _cardTests() {
     });
 
     for (final (what, until, days, shown) in [
-      (
-        'the day it is saved with',
-        '2027-01-31',
-        14,
-        'Valid\u00A0Until\u00A02027-01-31',
-      ),
+      ('the day it is saved with', '2027-01-31', 14, '2027-01-31'),
       (
         'the day it gets when sent',
         null,
@@ -1714,8 +1715,8 @@ void _cardTests() {
       );
       expect(card.approvable, isFalse);
       expect(find.text('Edit in form'), findsNothing);
-      await tester.ensureVisible(_primary('Create quote'));
-      await tester.tap(_primary('Create quote'), warnIfMissed: false);
+      await tester.ensureVisible(_primary('Save draft'));
+      await tester.tap(_primary('Save draft'), warnIfMissed: false);
       expect(r.calls, isEmpty);
     });
 
@@ -2029,7 +2030,7 @@ void _savedTests() {
         formatter: _iso,
         onEditInForm: (draft) => edited = draft as BillingDocFields,
       );
-      expect(find.textContaining('Date 2026-12-03'), findsOneWidget);
+      expect(find.text('2026-12-03'), findsOneWidget);
       await tester.ensureVisible(find.text('Edit in form'));
       await tester.tap(find.text('Edit in form'));
       expect(edited!.date, const Date(2026, 12, 3));
@@ -2043,7 +2044,7 @@ void _savedTests() {
         documentCard(tool, date: '2026-11-20'),
         formatter: _iso,
       );
-      expect(find.textContaining('Date 2026-11-20'), findsOneWidget);
+      expect(find.text('2026-11-20'), findsOneWidget);
       await _technicalDetails(tester);
       expect(find.textContaining('"date": "2026-11-20"'), findsOneWidget);
       expect(find.textContaining('2026-12-03'), findsNothing);
@@ -2242,18 +2243,25 @@ void _savedTests() {
 
 void _specTests() {
   group('the header', () {
-    testWidgets('names the action in sentence case, not capitals', (
+    testWidgets('names the action in capitals, and reads it as written', (
       tester,
     ) async {
+      final handle = tester.ensureSemantics();
       await _pump(tester, markPaidCard());
-      final title = tester.widget<Text>(find.text('Mark paid'));
-      expect(title.style?.fontSize, 12);
-      expect(title.style?.fontWeight, FontWeight.w600);
-      expect(find.text('MARK PAID'), findsNothing);
+      expect(find.text('MARK PAID'), findsOneWidget);
+      // Faded in.
+      await tester.pumpAndSettle();
+      expect(
+        find.semantics.byPredicate(
+          (n) => n.label == 'Mark paid' && n.flagsCollection.isHeader,
+        ),
+        findsOne,
+      );
+      handle.dispose();
     });
 
     for (final direction in TextDirection.values) {
-      testWidgets('keeps the company at the end, at its own width '
+      testWidgets('has the company after it, and the ⋮ at the end '
           '(${direction.name})', (tester) async {
         await tester.binding.setSurfaceSize(const Size(400, 900));
         addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -2263,34 +2271,17 @@ void _specTests() {
           company: 'Pinecrest Studio',
           direction: direction,
         );
-        final ltr = direction == TextDirection.ltr;
-        final company = find.text('Pinecrest Studio');
-        final box = tester.getRect(company);
+        final box = tester.getRect(find.text('Pinecrest Studio'));
         final menu = tester.getRect(find.byType(PopupMenuButton<void>));
-        final title = tester.getRect(find.text('Email'));
-        // Against the ⋮, past the title, and no wider than its text.
-        if (ltr) {
-          expect(box.right, moreOrLessEquals(menu.left, epsilon: 1));
-          expect(box.left, greaterThan(title.right + 40));
-        } else {
-          expect(box.left, moreOrLessEquals(menu.right, epsilon: 1));
-          expect(box.right, lessThan(title.left - 40));
-        }
-        final paragraph = tester.renderObject<RenderParagraph>(
-          find.descendant(of: company, matching: find.byType(RichText)),
-        );
-        expect(paragraph.didExceedMaxLines, isFalse);
-        expect(
-          box.width,
-          moreOrLessEquals(
-            paragraph.getMaxIntrinsicWidth(double.infinity),
-            epsilon: 1,
-          ),
-        );
+        final title = tester.getRect(find.text('EMAIL'));
+        final order = direction == TextDirection.ltr
+            ? [title.right, box.left, box.right, menu.left]
+            : [menu.right, box.left, box.right, title.left];
+        expect(order, [...order]..sort());
       });
     }
 
-    testWidgets('a long company is cut short beside a short title, which '
+    testWidgets('a long company is cut short under a short title, which '
         'stays whole', (tester) async {
       await tester.binding.setSurfaceSize(const Size(360, 900));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -2307,7 +2298,7 @@ void _specTests() {
       );
       expect(paragraph.didExceedMaxLines, isTrue);
       expect(
-        tester.getSize(find.text('Mark paid')).height,
+        tester.getSize(find.text('MARK PAID')).height,
         lessThan(24),
         reason: 'on one line',
       );
@@ -2344,7 +2335,7 @@ void _specTests() {
     testWidgets('T1: only your account', (tester) async {
       await _pump(tester, createCard());
       expect(
-        find.text('Only changes your account. You can undo it.'),
+        find.textContaining('Nothing is sent to the client, and you can undo'),
         findsOneWidget,
       );
     });
@@ -2425,11 +2416,11 @@ void _specTests() {
             )..data = const AssistantCardData(create: defaults);
             await _pump(tester, card('Hosting'));
             expect(find.text(products), findsOneWidget);
-            expect(find.text(undoable), findsNothing);
+            expect(find.textContaining('you can undo it'), findsNothing);
 
             await tester.pumpWidget(const SizedBox());
             await _pump(tester, card(''));
-            expect(find.text(undoable), findsOneWidget);
+            expect(find.textContaining('you can undo it'), findsOneWidget);
           });
         }
 
@@ -2588,7 +2579,7 @@ void _specTests() {
       expect(find.text('Consulting'), findsNothing);
       expect(find.byType(FigureSkeletonBar), findsWidgets);
       expect(
-        tester.widget<FilledButton>(_primary('Create invoice')).onPressed,
+        tester.widget<FilledButton>(_primary('Save draft')).onPressed,
         isNull,
       );
     });
@@ -2651,7 +2642,7 @@ void _specTests() {
         final cancel = tester.getRect(
           find.widgetWithText(OutlinedButton, 'Cancel'),
         );
-        final primary = tester.getRect(_primary('Create invoice'));
+        final primary = tester.getRect(_primary('Save draft'));
         expect(
           primary.center.dy,
           row

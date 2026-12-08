@@ -1,25 +1,22 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show ValueListenable;
-import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
-
 import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/assistant_switch.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/app/services.dart';
-import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/services/assistant/assistant_api.dart';
 import 'package:admin/domain/assistant/assistant_availability.dart';
-import 'package:admin/domain/assistant/assistant_suggestions.dart';
 import 'package:admin/domain/upgrade/upgrade_launcher.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/assistant/assistant_reply.dart';
-import 'package:admin/ui/features/assistant/assistant_suggestion_chips.dart';
+import 'package:admin/ui/features/assistant/assistant_style.dart';
 import 'package:admin/ui/features/settings/widgets/plan_gate_banner.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 /// The assistant where there is no chat yet (docs/ai-assistant.md § Welcome):
 /// what it is good for, then the one thing between the user and it. An admin
@@ -169,44 +166,17 @@ class _AssistantWelcomeState extends State<AssistantWelcome> {
     if (mounted && path() != before) widget.onNotNow();
   }
 
-  /// What it can be asked, the user's own overdue figures first.
-  List<AssistantSuggestion> _examples() {
+  /// What it can be asked.
+  List<String> _examples() {
     final can = _controller.abilities;
-    final f = widget.formatter;
-    final overdue = assistantStarters(
-      can: can,
-      today: Date.today(),
-      overdue: _controller.overdue,
-      money: f == null
-          ? null
-          : (amount, currencyId) => f.money(amount, currencyId: currencyId),
-    ).where((s) => s.kind == AssistantSuggestionKind.overdue).firstOrNull;
     return [
-      overdue ??
-          const AssistantSuggestion(
-            AssistantSuggestionKind.overdue,
-            'assistant_starter_overdue',
-          ),
-      if (can.mayCreate)
-        const AssistantSuggestion(
-          AssistantSuggestionKind.create,
-          'assistant_starter_create',
-        )
-      else
-        const AssistantSuggestion(
-          AssistantSuggestionKind.topDebtor,
-          'assistant_starter_top_debtor',
-        ),
-      if (_controller.offers('review_account'))
-        const AssistantSuggestion(
-          AssistantSuggestionKind.review,
-          'assistant_starter_review',
-        )
-      else
-        const AssistantSuggestion(
-          AssistantSuggestionKind.payments,
-          'assistant_starter_payments',
-        ),
+      'assistant_starter_overdue',
+      can.mayCreate
+          ? 'assistant_starter_create'
+          : 'assistant_starter_top_debtor',
+      _controller.offers('review_account')
+          ? 'assistant_starter_review'
+          : 'assistant_starter_payments',
     ];
   }
 
@@ -221,14 +191,15 @@ class _AssistantWelcomeState extends State<AssistantWelcome> {
   @override
   Widget build(BuildContext context) {
     final theme = context.inTheme;
-    final gap = InSpacing.lg(context);
-    final actions = _actions(context);
-    final pitch = _Pitch(
-      // Read on the step before.
-      examples: _second ? null : _examples(),
-      offersChanges: _controller.offersChanges,
-      onWhatCan: widget.onWhatCan,
-    );
+    const gap = 20.0;
+    // Read on the step before.
+    final pitch = _second
+        ? null
+        : _Pitch(
+            examples: _examples(),
+            offersChanges: _controller.offersChanges,
+            onWhatCan: widget.onWhatCan,
+          );
     final ask = AnimatedSwitcher(
       duration: InMotion.of(context)(InMotion.base),
       layoutBuilder: (child, leaving) => Stack(
@@ -253,10 +224,12 @@ class _AssistantWelcomeState extends State<AssistantWelcome> {
           final large = _isLargeText(context);
           // A phone on its side: what it does beside what is asked, so neither
           // is out of sight.
-          final beside = box.maxWidth >= 640 && !large;
+          final beside = pitch != null && box.maxWidth >= 640 && !large;
           // The buttons stay in view while the words scroll, but not where
           // that leaves the words no room: there they come after them.
           final pinned = beside || (box.maxHeight >= 480 && !large);
+          // Side by side where height is short.
+          final actions = _actions(context, inRow: beside);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -276,17 +249,19 @@ class _AssistantWelcomeState extends State<AssistantWelcome> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Expanded(child: pitch),
-                                    SizedBox(width: gap),
+                                    const SizedBox(width: gap),
                                     Expanded(child: ask),
                                   ],
                                 )
                               else ...[
-                                pitch,
-                                SizedBox(height: gap),
+                                if (pitch != null) ...[
+                                  pitch,
+                                  Divider(height: 29, color: theme.border),
+                                ],
                                 ask,
                               ],
                               if (!pinned && actions != null) ...[
-                                SizedBox(height: gap),
+                                const SizedBox(height: gap),
                                 actions,
                               ],
                             ]),
@@ -336,14 +311,15 @@ class _AssistantWelcomeState extends State<AssistantWelcome> {
             context.tr('assistant_plan'),
             style: TextStyle(
               color: theme.ink,
+              fontSize: 15,
               fontWeight: FontWeight.w600,
               height: 1.4,
             ),
           ),
         ],
       ),
-      _ => _Box(
-        icon: Icons.lock_outline,
+      _ => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Semantics(
             header: true,
@@ -351,38 +327,44 @@ class _AssistantWelcomeState extends State<AssistantWelcome> {
             // Arriving from the first step, it is what there is to hear.
             liveRegion: _second,
             child: Text(
-              context.tr('assistant_consent_title'),
+              // Turned on by now, it is only theirs to start.
+              context.tr(
+                _second
+                    ? 'assistant_consent_heading_on'
+                    : 'assistant_consent_heading',
+              ),
               style: TextStyle(
                 color: theme.ink,
+                fontSize: 18,
                 fontWeight: FontWeight.w600,
-                height: 1.4,
               ),
             ),
           ),
           const SizedBox(height: InSpacing.xs),
-          _Words(context.tr('assistant_consent_body')),
-          const SizedBox(height: InSpacing.sm),
-          // What a build agrees to: the server stores chats from version 3.
-          if (kAssistantConsentVersion >= 3) ...[
-            _Words(context.tr('assistant_consent_saved')),
-            const SizedBox(height: InSpacing.sm),
-          ],
-          _Words(context.tr('assistant_consent_body_2')),
-          const SizedBox(height: InSpacing.sm),
-          _Words(context.tr('assistant_consent_off_note')),
+          _Words(context.tr('assistant_consent_ai')),
+          const SizedBox(height: 12),
+          const _Facts([
+            ('assistant_fact_sent', 'assistant_fact_sent_body'),
+            // What a build agrees to: the server stores chats from version 3.
+            if (kAssistantConsentVersion >= 3)
+              ('assistant_fact_deleted', 'assistant_consent_saved'),
+            ('assistant_fact_approve', 'assistant_fact_approve_body'),
+            ('assistant_fact_off', 'assistant_fact_off_body'),
+          ]),
         ],
       ),
     };
   }
 
-  /// Not now beside the one way on, under what stands in its way; null where
+  /// Not now under the one way on, or beside it ([inRow]), under what stands in its way; null where
   /// there is none (a build that may not sell the plan).
-  Widget? _actions(BuildContext context) {
+  Widget? _actions(BuildContext context, {required bool inRow}) {
     if (_step == AssistantEntry.upsell) {
       if (!_offersUpgrade(context)) return null;
       return ValueListenableBuilder(
         valueListenable: upgradeBusy,
         builder: (context, busy, _) => _Actions(
+          inRow: inRow,
           label: context.tr('upgrade'),
           busy: busy,
           onNotNow: widget.onNotNow,
@@ -397,6 +379,7 @@ class _AssistantWelcomeState extends State<AssistantWelcome> {
     return _Actions(
       // A new button, so a key held on the first never presses the second.
       key: ValueKey(_step),
+      inRow: inRow,
       note: note == null ? null : context.tr(note),
       noteColor: offline ? null : context.inTheme.overdue,
       label: context.tr(optIn ? 'assistant_enable' : 'assistant_consent_allow'),
@@ -426,7 +409,7 @@ class _Sized extends StatelessWidget {
     child: ConstrainedBox(
       constraints: BoxConstraints(maxWidth: maxWidth),
       child: Padding(
-        padding: EdgeInsets.all(InSpacing.lg(context)),
+        padding: const EdgeInsets.all(kAssistantPad),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: children,
@@ -440,111 +423,69 @@ class _Sized extends StatelessWidget {
 /// no chat to say them in yet.
 class _Pitch extends StatelessWidget {
   const _Pitch({
-    this.examples,
+    required this.examples,
     required this.offersChanges,
     required this.onWhatCan,
   });
 
-  /// Null where they were read already: only its name is left.
-  final List<AssistantSuggestion>? examples;
+  /// Their keys.
+  final List<String> examples;
   final bool offersChanges;
   final VoidCallback onWhatCan;
 
   @override
   Widget build(BuildContext context) {
     final theme = context.inTheme;
-    final examples = this.examples;
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: theme.accentSoft,
-        borderRadius: BorderRadius.circular(InRadii.r3),
-      ),
-      child: Stack(
-        children: [
-          // Decoration, in the room the words leave.
-          if (examples != null && !_isLargeText(context))
-            PositionedDirectional(
-              bottom: -14,
-              end: -18,
-              child: ExcludeSemantics(
-                child: Icon(
-                  Icons.auto_awesome,
-                  size: 132,
-                  color: theme.accent.withValues(alpha: 0.12),
-                ),
-              ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: theme.accent,
+              borderRadius: BorderRadius.circular(InRadii.r3),
             ),
-          Padding(
-            padding: EdgeInsetsDirectional.fromSTEB(
-              16,
-              16,
-              16,
-              examples == null ? 16 : 8,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: theme.accent,
-                        borderRadius: BorderRadius.circular(InRadii.r2),
-                      ),
-                      child: Icon(
-                        Icons.auto_awesome,
-                        size: 22,
-                        color: theme.onAccent,
-                      ),
-                    ),
-                    const SizedBox(width: InSpacing.sm + 4),
-                    Expanded(
-                      child: Semantics(
-                        header: true,
-                        headingLevel: 2,
-                        child: Text(
-                          context.tr('assistant_empty_heading'),
-                          style: TextStyle(
-                            color: theme.ink,
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            height: 1.2,
-                            letterSpacing: -0.2,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                if (examples != null) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    context.tr(
-                      offersChanges
-                          ? 'assistant_empty_body'
-                          : 'assistant_empty_read',
-                    ),
-                    style: TextStyle(color: theme.ink2, height: 1.45),
-                  ),
-                  const SizedBox(height: 14),
-                  for (final (i, e) in examples.indexed)
-                    Padding(
-                      padding: EdgeInsets.only(top: i == 0 ? 0 : 12),
-                      child: _Example(e),
-                    ),
-                  SizedBox(
-                    height: Env.isTouchPrimary ? InSpacing.xs : InSpacing.sm,
-                  ),
-                  AssistantWhatCanButton(onPressed: onWhatCan),
-                ],
-              ],
+            child: Icon(Icons.auto_awesome, size: 22, color: theme.onAccent),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Semantics(
+          header: true,
+          headingLevel: 2,
+          child: Text(
+            context.tr('assistant_welcome_heading'),
+            style: TextStyle(
+              color: theme.ink,
+              fontSize: 26,
+              fontWeight: FontWeight.w700,
+              height: 1.2,
             ),
           ),
-        ],
-      ),
+        ),
+        const SizedBox(height: InSpacing.sm),
+        Text(
+          context.tr(
+            offersChanges ? 'assistant_welcome_body' : 'assistant_empty_read',
+          ),
+          style: TextStyle(color: theme.ink2, fontSize: 16, height: 1.5),
+        ),
+        const SizedBox(height: 20),
+        AssistantCaps(context.tr('assistant_for_example')),
+        const SizedBox(height: InSpacing.sm),
+        for (final (i, key) in examples.indexed)
+          Padding(
+            padding: EdgeInsets.only(top: i == 0 ? 0 : 6),
+            child: _Example(context.tr(key)),
+          ),
+        const SizedBox(height: InSpacing.xs),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: AssistantWhatCanButton(onPressed: onWhatCan),
+        ),
+      ],
     );
   }
 }
@@ -557,7 +498,7 @@ class _MoreBelow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final surface = context.inTheme.surface;
+    final surface = context.inTheme.assistantPage;
     return IgnorePointer(
       child: ValueListenableBuilder(
         valueListenable: more,
@@ -580,30 +521,100 @@ class _MoreBelow extends StatelessWidget {
   }
 }
 
+/// Something to say to it, in its own words.
 class _Example extends StatelessWidget {
-  const _Example(this.example);
+  const _Example(this.text);
 
-  final AssistantSuggestion example;
+  final String text;
 
   @override
   Widget build(BuildContext context) {
     final theme = context.inTheme;
-    return Row(
-      children: [
-        // Bare: in a tile it would look like a button.
-        Icon(example.icon, size: 18, color: theme.accentInk),
-        const SizedBox(width: InSpacing.sm + 4),
-        Expanded(
-          child: Text(
-            example.label(context),
-            style: TextStyle(
-              color: theme.ink,
-              fontWeight: FontWeight.w500,
-              height: 1.3,
-            ),
-          ),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.accentSoft,
+        borderRadius: BorderRadius.circular(InRadii.r3),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        child: Text(
+          '“$text”',
+          semanticsLabel: text,
+          style: TextStyle(color: theme.accentInk, fontSize: 15, height: 1.35),
         ),
-      ],
+      ),
+    );
+  }
+}
+
+/// What the user agrees to, a point at a time.
+class _Facts extends StatelessWidget {
+  const _Facts(this.facts);
+
+  /// The keys of each point and what it means.
+  final List<(String, String)> facts;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.inTheme;
+    return AssistantCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, (title, body)) in facts.indexed) ...[
+            if (i > 0) Divider(height: 1, thickness: 1, color: theme.border),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ExcludeSemantics(
+                    child: Container(
+                      width: 32,
+                      height: 32,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: theme.brightness == Brightness.light
+                            ? theme.bg
+                            : theme.assistantPage,
+                        borderRadius: BorderRadius.circular(InRadii.r2),
+                      ),
+                      child: Text(
+                        '${i + 1}',
+                        textScaler: TextScaler.noScaling,
+                        style: TextStyle(
+                          color: theme.ink,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 3,
+                      children: [
+                        Text(
+                          context.tr(title),
+                          style: TextStyle(
+                            color: theme.ink,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            height: 1.35,
+                          ),
+                        ),
+                        _Words(context.tr(body)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -621,7 +632,7 @@ class _Words extends StatelessWidget {
     child: Text(
       text,
       textDirection: assistantTextDirection(text),
-      style: TextStyle(color: context.inTheme.ink2, fontSize: 13, height: 1.5),
+      style: TextStyle(color: context.inTheme.ink2, fontSize: 14, height: 1.5),
     ),
   );
 }
@@ -661,25 +672,22 @@ class _Box extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.inTheme;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: theme.surfaceAlt,
-        border: Border.all(color: theme.border),
-        borderRadius: BorderRadius.circular(InRadii.r3),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 18, color: theme.ink2),
-          const SizedBox(width: InSpacing.sm + 2),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: children,
+    return AssistantCard(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, size: 20, color: theme.ink2),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: children,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -692,10 +700,13 @@ class _Actions extends StatelessWidget {
     required this.busy,
     required this.onNotNow,
     required this.onPressed,
+    required this.inRow,
     this.note,
     this.noteColor,
   });
 
+  /// Beside each other, rather than one under the other.
+  final bool inRow;
   final String label;
   final bool busy;
   final VoidCallback onNotNow;
@@ -710,13 +721,26 @@ class _Actions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.inTheme;
-    final notNow = OutlinedButton(
-      style: OutlinedButton.styleFrom(minimumSize: const Size(64, 44)),
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(InRadii.r3),
+    );
+    final notNow = TextButton(
+      style: TextButton.styleFrom(
+        minimumSize: const Size(64, 44),
+        foregroundColor: theme.ink,
+        shape: shape,
+      ),
       onPressed: onNotNow,
-      child: Text(context.tr('assistant_not_now')),
+      child: Text(
+        context.tr('assistant_not_now'),
+        style: const TextStyle(fontSize: 15),
+      ),
     );
     final go = FilledButton(
-      style: FilledButton.styleFrom(minimumSize: const Size(64, 44)),
+      style: FilledButton.styleFrom(
+        minimumSize: Size(64, inRow ? 44 : 52),
+        shape: shape,
+      ),
       onPressed: busy ? null : onPressed,
       child: busy
           ? SizedBox.square(
@@ -727,10 +751,12 @@ class _Actions extends StatelessWidget {
                 semanticsLabel: label,
               ),
             )
-          : Text(label, textAlign: TextAlign.center),
+          : Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 16),
+            ),
     );
-    // Very large text: each needs the whole width.
-    final stacked = _isLargeText(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -744,9 +770,9 @@ class _Actions extends StatelessWidget {
           ),
           const SizedBox(height: InSpacing.sm + 2),
         ],
-        if (stacked) ...[
+        if (!inRow) ...[
           go,
-          const SizedBox(height: InSpacing.sm),
+          const SizedBox(height: InSpacing.xs),
           notNow,
         ] else
           Row(

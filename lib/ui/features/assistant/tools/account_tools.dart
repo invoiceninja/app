@@ -1,6 +1,3 @@
-import 'package:flutter/widgets.dart';
-import 'package:provider/provider.dart';
-
 import 'package:admin/app/assistant_device_tools.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/bank_account.dart';
@@ -28,6 +25,8 @@ import 'package:admin/domain/quick_create.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/settings/settings_search_catalog.dart';
 import 'package:admin/ui/features/settings/views/advanced/e_invoice/e_invoice_constants.dart';
+import 'package:flutter/widgets.dart';
+import 'package:provider/provider.dart';
 
 /// Where "Not for me" is remembered: `company_user.settings`, so it follows
 /// the user to their other devices (docs/user-settings-storage.md).
@@ -290,10 +289,10 @@ AssistantFix _fix(
   Date? today,
 }) {
   final open = AssistantOpenFix(switch (f.check) {
-    AssistantCheck.onlinePayments ||
+    AssistantCheck.onlinePayments => 'assistant_fix_payments',
     AssistantCheck.reminders => 'assistant_fix_set_up',
-    AssistantCheck.logo ||
-    AssistantCheck.address ||
+    AssistantCheck.logo => 'assistant_fix_logo',
+    AssistantCheck.address => 'assistant_fix_address',
     AssistantCheck.taxNumber => 'add',
     AssistantCheck.bankConnections => 'reconnect',
     _ => 'view',
@@ -303,7 +302,7 @@ AssistantFix _fix(
           // More than a card takes are gone through on their list.
           f.count <= kAssistantMaxIds
       ? AssistantSayFix(
-          'assistant_fix_remind',
+          'assistant_draft_reminders',
           'assistant_fix_remind_text',
           otherwise: open,
         )

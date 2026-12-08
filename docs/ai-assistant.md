@@ -317,7 +317,7 @@ what is true, what it means and what to do about it are each in one place:
 
 A check is an `AssistantCheck` and its strings (`assistant_check_<id>`,
 `assistant_finding_<id>`…; a test holds the two together). Its id is also what
-the model is told and what "Not for me" is kept by, so it is never renamed.
+the model is told and what "Skip" is kept by, so it is never renamed.
 
 - **Passed means there is nothing, not that nothing was seen.** A check passes
   only where a Sync has walked every list it reads to the end
@@ -362,7 +362,7 @@ the model is told and what "Not for me" is kept by, so it is never renamed.
   opens itself. `AssistantLink.list` carries the filters as the dashboard's
   "View all" does (`ListFilterIntent`).
 - **How the company is set up is the user's to choose**, so a Setup finding has
-  "Not for me" as a suggestion does: put away on this review and the next ones,
+  "Skip" as a suggestion does: put away on this review and the next ones,
   under "1 thing hidden", with Show again. What is the same thing in both
   (online payments, reminders) is put away in both. Money at risk and
   housekeeping can't be, nor can what stopped working (a lost bank connection, a
@@ -386,7 +386,7 @@ server is asked how many there are (`BaseEntityApi.count`, at most four
 one-row requests, all at once, 8 s); unknown is not suggested. An account with
 no invoices has "nothing to suggest yet", never praise, and only a Sync proves
 it has none: until then it is "nothing to suggest right now", with the advice to
-Sync. "Not for me" patches
+Sync. "Skip" patches
 `flutter_assistant.dismissed.<id>` (docs/user-settings-storage.md) and can be
 taken back on the spot; where it can't be saved, it is put back. The recurring
 one's button asks for that client's invoice to be made recurring, where the
@@ -736,9 +736,8 @@ it would flip each time (why `Breakpoints.assistantDock` is where it is).
 ## Welcome
 
 Where there is no chat yet the panel shows `AssistantWelcome`: what it is good
-for (three things to say to it, led by the user's own overdue figures, which are
-worked out on this device), then the one thing in the way, then Not now and the
-way on.
+for, with three things to say to it, then the one thing in the way (the consent's
+points numbered, `_Facts`), then the way on with Not now under it.
 
 - **An admin whose company has it off** turns it on there, and then agrees for
   themselves, two steps in one place: the widget is the same one, so the second
@@ -803,9 +802,11 @@ set after the frame, every streamed line would be drawn in the wrong place
 first. A view that changes height keeps its top still, or its end when it was at
 the end (the keyboard opens to answer what the reply asks). Scrolling takes
 over, until the next message; there is a way on: a small arrow ("Jump to
-latest"), which follows the end from there, or a bar on top of the composer,
-"Waiting for your approval · Review", while a card waits, which stops at the top
-of a tall card, then goes on to its buttons. The
+latest"), which follows the end from there, or, while a card waits, a dock on top of the composer
+(`_ReviewDock`) with whom it is for and what it comes to. Its Review stops at the
+top of a tall card, then goes on to its buttons; a new invoice or quote that has
+been drawn, with no amber note, can be saved from the dock itself, as nothing is
+sent and it can be deleted. Anything else is looked at first. The
 view model keeps the place (`AssistantReadingPlace`), so a panel closed and
 opened is where it was, unless more was said meanwhile.
 Scrolled up, the newest row's height is measured (`_OnHeightChange`,

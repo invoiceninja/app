@@ -1,11 +1,4 @@
-import 'package:decimal/decimal.dart';
-import 'package:flutter/gestures.dart';
-import 'package:intl/intl.dart' as intl show Bidi, TextDirection;
-import 'package:material_ui/material_ui.dart';
-
 import 'package:admin/app/design_tokens.dart';
-import 'package:admin/ui/core/widgets/app_selection_area.dart';
-import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/data/models/domain/recurring_invoice_status.dart';
 import 'package:admin/data/models/value/date.dart';
@@ -19,16 +12,22 @@ import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/domain/payment_status.dart';
 import 'package:admin/domain/recurring_frequency.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/widgets/app_selection_area.dart';
+import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/features/assistant/answers/assistant_answer_view.dart';
 import 'package:admin/ui/features/assistant/assistant_motion.dart';
+import 'package:admin/ui/features/assistant/assistant_style.dart';
 import 'package:admin/ui/features/assistant/assistant_view_model.dart';
 import 'package:admin/ui/features/dashboard/helpers/when_text.dart';
-import 'package:admin/ui/features/dashboard/widgets/dashboard_record_row.dart';
 import 'package:admin/ui/features/invoices/widgets/invoice_status_pill.dart';
 import 'package:admin/ui/features/payments/widgets/payment_status_pill.dart';
 import 'package:admin/ui/features/quotes/widgets/quote_status_pill.dart';
 import 'package:admin/ui/features/recurring_invoices/widgets/recurring_invoice_status_pill.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:decimal/decimal.dart';
+import 'package:flutter/gestures.dart';
+import 'package:intl/intl.dart' as intl show Bidi, TextDirection;
+import 'package:material_ui/material_ui.dart';
 
 /// Opens a record: `('invoices', id)`.
 typedef AssistantOpenRecord = void Function(String entityPath, String id);
@@ -169,7 +168,7 @@ class AssistantReplyView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final (i, child) in children.indexed) ...[
-          if (i > 0) const SizedBox(height: InSpacing.sm),
+          if (i > 0) const SizedBox(height: InSpacing.sm + 4),
           child,
         ],
       ],
@@ -226,8 +225,10 @@ class AssistantReplyView extends StatelessWidget {
               onOpenRecord: onOpenRecord,
               onOpenLink: onOpenLink,
               expanded: reply.expandedResults.contains(projection.ref),
-              onExpand: () {
-                reply.expandedResults.add(projection.ref);
+              onExpand: (all) {
+                all
+                    ? reply.expandedResults.add(projection.ref)
+                    : reply.expandedResults.remove(projection.ref);
                 onExpand?.call();
               },
             ),
@@ -419,7 +420,7 @@ class _ReplyTextState extends State<_ReplyText> {
   @override
   Widget build(BuildContext context) {
     final theme = context.inTheme;
-    final base = TextStyle(color: theme.ink, height: 1.45, fontSize: 14);
+    final base = TextStyle(color: theme.ink, height: 1.5, fontSize: 16);
     return Text.rich(
       textDirection: assistantTextDirection(
         widget.spans.whereType<AssistantTextSpan>().map((s) => s.text).join(),
@@ -507,7 +508,7 @@ class _ReplyTextState extends State<_ReplyText> {
         if (i.isOdd && i < code.length - 1)
           TextSpan(
             text: piece,
-            style: const TextStyle(fontFamily: kMonoFontFamily, fontSize: 13),
+            style: const TextStyle(fontFamily: kMonoFontFamily, fontSize: 15),
           )
         else
           ..._bold(i.isOdd ? '`$piece' : piece),
@@ -549,7 +550,7 @@ class AssistantResultRows extends StatefulWidget {
   final bool expanded;
 
   /// Records Show all on the reply, so a rebuilt row stays expanded.
-  final VoidCallback? onExpand;
+  final ValueChanged<bool>? onExpand;
 
   final AssistantProjection projection;
   final Formatter? formatter;
@@ -570,72 +571,104 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
       for (final r in p.rows) _rowFor(context, p.entity, r, today),
     ].whereType<Widget>().toList();
     if (rows.isEmpty) return const SizedBox.shrink();
-    final shown = _all
-        ? rows
-        : rows.take(assistantRowsShown(rows.length, _kRowsShown)).toList();
+    final few = assistantRowsShown(rows.length, _kRowsShown);
+    final shown = _all ? rows : rows.take(few).toList();
     final theme = context.inTheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        DecoratedBox(
-          // Over the total's tint, which would otherwise hide the border.
-          position: DecorationPosition.foreground,
-          decoration: BoxDecoration(
-            border: Border.all(color: theme.border),
-            borderRadius: BorderRadius.circular(InRadii.r2),
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(InRadii.r2),
-            // The rows, the way to the rest and their total are one list:
-            // the total sits under the amounts it adds up.
-            child: DashboardRecordRows(
-              rows: [
-                ...shown,
-                if (shown.length < rows.length)
-                  AssistantShowAllRow(
-                    count: rows.length,
-                    onTap: () {
-                      widget.onExpand?.call();
-                      setState(() => _all = true);
-                    },
-                  ),
-                // Per currency, the column the rows show — only for a
-                // complete read whose totals count every row (never a figure
-                // that silently leaves a cancelled or draft row out).
-                if (p.complete &&
-                    p.totalsCoverRows &&
-                    rows.length == p.rows.length &&
-                    rows.length > 1)
-                  if (_totalField(p) case final field?)
-                    for (final e in p.totals!.entries)
-                      if (e.value[field] case final sum?)
-                        _total(context, field, _formatTotal(sum, e.key)),
-                if (!p.complete)
-                  _PartOf(
-                    projection: p,
-                    shown: shown.length,
-                    onOpenAll: switch ((p.list, widget.onOpenLink)) {
-                      (final list?, final open?) => () => open(list),
-                      _ => null,
-                    },
-                  ),
-              ],
+    final rule = Divider(height: 1, thickness: 1, color: theme.border);
+    final openAll = switch ((p.list, widget.onOpenLink)) {
+      (final list?, final open?) when !p.complete => () => open(list),
+      _ => null,
+    };
+    // Per currency, the column the rows show — only for a complete read whose
+    // totals count every row (never a figure that silently leaves a cancelled
+    // or draft row out).
+    final totals = [
+      if (p.complete &&
+          p.totalsCoverRows &&
+          rows.length == p.rows.length &&
+          rows.length > 1)
+        if (_totalField(p) case final field?)
+          for (final e in p.totals!.entries)
+            if (e.value[field] case final sum?)
+              _total(context, field, _formatTotal(sum, e.key)),
+    ];
+    // One row is in no order.
+    final oldest = rows.length > 1 && _oldestFirst(p, today);
+    final headed = oldest || !p.complete || few < rows.length;
+    return AssistantCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // In what order, and how much of it this is.
+          if (headed)
+            _ListHead(
+              title: oldest
+                  ? context.tr('assistant_oldest_first')
+                  : context.tr(p.entity),
+              // All of it needs no count.
+              count: p.complete && shown.length == rows.length
+                  ? ''
+                  : context.tr('assistant_rows_of', {
+                      'shown': p.first == 1
+                          ? '${shown.length}'
+                          // Isolated, so that it reads from low to high in
+                          // every locale.
+                          : '\u2066${p.first}–'
+                                '${p.first + shown.length - 1}\u2069',
+                      'total': '${p.complete ? rows.length : p.total}',
+                    }),
             ),
-          ),
-        ),
-      ],
+          for (final (i, row) in shown.indexed) ...[
+            if (i > 0 || headed) rule,
+            row,
+          ],
+          for (final total in totals) ...[rule, total],
+          if (few < rows.length || openAll != null) ...[
+            rule,
+            _ListFoot(
+              more: rows.length - shown.length,
+              onMore: few == rows.length
+                  ? null
+                  : () {
+                      final all = !_all;
+                      widget.onExpand?.call(all);
+                      setState(() => _all = all);
+                    },
+              openAllLabel: context.tr('assistant_all_in', {
+                'count': '${p.total}',
+                'list': context.tr(p.entity),
+              }),
+              onOpenAll: openAll,
+            ),
+          ],
+        ],
+      ),
     );
+  }
+
+  /// Whether the rows are late invoices, the longest first.
+  static bool _oldestFirst(AssistantProjection p, Date today) {
+    if (p.entity != 'invoices') return false;
+    final due = [
+      for (final r in p.rows)
+        if (AssistantInvoiceRow(r) case final i when i.isOverdue(today)) i.due,
+    ].whereType<Date>().toList();
+    if (due.length < p.rows.length || due.length < 2) return false;
+    for (var i = 1; i < due.length; i++) {
+      if (due[i].differenceInDays(due[i - 1]) < 0) return false;
+    }
+    return true;
   }
 
   Widget _total(BuildContext context, String field, String amount) {
     final theme = context.inTheme;
     return ColoredBox(
-      color: theme.surfaceAlt,
+      color: theme.assistantPage,
       child: Padding(
-        // The rows' own inset, so the total ends where the amounts do.
-        padding: EdgeInsets.symmetric(
-          horizontal: InSpacing.lg(context),
-          vertical: InSpacing.sm,
+        padding: const EdgeInsets.symmetric(
+          horizontal: _kRowPad,
+          vertical: InSpacing.sm + 4,
         ),
         child: Row(
           children: [
@@ -644,18 +677,10 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
                 context.tr(
                   field == 'balance' ? 'assistant_total_due' : 'total',
                 ),
-                style: TextStyle(color: theme.ink2, fontSize: 13),
+                style: TextStyle(color: theme.ink2, fontSize: 14),
               ),
             ),
-            // The app's money face, as the rows above and the cards.
-            LtrText(
-              amount,
-              style: moneyTextStyle(
-                color: theme.ink,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+            LtrText(amount, style: assistantAmountStyle(color: theme.ink)),
           ],
         ),
       ),
@@ -763,28 +788,57 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
     if (path == null) return null;
     void open() => widget.onOpenRecord(path, id);
     final pillStyle = TextStyle(color: context.inTheme.ink, fontSize: 11);
+    String text(String key) => '${r[key] ?? ''}';
+    // Isolated, so that its digits never reorder what follows.
+    String hash(String number) => number.isEmpty ? '' : '\u2066#$number\u2069';
+    Widget row({
+      required String title,
+      required List<String> sub,
+      String amount = '',
+      String? late,
+      Widget? badge,
+    }) => _RecordRow(
+      title: title,
+      sub: sub.where((v) => v.isNotEmpty).join(' · '),
+      amount: amount,
+      late: late,
+      badge: badge,
+      onTap: open,
+    );
+    // What it is for, or its number where that is nobody.
+    Widget record({
+      required String number,
+      required String name,
+      List<String> sub = const [],
+      String amount = '',
+      String? late,
+      Widget? badge,
+    }) => row(
+      title: name.isEmpty ? number : name,
+      sub: [if (name.isNotEmpty) hash(number), ...sub],
+      amount: amount,
+      late: late,
+      badge: badge,
+    );
 
     if (entity == 'invoices') {
       final i = AssistantInvoiceRow(r);
       final when = _when(context, i, today);
       final status = i.pillStatus(today);
-      return DashboardRecordRow(
+      return record(
         number: i.number,
-        client: i.clientName,
-        lead: when.lead,
-        subline: when.late,
-        sublineIsLate: when.late != null,
-        wholeSubline: true,
+        name: i.clientName,
+        sub: [when.lead],
+        late: when.late,
         amount: money(r[i.showsBalance ? 'balance' : 'amount']),
-        badge: status == null
+        // How late says it is past due.
+        badge: status == null || when.late != null
             ? null
             : InvoiceStatusPill(
                 statusId: status,
                 dotSize: 5,
                 textStyle: pillStyle,
               ),
-        onTap: open,
-        compact: true,
       );
     }
     if (entity == 'quotes') {
@@ -797,16 +851,17 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
       final when = isOpen
           ? quoteRowWhen(validUntil: until, today: today)
           : null;
-      return DashboardRecordRow(
+      return record(
         number: q.number,
-        client: q.clientName,
-        lead: isOpen && until != null && f != null
-            ? context.tr('valid_until_date_label', {
-                'date': date(until.toIso()),
-              })
-            : date(r['date']),
-        subline: when == null ? null : rowWhenText(context, when),
-        wholeSubline: true,
+        name: q.clientName,
+        sub: [
+          isOpen && until != null && f != null
+              ? context.tr('valid_until_date_label', {
+                  'date': date(until.toIso()),
+                })
+              : date(r['date']),
+          if (when != null) rowWhenText(context, when),
+        ],
         amount: money(r['amount']),
         badge: status == null
             ? null
@@ -815,22 +870,20 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
                 dotSize: 5,
                 textStyle: pillStyle,
               ),
-        onTap: open,
-        compact: true,
       );
     }
     if (entity == 'recurring_invoices') {
       final frequency =
           kRecurringFrequencyLabelKey[kAssistantFrequencies[r['frequency']]];
       final status = RecurringInvoiceStatus.values.asNameMap()[r['status']];
-      return DashboardRecordRow(
-        number: '${r['number'] ?? ''}',
-        client: '${r['client_name'] ?? ''}',
+      return record(
+        number: text('number'),
+        name: text('client_name'),
         // How often, and when the next one goes out (or the first would).
-        lead: [
+        sub: [
           if (frequency != null) context.tr(frequency),
           date(r['next_send_date'] ?? r['first_send_date']),
-        ].where((v) => v.isNotEmpty).join(' · '),
+        ],
         amount: money(r['amount']),
         badge: status == null
             ? null
@@ -844,33 +897,30 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
                 dotSize: 5,
                 textStyle: pillStyle,
               ),
-        onTap: open,
-        compact: true,
       );
     }
     return switch (entity) {
-      'clients' => DashboardRecordRow(
-        number: '${r['number'] ?? ''}',
-        client: '${r['name'] ?? ''}',
-        lead: '',
+      'clients' => record(
+        number: text('number'),
+        name: text('name'),
         amount: money(r['balance']),
-        onTap: open,
-        compact: true,
       ),
-      'payments' => DashboardRecordRow(
-        number: '${r['number'] ?? ''}',
-        client: '${r['client_name'] ?? ''}',
-        lead: switch (date(r['date'])) {
-          '' => '',
-          final d when _received.contains('${r['status_id']}') => context.tr(
-            'paid_on_date_label',
-            {'date': d},
-          ),
-          final d => d,
-        },
+      'payments' => record(
+        number: text('number'),
+        name: text('client_name'),
+        sub: [
+          switch (date(r['date'])) {
+            '' => '',
+            final d when _received.contains('${r['status_id']}') => context.tr(
+              'paid_on_date_label',
+              {'date': d},
+            ),
+            final d => d,
+          },
+        ],
         amount: money(r['amount']),
         // "Paid Oct 2" says a completed one; the rest need their status.
-        badge: switch ('${r['status_id'] ?? ''}') {
+        badge: switch (text('status_id')) {
           kPaymentStatusCompleted => null,
           final s when kPaymentStatusLabels.containsKey(s) => PaymentStatusPill(
             statusId: s,
@@ -879,60 +929,261 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
           ),
           _ => null,
         },
-        onTap: open,
-        compact: true,
       ),
       // What it came to, taxes included, which is what they are totalled by.
-      'expenses' => DashboardRecordRow(
-        number: '${r['number'] ?? ''}',
-        client: '${r['vendor_name'] ?? r['category_name'] ?? ''}',
-        lead: [
+      'expenses' => record(
+        number: text('number'),
+        name: '${r['vendor_name'] ?? r['category_name'] ?? ''}',
+        sub: [
           date(r['date']),
-          if (r['vendor_name'] != null) '${r['category_name'] ?? ''}',
-        ].where((v) => v.isNotEmpty).join(' · '),
+          if (r['vendor_name'] != null) text('category_name'),
+        ],
         amount: money(r['total'] ?? r['amount']),
-        onTap: open,
-        compact: true,
       ),
-      'vendors' => DashboardRecordRow(
-        number: '${r['number'] ?? ''}',
-        client: '${r['name'] ?? ''}',
-        lead: '',
-        amount: '',
-        onTap: open,
-        compact: true,
-      ),
-      'projects' => DashboardRecordRow(
-        number: '${r['name'] ?? ''}',
-        client: '${r['client_name'] ?? ''}',
-        lead: '',
-        amount: '',
-        onTap: open,
-        compact: true,
-      ),
+      'vendors' => record(number: text('number'), name: text('name')),
+      'projects' => row(title: text('name'), sub: [text('client_name')]),
       // How long was worked on it, and what that is of.
-      'tasks' => DashboardRecordRow(
-        number: '${r['number'] ?? ''}',
-        client: '${r['description'] ?? ''}',
-        lead: [
+      'tasks' => record(
+        number: text('number'),
+        name: text('description'),
+        sub: [
           if (r['running'] == true) context.tr('running'),
-          '${r['client_name'] ?? ''}',
-          '${r['project_name'] ?? ''}',
-        ].where((v) => v.isNotEmpty).join(' · '),
-        amount: '${r['time'] ?? ''}',
-        onTap: open,
-        compact: true,
+          text('client_name'),
+          text('project_name'),
+        ],
+        amount: text('time'),
       ),
-      'products' => DashboardRecordRow(
-        number: '${r['product_key'] ?? ''}',
-        client: '${r['notes'] ?? ''}',
-        lead: '',
+      'products' => row(
+        title: text('product_key'),
+        sub: [text('notes')],
         amount: money(r['price']),
-        onTap: open,
-        compact: true,
       ),
       _ => null,
     };
+  }
+}
+
+/// A list's and its rows' inset.
+const double _kRowPad = 16;
+
+/// What a list is, and how much of it shows.
+class _ListHead extends StatelessWidget {
+  const _ListHead({required this.title, required this.count});
+
+  final String title;
+  final String count;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsetsDirectional.fromSTEB(_kRowPad, 14, _kRowPad, 10),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        Expanded(child: AssistantCaps(title)),
+        if (count.isNotEmpty) ...[
+          const SizedBox(width: 12),
+          Text(
+            count,
+            style: TextStyle(
+              color: context.inTheme.ink2,
+              fontSize: 13,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
+/// A record of a list: who and how much, then which and how it stands.
+class _RecordRow extends StatelessWidget {
+  const _RecordRow({
+    required this.title,
+    required this.sub,
+    required this.amount,
+    required this.onTap,
+    this.late,
+    this.badge,
+  });
+
+  final String title;
+  final String sub;
+  final String amount;
+
+  /// How late it is; else its status, where that says something.
+  final String? late;
+  final Widget? badge;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.inTheme;
+    final late = this.late;
+    final end = late == null
+        ? badge
+        : Text(
+            late,
+            style: TextStyle(
+              color: theme.overdue,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          );
+    // At a large text size there is no room beside the words.
+    Widget line(Widget start, Widget? end) => end == null
+        ? start
+        : MediaQuery.textScalerOf(context).scale(14) > 20
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [start, end],
+          )
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(child: start),
+              const SizedBox(width: 12),
+              end,
+            ],
+          );
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: Env.isTouchPrimary ? 48 : 40,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: _kRowPad,
+                vertical: 12,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 2,
+                children: [
+                  line(
+                    Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: theme.ink,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        height: 1.35,
+                      ),
+                    ),
+                    amount.isEmpty
+                        ? null
+                        : LtrText(
+                            amount,
+                            style: assistantAmountStyle(color: theme.ink),
+                          ),
+                  ),
+                  if (sub.isNotEmpty || end != null)
+                    line(
+                      Text(
+                        sub,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: theme.ink2, fontSize: 13),
+                      ),
+                      end,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The foot of a list: the rest of its rows, and the app's own list of all
+/// there are.
+class _ListFoot extends StatelessWidget {
+  const _ListFoot({
+    required this.more,
+    required this.onMore,
+    required this.openAllLabel,
+    required this.onOpenAll,
+  });
+
+  /// The rows still to show; none, and they can be put away again.
+  final int more;
+  final VoidCallback? onMore;
+  final String openAllLabel;
+  final VoidCallback? onOpenAll;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.inTheme;
+    final style = TextButton.styleFrom(
+      foregroundColor: theme.accentInk,
+      minimumSize: Size(0, Env.isTouchPrimary ? InSizes.touchTarget : 36),
+      padding: const EdgeInsets.symmetric(horizontal: InSpacing.sm),
+      visualDensity: VisualDensity.standard,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
+    return ColoredBox(
+      color: theme.assistantPage,
+      child: Padding(
+        // The words of a button start where the rows' do.
+        padding: const EdgeInsets.symmetric(
+          horizontal: _kRowPad - InSpacing.sm,
+          vertical: InSpacing.xs,
+        ),
+        child: SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (onMore != null)
+                TextButton(
+                  style: style,
+                  onPressed: onMore,
+                  child: Text(
+                    more > 0
+                        ? context.tr('assistant_show_more', {'count': '$more'})
+                        : context.tr('assistant_show_fewer'),
+                    style: const TextStyle(fontSize: 14),
+                  ),
+                ),
+              if (onOpenAll != null)
+                TextButton(
+                  style: style,
+                  onPressed: onOpenAll,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          openAllLabel,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      const Icon(Icons.chevron_right, size: 18),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -947,89 +1198,6 @@ bool assistantHidesRows(AssistantReplyItem reply) => reply.results.values.any(
       !reply.expandedResults.contains(p.ref) &&
       assistantRowsShown(p.rows.length, _kRowsShown) < p.rows.length,
 );
-
-/// The foot of a list that isn't all of it: how much it is, and the way to the
-/// rest.
-class _PartOf extends StatelessWidget {
-  const _PartOf({
-    required this.projection,
-    required this.shown,
-    required this.onOpenAll,
-  });
-
-  final AssistantProjection projection;
-
-  /// The rows on screen: some wait behind Show all.
-  final int shown;
-  final VoidCallback? onOpenAll;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = context.inTheme;
-    final p = projection;
-    final some = p.first == 1
-        ? '$shown'
-        // Isolated, so that it reads from low to high in every locale.
-        : '\u2066${p.first}–${p.first + shown - 1}\u2069';
-    final open = onOpenAll;
-    final row = ConstrainedBox(
-      constraints: BoxConstraints(
-        minHeight: open != null && Env.isTouchPrimary ? 48 : 36,
-      ),
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: InSpacing.lg(context),
-          vertical: InSpacing.xs,
-        ),
-        child: Align(
-          alignment: AlignmentDirectional.centerStart,
-          heightFactor: 1,
-          child: SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: InSpacing.sm,
-              children: [
-                Text(
-                  context.tr('assistant_showing', {
-                    'shown': some,
-                    'total': '${p.total}',
-                  }),
-                  style: TextStyle(color: theme.ink2, fontSize: 13),
-                ),
-                if (open != null)
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          context.tr('view_all'),
-                          style: TextStyle(
-                            color: theme.accentInk,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                      Icon(Icons.chevron_right, size: 18, color: theme.ink3),
-                    ],
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-    if (open == null) return row;
-    return MergeSemantics(
-      child: Semantics(
-        button: true,
-        child: InkWell(onTap: open, child: row),
-      ),
-    );
-  }
-}
 
 /// How many of [count] rows a list starts with: [most], or all of them where
 /// that would hide only one or two.
@@ -1130,7 +1298,7 @@ class _ToolRowView extends StatelessWidget {
       ),
       AssistantToolState.done => Icon(
         Icons.check_circle,
-        size: 14,
+        size: 16,
         color: theme.paid,
       ),
       AssistantToolState.failed => Icon(
@@ -1157,7 +1325,7 @@ class _ToolRowView extends StatelessWidget {
           Flexible(
             child: Text(
               label,
-              style: TextStyle(color: theme.ink2, fontSize: 12.5),
+              style: TextStyle(color: theme.ink2, fontSize: 13),
             ),
           ),
         ],
@@ -1249,9 +1417,9 @@ class _NoticeView extends StatelessWidget {
         action == null ? InSpacing.sm + 2 : InSpacing.xs,
       ),
       decoration: BoxDecoration(
-        color: warns ? theme.warningSoft : theme.surfaceAlt,
+        color: warns ? theme.warningSoft : theme.assistantCard,
         border: warns ? null : Border.all(color: theme.border),
-        borderRadius: BorderRadius.circular(InRadii.r2),
+        borderRadius: BorderRadius.circular(InRadii.r3),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -1,38 +1,39 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
-import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
-
 import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
-import 'package:admin/domain/assistant/assistant_availability.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/assistant/assistant_answer.dart';
+import 'package:admin/domain/assistant/assistant_availability.dart';
+import 'package:admin/domain/assistant/assistant_card_spec.dart';
 import 'package:admin/domain/assistant/assistant_device_records.dart';
 import 'package:admin/domain/assistant/assistant_doc.dart';
 import 'package:admin/domain/assistant/assistant_record_in_view.dart';
 import 'package:admin/domain/assistant/assistant_suggestions.dart';
-import 'package:admin/domain/assistant/assistant_card_spec.dart';
+import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/l10n/localization.dart';
-import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
-import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/adaptive.dart';
+import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 import 'package:admin/ui/core/widgets/app_selection_area.dart';
+import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/features/assistant/answers/assistant_answer_view.dart';
+import 'package:admin/ui/features/assistant/assistant_card_body.dart';
 import 'package:admin/ui/features/assistant/assistant_motion.dart';
 import 'package:admin/ui/features/assistant/assistant_reply.dart';
+import 'package:admin/ui/features/assistant/assistant_style.dart';
 import 'package:admin/ui/features/assistant/assistant_suggestion_chips.dart';
+import 'package:admin/ui/features/assistant/assistant_view_model.dart';
 import 'package:admin/ui/features/assistant/assistant_welcome.dart';
 import 'package:admin/ui/features/assistant/assistant_write_card.dart';
-import 'package:admin/ui/features/assistant/assistant_view_model.dart';
-import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The AI assistant's panel: the same widget docked beside the content,
 /// in the end sheet, and as the phone's page (docs/ai-assistant.md § Shell).
@@ -73,7 +74,7 @@ class AssistantPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.inTheme;
     return Material(
-      color: theme.surface,
+      color: theme.assistantPage,
       child: ListenableBuilder(
         listenable: controller,
         builder: (context, _) {
@@ -148,7 +149,8 @@ class _Header extends StatelessWidget {
     final chat = controller.entry == AssistantEntry.chat;
     return Padding(
       padding: EdgeInsetsDirectional.only(
-        start: InSpacing.lg(context),
+        // The arrow has room of its own.
+        start: onBack == null ? kAssistantPad : 6,
         end: InSpacing.sm,
         top: InSpacing.sm,
         bottom: InSpacing.sm,
@@ -171,7 +173,7 @@ class _Header extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: theme.ink,
-                      fontSize: 15,
+                      fontSize: 17,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -260,7 +262,7 @@ class _NewChat extends StatelessWidget {
       if (vm.items.isNotEmpty) {
         return IconButton(
           tooltip: context.tr('assistant_new_chat'),
-          icon: const Icon(Icons.add_comment_outlined),
+          icon: const Icon(Icons.add),
           onPressed: vm.isWriting ? null : () => _then(vm.newChat),
         );
       }
@@ -284,7 +286,7 @@ class _Message extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Center(
     child: SingleChildScrollView(
-      padding: EdgeInsets.all(InSpacing.lg(context)),
+      padding: const EdgeInsets.all(kAssistantPad),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -347,6 +349,10 @@ class _ChatView extends StatelessWidget {
             ? (text) => unawaited(vm.send(text))
             : null;
         final clientsRead = vm.fromResults('clients', () => _clientsRead(vm));
+        // One change at a time, and none offline, nor while the company is
+        // being left.
+        final changesHeld =
+            vm.isWriting || !controller.isOnline || controller.sessionChanging;
         final transcript = items.isEmpty
             ? _EmptyState(
                 // Another conversation (a company switch) reads its
@@ -363,7 +369,14 @@ class _ChatView extends StatelessWidget {
                 items: items,
                 waiting: vm.hasWaitingChange,
                 sends: vm.sends,
-                padding: InSpacing.lg(context),
+                padding: kAssistantPad,
+                dock: (card, onReview) => _ReviewDock(
+                  vm: vm,
+                  card: card,
+                  formatter: formatter,
+                  busy: changesHeld,
+                  onReview: onReview,
+                ),
                 builder: (scroll, list) => ListView.builder(
                   controller: scroll,
                   // Each row keeps its own state (announcements, a
@@ -380,7 +393,7 @@ class _ChatView extends StatelessWidget {
                   reverse: true,
                   shrinkWrap: true,
                   addAutomaticKeepAlives: false,
-                  padding: EdgeInsets.all(InSpacing.lg(context)),
+                  padding: const EdgeInsets.all(kAssistantPad),
                   itemCount: items.length,
                   itemBuilder: (context, i) {
                     final item = items[items.length - 1 - i];
@@ -495,10 +508,7 @@ class _ChatView extends StatelessWidget {
                                     // One change at a time, and none offline.
                                     // A company switch or sign-out under
                                     // way holds changes back too.
-                                    busy:
-                                        vm.isWriting ||
-                                        !controller.isOnline ||
-                                        controller.sessionChanging,
+                                    busy: changesHeld,
                                     onDecline: () => vm.decline(card),
                                     onRetry: () => vm.reloadCard(card),
                                     readEmail: vm.readEmail,
@@ -569,14 +579,39 @@ class _ChatView extends StatelessWidget {
           builder: (context, box) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(child: transcript),
-              Divider(height: 1, color: theme.border),
+              Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    transcript,
+                    // What scrolls goes under the composer.
+                    PositionedDirectional(
+                      start: 0,
+                      end: 0,
+                      bottom: 0,
+                      child: IgnorePointer(
+                        child: Container(
+                          height: 20,
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                theme.assistantPage.withValues(alpha: 0),
+                                theme.assistantPage,
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               // A landscape phone with its keyboard up, or very large text, has
               // less room than these take: they scroll, the composer in view.
               ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: math.max(0, box.maxHeight - 1),
-                ),
+                constraints: BoxConstraints(maxHeight: box.maxHeight),
                 child: SingleChildScrollView(
                   primary: false,
                   reverse: true,
@@ -592,10 +627,10 @@ class _ChatView extends StatelessWidget {
                           !vm.isWorking &&
                           !vm.hasWaitingChange)
                         AssistantFollowUpChips(
-                          padding: EdgeInsetsDirectional.fromSTEB(
-                            InSpacing.lg(context),
+                          padding: const EdgeInsetsDirectional.fromSTEB(
+                            kAssistantPad,
                             InSpacing.sm + 4,
-                            InSpacing.lg(context),
+                            kAssistantPad,
                             0,
                           ),
                           suggestions: [
@@ -753,10 +788,16 @@ class _UserBubble extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 340),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
-              color: theme.accentSoft,
-              borderRadius: BorderRadius.circular(InRadii.r2),
+              color: theme.accent,
+              // Its corner by the edge it comes from.
+              borderRadius: const BorderRadiusDirectional.only(
+                topStart: Radius.circular(kAssistantRadius),
+                topEnd: Radius.circular(kAssistantRadius),
+                bottomStart: Radius.circular(kAssistantRadius),
+                bottomEnd: Radius.circular(InRadii.r0),
+              ),
             ),
             // Selectable, like the replies: part of a question can be copied.
             child: AppSelectionArea(
@@ -765,7 +806,11 @@ class _UserBubble extends StatelessWidget {
                 // Follows the text, not the locale: an English question in an
                 // Arabic UI still reads left to right.
                 textDirection: assistantTextDirection(text),
-                style: TextStyle(color: theme.ink, height: 1.4),
+                style: TextStyle(
+                  color: theme.onAccent,
+                  fontSize: 15,
+                  height: 1.4,
+                ),
               ),
             ),
           ),
@@ -779,7 +824,7 @@ class _UserBubble extends StatelessWidget {
 /// system: no pills).
 final ButtonStyle _squareish = IconButton.styleFrom(
   shape: RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(InRadii.r2),
+    borderRadius: BorderRadius.circular(InRadii.r3),
   ),
 );
 
@@ -960,7 +1005,7 @@ class _EmptyStateState extends State<_EmptyState> {
     // Nothing is sent offline.
     final online = widget.controller.isOnline;
     return SingleChildScrollView(
-      padding: EdgeInsets.all(InSpacing.lg(context)),
+      padding: const EdgeInsets.all(kAssistantPad),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -971,8 +1016,10 @@ class _EmptyStateState extends State<_EmptyState> {
               context.tr('assistant_empty_heading'),
               style: TextStyle(
                 color: theme.ink,
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+                height: 1.2,
+                letterSpacing: -0.4,
               ),
             ),
           ),
@@ -983,9 +1030,9 @@ class _EmptyStateState extends State<_EmptyState> {
                   ? 'assistant_empty_body'
                   : 'assistant_empty_read',
             ),
-            style: TextStyle(color: theme.ink2, height: 1.5),
+            style: TextStyle(color: theme.ink2, fontSize: 16, height: 1.5),
           ),
-          SizedBox(height: InSpacing.lg(context)),
+          const SizedBox(height: kAssistantPad),
           for (final s in _starters())
             _Starter(
               icon: s.icon,
@@ -995,7 +1042,7 @@ class _EmptyStateState extends State<_EmptyState> {
           // On a phone the disclaimer is here rather than under the
           // composer, where it would cost the transcript a line.
           if (_isPhone(context)) ...[
-            SizedBox(height: InSpacing.lg(context)),
+            const SizedBox(height: kAssistantPad),
             Text(
               context.tr('assistant_disclaimer'),
               textAlign: TextAlign.center,
@@ -1007,6 +1054,9 @@ class _EmptyStateState extends State<_EmptyState> {
     );
   }
 }
+
+/// What is typed, and what the chat says.
+const double _kTyped = 16;
 
 class _Composer extends StatefulWidget {
   const _Composer({
@@ -1167,6 +1217,9 @@ class _ComposerState extends State<_Composer> {
     final theme = context.inTheme;
     final streaming = widget.vm.isStreaming;
     final pending = widget.vm.hasWaitingChange;
+    final drafting =
+        pending &&
+        assistantSavesDraft(widget.vm.latestWaitingCard?.write.name ?? '');
     // On a hardware keyboard Enter sends and Shift+Enter is a new line; on
     // touch Enter is a new line and the button sends.
     final field = TextField(
@@ -1177,11 +1230,13 @@ class _ComposerState extends State<_Composer> {
       // ⌘J lands here on a desktop; on touch the keyboard waits for a tap.
       autofocus: !Env.isTouchPrimary,
       textCapitalization: TextCapitalization.sentences,
-      style: TextStyle(color: theme.ink, fontSize: 14),
+      style: TextStyle(color: theme.ink, fontSize: _kTyped),
       decoration: InputDecoration(
-        hintStyle: TextStyle(color: theme.ink3, fontSize: 14),
+        hintStyle: TextStyle(color: theme.ink3, fontSize: _kTyped),
         hintText: context.tr(
-          pending
+          drafting
+              ? 'assistant_hint_draft'
+              : pending
               ? 'assistant_hint_pending'
               : widget.vm.proposesChanges
               ? 'assistant_hint_ask_or_do'
@@ -1196,10 +1251,10 @@ class _ComposerState extends State<_Composer> {
       ),
     );
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        InSpacing.lg(context),
-        InSpacing.sm + 4,
-        InSpacing.lg(context),
+      padding: const EdgeInsets.fromLTRB(
+        kAssistantPad,
+        InSpacing.xs,
+        kAssistantPad,
         InSpacing.sm,
       ),
       child: Column(
@@ -1231,6 +1286,8 @@ class _ComposerState extends State<_Composer> {
             builder: (context, value, _) {
               final note = widget.offline
                   ? 'assistant_offline'
+                  : drafting
+                  ? 'assistant_pending_draft'
                   : pending
                   ? 'assistant_pending_replaces'
                   : streaming && value.text.trim().isNotEmpty
@@ -1248,15 +1305,16 @@ class _ComposerState extends State<_Composer> {
           ),
           Container(
             padding: const EdgeInsetsDirectional.only(
-              start: 12,
+              start: 16,
               end: 6,
               top: 6,
               bottom: 6,
             ),
             decoration: BoxDecoration(
-              color: theme.surface,
+              color: theme.assistantCard,
               border: Border.all(color: theme.borderStrong),
-              borderRadius: BorderRadius.circular(InRadii.r2),
+              borderRadius: BorderRadius.circular(kAssistantRadius),
+              boxShadow: theme.shadow1,
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -1348,12 +1406,16 @@ class _FollowingList extends StatefulWidget {
     required this.waiting,
     required this.padding,
     required this.builder,
+    required this.dock,
     this.sends = 0,
   });
 
   final AssistantViewModel vm;
   final List<AssistantItem> items;
   final bool waiting;
+
+  /// What says that [card] waits, while it is out of view.
+  final Widget Function(AssistantWriteCard card, VoidCallback onReview) dock;
 
   /// The list's own, below the newest row.
   final double padding;
@@ -1595,7 +1657,17 @@ class _FollowingListState extends State<_FollowingList> {
   }
 
   // Reversed: offset 0 is the newest message.
-  bool _isAway(double offset) => offset > (_following ? widget.padding : 48);
+  /// Short of the end by a little, the way there would only cover what is
+  /// left; but never what the user is asked to approve.
+  bool _isAway(double offset) =>
+      offset >
+      (_waitingCard == null
+          ? _kNear
+          : _following
+          ? widget.padding
+          : 48);
+
+  static const double _kNear = 140;
 
   void _syncAway() {
     if (!mounted || !_scroll.hasClients) return;
@@ -1658,9 +1730,10 @@ class _FollowingListState extends State<_FollowingList> {
             start: 0,
             end: 0,
             bottom: 0,
-            child: widget.waiting
-                ? _ReviewBar(onTap: _toLatest)
-                : _JumpButton(onPressed: _toLatest),
+            child: switch (_waitingCard) {
+              final card? when widget.waiting => widget.dock(card, _toLatest),
+              _ => _JumpButton(onPressed: _toLatest),
+            },
           ),
       ],
     );
@@ -1704,50 +1777,122 @@ class _JumpButton extends StatelessWidget {
   }
 }
 
-/// A change waits further down: a bar of the composer's, rather than something
-/// over what it changes.
-class _ReviewBar extends StatelessWidget {
-  const _ReviewBar({required this.onTap});
+/// A change waits out of view: whom it is for, what it comes to, and the way to
+/// it. A new draft that has been drawn, with nothing to look out for, can be
+/// saved from here; anything else is looked at first.
+class _ReviewDock extends StatelessWidget {
+  const _ReviewDock({
+    required this.vm,
+    required this.card,
+    required this.formatter,
+    required this.busy,
+    required this.onReview,
+  });
 
-  final VoidCallback onTap;
+  final AssistantViewModel vm;
+  final AssistantWriteCard card;
+  final Formatter? formatter;
+
+  /// No change can be made just now.
+  final bool busy;
+  final VoidCallback onReview;
 
   @override
   Widget build(BuildContext context) {
     final theme = context.inTheme;
-    return Semantics(
-      button: true,
-      child: Material(
-        color: theme.accentSoft,
-        child: InkWell(
-          onTap: onTap,
-          child: Container(
-            constraints: BoxConstraints(
-              minHeight: Env.isTouchPrimary ? InSizes.touchTarget : 36,
-            ),
-            decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: theme.border)),
-            ),
-            padding: EdgeInsets.symmetric(
-              horizontal: InSpacing.lg(context),
-              vertical: InSpacing.xs,
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.pending_actions, size: 16, color: theme.accentInk),
-                const SizedBox(width: InSpacing.sm),
-                Expanded(
-                  child: Text(
-                    context.tr('assistant_awaiting_review'),
-                    style: TextStyle(
-                      color: theme.accentInk,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
+    final spec = kAssistantCardSpecs[card.write.name];
+    final approves =
+        spec != null &&
+        assistantSavesDraft(card.write.name) &&
+        assistantCardTier(spec, card.data) == AssistantRiskTier.internal &&
+        card.approvable &&
+        card.drawnAsLoaded &&
+        // Never past what it says to look at.
+        !card.drawnWithNotes;
+    final about = [
+      if (spec != null) assistantCardSubject(context, card, spec),
+      assistantCardTotal(card, formatter),
+    ].nonNulls.where((s) => s.isNotEmpty).join(' · ');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        InSpacing.sm,
+        0,
+        InSpacing.sm,
+        InSpacing.sm,
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Color.alphaBlend(
+            theme.accentSoft.withValues(alpha: 0.6),
+            theme.assistantCard,
+          ),
+          border: Border.all(color: theme.accent.withValues(alpha: 0.3)),
+          borderRadius: BorderRadius.circular(kAssistantRadius),
+          boxShadow: theme.shadow2,
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(kAssistantRadius),
+                    onTap: onReview,
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                        14,
+                        10,
+                        10,
+                        10,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 2,
+                        children: [
+                          AssistantCaps(
+                            context.tr('assistant_awaiting'),
+                            color: theme.accentInk,
+                          ),
+                          if (about.isNotEmpty)
+                            Text(
+                              about,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: theme.ink, fontSize: 14),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-                Icon(Icons.arrow_downward, size: 16, color: theme.accentInk),
-              ],
-            ),
+              ),
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 10),
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(64, 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(InRadii.r3),
+                    ),
+                  ),
+                  onPressed: !approves
+                      ? onReview
+                      : busy
+                      ? null
+                      : () => unawaited(
+                          vm.approve(card, expectedTotal: card.expectedTotal),
+                        ),
+                  child: Text(
+                    approves
+                        ? assistantCardPrimary(context, card, spec)
+                        : context.tr('review'),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -1886,13 +2031,13 @@ class _Starter extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: InSpacing.sm),
       child: Material(
-        color: theme.surfaceAlt,
+        color: theme.assistantCard,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(InRadii.r2),
+          borderRadius: BorderRadius.circular(InRadii.r3),
           side: BorderSide(color: theme.border),
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(InRadii.r2),
+          borderRadius: BorderRadius.circular(InRadii.r3),
           onTap: onTap,
           // Offline it can't be sent: it looks it.
           child: Opacity(
@@ -1911,7 +2056,14 @@ class _Starter extends StatelessWidget {
                     Icon(icon, size: 18, color: theme.accentInk),
                     const SizedBox(width: InSpacing.sm + 2),
                     Expanded(
-                      child: Text(text, style: TextStyle(color: theme.ink)),
+                      child: Text(
+                        text,
+                        style: TextStyle(
+                          color: theme.ink,
+                          fontSize: 15,
+                          height: 1.35,
+                        ),
+                      ),
                     ),
                   ],
                 ),

@@ -1,9 +1,8 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
-
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Something new in the conversation — a message, a card — fades in and
 /// rises 8 px, once (docs/motion-and-haptics.md: `base`, `out`). [seen] says

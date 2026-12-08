@@ -1,9 +1,5 @@
 import 'dart:async';
 
-import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
-
 import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/domain/assistant/assistant_availability.dart';
 import 'package:admin/domain/assistant/assistant_device_records.dart';
@@ -11,6 +7,9 @@ import 'package:admin/domain/assistant/assistant_record_in_view.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/detail/entity_detail_actions_row.dart';
 import 'package:admin/ui/features/assistant/assistant_host.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 /// "Ask about this" on a record's menu: the assistant, with that record
 /// attached (docs/ai-assistant.md § Ask about this).

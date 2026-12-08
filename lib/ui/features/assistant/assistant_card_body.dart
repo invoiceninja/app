@@ -1,9 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:decimal/decimal.dart';
-import 'package:intl/intl.dart' show DateFormat;
-import 'package:material_ui/material_ui.dart';
-
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/data/models/api/invoice_api_model.dart';
@@ -29,12 +25,16 @@ import 'package:admin/domain/billing/totals_calculator.dart';
 import 'package:admin/domain/payment_types.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
+import 'package:admin/ui/features/assistant/assistant_style.dart';
 import 'package:admin/ui/features/assistant/assistant_view_model.dart';
 import 'package:admin/ui/features/billing_shared/billing_cross_clone.dart';
 import 'package:admin/ui/features/dashboard/widgets/dashboard_figures.dart';
 import 'package:admin/ui/features/invoices/view_models/invoice_edit_view_model.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/utils/notes_html.dart';
+import 'package:decimal/decimal.dart';
+import 'package:intl/intl.dart' show DateFormat;
+import 'package:material_ui/material_ui.dart';
 
 /// A change the spec can't describe with rows, lines or fields: its subject
 /// (null until read) and its body (null until read, which draws the
@@ -96,6 +96,35 @@ String? assistantCardSubject(
     case AssistantCardBody.custom:
       return kAssistantCustomBodies[card.write.name]?.subject(context, card);
   }
+}
+
+/// What the button that approves [card] says.
+String assistantCardPrimary(
+  BuildContext context,
+  AssistantWriteCard card,
+  AssistantCardSpec spec,
+) {
+  final count = card.data?.plan?.sendIds.length ?? 0;
+  // Nothing left (0) reads as the plain action, never "Mark 0 …".
+  return count <= 1 || spec.primaryManyKey == null
+      ? context.tr(spec.primaryOneKey)
+      : context.tr(spec.primaryManyKey!, {
+          'count': '$count',
+          'records': assistantCountLabel(context, spec, count),
+        });
+}
+
+/// The total [card] showed; null where it shows none.
+String? assistantCardTotal(AssistantWriteCard card, Formatter? formatter) {
+  final total = Decimal.tryParse(card.expectedTotal ?? '');
+  if (total == null || formatter == null) return null;
+  final client = '${card.write.call.data['client_id'] ?? ''}';
+  return formatter.money(
+    total,
+    clientCurrencyId:
+        card.data?.create?.clientCurrencyId ??
+        card.data?.clients[client]?.currencyId,
+  );
 }
 
 /// What a [AssistantCardBody.fields] card reads: the record as it will be
@@ -520,6 +549,7 @@ class _RowsBody extends StatelessWidget {
             label: context.tr('total'),
             value: format(total.value, total.key),
             strong: true,
+            ruled: true,
           ),
         if (spec.makesInvoices) ...[
           for (final id in {for (final i in sent) i.clientId})
@@ -689,18 +719,21 @@ class _LinesBody extends StatelessWidget {
             : 'assistant_number_on_save',
       ),
     ].join(' · ');
+    final due = _due(context, defaults);
     final dates = [
       if (formatter != null && draft.date != null)
-        _unbroken('${context.tr('date')} ${_day(draft.date!)}'),
-      ?_due(context, defaults),
-    ].join(' · ');
+        (context.tr('date'), _day(draft.date!)),
+      if (due case (final label?, final day)) (label, day),
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (schedule == null)
-          _Meta([meta, if (dates.isNotEmpty) dates].join('\n'))
-        else
+        if (schedule == null) ...[
+          // Known only by its terms, it is said rather than dated.
+          _Meta([meta, if (due case (null, final words)) words].join(' · ')),
+          if (dates.isNotEmpty) _Dates(dates),
+        ] else
           ..._scheduleRows(context, schedule, formatter, defaults),
         for (final line in draft.lineItems)
           _Line(
@@ -799,27 +832,89 @@ class _LinesBody extends StatelessWidget {
 
   String _day(Date d) => formatter?.date(d.toIso()) ?? '';
 
-  /// When it falls due or, a quote, expires: the date it is saved with, else
-  /// the one it gets when sent. Null where a date can't be written yet.
-  String? _due(BuildContext context, AssistantCreateDefaults? defaults) {
+  /// When it falls due or, a quote, expires: the date it is saved with, under
+  /// its label, else how it gets one. Null where a date can't be written yet.
+  (String?, String)? _due(
+    BuildContext context,
+    AssistantCreateDefaults? defaults,
+  ) {
     final isQuote = card.doc == AssistantDoc.quote;
     final due = draft.dueDate;
     if (due != null) {
       if (formatter == null) return null;
-      return _unbroken(
-        '${context.tr(isQuote ? 'valid_until' : 'due_date')} ${_day(due)}',
-      );
+      return (context.tr(isQuote ? 'valid_until' : 'due_date'), _day(due));
     }
-    if (!isQuote) return context.tr('assistant_due_from_terms');
+    if (!isQuote) return (null, context.tr('assistant_due_from_terms'));
     // The server dates a blank one when the quote is sent, from its own date.
     final date = draft.date;
     final days = defaults?.validDays;
     if (defaults == null) return null;
-    if (days == null) return context.tr('assistant_no_valid_until');
+    if (days == null) return (null, context.tr('assistant_no_valid_until'));
     if (date == null || formatter == null) return null;
-    return context.tr('assistant_valid_when_sent', {
-      'date': _unbroken(_day(date.addDays(days))),
-    });
+    return (
+      null,
+      context.tr('assistant_valid_when_sent', {
+        'date': _unbroken(_day(date.addDays(days))),
+      }),
+    );
+  }
+}
+
+/// The days a new document is dated and due.
+class _Dates extends StatelessWidget {
+  const _Dates(this.dates);
+
+  final List<(String, String)> dates;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.inTheme;
+    final cells = [
+      for (final (label, day) in dates)
+        MergeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 2,
+            children: [
+              Text(label, style: TextStyle(color: theme.ink2, fontSize: 12)),
+              LtrText(
+                _unbroken(day),
+                style: TextStyle(
+                  color: theme.ink,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+    ];
+    final large = MediaQuery.textScalerOf(context).scale(14) > 22;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: theme.brightness == Brightness.light
+              ? theme.bg
+              : theme.assistantPage,
+          borderRadius: BorderRadius.circular(InRadii.r3),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: large
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: InSpacing.sm,
+                  children: cells,
+                )
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 12,
+                  children: [for (final c in cells) Expanded(child: c)],
+                ),
+        ),
+      ),
+    );
   }
 }
 
@@ -1401,13 +1496,16 @@ Decimal _lineAmount(LineItem line, bool amountDiscount) {
 String _percent(Formatter? formatter, Decimal value) =>
     formatter?.percent(value.toDouble()) ?? '$value%';
 
-/// Every amount on a card, in the app's money face (`moneyTextStyle`), so a
-/// column lines up and reads as amounts do everywhere else.
+/// Every amount on a card.
 TextStyle _amountStyle({
-  double fontSize = 13,
-  FontWeight? fontWeight,
-  Color? color,
-}) => moneyTextStyle(fontSize: fontSize, fontWeight: fontWeight, color: color);
+  required Color color,
+  double fontSize = 15,
+  FontWeight fontWeight = FontWeight.w600,
+}) => assistantAmountStyle(
+  fontSize: fontSize,
+  fontWeight: fontWeight,
+  color: color,
+);
 
 /// [text] on one line: a date is never broken inside.
 String _unbroken(String text) => text.replaceAll(' ', '\u00A0');
@@ -1434,7 +1532,7 @@ class _Ruled extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _TopRule(
     child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
       child: child,
     ),
   );
@@ -1468,7 +1566,7 @@ class _Field extends StatelessWidget {
           flex: 2,
           child: Text(
             label,
-            style: TextStyle(fontSize: 13, color: context.inTheme.ink2),
+            style: TextStyle(fontSize: 14, color: context.inTheme.ink2),
           ),
         ),
         const SizedBox(width: 10),
@@ -1478,8 +1576,8 @@ class _Field extends StatelessWidget {
             value,
             keepRtlScript: isText && !money,
             style: money
-                ? _amountStyle(fontSize: 14, fontWeight: FontWeight.w600)
-                : const TextStyle(fontSize: 13),
+                ? _amountStyle(color: context.inTheme.ink)
+                : const TextStyle(fontSize: 14),
           ),
         ),
       ],
@@ -1510,17 +1608,28 @@ class _Line extends StatelessWidget {
         Opacity(opacity: muted ? 0.6 : 1, child: child);
     return _Ruled(
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 2,
               children: [
-                faded(Text(title, style: const TextStyle(fontSize: 13))),
+                faded(
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
                 if (detail != null)
                   Text(
                     detail!,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 14,
                       color: detailIsWarning ? theme.warning : theme.ink2,
                     ),
                   ),
@@ -1545,7 +1654,7 @@ class _Sum extends StatelessWidget {
   final String label;
   final String value;
 
-  /// What the rest comes to, under a hairline.
+  /// What the rest comes to.
   final bool strong;
 
   /// The first under the rows it is of: the hairline that ends them.
@@ -1554,28 +1663,34 @@ class _Sum extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.inTheme;
-    final style = TextStyle(
-      fontSize: strong ? 14 : 13,
-      fontWeight: strong ? FontWeight.w600 : FontWeight.w400,
-      color: strong ? theme.ink : theme.ink2,
-    );
     final row = Padding(
-      padding: EdgeInsets.symmetric(horizontal: 14, vertical: strong ? 8 : 5),
+      padding: EdgeInsets.fromLTRB(16, ruled ? 11 : 3, 16, strong ? 12 : 3),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
         children: [
-          Expanded(child: Text(label, style: style)),
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: strong ? 15 : 14,
+                fontWeight: strong ? FontWeight.w600 : FontWeight.w400,
+                color: strong ? theme.ink : theme.ink2,
+              ),
+            ),
+          ),
           LtrText(
             value,
             style: _amountStyle(
-              fontSize: strong ? 14 : 13,
-              fontWeight: strong ? FontWeight.w600 : FontWeight.w400,
+              fontSize: strong ? 20 : 14,
+              fontWeight: strong ? FontWeight.w700 : FontWeight.w400,
               color: strong ? theme.ink : theme.ink2,
             ),
           ),
         ],
       ),
     );
-    return strong || ruled ? _TopRule(child: row) : row;
+    return ruled ? _TopRule(child: row) : row;
   }
 }
 
@@ -1586,10 +1701,10 @@ class _Meta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 14, 10),
+    padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 12),
     child: Text(
       text,
-      style: TextStyle(fontSize: 12, color: context.inTheme.ink2),
+      style: TextStyle(fontSize: 14, height: 1.4, color: context.inTheme.ink2),
     ),
   );
 }
@@ -1605,7 +1720,7 @@ class _Note extends StatelessWidget {
     return ColoredBox(
       color: theme.surfaceAlt,
       child: _Ruled(
-        child: Text(text, style: TextStyle(fontSize: 12.5, color: theme.ink2)),
+        child: Text(text, style: TextStyle(fontSize: 13, color: theme.ink2)),
       ),
     );
   }
@@ -1627,7 +1742,7 @@ class AssistantCardFlag extends StatelessWidget {
     final theme = context.inTheme;
     return Container(
       color: theme.warningSoft,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1646,7 +1761,7 @@ class AssistantCardFlag extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(text, style: TextStyle(fontSize: 12.5, color: theme.ink)),
+                Text(text, style: TextStyle(fontSize: 13, color: theme.ink)),
                 for (final link in links)
                   TextButton(
                     style: TextButton.styleFrom(
@@ -1694,7 +1809,7 @@ class AssistantCardLink extends StatelessWidget {
       child: TextButton.icon(
         style: TextButton.styleFrom(
           foregroundColor: context.inTheme.accentInk,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           minimumSize: Size(0, Env.isTouchPrimary ? 44 : 36),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
@@ -1723,7 +1838,7 @@ class _Recipient extends StatelessWidget {
     final theme = context.inTheme;
     return Container(
       color: theme.surfaceAlt,
-      padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 14, 4),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 4),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1741,7 +1856,7 @@ class _Recipient extends StatelessWidget {
             child: LtrText(
               value,
               keepRtlScript: isText,
-              style: TextStyle(fontSize: 12.5, color: theme.ink2),
+              style: TextStyle(fontSize: 13, color: theme.ink2),
             ),
           ),
         ],

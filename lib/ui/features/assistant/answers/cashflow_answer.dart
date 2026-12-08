@@ -1,6 +1,3 @@
-import 'package:decimal/decimal.dart';
-import 'package:material_ui/material_ui.dart';
-
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/domain/assistant/assistant_cashflow_answer.dart';
 import 'package:admin/l10n/localization.dart';
@@ -8,7 +5,10 @@ import 'package:admin/ui/core/charts/bar_list.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/features/assistant/answers/answer_parts.dart';
 import 'package:admin/ui/features/assistant/answers/assistant_answer_view.dart';
+import 'package:admin/ui/features/assistant/assistant_style.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:decimal/decimal.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// How the cash-flow outlook is drawn, copied and read aloud.
 final AssistantAnswerSpec kAssistantCashflowSpec = AssistantAnswerSpec(
@@ -118,10 +118,9 @@ class AssistantCashflowView extends StatelessWidget {
                           ),
                           LtrText(
                             _money(answer, answer.total, f),
-                            style: moneyTextStyle(
+                            style: assistantAmountStyle(
                               fontSize: 22,
-                              fontWeight: FontWeight.w500,
-                              letterSpacing: -0.4,
+                              fontWeight: FontWeight.w700,
                               color: theme.ink,
                             ),
                           ),
@@ -194,6 +193,10 @@ class _Spans extends StatelessWidget {
     );
     return BarList(
       stacked: true,
+      valueStyle: assistantAmountStyle(
+        fontSize: 14,
+        color: context.inTheme.ink,
+      ),
       items: [
         for (final e in answer.spans.entries)
           BarListItem(

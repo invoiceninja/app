@@ -229,7 +229,7 @@ void main() {
         'it is started', (tester) async {
       final pumped = await _pump(tester, _create());
 
-      expect(find.text('Recurring invoice'), findsOneWidget);
+      expect(find.text('RECURRING INVOICE'), findsOneWidget);
       expect(find.text('Acme Corp'), findsOneWidget);
       expect(
         find.text('Saves a draft. Nothing is sent until you press Start.'),

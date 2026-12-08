@@ -1,6 +1,3 @@
-import 'package:flutter/widgets.dart';
-import 'package:provider/provider.dart';
-
 import 'package:admin/app/assistant_device_tools.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/repositories/auth/auth_session.dart';
@@ -13,6 +10,8 @@ import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/settings/settings_search_catalog.dart';
 import 'package:admin/ui/features/settings/widgets/settings_search_result.dart';
 import 'package:admin/utils/search_fold.dart';
+import 'package:flutter/widgets.dart';
+import 'package:provider/provider.dart';
 
 /// `find_setting` and `open_screen`: where in the app something is, as links
 /// the user taps (docs/ai-assistant.md § Tools run on the device). Both answer

@@ -65,6 +65,7 @@ class BarList extends StatelessWidget {
     required this.items,
     this.barColor,
     this.stacked = false,
+    this.valueStyle,
   });
 
   final List<BarListItem> items;
@@ -76,6 +77,9 @@ class BarList extends StatelessWidget {
   /// three side by side (the AI assistant's panel). No shares or trailing
   /// widgets.
   final bool stacked;
+
+  /// The [stacked] figures' style; null for the app's money face.
+  final TextStyle? valueStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -89,6 +93,7 @@ class BarList extends StatelessWidget {
           for (final item in items)
             _StackedLine(
               item: item,
+              valueStyle: valueStyle,
               barColor: item.muted ? tokens.seriesOther : item.color ?? single,
             ),
         ],
@@ -119,10 +124,15 @@ class BarList extends StatelessWidget {
 }
 
 class _StackedLine extends StatelessWidget {
-  const _StackedLine({required this.item, required this.barColor});
+  const _StackedLine({
+    required this.item,
+    required this.barColor,
+    required this.valueStyle,
+  });
 
   final BarListItem item;
   final Color barColor;
+  final TextStyle? valueStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -147,7 +157,9 @@ class _StackedLine extends StatelessWidget {
                 ),
                 figure: LtrText(
                   item.valueText,
-                  style: moneyTextStyle(fontSize: 13, color: tokens.ink),
+                  style:
+                      valueStyle ??
+                      moneyTextStyle(fontSize: 13, color: tokens.ink),
                 ),
               ),
               const SizedBox(height: 3),

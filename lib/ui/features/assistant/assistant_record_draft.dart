@@ -1,8 +1,6 @@
-import 'package:decimal/decimal.dart';
-
+import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/models/domain/vendor.dart';
 import 'package:admin/data/models/domain/vendor_contact.dart';
-import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/assistant/assistant_card_spec.dart';
 import 'package:admin/domain/assistant/assistant_doc.dart';
@@ -12,6 +10,7 @@ import 'package:admin/ui/features/expenses/view_models/expense_edit_view_model.d
 import 'package:admin/ui/features/products/view_models/product_edit_view_model.dart';
 import 'package:admin/ui/features/projects/view_models/project_edit_view_model.dart';
 import 'package:admin/ui/features/tasks/view_models/task_edit_view_model.dart';
+import 'package:decimal/decimal.dart';
 
 /// The draft a record's own form opens with (Edit in form): what its card
 /// would save. Null for a document, whose card draws its draft.

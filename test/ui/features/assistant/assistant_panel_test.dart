@@ -26,6 +26,7 @@ import 'package:admin/domain/assistant/assistant_device_records.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/ui/features/assistant/assistant_host.dart';
 import 'package:admin/ui/features/assistant/assistant_panel.dart';
+import 'package:admin/ui/features/assistant/assistant_suggestion_chips.dart';
 import 'package:admin/ui/features/assistant/assistant_view_model.dart';
 import 'package:admin/utils/formatting.dart';
 
@@ -254,7 +255,7 @@ void main() {
     );
     await _pump(tester, controller);
 
-    expect(find.text('Use the AI assistant?'), findsOneWidget);
+    expect(find.text('Before you turn it on'), findsOneWidget);
     expect(requests, isEmpty, reason: 'nothing leaves before consent');
 
     await tester.tap(find.text('Allow and continue'));
@@ -370,12 +371,12 @@ void main() {
     await tester.tap(find.byTooltip('Send'));
     await _settleReply(tester, controller);
 
-    await tester.tap(find.text('Send reminders for these 2'));
+    await tester.tap(find.text('Draft reminders for these 2'));
     await _settleReply(tester, controller);
 
     expect(sent.last, contains('Send reminders for these 2'));
     // Said now; the chip went with the reply it was under.
-    expect(find.byType(ActionChip), findsNothing);
+    expect(find.byType(AssistantChip), findsNothing);
     expect(find.text('Send reminders for these 2'), findsOneWidget);
   });
 
@@ -422,7 +423,7 @@ void main() {
     await tester.tap(find.byTooltip('Send'));
     await _settleReply(tester, controller);
     expect(find.textContaining('Two are overdue'), findsOneWidget);
-    expect(find.byType(ActionChip), findsNothing);
+    expect(find.byType(AssistantChip), findsNothing);
   });
 
   testWidgets('a company switch brings the other company\'s own starters', (
@@ -826,7 +827,7 @@ void main() {
       expect(sent.last, contains('invoice A1'));
       // Said now.
       expect(
-        find.widgetWithText(ActionChip, 'Explain this total'),
+        find.widgetWithText(AssistantChip, 'Explain this total'),
         findsNothing,
       );
       expect(chip, findsOneWidget);
@@ -1120,7 +1121,7 @@ void main() {
     await _pump(tester, controller);
     expect(
       tester.widget<EditableText>(find.byType(EditableText)).style.fontSize,
-      14,
+      16,
     );
     expect(
       tester.getCenter(find.byType(EditableText)).dy,

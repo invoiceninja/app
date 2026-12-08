@@ -16,6 +16,7 @@ import 'package:admin/data/services/api_client.dart';
 import 'package:admin/data/services/api_credentials.dart';
 import 'package:admin/data/services/password_cache.dart';
 import 'package:admin/domain/assistant/assistant_availability.dart';
+import 'package:admin/domain/assistant/assistant_card_spec.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/ui/features/assistant/assistant_motion.dart';
 import 'package:admin/ui/features/assistant/assistant_panel.dart';
@@ -266,7 +267,7 @@ double _top(WidgetTester tester) =>
 
 /// Where it ends, above the composer.
 double _end(WidgetTester tester) =>
-    tester.getTopLeft(find.byType(Divider).last).dy;
+    tester.getBottomLeft(find.byType(ListView)).dy;
 
 double _y(WidgetTester tester, Finder f) => tester.getTopLeft(f).dy;
 
@@ -275,7 +276,7 @@ Matcher _atTop(WidgetTester tester) =>
     inInclusiveRange(_top(tester), _top(tester) + 40);
 
 final _jump = find.byTooltip('Jump to latest');
-final _review = find.text('Waiting for your approval · Review');
+final _review = find.widgetWithText(FilledButton, 'Review');
 final _card = find.byType(AssistantWriteCardView);
 
 /// The reply on screen says more.
@@ -360,7 +361,7 @@ void main() {
     ) async {
       final c = _controller([
         _turn(text: 'Hello.'),
-        _turn(text: _lines(9, 'Word')),
+        _turn(text: _lines(7, 'Word')),
         _turn(text: 'Bye.'),
       ]);
       await _pump(tester, c);
@@ -428,13 +429,14 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       final question = find.text('Tell me');
       expect(question.hitTestable(), findsNothing);
-      final row = find.byType(AssistantReplyView).hitTestable();
-      final before = _y(tester, row.first);
+      // The one before, newest first.
+      final row = find.byType(AssistantReplyView);
+      final before = _y(tester, row.last);
       for (var i = 1; i < 20; i++) {
         await _say(tester, c, '\n\nLine $i.');
         await tester.pump();
       }
-      expect(_y(tester, row.first), moreOrLessEquals(before, epsilon: 1));
+      expect(_y(tester, row.last), moreOrLessEquals(before, epsilon: 1));
       expect(_jump, findsOneWidget);
       await _leave(tester);
     });
@@ -578,6 +580,58 @@ void main() {
       expect(_review, findsNothing);
     });
 
+    testWidgets('a new draft out of view is saved from the dock once it was '
+        'drawn; anything else is looked at first', (tester) async {
+      final c = _controller([
+        _turn(
+          tool: 'create_invoice',
+          input: {
+            'client_id': 'c1',
+            'line_items': [
+              {'product_key': 'Design', 'cost': 95, 'quantity': 12},
+            ],
+          },
+        ),
+        _turn(text: 'Saved.'),
+      ]);
+      await _pump(tester, c, size: small);
+      await _ask(tester, c, 'Invoice Acme');
+      final card = c.conversation.latestWaitingCard!;
+      final dock = find.ancestor(
+        of: find.text('WAITING FOR YOUR APPROVAL'),
+        matching: find.byType(Row),
+      );
+      expect(dock, findsWidgets);
+      final save = find.descendant(
+        of: dock.first,
+        matching: find.widgetWithText(FilledButton, 'Save draft'),
+      );
+      expect(card.approvable && card.drawnAsLoaded, isTrue);
+      expect(_review, findsNothing);
+      // With a note on it, it is looked at.
+      card.drawnWithNotes = true;
+      c.conversation.cardChanged();
+      await tester.pump();
+      expect(save, findsNothing);
+      expect(_review, findsOneWidget);
+      await tester.pump();
+      card.drawnWithNotes = false;
+      c.conversation.cardChanged();
+      await tester.pump();
+      await tester.tap(save);
+      await tester.pump();
+      expect(card.state, isNot(AssistantWriteState.waiting));
+      await _settle(tester, c);
+      // One that moves money is not.
+      expect(assistantSavesDraft('mark_invoices_paid'), isFalse);
+      for (final tool in kAssistantCardSpecs.keys.where(assistantSavesDraft)) {
+        expect(
+          assistantCardTier(kAssistantCardSpecs[tool]!, null),
+          AssistantRiskTier.internal,
+        );
+      }
+    });
+
     testWidgets('that comes while the user reads further up is led to from '
         'its top', (tester) async {
       final c = _controller([_turn(text: _lines(80)), _markPaid]);
@@ -709,7 +763,7 @@ void main() {
       await _ask(tester, c, 'Hi');
       expect(
         find.descendant(of: button, matching: find.byIcon(Icons.add)),
-        findsNothing,
+        findsOneWidget,
       );
       await tester.tap(button);
       await tester.pumpAndSettle();

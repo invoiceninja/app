@@ -1,9 +1,9 @@
-import 'package:material_ui/material_ui.dart';
-
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/ui/core/charts/bar_list.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
+import 'package:admin/ui/features/assistant/assistant_style.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The card an answer is drawn on.
 class AssistantAnswerCard extends StatelessWidget {
@@ -13,14 +13,7 @@ class AssistantAnswerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.inTheme;
-    return Material(
-      color: theme.surface,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(InRadii.r2),
-        side: BorderSide(color: theme.border),
-      ),
+    return AssistantCard(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -172,7 +165,11 @@ class AssistantFigureRow extends StatelessWidget {
         ),
         figure: LtrText(
           value,
-          style: moneyTextStyle(fontSize: 13, color: ink, fontWeight: weight),
+          style: assistantAmountStyle(
+            fontSize: 14,
+            color: ink,
+            fontWeight: weight,
+          ),
         ),
       ),
     );

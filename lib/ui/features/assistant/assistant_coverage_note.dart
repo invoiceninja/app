@@ -1,8 +1,7 @@
-import 'package:material_ui/material_ui.dart';
-
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/domain/assistant/assistant_device_records.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// What an answer worked out on this device covers, in one line under it:
 /// "Checked 120 invoices on this device. Sync for a full check." Nothing

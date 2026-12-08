@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
-
+import 'package:admin/data/models/value/date.dart';
+import 'package:admin/data/services/templates_api.dart';
 import 'package:admin/domain/assistant/assistant_answer.dart';
 import 'package:admin/domain/assistant/assistant_device_records.dart';
 import 'package:admin/domain/assistant/assistant_doc.dart';
@@ -13,10 +13,9 @@ import 'package:admin/domain/assistant/assistant_suggestions.dart';
 import 'package:admin/domain/assistant/assistant_transcript.dart';
 import 'package:admin/domain/assistant/assistant_write_plan.dart';
 import 'package:admin/domain/assistant/assistant_writes.dart';
-import 'package:admin/data/models/value/date.dart';
-import 'package:admin/data/services/templates_api.dart';
-import 'package:admin/ui/core/utils/haptics.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
+import 'package:admin/ui/core/utils/haptics.dart';
+import 'package:flutter/foundation.dart';
 
 /// Reads the email [plan] sends [record]'s client, as the server renders it:
 /// nothing is sent, saved or marked, and the model isn't asked.
@@ -1250,6 +1249,9 @@ class AssistantWriteCard {
   /// The data the card was last drawn from: a keyboard approval acts only
   /// on figures the user could have seen ([drawnAsLoaded]).
   AssistantCardData? drawnData;
+
+  /// Whether it was drawn with a note to read before it is approved.
+  bool drawnWithNotes = false;
 
   /// Whether the card has been drawn from its current data.
   bool get drawnAsLoaded => data != null && identical(drawnData, data);

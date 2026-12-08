@@ -17,9 +17,9 @@ import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/domain/sidebar_badge_modes.dart';
 import 'package:admin/ui/features/assistant/assistant_coverage_note.dart';
 import 'package:admin/ui/features/assistant/assistant_reply.dart';
+import 'package:admin/ui/features/assistant/assistant_style.dart';
 import 'package:admin/ui/features/assistant/assistant_suggestion_chips.dart';
 import 'package:admin/ui/features/assistant/assistant_view_model.dart';
-import 'package:admin/ui/features/dashboard/widgets/dashboard_record_row.dart';
 import 'package:admin/utils/formatting.dart';
 
 import '../../../_localization_helper.dart';
@@ -520,8 +520,10 @@ void main() {
         ),
         width: 780,
       );
-      expect(text('Due ${late.toIso()} · 36 days late'), findsOneWidget);
-      expect(find.text('Past Due'), findsOneWidget);
+      expect(text('Due ${late.toIso()}'), findsOneWidget);
+      // How late it is says that it is.
+      expect(find.text('36 days late'), findsOneWidget);
+      expect(find.text('Past Due'), findsNothing);
       expect(text('Due in 12 days'), findsOneWidget);
       expect(text('Due tomorrow'), findsOneWidget);
       expect(find.text('Partial/Deposit'), findsOneWidget);
@@ -544,10 +546,10 @@ void main() {
         isFalse,
       );
       expect(
-        tester.getTopLeft(line).dy,
-        greaterThanOrEqualTo(
-          tester.getBottomLeft(text('Due ${late.toIso()}')).dy,
-        ),
+        tester
+            .getRect(line)
+            .overlaps(tester.getRect(text('Due ${late.toIso()}'))),
+        isFalse,
       );
       expect(tester.widget<Text>(line).style!.color, InTheme.light.overdue);
     });
@@ -674,7 +676,7 @@ void main() {
         ),
       );
       final total = find.text('800');
-      final list = find.byType(DashboardRecordRows);
+      final list = find.byType(AssistantCard);
       expect(find.descendant(of: list, matching: total), findsOneWidget);
       expect(
         tester.getTopRight(total).dx,
@@ -685,17 +687,19 @@ void main() {
       );
       for (final amount in ['100', '800']) {
         final style = tester.widget<Text>(find.text(amount).first).style!;
-        expect(style.fontFamily, kMonoFontFamily);
+        expect(style.fontFeatures, const [FontFeature.tabularFigures()]);
       }
-      // Five, then all of them.
+      // Five, then all of them, and back.
       expect(find.text('100'), findsNWidgets(5));
-      expect(
-        tester.getSemantics(find.text('Show all 8')),
-        isSemantics(label: 'Show all 8', isButton: true, hasTapAction: true),
-      );
-      await tester.tap(find.text('Show all 8'));
+      expect(find.text('5 of 8'), findsOneWidget);
+      await tester.tap(find.text('Show 3 more'));
       await tester.pump();
       expect(find.text('100'), findsNWidgets(8));
+      expect(find.textContaining(' of 8'), findsNothing);
+      await tester.ensureVisible(find.text('Show fewer'));
+      await tester.tap(find.text('Show fewer'));
+      await tester.pump();
+      expect(find.text('100'), findsNWidgets(5));
 
       // Never to hide one or two.
       await pump(tester, const SizedBox());
@@ -708,7 +712,7 @@ void main() {
         ),
       );
       expect(find.text('100'), findsNWidgets(7));
-      expect(find.textContaining('Show all'), findsNothing);
+      expect(find.textContaining('Show '), findsNothing);
     });
   });
 
@@ -753,14 +757,16 @@ void main() {
             projection: p,
             formatter: null,
             onOpenRecord: (_, _) {},
-            onExpand: () => reply.expandedResults.add(p.ref),
+            onExpand: (all) => all
+                ? reply.expandedResults.add(p.ref)
+                : reply.expandedResults.remove(p.ref),
           ),
         ),
       );
-      expect(find.text('Showing 5 of 42'), findsOneWidget);
-      await tester.tap(find.text('Show all 25'));
+      expect(find.text('5 of 42'), findsOneWidget);
+      await tester.tap(find.text('Show 20 more'));
       await tester.pump();
-      expect(find.text('Showing 25 of 42'), findsOneWidget);
+      expect(find.text('25 of 42'), findsOneWidget);
       expect(assistantHidesRows(reply), isFalse);
       // Nothing hidden, or nothing next.
       for (final other in [read(), read(rows: 25, total: 25)]) {
@@ -777,15 +783,16 @@ void main() {
       final handle = tester.ensureSemantics();
       final opened = <AssistantLink>[];
       await pump(tester, list(read(), onOpenLink: opened.add));
+      expect(find.text('2 of 42'), findsOneWidget);
       expect(
-        tester.getSemantics(find.text('View All')),
+        tester.getSemantics(find.text('All 42 in Invoices')),
         isSemantics(
-          label: 'Showing 2 of 42\nView All',
+          label: 'All 42 in Invoices',
           isButton: true,
           hasTapAction: true,
         ),
       );
-      await tester.tap(find.text('Showing 2 of 42'));
+      await tester.tap(find.text('All 42 in Invoices'));
       expect(opened.single.route, '/invoices');
       expect(opened.single.list!.filters, {
         'badge_mode': {'overdue'},
@@ -793,12 +800,12 @@ void main() {
 
       // A later page says which of them it has.
       await pump(tester, list(read(page: 2, total: 27)));
-      expect(find.text('Showing \u206626–27\u2069 of 27'), findsOneWidget);
-      expect(find.text('View All'), findsNothing);
+      expect(find.text('\u206626–27\u2069 of 27'), findsOneWidget);
+      expect(find.textContaining('All 27'), findsNothing);
 
       // All of it: nothing to say.
       await pump(tester, list(read(total: 2), onOpenLink: opened.add));
-      expect(find.textContaining('Showing'), findsNothing);
+      expect(find.textContaining(' of 2'), findsNothing);
       handle.dispose();
     });
 
@@ -949,20 +956,21 @@ void main() {
     }, variant: touch);
   });
 
-  testWidgets('the first next step stands out; a record\'s questions are '
-      'equals', (tester) async {
-    Future<List<Color?>> fills({required bool aboutScreen}) async {
+  testWidgets('the first next step stands out, and is filled only where it '
+      'says it drafts; a record\'s questions are equals', (tester) async {
+    Future<List<(bool, bool)>> chips({
+      bool aboutScreen = false,
+      String first = 'assistant_next_email_it',
+    }) async {
       await pump(
         tester,
         AssistantFollowUpChips(
           suggestions: [
-            for (final key in [
-              'assistant_next_email_it',
-              'assistant_next_sent_it',
-            ])
+            for (final key in [first, 'assistant_next_sent_it'])
               AssistantSuggestion(
                 AssistantSuggestionKind.email,
                 key,
+                params: const {'count': '2'},
                 aboutScreen: aboutScreen,
               ),
           ],
@@ -970,19 +978,23 @@ void main() {
         ),
       );
       return [
-        for (final c in tester.widgetList<ActionChip>(find.byType(ActionChip)))
-          c.backgroundColor,
+        for (final c in tester.widgetList<AssistantChip>(
+          find.byType(AssistantChip),
+        ))
+          (c.leads, c.filled),
       ];
     }
 
-    expect(await fills(aboutScreen: false), [
-      InTheme.light.accentSoft,
-      InTheme.light.surface,
+    expect(await chips(), [(true, false), (false, false)]);
+    expect(await chips(aboutScreen: true), [(false, false), (false, false)]);
+    expect(await chips(first: 'assistant_next_remind_all'), [
+      (true, true),
+      (false, false),
     ]);
-    expect(await fills(aboutScreen: true), [
-      InTheme.light.surface,
-      InTheme.light.surface,
-    ]);
+    expect(
+      find.widgetWithText(FilledButton, 'Draft reminders for these 2'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a chip shows all of what it sends, however narrow', (
@@ -1021,7 +1033,7 @@ void main() {
       paragraph.textSize.width,
       lessThanOrEqualTo(paragraph.constraints.maxWidth),
     );
-    final chip = tester.getRect(find.byType(ActionChip));
+    final chip = tester.getRect(find.byType(AssistantChip));
     final text = tester.getRect(label);
     expect(chip.right, lessThanOrEqualTo(260));
     expect(text.top, greaterThanOrEqualTo(chip.top));

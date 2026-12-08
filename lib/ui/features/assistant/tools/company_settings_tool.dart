@@ -1,7 +1,3 @@
-import 'package:decimal/decimal.dart';
-import 'package:flutter/widgets.dart';
-import 'package:provider/provider.dart';
-
 import 'package:admin/app/assistant_device_tools.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/company.dart';
@@ -23,6 +19,9 @@ import 'package:admin/ui/features/settings/views/advanced/templates_reminders/wi
 import 'package:admin/ui/features/settings/widgets/settings_search_result.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/utils/notes_html.dart';
+import 'package:decimal/decimal.dart';
+import 'package:flutter/widgets.dart';
+import 'package:provider/provider.dart';
 
 /// `get_settings`: how the company is set up, from what this device holds
 /// (docs/ai-assistant.md § Tools run on the device). Admins and owners only,

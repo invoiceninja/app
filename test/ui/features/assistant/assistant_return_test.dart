@@ -26,6 +26,7 @@ import 'package:admin/ui/core/unsaved_changes/unsaved_changes_guard.dart';
 import 'package:admin/ui/core/utils/history_back.dart';
 import 'package:admin/ui/features/assistant/assistant_host.dart';
 import 'package:admin/ui/features/assistant/assistant_panel.dart';
+import 'package:admin/ui/features/assistant/assistant_style.dart';
 import 'package:admin/ui/features/assistant/assistant_return.dart';
 import 'package:admin/ui/features/shell/widgets/system_back_gate.dart';
 import 'package:admin/utils/formatting.dart';
@@ -755,7 +756,8 @@ void main() {
         (w) =>
             w is DecoratedBox &&
             w.decoration is BoxDecoration &&
-            (w.decoration as BoxDecoration).color == InTheme.light.surface &&
+            (w.decoration as BoxDecoration).color ==
+                InTheme.light.assistantPage &&
             (w.decoration as BoxDecoration).boxShadow != null,
       ),
     );

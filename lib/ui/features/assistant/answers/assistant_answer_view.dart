@@ -1,5 +1,3 @@
-import 'package:material_ui/material_ui.dart';
-
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/domain/assistant/assistant_answer.dart';
 import 'package:admin/domain/assistant/assistant_breakdown_answer.dart';
@@ -20,6 +18,7 @@ import 'package:admin/ui/features/assistant/answers/settings_answer.dart';
 import 'package:admin/ui/features/assistant/assistant_coverage_note.dart';
 import 'package:admin/ui/features/assistant/assistant_reply.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// What an answer's view can do besides draw itself.
 class AssistantAnswerScope {

@@ -1,40 +1,40 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
-import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
-
-import 'package:admin/app/router.dart';
-import 'package:admin/domain/assistant/assistant_availability.dart';
 import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
+import 'package:admin/app/router.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/app/shortcuts/shortcut_catalog.dart';
-import 'package:admin/data/services/request_scope.dart';
+import 'package:admin/data/models/domain/invoice.dart';
+import 'package:admin/data/models/domain/quote.dart';
+import 'package:admin/data/models/domain/recurring_invoice.dart';
 import 'package:admin/data/repositories/auth/auth_session.dart';
-import 'package:admin/utils/formatting.dart';
+import 'package:admin/data/services/request_scope.dart';
+import 'package:admin/domain/assistant/assistant_answer.dart';
+import 'package:admin/domain/assistant/assistant_availability.dart';
+import 'package:admin/domain/assistant/assistant_doc.dart';
+import 'package:admin/domain/sidebar_badge_modes.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/adaptive.dart';
+import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
 import 'package:admin/ui/core/list/deep_link_filter_intent.dart';
 import 'package:admin/ui/core/utils/platform_modifier.dart';
 import 'package:admin/ui/features/assistant/assistant_panel.dart';
 import 'package:admin/ui/features/assistant/assistant_return.dart';
+import 'package:admin/ui/features/assistant/assistant_style.dart';
 import 'package:admin/ui/features/invoices/widgets/invoice_actions.dart';
 import 'package:admin/ui/features/quotes/widgets/quote_actions.dart';
 import 'package:admin/ui/features/recurring_invoices/widgets/recurring_invoice_actions.dart';
-import 'package:admin/data/models/domain/invoice.dart';
-import 'package:admin/data/models/domain/quote.dart';
-import 'package:admin/data/models/domain/recurring_invoice.dart';
-import 'package:admin/domain/assistant/assistant_answer.dart';
-import 'package:admin/domain/assistant/assistant_doc.dart';
-import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
-import 'package:admin/domain/sidebar_badge_modes.dart';
 import 'package:admin/ui/features/reports/state/report_handoff_controller.dart';
 import 'package:admin/ui/features/reports/views/reports_gallery_screen.dart';
 import 'package:admin/ui/features/settings/state/settings_reveal_controller.dart';
 import 'package:admin/ui/features/shell/widgets/sidebar_nav_item.dart';
+import 'package:admin/utils/formatting.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 /// How the panel sits on a wide window.
 enum AssistantPanelMode {
@@ -124,7 +124,7 @@ class AssistantPanelHost extends StatelessWidget {
     final framed = DecoratedBox(
       // Its colour too, which the panel's leaves out of the window's insets.
       decoration: BoxDecoration(
-        color: theme.surface,
+        color: theme.assistantPage,
         boxShadow: mode == AssistantPanelMode.sheet ? theme.shadow2 : null,
       ),
       child: DecoratedBox(
@@ -226,7 +226,7 @@ class AssistantPhonePage extends StatelessWidget {
     }
 
     return Scaffold(
-      backgroundColor: context.inTheme.surface,
+      backgroundColor: context.inTheme.assistantPage,
       body: SafeArea(
         child: Column(
           children: [

@@ -1,11 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/rendering.dart' show ScrollDirection;
-import 'package:flutter/scheduler.dart';
-import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
-
 import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
@@ -14,6 +8,11 @@ import 'package:admin/app/nav_state_persister.dart';
 import 'package:admin/domain/assistant/assistant_availability.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/assistant/assistant_host.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
+import 'package:flutter/scheduler.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 /// The way back to the chat after it closed to open something: a record, a
 /// list, a settings page, a draft's editor (docs/ai-assistant.md § Back to the

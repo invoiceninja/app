@@ -319,8 +319,11 @@ void main() {
       await app.open(tester);
 
       // What it is good for, then exactly what they are asked.
-      expect(find.text('Ask, check or get things done'), findsOneWidget);
-      expect(find.text('Create an invoice for…'), findsOneWidget);
+      expect(
+        find.text('Ask questions, check records, prepare changes'),
+        findsOneWidget,
+      );
+      expect(find.text('“Create an invoice for…”'), findsOneWidget);
       expect(find.textContaining('People in Acme can ask'), findsOneWidget);
       expect(find.textContaining('sub-processor for Acme'), findsOneWidget);
       expect(find.text(_allow), findsNothing);
@@ -334,12 +337,15 @@ void main() {
       expect(app.saves, [('co1', true, true)]);
       expect(app.controller.entry, AssistantEntry.consent);
       expect(find.byType(AssistantWelcome), findsOneWidget);
-      expect(find.text('Use the AI assistant?'), findsOneWidget);
+      expect(find.text('Before you start'), findsOneWidget);
       expect(find.text('AI assistant · Active'), findsOneWidget);
       expect(app.requests, isEmpty);
-      // What it is good for was read: only its name is left.
-      expect(find.text('Ask, check or get things done'), findsOneWidget);
-      expect(find.text('Create an invoice for…'), findsNothing);
+      // What it is good for was read.
+      expect(
+        find.text('Ask questions, check records, prepare changes'),
+        findsNothing,
+      );
+      expect(find.text('“Create an invoice for…”'), findsNothing);
       expect(find.text('What can the assistant do?'), findsNothing);
 
       // A second click of the first button is no answer to the second.
@@ -373,17 +379,29 @@ void main() {
       await app.pump(tester);
       await app.open(tester);
 
-      expect(find.text('Ask, check or get things done'), findsOneWidget);
-      expect(find.text('Use the AI assistant?'), findsOneWidget);
       expect(
-        find.textContaining('The assistant is AI (Claude, made by Anthropic).'),
+        find.text('Ask questions, check records, prepare changes'),
         findsOneWidget,
       );
+      expect(find.text('Before you turn it on'), findsOneWidget);
+      for (final fact in [
+        'The assistant is AI: Claude, made by Anthropic.',
+        "What's sent to Anthropic",
+        'Your messages and what the assistant reads to answer them: your '
+            "records, your company's settings and your reports. These can "
+            "include your clients' names, email addresses and amounts.",
+        'You approve every change',
+        'Answers can be wrong. Review before you approve.',
+        'Turn it off any time',
+        "Just for you, from the assistant's menu.",
+      ]) {
+        expect(find.text(fact), findsOneWidget, reason: fact);
+      }
+      // Said by the version of the consent that is agreed to with it.
       expect(
-        find.text('Answers can be wrong; you approve every change.'),
-        findsOneWidget,
+        find.text('Deleted within 24 hours'),
+        kAssistantConsentVersion >= 3 ? findsOneWidget : findsNothing,
       );
-      expect(find.textContaining('turn it off for yourself'), findsOneWidget);
       expect(find.text(_turnOn), findsNothing);
       expect(find.text('AI assistant · Active'), findsNothing);
 
@@ -577,24 +595,6 @@ void main() {
   });
 
   testWidgets(
-    'their own overdue figures lead the examples',
-    variant: _desktop,
-    (tester) async {
-      final app = _App(_off)
-        ..overdue = [
-          AssistantOverdueTotal(
-            currencyId: '1',
-            count: 3,
-            total: Decimal.fromInt(4910),
-          ),
-        ];
-      await app.pump(tester);
-      await app.open(tester);
-      expect(find.textContaining(r'3 invoices overdue · $4,910.00'), findsOne);
-    },
-  );
-
-  testWidgets(
     'Esc closes it, and neither Enter nor Space agrees to '
     'anything as it opens',
     variant: _desktop,
@@ -652,8 +652,8 @@ void main() {
     await app.pump(tester);
     await app.open(tester);
     for (final heading in [
-      'Ask, check or get things done',
-      'Use the AI assistant?',
+      'Ask questions, check records, prepare changes',
+      'Before you turn it on',
     ]) {
       final data = tester.getSemantics(find.text(heading)).getSemanticsData();
       expect(data.flagsCollection.isHeader, isTrue, reason: heading);
@@ -790,7 +790,10 @@ void main() {
         final app = _App(_plan);
         await app.pump(tester);
         await app.open(tester);
-        expect(find.text('Ask, check or get things done'), findsOneWidget);
+        expect(
+          find.text('Ask questions, check records, prepare changes'),
+          findsOneWidget,
+        );
         expect(
           find.text('The AI assistant is part of Pro and Enterprise.'),
           findsOneWidget,

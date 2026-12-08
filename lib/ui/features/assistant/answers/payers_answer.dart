@@ -1,5 +1,3 @@
-import 'package:material_ui/material_ui.dart';
-
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/domain/assistant/assistant_payers_answer.dart';
@@ -8,6 +6,7 @@ import 'package:admin/ui/features/assistant/answers/answer_parts.dart';
 import 'package:admin/ui/features/assistant/answers/assistant_answer_view.dart';
 import 'package:admin/ui/features/assistant/assistant_reply.dart';
 import 'package:admin/ui/features/dashboard/widgets/dashboard_record_row.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// How the clients who pay late are drawn, copied and read aloud.
 final AssistantAnswerSpec kAssistantPayersSpec = AssistantAnswerSpec(

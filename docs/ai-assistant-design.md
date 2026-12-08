@@ -6,6 +6,15 @@ the principles every new feature follows, the one card spec all changes render t
 answer components, and the UX work to do before building the rest of the launch list. From an
 independent UX review on 2026-12-06.
 
+## The look
+
+From Hillel's designs of 2026-12-08 (consent, an overdue list, the account review, a new account's,
+a new invoice). `assistant_style.dart` has what they share, and everything in the chat is made of
+it: a page a shade off the cards on it (`assistantPage`, `assistantCard`), cards of one radius
+(`AssistantCard`), amounts in the words' own face with tabular figures, never the app's mono one
+(`assistantAmountStyle`), headings in small capitals (`AssistantCaps`). The user's messages are the
+accent, so their words are `onAccent`. Nothing is a pill (CLAUDE.md § Design system (v2)).
+
 ## Principles
 
 1. **Show, don't narrate.** Records, totals, findings and charts are app-rendered components; the
@@ -30,26 +39,26 @@ independent UX review on 2026-12-06.
 ## The card spec (`AssistantCardSpec`: declarative, one widget renders all)
 
 **Anatomy, top to bottom:**
-1. **Header:** action icon, the action name ("Mark paid", 12 px w600, sentence case — never
-   `toUpperCase()`, which is locale-blind), the company end-aligned (multi-company only), and a ⋮
-   with Technical details.
-2. **Subject:** one bold line — the record ("Acme Corp", "Copy of 0042") or the count
+1. **Header:** the action name as a small tag in capitals (`AssistantCaps`, which knows each
+   language's and is read as written), the company after it (multi-company only), and at the end
+   **Edit in form** where it opens one, then a ⋮ with Technical details.
+2. **Subject:** one bold line, 20 px — the record ("Acme Corp", "Copy of 0042") or the count
    ("2 invoices").
-3. **Effect line:** one plain sentence, ink2 ("Records a payment for each balance").
+3. **Effect line:** one plain sentence, ink2 ("Records a payment for each balance"). A new invoice
+   or quote has its number and dates there instead; what saving it does is by its button.
 4. **Body**, one of:
    - **Rows** (list kind): number · client · amount; skipped rows greyed with the reason. Where it
      emails them, a quiet **Preview** under the recipients.
    - **Lines** (create kind): lines, subtotal, tax, total.
    - **Fields** (client / product / task): label–value pairs.
-
-   Then a quiet **Edit in form** where it opens one: a line of its own, so that Cancel is always
-   beside the primary.
 5. **Exceptions:** amber flags only for surprises (values from records, a receipt email, product
    updates, e-invoice skips). At most 3; more collapse to "+2 notes".
-6. **Risk footer:** an icon and fixed copy by tier (below).
+6. **Risk footer:** fixed copy by tier (below), over the buttons on the page's colour; an icon only
+   where it reaches outside.
 7. **Actions:** Cancel, Retry where it couldn't be read, and the primary — verb +
    count + object ("Email 3 invoices"). Filled is for what happens at the tap (a change, consent,
-   Send); what only leads to a card or a screen is tinted or outlined.
+   Send) and for an answer's one most useful step, worded so that it never sounds done
+   ("Draft reminders"); the rest is tinted or outlined.
 
 **Risk tiers** (declared per tool, test-pinned):
 
@@ -99,10 +108,10 @@ one it doesn't place is drawn under the reply (docs/ai-assistant.md § Answers):
 | Component | For | What it is |
 |---|---|---|
 | `LinkChip` (built: `links`; with values, `settings`) | #8, #9 | a breadcrumb ("Settings › Invoice Design › Footer") + Open, which flashes the field |
-| `FindingsList` (built: `findings`) | #10 review my account, #11 feature check | sections Money at risk / Setup / Housekeeping / Could help you; each row: icon, title with count and amount, a one-line why, one fix button (or the row itself opens what there is to view); passed checks collapse to "12 checks passed"; at most 3 suggestions, each with its evidence line and "Not for me" (remembered per user as a `flutter_` setting) |
+| `FindingsList` (built: `findings`) | #10 review my account, #11 feature check | sections Money at risk / Setup / Housekeeping / Could help you; a card each, the money's with what it comes to; each row: title with count and amount, a one-line why, one fix button, the first filled (or the row itself opens what there is to view); a new account's, only things to set up, is a checklist with its progress; passed checks collapse to "12 checks passed"; at most 3 suggestions, each with its evidence line and "Skip" (remembered per user as a `flutter_` setting) |
 | `MiniReport` (built: `report`) | #12 custom reports | a small chart, the top 5 rows and the total from `ReportEngine`, with Open full report and Save this view — never an auto-open, which on a phone throws the user out of the chat |
 | `Breakdown` (built: `breakdown`) | #14 explain an invoice or a quote | a waterfall: lines → discounts → tax (inclusive noted) → surcharges → total → paid → balance, from `computeTotals`; the items open in place |
-| `FollowUpChips` | everywhere | 1–3 next steps the app builds from the result type (overdue → "Send reminders for these 3"; a draft → "Email it"; a create receipt → "Email it to Acme"); a tap sends the text and the normal card follows |
+| `FollowUpChips` | everywhere | 1–3 next steps the app builds from the result type (overdue → "Draft reminders for these 3"; a draft → "Email it"; a create receipt → "Email it to Acme"); a tap sends the text and the normal card follows |
 | cash-flow strip (built: `cashflow`; late payers, `payers`) | #13 | a bar each for by now, 30, 60 and 90 days, with its assumption stated (the server's: each client's average days to pay, from the invoice date); who paid late most often, with the way to what is overdue |
 
 ## Before building #7 (Must)

@@ -1,5 +1,3 @@
-import 'package:material_ui/material_ui.dart';
-
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/entity_modules.dart';
 import 'package:admin/app/env.dart';
@@ -8,9 +6,11 @@ import 'package:admin/domain/assistant/assistant_links_answer.dart';
 import 'package:admin/domain/plan_gate.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/assistant/answers/assistant_answer_view.dart';
+import 'package:admin/ui/features/assistant/assistant_style.dart';
 import 'package:admin/ui/features/dashboard/widgets/dashboard_record_row.dart';
 import 'package:admin/ui/features/settings/settings_search_catalog.dart';
 import 'package:admin/ui/features/shell/widgets/sidebar_menu_entries.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// How an answer's links are drawn, copied and read aloud.
 final AssistantAnswerSpec kAssistantLinksSpec = AssistantAnswerSpec(
@@ -41,15 +41,7 @@ class AssistantLinksView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.inTheme;
-    final radius = BorderRadius.circular(InRadii.r2);
-    return Material(
-      color: theme.surface,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: radius,
-        side: BorderSide(color: theme.border),
-      ),
+    return AssistantCard(
       child: DashboardRecordRows(
         rows: [for (final link in links) _LinkRow(link: link, onOpen: onOpen)],
       ),

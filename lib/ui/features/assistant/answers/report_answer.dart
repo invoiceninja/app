@@ -1,7 +1,3 @@
-import 'package:decimal/decimal.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
-
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/app/services.dart';
@@ -13,12 +9,16 @@ import 'package:admin/ui/core/charts/chart_chrome.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/features/assistant/answers/assistant_answer_view.dart';
 import 'package:admin/ui/features/assistant/assistant_reply.dart';
+import 'package:admin/ui/features/assistant/assistant_style.dart';
 import 'package:admin/ui/features/dashboard/helpers/totals_math.dart';
 import 'package:admin/ui/features/dashboard/widgets/delta_chip.dart';
 import 'package:admin/ui/features/reports/view_models/reports_view_model.dart';
 import 'package:admin/ui/features/reports/views/reports_gallery_screen.dart';
 import 'package:admin/ui/features/reports/widgets/charts/report_series_plot.dart';
 import 'package:admin/ui/features/reports/widgets/report_views.dart';
+import 'package:decimal/decimal.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 /// How a report is drawn, copied and read aloud.
 final AssistantAnswerSpec kAssistantReportSpec = AssistantAnswerSpec(
@@ -107,13 +107,7 @@ class _AssistantReportCardState extends State<AssistantReportCard> {
         ? _report.lines.isNotEmpty
         : assistantRowsShown(_report.lines.length, _kShown) <
               _report.lines.length;
-    return Material(
-      color: theme.surface,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(InRadii.r2),
-        side: BorderSide(color: theme.border),
-      ),
+    return AssistantCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -174,6 +168,10 @@ class _AssistantReportCardState extends State<AssistantReportCard> {
     );
     return BarList(
       stacked: true,
+      valueStyle: assistantAmountStyle(
+        fontSize: 14,
+        color: context.inTheme.ink,
+      ),
       items: [
         for (final line in lines)
           BarListItem(
@@ -250,10 +248,9 @@ class _Total extends StatelessWidget {
             LtrText(
               total == null ? '—' : report.text(total),
               style: report.unit == AssistantReportUnit.money
-                  ? moneyTextStyle(
+                  ? assistantAmountStyle(
                       fontSize: 22,
-                      fontWeight: FontWeight.w500,
-                      letterSpacing: -0.4,
+                      fontWeight: FontWeight.w700,
                       color: theme.ink,
                     )
                   : TextStyle(
@@ -394,7 +391,7 @@ class _Figures extends StatelessWidget {
                   const SizedBox(width: InSpacing.sm),
                   LtrText(
                     report.text(line.value),
-                    style: moneyTextStyle(fontSize: 13, color: theme.ink),
+                    style: assistantAmountStyle(fontSize: 14, color: theme.ink),
                   ),
                 ],
               ),

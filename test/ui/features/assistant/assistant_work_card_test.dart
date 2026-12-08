@@ -482,7 +482,7 @@ void main() {
       );
       final r = await _pump(tester, c);
       _has([
-        'Invoice Project',
+        'INVOICE PROJECT',
         'Airship',
         'Taxi',
         '€40.00',
