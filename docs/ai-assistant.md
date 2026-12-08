@@ -1581,13 +1581,14 @@ turns one back; read through a 60-second cache, cleared on every change):
   on every database (`PruneAssistantConversations`). A changed `APP_KEY` ends
   them all: the app starts a new chat.
 - **What is counted** (`AssistantMeter`), in `assistant_usages`: a finished
-  reply's reported usage, in the transaction that saves it; one stopped, or out
-  of time, with text shown, its input and at least the output it ran (per model
-  attempt, the larger of the relayed characters and the seconds run ×
-  `cut_output_tokens_per_second`, so hidden thinking counts). A reply that
-  failed, was declined or never sent is not. One the user stopped before any text
-  costs them nothing, but it costs us: it goes in `unanswered_micros`, and an
-  account that runs up a whole day's allowance that way waits for tomorrow.
+  reply's reported usage, in the transaction that ends it; one cut short with
+  text shown, its input and at least the output it ran (per model attempt, the
+  larger of the relayed characters and the seconds run ×
+  `cut_output_tokens_per_second`, so hidden thinking counts). One that gave the
+  user nothing (stopped or out of time before any text, declined, unusable)
+  costs them nothing but costs us: it goes in `unanswered_micros`, limited to
+  the same daily amounts. Anthropic's own failures go in neither. The hourly
+  limit counts every reply.
 - The per-minute request and input-token limits count only messages that are
   taken: a 409, 503 or budget 429 spends none of them.
 - Sentry filters the `X-API-TOKEN`, `X-API-PASSWORD(-BASE64)` and
