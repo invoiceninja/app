@@ -75,20 +75,21 @@ struct NinjaMenuBarIcon {
   }
 
   enum Prop {
-    case sparks, zed, sun, moon, fireworks, bubble, child
+    case sparks, zed, sun, moon, fireworks, bubble, child, ears, barbell, dart
     case smoke, slot
     case letter, shades, disguise, tick
 
     /// The rest go in front of it, or are a part of it.
     var isBehind: Bool {
       switch self {
-      case .sparks, .zed, .sun, .moon, .fireworks, .bubble, .child: return true
+      case .sparks, .zed, .sun, .moon, .fireworks, .bubble, .child, .ears, .barbell, .dart:
+        return true
       default: return false
       }
     }
   }
 
-  enum Form { case star, plane, crane, ball, log, trio, runner }
+  enum Form { case star, plane, crane, ball, log, trio, runner, boat, battery }
 
   enum Ease {
     case rise, fall, glide, spring
@@ -202,7 +203,7 @@ struct NinjaMenuBarIcon {
       let floor = size.height / 2 + (body.maxY - 329.5) * scale
       let around = cos(pose.turn * 2 * .pi)
       let over = cos(pose.flip * 2 * .pi)
-      let shrunk = max(0.3, 1 - 1.4 * pose.folded)
+      let shrunk = max(0.36, 1 - 1.28 * pose.folded)
       let wide = max(0.09, abs(around)) * min(1.13, 1 / sqrt(pose.tall)) * shrunk
       let lean = max(0, 16.5 - 14.5 * wide) / 16
       let tilt = min(lean, max(-lean, pose.tilt * .pi / 180))
@@ -224,7 +225,10 @@ struct NinjaMenuBarIcon {
       // open above it: without one, it is somebody else.
       let lifted = min(1, max(0, pose.flap))
       let raised = min(1, max(0, (pose.flap - 1) / 0.5))
-      let edgeOn = abs(around) < 0.45 || abs(over) < 0.7 || high < 0.45 || shrunk < 0.8
+      // How squashed it is, whatever its size: it keeps its face until it is too
+      // thin for one, or the moves that shrink it blink.
+      let (slim, flat) = (wide / shrunk, high / shrunk)
+      let edgeOn = abs(around) < 0.24 || abs(over) < 0.3 || flat < 0.26
       let thrown =
         around < 0 || edgeOn
         ? 0 : min(max(0, pose.flap - 1.5) * 64, max(0, room - lift) / scale / pose.tall)
@@ -238,7 +242,7 @@ struct NinjaMenuBarIcon {
 
       // Each piece of paper is cut back all round, or at this size the lines
       // between look lighter than the logo's; less when squashed, or they fill it.
-      let trim = min(1, max(0, (min(wide, high) - 0.6) / 0.35)) * scale
+      let trim = min(1, max(0, (min(slim, flat) - 0.6) / 0.35)) * scale * shrunk
       func lay(_ points: Points, back: CGFloat = 4, sides: Bool = false) {
         let shape = stage.transform(path(points))
         context.compositingOperation = paper
@@ -252,10 +256,11 @@ struct NinjaMenuBarIcon {
           let (dx, dy) = (b.0 - a.0, b.1 - a.1)
           let edge =
             a.1 == b.1 && (a.1 == 205.7 || a.1 == 453.4) || a.0 == b.0 && abs(a.0 - 335) > 230
-          let across = wide * high * hypot(dx, dy) / max(0.01, hypot(dx * wide, dy * high))
+          let across = max(
+            0.55, slim * flat * hypot(dx, dy) / max(0.01, hypot(dx * slim, dy * flat)))
           guard edge ? !darkBar : sides, across < 0.97, hypot(dx, dy) > 1 else { continue }
           let line = stage.transform(path([a, b]))
-          line.lineWidth = 2 * back * trim + 2.2 * (1 - across)
+          line.lineWidth = 2 * back * trim + 2.2 * (1 - across) * shrunk
           line.lineCapStyle = .round
           line.stroke()
         }
@@ -381,7 +386,7 @@ struct NinjaMenuBarIcon {
         }
         let hair = 0.8 / scale
         let face = zip(brow, folds).map { (brow, fold) -> Point in
-          let gap = (fold.under - fold.brow) / min(1, high)
+          let gap = (fold.under - fold.brow) / min(1, flat)
           let open = fold.shut - brow.1
           return (brow.0, brow.1 + min(open, max(hair, min(gap, open * (0.6 + 0.4 * lifted)))))
         }
@@ -457,6 +462,29 @@ struct NinjaMenuBarIcon {
             endAngle: 260)
           shine.lineWidth = 0.8
           shine.stroke()
+        case .ears:
+          for side in [-1, 1] as [CGFloat] {
+            let at = spot(
+              pose.propX + side * 2.6, pose.propY, turn: pose.propTurn + side * 0.025, size: 1)
+            sheet(
+              at.transform(NSBezierPath(ovalIn: NSRect(x: -1.7, y: -9, width: 3.4, height: 10))))
+            blot(
+              at.transform(NSBezierPath(ovalIn: NSRect(x: -0.5, y: -7, width: 1, height: 6))))
+          }
+        case .barbell:
+          for (x, w, h) in [
+            (0, 29, 1.4), (-12, 2.6, 6), (12, 2.6, 6), (-14.4, 1.8, 4), (14.4, 1.8, 4),
+          ]
+            as [(CGFloat, CGFloat, CGFloat)]
+          {
+            at.transform(
+              NSBezierPath(
+                roundedRect: NSRect(x: x - w / 2, y: -h / 2, width: w, height: h), xRadius: 0.7,
+                yRadius: 0.7)
+            ).fill()
+          }
+        case .dart:
+          sheet(at.transform(path(glint(0, 0, 3.4, turn: 0, waist: 0.38))))
         case .child:
           small(10, pose.propWay * pose.facing, at)
         default:
@@ -536,6 +564,55 @@ struct NinjaMenuBarIcon {
           line([(-6, 1.6), (3.4, 1.6)], 1.1, at)
         case .trio:
           for p in trio(pose.formWay) { small(9.6, 0, spot(pose.facing * p.x * k, p.y)) }
+        case .boat:
+          sheet(at.transform(path([(-4.6, 1.6), (0, -8), (4.6, 1.6)])))
+          sheet(
+            at.transform(
+              path([(-12, -2.8), (-4.4, 1.4), (4.4, 1.4), (12, -2.8), (6.6, 5), (-6.6, 5)])))
+          let sea = NSBezierPath()
+          for i in 0...60 {
+            let x = (CGFloat(i) / 2 - 15) * k
+            let y = 6.3 + sin((x / 7.5 + pose.facing * pose.formWay) * 2 * .pi)
+            let p = NSPoint(x: size.width / 2 + x, y: size.height / 2 + y)
+            if i == 0 { sea.move(to: p) } else { sea.line(to: p) }
+          }
+          sea.lineCapStyle = .round
+          context.compositingOperation = .destinationOut
+          sea.lineWidth = 3.6
+          sea.stroke()
+          context.compositingOperation = .sourceOver
+          sea.lineWidth = 1.4
+          sea.stroke()
+        case .battery:
+          // As the one along the bar has it, whichever side the time is.
+          func box(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ r: CGFloat)
+            -> NSBezierPath
+          {
+            at.transform(
+              NSBezierPath(
+                roundedRect: NSRect(x: x, y: y, width: w, height: h), xRadius: r, yRadius: r))
+          }
+          context.compositingOperation = .sourceOver
+          let shell = box(-12, -6, 23.6, 12, 3.6)
+          shell.lineWidth = 1.2
+          shell.stroke()
+          box(12.8, -2, 1.7, 4, 0.85).fill()
+          // Its eyes are dark: cut out of the charge, or with that run down.
+          let charge = 19.6 * (darkBar ? 1 : 1 - pose.formWay)
+          if charge > 0.5 { box(-10, -4, charge, 8, min(2, charge / 2)).fill() }
+          guard pose.formWay > 0.05 else { break }
+          for side in [-1, 1] as [CGFloat] {
+            let high = 2 * pose.formWay
+            blot(
+              at.transform(
+                NSBezierPath(
+                  ovalIn: NSRect(
+                    x: side * 4.2 - 2.2 + 1.4 * pose.look, y: 0.4 - high, width: 4, height: 2 * high
+                  ))))
+            line(
+              [(side * 6.8 + pose.look, -2.6), (side * 2 + pose.look, -1.3)], 1.1 * pose.formWay, at
+            )
+          }
         case .runner:
           let p = lap(pose.formWay)
           let near = (k - 0.35) / 0.65
@@ -675,23 +752,20 @@ struct NinjaMenuBarIcon {
     return places
   }
 
-  /// Once round the inside of the box, feet to the wall.
+  /// Once round the inside of the box, feet to the wall: the floor, up and over
+  /// the ceiling, and down again.
   private static func lap(_ way: CGFloat) -> (x: CGFloat, y: CGFloat, turn: CGFloat) {
-    let corners: [(CGFloat, CGFloat, CGFloat)] = [
-      (0, -6.6, 0), (7, -6.6, 0), (9.5, -3.9, -0.125), (12.5, -1, -0.25), (12.5, 1, -0.25),
-      (9.5, 3.9, -0.375), (7, 6.6, -0.5), (-7, 6.6, -0.5), (-9.5, 3.9, -0.625), (-12.5, 1, -0.75),
-      (-12.5, -1, -0.75), (-9.5, -3.9, -0.875), (-7, -6.6, -1), (0, -6.6, -1),
-    ]
-    let lengths = zip(corners, corners.dropFirst()).map { hypot($1.0 - $0.0, $1.1 - $0.1) }
-    var left = min(1, max(0, way)) * lengths.reduce(0, +)
-    for (i, length) in lengths.enumerated() {
-      if left <= length || i == lengths.count - 1 {
-        let (a, b, t) = (corners[i], corners[i + 1], min(1, left / length))
-        return (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t, a.2 + (b.2 - a.2) * t)
-      }
-      left -= length
-    }
-    return (0, -6.6, 0)
+    let (flat, r) = (5.9, 5.4) as (CGFloat, CGFloat)
+    let bend = .pi * r
+    var left = min(1, max(0, way)) * (4 * flat + 2 * bend)
+    if left < flat { return (left, -r, 0) }
+    left -= flat
+    if left < bend { return (flat + r * sin(left / r), -r * cos(left / r), -left / bend / 2) }
+    left -= bend
+    if left < 2 * flat { return (flat - left, r, -0.5) }
+    left -= 2 * flat
+    if left < bend { return (-flat - r * sin(left / r), r * cos(left / r), -0.5 - left / bend / 2) }
+    return (left - bend - flat, -r, -1)
   }
 
   /// Its corners stay round, however it is squashed.

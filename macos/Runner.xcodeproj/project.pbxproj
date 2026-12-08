@@ -28,6 +28,7 @@
 		A1E7C0D2B3F4958607182931 /* NinjaMenuBarTimer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1E7C0D2B3F4958607182930 /* NinjaMenuBarTimer.swift */; };
 		A1E7C0D2B3F4958607182937 /* NinjaMenuBarMoves.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1E7C0D2B3F4958607182936 /* NinjaMenuBarMoves.swift */; };
 		A1E7C0D2B3F4958607182935 /* NinjaTaskPrompt.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1E7C0D2B3F4958607182934 /* NinjaTaskPrompt.swift */; };
+		A1E7C0D2B3F4958607182A35 /* NinjaMenuToggle.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1E7C0D2B3F4958607182A34 /* NinjaMenuToggle.swift */; };
 		A1E7C0D2B3F4958607182933 /* NinjaMenuBarIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1E7C0D2B3F4958607182932 /* NinjaMenuBarIcon.swift */; };
 		33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33CC10F02044A3C60003C045 /* AppDelegate.swift */; };
 		33CC10F32044A3C60003C045 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 33CC10F22044A3C60003C045 /* Assets.xcassets */; };
@@ -114,6 +115,7 @@
 		A1E7C0D2B3F4958607182930 /* NinjaMenuBarTimer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NinjaMenuBarTimer.swift; sourceTree = "<group>"; };
 		A1E7C0D2B3F4958607182936 /* NinjaMenuBarMoves.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NinjaMenuBarMoves.swift; sourceTree = "<group>"; };
 		A1E7C0D2B3F4958607182934 /* NinjaTaskPrompt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NinjaTaskPrompt.swift; sourceTree = "<group>"; };
+		A1E7C0D2B3F4958607182A34 /* NinjaMenuToggle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NinjaMenuToggle.swift; sourceTree = "<group>"; };
 		A1E7C0D2B3F4958607182932 /* NinjaMenuBarIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NinjaMenuBarIcon.swift; sourceTree = "<group>"; };
 		33CC10F02044A3C60003C045 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		33CC10F22044A3C60003C045 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = Runner/Assets.xcassets; sourceTree = "<group>"; };
@@ -255,6 +257,7 @@
 				A1E7C0D2B3F4958607182930 /* NinjaMenuBarTimer.swift */,
 				A1E7C0D2B3F4958607182936 /* NinjaMenuBarMoves.swift */,
 				A1E7C0D2B3F4958607182934 /* NinjaTaskPrompt.swift */,
+				A1E7C0D2B3F4958607182A34 /* NinjaMenuToggle.swift */,
 				A1E7C0D2B3F4958607182932 /* NinjaMenuBarIcon.swift */,
 				33CC11122044BFA00003C045 /* MainFlutterWindow.swift */,
 				33E51913231747F40026EE4D /* DebugProfile.entitlements */,
@@ -642,6 +645,7 @@
 				A1E7C0D2B3F4958607182931 /* NinjaMenuBarTimer.swift in Sources */,
 				A1E7C0D2B3F4958607182937 /* NinjaMenuBarMoves.swift in Sources */,
 				A1E7C0D2B3F4958607182935 /* NinjaTaskPrompt.swift in Sources */,
+				A1E7C0D2B3F4958607182A35 /* NinjaMenuToggle.swift in Sources */,
 				A1E7C0D2B3F4958607182933 /* NinjaMenuBarIcon.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
 				D0162BB5A7C8BBA4AE9F9A98 /* WidgetFiles.swift in Sources */,

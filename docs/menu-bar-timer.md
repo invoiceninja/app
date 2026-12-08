@@ -2,7 +2,7 @@
 
 Companion to CLAUDE.md § Architecture — at a glance. The running task's timer in the Mac's menu bar, Windows' taskbar and Linux's system tray (invoiceninja/invoiceninja#3142): what it shows, whose timers count, and why closing the window stops quitting the app. Windows and Linux differ only as their own sections say.
 
-- `macos/Runner/NinjaMenuBarTimer.swift` draws the icon and the menu, and counts the time; `NinjaTaskPrompt.swift` asks what to time; `NinjaMenuBarIcon.swift` draws the icon and `NinjaMenuBarMoves.swift` holds its moves.
+- `macos/Runner/NinjaMenuBarTimer.swift` draws the icon and the menu, and counts the time; `NinjaTaskPrompt.swift` asks what to time; `NinjaMenuToggle.swift` is a row that leaves the menu open; `NinjaMenuBarIcon.swift` draws the icon and `NinjaMenuBarMoves.swift` holds its moves.
 - `lib/app/menu_bar/menu_bar_timer.dart` decides what is drawn and carries out what is chosen; `lib/domain/menu_bar/menu_bar_state.dart` builds the state it sends.
 - `lib/app/menu_bar/menu_bar_timer_host.dart` connects that to the strings and the router. Only `main.dart` mounts it, on macOS, Windows and Linux.
 
@@ -55,6 +55,10 @@ Today, This Week, This Month and Last Month, each on or off under Show Totals (`
 **A total that isn't known is a dash, never a zero.** The cache holds only the tasks the user has browsed, so the totals need one read of the tasks that can hold time since the earliest of them began (`TaskRepository.fetchWorkedSince`; time can't be logged on a task without changing it, and a month's margin allows for time entered ahead). It is made once a launch and again every six hours, with the `/refresh` deltas between; a total whose tasks weren't read today isn't known. Today alone shows whatever this Mac has.
 
 **Compare shows the earlier time itself, not how far ahead or behind.** "▼ 4:30" is a stock ticker about somebody's work; two times in a column compare at a glance, and a short week is only a smaller number. It is the earlier period up to this same point: last week by this weekday and time, last month by this day and time, and for today the same weekday last week, since a Monday and a Sunday aren't alike. Dart sends the earlier period's spans already moved into this one, so the menu goes on counting them with nothing sent.
+
+## The totals are ticked with the menu left open, and Show Totals is above them
+
+A click on a menu's own row always closes it, so each choice is a view (`NinjaMenuToggle`), which a menu leaves to handle its own clicks; by keyboard, Return still closes it. The totals change as they are ticked (`refreshTotals`), the one time an open menu does, because the pointer is in the submenu and nothing moves under it. Show Totals comes first because an open menu's highlight stays where it was while its row moves: with the totals above, ticking one left a different row highlighted.
 
 ## The time sits on the side the menu bar grows towards
 

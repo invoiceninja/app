@@ -20,6 +20,29 @@ public static class Win {
   public static extern uint RegisterWindowMessage(string name);
   [DllImport("user32.dll")]
   public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")]
+  public static extern IntPtr GetParent(IntPtr h);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+  public static extern int GetClassName(IntPtr h, System.Text.StringBuilder name, int length);
+  public delegate bool EachWindow(IntPtr h, IntPtr data);
+  [DllImport("user32.dll")]
+  public static extern bool EnumWindows(EachWindow each, IntPtr data);
+  // What Flutter counts before it asks Dart whether to quit: the windows of a
+  // process that nothing owns. It asks only with one left.
+  public static string Unowned(int pid) {
+    var found = new System.Collections.Generic.List<string>();
+    EnumWindows((h, _) => {
+      uint owner;
+      GetWindowThreadProcessId(h, out owner);
+      if (owner == (uint)pid && GetParent(h) == IntPtr.Zero) {
+        var name = new System.Text.StringBuilder(256);
+        GetClassName(h, name, 256);
+        found.Add(name + (IsWindowVisible(h) ? "" : " (hidden)"));
+      }
+      return true;
+    }, IntPtr.Zero);
+    return string.Join(", ", found);
+  }
 }
 '@
 
@@ -103,6 +126,8 @@ Start-Sleep -Milliseconds 700
 Post $main $close
 Alive 'closing it with the menu open'
 Post $tray $cancel
+
+Write-Host ('Windows that count: ' + [Win]::Unowned($app.Id))
 
 # With the session ending the close is meant, and Dart is asked first.
 Post $main 0x0016 0   # WM_ENDSESSION, not ending

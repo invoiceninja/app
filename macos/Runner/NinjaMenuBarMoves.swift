@@ -146,11 +146,11 @@ extension NinjaMenuBarIcon {
       ],
       \.lift: hop(0, 0.7, 0.17) + hop(0.28, 0.7, 0.17),
       \.flap: [
-        Key(0, to: 0, over: 0.06), Key(0.63, to: 3, over: 0.1, .rise),
+        Key(0, to: 0, over: 0.1), Key(0.63, to: 3, over: 0.1, .rise),
         Key(0.73, to: 1.95, over: 0.24, .spring), Key(1.05, to: 0.7, over: 0.07, .fall),
         Key(1.12, to: 1, over: 0.36, .spring),
       ],
-      \.rise: [Key(0, to: 0, over: 0.06), Key(0.66, to: 1, over: 0.28, .spring)],
+      \.rise: [Key(0, to: 0, over: 0.1), Key(0.66, to: 1, over: 0.28, .spring)],
       \.eyes: [Key(0.66, to: 1.15, over: 0.1), Key(1, to: 1, over: 0.1)],
       \.tall: [
         Key(0.47, to: 0.8, over: 0.13), Key(0.62, to: 1.08, over: 0.06, .rise),
@@ -170,7 +170,7 @@ extension NinjaMenuBarIcon {
         Key(1.12, to: 1, over: 0.36, .spring),
       ],
       \.rise: [
-        Key(0, to: 0, over: 0.05), Key(0.06, to: 0.8, over: 0.24, .spring),
+        Key(0.06, to: 0.8, over: 0.24, .spring),
         Key(0.64, to: 0, over: 0.1, .fall), Key(0.9, to: 1, over: 0.2, .spring),
       ],
       \.look: [
@@ -389,13 +389,13 @@ extension NinjaMenuBarIcon {
   static let neck = Move(
     to: .awake,
     [
-      \.left: [Key(0, to: 0.45, over: 0.01), Key(1.02, to: 1, over: 0.08)],
-      \.right: [Key(0, to: 0.45, over: 0.01), Key(1.02, to: 1, over: 0.08)],
+      \.left: [Key(0, to: 0.45, over: 0.12), Key(1.02, to: 1, over: 0.08)],
+      \.right: [Key(0, to: 0.45, over: 0.12), Key(1.02, to: 1, over: 0.08)],
       \.flap: [
         Key(0.04, to: 1.1, over: 0.26), Key(1.02, to: 0.72, over: 0.07, .fall),
         Key(1.1, to: 1, over: 0.3, .spring),
       ],
-      \.rise: [Key(0, to: 0, over: 0.02), Key(0.08, to: 1, over: 0.24)],
+      \.rise: [Key(0.08, to: 1, over: 0.24)],
       \.tilt: [
         Key(0.4, to: -1, over: 0.06), Key(0.46, to: 5, over: 0.06, .rise),
         Key(0.68, to: -5, over: 0.08, .rise), Key(0.94, to: 0, over: 0.1),
@@ -413,10 +413,10 @@ extension NinjaMenuBarIcon {
     to: .awake, with: .letter,
     [
       \.flap: [
-        Key(0, to: 0, over: 0.05), Key(0.1, to: 1.5, over: 0.2, .rise),
+        Key(0, to: 0, over: 0.1), Key(0.1, to: 1.5, over: 0.2, .rise),
         Key(1.3, to: 0.72, over: 0.08, .fall), Key(1.4, to: 1, over: 0.3, .spring),
       ],
-      \.rise: [Key(0, to: 0, over: 0.02), Key(0.5, to: 1, over: 0.02)],
+      \.rise: [Key(0, to: 0, over: 0.1), Key(0.5, to: 1, over: 0.02)],
       \.propSize: [
         Key(0.22, to: 0.92, over: 0.18, .rise), Key(0.8, to: 0.25, over: 0.16),
         Key(1.24, to: 0, over: 0.1, .fall),
@@ -447,8 +447,8 @@ extension NinjaMenuBarIcon {
         Key(1.12, to: 1, over: 0.34, .spring),
       ],
       \.rise: [Key(0, to: 0, over: 0.1), Key(0.36, to: 1, over: 0.02)],
-      \.left: [Key(0, to: 0, over: 0.01), Key(0.82, to: 1, over: 0.08)],
-      \.right: [Key(0, to: 0, over: 0.01), Key(0.82, to: 1, over: 0.08)],
+      \.left: [Key(0, to: 0, over: 0.1), Key(0.82, to: 1, over: 0.08)],
+      \.right: [Key(0, to: 0, over: 0.1), Key(0.82, to: 1, over: 0.08)],
     ])
 
   /// Once round the walls.
@@ -807,7 +807,7 @@ extension NinjaMenuBarIcon {
       \.flap: [Key(0, to: 1.3, over: 0.14), Key(0.2, to: 0, over: 0.4, .fall)],
       \.rise: [Key(0, to: 1, over: 0.1), Key(0.3, to: 0, over: 0.3, .fall)],
       \.tall: [
-        Key(0, to: 1.06, over: 0.16), Key(0.18, to: 0.16, over: 0.7), Key(1.12, to: 1, over: 0.14),
+        Key(0, to: 1.06, over: 0.16), Key(0.18, to: 0.3, over: 0.7), Key(1.12, to: 1, over: 0.14),
         Key(1.26, to: 0.94, over: 0.1), Key(1.36, to: 1, over: 0.2),
       ],
       \.tilt: shake(0.2, 1.1, 8, each: 0.07),
@@ -1011,8 +1011,8 @@ extension NinjaMenuBarIcon {
         Key(1.52, to: 0.75, over: 0.07, .fall), Key(1.6, to: 1, over: 0.3, .spring),
       ],
       \.rise: [Key(0, to: 0, over: 0.1), Key(0.52, to: 1, over: 0.26)],
-      \.left: [Key(0, to: 0.2, over: 0.01), Key(0.84, to: 1, over: 0.14)] + blink(1.36),
-      \.right: [Key(0, to: 0.2, over: 0.01), Key(0.84, to: 1, over: 0.14)] + blink(1.36),
+      \.left: [Key(0, to: 0.2, over: 0.1), Key(0.84, to: 1, over: 0.14)] + blink(1.36),
+      \.right: [Key(0, to: 0.2, over: 0.1), Key(0.84, to: 1, over: 0.14)] + blink(1.36),
       \.look: [Key(0.8, to: -0.8, over: 0.12), Key(1.3, to: 0, over: 0.1)],
       \.propSize: [Key(0.2, to: 0.92, over: 0), Key(1.04, to: 0, over: 0.16, .fall)],
       \.propX: [Key(0.2, to: -6, over: 0)],
@@ -1059,6 +1059,138 @@ extension NinjaMenuBarIcon {
         Key(0.2, to: 0, over: 0), Key(0.22, to: 0.8, over: 0.36, .rise),
         Key(0.58, to: 1.6, over: 0.4),
         Key(0.98, to: 2.7, over: 0.6, .rise),
+      ],
+    ])
+
+  // MARK: The latest
+
+  /// A start: the wrong animal.
+  static let rabbit = Move(
+    to: .awake, with: .ears,
+    [
+      \.tall: [
+        Key(0, to: 0.72, over: 0.2), Key(1.28, to: 1.04, over: 0.08, .rise),
+        Key(1.36, to: 1, over: 0.2), Key(1.9, to: 0.93, over: 0.05, .rise),
+        Key(1.95, to: 1, over: 0.3, .spring),
+      ],
+      \.flap: [
+        Key(0.06, to: 0.6, over: 0.16), Key(1.04, to: 0, over: 0.1, .fall),
+        Key(1.3, to: 1.6, over: 0.1, .rise), Key(1.86, to: 0.75, over: 0.07, .fall),
+        Key(1.94, to: 1, over: 0.3, .spring),
+      ],
+      \.rise: [Key(0, to: 0, over: 0.1), Key(1.3, to: 1, over: 0.2, .spring)],
+      \.look: [
+        Key(1.48, to: -1, over: 0.06), Key(1.64, to: 1, over: 0.08), Key(1.8, to: 0, over: 0.06),
+      ],
+      \.propSize: [Key(0.2, to: 1, over: 0), Key(1.16, to: 0, over: 0)],
+      \.propY: [
+        Key(0.2, to: -7, over: 0), Key(0.26, to: 0.7, over: 0.16, .rise),
+        Key(0.42, to: 0.3, over: 0.1),
+        Key(1, to: -7, over: 0.13, .fall),
+      ],
+      \.propTurn: shake(0.58, 0.04, 4, each: 0.08),
+    ])
+
+  /// A start: some heavy lifting.
+  static let barbell = Move(
+    to: .awake, with: .barbell,
+    [
+      \.tall: [
+        Key(0, to: 0.7, over: 0.2), Key(1.42, to: 0.62, over: 0.05, .rise),
+        Key(1.48, to: 1, over: 0.36, .spring),
+      ],
+      \.flap: [
+        Key(0, to: 1, over: 0.16), Key(0.24, to: 0.8, over: 0.1), Key(0.8, to: 1.45, over: 0.1),
+        Key(1.46, to: 1, over: 0.3, .spring),
+      ],
+      \.rise: [Key(0.04, to: 1, over: 0.16)],
+      \.left: [
+        Key(0.24, to: 0, over: 0.08), Key(0.8, to: -1, over: 0.1), Key(1.28, to: 1, over: 0.06),
+      ],
+      \.right: [
+        Key(0.24, to: 0, over: 0.08), Key(0.8, to: -1, over: 0.1), Key(1.28, to: 1, over: 0.06),
+      ],
+      \.side: shake(0.26, 0.6, 7, each: 0.06),
+      \.propSize: [Key(0.2, to: 1, over: 0), Key(1.46, to: 0, over: 0)],
+      \.propY: [
+        Key(0.2, to: -1, over: 0), Key(0.24, to: 4.4, over: 0.16, .rise),
+        Key(0.42, to: 3.8, over: 0.14), Key(0.6, to: 6.3, over: 0.16, .rise),
+        Key(1.3, to: -1, over: 0.13, .fall),
+      ],
+      \.propTurn: shake(0.62, 0.011, 5, each: 0.1),
+    ])
+
+  /// A stop: it comes back.
+  static let boomerang = Move(
+    to: .awake, with: .dart,
+    [
+      \.tall: [
+        Key(0, to: 0.72, over: 0.18), Key(0.5, to: 1, over: 0.14),
+        Key(1.1, to: 0.66, over: 0.07, .rise),
+        Key(1.56, to: 1, over: 0.4, .spring),
+      ],
+      \.tilt: [
+        Key(0.26, to: -3, over: 0.1), Key(0.36, to: 2, over: 0.06, .rise),
+        Key(0.5, to: 0, over: 0.12),
+      ],
+      \.look: [
+        Key(0.3, to: 1, over: 0.06), Key(0.62, to: 0, over: 0.06), Key(1.04, to: -1, over: 0.05),
+        Key(1.26, to: 1, over: 0.2), Key(1.7, to: 0, over: 0.08),
+      ],
+      \.left: [Key(0.66, to: -1, over: 0.08), Key(1.02, to: 1, over: 0.05)] + blink(1.64),
+      \.right: [Key(0.66, to: -1, over: 0.08), Key(1.02, to: 1, over: 0.05)] + blink(1.64),
+      \.flap: [
+        Key(0.64, to: 1.3, over: 0.1), Key(1.06, to: 1.5, over: 0.06, .rise),
+        Key(1.7, to: 1, over: 0.3, .spring),
+      ],
+      \.propSize: [
+        Key(0.2, to: 1, over: 0.08), Key(0.46, to: 0, over: 0.04), Key(1.18, to: 1, over: 0.03),
+        Key(1.46, to: 0, over: 0.04),
+      ],
+      \.propX: [
+        Key(0.2, to: -4, over: 0), Key(0.36, to: 13, over: 0.13, .rise), Key(0.8, to: -13, over: 0),
+        Key(1.18, to: 13, over: 0.32),
+      ],
+      \.propY: [Key(0.2, to: 2, over: 0), Key(0.22, to: 6.2, over: 0.1, .rise)],
+      \.propTurn: [Key(0.2, to: 0, over: 0), Key(0.22, to: 3, over: 1.3)],
+    ])
+
+  /// Nodding off: drifting, more like.
+  static let boat = Move(
+    to: .asleep, as: .boat,
+    [
+      \.left: [Key(0, to: 0, over: 0.14)], \.right: [Key(0, to: 0, over: 0.14)],
+      \.flap: [Key(0, to: 1.1, over: 0.12), Key(0.24, to: 0, over: 0.04)],
+      \.rise: [Key(0, to: 1, over: 0.1), Key(0.24, to: 0, over: 0.04)],
+      \.flip: [Key(0.12, to: 0.25, over: 0.12), Key(1.92, to: 0, over: 0.12)],
+      \.tall: [
+        Key(0, to: 0.88, over: 0.14), Key(0.3, to: 1, over: 0.1), Key(2.06, to: 0.93, over: 0.08),
+        Key(2.14, to: 1, over: 0.22),
+      ],
+      \.folded: [Key(0.24, to: 1, over: 0.14), Key(1.82, to: 0, over: 0.14)],
+      \.formWay: [Key(0.2, to: 0, over: 0), Key(0.26, to: 2, over: 1.7)],
+      \.formY: [
+        Key(0.2, to: 0, over: 0), Key(0.4, to: 0.9, over: 0.3), Key(0.7, to: -0.3, over: 0.36),
+        Key(1.06, to: 0.9, over: 0.36), Key(1.42, to: 0, over: 0.36),
+      ],
+      \.formTurn: shake(0.4, 0.035, 4, each: 0.3),
+    ])
+
+  /// The menu, asleep: nobody here. Just a battery.
+  static let undercover = Move(
+    to: .asleep, as: .battery,
+    [
+      \.tall: [
+        Key(0, to: 0.86, over: 0.18), Key(0.32, to: 1, over: 0.06),
+        Key(1.72, to: 0.92, over: 0.06, .rise),
+        Key(1.78, to: 1, over: 0.3, .spring),
+      ],
+      \.folded: [Key(0.2, to: 1, over: 0.12), Key(1.62, to: 0, over: 0.12)],
+      \.formWay: [
+        Key(0.2, to: 0, over: 0), Key(0.66, to: 1, over: 0.1), Key(1.44, to: 0, over: 0.08),
+      ],
+      \.look: [
+        Key(0.86, to: -1, over: 0.08), Key(1.1, to: 1, over: 0.1), Key(1.34, to: 0, over: 0.06),
       ],
     ])
 
@@ -1181,6 +1313,7 @@ struct NinjaMenuBarCast {
         ("wake", .favourite, Icon.wake), ("rattle", .common, Icon.rattle),
         ("periscope", .common, Icon.periscope), ("neck", .common, Icon.neck),
         ("letter", .occasional, Icon.letter), ("poof", .occasional, Icon.poof),
+        ("barbell", .occasional, Icon.barbell), ("rabbit", .rare, Icon.rabbit),
         ("parkour", .blueMoon, Icon.parkour),
       ]
     case .switched:
@@ -1195,7 +1328,8 @@ struct NinjaMenuBarCast {
         ("wink", .favourite, Icon.wink), ("glee", .common, Icon.glee),
         ("stamped", .common, Icon.stamped), ("chop", .common, Icon.chop),
         ("nod", .common, Icon.nod), ("slash", .occasional, Icon.slash),
-        ("shades", .occasional, Icon.shades), ("airmail", .rare, Icon.airmail),
+        ("shades", .occasional, Icon.shades),
+        ("boomerang", .occasional, Icon.boomerang), ("airmail", .rare, Icon.airmail),
         ("crane", .blueMoon, Icon.crane),
       ]
     case .nap:
@@ -1203,6 +1337,7 @@ struct NinjaMenuBarCast {
         ("doze", .favourite, Icon.doze), ("yawn", .common, Icon.yawn),
         ("faint", .common, Icon.faint),
         ("bubble", .occasional, Icon.bubble), ("deflate", .occasional, Icon.deflate),
+        ("boat", .rare, Icon.boat),
       ]
     case .menu(awake: true, _):
       return [
@@ -1215,7 +1350,7 @@ struct NinjaMenuBarCast {
       return [
         ("peek", .favourite, Icon.peek), ("oneEye", .common, Icon.oneEye),
         ("startle", .common, Icon.startle), ("snore", .common, Icon.snore),
-        ("note", .occasional, Icon.note),
+        ("note", .occasional, Icon.note), ("undercover", .rare, Icon.undercover),
       ]
     case .slept:
       return [

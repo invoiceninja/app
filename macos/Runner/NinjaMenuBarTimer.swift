@@ -118,6 +118,9 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
   private var activity: NSObjectProtocol?
   private var liveRows: [(item: NSMenuItem, update: () -> Void)] = []
   private var menuOpen = false
+  private var totalRows: [NSMenuItem] = []
+  private var choiceRows: [String: NinjaMenuToggle] = [:]
+  private let totalsMenu = NinjaToggleMenu()
   private var justStopped: String?
   /// The stops chosen here and the time each was to end at: only these are
   /// confirmed with a ✓, since the length of any other is not known here.
@@ -163,6 +166,7 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     } else {
       justStopped = nil
     }
+    if totalsMenu.isOpen { refreshTotals() }
     if old.visible && state.animated && !old.animated {
       play(NinjaMenuBarIcon.hello(restingPose))
     }
@@ -461,6 +465,8 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
   func menuDidClose(_ menu: NSMenu) {
     menuOpen = false
     liveRows = []
+    totalRows = []
+    choiceRows = [:]
     tick()
     // A timer started on a phone. Not as it opens, which would stall the menu
     // for news it can't show until the next time.
@@ -705,42 +711,77 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
 
   /// The totals, and which of them to show.
   private func addTotals(to menu: NSMenu) {
-    for total in state.totals {
-      let item = NSMenuItem(title: total.label, action: nil, keyEquivalent: "")
+    // First, since an open menu's highlight doesn't move with its row: the
+    // totals come and go below it. They are all made now, to be shown and hidden
+    // while it is open.
+    let show = NSMenuItem(title: text("showTotals"), action: nil, keyEquivalent: "")
+    menu.addItem(show)
+    totalRows = (0..<state.totalChoices.count * 2).map { _ in
+      let item = NSMenuItem(title: "", action: nil, keyEquivalent: "")
       item.isEnabled = false
-      live(item, title: total.label, dimmed: true) { [weak self] in
-        guard let worked = self?.worked(total) else { return nil }
-        return worked
-      }
-      menu.addItem(item)
-      // The earlier figure itself, never how far ahead or behind: a short week
-      // is only a smaller number.
-      guard let label = total.earlierLabel else { continue }
-      if total.earlier != nil, (earlier(total) ?? 0) < 60 { continue }
-      let before = NSMenuItem(title: label, action: nil, keyEquivalent: "")
-      before.isEnabled = false
-      live(before, title: label, dimmed: true, small: true) { [weak self] in
-        self?.earlier(total)
-      }
-      menu.addItem(before)
+      return item
     }
+    totalRows.forEach(menu.addItem)
+    fillTotals()
 
     let choices = NSMenu()
     choices.autoenablesItems = false
     choices.userInterfaceLayoutDirection = menu.userInterfaceLayoutDirection
-    for choice in state.totalChoices {
-      let item = row(choice.title) { [weak self] in self?.choose("toggleTotal", choice.id) }
-      item.state = choice.on ? .on : .off
-      choices.addItem(item)
-    }
+    choices.delegate = totalsMenu
+    choiceRows = [:]
+    for choice in state.totalChoices { addChoice(choice.id, choice.title, to: choices) }
     choices.addItem(.separator())
-    let compare = row(text("compare")) { [weak self] in self?.choose("toggleTotal", "compare") }
-    compare.state = state.compare ? .on : .off
-    compare.isEnabled = state.canCompare
-    choices.addItem(compare)
-    let show = NSMenuItem(title: text("showTotals"), action: nil, keyEquivalent: "")
+    addChoice("compare", text("compare"), to: choices)
+    showChosen()
     show.submenu = choices
-    menu.addItem(show)
+  }
+
+  /// Ticked and unticked with the menu left open, to tick more than one.
+  private func addChoice(_ id: String, _ title: String, to menu: NSMenu) {
+    let item = row(title) { [weak self] in self?.choose("toggleTotal", id) }
+    let toggle = NinjaMenuToggle(title: title, rtl: state.rtl) { [weak self] in
+      self?.choose("toggleTotal", id)
+    }
+    item.view = toggle
+    choiceRows[id] = toggle
+    menu.addItem(item)
+  }
+
+  private func showChosen() {
+    for choice in state.totalChoices { choiceRows[choice.id]?.isOn = choice.on }
+    choiceRows["compare"]?.isOn = state.compare
+    choiceRows["compare"]?.isEnabled = state.canCompare
+  }
+
+  /// With the choices open, so that each is seen to take effect.
+  private func refreshTotals() {
+    showChosen()
+    column = max(column, nameWidth(state.totals.flatMap { [$0.label, $0.earlierLabel ?? ""] }))
+    fillTotals()
+    liveRows.forEach { $0.update() }
+  }
+
+  private func fillTotals() {
+    liveRows.removeAll { live in totalRows.contains { $0 === live.item } }
+    var spare = totalRows[...]
+    for total in state.totals {
+      guard let item = spare.popFirst() else { break }
+      live(item, title: total.label, dimmed: true) { [weak self] in
+        guard let worked = self?.worked(total) else { return nil }
+        return worked
+      }
+      item.isHidden = false
+      // The earlier figure itself, never how far ahead or behind: a short week
+      // is only a smaller number.
+      guard let label = total.earlierLabel else { continue }
+      if total.earlier != nil, (earlier(total) ?? 0) < 60 { continue }
+      guard let before = spare.popFirst() else { break }
+      live(before, title: label, dimmed: true, small: true) { [weak self] in
+        self?.earlier(total)
+      }
+      before.isHidden = false
+    }
+    spare.forEach { $0.isHidden = true }
   }
 
   /// Worked in [total]'s period, with what is running now.
@@ -786,19 +827,21 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     small: Bool = false, _ value: @escaping () -> String
   ) {
     let size = NSFont.menuFont(ofSize: 0).pointSize - (small ? 2 : 0)
-    let paragraph = NSMutableParagraphStyle()
-    paragraph.baseWritingDirection = state.rtl ? .rightToLeft : .leftToRight
     // Times end in line, however long.
     let widest = ("100:00:00" as NSString).size(withAttributes: [
       .font: NSFont.monospacedDigitSystemFont(
         ofSize: NSFont.menuFont(ofSize: 0).pointSize, weight: .regular)
     ]).width
-    paragraph.tabStops = [
-      NSTextTab(textAlignment: state.rtl ? .left : .right, location: column + 16 + ceil(widest))
-    ]
     let color: NSColor = dimmed ? .secondaryLabelColor : .labelColor
     let update = { [weak self, weak item] in
       guard let self = self, let item = item else { return }
+      let paragraph = NSMutableParagraphStyle()
+      paragraph.baseWritingDirection = self.state.rtl ? .rightToLeft : .leftToRight
+      paragraph.tabStops = [
+        NSTextTab(
+          textAlignment: self.state.rtl ? .left : .right,
+          location: self.column + 16 + ceil(widest))
+      ]
       let line = NSMutableAttributedString(
         string: title,
         attributes: [
