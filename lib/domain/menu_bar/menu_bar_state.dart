@@ -1,7 +1,8 @@
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/home_widgets/widget_snapshot_builder.dart'
-    show widgetTaskTitle, workedToday;
+    show widgetTaskTitle;
+import 'package:admin/domain/menu_bar/time_totals.dart';
 
 /// How many tasks the menu offers to start.
 const int kMenuBarRecentTasks = 5;
@@ -81,7 +82,8 @@ Map<String, Object?> buildMenuBarState({
   required bool military,
   required bool rtl,
   required String localeTag,
-  required DateTime now,
+  required List<Map<String, Object?>> totals,
+  required TimeTotalsChoice totalsChoice,
   required String Function(String key, [Map<String, String>? params]) tr,
 }) {
   String title(Task t) {
@@ -94,8 +96,6 @@ Map<String, Object?> buildMenuBarState({
     return client.isEmpty ? title(t) : '${title(t)} – ${_short(client)}';
   }
 
-  final local = now.toLocal();
-  final midnight = DateTime(local.year, local.month, local.day);
   return {
     'visible': true,
     'companyId': companyId,
@@ -127,8 +127,17 @@ Map<String, Object?> buildMenuBarState({
           {'id': t.id, 'title': rowTitle(t)},
     ],
     'due': locked || due == null ? null : {'id': due.id, 'title': title(due)},
-    'todayStart': midnight.millisecondsSinceEpoch,
-    'todaySeconds': workedToday([...running, ...recent], now: now).inSeconds,
+    'totals': locked ? const <Object?>[] : totals,
+    'totalChoices': [
+      for (final total in TimeTotal.values)
+        {
+          'id': total.name,
+          'title': tr(total.labelKey),
+          'on': totalsChoice.shown.contains(total),
+        },
+    ],
+    'compare': totalsChoice.compare,
+    'canCompare': totalsChoice.canCompare,
     'strings': {
       'timer': tr('timer'),
       'stop': tr('stop'),
@@ -142,7 +151,9 @@ Map<String, Object?> buildMenuBarState({
       'resume': tr('resume_named_task', {'task': '{task}'}),
       'recent': tr('recent_tasks'),
       'dueNow': tr('due_now'),
-      'today': tr('today'),
+      'showTotals': tr('show_totals'),
+      'compare': tr('compare'),
+      'unknown': tr('not_available'),
       'newTask': tr('new_task'),
       'question': tr('what_are_you_working_on'),
       'stops': tr('stops_named_task', {'task': '{task}'}),

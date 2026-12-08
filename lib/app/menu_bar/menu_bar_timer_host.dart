@@ -11,6 +11,7 @@ import 'package:admin/app/services.dart';
 import 'package:admin/data/prefs/device_pref.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/data/services/menu_bar_bridge.dart';
+import 'package:admin/domain/menu_bar/time_totals.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/settings/state/settings_reveal_controller.dart';
 import 'package:admin/ui/features/tasks/widgets/running_timer_pill.dart'
@@ -44,6 +45,16 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
     DevicePrefKeys.menuBarTimerUsedOn,
     fallback: '',
   );
+  late final DevicePref<String> _totals = DevicePref<String>(
+    _services.devicePrefs,
+    DevicePrefKeys.menuBarTotals,
+    fallback: TimeTotalsChoice.initial.stored,
+  );
+  late final DevicePref<String> _totalsFetch = DevicePref<String>(
+    _services.devicePrefs,
+    DevicePrefKeys.menuBarTotalsFetch,
+    fallback: '{}',
+  );
   late final MenuBarTimer _timer = MenuBarTimer(
     bridge: MenuBarBridge(),
     tasks: _services.tasks,
@@ -54,6 +65,17 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
     enabled: _services.menuBarTimer,
     animated: _services.menuBarAnimations,
     usedOn: _usedOn,
+    totals: _totals,
+    setTotals: _totals.set,
+    totalsFetch: (companyId) =>
+        TimeTotalsFetch.read(_totalsFetch.value, companyId),
+    setTotalsFetch: (companyId, fetch) =>
+        _totalsFetch.set(fetch.storedIn(_totalsFetch.value, companyId)),
+    firstDayOfWeek: (companyId) async =>
+        int.tryParse(
+          (await _services.company.get(companyId))?.firstDayOfWeek ?? '',
+        ) ??
+        0,
     setEnabled: _services.menuBarTimer.set,
     setUsedOn: _usedOn.set,
     military: (companyId) =>
@@ -164,6 +186,8 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
     widget.router.routerDelegate.removeListener(_onRoute);
     _timer.dispose();
     _usedOn.dispose();
+    _totals.dispose();
+    _totalsFetch.dispose();
     super.dispose();
   }
 

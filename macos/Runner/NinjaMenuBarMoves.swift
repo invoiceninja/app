@@ -1158,13 +1158,15 @@ struct NinjaMenuBarCast {
       return (65, [("shrug", .favourite, Icon.shrug)])
     case .stopped(let after) where after >= 4 * 3600:
       return (75, [("exhale", .common, Icon.exhale), ("shades", .common, Icon.shades)])
-    case .menu(true, let times) where times >= 3:
+    // Pestered, it says so once, and then puts up with it: someone clicking to
+    // see what it does next saw its back every time.
+    case .menu(true, let times) where (6...8).contains(times):
       let cross: [Part] = [
         ("stare", .common, Icon.stare), ("eyeRoll", .common, Icon.eyeRoll),
         ("coldShoulder", .common, Icon.coldShoulder),
       ]
-      return (100, [cross[min(times, 5) - 3]])
-    case .menu(false, let times) where times >= 3:
+      return (100, [cross[times - 6]])
+    case .menu(false, 6):
       return (100, [("notNow", .common, Icon.notNow)])
     default:
       return (0, [])

@@ -20,6 +20,19 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     let title: String
   }
 
+  /// Time worked in a period. A nil figure isn't known, which is not zero.
+  struct Total {
+    let label: String
+    let start: Date
+    let end: Date
+    /// Last month, which time running now doesn't roll on from.
+    let ended: Bool
+    let seconds: TimeInterval?
+    let earlierLabel: String?
+    /// The period before, moved into this one: (from, to), in order.
+    let earlier: [(Date, Date)]?
+  }
+
   struct State {
     var visible = false
     var locked = false
@@ -32,8 +45,10 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     var timers: [RunningTimer] = []
     var recents: [Row] = []
     var due: Row?
-    var todayStart: Date?
-    var todaySeconds: TimeInterval = 0
+    var totals: [Total] = []
+    var totalChoices: [(id: String, title: String, on: Bool)] = []
+    var compare = false
+    var canCompare = false
     var strings: [String: String] = [:]
 
     init() {}
@@ -57,8 +72,23 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
       strings = map["strings"] as? [String: String] ?? [:]
       due = row(map["due"])
       recents = (map["recents"] as? [Any] ?? []).compactMap(row)
-      todayStart = date(map["todayStart"])
-      todaySeconds = (map["todaySeconds"] as? NSNumber)?.doubleValue ?? 0
+      compare = map["compare"] as? Bool ?? false
+      canCompare = map["canCompare"] as? Bool ?? false
+      totalChoices = (map["totalChoices"] as? [[String: Any]] ?? []).map {
+        ($0["id"] as? String ?? "", $0["title"] as? String ?? "", $0["on"] as? Bool ?? false)
+      }
+      totals = (map["totals"] as? [[String: Any]] ?? []).compactMap { m in
+        guard let start = date(m["start"]), let end = date(m["end"]) else { return nil }
+        let times = (m["earlier"] as? [NSNumber])?.map { date($0)! }
+        return Total(
+          label: m["label"] as? String ?? "", start: start, end: end,
+          ended: m["ended"] as? Bool ?? false,
+          seconds: (m["seconds"] as? NSNumber)?.doubleValue,
+          earlierLabel: m["earlierLabel"] as? String,
+          earlier: times.map { times in
+            stride(from: 0, to: times.count - 1, by: 2).map { (times[$0], times[$0 + 1]) }
+          })
+      }
       timers = (map["timers"] as? [[String: Any]] ?? []).compactMap { m in
         guard let id = m["id"] as? String, let since = date(m["since"]) else { return nil }
         return RunningTimer(
@@ -419,7 +449,7 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
   func menuWillOpen(_ menu: NSMenu) {
     menuOpen = true
     chosenStops = [:]
-    let again = menuOpened.map { Date().timeIntervalSince($0) < 15 } ?? false
+    let again = menuOpened.map { Date().timeIntervalSince($0) < 8 } ?? false
     menuTimes = again ? menuTimes + 1 : 1
     menuOpened = Date()
     if frames == nil, pose == .awake || pose == .asleep {
@@ -471,6 +501,8 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
 
   private func buildUnlocked(_ menu: NSMenu) {
     let timers = state.timers.sorted { $0.since > $1.since }
+    let names = timers.map(\.title) + state.totals.flatMap { [$0.label, $0.earlierLabel ?? ""] }
+    column = nameWidth(names)
     if timers.count == 1 {
       addTimer(timers[0], to: menu)
     } else if timers.count > 1 {
@@ -481,7 +513,7 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
         submenu.userInterfaceLayoutDirection = menu.userInterfaceLayoutDirection
         addControls(for: timer, to: submenu)
         item.submenu = submenu
-        live(item, title: timer.title, width: nameWidth(timers.map(\.title))) {
+        live(item, title: timer.title) {
           [weak self] in self?.duration(since: timer.since, seconds: true) ?? ""
         }
         menu.addItem(item)
@@ -521,12 +553,7 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     }
 
     menu.addItem(.separator())
-    let today = NSMenuItem(title: text("today"), action: nil, keyEquivalent: "")
-    today.isEnabled = false
-    live(today, title: text("today"), width: timers.isEmpty ? 150 : nameWidth(timers.map(\.title)), dimmed: true) {
-      [weak self] in self?.todayTotal() ?? ""
-    }
-    menu.addItem(today)
+    addTotals(to: menu)
     menu.addItem(.separator())
     menu.addItem(row(text("open")) { [weak self] in self?.showWindow() })
     menu.addItem(row(text("settings") + "…") { [weak self] in
@@ -539,7 +566,7 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
   private func addTimer(_ timer: RunningTimer, to menu: NSMenu) {
     let head = NSMenuItem(title: timer.title, action: nil, keyEquivalent: "")
     head.isEnabled = false
-    live(head, title: timer.title, width: nameWidth([timer.title]), bold: true) { [weak self] in
+    live(head, title: timer.title, bold: true) { [weak self] in
       self?.duration(since: timer.since, seconds: true) ?? ""
     }
     menu.addItem(head)
@@ -676,15 +703,99 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     send(method, arguments, reply)
   }
 
-  /// A row with a time at its far edge, kept current while the menu is open.
+  /// The totals, and which of them to show.
+  private func addTotals(to menu: NSMenu) {
+    for total in state.totals {
+      let item = NSMenuItem(title: total.label, action: nil, keyEquivalent: "")
+      item.isEnabled = false
+      live(item, title: total.label, dimmed: true) { [weak self] in
+        guard let worked = self?.worked(total) else { return nil }
+        return worked
+      }
+      menu.addItem(item)
+      // The earlier figure itself, never how far ahead or behind: a short week
+      // is only a smaller number.
+      guard let label = total.earlierLabel else { continue }
+      if total.earlier != nil, (earlier(total) ?? 0) < 60 { continue }
+      let before = NSMenuItem(title: label, action: nil, keyEquivalent: "")
+      before.isEnabled = false
+      live(before, title: label, dimmed: true, small: true) { [weak self] in
+        self?.earlier(total)
+      }
+      menu.addItem(before)
+    }
+
+    let choices = NSMenu()
+    choices.autoenablesItems = false
+    choices.userInterfaceLayoutDirection = menu.userInterfaceLayoutDirection
+    for choice in state.totalChoices {
+      let item = row(choice.title) { [weak self] in self?.choose("toggleTotal", choice.id) }
+      item.state = choice.on ? .on : .off
+      choices.addItem(item)
+    }
+    choices.addItem(.separator())
+    let compare = row(text("compare")) { [weak self] in self?.choose("toggleTotal", "compare") }
+    compare.state = state.compare ? .on : .off
+    compare.isEnabled = state.canCompare
+    choices.addItem(compare)
+    let show = NSMenuItem(title: text("showTotals"), action: nil, keyEquivalent: "")
+    show.submenu = choices
+    menu.addItem(show)
+  }
+
+  /// Worked in [total]'s period, with what is running now.
+  private func worked(_ total: Total) -> TimeInterval? {
+    let now = Date()
+    // The day has turned since Dart last said: it starts again from nothing.
+    let over = !total.ended && now >= total.end
+    guard var sum = total.seconds else { return nil }
+    if over { sum = 0 }
+    let start = over ? total.end : total.start
+    let end = total.ended ? min(now, total.end) : now
+    for timer in state.timers {
+      sum += max(0, end.timeIntervalSince(max(timer.since, start)))
+    }
+    return sum
+  }
+
+  /// What had been worked by this point in the period before.
+  private func earlier(_ total: Total) -> TimeInterval? {
+    let now = Date()
+    guard let spans = total.earlier, now < total.end else { return nil }
+    return spans.reduce(0) { $0 + max(0, min($1.1, now).timeIntervalSince($1.0)) }
+  }
+
+  private var column: CGFloat = 150
+
+  /// A row with a duration at its far edge, kept current while the menu is
+  /// open: a running timer's to the second, a total's to the minute.
   private func live(
-    _ item: NSMenuItem, title: String, width: CGFloat, bold: Bool = false, dimmed: Bool = false,
-    _ value: @escaping () -> String
+    _ item: NSMenuItem, title: String, dimmed: Bool = false, small: Bool = false,
+    _ value: @escaping () -> TimeInterval?
   ) {
-    let size = NSFont.menuFont(ofSize: 0).pointSize
+    live(item, title: title, dimmed: dimmed, small: small) { [weak self] () -> String in
+      let interval = value()
+      let spoken = interval.map { self?.spoken($0) ?? "" } ?? self?.text("unknown") ?? ""
+      item.setAccessibilityTitle("\(title), \(spoken)")
+      return interval.map { Self.format($0, seconds: false) } ?? "—"
+    }
+  }
+
+  private func live(
+    _ item: NSMenuItem, title: String, bold: Bool = false, dimmed: Bool = false,
+    small: Bool = false, _ value: @escaping () -> String
+  ) {
+    let size = NSFont.menuFont(ofSize: 0).pointSize - (small ? 2 : 0)
     let paragraph = NSMutableParagraphStyle()
     paragraph.baseWritingDirection = state.rtl ? .rightToLeft : .leftToRight
-    paragraph.tabStops = [NSTextTab(textAlignment: .left, location: width + 24)]
+    // Times end in line, however long.
+    let widest = ("100:00:00" as NSString).size(withAttributes: [
+      .font: NSFont.monospacedDigitSystemFont(
+        ofSize: NSFont.menuFont(ofSize: 0).pointSize, weight: .regular)
+    ]).width
+    paragraph.tabStops = [
+      NSTextTab(textAlignment: state.rtl ? .left : .right, location: column + 16 + ceil(widest))
+    ]
     let color: NSColor = dimmed ? .secondaryLabelColor : .labelColor
     let update = { [weak self, weak item] in
       guard let self = self, let item = item else { return }
@@ -823,15 +934,6 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     return seconds ? hm + String(format: ":%02d", total % 60) : hm
   }
 
-  private func todayTotal() -> String {
-    let midnight = Calendar.current.startOfDay(for: Date())
-    var total = state.todayStart == midnight ? state.todaySeconds : 0
-    for timer in state.timers {
-      total += max(0, Date().timeIntervalSince(max(timer.since, midnight)))
-    }
-    return Self.format(total, seconds: false)
-  }
-
   private var locale: Locale { state.locale.isEmpty ? .current : Locale(identifier: state.locale) }
 
   private func clock(_ date: Date) -> String {
@@ -846,14 +948,17 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
   }
 
   private func spokenDuration() -> String {
-    guard let timer = newest(of: state.timers) else { return "" }
+    newest(of: state.timers).map { spoken(Date().timeIntervalSince($0.since)) } ?? ""
+  }
+
+  private func spoken(_ interval: TimeInterval) -> String {
     let formatter = DateComponentsFormatter()
     formatter.unitsStyle = .full
     formatter.allowedUnits = [.hour, .minute]
     var calendar = Calendar.current
     calendar.locale = locale
     formatter.calendar = calendar
-    return formatter.string(from: max(0, Date().timeIntervalSince(timer.since))) ?? ""
+    return formatter.string(from: max(0, interval)) ?? ""
   }
 }
 

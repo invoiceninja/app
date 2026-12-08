@@ -629,6 +629,38 @@ class TaskDao extends BaseEntityDao<$TasksTable, TaskRow> with _$TaskDaoMixin {
     return q.watch().distinctRows();
   }
 
+  /// Every task changed at or after [since] (epoch seconds), archived and
+  /// invoiced ones included, with any changed here and not yet sent: where all
+  /// the time worked since then is. The menu bar's totals.
+  ///
+  /// Only [userId]'s own: assigned to them, or nobody's and made by them
+  /// (`isOwnTimer`) — decoding a whole team's would cost on every change.
+  Stream<List<TaskRow>> watchChangedSince({
+    required String companyId,
+    required int since,
+    required String userId,
+  }) {
+    Expression<String> field(GeneratedColumn<String> payload, String name) =>
+        FunctionCallExpression('coalesce', [
+          FunctionCallExpression<String>('json_extract', [
+            payload,
+            Constant('\$.$name'),
+          ]),
+          const Constant(''),
+        ]);
+    final q = select(tasks)
+      ..where(
+        (t) =>
+            t.companyId.equals(companyId) &
+            t.isDeleted.equals(false) &
+            (t.updatedAt.isBiggerOrEqualValue(since) | t.isDirty.equals(true)) &
+            (field(t.payload, 'assigned_user_id').equals(userId) |
+                (field(t.payload, 'assigned_user_id').equals('') &
+                    field(t.payload, 'user_id').isIn([userId, '']))),
+      );
+    return q.watch().distinctRows();
+  }
+
   /// Active tasks holding an unfinished booking, with no timer running —
   /// the candidate set for the shell pill's "Due now".
   ///

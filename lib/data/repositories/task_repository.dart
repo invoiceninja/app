@@ -222,6 +222,63 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
       .watchRecentlyWorked(companyId: companyId, limit: limit)
       .map((rows) => rows.map(_fromRow).toList(growable: false));
 
+  /// How much further back than asked the two below look: time can be entered
+  /// ahead of the day it is for, and its task not touched again.
+  static const _enteredAhead = Duration(days: 31);
+
+  /// [userId]'s own tasks that can hold time worked since [since] — see
+  /// [TaskDao.watchChangedSince].
+  Stream<List<Task>> watchWorkedSince({
+    required String companyId,
+    required DateTime since,
+    required String userId,
+  }) => db.taskDao
+      .watchChangedSince(
+        companyId: companyId,
+        since: dateToEpochSeconds(since.subtract(_enteredAhead)),
+        userId: userId,
+      )
+      .map((rows) => rows.map(_fromRow).toList(growable: false));
+
+  /// Fetches every task that can hold time worked since [since], in any state,
+  /// into the cache. Throws when it could not read to the end.
+  ///
+  /// Leaves the list's sync cursor alone: these are not its pages, and moving
+  /// it past changes nobody has read yet would lose them.
+  Future<void> fetchWorkedSince({
+    required String companyId,
+    required DateTime since,
+  }) async {
+    const perPage = 100;
+    for (var page = 1; page <= 50; page++) {
+      final result = await api.list(
+        page: page,
+        perPage: perPage,
+        sinceUpdatedAt: dateToEpochSeconds(since.subtract(_enteredAhead)),
+        filters: const {'include': 'documents'},
+      );
+      if (!companyStillActive(companyId)) {
+        throw StateError('another company is active');
+      }
+      final items = result.data.data;
+      // Never over a newer copy, which a save may have written meanwhile.
+      final stored = await db.taskDao.updatedAtAmong(
+        companyId: companyId,
+        ids: [for (final a in items) a.id],
+      );
+      await db.taskDao.upsertAllPreservingDirty(
+        companyId: companyId,
+        byId: {
+          for (final a in items)
+            if (a.updatedAt >= (stored[a.id] ?? 0))
+              a.id: _apiToCompanion(a, companyId),
+        },
+      );
+      if (items.length < perPage) return;
+    }
+    throw StateError('too many tasks changed since $since');
+  }
+
   Stream<int> watchCount({required String companyId}) =>
       db.taskDao.watchCount(companyId: companyId);
 

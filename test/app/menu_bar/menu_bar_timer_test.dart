@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/app/menu_bar/menu_bar_timer.dart';
 import 'package:admin/data/db/app_database.dart';
+import 'package:admin/data/models/api/task_api_model.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/models/value/date.dart';
@@ -20,11 +21,34 @@ import 'package:admin/data/services/menu_bar_bridge.dart';
 import 'package:admin/data/services/projects_api.dart';
 import 'package:admin/data/services/tasks_api.dart';
 import 'package:admin/domain/menu_bar/menu_bar_state.dart';
+import 'package:admin/domain/menu_bar/time_totals.dart';
 
 /// The menu bar timer against a real Drift store: what is drawn, whose timers
 /// count, and that a choice made from an out-of-date menu changes nothing.
 
 class _NoTasksApi implements TasksApi {
+  /// The `updated_at` of each page asked for; it throws while [offline].
+  final List<int?> asked = [];
+  bool offline = false;
+
+  @override
+  Future<({TaskListApi data, int? cursorUpdatedAt, String? cursorId})> list({
+    required int page,
+    int perPage = 50,
+    String? search,
+    int? sinceUpdatedAt,
+    String? sinceId,
+    Map<String, String> filters = const {},
+  }) async {
+    asked.add(sinceUpdatedAt);
+    if (offline) throw StateError('offline');
+    return (
+      data: const TaskListApi(data: []),
+      cursorUpdatedAt: null,
+      cursorId: null,
+    );
+  }
+
   @override
   Object? noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }
@@ -129,6 +153,9 @@ Task _task(
 void main() {
   late AppDatabase db;
   late TaskRepository tasks;
+  late _NoTasksApi api;
+  late ValueNotifier<String> totals;
+  TimeTotalsFetch? totalsFetch;
   late _FakeBridge bridge;
   late ValueNotifier<AuthSession?> session;
   late ValueNotifier<bool> locked;
@@ -143,7 +170,10 @@ void main() {
 
   setUp(() {
     db = AppDatabase(NativeDatabase.memory());
-    tasks = TaskRepository(db: db, api: _NoTasksApi());
+    api = _NoTasksApi();
+    tasks = TaskRepository(db: db, api: api);
+    totals = ValueNotifier(TimeTotalsChoice.initial.stored);
+    totalsFetch = null;
     bridge = _FakeBridge();
     session = ValueNotifier(_session());
     locked = ValueNotifier(false);
@@ -163,6 +193,11 @@ void main() {
       enabled: enabled,
       animated: animated,
       usedOn: usedOn,
+      totals: totals,
+      setTotals: (v) async => totals.value = v,
+      totalsFetch: (_) => totalsFetch,
+      setTotalsFetch: (_, fetch) async => totalsFetch = fetch,
+      firstDayOfWeek: (_) async => 1,
       setEnabled: (v) async => enabled.value = v,
       setUsedOn: (v) async => usedOn.value = v,
       military: (_) => false,
@@ -346,6 +381,65 @@ void main() {
     await bridge.choose!('nameTask', {...about('tmp_new'), 'name': 'Gate'});
     await bridge.choose!('nameTask', {...about('tmp_new'), 'name': ''});
     expect(calls, ['create ', 'name tmp_new Gate']);
+  });
+
+  test('a total is read once, and again only to see further back', () async {
+    await begin([_task('a', running: true)]);
+    expect(bridge.rows('totals').map((r) => r['label']), [
+      'today',
+      'this_week',
+    ]);
+    expect(api.asked, hasLength(1));
+    expect(bridge.rows('totals').last['seconds'], isNotNull);
+    await bridge.choose!('refresh', const {});
+    await settle();
+    expect(api.asked, hasLength(1));
+
+    await bridge.choose!('toggleTotal', about('lastMonth'));
+    await settle();
+    expect(bridge.rows('totals'), hasLength(3));
+    expect(api.asked, hasLength(2));
+    expect(api.asked.last, lessThan(api.asked.first!));
+    expect(bridge.rows('totals').last['seconds'], isNotNull);
+  });
+
+  test('offline, a total says it is not known', () async {
+    api.offline = true;
+    await begin([_task('a', running: true)]);
+    expect(bridge.rows('totals').last['seconds'], isNull);
+    expect(totalsFetch, isNull);
+    // Fewer totals need less; the failure must not be retried for ever.
+    await bridge.choose!('toggleTotal', about('thisWeek'));
+    await settle();
+    await bridge.choose!('refresh', const {});
+    await settle();
+    expect(api.asked, hasLength(1));
+  });
+
+  test("the totals are the user's own, whatever the task's state", () async {
+    totals.value = 'today';
+    final today = DateTime.now();
+    final at = DateTime(today.year, today.month, today.day);
+    Task worked(String id, {String userId = 'me', String assigned = ''}) =>
+        _task(id, userId: userId, assigned: assigned, start: at);
+    await begin([
+      _task('running', running: true, start: at),
+      worked('mine'),
+      worked('given', userId: 'them', assigned: 'me'),
+      worked('handed-out', assigned: 'them'),
+      worked('theirs', userId: 'them'),
+    ]);
+    final seen = await tasks
+        .watchWorkedSince(companyId: 'co', since: at, userId: 'me')
+        .first;
+    expect({for (final t in seen) t.id}, {'running', 'mine', 'given'});
+  });
+
+  test('locked, no totals show', () async {
+    await begin([_task('a', running: true)]);
+    locked.value = true;
+    await settle();
+    expect(bridge.rows('totals'), isEmpty);
   });
 
   test('Settings opens the settings', () async {

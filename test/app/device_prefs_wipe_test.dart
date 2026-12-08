@@ -361,6 +361,16 @@ final Map<PrefKey<Object>, _Probe> _probes = {
     (s) => s.menuBarTimer.set(false),
     (s) => s.menuBarTimer.value,
   ),
+  DevicePrefKeys.menuBarTotals: _Probe(
+    (s) => s.devicePrefs.write(DevicePrefKeys.menuBarTotals, 'today'),
+    (s) => s.devicePrefs.read(DevicePrefKeys.menuBarTotals) == null,
+  ),
+  // What the tasks on this device are known to hold: gone with them.
+  DevicePrefKeys.menuBarTotalsFetch: _Probe(
+    (s) =>
+        s.devicePrefs.write(DevicePrefKeys.menuBarTotalsFetch, '{"co":[0,0]}'),
+    (s) => s.devicePrefs.read(DevicePrefKeys.menuBarTotalsFetch) == null,
+  ),
   DevicePrefKeys.menuBarAnimations: _Probe(
     (s) => s.menuBarAnimations.set(false),
     (s) => s.menuBarAnimations.value,

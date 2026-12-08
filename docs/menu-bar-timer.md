@@ -48,6 +48,14 @@ Asleep (system or display) for 30 minutes with a timer running, the bar adds a `
 
 The bar is on every shared screen. The time ticks seconds, as a running timer does everywhere in the app: in hours and minutes it sat at 0:00 for its first minute and read as stuck. The hour stays (0:01:01, not 1:01): a ✓ 42:17 doesn't tick, and could be minutes or hours of somebody's bill.
 
+## The menu's time totals are the user's own, exact, and never a verdict
+
+Today, This Week, This Month and Last Month, each on or off under Show Totals (`DevicePrefKeys.menuBarTotals`); `lib/domain/menu_bar/time_totals.dart` works them out. They count every task of the user's own, archived and invoiced ones included, and not bookings.
+
+**A total that isn't known is a dash, never a zero.** The cache holds only the tasks the user has browsed, so the totals need one read of the tasks that can hold time since the earliest of them began (`TaskRepository.fetchWorkedSince`; time can't be logged on a task without changing it, and a month's margin allows for time entered ahead). It is made once a launch and again every six hours, with the `/refresh` deltas between; a total whose tasks weren't read today isn't known. Today alone shows whatever this Mac has.
+
+**Compare shows the earlier time itself, not how far ahead or behind.** "▼ 4:30" is a stock ticker about somebody's work; two times in a column compare at a glance, and a short week is only a smaller number. It is the earlier period up to this same point: last week by this weekday and time, last month by this day and time, and for today the same weekday last week, since a Monday and a Sunday aren't alike. Dart sends the earlier period's spans already moved into this one, so the menu goes on counting them with nothing sent.
+
 ## The time sits on the side the menu bar grows towards
 
 Left of the icon, or right of it on a Mac in a right-to-left language. An item's far edge is fixed, so with the time on that side the icon jumped along every time it came or went, in the middle of its own animation.

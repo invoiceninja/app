@@ -13,6 +13,7 @@ import 'package:admin/data/repositories/task_repository.dart';
 import 'package:admin/data/services/menu_bar_bridge.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/menu_bar/menu_bar_state.dart';
+import 'package:admin/domain/menu_bar/time_totals.dart';
 
 final _log = Logger('MenuBarTimer');
 
@@ -38,6 +39,11 @@ class MenuBarTimer {
     required this.enabled,
     required this.animated,
     required this.usedOn,
+    required this.totals,
+    required this.setTotals,
+    required this.totalsFetch,
+    required this.setTotalsFetch,
+    required this.firstDayOfWeek,
     required this.setEnabled,
     required this.setUsedOn,
     required this.military,
@@ -63,6 +69,18 @@ class MenuBarTimer {
 
   /// The ISO day a timer last ran here, or blank.
   final ValueListenable<String> usedOn;
+
+  /// Which time totals are shown ([TimeTotalsChoice.stored]).
+  final ValueListenable<String> totals;
+  final Future<void> Function(String stored) setTotals;
+
+  /// What a company's totals were last read from, if they have been.
+  final TimeTotalsFetch? Function(String companyId) totalsFetch;
+  final Future<void> Function(String companyId, TimeTotalsFetch fetch)
+  setTotalsFetch;
+
+  /// The company's first day of the week, 0 for Sunday.
+  final Future<int> Function(String companyId) firstDayOfWeek;
   final Future<void> Function(bool value) setEnabled;
   final Future<void> Function(String isoDay) setUsedOn;
   final bool Function(String companyId) military;
@@ -106,12 +124,28 @@ class MenuBarTimer {
   StreamSubscription<List<Task>>? _runningSub;
   StreamSubscription<List<Task>>? _recentSub;
   StreamSubscription<Task?>? _dueSub;
+  StreamSubscription<List<Task>>? _totalsSub;
 
   /// Null until the first answer, so a launch never hides the icon a beat
   /// before showing it.
   List<Task>? _running;
   List<Task> _recent = const [];
   Task? _due;
+
+  /// The tasks behind the totals: all those changed since [_totalsReach].
+  /// Null until they have been.
+  List<Task>? _totalsTasks;
+  DateTime? _totalsReach;
+  bool _fetchingTotals = false;
+
+  /// Whether they have been read since this company was opened. A launch's
+  /// full `/refresh` carries no tasks, so what an earlier run read is stale.
+  bool _totalsRead = false;
+  DateTime? _totalsTriedAt;
+
+  /// A read older than this is made again, whatever it reached.
+  static const _totalsMaxAge = Duration(hours: 6);
+  static const _totalsRetryAfter = Duration(minutes: 5);
 
   bool _attached = false;
   bool _disposed = false;
@@ -136,6 +170,7 @@ class MenuBarTimer {
     enabled,
     animated,
     usedOn,
+    totals,
   ];
 
   void setLocalization(
@@ -185,6 +220,7 @@ class MenuBarTimer {
     if (_companyId != null && _shown && _recentSub == null) {
       _openRest(_companyId!);
     }
+    if (_companyId != null && _shown) unawaited(_openTotals(_companyId!));
     unawaited(_publish());
   }
 
@@ -227,6 +263,89 @@ class MenuBarTimer {
     }, onError: _onError);
   }
 
+  /// Keeps the totals' tasks watched, and read from the server as far back as
+  /// the totals shown need.
+  Future<void> _openTotals(String companyId) async {
+    try {
+      final weekday = await firstDayOfWeek(companyId);
+      if (_disposed || companyId != _companyId) return;
+      final now = _now().toLocal();
+      final reach = reachOf(
+        TimeTotalsChoice.parse(totals.value),
+        now: now,
+        firstDayOfWeek: weekday,
+      );
+      if (reach == null) return;
+      final watched = _totalsReach;
+      if (watched == null || reach.isBefore(watched)) {
+        _totalsReach = reach;
+        unawaited(_totalsSub?.cancel());
+        _totalsSub = tasks
+            .watchWorkedSince(
+              companyId: companyId,
+              since: reach,
+              userId: session.value?.userId ?? '',
+            )
+            .listen((all) {
+              _totalsTasks = [
+                for (final t in all)
+                  if (_isMine(t)) t,
+              ];
+              unawaited(_publish());
+            }, onError: _onError);
+      }
+      await _fetchTotals(companyId, reach, now);
+    } catch (e, st) {
+      _onError(e, st);
+    }
+  }
+
+  Future<void> _fetchTotals(
+    String companyId,
+    DateTime reach,
+    DateTime now,
+  ) async {
+    final last = totalsFetch(companyId);
+    if (_totalsRead &&
+        last != null &&
+        last.knows(reach, from: DateTime(now.year, now.month, now.day)) &&
+        now.difference(last.at) < _totalsMaxAge) {
+      return;
+    }
+    final tried = _totalsTriedAt;
+    if (_fetchingTotals ||
+        (tried != null && now.difference(tried) < _totalsRetryAfter)) {
+      return;
+    }
+    _fetchingTotals = true;
+    final watched = _totalsReach;
+    _totalsTriedAt = now;
+    try {
+      await tasks.fetchWorkedSince(companyId: companyId, since: reach);
+      await setTotalsFetch(companyId, TimeTotalsFetch(reach: reach, at: now));
+      if (companyId == _companyId) _totalsRead = true;
+      // Only a failure waits before it is tried again.
+      _totalsTriedAt = null;
+      if (companyId == _companyId) unawaited(_publish());
+    } catch (e) {
+      // Offline, or a company switch under it: a total that isn't known says
+      // so, and the next look at the menu tries again.
+      _log.fine('menu bar totals not read: $e');
+    } finally {
+      _fetchingTotals = false;
+      // A reach widened meanwhile is read next.
+      final wanted = _totalsReach;
+      if (!_disposed &&
+          companyId == _companyId &&
+          watched != null &&
+          wanted != null &&
+          wanted.isBefore(watched)) {
+        _totalsTriedAt = null;
+        unawaited(_openTotals(companyId));
+      }
+    }
+  }
+
   void _onError(Object e, StackTrace st) =>
       _log.warning('menu bar timer feed failed', e, st);
 
@@ -237,6 +356,12 @@ class MenuBarTimer {
     _runningSub = null;
     _recentSub = null;
     _dueSub = null;
+    unawaited(_totalsSub?.cancel());
+    _totalsSub = null;
+    _totalsTasks = null;
+    _totalsReach = null;
+    _totalsTriedAt = null;
+    _totalsRead = false;
     _running = null;
     _recent = const [];
     _due = null;
@@ -313,11 +438,14 @@ class MenuBarTimer {
             ))
               p.id: p.name,
           };
+    final weekday = await firstDayOfWeek(companyId);
     // The company went, or was switched, while the names were read.
     if (companyId != _companyId) {
       _again = true;
       return null;
     }
+    final choice = TimeTotalsChoice.parse(totals.value);
+    final now = _now().toLocal();
     return buildMenuBarState(
       companyId: companyId,
       running: running,
@@ -333,7 +461,15 @@ class MenuBarTimer {
       military: military(companyId),
       rtl: _rtl,
       localeTag: _localeTag,
-      now: _now(),
+      totals: buildTimeTotals(
+        choice: choice,
+        tasks: _totalsTasks,
+        fetch: totalsFetch(companyId),
+        now: now,
+        firstDayOfWeek: weekday,
+        tr: tr,
+      ),
+      totalsChoice: choice,
       tr: tr,
     );
   }
@@ -370,6 +506,10 @@ class MenuBarTimer {
         case 'nameTask' when !locked.value:
           final name = args['name'] as String? ?? '';
           if (name.isNotEmpty) await rename(companyId, id, name);
+        case 'toggleTotal' when !locked.value:
+          await setTotals(
+            TimeTotalsChoice.parse(totals.value).toggled(id).stored,
+          );
         case 'settings' when !locked.value:
           openSettings();
         case 'newTask' when !locked.value:
@@ -453,6 +593,8 @@ class MenuBarTimer {
     final companyId = _companyId;
     if (companyId == null) return;
     if (_recentSub != null) _openDue(companyId);
+    unawaited(_openTotals(companyId));
+    unawaited(_publish());
     final now = _now();
     final last = _refreshedAt;
     if (last != null && now.difference(last) < const Duration(minutes: 1)) {

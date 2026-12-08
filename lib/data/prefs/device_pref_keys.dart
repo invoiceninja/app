@@ -610,6 +610,22 @@ abstract final class DevicePrefKeys {
     PrefScope.device,
   );
 
+  /// The time totals in that timer's menu (`TimeTotalsChoice.stored`); today's
+  /// and this week's when unset.
+  static const menuBarTotals = PrefKey<String>(
+    'menu_bar_totals',
+    PrefCodec.string,
+    PrefScope.device,
+  );
+
+  /// How far back each company's tasks were last read for them, and when: JSON
+  /// `{companyId: [reachMs, atMs]}`. It goes with the tasks.
+  static const menuBarTotalsFetch = PrefKey<String>(
+    'menu_bar_totals_fetch_json',
+    PrefCodec.string,
+    PrefScope.account,
+  );
+
   /// In the order they were added; append new keys at the end.
   static const List<PrefKey<Object>> all = [
     locale,
@@ -672,6 +688,8 @@ abstract final class DevicePrefKeys {
     menuBarTimer,
     menuBarTimerUsedOn,
     menuBarAnimations,
+    menuBarTotals,
+    menuBarTotalsFetch,
   ];
 
   /// The account preferences a sign-out keeps aside for the SAME user's
