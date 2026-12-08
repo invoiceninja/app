@@ -1180,6 +1180,48 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
           ))
           .write(OutboxCompanion(nextAttemptAt: Value(now)));
 
+  /// Make due now what a server error (5xx) parked, within [window]: the
+  /// user pressed Sync, and a wait they can see is one they need not sit out.
+  /// Never a 429 or a conflict, whose waits mean something.
+  Future<int> readyServerErrorRows({
+    required String companyId,
+    required int now,
+    required Duration window,
+  }) =>
+      (update(outbox)..where(
+            (o) =>
+                o.companyId.equals(companyId) &
+                o.state.equals('pending') &
+                o.lastStatusCode.isBiggerOrEqualValue(500) &
+                o.nextAttemptAt.isBiggerThanValue(now) &
+                o.nextAttemptAt.isSmallerOrEqualValue(
+                  now + window.inMilliseconds,
+                ),
+          ))
+          .write(OutboxCompanion(nextAttemptAt: Value(now)));
+
+  /// Where the create of [entityId] (a `tmp_` id) stands, or null once there
+  /// is none: the strip over an unsynced record (`SyncFirstBanner`).
+  Stream<({String state, int nextAttemptAt})?> watchCreate(String entityId) {
+    final q = selectOnly(outbox)
+      ..addColumns([outbox.state, outbox.nextAttemptAt])
+      ..where(
+        outbox.entityId.equals(entityId) &
+            outbox.mutationKind.equals(MutationKind.create.wireName),
+      )
+      ..orderBy([OrderingTerm(expression: outbox.id, mode: OrderingMode.desc)])
+      ..limit(1);
+    return q
+        .map(
+          (row) => (
+            state: row.read(outbox.state)!,
+            nextAttemptAt: row.read(outbox.nextAttemptAt)!,
+          ),
+        )
+        .watchSingleOrNull()
+        .distinct();
+  }
+
   /// Park row [id] as `unconfirmed`: its attempt may have reached the server
   /// and a re-send could do it twice, so no drain sends it until the user
   /// chooses ([resendUnconfirmed], or a discard). [OutboxState] has the rest.

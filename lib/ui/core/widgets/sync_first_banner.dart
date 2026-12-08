@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:go_router/go_router.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -8,18 +10,23 @@ import 'package:admin/app/services.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/sync/require_synced.dart';
 
+final _log = Logger('SyncFirstBanner');
+
 /// Persistent strip shown on a detail/edit screen whose record is still an
-/// offline-created `tmp_` placeholder. Replaces the repeated per-action "sync
-/// first" toast wall with one always-visible explanation + a **Sync now**
-/// action that kicks an outbox drain. Renders nothing once the record has a
-/// real server id (or for a brand-new unsaved entity, where [entityId] is null).
+/// offline-created `tmp_` placeholder, in place of a "sync first" toast for
+/// every action. Renders nothing once the record has a real server id (or for
+/// a brand-new unsaved entity, where [entityId] is null).
 ///
 /// **Only when it is news.** Every new record starts as a `tmp_` placeholder,
 /// and online the server answers in about a second, so the strip flashed over
 /// every create and was gone before it could be read (Hillel, 2026-12-06). It
-/// now waits [appearAfter] before it shows — offline too, where the wait costs
-/// nothing and asking the connectivity watcher would tie the strip to
-/// `Services`.
+/// waits [appearAfter] before it shows.
+///
+/// **It says what is happening.** A save leaves the form before the server has
+/// answered, so on a slow server the strip stood over a create that was on its
+/// way, saying it would go "when you're online" over a Sync now with nothing
+/// to do (a beta user, 2026-12-08). On its way, it now says so, with no
+/// button; waiting to be sent again, it offers Sync now; failed, the Outbox.
 ///
 /// Mirrors [OfflineBanner]'s slim-strip shape.
 class SyncFirstBanner extends StatefulWidget {
@@ -37,11 +44,27 @@ class SyncFirstBanner extends StatefulWidget {
   State<SyncFirstBanner> createState() => _SyncFirstBannerState();
 }
 
+/// What the strip is about.
+enum _Create { unknown, sending, waiting, failed }
+
 class _SyncFirstBannerState extends State<SyncFirstBanner> {
   Timer? _timer;
 
   /// [SyncFirstBanner.appearAfter] has passed with the record still unsynced.
   bool _due = false;
+
+  /// Sync now was pressed, and its pass has not ended.
+  bool _asked = false;
+
+  /// Where the record's create stands, and whether there has been one: none
+  /// yet (or ever) reads as unknown, and one that has gone has landed.
+  StreamSubscription<({String state, int nextAttemptAt})?>? _creates;
+  ({String state, int nextAttemptAt})? _create;
+  bool _hadCreate = false;
+
+  /// How long a create that could go out may sit before Sync now is offered:
+  /// it may be behind a long upload, or nothing may be sending at all.
+  static const Duration _stuckAfter = Duration(seconds: 15);
 
   bool get _unsynced {
     final id = widget.entityId;
@@ -50,10 +73,30 @@ class _SyncFirstBannerState extends State<SyncFirstBanner> {
 
   void _arm() {
     _timer?.cancel();
+    unawaited(_creates?.cancel());
     _due = false;
-    if (!_unsynced) return;
+    _asked = false;
+    _creates = null;
+    _create = null;
+    _hadCreate = false;
+    final id = widget.entityId;
+    if (id == null || !_unsynced) return;
+    // Read while it waits, so it opens knowing what to say.
+    final services = context.read<Services?>();
+    _creates = services?.db.outboxDao.watchCreate(id).listen((create) {
+      if (!mounted) return;
+      _create = create;
+      _hadCreate |= create != null;
+      if (_due) setState(() {});
+    });
     _timer = Timer(SyncFirstBanner.appearAfter, () {
-      if (mounted) setState(() => _due = true);
+      if (!mounted) return;
+      setState(() => _due = true);
+      if (_creates == null) return;
+      // "Stuck" comes of time passing, which no stream says.
+      _timer = Timer.periodic(const Duration(seconds: 5), (_) {
+        if (mounted) setState(() {});
+      });
     });
   }
 
@@ -72,17 +115,55 @@ class _SyncFirstBannerState extends State<SyncFirstBanner> {
   @override
   void dispose() {
     _timer?.cancel();
+    unawaited(_creates?.cancel());
     super.dispose();
+  }
+
+  _Create get _standing {
+    final create = _create;
+    if (create == null) return _Create.unknown;
+    switch (create.state) {
+      case 'in_flight':
+        return _Create.sending;
+      case 'pending':
+        final waited =
+            DateTime.now().millisecondsSinceEpoch - create.nextAttemptAt;
+        return waited >= 0 && waited < _stuckAfter.inMilliseconds
+            ? _Create.sending
+            : _Create.waiting;
+      default:
+        return _Create.failed;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     if (!_unsynced || !_due) return const SizedBox.shrink();
-    return _strip(context);
+    // Landed: its id is about to follow.
+    if (_create == null && _hadCreate) return const SizedBox.shrink();
+    final standing = _standing;
+    return _strip(
+      context,
+      _asked && standing != _Create.failed ? _Create.sending : standing,
+    );
   }
 
-  Widget _strip(BuildContext context) {
+  Widget _strip(BuildContext context, _Create create) {
     final tokens = context.inTheme;
+    final (IconData icon, String message) = switch (create) {
+      _Create.unknown => (Icons.cloud_upload_outlined, 'not_synced_yet'),
+      _Create.sending => (Icons.cloud_upload_outlined, 'saving_to_server'),
+      _Create.waiting => (
+        Icons.cloud_upload_outlined,
+        'not_saved_yet_retrying',
+      ),
+      _Create.failed => (Icons.cloud_off_outlined, 'could_not_save'),
+    };
+    final (String, VoidCallback)? action = switch (create) {
+      _Create.sending => null,
+      _Create.unknown || _Create.waiting => ('sync_now', _syncNow),
+      _Create.failed => ('outbox', () => context.go('/sync/outbox')),
+    };
     return Material(
       color: tokens.sentSoft,
       child: SafeArea(
@@ -92,40 +173,55 @@ class _SyncFirstBannerState extends State<SyncFirstBanner> {
             horizontal: InSpacing.lg(context),
             vertical: InSpacing.sm,
           ),
-          child: Row(
-            children: [
-              Icon(Icons.cloud_upload_outlined, size: 18, color: tokens.sent),
-              const SizedBox(width: InSpacing.sm),
-              Expanded(
-                child: Text(
-                  context.tr('not_synced_yet'),
-                  style: TextStyle(color: tokens.ink2, fontSize: 13),
-                  // Two lines, not one: on a phone the sentence is cut off
-                  // before it says what has not happened yet.
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+          // The button's height either way, so the page under the strip
+          // stays put as it comes and goes.
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 36),
+            child: Row(
+              children: [
+                Icon(icon, size: 18, color: tokens.sent),
+                const SizedBox(width: InSpacing.sm),
+                Expanded(
+                  child: Text(
+                    context.tr(message),
+                    style: TextStyle(color: tokens.ink2, fontSize: 13),
+                    // Two lines, not one: on a phone the sentence is cut off
+                    // before it says what has not happened yet.
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-              ),
-              const SizedBox(width: InSpacing.sm),
-              TextButton(
-                onPressed: () => _syncNow(context),
-                style: TextButton.styleFrom(
-                  foregroundColor: tokens.sent,
-                  minimumSize: const Size(64, 36),
-                ),
-                child: Text(context.tr('sync_now')),
-              ),
-            ],
+                if (action case (final label, final onPressed)) ...[
+                  const SizedBox(width: InSpacing.sm),
+                  TextButton(
+                    onPressed: onPressed,
+                    style: TextButton.styleFrom(
+                      foregroundColor: tokens.sent,
+                      minimumSize: const Size(64, 36),
+                    ),
+                    child: Text(context.tr(label)),
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  void _syncNow(BuildContext context) {
+  Future<void> _syncNow() async {
     final services = context.read<Services>();
     final companyId = services.auth.session.value?.currentCompanyId;
     if (companyId == null || companyId.isEmpty) return;
-    unawaited(services.sync.flushNow(companyId: companyId));
+    setState(() => _asked = true);
+    try {
+      await services.sync.flushNow(companyId: companyId);
+    } catch (e) {
+      // The row says why, in the Outbox; the strip goes back to waiting.
+      _log.fine('Sync now failed: $e');
+    } finally {
+      if (mounted) setState(() => _asked = false);
+    }
   }
 }

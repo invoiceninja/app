@@ -1132,11 +1132,17 @@ class SyncRepository {
   /// The user asked to sync now: send everything queued for [companyId],
   /// including what is waiting out [kOfflineRetryDelay] after a lost
   /// connection ([retryNotSentRows]) — a plain drain skips that as not due, so
-  /// Sync now did nothing for the very change the user was looking at.
-  /// Returns the number of rows successfully dispatched. Errors propagate so
+  /// Sync now did nothing for the very change the user was looking at — and
+  /// what is waiting after a server error. Returns the number of rows successfully dispatched. Errors propagate so
   /// the caller can show a SnackBar.
-  Future<int> flushNow({required String companyId}) =>
-      retryNotSentRows(companyId: companyId);
+  Future<int> flushNow({required String companyId}) async {
+    await db.outboxDao.readyServerErrorRows(
+      companyId: companyId,
+      now: _now().millisecondsSinceEpoch,
+      window: kOfflineRetryDelay * 15,
+    );
+    return retryNotSentRows(companyId: companyId);
+  }
 
   /// Wait for one specific outbox row to reach a terminal state, kicking the
   /// drain as needed so the row actually gets dispatched. Used by
