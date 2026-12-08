@@ -1,0 +1,428 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:logging/logging.dart';
+
+import 'package:admin/data/models/domain/task.dart';
+import 'package:admin/data/models/value/date.dart';
+import 'package:admin/data/repositories/auth/auth_session.dart';
+import 'package:admin/data/repositories/client_repository.dart';
+import 'package:admin/data/repositories/project_repository.dart';
+import 'package:admin/data/repositories/task_repository.dart';
+import 'package:admin/data/services/menu_bar_bridge.dart';
+import 'package:admin/domain/entity_type.dart';
+import 'package:admin/domain/menu_bar/menu_bar_state.dart';
+
+final _log = Logger('MenuBarTimer');
+
+/// How many of the company's newest running / recent tasks are scanned for
+/// the user's own: the assignee lives in the payload, not in a column.
+const int _kScan = 50;
+
+/// The running task timer in the Mac's menu bar (docs/menu-bar-timer.md):
+/// tells the native icon what to show, and carries out what is chosen there.
+///
+/// The native side counts the time itself, so nothing is sent while a timer
+/// merely runs — only when the tasks, the session, the lock or a setting
+/// change. Every choice names the company and, for a stop, the running entry
+/// it was made about, because the menu on screen can be older than the data.
+class MenuBarTimer {
+  MenuBarTimer({
+    required this.bridge,
+    required this.tasks,
+    required this.clients,
+    required this.projects,
+    required this.session,
+    required this.locked,
+    required this.enabled,
+    required this.showSeconds,
+    required this.usedOn,
+    required this.setEnabled,
+    required this.setUsedOn,
+    required this.military,
+    required this.start,
+    required this.openTask,
+    required this.newTask,
+    required this.refresh,
+    DateTime Function()? now,
+  }) : _now = now ?? DateTime.now;
+
+  final MenuBarBridge bridge;
+  final TaskRepository tasks;
+  final ClientRepository clients;
+  final ProjectRepository projects;
+  final ValueListenable<AuthSession?> session;
+  final ValueListenable<bool> locked;
+  final ValueListenable<bool> enabled;
+  final ValueListenable<bool> showSeconds;
+
+  /// The ISO day a timer last ran here, or blank.
+  final ValueListenable<String> usedOn;
+  final Future<void> Function(bool value) setEnabled;
+  final Future<void> Function(String isoDay) setUsedOn;
+  final bool Function(String companyId) military;
+
+  /// Starts a task with nothing on screen. False when it needs the user — a
+  /// booking to ask about, a task that can no longer be started.
+  final Future<bool> Function(String companyId, String taskId) start;
+
+  /// Opens a task's record. With [andStart] it is started there too, questions
+  /// and all, and [andStart] runs once that has been answered either way.
+  final void Function(
+    String companyId,
+    String taskId, {
+    Future<void> Function()? andStart,
+  })
+  openTask;
+  final VoidCallback newTask;
+
+  /// Asks the server for what changed — a timer started on the phone.
+  final VoidCallback refresh;
+  final DateTime Function() _now;
+
+  String Function(String key, [Map<String, String>? params])? _tr;
+  String _localeTag = '';
+  bool _rtl = false;
+  String? _editingTaskId;
+
+  String? _companyId;
+  StreamSubscription<List<Task>>? _runningSub;
+  StreamSubscription<List<Task>>? _recentSub;
+  StreamSubscription<Task?>? _dueSub;
+
+  /// Null until the first answer, so a launch never hides the icon a beat
+  /// before showing it.
+  List<Task>? _running;
+  List<Task> _recent = const [];
+  Task? _due;
+
+  bool _attached = false;
+  bool _disposed = false;
+  bool _publishing = false;
+  bool _again = false;
+  String? _sent;
+  DateTime? _refreshedAt;
+
+  void attach() {
+    if (_attached) return;
+    _attached = true;
+    bridge.listen(_onChoice);
+    for (final l in _listenables) {
+      l.addListener(_changed);
+    }
+    _changed();
+  }
+
+  List<Listenable> get _listenables => [
+    session,
+    locked,
+    enabled,
+    showSeconds,
+    usedOn,
+  ];
+
+  void setLocalization(
+    String Function(String key, [Map<String, String>? params]) tr, {
+    required String localeTag,
+    required bool rtl,
+  }) {
+    _tr = tr;
+    _localeTag = localeTag;
+    _rtl = rtl;
+    if (_attached) _changed();
+  }
+
+  /// The task whose edit form is open: its timer is a draft until Save, so it
+  /// is stopped there and nowhere else (invoiceninja/app#204).
+  void setEditingTask(String? id) {
+    if (id == _editingTaskId) return;
+    _editingTaskId = id;
+    if (_attached) _changed();
+  }
+
+  AuthCompany? get _company {
+    final company = session.value?.currentCompany;
+    if (company == null || !enabled.value) return null;
+    if (!company.moduleEnabled(EntityType.task)) return null;
+    return company.can('view_task') ? company : null;
+  }
+
+  bool get _shown =>
+      (_running?.isNotEmpty ?? false) ||
+      keepsIdleIcon(usedOn.value, today: _today);
+
+  Date get _today {
+    final now = _now().toLocal();
+    return Date(now.year, now.month, now.day);
+  }
+
+  void _changed() {
+    if (_disposed) return;
+    final company = _company;
+    if (company?.id != _companyId) {
+      _closeStreams();
+      _companyId = company?.id;
+      if (company != null) _openRunning(company.id);
+    }
+    // Read only for someone who uses timers.
+    if (_companyId != null && _shown && _recentSub == null) {
+      _openRest(_companyId!);
+    }
+    unawaited(_publish());
+  }
+
+  void _openRunning(String companyId) {
+    _runningSub = tasks
+        .watchRunningList(companyId: companyId, limit: _kScan)
+        .listen((all) {
+          _running = [
+            for (final t in all)
+              if (_isMine(t) && t.isRunning && t.timeLog.last.start != null) t,
+          ];
+          if (_running!.isNotEmpty) {
+            final today = _today.toIso();
+            if (usedOn.value != today) unawaited(setUsedOn(today));
+          }
+          _changed();
+        }, onError: _onError);
+  }
+
+  void _openRest(String companyId) {
+    _recentSub = tasks
+        .watchRecentlyWorked(companyId: companyId, limit: _kScan)
+        .listen((all) {
+          _recent = recentlyTimed([
+            for (final t in all)
+              if (_isMine(t) && _canEdit(t) && !t.id.startsWith('tmp_')) t,
+          ]);
+          _changed();
+        }, onError: _onError);
+    _openDue(companyId);
+  }
+
+  /// "Due now" is asked of the clock only when the stream emits, so it is
+  /// opened again each time the menu is.
+  void _openDue(String companyId) {
+    unawaited(_dueSub?.cancel());
+    _dueSub = tasks.watchDueNow(companyId: companyId).listen((task) {
+      _due = task != null && _isMine(task) && _canEdit(task) ? task : null;
+      _changed();
+    }, onError: _onError);
+  }
+
+  void _onError(Object e, StackTrace st) =>
+      _log.warning('menu bar timer feed failed', e, st);
+
+  void _closeStreams() {
+    unawaited(_runningSub?.cancel());
+    unawaited(_recentSub?.cancel());
+    unawaited(_dueSub?.cancel());
+    _runningSub = null;
+    _recentSub = null;
+    _dueSub = null;
+    _running = null;
+    _recent = const [];
+    _due = null;
+  }
+
+  bool _isMine(Task t) => isOwnTimer(t, session.value?.userId ?? '');
+
+  bool _canEdit(Task t) =>
+      session.value?.canEditRecord(
+        'task',
+        createdBy: t.userId,
+        assignedTo: t.assignedUserId,
+        recordId: t.id,
+      ) ??
+      false;
+
+  Future<void> _publish() async {
+    if (_publishing) {
+      _again = true;
+      return;
+    }
+    _publishing = true;
+    try {
+      do {
+        _again = false;
+        final state = await _state();
+        if (state == null || _again || _disposed) continue;
+        final key = jsonEncode(state);
+        if (key == _sent) continue;
+        _sent = key;
+        await bridge.update(state);
+      } while (_again && !_disposed);
+    } catch (e, st) {
+      _sent = null;
+      _log.warning('menu bar timer update failed', e, st);
+    } finally {
+      _publishing = false;
+    }
+  }
+
+  /// What to draw now, or null while that is not known yet.
+  Future<Map<String, Object?>?> _state() async {
+    final companyId = _companyId;
+    final tr = _tr;
+    if (companyId == null) return const {'visible': false};
+    if (tr == null || _running == null) return null;
+    if (!_shown) return const {'visible': false};
+
+    final running = _running!;
+    final recent = [
+      for (final t in _recent)
+        if (t.id != _editingTaskId) t,
+    ];
+    final named = [...running, ...recent.take(kMenuBarRecentTasks)];
+    Set<String> ids(String Function(Task) of) => {
+      for (final t in named)
+        if (of(t).isNotEmpty) of(t),
+    };
+    final clientNames = locked.value
+        ? const <String, String>{}
+        : {
+            for (final c in await clients.getByIds(
+              companyId: companyId,
+              ids: ids((t) => t.clientId),
+            ))
+              c.id: c.displayName,
+          };
+    final projectNames = locked.value
+        ? const <String, String>{}
+        : {
+            for (final p in await projects.getByIds(
+              companyId: companyId,
+              ids: ids((t) => t.projectId),
+            ))
+              p.id: p.name,
+          };
+    // The company went, or was switched, while the names were read.
+    if (companyId != _companyId) {
+      _again = true;
+      return null;
+    }
+    return buildMenuBarState(
+      companyId: companyId,
+      running: running,
+      recent: recent,
+      due: running.isEmpty ? _due : null,
+      clientNames: clientNames,
+      projectNames: projectNames,
+      canEdit: _canEdit,
+      editingTaskId: _editingTaskId,
+      canCreate: _company?.can('create_task') ?? false,
+      locked: locked.value,
+      showSeconds: showSeconds.value,
+      military: military(companyId),
+      rtl: _rtl,
+      localeTag: _localeTag,
+      now: _now(),
+      tr: tr,
+    );
+  }
+
+  Future<void> _onChoice(String method, Map<String, Object?> args) async {
+    try {
+      switch (method) {
+        case 'opened':
+          _onOpened();
+          return;
+        case 'removed':
+          // Dragged off the menu bar: the Mac's own way to say no.
+          await setEnabled(false);
+          return;
+      }
+      final companyId = args['companyId'] as String? ?? '';
+      final id = args['id'] as String? ?? '';
+      // Chosen from a menu drawn for another company, or another sign-in.
+      if (companyId.isEmpty || companyId != _companyId) return;
+      switch (method) {
+        case 'stop':
+          await _stop(companyId, id, since: args['since'], at: args['at']);
+        case 'stopAll':
+          await tasks.stopAllRunning(
+            companyId: companyId,
+            only: (t) => _isMine(t) && _mayStop(t),
+          );
+        case 'start' when !locked.value:
+          await _start(companyId, id, args);
+        case 'view':
+          openTask(companyId, id);
+        case 'newTask' when !locked.value:
+          newTask();
+      }
+    } catch (e, st) {
+      _log.warning('menu bar timer "$method" failed', e, st);
+    }
+  }
+
+  /// Starts [id], then stops the timer it was switched from — only once the
+  /// new one runs, so a switch that fails loses no time.
+  Future<void> _start(
+    String companyId,
+    String id,
+    Map<String, Object?> args,
+  ) async {
+    Future<void> stopOld() async {
+      final old = args['stopId'] as String? ?? '';
+      if (old.isEmpty) return;
+      await _stop(companyId, old, since: args['since']);
+    }
+
+    // Its open form would save over the time log this writes.
+    if (id == _editingTaskId) return bridge.showWindow();
+    if (await start(companyId, id)) return stopOld();
+    await bridge.showWindow();
+    openTask(
+      companyId,
+      id,
+      andStart: () async {
+        final task = await tasks.watch(companyId: companyId, id: id).first;
+        if (task?.isRunning ?? false) await stopOld();
+      },
+    );
+  }
+
+  bool _mayStop(Task t) => t.id != _editingTaskId && _canEdit(t);
+
+  Future<void> _stop(
+    String companyId,
+    String id, {
+    Object? since,
+    Object? at,
+  }) async {
+    DateTime? time(Object? ms) =>
+        ms is int ? DateTime.fromMillisecondsSinceEpoch(ms) : null;
+    await tasks.stopRunningTimer(
+      companyId: companyId,
+      taskId: id,
+      only: _mayStop,
+      runningSince: time(since),
+      stopAt: time(at),
+    );
+  }
+
+  void _onOpened() {
+    final companyId = _companyId;
+    if (companyId == null) return;
+    if (_recentSub != null) _openDue(companyId);
+    final now = _now();
+    final last = _refreshedAt;
+    if (last != null && now.difference(last) < const Duration(minutes: 1)) {
+      return;
+    }
+    _refreshedAt = now;
+    refresh();
+  }
+
+  void dispose() {
+    _disposed = true;
+    _closeStreams();
+    if (!_attached) return;
+    bridge.listen(null);
+    for (final l in _listenables) {
+      l.removeListener(_changed);
+    }
+  }
+}

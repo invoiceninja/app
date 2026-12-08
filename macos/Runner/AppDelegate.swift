@@ -5,7 +5,26 @@ import app_links
 @main
 class AppDelegate: FlutterAppDelegate {
   override func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+    // The menu bar timer keeps the app, with its window hidden
+    // (docs/menu-bar-timer.md).
+    return !(ninjaWindow?.keptByMenuBarTimer ?? false)
+  }
+
+  private var ninjaWindow: MainFlutterWindow? { mainFlutterWindow as? MainFlutterWindow }
+
+  /// The Dock icon brings a closed window back.
+  override func applicationShouldHandleReopen(
+    _ sender: NSApplication, hasVisibleWindows flag: Bool
+  ) -> Bool {
+    if let window = ninjaWindow, !window.isVisible { window.bringBack() }
     return true
+  }
+
+  /// So does anything else that brings the app forward: a link, a widget, ⌘Tab.
+  override func applicationDidBecomeActive(_ notification: Notification) {
+    // No `super`: `FlutterAppDelegate` doesn't implement it, and Swift compiles
+    // the call anyway.
+    if let window = ninjaWindow, window.hiddenByClose { window.bringBack() }
   }
 
   override func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {

@@ -110,6 +110,7 @@ import 'package:admin/data/models/domain/group_setting.dart';
 import 'package:admin/data/models/value/company_format_settings.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/models/value/payment_type.dart';
+import 'package:admin/data/prefs/device_pref.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/data/prefs/device_prefs_store.dart';
 import 'package:admin/data/repositories/auth_repository.dart';
@@ -1042,6 +1043,15 @@ class Services implements SidebarBadgeContext {
   /// (docs/tasks-views.md). Read through its root provider, like
   /// [signOutNotice].
   final ShowSecondsController showSeconds;
+
+  /// The Mac's menu bar timer, on or off (docs/menu-bar-timer.md). Held here
+  /// because a preference has one owner: a second `DevicePref` on the key
+  /// would not hear this one's changes.
+  late final DevicePref<bool> menuBarTimer = DevicePref<bool>(
+    devicePrefs,
+    DevicePrefKeys.menuBarTimer,
+    fallback: true,
+  );
 
   /// Device Settings → Security → "Lock after inactivity" (docs/soft-lock.md).
   /// Read by `SoftLockController`; the Security tab reads it through its root

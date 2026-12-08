@@ -11,6 +11,7 @@ import 'package:admin/app/private_notes_tone_controller.dart';
 import 'package:admin/domain/private_notes_tone.dart';
 import 'package:admin/app/list_density_controller.dart';
 import 'package:admin/app/resync_controller.dart';
+import 'package:admin/app/menu_bar/menu_bar_timer_host.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/app/show_seconds_controller.dart';
 import 'package:admin/app/always_show_scrollbars_controller.dart';
@@ -81,6 +82,8 @@ const kDeviceSettingsAppearanceSearchKeys = <String>[
   'lists_and_dashboard_help',
   ...kListStatusTabsSearchKeys,
   'show_seconds',
+  'menu_bar_timer',
+  'menu_bar_timer_help',
   'show_document_preview',
   'hide_peppol_sent_status',
   ...kDashboardPanelsSearchKeys,
@@ -630,6 +633,8 @@ class _ListsSection extends StatelessWidget {
               onChanged: showSeconds.set,
             ),
           ),
+        // The Mac's menu bar timer (docs/menu-bar-timer.md).
+        if (menuBarTimerSupported) const _MenuBarTimerRow(),
         // "Show Document Preview": a photo's or a PDF's first page as the
         // row's thumbnail in document lists (invoiceninja/app#206). Each is a
         // download, so off is for a metered connection.
@@ -788,6 +793,25 @@ class _PrivateNotesToneRow extends StatelessWidget {
 /// fading it when the scrolling stops — the other half of the beta report
 /// that the scroll bar was hard to find (docs/scrollbars.md). Beside Density,
 /// the other "how the screen reads" control. Pointer platforms only.
+class _MenuBarTimerRow extends StatelessWidget {
+  const _MenuBarTimerRow();
+
+  @override
+  Widget build(BuildContext context) {
+    final pref = context.read<Services>().menuBarTimer;
+    return ValueListenableBuilder<bool>(
+      valueListenable: pref,
+      builder: (context, enabled, _) => SettingRow.toggle(
+        icon: const Icon(Icons.more_time),
+        title: context.tr('menu_bar_timer'),
+        subtitle: context.tr('menu_bar_timer_help'),
+        value: enabled,
+        onChanged: pref.set,
+      ),
+    );
+  }
+}
+
 class _AlwaysShowScrollbarsRow extends StatelessWidget {
   const _AlwaysShowScrollbarsRow();
 

@@ -3558,5 +3558,18 @@
   "store_restore_later": "A purchase was found but couldn't be applied yet. We'll keep trying.",
   "add_to_documents": "Add to Documents",
   "added_to_documents": "Added to Documents",
-  "dropzone_paste_hint": "or press :shortcut to paste"
+  "dropzone_paste_hint": "or press :shortcut to paste",
+  "menu_bar_timer": "Show Timer in Menu Bar",
+  "menu_bar_timer_help": "See your running timer and recent tasks. While it's shown, closing the window keeps Invoice Ninja running.",
+  "menu_bar_close_hint": "Invoice Ninja is still running. Find it here or in the Dock. To quit, press ⌘Q.",
+  "switch_to": "Switch To",
+  "start_another": "Start Another",
+  "resume_named_task": "Resume “:task”",
+  "open_task_to_stop": "Open Task to Stop…",
+  "stop_when_mac_slept": "Stop at :time (When Your Mac Slept)",
+  "keep_all_time": "Keep All Time",
+  "open_invoice_ninja": "Open Invoice Ninja",
+  "unlock_invoice_ninja": "Unlock Invoice Ninja…",
+  "quit_invoice_ninja": "Quit Invoice Ninja",
+  "quit_keep_timer_running": "Quit and Keep Timer Running"
 }

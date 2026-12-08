@@ -216,7 +216,7 @@ WidgetCompany _company(
         ? null
         : WidgetToday(
             date: today.toIso(),
-            doneSeconds: _doneToday([
+            doneSeconds: workedToday([
               ...c.runningTasks,
               ...c.recentTasks,
             ], now: now).inSeconds,
@@ -226,7 +226,7 @@ WidgetCompany _company(
 
 /// Finished, worked (not booked) time inside [now]'s local day, across
 /// [tasks] — each counted once. A running entry is left to the widget.
-Duration _doneToday(List<Task> tasks, {required DateTime now}) {
+Duration workedToday(List<Task> tasks, {required DateTime now}) {
   final local = now.toLocal();
   final midnight = DateTime(local.year, local.month, local.day);
   final seen = <String>{};

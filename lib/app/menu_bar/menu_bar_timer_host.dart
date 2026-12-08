@@ -1,0 +1,142 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:go_router/go_router.dart';
+
+import 'package:admin/app/entity_links.dart';
+import 'package:admin/app/menu_bar/menu_bar_timer.dart';
+import 'package:admin/app/services.dart';
+import 'package:admin/data/prefs/device_pref.dart';
+import 'package:admin/data/prefs/device_pref_keys.dart';
+import 'package:admin/data/services/menu_bar_bridge.dart';
+import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/features/tasks/widgets/running_timer_pill.dart'
+    show taskIdBeingEdited;
+import 'package:admin/ui/features/tasks/widgets/task_actions.dart';
+
+/// Whether this device has a menu bar for the timer to sit in.
+bool get menuBarTimerSupported =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
+
+/// Connects [MenuBarTimer] to the widget tree: the app's strings, and the
+/// router. Draws nothing; `main.dart` mounts it on macOS only.
+class MenuBarTimerHost extends StatefulWidget {
+  const MenuBarTimerHost({
+    super.key,
+    required this.services,
+    required this.router,
+  });
+
+  final Services services;
+  final GoRouter router;
+
+  @override
+  State<MenuBarTimerHost> createState() => _MenuBarTimerHostState();
+}
+
+class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
+  late final Services _services = widget.services;
+  late final DevicePref<String> _usedOn = DevicePref<String>(
+    _services.devicePrefs,
+    DevicePrefKeys.menuBarTimerUsedOn,
+    fallback: '',
+  );
+  late final MenuBarTimer _timer = MenuBarTimer(
+    bridge: MenuBarBridge(),
+    tasks: _services.tasks,
+    clients: _services.clients,
+    projects: _services.projects,
+    session: _services.auth.session,
+    locked: _services.auth.appLocked,
+    enabled: _services.menuBarTimer,
+    showSeconds: _services.showSeconds,
+    usedOn: _usedOn,
+    setEnabled: _services.menuBarTimer.set,
+    setUsedOn: _usedOn.set,
+    military: (companyId) =>
+        _services.formatterIfReady(companyId)?.settings.enableMilitaryTime ??
+        false,
+    start: (companyId, taskId) => TaskActions.startInBackground(
+      _services,
+      companyId: companyId,
+      taskId: taskId,
+      tr: (key) => _localization?.lookupBundled(key) ?? key,
+    ),
+    openTask: _openTask,
+    newTask: () => widget.router.go('/tasks/new'),
+    refresh: () => unawaited(_services.refreshScheduler.requestSoon()),
+  );
+
+  Localization? _localization;
+  TextDirection? _direction;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.router.routerDelegate.addListener(_onRoute);
+    _timer.attach();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final localization = Localization.of(context);
+    final direction = Directionality.maybeOf(context);
+    if (localization == null) return;
+    if (identical(localization, _localization) && direction == _direction) {
+      return;
+    }
+    _localization = localization;
+    _direction = direction;
+    _timer.setLocalization(
+      // Not the company's Custom Labels: most of these words are the Mac's.
+      localization.lookupBundled,
+      localeTag: Localizations.localeOf(context).toLanguageTag(),
+      rtl: direction == TextDirection.rtl,
+    );
+  }
+
+  void _onRoute() => _timer.setEditingTask(
+    taskIdBeingEdited(widget.router.routerDelegate.currentConfiguration.uri),
+  );
+
+  /// By its link, which waits behind the lock.
+  void _openTask(
+    String companyId,
+    String taskId, {
+    Future<void> Function()? andStart,
+  }) {
+    unawaited(
+      _services.deepLinks.open(
+        Uri(
+          scheme: kAppLinkScheme,
+          host: kAppLinkHost,
+          path: '/tasks/$taskId',
+          queryParameters: {'company': companyId},
+        ),
+        then: andStart == null
+            ? null
+            : (context) async {
+                await TaskActions.startFromWidget(
+                  context,
+                  companyId: companyId,
+                  taskId: taskId,
+                );
+                await andStart();
+              },
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    widget.router.routerDelegate.removeListener(_onRoute);
+    _timer.dispose();
+    _usedOn.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+}

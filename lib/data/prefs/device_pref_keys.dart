@@ -587,6 +587,22 @@ abstract final class DevicePrefKeys {
     PrefScope.account,
   );
 
+  /// The running timer in the Mac's menu bar (docs/menu-bar-timer.md); on when
+  /// unset. How this Mac's menu bar is arranged, so it stays with the device.
+  static const menuBarTimer = PrefKey<bool>(
+    'menu_bar_timer',
+    PrefCodec.boolean,
+    PrefScope.device,
+  );
+
+  /// The ISO day this account last ran a timer here: the menu bar keeps its
+  /// idle icon for a fortnight after, and nobody else ever sees one.
+  static const menuBarTimerUsedOn = PrefKey<String>(
+    'menu_bar_timer_used_on',
+    PrefCodec.string,
+    PrefScope.account,
+  );
+
   /// In the order they were added; append new keys at the end.
   static const List<PrefKey<Object>> all = [
     locale,
@@ -646,6 +662,8 @@ abstract final class DevicePrefKeys {
     keepAllData,
     fullDownloadAt,
     productPickerSort,
+    menuBarTimer,
+    menuBarTimerUsedOn,
   ];
 
   /// The account preferences a sign-out keeps aside for the SAME user's
@@ -671,6 +689,7 @@ abstract final class DevicePrefKeys {
     portalLinksNoticeSeen.name,
     commentReads.name,
     lineItemHiddenColumns.name,
+    menuBarTimerUsedOn.name,
   };
 
   /// The rows a data wipe leaves in place: the [PrefScope.device] keys and the

@@ -356,6 +356,17 @@ final Map<PrefKey<Object>, _Probe> _probes = {
     (s) => s.devicePrefs.write(DevicePrefKeys.fullDownloadAt, '{"co":1}'),
     (s) => s.devicePrefs.read(DevicePrefKeys.fullDownloadAt) == null,
   ),
+  // How this Mac's menu bar is arranged.
+  DevicePrefKeys.menuBarTimer: _Probe(
+    (s) => s.menuBarTimer.set(false),
+    (s) => s.menuBarTimer.value,
+  ),
+  // When this account last ran a timer: the next person's menu bar stays
+  // empty until they run one.
+  DevicePrefKeys.menuBarTimerUsedOn: _Probe(
+    (s) => s.devicePrefs.write(DevicePrefKeys.menuBarTimerUsedOn, '2026-12-08'),
+    (s) => s.devicePrefs.read(DevicePrefKeys.menuBarTimerUsedOn) == null,
+  ),
   DevicePrefKeys.productPickerSort: _Probe(
     (s) => s.devicePrefs.write(DevicePrefKeys.productPickerSort, 'custom2'),
     (s) => s.devicePrefs.read(DevicePrefKeys.productPickerSort) == null,

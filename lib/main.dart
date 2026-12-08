@@ -24,6 +24,7 @@ import 'package:admin/data/services/docuninja/docuninja_login_api.dart';
 import 'package:admin/ui/features/tasks/widgets/task_actions.dart';
 import 'package:admin/ui/features/terminal/tap_to_pay_icon.dart';
 import 'package:admin/app/home_widgets/home_widgets_host.dart';
+import 'package:admin/app/menu_bar/menu_bar_timer_host.dart';
 import 'package:admin/app/hang_reporting.dart';
 import 'package:admin/app/app_deep_links.dart';
 import 'package:admin/app/app_share_intake.dart';
@@ -1479,6 +1480,13 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
                                 publisher: widget.services.homeWidgets,
                                 commands: widget.services.homeWidgetCommands,
                               ),
+                              // The running timer in the Mac's menu bar;
+                              // draws nothing here.
+                              if (menuBarTimerSupported)
+                                MenuBarTimerHost(
+                                  services: widget.services,
+                                  router: _router,
+                                ),
                               // Slack-style hint bar: holding ⌘/Ctrl reveals the
                               // modifier shortcuts available in the current context.
                               // A sibling of ToastHost so it too paints above every

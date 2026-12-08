@@ -1,0 +1,45 @@
+# The Mac's menu bar timer
+
+Companion to CLAUDE.md § Architecture — at a glance. The running task's timer in the macOS menu bar (invoiceninja/invoiceninja#3142): what it shows, whose timers count, and why closing the window stops quitting the app.
+
+- `macos/Runner/NinjaMenuBarTimer.swift` draws the icon and the menu, and counts the time.
+- `lib/app/menu_bar/menu_bar_timer.dart` decides what is drawn and carries out what is chosen; `lib/domain/menu_bar/menu_bar_state.dart` builds the state it sends.
+- `lib/app/menu_bar/menu_bar_timer_host.dart` connects that to the strings and the router. Only `main.dart` mounts it, on macOS.
+
+They talk over `invoice_ninja/menu_bar_timer`: Dart sends one whole state (`update`), and the Mac sends back `stop`, `stopAll`, `start`, `view`, `newTask`, `opened` and `removed`. Nothing is sent while a timer merely runs.
+
+## The menu bar timer shows only the user's own timers
+
+`isOwnTimer`: assigned to them, or unassigned and created by them. The home-screen widgets also count a task the user created for a teammate; here that would put a whole team's timers in an owner's menu bar, under a Stop.
+
+## The icon appears with the first timer and leaves after a fortnight without one
+
+`DevicePrefKeys.menuBarTimerUsedOn` holds the last day a timer ran. Someone who never tracks time never sees the icon; someone who does finds it there on Monday to start from. It goes on a sign-out, without `view_task` or the Tasks module, and when Device Settings → Show Timer in Menu Bar is off. Dragging it off the menu bar with ⌘ turns that switch off.
+
+## A menu bar choice is checked against the data, because the menu can be older
+
+The menu is built as it opens and never changes under the pointer, so it can be out of date by the time of the click. Every choice carries its company, and a stop the start of the entry it was made about: a timer restarted on a phone since is left alone.
+
+## A menu bar start stays in the background, or opens the app to ask
+
+`TaskActions.startInBackground` writes only a plain start. A booking to claim, or a task that can't be started, returns false having written nothing, and the app comes forward on the record, where the question and the Undo live. **Switch To** starts the new task first and stops the old one only if that worked, so a switch that fails loses no time.
+
+## A task open in its edit form is stopped there
+
+Its form holds the timer as a draft until Save (invoiceninja/app#204), so the menu shows Open Task to Stop instead, and Stop All leaves it out. It can't be started from the menu either: Save would write the form's older time log over the new entry.
+
+## A locked app names nothing in the menu bar
+
+Anyone can read a menu bar. While either lock is on (`AuthRepository.appLocked`) `buildMenuBarState` sends no task, client or project name. The clock and Stop stay: the soft lock counts only activity in the app, so an hour in another app would otherwise hide the timer mid-job.
+
+## After a long sleep the menu bar offers to stop when the Mac slept
+
+Asleep (system or display) for 30 minutes with a timer running, the bar adds a `?` and the menu offers **Stop at 6:12 PM (When Your Mac Slept)** and **Keep All Time**. The locked menu offers it too, since a lock is what most mornings open on. It never stops a timer by itself. A wake of under ten minutes counts as one sleep, so a lid bumped at 11 PM doesn't move the offer to 11 PM.
+
+## Closing the window hides the app only while the icon shows
+
+`windowShouldClose` hides the window and `applicationShouldTerminateAfterLastWindowClosed` answers no; without the icon, closing quits as it always did. The first time, a popover under the icon says where the app went. The Dock icon, the Window menu, the menu's Open Invoice Ninja, and anything that brings the app forward (a link, a widget, ⌘Tab) show it again. A full-screen window leaves full screen first, or it leaves an empty black space.
+
+## The bar shows hours and minutes, and never a name or money
+
+A notched Mac hides what doesn't fit, and the bar is on every shared screen. Show Seconds adds seconds; the menu always ticks them.

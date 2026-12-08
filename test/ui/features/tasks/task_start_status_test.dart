@@ -135,4 +135,51 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 1));
   });
+
+  group('from the menu bar, with nothing on screen', () {
+    Future<bool> start(WidgetTester tester, ShellFixture fixture) async =>
+        (await tester.runAsync(
+          () => TaskActions.startInBackground(
+            fixture.services,
+            companyId: 'co1',
+            taskId: 't1',
+            tr: (key) => key,
+          ),
+        ))!;
+
+    testWidgets('a plain start runs and moves to In progress', (tester) async {
+      final (fixture, _) = await setUpTask(tester, statusId: 'st1');
+      addTearDown(fixture.dispose);
+      expect(await start(tester, fixture), isTrue);
+      final now = await stored(tester, fixture);
+      expect(now.isRunning, isTrue);
+      expect(now.statusId, 'st3');
+      expect(
+        await start(tester, fixture),
+        isFalse,
+        reason: 'it is running already',
+      );
+    });
+
+    testWidgets('a booking is left for the app to ask about', (tester) async {
+      final (fixture, _) = await setUpTask(tester, statusId: 'st1');
+      addTearDown(fixture.dispose);
+      final from = DateTime.now().toUtc().add(const Duration(days: 3));
+      final start0 = from.millisecondsSinceEpoch ~/ 1000;
+      final log = '[[$start0,${start0 + 3600},"",true]]';
+      await tester.runAsync(
+        () => fixture.services.tasks.applyUpdateResponse(
+          companyId: 'co1',
+          serverResponse: TaskApi(id: 't1', statusId: 'st1', timeLog: log),
+        ),
+      );
+      final before = await stored(tester, fixture);
+      expect(before.timeLog, hasLength(1));
+      expect(await start(tester, fixture), isFalse);
+      final now = await stored(tester, fixture);
+      expect(now.isRunning, isFalse);
+      expect(now.timeLog, before.timeLog);
+      expect(now.statusId, 'st1');
+    });
+  });
 }

@@ -1,0 +1,155 @@
+import 'package:admin/data/models/domain/task.dart';
+import 'package:admin/data/models/value/date.dart';
+import 'package:admin/domain/home_widgets/widget_snapshot_builder.dart'
+    show widgetTaskTitle, workedToday;
+
+/// How many tasks the menu offers to start.
+const int kMenuBarRecentTasks = 5;
+
+/// How long the idle icon stays after the last timer.
+const int kMenuBarIdleDays = 14;
+
+/// The longest name a menu row shows; the menu is as wide as its widest row.
+const int kMenuBarTitleLength = 40;
+
+/// Whether [task] is [userId]'s to time: assigned to them, or nobody's and
+/// created by them. Narrower than the widgets' "created by or assigned to":
+/// an owner who hands out tasks would see the whole team's timers.
+bool isOwnTimer(Task task, String userId) {
+  if (userId.isEmpty) return false;
+  return task.assignedUserId.isEmpty
+      ? task.userId == userId
+      : task.assignedUserId == userId;
+}
+
+/// Whether the icon stays with no timer running: one ran within
+/// [kMenuBarIdleDays]. [usedOn] is the stored ISO day, or blank.
+bool keepsIdleIcon(String usedOn, {required Date today}) {
+  final used = Date.tryParse(usedOn);
+  if (used == null) return false;
+  return today.differenceInDays(used) <= kMenuBarIdleDays;
+}
+
+/// Newest work first, by the time log. The feed is ordered by `updated_at`,
+/// so a task somebody only renamed would otherwise head the list.
+List<Task> recentlyTimed(Iterable<Task> tasks) {
+  DateTime last(Task t) {
+    var latest = DateTime.fromMillisecondsSinceEpoch(0);
+    for (final e in t.timeLog) {
+      final at = e.stop ?? e.start;
+      if (at != null && at.isAfter(latest)) latest = at;
+    }
+    return latest;
+  }
+
+  // Stable, so tasks with no time keep the feed's order.
+  final indexed = [
+    for (final (i, t) in tasks.indexed) (index: i, at: last(t), task: t),
+  ];
+  indexed.sort((a, b) {
+    final byTime = b.at.compareTo(a.at);
+    return byTime != 0 ? byTime : a.index.compareTo(b.index);
+  });
+  return [for (final e in indexed) e.task];
+}
+
+String _short(String value) {
+  final line = value.replaceAll(RegExp(r'\s+'), ' ').trim();
+  final runes = line.runes;
+  if (runes.length <= kMenuBarTitleLength) return line;
+  final cut = String.fromCharCodes(runes.take(kMenuBarTitleLength - 1));
+  return '${cut.trimRight()}…';
+}
+
+/// What `macos/Runner/NinjaMenuBarTimer.swift` draws (docs/menu-bar-timer.md).
+///
+/// While [locked] no name leaves this function: the menu bar is readable by
+/// anyone who walks past a locked app.
+Map<String, Object?> buildMenuBarState({
+  required String companyId,
+  required List<Task> running,
+  required List<Task> recent,
+  required Task? due,
+  required Map<String, String> clientNames,
+  required Map<String, String> projectNames,
+  required bool Function(Task task) canEdit,
+  required String? editingTaskId,
+  required bool canCreate,
+  required bool locked,
+  required bool showSeconds,
+  required bool military,
+  required bool rtl,
+  required String localeTag,
+  required DateTime now,
+  required String Function(String key, [Map<String, String>? params]) tr,
+}) {
+  String title(Task t) {
+    final name = widgetTaskTitle(t);
+    return _short(name.isEmpty ? tr('untitled') : name);
+  }
+
+  String rowTitle(Task t) {
+    final client = clientNames[t.clientId] ?? '';
+    return client.isEmpty ? title(t) : '${title(t)} – ${_short(client)}';
+  }
+
+  final local = now.toLocal();
+  final midnight = DateTime(local.year, local.month, local.day);
+  return {
+    'visible': true,
+    'companyId': companyId,
+    'locked': locked,
+    'rtl': rtl,
+    'locale': localeTag.replaceAll('-', '_'),
+    'showSeconds': showSeconds,
+    'military': military,
+    'canCreate': canCreate && !locked,
+    'timers': [
+      for (final t in running)
+        {
+          'id': t.id,
+          'title': locked ? '' : title(t),
+          'subtitle': locked
+              ? ''
+              : [
+                  clientNames[t.clientId] ?? '',
+                  projectNames[t.projectId] ?? '',
+                ].where((s) => s.isNotEmpty).map(_short).join(' · '),
+          'since': t.timeLog.last.start!.millisecondsSinceEpoch,
+          'canStop': canEdit(t),
+          'editing': t.id == editingTaskId,
+        },
+    ],
+    'recents': [
+      if (!locked)
+        for (final t in recent.take(kMenuBarRecentTasks))
+          {'id': t.id, 'title': rowTitle(t)},
+    ],
+    'due': locked || due == null ? null : {'id': due.id, 'title': title(due)},
+    'todayStart': midnight.millisecondsSinceEpoch,
+    'todaySeconds': workedToday([...running, ...recent], now: now).inSeconds,
+    'strings': {
+      'timer': tr('timer'),
+      'stop': tr('stop'),
+      'stopAll': tr('stop_all'),
+      'stopWhenSlept': tr('stop_when_mac_slept', {'time': '{time}'}),
+      'keepAllTime': tr('keep_all_time'),
+      'openToStop': tr('open_task_to_stop'),
+      'view': tr('view_task'),
+      'switchTo': tr('switch_to'),
+      'startAnother': tr('start_another'),
+      'resume': tr('resume_named_task', {'task': '{task}'}),
+      'recent': tr('recent_tasks'),
+      'dueNow': tr('due_now'),
+      'today': tr('today'),
+      'newTask': tr('new_task'),
+      'open': tr('open_invoice_ninja'),
+      'unlock': tr('unlock_invoice_ninja'),
+      'quit': tr('quit_invoice_ninja'),
+      'quitKeepRunning': tr('quit_keep_timer_running'),
+      'closeHint': tr('menu_bar_close_hint'),
+      'started': tr('started_task'),
+      'stopped': tr('stopped_task'),
+    },
+  };
+}

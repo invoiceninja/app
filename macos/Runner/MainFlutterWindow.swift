@@ -70,6 +70,11 @@ class MainFlutterWindow: NSWindow {
   private var splashChannel: FlutterMethodChannel?
   private var spellChecker: NinjaSpellChecker?
   private var receiptOcr: NinjaReceiptOcr?
+  private var menuBarChannel: FlutterMethodChannel?
+  private let menuBarTimer = NinjaMenuBarTimer()
+  private var hideAfterFullScreen = false
+  /// Closed while the menu bar timer showed; the icon may be gone since.
+  private(set) var hiddenByClose = false
   private var splashView: NSView?
   private var splashLogoLayer: CALayer?
   private var splashStartTime: CFTimeInterval = 0
@@ -124,6 +129,8 @@ class MainFlutterWindow: NSWindow {
     // The home-screen widgets' snapshot and queued commands
     // (ios/Runner/HomeWidgetsBridge.swift, shared with iOS).
     HomeWidgetsBridge.register(messenger: flutterViewController.engine.binaryMessenger)
+
+    connectMenuBarTimer(flutterViewController.engine.binaryMessenger)
 
     installSplash(
       initial: initial,
@@ -586,6 +593,60 @@ class MainFlutterWindow: NSWindow {
   }
 }
 
+/// The running timer in the menu bar (docs/menu-bar-timer.md). While it shows,
+/// closing the window hides it: the timer is what the app is still there for.
+extension MainFlutterWindow {
+  var keptByMenuBarTimer: Bool { menuBarTimer.keepsAppRunning }
+
+  private func connectMenuBarTimer(_ messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(
+      name: "invoice_ninja/menu_bar_timer", binaryMessenger: messenger)
+    menuBarChannel = channel
+    menuBarTimer.send = { method, arguments in
+      channel.invokeMethod(method, arguments: arguments)
+    }
+    menuBarTimer.showWindow = { [weak self] in self?.bringBack() }
+    channel.setMethodCallHandler { [weak self] call, result in
+      switch call.method {
+      case "update":
+        self?.menuBarTimer.apply(call.arguments as? [String: Any] ?? [:])
+        result(nil)
+      case "showWindow":
+        self?.bringBack()
+        result(nil)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  /// Shows a window the user closed, or minimized.
+  func bringBack() {
+    hiddenByClose = false
+    if isMiniaturized { deminiaturize(nil) }
+    makeKeyAndOrderFront(nil)
+    NSApp.activate(ignoringOtherApps: true)
+  }
+
+  private func hideBehindMenuBarTimer() {
+    hiddenByClose = true
+    orderOut(nil)
+    menuBarTimer.explainClose()
+  }
+
+  func windowShouldClose(_ sender: NSWindow) -> Bool {
+    guard menuBarTimer.keepsAppRunning else { return true }
+    if styleMask.contains(.fullScreen) {
+      // Hidden in full screen, it would leave an empty black space behind.
+      hideAfterFullScreen = true
+      toggleFullScreen(nil)
+    } else {
+      hideBehindMenuBarTimer()
+    }
+    return false
+  }
+}
+
 extension MainFlutterWindow: NSWindowDelegate {
   func windowDidEnterFullScreen(_ notification: Notification) {
     UserDefaults.standard.set(true, forKey: Self.fullscreenKey)
@@ -598,6 +659,10 @@ extension MainFlutterWindow: NSWindowDelegate {
     UserDefaults.standard.set(false, forKey: Self.fullscreenKey)
     reapplyWindowButtonsHidden()
     publishWindowChrome()
+    if hideAfterFullScreen {
+      hideAfterFullScreen = false
+      hideBehindMenuBarTimer()
+    }
     // Run a resize that was parked while the window was fullscreen.
     isExitingFullScreenForResize = false
     if let pending = pendingWindowResize {

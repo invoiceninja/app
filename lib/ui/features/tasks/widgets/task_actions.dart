@@ -202,6 +202,62 @@ class TaskActions {
     await _beginTimer(context, services, companyId, task);
   }
 
+  /// The menu bar's start (docs/menu-bar-timer.md): a plain start with nothing
+  /// on screen, moving the task to In progress as every other start does.
+  ///
+  /// False, having written nothing, when it takes a person: a booking to claim
+  /// or ask about, or a task this user can't start. The caller then opens the
+  /// record and goes through [startFromWidget].
+  static Future<bool> startInBackground(
+    Services services, {
+    required String companyId,
+    required String taskId,
+    required String Function(String key) tr,
+  }) async {
+    // The server's copy first, as in [startFromWidget], but for less long:
+    // the menu has closed and nothing says the click was heard.
+    try {
+      await services.tasks
+          .refreshByIds(companyId: companyId, ids: [taskId])
+          .timeout(const Duration(seconds: 2));
+    } catch (_) {}
+    final session = services.auth.session.value;
+    if (session?.currentCompanyId != companyId) return false;
+    final task = await services.tasks
+        .watch(companyId: companyId, id: taskId)
+        .first;
+    if (task == null || task.isRunning) return false;
+    if (!canToggleTimer(task) || !canEditTask(session, task)) return false;
+
+    final roundUpSeconds = await lookupTaskRoundUpSeconds(
+      services,
+      companyId: companyId,
+      clientId: task.clientId,
+    );
+    final plan = planTaskStart(
+      task.timeLog,
+      now: DateTime.now(),
+      dueDate: task.dueDate,
+      estimatedSeconds: task.estimatedSeconds,
+      roundUpSeconds: roundUpSeconds,
+    );
+    if (plan.outcome != TaskStartOutcome.append &&
+        plan.outcome != TaskStartOutcome.resume) {
+      return false;
+    }
+    final statuses = await services.taskStatuses
+        .watchAll(companyId: companyId)
+        .first;
+    final result = await services.tasks.startTimer(
+      companyId: companyId,
+      taskId: taskId,
+      startStatusId: _inProgressIn(statuses, task, tr)?.id,
+      roundUpSeconds: roundUpSeconds,
+    );
+    return result == TaskStartResult.started ||
+        result == TaskStartResult.resumed;
+  }
+
   /// Display label for the "Are you sure?" prompt, so a confirm fired
   /// from a long list says which record it's about. Blank is fine — the
   /// dialog just omits the line.
@@ -1149,8 +1205,15 @@ class TaskActions {
         .watchAll(companyId: companyId)
         .first;
     if (!context.mounted) return null;
-    String? keyOf(String name) =>
-        builtInTaskStatusKey(name, tr: context.trBundled);
+    return _inProgressIn(statuses, task, context.trBundled);
+  }
+
+  static TaskStatus? _inProgressIn(
+    List<TaskStatus> statuses,
+    Task task,
+    String Function(String key) tr,
+  ) {
+    String? keyOf(String name) => builtInTaskStatusKey(name, tr: tr);
 
     if (task.statusId.isNotEmpty) {
       TaskStatus? current;
