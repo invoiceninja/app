@@ -133,6 +133,7 @@ void main() {
   late ValueNotifier<AuthSession?> session;
   late ValueNotifier<bool> locked;
   late ValueNotifier<bool> enabled;
+  late ValueNotifier<bool> animated;
   late ValueNotifier<String> usedOn;
   late MenuBarTimer timer;
   late List<String> calls;
@@ -146,6 +147,7 @@ void main() {
     session = ValueNotifier(_session());
     locked = ValueNotifier(false);
     enabled = ValueNotifier(true);
+    animated = ValueNotifier(true);
     usedOn = ValueNotifier('');
     calls = [];
     startSucceeds = true;
@@ -157,7 +159,7 @@ void main() {
       session: session,
       locked: locked,
       enabled: enabled,
-      showSeconds: ValueNotifier(false),
+      animated: animated,
       usedOn: usedOn,
       setEnabled: (v) async => enabled.value = v,
       setUsedOn: (v) async => usedOn.value = v,
@@ -229,6 +231,11 @@ void main() {
     expect((await read('a')).isRunning, isFalse);
     expect(bridge.visible, isTrue);
     expect(bridge.ids('timers'), isEmpty);
+  });
+
+  test('a timer started on a task made offline shows at once', () async {
+    await begin([_task('tmp_1', userId: '', running: true)]);
+    expect(bridge.ids('timers'), ['tmp_1']);
   });
 
   test('only my own timers count', () async {
@@ -361,6 +368,15 @@ void main() {
     expect(bridge.visible, isFalse);
   });
 
+  test('switching the animations off reaches the icon at once', () async {
+    await begin([_task('a', running: true)]);
+    expect(bridge.state['animated'], isTrue);
+    animated.value = false;
+    await settle();
+    expect(bridge.state['animated'], isFalse);
+    expect(bridge.visible, isTrue);
+  });
+
   test("another company shows its own timers, not the last one's", () async {
     await tasks.save(companyId: 'co2', task: _task('z', running: true));
     await begin([_task('a', running: true)]);
@@ -378,10 +394,10 @@ void main() {
     expect(bridge.updates, before);
   });
 
-  test('opening the menu asks for news at most once a minute', () async {
+  test('using the menu asks for news at most once a minute', () async {
     await begin([_task('a', running: true)]);
-    await bridge.choose!('opened', const {});
-    await bridge.choose!('opened', const {});
+    await bridge.choose!('refresh', const {});
+    await bridge.choose!('refresh', const {});
     expect(calls, ['refresh']);
   });
 

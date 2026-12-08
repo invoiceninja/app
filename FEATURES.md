@@ -517,7 +517,7 @@ the honest default.
 | Task — starting a booked job claims the booking instead of overlapping it | ❌ | ❌ | ✅ |  | The server rejects a running entry beside a future block |
 | Task — `Upcoming` status tab + sidebar counter | ❌ | ❌ | ✅ |  | app#149 |
 | Task — "Due now" on the shell timer pill | ❌ | ❌ | ✅ |  | app#149 |
-| Task — the running timer in the Mac's menu bar: stop, switch or resume a task, today's total, and an offer to stop when the Mac slept | — | — | ✅ | | invoiceninja#3142; `docs/menu-bar-timer.md` |
+| Task — the running timer in the Mac's menu bar: stop, switch or resume a task, today's total, and an offer to stop when the Mac slept; its icon is the logo, animated (Device Settings turns off either) | — | — | ✅ | | invoiceninja#3142; `docs/menu-bar-timer.md` |
 | Task — the shell's floating timer minimizes (duration and Stop only) and moves to the other bottom corner by its grip, both remembered on the device | — | — | ✅ | | Beta request: it covered a side pane's last field on desktop |
 | Task — kanban drag-to-reorder within status | ✅ | ✅ | ✅ | ✅ | |
 | Task — kanban filter by project / client / assignee | ✅ | ✅ | ✅ | ✅ | |

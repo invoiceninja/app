@@ -6,7 +6,7 @@ Companion to CLAUDE.md § Architecture — at a glance. The running task's timer
 - `lib/app/menu_bar/menu_bar_timer.dart` decides what is drawn and carries out what is chosen; `lib/domain/menu_bar/menu_bar_state.dart` builds the state it sends.
 - `lib/app/menu_bar/menu_bar_timer_host.dart` connects that to the strings and the router. Only `main.dart` mounts it, on macOS.
 
-They talk over `invoice_ninja/menu_bar_timer`: Dart sends one whole state (`update`), and the Mac sends back `stop`, `stopAll`, `start`, `view`, `newTask`, `opened` and `removed`. Nothing is sent while a timer merely runs.
+They talk over `invoice_ninja/menu_bar_timer`: Dart sends one whole state (`update`), and the Mac sends back `stop`, `stopAll`, `start`, `view`, `newTask`, `refresh` and `removed`. Nothing is sent while a timer merely runs.
 
 ## The menu bar timer shows only the user's own timers
 
@@ -14,7 +14,7 @@ They talk over `invoice_ninja/menu_bar_timer`: Dart sends one whole state (`upda
 
 ## The icon appears with the first timer and leaves after a fortnight without one
 
-`DevicePrefKeys.menuBarTimerUsedOn` holds the last day a timer ran. Someone who never tracks time never sees the icon; someone who does finds it there on Monday to start from. It goes on a sign-out, without `view_task` or the Tasks module, and when Device Settings → Show Timer in Menu Bar is off. Dragging it off the menu bar with ⌘ turns that switch off.
+`DevicePrefKeys.menuBarTimerUsedOn` holds the last day a timer ran. Someone who never tracks time never sees the icon; someone who does finds it there on Monday to start from. It goes on a sign-out, without `view_task` or the Tasks module, and when Device Settings → Appearance → Show Timer in Menu Bar is off. Dragging it off the menu bar with ⌘ turns that switch off.
 
 ## A menu bar choice is checked against the data, because the menu can be older
 
@@ -40,12 +40,16 @@ Asleep (system or display) for 30 minutes with a timer running, the bar adds a `
 
 `windowShouldClose` hides the window and `applicationShouldTerminateAfterLastWindowClosed` answers no; without the icon, closing quits as it always did. The first time, a popover under the icon says where the app went. The Dock icon, the Window menu, the menu's Open Invoice Ninja, and anything that brings the app forward (a link, a widget, ⌘Tab) show it again. A full-screen window leaves full screen first, or it leaves an empty black space.
 
-## The bar shows hours and minutes, and never a name or money
+## The bar shows the time, to the second, and never a name or money
 
-A notched Mac hides what doesn't fit, and the bar is on every shared screen. Show Seconds adds seconds; the menu always ticks them.
+The bar is on every shared screen. The time ticks seconds, as a running timer does everywhere in the app: in hours and minutes it sat at 0:00 for its first minute and read as stuck.
+
+## The time sits on the side the menu bar grows towards
+
+Left of the icon, or right of it on a Mac in a right-to-left language. An item's far edge is fixed, so with the time on that side the icon jumped along every time it came or went, in the middle of its own animation.
 
 ## The menu bar icon is the logo at its own proportions, and moves only when something changes
 
 Its shapes are traced from the logo, and 28 pt wide because at 23 the eyes close up; the circle is left out, since inside it the envelope would be 13 pt. The eyes are dark on every bar: on a dark one they are cut out of a solid envelope, and on a light one, where that would make them white, the envelope is drawn in lines and the eyes filled in. `drawIcon` follows the bar's own appearance, which the wallpaper decides, not the system's.
 
-It acts with its flap: shut is the plain envelope (no timer), lifted is the logo's brow (a timer running), thrown back is wide-eyed. A timer starting makes it hop, its flap fly open and its eyes pop up; a change of task spins it round; a stop from the menu gets a wink; with nothing left to time it nods off; and it looks up as the menu opens. Each `Move` plays once, in under a second and a half, starts from wherever the last one had got to, and is skipped with Reduce Motion. The image is one size throughout, or the time beside it would shift. Nothing moves while a timer merely runs.
+Device Settings → Appearance → Animate the Icon stills it. It acts with its flap: shut is the plain envelope (no timer), lifted is the logo's brow (a timer running), thrown back is wide-eyed. A timer starting makes it hop, its flap fly open and its eyes pop up; a change of task spins it round; a stop from the menu gets a wink; with nothing left to time it nods off; and it looks up as the menu opens. Each has two or three versions, picked at random and never the same one twice running. A `Move` plays once, in under a second and a half, starts from wherever the last one had got to, and is skipped with Reduce Motion. The image is one size throughout, or the time beside it would shift. Nothing moves while a timer merely runs.

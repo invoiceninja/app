@@ -14,11 +14,12 @@ const int kMenuBarTitleLength = 40;
 
 /// Whether [task] is [userId]'s to time: assigned to them, or nobody's and
 /// created by them. Narrower than the widgets' "created by or assigned to":
-/// an owner who hands out tasks would see the whole team's timers.
+/// an owner who hands out tasks would see the whole team's timers. A task the
+/// server has yet to see names no creator, and was made here.
 bool isOwnTimer(Task task, String userId) {
   if (userId.isEmpty) return false;
   return task.assignedUserId.isEmpty
-      ? task.userId == userId
+      ? task.userId == userId || task.userId.isEmpty
       : task.assignedUserId == userId;
 }
 
@@ -76,7 +77,7 @@ Map<String, Object?> buildMenuBarState({
   required String? editingTaskId,
   required bool canCreate,
   required bool locked,
-  required bool showSeconds,
+  required bool animated,
   required bool military,
   required bool rtl,
   required String localeTag,
@@ -99,9 +100,9 @@ Map<String, Object?> buildMenuBarState({
     'visible': true,
     'companyId': companyId,
     'locked': locked,
+    'animated': animated,
     'rtl': rtl,
     'locale': localeTag.replaceAll('-', '_'),
-    'showSeconds': showSeconds,
     'military': military,
     'canCreate': canCreate && !locked,
     'timers': [

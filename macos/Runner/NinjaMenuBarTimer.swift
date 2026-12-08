@@ -23,8 +23,8 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
   struct State {
     var visible = false
     var locked = false
+    var animated = true
     var rtl = false
-    var showSeconds = false
     var military = false
     var canCreate = false
     var companyId = ""
@@ -48,8 +48,8 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
       }
       visible = map["visible"] as? Bool ?? false
       locked = map["locked"] as? Bool ?? false
+      animated = map["animated"] as? Bool ?? true
       rtl = map["rtl"] as? Bool ?? false
-      showSeconds = map["showSeconds"] as? Bool ?? false
       military = map["military"] as? Bool ?? false
       canCreate = map["canCreate"] as? Bool ?? false
       companyId = map["companyId"] as? String ?? ""
@@ -81,6 +81,7 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
   private var visibility: NSKeyValueObservation?
   private var appearance: NSKeyValueObservation?
   private var ticker: Timer?
+  private var activity: NSObjectProtocol?
   private var liveRows: [(item: NSMenuItem, update: () -> Void)] = []
   private var menuOpen = false
   private var justStopped: String?
@@ -127,6 +128,9 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     } else {
       justStopped = nil
     }
+    if old.visible && state.animated && !old.animated {
+      play(NinjaMenuBarIcon.hello(restingPose))
+    }
     tick()
   }
 
@@ -135,15 +139,14 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     let after = Set(state.timers.map(\.id))
     if !after.subtracting(before).isEmpty {
       justStopped = nil
-      play(before.isEmpty ? NinjaMenuBarIcon.wake : NinjaMenuBarIcon.spin)
+      play(before.isEmpty ? starts.next(using: &random) : switches.next(using: &random))
       speak("started")
     } else if !before.subtracting(after).isEmpty {
       speak("stopped")
       if after.isEmpty, let last = newest(of: old.timers), let end = chosenStops[last.id] {
         chosenStops = [:]
-        justStopped = Self.format(
-          max(0, end.timeIntervalSince(last.since)), seconds: state.showSeconds)
-        play(NinjaMenuBarIcon.wink)
+        justStopped = Self.format(max(0, end.timeIntervalSince(last.since)), seconds: true)
+        play(stops.next(using: &random))
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
           self?.justStopped = nil
           self?.renderBar()
@@ -173,17 +176,19 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     }
     // The bar turns light or dark with the wallpaper behind it.
     appearance = item.button?.observe(\.effectiveAppearance) { [weak self] _, _ in
-      self?.drawIcon()
+      guard let self = self, self.darkBar != self.drawnDark else { return }
+      self.drawIcon()
     }
     self.item = item
+    lastSpoken = ""
     drawIcon()
     showInWindowMenu(true)
-    if !state.timers.isEmpty { play(NinjaMenuBarIcon.wake) }
+    if !state.timers.isEmpty { play(starts.next(using: &random)) }
   }
 
   private func remove() {
-    ticker?.invalidate()
-    ticker = nil
+    state.timers = []
+    tick()
     justStopped = nil
     sleptAt = nil
     visibility = nil
@@ -223,14 +228,22 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     if menuOpen { liveRows.forEach { $0.update() } }
     ticker?.invalidate()
     ticker = nil
-    guard let timer = newest(of: state.timers) else { return }
+    guard let timer = newest(of: state.timers) else {
+      if let awake = activity { ProcessInfo.processInfo.endActivity(awake) }
+      activity = nil
+      return
+    }
+    // Or App Nap slows the clock of an app with no window showing.
+    if activity == nil {
+      activity = ProcessInfo.processInfo.beginActivity(
+        options: .userInitiatedAllowingIdleSystemSleep, reason: "Showing a running timer")
+    }
     let elapsed = max(0, Date().timeIntervalSince(timer.since))
-    let step: TimeInterval = state.showSeconds || menuOpen ? 1 : 60
-    let next = step - elapsed.truncatingRemainder(dividingBy: step)
+    let next = 1 - elapsed.truncatingRemainder(dividingBy: 1)
     let ticker = Timer(timeInterval: next + 0.02, repeats: false) { [weak self] _ in
       self?.tick()
     }
-    ticker.tolerance = step == 60 ? 0.5 : 0.05
+    ticker.tolerance = 0.05
     // `.common` so it also counts while a menu is open.
     RunLoop.main.add(ticker, forMode: .common)
     self.ticker = ticker
@@ -240,24 +253,40 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     guard let button = item?.button else { return }
     var title = ""
     if let timer = newest(of: state.timers) {
-      title = duration(since: timer.since, seconds: state.showSeconds)
+      title = duration(since: timer.since, seconds: true)
       if state.timers.count > 1 { title += " +\(state.timers.count - 1)" }
       if sleptAt != nil { title += " ?" }
     } else if let stopped = justStopped {
       title = "✓ \(stopped)"
     }
     settle()
-    button.userInterfaceLayoutDirection = state.rtl ? .rightToLeft : .leftToRight
+    // Always left to right: [timeFirst] has already chosen the side.
+    let gap = "\u{00a0}"
+    button.userInterfaceLayoutDirection = .leftToRight
     button.attributedTitle = NSAttributedString(
-      string: title.isEmpty ? "" : " " + ltr(title),
+      string: title.isEmpty ? "" : timeFirst ? ltr(title) + gap : gap + ltr(title),
       attributes: [.font: barFont, .baselineOffset: 0])
-    button.imagePosition = title.isEmpty ? .imageOnly : .imageLeading
+    button.imagePosition = title.isEmpty ? .imageOnly : timeFirst ? .imageRight : .imageLeft
 
-    let name = state.locked ? "" : newest(of: state.timers)?.title ?? ""
+    // Once a minute, not with every second: VoiceOver would never stop.
+    let timer = newest(of: state.timers)
+    let name = state.locked ? "" : timer?.title ?? ""
+    let minutes = timer.map { Int(Date().timeIntervalSince($0.since) / 60) } ?? -1
+    let spoken = "\(minutes) \(state.locale) \(name)"
+    guard spoken != lastSpoken else { return }
+    lastSpoken = spoken
     button.toolTip = name.isEmpty ? nil : name
     button.setAccessibilityTitle(
       [text("timer"), spokenDuration(), name].filter { !$0.isEmpty }.joined(separator: ", "))
   }
+
+  private var lastSpoken = ""
+
+  /// The time goes on the side an item grows towards, so the icon stays put as
+  /// it comes and goes: the left, or the right on a Mac in a right-to-left
+  /// language, whatever language the app is in.
+  private let timeFirst =
+    Locale.characterDirection(forLanguage: Locale.preferredLanguages.first ?? "en") != .rightToLeft
 
   private var barFont: NSFont {
     NSFont.monospacedDigitSystemFont(
@@ -272,7 +301,17 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
   private var moveStart: TimeInterval = 0
   private var frames: Timer?
 
-  private var stillness: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+  private var starts = NinjaMenuBarIcon.starts
+  private var switches = NinjaMenuBarIcon.switches
+  private var stops = NinjaMenuBarIcon.stops
+  private var naps = NinjaMenuBarIcon.naps
+  private var greetings = NinjaMenuBarIcon.greetings
+  private var peeks = NinjaMenuBarIcon.peeks
+  private var random = SystemRandomNumberGenerator()
+
+  private var stillness: Bool {
+    !state.animated || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+  }
 
   /// How the icon sits with nothing happening.
   private var restingPose: NinjaMenuBarIcon.Pose {
@@ -302,12 +341,19 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     settle()
   }
 
+  private var drawnDark: Bool?
+
+  private var darkBar: Bool {
+    let bar = item?.button?.effectiveAppearance.bestMatch(
+      from: [.aqua, .vibrantLight, .darkAqua, .vibrantDark])
+    return bar == .darkAqua || bar == .vibrantDark
+  }
+
   private func drawIcon() {
     guard let button = item?.button else { return }
-    let bar = button.effectiveAppearance.bestMatch(
-      from: [.aqua, .vibrantLight, .darkAqua, .vibrantDark])
-    button.image = NinjaMenuBarIcon.image(
-      state.rtl ? pose.mirrored : pose, darkBar: bar == .darkAqua || bar == .vibrantDark)
+    let dark = darkBar
+    drawnDark = dark
+    button.image = NinjaMenuBarIcon.image(timeFirst ? pose.mirrored : pose, darkBar: dark)
   }
 
   private func stopFrames() {
@@ -324,7 +370,11 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
       pose = rest
       drawIcon()
     } else if pose != rest {
-      play(NinjaMenuBarIcon.settle(to: rest))
+      switch rest {
+      case .asleep: play(naps.next(using: &random))
+      case .wary: play(NinjaMenuBarIcon.suspect)
+      default: play(NinjaMenuBarIcon.Move(to: rest))
+      }
     }
   }
 
@@ -346,17 +396,19 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     menuOpen = true
     chosenStops = [:]
     if frames == nil {
-      if pose == .awake { play(NinjaMenuBarIcon.notice) }
-      if pose == .asleep { play(NinjaMenuBarIcon.peek) }
+      if pose == .awake { play(greetings.next(using: &random)) }
+      if pose == .asleep { play(peeks.next(using: &random)) }
     }
     tick()
-    send("opened", [:])
   }
 
   func menuDidClose(_ menu: NSMenu) {
     menuOpen = false
     liveRows = []
     tick()
+    // A timer started on a phone. Not as it opens, which would stall the menu
+    // for news it can't show until the next time.
+    send("refresh", [:])
   }
 
   /// Built only as it opens: a state that lands while it is open waits for
@@ -653,7 +705,7 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
       break
     }
     tick()
-    if item != nil { send("opened", [:]) }
+    if item != nil { send("refresh", [:]) }
   }
 
   // MARK: Closing the window
@@ -665,27 +717,30 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
       let button = item?.button, button.window != nil
     else { return }
     defaults.set(true, forKey: Self.hintKey)
-    let label = NSTextField(wrappingLabelWithString: text("closeHint"))
-    label.preferredMaxLayoutWidth = 240
-    label.baseWritingDirection = state.rtl ? .rightToLeft : .leftToRight
-    label.alignment = .natural
-    let view = NSView()
-    label.translatesAutoresizingMaskIntoConstraints = false
-    view.addSubview(label)
-    NSLayoutConstraint.activate([
-      label.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
-      label.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16),
-      label.topAnchor.constraint(equalTo: view.topAnchor, constant: 12),
-      label.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -12),
-      label.widthAnchor.constraint(lessThanOrEqualToConstant: 240),
-    ])
+    let view = Self.hint(text("closeHint"), rtl: state.rtl)
     let controller = NSViewController()
     controller.view = view
     let popover = NSPopover()
     popover.contentViewController = controller
+    popover.contentSize = view.frame.size
     popover.behavior = .transient
     popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
     DispatchQueue.main.asyncAfter(deadline: .now() + 8) { popover.close() }
+  }
+
+  /// Laid out by hand: left to Auto Layout, the popover opened before it had a
+  /// size, and showed an empty bubble.
+  static func hint(_ message: String, rtl: Bool) -> NSView {
+    let label = NSTextField(wrappingLabelWithString: message)
+    label.baseWritingDirection = rtl ? .rightToLeft : .leftToRight
+    label.alignment = rtl ? .right : .left
+    label.isSelectable = false
+    let room = NSRect(x: 0, y: 0, width: 240, height: 1000)
+    let size = label.cell?.cellSize(forBounds: room) ?? NSSize(width: 240, height: 60)
+    label.frame = NSRect(x: 16, y: 14, width: 240, height: ceil(size.height))
+    let view = NSView(frame: NSRect(x: 0, y: 0, width: 272, height: ceil(size.height) + 28))
+    view.addSubview(label)
+    return view
   }
 
   // MARK: Words

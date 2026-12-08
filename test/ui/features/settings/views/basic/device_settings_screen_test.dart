@@ -356,6 +356,36 @@ void main() {
     }
   });
 
+  group('the menu bar card', () {
+    testWidgets('on a Mac: shown and animated unless switched off', (
+      tester,
+    ) async {
+      final fixture = await _fixture();
+      final services = fixture.services;
+      await _pump(tester, fixture, width: 1440, height: 3600);
+      expect(find.text('Menu Bar'), findsOneWidget);
+      expect(services.menuBarTimer.value, isTrue);
+      expect(services.menuBarAnimations.value, isTrue);
+
+      await tester.tap(find.text('Animate the Icon'));
+      await tester.pump();
+      expect(services.menuBarAnimations.value, isFalse);
+
+      // Nothing to animate.
+      await tester.tap(find.text('Show Timer in Menu Bar'));
+      await tester.pump();
+      expect(services.menuBarTimer.value, isFalse);
+      await tester.tap(find.text('Animate the Icon'));
+      await tester.pump();
+      expect(services.menuBarAnimations.value, isFalse);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+    testWidgets('nowhere else', (tester) async {
+      await _pump(tester, await _fixture(), width: 1440, height: 3600);
+      expect(find.text('Menu Bar'), findsNothing);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+  });
+
   testWidgets('the page subtitle says where these settings live, and which '
       'ones also sync (invoiceninja/app#199)', (tester) async {
     final fixture = await _fixture();

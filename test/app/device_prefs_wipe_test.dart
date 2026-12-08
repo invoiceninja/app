@@ -361,6 +361,10 @@ final Map<PrefKey<Object>, _Probe> _probes = {
     (s) => s.menuBarTimer.set(false),
     (s) => s.menuBarTimer.value,
   ),
+  DevicePrefKeys.menuBarAnimations: _Probe(
+    (s) => s.menuBarAnimations.set(false),
+    (s) => s.menuBarAnimations.value,
+  ),
   // When this account last ran a timer: the next person's menu bar stays
   // empty until they run one.
   DevicePrefKeys.menuBarTimerUsedOn: _Probe(

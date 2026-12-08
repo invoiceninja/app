@@ -50,7 +50,7 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
     session: _services.auth.session,
     locked: _services.auth.appLocked,
     enabled: _services.menuBarTimer,
-    showSeconds: _services.showSeconds,
+    animated: _services.menuBarAnimations,
     usedOn: _usedOn,
     setEnabled: _services.menuBarTimer.set,
     setUsedOn: _usedOn.set,

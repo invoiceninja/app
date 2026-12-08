@@ -603,6 +603,13 @@ abstract final class DevicePrefKeys {
     PrefScope.account,
   );
 
+  /// Whether that timer's icon moves (docs/menu-bar-timer.md); on when unset.
+  static const menuBarAnimations = PrefKey<bool>(
+    'menu_bar_animations',
+    PrefCodec.boolean,
+    PrefScope.device,
+  );
+
   /// In the order they were added; append new keys at the end.
   static const List<PrefKey<Object>> all = [
     locale,
@@ -664,6 +671,7 @@ abstract final class DevicePrefKeys {
     productPickerSort,
     menuBarTimer,
     menuBarTimerUsedOn,
+    menuBarAnimations,
   ];
 
   /// The account preferences a sign-out keeps aside for the SAME user's

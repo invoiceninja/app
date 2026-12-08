@@ -82,10 +82,13 @@ const kDeviceSettingsAppearanceSearchKeys = <String>[
   'lists_and_dashboard_help',
   ...kListStatusTabsSearchKeys,
   'show_seconds',
-  'menu_bar_timer',
-  'menu_bar_timer_help',
   'show_document_preview',
   'hide_peppol_sent_status',
+  'menu_bar',
+  'menu_bar_timer',
+  'menu_bar_timer_help',
+  'menu_bar_animations',
+  'menu_bar_animations_help',
   ...kDashboardPanelsSearchKeys,
   ...kSidebarMenuSearchKeys,
   ...kSidebarCountersSearchKeys,
@@ -348,6 +351,7 @@ class _AppearanceTab extends StatelessWidget {
           ],
         ),
         const _ListsSection(),
+        if (menuBarTimerSupported) const _MenuBarSection(),
         const SidebarMenuSection(),
         const SidebarCountersSection(),
       ],
@@ -633,8 +637,6 @@ class _ListsSection extends StatelessWidget {
               onChanged: showSeconds.set,
             ),
           ),
-        // The Mac's menu bar timer (docs/menu-bar-timer.md).
-        if (menuBarTimerSupported) const _MenuBarTimerRow(),
         // "Show Document Preview": a photo's or a PDF's first page as the
         // row's thumbnail in document lists (invoiceninja/app#206). Each is a
         // download, so off is for a metered connection.
@@ -793,20 +795,37 @@ class _PrivateNotesToneRow extends StatelessWidget {
 /// fading it when the scrolling stops — the other half of the beta report
 /// that the scroll bar was hard to find (docs/scrollbars.md). Beside Density,
 /// the other "how the screen reads" control. Pointer platforms only.
-class _MenuBarTimerRow extends StatelessWidget {
-  const _MenuBarTimerRow();
+/// The Mac's menu bar timer (docs/menu-bar-timer.md): whether it shows, and
+/// whether it moves.
+class _MenuBarSection extends StatelessWidget {
+  const _MenuBarSection();
 
   @override
   Widget build(BuildContext context) {
-    final pref = context.read<Services>().menuBarTimer;
-    return ValueListenableBuilder<bool>(
-      valueListenable: pref,
-      builder: (context, enabled, _) => SettingRow.toggle(
-        icon: const Icon(Icons.more_time),
-        title: context.tr('menu_bar_timer'),
-        subtitle: context.tr('menu_bar_timer_help'),
-        value: enabled,
-        onChanged: pref.set,
+    final services = context.read<Services>();
+    final shown = services.menuBarTimer;
+    final animated = services.menuBarAnimations;
+    return ListenableBuilder(
+      listenable: Listenable.merge([shown, animated]),
+      builder: (context, _) => FormSection(
+        title: context.tr('menu_bar'),
+        flush: true,
+        children: withSettingDividers([
+          SettingRow.toggle(
+            icon: const Icon(Icons.more_time),
+            title: context.tr('menu_bar_timer'),
+            subtitle: context.tr('menu_bar_timer_help'),
+            value: shown.value,
+            onChanged: shown.set,
+          ),
+          SettingRow.toggle(
+            icon: const Icon(Icons.animation),
+            title: context.tr('menu_bar_animations'),
+            subtitle: context.tr('menu_bar_animations_help'),
+            value: animated.value,
+            onChanged: shown.value ? animated.set : null,
+          ),
+        ]),
       ),
     );
   }

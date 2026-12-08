@@ -1053,6 +1053,13 @@ class Services implements SidebarBadgeContext {
     fallback: true,
   );
 
+  /// Whether its icon moves.
+  late final DevicePref<bool> menuBarAnimations = DevicePref<bool>(
+    devicePrefs,
+    DevicePrefKeys.menuBarAnimations,
+    fallback: true,
+  );
+
   /// Device Settings → Security → "Lock after inactivity" (docs/soft-lock.md).
   /// Read by `SoftLockController`; the Security tab reads it through its root
   /// provider, as `LockAfterInactivityController?`.

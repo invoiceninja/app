@@ -36,7 +36,7 @@ class MenuBarTimer {
     required this.session,
     required this.locked,
     required this.enabled,
-    required this.showSeconds,
+    required this.animated,
     required this.usedOn,
     required this.setEnabled,
     required this.setUsedOn,
@@ -55,7 +55,7 @@ class MenuBarTimer {
   final ValueListenable<AuthSession?> session;
   final ValueListenable<bool> locked;
   final ValueListenable<bool> enabled;
-  final ValueListenable<bool> showSeconds;
+  final ValueListenable<bool> animated;
 
   /// The ISO day a timer last ran here, or blank.
   final ValueListenable<String> usedOn;
@@ -118,7 +118,7 @@ class MenuBarTimer {
     session,
     locked,
     enabled,
-    showSeconds,
+    animated,
     usedOn,
   ];
 
@@ -202,7 +202,7 @@ class MenuBarTimer {
   }
 
   /// "Due now" is asked of the clock only when the stream emits, so it is
-  /// opened again each time the menu is.
+  /// opened again each time the menu has been.
   void _openDue(String companyId) {
     unawaited(_dueSub?.cancel());
     _dueSub = tasks.watchDueNow(companyId: companyId).listen((task) {
@@ -313,7 +313,7 @@ class MenuBarTimer {
       editingTaskId: _editingTaskId,
       canCreate: _company?.can('create_task') ?? false,
       locked: locked.value,
-      showSeconds: showSeconds.value,
+      animated: animated.value,
       military: military(companyId),
       rtl: _rtl,
       localeTag: _localeTag,
@@ -325,8 +325,8 @@ class MenuBarTimer {
   Future<void> _onChoice(String method, Map<String, Object?> args) async {
     try {
       switch (method) {
-        case 'opened':
-          _onOpened();
+        case 'refresh':
+          _onRefresh();
           return;
         case 'removed':
           // Dragged off the menu bar: the Mac's own way to say no.
@@ -403,7 +403,7 @@ class MenuBarTimer {
     );
   }
 
-  void _onOpened() {
+  void _onRefresh() {
     final companyId = _companyId;
     if (companyId == null) return;
     if (_recentSub != null) _openDue(companyId);
