@@ -67,6 +67,7 @@ class SignInFacts {
     required this.isSignup,
     this.companyUserSettings = const [],
     this.reactSettings = const [],
+    this.flutterSettings = const [],
     this.companyCount = 0,
   });
 
@@ -83,6 +84,10 @@ class SignInFacts {
   /// the move to `company_user.settings` wrote there.
   final List<Map<String, dynamic>?> reactSettings;
 
+  /// Every company's `company_user.flutter_settings`, whose keys have no
+  /// `flutter_` in front; null where the server has none.
+  final List<Map<String, dynamic>?> flutterSettings;
+
   final int companyCount;
 
   bool get hasOldAppFingerprint =>
@@ -91,7 +96,12 @@ class SignInFacts {
   /// The server remembers this user seeing the Welcome, or running this app.
   bool get serverSaysWelcomed =>
       companyUserSettings.any(_holdsOwnKey) ||
-      reactSettings.any((s) => s != null && _holdsOwnKey(s));
+      reactSettings.any((s) => s != null && _holdsOwnKey(s)) ||
+      flutterSettings.any(
+        (s) =>
+            s != null &&
+            _holdsOwnKey({for (final k in s.keys) 'flutter_$k': true}),
+      );
 
   static bool _holdsOwnKey(Map<String, dynamic> s) =>
       s.containsKey(kWelcomeSettingsKey) || s.containsKey(kOwnSettingsKey);

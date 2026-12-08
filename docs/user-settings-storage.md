@@ -4,12 +4,13 @@ Companion to CLAUDE.md § Strict rules. The rule is one line there; this file ca
 
 ## A synced preference lives only in company_user.settings, under a flutter_ key, never in react_settings
 
-**A synced preference lives only in `company_user.settings`, under a `flutter_`-prefixed key, written through `UserSettingsRepository.patchSettings` — never in `react_settings`, which is React's.**
+**A synced preference is a `flutter_`-prefixed key, written through `UserSettingsRepository.patchSettings` — never in `react_settings`, which is React's.** Where it is kept is the repository's business: `company_user.flutter_settings` on a server that has it, `company_user.settings` on one that hasn't (§ Where the server has flutter_settings, they are kept there). The rest of this file before that section is about the second, which older self-hosted servers still are.
 
-The server keeps two per-(user, company) objects, and each has an owner:
+The server keeps these per-(user, company) objects, and each has an owner:
 
 | Object | Owner | Route | What this app does |
 |---|---|---|---|
+| `company_user.flutter_settings` (v5.14.1) | this app | `PUT /company_users/{id}/flutter_settings`, a patch by dotted path | reads and writes everything of its own |
 | `company_user.settings` | the Flutter apps (admin-portal's `UserSettingsEntity`) | `PUT /company_users/{id}` | reads and writes: `table_columns` in the old app's own format, plus its `flutter_` keys |
 | `company_user.react_settings` | the React web client | `PUT /company_users/{id}/preferences` | **never writes, never stores.** Reads two keys at sign-in (below) |
 
@@ -27,6 +28,18 @@ Hillel's ruling, November 2026: this app must not be able to cause the React tea
 A new synced preference takes a new `flutter_<name>` key. `patchSettings` asserts the prefix: the object is shared with the old app, and the prefix is what keeps a key of ours from meeting a field of theirs (`dashboard_fields` is the old app's, in another format).
 
 **What is still read from `react_settings`.** `SignInFacts.serverSaysWelcomed` looks for `flutter_welcome` / `flutter_dashboard` in the sign-in response's `react_settings` as well as its `settings`, so a user an earlier build welcomed is not greeted again on a new device. That is a read of this app's own old keys out of a response already in hand. Those keys are left where they are: removing them would mean writing the blob.
+
+## Where the server has flutter_settings, they are kept there
+
+`company_user.settings` is replaced whole by whoever saves it, and React's User Details sends back the copy it loaded with the page, so saving a profile on the web put a user's saved views, dashboard and columns back to where they stood then. Server v5.14.1 added `company_user.flutter_settings` (invoiceninja/invoiceninja#13472): nothing but its own route writes it, and that route takes a patch, so no client can put back what it didn't change.
+
+- **Above the repository nothing changed.** The local row still holds `flutter_` keys in one map and the columns beside them; on the way out the prefix comes off (`flutter_dashboard.panels` → `dashboard.panels`), and the columns go under `table_columns.client`, since the old app's `EntityType.client` holds a dot.
+- **Whether the server has it is whether the sign-in carried it** (`UserCompanyApi.flutterSettings`, null or not), remembered in the row as `kOwnSettingsMarker`, which is never sent.
+- **What was in `settings` moves with the first change.** Until `flutter_settings.moved` is set, `settings`' own keys are read too, under anything already moved; after it they are ignored. The move is made by whichever change is sent first, from the server's copy read at that moment (an empty patch, which answers with the user). It is never queued: a queued move goes out whenever that device next wakes, over whatever was changed on another one since. Nothing is lost by waiting, because a stale save by React can only put back what hasn't changed. A device still on an older build goes on writing to `settings`, and what it writes is not seen until it is updated; its saved views then merge in.
+- **A change that waited through the app's update** goes out before the first refresh can say the server has `flutter_settings`, so it goes to `settings`, whose answer does say; it is then sent to the right place too.
+- **Paths are applied in order**, here and on the server, so `UserSettingsChange.merge` moves a path set again to the end and drops what was set beneath it. In its old place, before a whole object set since, a change would be undone by it.
+
+Tests: `test/data/repositories/flutter_settings_test.dart`.
 
 ## The server replaces the object, so an outbox row carries only its change
 

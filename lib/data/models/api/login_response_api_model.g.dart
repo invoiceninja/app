@@ -35,6 +35,7 @@ _UserCompanyApi _$UserCompanyApiFromJson(
   notifications: _reactSettingsFromJson(json['notifications']),
   assistant: _reactSettingsFromJson(json['assistant']),
   reactSettings: _reactSettingsFromJson(json['react_settings']),
+  flutterSettings: _reactSettingsFromJson(json['flutter_settings']),
   user: json['user'] == null
       ? const UserSummaryApi()
       : UserSummaryApi.fromJson(json['user'] as Map<String, dynamic>),
@@ -54,6 +55,7 @@ Map<String, dynamic> _$UserCompanyApiToJson(_UserCompanyApi instance) =>
       'notifications': instance.notifications,
       'assistant': instance.assistant,
       'react_settings': instance.reactSettings,
+      'flutter_settings': instance.flutterSettings,
       'user': instance.user,
       'ninja_portal_url': instance.ninjaPortalUrl,
     };

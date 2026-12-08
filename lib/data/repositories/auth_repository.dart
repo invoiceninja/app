@@ -176,6 +176,7 @@ class AuthRepository {
           isSignup: isSignup,
           companyUserSettings: [for (final uc in response.data) uc.settings],
           reactSettings: [for (final uc in response.data) uc.reactSettings],
+          flutterSettings: [for (final uc in response.data) uc.flutterSettings],
           companyCount: response.data.length,
         ),
       );
@@ -2473,6 +2474,7 @@ class AuthRepository {
           companyId: uc.company.id,
           userId: uc.user.id,
           settings: uc.settings,
+          flutterSettings: uc.flutterSettings,
           nowMs: nowMs,
           pushLocal: uc.company.id == currentId,
         );

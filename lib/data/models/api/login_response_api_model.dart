@@ -128,6 +128,11 @@ abstract class UserCompanyApi with _$UserCompanyApi {
     // `tolerantList`.
     @JsonKey(name: 'react_settings', fromJson: _reactSettingsFromJson)
     Map<String, dynamic>? reactSettings,
+    // `company_user.flutter_settings` — this app's own settings; null on a
+    // server before v5.14.1, which keeps them in `settings`
+    // (docs/user-settings-storage.md). Loose for the same reason.
+    @JsonKey(name: 'flutter_settings', fromJson: _reactSettingsFromJson)
+    Map<String, dynamic>? flutterSettings,
     @JsonKey(name: 'user') @Default(UserSummaryApi()) UserSummaryApi user,
     // Pre-signed hosted-billing URL for this `(user, company)`. Surfaced by
     // Settings → Account Management → Plan as the "Manage Plan" CTA target;

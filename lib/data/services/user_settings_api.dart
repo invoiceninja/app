@@ -26,4 +26,23 @@ class UserSettingsApi {
     if (raw is Map<String, dynamic>) return raw;
     return null;
   }
+
+  /// Apply [patch] to the user's own `flutter_settings` in this company: dotted
+  /// paths, where null removes one. Returns the server's user, so an empty
+  /// patch reads it.
+  Future<Map<String, dynamic>?> patchOwn({
+    required String userId,
+    required Map<String, Object?> patch,
+    required String idempotencyKey,
+  }) async {
+    final raw = await _client.mutate(
+      method: 'PUT',
+      path: '/api/v1/company_users/$userId/flutter_settings',
+      // Left out unless asked for, and it is where they are.
+      query: const {'include': 'company_user'},
+      idempotencyKey: idempotencyKey,
+      body: {'flutter_settings': patch},
+    );
+    return raw is Map<String, dynamic> ? raw : null;
+  }
 }

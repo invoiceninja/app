@@ -25,9 +25,11 @@ const String kUserSettingsWireName = kUserSettingsEntityType;
 /// already waiting on a device still routes here, and is moved, not sent.
 const String kUserPreferencesWireName = 'user_preferences';
 
-/// Read/write per-(user, company) settings: `company_user.settings`, the
-/// object the previous Flutter app keeps its preferences in and the only
-/// place this app stores a synced preference.
+/// Read/write per-(user, company) settings. This app's own are kept in
+/// `company_user.flutter_settings` where the server has it (v5.14.1) and in
+/// `company_user.settings`, the previous Flutter app's object, where it
+/// hasn't; here and everywhere above they look the same, `flutter_` keys in
+/// one map (`docs/user-settings-storage.md`).
 ///
 /// `table_columns` is byte-compatible with the old admin-portal's — same map
 /// key format (`'$EntityType.<entity>'`) and same snake_case column-id values
@@ -252,7 +254,10 @@ class UserSettingsRepository {
     final row = await db.userSettingsDao.get(companyId);
     if (row == null) return null;
     final settings = <String, dynamic>{
-      ...applySettingsPatch(_decodeAny(row.extraJson), change.patch),
+      ...applySettingsPatch(
+        _decodeAny(row.extraJson)..remove(kOwnSettingsMarker),
+        change.patch,
+      ),
       'table_columns': _applyColumns(
         _decodeTableColumns(row.tableColumnsJson),
         change.columns,
@@ -279,6 +284,106 @@ class UserSettingsRepository {
     };
   }
 
+  /// [change] as a patch of `company_user.flutter_settings`, and whether what
+  /// an earlier build kept in `company_user.settings` has yet to move there;
+  /// null for a server without it ([putBodyFor]).
+  Future<({Map<String, Object?> patch, bool unmoved})?> ownPatchFor({
+    required String companyId,
+    required UserSettingsChange change,
+  }) async {
+    final row = await db.userSettingsDao.get(companyId);
+    if (row == null || !_keepsOwn(row)) return null;
+    return (
+      patch: {
+        for (final MapEntry(:key, :value) in change.patch.entries)
+          if (key.startsWith(kAppSettingsKeyPrefix))
+            key.substring(kAppSettingsKeyPrefix.length): value,
+        for (final MapEntry(:key, :value) in change.columns.entries)
+          if (_ownColumnsName(key) case final name?)
+            '$_ownColumnsKey.$name': value,
+      },
+      unmoved: !_isMoved(row),
+    );
+  }
+
+  /// [patch], after whatever it takes to move the settings an earlier build
+  /// kept, going by [response] — the server's user as it stands now, so that
+  /// nothing another device has done since can be put back. [patch] alone
+  /// where they have moved already, or the answer doesn't say.
+  Map<String, Object?> withMove(
+    Map<String, Object?> patch,
+    Map<String, dynamic>? response,
+  ) {
+    final (:settings, :own) = _companyUserOf(response);
+    if (settings == null || own == null || own.containsKey(_movedKey)) {
+      return patch;
+    }
+    return {
+      ...mergeSettings({
+        for (final e in settings.entries)
+          if (e.key.startsWith(kAppSettingsKeyPrefix))
+            e.key.substring(kAppSettingsKeyPrefix.length): e.value,
+        if (_ownColumnsFrom(settings['table_columns']) case final columns
+            when columns.isNotEmpty)
+          _ownColumnsKey: columns,
+      }, own),
+      _movedKey: 1,
+      ...patch,
+    };
+  }
+
+  /// Store the user a `flutter_settings` patch answered with.
+  Future<void> applyOwnResponse({
+    required String companyId,
+    required Map<String, dynamic> response,
+  }) async {
+    final (:settings, :own) = _companyUserOf(response);
+    final row = await db.userSettingsDao.get(companyId);
+    if (settings == null || own == null || row == null) return;
+    await applyServerSettings(
+      db,
+      companyId: companyId,
+      userId: row.userId,
+      settings: settings,
+      flutterSettings: own,
+      nowMs: _now().millisecondsSinceEpoch,
+    );
+  }
+
+  static ({Map<String, dynamic>? settings, Map<String, dynamic>? own})
+  _companyUserOf(Map<String, dynamic>? response) {
+    final data = response?['data'];
+    final companyUser = data is Map ? data['company_user'] : null;
+    if (companyUser is! Map) return (settings: null, own: null);
+    return (
+      settings: _asMap(companyUser['settings']),
+      own: _asMap(companyUser['flutter_settings']),
+    );
+  }
+
+  bool _keepsOwn(UserSettingsRow row) =>
+      _decodeAny(row.extraJson).containsKey(kOwnSettingsMarker);
+
+  bool _isMoved(UserSettingsRow row) =>
+      _decodeAny(row.extraJson)[kOwnSettingsMarker] == _movedKey;
+
+  /// What [row] holds of `flutter_settings`, for a reply that carries only
+  /// `settings`; null where the server has none.
+  Map<String, dynamic>? _ownOf(UserSettingsRow row) {
+    if (!_keepsOwn(row)) return null;
+    // Still in `settings`, which the reply does carry.
+    if (!_isMoved(row)) return const {};
+    return {
+      for (final e in _decodeAny(row.extraJson).entries)
+        if (e.key.startsWith(kAppSettingsKeyPrefix))
+          e.key.substring(kAppSettingsKeyPrefix.length): e.value,
+      _ownColumnsKey: _ownColumnsFrom(
+        _decodeTableColumns(row.tableColumnsJson),
+      ),
+      _movedKey: 1,
+    };
+  }
+
   /// [settings] — the `company_user.settings` a profile save (`PUT
   /// /users/{id}`) is about to send for [userId] — with this app's `flutter_`
   /// keys and `table_columns` taken from the freshest local copy.
@@ -294,6 +399,8 @@ class UserSettingsRepository {
   }) async {
     final row = await db.userSettingsDao.get(companyId);
     if (row == null || row.userId != userId) return settings;
+    // Not kept there: nothing that save sends can put them back.
+    if (_isMoved(row)) return settings;
     return <String, dynamic>{
       for (final e in settings.entries)
         if (!e.key.startsWith(kAppSettingsKeyPrefix)) e.key: e.value,
@@ -322,6 +429,7 @@ class UserSettingsRepository {
       companyId: companyId,
       userId: userId,
       settings: settings,
+      flutterSettings: _ownOf(row),
       nowMs: _now().millisecondsSinceEpoch,
     );
   }
@@ -356,11 +464,15 @@ class UserSettingsRepository {
       );
       return;
     }
+    final local = await db.userSettingsDao.get(companyId);
     await applyServerSettings(
       db,
       companyId: companyId,
       userId: userId,
       settings: settings,
+      flutterSettings:
+          _asMap(data['flutter_settings']) ??
+          (local == null ? null : _ownOf(local)),
       nowMs: _now().millisecondsSinceEpoch,
       // The reply to a full-body row an earlier build queued is that row's
       // own answer, so it is stored.
@@ -436,6 +548,60 @@ class UserSettingsRepository {
 /// React client and is never written (`docs/user-settings-storage.md`).
 const String kAppSettingsKeyPrefix = 'flutter_';
 
+/// In a stored row's settings: the server has `company_user.flutter_settings`
+/// for this app's own, which are in it ([_movedKey]) or still to be moved.
+/// Local only, and never sent.
+const String kOwnSettingsMarker = '_own_settings';
+
+/// In `flutter_settings`: what an earlier build kept in
+/// `company_user.settings` has been moved over, and what is still there is
+/// out of date.
+const String _movedKey = 'moved';
+
+/// In `flutter_settings`: the list columns, by entity (`client`), since the
+/// old app's keys (`EntityType.client`) hold a dot, which is a path there.
+const String _ownColumnsKey = 'table_columns';
+const String _entityTypePrefix = 'EntityType.';
+
+String? _ownColumnsName(String key) {
+  if (!key.startsWith(_entityTypePrefix)) return null;
+  final name = key.substring(_entityTypePrefix.length);
+  return name.isEmpty || name.contains('.') ? null : name;
+}
+
+Map<String, List<String>> _ownColumnsFrom(Object? raw) => {
+  for (final e in _columnsOf(raw).entries)
+    if (_ownColumnsName(e.key) case final name?) name: e.value,
+};
+
+/// [over] laid on [base], objects merged all the way down.
+Map<String, dynamic> mergeSettings(
+  Map<String, dynamic> base,
+  Map<String, dynamic> over,
+) => {
+  ...base,
+  for (final MapEntry(:key, :value) in over.entries)
+    key: switch ((base[key], value)) {
+      (final Map<String, dynamic> a, final Map<String, dynamic> b) =>
+        mergeSettings(a, b),
+      _ => value,
+    },
+};
+
+Map<String, List<String>> _columnsOf(Object? raw, {String prefix = ''}) => {
+  if (raw is Map)
+    for (final e in raw.entries)
+      if (e.value is List)
+        '$prefix${e.key}': [for (final c in e.value as List) c.toString()],
+};
+
+/// A JSON object, or PHP's `[]` for an empty one; null for anything else.
+Map<String, dynamic>? _asMap(Object? raw) => switch (raw) {
+  Map<String, dynamic>() => raw,
+  List() when raw.isEmpty => <String, dynamic>{},
+  _ => null,
+};
+
 /// The settings keys the device holds a copy of and pushes to each company
 /// as it becomes active, so a queued write of them alone is re-derivable
 /// rather than the user's unsynced work (`UserSettingsChange.isDeviceDerived`).
@@ -451,10 +617,20 @@ class UserSettingsChange {
   final Map<String, Object?> patch;
   final Map<String, List<String>?> columns;
 
-  UserSettingsChange merge(UserSettingsChange later) => UserSettingsChange(
-    patch: {...patch, ...later.patch},
-    columns: {...columns, ...later.columns},
-  );
+  /// This change and then [later]. The paths are applied in order, so a path
+  /// set again moves to the end, and setting one drops what was set under it:
+  /// left in its old place, it would be undone by a whole object set after it.
+  UserSettingsChange merge(UserSettingsChange later) {
+    final merged = Map<String, Object?>.of(patch);
+    for (final MapEntry(:key, :value) in later.patch.entries) {
+      merged.removeWhere((k, _) => k == key || k.startsWith('$key.'));
+      merged[key] = value;
+    }
+    return UserSettingsChange(
+      patch: merged,
+      columns: {...columns, ...later.columns},
+    );
+  }
 
   /// Whether this change writes only keys the device holds and re-derives
   /// ([kDeviceDerivedSettingsKeys]) — no columns, and every patched path under
@@ -569,12 +745,18 @@ Map<String, List<String>> _applyColumns(
 /// happened to switch to it — and block a sign-out meanwhile. Those companies
 /// only adopt the server's copy; their push happens on the refresh that runs
 /// once they are active.
+///
+/// [flutterSettings]: the server's `company_user.flutter_settings`, or null
+/// where it has none. Until they have been moved, what an earlier build kept
+/// in [settings] is read too; the first change sent moves it
+/// ([UserSettingsRepository.withMove]).
 Future<void> applyServerSettings(
   AppDatabase db, {
   required String companyId,
   required String userId,
   required Map<String, dynamic> settings,
   required int nowMs,
+  Map<String, dynamic>? flutterSettings,
   bool deferToFullBodyRows = true,
   bool pushLocal = true,
 }) async {
@@ -586,14 +768,23 @@ Future<void> applyServerSettings(
     for (final row in waiting) UserSettingsChange.tryDecode(row.payload),
   ];
   if (deferToFullBodyRows && changes.contains(null)) return;
-  final rawColumns = settings['table_columns'];
-  var columns = <String, List<String>>{
-    if (rawColumns is Map)
-      for (final e in rawColumns.entries)
-        if (e.value is List)
-          e.key.toString(): [for (final c in e.value as List) c.toString()],
-  };
+  var columns = _columnsOf(settings['table_columns']);
   var extra = Map<String, dynamic>.from(settings)..remove('table_columns');
+  final own = flutterSettings;
+  if (own != null) {
+    final moved = own.containsKey(_movedKey);
+    if (moved) {
+      columns = {};
+      extra.removeWhere((k, _) => k.startsWith(kAppSettingsKeyPrefix));
+    }
+    columns.addAll(_columnsOf(own[_ownColumnsKey], prefix: _entityTypePrefix));
+    extra = mergeSettings(extra, {
+      for (final e in own.entries)
+        if (e.key != _movedKey && e.key != _ownColumnsKey)
+          '$kAppSettingsKeyPrefix${e.key}': e.value,
+    });
+    extra[kOwnSettingsMarker] = moved ? _movedKey : '';
+  }
   for (final change in changes.nonNulls) {
     extra = applySettingsPatch(extra, change.patch);
     columns = _applyColumns(columns, change.columns);

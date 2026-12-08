@@ -10,9 +10,10 @@ import 'package:admin/data/repositories/user_settings_repository.dart';
 
 final _log = Logger('UserSettingsSyncDispatcher');
 
-/// Drains `user_settings` outbox rows by PUTting them to
-/// `/api/v1/company_users/{userId}` and writing the canonical response back
-/// into the local cache. A `user_preferences` row — a `react_settings` patch
+/// Drains `user_settings` outbox rows, as a patch of the user's
+/// `flutter_settings` where the server has them, and otherwise by PUTting the
+/// whole of `company_user.settings` to `/api/v1/company_users/{userId}`, and
+/// writes the response back into the local cache. A `user_preferences` row — a `react_settings` patch
 /// an earlier build queued — is moved into `company_user.settings`, never
 /// sent: this app writes nothing to React's blob.
 class UserSettingsSyncDispatcher implements SyncDispatcher {
@@ -49,10 +50,11 @@ class UserSettingsSyncDispatcher implements SyncDispatcher {
     if (row.entityType == kUserPreferencesWireName) {
       return _moveLegacyPreferences(row);
     }
+    final change = UserSettingsChange.tryDecode(row.payload);
+    if (change != null && await _patchOwn(row, change)) return;
     // A row holds only its change; the server replaces the whole object. So
     // the body is the freshest local copy with the change laid over it. A row
     // an earlier build queued holds the body itself.
-    final change = UserSettingsChange.tryDecode(row.payload);
     final Map<String, dynamic>? body;
     if (change == null) {
       body = jsonDecode(row.payload) as Map<String, dynamic>;
@@ -76,7 +78,39 @@ class UserSettingsSyncDispatcher implements SyncDispatcher {
         companyId: row.companyId,
         response: response,
       );
+      // A change that waited through an update goes out before the first
+      // refresh can say that the server has them: its answer does.
+      if (change != null) await _patchOwn(row, change);
     }
+  }
+
+  /// Sends [change] to the user's own `flutter_settings`. False where the
+  /// server has none.
+  ///
+  /// The first one to a server that has them also moves what an earlier build
+  /// kept in `settings`, worked out from the server's copy as it is then. A
+  /// move queued ahead of time would be sent whenever the device next woke,
+  /// over whatever had been changed on another in between.
+  Future<bool> _patchOwn(OutboxRow row, UserSettingsChange change) async {
+    final own = await repo.ownPatchFor(
+      companyId: row.companyId,
+      change: change,
+    );
+    if (own == null) return false;
+    var patch = own.patch;
+    if (patch.isEmpty) return true;
+    Future<Map<String, dynamic>?> send(Map<String, Object?> patch) =>
+        api.patchOwn(
+          userId: row.entityId,
+          patch: patch,
+          idempotencyKey: row.idempotencyKey,
+        );
+    if (own.unmoved) patch = repo.withMove(patch, await send(const {}));
+    final response = await send(patch);
+    if (response != null) {
+      await repo.applyOwnResponse(companyId: row.companyId, response: response);
+    }
+    return true;
   }
 
   /// This app's own keys in the patch move to `company_user.settings` under

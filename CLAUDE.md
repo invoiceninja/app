@@ -87,7 +87,7 @@ Rules that turn into bugs or CI failures if forgotten. Read this block first.
 - **Opening, resetting and recovering the store** (a failed open destroys it only when a fresh store fixes it; a reset quarantines and salvages once; one process per store via `holdStoreLock`; WAL and `AppDatabase.durably`; a cipher bump must open an old store) → `docs/migrations.md`
 - **Every new table is classified durable / anchor / cache in `kTableRetention`** — repair may drop only cache tables. → `docs/migrations.md`
 - **Auth user data flows in through `/refresh`, not `GET /users/{id}`** (412-gated). `_persistAndActivate` upserts each `data[N].user` into `users` on every login/refresh; `auth.refresh()` is a full session snapshot, not for incidental work — never call `UsersApi.get` from incidental paths.
-- **A synced preference lives only in `company_user.settings`, under a `flutter_` key (`patchSettings`) — never in React's `react_settings`.** → `docs/user-settings-storage.md`
+- **A synced preference is a `flutter_` key written through `patchSettings`, which keeps it in `company_user.flutter_settings` (or `settings`, on a server before 5.14.1) — never in React's `react_settings`.** → `docs/user-settings-storage.md`
 - **Every write goes through the outbox; the few synchronous UI flows that can't queue are listed, each with its reason.** Repositories never call mutation endpoints directly. → `docs/architecture.md`
 - **Every list query is scoped by `company_id`.** Use `CompanyScopedDao`; bypassing it fails a lint check.
 - **Idempotency keys are stable across retries** — generated with the outbox row, reused on every retry.
