@@ -52,6 +52,7 @@ import 'package:admin/ui/features/settings/widgets/theme_tile.dart';
 import 'package:admin/ui/features/settings/widgets/trusted_certificates_section.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/ui/core/utils/router_state.dart';
+import 'package:admin/ui/features/settings/widgets/settings_tab_location.dart';
 import 'package:admin/ui/features/settings/widgets/settings_tab_strip.dart';
 import 'package:admin/app/after_saving_controller.dart';
 import 'package:admin/app/print_after_saving_controller.dart';
@@ -220,10 +221,17 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen>
     if (_controller.indexIsChanging) return;
     final tab = _kTabs[_controller.index];
     final desired = tab.slug.isEmpty ? _kBasePath : '$_kBasePath/${tab.slug}';
-    final current = routerStateOf(context).uri.path;
-    if (current == desired) return;
+    final current = _tabOf(routerStateOf(context).uri.path);
+    if (current == null || current == tab.slug) return;
     context.go(desired);
   }
+
+  /// Which of this page's tabs [path] is on; null on another page's.
+  String? _tabOf(String path) => settingsTabSlug(
+    path,
+    basePath: _kBasePath,
+    slugs: kDeviceSettingsTabSlugs,
+  );
 
   int _indexForSlug(String? slug) {
     if (slug == null || slug.isEmpty) return 0;
@@ -238,9 +246,11 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen>
     // Keep the controller in sync if the URL changed externally (back
     // button, deep link, settings search). The `!=` guard prevents the
     // controller listener (which pushes URL updates) from looping back.
-    final currentTab = routerStateOf(context).pathParameters['tab'];
+    final currentTab = _tabOf(routerStateOf(context).uri.path);
     final urlIndex = _indexForSlug(currentTab);
-    if (urlIndex != _controller.index && !_controller.indexIsChanging) {
+    if (currentTab != null &&
+        urlIndex != _controller.index &&
+        !_controller.indexIsChanging) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         if (urlIndex != _controller.index) _controller.animateTo(urlIndex);

@@ -3,9 +3,8 @@
 // surfacing. These are the highest-risk paths in the area (irreversible company
 // delete / purge), so the state machine that gates them is pinned here.
 //
-// Success paths (purge/delete → context.go redirect) are intentionally NOT
-// covered: wrapWithShell uses a plain MaterialApp with no GoRouter, so they'd
-// throw on navigation. They're verified manually per the review plan.
+// wrapWithShell is a plain MaterialApp with no GoRouter, so the one success
+// path covered (deleting the account) brings its own.
 
 import 'dart:convert';
 
@@ -16,6 +15,7 @@ import 'package:admin/ui/features/settings/views/basic/account_management/danger
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
@@ -632,6 +632,122 @@ void main() {
           'Switching to another invoicing tool: Acme Billing',
         );
       });
+
+      // Cancel has to cancel: a delete left in the outbox went out later by
+      // itself (offline) or with the next password typed (a wrong one).
+      for (final offline in [true, false]) {
+        testWidgets(
+          'a delete that fails (${offline ? 'offline' : 'wrong '
+                    'password'}) leaves nothing queued',
+          (tester) async {
+            sent = null;
+            final fixture = await openDelete(
+              tester,
+              httpClient: offline
+                  ? MockClient((req) async {
+                      if (req.method == 'DELETE') sent = {};
+                      throw http.ClientException('offline (test)');
+                    })
+                  : client(),
+            );
+            await submit(tester);
+
+            expect(sent, isNotNull);
+            expect(find.byType(AlertDialog), findsOneWidget);
+            expect(
+              await tester.runAsync(
+                () => fixture.services.db
+                    .select(fixture.services.db.outbox)
+                    .get(),
+              ),
+              isEmpty,
+            );
+          },
+        );
+      }
+
+      for (final phone in [false, true]) {
+        testWidgets('a delete that works lands on the login page '
+            '(${phone ? 'sheet' : 'dialog'})', (tester) async {
+          if (phone) {
+            tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+            tester.view.devicePixelRatio = 3;
+          } else {
+            tester.view.physicalSize = const Size(1200, 800);
+            tester.view.devicePixelRatio = 1;
+          }
+          addTearDown(tester.view.reset);
+          final fixture = await buildFixture(
+            companies: const [FakeCompany(id: 'c1', name: 'Acme Co')],
+            currentCompanyId: 'c1',
+            isHosted: true,
+            online: true,
+            httpClient: MockClient((req) async {
+              if (req.method == 'DELETE') {
+                return http.Response(
+                  jsonEncode({'message': 'success'}),
+                  200,
+                  headers: {'content-type': 'application/json'},
+                );
+              }
+              throw http.ClientException('offline (test)');
+            }),
+          );
+          addTearDown(fixture.dispose);
+          final session = fixture.services.auth.session;
+          // As the app's own router does: a session that ends goes to /login.
+          final router = GoRouter(
+            initialLocation: '/danger',
+            refreshListenable: session,
+            redirect: (_, state) =>
+                session.value == null && state.matchedLocation != '/login'
+                ? '/login'
+                : null,
+            routes: [
+              GoRoute(
+                path: '/danger',
+                builder: (_, _) =>
+                    const Scaffold(body: AccountManagementDangerZoneScreen()),
+              ),
+              GoRoute(
+                path: '/login',
+                builder: (_, _) => const Scaffold(body: Text('the login page')),
+              ),
+            ],
+          );
+          addTearDown(router.dispose);
+          await tester.pumpWidget(
+            wrapWithShell(
+              fixture.services,
+              const SizedBox.shrink(),
+              router: router,
+            ),
+          );
+          await tester.pumpAndSettle();
+          final button = find.widgetWithText(OutlinedButton, 'Delete Account');
+          await tester.ensureVisible(button);
+          await tester.pumpAndSettle();
+          await tester.tap(button);
+          await tester.pumpAndSettle();
+          await tester.enterText(find.byType(TextField).first, 'delete');
+          await tester.enterText(find.byType(TextField).last, 'hunter2');
+          await tester.pump();
+          final go = find.widgetWithText(FilledButton, 'Continue');
+          await tester.ensureVisible(go);
+          await tester.tap(go);
+          for (var i = 0; i < 60; i++) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 20)),
+            );
+            await tester.pump(const Duration(milliseconds: 20));
+          }
+
+          expect(session.value, isNull);
+          expect(tester.takeException(), isNull);
+          expect(find.text('the login page'), findsOneWidget);
+          expect(find.byType(TextField), findsNothing);
+        });
+      }
 
       testWidgets('with no reason, an empty message and no slug', (
         tester,

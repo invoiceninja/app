@@ -217,7 +217,9 @@ class _AccountManagementShellState extends State<AccountManagementShell>
     final current = routerStateOf(context).uri.path;
     // A sub-route of this tab (e.g. `…/integrations/analytics`) already counts
     // as "on this tab" — rewriting the URL there would pop the child away.
-    if (accountManagementTabSlug(current) == tab.slug) return;
+    // Null is another page's URL: this one was left as a tab was sliding.
+    final currentTab = accountManagementTabSlug(current);
+    if (currentTab == null || currentTab == tab.slug) return;
     final desired = tab.slug.isEmpty ? _kBasePath : '$_kBasePath/${tab.slug}';
     context.go(desired);
   }

@@ -17,6 +17,7 @@ import 'package:admin/ui/features/settings/widgets/settings_page_intro.dart';
 import 'package:admin/ui/features/settings/widgets/settings_page_scaffold.dart';
 import 'package:admin/ui/features/settings/widgets/tabbed_settings_shell.dart';
 import 'package:admin/ui/core/utils/router_state.dart';
+import 'package:admin/ui/features/settings/widgets/settings_tab_location.dart';
 import 'package:admin/ui/features/settings/widgets/settings_tab_strip.dart';
 
 /// Cascade-aware counterpart to [TabbedSettingsShell]. Use this for any
@@ -185,8 +186,8 @@ class _CascadeTabbedSettingsShellState extends State<CascadeTabbedSettingsShell>
     final desiredPath = tab.slug.isEmpty
         ? widget.basePath
         : '${widget.basePath}/${tab.slug}';
-    final currentPath = routerStateOf(context).uri.path;
-    if (currentPath == desiredPath) return;
+    final current = _tabOf(routerStateOf(context).uri.path);
+    if (current == null || current == tab.slug) return;
     context.go(desiredPath);
   }
 
@@ -221,6 +222,13 @@ class _CascadeTabbedSettingsShellState extends State<CascadeTabbedSettingsShell>
     _vmListener = null;
   }
 
+  /// Which of this page's tabs [path] is on; null on another page's.
+  String? _tabOf(String path) => settingsTabSlug(
+    path,
+    basePath: widget.basePath,
+    slugs: widget.tabs.map((t) => t.slug),
+  );
+
   int _indexForSlug(String? slug) {
     if (slug == null || slug.isEmpty) return 0;
     for (var i = 0; i < widget.tabs.length; i++) {
@@ -231,9 +239,11 @@ class _CascadeTabbedSettingsShellState extends State<CascadeTabbedSettingsShell>
 
   @override
   Widget build(BuildContext context) {
-    final currentTab = routerStateOf(context).pathParameters['tab'];
+    final currentTab = _tabOf(routerStateOf(context).uri.path);
     final urlIndex = _indexForSlug(currentTab);
-    if (urlIndex != _tabController.index && !_tabController.indexIsChanging) {
+    if (currentTab != null &&
+        urlIndex != _tabController.index &&
+        !_tabController.indexIsChanging) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         if (urlIndex != _tabController.index) {

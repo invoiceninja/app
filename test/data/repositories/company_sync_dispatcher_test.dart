@@ -415,12 +415,11 @@ void main() {
       },
     );
 
-    test('delete routes to deleteWithBody', () async {
+    test('a company delete an older version left queued is dropped, never '
+        'sent', () async {
       await dispatch(MutationKind.delete, payload: {'password': 'p'});
 
-      expect(api.deleteBodies, [
-        {'password': 'p'},
-      ]);
+      expect(api.deleteBodies, isEmpty);
       expect(api.updates, isEmpty);
     });
 

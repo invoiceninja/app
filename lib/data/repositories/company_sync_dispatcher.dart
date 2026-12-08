@@ -92,12 +92,10 @@ class CompanySyncDispatcher implements SyncDispatcher {
     required MutationKind kind,
   }) async {
     if (kind == MutationKind.delete) {
-      final payload = _decodePayload(row);
-      await api.deleteWithBody(
-        id: row.entityId,
-        body: payload,
-        idempotencyKey: row.idempotencyKey,
-      );
+      // Nothing queues one any more (`CompanyRepository.deleteCompany`). Up to
+      // 5.1.41 the Danger Zone did, and a delete that failed there stayed
+      // queued past the user's Cancel: drop what is left, never send it.
+      _log.warning('Dropped a queued company delete (row ${row.id})');
       return;
     }
     // Document delete — doc-scoped endpoint, password-gated. Prune the local

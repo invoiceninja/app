@@ -24,6 +24,7 @@ import 'package:admin/domain/private_notes_tone.dart';
 import 'package:admin/domain/sidebar_badge_modes.dart';
 import 'package:admin/domain/sidebar_menu.dart';
 import 'package:admin/ui/core/widgets/in_segmented.dart';
+import 'package:admin/ui/features/settings/settings_routes.dart';
 import 'package:admin/ui/features/settings/state/settings_level_controller.dart';
 import 'package:admin/ui/features/settings/state/settings_reveal_controller.dart';
 import 'package:admin/ui/features/settings/views/basic/device_settings_screen.dart';
@@ -251,6 +252,74 @@ void main() {
       }, variant: _desktop);
     }
   });
+
+  testWidgets('leaving from any tab stays left', (tester) async {
+    final fixture = await _fixture();
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final router = GoRouter(
+      initialLocation: '/settings/device_settings/data',
+      routes: [
+        GoRoute(
+          path: '/settings',
+          builder: (_, _) => const Text('home'),
+          routes: [
+            ...tabbedSettingsRoutePair(
+              path: 'device_settings',
+              pageKey: 'device_settings_shell',
+              tabSlugs: kDeviceSettingsTabSlugs,
+              shellBuilder: (tab) => DeviceSettingsScreen(initialTab: tab),
+            ),
+            GoRoute(
+              path: 'account_management',
+              builder: (_, _) => const Scaffold(body: Text('account')),
+            ),
+          ],
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<Services>.value(value: fixture.services),
+          ChangeNotifierProvider<SettingsLevelController>(
+            create: (_) => SettingsLevelController(),
+          ),
+          ChangeNotifierProvider<LockAfterInactivityController>.value(
+            value: fixture.services.lockAfterInactivity,
+          ),
+        ],
+        child: MaterialApp.router(
+          theme: buildInTheme(InTheme.light),
+          localizationsDelegates: kTestLocalizationsDelegates,
+          supportedLocales: kTestSupportedLocales,
+          routerConfig: router,
+        ),
+      ),
+    );
+    await _frames(tester);
+    String at() => router.routerDelegate.currentConfiguration.uri.path;
+    Future<void> watch(String path) async {
+      for (var i = 0; i < 120; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(at(), path, reason: 'frame $i');
+      }
+    }
+
+    router.go('/settings/account_management');
+    await watch('/settings/account_management');
+
+    // And while a tab is still sliding.
+    router.go('/settings/device_settings');
+    await _frames(tester);
+    await tester.tap(_visible(find.text('Forms')).first);
+    await tester.pump(const Duration(milliseconds: 50));
+    router.go('/settings/account_management');
+    await watch('/settings/account_management');
+    await _dispose(tester);
+  }, variant: _desktop);
 
   group('a What\'s New link opens the setting itself on a phone', () {
     for (final (label, setting, tab) in const [

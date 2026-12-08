@@ -1,14 +1,13 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:logging/logging.dart';
 import 'package:provider/provider.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/app/services.dart';
-import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/repositories/auth_repository.dart'
     show AuthRepository, SwitchCompanyResult;
 import 'package:admin/data/repositories/local_data_disposer.dart';
@@ -34,6 +33,8 @@ import 'package:admin/ui/features/settings/widgets/form_section.dart';
 import 'package:admin/ui/features/settings/widgets/settings_form_shell.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 import 'package:admin/ui/features/shell/widgets/switch_company_guarded.dart';
+
+final _log = Logger('DangerZone');
 
 const kAccountManagementDangerZoneSearchKeys = <String>[
   'purge_data',
@@ -455,6 +456,15 @@ class _DangerDialogBodyState extends State<_DangerDialogBody> {
       _reason == null &&
       _confirmCtrl.text.isEmpty;
 
+  /// This dialog's (or sheet's) own route, for [_closeDialog].
+  ModalRoute<Object?>? _route;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _route = ModalRoute.of(context);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -515,6 +525,7 @@ class _DangerDialogBodyState extends State<_DangerDialogBody> {
     final companyId = preSession?.currentCompanyId ?? '';
     if (companyId.isEmpty) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
+    final router = GoRouter.maybeOf(context);
     final purgeSuccessMsg = context.tr('purge_successful');
     final deleteSuccessMsg = context.tr('deleted_company');
     final pwIncorrectMsg = context.tr('password_error_incorrect');
@@ -629,56 +640,46 @@ class _DangerDialogBodyState extends State<_DangerDialogBody> {
           /* non-fatal */
         }
         if (!mounted) return;
-        Navigator.of(context).pop();
+        _closeDialog();
         Notify.success(context, purgeSuccessMsg, messenger: messenger);
         context.go('/dashboard');
         return;
       }
 
-      // Delete via outbox.
-      final rowId = await services.company.deleteCompany(
-        companyId: companyId,
-        // Read by the server only when the account goes with this company,
-        // which is the only time the reasons are asked.
-        cancellationMessage: isHosted ? reasonMessage : '',
-        cancellationReason: isHosted ? reason?.slug : null,
-        appleAuthorizationCode: appleAuthorizationCode,
-        // A web code was issued through the sign-in window's return URL,
-        // and Apple redeems it only with the same one.
-        appleRedirectUri: appleAuthorizationCode != null && WebSignIn.isWeb
-            ? WebSignIn.appleRedirectUri
-            : null,
-      );
-      await services.sync.drainOnce(companyId: companyId);
-      final terminal = await services.db.outboxDao.byId(rowId);
-      if (terminal != null) {
-        services.passwordCache.clear();
-        if (!mounted) return;
-        _surfaceTerminal(
-          terminal,
-          pwIncorrectMsg: pwIncorrectMsg,
-          alreadyDeletedMsg: alreadyDeletedMsg,
-          serverDidntRespondMsg: serverDidntRespondMsg,
-          fallbackErrMsg: fallbackErrMsg,
-          messenger: messenger,
+      // Sent here, never queued: an irreversible delete must not go out later
+      // on its own, after the user was told it failed and pressed Cancel
+      // (docs/architecture.md § Every write goes through the outbox). The
+      // drains are held for the reason the purge holds them.
+      await services.sync.withDrainsHeld(companyId, () async {
+        await services.company.deleteCompany(
+          companyId: companyId,
+          // Read by the server only when the account goes with this company,
+          // which is the only time the reasons are asked.
+          cancellationMessage: isHosted ? reasonMessage : '',
+          cancellationReason: isHosted ? reason?.slug : null,
+          appleAuthorizationCode: appleAuthorizationCode,
+          // A web code was issued through the sign-in window's return URL,
+          // and Apple redeems it only with the same one.
+          appleRedirectUri: appleAuthorizationCode != null && WebSignIn.isWeb
+              ? WebSignIn.appleRedirectUri
+              : null,
         );
-        return;
-      }
+        try {
+          await services.auth.localData.wipeCompany(
+            companyId,
+            DisposalReason.companyGoneOnServer,
+          );
+        } catch (_) {
+          /* non-fatal */
+        }
+      });
 
-      // Row cleared → success. Re-read session AFTER the drain in case a
-      // background `/refresh` updated `companies` mid-call.
+      // Re-read the session in case a background `/refresh` updated
+      // `companies` mid-call.
       final postSession = services.auth.session.value;
       final remaining = (postSession?.companies ?? const [])
           .where((c) => c.id != companyId)
           .toList();
-      try {
-        await services.auth.localData.wipeCompany(
-          companyId,
-          DisposalReason.companyGoneOnServer,
-        );
-      } catch (_) {
-        /* non-fatal */
-      }
       // A failed switch leaves the session pointed at the company we just
       // deleted and wiped, with no way back — fall through to the sign-out
       // branch so the user lands somewhere coherent instead of a dead shell.
@@ -707,7 +708,7 @@ class _DangerDialogBodyState extends State<_DangerDialogBody> {
           /* non-fatal */
         }
         if (!mounted) return;
-        Navigator.of(context).pop();
+        _closeDialog();
         Notify.success(context, deleteSuccessMsg, messenger: messenger);
         context.go('/dashboard');
       } else {
@@ -721,20 +722,20 @@ class _DangerDialogBodyState extends State<_DangerDialogBody> {
               ? LocalDataPolicy.keepUnlocked
               : LocalDataPolicy.destroy,
         );
-        if (!mounted) return;
-        Navigator.of(context).pop();
-        context.go('/login');
+        // Signing out moved the router to the login page, which took this
+        // dialog with it. A plain pop here took the login page instead, and
+        // left nothing on screen.
+        _closeDialog();
+        router?.go('/login');
       }
     } on PasswordRequiredException {
       _surface412(pwIncorrectMsg);
-    } on ServerException catch (e) {
+    } on PermissionDeniedException {
+      _surface412(pwIncorrectMsg);
+    } on UnauthorizedException {
+      // The session has already ended, and the router is on the login page.
       services.passwordCache.clear();
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _topBannerError = fallbackErrMsg;
-      });
-      Notify.error(context, fallbackErrMsg, error: e, messenger: messenger);
+      _closeDialog();
     } on ValidationException catch (e) {
       services.passwordCache.clear();
       if (!mounted) return;
@@ -746,105 +747,45 @@ class _DangerDialogBodyState extends State<_DangerDialogBody> {
           _topBannerError = e.message.isNotEmpty ? e.message : fallbackErrMsg;
         }
       });
-    } on ApiException catch (e) {
-      services.passwordCache.clear();
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _topBannerError = fallbackErrMsg;
-      });
-      Notify.error(context, fallbackErrMsg, error: e, messenger: messenger);
+    } on ConflictException {
+      _fail(alreadyDeletedMsg);
+    } on NetworkException {
+      _fail(serverDidntRespondMsg);
+    } on RateLimitedException {
+      _fail(serverDidntRespondMsg);
+    } on ServerException catch (e) {
+      _fail(
+        e.statusCode >= 500
+            ? serverDidntRespondMsg
+            : (e.message.isNotEmpty ? e.message : fallbackErrMsg),
+      );
+    } on Object catch (e, st) {
+      _log.warning('Danger Zone ${widget.kind.name} failed', e, st);
+      _fail(fallbackErrMsg);
     }
   }
 
-  /// Map the terminal outbox row state into the right error slot.
-  ///
-  /// Password failures (403 / 412) → `_passwordError` + clear + refocus.
-  /// Validation field errors (422 with recognised keys) → field `errorText`.
-  /// Everything else (409 / 5xx / 429 / network / corrupt row / unknown) →
-  /// `_topBannerError` so the password slot isn't misused.
-  void _surfaceTerminal(
-    OutboxRow terminal, {
-    required String pwIncorrectMsg,
-    required String alreadyDeletedMsg,
-    required String serverDidntRespondMsg,
-    required String fallbackErrMsg,
-    required ScaffoldMessengerState? messenger,
-  }) {
-    final code = terminal.lastStatusCode;
-    if (code == 403 || code == 412) {
-      _surface412(pwIncorrectMsg);
-      return;
-    }
-    // 422 — field errors. Only route to a specific field when the server
-    // names one we render; otherwise treat as a top-of-dialog message so
-    // the user isn't blamed for the wrong slot (e.g. "payload could not be
-    // decoded" never belongs under the password field).
-    if (terminal.fieldErrorsJson != null) {
-      try {
-        final errs =
-            jsonDecode(terminal.fieldErrorsJson!) as Map<String, dynamic>;
-        final pwErr = (errs['password'] as List?)?.cast<String>().firstOrNull;
-        final fbErr = (errs['cancellation_message'] as List?)
-            ?.cast<String>()
-            .firstOrNull;
-        if (pwErr != null || fbErr != null) {
-          setState(() {
-            _busy = false;
-            _passwordError = pwErr;
-            _feedbackError = fbErr;
-          });
-          return;
-        }
-        // Unknown field key — show the message at the top.
-        final firstMsg = errs.values
-            .whereType<List<dynamic>>()
-            .map((v) => v.cast<String>())
-            .where((v) => v.isNotEmpty)
-            .map((v) => v.first)
-            .firstOrNull;
-        setState(() {
-          _busy = false;
-          _topBannerError = firstMsg ?? terminal.lastError ?? fallbackErrMsg;
-        });
-        return;
-      } catch (_) {
-        /* fall through to status-code branch */
-      }
-    }
-    switch (code) {
-      case 401:
-        // Sync engine already routed this through onUnauthorized → /login.
-        // Pop the dialog so the redirect lands on a clean route.
-        Navigator.of(context).pop();
-        Notify.warning(context, fallbackErrMsg, messenger: messenger);
-        return;
-      case 409:
-        setState(() {
-          _busy = false;
-          _topBannerError = alreadyDeletedMsg;
-        });
-        return;
-      case null:
-        setState(() {
-          _busy = false;
-          _topBannerError = serverDidntRespondMsg;
-        });
-        return;
-      default:
-        if (code >= 500 || code == 429) {
-          setState(() {
-            _busy = false;
-            _topBannerError = serverDidntRespondMsg;
-          });
-        } else {
-          setState(() {
-            _busy = false;
-            _topBannerError = terminal.lastError?.isNotEmpty == true
-                ? terminal.lastError
-                : fallbackErrMsg;
-          });
-        }
+  /// Shows [message] at the top of the dialog. For a failure that is nothing
+  /// to do with a field, so the password's own error slot isn't misused.
+  void _fail(String message) {
+    widget.services.passwordCache.clear();
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _topBannerError = message;
+    });
+  }
+
+  /// Closes this dialog, and only this dialog: a no-op when the session's end
+  /// has already removed it.
+  void _closeDialog() {
+    final route = _route;
+    if (route == null || !route.isActive) return;
+    final navigator = route.navigator;
+    if (route.isCurrent) {
+      navigator?.pop();
+    } else {
+      navigator?.removeRoute(route);
     }
   }
 

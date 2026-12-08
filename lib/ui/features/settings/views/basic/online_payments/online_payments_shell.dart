@@ -18,6 +18,7 @@ import 'package:admin/ui/features/settings/widgets/settings_company_scoped_host.
 import 'package:admin/ui/features/settings/widgets/settings_form_shell.dart';
 import 'package:admin/ui/features/settings/widgets/settings_page_scaffold.dart';
 import 'package:admin/ui/core/utils/router_state.dart';
+import 'package:admin/ui/features/settings/widgets/settings_tab_location.dart';
 import 'package:admin/ui/features/settings/widgets/settings_tab_strip.dart';
 
 /// URL slug → tab-index mapping for the three Online Payments tabs. Order
@@ -86,9 +87,18 @@ class _OnlinePaymentsShellState extends State<OnlinePaymentsShell>
     final desired = slug.isEmpty
         ? '/settings/online_payments'
         : '/settings/online_payments/$slug';
-    if (routerStateOf(context).uri.path == desired) return;
+    final current = _tabOf(routerStateOf(context).uri.path);
+    if (current == null || current == slug) return;
     context.go(desired);
   }
+
+  /// Which of this page's tabs [path] is on; null on another page's, Payment
+  /// Types under it included.
+  String? _tabOf(String path) => settingsTabSlug(
+    path,
+    basePath: '/settings/online_payments',
+    slugs: _kTabSlugs,
+  );
 
   int _indexForSlug(String? slug) {
     if (slug == null || slug.isEmpty) return 0;
@@ -104,9 +114,11 @@ class _OnlinePaymentsShellState extends State<OnlinePaymentsShell>
     // button, deep link, settings search). The `!= controller.index` guard
     // prevents the controller listener (which pushes URL updates) from
     // looping back into another animateTo.
-    final currentTab = routerStateOf(context).pathParameters['tab'];
+    final currentTab = _tabOf(routerStateOf(context).uri.path);
     final urlIndex = _indexForSlug(currentTab);
-    if (urlIndex != _tabController.index && !_tabController.indexIsChanging) {
+    if (currentTab != null &&
+        urlIndex != _tabController.index &&
+        !_tabController.indexIsChanging) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         if (urlIndex != _tabController.index) {

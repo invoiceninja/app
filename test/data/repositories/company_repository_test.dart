@@ -18,6 +18,20 @@ class _FakeCompaniesApi implements CompaniesApi {
   Object? noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }
 
+class _DeleteCompaniesApi implements CompaniesApi {
+  final sent = <Map<String, dynamic>>[];
+
+  @override
+  Future<void> deleteWithBody({
+    required String id,
+    required Map<String, dynamic> body,
+    required String idempotencyKey,
+  }) async => sent.add(body);
+
+  @override
+  Object? noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}
+
 class _StubCompaniesApi implements CompaniesApi {
   _StubCompaniesApi(this.response);
   final CompanyItemApi response;
@@ -152,14 +166,21 @@ void main() {
   });
 
   group('deleteCompany', () {
+    late _DeleteCompaniesApi deleteApi;
+    CompanyRepository makeRepo() => CompanyRepository(
+      db: db,
+      api: deleteApi = _DeleteCompaniesApi(),
+      uuid: const Uuid(),
+      now: () => DateTime.utc(2026, 5, 11, 12),
+    );
+
+    /// What was sent, with nothing left queued behind it.
     Future<Map<String, dynamic>> deletePayload() async {
-      final pending = await db.outboxDao.nextReady(
-        companyId: 'co',
-        now: 1 << 60,
+      expect(
+        await db.outboxDao.nextReady(companyId: 'co', now: 1 << 60),
+        isEmpty,
       );
-      expect(pending, hasLength(1));
-      expect(pending.single.mutationKind, MutationKind.delete.wireName);
-      return jsonDecode(pending.single.payload) as Map<String, dynamic>;
+      return deleteApi.sent.single;
     }
 
     test('sends only the cancellation message without an Apple code', () async {

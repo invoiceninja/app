@@ -163,7 +163,11 @@ class _DocuNinjaSettingsScreenState extends State<DocuNinjaSettingsScreen>
     if (_tabs.indexIsChanging) return;
     final tab = kDocuNinjaSettingsTabs[_tabs.index];
     if (tab == widget.tab) return;
-    GoRouter.maybeOf(context)?.go(docuNinjaSettingsTabPath(tab));
+    // Left as the tab was sliding: the URL is another page's now.
+    final router = GoRouter.maybeOf(context);
+    final at = router?.routerDelegate.currentConfiguration.uri.path;
+    if (at != null && at != docuNinjaSettingsTabPath(widget.tab)) return;
+    router?.go(docuNinjaSettingsTabPath(tab));
   }
 
   @override

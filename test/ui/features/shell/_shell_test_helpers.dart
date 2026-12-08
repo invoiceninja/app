@@ -21,6 +21,7 @@ import 'package:drift/drift.dart' show DatabaseConnection, Value;
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
@@ -274,12 +275,27 @@ Future<ShellFixture> buildFixture({
 /// every such route threw `ProviderNotFoundException`, and a caller that owns
 /// its own route (`showCommandPalette` takes only a `BuildContext`) had no way
 /// to re-provide it.
-Widget wrapWithShell(Services services, Widget child) {
+/// [child], or with [router] the page it is on, in the app's theme and strings.
+Widget wrapWithShell(Services services, Widget child, {GoRouter? router}) {
   final theme = ThemeData.light().copyWith(
     extensions: <ThemeExtension<dynamic>>[InTheme.light],
     dividerColor: InTheme.light.border,
     scaffoldBackgroundColor: InTheme.light.bg,
   );
+  if (router != null) {
+    return Provider<Services>.value(
+      value: services,
+      child: MaterialApp.router(
+        theme: theme,
+        locale: const Locale('en'),
+        supportedLocales: kSupportedLocales,
+        localizationsDelegates: [
+          _SyncLocalizationDelegate(_enStrings(), _pendingStrings()),
+        ],
+        routerConfig: router,
+      ),
+    );
+  }
   return Provider<Services>.value(
     value: services,
     child: MaterialApp(

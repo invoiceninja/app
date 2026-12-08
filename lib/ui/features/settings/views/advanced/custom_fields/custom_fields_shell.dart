@@ -29,6 +29,7 @@ import 'package:admin/ui/features/settings/widgets/settings_company_scoped_host.
 import 'package:admin/ui/features/settings/widgets/settings_page_scaffold.dart';
 import 'package:admin/ui/features/settings/widgets/settings_screen_scaffold.dart';
 import 'package:admin/ui/core/utils/router_state.dart';
+import 'package:admin/ui/features/settings/widgets/settings_tab_location.dart';
 import 'package:admin/ui/features/settings/widgets/settings_tab_strip.dart';
 
 /// Per-tab definition: URL slug, label key, module gate, and the body widget.
@@ -295,10 +296,17 @@ class _LoadedShellState extends State<_LoadedShell>
     final desiredPath = tab.slug.isEmpty
         ? '/settings/custom_fields'
         : '/settings/custom_fields/${tab.slug}';
-    final currentPath = routerStateOf(context).uri.path;
-    if (currentPath == desiredPath) return;
+    final current = _tabOf(routerStateOf(context).uri.path);
+    if (current == null || current == tab.slug) return;
     context.go(desiredPath);
   }
+
+  /// Which of this page's tabs [path] is on; null on another page's.
+  String? _tabOf(String path) => settingsTabSlug(
+    path,
+    basePath: '/settings/custom_fields',
+    slugs: widget.visible.map((t) => t.slug),
+  );
 
   /// Subscribe the shell to the VM so a 422 → field error animates the
   /// TabBar to the offending tab.
@@ -368,9 +376,11 @@ class _LoadedShellState extends State<_LoadedShell>
     // settings search). The `!= _controller.index` guard prevents the
     // controller listener (which pushes URL updates) from looping back into
     // another `animateTo`.
-    final currentTab = routerStateOf(context).pathParameters['tab'];
+    final currentTab = _tabOf(routerStateOf(context).uri.path);
     final urlIndex = _indexForSlug(currentTab);
-    if (urlIndex != _controller.index && !_controller.indexIsChanging) {
+    if (currentTab != null &&
+        urlIndex != _controller.index &&
+        !_controller.indexIsChanging) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         if (urlIndex != _controller.index) {

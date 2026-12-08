@@ -51,10 +51,7 @@ class CompanyRepository extends BaseEntityRepository<Company, CompanyApi>
          // gets `requiresPassword=true` so the sync engine fires
          // `ConfirmPasswordSheet` before draining (mirrors every other
          // document-bearing entity, see mutation.dart).
-         requiresPasswordFor: const {
-           MutationKind.delete,
-           MutationKind.documentDelete,
-         },
+         requiresPasswordFor: const {MutationKind.documentDelete},
        );
 
   final CompaniesApi api;
@@ -105,8 +102,9 @@ class CompanyRepository extends BaseEntityRepository<Company, CompanyApi>
   @override
   String get entityTypeName => kCompanyWireName;
 
-  /// Enqueue a Danger-Zone delete. Returns the outbox row id so the caller
-  /// can poll for the row's terminal state after the drain.
+  /// Delete the company on the server, now or not at all: never through the
+  /// outbox, where a delete that failed went out again later by itself, after
+  /// the user had been told it failed and had pressed Cancel.
   ///
   /// An Apple user's re-authentication also hands over Apple's authorization
   /// code ([appleAuthorizationCode]; on the web, with the [appleRedirectUri]
@@ -118,18 +116,17 @@ class CompanyRepository extends BaseEntityRepository<Company, CompanyApi>
   /// [cancellationReason] is the slug of the Cancel Account reason picked
   /// (`kCancellationReasons`); the hosted server hands every field of the
   /// request to its deleted-account job, so it reaches it as is.
-  Future<int> deleteCompany({
+  Future<void> deleteCompany({
     required String companyId,
     required String cancellationMessage,
     String? cancellationReason,
     String? appleAuthorizationCode,
     String? appleRedirectUri,
   }) {
-    return enqueueMutation(
-      companyId: companyId,
-      entityId: companyId,
-      kind: MutationKind.delete,
-      payload: {
+    return api.deleteWithBody(
+      id: companyId,
+      idempotencyKey: uuid.v4(),
+      body: {
         'cancellation_message': cancellationMessage,
         'cancellation_reason': ?cancellationReason,
         'apple_authorization_code': ?appleAuthorizationCode,
