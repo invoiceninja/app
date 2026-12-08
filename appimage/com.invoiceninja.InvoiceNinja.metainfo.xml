@@ -89,6 +89,20 @@
     <control>touch</control>
   </supports>
   <releases>
+    <release version="5.1.41" date="2026-12-08">
+      <description>
+        <ul>
+          <li>Enter expenses from mileage or several receipts</li>
+          <li>See what a client paid for a product before</li>
+          <li>Estimate when unpaid invoices will be paid</li>
+          <li>Merge tasks and move time between them</li>
+          <li>Record a payment's fee, or a deposit as a percentage</li>
+          <li>Save email messages to use again</li>
+          <li>Location removed from uploaded photos</li>
+          <li>Products picked on the Tasks tab stay there</li>
+        </ul>
+      </description>
+    </release>
     <release version="5.1.40" date="2026-12-06">
       <description>
         <ul>
