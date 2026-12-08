@@ -159,9 +159,18 @@ sealed class ReleaseHighlightTarget {
 /// can open it: [module] enabled and, when set, [permission] held — the rules
 /// the sidebar applies to the same row.
 final class ReleaseHighlightRoute extends ReleaseHighlightTarget {
-  const ReleaseHighlightRoute(this.path, {this.module, this.permission});
+  const ReleaseHighlightRoute(
+    this.path, {
+    this.module,
+    this.permission,
+    this.setting,
+  });
 
   final String path;
+
+  /// On a settings page ([path] is the section's), the localization key of the
+  /// setting's label: the page opens on that setting's tab, scrolled to it.
+  final String? setting;
   final EntityType? module;
   final String? permission;
 }
@@ -308,7 +317,10 @@ const List<ReleaseNotes> kReleaseNotes = [
         body:
             'Download everything in the background, so search and records are '
             'fast on large accounts.',
-        target: ReleaseHighlightRoute('/settings/device_settings'),
+        target: ReleaseHighlightRoute(
+          '/settings/device_settings',
+          setting: 'keep_all_data',
+        ),
       ),
       ReleaseHighlight(
         icon: Icons.place_outlined,
@@ -548,7 +560,10 @@ const List<ReleaseNotes> kReleaseNotes = [
         icon: Icons.palette_outlined,
         title: 'Private notes colour',
         body: 'Show private notes in amber, blue, green or red.',
-        target: ReleaseHighlightRoute('/settings/device_settings'),
+        target: ReleaseHighlightRoute(
+          '/settings/device_settings',
+          setting: 'private_notes_color',
+        ),
       ),
       ReleaseHighlight(
         icon: Icons.timer_outlined,
@@ -609,7 +624,10 @@ const List<ReleaseNotes> kReleaseNotes = [
         body:
             "Lock the app after a quiet spell and unlock it with your device's "
             'own sign-in, without signing out.',
-        target: ReleaseHighlightRoute('/settings/device_settings'),
+        target: ReleaseHighlightRoute(
+          '/settings/device_settings',
+          setting: 'lock_after_inactivity',
+        ),
       ),
       ReleaseHighlight(
         icon: Icons.mark_chat_unread_outlined,
@@ -750,7 +768,10 @@ const List<ReleaseNotes> kReleaseNotes = [
         title: 'Stay in the editor',
         body:
             'Choose whether Save keeps the editor open or goes to the record.',
-        target: ReleaseHighlightRoute('/settings/device_settings'),
+        target: ReleaseHighlightRoute(
+          '/settings/device_settings',
+          setting: 'after_saving',
+        ),
       ),
       ReleaseHighlight(
         icon: Icons.palette_outlined,
@@ -834,7 +855,7 @@ const List<ReleaseNotes> kReleaseNotes = [
         body:
             'Choose how invoice, quote, credit and purchase order PDFs are '
             'named.',
-        target: ReleaseHighlightRoute('/settings/generated_numbers'),
+        target: ReleaseHighlightRoute('/settings/generated_numbers/file_names'),
       ),
       ReleaseHighlight(
         icon: Icons.search,
@@ -1357,7 +1378,10 @@ const List<ReleaseNotes> kReleaseNotes = [
         title: 'Home-screen widgets',
         body:
             'Outstanding, past-due invoices and your running timer at a glance.',
-        target: ReleaseHighlightRoute('/settings/device_settings/phone'),
+        target: ReleaseHighlightRoute(
+          '/settings/device_settings',
+          setting: 'widget_settings_section',
+        ),
         hiddenOn: {ReleaseNoteSurface.withoutHomeWidgets},
         major: true,
       ),
@@ -1419,7 +1443,10 @@ const List<ReleaseNotes> kReleaseNotes = [
         icon: Icons.timer_outlined,
         title: 'Show seconds',
         body: 'Task timers and time entries can show seconds.',
-        target: ReleaseHighlightRoute('/settings/device_settings'),
+        target: ReleaseHighlightRoute(
+          '/settings/device_settings',
+          setting: 'show_seconds',
+        ),
       ),
     ],
     items: [

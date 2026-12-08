@@ -4,6 +4,8 @@
 //
 // `docs/settings-screens.md` § The setting row and § The segmented picker.
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -23,9 +25,11 @@ import 'package:admin/domain/sidebar_badge_modes.dart';
 import 'package:admin/domain/sidebar_menu.dart';
 import 'package:admin/ui/core/widgets/in_segmented.dart';
 import 'package:admin/ui/features/settings/state/settings_level_controller.dart';
+import 'package:admin/ui/features/settings/state/settings_reveal_controller.dart';
 import 'package:admin/ui/features/settings/views/basic/device_settings_screen.dart';
 import 'package:admin/ui/features/settings/widgets/setting_row.dart';
 import 'package:admin/ui/features/settings/widgets/sidebar_counters_section.dart';
+import 'package:admin/ui/features/whats_new/whats_new_dialog.dart';
 
 import '../../../../../_localization_helper.dart';
 import '../../../../../_support/fake_biometric_service.dart';
@@ -69,6 +73,7 @@ Future<void> _pump(
   double textScale = 1,
   bool rtl = false,
   bool dark = false,
+  SettingsRevealController? reveal,
 }) async {
   tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1;
@@ -103,6 +108,8 @@ Future<void> _pump(
         ChangeNotifierProvider<LockAfterInactivityController>.value(
           value: fixture.services.lockAfterInactivity,
         ),
+        if (reveal != null)
+          ChangeNotifierProvider<SettingsRevealController>.value(value: reveal),
       ],
       child: MaterialApp.router(
         theme: buildInTheme(dark ? InTheme.darkEspresso : InTheme.light),
@@ -242,6 +249,41 @@ void main() {
         }
         await _dispose(tester);
       }, variant: _desktop);
+    }
+  });
+
+  group('a What\'s New link opens the setting itself on a phone', () {
+    for (final (label, setting, tab) in const [
+      ('Keep all data on this device', 'keep_all_data', '/data'),
+      ('Confirm actions', 'confirm_actions', '/security'),
+      ('Private Notes Color', 'private_notes_color', ''),
+    ]) {
+      testWidgets(label, (tester) async {
+        final fixture = await _fixture();
+        final reveal = SettingsRevealController();
+        addTearDown(reveal.dispose);
+        // Short enough that every one starts below the fold of its tab.
+        await _pump(tester, fixture, width: 390, height: 420, reveal: reveal);
+        final context = tester.element(find.byType(DeviceSettingsScreen));
+        final router = GoRouter.of(context);
+        unawaited(
+          followWhatsNewResult(
+            context,
+            WhatsNewOpenRoute('/settings/device_settings', setting: setting),
+          ),
+        );
+        await _frames(tester);
+        await _frames(tester);
+        expect(
+          router.routerDelegate.currentConfiguration.uri.path,
+          '/settings/device_settings$tab',
+        );
+        final y = tester.getRect(_visible(find.text(label)).first);
+        expect(y.top, greaterThanOrEqualTo(0));
+        expect(y.bottom, lessThanOrEqualTo(420));
+        expect(reveal.request, isNull, reason: 'found and shown');
+        await _dispose(tester);
+      });
     }
   });
 

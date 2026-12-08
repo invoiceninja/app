@@ -164,7 +164,10 @@ const List<WelcomeItem> kWelcomeWhatsChanged = [
     icon: Icons.dashboard_customize_outlined,
     titleKey: 'welcome_hl_designer_title',
     bodyKey: 'welcome_hl_designer_body',
-    action: WelcomeRoute('/settings/invoice_design', adminOnly: true),
+    action: WelcomeRoute(
+      '/settings/invoice_design/custom_designs',
+      adminOnly: true,
+    ),
   ),
   // Third, after the two things a previous-app user goes looking for: true of
   // the whole app, so The basics says it too, and where the density choice

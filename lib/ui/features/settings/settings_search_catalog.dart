@@ -1667,6 +1667,28 @@ class SettingsSearchHit {
   bool get revealsField => kind == SettingsSearchHitKind.field;
 }
 
+/// The setting labelled [fieldKey] in the section at [sectionRoute], for a link
+/// from outside settings: which tab holds it is the catalog's to know, so the
+/// link still lands on it after the setting moves. Null when the catalog lists
+/// no such label there.
+SettingsSearchHit? settingsHitFor(String sectionRoute, String fieldKey) {
+  for (final section in kSettingsSections) {
+    if (section.route != sectionRoute) continue;
+    for (final tab
+        in kSettingsSearchCatalog[section.slug] ??
+            const <SettingsSearchTab>[]) {
+      if (tab.keys.contains(fieldKey)) {
+        return SettingsSearchHit(
+          fieldKey: fieldKey,
+          section: section,
+          tab: tab,
+        );
+      }
+    }
+  }
+  return null;
+}
+
 // Ranking tiers, best first. A section whose name starts with the query
 // outranks everything: someone typing "tax" most likely wants Tax Settings.
 const _tierSectionPrefix = 0;

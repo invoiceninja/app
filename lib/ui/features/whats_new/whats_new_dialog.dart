@@ -22,6 +22,8 @@ import 'package:admin/ui/features/assistant/assistant_host.dart';
 import 'package:admin/ui/features/mobile_promo/mobile_app_promo_dialog.dart';
 import 'package:admin/ui/features/feedback/contact_us_dialog.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
+import 'package:admin/ui/features/settings/widgets/settings_search_result.dart';
+import 'package:admin/ui/features/settings/settings_search_catalog.dart';
 
 /// How the dialog was closed. Every close means "seen"; all but the first also
 /// ask for something, done by [followWhatsNewResult] once the dialog is gone.
@@ -36,9 +38,12 @@ final class WhatsNewClosed extends WhatsNewResult {
 
 /// A highlight that leads to a screen.
 final class WhatsNewOpenRoute extends WhatsNewResult {
-  const WhatsNewOpenRoute(this.path);
+  const WhatsNewOpenRoute(this.path, {this.setting});
 
   final String path;
+
+  /// See [ReleaseHighlightRoute.setting].
+  final String? setting;
 }
 
 /// The phone-app highlight.
@@ -147,13 +152,18 @@ Future<void> followWhatsNewResult(
 ) async {
   if (!context.mounted) return;
   switch (result) {
-    case WhatsNewOpenRoute(:final path):
+    case WhatsNewOpenRoute(:final path, :final setting):
       // Leaves the current screen, so it owes the prompt the sidebar gives —
       // About and the palette open over any screen, a dirty editor included.
       final guard = context.read<Services>().unsavedChangesGuard;
       if (!await guard.confirmIfDirty(context)) return;
       if (!context.mounted) return;
-      GoRouter.maybeOf(context)?.go(path);
+      final hit = setting == null ? null : settingsHitFor(path, setting);
+      if (hit == null) {
+        GoRouter.maybeOf(context)?.go(path);
+      } else {
+        openSettingsSearchHit(context, hit);
+      }
     case WhatsNewOpenMobileApp():
       await showMobileAppPromoDialog(context, isManual: true);
     case WhatsNewOpenAssistant():
@@ -237,7 +247,10 @@ class _WhatsNewDialogState extends State<WhatsNewDialog> {
   void _pop(WhatsNewResult result) => Navigator.of(context).pop(result);
 
   WhatsNewResult _resultFor(ReleaseHighlightTarget target) => switch (target) {
-    ReleaseHighlightRoute(:final path) => WhatsNewOpenRoute(path),
+    ReleaseHighlightRoute(:final path, :final setting) => WhatsNewOpenRoute(
+      path,
+      setting: setting,
+    ),
     ReleaseHighlightMobileApp() => const WhatsNewOpenMobileApp(),
     ReleaseHighlightAssistant() => const WhatsNewOpenAssistant(),
     // Their in-app home, never the store page: the dialog never links out.
