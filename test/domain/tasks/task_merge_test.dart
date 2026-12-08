@@ -6,11 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/models/api/task_api_model.dart';
 import 'package:admin/data/models/domain/task.dart';
+import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/repositories/sync_repository.dart';
 import 'package:admin/data/repositories/task_repository.dart';
 import 'package:admin/data/services/tasks_api.dart';
 import 'package:admin/domain/tasks/task_merge.dart';
 import 'package:admin/domain/tasks/task_merger.dart';
+import 'package:admin/domain/tasks/task_time_move.dart';
 
 class _UnusedApi implements TasksApi {
   @override
@@ -108,6 +110,47 @@ void main() {
     expect(merged.projectId, 'p');
   });
 
+  group('moveTimeEntries', () {
+    final from = _task('a', log: '[[100,200,"x",true],[300,0,"",true]]');
+    final first = [from.timeLog.first];
+
+    test('takes the time out of one and puts it in the other, in order', () {
+      final moved = moveTimeEntries(
+        from: from,
+        to: _task('b', log: '[[300,400,"",true]]', clientId: 'another'),
+        entries: first,
+      );
+      expect(moved.problemKey, isNull);
+      expect(moved.from!.timeLog, [from.timeLog.last]);
+      expect(moved.to!.timeLog.first, first.single);
+      expect(moved.to!.timeLog, hasLength(2));
+    });
+
+    String? problem(Task to, [List<TimeEntry>? entries]) => moveTimeEntries(
+      from: from,
+      to: to,
+      entries: entries ?? first,
+    ).problemKey;
+
+    test('not onto the same hours, an invoiced task, or itself', () {
+      expect(
+        problem(_task('b', log: '[[150,250,"",true]]')),
+        'move_time_overlap',
+      );
+      expect(problem(_task('b', invoiceId: 'i')), 'move_time_locked');
+      expect(problem(from), 'move_time_locked');
+    });
+
+    test('not a running entry, nor one changed since', () {
+      expect(movableTimeEntries(from), first);
+      expect(problem(_task('b'), [from.timeLog.last]), 'move_time_failed');
+      expect(
+        problem(_task('b'), [first.single.copyWith(description: 'y')]),
+        'move_time_failed',
+      );
+    });
+  });
+
   group('TaskMerger', () {
     late AppDatabase db;
     late TaskRepository repo;
@@ -136,7 +179,7 @@ void main() {
     });
     tearDown(() => db.close());
 
-    Future<String?> merge() => TaskMerger(
+    TaskMerger merger() => TaskMerger(
       tasks: repo,
       fetch: (id) async => server[id]!,
       // Success unless the test says otherwise.
@@ -157,7 +200,15 @@ void main() {
       withdraw: (rowId) async => withdrawn.add(rowId),
       isOnline: () async => online,
       isCurrentCompany: () => sameCompany,
-    ).merge(companyId: 'co', keepId: 'a', otherIds: ['b', 'c']);
+    );
+    Future<String?> merge() =>
+        merger().merge(companyId: 'co', keepId: 'a', otherIds: ['b', 'c']);
+    Future<String?> move() => merger().moveTime(
+      companyId: 'co',
+      fromId: 'a',
+      toId: 'b',
+      entries: server['a']!.timeLog.take(1).toList(),
+    );
 
     Future<List<String>> queued() async => [
       for (final r in await db.outboxDao.pendingRowsForCompany('co'))
@@ -243,6 +294,61 @@ void main() {
       sameCompany = false;
       expect(await merge(), isNotNull);
       expect(await queued(), isEmpty);
+    });
+
+    test('a task with a change waiting to be sent is left alone', () async {
+      final edit = await repo.save(
+        companyId: 'co',
+        task: _task('b', description: 'mine'),
+      );
+      expect(await merge(), 'sync_first_generic');
+      expect(await move(), 'sync_first_generic');
+      expect(await queued(), ['update b']);
+      expect(await db.outboxDao.byId(edit.outboxRowId), isNotNull);
+    });
+
+    group('moveTime', () {
+      test('is in its new task before it leaves the old', () async {
+        expect(await move(), isNull);
+        expect(await queued(), ['update b', 'update a']);
+        expect(server['b']!.timeLog, hasLength(2));
+        expect(server['a']!.timeLog, isEmpty);
+      });
+
+      test('leaves the old task alone unless the server has it', () async {
+        answers = [SyncRowOutcome.serverError];
+        expect(await move(), 'move_time_failed');
+        expect(await queued(), ['update b']);
+        expect(withdrawn, hasLength(1));
+      });
+
+      test('says so when the time is left in both', () async {
+        answers = [SyncRowOutcome.success, SyncRowOutcome.serverError];
+        expect(await move(), 'move_time_partly');
+        expect(server['a']!.timeLog, hasLength(1));
+        expect(server['b']!.timeLog, hasLength(2));
+      });
+
+      test('time logged on the old task meanwhile is not wiped', () async {
+        onSaved = (task) {
+          if (task.id == 'b') {
+            server['a'] = _task(
+              'a',
+              log: '[[100,200,"",true],[700,800,"new",true]]',
+            );
+          }
+          return task;
+        };
+        expect(await move(), 'move_time_partly');
+        expect(server['a']!.timeLog, hasLength(2));
+        expect(await queued(), ['update b']);
+      });
+
+      test('offline, nothing is touched', () async {
+        online = false;
+        expect(await move(), 'move_time_offline');
+        expect(await queued(), isEmpty);
+      });
     });
   });
 }

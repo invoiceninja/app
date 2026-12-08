@@ -97,7 +97,7 @@ class _TimeEntryRow extends StatelessWidget {
       children: [
         Flexible(
           child: Text(
-            _when(start, stop, seconds: seconds),
+            timeEntryWhen(entry, formatter: formatter, seconds: seconds),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
@@ -217,36 +217,31 @@ class _TimeEntryRow extends StatelessWidget {
       },
     );
   }
+}
 
-  /// "14 May 2026 09:00 – 11:30" — the day the entry started, and the window.
-  /// A running entry has no end yet; one that ends on another day keeps the
-  /// start alone rather than implying it ended the day it began.
-  String _when(DateTime? start, DateTime? stop, {required bool seconds}) {
-    if (start == null) return '—';
-    final from = start.toLocal();
-    final day = _date(from);
-    final to = stop?.toLocal();
-    if (to == null || !DateUtils.isSameDay(from, to)) {
-      return '$day ${_time(from, seconds: seconds)}';
-    }
-    return '$day ${_time(from, seconds: seconds)} – '
-        '${_time(to, seconds: seconds)}';
-  }
-
-  // [d] is already local; honor military time without a further conversion.
-  String _time(DateTime d, {required bool seconds}) => formatTimeOfDay(
+/// "14 May 2026 09:00 – 11:30": the day [entry] started, and the window. A
+/// running entry has no end yet; one that ends on another day keeps the start
+/// alone rather than implying it ended the day it began.
+String timeEntryWhen(
+  TimeEntry entry, {
+  required Formatter? formatter,
+  required bool seconds,
+}) {
+  final from = entry.start?.toLocal();
+  if (from == null) return '—';
+  String time(DateTime d) => formatTimeOfDay(
     d.hour,
     d.minute,
     military: formatter?.settings.enableMilitaryTime ?? true,
     second: seconds ? d.second : null,
   );
-
-  String _date(DateTime d) {
-    final iso =
-        '${d.year.toString().padLeft(4, '0')}-'
-        '${d.month.toString().padLeft(2, '0')}-'
-        '${d.day.toString().padLeft(2, '0')}';
-    // Blank until the formatter is here, never the raw ISO string.
-    return formatter?.date(iso) ?? '';
-  }
+  final iso =
+      '${from.year.toString().padLeft(4, '0')}-'
+      '${from.month.toString().padLeft(2, '0')}-'
+      '${from.day.toString().padLeft(2, '0')}';
+  // Blank until the formatter is here, never the raw ISO string.
+  final day = formatter?.date(iso) ?? '';
+  final to = entry.stop?.toLocal();
+  if (to == null || !DateUtils.isSameDay(from, to)) return '$day ${time(from)}';
+  return '$day ${time(from)} – ${time(to)}';
 }

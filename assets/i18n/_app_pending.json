@@ -3518,5 +3518,12 @@
   "separate_receipts": "Make an expense for each",
   "receipts_after_this": ":count more to enter after this one",
   "receipts_after_this_one": "1 more to enter after this one",
-  "keep_receipts_together": "Keep them together"
+  "keep_receipts_together": "Keep them together",
+  "move_time": "Move Time",
+  "moved_time": "Moved time",
+  "move_time_locked": "Time can't be moved to or from an invoiced or deleted task",
+  "move_time_overlap": "That task already has time at the same hours",
+  "move_time_offline": "Connect to the internet to move time",
+  "move_time_failed": "The time couldn't be moved. Check both tasks before you try again.",
+  "move_time_partly": "The time may now be in both tasks. Check them before you try again."
 }

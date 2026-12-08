@@ -6,7 +6,9 @@ import 'package:provider/provider.dart';
 
 import 'package:admin/domain/tasks/task_merge.dart';
 import 'package:admin/domain/tasks/task_merger.dart';
+import 'package:admin/domain/tasks/task_time_move.dart';
 import 'package:admin/ui/features/tasks/widgets/merge_tasks_dialog.dart';
+import 'package:admin/ui/features/tasks/widgets/move_time_dialog.dart';
 import 'package:admin/ui/core/list/entity_list_screen_scaffold.dart'
     show SelectionActionOutcome;
 import 'package:admin/app/router.dart';
@@ -59,6 +61,7 @@ enum TaskAction {
   stop,
   resume,
   changeStatus,
+  moveTime,
   newInvoice,
   addToInvoice,
   runTemplate,
@@ -324,6 +327,20 @@ class TaskActions {
           enabled: !task.id.startsWith('tmp_'),
           onTap: () => onTap(TaskAction.changeStatus),
         ),
+      if (canEditTask &&
+          canMoveTimeOf(task) &&
+          movableTimeEntries(task).isNotEmpty)
+        EntityActionItem(
+          kind: TaskAction.moveTime,
+          icon: Icons.drive_file_move_outlined,
+          label: context.tr('move_time'),
+          enabled: !task.id.startsWith('tmp_'),
+          menuOnly: true,
+          // Not on the edit screen: it moves time the server has, not what
+          // the form holds.
+          isNavigationOnly: true,
+          onTap: () => onTap(TaskAction.moveTime),
+        ),
       if (live && canCreateInvoice)
         EntityActionItem(
           kind: TaskAction.newInvoice,
@@ -536,6 +553,9 @@ class TaskActions {
         if (changed && context.mounted) {
           Notify.success(context, context.tr('updated_task'));
         }
+      case TaskAction.moveTime:
+        if (!requireSynced(context, task.id)) return;
+        await moveTime(context, services, companyId, task);
       case TaskAction.addComment:
         await promptAddCommentFor(
           context,
@@ -621,6 +641,57 @@ class TaskActions {
     }
   }
 
+  static TaskMerger _merger(Services services, String companyId) => TaskMerger(
+    tasks: services.tasks,
+    fetch: (id) async => Task.fromApi((await services.tasks.api.get(id)).data),
+    awaitRow: (rowId) =>
+        services.sync.awaitRow(rowId: rowId, companyId: companyId),
+    // Only one that hasn't gone: not one on the wire.
+    withdraw: (rowId) => services.sync.discardFailedSave(rowId, onlyIdle: true),
+    isOnline: () => services.connectivity.isOnline,
+    isCurrentCompany: () =>
+        services.auth.session.value?.currentCompanyId == companyId,
+  );
+
+  /// Asks which of [task]'s time to move and to which task, and moves it
+  /// (invoiceninja/invoiceninja#9205).
+  static Future<void> moveTime(
+    BuildContext context,
+    Services services,
+    String companyId,
+    Task task,
+  ) async {
+    final formatter = await services.formatterFor(companyId);
+    if (!context.mounted) return;
+    final merger = _merger(services, companyId);
+    final result = await showMoveTimeDialog(
+      context,
+      task: task,
+      formatter: formatter,
+      tasks: () => services.tasks
+          .watchAllActive(companyId: companyId)
+          .map(
+            (all) => moveTimeTargets(
+              all.where((t) => canEditTask(services.auth.session.value, t)),
+              from: task,
+            ),
+          ),
+      watchTask: (id) => services.tasks.watch(companyId: companyId, id: id),
+      move: (toId, entries) => merger.moveTime(
+        companyId: companyId,
+        fromId: task.id,
+        toId: toId,
+        entries: entries,
+      ),
+    );
+    if (result == null || !context.mounted) return;
+    if (result.problemKey case final key?) {
+      Notify.error(context, context.tr(key));
+    } else {
+      Notify.success(context, context.tr('moved_time'));
+    }
+  }
+
   /// Makes one task of [selected] (invoiceninja/invoiceninja#4926). Completes
   /// with [SelectionActionOutcome.cancelled] when nothing was merged, which
   /// keeps the selection.
@@ -641,19 +712,7 @@ class TaskActions {
       return SelectionActionOutcome.cancelled;
     }
     final companyId = services.auth.session.value!.currentCompanyId;
-    final merger = TaskMerger(
-      tasks: services.tasks,
-      fetch: (id) async =>
-          Task.fromApi((await services.tasks.api.get(id)).data),
-      awaitRow: (rowId) =>
-          services.sync.awaitRow(rowId: rowId, companyId: companyId),
-      // Only one that hasn't gone: not one on the wire.
-      withdraw: (rowId) =>
-          services.sync.discardFailedSave(rowId, onlyIdle: true),
-      isOnline: () => services.connectivity.isOnline,
-      isCurrentCompany: () =>
-          services.auth.session.value?.currentCompanyId == companyId,
-    );
+    final merger = _merger(services, companyId);
     final result = await showMergeTasksDialog(
       context,
       tasks: selected,

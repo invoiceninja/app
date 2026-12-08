@@ -5,13 +5,15 @@ import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/repositories/sync_repository.dart';
 import 'package:admin/data/repositories/task_repository.dart';
 import 'package:admin/domain/tasks/task_merge.dart';
+import 'package:admin/domain/tasks/task_time_move.dart';
 
-/// How a merge ended: null for done, else the localization key of what to tell
-/// the user.
+/// How a merge or a move ended: null for done, else the localization key of
+/// what to tell the user.
 typedef TaskMergeResult = String?;
 
-/// Merges tasks, a step at a time, so that no time is ever lost: each step is
-/// taken only once the server has the one before it.
+/// Merges tasks, or moves time between two, a step at a time, so that no time
+/// is ever lost: each step is taken only once the server has the one before
+/// it.
 ///
 /// 1. Every task is read from the server: one whose time this device has not
 ///    got all of must not be emptied.
@@ -24,6 +26,12 @@ typedef TaskMergeResult = String?;
 ///
 /// One of the others that can't be finished is left as it is, its time in two
 /// tasks, and the user is told.
+///
+/// A move ([moveTime]) goes the same way: the time is in its new task, and read
+/// back, before it leaves the old one.
+///
+/// Every save here is of the server's copy, and takes the place of a change to
+/// the task still waiting to be sent. So a task with one is left alone.
 class TaskMerger {
   const TaskMerger({
     required this.tasks,
@@ -67,6 +75,9 @@ class TaskMerger {
       return 'merge_tasks_failed';
     }
     if (!isCurrentCompany()) return 'error';
+    if (await _unsent(companyId, [keepId, ...otherIds])) {
+      return 'sync_first_generic';
+    }
     final problem = taskMergeProblem([keep, ...others]);
     if (problem != null) return problem.messageKey;
 
@@ -79,6 +90,52 @@ class TaskMerger {
       if (!await _finish(companyId, task)) finished = false;
     }
     return finished ? null : 'merge_tasks_partly';
+  }
+
+  /// Moves [entries] from one task to another.
+  Future<TaskMergeResult> moveTime({
+    required String companyId,
+    required String fromId,
+    required String toId,
+    required List<TimeEntry> entries,
+  }) async {
+    if (!await isOnline()) return 'move_time_offline';
+    final Task from;
+    final Task to;
+    try {
+      from = await fetch(fromId);
+      if (!isCurrentCompany()) return 'error';
+      to = await fetch(toId);
+    } catch (_) {
+      return 'move_time_failed';
+    }
+    if (!isCurrentCompany()) return 'error';
+    if (await _unsent(companyId, [fromId, toId])) return 'sync_first_generic';
+    final moved = moveTimeEntries(from: from, to: to, entries: entries);
+    if (moved.problemKey != null) return moved.problemKey;
+
+    if (!await _save(companyId, moved.to!)) return 'move_time_failed';
+    if (!await _has(toId, moved.to!.timeLog) ||
+        !await _has(fromId, from.timeLog) ||
+        !await _save(companyId, moved.from!)) {
+      return 'move_time_partly';
+    }
+    return null;
+  }
+
+  /// Whether an edit of any of [ids] has yet to reach the server, one it
+  /// refused included: that is the user's to fix or discard.
+  Future<bool> _unsent(String companyId, List<String> ids) async {
+    for (final id in ids) {
+      if (await tasks.db.outboxDao.hasEditRowForEntity(
+        companyId: companyId,
+        entityType: tasks.entityTypeName,
+        entityId: id,
+      )) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /// Whether the server's copy of [id] holds just the time in [log].
