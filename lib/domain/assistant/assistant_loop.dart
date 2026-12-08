@@ -443,11 +443,14 @@ class AssistantLoop {
     lastRefusal = null;
     lastDiscardReason = null;
     try {
-      await _stopping;
-      _stopping = null;
-      if (stopping != null) await model.stop(stopping);
       if (next != null) _next = _next?.followedBy(next) ?? next;
-      await _settle();
+      final last = _stopping;
+      if (last != null) {
+        _stopping = null;
+        if (await _stoppedDuring(last)) return AssistantLoopEnd.stopped;
+      }
+      if (stopping != null) await model.stop(stopping);
+      if (await _stoppedDuring(_settle())) return AssistantLoopEnd.stopped;
       for (var round = 1; round <= maxRounds; round++) {
         if (_stopRequested) return AssistantLoopEnd.stopped;
         emit(AssistantTurnStarted(round));
@@ -538,12 +541,19 @@ class AssistantLoop {
     }
   }
 
+  /// Waits for [work], or only for Stop: the rest of it is then the next
+  /// run's to wait for.
+  Future<bool> _stoppedDuring(Future<void> work) async {
+    await Future.any([work, _stopped.future]);
+    if (_stopRequested) _stopping = work.catchError((Object _) {});
+    return _stopRequested;
+  }
+
   /// Makes [_next] what is sent, with what the server has not taken yet. That
   /// first goes again on its own if it may have landed, so that the server
   /// never takes it twice.
   Future<void> _settle() async {
-    final next = _next;
-    if (next == null) return;
+    if (_next == null) return;
     final earlier = _unsent;
     if (earlier != null && _mayHaveLanded) {
       try {
@@ -557,6 +567,9 @@ class AssistantLoop {
       }
       _mayHaveLanded = false;
     }
+    // As it is now: more may have been said meanwhile.
+    final next = _next;
+    if (next == null) return;
     _unsent = _unsent?.followedBy(next) ?? next;
     _next = null;
   }

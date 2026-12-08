@@ -270,6 +270,7 @@ void main() {
         ..now = back.now.add(late)
         ..state = _ended('Hello');
       expect((await back.stream.reply).status, AssistantReplyStatus.done);
+      await back.closed.future;
       expect(back.text, 'Hello');
 
       // The fetch that was out as it was put away failed, as they do.

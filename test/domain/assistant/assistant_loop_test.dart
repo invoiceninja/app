@@ -37,6 +37,26 @@ class _SlowModel extends ScriptedAssistantModel {
   }
 }
 
+/// Holds each request until its gate opens, with a refusal or null.
+class _HeldModel extends ScriptedAssistantModel {
+  _HeldModel(super.turns);
+  final posted = <AssistantRequest>[];
+  final gates = <Completer<AssistantModelRefused?>>[];
+
+  @override
+  Future<AssistantModelStream> send(
+    AssistantRequest request, {
+    required String toolsHash,
+  }) async {
+    posted.add(request);
+    final gate = Completer<AssistantModelRefused?>();
+    gates.add(gate);
+    final refusal = await gate.future;
+    if (refusal != null) throw refusal;
+    return super.send(request, toolsHash: toolsHash);
+  }
+}
+
 class _Tools implements AssistantToolPort {
   _Tools(this.answer);
   final Future<AssistantToolOutcome> Function(McpCall) answer;
@@ -776,6 +796,56 @@ void main() {
     release.complete();
     await Future<void>.delayed(Duration.zero);
     expect(model.current!.cancelled, isTrue);
+  });
+
+  test('stop works again while an earlier one is still being made', () async {
+    const lost = AssistantModelRefused(
+      'offline',
+      fromServer: false,
+      mayHaveLanded: true,
+    );
+    Future<void> settle() => Future<void>.delayed(Duration.zero);
+
+    for (final firstWasLost in [false, true]) {
+      final model = _HeldModel([_turn(text: '1'), _turn(text: '2')]);
+      final loop = _loop(
+        model,
+        _Tools((_) async => const AssistantToolSucceeded(null)),
+      );
+      final one = loop.send('one', onEvent: (_) {});
+      await settle();
+      if (firstWasLost) {
+        // Its answer never came: it goes again before the next is sent.
+        model.gates.single.complete(lost);
+        expect(await one, AssistantLoopEnd.refused);
+      } else {
+        // It is still on its way out.
+        loop.stop();
+        expect(await one, AssistantLoopEnd.stopped);
+      }
+
+      // Held up by the first, and stopped all the same.
+      final two = loop.send('two', onEvent: (_) {});
+      await settle();
+      loop.stop();
+      expect(await two, AssistantLoopEnd.stopped);
+      expect(loop.isRunning, isFalse);
+
+      // Nothing said is lost, or sent twice.
+      final three = loop.send('three', onEvent: (_) {});
+      await settle();
+      model.gates.last.complete(null);
+      await settle();
+      await settle();
+      model.gates.last.complete(null);
+      expect(await three, AssistantLoopEnd.answered, reason: '$firstWasLost');
+      expect(model.posted.map((r) => r.text), [
+        'one',
+        if (firstWasLost) 'one',
+        'two\n\nthree',
+      ]);
+      expect(model.posted.map((r) => r.key).toSet(), hasLength(2));
+    }
   });
 
   group('what the server has not taken is never lost', () {
