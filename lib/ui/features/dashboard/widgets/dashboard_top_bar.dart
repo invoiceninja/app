@@ -8,6 +8,7 @@ import 'package:admin/app/shortcuts/keyboard_shortcuts_controller.dart';
 import 'package:admin/app/shortcuts/shortcut_catalog.dart';
 import 'package:admin/ui/core/utils/platform_modifier.dart';
 import 'package:admin/ui/core/widgets/shortcut_tooltip.dart';
+import 'package:admin/ui/features/assistant/assistant_host.dart';
 import 'package:admin/ui/features/shell/widgets/command_palette.dart';
 import 'package:admin/ui/features/dashboard/view_models/dashboard_view_model.dart';
 import 'package:admin/ui/features/dashboard/widgets/dashboard_create_fab.dart';
@@ -138,6 +139,8 @@ class DashboardTopBar extends StatelessWidget {
             Container(width: 1, height: 20, color: tokens.border),
             SizedBox(width: InSpacing.md(context)),
           ],
+          // The narrow bar's, in the same place: beside Search.
+          const AssistantAppBarButton.quiet(),
           // The same palette as ⌘K and the narrow bar's search icon.
           const DashboardSearchButton(),
           SizedBox(width: InSpacing.xs),

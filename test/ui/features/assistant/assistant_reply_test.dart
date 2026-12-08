@@ -239,6 +239,57 @@ void main() {
     expect(started, 1);
   });
 
+  testWidgets('a notice warns only of what went wrong, with one way on under '
+      'its words', (tester) async {
+    const warnings = {
+      AssistantNotice.interrupted,
+      AssistantNotice.offline,
+      AssistantNotice.error,
+    };
+    for (final notice in AssistantNotice.values) {
+      if (notice == AssistantNotice.stopped) continue;
+      await pump(
+        tester,
+        AssistantReplyView(
+          reply: AssistantReplyItem()
+            ..streaming = false
+            ..notice = notice,
+          results: (_) => null,
+          labels: (_, _) => null,
+          formatter: null,
+          onOpenRecord: (_, _) {},
+          onWhatCan: () {},
+          onNewChat: () {},
+          onContinue: () {},
+          onRetry: () {},
+        ),
+      );
+      final box = tester
+          .widgetList<Container>(
+            find.ancestor(
+              of: find.byIcon(Icons.info_outline),
+              matching: find.byType(Container),
+            ),
+          )
+          .map((c) => c.decoration)
+          .whereType<BoxDecoration>()
+          .first;
+      expect(
+        box.color == InTheme.light.warningSoft,
+        warnings.contains(notice),
+        reason: notice.name,
+      );
+      final action = find.byType(TextButton);
+      expect(action, findsOneWidget, reason: notice.name);
+      final words = find.byType(Text).first;
+      expect(
+        tester.getTopLeft(action).dy,
+        greaterThanOrEqualTo(tester.getBottomLeft(words).dy),
+        reason: notice.name,
+      );
+    }
+  });
+
   testWidgets('a refusal leads to what the assistant can do', (tester) async {
     var opened = 0;
     await pump(
@@ -688,6 +739,37 @@ void main() {
       onOpenRecord: (_, _) {},
       onOpenLink: onOpenLink,
     );
+
+    testWidgets('counts what is on screen, and the next page waits for it', (
+      tester,
+    ) async {
+      final p = read(rows: 25);
+      final reply = AssistantReplyItem()..results[p.ref] = p;
+      expect((p.next, assistantHidesRows(reply)), (17, true));
+      await pump(
+        tester,
+        SingleChildScrollView(
+          child: AssistantResultRows(
+            projection: p,
+            formatter: null,
+            onOpenRecord: (_, _) {},
+            onExpand: () => reply.expandedResults.add(p.ref),
+          ),
+        ),
+      );
+      expect(find.text('Showing 5 of 42'), findsOneWidget);
+      await tester.tap(find.text('Show all 25'));
+      await tester.pump();
+      expect(find.text('Showing 25 of 42'), findsOneWidget);
+      expect(assistantHidesRows(reply), isFalse);
+      // Nothing hidden, or nothing next.
+      for (final other in [read(), read(rows: 25, total: 25)]) {
+        expect(
+          assistantHidesRows(AssistantReplyItem()..results[other.ref] = other),
+          isFalse,
+        );
+      }
+    });
 
     testWidgets('says how much it is, and leads to the app\'s own', (
       tester,

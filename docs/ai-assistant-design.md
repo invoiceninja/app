@@ -41,11 +41,15 @@ independent UX review on 2026-12-06.
      emails them, a quiet **Preview** under the recipients.
    - **Lines** (create kind): lines, subtotal, tax, total.
    - **Fields** (client / product / task): label–value pairs.
+
+   Then a quiet **Edit in form** where it opens one: a line of its own, so that Cancel is always
+   beside the primary.
 5. **Exceptions:** amber flags only for surprises (values from records, a receipt email, product
    updates, e-invoice skips). At most 3; more collapse to "+2 notes".
 6. **Risk footer:** an icon and fixed copy by tier (below).
-7. **Actions:** Cancel, an optional secondary (Edit in form / Retry), and the primary — verb +
-   count + object ("Email 3 invoices").
+7. **Actions:** Cancel, Retry where it couldn't be read, and the primary — verb +
+   count + object ("Email 3 invoices"). Filled is for what happens at the tap (a change, consent,
+   Send); what only leads to a card or a screen is tinted or outlined.
 
 **Risk tiers** (declared per tool, test-pinned):
 

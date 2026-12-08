@@ -507,7 +507,10 @@ class _RowsBody extends StatelessWidget {
         if (onPreview != null &&
             plan.previewTemplate != null &&
             sent.isNotEmpty)
-          _Preview(
+          // The emails it would send, under whom they go to.
+          AssistantCardLink(
+            icon: Icons.visibility_outlined,
+            label: context.tr('preview'),
             onPressed: card.state == AssistantWriteState.waiting
                 ? onPreview
                 : null,
@@ -1671,9 +1674,17 @@ class AssistantCardFlag extends StatelessWidget {
   }
 }
 
-/// Opens the emails a card would send, under whom they go to.
-class _Preview extends StatelessWidget {
-  const _Preview({required this.onPressed});
+/// A quiet row of a card that opens something: the emails it would send, or
+/// what it would save in its own form.
+class AssistantCardLink extends StatelessWidget {
+  const AssistantCardLink({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+  final IconData icon;
+  final String label;
   final VoidCallback? onPressed;
 
   @override
@@ -1688,11 +1699,8 @@ class _Preview extends StatelessWidget {
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
         onPressed: onPressed,
-        icon: const Icon(Icons.visibility_outlined, size: 16),
-        label: Text(
-          context.tr('preview'),
-          style: const TextStyle(fontSize: 13),
-        ),
+        icon: Icon(icon, size: 16),
+        label: Text(label, style: const TextStyle(fontSize: 13)),
       ),
     ),
   );

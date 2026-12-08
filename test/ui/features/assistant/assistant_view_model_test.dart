@@ -1083,14 +1083,40 @@ void main() {
       await vm.send('a long question');
       expect((vm.items.last as AssistantReplyItem).notice, isNotNull);
       expect(filled, ['a long question'], reason: code);
-      // Sent there again, it is not said twice.
-      vm.draft = '';
-      await vm.send('a long question');
-      expect(filled.last, 'a long question');
-      expect(model.requests.last.text, 'a long question');
       // For New chat.
       vm.newChat();
       expect(vm.draft, 'a long question');
+      expect(vm.items, isEmpty);
+    }
+  });
+
+  test('sending where a chat takes no more starts another', () async {
+    for (final code in [
+      'conversation_not_found',
+      'invalid_request',
+      'tools_changed',
+      'too_long',
+    ]) {
+      final model = _Model([
+        _turn(text: 'Hi'),
+        AssistantModelRefused(code),
+        _turn(text: 'Three.'),
+        _turn(text: 'And more.'),
+      ]);
+      final vm = _vm(model);
+      await vm.send('hello');
+      await vm.send('how many?');
+      vm.draft = '';
+      await vm.send('how many?');
+      // Only what is in this one: the model has read no more.
+      expect(vm.items, hasLength(2), reason: code);
+      expect((vm.items.first as AssistantUserItem).text, 'how many?');
+      expect('${(vm.items.last as AssistantReplyItem).text}', 'Three.');
+      expect(model.requests.last.text, 'how many?');
+      // The old one is gone, and this one goes on.
+      expect(vm.canUndoNewChat, isFalse);
+      await vm.send('and?');
+      expect(vm.items, hasLength(4));
     }
   });
 

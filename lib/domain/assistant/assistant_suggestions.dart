@@ -458,12 +458,15 @@ List<AssistantSuggestion> assistantFollowUps({
   return [...out.take(kAssistantMaxFollowUps - (more == null ? 0 : 1)), ?more];
 }
 
+/// What the chip for a list's next page says.
+const kAssistantNextPage = 'assistant_next_more';
+
 /// The [next] rows of a list read a page at a time; null where there are none.
 AssistantSuggestion? _nextPage(int next) => next == 0
     ? null
     : AssistantSuggestion(
         AssistantSuggestionKind.records,
-        'assistant_next_more',
+        kAssistantNextPage,
         params: {'count': '$next'},
       );
 

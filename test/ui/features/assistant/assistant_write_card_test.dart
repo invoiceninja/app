@@ -2627,13 +2627,27 @@ void _specTests() {
       expect(r.calls, ['edit 2']);
     });
 
-    testWidgets('its buttons are a row where they fit, and stack where they '
-        'don\'t', (tester) async {
+    testWidgets('Cancel is beside what it cancels, on a phone and in the '
+        'panel, and above it only where that is too little room', (
+      tester,
+    ) async {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      for (final (width, row) in [(760.0, true), (360.0, false)]) {
+      for (final (width, row) in [
+        (760.0, true),
+        (400.0, true),
+        (360.0, true),
+        (280.0, false),
+      ]) {
         tester.view.physicalSize = Size(width, 1200);
         await _pump(tester, createCard());
+        // The form is another way, on a line of its own.
+        expect(
+          tester.getRect(find.text('Edit in form')).bottom,
+          lessThan(
+            tester.getRect(find.widgetWithText(OutlinedButton, 'Cancel')).top,
+          ),
+        );
         final cancel = tester.getRect(
           find.widgetWithText(OutlinedButton, 'Cancel'),
         );

@@ -760,15 +760,24 @@ void main() {
       );
       expect(opened, ['/drafts']);
 
-      expect(find.widgetWithText(FilledButton, 'Set up'), findsOneWidget);
-      expect(find.widgetWithText(OutlinedButton, 'Add'), findsOneWidget);
+      // Picked out, but not filled: it only leads there.
+      bool leads(String label) =>
+          tester
+              .widget<OutlinedButton>(
+                find.widgetWithText(OutlinedButton, label),
+              )
+              .style!
+              .backgroundColor !=
+          null;
+      expect((leads('Set up'), leads('Add')), (true, false));
+      expect(find.byType(FilledButton), findsNothing);
       await tester.tap(find.text('Set up'));
       expect(opened.last, '/pay');
 
       // Not for them, so the next one does.
       await tester.tap(find.text('Not for me').first);
       await tester.pump();
-      expect(find.widgetWithText(FilledButton, 'Add'), findsOneWidget);
+      expect(leads('Add'), isTrue);
 
       // Nothing to open: nothing to tap.
       await pump(tester, answer);
@@ -1115,7 +1124,7 @@ void main() {
         'sections are headings', (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester, suggestions(), onOpen: (_) {});
-      final button = tester.getSemantics(find.byType(FilledButton));
+      final button = tester.getSemantics(find.byType(OutlinedButton).first);
       expect(
         button.label,
         allOf(
@@ -1225,7 +1234,7 @@ void main() {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       await pump(tester, suggestions(), onOpen: (_) {});
       final heights = [
-        for (final b in [OutlinedButton, FilledButton, TextButton])
+        for (final b in [OutlinedButton, TextButton])
           tester.getSize(find.byType(b).first).height,
       ];
       debugDefaultTargetPlatformOverride = null;
@@ -1238,7 +1247,7 @@ void main() {
       debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
       await pump(tester, suggestions(), onOpen: (_) {});
       final height = [
-        for (final b in [OutlinedButton, FilledButton])
+        for (final b in [OutlinedButton])
           tester.getSize(find.byType(b).first).height,
       ].reduce((a, b) => a < b ? a : b);
       debugDefaultTargetPlatformOverride = null;

@@ -233,7 +233,8 @@ class AssistantViewModel extends ChangeNotifier {
   /// Sends [text], about [screen] (`invoice <id>`) when the user kept the
   /// chip for the record on screen. Ignored for blank text, while a change is
   /// being made, and while a reply is written, unless it [interrupts] that:
-  /// the reply is stopped first.
+  /// the reply is stopped first. Where this chat takes no more, it starts
+  /// another.
   Future<void> send(
     String text, {
     String? screen,
@@ -256,6 +257,7 @@ class AssistantViewModel extends ChangeNotifier {
         return;
       }
     }
+    if (identical(_over, _loop)) newChat();
     // The loop answers a change still waiting as declined by this message; one
     // that couldn't be approved is answered with why.
     for (final card in _cards()) {
@@ -866,6 +868,7 @@ class AssistantViewModel extends ChangeNotifier {
       // The chat takes no more: what was said goes back where it can be said
       // again.
       if (_endsChat.contains(code) && identical(loop, _loop)) {
+        _over = loop;
         _giveBack(loop.takeBack());
       }
     }
@@ -904,6 +907,10 @@ class AssistantViewModel extends ChangeNotifier {
     }
     _changed();
   }
+
+  /// The chat that takes no more, if this one is: what is said next goes in
+  /// another.
+  AssistantLoop? _over;
 
   /// The refusals after which a chat takes nothing more.
   static const _endsChat = {

@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:drift/native.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:admin/app/assistant_controller.dart';
+import 'package:admin/domain/assistant/assistant_availability.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/theme.dart';
@@ -53,6 +56,34 @@ final List<QuickCreateOption> _manyCreates = [
 /// range, currency and include-drafts controls moved into the page, above the
 /// figures they change (`dashboard_period_bar_test.dart`), and what the user
 /// may create sits here so it is on screen however far the page is scrolled.
+class _Assistant extends ChangeNotifier implements AssistantController {
+  @override
+  AssistantEntry entry = AssistantEntry.chat;
+  @override
+  bool isOpen = false;
+  @override
+  bool get isNew => false;
+  @override
+  AssistantActivity get activity => AssistantActivity.idle;
+  @override
+  void open() {
+    isOpen = true;
+    notifyListeners();
+  }
+
+  @override
+  void focus() {}
+  @override
+  void close() {
+    isOpen = false;
+    notifyListeners();
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation i) =>
+      throw UnimplementedError('${i.memberName}');
+}
+
 void main() {
   late AppDatabase db;
   late FakeDashboardRepo repo;
@@ -97,6 +128,7 @@ void main() {
     DashboardDateRange? range,
     List<QuickCreateOption> creates = const [],
     ValueChanged<QuickCreateOption>? onCreate,
+    AssistantController? assistant,
   }) async {
     if (range != null) await vm.setDateRange(range);
     // A real surface of this width: a `SizedBox` wider than the default
@@ -105,24 +137,27 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: kTestLocalizationsDelegates,
-        supportedLocales: kTestSupportedLocales,
-        theme: buildInTheme(InTheme.light),
-        home: Scaffold(
-          body: SizedBox(
-            width: width,
-            // The screen mounts the bar inside its own narrowly-scoped
-            // ListenableBuilder (dashboard_screen.dart) — mirror that, or the
-            // bar never rebuilds when the VM's refresh state flips.
-            child: ListenableBuilder(
-              listenable: vm,
-              builder: (context, _) => DashboardTopBar(
-                vm: vm,
-                companyName: 'Acme Corporation',
-                onRefresh: onRefresh ?? () {},
-                createOptions: creates,
-                onCreate: onCreate ?? (_) {},
+      ListenableProvider<AssistantController?>.value(
+        value: assistant,
+        child: MaterialApp(
+          localizationsDelegates: kTestLocalizationsDelegates,
+          supportedLocales: kTestSupportedLocales,
+          theme: buildInTheme(InTheme.light),
+          home: Scaffold(
+            body: SizedBox(
+              width: width,
+              // The screen mounts the bar inside its own narrowly-scoped
+              // ListenableBuilder (dashboard_screen.dart) — mirror that, or the
+              // bar never rebuilds when the VM's refresh state flips.
+              child: ListenableBuilder(
+                listenable: vm,
+                builder: (context, _) => DashboardTopBar(
+                  vm: vm,
+                  companyName: 'Acme Corporation',
+                  onRefresh: onRefresh ?? () {},
+                  createOptions: creates,
+                  onCreate: onCreate ?? (_) {},
+                ),
               ),
             ),
           ),
@@ -133,6 +168,30 @@ void main() {
     // Timer.periodic.
     await tester.pump(const Duration(milliseconds: 10));
   }
+
+  testWidgets('the assistant is beside Search where it is offered, and opens '
+      'the panel', (tester) async {
+    final assistant = _Assistant();
+    await pumpBar(tester, width: 1400, assistant: assistant);
+    final button = find.byTooltip('AI assistant');
+    final search = tester.getRect(find.byType(DashboardSearchButton));
+    expect(
+      tester.getRect(button).center.dy,
+      moreOrLessEquals(search.center.dy, epsilon: 1),
+    );
+    expect(search.left - tester.getRect(button).right, inInclusiveRange(0, 8));
+    await tester.tap(button);
+    expect(assistant.isOpen, isTrue);
+    await tester.tap(button);
+    expect(assistant.isOpen, isFalse);
+
+    // Not offered: no button, and no gap where it was.
+    final customize = tester.getRect(find.byType(DashboardCustomizeButton));
+    assistant.entry = AssistantEntry.hidden;
+    await pumpBar(tester, width: 1400);
+    expect(button, findsNothing);
+    expect(tester.getRect(find.byType(DashboardCustomizeButton)), customize);
+  }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
 
   testWidgets('renders the refresh button and the freshness stamp in the '
       'header', (tester) async {

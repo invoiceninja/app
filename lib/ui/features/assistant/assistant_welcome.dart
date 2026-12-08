@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -47,6 +48,9 @@ class _AssistantWelcomeState extends State<AssistantWelcome> {
   final _focus = FocusNode(debugLabel: 'Assistant welcome');
   final _scroll = ScrollController();
 
+  /// Whether there is more to read below.
+  final _more = ValueNotifier(false);
+
   /// What went wrong with the last tap.
   String? _errorKey;
 
@@ -80,7 +84,13 @@ class _AssistantWelcomeState extends State<AssistantWelcome> {
     _arming?.cancel();
     _focus.dispose();
     _scroll.dispose();
+    _more.dispose();
     super.dispose();
+  }
+
+  bool _onMetrics(ScrollMetrics metrics) {
+    if (metrics.axis == Axis.vertical) _more.value = metrics.extentAfter > 1;
+    return false;
   }
 
   /// On the welcome, never on a button: a key pressed as it opens agrees to
@@ -214,7 +224,8 @@ class _AssistantWelcomeState extends State<AssistantWelcome> {
     final gap = InSpacing.lg(context);
     final actions = _actions(context);
     final pitch = _Pitch(
-      examples: _examples(),
+      // Read on the step before.
+      examples: _second ? null : _examples(),
       offersChanges: _controller.offersChanges,
       onWhatCan: widget.onWhatCan,
     );
@@ -250,28 +261,47 @@ class _AssistantWelcomeState extends State<AssistantWelcome> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                child: SingleChildScrollView(
-                  controller: _scroll,
-                  child: _Sized([
-                    if (beside)
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(child: pitch),
-                          SizedBox(width: gap),
-                          Expanded(child: ask),
-                        ],
-                      )
-                    else ...[
-                      pitch,
-                      SizedBox(height: gap),
-                      ask,
-                    ],
-                    if (!pinned && actions != null) ...[
-                      SizedBox(height: gap),
-                      actions,
-                    ],
-                  ]),
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: NotificationListener<ScrollMetricsNotification>(
+                        onNotification: (n) => _onMetrics(n.metrics),
+                        child: NotificationListener<ScrollUpdateNotification>(
+                          onNotification: (n) => _onMetrics(n.metrics),
+                          child: SingleChildScrollView(
+                            controller: _scroll,
+                            child: _Sized([
+                              if (beside)
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(child: pitch),
+                                    SizedBox(width: gap),
+                                    Expanded(child: ask),
+                                  ],
+                                )
+                              else ...[
+                                pitch,
+                                SizedBox(height: gap),
+                                ask,
+                              ],
+                              if (!pinned && actions != null) ...[
+                                SizedBox(height: gap),
+                                actions,
+                              ],
+                            ]),
+                          ),
+                        ),
+                      ),
+                    ),
+                    // What is agreed to goes on under the buttons.
+                    PositionedDirectional(
+                      start: 0,
+                      end: 0,
+                      bottom: 0,
+                      child: _MoreBelow(_more),
+                    ),
+                  ],
                 ),
               ),
               if (pinned && actions != null) ...[
@@ -410,18 +440,20 @@ class _Sized extends StatelessWidget {
 /// no chat to say them in yet.
 class _Pitch extends StatelessWidget {
   const _Pitch({
-    required this.examples,
+    this.examples,
     required this.offersChanges,
     required this.onWhatCan,
   });
 
-  final List<AssistantSuggestion> examples;
+  /// Null where they were read already: only its name is left.
+  final List<AssistantSuggestion>? examples;
   final bool offersChanges;
   final VoidCallback onWhatCan;
 
   @override
   Widget build(BuildContext context) {
     final theme = context.inTheme;
+    final examples = this.examples;
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
@@ -431,7 +463,7 @@ class _Pitch extends StatelessWidget {
       child: Stack(
         children: [
           // Decoration, in the room the words leave.
-          if (!_isLargeText(context))
+          if (examples != null && !_isLargeText(context))
             PositionedDirectional(
               bottom: -14,
               end: -18,
@@ -444,7 +476,12 @@ class _Pitch extends StatelessWidget {
               ),
             ),
           Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 8),
+            padding: EdgeInsetsDirectional.fromSTEB(
+              16,
+              16,
+              16,
+              examples == null ? 16 : 8,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -482,29 +519,62 @@ class _Pitch extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  context.tr(
-                    offersChanges
-                        ? 'assistant_empty_body'
-                        : 'assistant_empty_read',
+                if (examples != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    context.tr(
+                      offersChanges
+                          ? 'assistant_empty_body'
+                          : 'assistant_empty_read',
+                    ),
+                    style: TextStyle(color: theme.ink2, height: 1.45),
                   ),
-                  style: TextStyle(color: theme.ink2, height: 1.45),
-                ),
-                const SizedBox(height: 14),
-                for (final (i, e) in examples.indexed)
-                  Padding(
-                    padding: EdgeInsets.only(top: i == 0 ? 0 : 12),
-                    child: _Example(e),
+                  const SizedBox(height: 14),
+                  for (final (i, e) in examples.indexed)
+                    Padding(
+                      padding: EdgeInsets.only(top: i == 0 ? 0 : 12),
+                      child: _Example(e),
+                    ),
+                  SizedBox(
+                    height: Env.isTouchPrimary ? InSpacing.xs : InSpacing.sm,
                   ),
-                SizedBox(
-                  height: Env.isTouchPrimary ? InSpacing.xs : InSpacing.sm,
-                ),
-                AssistantWhatCanButton(onPressed: onWhatCan),
+                  AssistantWhatCanButton(onPressed: onWhatCan),
+                ],
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Fades out the last line in view while there is [more] to read.
+class _MoreBelow extends StatelessWidget {
+  const _MoreBelow(this.more);
+
+  final ValueListenable<bool> more;
+
+  @override
+  Widget build(BuildContext context) {
+    final surface = context.inTheme.surface;
+    return IgnorePointer(
+      child: ValueListenableBuilder(
+        valueListenable: more,
+        builder: (context, more, _) => AnimatedOpacity(
+          opacity: more ? 1 : 0,
+          duration: InMotion.of(context)(InMotion.fast),
+          child: Container(
+            height: 32,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [surface.withValues(alpha: 0), surface],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -520,17 +590,8 @@ class _Example extends StatelessWidget {
     final theme = context.inTheme;
     return Row(
       children: [
-        Container(
-          width: 32,
-          height: 32,
-          decoration: BoxDecoration(
-            color: theme.brightness == Brightness.dark
-                ? theme.accent.withValues(alpha: 0.25)
-                : theme.surface,
-            borderRadius: BorderRadius.circular(InRadii.r2),
-          ),
-          child: Icon(example.icon, size: 18, color: theme.accentInk),
-        ),
+        // Bare: in a tile it would look like a button.
+        Icon(example.icon, size: 18, color: theme.accentInk),
         const SizedBox(width: InSpacing.sm + 4),
         Expanded(
           child: Text(

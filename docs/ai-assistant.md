@@ -635,8 +635,10 @@ isn't whole, or past a card's 25, offers nothing for all of it, but for
 reminders: of a long overdue list the page shown is offered where every row of
 it is late and they come worst first (the longest due, or the most owed), so
 that "these 25" are the right 25. Such a list says how much of it is shown
-("Showing 25 of 42"), never a total, with **View All** to the app's own list
-where one shows just that (`assistantListOf`), and "Show the next 17" under it
+("Showing 25 of 42", or the 5 on screen before Show all), never a total, with
+**View All** to the app's own list
+where one shows just that (`assistantListOf`), and "Show the next 17" under it,
+once all of this page shows,
 and on the receipt of reminders for the whole page. A reminder is only
 for what is due; nothing the user may not do (`AssistantAbilities`: the
 conversation's changes, the company's permissions, and on an e-invoicing
@@ -779,7 +781,8 @@ approval" when it proposed a change. On touch the records a reply links are
 chips under it, not inline links, but for those its rows or answer already show
 (or, a client, whose they are); then its next steps, the first picked out, then
 Copy and Report. Text direction follows each message's own
-text. The composer stays open while a reply is written: Send appears beside Stop
+text. In a chat that takes no more (a day old, too long, other tools), Send
+starts another. The composer stays open while a reply is written: Send appears beside Stop
 once there is something to send, with "Sending stops this reply", and stops it,
 waits, then sends (`AssistantViewModel.send`, `interrupts:`). Only the composer
 does: a suggestion's chip still waits, and nothing interrupts a change being
@@ -799,9 +802,10 @@ as the list is laid out (`_PlacedScrollPosition`), from each row's real height:
 set after the frame, every streamed line would be drawn in the wrong place
 first. A view that changes height keeps its top still, or its end when it was at
 the end (the keyboard opens to answer what the reply asks). Scrolling takes
-over, until the next message; a chip offers the way on: "Jump to latest", which
-follows the end from there, or "Waiting for your approval · Review" while a card
-waits, which stops at the top of a tall card, then goes on to its buttons. The
+over, until the next message; there is a way on: a small arrow ("Jump to
+latest"), which follows the end from there, or a bar on top of the composer,
+"Waiting for your approval · Review", while a card waits, which stops at the top
+of a tall card, then goes on to its buttons. The
 view model keeps the place (`AssistantReadingPlace`), so a panel closed and
 opened is where it was, unless more was said meanwhile.
 Scrolled up, the newest row's height is measured (`_OnHeightChange`,
@@ -1046,7 +1050,8 @@ and copy patterns are docs/ai-assistant-design.md § The card spec.
   rest. Every value that came from a record is one note, and so is every
   client sent a receipt, so neither can be pushed behind the fold by others.
 - **Neutral facts are not amber:** how a draft is numbered and dated, what a
-  copy leaves out.
+  copy leaves out, and a notice that only says how things are (a limit, a refusal,
+  a chat that is over). Amber is for what went wrong.
 
 `AssistantWriteCardView` shows the change in full and names its button for
 it ("Mark 2 invoices paid"). Bulk cards list every invoice from a fresh read

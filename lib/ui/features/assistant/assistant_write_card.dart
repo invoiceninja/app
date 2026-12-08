@@ -569,6 +569,17 @@ class _ProposalState extends State<_Proposal> {
             expanded: card.notesExpanded,
             onExpand: () => setState(() => card.notesExpanded = true),
           ),
+          if (offersForm)
+            AssistantCardLink(
+              icon: Icons.edit_outlined,
+              label: context.tr('assistant_edit_in_form'),
+              onPressed: running
+                  ? null
+                  // Made as it is tapped: a timer it starts, starts then.
+                  : () => view.onEditInForm!(
+                      record == null ? seed! : assistantRecordDraft(record)!,
+                    ),
+            ),
           Container(
             decoration: BoxDecoration(
               border: Border(top: BorderSide(color: theme.border)),
@@ -597,7 +608,6 @@ class _ProposalState extends State<_Proposal> {
                 _Buttons(
                   labels: [
                     context.tr('cancel'),
-                    if (offersForm) context.tr('assistant_edit_in_form'),
                     if (offersRetry) context.tr('retry'),
                     primary,
                   ],
@@ -611,20 +621,6 @@ class _ProposalState extends State<_Proposal> {
                       onPressed: running ? null : view.onDecline,
                       child: Text(context.tr('cancel')),
                     ),
-                    if (offersForm)
-                      TextButton(
-                        style: secondary,
-                        onPressed: running
-                            ? null
-                            // Made as it is tapped: a timer it starts,
-                            // starts then.
-                            : () => view.onEditInForm!(
-                                record == null
-                                    ? seed!
-                                    : assistantRecordDraft(record)!,
-                              ),
-                        child: Text(context.tr('assistant_edit_in_form')),
-                      ),
                     if (offersRetry)
                       TextButton(
                         style: secondary,
@@ -1049,7 +1045,7 @@ class _Primary extends StatelessWidget {
 /// A card's secondary button, which has no border to keep its words off.
 const double _kSecondaryPad = InSpacing.sm;
 
-/// The action buttons: Cancel, any secondary (Edit in form, Retry), then the
+/// The action buttons: Cancel, Retry where the card couldn't be read, then the
 /// primary, which is the last child and [Expanded]. In a row where there is
 /// room; where there isn't (a narrow phone, large text) the primary takes
 /// its own full-width line and the others wrap above it.
@@ -1116,7 +1112,7 @@ class _Buttons extends StatelessWidget {
         final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
         // Cancel beside the primary fits the 400 px panel (338 inside the
         // card) and a 360 dp phone, the primary's words over two lines if
-        // need be. With a third button (Edit in form) that would squeeze
+        // need be. With a third button (Retry) that would squeeze
         // them: it is beside them only where all three fit as they are.
         final roomy = three
             ? constraints.maxWidth >= _needed(context)

@@ -122,7 +122,9 @@ class AssistantPanelHost extends StatelessWidget {
       ),
     );
     final framed = DecoratedBox(
+      // Its colour too, which the panel's leaves out of the window's insets.
       decoration: BoxDecoration(
+        color: theme.surface,
         boxShadow: mode == AssistantPanelMode.sheet ? theme.shadow2 : null,
       ),
       child: DecoratedBox(
@@ -438,7 +440,12 @@ void showAssistant(
 /// The assistant on a phone's dashboard app bar, beside Search: the drawer
 /// row alone is easy to miss. Shows the same dot as the row.
 class AssistantAppBarButton extends StatelessWidget {
-  const AssistantAppBarButton({super.key});
+  const AssistantAppBarButton({super.key}) : _quiet = false;
+
+  /// The quiet square of the wide dashboard's bar, with the gap after it.
+  const AssistantAppBarButton.quiet({super.key}) : _quiet = true;
+
+  final bool _quiet;
 
   @override
   Widget build(BuildContext context) {
@@ -458,8 +465,25 @@ class AssistantAppBarButton extends StatelessWidget {
         context.tr('pro'),
       AssistantActivity.idle => isNew ? context.tr('new') : null,
     };
-    return IconButton(
+    final size = Env.isTouchPrimary ? InSizes.touchTarget : 36.0;
+    final button = IconButton(
       tooltip: [context.tr('assistant'), ?status].join(' · '),
+      iconSize: _quiet ? 18 : null,
+      padding: _quiet ? EdgeInsets.zero : null,
+      // `compact` (the desktop theme's) takes 8 px off explicit constraints.
+      visualDensity: _quiet ? VisualDensity.standard : null,
+      constraints: _quiet
+          ? BoxConstraints.tightFor(width: size, height: size)
+          : null,
+      style: _quiet
+          ? IconButton.styleFrom(
+              foregroundColor: theme.ink2,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(InRadii.r2),
+              ),
+            )
+          : null,
       icon: Badge(
         isLabelVisible: isNew || activity != AssistantActivity.idle,
         smallSize: 8,
@@ -473,6 +497,11 @@ class AssistantAppBarButton extends StatelessWidget {
         ),
       ),
       onPressed: () => openAssistantEntry(context, controller),
+    );
+    if (!_quiet) return button;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: InSpacing.xs),
+      child: button,
     );
   }
 }

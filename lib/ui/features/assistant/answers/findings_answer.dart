@@ -618,8 +618,27 @@ class _FindingRow extends StatelessWidget {
                       runSpacing: InSpacing.xs,
                       children: [
                         if (button case (final labelKey, final onTap))
-                          (leads ? FilledButton.new : OutlinedButton.new)(
-                            style: buttonStyle,
+                          OutlinedButton(
+                            // Picked out as the first follow-up is: filled
+                            // is for what happens at the tap, and this only
+                            // leads there.
+                            style: leads
+                                ? buttonStyle.copyWith(
+                                    backgroundColor: WidgetStatePropertyAll(
+                                      theme.accentSoft,
+                                    ),
+                                    foregroundColor: WidgetStatePropertyAll(
+                                      theme.accentInk,
+                                    ),
+                                    side: WidgetStatePropertyAll(
+                                      BorderSide(
+                                        color: theme.accent.withValues(
+                                          alpha: 0.4,
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                : buttonStyle,
                             onPressed: onTap,
                             child: Text(
                               context.tr(labelKey),

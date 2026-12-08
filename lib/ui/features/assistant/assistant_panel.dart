@@ -426,10 +426,14 @@ class _ChatView extends StatelessWidget {
                                   onNewChat: identical(item, items.last)
                                       ? vm.newChat
                                       : null,
-                                  followUps: switch (vm.followUpsFor(
-                                    item,
-                                    can,
-                                  )) {
+                                  // Show all brings the next page's chip.
+                                  onExpand: vm.cardChanged,
+                                  followUps: switch ([
+                                    for (final s in vm.followUpsFor(item, can))
+                                      if (s.labelKey != kAssistantNextPage ||
+                                          !assistantHidesRows(item))
+                                        s,
+                                  ]) {
                                     [] => null,
                                     final next => AssistantFollowUpChips(
                                       suggestions: next,
@@ -1633,7 +1637,6 @@ class _FollowingListState extends State<_FollowingList> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.inTheme;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -1652,30 +1655,102 @@ class _FollowingListState extends State<_FollowingList> {
         ),
         if (_away)
           PositionedDirectional(
-            start: widget.padding,
-            end: widget.padding,
-            bottom: InSpacing.sm,
-            child: Center(
-              child: ActionChip(
-                avatar: Icon(
-                  widget.waiting ? Icons.pending_actions : Icons.arrow_downward,
-                  size: 16,
-                  color: theme.accentInk,
-                ),
-                // Large text is fitted in, never cut off.
-                label: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    widget.waiting
-                        ? context.tr('assistant_awaiting_review')
-                        : context.tr('assistant_jump_latest'),
-                  ),
-                ),
-                onPressed: _toLatest,
-              ),
-            ),
+            start: 0,
+            end: 0,
+            bottom: 0,
+            child: widget.waiting
+                ? _ReviewBar(onTap: _toLatest)
+                : _JumpButton(onPressed: _toLatest),
           ),
       ],
+    );
+  }
+}
+
+/// Down to the newest: small, in the middle, where a row's words and its
+/// amount are not.
+class _JumpButton extends StatelessWidget {
+  const _JumpButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.inTheme;
+    final size = Env.isTouchPrimary ? InSizes.touchTarget : 36.0;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: InSpacing.sm),
+      child: Center(
+        heightFactor: 1,
+        child: IconButton(
+          tooltip: context.tr('assistant_jump_latest'),
+          onPressed: onPressed,
+          padding: EdgeInsets.zero,
+          visualDensity: VisualDensity.standard,
+          constraints: BoxConstraints.tightFor(width: size, height: size),
+          style: IconButton.styleFrom(
+            backgroundColor: theme.surface,
+            foregroundColor: theme.accentInk,
+            side: BorderSide(color: theme.borderStrong),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(InRadii.r2),
+            ),
+          ),
+          icon: const Icon(Icons.arrow_downward, size: 18),
+        ),
+      ),
+    );
+  }
+}
+
+/// A change waits further down: a bar of the composer's, rather than something
+/// over what it changes.
+class _ReviewBar extends StatelessWidget {
+  const _ReviewBar({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.inTheme;
+    return Semantics(
+      button: true,
+      child: Material(
+        color: theme.accentSoft,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            constraints: BoxConstraints(
+              minHeight: Env.isTouchPrimary ? InSizes.touchTarget : 36,
+            ),
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: theme.border)),
+            ),
+            padding: EdgeInsets.symmetric(
+              horizontal: InSpacing.lg(context),
+              vertical: InSpacing.xs,
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.pending_actions, size: 16, color: theme.accentInk),
+                const SizedBox(width: InSpacing.sm),
+                Expanded(
+                  child: Text(
+                    context.tr('assistant_awaiting_review'),
+                    style: TextStyle(
+                      color: theme.accentInk,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+                Icon(Icons.arrow_downward, size: 16, color: theme.accentInk),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -1068,18 +1068,18 @@ void main() {
     await tester.tap(find.byTooltip('Send'));
     await _settleReply(tester, controller);
     // It opens at its start (assistant_following_test.dart).
-    await tester.tap(find.text('Jump to latest'));
+    await tester.tap(find.byTooltip('Jump to latest'));
     await tester.pumpAndSettle();
-    expect(find.text('Jump to latest'), findsNothing);
+    expect(find.byTooltip('Jump to latest'), findsNothing);
 
     // Reversed: dragging down moves toward the older messages.
     await tester.drag(find.byType(ListView), const Offset(0, 400));
     await tester.pumpAndSettle();
-    expect(find.text('Jump to latest'), findsOneWidget);
+    expect(find.byTooltip('Jump to latest'), findsOneWidget);
 
-    await tester.tap(find.text('Jump to latest'));
+    await tester.tap(find.byTooltip('Jump to latest'));
     await tester.pumpAndSettle();
-    expect(find.text('Jump to latest'), findsNothing);
+    expect(find.byTooltip('Jump to latest'), findsNothing);
   });
 
   testWidgets('a short chat starts at the top, and its question stays in view '
@@ -1107,7 +1107,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(tester.getTopLeft(hi).dy - header, inInclusiveRange(0, 60));
-    expect(find.text('Jump to latest'), findsOneWidget);
+    expect(find.byTooltip('Jump to latest'), findsOneWidget);
   });
 
   testWidgets('a line typed is as big as the chat\'s, and level with Send', (

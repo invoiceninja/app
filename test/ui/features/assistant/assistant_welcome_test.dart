@@ -337,6 +337,10 @@ void main() {
       expect(find.text('Use the AI assistant?'), findsOneWidget);
       expect(find.text('AI assistant · Active'), findsOneWidget);
       expect(app.requests, isEmpty);
+      // What it is good for was read: only its name is left.
+      expect(find.text('Ask, check or get things done'), findsOneWidget);
+      expect(find.text('Create an invoice for…'), findsNothing);
+      expect(find.text('What can the assistant do?'), findsNothing);
 
       // A second click of the first button is no answer to the second.
       await tester.tap(find.text(_allow));
@@ -606,6 +610,38 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(app.controller.isOpen, isFalse);
+    },
+  );
+
+  testWidgets(
+    'words that go on under the buttons fade out, until they are '
+    'read',
+    variant: _desktop,
+    (tester) async {
+      double fade() => tester
+          .widget<AnimatedOpacity>(
+            find.descendant(
+              of: find.byType(AssistantWelcome),
+              matching: find.byType(AnimatedOpacity),
+            ),
+          )
+          .opacity;
+      final app = _App(_unagreed);
+      await app.pump(tester, size: const Size(1200, 560));
+      await app.open(tester);
+      expect(fade(), 1);
+      final words = find.descendant(
+        of: find.byType(AssistantWelcome),
+        matching: find.byType(SingleChildScrollView),
+      );
+      await tester.drag(words, const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      expect(fade(), 0);
+
+      // All of it in view.
+      tester.view.physicalSize = const Size(1200, 1400);
+      await tester.pumpAndSettle();
+      expect(fade(), 0);
     },
   );
 

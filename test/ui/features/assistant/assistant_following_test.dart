@@ -274,7 +274,7 @@ double _y(WidgetTester tester, Finder f) => tester.getTopLeft(f).dy;
 Matcher _atTop(WidgetTester tester) =>
     inInclusiveRange(_top(tester), _top(tester) + 40);
 
-final _jump = find.text('Jump to latest');
+final _jump = find.byTooltip('Jump to latest');
 final _review = find.text('Waiting for your approval · Review');
 final _card = find.byType(AssistantWriteCardView);
 

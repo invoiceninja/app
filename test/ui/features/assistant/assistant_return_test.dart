@@ -656,7 +656,7 @@ void main() {
           .pixels;
       final at = offset();
       expect(at, greaterThan(100));
-      expect(find.text('Jump to latest'), findsOneWidget);
+      expect(find.byTooltip('Jump to latest'), findsOneWidget);
 
       for (final goBack in [
         backs.values.first,
@@ -668,7 +668,7 @@ void main() {
         await app.openInvoice(tester);
         await goBack(tester, app);
         expect(offset(), at);
-        expect(find.text('Jump to latest'), findsOneWidget);
+        expect(find.byTooltip('Jump to latest'), findsOneWidget);
       }
     }, variant: phones);
 
@@ -736,6 +736,34 @@ void main() {
       semantics.dispose();
     }, variant: phones);
   });
+
+  testWidgets('the sheet is one colour, under the status bar too', (
+    tester,
+  ) async {
+    final app = _App(wide: true);
+    await app.pump(tester);
+    tester.view.padding = FakeViewPadding(
+      top: 24 * tester.view.devicePixelRatio,
+      bottom: 20 * tester.view.devicePixelRatio,
+    );
+    addTearDown(tester.view.resetPadding);
+    app.chat.open();
+    await tester.pumpAndSettle();
+    final frame = find.descendant(
+      of: find.byType(AssistantPanelHost),
+      matching: find.byWidgetPredicate(
+        (w) =>
+            w is DecoratedBox &&
+            w.decoration is BoxDecoration &&
+            (w.decoration as BoxDecoration).color == InTheme.light.surface &&
+            (w.decoration as BoxDecoration).boxShadow != null,
+      ),
+    );
+    expect(
+      tester.getRect(frame),
+      tester.getRect(find.byType(AssistantPanelHost)),
+    );
+  }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
 
   testWidgets('a laptop: the button opens the sheet again, and Back is only '
       'Back', (tester) async {

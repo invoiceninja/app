@@ -72,7 +72,11 @@ class AssistantReplyView extends StatelessWidget {
     this.onSay,
     this.busy = false,
     this.onNewChat,
+    this.onExpand,
   });
+
+  /// A list now shows all it has ([assistantHidesRows]).
+  final VoidCallback? onExpand;
 
   /// Starts a new chat, the way on when this one is refused for good.
   final VoidCallback? onNewChat;
@@ -222,7 +226,10 @@ class AssistantReplyView extends StatelessWidget {
               onOpenRecord: onOpenRecord,
               onOpenLink: onOpenLink,
               expanded: reply.expandedResults.contains(projection.ref),
-              onExpand: () => reply.expandedResults.add(projection.ref),
+              onExpand: () {
+                reply.expandedResults.add(projection.ref);
+                onExpand?.call();
+              },
             ),
           );
         }
@@ -606,6 +613,7 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
                 if (!p.complete)
                   _PartOf(
                     projection: p,
+                    shown: shown.length,
                     onOpenAll: switch ((p.list, widget.onOpenLink)) {
                       (final list?, final open?) => () => open(list),
                       _ => null,
@@ -931,22 +939,38 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
 /// The rows a list starts with.
 const int _kRowsShown = 5;
 
+/// Whether a list of [reply]'s that has a next page still hides rows of this
+/// one: the next is not offered before them.
+bool assistantHidesRows(AssistantReplyItem reply) => reply.results.values.any(
+  (p) =>
+      p.next > 0 &&
+      !reply.expandedResults.contains(p.ref) &&
+      assistantRowsShown(p.rows.length, _kRowsShown) < p.rows.length,
+);
+
 /// The foot of a list that isn't all of it: how much it is, and the way to the
 /// rest.
 class _PartOf extends StatelessWidget {
-  const _PartOf({required this.projection, required this.onOpenAll});
+  const _PartOf({
+    required this.projection,
+    required this.shown,
+    required this.onOpenAll,
+  });
 
   final AssistantProjection projection;
+
+  /// The rows on screen: some wait behind Show all.
+  final int shown;
   final VoidCallback? onOpenAll;
 
   @override
   Widget build(BuildContext context) {
     final theme = context.inTheme;
     final p = projection;
-    final shown = p.first == 1
-        ? '${p.rows.length}'
+    final some = p.first == 1
+        ? '$shown'
         // Isolated, so that it reads from low to high in every locale.
-        : '\u2066${p.first}–${p.first + p.rows.length - 1}\u2069';
+        : '\u2066${p.first}–${p.first + shown - 1}\u2069';
     final open = onOpenAll;
     final row = ConstrainedBox(
       constraints: BoxConstraints(
@@ -969,7 +993,7 @@ class _PartOf extends StatelessWidget {
               children: [
                 Text(
                   context.tr('assistant_showing', {
-                    'shown': shown,
+                    'shown': some,
                     'total': '${p.total}',
                   }),
                   style: TextStyle(color: theme.ink2, fontSize: 13),
@@ -1164,6 +1188,13 @@ class _NoticeView extends StatelessWidget {
     AssistantNotice.updateApp,
   };
 
+  /// What went wrong; the others are only how things are.
+  static const _warnings = {
+    AssistantNotice.interrupted,
+    AssistantNotice.offline,
+    AssistantNotice.error,
+  };
+
   /// When a spent allowance resets, which the limit notice names.
   final DateTime? resetsAt;
   final Formatter? formatter;
@@ -1186,58 +1217,65 @@ class _NoticeView extends StatelessWidget {
     if (quiet) {
       return Text(message, style: TextStyle(color: theme.ink2, fontSize: 12.5));
     }
+    final warns = _warnings.contains(notice);
+    // The one way on.
+    final (String, VoidCallback)? action = switch (notice) {
+      AssistantNotice.roundCap when onContinue != null => (
+        'assistant_continue_button',
+        onContinue!,
+      ),
+      AssistantNotice.chatEnded when onNewChat != null => (
+        'assistant_new_chat',
+        onNewChat!,
+      ),
+      AssistantNotice.otherReply when onRetry != null => (
+        'assistant_stop_and_send',
+        onRetry!,
+      ),
+      AssistantNotice.roundCap => null,
+      _ when _deadEnds.contains(notice) && onWhatCan != null => (
+        'assistant_what_can',
+        onWhatCan!,
+      ),
+      _ when onRetry != null => ('retry', onRetry!),
+      _ => null,
+    };
     return Container(
-      padding: const EdgeInsets.all(InSpacing.sm + 2),
+      padding: EdgeInsetsDirectional.fromSTEB(
+        InSpacing.sm + 2,
+        InSpacing.sm + 2,
+        InSpacing.sm + 2,
+        // The action has room of its own.
+        action == null ? InSpacing.sm + 2 : InSpacing.xs,
+      ),
       decoration: BoxDecoration(
-        color: theme.warningSoft,
+        color: warns ? theme.warningSoft : theme.surfaceAlt,
+        border: warns ? null : Border.all(color: theme.border),
         borderRadius: BorderRadius.circular(InRadii.r2),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.info_outline, size: 16, color: theme.warning),
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(
+              Icons.info_outline,
+              size: 16,
+              color: warns ? theme.warning : theme.ink2,
+            ),
+          ),
           const SizedBox(width: InSpacing.sm),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(message, style: TextStyle(color: theme.ink, height: 1.4)),
-                if (onWhatCan != null && _deadEnds.contains(notice))
-                  AssistantWhatCanButton(onPressed: onWhatCan!),
-                // Too many words to share the message's line.
-                if (notice == AssistantNotice.otherReply && onRetry != null)
-                  TextButton(
-                    style: TextButton.styleFrom(
-                      foregroundColor: theme.accentInk,
-                      padding: EdgeInsets.zero,
-                      minimumSize: Size(0, Env.isTouchPrimary ? 44 : 32),
-                    ),
-                    onPressed: onRetry,
-                    child: Text(context.tr('assistant_stop_and_send')),
-                  ),
+                // Under the message, so that it is always in one place.
+                if (action case (final key, final onPressed))
+                  _InlineButton(label: context.tr(key), onPressed: onPressed),
               ],
             ),
           ),
-          if (notice == AssistantNotice.roundCap && onContinue != null) ...[
-            const SizedBox(width: InSpacing.sm),
-            TextButton(
-              onPressed: onContinue,
-              child: Text(context.tr('assistant_continue_button')),
-            ),
-          ],
-          if (notice != AssistantNotice.roundCap &&
-              notice != AssistantNotice.otherReply &&
-              onRetry != null) ...[
-            const SizedBox(width: InSpacing.sm),
-            TextButton(onPressed: onRetry, child: Text(context.tr('retry'))),
-          ],
-          if (notice == AssistantNotice.chatEnded && onNewChat != null) ...[
-            const SizedBox(width: InSpacing.sm),
-            TextButton(
-              onPressed: onNewChat,
-              child: Text(context.tr('assistant_new_chat')),
-            ),
-          ],
         ],
       ),
     );
@@ -1252,6 +1290,20 @@ class AssistantWhatCanButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
+  Widget build(BuildContext context) => _InlineButton(
+    label: context.tr('assistant_what_can'),
+    onPressed: onPressed,
+  );
+}
+
+/// A button that starts where the words above it do.
+class _InlineButton extends StatelessWidget {
+  const _InlineButton({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
   Widget build(BuildContext context) => TextButton(
     style: TextButton.styleFrom(
       foregroundColor: context.inTheme.accentInk,
@@ -1259,7 +1311,7 @@ class AssistantWhatCanButton extends StatelessWidget {
       minimumSize: Size(0, Env.isTouchPrimary ? 44 : 32),
     ),
     onPressed: onPressed,
-    child: Text(context.tr('assistant_what_can')),
+    child: Text(label),
   );
 }
 
