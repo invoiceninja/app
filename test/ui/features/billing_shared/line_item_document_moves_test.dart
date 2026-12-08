@@ -76,7 +76,7 @@ void main() {
     return LineItemDocumentMoves(
       isFirst: (_) => first,
       isLast: (_) => last,
-      move: (items, index, {required toEnd}) =>
+      move: (items, index, {required from, required toEnd}) =>
           moves.add((items: items, index: index, toEnd: toEnd)),
     );
   }

@@ -190,68 +190,111 @@ Map<_LineKind, int> _countByKind(List<LineItem> items) => {
     kind: items.where((li) => !li.isBlank && _predicate(kind, li)).length,
 };
 
-/// Pure helper: fold an edited subset back into the full list, dropping
-/// removed rows, preserving the rows of other kinds at their original
-/// positions, and appending net-new rows at the end. Exported (top-level)
-/// so the merge logic can be unit-tested without a full widget pump.
+/// Pure helper: fold an edited subset back into the full list, with the rows of
+/// other kinds, and those of this one that weren't touched, where they were. The
+/// order is what a custom design prints (invoiceninja/app#217). Exported
+/// (top-level) so the merge logic can be unit-tested without a full widget pump.
 ///
 /// Behavior cheatsheet:
 ///   * Original: `[P1, T1, P2, T2, P3]`, updated tasks: `[T2, T1]`
 ///     → result: `[P1, T2, P2, T1, P3]` (tasks swap; products pinned).
-///   * Original: `[P1, T1, P2]`, updated tasks: `[]`
-///     → result: `[P1, P2]` (T1 dropped).
+///   * Original: `[T1, P1, T2]`, updated tasks: `[T2]`
+///     → result: `[P1, T2]` (T1 dropped; T2 doesn't take its place).
+///   * Original: `[T1, P1, T2, P2]`, updated tasks: `[T1, T3, T2]`
+///     → result: `[T1, T3, P1, T2, P2]` (T3 goes after the row it follows).
 ///   * Original: `[P1, T1]`, updated tasks: `[T1, T2]`
 ///     → result: `[P1, T1, T2]` (T2 appended).
+///
+/// Which row was removed, or is new, is told by identity: an edited row is
+/// another object, and the rest are the ones the table was given.
 List<LineItem> mergeBackByType({
   required List<LineItem> original,
   required List<LineItem> updatedSubset,
   required bool Function(LineItem) inSubset,
 }) {
+  final before = original.where(inSubset).toList();
+  final change = updatedSubset.length - before.length;
+  var removed = change < 0 ? -change : 0;
+  var added = change > 0 ? change : 0;
   final result = <LineItem>[];
-  var newIdx = 0;
-  for (final orig in original) {
-    if (inSubset(orig)) {
-      // Refill the original slot with the next entry from the updated
-      // subset. If the subset is shorter than the original count, the
-      // surplus slots collapse — that's a "delete from the subset".
-      if (newIdx < updatedSubset.length) {
-        result.add(updatedSubset[newIdx]);
-        newIdx++;
-      }
-    } else {
-      result.add(orig);
+  // The next of [before], and of [updatedSubset].
+  var i = 0;
+  var j = 0;
+  // Where the last of the subset was put.
+  var last = -1;
+  for (final line in original) {
+    if (!inSubset(line)) {
+      result.add(line);
+      continue;
     }
+    final next = j < updatedSubset.length ? updatedSubset[j] : null;
+    if (removed > 0 && !identical(line, next)) {
+      // Gone, if what is next is a row from further down, or there is none.
+      final isGone =
+          next == null ||
+          before.skip(i + 1).take(removed).any((b) => identical(b, next));
+      if (isGone) {
+        removed--;
+        i++;
+        continue;
+      }
+    }
+    if (added > 0 && !identical(line, next)) {
+      // New rows come first, if this one is a little further on.
+      final ahead = updatedSubset
+          .skip(j + 1)
+          .take(added)
+          .toList()
+          .indexWhere((u) => identical(u, line));
+      if (ahead >= 0) {
+        result.insertAll(
+          last < 0 ? result.length : last + 1,
+          updatedSubset.sublist(j, j + ahead + 1),
+        );
+        j += ahead + 1;
+        added -= ahead + 1;
+      }
+    }
+    if (j < updatedSubset.length) {
+      result.add(updatedSubset[j++]);
+      last = result.length - 1;
+    }
+    i++;
   }
   // Net-new rows beyond the original count append at the end.
-  while (newIdx < updatedSubset.length) {
-    result.add(updatedSubset[newIdx]);
-    newIdx++;
-  }
-  return result;
+  return result..addAll(updatedSubset.skip(j));
 }
 
-/// [mergeBackByType], then the subset's line [index] — by identity, the object
-/// the table just placed — moved to the start of the whole list, or with
-/// [toEnd] its end (invoiceninja/app#217). Exported (top-level) so it can be
+/// The subset's line [from] moved to the start of the whole list, or with
+/// [toEnd] its end, and every other line left where it was
+/// (invoiceninja/app#217). [updatedSubset] is the subset with that line already
+/// at [index], its first or last place. Exported (top-level) so it can be
 /// unit-tested without a widget pump.
 ///
-///   * Original: `[T1, P1, P2]`, tasks `[T1]`, index 0, to end
+///   * Original: `[T1, P1, P2]`, tasks `[T1]`, from 0 to 0, to end
 ///     → `[P1, P2, T1]`.
-///   * Original: `[P1, T1, T2]`, tasks `[T2, T1]`, index 0, to start
-///     → `[T2, P1, T1]`.
+///   * Original: `[T1, P1, T2]`, tasks `[T2, T1]`, from 1 to 0, to start
+///     → `[T2, T1, P1]`.
 List<LineItem> moveLineToDocumentEdge({
   required List<LineItem> original,
   required List<LineItem> updatedSubset,
   required bool Function(LineItem) inSubset,
+  required int from,
   required int index,
   required bool toEnd,
 }) {
+  final valid = [from, index].every((i) => i >= 0 && i < updatedSubset.length);
+  // Merged in the order it had: in its new one the rows it passed would each
+  // take the next one's place, and a line already moved to the top would go
+  // back to where this one came from.
+  final subset = [...updatedSubset];
+  if (valid) subset.insert(from, subset.removeAt(index));
   final next = mergeBackByType(
     original: original,
-    updatedSubset: updatedSubset,
+    updatedSubset: subset,
     inSubset: inSubset,
   );
-  if (index < 0 || index >= updatedSubset.length) return next;
+  if (!valid) return next;
   final line = updatedSubset[index];
   final at = next.indexWhere((li) => identical(li, line));
   if (at < 0) return next;
@@ -597,7 +640,7 @@ class _BillingDocItemsTabsState extends State<BillingDocItemsTabs>
     return LineItemDocumentMoves(
       isFirst: (index) => !anyBeyond(index, after: false),
       isLast: (index) => !anyBeyond(index, after: true),
-      move: (items, index, {required toEnd}) {
+      move: (items, index, {required from, required toEnd}) {
         _ownEdit = true;
         widget.onChanged(
           moveLineToDocumentEdge(
@@ -605,6 +648,7 @@ class _BillingDocItemsTabsState extends State<BillingDocItemsTabs>
             original: widget.vm.lineItemsOf(widget.vm.draft),
             updatedSubset: items,
             inSubset: (li) => _predicate(kind, li),
+            from: from,
             index: index,
             toEnd: toEnd,
           ),

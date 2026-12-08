@@ -284,10 +284,15 @@ class LineItemDocumentMoves {
   /// Whether the table's line [index] is the document's last non-blank line.
   final bool Function(int index) isLast;
 
-  /// The table's lines [items], already reordered so the moved line is at
-  /// [index] (its first or last slot): write them back with that line first
-  /// ([toEnd] false) or last in the whole document.
-  final void Function(List<LineItem> items, int index, {required bool toEnd})
+  /// The table's lines [items], already reordered so the line that was at
+  /// [from] is at [index] (its first or last slot): write them back with that
+  /// line first ([toEnd] false) or last in the whole document.
+  final void Function(
+    List<LineItem> items,
+    int index, {
+    required int from,
+    required bool toEnd,
+  })
   move;
 }
 
@@ -1040,7 +1045,7 @@ class _LineItemTableDesktopState extends State<LineItemTableDesktop> {
     // As [_emit], but the document places the line, not the merge-back.
     _emitted = next;
     _suppressSync = true;
-    moves.move(next, to, toEnd: toEnd);
+    moves.move(next, to, from: index, toEnd: toEnd);
     _suppressSync = false;
     setState(() {
       _syncRows(next);
