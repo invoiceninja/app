@@ -135,6 +135,7 @@ class ClientEditScreen extends StatelessWidget {
         );
       },
       basePath: '/clients',
+      viewsNewRecord: true,
       // An edit typed while a new record's create was out rides to the
       // record's editor, over the server's copy (docs/after-saving.md).
       carryEdit: carryClientEdit,

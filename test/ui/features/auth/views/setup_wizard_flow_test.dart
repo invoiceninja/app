@@ -95,7 +95,8 @@ void main() {
       expect(company?.settings.currencyId, '2');
     });
 
-    test('the commit settles a new account and arms its checklist', () async {
+    test('the commit arms a new account\'s checklist, and leaves its Welcome '
+        'to come', () async {
       final f = await fixture();
       addTearDown(f.dispose);
       // A session with a user, as a real sign-up has.
@@ -122,7 +123,7 @@ void main() {
         ..setBusinessName('Acme Studio');
       addTearDown(vm.dispose);
       await vm.commit();
-      expect(welcome.state.users[key]?.status, WelcomeStatus.seen);
+      expect(welcome.state.users[key]?.status, WelcomeStatus.pending);
       expect(welcome.showsChecklist('c1'), isTrue);
     });
 

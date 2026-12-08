@@ -81,6 +81,7 @@ class EntityEditScreenScaffold<T, VM extends GenericEditViewModel<T>>
     this.onSaved,
     this.continueAfterSave,
     this.basePath,
+    this.viewsNewRecord = false,
     this.canKeepEditing,
     this.reloadVm,
     this.carryEdit,
@@ -179,6 +180,11 @@ class EntityEditScreenScaffold<T, VM extends GenericEditViewModel<T>>
   /// is `<basePath>/<id>`, its editor `<basePath>/<id>/edit`. Required when
   /// [onSaved] is null.
   final String? basePath;
+
+  /// Whether a new record's Save goes to the record, whatever "After Saving"
+  /// says: a client, vendor or project, whose page is where its work starts.
+  /// v1 always did, and so does React for a vendor.
+  final bool viewsNewRecord;
 
   /// Whether the record just saved may stay open in its editor — false
   /// where reopening it would be refused (a now-locked invoice, an invoiced
@@ -1679,7 +1685,8 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
   /// After a plain Save: stay in the editor when "After Saving" says so and
   /// the record may be edited still, else go to the record.
   Future<void> _afterPlainSave(BuildContext context, VM vm, T saved) async {
-    if (!staysInEditorAfterSave(context)) {
+    final viewsNew = widget.viewsNewRecord && widget.existingId == null;
+    if (viewsNew || !staysInEditorAfterSave(context)) {
       _leaveForRecord(context, vm, saved);
       return;
     }

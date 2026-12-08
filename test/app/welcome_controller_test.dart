@@ -84,10 +84,11 @@ void main() {
       expect(c.onRequestKind, WelcomeKind.fromOldApp);
     });
 
-    test('a sign-up never gets the Welcome — the wizard is theirs', () {
+    test('a sign-up is greeted on Get started', () {
       final c = controller()..noteSignIn(facts(alice, isSignup: true));
       expect(c.currentKind, WelcomeKind.newAccount);
-      expect(c.autoOpens, isFalse);
+      expect(c.autoOpens, isTrue);
+      expect(c.onRequestKind, WelcomeKind.existingAccount);
     });
 
     test('someone welcomed on another device is not greeted here', () {
@@ -152,11 +153,14 @@ void main() {
   });
 
   group('noteSetupCompleted', () {
-    test('settles a new account and arms the checklist', () async {
+    test('arms a new account\'s checklist, with its Welcome to come', () async {
       final c = controller()..noteSignIn(facts(alice, isSignup: true));
       await c.noteSetupCompleted(userKey: alice, companyId: 'c1');
-      expect(c.state.users[alice]?.status, WelcomeStatus.seen);
+      expect(c.autoOpens, isTrue);
       expect(c.showsChecklist('c1'), isTrue);
+      expect(welcomedCalls, 0);
+      await c.markSeen();
+      expect(c.autoOpens, isFalse);
       expect(welcomedCalls, 1, reason: 'the server is told');
     });
 
@@ -165,7 +169,7 @@ void main() {
       // unnamed, so it lands on /setup like a sign-up.
       final c = controller()..noteSignIn(facts(alice));
       await c.noteSetupCompleted(userKey: alice, companyId: 'c1');
-      expect(c.autoOpens, isFalse);
+      expect(c.autoOpens, isTrue);
       expect(c.currentKind, WelcomeKind.newAccount);
     });
 

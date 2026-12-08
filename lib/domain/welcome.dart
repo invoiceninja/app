@@ -4,10 +4,10 @@ import 'package:admin/data/repositories/auth/auth_helpers.dart';
 
 /// Who the first-run experience is for (docs/first-run-welcome.md).
 ///
-/// [newAccount] gets the setup wizard and the dashboard checklist and never
-/// the Welcome; the other two get the Welcome, opened on a different list.
+/// All three get the Welcome; [newAccount] first gets the setup wizard, and
+/// the dashboard checklist under it.
 enum WelcomeKind {
-  /// Just signed up: the wizard and checklist are the welcome.
+  /// Just signed up: after the wizard, the Welcome opens on Get started.
   newAccount('new_account'),
 
   /// An account that existed before this app, with no sign of the previous

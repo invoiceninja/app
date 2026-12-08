@@ -101,9 +101,7 @@ class WelcomeController extends ChangeNotifier {
   /// Whether the shell may open the Welcome on its own now.
   bool get autoOpens {
     final u = _current;
-    if (u == null || !u.pending || u.kind == WelcomeKind.newAccount) {
-      return false;
-    }
+    if (u == null || !u.pending) return false;
     if (u.attempts >= maxAttempts) return false;
     return _now().difference(u.at) < pendingExpiry;
   }
@@ -152,10 +150,9 @@ class WelcomeController extends ChangeNotifier {
     _save(_state.withUser(facts.userKey, entry, maxUsers));
   }
 
-  /// `/setup` finished for [companyId]. Arms that company's checklist; a
-  /// pending Welcome that was really a new account's is settled here, since
-  /// the wizard was their welcome. A long-standing user who named an old
-  /// unnamed company keeps theirs.
+  /// `/setup` finished for [companyId]. Arms that company's checklist, and
+  /// files a pending Welcome that was really a new account's as one. The
+  /// Welcome itself still opens, on the dashboard the wizard leads to.
   Future<void> noteSetupCompleted({
     required String? userKey,
     required String companyId,
@@ -175,19 +172,14 @@ class WelcomeController extends ChangeNotifier {
         fresh: isNew,
       ),
     );
-    var welcomed = false;
-    if (userKey != null && u != null && u.pending) {
-      if (isNew) {
-        next = next.withUser(
-          userKey,
-          u.copyWith(status: WelcomeStatus.seen, kind: WelcomeKind.newAccount),
-          maxUsers,
-        );
-        welcomed = true;
-      }
+    if (userKey != null && isNew) {
+      next = next.withUser(
+        userKey,
+        u.copyWith(kind: WelcomeKind.newAccount),
+        maxUsers,
+      );
     }
     await _save(next);
-    if (welcomed) await _tellServer();
   }
 
   /// The Welcome opened.

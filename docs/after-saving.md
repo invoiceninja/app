@@ -22,6 +22,7 @@ passes `basePath:` (the entity's route); the scaffold then:
 |---|---|---|
 | Plain Save (button, Enter, ⌘S) on an existing record | stays; the form reloads from the stored record | the record (`pop`, else `go('/x/:id')`) |
 | Plain Save on a new record | `go('/x/<id>/edit')`, keeping `?view=full` | the record |
+| Plain Save on a new client, vendor or project | the record (`viewsNewRecord`): its page is where the work on it starts, and v1 always opened it | the record |
 | A SAVE-PARAM action (Mark Sent, Mark Paid, Cancel, …) | the record | the record |
 | An AFTER-SAVE action (Email, Clone, …) | the action's own navigation, as before | same |
 | One with no navigation of its own (Run Template, Print PDF) on a new record | `go('/x/<id>/edit')`, as a plain Save: it changed nothing, so it is no reason to close the editor (invoiceninja/app#237) | the record |

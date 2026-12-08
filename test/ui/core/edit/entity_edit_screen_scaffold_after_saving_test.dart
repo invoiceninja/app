@@ -196,6 +196,7 @@ void main() {
     Widget Function(_Vm vm)? body,
     void Function(_Vm vm)? onBuilt,
     bool printAfterSaving = false,
+    bool viewsNewRecord = false,
     ValueListenable<bool>? onStage,
   }) async {
     built = [];
@@ -216,6 +217,7 @@ void main() {
           existingId: id,
           entityTypeName: 'client',
           basePath: '/clients',
+          viewsNewRecord: viewsNewRecord,
           fetchExisting: (_, _, _, _) async {
             fetches++;
             onFetch?.call(fetches);
@@ -406,6 +408,27 @@ void main() {
 
       expect(uriOf(router), '/clients/$_tmpId/edit?view=full');
       expect(built.last.isCreate, isFalse, reason: 'no second create');
+    });
+
+    testWidgets('a new client goes to its page; saved again, it stays open', (
+      tester,
+    ) async {
+      var router = await pump(
+        tester,
+        stay: true,
+        viewsNewRecord: true,
+        initial: '/clients/new',
+      );
+      built.single.setName('Globex');
+      await tester.pump();
+      await tapSave(tester);
+      expect(pathOf(router), '/clients/$_tmpId');
+
+      router = await pump(tester, stay: true, viewsNewRecord: true);
+      built.single.setName('Globex');
+      await tester.pump();
+      await tapSave(tester);
+      expect(pathOf(router), '/clients/c1/edit');
     });
 
     testWidgets('a new record whose create landed opens under the real id', (

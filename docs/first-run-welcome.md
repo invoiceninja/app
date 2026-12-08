@@ -4,7 +4,7 @@ Companion to CLAUDE.md § Strict rules. That section carries the rule; this doc 
 
 | Who | What they get |
 |---|---|
-| A brand-new sign-up (an admin of an unnamed company) | `/setup`: **Your business** → **Add your logo**, beside a live invoice preview, then the dashboard led by the **Start getting paid** checklist. No Welcome: the wizard is theirs. |
+| A brand-new sign-up (an admin of an unnamed company) | `/setup`: **Your business** → **Add your logo**, beside a live invoice preview, then the dashboard led by the **Start getting paid** checklist, with the **Welcome** over it on **Get started**. |
 | An existing account, new to this app | The **Welcome** on **Get started**: how this app works (search, offline, other devices, make it yours). |
 | An existing account from the previous Flutter app | The same Welcome on **What's changed**: "All your data is already here", three highlights, "Can't find something?". |
 
@@ -27,7 +27,7 @@ Companion to CLAUDE.md § Strict rules. That section carries the rule; this doc 
 
 **The decision, in order** (`decideWelcome`, table-tested in `test/domain/welcome_test.dart`):
 
-1. An email sign-up (`/signup`) is a **new account**. No Welcome; `/setup` and the checklist are its welcome. An OAuth sign-up is **not** taken as one even with `create`: the server logs an existing Google or Microsoft user in before it reads the flag (`LoginController::handleGoogleOauth`), so "Sign up with Google" by someone who already has an account would have been filed as new and never greeted. A truly new OAuth account lands on `/setup` with its one unnamed company, and finishing the wizard re-labels it (below).
+1. An email sign-up (`/signup`) is a **new account**: `/setup`, then the Welcome on the dashboard. Until 5.1.41 it got no Welcome, the wizard being its welcome, and on a device that had just updated the first thing over a new account's dashboard was What's New. (Hillel, 2026-12-08: the Welcome instead.) An OAuth sign-up is **not** taken as one even with `create`: the server logs an existing Google or Microsoft user in before it reads the flag (`LoginController::handleGoogleOauth`), so "Sign up with Google" by someone who already has an account would have been filed as new and never greeted. A truly new OAuth account lands on `/setup` with its one unnamed company, and finishing the wizard re-labels it (below).
 2. A `company_user.settings` carrying `flutter_welcome` (the Welcome's own server flag) or `flutter_dashboard` (this app's dashboard namespace) — recorded as seen, silently. `flutter_dashboard` is written only once the user customises the dashboard, so it proves they ran this app somewhere, not that every user of it carries it: an uncustomised user signing in on a second device is greeted once there, and `flutter_welcome` settles every device after. Both keys are also looked for in `company_user.react_settings`, where builds before November 2026 wrote them; nothing is written there any more (`docs/user-settings-storage.md`).
 3. A `company_user.settings` holding `dashboard_fields_per_row_mobile` / `_desktop` is the **previous app**. Only admin-portal writes those. It also writes `report_settings`, `number_years_active` and `include_deleted_clients` — but so does React's user-create screen, for every user it makes, so they prove nothing. Most previous-app users leave no trace at all, which is why the guess only picks which of the Welcome's two tabs is selected, and both tabs sit at the top with equal weight.
 4. Everything else is an **existing account**.
@@ -62,7 +62,7 @@ Companion to CLAUDE.md § Strict rules. That section carries the rule; this doc 
 
 **Saving the name opens the gate.** `CompanyRepository.updateCompany` writes Drift first; the companies table notifies `auth.session`, the router's `refreshListenable`; and the `/setup` redirect leaves the moment `isCompanySetupRequired` is false. A wizard that saved its first step would be thrown out before its second. So `SetupWizardViewModel` holds a draft and writes it in one `commit()`:
 
-1. `WelcomeController.noteSetupCompleted` — arms the company's checklist, and settles a pending Welcome that was really a new account's. First, because the company save below unmounts the screen.
+1. `WelcomeController.noteSetupCompleted` — arms the company's checklist, and files a pending Welcome that was really a new account's as one. First, because the company save below unmounts the screen.
 2. The user's name (`enqueueUpdate`, `requiresPassword: true`) when the wizard asked for it.
 3. **One** company PUT: name, currency, invoice language.
 4. The logo upload — **after** the PUT, which carries the company's current `settings.company_logo`; an upload sent first would be cleared by it. `setup_wizard_flow_test` pins the order.

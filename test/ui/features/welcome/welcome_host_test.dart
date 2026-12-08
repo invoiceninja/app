@@ -208,15 +208,16 @@ void main() {
     );
   });
 
-  testWidgets('a sign-up is never greeted — the wizard was its welcome', (
+  testWidgets('a sign-up is greeted on Get started, once past the wizard', (
     tester,
   ) async {
     await pump(
       tester,
       signIn: const SignInFacts(userKey: _userKey, isSignup: true),
     );
-    await tester.pump(const Duration(seconds: 6));
-    expect(find.text(_title), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text(_title), findsOneWidget);
   });
 
   testWidgets('nothing decided, nothing shown', (tester) async {
