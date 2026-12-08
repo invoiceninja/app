@@ -3217,7 +3217,6 @@
   "default_task_description_help": "Task-urile noi încep cu această descriere",
   "service_date": "Data serviciului",
   "service_date_to": "Până la",
-  "add_service_date": "Adăugați data serviciului",
   "service_period_reversed": "Înainte de început",
   "recurring_service_period_help": "Se calculează pentru fiecare factură creată. Folosiți expresii de dată PHP în engleză, precum first day of last month.",
   "unsaved_draft_recovered": "Au fost recuperate modificări nesalvate din :date.",

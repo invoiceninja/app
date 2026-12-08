@@ -3147,7 +3147,6 @@
   "default_task_description_help": "Uusissa tehtävissä on valmiina tämä kuvaus",
   "service_date": "Suorituspäivä",
   "service_date_to": "Päättyy",
-  "add_service_date": "Lisää suorituspäivä",
   "service_period_reversed": "Ennen alkupäivää",
   "recurring_service_period_help": "Lasketaan jokaiselle luotavalle laskulle. Käytä englanninkielisiä PHP-päivämääräilmauksia, kuten first day of last month.",
   "unsaved_draft_recovered": "Tallentamattomia muutoksia löytyi (:date).",

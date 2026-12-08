@@ -3228,7 +3228,6 @@
   "default_task_description_help": "С этого описания начинаются новые задачи",
   "service_date": "Дата оказания услуги",
   "service_date_to": "По",
-  "add_service_date": "Добавить дату оказания услуги",
   "service_period_reversed": "Раньше начала",
   "recurring_service_period_help": "Рассчитывается для каждого создаваемого счёта. Используйте выражения дат PHP на английском, например first day of last month.",
   "unsaved_draft_recovered": "Найдены несохранённые изменения от :date.",

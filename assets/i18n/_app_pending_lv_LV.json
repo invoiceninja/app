@@ -3233,7 +3233,6 @@
   "default_task_description_help": "Jauni uzdevumi sākas ar šo aprakstu",
   "service_date": "Pakalpojuma datums",
   "service_date_to": "Līdz",
-  "add_service_date": "Pievienot pakalpojuma datumu",
   "service_period_reversed": "Pirms sākuma",
   "recurring_service_period_help": "Tiek aprēķināts katram izveidotajam rēķinam. Izmantojiet PHP datuma frāzes angļu valodā, piemēram, first day of last month.",
   "unsaved_draft_recovered": "Atrastas nesaglabātas izmaiņas (:date).",

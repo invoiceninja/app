@@ -3185,7 +3185,6 @@
   "default_task_description_help": "Naujos užduotys pradedamos šiuo aprašymu",
   "service_date": "Paslaugos data",
   "service_date_to": "Iki",
-  "add_service_date": "Pridėti paslaugos datą",
   "service_period_reversed": "Anksčiau nei pradžia",
   "recurring_service_period_help": "Apskaičiuojama kiekvienai sukuriamai sąskaitai. Naudokite PHP datos frazes anglų kalba, pvz., first day of last month.",
   "unsaved_draft_recovered": "Rasta neišsaugotų pakeitimų (:date).",

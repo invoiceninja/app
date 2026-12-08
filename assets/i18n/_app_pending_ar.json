@@ -3144,7 +3144,6 @@
   "default_task_description_help": "تبدأ المهام الجديدة بهذا الوصف",
   "service_date": "تاريخ الخدمة",
   "service_date_to": "حتى",
-  "add_service_date": "إضافة تاريخ الخدمة",
   "service_period_reversed": "قبل تاريخ البدء",
   "recurring_service_period_help": "يُحسب لكل فاتورة يتم إنشاؤها. استخدم عبارات تاريخ PHP بالإنجليزية، مثل first day of last month.",
   "unsaved_draft_recovered": "تم استرداد تغييرات غير محفوظة من :date.",

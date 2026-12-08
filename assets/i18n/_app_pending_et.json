@@ -3145,7 +3145,6 @@
   "default_task_description_help": "Uutel ülesannetel on kohe see kirjeldus",
   "service_date": "Teenuse kuupäev",
   "service_date_to": "Kuni",
-  "add_service_date": "Lisa teenuse kuupäev",
   "service_period_reversed": "Enne algust",
   "recurring_service_period_help": "Arvutatakse iga loodava arve jaoks. Kasutage ingliskeelseid PHP kuupäevaväljendeid, näiteks first day of last month.",
   "unsaved_draft_recovered": "Leiti salvestamata muudatusi (:date).",

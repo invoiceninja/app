@@ -3145,7 +3145,6 @@
   "default_task_description_help": "Οι νέες εργασίες ξεκινούν με αυτή την περιγραφή",
   "service_date": "Ημερομηνία υπηρεσίας",
   "service_date_to": "Έως",
-  "add_service_date": "Προσθήκη ημερομηνίας υπηρεσίας",
   "service_period_reversed": "Πριν από την έναρξη",
   "recurring_service_period_help": "Υπολογίζεται για κάθε τιμολόγιο που δημιουργείται. Χρησιμοποιήστε εκφράσεις ημερομηνίας PHP στα αγγλικά, όπως first day of last month.",
   "unsaved_draft_recovered": "Βρέθηκαν μη αποθηκευμένες αλλαγές από :date.",

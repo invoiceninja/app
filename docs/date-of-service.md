@@ -6,10 +6,11 @@ Companion to CLAUDE.md § Forms. Where an invoice's or credit's date of service 
 
 EU VAT law requires the date of service, or the service period, on every invoice, paper ones included. In Germany that's §14(4) Nr. 6 UStG: without it the customer can't reclaim input VAT, and the fix is a cancelling invoice plus a new one. The field used to live only on the E-Invoice tab. That tab is shown only when the company files e-invoices (`eInvoiceTabVisible`: `enable_e_invoice` or a PEPPOL `e_invoice_type`), so a company sending PDFs couldn't enter it at all.
 
-So `BillingServiceDatesField` is on the Details card for `BillingDocType.hasServiceDates` (invoice, credit):
+So `BillingServiceDatesField` is on the Details card for `BillingDocType.hasServiceDates` (invoice, credit), on a phone right under the date and due date, and on desktop last in the dates card, where it leaves the three cards lined up row by row (date | number, due date | PO number, partial | discount).
 
-- **Phone (the narrow Details tab):** right under the date and due date. For a company that doesn't file e-invoices it starts as an "Add date of service" link, the same pattern as "Add deposit". It is open from the first frame when the document already has a date, and once open it never collapses again, so clearing both dates mid-edit doesn't tear down the focused field.
-- **Desktop:** always shown, like the deposit, and last in the dates card. The three details cards line up row by row (date | number, due date | PO number, partial | discount), and a row added above the partial would break that.
+## Only companies that need the date of service see it
+
+Everyone else had two more boxes on every invoice, and the cards no longer ended level. `offersServiceDates` shows it to a company that files e-invoices, and to one in the EU; a document that already has one always shows it, so nothing entered is ever hidden. Once shown it stays while the form is open, so clearing it doesn't take the focused field away. React shows it only on its E-Invoice tab, which is what left a German company sending PDFs with nowhere to enter it.
 
 ## One pair, two encodings
 
@@ -43,5 +44,5 @@ Only a complete pair is written. `modify('')` throws on PHP 8.3, and the store r
 ## Tests
 
 - `test/domain/billing/service_dates_test.dart` covers the mapping.
-- `test/ui/features/billing_shared/edit/billing_service_dates_field_test.dart` covers the link, a lone Until staying in Until, clearing the legacy keys, and the recurring template (only a complete pair is written).
-- `billing_doc_edit_desktop_details_test.dart` and the layout characterization test pin where the pair sits.
+- `test/ui/features/billing_shared/edit/billing_service_dates_field_test.dart` covers a lone Until staying in Until, clearing the legacy keys, and the recurring template (only a complete pair is written).
+- `billing_doc_edit_desktop_details_test.dart` covers who sees it.

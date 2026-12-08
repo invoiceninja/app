@@ -2446,7 +2446,6 @@
   "cancellation_reasons_optional": "(optional)",
   "service_date": "Leistungsdatum",
   "service_date_to": "Bis",
-  "add_service_date": "Leistungsdatum hinzufügen",
   "service_period_reversed": "Vor dem Beginn",
   "recurring_service_period_help": "Wird für jede erstellte Rechnung berechnet. PHP-Datumsangaben auf Englisch verwenden, z. B. first day of last month.",
   "enablebanking_regions": "Regionen: Europa und weltweit",

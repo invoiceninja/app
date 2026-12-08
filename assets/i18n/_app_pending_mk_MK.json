@@ -3230,7 +3230,6 @@
   "default_task_description_help": "Новите задачи започнуваат со овој опис",
   "service_date": "Датум на услуга",
   "service_date_to": "До",
-  "add_service_date": "Додај датум на услуга",
   "service_period_reversed": "Пред почетокот",
   "recurring_service_period_help": "Се пресметува за секоја создадена фактура. Користете PHP изрази за датум на англиски, на пр. first day of last month.",
   "unsaved_draft_recovered": "Пронајдени се незачувани промени од :date.",

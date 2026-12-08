@@ -3149,7 +3149,6 @@
   "default_task_description_help": "Nye opgaver starter med denne beskrivelse",
   "service_date": "Leveringsdato",
   "service_date_to": "Til og med",
-  "add_service_date": "Tilføj leveringsdato",
   "service_period_reversed": "Ligger før starten",
   "recurring_service_period_help": "Beregnes for hver faktura, der oprettes. Brug PHP-datoudtryk på engelsk, f.eks. first day of last month.",
   "unsaved_draft_recovered": "Der blev fundet ændringer fra :date, som ikke er gemt.",

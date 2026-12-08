@@ -3230,7 +3230,6 @@
   "default_task_description_help": "Detyrat e reja fillojnë me këtë përshkrim",
   "service_date": "Data e shërbimit",
   "service_date_to": "Deri më",
-  "add_service_date": "Shto datën e shërbimit",
   "service_period_reversed": "Para fillimit",
   "recurring_service_period_help": "Llogaritet për çdo faturë që krijohet. Përdorni shprehje datash PHP në anglisht, si first day of last month.",
   "unsaved_draft_recovered": "U rikuperuan ndryshime të paruajtura të datës :date.",

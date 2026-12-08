@@ -3149,7 +3149,6 @@
   "default_task_description_help": "Tugas baru diawali dengan deskripsi ini",
   "service_date": "Tanggal Layanan",
   "service_date_to": "Hingga",
-  "add_service_date": "Tambah tanggal layanan",
   "service_period_reversed": "Sebelum tanggal mulai",
   "recurring_service_period_help": "Dihitung untuk setiap faktur yang dibuat. Gunakan frasa tanggal PHP dalam bahasa Inggris, seperti first day of last month.",
   "unsaved_draft_recovered": "Perubahan yang belum disimpan dari :date ditemukan kembali.",

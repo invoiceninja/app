@@ -3183,7 +3183,6 @@
   "default_task_description_help": "Az új feladatok ezzel a leírással indulnak",
   "service_date": "Teljesítés dátuma",
   "service_date_to": "Eddig",
-  "add_service_date": "Teljesítés dátumának megadása",
   "service_period_reversed": "A kezdet előtt van",
   "recurring_service_period_help": "Minden létrehozott számlánál kiszámítja a rendszer. Angol nyelvű PHP-dátumkifejezést adjon meg, például: first day of last month.",
   "unsaved_draft_recovered": "Nem mentett módosítások találhatók (:date).",

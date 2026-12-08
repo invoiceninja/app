@@ -3232,7 +3232,6 @@
   "default_task_description_help": "新任务会自动填入此描述",
   "service_date": "服务日期",
   "service_date_to": "至",
-  "add_service_date": "添加服务日期",
   "service_period_reversed": "早于开始日期",
   "recurring_service_period_help": "为每张生成的账单单独计算。请使用英文的 PHP 日期短语，例如 first day of last month。",
   "unsaved_draft_recovered": "已找回 :date 未保存的更改。",

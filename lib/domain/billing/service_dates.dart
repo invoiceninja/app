@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:admin/domain/clients/vat_check.dart';
 
 import 'package:admin/data/models/value/date.dart';
 
@@ -101,6 +102,14 @@ ServiceDates readServiceDates(Map<String, dynamic>? eInvoice) {
       ? ServiceDates.empty
       : ServiceDates(from: legacyDelivery);
 }
+
+/// Whether a company is offered the date of service: one that files
+/// e-invoices, or one in the EU, whose VAT law wants it on paper invoices too
+/// (invoiceninja/app#224). Anyone else would only be shown two more boxes.
+bool offersServiceDates({
+  required bool eInvoicing,
+  required String countryId,
+}) => eInvoicing || kVatCheckCountryIds.contains(countryId);
 
 /// The path writes that store [dates]: every path gets a value or null (a
 /// removal), so the other encoding is always cleared.

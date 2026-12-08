@@ -18,10 +18,9 @@ import 'package:admin/utils/formatting.dart';
 
 import '../../../../_localization_helper.dart';
 
-/// invoiceninja/app#224: the date of service sits on the Details card for
-/// every company. Collapsed to a link on a phone unless the company files
-/// e-invoices or the document has a date; a lone Until stays where it was typed; two dates
-/// store a period.
+/// invoiceninja/app#224: the date of service. A lone Until stays where it was
+/// typed; two dates store a period. Which companies see it is
+/// `billing_doc_edit_desktop_details_test`'s.
 class _Doc {
   const _Doc(this.eInvoice);
   final Map<String, dynamic>? eInvoice;
@@ -79,11 +78,7 @@ final _iso = Formatter(
   dateFormats: const {'X': DatetimeFormat(id: 'X', format: 'yyyy-MM-dd')},
 );
 
-Future<void> _pump(
-  WidgetTester tester,
-  _FakeVm vm, {
-  required bool collapsible,
-}) => tester.pumpWidget(
+Future<void> _pump(WidgetTester tester, _FakeVm vm) => tester.pumpWidget(
   MaterialApp(
     theme: buildInTheme(InTheme.light),
     localizationsDelegates: kTestLocalizationsDelegates,
@@ -93,11 +88,8 @@ Future<void> _pump(
         width: 400,
         child: ListenableBuilder(
           listenable: vm,
-          builder: (context, _) => BillingServiceDatesField<_Doc>(
-            vm: vm,
-            collapsible: collapsible,
-            formatter: _iso,
-          ),
+          builder: (context, _) =>
+              BillingServiceDatesField<_Doc>(vm: vm, formatter: _iso),
         ),
       ),
     ),
@@ -130,25 +122,7 @@ void main() {
   const from = 'service-date-from';
   const to = 'service-date-to';
 
-  testWidgets('a collapsible empty pair shows the link', (tester) async {
-    final vm = _FakeVm(null);
-    await _pump(tester, vm, collapsible: true);
-    expect(find.text('Add date of service'), findsOneWidget);
-    expect(find.byKey(const ValueKey(from)), findsNothing);
-
-    await tester.tap(find.text('Add date of service'));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey(from)), findsOneWidget);
-    expect(find.byKey(const ValueKey(to)), findsOneWidget);
-  });
-
-  testWidgets('not collapsible, or a stored date, shows the fields at once', (
-    tester,
-  ) async {
-    await _pump(tester, _FakeVm(null), collapsible: false);
-    expect(find.byKey(const ValueKey(from)), findsOneWidget);
-    expect(find.text('Add date of service'), findsNothing);
-
+  testWidgets('a stored date shows', (tester) async {
     await _pump(
       tester,
       _FakeVm({
@@ -158,7 +132,6 @@ void main() {
           ],
         },
       }),
-      collapsible: true,
     );
     expect(_text(tester, from), '2026-11-01');
   });
@@ -167,7 +140,7 @@ void main() {
     tester,
   ) async {
     final vm = _FakeVm(null);
-    await _pump(tester, vm, collapsible: false);
+    await _pump(tester, vm);
 
     await _type(tester, from, '2026-11-01');
     expect(vm.draft.eInvoice, {
@@ -190,7 +163,7 @@ void main() {
 
   testWidgets('a lone Until stays in Until', (tester) async {
     final vm = _FakeVm(null);
-    await _pump(tester, vm, collapsible: false);
+    await _pump(tester, vm);
 
     await _type(tester, to, '2026-11-30');
     expect(_text(tester, to), '2026-11-30');
@@ -208,7 +181,7 @@ void main() {
 
   testWidgets('a period that ends before it starts says so', (tester) async {
     final vm = _FakeVm(null);
-    await _pump(tester, vm, collapsible: false);
+    await _pump(tester, vm);
     await _type(tester, from, '2026-11-30');
     await _type(tester, to, '2026-11-01');
     expect(find.text('Before the start'), findsOneWidget);
@@ -218,7 +191,7 @@ void main() {
     tester,
   ) async {
     final vm = _FakeVm({'actual_delivery_date': '2026-11-01'});
-    await _pump(tester, vm, collapsible: true);
+    await _pump(tester, vm);
     expect(_text(tester, from), '2026-11-01');
 
     await _type(tester, to, '2026-11-30');
@@ -229,21 +202,6 @@ void main() {
         ],
       },
     });
-  });
-
-  testWidgets('clearing both dates keeps the fields open', (tester) async {
-    final vm = _FakeVm({
-      'Invoice': {
-        'Delivery': [
-          {'ActualDeliveryDate': '2026-11-01'},
-        ],
-      },
-    });
-    await _pump(tester, vm, collapsible: true);
-    await _type(tester, from, '');
-    expect(vm.draft.eInvoice, isNull);
-    expect(find.byKey(const ValueKey(from)), findsOneWidget);
-    expect(find.text('Add date of service'), findsNothing);
   });
 
   group("a recurring invoice's period template", () {

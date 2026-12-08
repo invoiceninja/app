@@ -36,13 +36,19 @@ void main() {
     InTheme? tokens,
     bool compactList = false,
     double textScale = 1,
+    Map<String, dynamic> settings = const {},
   }) async {
     setWindow(tester, width);
     final fixture = await buildFixture(
       closeStreamsSynchronously: true,
-      companies: [const FakeCompany(id: kHarnessCompanyId, name: 'Co')],
+      companies: [
+        FakeCompany(id: kHarnessCompanyId, name: 'Co', settings: settings),
+      ],
     );
     addTearDown(fixture.dispose);
+    await tester.runAsync(
+      () => fixture.services.formatterFor(kHarnessCompanyId),
+    );
     final mounted = buildLayout(doc, fixture.services, showPdfTab: true);
     addTearDown(mounted.vm.dispose);
     seed?.call(mounted.vm);
@@ -106,6 +112,64 @@ void main() {
     }, timeout: timeout);
   }
 
+  group('the date of service (#224)', () {
+    const fields = ['Date of Service', 'Until'];
+    Future<Iterable<String>> shown(
+      WidgetTester tester, {
+      Map<String, dynamic> settings = const {},
+      double width = 1440,
+      void Function(GenericBillingDocEditViewModel<Object?> vm)? seed,
+    }) async {
+      final fixture = await mount(
+        tester,
+        BillingDoc.invoice,
+        width: width,
+        settings: settings,
+        seed: seed,
+      );
+      final labels = fieldLabels(tester).where(fields.contains).toList();
+      await unmount(tester, fixture);
+      return labels;
+    }
+
+    for (final width in [390.0, 1440.0]) {
+      testWidgets('only for those who need it, at $width px', (tester) async {
+        expect(
+          await shown(tester, width: width, settings: {'country_id': '840'}),
+          isEmpty,
+        );
+        expect(
+          await shown(tester, width: width, settings: {'country_id': '276'}),
+          fields,
+          reason: 'VAT law wants it on paper invoices too',
+        );
+        expect(
+          await shown(
+            tester,
+            width: width,
+            settings: {'country_id': '840', 'enable_e_invoice': true},
+          ),
+          fields,
+        );
+        expect(
+          await shown(
+            tester,
+            width: width,
+            settings: {'country_id': '840'},
+            seed: (vm) => vm.setEInvoicePath(const [
+              'Invoice',
+              'Delivery',
+              0,
+              'ActualDeliveryDate',
+            ], '2026-11-01'),
+          ),
+          fields,
+          reason: 'one already entered is never hidden',
+        );
+      }, timeout: timeout);
+    }
+  });
+
   testWidgets('each card holds its own fields (invoice)', (tester) async {
     final fixture = await mount(tester, BillingDoc.invoice);
     expect(labelsIn(tester, _cards[0]), ['Client']);
@@ -113,9 +177,6 @@ void main() {
       'Invoice Date',
       'Due Date',
       'Partial/Deposit',
-      // Last, so the rows above stay level with the other cards' (#224).
-      'Date of Service',
-      'Until',
     ]);
     expect(labelsIn(tester, _cards[2]), [
       'Invoice Number',
@@ -240,8 +301,6 @@ void main() {
       'Due Date',
       'Partial/Deposit',
       'Partial Due Date',
-      'Date of Service',
-      'Until',
     ]);
     // The dates card grew by the new field; the number card did not — it
     // still ends just under the discount, as far below it as the dates card
@@ -252,7 +311,7 @@ void main() {
     expect(dates.height, greaterThan(number.height));
     expect(
       number.bottom - box(tester, 'Discount').bottom,
-      dates.bottom - box(tester, 'Until').bottom,
+      dates.bottom - box(tester, 'Partial Due Date').bottom,
     );
     await unmount(tester, fixture);
   }, timeout: timeout);

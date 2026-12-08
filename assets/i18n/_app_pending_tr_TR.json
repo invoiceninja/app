@@ -3231,7 +3231,6 @@
   "default_task_description_help": "Yeni görevler bu açıklamayla başlar",
   "service_date": "Hizmet Tarihi",
   "service_date_to": "Bitiş",
-  "add_service_date": "Hizmet tarihi ekle",
   "service_period_reversed": "Başlangıçtan önce",
   "recurring_service_period_help": "Oluşturulan her fatura için hesaplanır. first day of last month gibi İngilizce PHP tarih ifadeleri kullanın.",
   "unsaved_draft_recovered": ":date tarihli kaydedilmemiş değişiklikler bulundu.",

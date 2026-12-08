@@ -3230,7 +3230,6 @@
   "default_task_description_help": "งานใหม่จะเริ่มต้นด้วยคำอธิบายนี้",
   "service_date": "วันที่ให้บริการ",
   "service_date_to": "ถึง",
-  "add_service_date": "เพิ่มวันที่ให้บริการ",
   "service_period_reversed": "ก่อนวันเริ่มต้น",
   "recurring_service_period_help": "คำนวณสำหรับใบแจ้งหนี้แต่ละใบที่สร้างขึ้น ใช้วลีวันที่ของ PHP เป็นภาษาอังกฤษ เช่น first day of last month",
   "unsaved_draft_recovered": "พบการเปลี่ยนแปลงที่ยังไม่ได้บันทึกจาก :date",

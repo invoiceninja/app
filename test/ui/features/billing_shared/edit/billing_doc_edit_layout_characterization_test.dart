@@ -147,7 +147,7 @@ Map<String, List<String>> _tablet(BillingDoc doc) => {
 
 /// Desktop (1440 px): every field of the three details cards, in paint order
 /// — the party card; the dates card (date, due — or the schedule — partial,
-/// the date of service on an invoice or credit, then custom fields 1 / 3); the number card (number, PO, discount,
+/// then custom fields 1 / 3); the number card (number, PO, discount,
 /// auto-bill, then custom fields 2 / 4).
 const _desktop = <BillingDoc, List<String>>{
   BillingDoc.invoice: [
@@ -155,9 +155,6 @@ const _desktop = <BillingDoc, List<String>>{
     'Invoice Date',
     'Due Date',
     'Partial/Deposit',
-    // The date of service, last in the card, always shown on desktop (#224).
-    'Date of Service',
-    'Until',
     'CF1',
     'CF3',
     'Invoice Number',
@@ -186,9 +183,6 @@ const _desktop = <BillingDoc, List<String>>{
     'Credit Date',
     'Due Date',
     'Partial/Deposit',
-    // The date of service, last in the card, always shown on desktop (#224).
-    'Date of Service',
-    'Until',
     'CF1',
     'CF3',
     'Credit Number',

@@ -3150,7 +3150,6 @@
   "default_task_description_help": "Nuwe take begin met hierdie beskrywing",
   "service_date": "Diensdatum",
   "service_date_to": "Tot",
-  "add_service_date": "Voeg diensdatum by",
   "service_period_reversed": "Voor die begin",
   "recurring_service_period_help": "Word uitgewerk vir elke faktuur wat dit skep. Gebruik PHP-datumfrases in Engels, soos first day of last month.",
   "unsaved_draft_recovered": "Ongestoorde veranderinge van :date is gevind.",

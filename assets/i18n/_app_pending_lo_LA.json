@@ -3228,7 +3228,6 @@
   "default_task_description_help": "ວຽກໃໝ່ຈະເລີ່ມດ້ວຍຄຳອະທິບາຍນີ້",
   "service_date": "ວັນທີໃຫ້ບໍລິການ",
   "service_date_to": "ຮອດ",
-  "add_service_date": "ເພີ່ມວັນທີໃຫ້ບໍລິການ",
   "service_period_reversed": "ກ່ອນວັນເລີ່ມຕົ້ນ",
   "recurring_service_period_help": "ຄິດໄລ່ສຳລັບແຕ່ລະໃບແຈ້ງໜີ້ທີ່ສ້າງຂຶ້ນ. ໃຊ້ວະລີວັນທີຂອງ PHP ເປັນພາສາອັງກິດ ເຊັ່ນ first day of last month.",
   "unsaved_draft_recovered": "ພົບການປ່ຽນແປງທີ່ບໍ່ໄດ້ບັນທຶກຈາກ :date.",

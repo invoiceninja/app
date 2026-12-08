@@ -3144,7 +3144,6 @@
   "default_task_description_help": "កិច្ចការថ្មីចាប់ផ្តើមដោយការពិពណ៌នានេះ",
   "service_date": "កាលបរិច្ឆេទសេវាកម្ម",
   "service_date_to": "រហូតដល់",
-  "add_service_date": "បន្ថែមកាលបរិច្ឆេទសេវាកម្ម",
   "service_period_reversed": "មុនថ្ងៃចាប់ផ្តើម",
   "recurring_service_period_help": "គណនាសម្រាប់វិក្កយបត្រនីមួយៗដែលបង្កើត។ ប្រើឃ្លាកាលបរិច្ឆេទ PHP ជាភាសាអង់គ្លេស ដូចជា first day of last month ។",
   "unsaved_draft_recovered": "បានរកឃើញការផ្លាស់ប្តូរដែលមិនបានរក្សាទុកពី :date ។",

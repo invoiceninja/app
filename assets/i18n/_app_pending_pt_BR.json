@@ -3230,7 +3230,6 @@
   "default_task_description_help": "Novas tarefas começam com esta descrição",
   "service_date": "Data do serviço",
   "service_date_to": "Até",
-  "add_service_date": "Adicionar data do serviço",
   "service_period_reversed": "Antes do início",
   "recurring_service_period_help": "Calculada para cada fatura criada. Use expressões de data do PHP em inglês, como first day of last month.",
   "unsaved_draft_recovered": "Alterações não salvas de :date foram recuperadas.",

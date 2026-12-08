@@ -3234,7 +3234,6 @@
   "default_task_description_help": "وظایف جدید با این شرح شروع می‌شوند",
   "service_date": "تاریخ خدمت",
   "service_date_to": "تا",
-  "add_service_date": "افزودن تاریخ خدمت",
   "service_period_reversed": "پیش از شروع",
   "recurring_service_period_help": "برای هر فاکتوری که ایجاد می‌شود محاسبه می‌گردد. از عبارت‌های تاریخ PHP به انگلیسی استفاده کنید، مانند first day of last month.",
   "unsaved_draft_recovered": "تغییرات ذخیره‌نشده :date بازیابی شد.",

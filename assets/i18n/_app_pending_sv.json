@@ -3215,7 +3215,6 @@
   "default_task_description_help": "Nya uppgifter börjar med den här beskrivningen",
   "service_date": "Utförandedatum",
   "service_date_to": "Till och med",
-  "add_service_date": "Lägg till utförandedatum",
   "service_period_reversed": "Före startdatumet",
   "recurring_service_period_help": "Räknas ut för varje faktura som skapas. Använd PHP-datumuttryck på engelska, till exempel first day of last month.",
   "unsaved_draft_recovered": "Osparade ändringar från :date hittades.",

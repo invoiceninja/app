@@ -3228,7 +3228,6 @@
   "default_task_description_help": "新しいタスクにこの説明が入ります",
   "service_date": "サービス提供日",
   "service_date_to": "終了日",
-  "add_service_date": "サービス提供日を追加",
   "service_period_reversed": "開始日より前です",
   "recurring_service_period_help": "作成される請求書ごとに計算されます。first day of last month のように、PHP の日付表現を英語で入力してください。",
   "unsaved_draft_recovered": ":date の未保存の変更が見つかりました。",

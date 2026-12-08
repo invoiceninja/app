@@ -3145,7 +3145,6 @@
   "default_task_description_help": "Nové úlohy sa začínajú týmto popisom",
   "service_date": "Dátum poskytnutia služby",
   "service_date_to": "Do",
-  "add_service_date": "Pridať dátum poskytnutia služby",
   "service_period_reversed": "Skôr než začiatok",
   "recurring_service_period_help": "Vypočíta sa pre každú vytvorenú faktúru. Použite anglické výrazy PHP pre dátumy, napríklad first day of last month.",
   "unsaved_draft_recovered": "Obnovili sa neuložené zmeny z :date.",

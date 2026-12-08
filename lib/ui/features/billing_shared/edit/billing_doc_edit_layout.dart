@@ -17,6 +17,7 @@ import 'package:admin/data/models/domain/invoice.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/app/shortcut_hint_controller.dart';
+import 'package:admin/domain/billing/service_dates.dart';
 import 'package:admin/ui/core/edit/create_form_documents.dart';
 import 'package:admin/ui/core/edit/entity_custom_fields_section.dart';
 import 'package:admin/ui/core/utils/find_chord.dart';
@@ -689,6 +690,7 @@ class _BillingDocEditLayoutState<T extends BillingDocFields>
         type: _type,
         vm: _vm,
         slots: widget.slots,
+        eInvoicing: _showEInvoice,
       ),
       // The picker's way in sits under the table it fills, as a button,
       // not as a floating "+" over the page: anchored to the window, that
@@ -911,15 +913,42 @@ Widget _customFields(
 /// party card's contact list ("make each of the 3 panels shorter as
 /// before", 2026-11-17). Below the 1024 px body that builds this panel the
 /// editor is the tabbed layout, whose Details tab stacks the same fields.
+/// Whether the Details card has the date of service (docs/date-of-service.md):
+/// for a company it is offered to, or a document that already has one. Once
+/// there it stays, so clearing it never takes away the field being edited.
+mixin _ServiceDatesLatch<W extends StatefulWidget> on State<W> {
+  bool _serviceDates = false;
+
+  bool _showsServiceDates<T extends BillingDocFields>(
+    BillingDocType type,
+    BillingDocEditViewModel<T> vm,
+    Formatter? formatter, {
+    required bool eInvoicing,
+  }) {
+    if (!type.hasServiceDates) return false;
+    return _serviceDates =
+        _serviceDates ||
+        offersServiceDates(
+          eInvoicing: eInvoicing,
+          countryId: formatter?.settings.countryId ?? '',
+        ) ||
+        !readServiceDates(vm.eInvoiceOf(vm.draft)).isEmpty;
+  }
+}
+
 class _DetailsPanelDesktop<T extends BillingDocFields> extends StatefulWidget {
   const _DetailsPanelDesktop({
     required this.type,
     required this.vm,
     required this.slots,
+    required this.eInvoicing,
   });
   final BillingDocType type;
   final BillingDocEditViewModel<T> vm;
   final BillingDocEditSlots slots;
+
+  /// Whether the company files e-invoices ([_ServiceDatesLatch]).
+  final bool eInvoicing;
 
   @override
   State<_DetailsPanelDesktop<T>> createState() =>
@@ -927,7 +956,8 @@ class _DetailsPanelDesktop<T extends BillingDocFields> extends StatefulWidget {
 }
 
 class _DetailsPanelDesktopState<T extends BillingDocFields>
-    extends State<_DetailsPanelDesktop<T>> {
+    extends State<_DetailsPanelDesktop<T>>
+    with _ServiceDatesLatch<_DetailsPanelDesktop<T>> {
   late final TextEditingController _number = TextEditingController(
     text: widget.vm.draft.number,
   );
@@ -1084,8 +1114,8 @@ class _DetailsPanelDesktopState<T extends BillingDocFields>
       // The date of service, last in the card: the three cards line up row
       // by row (date | number, due date | PO number, partial | discount), so
       // a row added above the partial would break the alignment (#224).
-      if (type.hasServiceDates)
-        BillingServiceDatesField<T>(vm: vm, collapsible: false, formatter: fmt),
+      if (_showsServiceDates(type, vm, fmt, eInvoicing: widget.eInvoicing))
+        BillingServiceDatesField<T>(vm: vm, formatter: fmt),
     ];
   }
 
@@ -1966,16 +1996,16 @@ class _DetailsTab<T extends BillingDocFields> extends StatefulWidget {
   final BillingDocEditViewModel<T> vm;
   final BillingDocEditSlots slots;
 
-  /// Whether the company files e-invoices: the date of service is then never
-  /// collapsed to its link (`BillingServiceDatesField`).
+  /// Whether the company files e-invoices: it is then offered the date of
+  /// service.
   final bool eInvoicing;
 
   @override
   State<_DetailsTab<T>> createState() => _DetailsTabState<T>();
 }
 
-class _DetailsTabState<T extends BillingDocFields>
-    extends State<_DetailsTab<T>> {
+class _DetailsTabState<T extends BillingDocFields> extends State<_DetailsTab<T>>
+    with _ServiceDatesLatch<_DetailsTab<T>> {
   late final TextEditingController _number = TextEditingController(
     text: widget.vm.draft.number,
   );
@@ -2150,12 +2180,13 @@ class _DetailsTabState<T extends BillingDocFields>
               SizedBox(height: InSpacing.md(context)),
             ],
             // The date of service, under the document's own dates (#224).
-            if (type.hasServiceDates) ...[
-              BillingServiceDatesField<T>(
-                vm: vm,
-                collapsible: !widget.eInvoicing,
-                formatter: fmt,
-              ),
+            if (_showsServiceDates(
+              type,
+              vm,
+              fmt,
+              eInvoicing: widget.eInvoicing,
+            )) ...[
+              BillingServiceDatesField<T>(vm: vm, formatter: fmt),
               SizedBox(height: InSpacing.md(context)),
             ],
             if (partialVm != null &&

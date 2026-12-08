@@ -3145,7 +3145,6 @@
   "default_task_description_help": "新任務會自動帶入此說明",
   "service_date": "服務日期",
   "service_date_to": "至",
-  "add_service_date": "新增服務日期",
   "service_period_reversed": "早於開始日期",
   "recurring_service_period_help": "會針對每張產生的發票個別計算。請使用英文的 PHP 日期用語，例如 first day of last month。",
   "unsaved_draft_recovered": "已找回 :date 尚未儲存的變更。",

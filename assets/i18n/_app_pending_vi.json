@@ -3111,7 +3111,6 @@
   "default_task_description_help": "Nhiệm vụ mới sẽ có sẵn mô tả này",
   "service_date": "Ngày thực hiện dịch vụ",
   "service_date_to": "Đến",
-  "add_service_date": "Thêm ngày thực hiện dịch vụ",
   "service_period_reversed": "Trước ngày bắt đầu",
   "recurring_service_period_help": "Được tính cho từng hóa đơn tạo ra. Dùng cụm từ ngày của PHP bằng tiếng Anh, chẳng hạn first day of last month.",
   "unsaved_draft_recovered": "Đã tìm lại các thay đổi chưa lưu từ :date.",

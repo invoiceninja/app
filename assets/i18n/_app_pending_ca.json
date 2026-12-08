@@ -3148,7 +3148,6 @@
   "default_task_description_help": "Les tasques noves comencen amb aquesta descripció",
   "service_date": "Data del servei",
   "service_date_to": "Fins a",
-  "add_service_date": "Afegeix la data del servei",
   "service_period_reversed": "Anterior a l'inici",
   "recurring_service_period_help": "Es calcula per a cada factura que es crea. Feu servir expressions de data de PHP en anglès, com ara first day of last month.",
   "unsaved_draft_recovered": "S'han recuperat canvis sense desar (:date).",

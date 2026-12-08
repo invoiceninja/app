@@ -3145,7 +3145,6 @@
   "default_task_description_help": "משימות חדשות מתחילות עם התיאור הזה",
   "service_date": "תאריך השירות",
   "service_date_to": "עד",
-  "add_service_date": "הוסף תאריך שירות",
   "service_period_reversed": "לפני ההתחלה",
   "recurring_service_period_help": "מחושב עבור כל חשבונית שנוצרת. השתמש בביטויי תאריך של PHP באנגלית, כמו first day of last month.",
   "unsaved_draft_recovered": "שוחזרו שינויים שלא נשמרו מתאריך :date.",

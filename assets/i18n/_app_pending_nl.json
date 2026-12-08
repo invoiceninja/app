@@ -3229,7 +3229,6 @@
   "default_task_description_help": "Nieuwe taken beginnen met deze omschrijving",
   "service_date": "Uitvoeringsdatum",
   "service_date_to": "Tot en met",
-  "add_service_date": "Uitvoeringsdatum toevoegen",
   "service_period_reversed": "Ligt vóór het begin",
   "recurring_service_period_help": "Wordt berekend voor elke factuur die wordt aangemaakt. Gebruik PHP-datumnotaties in het Engels, zoals first day of last month.",
   "unsaved_draft_recovered": "Er zijn niet-opgeslagen wijzigingen van :date gevonden.",

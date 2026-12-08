@@ -3144,7 +3144,6 @@
   "default_task_description_help": "Novi zadaci počinju ovim opisom",
   "service_date": "Datum usluge",
   "service_date_to": "Do",
-  "add_service_date": "Dodaj datum usluge",
   "service_period_reversed": "Pre početka",
   "recurring_service_period_help": "Izračunava se za svaki napravljeni račun. Koristite PHP izraze za datum na engleskom, npr. first day of last month.",
   "unsaved_draft_recovered": "Pronađene su nesačuvane izmene (:date).",
