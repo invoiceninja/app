@@ -274,42 +274,60 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
       ])
   }
 
-  /// The logo's envelope and its ninja eyes, cut down to what 18pt can hold:
-  /// looking while a timer runs, asleep when none does.
+  /// The logo, redrawn for the menu bar: the envelope, its flap for a brow and
+  /// the X of its folds, with the eyes given more room than the logo's own,
+  /// which close up at this size. Looking while a timer runs, asleep when none
+  /// does.
   static func glyph(awake: Bool) -> NSImage {
-    let image = NSImage(size: NSSize(width: 21, height: 16), flipped: true) { _ in
+    let image = NSImage(size: NSSize(width: 24, height: 18), flipped: true) { _ in
       guard let context = NSGraphicsContext.current else { return false }
+      let left: CGFloat = 0.5, top: CGFloat = 1.5, bottom: CGFloat = 16.5
       NSColor.black.set()
       NSBezierPath(
-        roundedRect: NSRect(x: 0.5, y: 1.5, width: 20, height: 13), xRadius: 3, yRadius: 3
+        roundedRect: NSRect(x: left, y: top, width: 23, height: bottom - top),
+        xRadius: 0.8, yRadius: 0.8
       ).fill()
       context.saveGraphicsState()
+      // Every line is cut out of the envelope, so the bar shows through.
       context.compositingOperation = .destinationOut
+      let brow = NSBezierPath()
+      for (i, point) in [
+        NSPoint(x: 0.2, y: top), NSPoint(x: 12, y: top + 4),
+        NSPoint(x: 23.8, y: top), NSPoint(x: 23.8, y: top + 0.9),
+        NSPoint(x: 12, y: top + 5.15), NSPoint(x: 0.2, y: top + 0.9),
+      ].enumerated() {
+        if i == 0 { brow.move(to: point) } else { brow.line(to: point) }
+      }
+      brow.close()
+      brow.fill()
+      let fold: CGFloat = top + 10.6
       for mirrored in [false, true] {
-        func p(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: mirrored ? 21 - x : x, y: y) }
-        let path = NSBezierPath()
+        func p(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: mirrored ? 24 - x : x, y: y) }
+        let seam = NSBezierPath()
+        seam.lineJoinStyle = .round
+        seam.move(to: p(0.1, top + 0.7))
+        seam.line(to: p(10.1, fold))
+        seam.line(to: p(0.1, bottom + 0.2))
+        seam.stroke()
+        let eye = NSBezierPath()
         if awake {
-          path.move(to: p(2.6, 5.0))
-          path.line(to: p(9.2, 8.2))
-          path.curve(
-            to: p(2.6, 5.0), controlPoint1: p(8.4, 11.6), controlPoint2: p(3.4, 10.8))
-          path.close()
-          path.fill()
+          eye.appendOval(in: NSRect(origin: .zero, size: NSSize(width: 3.5, height: 3.5)))
+          let center = p(7.7, top + 5.2)
+          eye.transform(
+            using: AffineTransform(translationByX: center.x - 1.75, byY: center.y - 1.75))
+          eye.fill()
         } else {
-          path.move(to: p(3.2, 7.2))
-          path.curve(
-            to: p(8.8, 9.2), controlPoint1: p(4.4, 9.8), controlPoint2: p(7.2, 10.2))
-          path.lineWidth = 1.5
-          path.lineCapStyle = .round
-          path.stroke()
+          eye.lineWidth = 1.2
+          eye.lineCapStyle = .round
+          eye.move(to: p(7.0, top + 5.5))
+          eye.curve(
+            to: p(9.9, top + 6.1),
+            controlPoint1: p(7.5, top + 6.9), controlPoint2: p(9.0, top + 7.3))
+          eye.stroke()
         }
       }
+      NSBezierPath.strokeLine(from: NSPoint(x: 10, y: fold), to: NSPoint(x: 14, y: fold))
       context.restoreGraphicsState()
-      if awake {
-        for x in [6.6, 14.4] as [CGFloat] {
-          NSBezierPath(ovalIn: NSRect(x: x - 1.25, y: 7.1, width: 2.5, height: 2.5)).fill()
-        }
-      }
       return true
     }
     image.isTemplate = true

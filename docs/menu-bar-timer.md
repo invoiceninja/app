@@ -2,7 +2,7 @@
 
 Companion to CLAUDE.md § Architecture — at a glance. The running task's timer in the macOS menu bar (invoiceninja/invoiceninja#3142): what it shows, whose timers count, and why closing the window stops quitting the app.
 
-- `macos/Runner/NinjaMenuBarTimer.swift` draws the icon and the menu, and counts the time.
+- `macos/Runner/NinjaMenuBarTimer.swift` draws the icon (the logo, redrawn: scaled down, its eyes disappear) and the menu, and counts the time.
 - `lib/app/menu_bar/menu_bar_timer.dart` decides what is drawn and carries out what is chosen; `lib/domain/menu_bar/menu_bar_state.dart` builds the state it sends.
 - `lib/app/menu_bar/menu_bar_timer_host.dart` connects that to the strings and the router. Only `main.dart` mounts it, on macOS.
 
