@@ -39,7 +39,7 @@ final _log = Logger('DangerZone');
 const kAccountManagementDangerZoneSearchKeys = <String>[
   'purge_data',
   'delete_company',
-  'cancel_account',
+  'delete_account',
 ];
 
 class AccountManagementDangerZoneScreen extends StatelessWidget {
@@ -95,37 +95,9 @@ class _ExportDataSectionState extends State<_ExportDataSection> {
   bool _busy = false;
 
   Future<void> _runExport() async {
-    final services = context.read<Services>();
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    final fallback = context.tr('exported_data');
     setState(() => _busy = true);
     try {
-      final result = await services.apiClient.postJson(
-        '/api/v1/export',
-        body: const {'send_email': true, 'report_keys': <String>[]},
-      );
-      String successMsg = fallback;
-      if (result is Map && result['message'] is String) {
-        final m = result['message'] as String;
-        if (m.isNotEmpty) successMsg = m;
-      }
-      if (!mounted) return;
-      Notify.success(context, successMsg, messenger: messenger);
-    } on DemoModeException {
-      if (!mounted) return;
-      Notify.warning(
-        context,
-        context.tr('demo_mode_disabled'),
-        messenger: messenger,
-      );
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      Notify.error(
-        context,
-        context.tr('error_title'),
-        error: e,
-        messenger: messenger,
-      );
+      await _requestExport(context);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -157,6 +129,42 @@ class _ExportDataSectionState extends State<_ExportDataSection> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Asks the server for the export and says it is on its way, with [detail]
+/// under that.
+Future<void> _requestExport(BuildContext context, {String? detail}) async {
+  final services = context.read<Services>();
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final fallback = context.tr('exported_data');
+  try {
+    final result = await services.apiClient.postJson(
+      '/api/v1/export',
+      body: const {'send_email': true, 'report_keys': <String>[]},
+    );
+    String successMsg = fallback;
+    if (result is Map && result['message'] is String) {
+      final m = result['message'] as String;
+      if (m.isNotEmpty) successMsg = m;
+    }
+    if (!context.mounted) return;
+    Notify.success(context, successMsg, detail: detail, messenger: messenger);
+  } on DemoModeException {
+    if (!context.mounted) return;
+    Notify.warning(
+      context,
+      context.tr('demo_mode_disabled'),
+      messenger: messenger,
+    );
+  } on ApiException catch (e) {
+    if (!context.mounted) return;
+    Notify.error(
+      context,
+      context.tr('error_title'),
+      error: e,
+      messenger: messenger,
     );
   }
 }
@@ -212,7 +220,7 @@ class _DeleteSection extends StatelessWidget {
         final multi = !_deletesAccount(auth);
         final label = multi
             ? context.tr('delete_company')
-            : context.tr('cancel_account');
+            : context.tr('delete_account');
         final message = multi
             ? context.tr('delete_company_message')
             : context.tr('cancel_account_message');
@@ -242,11 +250,7 @@ class _DeleteSection extends StatelessWidget {
               SizedBox(height: InSpacing.md(context)),
               Text(
                 key: const ValueKey('danger_zone_store_billing_warning'),
-                context.tr(switch (store) {
-                  PurchaseStore.appStore => 'store_billed_delete_note_apple',
-                  PurchaseStore.googlePlay => 'store_billed_delete_note_google',
-                  null => 'store_billed_delete_note',
-                }),
+                context.tr(_storeBilledNoteKey),
                 style: TextStyle(color: tokens.ink2),
               ),
               if (store != null) ...[
@@ -289,6 +293,14 @@ class _DeleteSection extends StatelessWidget {
   }
 }
 
+/// Deleting doesn't cancel a plan the store bills: the note saying so, naming
+/// only this build's own store.
+String get _storeBilledNoteKey => switch (storeOfBuild) {
+  PurchaseStore.appStore => 'store_billed_delete_note_apple',
+  PurchaseStore.googlePlay => 'store_billed_delete_note_google',
+  null => 'store_billed_delete_note',
+};
+
 enum _DangerKind { purge, delete }
 
 Future<void> _openDangerDialog(
@@ -297,8 +309,9 @@ Future<void> _openDangerDialog(
 }) async {
   final services = context.read<Services>();
   final narrow = MediaQuery.sizeOf(context).width < 600;
+  final bool? export;
   if (narrow) {
-    await showModalBottomSheet<void>(
+    export = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -307,68 +320,40 @@ Future<void> _openDangerDialog(
       // viewInsets.bottom lifts the sheet content above the keyboard — the
       // sheet host doesn't do this automatically when isScrollControlled.
       builder: (ctx) => Padding(
-        padding: EdgeInsets.only(
-          left: InSpacing.lg(ctx),
-          right: InSpacing.lg(ctx),
-          top: InSpacing.lg(ctx),
-          bottom: InSpacing.lg(ctx) + MediaQuery.viewInsetsOf(ctx).bottom,
-        ),
-        child: _DangerDialogBody(
-          kind: kind,
-          services: services,
-          showTitle: true,
-        ),
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+        child: _DangerDialogBody(kind: kind, services: services, sheet: true),
       ),
     );
   } else {
-    await showDialog<void>(
+    export = await showDialog<bool>(
       context: context,
       anchorPoint: foldAnchorPoint(context),
       barrierDismissible: false,
-      builder: (ctx) => _DangerDialogShell(kind: kind, services: services),
+      builder: (ctx) => _DangerDialogBody(kind: kind, services: services),
     );
   }
+  if (export != true || !context.mounted) return;
+  // The export is a job the server runs later, and one run after the company
+  // is deleted fails without a word to the user.
+  await _requestExport(context, detail: context.tr('export_before_deleting'));
 }
 
-class _DangerDialogShell extends StatelessWidget {
-  const _DangerDialogShell({required this.kind, required this.services});
-
-  final _DangerKind kind;
-  final Services services;
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(_titleFor(context, kind, services)),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480),
-        child: _DangerDialogBody(kind: kind, services: services),
-      ),
-      contentPadding: EdgeInsets.fromLTRB(
-        InSpacing.lg(context),
-        InSpacing.md(context),
-        InSpacing.lg(context),
-        0,
-      ),
-    );
-  }
-}
-
+/// The dialog (or, below 600 px, the sheet) behind Purge Data, Delete Company
+/// and Delete Account: what goes, why, then the confirm word and the
+/// password, with the buttons pinned under it. Pops true to say the user
+/// chose to export their data first.
 class _DangerDialogBody extends StatefulWidget {
   const _DangerDialogBody({
     required this.kind,
     required this.services,
-    this.showTitle = false,
+    this.sheet = false,
   });
 
   final _DangerKind kind;
   final Services services;
 
-  /// Render the action title at the top of the scroll body. The bottom-sheet
-  /// (narrow) path uses this since it has no `AlertDialog` title chrome of its
-  /// own; the wide `_DangerDialogShell` supplies the title via
-  /// `AlertDialog.title` and leaves this false.
-  final bool showTitle;
+  /// Whether this is the phone's bottom sheet, rather than a dialog.
+  final bool sheet;
 
   @override
   State<_DangerDialogBody> createState() => _DangerDialogBodyState();
@@ -430,11 +415,12 @@ class _DangerDialogBodyState extends State<_DangerDialogBody> {
     return _DangerCredential.setPassword;
   }
 
+  bool get _confirmMatches =>
+      _confirmCtrl.text.trim().toLowerCase() == _expectedConfirm;
+
   bool get _canSubmit {
     if (_busy || _submitting) return false;
-    if (_confirmCtrl.text.trim().toLowerCase() != _expectedConfirm) {
-      return false;
-    }
+    if (!_confirmMatches) return false;
     return switch (_credential) {
       _DangerCredential.password => _passwordCtrl.text.isNotEmpty,
       _DangerCredential.apple ||
@@ -816,206 +802,302 @@ class _DangerDialogBodyState extends State<_DangerDialogBody> {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = context.inTheme;
-    final services = widget.services;
-    final session = services.auth.session.value;
-    final companyName = session?.currentCompany?.displayName ?? '';
-    final isHosted = session?.isHosted ?? false;
-    final scope = _scopeText(
-      context,
-      kind: widget.kind,
-      companyName: companyName,
+    final title = Semantics(
+      header: true,
+      headingLevel: 1,
+      child: Text(_titleFor(context, widget.kind, widget.services)),
     );
-    // Purge keeps its free-text message. A delete asks why only when it takes
-    // the whole account on a hosted server: the hosted server reads the
-    // reason then, and throws it away for a company that leaves the account
-    // standing.
-    final showFeedback = widget.kind == _DangerKind.purge;
-    final showReasons =
-        widget.kind == _DangerKind.delete &&
-        isHosted &&
-        _deletesAccount(services.auth);
-    final feedbackLabel = context.tr('cancellation_message');
-
+    final form = _form(context);
     return PopScope(
       canPop: _canPop,
       child: FormSaveScope(
         onSubmit: _submit,
         enabled: _canSubmit,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (widget.showTitle) ...[
-                Text(
-                  _titleFor(context, widget.kind, services),
+        child: widget.sheet
+            ? _sheetLayout(context, title: title, form: form)
+            : AlertDialog(
+                // The title scrolls with the form, so a short window (a phone
+                // on its side) still has room for a field over the buttons.
+                scrollable: true,
+                title: title,
+                content: SizedBox(width: 432, child: form),
+                actions: [_footer(context)],
+              ),
+      ),
+    );
+  }
+
+  Widget _sheetLayout(
+    BuildContext context, {
+    required Widget title,
+    required Widget form,
+  }) {
+    final gap = InSpacing.lg(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Flexible(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.all(gap),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                DefaultTextStyle.merge(
                   style: Theme.of(context).textTheme.titleLarge,
+                  child: title,
                 ),
                 SizedBox(height: InSpacing.md(context)),
+                form,
               ],
-              if (_topBannerError != null) ...[
-                _ErrorBanner(message: _topBannerError!),
-                SizedBox(height: InSpacing.md(context)),
-              ],
-              if (widget.kind == _DangerKind.delete &&
-                  companyName.isNotEmpty) ...[
-                Text(
-                  companyName,
-                  style: TextStyle(
-                    color: tokens.ink,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                SizedBox(height: InSpacing.md(context)),
-              ] else if (scope.isNotEmpty) ...[
-                Text(scope, style: TextStyle(color: tokens.ink2)),
-                SizedBox(height: InSpacing.md(context)),
-              ],
-              LabeledField(
-                label: context
-                    .tr('please_type_to_confirm')
-                    .replaceFirst(':value', _expectedConfirm),
-                child: TextField(
-                  autofocus: true,
-                  enabled: !_busy,
-                  controller: _confirmCtrl,
-                  decoration: InputDecoration(
-                    labelText: context
-                        .tr('please_type_to_confirm')
-                        .replaceFirst(':value', _expectedConfirm),
-                  ),
-                  textInputAction: TextInputAction.next,
-                ),
-              ),
-              if (showFeedback) ...[
-                SizedBox(height: InSpacing.md(context)),
-                LabeledField(
-                  label: feedbackLabel,
-                  child: TextField(
-                    enabled: !_busy,
-                    controller: _feedbackCtrl,
-                    minLines: 2,
-                    maxLines: 4,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: InputDecoration(
-                      labelText: feedbackLabel,
-                      errorText: _feedbackError,
-                    ),
-                    // No textInputAction: a multi-line field must keep Return
-                    // for newlines, and Flutter derives `newline` from
-                    // maxLines. `.next` here made Return move focus instead.
-                  ),
-                ),
-              ],
-              if (showReasons) ...[
-                SizedBox(height: InSpacing.md(context)),
-                _CancellationReasons(
-                  selected: _reason,
-                  detailControllers: _detailCtrls,
-                  enabled: !_busy,
-                  error: _feedbackError,
-                  onSelected: (reason) => setState(() {
-                    _reason = reason;
-                    _feedbackError = null;
-                  }),
-                ),
-              ],
-              SizedBox(height: InSpacing.md(context)),
-              if (_credential == _DangerCredential.apple ||
-                  _credential == _DangerCredential.microsoft)
-                Row(
-                  children: [
-                    if (_credential == _DangerCredential.apple)
-                      const Icon(Icons.apple)
-                    else
-                      const MicrosoftLogo(size: 24),
-                    SizedBox(width: InSpacing.sm),
-                    Expanded(
-                      child: Text(
-                        context.tr(
-                          _credential == _DangerCredential.apple
-                              ? 'confirm_with_apple'
-                              : 'confirm_with_microsoft',
-                        ),
-                        style: TextStyle(color: tokens.ink2),
-                      ),
-                    ),
-                  ],
-                )
-              else if (_credential == _DangerCredential.setPassword) ...[
-                Text(
-                  context.tr('please_set_a_password'),
-                  style: TextStyle(color: tokens.ink2),
-                ),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: TextButton(
-                    onPressed: () {
-                      final router = GoRouter.of(context);
-                      Navigator.of(context).pop();
-                      router.go('/settings/user_details/password');
-                    },
-                    child: Text(context.tr('set_password')),
-                  ),
-                ),
-              ] else if (_credential == _DangerCredential.password)
-                LabeledField(
-                  label: context.tr('password'),
-                  child: TextField(
-                    enabled: !_busy,
-                    controller: _passwordCtrl,
-                    focusNode: _passwordFocus,
-                    obscureText: _obscure,
-                    keyboardType: TextInputType.visiblePassword,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    decoration: InputDecoration(
-                      labelText: context.tr('password'),
-                      errorText: _passwordError,
-                      suffixIcon: Focus(
-                        canRequestFocus: false,
-                        child: IconButton(
-                          icon: Icon(
-                            _obscure ? Icons.visibility : Icons.visibility_off,
-                          ),
-                          onPressed: () => setState(() => _obscure = !_obscure),
-                        ),
-                      ),
-                    ),
-                    textInputAction: TextInputAction.done,
-                    onSubmitted: (_) => _submit(),
-                  ),
-                ),
-              SizedBox(height: InSpacing.lg(context)),
-              Wrap(
-                alignment: WrapAlignment.end,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: InSpacing.md(context),
-                runSpacing: InSpacing.sm,
-                children: [
-                  OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(64, 40),
-                    ),
-                    onPressed: _busy ? null : () => Navigator.of(context).pop(),
-                    child: Text(context.tr('cancel')),
-                  ),
-                  PrimaryDialogAction(
-                    variant: DialogActionVariant.destructive,
-                    label: context.tr('continue'),
-                    enabled: _canSubmit,
-                    busy: _busy,
-                    autofocus: false,
-                    onPressed: _submit,
-                  ),
-                ],
-              ),
-              SizedBox(height: InSpacing.md(context)),
-            ],
+            ),
           ),
         ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(gap, InSpacing.sm, gap, gap),
+          child: _footer(context),
+        ),
+      ],
+    );
+  }
+
+  /// What went wrong, if anything, over Cancel and the delete: pinned, so a
+  /// refusal shows beside the button that was pressed.
+  Widget _footer(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (_topBannerError != null) ...[
+        Semantics(
+          liveRegion: true,
+          child: _ErrorBanner(message: _topBannerError!),
+        ),
+        SizedBox(height: InSpacing.md(context)),
+      ],
+      Wrap(
+        alignment: WrapAlignment.end,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: InSpacing.md(context),
+        runSpacing: InSpacing.sm,
+        children: [
+          OutlinedButton(
+            style: OutlinedButton.styleFrom(minimumSize: const Size(64, 44)),
+            onPressed: _busy ? null : () => Navigator.of(context).pop(),
+            child: Text(context.tr('cancel')),
+          ),
+          PrimaryDialogAction(
+            variant: DialogActionVariant.destructive,
+            label: _titleFor(context, widget.kind, widget.services),
+            enabled: _canSubmit,
+            busy: _busy,
+            autofocus: false,
+            // It starts disabled, so Enter can't reach it yet.
+            showEnterHint: false,
+            onPressed: _submit,
+          ),
+        ],
       ),
+    ],
+  );
+
+  Widget _form(BuildContext context) {
+    final tokens = context.inTheme;
+    final muted = TextStyle(color: tokens.ink2);
+    final gap = SizedBox(height: InSpacing.lg(context));
+    final session = widget.services.auth.session.value;
+    final companyName = session?.currentCompany?.displayName ?? '';
+    final isDelete = widget.kind == _DangerKind.delete;
+    final accountGoes = isDelete && _deletesAccount(widget.services.auth);
+    // Purge keeps its free-text message. A delete asks why only when it takes
+    // the whole account on a hosted server: the hosted server reads the
+    // reason then, and throws it away for a company that leaves the account
+    // standing.
+    final asksWhy = !isDelete || ((session?.isHosted ?? false) && accountGoes);
+    final feedbackLabel = context.tr('cancellation_message');
+    final confirmLabel = context
+        .tr('please_type_to_confirm')
+        .replaceFirst(':value', _expectedConfirm);
+    final credential = _credential;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          !isDelete
+              ? context.tr('purge_data_scope')
+              : context.tr(
+                  accountGoes
+                      ? 'delete_account_warning'
+                      : 'delete_company_warning',
+                  {
+                    'company': companyName.isEmpty
+                        ? context.tr('untitled_company')
+                        : companyName,
+                  },
+                ),
+          style: muted,
+        ),
+        if (isDelete && (session?.hasActiveIapPlan ?? false)) ...[
+          SizedBox(height: InSpacing.sm),
+          Text(context.tr(_storeBilledNoteKey), style: muted),
+        ],
+        if (isDelete) ...[
+          SizedBox(height: InSpacing.xs),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              key: const ValueKey('danger_export_first'),
+              style: TextButton.styleFrom(
+                foregroundColor: tokens.accentInk,
+                // Its text lines up with the paragraph above it.
+                padding: const EdgeInsetsDirectional.only(end: 8),
+                minimumSize: Size(0, Env.isTouchPrimary ? 44 : 36),
+              ),
+              icon: const Icon(Icons.download_outlined, size: 18),
+              label: Text(context.tr('export_data_first')),
+              onPressed: _busy ? null : () => Navigator.of(context).pop(true),
+            ),
+          ),
+        ],
+        // Someone who can't delete yet hears it before filling anything in.
+        if (credential == _DangerCredential.setPassword) ...[
+          gap,
+          Text(context.tr('please_set_a_password'), style: muted),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              onPressed: () {
+                final router = GoRouter.of(context);
+                Navigator.of(context).pop();
+                router.go('/settings/user_details/password');
+              },
+              child: Text(context.tr('set_password')),
+            ),
+          ),
+        ] else ...[
+          if (asksWhy) ...[
+            gap,
+            if (isDelete)
+              _CancellationReasons(
+                selected: _reason,
+                detailControllers: _detailCtrls,
+                enabled: !_busy,
+                error: _feedbackError,
+                // Optional, so picking the same one again takes it back.
+                onSelected: (reason) => setState(() {
+                  _reason = identical(_reason, reason) ? null : reason;
+                  _feedbackError = null;
+                }),
+              )
+            else
+              LabeledField(
+                label: feedbackLabel,
+                child: TextField(
+                  enabled: !_busy,
+                  controller: _feedbackCtrl,
+                  minLines: 2,
+                  maxLines: 4,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: InputDecoration(
+                    labelText: feedbackLabel,
+                    errorText: _feedbackError,
+                  ),
+                  // No textInputAction: a multi-line field must keep Return
+                  // for newlines, and Flutter derives `newline` from
+                  // maxLines. `.next` here made Return move focus instead.
+                ),
+              ),
+          ],
+          gap,
+          LabeledField(
+            label: confirmLabel,
+            child: TextField(
+              key: const ValueKey('danger_confirm'),
+              // Not over a question: on a phone the keyboard would cover it.
+              autofocus: !asksWhy,
+              enabled: !_busy,
+              controller: _confirmCtrl,
+              autocorrect: false,
+              enableSuggestions: false,
+              decoration: InputDecoration(
+                labelText: confirmLabel,
+                // Always there, so a match doesn't move the text.
+                suffixIcon: ExcludeSemantics(
+                  child: Icon(
+                    Icons.check,
+                    size: 18,
+                    color: _confirmMatches ? tokens.ink2 : Colors.transparent,
+                  ),
+                ),
+              ),
+              textInputAction: credential == _DangerCredential.password
+                  ? TextInputAction.next
+                  : TextInputAction.done,
+              onSubmitted: credential == _DangerCredential.password
+                  ? null
+                  : (_) => _submit(),
+            ),
+          ),
+          if (credential == _DangerCredential.apple ||
+              credential == _DangerCredential.microsoft) ...[
+            SizedBox(height: InSpacing.md(context)),
+            Row(
+              children: [
+                if (credential == _DangerCredential.apple)
+                  const Icon(Icons.apple)
+                else
+                  const MicrosoftLogo(size: 24),
+                SizedBox(width: InSpacing.sm),
+                Expanded(
+                  child: Text(
+                    context.tr(
+                      credential == _DangerCredential.apple
+                          ? 'confirm_with_apple'
+                          : 'confirm_with_microsoft',
+                    ),
+                    style: muted,
+                  ),
+                ),
+              ],
+            ),
+          ] else if (credential == _DangerCredential.password) ...[
+            SizedBox(height: InSpacing.md(context)),
+            LabeledField(
+              label: context.tr('password'),
+              child: TextField(
+                key: const ValueKey('danger_password'),
+                enabled: !_busy,
+                controller: _passwordCtrl,
+                focusNode: _passwordFocus,
+                obscureText: _obscure,
+                keyboardType: TextInputType.visiblePassword,
+                autocorrect: false,
+                enableSuggestions: false,
+                decoration: InputDecoration(
+                  labelText: context.tr('password'),
+                  errorText: _passwordError,
+                  suffixIcon: Focus(
+                    canRequestFocus: false,
+                    child: IconButton(
+                      tooltip: context.tr(
+                        _obscure ? 'show_password' : 'hide_password',
+                      ),
+                      icon: Icon(
+                        _obscure ? Icons.visibility : Icons.visibility_off,
+                      ),
+                      onPressed: () => setState(() => _obscure = !_obscure),
+                    ),
+                  ),
+                ),
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _submit(),
+              ),
+            ),
+          ],
+        ],
+      ],
     );
   }
 }
@@ -1052,7 +1134,7 @@ class _ErrorBanner extends StatelessWidget {
 String _titleFor(BuildContext context, _DangerKind kind, Services services) {
   if (kind == _DangerKind.purge) return context.tr('purge_data');
   return _deletesAccount(services.auth)
-      ? context.tr('cancel_account')
+      ? context.tr('delete_account')
       : context.tr('delete_company');
 }
 
@@ -1063,17 +1145,6 @@ String _titleFor(BuildContext context, _DangerKind kind, Services services) {
 bool _deletesAccount(AuthRepository auth) {
   final companyId = auth.session.value?.currentCompanyId ?? '';
   return auth.deletesAccount(companyId);
-}
-
-String _scopeText(
-  BuildContext context, {
-  required _DangerKind kind,
-  required String companyName,
-}) {
-  if (kind == _DangerKind.purge) {
-    return context.tr('purge_data_scope');
-  }
-  return '';
 }
 
 enum _DangerCredential {
@@ -1114,10 +1185,11 @@ class _CancellationReasons extends StatelessWidget {
   final String? error;
   final ValueChanged<CancellationReason> onSelected;
 
-  /// The leading radio icon's slot plus the gap after it: where each tile's
-  /// title starts, so a detail box lines up under it.
-  static const double _iconSlot = 24;
-  static const double _titleGap = 12;
+  static const double _inset = 12;
+  static const double _iconSize = 20;
+
+  /// Where each reason's text starts, so its detail box lines up under it.
+  static const double _textStart = _inset + _iconSize + _inset;
 
   @override
   Widget build(BuildContext context) {
@@ -1125,29 +1197,50 @@ class _CancellationReasons extends StatelessWidget {
     final rows = <Widget>[];
     for (final reason in kCancellationReasons) {
       final isSelected = identical(reason, selected);
+      if (rows.isNotEmpty) {
+        rows.add(Divider(height: 1, thickness: 1, color: tokens.border));
+      }
       rows.add(
-        Semantics(
-          inMutuallyExclusiveGroup: true,
-          checked: isSelected,
-          child: ListTile(
-            key: ValueKey('cancellation_reason_${reason.slug}'),
-            contentPadding: EdgeInsets.zero,
-            minLeadingWidth: _iconSlot,
-            horizontalTitleGap: _titleGap,
-            enabled: enabled,
-            leading: ExcludeSemantics(
-              child: Icon(
-                isSelected
-                    ? Icons.radio_button_checked
-                    : Icons.radio_button_unchecked,
-                // `accentInk`: the accent is user-chosen and may be white,
-                // which a mark on the surface would vanish into
-                // (docs/accent-colour.md).
-                color: isSelected ? tokens.accentInk : tokens.ink2,
+        MergeSemantics(
+          key: ValueKey('cancellation_reason_${reason.slug}'),
+          child: Semantics(
+            inMutuallyExclusiveGroup: true,
+            checked: isSelected,
+            child: InkWell(
+              onTap: enabled ? () => onSelected(reason) : null,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: Env.isTouchPrimary ? InSizes.touchTarget : 36,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: _inset,
+                    vertical: 6,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        isSelected
+                            ? Icons.radio_button_checked
+                            : Icons.radio_button_unchecked,
+                        size: _iconSize,
+                        // `accentInk`: the accent is user-chosen and may be
+                        // white, which a mark on the surface would vanish
+                        // into (docs/accent-colour.md).
+                        color: isSelected ? tokens.accentInk : tokens.ink3,
+                      ),
+                      const SizedBox(width: _inset),
+                      Expanded(
+                        child: Text(
+                          context.tr(reason.labelKey),
+                          style: TextStyle(color: tokens.ink, fontSize: 14),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
-            title: Text(context.tr(reason.labelKey)),
-            onTap: enabled ? () => onSelected(reason) : null,
           ),
         ),
       );
@@ -1161,9 +1254,11 @@ class _CancellationReasons extends StatelessWidget {
         final multiline = reason.detailIsMultiline;
         rows.add(
           Padding(
-            padding: EdgeInsetsDirectional.only(
-              start: _iconSlot + _titleGap,
-              bottom: InSpacing.sm,
+            padding: const EdgeInsetsDirectional.only(
+              start: _textStart,
+              end: _inset,
+              top: 2,
+              bottom: _inset,
             ),
             child: LabeledField(
               label: prompt,
@@ -1177,7 +1272,7 @@ class _CancellationReasons extends StatelessWidget {
                 decoration: InputDecoration(labelText: prompt),
                 // A multi-line box keeps Return for newlines (Flutter derives
                 // `newline` from maxLines); a one-line one moves on, as the
-                // type-to-confirm field above does.
+                // type-to-confirm field does.
                 textInputAction: multiline ? null : TextInputAction.next,
               ),
             ),
@@ -1188,20 +1283,44 @@ class _CancellationReasons extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text.rich(
-          TextSpan(
-            text: context.tr('reason_for_canceling'),
-            // Its own key, parentheses included: full-width in Chinese and
-            // Japanese, and Transifex's `optional` is blank or wrong in many
-            // locales.
-            children: [
-              TextSpan(text: ' ${context.tr('cancellation_reasons_optional')}'),
-            ],
+        Semantics(
+          header: true,
+          headingLevel: 2,
+          child: Text.rich(
+            TextSpan(
+              text: context.tr('why_are_you_leaving_label'),
+              style: TextStyle(color: tokens.ink, fontWeight: FontWeight.w600),
+              children: [
+                // Its own key, parentheses included: full-width in Chinese
+                // and Japanese, and Transifex's `optional` is blank or wrong
+                // in many locales.
+                TextSpan(
+                  text: ' ${context.tr('cancellation_reasons_optional')}',
+                  style: TextStyle(
+                    color: tokens.ink3,
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+              ],
+            ),
           ),
-          style: LabeledField.textStyle(context),
         ),
-        SizedBox(height: InSpacing.xs),
-        ...rows,
+        SizedBox(height: InSpacing.sm),
+        // Its own Material, so a row's hover and splash paint inside the
+        // border.
+        Material(
+          type: MaterialType.transparency,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            side: BorderSide(color: tokens.border),
+            borderRadius: BorderRadius.circular(InRadii.r2),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: rows,
+          ),
+        ),
         if (error != null)
           Padding(
             padding: EdgeInsets.only(top: InSpacing.xs),

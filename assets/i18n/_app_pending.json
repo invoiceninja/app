@@ -3529,5 +3529,11 @@
   "move_time_overlap": "That task already has time at the same hours",
   "move_time_offline": "Connect to the internet to move time",
   "move_time_failed": "The time couldn't be moved. Check both tasks before you try again.",
-  "move_time_partly": "The time may now be in both tasks. Check them before you try again."
+  "move_time_partly": "The time may now be in both tasks. Check them before you try again.",
+  "delete_account": "Delete Account",
+  "delete_account_warning": "This permanently deletes your account, :company and all its data, for everyone who uses it. This can't be undone.",
+  "delete_company_warning": "This permanently deletes :company and all its data, for everyone who uses it. This can't be undone.",
+  "why_are_you_leaving_label": "Why are you leaving?",
+  "export_data_first": "Export your data first",
+  "export_before_deleting": "Wait for the email and download your data before you delete anything."
 }

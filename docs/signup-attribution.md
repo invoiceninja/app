@@ -92,5 +92,9 @@ Cancel Account asks why, from a fixed list (`kCancellationReasons`, `lib/domain/
   - `cancellation_reason` is the slug, left out with no reason. The job keeps it, though nothing stores it yet.
   - React's delete sends `{}` (`DangerZone.tsx`), so today the reasons come only from this app.
 - **When the account goes, the app signs out,** even with companies from other accounts still in the session: the server deleted this user along with the account, so their token for those companies is dead. It decides before the delete (`accountGoes`) and revokes the Google grant as for a last company.
-- **It is not a `RadioGroup`.** Below 600 px the dialog is a `showModalBottomSheet`, where `RadioGroup` crashes mid-frame (`overridable_radio_field.dart`). Each reason is a `ListTile` under `Semantics(inMutuallyExclusiveGroup:, checked:)`, and `danger_zone_screen_test` runs the list in the phone sheet.
+- **It is not a `RadioGroup`.** Below 600 px the dialog is a `showModalBottomSheet`, where `RadioGroup` crashes mid-frame (`overridable_radio_field.dart`). Each reason is an `InkWell` row under `Semantics(inMutuallyExclusiveGroup:, checked:)`, and `danger_zone_screen_test` runs the list in the phone sheet.
+- **Picking the same reason again takes it back,** since it is optional.
+- **The reasons are a list, not chips.** The design offered both; in German or French most of the nine fill a phone's width, so chips became a ragged list anyway.
+- **The confirm field takes no focus on opening while a reason is asked for:** on a phone its keyboard covered the question.
+- **"Export your data first" closes the dialog before it asks for the export,** and the toast says to wait for the email. The export is a queued job that loads the company when it runs, so one still queued when the company is deleted fails with nothing but a line in the server's log.
 - **Focus stays on the reason just picked,** never jumping into its box: that would raise the keyboard over the sheet and pull a screen reader off the choice. Each box keeps its own controller, so typed text survives picking another reason and coming back.

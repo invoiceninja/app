@@ -231,14 +231,14 @@ void main() {
 
     bool submitEnabled() =>
         tester
-            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Continue'))
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Purge Data'),
+            )
             .onPressed !=
         null;
 
-    // Dialog fields in tree order: [0] confirm, [1] cancellation message,
-    // [2] password.
-    final confirmField = find.byType(TextField).at(0);
-    final passwordField = find.byType(TextField).at(2);
+    final confirmField = find.byKey(const ValueKey('danger_confirm'));
+    final passwordField = find.byKey(const ValueKey('danger_password'));
 
     // Nothing typed → disabled.
     expect(submitEnabled(), isFalse);
@@ -300,11 +300,17 @@ void main() {
       await tester.tap(purgeButton);
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.byType(TextField).at(0), 'purge');
-      await tester.enterText(find.byType(TextField).at(2), 'hunter2');
+      await tester.enterText(
+        find.byKey(const ValueKey('danger_confirm')),
+        'purge',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('danger_password')),
+        'hunter2',
+      );
       await tester.pump();
 
-      await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Purge Data'));
       // Drive the async submit by hand — do NOT pumpAndSettle while the busy
       // spinner animates (it would never settle).
       await tester.pump();
@@ -342,7 +348,9 @@ void main() {
 
     bool submitEnabled(WidgetTester tester) =>
         tester
-            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Continue'))
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Purge Data'),
+            )
             .onPressed !=
         null;
 
@@ -358,7 +366,10 @@ void main() {
       );
       // confirm + cancellation message; no password field.
       expect(find.byType(TextField), findsNWidgets(2));
-      await tester.enterText(find.byType(TextField).at(0), 'purge');
+      await tester.enterText(
+        find.byKey(const ValueKey('danger_confirm')),
+        'purge',
+      );
       await tester.pump();
       expect(submitEnabled(tester), isTrue);
     });
@@ -374,9 +385,8 @@ void main() {
         ),
       );
       expect(find.text('Please set an account password'), findsOneWidget);
-      expect(find.byType(TextField), findsNWidgets(2));
-      await tester.enterText(find.byType(TextField).at(0), 'purge');
-      await tester.pump();
+      // Told first, with nothing to fill in before it.
+      expect(find.byType(TextField), findsNothing);
       expect(submitEnabled(tester), isFalse);
     });
   });
@@ -531,6 +541,51 @@ void main() {
       expect(find.text('Which one?'), findsWidgets);
     });
 
+    testWidgets('a reason picked by mistake can be taken back', (tester) async {
+      await openDelete(tester);
+      for (final picked in [true, false]) {
+        await tester.ensureVisible(reason('missing_features'));
+        await tester.tap(reason('missing_features'));
+        await tester.pump();
+        expect(
+          detail('missing_features'),
+          picked ? findsOneWidget : findsNothing,
+        );
+      }
+    });
+
+    testWidgets('it says what goes, and the company by name', (tester) async {
+      await openDelete(tester);
+      expect(find.textContaining('your account, Acme Co'), findsOneWidget);
+    });
+
+    testWidgets('Export your data first closes it and asks for the export', (
+      tester,
+    ) async {
+      final asked = <String>[];
+      await openDelete(
+        tester,
+        httpClient: MockClient((req) async {
+          asked.add('${req.method} ${req.url.path}');
+          if (req.url.path.endsWith('/export')) {
+            return http.Response(
+              jsonEncode({'message': 'Processing'}),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          throw http.ClientException('offline (test)');
+        }),
+      );
+      await tester.tap(find.byKey(const ValueKey('danger_export_first')));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(asked, contains('POST /api/v1/export'));
+      expect(asked.where((r) => r.startsWith('DELETE')), isEmpty);
+      expect(find.textContaining('before you delete anything'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
     testWidgets('the reason is announced as a radio choice', (tester) async {
       final handle = tester.ensureSemantics();
       await openDelete(tester);
@@ -600,10 +655,16 @@ void main() {
       });
 
       Future<void> submit(WidgetTester tester) async {
-        await tester.enterText(find.byType(TextField).first, 'delete');
-        await tester.enterText(find.byType(TextField).last, 'hunter2');
+        await tester.enterText(
+          find.byKey(const ValueKey('danger_confirm')),
+          'delete',
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('danger_password')),
+          'hunter2',
+        );
         await tester.pump();
-        final go = find.widgetWithText(FilledButton, 'Continue');
+        final go = find.widgetWithText(FilledButton, 'Delete Account');
         await tester.ensureVisible(go);
         await tester.tap(go);
         for (var i = 0; i < 10 && sent == null; i++) {
@@ -729,10 +790,16 @@ void main() {
           await tester.pumpAndSettle();
           await tester.tap(button);
           await tester.pumpAndSettle();
-          await tester.enterText(find.byType(TextField).first, 'delete');
-          await tester.enterText(find.byType(TextField).last, 'hunter2');
+          await tester.enterText(
+            find.byKey(const ValueKey('danger_confirm')),
+            'delete',
+          );
+          await tester.enterText(
+            find.byKey(const ValueKey('danger_password')),
+            'hunter2',
+          );
           await tester.pump();
-          final go = find.widgetWithText(FilledButton, 'Continue');
+          final go = find.widgetWithText(FilledButton, 'Delete Account');
           await tester.ensureVisible(go);
           await tester.tap(go);
           for (var i = 0; i < 60; i++) {
