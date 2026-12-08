@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart'
+    show HtmlWidget;
 import 'package:material_ui/material_ui.dart';
 import 'package:super_editor/super_editor.dart';
 
@@ -12,6 +14,7 @@ import 'package:admin/domain/email_template_variables.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/utils/text_input_focus.dart';
 import 'package:admin/ui/core/widgets/field_action_button.dart';
+import 'package:admin/ui/core/widgets/html_inline_svg.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/selection_edge_affinity.dart';
 import 'package:admin/ui/core/widgets/template_variables/markdown_template_variables.dart';
@@ -251,6 +254,10 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
   /// somewhere to land. They are simply not shown, and — this is the part the
   /// guards scattered through this class are for — **not written**.
   bool _htmlMode = false;
+
+  /// The source is shown as it will look, read-only, in place of the box. Only
+  /// ever with [_htmlMode]: the rich editor is its own preview.
+  bool _previewing = false;
 
   /// The source cannot be put through the document without rewriting or
   /// deleting part of it (`richEditorCannotHold`). Decided on every seed and
@@ -749,6 +756,7 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
     final stored = showsDefault ? _seededDefault : value;
     _htmlForced = seedFailed || richEditorCannotHold(stored);
     _htmlMode = _htmlForced || _userChoseHtml;
+    if (!_htmlMode) _previewing = false;
     if (_htmlMode) {
       _showInSourceBox(stored);
       // The parent holds the stored string, so that — not the document's
@@ -1063,6 +1071,8 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
       values: _values,
     );
     if (pick is! TemplateVariablePicked || !mounted || !_htmlMode) return;
+    // It goes in at the caret, so show the box it goes into.
+    if (_previewing) setState(() => _previewing = false);
     final text = _htmlController.text;
     final atCaret = selection.isValid && selection.end <= text.length;
     final start = atCaret ? selection.start : text.length;
@@ -1332,6 +1342,7 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
     setState(() {
       _userChoseHtml = true;
       _htmlMode = true;
+      _previewing = false;
       _htmlForced = richEditorCannotHold(stored);
       _showInSourceBox(stored);
       // From here the baseline is the stored string — see `_seedDocument`.
@@ -1355,12 +1366,27 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
     if (!mounted || !_htmlMode || _htmlForced) return;
     setState(() {
       _userChoseHtml = false;
+      _previewing = false;
       // Land on the reader, as every other way into rich text does; no
       // `SuperEditor` is mounted over the source box, so this reseed is safe
       // to run at once.
       _editing = false;
       _seedDocument(_held);
     });
+  }
+
+  /// The strip's Preview, and its way back.
+  void _togglePreview() {
+    if (!_previewing) {
+      // What was just typed is in the preview, and the box about to go gives
+      // up its focus first.
+      _debounce?.cancel();
+      _debounce = null;
+      _emitNow();
+      _focusNode.unfocus();
+    }
+    if (!mounted || !_htmlMode) return;
+    setState(() => _previewing = !_previewing);
   }
 
   bool _selectionHas(Attribution a) {
@@ -1548,8 +1574,13 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
                 // Only an editable field can leave: a read-only or disabled
                 // one is here because its value is, and has no say in it.
                 onRichText: canEdit ? _showRichText : null,
+                previewing: _previewing,
+                onPreview: widget.enabled ? _togglePreview : null,
               ),
-              _buildSourceHost(t, canEdit: canEdit),
+              if (_previewing)
+                _buildPreviewHost()
+              else
+                _buildSourceHost(t, canEdit: canEdit),
             ] else
               _EditorHost(
                 height: widget.height,
@@ -1768,7 +1799,32 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
       ),
       onChanged: _onHtmlChanged,
     );
-    if (widget.expand) return Expanded(child: field);
+    return _sizedHost(field);
+  }
+
+  /// The value as it will look. On white in either theme, as it is printed
+  /// and emailed: the colours in pasted HTML are chosen for paper.
+  Widget _buildPreviewHost() => _sizedHost(
+    ColoredBox(
+      color: Colors.white,
+      child: SingleChildScrollView(
+        primary: false,
+        padding: EdgeInsets.symmetric(
+          horizontal: InSpacing.md(context),
+          vertical: InSpacing.sm,
+        ),
+        child: HtmlWidget(
+          // Not the box's text, in which embedded images are cut short.
+          _showingDefault ? _seededDefault : _held,
+          textStyle: const TextStyle(color: Colors.black, fontSize: 14),
+          customWidgetBuilder: htmlInlineSvgBuilder,
+        ),
+      ),
+    ),
+  );
+
+  Widget _sizedHost(Widget child) {
+    if (widget.expand) return Expanded(child: child);
     return ConstrainedBox(
       constraints: BoxConstraints(
         minHeight: widget.height,
@@ -1778,7 +1834,7 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
           maxHeight: widget.maxHeight,
         ),
       ),
-      child: field,
+      child: child,
     );
   }
 
@@ -2159,9 +2215,20 @@ class _ToolbarButton extends StatelessWidget {
 /// there is no way back to offer, so the button gives its place to the reason:
 /// a disabled button would say only that something is unavailable.
 class _HtmlSourceStrip extends StatelessWidget {
-  const _HtmlSourceStrip({required this.forced, required this.onRichText});
+  const _HtmlSourceStrip({
+    required this.forced,
+    required this.onRichText,
+    required this.previewing,
+    required this.onPreview,
+  });
 
   final bool forced;
+
+  /// The strip is above the preview, not the box.
+  final bool previewing;
+
+  /// Switches between the two. Null for a disabled field.
+  final VoidCallback? onPreview;
 
   /// Null for a field the user cannot edit.
   final VoidCallback? onRichText;
@@ -2187,10 +2254,14 @@ class _HtmlSourceStrip extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 36),
       child: Row(
         children: [
-          Icon(Icons.code, size: 16, color: t.ink3),
+          Icon(
+            previewing ? Icons.visibility_outlined : Icons.code,
+            size: 16,
+            color: t.ink3,
+          ),
           const SizedBox(width: InSpacing.xs),
           Text(
-            context.tr('html'),
+            context.tr(previewing ? 'preview' : 'html'),
             style: TextStyle(
               color: t.ink2,
               fontSize: 12,
@@ -2199,7 +2270,7 @@ class _HtmlSourceStrip extends StatelessWidget {
           ),
           const SizedBox(width: InSpacing.sm),
           Expanded(
-            child: forced
+            child: forced && !previewing
                 ? Padding(
                     padding: const EdgeInsets.symmetric(vertical: InSpacing.xs),
                     child: Text(
@@ -2207,17 +2278,20 @@ class _HtmlSourceStrip extends StatelessWidget {
                       style: TextStyle(color: t.ink3, fontSize: 12),
                     ),
                   )
-                : Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: onRichText == null
-                        ? null
-                        : FieldActionButton(
-                            icon: Icons.notes,
-                            label: context.tr('rich_text'),
-                            onPressed: onRichText,
-                          ),
-                  ),
+                : const SizedBox.shrink(),
           ),
+          if (onPreview != null)
+            FieldActionButton(
+              icon: previewing ? Icons.code : Icons.visibility_outlined,
+              label: context.tr(previewing ? 'html' : 'preview'),
+              onPressed: onPreview,
+            ),
+          if (!forced && onRichText != null)
+            FieldActionButton(
+              icon: Icons.notes,
+              label: context.tr('rich_text'),
+              onPressed: onRichText,
+            ),
         ],
       ),
     );

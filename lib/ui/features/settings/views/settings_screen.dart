@@ -22,6 +22,7 @@ import 'package:admin/ui/features/settings/state/settings_search_controller.dart
 import 'package:admin/ui/features/settings/view_models/settings_home_summary_view_model.dart';
 import 'package:admin/ui/features/settings/views/settings_shell.dart'
     show hideSettingsListSidebar;
+import 'package:admin/ui/features/settings/widgets/settings_scope_banner.dart';
 import 'package:admin/ui/features/settings/widgets/settings_search_result.dart';
 import 'package:admin/ui/features/settings/widgets/settings_tab_strip.dart';
 import 'package:admin/ui/features/settings/widgets/settings_two_pane_scope.dart';
@@ -273,15 +274,14 @@ class _SettingsListSidebarState extends State<SettingsListSidebar> {
           addAutomaticKeepAlives: false,
           children: [
             // The narrow index only (the wide layout has the rail's switcher
-            // beside it): which company — and, scoped, which client or group
-            // — these settings belong to, and the way to another one. Not
-            // while searching: the results own the list then.
+            // beside it): which company these settings belong to, and the way
+            // to another one. Not while searching: the results own the list
+            // then.
             if (_hostOwned && !_search.isActive && me != null)
               _CompanyCard(
                 companyId: me.id,
                 name: me.displayName,
                 logoUrl: me.logoUrl,
-                level: settingsLevel,
               ),
             // No `trailing:` at either width — the trigger is pinned in the
             // chrome above (the AppBar on narrow, a strip on the wide pane).
@@ -833,9 +833,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
           ),
-          body: SettingsListSidebar(
-            searchController: _search,
-            summary: _summary,
+          body: Column(
+            children: [
+              // The way back to the company's settings from a client's or a
+              // group's. Every section shows it; the home has to as well, or
+              // someone who returns here finds no way out.
+              const SettingsScopeBanner(),
+              Expanded(
+                child: SettingsListSidebar(
+                  searchController: _search,
+                  summary: _summary,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -845,31 +855,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
 /// The phone settings home's first row: the active company, opening the
 /// existing [showCompanyPicker] (whose "New company" row is the only one —
-/// this card adds none). At client / group scope its second line names that
-/// scope instead of offering the switch, so the user sees whose settings the
-/// list below will open.
+/// this card adds none). Whose settings the list opens at client / group scope
+/// is the [SettingsScopeBanner] above it.
 class _CompanyCard extends StatelessWidget {
   const _CompanyCard({
     required this.companyId,
     required this.name,
     required this.logoUrl,
-    required this.level,
   });
 
   final String companyId;
   final String name;
   final String? logoUrl;
-  final SettingsLevelController level;
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.inTheme;
     final theme = Theme.of(context);
-    final scoped = !level.isCompany;
-    final subtitle = scoped
-        ? '${context.tr(level.isGroup ? 'group_settings' : 'client_settings')}'
-              ': ${level.targetName ?? ''}'
-        : context.tr('switch_company');
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(InRadii.r3),
       side: BorderSide(color: tokens.border),
@@ -913,11 +915,11 @@ class _CompanyCard extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          subtitle,
+                          context.tr('switch_company'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall?.copyWith(
-                            color: scoped ? tokens.accentInk : tokens.ink2,
+                            color: tokens.ink2,
                           ),
                         ),
                       ],

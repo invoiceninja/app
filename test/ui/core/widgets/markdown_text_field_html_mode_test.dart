@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -638,5 +639,48 @@ void main() {
     expect(h.emitted, [edited]);
     // Let the "Saved" toast's own timer run out.
     await tester.pump(const Duration(seconds: 4));
+  });
+
+  group('preview', () {
+    const table = '<table><tr><td>Project</td><td>Film</td></tr></table>';
+
+    testWidgets('shows a table as it will look, and goes back', (tester) async {
+      final h = await _pump(tester, table);
+      await tester.tap(find.text('Preview'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text(_notice), findsNothing);
+      expect(find.byType(HtmlWidget), findsOneWidget);
+      expect(
+        find.textContaining('Film', findRichText: true),
+        findsOneWidget,
+        reason: 'rendered, not its tags',
+      );
+
+      await tester.tap(find.text('HTML'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsOneWidget);
+      expect(h.emitted, isEmpty, reason: 'a look changes nothing');
+    });
+
+    testWidgets('has what was just typed', (tester) async {
+      final h = await _pump(tester, table);
+      final next = table.replaceFirst('Film', 'Trailer');
+      await tester.enterText(find.byType(TextField), next);
+      await tester.tap(find.text('Preview'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Trailer', findRichText: true),
+        findsOneWidget,
+      );
+      expect(h.emitted, [next]);
+    });
+
+    testWidgets('of a read-only field, but not a disabled one', (tester) async {
+      await _pump(tester, table, readOnly: true);
+      expect(find.text('Preview'), findsOneWidget);
+      await _pump(tester, table, enabled: false);
+      expect(find.text('Preview'), findsNothing);
+    });
   });
 }

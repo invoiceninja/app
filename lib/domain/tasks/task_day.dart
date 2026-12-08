@@ -1,6 +1,7 @@
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/utils/notes_html.dart';
 
 /// Calendar-day helpers shared by the task daily / weekly / monthly views.
 ///
@@ -130,10 +131,27 @@ Map<Date, List<Task>> tasksByDay(Iterable<Task> tasks) {
   return out;
 }
 
+/// What [task] is about, on one line, or blank: its description, else that of
+/// the newest time entry with one. A task has no name of its own, and someone
+/// who notes what they did on the timer leaves the description empty; the list
+/// then showed them nothing but numbers.
+///
+/// For a row that stands for the whole task. A row that is one time entry
+/// ([taskPrimaryLabel]) would put another entry's words on it.
+String taskNameOf(Task task) {
+  for (final text in [
+    task.description,
+    for (final e in task.timeLog.reversed) e.description,
+  ]) {
+    final plain = plainTextFromHtml(text, singleLine: true).trim();
+    if (plain.isNotEmpty) return plain;
+  }
+  return '';
+}
+
 /// The task's display identity for chips/rows: its description (HTML stripped,
 /// whitespace-collapsed, optionally clipped to [max] characters), falling back
-/// to `#number`, then `—`. Mirrors `kanban_card`'s identity rule so every task
-/// surface reads the same. The "secondary" line (project / client name) is
+/// to `#number`, then `—`. The "secondary" line (project / client name) is
 /// resolved separately via `ProjectNameLabel` / `ClientNameLabel` — those names
 /// are not carried on the [Task] model.
 String taskPrimaryLabel(Task task, {int max = 0}) {

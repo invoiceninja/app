@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:admin/utils/notes_html.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/columns/column_definition.dart';
+import 'package:admin/domain/tasks/task_day.dart';
 import 'package:admin/ui/core/list/cell_slot.dart';
 import 'package:admin/ui/core/list/entity_actions_popup_button.dart';
 import 'package:admin/ui/core/list/entity_list_constants.dart';
@@ -164,10 +164,10 @@ class _TaskListTileState extends State<TaskListTile> {
         ? due
         : null;
     // Plain text: a description is HTML, and the row printed its tags.
-    final description = plainTextFromHtml(t.description);
-    final identity = description.isEmpty
-        ? (t.number.isEmpty ? '—' : '#${t.number}')
-        : description;
+    final name = taskNameOf(t);
+    final identity = name.isNotEmpty
+        ? name
+        : (t.number.isEmpty ? '—' : '#${t.number}');
     final leading =
         w.showAssignee ||
         LeadingSelectSlot.reservedOnNarrow(selecting: w.selecting);

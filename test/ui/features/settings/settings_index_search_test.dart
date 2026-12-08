@@ -26,6 +26,7 @@ import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/unsaved_changes/unsaved_changes_guard.dart';
 import 'package:admin/ui/features/settings/settings_search_catalog.dart';
 import 'package:admin/ui/features/settings/state/settings_level_controller.dart';
+import 'package:admin/ui/features/settings/widgets/settings_scope_banner.dart';
 import 'package:admin/ui/features/settings/view_models/settings_home_summary_view_model.dart';
 import 'package:admin/data/models/domain/company_settings.dart';
 import 'package:admin/data/models/domain/design.dart';
@@ -591,14 +592,37 @@ void main() {
         .read<SettingsLevelController>()
         .setLevel(SettingsLevel.client, targetId: 'x', targetName: 'Acme');
     await tester.pumpAndSettle();
-    expect(
-      find.descendant(of: card, matching: find.text('Client Settings: Acme')),
-      findsOneWidget,
-    );
+    expect(find.text('Client Settings: Acme'), findsOneWidget);
 
     // Not while searching: the results own the list.
     await openSearch(tester);
     expect(card, findsNothing);
+  });
+
+  testWidgets('the phone home names a group\'s scope, and leaves it', (
+    tester,
+  ) async {
+    await pumpIndex(tester);
+    final level = tester
+        .element(find.byType(SettingsScreen))
+        .read<SettingsLevelController>();
+    level.setLevel(SettingsLevel.group, targetId: 'g', targetName: 'Wholesale');
+    await tester.pumpAndSettle();
+    final banner = find.byType(SettingsScopeBanner);
+    expect(
+      find.descendant(
+        of: banner,
+        matching: find.text('Group Settings: Wholesale'),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(
+      find.descendant(of: banner, matching: find.byIcon(Icons.close)),
+    );
+    await tester.pumpAndSettle();
+    expect(level.isCompany, isTrue);
+    expect(find.textContaining('Wholesale'), findsNothing);
   });
 
   testWidgets('the phone home shows each section\'s current value at company '

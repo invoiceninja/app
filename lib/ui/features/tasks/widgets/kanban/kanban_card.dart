@@ -15,6 +15,7 @@ import 'package:admin/app/env.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/task_status.dart';
 import 'package:admin/domain/tasks/kanban_prefs.dart';
+import 'package:admin/domain/tasks/task_day.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/detail/entity_detail_actions_row.dart';
 import 'package:admin/ui/core/list/master_detail_nav_scope.dart';
@@ -67,9 +68,10 @@ class KanbanCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.inTheme;
-    final identity = task.description.isEmpty
-        ? (task.number.isEmpty ? '—' : '#${task.number}')
-        : task.description;
+    final name = taskNameOf(task);
+    final identity = name.isNotEmpty
+        ? name
+        : (task.number.isEmpty ? '—' : '#${task.number}');
     final running = task.isRunning && task.timeLog.isNotEmpty;
     final shown = fields ?? KanbanCardField.defaults;
     bool has(KanbanCardField f) => shown.contains(f);

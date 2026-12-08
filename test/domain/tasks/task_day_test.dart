@@ -218,4 +218,17 @@ void main() {
       expect(map[Date(2026, 6, 5)], hasLength(1));
     });
   });
+
+  test('taskNameOf: the description, else the newest entry with one', () {
+    TimeEntry entry(int minute, String description) => TimeEntry(
+      start: DateTime.utc(2026, 12, 7, 12, minute),
+      stop: DateTime.utc(2026, 12, 7, 12, minute + 1),
+      description: description,
+    );
+    final log = [entry(0, 'older'), entry(5, '<p>newer</p>'), entry(9, '')];
+    final task = _t('x', number: '42').copyWith(timeLog: log);
+    expect(taskNameOf(task), 'newer');
+    expect(taskNameOf(task.copyWith(description: 'Design')), 'Design');
+    expect(taskNameOf(task.copyWith(timeLog: const [])), '');
+  });
 }

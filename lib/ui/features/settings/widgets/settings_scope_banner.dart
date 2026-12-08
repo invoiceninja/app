@@ -11,11 +11,9 @@ import 'package:admin/ui/features/settings/state/settings_level_controller.dart'
 /// future group) level it shows a one-line "Client Settings: \<Name\>"
 /// strip with a close button that resets the scope.
 ///
-/// Mounted in two places — once inside the wide-mode shell, once at the
-/// top of the per-section scaffold — so it appears regardless of layout.
-/// The widget is cheap (single `Provider.watch`), and the duplicated
-/// mount just renders one of the two depending on which path go_router
-/// picks.
+/// Mounted inside the wide-mode shell, at the top of the per-section
+/// scaffold, and on the phone's settings home, so it appears wherever the
+/// scope can be in force.
 class SettingsScopeBanner extends StatelessWidget {
   const SettingsScopeBanner({super.key});
 
