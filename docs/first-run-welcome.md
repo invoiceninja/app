@@ -102,13 +102,14 @@ The first child of both dashboard bodies, above the needs-attention band — and
 | Row | Done when |
 |---|---|
 | Set up your business | always — the wizard did it, so the bar starts with progress |
+| Add your clients | an active client |
 | Add your logo | the company has a logo, **or an `upload_logo` row is in the outbox** ("Uploading…"; `OutboxDao.watchLogoUploads` reads id and state only, never the base64 payload); a dead one shows **Retry**, which re-arms it as the Outbox screen does |
 | Send your first invoice | an active invoice past draft (all invoices − drafts, through `watchBadgeCount`) |
 | Get paid online | an active company gateway |
-| Add your clients | an active client |
 
-- Ordered for the first **sent** invoice — the moment that brings a freelancer back. Clients come last because the invoice editor creates one inline.
-- Only the next row has a filled button; the rest are quiet rows that lead to their screens. Create rows go through the dashboard's `_create`, never a bare `go` that could reuse a seeded form. The buttons sit beside the text where there is room and under it where there isn't (a phone, a long locale, a large text size). Each row's tick and text are one screen-reader node carrying `checked`.
+- In the order the work is done: clients, the logo, the first invoice, being paid for it. Until 2026-12 it was ordered for the first **sent** invoice, with clients last because the invoice editor creates one inline.
+- **A stepper, not a list** (a Claude Design redesign, 1b): the five steps side by side, each under its own segment of the bar, then one panel with the step in hand and its button. Tapping a step that isn't done shows it there; a done one is inert. A list of five rows with a button took half the first screen. The design's "about 6 min left" was left out: nothing measures it.
+- Create buttons go through the dashboard's `_create`, never a bare `go` that could reuse a seeded form. The button sits beside the words where there is room and under them where there isn't (a phone, a long locale, a large text size). Each step is one screen-reader node carrying its title, its state and `checked`.
 - A tick finished on another screen animates when the dashboard is next seen, once (`doneShown`).
 - **Hide** collapses it, with Undo; Getting started (About, the palette) brings an incomplete one back.
 - All five done: the record is marked complete at once (one success haptic, never again) and the card stays for that visit with **Done**; the next visit shows nothing.
@@ -166,5 +167,5 @@ A mobile review of the real widgets (iOS / Android metrics, notch and home-indic
 - **Display headings clamp at 1.5x text** (the wizard's step title, the Welcome's title), as iOS large titles scale less than body text; past 1.3x the Welcome gives its icon's width back to the title.
 - **The success haptic fires after the commit**, a light one on the tap: never success, then an error.
 - **The Welcome is a sheet on any phone** — decided on `shortestSide`, not width, so a landscape phone is not handed a dialog a row and a half tall. On touch a tap on the scrim closes it, counted as read like a swipe. "Can't find something?" scrolls itself into view once both size animations have run.
-- **The checklist is short on a phone**: finished steps fold into the progress line (an upload under way stays, to say so), steps after the next show their title alone, and the next step's words lead where its button does.
+- **The checklist is short on a phone**: five titles don't fit across, so a step is its segment and its number (or its tick), still a 44 px target, and the panel names the one in hand. Its words lead where its button does.
 

@@ -1,16 +1,15 @@
 import 'package:flutter/foundation.dart';
 
 /// The dashboard's "Start getting paid" checklist, as pure facts → rows
-/// (docs/first-run-welcome.md). Ordered for the first sent invoice: the
-/// business is set up already (the wizard did it, so the bar starts with
-/// progress), then the logo, then sending — clients are created inline from
-/// the invoice, so they are not a prerequisite.
+/// (docs/first-run-welcome.md). In the order the work is done: the business
+/// is set up already (the wizard did it, so the bar starts with progress),
+/// then clients, the logo, the first invoice, and being paid for it.
 ///
 /// [tapToPay] is optional and last, after every required step: offered only
 /// to someone who can finish it (an iPhone that can take Tap to Pay on iPhone,
 /// in an iPhone country), and never counted — the card is complete without it
 /// (docs/in-person-payments.md).
-enum SetupChecklistItem { business, logo, invoice, payments, clients, tapToPay }
+enum SetupChecklistItem { business, clients, logo, invoice, payments, tapToPay }
 
 /// Where the logo stands. An upload queued in the outbox counts as done — the
 /// user did it, and the row must not read "not done" while it is offline.
@@ -95,20 +94,33 @@ List<SetupChecklistRow> setupChecklistRows(SetupChecklistFacts f) {
       SetupChecklistItem.business,
       ChecklistRowState.done,
     ),
+    SetupChecklistRow(SetupChecklistItem.clients, flag(f.hasClient)),
     SetupChecklistRow(SetupChecklistItem.logo, logo),
     SetupChecklistRow(SetupChecklistItem.invoice, flag(f.sentInvoice)),
     SetupChecklistRow(SetupChecklistItem.payments, flag(f.hasGateway)),
-    SetupChecklistRow(SetupChecklistItem.clients, flag(f.hasClient)),
     if (f.tapToPay case final tapToPay?)
       SetupChecklistRow(SetupChecklistItem.tapToPay, flag(tapToPay)),
   ];
 }
 
-/// The one row that gets the filled button: the first not yet complete. A
-/// failed upload is not complete, so Retry leads. The optional Tap to Pay on
-/// iPhone row never leads.
-SetupChecklistItem? nextChecklistItem(List<SetupChecklistRow> rows) =>
-    rows.where((r) => r.counts && !r.isComplete).firstOrNull?.item;
+/// The step to do next: a logo that failed to upload, so its Retry leads,
+/// else the first not yet complete. The optional Tap to Pay on iPhone row
+/// never leads.
+SetupChecklistItem? nextChecklistItem(List<SetupChecklistRow> rows) {
+  final todo = rows.where((r) => r.counts && !r.isComplete);
+  return (todo.where((r) => r.state == ChecklistRowState.failed).firstOrNull ??
+          todo.firstOrNull)
+      ?.item;
+}
+
+/// The step the card shows: the one the user [picked] while it is still to
+/// do, else [nextChecklistItem].
+SetupChecklistItem? activeChecklistItem(
+  List<SetupChecklistRow> rows, {
+  SetupChecklistItem? picked,
+}) => rows.any((r) => r.item == picked && r.counts && !r.isComplete)
+    ? picked
+    : nextChecklistItem(rows);
 
 int completedCount(List<SetupChecklistRow> rows) =>
     rows.where((r) => r.counts && r.isComplete).length;

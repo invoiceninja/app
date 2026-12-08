@@ -9,21 +9,24 @@ void main() {
   ChecklistRowState stateOf(SetupChecklistFacts f, SetupChecklistItem i) =>
       setupChecklistRows(f).firstWhere((r) => r.item == i).state;
 
-  test('a fresh company starts one in, with the logo next', () {
+  test('a fresh company starts one in, with clients next', () {
     final rows = setupChecklistRows(const SetupChecklistFacts());
     expect(rows.map((r) => r.item), [
       for (final i in SetupChecklistItem.values)
         if (i != SetupChecklistItem.tapToPay) i,
     ], reason: 'Tap to Pay on iPhone only where it is offered');
     expect(completedCount(rows), 1);
-    expect(nextChecklistItem(rows), SetupChecklistItem.logo);
+    expect(nextChecklistItem(rows), SetupChecklistItem.clients);
   });
 
   test('a logo queued in the outbox counts as done', () {
-    const f = SetupChecklistFacts(logoUpload: LogoUploadState.uploading);
+    const f = SetupChecklistFacts(
+      hasClient: true,
+      logoUpload: LogoUploadState.uploading,
+    );
     expect(stateOf(f, SetupChecklistItem.logo), ChecklistRowState.uploading);
     final rows = setupChecklistRows(f);
-    expect(completedCount(rows), 2);
+    expect(completedCount(rows), 3);
     expect(nextChecklistItem(rows), SetupChecklistItem.invoice);
   });
 
@@ -41,11 +44,26 @@ void main() {
     expect(stateOf(f, SetupChecklistItem.logo), ChecklistRowState.done);
   });
 
-  test('sending the first invoice comes before payments and clients', () {
+  test('sending the first invoice comes before payments', () {
     const f = SetupChecklistFacts(hasLogo: true, hasClient: true);
     expect(
       nextChecklistItem(setupChecklistRows(f)),
       SetupChecklistItem.invoice,
+    );
+  });
+
+  test('a picked step shows until it is done, then the next one does', () {
+    final rows = setupChecklistRows(const SetupChecklistFacts());
+    SetupChecklistItem? shown(List<SetupChecklistRow> rows) =>
+        activeChecklistItem(rows, picked: SetupChecklistItem.invoice);
+    expect(shown(rows), SetupChecklistItem.invoice);
+    expect(
+      shown(setupChecklistRows(const SetupChecklistFacts(sentInvoice: true))),
+      SetupChecklistItem.clients,
+    );
+    expect(
+      activeChecklistItem(rows, picked: SetupChecklistItem.business),
+      SetupChecklistItem.clients,
     );
   });
 

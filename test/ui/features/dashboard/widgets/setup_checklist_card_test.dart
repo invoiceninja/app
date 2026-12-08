@@ -70,21 +70,75 @@ void main() {
     expect(find.text('below'), findsOneWidget);
   });
 
-  testWidgets('starts one in, with the logo next', (tester) async {
+  testWidgets('starts one in, with clients next', (tester) async {
     final f = await fixture();
     addTearDown(f.dispose);
     await welcome.noteSetupCompleted(userKey: null, companyId: 'c1');
     final opened = await pumpSlot(tester, f);
     expect(find.text('Start getting paid'), findsOneWidget);
     expect(find.text('1 of 5 complete'), findsOneWidget);
-    // Only the next row carries a button.
-    expect(find.byKey(const ValueKey('setup_checklist_logo')), findsOneWidget);
-    expect(find.byKey(const ValueKey('setup_checklist_invoice')), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('setup_checklist_logo')));
-    expect(opened, [kChecklistLogoRoute]);
-    // A quiet row is one tap target that leads to its screen.
-    await tester.tap(find.byKey(const ValueKey('setup_checklist_row_invoice')));
-    expect(opened.last, kChecklistInvoiceRoute);
+    // Every step is named, in order, and only the next has a button.
+    final lefts = [
+      for (final id in ['business', 'clients', 'logo', 'invoice', 'payments'])
+        tester.getTopLeft(find.byKey(ValueKey('setup_checklist_step_$id'))).dx,
+    ];
+    expect(lefts, [...lefts]..sort());
+    expect(find.text('Get paid online'), findsOneWidget);
+    expect(find.byKey(const ValueKey('setup_checklist_logo')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('setup_checklist_clients')));
+    await tester.tap(find.byKey(const ValueKey('setup_checklist_import')));
+    expect(opened, [kChecklistClientRoute, kChecklistImportRoute]);
+  });
+
+  testWidgets('tapping a step shows it, and a done one does nothing', (
+    tester,
+  ) async {
+    final f = await fixture();
+    addTearDown(f.dispose);
+    await welcome.noteSetupCompleted(userKey: null, companyId: 'c1');
+    final opened = await pumpSlot(tester, f);
+    await tester.tap(
+      find.byKey(const ValueKey('setup_checklist_step_invoice')),
+    );
+    await tester.pump();
+    expect(opened, isEmpty);
+    expect(find.byKey(const ValueKey('setup_checklist_clients')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('setup_checklist_invoice')));
+    expect(opened, [kChecklistInvoiceRoute]);
+    await tester.tap(
+      find.byKey(const ValueKey('setup_checklist_step_business')),
+    );
+    await tester.pump();
+    expect(
+      find.byKey(const ValueKey('setup_checklist_invoice')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a screen reader hears each step, done or not', (tester) async {
+    final handle = tester.ensureSemantics();
+    final f = await fixture();
+    addTearDown(f.dispose);
+    await welcome.noteSetupCompleted(userKey: null, companyId: 'c1');
+    await pumpSlot(tester, f);
+    expect(
+      tester.getSemantics(
+        find.byKey(const ValueKey('setup_checklist_step_business')),
+      ),
+      isSemantics(label: 'Set up your business, Done', isChecked: true),
+    );
+    expect(
+      tester.getSemantics(
+        find.byKey(const ValueKey('setup_checklist_step_logo')),
+      ),
+      isSemantics(
+        label: 'Add your logo, Step 3',
+        isChecked: false,
+        isButton: true,
+        hasTapAction: true,
+      ),
+    );
+    handle.dispose();
   });
 
   testWidgets('a logo still uploading counts as done', (tester) async {
@@ -98,10 +152,9 @@ void main() {
     await pumpSlot(tester, f);
     expect(find.text('Uploading…'), findsOneWidget);
     expect(find.text('2 of 5 complete'), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('setup_checklist_invoice')),
-      findsOneWidget,
-    );
+    await tester.tap(find.byKey(const ValueKey('setup_checklist_step_logo')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('setup_checklist_logo')), findsNothing);
   });
 
   testWidgets('Hide puts it away, and Undo brings it back', (tester) async {
@@ -158,14 +211,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
     }
     expect(tester.takeException(), isNull);
-    final title = tester.getRect(find.text('Add your logo').first);
+    final title = tester.getRect(find.text('Add your clients'));
     final button = tester.getRect(
-      find.byKey(const ValueKey('setup_checklist_logo')),
+      find.byKey(const ValueKey('setup_checklist_clients')),
     );
     expect(button.top, greaterThan(title.bottom));
   });
 
-  testWidgets('a phone folds finished steps away and shows titles only', (
+  testWidgets('a phone numbers the steps and names only the one in hand', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 1200);
@@ -176,18 +229,19 @@ void main() {
     await welcome.noteSetupCompleted(userKey: null, companyId: 'c1');
     final opened = await pumpSlot(tester, f);
     expect(find.text('1 of 5 complete'), findsOneWidget);
-    // "Set up your business" is done: folded into the progress line.
     expect(find.text('Set up your business'), findsNothing);
-    // The next step keeps its line; the ones after it show a title alone.
-    expect(find.text('It appears on every invoice and quote.'), findsOneWidget);
+    expect(find.text('Add your clients'), findsOneWidget);
+    expect(find.text('Send your first invoice'), findsNothing);
+    final step = find.byKey(const ValueKey('setup_checklist_step_invoice'));
+    expect(tester.getSize(step).height, greaterThanOrEqualTo(44));
+    await tester.tap(step);
+    await tester.pump();
     expect(find.text('Send your first invoice'), findsOneWidget);
-    expect(
-      find.text('Your client gets a link to view and pay it.'),
-      findsNothing,
+    // The words lead where the button does.
+    await tester.tap(
+      find.byKey(const ValueKey('setup_checklist_text_invoice')),
     );
-    // The next step's words lead where its button does.
-    await tester.tap(find.byKey(const ValueKey('setup_checklist_text_logo')));
-    expect(opened, [kChecklistLogoRoute]);
+    expect(opened, [kChecklistInvoiceRoute]);
   });
 
   testWidgets('only a fresh company lets the zero figures step back', (

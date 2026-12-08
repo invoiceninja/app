@@ -329,8 +329,12 @@ class _RevealOnceState extends State<_RevealOnce>
   }
 }
 
-/// The card itself: a title, a progress bar, and the five rows — only the
-/// next one carries a filled button.
+/// The card itself: the five steps side by side, each under its segment of
+/// the progress bar, and below them the one to do next with its button.
+/// Tapping a step that isn't done shows that one instead.
+///
+/// Where five titles don't fit across (a phone, large text) a step is its
+/// segment and its number, and the panel below names it.
 class SetupChecklistCard extends StatefulWidget {
   const SetupChecklistCard({
     super.key,
@@ -353,6 +357,9 @@ class _SetupChecklistCardState extends State<SetupChecklistCard> {
   /// Ticks to animate on this visit — read once, then remembered as shown.
   late final Set<String> _animate = widget.vm.newlyDone;
 
+  /// The step the user tapped; null (or one done since) shows the next.
+  SetupChecklistItem? _picked;
+
   @override
   void initState() {
     super.initState();
@@ -371,435 +378,546 @@ class _SetupChecklistCardState extends State<SetupChecklistCard> {
   @override
   Widget build(BuildContext context) {
     final tokens = context.inTheme;
-    final motion = InMotion.of(context);
     final rows = widget.vm.rows;
+    final steps = [
+      for (final r in rows)
+        if (r.counts) r,
+    ];
+    final optional = [
+      for (final r in rows)
+        if (!r.counts && !r.isComplete) r,
+    ];
     final done = completedCount(rows);
     final total = countedTotal(rows);
     final allDone = done == total;
-    final next = nextChecklistItem(rows);
-    final compact = MediaQuery.sizeOf(context).width < 600;
-    final barColor = allDone ? tokens.paid : tokens.accent;
+    final activeItem = activeChecklistItem(rows, picked: _picked);
+    final active = steps.where((r) => r.item == activeItem).firstOrNull;
     final pad = InSpacing.lg(context);
 
-    return Container(
+    // A Material, so each step's ink paints on the card; the border is drawn
+    // over the panel's fill, which the shape clips to the corners.
+    return Material(
       key: const ValueKey('setup_checklist'),
-      decoration: BoxDecoration(
-        color: tokens.surface,
+      color: tokens.surface,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: tokens.border),
         borderRadius: BorderRadius.circular(dashboardCardRadius(context)),
-        border: Border.all(color: tokens.border),
       ),
-      padding: EdgeInsets.fromLTRB(pad, pad, pad, InSpacing.sm),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    AnimatedSwitcher(
-                      duration: motion(const Duration(milliseconds: 200)),
-                      child: Semantics(
-                        key: ValueKey(allDone),
-                        header: true,
-                        headingLevel: 2,
-                        child: Text(
-                          context.tr(
-                            allDone
-                                ? 'checklist_done_title'
-                                : 'checklist_get_paid_title',
-                          ),
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                            color: tokens.ink,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      context.tr('checklist_progress', {
-                        'count': '$done',
-                        'total': '$total',
-                      }),
-                      style: TextStyle(fontSize: 13, color: tokens.ink3),
-                    ),
-                  ],
-                ),
-              ),
-              if (allDone)
-                FilledButton(
-                  key: const ValueKey('setup_checklist_done'),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(64, 44),
-                  ),
-                  onPressed: widget.onDone,
-                  child: Text(context.tr('done')),
-                )
-              else
-                TextButton(
-                  key: const ValueKey('setup_checklist_hide'),
-                  onPressed: widget.onHide,
-                  child: Text(context.tr('hide')),
-                ),
-            ],
-          ),
-          const SizedBox(height: InSpacing.sm),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(InRadii.r1),
-            child: SizedBox(
-              height: 4,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  ColoredBox(color: tokens.border),
-                  TweenAnimationBuilder<double>(
-                    tween: Tween(end: done / total),
-                    duration: motion(const Duration(milliseconds: 400)),
-                    curve: InMotion.move,
-                    builder: (context, v, _) => FractionallySizedBox(
-                      alignment: AlignmentDirectional.centerStart,
-                      widthFactor: v,
-                      child: AnimatedContainer(
-                        duration: motion(const Duration(milliseconds: 300)),
-                        color: barColor,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          SizedBox(height: InSpacing.md(context)),
-          // A phone keeps the card short: finished steps fold into the
-          // progress line above (an upload still under way stays, to say
-          // so), and the steps after the next show their title alone.
-          for (final row in rows)
-            if (!compact ||
-                allDone ||
-                !row.isComplete ||
-                row.state == ChecklistRowState.uploading)
-              _ChecklistRow(
-                row: row,
-                isNext: row.item == next,
-                showBody:
-                    !compact ||
-                    row.item == next ||
-                    row.state != ChecklistRowState.todo ||
-                    !row.counts,
-                animateTick: _animate.contains(row.id),
-                allDone: allDone,
-                onNavigate: widget.onNavigate,
-                onRetry: () => unawaited(widget.vm.retryLogo()),
-              ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ChecklistRow extends StatelessWidget {
-  const _ChecklistRow({
-    required this.row,
-    required this.isNext,
-    required this.animateTick,
-    required this.allDone,
-    required this.onNavigate,
-    required this.onRetry,
-    this.showBody = true,
-  });
-
-  /// The line under the title; a phone shows it only on the next step and
-  /// on a step with something to report.
-  final bool showBody;
-  final SetupChecklistRow row;
-  final bool isNext;
-  final bool animateTick;
-  final bool allDone;
-  final void Function(String route) onNavigate;
-  final VoidCallback onRetry;
-
-  (String, String) get _copy => switch (row.item) {
-    SetupChecklistItem.business => (
-      'checklist_business_title',
-      'checklist_business_body',
-    ),
-    SetupChecklistItem.logo => ('setup_logo_title', 'checklist_logo_body'),
-    SetupChecklistItem.invoice => (
-      'checklist_invoice_title',
-      'checklist_invoice_body',
-    ),
-    SetupChecklistItem.payments => (
-      'checklist_payments_title',
-      'checklist_payments_body',
-    ),
-    // Never counted: its line says so.
-    SetupChecklistItem.tapToPay => ('checklist_tap_to_pay_title', 'optional'),
-    SetupChecklistItem.clients => (
-      'checklist_clients_title',
-      'checklist_clients_body',
-    ),
-  };
-
-  /// The row's action: its label key and route; null for one with none.
-  (String, String)? get _action => switch (row.item) {
-    SetupChecklistItem.business => null,
-    SetupChecklistItem.logo => ('setup_add_logo', kChecklistLogoRoute),
-    SetupChecklistItem.invoice => ('create_invoice', kChecklistInvoiceRoute),
-    SetupChecklistItem.payments => ('connect', kChecklistGatewayRoute),
-    SetupChecklistItem.tapToPay => (
-      'terminal_tile_turn_on',
-      kChecklistTapToPayRoute,
-    ),
-    SetupChecklistItem.clients => ('new_client', kChecklistClientRoute),
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.inTheme;
-    final (titleKey, bodyKey) = _copy;
-    final complete = row.isComplete;
-    final failed = row.state == ChecklistRowState.failed;
-    final action = complete ? null : _action;
-    var body = switch (row.state) {
-      ChecklistRowState.uploading => context.tr('checklist_logo_uploading'),
-      ChecklistRowState.failed => context.tr('checklist_logo_failed'),
-      _ => context.tr(bodyKey, {'name': tapToPayNameFor(context, bodyKey)}),
-    };
-    // A new hosted Free plan account hears its client cap once, where it is
-    // about to add clients (docs/free-plan-limits.md).
-    final clientLimit = row.item == SetupChecklistItem.clients
-        ? context.read<ClientUsage?>()?.limit
-        : null;
-    if (clientLimit != null && row.state == ChecklistRowState.todo) {
-      body =
-          '$body ${context.tr('free_plan_includes_clients', {'count': formatClientCount(context, clientLimit)})}';
-    }
-    final touch = Env.isTouchPrimary;
-
-    // The row's action: Retry, the next step's button(s), or a chevron.
-    Widget? buttons;
-    if (failed) {
-      buttons = OutlinedButton(
-        key: const ValueKey('setup_checklist_retry'),
-        style: OutlinedButton.styleFrom(minimumSize: const Size(64, 40)),
-        onPressed: onRetry,
-        child: Text(context.tr('checklist_retry')),
-      );
-    } else if (action != null && isNext) {
-      buttons = Wrap(
-        spacing: InSpacing.sm,
-        runSpacing: InSpacing.xs,
-        children: [
-          if (row.item == SetupChecklistItem.clients)
-            TextButton(
-              key: const ValueKey('setup_checklist_import'),
-              onPressed: () => onNavigate(kChecklistImportRoute),
-              child: Text(context.tr('import')),
-            ),
-          FilledButton(
-            key: ValueKey('setup_checklist_${row.id}'),
-            style: FilledButton.styleFrom(minimumSize: const Size(64, 44)),
-            onPressed: () => onNavigate(action.$2),
-            child: Text(context.tr(action.$1)),
-          ),
-        ],
-      );
-    }
-    final chevron = action != null && !isNext && !failed
-        ? Icon(Icons.chevron_right, size: 20, color: tokens.ink3)
-        : null;
-
-    // The tick and the text are one node for a screen reader, which hears
-    // whether the step is done — the tick alone says it only to the eye.
-    final label = MergeSemantics(
-      child: Semantics(
-        checked: complete,
-        child: Row(
-          children: [
-            _Tick(state: row.state, animate: animateTick, allDone: allDone),
-            SizedBox(width: InSpacing.md(context)),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    context.tr(titleKey, {
-                      'name': tapToPayNameFor(context, titleKey),
-                    }),
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: complete ? tokens.ink3 : tokens.ink,
-                    ),
-                  ),
-                  if (showBody) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      body,
-                      style: TextStyle(
-                        fontSize: 13,
-                        height: 1.4,
-                        color: failed
-                            ? Theme.of(context).colorScheme.error
-                            : (complete ? tokens.ink4 : tokens.ink3),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    // Beside the text where there is room; under it, aligned with the text,
-    // where there isn't — a phone, a long locale, a large text size — so the
-    // buttons never squeeze the words to a letter a line.
-    // The next step's text leads where its button does: on a phone people
-    // tap the words, not only the button beside them.
-    final nextAction = isNext && !failed ? action : null;
-    final target = nextAction == null
-        ? label
-        : Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              key: ValueKey('setup_checklist_text_${row.id}'),
-              borderRadius: BorderRadius.circular(InRadii.r2),
-              onTap: () => onNavigate(nextAction.$2),
-              child: label,
-            ),
-          );
-
-    final content = Padding(
-      padding: const EdgeInsets.symmetric(vertical: InSpacing.sm),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final scale = MediaQuery.textScalerOf(context).scale(1);
-          final beside = constraints.maxWidth >= 560 * scale.clamp(1.0, 2.0);
-          if (buttons == null || beside) {
-            return Row(
-              children: [
-                Expanded(child: target),
-                if (buttons != null || chevron != null) ...[
-                  const SizedBox(width: InSpacing.sm),
-                  ?buttons,
-                  ?chevron,
-                ],
-              ],
-            );
-          }
+          final roomy = constraints.maxWidth >= 560 * scale.clamp(1.0, 2.0);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              target,
               Padding(
-                padding: EdgeInsetsDirectional.only(
-                  start: 24 + InSpacing.md(context),
-                  top: InSpacing.sm,
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  pad,
+                  InSpacing.sm,
+                  // The button at the end brings its own padding.
+                  allDone ? pad : InSpacing.sm,
+                  0,
                 ),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: buttons,
+                child: _header(
+                  context,
+                  roomy: roomy,
+                  allDone: allDone,
+                  done: done,
+                  total: total,
                 ),
               ),
+              Padding(
+                // Each step's own padding makes up the rest, so a hovered
+                // step's ink has room around its words.
+                padding: EdgeInsets.symmetric(horizontal: pad - 2),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final (index, row) in steps.indexed)
+                      Expanded(
+                        child: _Step(
+                          row: row,
+                          number: index + 1,
+                          active: row.item == activeItem,
+                          allDone: allDone,
+                          animateTick: _animate.contains(row.id),
+                          showTitle: roomy,
+                          onTap: row.isComplete
+                              ? null
+                              : () => setState(() => _picked = row.item),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              SizedBox(height: InSpacing.md(context)),
+              if (active != null)
+                _Panel(
+                  key: const ValueKey('setup_checklist_panel'),
+                  row: active,
+                  roomy: roomy,
+                  onNavigate: widget.onNavigate,
+                  onRetry: () => unawaited(widget.vm.retryLogo()),
+                ),
+              for (final row in optional)
+                _OptionalRow(row: row, onNavigate: widget.onNavigate),
             ],
           );
         },
       ),
     );
+  }
 
-    final sized = ConstrainedBox(
-      constraints: BoxConstraints(minHeight: touch ? InSizes.touchTarget : 0),
-      child: content,
+  Widget _header(
+    BuildContext context, {
+    required bool roomy,
+    required bool allDone,
+    required int done,
+    required int total,
+  }) {
+    final tokens = context.inTheme;
+    final title = AnimatedSwitcher(
+      duration: InMotion.of(context)(const Duration(milliseconds: 200)),
+      layoutBuilder: (current, previous) => Stack(
+        alignment: AlignmentDirectional.centerStart,
+        children: [...previous, ?current],
+      ),
+      child: Semantics(
+        key: ValueKey(allDone),
+        header: true,
+        headingLevel: 2,
+        child: Text(
+          context.tr(
+            allDone ? 'checklist_done_title' : 'checklist_get_paid_title',
+          ),
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            color: tokens.ink,
+          ),
+        ),
+      ),
     );
-    // A quiet row that leads somewhere is one tap target; the next row's
-    // button is its own target, so the row itself stays inert.
-    if (action == null || isNext || failed) return sized;
+    final progress = Text(
+      context.tr('checklist_progress', {'count': '$done', 'total': '$total'}),
+      style: TextStyle(fontSize: 13, color: tokens.ink3),
+    );
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Row(
+        children: [
+          Expanded(
+            child: roomy
+                ? title
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const SizedBox(height: InSpacing.xs),
+                      title,
+                      const SizedBox(height: 2),
+                      progress,
+                      const SizedBox(height: InSpacing.xs),
+                    ],
+                  ),
+          ),
+          if (roomy) ...[
+            const SizedBox(width: InSpacing.sm),
+            progress,
+            SizedBox(width: allDone ? InSpacing.md(context) : InSpacing.xs),
+          ],
+          if (allDone)
+            FilledButton(
+              key: const ValueKey('setup_checklist_done'),
+              style: FilledButton.styleFrom(minimumSize: const Size(64, 44)),
+              onPressed: widget.onDone,
+              child: Text(context.tr('done')),
+            )
+          else
+            TextButton(
+              key: const ValueKey('setup_checklist_hide'),
+              onPressed: widget.onHide,
+              child: Text(context.tr('hide')),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A step's title and the line under it.
+(String, String) _copyFor(SetupChecklistItem item) => switch (item) {
+  SetupChecklistItem.business => (
+    'checklist_business_title',
+    'checklist_business_body',
+  ),
+  SetupChecklistItem.clients => (
+    'checklist_clients_title',
+    'checklist_clients_body',
+  ),
+  SetupChecklistItem.logo => ('setup_logo_title', 'checklist_logo_body'),
+  SetupChecklistItem.invoice => (
+    'checklist_invoice_title',
+    'checklist_invoice_body',
+  ),
+  SetupChecklistItem.payments => (
+    'checklist_payments_title',
+    'checklist_payments_body',
+  ),
+  // Never counted: its line says so.
+  SetupChecklistItem.tapToPay => ('checklist_tap_to_pay_title', 'optional'),
+};
+
+/// A step's action: its label key and route; null for one with none.
+(String, String)? _actionFor(SetupChecklistItem item) => switch (item) {
+  SetupChecklistItem.business => null,
+  SetupChecklistItem.clients => ('new_client', kChecklistClientRoute),
+  SetupChecklistItem.logo => ('setup_add_logo', kChecklistLogoRoute),
+  SetupChecklistItem.invoice => ('create_invoice', kChecklistInvoiceRoute),
+  SetupChecklistItem.payments => ('connect', kChecklistGatewayRoute),
+  SetupChecklistItem.tapToPay => (
+    'terminal_tile_turn_on',
+    kChecklistTapToPayRoute,
+  ),
+};
+
+/// One step: its segment of the bar, then Done or its number, then its title
+/// where there is room for five.
+class _Step extends StatelessWidget {
+  const _Step({
+    required this.row,
+    required this.number,
+    required this.active,
+    required this.allDone,
+    required this.animateTick,
+    required this.showTitle,
+    required this.onTap,
+  });
+
+  final SetupChecklistRow row;
+  final int number;
+
+  /// The one the panel below is about.
+  final bool active;
+  final bool allDone;
+  final bool animateTick;
+  final bool showTitle;
+
+  /// Null for a step that's done: there is nothing to show for it.
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    final motion = InMotion.of(context);
+    final complete = row.isComplete;
+    final failed = row.state == ChecklistRowState.failed;
+    final error = Theme.of(context).colorScheme.error;
+    final fill = allDone ? tokens.paid : tokens.accent;
+    final segment = complete
+        ? fill
+        : active
+        ? Color.lerp(tokens.border, tokens.accent, 0.4)!
+        : tokens.border;
+    final labelColor = failed
+        ? error
+        : complete
+        ? (allDone ? tokens.paid : tokens.accentInk)
+        : (active ? tokens.ink : tokens.ink3);
+    final title = context.tr(_copyFor(row.item).$1);
+    final label = switch (row.state) {
+      ChecklistRowState.done => context.tr('done'),
+      ChecklistRowState.uploading => context.tr('checklist_logo_uploading'),
+      _ => '${context.tr('step')} $number',
+    };
+    final icon = switch (row.state) {
+      ChecklistRowState.done => Icons.check,
+      ChecklistRowState.uploading => Icons.cloud_upload_outlined,
+      ChecklistRowState.failed => Icons.error_outline,
+      ChecklistRowState.todo => null,
+    };
+    Widget? mark = icon == null
+        ? null
+        : Icon(icon, size: 14, color: labelColor);
+    if (mark != null && complete && animateTick && motion.enabled) {
+      mark = TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0.6, end: 1),
+        duration: InMotion.base,
+        curve: Curves.easeOutBack,
+        builder: (context, v, child) => Transform.scale(
+          scale: v,
+          child: Opacity(opacity: ((v - 0.6) / 0.4).clamp(0, 1), child: child),
+        ),
+        child: mark,
+      );
+    }
+    final style = TextStyle(
+      fontSize: 12,
+      fontWeight: FontWeight.w600,
+      color: labelColor,
+    );
+
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: 2,
+        vertical: InSpacing.xs,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AnimatedContainer(
+            duration: motion(const Duration(milliseconds: 300)),
+            height: 4,
+            decoration: BoxDecoration(
+              color: segment,
+              borderRadius: BorderRadius.circular(InRadii.r1),
+            ),
+          ),
+          const SizedBox(height: InSpacing.sm),
+          if (!showTitle)
+            // A phone: the number or the mark; the panel names the step.
+            Center(child: mark ?? Text('$number', style: style))
+          else ...[
+            Row(
+              children: [
+                if (mark != null) ...[mark, const SizedBox(width: 4)],
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: style,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: InSpacing.xs),
+            // Clear of the next step's, where two titles would run together.
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: InSpacing.sm),
+              child: Text(
+                title,
+                style: TextStyle(
+                  fontSize: 14,
+                  height: 1.3,
+                  fontWeight: FontWeight.w600,
+                  color: active
+                      ? tokens.ink
+                      : (complete ? tokens.ink3 : tokens.ink2),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
     return Semantics(
-      // The whole row is the one destination (no name link inside it).
-      link: action.$2.isNotEmpty,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          key: ValueKey('setup_checklist_row_${row.id}'),
-          borderRadius: BorderRadius.circular(InRadii.r2),
-          onTap: () => onNavigate(action.$2),
-          child: sized,
+      key: ValueKey('setup_checklist_step_${row.id}'),
+      // One node, saying all of it: the mark and the colours say it only to
+      // the eye, and a phone draws no title.
+      label: '$title, $label',
+      checked: complete,
+      selected: active,
+      button: onTap != null,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(InRadii.r2),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: Env.isTouchPrimary ? InSizes.touchTarget : 0,
+          ),
+          child: content,
         ),
       ),
     );
   }
 }
 
-/// ✓ in a filled circle when done (scaling in once when it just became so),
-/// an upload arrow while the logo is on its way, a warning when it failed,
-/// an empty ring otherwise.
-class _Tick extends StatelessWidget {
-  const _Tick({
-    required this.state,
-    required this.animate,
-    required this.allDone,
+/// The step in hand, with its button: the next one, or the one tapped.
+class _Panel extends StatelessWidget {
+  const _Panel({
+    super.key,
+    required this.row,
+    required this.roomy,
+    required this.onNavigate,
+    required this.onRetry,
   });
 
-  final ChecklistRowState state;
-  final bool animate;
-  final bool allDone;
+  final SetupChecklistRow row;
+
+  /// The button goes beside the words; else under them, so it never squeezes
+  /// them to a letter a line.
+  final bool roomy;
+  final void Function(String route) onNavigate;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.inTheme;
-    final motion = InMotion.of(context);
-    const size = 24.0;
-    switch (state) {
-      case ChecklistRowState.todo:
-        return Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: tokens.borderStrong, width: 1.5),
-          ),
-        );
-      case ChecklistRowState.failed:
-        return Icon(
-          Icons.error_outline,
-          size: size,
-          color: Theme.of(context).colorScheme.error,
-        );
-      case ChecklistRowState.uploading:
-        return Icon(
-          Icons.cloud_upload_outlined,
-          size: size,
-          color: tokens.ink3,
-        );
-      case ChecklistRowState.done:
-        final color = allDone ? tokens.paid : tokens.accent;
-        final dot = AnimatedContainer(
-          duration: motion(const Duration(milliseconds: 300)),
-          width: size,
-          height: size,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          child: Icon(Icons.check, size: 16, color: tokens.onAccent),
-        );
-        if (!animate || !motion.enabled) return dot;
-        return TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0.6, end: 1),
-          duration: InMotion.base,
-          curve: Curves.easeOutBack,
-          builder: (context, v, child) => Transform.scale(
-            scale: v,
-            child: Opacity(
-              opacity: ((v - 0.6) / 0.4).clamp(0, 1),
-              child: child,
-            ),
-          ),
-          child: dot,
-        );
+    final (titleKey, bodyKey) = _copyFor(row.item);
+    final failed = row.state == ChecklistRowState.failed;
+    final action = _actionFor(row.item);
+    var body = context.tr(failed ? 'checklist_logo_failed' : bodyKey);
+    // A new hosted Free plan account hears its client cap once, where it is
+    // about to add clients (docs/free-plan-limits.md).
+    final clientLimit = row.item == SetupChecklistItem.clients
+        ? context.read<ClientUsage?>()?.limit
+        : null;
+    if (clientLimit != null) {
+      body =
+          '$body ${context.tr('free_plan_includes_clients', {'count': formatClientCount(context, clientLimit)})}';
     }
+
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          context.tr(titleKey),
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+            color: tokens.ink,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          body,
+          style: TextStyle(
+            fontSize: 13,
+            height: 1.4,
+            color: failed ? Theme.of(context).colorScheme.error : tokens.ink2,
+          ),
+        ),
+      ],
+    );
+    final secondary = row.item == SetupChecklistItem.clients
+        ? TextButton(
+            key: const ValueKey('setup_checklist_import'),
+            style: TextButton.styleFrom(minimumSize: const Size(64, 44)),
+            onPressed: () => onNavigate(kChecklistImportRoute),
+            child: Text(context.tr('import')),
+          )
+        : null;
+    final primary = action == null
+        ? null
+        : FilledButton(
+            key: ValueKey('setup_checklist_${row.id}'),
+            style: FilledButton.styleFrom(minimumSize: const Size(64, 44)),
+            onPressed: () => onNavigate(action.$2),
+            child: Text(context.tr(action.$1)),
+          );
+    final Widget buttons = failed
+        ? OutlinedButton(
+            key: const ValueKey('setup_checklist_retry'),
+            style: OutlinedButton.styleFrom(minimumSize: const Size(64, 44)),
+            onPressed: onRetry,
+            child: Text(context.tr('checklist_retry')),
+          )
+        : Wrap(
+            spacing: InSpacing.sm,
+            runSpacing: InSpacing.xs,
+            // The filled button at the edge the eye is on: the end beside
+            // the words, the start under them.
+            children: roomy ? [?secondary, ?primary] : [?primary, ?secondary],
+          );
+    // The words lead where the button does: on a phone people tap the words,
+    // not only the button beside them.
+    final target = failed || action == null
+        ? words
+        : InkWell(
+            key: ValueKey('setup_checklist_text_${row.id}'),
+            borderRadius: BorderRadius.circular(InRadii.r2),
+            onTap: () => onNavigate(action.$2),
+            child: words,
+          );
+    final pad = InSpacing.lg(context);
+    // Its own Material, so the words' ink paints over the fill.
+    return Material(
+      color: tokens.surfaceAlt,
+      shape: Border(top: BorderSide(color: tokens.border)),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: pad, vertical: pad),
+        child: roomy
+            ? Row(
+                children: [
+                  Expanded(child: target),
+                  SizedBox(width: InSpacing.lg(context)),
+                  buttons,
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  target,
+                  SizedBox(height: InSpacing.md(context)),
+                  buttons,
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+/// The optional Tap to Pay on iPhone step, last and never counted: one target
+/// that leads to its screen.
+class _OptionalRow extends StatelessWidget {
+  const _OptionalRow({required this.row, required this.onNavigate});
+
+  final SetupChecklistRow row;
+  final void Function(String route) onNavigate;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    final (titleKey, bodyKey) = _copyFor(row.item);
+    final action = _actionFor(row.item);
+    return Semantics(
+      button: true,
+      child: InkWell(
+        key: ValueKey('setup_checklist_row_${row.id}'),
+        onTap: action == null ? null : () => onNavigate(action.$2),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: InSizes.touchTarget),
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: tokens.border)),
+          ),
+          padding: EdgeInsets.symmetric(
+            horizontal: InSpacing.lg(context),
+            vertical: InSpacing.sm,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text.rich(
+                  TextSpan(
+                    text: context.tr(titleKey, {
+                      'name': tapToPayNameFor(context, titleKey),
+                    }),
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: tokens.ink,
+                    ),
+                    children: [
+                      TextSpan(
+                        text: ' · ${context.tr(bodyKey)}',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w400,
+                          color: tokens.ink3,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Icon(Icons.chevron_right, size: 20, color: tokens.ink3),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
