@@ -1,0 +1,6 @@
+- Simpler sign-up and login screens
+- See what's deleted, and export your data, before deleting your account
+- A smaller getting started checklist
+- New clients, vendors and projects open on their own page
+- An account deletion that failed is never tried again later
+- Settings pages no longer jump back to the last one

@@ -309,6 +309,36 @@ List<ReleaseNotes> releasesToShow({
 
 const List<ReleaseNotes> kReleaseNotes = [
   ReleaseNotes(
+    version: '5.1.42',
+    items: [
+      ReleaseNoteItem('Updated: Simpler sign-up and login screens'),
+      ReleaseNoteItem(
+        'Updated: Deleting your account shows what will be deleted, and lets '
+        'you export your data first',
+      ),
+      ReleaseNoteItem(
+        'Updated: The getting started checklist takes up less of the '
+        'dashboard',
+      ),
+      ReleaseNoteItem(
+        'Updated: A new client, vendor or project opens on its own page once '
+        'you save it',
+      ),
+      ReleaseNoteItem(
+        'Fixed: An account deletion that failed could be tried again later, '
+        'even after you cancelled it',
+      ),
+      ReleaseNoteItem(
+        'Fixed: Opening another settings page could take you back to the one '
+        'you left',
+      ),
+      ReleaseNoteItem(
+        'Fixed: Links keep the hand cursor on a record\'s page',
+        hiddenOn: {ReleaseNoteSurface.nativePhone},
+      ),
+    ],
+  ),
+  ReleaseNotes(
     version: '5.1.41',
     highlights: [
       ReleaseHighlight(
