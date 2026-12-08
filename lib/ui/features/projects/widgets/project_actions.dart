@@ -518,6 +518,7 @@ class ProjectActions {
           entity: RunTemplateEntity.project,
           ids: [project.id],
           hasUnsyncedEdits: project.isDirty,
+          attachable: !project.isDeleted,
         );
     }
   }

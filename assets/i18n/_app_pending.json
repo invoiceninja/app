@@ -3555,5 +3555,8 @@
   "store_restored": "Your purchases are restored",
   "store_restore_already": "Your purchases are already on this account",
   "store_restore_other_account": "Your purchase was made for another Invoice Ninja account",
-  "store_restore_later": "A purchase was found but couldn't be applied yet. We'll keep trying."
+  "store_restore_later": "A purchase was found but couldn't be applied yet. We'll keep trying.",
+  "add_to_documents": "Add to Documents",
+  "added_to_documents": "Added to Documents",
+  "dropzone_paste_hint": "or press :shortcut to paste"
 }

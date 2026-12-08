@@ -53,6 +53,10 @@ record's actions menu and from its list's bulk bar:
   (`showDocumentViewer`) with Download; the viewer owns the spinner, the error
   and Retry. Closing it stops the polling (`isCancelled`). Retry starts a
   *fresh job*, because the hash it polled may already have been consumed.
+- **Add to Documents**, beside the viewer's Download, keeps the PDF as one of
+  the record's documents (invoiceninja/app#237): an ordinary upload through the
+  outbox, offered for a single record that isn't deleted, where the plan allows
+  attachments. A merged PDF belongs to no one record, so a list run has none.
 - **Send Email** on → one call, then a toast; there is no hash to poll.
 - **Reading the PDF back needs more than starting the job.** The bulk action
   asks only `can('view')` of the records; `templates/preview/<hash>` is guarded

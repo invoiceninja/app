@@ -655,6 +655,7 @@ class CreditActions {
           entity: RunTemplateEntity.credit,
           ids: [credit.id],
           hasUnsyncedEdits: credit.isDirty,
+          attachable: !credit.isDeleted,
         );
     }
   }

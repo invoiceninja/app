@@ -1,16 +1,19 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/gestures.dart' show HitTestEntry, HitTestResult;
+import 'package:flutter/services.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/data/services/upload_source.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/utils/clipboard_files.dart';
+import 'package:admin/ui/core/utils/platform_modifier.dart';
+import 'package:admin/ui/core/utils/text_input_focus.dart';
 import 'package:admin/ui/core/widgets/dashed_border.dart';
 import 'package:admin/ui/core/widgets/document_capture.dart';
 import 'package:admin/ui/core/widgets/icon_label_tile.dart';
@@ -96,6 +99,7 @@ class FileDropZone extends StatefulWidget {
     this.enabled = true,
     this.idleLabelKey,
     this.allowPhotos = false,
+    this.allowPaste = false,
   });
 
   /// Extension allowlist (no leading dot) passed to the picker and — on web —
@@ -124,6 +128,11 @@ class FileDropZone extends StatefulWidget {
   /// a logo, a certificate or an import file has no business being a photo.
   final bool allowPhotos;
 
+  /// Take what is on the clipboard on ⌘V / Ctrl+V, and say so; ignored on
+  /// touch. For a record's documents, not for a box that makes something of
+  /// its own from whatever it is given (a DocuNinja document).
+  final bool allowPaste;
+
   @override
   State<FileDropZone> createState() => _FileDropZoneState();
 }
@@ -136,6 +145,58 @@ class _FileDropZoneState extends State<FileDropZone> {
 
   /// A picker is open. A second tap would stack another one over it.
   bool _picking = false;
+
+  /// Whether ⌘V / Ctrl+V attaches what is on the clipboard here.
+  bool get _takesPaste => widget.allowPaste && !Env.isTouchPrimary;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_takesPaste) HardwareKeyboard.instance.addHandler(_onKey);
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
+    super.dispose();
+  }
+
+  /// Pastes a screenshot or a copied file (invoiceninja/admin-portal#640),
+  /// while this box is the thing in front of the user: on screen, uncovered,
+  /// with no text field to paste into.
+  ///
+  /// Not a `Shortcuts` entry: those fire only under the focus, and nothing in
+  /// a Documents tab takes it.
+  bool _onKey(KeyEvent event) {
+    if (event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.keyV ||
+        !_pasteChord.accepts(event, HardwareKeyboard.instance)) {
+      return false;
+    }
+    if (!widget.enabled || _picking || isTextInputFocused()) return false;
+    if (!TickerMode.valuesOf(context).enabled || !_isInView) return false;
+    unawaited(_run(clipboardUploadSources));
+    return true;
+  }
+
+  static bool get _apple => platformModifierLabel() == '⌘';
+
+  static SingleActivator get _pasteChord {
+    final apple = _apple;
+    return SingleActivator(
+      LogicalKeyboardKey.keyV,
+      meta: apple,
+      control: !apple,
+      includeRepeats: false,
+    );
+  }
+
+  /// Whether the box's middle is on screen with nothing over it.
+  bool get _isInView {
+    final box = _boxKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return false;
+    return _reaches(box.localToGlobal(box.size.center(Offset.zero)));
+  }
 
   /// Which tile's work is under way (`_photoTiles`), for its spinner: the
   /// picker, then the photo's processing and [FileDropZone.onFiles] — a big
@@ -331,6 +392,16 @@ class _FileDropZoneState extends State<FileDropZone> {
                 fontWeight: FontWeight.w500,
               ),
             ),
+            if (_takesPaste) ...[
+              const SizedBox(height: InSpacing.xs),
+              Text(
+                context.tr('dropzone_paste_hint', {
+                  'shortcut': _apple ? '⌘V' : 'Ctrl+V',
+                }),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: tokens.ink3, fontSize: 12),
+              ),
+            ],
           ],
         ),
       ),

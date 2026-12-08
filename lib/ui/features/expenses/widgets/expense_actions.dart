@@ -409,6 +409,7 @@ class ExpenseActions {
           entity: RunTemplateEntity.expense,
           ids: [expense.id],
           hasUnsyncedEdits: expense.isDirty,
+          attachable: !expense.isDeleted,
         );
       case ExpenseAction.addToInvoice:
         if (!requireSynced(context, expense.id)) return;

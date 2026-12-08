@@ -23,24 +23,36 @@ import 'package:admin/ui/core/fold_geometry.dart';
 /// the API token. The document's own `url` is never opened: it is an API route
 /// that answers a browser with `{"message":"Invalid token"}`
 /// (`docs/document-urls.md`).
+///
+/// [onAttach] adds the file to a record's documents, for one that isn't a
+/// document yet (a template's PDF); null leaves the button out.
 Future<void> showDocumentViewer(
   BuildContext context, {
   required Document doc,
   required Future<Uint8List> Function() fetch,
+  Future<void> Function(Uint8List bytes)? onAttach,
 }) => showDialog<void>(
   context: context,
   anchorPoint: foldAnchorPoint(context),
-  builder: (_) => DocumentViewer(doc: doc, fetch: fetch),
+  builder: (_) => DocumentViewer(doc: doc, fetch: fetch, onAttach: onAttach),
 );
 
 /// The viewer [showDocumentViewer] puts in a dialog — full screen on a narrow
 /// window, a large windowed dialog otherwise. Public so it can be pumped on
 /// its own in a test.
 class DocumentViewer extends StatefulWidget {
-  const DocumentViewer({super.key, required this.doc, required this.fetch});
+  const DocumentViewer({
+    super.key,
+    required this.doc,
+    required this.fetch,
+    this.onAttach,
+  });
 
   final Document doc;
   final Future<Uint8List> Function() fetch;
+
+  /// See [showDocumentViewer].
+  final Future<void> Function(Uint8List bytes)? onAttach;
 
   @override
   State<DocumentViewer> createState() => _DocumentViewerState();
@@ -70,6 +82,10 @@ class _DocumentViewerState extends State<DocumentViewer> {
   /// the bar saves.
   Uint8List? _bytes;
 
+  /// The copy of [_bytes] already attached, or on its way: one file is added
+  /// once, however often the button is tapped.
+  Uint8List? _attached;
+
   Document get _doc => widget.doc;
 
   String get _title => _doc.name.isNotEmpty ? _doc.name : _doc.hash;
@@ -84,6 +100,38 @@ class _DocumentViewerState extends State<DocumentViewer> {
     );
   }
 
+  Future<void> _attach() async {
+    final bytes = _bytes;
+    final attach = widget.onAttach;
+    if (bytes == null || attach == null) return;
+    setState(() => _attached = bytes);
+    try {
+      await attach(bytes);
+      if (!mounted) return;
+      Notify.success(context, context.tr('added_to_documents'));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _attached = null);
+      Notify.error(context, context.tr('error_uploading_document'), error: e);
+    }
+  }
+
+  Widget _attachButton(BuildContext context) {
+    final done = identical(_attached, _bytes);
+    final icon = Icon(done ? Icons.check : Icons.note_add_outlined);
+    final onPressed = done ? null : _attach;
+    final label = context.tr(done ? 'added_to_documents' : 'add_to_documents');
+    const key = ValueKey('document_viewer_attach');
+    return MediaQuery.sizeOf(context).width < Breakpoints.wide
+        ? IconButton(key: key, icon: icon, tooltip: label, onPressed: onPressed)
+        : TextButton.icon(
+            key: key,
+            icon: icon,
+            label: Text(label),
+            onPressed: onPressed,
+          );
+  }
+
   @override
   Widget build(BuildContext context) {
     final scaffold = Scaffold(
@@ -95,6 +143,7 @@ class _DocumentViewerState extends State<DocumentViewer> {
         ),
         title: Text(_title, overflow: TextOverflow.ellipsis),
         actions: [
+          if (_bytes != null && widget.onAttach != null) _attachButton(context),
           if (_bytes != null)
             IconButton(
               icon: const Icon(Icons.download_outlined),

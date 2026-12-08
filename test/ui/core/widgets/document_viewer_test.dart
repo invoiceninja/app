@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -6,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:printing/printing.dart';
+import 'package:provider/provider.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/theme.dart';
@@ -16,6 +18,7 @@ import 'package:admin/data/services/documents_api.dart';
 import 'package:admin/data/services/password_cache.dart';
 import 'package:admin/ui/core/widgets/document_viewer.dart';
 import 'package:admin/ui/core/widgets/error_view.dart';
+import 'package:admin/ui/core/widgets/toast_controller.dart';
 
 import '../../../_localization_helper.dart';
 
@@ -75,6 +78,84 @@ void main() {
     expect(find.text('receipt.pdf'), findsOneWidget);
     // Download is offered once the bytes are in hand.
     expect(find.byTooltip('Download'), findsOneWidget);
+  });
+
+  group('Add to Documents', () {
+    final button = find.byKey(const ValueKey('document_viewer_attach'));
+
+    Future<ToastController> pump(
+      WidgetTester tester, {
+      Future<void> Function(Uint8List)? onAttach,
+      Future<Uint8List> Function()? fetch,
+    }) async {
+      final toasts = ToastController();
+      addTearDown(() {
+        toasts.clearAll();
+        toasts.dispose();
+      });
+      await tester.pumpWidget(
+        ChangeNotifierProvider<ToastController>.value(
+          value: toasts,
+          child: MaterialApp(
+            theme: buildInTheme(InTheme.light),
+            localizationsDelegates: kTestLocalizationsDelegates,
+            supportedLocales: kTestSupportedLocales,
+            home: DocumentViewer(
+              doc: _pdfDoc,
+              fetch: fetch ?? () async => _pdf,
+              onAttach: onAttach,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      return toasts;
+    }
+
+    testWidgets('only where there is a record to add it to, once the file is '
+        'here', (tester) async {
+      await pump(tester);
+      expect(button, findsNothing);
+
+      await tester.pumpWidget(const SizedBox());
+      await pump(
+        tester,
+        onAttach: (_) async {},
+        fetch: () => Completer<Uint8List>().future,
+      );
+      expect(button, findsNothing);
+    });
+
+    testWidgets('adds the file once', (tester) async {
+      final added = <Uint8List>[];
+      final toasts = await pump(
+        tester,
+        onAttach: (bytes) async => added.add(bytes),
+      );
+      await tester.tap(button);
+      await tester.pump();
+      await tester.tap(button, warnIfMissed: false);
+      await tester.pump();
+      expect(added, [_pdf]);
+      expect(toasts.toasts.single.message, 'Added to Documents');
+    });
+
+    testWidgets('a failure says so, and can be tried again', (tester) async {
+      var tries = 0;
+      final toasts = await pump(
+        tester,
+        onAttach: (_) async {
+          if (tries++ == 0) throw StateError('disk full');
+        },
+      );
+      await tester.tap(button);
+      await tester.pump();
+      expect(toasts.toasts.single.message, isNot('Added to Documents'));
+      await tester.tap(button);
+      await tester.pump();
+      expect(tries, 2);
+    });
   });
 
   testWidgets('an image opens zoomable', (tester) async {

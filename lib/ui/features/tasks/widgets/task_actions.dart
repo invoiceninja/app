@@ -573,6 +573,7 @@ class TaskActions {
           entity: RunTemplateEntity.task,
           ids: [task.id],
           hasUnsyncedEdits: task.isDirty,
+          attachable: !task.isDeleted,
         );
       case TaskAction.logCall:
         await promptLogCallFor(

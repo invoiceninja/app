@@ -524,6 +524,7 @@ class ClientActions {
           entity: RunTemplateEntity.client,
           ids: [client.id],
           hasUnsyncedEdits: client.isDirty,
+          attachable: !client.isDeleted,
         );
       case ClientAction.clientPortal:
         if (!requireSynced(context, client.id)) return;

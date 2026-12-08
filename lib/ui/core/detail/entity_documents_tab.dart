@@ -166,6 +166,7 @@ class _EntityDocumentsTabState extends State<EntityDocumentsTab> {
       allowedExtensions: kDocumentAllowedExtensions,
       allowMultiple: true,
       allowPhotos: true,
+      allowPaste: true,
       onFiles: _validateAndUpload,
     );
   }

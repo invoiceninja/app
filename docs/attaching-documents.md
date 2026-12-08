@@ -50,3 +50,14 @@ Why not upload on Save, like a create form: the record already exists, its recor
 The subscription starts when the panel mounts, and that is enough: the list can change from the form only through the panel. It is not read again at Save — opening and closing a Drift stream there leaves Drift's close timer pending (widget tests fail on it), and `peek` is a first-frame seed, not a source of truth. A record whose create hasn't synced (`tmp_`) still gets "Save the record to upload documents", as on its record screen.
 
 Pinned by `test/ui/core/edit/generic_edit_view_model_saved_documents_test.dart`.
+
+## ⌘V / Ctrl+V attaches what is on the clipboard
+
+With a Documents box on screen, the paste chord attaches the clipboard's files, or else its image (invoiceninja/admin-portal#640: a Windows snip straight onto a task). The box says so under its hint. `FileDropZone.allowPaste` turns it on for a record's documents and the company's; a box that makes something of its own from whatever it is given (a DocuNinja document) leaves it off.
+
+- **It is a `HardwareKeyboard` handler, not a `Shortcuts` entry.** A shortcut fires only under the focus, and nothing in a Documents tab takes it. So the box itself asks whether it is what the user is looking at: no text field focused (that paste is the field's), its branch not offstage, and a hit test at its middle reaching it (no dialog or page over it, not scrolled away).
+- **Files before the image** (`clipboardUploadSources`): copying a file in Finder or Explorer puts its icon on the clipboard as an image too.
+- **An image the server won't take is made a PNG.** Windows hands over a BMP. It travels as bytes in the outbox row, so nothing on disk can go missing before an offline upload is sent.
+- **The clipboard is read only on the chord**, through `pasteboard`. A browser may ask the user first; refused, or with only text on the clipboard, nothing happens.
+
+Pinned by `test/ui/core/widgets/file_drop_zone_paste_test.dart`.

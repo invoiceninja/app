@@ -82,6 +82,7 @@ class CreateFormDocumentsPanel extends StatelessWidget {
           allowedExtensions: kDocumentAllowedExtensions,
           allowMultiple: true,
           allowPhotos: true,
+          allowPaste: true,
           enabled: !locked,
           onFiles: (sources) => _add(context, sources),
         ),

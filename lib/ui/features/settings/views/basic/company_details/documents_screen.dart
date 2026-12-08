@@ -114,6 +114,7 @@ class CompanyDetailsDocumentsScreen extends StatelessWidget {
               allowedExtensions: kDocumentAllowedExtensions,
               allowMultiple: true,
               allowPhotos: true,
+              allowPaste: true,
               onFiles: (sources) =>
                   _validateAndUpload(context, services, vm, sources),
             ),

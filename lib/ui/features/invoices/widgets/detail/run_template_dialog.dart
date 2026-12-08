@@ -6,16 +6,21 @@ import 'package:admin/app/services.dart';
 import 'package:admin/data/db/dao/outbox_dao.dart';
 import 'package:admin/data/models/domain/design.dart';
 import 'package:admin/data/models/domain/document.dart';
+import 'package:admin/data/repositories/document_bearing_repository.dart';
 import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/data/services/run_template_api.dart';
+import 'package:admin/data/services/upload_source.dart';
 import 'package:admin/domain/run_template.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 import 'package:admin/ui/core/list/entity_list_screen_scaffold.dart';
+import 'package:admin/ui/core/widgets/attachments_plan_gate.dart';
 import 'package:admin/ui/core/widgets/document_viewer.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/core/widgets/searchable_dropdown_field.dart';
+import 'package:admin/utils/document_preview.dart';
+import 'package:admin/utils/file_names.dart';
 
 /// Run Template on [ids] — one record from its actions menu, or a list
 /// selection (the server merges them into one PDF).
@@ -33,6 +38,9 @@ import 'package:admin/ui/core/widgets/searchable_dropdown_field.dart';
 /// is also checked against the outbox ([runTemplateHasQueuedChanges]), on the
 /// single and the bulk path alike.
 ///
+/// [attachable] is whether the PDF may be kept as one of the record's
+/// documents (invoiceninja/app#237): a single record, not deleted.
+///
 /// Returns false when the user backed out — the list bulk bar keeps its
 /// selection then ([SelectionActionOutcome.cancelled], via
 /// [runTemplateOnSelection]).
@@ -41,6 +49,7 @@ Future<bool> runTemplate(
   required RunTemplateEntity entity,
   required List<String> ids,
   bool hasUnsyncedEdits = false,
+  bool attachable = false,
 }) async {
   if (ids.isEmpty) return false;
   final services = context.read<Services>();
@@ -99,9 +108,27 @@ Future<bool> runTemplate(
   var closed = false;
   final timedOut = context.tr('run_template_timed_out');
   final refused = context.tr('run_template_pdf_refused');
+  final doc = Document(name: choice.template.name, type: 'pdf');
+  final companyId = session?.currentCompanyId ?? '';
+  final attaches =
+      attachable &&
+      ids.length == 1 &&
+      !ids.single.startsWith('tmp_') &&
+      companyId.isNotEmpty &&
+      attachmentsAllowed(context);
   await showDocumentViewer(
     context,
-    doc: Document(name: choice.template.name, type: 'pdf'),
+    doc: doc,
+    onAttach: !attaches
+        ? null
+        : (bytes) => runTemplateDocuments(services, entity).uploadDocument(
+            companyId: companyId,
+            entityId: ids.single,
+            source: BytesUploadSource(
+              bytes,
+              sanitizeFileName(documentFileName(doc.name, doc.type)),
+            ),
+          ),
     fetch: () async {
       try {
         final hash = await api.start(
@@ -126,6 +153,22 @@ Future<bool> runTemplate(
   closed = true;
   return true;
 }
+
+/// Where an [entity] record's documents are uploaded.
+DocumentBearingRepository runTemplateDocuments(
+  Services services,
+  RunTemplateEntity entity,
+) => switch (entity) {
+  RunTemplateEntity.invoice => services.invoices,
+  RunTemplateEntity.quote => services.quotes,
+  RunTemplateEntity.credit => services.credits,
+  RunTemplateEntity.purchaseOrder => services.purchaseOrders,
+  RunTemplateEntity.project => services.projects,
+  RunTemplateEntity.expense => services.expenses,
+  RunTemplateEntity.client => services.clients,
+  RunTemplateEntity.payment => services.payments,
+  RunTemplateEntity.task => services.tasks,
+};
 
 /// Whether any of [ids] still has a change of its fields in the outbox —
 /// `pending`, `in_flight` or `unconfirmed` (`OutboxDao.hasActiveRowsForEntity`,
