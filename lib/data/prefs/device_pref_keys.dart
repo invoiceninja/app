@@ -626,6 +626,14 @@ abstract final class DevicePrefKeys {
     PrefScope.account,
   );
 
+  /// Whether closing the window on Windows has been explained: it stays in the
+  /// taskbar while a timer runs (docs/menu-bar-timer.md).
+  static const trayHintShown = PrefKey<bool>(
+    'tray_hint_shown',
+    PrefCodec.boolean,
+    PrefScope.device,
+  );
+
   /// In the order they were added; append new keys at the end.
   static const List<PrefKey<Object>> all = [
     locale,
@@ -690,6 +698,7 @@ abstract final class DevicePrefKeys {
     menuBarAnimations,
     menuBarTotals,
     menuBarTotalsFetch,
+    trayHintShown,
   ];
 
   /// The account preferences a sign-out keeps aside for the SAME user's

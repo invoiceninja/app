@@ -54,6 +54,14 @@ END
 // remains consistent on all systems.
 IDI_APP_ICON            ICON                    "resources\\app_icon.ico"
 
+// The tray timer, for a dark taskbar and a light one (tools/tray_icons).
+IDI_TRAY_AWAKE_DARK     ICON                    "resources\\tray\\awake_dark.ico"
+IDI_TRAY_AWAKE_LIGHT    ICON                    "resources\\tray\\awake_light.ico"
+IDI_TRAY_ASLEEP_DARK    ICON                    "resources\\tray\\asleep_dark.ico"
+IDI_TRAY_ASLEEP_LIGHT   ICON                    "resources\\tray\\asleep_light.ico"
+IDI_TRAY_WARY_DARK      ICON                    "resources\\tray\\wary_dark.ico"
+IDI_TRAY_WARY_LIGHT     ICON                    "resources\\tray\\wary_light.ico"
+
 
 /////////////////////////////////////////////////////////////////////////////
 //

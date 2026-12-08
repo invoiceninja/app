@@ -89,6 +89,9 @@ const kDeviceSettingsAppearanceSearchKeys = <String>[
   'menu_bar_timer_help',
   'menu_bar_animations',
   'menu_bar_animations_help',
+  'taskbar',
+  'taskbar_timer',
+  'taskbar_timer_help',
   ...kDashboardPanelsSearchKeys,
   ...kSidebarMenuSearchKeys,
   ...kSidebarCountersSearchKeys,
@@ -795,8 +798,8 @@ class _PrivateNotesToneRow extends StatelessWidget {
 /// fading it when the scrolling stops — the other half of the beta report
 /// that the scroll bar was hard to find (docs/scrollbars.md). Beside Density,
 /// the other "how the screen reads" control. Pointer platforms only.
-/// The Mac's menu bar timer (docs/menu-bar-timer.md): whether it shows, and
-/// whether it moves.
+/// The timer in the Mac's menu bar or Windows' taskbar
+/// (docs/menu-bar-timer.md): whether it shows and, on the Mac, whether it moves.
 class _MenuBarSection extends StatelessWidget {
   const _MenuBarSection();
 
@@ -808,23 +811,28 @@ class _MenuBarSection extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([shown, animated]),
       builder: (context, _) => FormSection(
-        title: context.tr('menu_bar'),
+        title: context.tr(menuBarIsMac ? 'menu_bar' : 'taskbar'),
         flush: true,
         children: withSettingDividers([
           SettingRow.toggle(
             icon: const Icon(Icons.more_time),
-            title: context.tr('menu_bar_timer'),
-            subtitle: context.tr('menu_bar_timer_help'),
+            title: context.tr(
+              menuBarIsMac ? 'menu_bar_timer' : 'taskbar_timer',
+            ),
+            subtitle: context.tr(
+              menuBarIsMac ? 'menu_bar_timer_help' : 'taskbar_timer_help',
+            ),
             value: shown.value,
             onChanged: shown.set,
           ),
-          SettingRow.toggle(
-            icon: const Icon(Icons.animation),
-            title: context.tr('menu_bar_animations'),
-            subtitle: context.tr('menu_bar_animations_help'),
-            value: animated.value,
-            onChanged: shown.value ? animated.set : null,
-          ),
+          if (menuBarIsMac)
+            SettingRow.toggle(
+              icon: const Icon(Icons.animation),
+              title: context.tr('menu_bar_animations'),
+              subtitle: context.tr('menu_bar_animations_help'),
+              value: animated.value,
+              onChanged: shown.value ? animated.set : null,
+            ),
         ]),
       ),
     );

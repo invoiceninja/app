@@ -1,10 +1,10 @@
-# The Mac's menu bar timer
+# The menu bar timer
 
-Companion to CLAUDE.md § Architecture — at a glance. The running task's timer in the macOS menu bar (invoiceninja/invoiceninja#3142): what it shows, whose timers count, and why closing the window stops quitting the app.
+Companion to CLAUDE.md § Architecture — at a glance. The running task's timer in the Mac's menu bar, and in Windows' taskbar (invoiceninja/invoiceninja#3142): what it shows, whose timers count, and why closing the window stops quitting the app. Windows differs only as § On Windows says.
 
 - `macos/Runner/NinjaMenuBarTimer.swift` draws the icon and the menu, and counts the time; `NinjaTaskPrompt.swift` asks what to time; `NinjaMenuBarIcon.swift` draws the icon and `NinjaMenuBarMoves.swift` holds its moves.
 - `lib/app/menu_bar/menu_bar_timer.dart` decides what is drawn and carries out what is chosen; `lib/domain/menu_bar/menu_bar_state.dart` builds the state it sends.
-- `lib/app/menu_bar/menu_bar_timer_host.dart` connects that to the strings and the router. Only `main.dart` mounts it, on macOS.
+- `lib/app/menu_bar/menu_bar_timer_host.dart` connects that to the strings and the router. Only `main.dart` mounts it, on macOS and Windows.
 
 They talk over `invoice_ninja/menu_bar_timer`: Dart sends one whole state (`update`), and the Mac sends back `stop`, `stopAll`, `start`, `view`, `newTask`, `refresh` and `removed`. Nothing is sent while a timer merely runs.
 
@@ -67,3 +67,17 @@ Its shapes are traced from the logo, and 28 pt wide because at 23 the eyes close
 It acts with its flap: shut is the plain envelope (no timer), lifted is the logo's brow (a timer running), thrown back is wide-eyed. Every edge is cut back a little from the trace, because at this size the logo's own weight reads light.
 
 Each event (a start, a switch, a stop, nodding off, the menu opening, the Mac having slept) has a cast of moves in `NinjaMenuBarMoves.swift`. `NinjaMenuBarCast.next(event, date, random)` picks one by tier, favourites most often and a few less than one time in a hundred, and none again until three others have played; some moments have moves of their own, such as the first start of the day. A `Move` plays once, in at most two and a half seconds, starts from wherever the last one had got to, and is skipped with Reduce Motion or Device Settings → Appearance → Animate the Icon off. The image is one size throughout, or the time beside it would shift. Nothing moves unless something has just happened.
+
+## On Windows the timer is an icon by the clock, and Dart builds its menu
+
+`MenuBarTimer` and the state it sends are the Mac's. In between, `TrayBridge` (`lib/app/menu_bar/tray_bridge.dart`) does what Swift does there: `TrayState` (`lib/domain/menu_bar/tray_menu.dart`) turns the state into rows, and the bridge notices the computer having slept. `windows/runner/tray_timer.cpp` only draws: Dart sends it `tray` (the icon's mood and what hovering says), a click asks for `menu`, and the row chosen comes back as `chosen`.
+
+- **No time beside the icon.** Windows allows no text there, so hovering shows it. The menu's times are hours and minutes, since an open menu can't count and seconds that stand still read as a stopped timer.
+- **Closing hides the window only while a timer runs**, where on the Mac it does whenever the icon shows: there is no Dock to come back from, and Windows tucks new icons under the ^ arrow. `WM_CLOSE` is caught before Flutter sees it; Quit posts the same `WM_CLOSE` with `quitting_` set, so Flutter still asks Dart and unsaved edits are kept. Flutter asks only when the app's last window closes, and counts the icon's own unless it is owned, so it is owned for just that moment (`SetOwned`); without that, every Windows user who closed the app lost their last second of typing.
+- **If the icon goes while the window is hidden** (a sign-out, the setting switched off), the window comes back, or nothing would bring it.
+- **New Task is named in the app** (`showNameTaskDialog`), not in a box of its own.
+- **A menu is shown from a posted message, never from Dart's reply.** Dart runs on the same thread, and a menu runs until it is closed.
+- **The icon's owner is a window of its own, never shown.** A menu's owner has to come to the front or a click elsewhere won't close it, and the app's window would come too. It can't be message-only: those miss `TaskbarCreated` (Explorer restarted and forgot every icon, or the display's scale changed and it kept them, so the icon is deleted before it is added) and the taskbar changing colour.
+- **Sleep** is a 30-second timer that stood still for half an hour, or the display being off that long (`kDisplayState`). A computer that wakes with its screen off, for an update at 3 AM, is still asleep: the offer is from when the screen went off.
+
+The icon is the logo zoomed until its envelope fills the circle, since the whole logo at 16 px is a smudge, with a gray ring on a dark taskbar. `tools/tray_icons/make_icons.sh` draws the `.ico` files. The window's title must stay `Invoice Ninja`: `main.cpp` finds the running copy by it, hidden or not.

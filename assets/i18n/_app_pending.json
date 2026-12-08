@@ -3581,5 +3581,10 @@
   "open_invoice_ninja": "Open Invoice Ninja",
   "unlock_invoice_ninja": "Unlock Invoice Ninja…",
   "quit_invoice_ninja": "Quit Invoice Ninja",
-  "quit_keep_timer_running": "Quit and Keep Timer Running"
+  "quit_keep_timer_running": "Quit and Keep Timer Running",
+  "stop_when_computer_slept": "Stop at :time (When Your Computer Slept)",
+  "taskbar": "Taskbar",
+  "taskbar_timer": "Show Timer in Taskbar",
+  "taskbar_timer_help": "See your running timer and recent tasks by the clock. Windows may tuck the icon under the ^ arrow; drag it out to keep it in view. While a timer runs, closing the window keeps Invoice Ninja running.",
+  "taskbar_close_hint": "Invoice Ninja is still running, because a timer is. Find it by the clock, or under the ^ arrow."
 }

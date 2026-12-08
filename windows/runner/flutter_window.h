@@ -11,6 +11,7 @@
 #include "hang_watchdog.h"
 #include "receipt_ocr.h"
 #include "spell_checker.h"
+#include "tray_timer.h"
 #include "win32_window.h"
 
 // A window that does nothing but host a Flutter view.
@@ -56,6 +57,10 @@ class FlutterWindow : public Win32Window {
   // Watches the Dart heartbeat and records a freeze
   // (invoice_ninja/hang_watchdog, docs/windows-hang-reports.md).
   std::unique_ptr<HangWatchdog> hang_watchdog_;
+
+  // The running task timer in the notification area
+  // (invoice_ninja/menu_bar_timer, docs/menu-bar-timer.md).
+  std::unique_ptr<TrayTimer> tray_timer_;
 
   // The payload behind both the `windowChrome` pull and the
   // `windowChromeChanged` push, so the two can never disagree.

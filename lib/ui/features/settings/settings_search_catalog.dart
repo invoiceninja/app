@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 export 'package:admin/domain/plan_gate.dart'
     show kProGatedSettings, kEnterpriseGatedSettings;
 
+import 'package:admin/app/menu_bar/menu_bar_timer_host.dart';
 import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/data/models/domain/enabled_modules.dart';
 import 'package:admin/data/repositories/auth/auth_session.dart';
@@ -595,6 +596,14 @@ const _kDeviceSettingsKeyGates = <String, bool Function(SettingsSearchScope?)>{
   // kDownloadsFolderSearchKeys
   'downloads_folder': _downloadsFolderShown,
   'hide_peppol_sent_status': _peppolStatusShown,
+  'menu_bar': _menuBarShown,
+  'menu_bar_timer': _menuBarShown,
+  'menu_bar_timer_help': _menuBarShown,
+  'menu_bar_animations': _menuBarShown,
+  'menu_bar_animations_help': _menuBarShown,
+  'taskbar': _taskbarShown,
+  'taskbar_timer': _taskbarShown,
+  'taskbar_timer_help': _taskbarShown,
   // kSidebarCountersSearchKeys: the tip names the input this device has.
   'menu_counters_help_pointer': _menuCountersPointerHelpShown,
   'menu_counters_help_touch': _menuCountersTouchHelpShown,
@@ -605,6 +614,12 @@ bool _menuCountersPointerHelpShown(SettingsSearchScope? _) =>
 
 bool _menuCountersTouchHelpShown(SettingsSearchScope? _) =>
     menuCountersHelpKey() == 'menu_counters_help_touch';
+
+bool _menuBarShown(SettingsSearchScope? _) =>
+    menuBarTimerSupported && menuBarIsMac;
+
+bool _taskbarShown(SettingsSearchScope? _) =>
+    menuBarTimerSupported && !menuBarIsMac;
 
 bool _spellCheckShown(SettingsSearchScope? _) => platformSupportsSpellCheck;
 

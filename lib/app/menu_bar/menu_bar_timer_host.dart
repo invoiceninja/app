@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import 'package:admin/app/entity_links.dart';
 import 'package:admin/app/menu_bar/menu_bar_timer.dart';
+import 'package:admin/app/menu_bar/tray_bridge.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/prefs/device_pref.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
@@ -14,16 +15,21 @@ import 'package:admin/data/services/menu_bar_bridge.dart';
 import 'package:admin/domain/menu_bar/time_totals.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/settings/state/settings_reveal_controller.dart';
+import 'package:admin/ui/features/tasks/widgets/name_task_dialog.dart';
 import 'package:admin/ui/features/tasks/widgets/running_timer_pill.dart'
     show taskIdBeingEdited;
 import 'package:admin/ui/features/tasks/widgets/task_actions.dart';
 
-/// Whether this device has a menu bar for the timer to sit in.
-bool get menuBarTimerSupported =>
-    !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
+/// Whether this device has somewhere outside the window for the timer to sit:
+/// the Mac's menu bar, or Windows' taskbar.
+bool get menuBarTimerSupported => !kIsWeb && (menuBarIsMac || _onWindows);
+
+bool get menuBarIsMac => defaultTargetPlatform == TargetPlatform.macOS;
+bool get _onWindows => defaultTargetPlatform == TargetPlatform.windows;
 
 /// Connects [MenuBarTimer] to the widget tree: the app's strings, and the
-/// router. Draws nothing; `main.dart` mounts it on macOS only.
+/// router. Draws nothing; `main.dart` mounts it where
+/// [menuBarTimerSupported].
 class MenuBarTimerHost extends StatefulWidget {
   const MenuBarTimerHost({
     super.key,
@@ -56,7 +62,7 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
     fallback: '{}',
   );
   late final MenuBarTimer _timer = MenuBarTimer(
-    bridge: MenuBarBridge(),
+    bridge: menuBarIsMac ? MenuBarBridge() : _trayBridge(),
     tasks: _services.tasks,
     clients: _services.clients,
     projects: _services.projects,
@@ -110,6 +116,18 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
   Localization? _localization;
   TextDirection? _direction;
 
+  TrayBridge _trayBridge() => TrayBridge(
+    ask: ({required question, note = ''}) async {
+      final context = widget.router.routerDelegate.navigatorKey.currentContext;
+      if (context == null) return null;
+      return showNameTaskDialog(context, question: question, note: note);
+    },
+    hintShown: () =>
+        _services.devicePrefs.read(DevicePrefKeys.trayHintShown) ?? false,
+    setHintShown: () =>
+        _services.devicePrefs.write(DevicePrefKeys.trayHintShown, true),
+  );
+
   @override
   void initState() {
     super.initState();
@@ -129,7 +147,7 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
     _localization = localization;
     _direction = direction;
     _timer.setLocalization(
-      // Not the company's Custom Labels: most of these words are the Mac's.
+      // Not the company's Custom Labels: most of these words are the computer's.
       localization.lookupBundled,
       localeTag: Localizations.localeOf(context).toLanguageTag(),
       rtl: direction == TextDirection.rtl,
@@ -143,7 +161,9 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
   /// Device Settings, at the menu bar's own card.
   void _openSettings() {
     const route = '/settings/device_settings';
-    final label = _localization?.lookup('menu_bar_timer');
+    final label = _localization?.lookup(
+      menuBarIsMac ? 'menu_bar_timer' : 'taskbar_timer',
+    );
     if (label != null) {
       context.read<SettingsRevealController?>()?.reveal(
         route: route,

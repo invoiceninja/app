@@ -145,6 +145,8 @@ bool FlutterWindow::OnCreate() {
       flutter_controller_->engine()->messenger(), GetHandle());
   hang_watchdog_ = std::make_unique<HangWatchdog>(
       flutter_controller_->engine()->messenger(), GetHandle());
+  tray_timer_ = std::make_unique<TrayTimer>(
+      flutter_controller_->engine()->messenger(), GetHandle());
 
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
@@ -204,6 +206,8 @@ void FlutterWindow::OnDestroy() {
   spell_checker_ = nullptr;
   // Joins its worker, so nothing is posted to this window after it's gone.
   receipt_ocr_ = nullptr;
+  // Takes its icon away.
+  tray_timer_ = nullptr;
   // Joins its thread, so nothing reads this window after it's gone.
   hang_watchdog_ = nullptr;
 
@@ -218,11 +222,24 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  // Before Flutter, which answers a close by asking Dart whether to quit.
+  if (message == WM_CLOSE && tray_timer_ &&
+      tray_timer_->HideInsteadOfClosing()) {
+    return 0;
+  }
+
+  if (message == WM_ENDSESSION && wparam && tray_timer_) {
+    tray_timer_->EndSession();
+  }
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
+    const bool closing = message == WM_CLOSE && tray_timer_;
+    if (closing) tray_timer_->SetOwned(true);
     std::optional<LRESULT> result =
         flutter_controller_->HandleTopLevelWindowProc(hwnd, message, wparam,
                                                       lparam);
+    if (closing && tray_timer_) tray_timer_->SetOwned(false);
     if (result) {
       return *result;
     }

@@ -371,6 +371,10 @@ final Map<PrefKey<Object>, _Probe> _probes = {
         s.devicePrefs.write(DevicePrefKeys.menuBarTotalsFetch, '{"co":[0,0]}'),
     (s) => s.devicePrefs.read(DevicePrefKeys.menuBarTotalsFetch) == null,
   ),
+  DevicePrefKeys.trayHintShown: _Probe(
+    (s) => s.devicePrefs.write(DevicePrefKeys.trayHintShown, true),
+    (s) => s.devicePrefs.read(DevicePrefKeys.trayHintShown) == null,
+  ),
   DevicePrefKeys.menuBarAnimations: _Probe(
     (s) => s.menuBarAnimations.set(false),
     (s) => s.menuBarAnimations.value,

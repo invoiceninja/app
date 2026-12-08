@@ -380,10 +380,24 @@ void main() {
       expect(services.menuBarAnimations.value, isFalse);
     }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
+    testWidgets('on Windows: the taskbar, with nothing to animate', (
+      tester,
+    ) async {
+      final fixture = await _fixture();
+      await _pump(tester, fixture, width: 1440, height: 3600);
+      expect(find.text('Menu Bar'), findsNothing);
+      expect(find.text('Taskbar'), findsOneWidget);
+      expect(find.text('Animate the Icon'), findsNothing);
+      await tester.tap(find.text('Show Timer in Taskbar'));
+      await tester.pump();
+      expect(fixture.services.menuBarTimer.value, isFalse);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
     testWidgets('nowhere else', (tester) async {
       await _pump(tester, await _fixture(), width: 1440, height: 3600);
       expect(find.text('Menu Bar'), findsNothing);
-    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+      expect(find.text('Taskbar'), findsNothing);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
   });
 
   testWidgets('the page subtitle says where these settings live, and which '

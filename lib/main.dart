@@ -1480,8 +1480,8 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
                                 publisher: widget.services.homeWidgets,
                                 commands: widget.services.homeWidgetCommands,
                               ),
-                              // The running timer in the Mac's menu bar;
-                              // draws nothing here.
+                              // The running timer in the Mac's menu bar or
+                              // Windows' taskbar; draws nothing here.
                               if (menuBarTimerSupported)
                                 MenuBarTimerHost(
                                   services: widget.services,
