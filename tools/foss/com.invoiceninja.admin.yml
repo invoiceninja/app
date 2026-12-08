@@ -19,9 +19,9 @@ RepoType: git
 Repo: https://github.com/invoiceninja/app.git
 
 Builds:
-  - versionName: 5.1.41
-    versionCode: 441
-    commit: v5.1.41
+  - versionName: 5.1.42
+    versionCode: 451
+    commit: v5.1.42
     sudo:
       - mkdir -p /build
       - chown -R vagrant /build
@@ -68,9 +68,9 @@ Builds:
       - mv $repo com.invoiceninja.admin
     ndk: 28.2.13676358
 
-  - versionName: 5.1.41
-    versionCode: 442
-    commit: v5.1.41
+  - versionName: 5.1.42
+    versionCode: 452
+    commit: v5.1.42
     sudo:
       - mkdir -p /build
       - chown -R vagrant /build
@@ -117,9 +117,9 @@ Builds:
       - mv $repo com.invoiceninja.admin
     ndk: 28.2.13676358
 
-  - versionName: 5.1.41
-    versionCode: 443
-    commit: v5.1.41
+  - versionName: 5.1.42
+    versionCode: 453
+    commit: v5.1.42
     sudo:
       - mkdir -p /build
       - chown -R vagrant /build
@@ -196,5 +196,5 @@ VercodeOperation:
   - 10 * %c + 2
   - 10 * %c + 3
 UpdateCheckData: pubspec.yaml|version:\s.+\+(\d+)|.|version:\s(.+)\+
-CurrentVersion: 5.1.41
-CurrentVersionCode: 443
+CurrentVersion: 5.1.42
+CurrentVersionCode: 453

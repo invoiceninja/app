@@ -89,6 +89,18 @@
     <control>touch</control>
   </supports>
   <releases>
+    <release version="5.1.42" date="2026-12-08">
+      <description>
+        <ul>
+          <li>Simpler sign-up and login screens</li>
+          <li>See what's deleted, and export your data, before deleting your account</li>
+          <li>A smaller getting started checklist</li>
+          <li>New clients, vendors and projects open on their own page</li>
+          <li>An account deletion that failed is never tried again later</li>
+          <li>Settings pages no longer jump back to the last one</li>
+        </ul>
+      </description>
+    </release>
     <release version="5.1.41" date="2026-12-08">
       <description>
         <ul>
