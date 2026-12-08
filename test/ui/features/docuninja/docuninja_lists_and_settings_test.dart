@@ -27,6 +27,7 @@ import 'package:admin/ui/core/widgets/filter_icon_button.dart';
 import 'package:admin/ui/features/docuninja/views/docuninja_settings_screen.dart';
 import 'package:admin/ui/features/docuninja/views/docuninja_templates_screen.dart';
 import 'package:admin/ui/features/docuninja/views/docuninja_users_screen.dart';
+import 'package:admin/ui/features/docuninja/widgets/docuninja_builder_link.dart';
 import 'package:admin/ui/features/docuninja/widgets/docuninja_bulk.dart';
 import 'package:admin/ui/features/docuninja/widgets/docuninja_table.dart';
 
@@ -194,6 +195,11 @@ Finder _appBarMore() => find.descendant(
 );
 
 void main() {
+  // These cover the builder in the browser, as on Linux and the web; in the
+  // app it is `docuninja_builder_link_test`'s.
+  setUp(() => debugDnEmbedsBuilder = false);
+  tearDown(() => debugDnEmbedsBuilder = null);
+
   group('Templates and Users tables', () {
     late ShellFixture fixture;
 

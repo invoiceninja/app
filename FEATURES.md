@@ -794,11 +794,11 @@ The company-wide list of every uploaded file, whatever record it is attached to 
 | Feature | React | Flutter v1 | Flutter v2 | AI review | Live E2E |
 |---|---|---|---|---|---|
 | DocuNinja — document list | ✅ | ❌ | ✅ |  | Sidebar "DocuNinja" (hosted only): Join, company setup, plan wall, then the list with search, status filter and paging, each row's actions, and bulk archive / restore / delete (templates and users too) |
-| DocuNinja — create document | ✅ | ❌ | 🟡 |  | Upload is native: the drop zone above the list (files become a document at once) or the `+` dialog (name, files), with password-protected PDFs; the fields are placed in the builder, which opens in the browser for now |
-| DocuNinja — create blueprint / template | ✅ | ❌ | 🟡 |  | Templates list, Invoice Ninja design or your own, Options, Use Template, Clone to Template; fields are placed in the builder (browser for now) |
-| DocuNinja — drag-and-drop document builder | ✅ | ❌ | 🟡 |  | Opens React's builder in the browser, on the document's company; the in-app builder is built but off until React's embed mode is live |
-| DocuNinja — signature field mapping | ✅ | ❌ | 🟡 |  | Use Template opens the builder, which maps the template's signers itself |
-| DocuNinja — sign document | ✅ | ❌ | 🟡 |  | Your own invitation opens React's sign page in the browser (in the app once the embed is on); a native signer is not built |
+| DocuNinja — create document | ✅ | ❌ | ✅ |  | Upload is native: the drop zone above the list (files become a document at once) or the `+` dialog (name, files), with password-protected PDFs; the fields are placed in the builder |
+| DocuNinja — create blueprint / template | ✅ | ❌ | ✅ |  | Templates list, Invoice Ninja design or your own, Options, Use Template, Clone to Template; fields are placed in the builder |
+| DocuNinja — drag-and-drop document builder | ✅ | ❌ | ✅ |  | React's builder, in the app (iOS, Android, macOS, Windows); Linux and the web open it in the browser |
+| DocuNinja — signature field mapping | ✅ | ❌ | ✅ |  | Use Template opens the builder, which maps the template's signers itself |
+| DocuNinja — sign document | ✅ | ❌ | 🟡 |  | Your own invitation opens React's sign page, in the app where the builder is; a native signer is not built |
 | DocuNinja — PDF preview / render | ✅ | ❌ | ✅ |  | The signed PDF of a completed document; the audit log downloads |
 | DocuNinja — user management for docs | ✅ | ❌ | ✅ |  | Owner: users list, seat limit, grant access, bulk archive / restore / delete, role, permissions, notifications, and the saved signature and initials (drawn, uploaded or typed) |
 | DocuNinja — document email templates | ✅ | ❌ | ✅ |  | DocuNinja settings (admin): email settings, email templates, notifications, widget defaults, reminder schedules |

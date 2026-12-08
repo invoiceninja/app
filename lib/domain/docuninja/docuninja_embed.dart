@@ -14,11 +14,14 @@ import 'package:admin/domain/docuninja/docuninja_create.dart';
 /// in the browser instead.
 const kDnEmbedProtocolVersion = 1;
 
-/// Whether the app embeds the builder at all. Off until the React embed
-/// mode is live on the hosted web app (a page without it never answers, and
-/// the screen falls back to the browser after a wait); a build can turn it
-/// on with `--dart-define=DOCUNINJA_EMBED=true`.
-const kDnEmbeddedBuilder = bool.fromEnvironment('DOCUNINJA_EMBED');
+/// Whether the app embeds the builder at all: yes, now that the hosted web app
+/// has the embed mode (checked 2026-12-08). A page that stops answering falls
+/// back to the browser; a build can turn it off with
+/// `--dart-define=DOCUNINJA_EMBED=false`.
+const kDnEmbeddedBuilder = bool.fromEnvironment(
+  'DOCUNINJA_EMBED',
+  defaultValue: true,
+);
 
 /// React's builder page in embed mode ([dnWebAppBuilderUri]).
 Uri dnEmbedBuilderUri({

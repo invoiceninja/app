@@ -34,7 +34,6 @@ import 'package:admin/ui/features/docuninja/views/docuninja_templates_screen.dar
 import 'package:admin/ui/features/docuninja/views/docuninja_settings_screen.dart';
 import 'package:admin/ui/features/docuninja/views/docuninja_users_screen.dart';
 import 'package:admin/ui/features/docuninja/widgets/docuninja_builder_link.dart';
-import 'package:admin/domain/docuninja/docuninja_embed.dart';
 import 'package:admin/domain/docuninja/docuninja_settings_tabs.dart';
 import 'package:admin/ui/features/docuninja/views/docuninja_document_screen.dart';
 import 'package:admin/ui/features/docuninja/views/docuninja_pdf_screen.dart';
@@ -1459,9 +1458,7 @@ StatefulShellBranch _buildFixedBranch(FixedBranchKind kind) {
                   GoRoute(
                     path: ':id/builder',
                     redirect: (context, state) =>
-                        kDnEmbeddedBuilder && dnEmbedSupported
-                        ? null
-                        : '/docuninja/templates',
+                        dnEmbedsBuilder ? null : '/docuninja/templates',
                     onExit: _confirmExitIfDirty,
                     builder: (context, state) => KeyedSubtree(
                       key: ValueKey(
@@ -1494,8 +1491,7 @@ StatefulShellBranch _buildFixedBranch(FixedBranchKind kind) {
                   // document instead of a screen that cannot draw.
                   GoRoute(
                     path: 'builder',
-                    redirect: (context, state) =>
-                        kDnEmbeddedBuilder && dnEmbedSupported
+                    redirect: (context, state) => dnEmbedsBuilder
                         ? null
                         : '/docuninja/${state.pathParameters['id']}',
                     // Unplaced fields are lost on leaving: ask, as an edit
@@ -1516,8 +1512,7 @@ StatefulShellBranch _buildFixedBranch(FixedBranchKind kind) {
                   // The user's own invitation, on React's sign page.
                   GoRoute(
                     path: 'sign/:invitationId',
-                    redirect: (context, state) =>
-                        kDnEmbeddedBuilder && dnEmbedSupported
+                    redirect: (context, state) => dnEmbedsBuilder
                         ? null
                         : '/docuninja/${state.pathParameters['id']}',
                     builder: (context, state) => KeyedSubtree(

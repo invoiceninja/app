@@ -192,6 +192,11 @@ UploadSource _file(String name) =>
     BytesUploadSource(Uint8List.fromList('not a pdf'.codeUnits), name);
 
 void main() {
+  // These cover the builder in the browser, as on Linux and the web; in the
+  // app it is `docuninja_builder_link_test`'s.
+  setUp(() => debugDnEmbedsBuilder = false);
+  tearDown(() => debugDnEmbedsBuilder = null);
+
   group('the builder helpers', () {
     test('a native phone defers the browser builder; a desktop does not', () {
       // The embed is off in a test build, so the builder opens outside.

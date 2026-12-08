@@ -23,10 +23,18 @@ bool get dnEmbedSupported {
   };
 }
 
-/// Whether the field builder opens outside the app here: the embed is off
-/// ([kDnEmbeddedBuilder]) or this platform has no web view for it
-/// ([dnEmbedSupported]), so [openDocuNinjaBuilder] takes the browser.
-bool dnBuilderOpensExternally() => !(kDnEmbeddedBuilder && dnEmbedSupported);
+/// Whether the builder runs in the app here: the embed is on
+/// ([kDnEmbeddedBuilder]) and this platform has a web view for it.
+bool get dnEmbedsBuilder =>
+    debugDnEmbedsBuilder ?? (kDnEmbeddedBuilder && dnEmbedSupported);
+
+/// Overrides [dnEmbedsBuilder] in a test.
+@visibleForTesting
+bool? debugDnEmbedsBuilder;
+
+/// Whether the field builder opens outside the app here (Linux, the web), so
+/// [openDocuNinjaBuilder] takes the browser.
+bool dnBuilderOpensExternally() => !dnEmbedsBuilder;
 
 /// Whether a create on this device should NOT launch the builder at once: a
 /// phone whose builder would open in the browser. Leaving the app straight
@@ -61,9 +69,8 @@ String dnBuilderRoute(
 
 /// Opens React's field builder for a document, or a template when
 /// [template] ([fromTemplate]: a document just made from one), on
-/// [companyId]: embedded in the app where a web view can and the embed is
-/// on ([kDnEmbeddedBuilder]), else in the browser (`dnBuilderWebUri`).
-/// docs/docuninja.md § The field builder opens in the browser for now.
+/// [companyId]: embedded in the app where a web view can ([dnEmbedsBuilder]),
+/// else in the browser (`dnBuilderWebUri`). docs/docuninja.md.
 /// [embedded] false always takes the browser (the embedded screen's own
 /// "open in browser"). Shows the standard toast when the browser does not
 /// open.
@@ -75,7 +82,7 @@ Future<bool> openDocuNinjaBuilder(
   bool fromTemplate = false,
   bool embedded = true,
 }) async {
-  if (embedded && kDnEmbeddedBuilder && dnEmbedSupported) {
+  if (embedded && dnEmbedsBuilder) {
     context.go(
       dnBuilderRoute(
         documentId,
@@ -153,7 +160,7 @@ Future<bool> openDocuNinjaSign(
   required String companyId,
   bool embedded = true,
 }) async {
-  if (embedded && kDnEmbeddedBuilder && dnEmbedSupported) {
+  if (embedded && dnEmbedsBuilder) {
     context.go('/docuninja/$documentId/sign/$invitationId');
     return true;
   }

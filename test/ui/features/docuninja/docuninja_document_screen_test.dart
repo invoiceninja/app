@@ -23,6 +23,7 @@ import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/core/widgets/in_date_field.dart';
 import 'package:admin/ui/features/docuninja/view_models/docuninja_documents_view_model.dart';
 import 'package:admin/ui/features/docuninja/views/docuninja_document_screen.dart';
+import 'package:admin/ui/features/docuninja/widgets/docuninja_builder_link.dart';
 import 'package:admin/ui/features/docuninja/widgets/docuninja_documents_list.dart';
 import 'package:admin/ui/features/docuninja/widgets/docuninja_download.dart';
 import 'package:admin/ui/features/docuninja/widgets/docuninja_status_pill.dart';
@@ -145,6 +146,11 @@ class _NoLoginApi implements DocuNinjaLoginApi {
 /// The DocuNinja document page (`/docuninja/:id`): which of React's actions
 /// it offers, which of them ask first, and that its route is keyed by id.
 void main() {
+  // These cover the builder in the browser, as on Linux and the web; in the
+  // app it is `docuninja_builder_link_test`'s.
+  setUp(() => debugDnEmbedsBuilder = false);
+  tearDown(() => debugDnEmbedsBuilder = null);
+
   group('route', () {
     EntityHandlers handlers(EntityType type, String routePath) =>
         EntityHandlers(
