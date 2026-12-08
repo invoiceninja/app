@@ -54,27 +54,10 @@ class _SignupScreenState extends State<SignupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: context.inTheme.bg,
-      body: SafeArea(
-        child: ListView(
-          addAutomaticKeepAlives: false,
-          padding: const EdgeInsets.symmetric(
-            horizontal: InSpacing.xl,
-            vertical: InSpacing.xxl,
-          ),
-          children: [
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
-                child: ListenableBuilder(
-                  listenable: _vm,
-                  builder: (context, _) => _SignupBody(vm: _vm),
-                ),
-              ),
-            ),
-          ],
-        ),
+    return AuthPage(
+      child: ListenableBuilder(
+        listenable: _vm,
+        builder: (context, _) => _SignupBody(vm: _vm),
       ),
     );
   }
@@ -92,13 +75,6 @@ class _SignupBody extends StatelessWidget {
 
   Future<void> _onSubmit(BuildContext context) => _finish(context, vm.submit());
 
-  static final ButtonStyle _providerStyle = OutlinedButton.styleFrom(
-    minimumSize: const Size.fromHeight(48),
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(InRadii.r2),
-    ),
-  );
-
   Future<void> _finish(BuildContext context, Future<bool> attempt) async {
     final ok = await attempt;
     if (!context.mounted) return;
@@ -106,6 +82,8 @@ class _SignupBody extends StatelessWidget {
     // sign-up into the wizard is one continuous flow
     // (docs/first-run-welcome.md).
     if (ok) return;
+    // Said under its field already.
+    if (vm.hasFieldError) return;
     // A social sheet dismissed returns false with no error — say nothing.
     final msg = _resolveError(context);
     final detailKey = vm.errorDetailKey;
@@ -120,227 +98,132 @@ class _SignupBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final tokens = context.inTheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Image.asset(
-          isDark
-              ? 'assets/images/logo_dark.png'
-              : 'assets/images/logo_light.png',
-          height: 48,
-        ),
-        const SizedBox(height: InSpacing.xl),
-        AuthSurfaceCard(
-          shadow: tokens.shadow2,
-          padding: const EdgeInsets.all(InSpacing.xl),
-          child: FormSaveScope(
-            onSubmit: () => _onSubmit(context),
-            enabled: !vm.busy,
-            // Correlates email + password so the OS / password manager offers
-            // to save them together. Without it the hints below still fill,
-            // but the "save password" prompt never fires — same reasoning as
-            // `login_screen.dart`, which has had this since it shipped.
-            child: AutofillGroup(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  AuthEyebrowLabel(context.tr('create_account').toUpperCase()),
-                  AuthField(
-                    label: context.tr('email'),
-                    initialValue: vm.email,
-                    keyboardType: TextInputType.emailAddress,
-                    errorText: vm.fieldErrors['email']?.first,
-                    autofillHints: const [
-                      AutofillHints.username,
-                      AutofillHints.email,
-                    ],
-                    onChanged: vm.setEmail,
-                  ),
-                  SizedBox(height: InSpacing.md(context)),
-                  AuthPasswordField(
-                    label: context.tr('password'),
-                    errorText: vm.fieldErrors['password']?.first,
-                    onChanged: vm.setPassword,
-                    // `newPassword`, not the widget's `password` default: this
-                    // is account creation, so the OS should offer to generate
-                    // and save rather than fill an existing credential.
-                    autofillHints: const [AutofillHints.newPassword],
-                  ),
-                  SizedBox(height: InSpacing.md(context)),
-                  AuthPasswordField(
-                    label: context.tr('confirm_password'),
-                    onChanged: vm.setConfirmPassword,
-                    onSubmitted: vm.busy ? null : (_) => _onSubmit(context),
-                    autofillHints: const [AutofillHints.newPassword],
-                  ),
-                  SizedBox(height: InSpacing.md(context)),
-                  _TermsCheckbox(
-                    value: vm.acceptedTerms,
-                    onChanged: vm.setAcceptedTerms,
-                  ),
-                  SizedBox(height: InSpacing.md(context)),
-                  // What Free includes, said before the account exists rather
-                  // than learned from a refused sixth client — the surprise
-                  // behind the previous app's one-star reviews. Signup is
-                  // hosted-only, so it is never shown to a self-hosted user
-                  // (docs/free-plan-limits.md). A store build leaves out
-                  // "Upgrade any time": before an account exists nothing says
-                  // the hosted service sells in this app
-                  // (docs/in-app-purchases.md).
-                  Text(
-                    key: const ValueKey('signup_free_plan_note'),
-                    context.tr(
-                      isStoreBillingBuild
-                          ? 'free_plan_signup_note_info'
-                          : 'free_plan_signup_note',
-                      {'count': '$kFreePlanClientLimit'},
-                    ),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: tokens.ink2, fontSize: 13),
-                  ),
-                  SizedBox(height: InSpacing.lg(context)),
-                  FilledButton.icon(
-                    key: const ValueKey('signup_submit'),
-                    onPressed: vm.busy ? null : () => _onSubmit(context),
-                    icon: vm.busy
-                        ? SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              // Busy disables the button: the disabled fill.
-                              color: context.inTheme.ink3,
-                            ),
-                          )
-                        : const Icon(Icons.person_add_alt_1, size: 18),
-                    label: Text(context.tr('sign_up')),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: tokens.accent,
-                      foregroundColor: tokens.onAccent,
-                      minimumSize: const Size.fromHeight(48),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(InRadii.r2),
-                      ),
-                    ),
-                  ),
-                  if (vm.googleEnabled ||
-                      vm.microsoftEnabled ||
-                      vm.appleEnabled) ...[
-                    SizedBox(height: InSpacing.md(context)),
-                    const AuthOrDivider(),
-                    SizedBox(height: InSpacing.md(context)),
-                  ],
-                  // Google, Microsoft, then Apple: the login screen's order.
-                  for (final (i, button) in [
-                    if (vm.googleEnabled)
-                      OutlinedButton.icon(
-                        key: const ValueKey('signup_google'),
-                        onPressed: vm.busy
-                            ? null
-                            : () => _finish(context, vm.submitGoogle()),
-                        icon: const GoogleLogo(),
-                        label: Text(context.tr('sign_up_with_google')),
-                        style: _providerStyle,
-                      ),
-                    if (vm.microsoftEnabled)
-                      OutlinedButton.icon(
-                        key: const ValueKey('signup_microsoft'),
-                        onPressed: vm.busy
-                            ? null
-                            : () => _finish(context, vm.submitMicrosoft()),
-                        icon: const MicrosoftLogo(),
-                        label: Text(context.tr('microsoft_sign_up')),
-                        style: _providerStyle,
-                      ),
-                    if (vm.appleEnabled)
-                      FilledButton.icon(
-                        key: const ValueKey('signup_apple'),
-                        onPressed: vm.busy
-                            ? null
-                            : () => _finish(context, vm.submitApple()),
-                        icon: const Icon(Icons.apple, size: 18),
-                        label: Text(context.tr('sign_up_with_apple')),
-                        style: FilledButton.styleFrom(
-                          // Apple HIG: black-on-light, white-on-dark — `ink`
-                          // inverts with brightness (same as the login screen).
-                          backgroundColor: tokens.ink,
-                          foregroundColor: tokens.surface,
-                          minimumSize: const Size.fromHeight(48),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(InRadii.r2),
-                          ),
-                        ),
-                      ),
-                  ].indexed) ...[
-                    if (i > 0) SizedBox(height: InSpacing.md(context)),
-                    button,
-                  ],
-                  const SizedBox(height: InSpacing.sm),
-                  TextButton(
-                    onPressed: () => context.go('/login'),
-                    child: Text(context.tr('login')),
-                  ),
-                ],
+    final busy = vm.busy;
+    return FormSaveScope(
+      onSubmit: () => _onSubmit(context),
+      enabled: !busy,
+      // Correlates email + password so the OS / password manager offers to
+      // save them together. Without it the hints below still fill, but the
+      // "save password" prompt never fires — same reasoning as
+      // `login_screen.dart`, which has had this since it shipped.
+      child: AutofillGroup(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AuthHeading(
+              context.tr('signup_heading'),
+              // What Free includes, said before the account exists rather
+              // than learned from a refused sixth client — the surprise
+              // behind the previous app's one-star reviews. Signup is
+              // hosted-only, so it is never shown to a self-hosted user
+              // (docs/free-plan-limits.md). A store build leaves out
+              // "Upgrade any time": before an account exists nothing says
+              // the hosted service sells in this app
+              // (docs/in-app-purchases.md).
+              subtitle: Text(
+                key: const ValueKey('signup_free_plan_note'),
+                context.tr(
+                  isStoreBillingBuild
+                      ? 'free_plan_signup_note_info'
+                      : 'free_plan_signup_note',
+                  {'count': '$kFreePlanClientLimit'},
+                ),
               ),
             ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// The consent line beside the signup checkbox, built from keys every locale
-/// translates (`i_agree`, `terms_of_service`, `privacy_policy`): an app-local
-/// sentence would read English in every language until Transifex caught up.
-/// The two documents' buttons sit right below it ([LegalLinks]).
-@visibleForTesting
-String signupTermsConsentLabel(BuildContext context) =>
-    '${context.tr('i_agree')} '
-    '(${context.tr('terms_of_service')} · '
-    '${context.tr('privacy_policy')})';
-
-class _TermsCheckbox extends StatelessWidget {
-  const _TermsCheckbox({required this.value, required this.onChanged});
-
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.inTheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        InkWell(
-          borderRadius: BorderRadius.circular(InRadii.r1),
-          onTap: () => onChanged(!value),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Checkbox(value: value, onChanged: (v) => onChanged(v ?? false)),
-                const SizedBox(width: InSpacing.xs),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Text(
-                      signupTermsConsentLabel(context),
-                      style: TextStyle(fontSize: 13, color: tokens.ink2),
-                    ),
+            const SizedBox(height: InSpacing.xl),
+            // Google, Microsoft, then Apple: the login screen's order.
+            AuthProviders(
+              buttons: [
+                if (vm.googleEnabled)
+                  AuthProviderButton(
+                    key: const ValueKey('signup_google'),
+                    icon: const GoogleLogo(),
+                    label: context.tr('sign_up_with_google'),
+                    spinning: vm.busyAction == SignupAction.google,
+                    onPressed: busy
+                        ? null
+                        : () => _finish(context, vm.submitGoogle()),
                   ),
-                ),
+                if (vm.microsoftEnabled)
+                  AuthProviderButton(
+                    key: const ValueKey('signup_microsoft'),
+                    icon: const MicrosoftLogo(),
+                    label: context.tr('microsoft_sign_up'),
+                    spinning: vm.busyAction == SignupAction.microsoft,
+                    onPressed: busy
+                        ? null
+                        : () => _finish(context, vm.submitMicrosoft()),
+                  ),
+                if (vm.appleEnabled)
+                  AuthProviderButton(
+                    key: const ValueKey('signup_apple'),
+                    icon: const Icon(Icons.apple, size: 18),
+                    label: context.tr('sign_up_with_apple'),
+                    spinning: vm.busyAction == SignupAction.apple,
+                    onPressed: busy
+                        ? null
+                        : () => _finish(context, vm.submitApple()),
+                    filled: true,
+                  ),
               ],
             ),
-          ),
+            AuthField(
+              key: const ValueKey('signup_email'),
+              label: context.tr('email_address'),
+              initialValue: vm.email,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              errorText: vm.emailErrorKey != null
+                  ? context.tr(vm.emailErrorKey!)
+                  : vm.fieldErrors['email']?.first,
+              autofillHints: const [
+                AutofillHints.username,
+                AutofillHints.email,
+              ],
+              onChanged: vm.setEmail,
+            ),
+            SizedBox(height: InSpacing.md(context)),
+            // Once, with the eye to check it by: the server asks for no
+            // confirmation, and a second box is a second chance to mistype.
+            AuthPasswordField(
+              key: const ValueKey('signup_password'),
+              label: context.tr('password'),
+              helper: context.tr('password_min_length', {
+                'count': '$kSignupPasswordMinLength',
+              }),
+              errorText: vm.passwordErrorKey != null
+                  ? context.tr(vm.passwordErrorKey!)
+                  : vm.fieldErrors['password']?.first,
+              textInputAction: TextInputAction.done,
+              // `onSubmitted` owns what Enter does: a failed signup leaves
+              // the caret where it was.
+              onEditingComplete: () {},
+              onChanged: vm.setPassword,
+              onSubmitted: busy ? null : (_) => _onSubmit(context),
+              // `newPassword`, not the widget's `password` default: this is
+              // account creation, so the OS should offer to generate and
+              // save rather than fill an existing credential.
+              autofillHints: const [AutofillHints.newPassword],
+            ),
+            SizedBox(height: InSpacing.lg(context)),
+            AuthPrimaryButton(
+              buttonKey: const ValueKey('signup_submit'),
+              label: context.tr('create_account'),
+              spinning: vm.busyAction == SignupAction.email,
+              onPressed: busy ? null : () => _onSubmit(context),
+            ),
+            SizedBox(height: InSpacing.md(context)),
+            const LegalConsent(),
+            AuthFooterLink(
+              buttonKey: const ValueKey('signup_login'),
+              label: context.tr('login_label'),
+              // Leaving mid-request would strand a signup that still lands a
+              // session behind the login screen.
+              onPressed: busy ? null : () => context.go('/login'),
+            ),
+          ],
         ),
-        // The documents being agreed to, readable before agreeing. Outside
-        // the row's InkWell so opening one never ticks the box.
-        const LegalLinks(),
-      ],
+      ),
     );
   }
 }

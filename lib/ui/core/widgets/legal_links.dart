@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:admin/app/design_tokens.dart';
+import 'package:admin/app/env.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/utils/external_url.dart';
 
@@ -43,6 +45,98 @@ class LegalLinks extends StatelessWidget {
           child: Text(context.tr('terms_of_service')),
         ),
       ],
+    );
+  }
+}
+
+/// "By creating an account you agree to our Terms of Service and Privacy
+/// Policy", whichever button creates it, with each document a link.
+///
+/// The sentence carries `:terms` and `:privacy`, so every language puts them
+/// where its own grammar does. Each link is a widget rather than a tappable
+/// span: Tab reaches it, and on touch it has a finger's height
+/// ([LegalLinks] is a pair of buttons for the same reason).
+class LegalConsent extends StatelessWidget {
+  const LegalConsent({super.key});
+
+  // Private-use characters, in no translation: where each link goes.
+  static const String _termsMark = '\uE000';
+  static const String _privacyMark = '\uE001';
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    final style = TextStyle(fontSize: 13, height: 1.5, color: tokens.ink2);
+    final sentence = context.tr('signup_terms_sentence', {
+      'terms': _termsMark,
+      'privacy': _privacyMark,
+    });
+    final spans = <InlineSpan>[];
+    sentence.splitMapJoin(
+      RegExp('$_termsMark|$_privacyMark'),
+      onMatch: (m) {
+        final terms = m[0] == _termsMark;
+        spans.add(
+          WidgetSpan(
+            alignment: PlaceholderAlignment.baseline,
+            baseline: TextBaseline.alphabetic,
+            child: _LegalLink(
+              key: ValueKey(
+                terms ? 'legal_terms_of_service' : 'legal_privacy_policy',
+              ),
+              label: context.tr(terms ? 'terms_of_service' : 'privacy_policy'),
+              url: terms ? kTermsOfServiceUrl : kPrivacyPolicyUrl,
+              style: style,
+            ),
+          ),
+        );
+        return '';
+      },
+      onNonMatch: (text) {
+        spans.add(TextSpan(text: text));
+        return '';
+      },
+    );
+    return Text.rich(
+      TextSpan(style: style, children: spans),
+      textAlign: TextAlign.center,
+    );
+  }
+}
+
+class _LegalLink extends StatelessWidget {
+  const _LegalLink({
+    super.key,
+    required this.label,
+    required this.url,
+    required this.style,
+  });
+
+  final String label;
+  final String url;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    return Semantics(
+      link: true,
+      child: InkWell(
+        onTap: () => openExternalUrl(context, url),
+        mouseCursor: SystemMouseCursors.click,
+        borderRadius: BorderRadius.circular(InRadii.r1),
+        child: Padding(
+          padding: EdgeInsets.symmetric(vertical: Env.isTouchPrimary ? 6 : 2),
+          child: Text(
+            label,
+            style: style.copyWith(
+              color: tokens.ink,
+              decoration: TextDecoration.underline,
+              decorationColor: tokens.ink3,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

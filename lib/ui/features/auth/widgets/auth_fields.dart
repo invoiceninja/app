@@ -8,59 +8,286 @@ import 'package:admin/l10n/localization.dart';
 /// chrome. Moved verbatim out of `login_screen.dart` (private `_SurfaceCard`
 /// / `_InField` / `_PasswordField`).
 
-// ─── Surface card ────────────────────────────────────────────────────────
+// ─── Page ────────────────────────────────────────────────────────────────
 
-class AuthSurfaceCard extends StatelessWidget {
-  const AuthSurfaceCard({
-    super.key,
-    required this.child,
-    required this.padding,
-    required this.shadow,
-  });
+/// The login and signup screens' page: one narrow column on the app's
+/// background, the logo over it.
+class AuthPage extends StatelessWidget {
+  const AuthPage({super.key, required this.child, this.showLogo = true});
 
   final Widget child;
-  final EdgeInsetsGeometry padding;
-  final List<BoxShadow> shadow;
+
+  /// False on a white-labelled account's own server, which shows no Invoice
+  /// Ninja logo before sign-in.
+  final bool showLogo;
 
   @override
   Widget build(BuildContext context) {
-    final tokens = context.inTheme;
-    return Container(
-      decoration: BoxDecoration(
-        color: tokens.surface,
-        borderRadius: BorderRadius.circular(InRadii.r3),
-        border: Border.all(color: tokens.border),
-        boxShadow: shadow,
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Scaffold(
+      backgroundColor: context.inTheme.bg,
+      body: SafeArea(
+        child: ListView(
+          addAutomaticKeepAlives: false,
+          padding: const EdgeInsets.symmetric(
+            horizontal: InSpacing.xl,
+            vertical: InSpacing.xxl,
+          ),
+          children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 400),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (showLogo) ...[
+                      Image.asset(
+                        isDark
+                            ? 'assets/images/logo_dark.png'
+                            : 'assets/images/logo_light.png',
+                        height: 40,
+                      ),
+                      const SizedBox(height: InSpacing.xxl),
+                    ],
+                    child,
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
-      padding: padding,
-      child: child,
     );
   }
 }
 
-// ─── Eyebrow section label ───────────────────────────────────────────────
+/// The page's title, and under it a line of plain text ([subtitle]).
+class AuthHeading extends StatelessWidget {
+  const AuthHeading(this.title, {super.key, this.subtitle});
 
-class AuthEyebrowLabel extends StatelessWidget {
-  const AuthEyebrowLabel(this.text, {super.key});
+  final String title;
+  final Widget? subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    final subtitle = this.subtitle;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          header: true,
+          headingLevel: 1,
+          child: Text(
+            title,
+            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+              fontSize: 26,
+              height: 1.2,
+              fontWeight: FontWeight.w600,
+              letterSpacing: -0.4,
+              color: tokens.ink,
+            ),
+          ),
+        ),
+        if (subtitle != null) ...[
+          const SizedBox(height: InSpacing.sm),
+          DefaultTextStyle.merge(
+            style: TextStyle(fontSize: 14, height: 1.5, color: tokens.ink2),
+            child: subtitle,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+// ─── Buttons ─────────────────────────────────────────────────────────────
+
+/// The form's one filled button.
+class AuthPrimaryButton extends StatelessWidget {
+  const AuthPrimaryButton({
+    super.key,
+    this.buttonKey,
+    required this.label,
+    required this.spinning,
+    required this.onPressed,
+  });
+
+  final Key? buttonKey;
+  final String label;
+  final bool spinning;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    return FilledButton(
+      key: buttonKey,
+      onPressed: onPressed,
+      style: FilledButton.styleFrom(
+        backgroundColor: tokens.accent,
+        foregroundColor: tokens.onAccent,
+        minimumSize: const Size.fromHeight(48),
+        shape: _authButtonShape,
+      ),
+      child: spinning ? AuthSpinner(color: tokens.onAccent) : Text(label),
+    );
+  }
+}
+
+/// "Sign in / up with …": another way in, above the email form.
+class AuthProviderButton extends StatelessWidget {
+  const AuthProviderButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.spinning,
+    required this.onPressed,
+    this.filled = false,
+  });
+
+  final Widget icon;
+  final String label;
+
+  /// While this provider's own request runs.
+  final bool spinning;
+  final VoidCallback? onPressed;
+
+  /// Apple's: black on light and white on dark, as its guidelines ask. `ink`
+  /// already inverts with brightness, so the button flips for free.
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    if (!filled) {
+      return OutlinedButton.icon(
+        onPressed: onPressed,
+        icon: spinning ? const AuthSpinner() : icon,
+        label: Text(label),
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size.fromHeight(48),
+          shape: _authButtonShape,
+        ),
+      );
+    }
+    return FilledButton.icon(
+      onPressed: onPressed,
+      icon: spinning ? AuthSpinner(color: tokens.surface) : icon,
+      label: Text(label),
+      style: FilledButton.styleFrom(
+        backgroundColor: tokens.ink,
+        foregroundColor: tokens.surface,
+        minimumSize: const Size.fromHeight(48),
+        shape: _authButtonShape,
+      ),
+    );
+  }
+}
+
+final OutlinedBorder _authButtonShape = RoundedRectangleBorder(
+  borderRadius: BorderRadius.circular(InRadii.r2),
+);
+
+/// [buttons] one under another, then the divider before the email form.
+/// Nothing at all with no buttons.
+class AuthProviders extends StatelessWidget {
+  const AuthProviders({super.key, required this.buttons});
+
+  final List<Widget> buttons;
+
+  @override
+  Widget build(BuildContext context) {
+    if (buttons.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, button) in buttons.indexed) ...[
+          if (i > 0) SizedBox(height: InSpacing.md(context)),
+          button,
+        ],
+        SizedBox(height: InSpacing.lg(context)),
+        const AuthOrDivider(),
+        SizedBox(height: InSpacing.lg(context)),
+      ],
+    );
+  }
+}
+
+class AuthSpinner extends StatelessWidget {
+  const AuthSpinner({super.key, this.color, this.size = 16});
+
+  final Color? color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CircularProgressIndicator(
+        strokeWidth: 2,
+        valueColor: color == null ? null : AlwaysStoppedAnimation(color),
+      ),
+    );
+  }
+}
+
+/// The last thing on the page, under a rule: the way to the other screen.
+class AuthFooterLink extends StatelessWidget {
+  const AuthFooterLink({
+    super.key,
+    this.buttonKey,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final Key? buttonKey;
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(height: InSpacing.lg(context)),
+        Divider(height: 1, thickness: 1, color: tokens.border),
+        const SizedBox(height: InSpacing.sm),
+        TextButton(
+          key: buttonKey,
+          style: TextButton.styleFrom(minimumSize: const Size(64, 44)),
+          onPressed: onPressed,
+          child: Text(label, textAlign: TextAlign.center),
+        ),
+      ],
+    );
+  }
+}
+
+// ─── Section label ───────────────────────────────────────────────────────
+
+/// Names a control that isn't a field, in a field label's style.
+class AuthSectionLabel extends StatelessWidget {
+  const AuthSectionLabel(this.text, {super.key});
 
   final String text;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: InSpacing.sm),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 1.0,
-          color: context.inTheme.ink3,
-        ),
-      ),
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Text(text, style: _labelStyle(context)),
     );
   }
 }
+
+TextStyle _labelStyle(BuildContext context) => TextStyle(
+  fontSize: 13,
+  fontWeight: FontWeight.w500,
+  color: context.inTheme.ink2,
+);
 
 // ─── Field with above-the-field label (v2 convention) ──────────────────
 
@@ -69,6 +296,7 @@ class AuthField extends StatefulWidget {
     super.key,
     required this.label,
     this.hint,
+    this.helper,
     this.initialValue,
     this.keyboardType,
     this.errorText,
@@ -87,6 +315,9 @@ class AuthField extends StatefulWidget {
 
   final String label;
   final String? hint;
+
+  /// A line under the field, until an [errorText] takes its place.
+  final String? helper;
   final String? initialValue;
   final TextInputType? keyboardType;
   final String? errorText;
@@ -145,11 +376,7 @@ class _AuthFieldState extends State<AuthField> {
       widget.label,
       maxLines: widget.labelTrailing == null ? null : 1,
       overflow: widget.labelTrailing == null ? null : TextOverflow.ellipsis,
-      style: TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.w500,
-        color: context.inTheme.ink3,
-      ),
+      style: _labelStyle(context),
     );
     final trailing = widget.labelTrailing;
     return Column(
@@ -179,6 +406,8 @@ class _AuthFieldState extends State<AuthField> {
           readOnly: widget.readOnly,
           decoration: InputDecoration(
             hintText: widget.hint,
+            helperText: widget.helper,
+            helperMaxLines: 3,
             errorText: widget.errorText,
             // Null is one line, ellipsized: a server-URL error is a
             // sentence and its fix, and the fix was the part cut off.
@@ -188,8 +417,11 @@ class _AuthFieldState extends State<AuthField> {
           keyboardType: widget.keyboardType,
           textInputAction: widget.textInputAction,
           obscureText: widget.obscureText,
-          autocorrect: !widget.obscureText,
-          enableSuggestions: !widget.obscureText,
+          // An email, an address, a code or a password, shown or hidden: a
+          // corrected one is a wrong one, and a revealed password must not
+          // reach the keyboard's dictionary.
+          autocorrect: false,
+          enableSuggestions: false,
           autofillHints: widget.autofillHints,
           onChanged: widget.onChanged,
           onSubmitted: widget.onSubmitted,
@@ -204,6 +436,7 @@ class AuthPasswordField extends StatefulWidget {
   const AuthPasswordField({
     super.key,
     required this.label,
+    this.helper,
     this.initialValue,
     this.errorText,
     this.onChanged,
@@ -217,6 +450,9 @@ class AuthPasswordField extends StatefulWidget {
   });
 
   final String label;
+
+  /// See [AuthField.helper].
+  final String? helper;
   final String? initialValue;
   final String? errorText;
   final ValueChanged<String>? onChanged;
@@ -253,6 +489,7 @@ class _AuthPasswordFieldState extends State<AuthPasswordField> {
   Widget build(BuildContext context) {
     return AuthField(
       label: widget.label,
+      helper: widget.helper,
       initialValue: widget.initialValue,
       errorText: widget.errorText,
       obscureText: _obscured,
@@ -281,8 +518,8 @@ class _AuthPasswordFieldState extends State<AuthPasswordField> {
 
 // ─── "── or ──" divider ──────────────────────────────────────────────────
 
-/// Separates an email form from the social sign-in buttons below it. Shared
-/// by the login and signup screens.
+/// Separates the email form from the other ways in. Shared by the login and
+/// signup screens.
 class AuthOrDivider extends StatelessWidget {
   const AuthOrDivider({super.key});
 
@@ -294,14 +531,9 @@ class AuthOrDivider extends StatelessWidget {
         Expanded(child: Divider(color: tokens.border)),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: InSpacing.sm),
-          // Upper-cased like React's `OrDivider` (CSS `uppercase`).
           child: Text(
-            context.tr('or').toUpperCase(),
-            style: TextStyle(
-              fontSize: 12,
-              letterSpacing: 0.5,
-              color: tokens.ink3,
-            ),
+            context.tr('or'),
+            style: TextStyle(fontSize: 13, color: tokens.ink3),
           ),
         ),
         Expanded(child: Divider(color: tokens.border)),

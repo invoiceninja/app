@@ -266,9 +266,7 @@ void main() {
               auth: repoWith(_Scripted(signup: [_refused('invoicing.co')])),
             )
             ..email = 'a@b.test'
-            ..password = 'pw123456'
-            ..confirmPassword = 'pw123456'
-            ..acceptedTerms = true;
+            ..password = 'pw123456';
       expect(await vm.submit(), isFalse);
       expect(vm.errorKey, 'untrusted_certificate_hosted');
       expect(vm.errorDetailKey, 'untrusted_certificate_hosted_detail');

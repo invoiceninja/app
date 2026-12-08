@@ -247,9 +247,7 @@ void main() {
         );
         final vm = SignupViewModel(auth: auth, served: page)
           ..setEmail('a@b.test')
-          ..setPassword('password1')
-          ..setConfirmPassword('password1')
-          ..setAcceptedTerms(true);
+          ..setPassword('password1');
         await vm.submit();
         expect(service.signupBaseUrl, 'https://demo.invoicing.co');
         expect(service.signupReferralCode, 'FRIEND');

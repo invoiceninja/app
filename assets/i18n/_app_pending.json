@@ -1267,7 +1267,7 @@
   "sign_out_keep_unsynced_warning": "Your unsynced edits will be kept on this device and will sync the next time you sign in.",
   "sign_out_question": "Sign out?",
   "sign_out_warning": "Your cached data will be removed from this device. Signing back in restores it.",
-  "sign_up_with_apple": "Sign Up With Apple",
+  "sign_up_with_apple": "Sign up with Apple",
   "signature_requirements": "Signature Requirements",
   "signer_email": "Authorized signer email",
   "signer_name": "Authorized signer name",
@@ -3535,5 +3535,8 @@
   "delete_company_warning": "This permanently deletes :company and all its data, for everyone who uses it. This can't be undone.",
   "why_are_you_leaving_label": "Why are you leaving?",
   "export_data_first": "Export your data first",
-  "export_before_deleting": "Wait for the email and download your data before you delete anything."
+  "export_before_deleting": "Wait for the email and download your data before you delete anything.",
+  "signup_terms_sentence": "By creating an account you agree to our :terms and :privacy.",
+  "password_min_length": "At least :count characters",
+  "signup_heading": "Create your account"
 }

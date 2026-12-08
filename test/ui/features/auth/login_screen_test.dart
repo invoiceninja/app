@@ -182,7 +182,7 @@ void main() {
     testWidgets('hosted shows only the email and Continue', (tester) async {
       await pumpLogin(tester);
 
-      expect(find.text('Login'), findsOneWidget, reason: 'the card title');
+      expect(find.text('Login'), findsOneWidget, reason: 'the heading');
       expect(_key('login_email'), findsOneWidget);
       expect(_key('login_continue'), findsOneWidget);
       expect(find.text('Email address'), findsOneWidget);
@@ -208,7 +208,7 @@ void main() {
       expect(_key('login_check_status'), findsNothing);
     });
 
-    testWidgets('social sign-in sits under Continue, on step 1 only', (
+    testWidgets('social sign-in sits over the email, on step 1 only', (
       tester,
     ) async {
       // Apple is offered only where its native flow exists.
@@ -216,7 +216,11 @@ void main() {
       try {
         await pumpLogin(tester, precheck: _passwordOnly);
         expect(_key('login_apple'), findsOneWidget);
-        expect(find.text('OR'), findsOneWidget, reason: "React's casing");
+        expect(find.text('or'), findsOneWidget);
+        expect(
+          tester.getTopLeft(_key('login_apple')).dy,
+          lessThan(tester.getTopLeft(_key('login_email')).dy),
+        );
 
         await continueWith(tester, 'a@b.com');
         expect(_key('login_apple'), findsNothing);

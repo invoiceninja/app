@@ -75,42 +75,34 @@ void main() {
   });
 
   group('SignupViewModel local validation (no network)', () {
-    test('empty email or password → please_fill_out_all_fields', () async {
-      vm.setPassword('pw');
-      vm.setConfirmPassword('pw');
-      vm.setAcceptedTerms(true);
-      expect(await vm.submit(), isFalse);
-      expect(vm.errorKey, 'please_fill_out_all_fields');
-
+    test('a missing or malformed email is said under it', () async {
+      vm.setPassword('pw123456');
+      for (final email in ['', 'not-an-email']) {
+        vm.setEmail(email);
+        expect(await vm.submit(), isFalse);
+        expect(vm.emailErrorKey, 'email_is_invalid');
+        expect(vm.passwordErrorKey, isNull);
+        expect(vm.errorKey, isNull, reason: 'never also toasted');
+      }
       vm.setEmail('a@b.test');
-      vm.setPassword('');
-      expect(await vm.submit(), isFalse);
-      expect(vm.errorKey, 'please_fill_out_all_fields');
+      expect(vm.hasFieldError, isFalse, reason: 'cleared by typing');
+      expect(service.calls, 0);
     });
 
-    test('password mismatch → passwords_do_not_match', () async {
+    test('a missing or short password is said under it', () async {
       vm.setEmail('a@b.test');
-      vm.setPassword('pw123456');
-      vm.setConfirmPassword('different');
-      vm.setAcceptedTerms(true);
       expect(await vm.submit(), isFalse);
-      expect(vm.errorKey, 'passwords_do_not_match');
-    });
-
-    test('terms not accepted → accept_terms_to_continue', () async {
-      vm.setEmail('a@b.test');
-      vm.setPassword('pw123456');
-      vm.setConfirmPassword('pw123456');
-      // acceptedTerms defaults false
+      expect(vm.passwordErrorKey, 'please_enter_a_value');
+      vm.setPassword('pw12345');
+      expect(vm.hasFieldError, isFalse, reason: 'cleared by typing');
       expect(await vm.submit(), isFalse);
-      expect(vm.errorKey, 'accept_terms_to_continue');
+      expect(vm.passwordErrorKey, 'password_is_too_short');
+      expect(service.calls, 0);
     });
 
     test('valid input passes local gates and reaches the service', () async {
       vm.setEmail('a@b.test');
       vm.setPassword('pw123456');
-      vm.setConfirmPassword('pw123456');
-      vm.setAcceptedTerms(true);
 
       expect(await vm.submit(), isFalse, reason: 'the fake service is offline');
       expect(service.calls, 1, reason: 'no local gate rejected it early');
@@ -136,8 +128,6 @@ void main() {
         );
         vm2.setEmail('a@b.test');
         vm2.setPassword('pw123456');
-        vm2.setConfirmPassword('pw123456');
-        vm2.setAcceptedTerms(true);
 
         expect(await vm2.submit(), isFalse);
         expect(vm2.busy, isFalse);
@@ -151,14 +141,6 @@ void main() {
   });
 
   group('SignupViewModel social sign-up', () {
-    test('Apple and Google sign-up need the terms accepted first', () async {
-      expect(await vm.submitApple(), isFalse);
-      expect(vm.errorKey, 'accept_terms_to_continue');
-      expect(await vm.submitGoogle(), isFalse);
-      expect(vm.errorKey, 'accept_terms_to_continue');
-      expect(vm.busy, isFalse);
-    });
-
     test('Apple is offered only on iOS and macOS, like the login screen', () {
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
       for (final p in TargetPlatform.values) {

@@ -11,6 +11,14 @@ import 'package:admin/data/services/password_cache.dart';
 import 'package:admin/ui/core/widgets/notify.dart' show formatNotifyError;
 import 'package:admin/ui/features/auth/view_models/social_sign_in.dart';
 
+/// Which of the signup screen's requests is running, so only its own button
+/// spins.
+enum SignupAction { email, google, microsoft, apple }
+
+/// The shortest password taken. The server's floor is 6; this is the app's
+/// own, as in Change Password.
+const int kSignupPasswordMinLength = 8;
+
 /// State machine for the in-app signup screen.
 ///
 /// Hosted-only by construction: the base URL is [Env.hostedApiUrl], or the
@@ -62,11 +70,24 @@ class SignupViewModel extends ChangeNotifier {
 
   String email = '';
   String password = '';
-  String confirmPassword = '';
-  bool acceptedTerms = false;
 
-  bool _busy = false;
-  bool get busy => _busy;
+  /// The request running now, or null.
+  SignupAction? _action;
+  SignupAction? get busyAction => _action;
+  bool get busy => _action != null;
+
+  /// What's wrong with a field before anything is sent, as localization keys.
+  /// Shown under it, like [fieldErrors], and never toasted.
+  String? _emailErrorKey;
+  String? get emailErrorKey => _emailErrorKey;
+  String? _passwordErrorKey;
+  String? get passwordErrorKey => _passwordErrorKey;
+
+  bool get hasFieldError =>
+      _emailErrorKey != null ||
+      _passwordErrorKey != null ||
+      _fieldErrors.containsKey('email') ||
+      _fieldErrors.containsKey('password');
 
   String? _errorKey;
   String? get errorKey => _errorKey;
@@ -90,6 +111,8 @@ class SignupViewModel extends ChangeNotifier {
     _errorParams = const {};
     _errorMessage = null;
     _errorDetailKey = null;
+    _emailErrorKey = null;
+    _passwordErrorKey = null;
   }
 
   Map<String, List<String>> _fieldErrors = const {};
@@ -97,19 +120,19 @@ class SignupViewModel extends ChangeNotifier {
 
   void setEmail(String value) {
     email = value.trim();
+    if (_emailErrorKey == null && !_fieldErrors.containsKey('email')) return;
+    _emailErrorKey = null;
+    _fieldErrors = Map.of(_fieldErrors)..remove('email');
+    notifyListeners();
   }
 
   void setPassword(String value) {
     password = value;
-  }
-
-  void setConfirmPassword(String value) {
-    confirmPassword = value;
-  }
-
-  void setAcceptedTerms(bool value) {
-    if (acceptedTerms == value) return;
-    acceptedTerms = value;
+    if (_passwordErrorKey == null && !_fieldErrors.containsKey('password')) {
+      return;
+    }
+    _passwordErrorKey = null;
+    _fieldErrors = Map.of(_fieldErrors)..remove('password');
     notifyListeners();
   }
 
@@ -118,25 +141,20 @@ class SignupViewModel extends ChangeNotifier {
   /// as 422 [ValidationException] → [fieldErrors] surfaced inline, exactly
   /// like the login form.
   Future<bool> submit() async {
-    if (_busy) return false;
+    if (busy) return false;
     _clearError();
     _fieldErrors = const {};
-    if (email.isEmpty || password.isEmpty) {
-      _setError(key: 'please_fill_out_all_fields');
+    if (!_looksLikeEmail(email)) _emailErrorKey = 'email_is_invalid';
+    if (password.length < kSignupPasswordMinLength) {
+      _passwordErrorKey = password.isEmpty
+          ? 'please_enter_a_value'
+          : 'password_is_too_short';
+    }
+    if (hasFieldError) {
       notifyListeners();
       return false;
     }
-    if (password != confirmPassword) {
-      _setError(key: 'passwords_do_not_match');
-      notifyListeners();
-      return false;
-    }
-    if (!acceptedTerms) {
-      _setError(key: 'accept_terms_to_continue');
-      notifyListeners();
-      return false;
-    }
-    _busy = true;
+    _action = SignupAction.email;
     notifyListeners();
     try {
       await auth.signup(
@@ -176,15 +194,18 @@ class SignupViewModel extends ChangeNotifier {
       _setError(message: formatNotifyError(e));
       return false;
     } finally {
-      _busy = false;
+      _action = null;
       notifyListeners();
     }
   }
 
-  /// Create the account with Apple (`/oauth_login?create=true`). Needs the
-  /// terms accepted first, like [submit]; `false` with no error means the
-  /// Apple sheet was dismissed.
+  static bool _looksLikeEmail(String value) =>
+      RegExp(r'^[^\s@]+@[^\s@]+$').hasMatch(value);
+
+  /// Create the account with Apple (`/oauth_login?create=true`). `false` with
+  /// no error means the Apple sheet was dismissed.
   Future<bool> submitApple() => _submitSocial(
+    SignupAction.apple,
     () => signInWithApple(
       auth: auth,
       baseUrl: _baseUrl,
@@ -197,6 +218,7 @@ class SignupViewModel extends ChangeNotifier {
   /// through this `create=true` path — the login screen's Google button signs
   /// in an existing one.
   Future<bool> submitGoogle() => _submitSocial(
+    SignupAction.google,
     () => signInWithGoogle(
       auth: auth,
       baseUrl: _baseUrl,
@@ -207,6 +229,7 @@ class SignupViewModel extends ChangeNotifier {
 
   /// Create the account with Microsoft (web only), as [submitGoogle].
   Future<bool> submitMicrosoft() => _submitSocial(
+    SignupAction.microsoft,
     () => signInWithMicrosoft(
       auth: auth,
       baseUrl: _baseUrl,
@@ -215,16 +238,14 @@ class SignupViewModel extends ChangeNotifier {
     ),
   );
 
-  Future<bool> _submitSocial(Future<bool> Function() signUp) async {
-    if (_busy) return false;
+  Future<bool> _submitSocial(
+    SignupAction action,
+    Future<bool> Function() signUp,
+  ) async {
+    if (busy) return false;
     _clearError();
     _fieldErrors = const {};
-    if (!acceptedTerms) {
-      _setError(key: 'accept_terms_to_continue');
-      notifyListeners();
-      return false;
-    }
-    _busy = true;
+    _action = action;
     notifyListeners();
     try {
       return await signUp();
@@ -233,7 +254,7 @@ class SignupViewModel extends ChangeNotifier {
       _errorDetailKey = f.detailKey;
       return false;
     } finally {
-      _busy = false;
+      _action = null;
       notifyListeners();
     }
   }

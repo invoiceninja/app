@@ -1,26 +1,21 @@
-// The signup consent line is built from keys every locale translates, so it
-// reads in the user's language — an app-local sentence read English in every
-// locale until Transifex caught up.
-
-import 'dart:convert';
-import 'dart:io';
+// The consent sentence on sign-up: in the user's language, with each document
+// a link a keyboard can reach, wherever that language puts it.
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:admin/app/design_tokens.dart';
+import 'package:admin/app/theme.dart';
 import 'package:admin/l10n/localization.dart';
-import 'package:admin/ui/features/auth/views/signup_screen.dart';
+import 'package:admin/ui/core/widgets/legal_links.dart';
 
 import '../../../../_localization_helper.dart';
 
-Map<String, String> _bundle(String locale) =>
-    (jsonDecode(File('assets/i18n/$locale.json').readAsStringSync())
-            as Map<String, dynamic>)
-        .map((k, v) => MapEntry(k, v.toString()));
+class _Delegate extends LocalizationsDelegate<Localization> {
+  const _Delegate(this.sentence);
 
-class _GermanDelegate extends LocalizationsDelegate<Localization> {
-  const _GermanDelegate();
+  final String? sentence;
 
   @override
   bool isSupported(Locale locale) => true;
@@ -28,8 +23,7 @@ class _GermanDelegate extends LocalizationsDelegate<Localization> {
   @override
   Future<Localization> load(Locale locale) => SynchronousFuture(
     Localization.forTesting(
-      strings: _bundle('de'),
-      fallback: enStrings(),
+      strings: {...enStrings(), 'signup_terms_sentence': ?sentence},
       pending: pendingStrings(),
     ),
   );
@@ -39,29 +33,63 @@ class _GermanDelegate extends LocalizationsDelegate<Localization> {
 }
 
 void main() {
-  testWidgets('the consent line reads in the active language', (tester) async {
-    late String label;
-    await tester.pumpWidget(
-      MaterialApp(
-        locale: const Locale('de'),
-        localizationsDelegates: const [_GermanDelegate()],
-        home: Builder(
-          builder: (context) {
-            label = signupTermsConsentLabel(context);
-            return Text(label);
-          },
+  Future<void> pump(WidgetTester tester, {String? sentence}) =>
+      tester.pumpWidget(
+        MaterialApp(
+          theme: buildInTheme(InTheme.light),
+          localizationsDelegates: [_Delegate(sentence)],
+          home: const Scaffold(body: Center(child: LegalConsent())),
         ),
-      ),
+      );
+  final terms = find.byKey(const ValueKey('legal_terms_of_service'));
+  final privacy = find.byKey(const ValueKey('legal_privacy_policy'));
+
+  testWidgets('says it once, with both documents linked', (tester) async {
+    await pump(tester);
+    expect(
+      tester
+          .widget<RichText>(
+            find.byWidgetPredicate(
+              (w) =>
+                  w is RichText &&
+                  w.text.toPlainText().startsWith('By creating an account'),
+            ),
+          )
+          .text
+          .toPlainText(),
+      'By creating an account you agree to our ￼ and ￼.',
     );
-
-    final de = _bundle('de');
-    for (final key in ['i_agree', 'terms_of_service', 'privacy_policy']) {
-      expect(label, contains(de[key]), reason: key);
+    expect(find.text('Terms of Service'), findsOneWidget);
+    expect(find.text('Privacy Policy'), findsOneWidget);
+    for (final link in [terms, privacy]) {
+      expect(
+        Focus.of(
+          tester.element(
+            find.descendant(of: link, matching: find.byType(Text)),
+          ),
+        ).canRequestFocus,
+        isTrue,
+      );
     }
-    expect(label, isNot(contains('I agree')));
   });
 
-  test('the untranslated app-local sentence is gone', () {
-    expect(pendingStrings(), isNot(contains('i_agree_to_terms_and_privacy')));
+  testWidgets("a language's own order is kept", (tester) async {
+    await pump(tester, sentence: ':privacy, :terms: agreed.');
+    expect(
+      tester.getTopLeft(privacy).dx,
+      lessThan(tester.getTopLeft(terms).dx),
+    );
   });
+
+  testWidgets(
+    'a finger can hit each link',
+    (tester) async {
+      await pump(tester);
+      expect(tester.getSize(terms).height, greaterThanOrEqualTo(30));
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
 }

@@ -366,96 +366,50 @@ class _LoginScreenState extends State<LoginScreen> {
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) _onChangeEmail();
         },
-        child: Scaffold(
-          backgroundColor: context.inTheme.bg,
-          body: SafeArea(
-            child: ListView(
-              addAutomaticKeepAlives: false,
-              padding: const EdgeInsets.symmetric(
-                horizontal: InSpacing.xl,
-                vertical: InSpacing.xxl,
-              ),
-              children: [
-                Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 440),
-                    child: _buildBody(context),
-                  ),
-                ),
-              ],
-            ),
-          ),
+        // A white-labelled account's own server shows no Invoice Ninja logo
+        // before sign-in, as admin-portal did.
+        child: AuthPage(
+          showLogo: !(_vm.served?.whiteLabel ?? false),
+          child: _buildBody(context),
         ),
       ),
     );
   }
 
   Widget _buildBody(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final tokens = context.inTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // A white-labelled account's own server shows no Invoice Ninja logo
-        // before sign-in, as admin-portal did.
-        if (!(_vm.served?.whiteLabel ?? false)) ...[
-          Image.asset(
-            isDark
-                ? 'assets/images/logo_dark.png'
-                : 'assets/images/logo_light.png',
-            height: 48,
-          ),
-          const SizedBox(height: InSpacing.xl),
-        ],
         const _SignOutNoticeCard(),
         if (_newWebAppNotice) const _NewWebAppNotice(),
-        AuthSurfaceCard(
-          shadow: tokens.shadow2,
-          padding: const EdgeInsets.all(InSpacing.xl),
-          // One group for both steps, never keyed or rebuilt per step: its
-          // default `onDisposeAction` is `commit`, so a group torn down on
-          // "Change" would pop the OS "save password" prompt over a
-          // half-typed password. It stays mounted until login leaves the
-          // screen, which is exactly when the save prompt should fire.
-          child: AutofillGroup(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  context.tr('login'),
-                  style: Theme.of(
-                    context,
-                  ).textTheme.headlineSmall?.copyWith(color: tokens.ink),
-                ),
-                SizedBox(height: InSpacing.lg(context)),
-                if (_vm.step == LoginStep.email)
-                  ..._emailStep(context)
-                else
-                  ..._credentialsStep(context),
-                if (_vm.isHosted) ...[
-                  const SizedBox(height: InSpacing.sm),
-                  TextButton(
-                    key: const ValueKey('login_signup'),
-                    // Leaving mid-request would strand a login that still
-                    // lands a session behind the signup screen.
-                    onPressed: _vm.busy ? null : _onSignup,
-                    child: Text(
-                      context.tr('register_label'),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                ],
-              ],
-            ),
+        // One group for both steps, never keyed or rebuilt per step: its
+        // default `onDisposeAction` is `commit`, so a group torn down on
+        // "Change" would pop the OS "save password" prompt over a
+        // half-typed password. It stays mounted until login leaves the
+        // screen, which is exactly when the save prompt should fire.
+        AutofillGroup(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AuthHeading(context.tr('login')),
+              const SizedBox(height: InSpacing.xl),
+              if (_vm.step == LoginStep.email)
+                ..._emailStep(context)
+              else
+                ..._credentialsStep(context),
+            ],
           ),
         ),
         if (_vm.isHosted) ...[
-          SizedBox(height: InSpacing.md(context)),
-          AuthSurfaceCard(
-            shadow: tokens.shadow1,
-            padding: const EdgeInsets.symmetric(vertical: InSpacing.xs),
-            child: const _HostedLinks(),
+          AuthFooterLink(
+            buttonKey: const ValueKey('login_signup'),
+            label: context.tr('register_label'),
+            // Leaving mid-request would strand a login that still lands a
+            // session behind the signup screen.
+            onPressed: _vm.busy ? null : _onSignup,
           ),
+          const _HostedLinks(),
           // Hosted web only: a way to the other web app for anyone this one
           // can't sign in.
           if (_vm.served?.isHosted ?? false) ...[
@@ -477,13 +431,12 @@ class _LoginScreenState extends State<LoginScreen> {
   List<Widget> _emailStep(BuildContext context) {
     final vm = _vm;
     final busy = vm.busy;
-    final showSocial = vm.socialEnabled;
     // A page an Invoice Ninja server served signs in to that server, and the
     // public demo never offers a server: no platform or URL to choose.
     final serverChoice = vm.offersServerChoice;
     return [
       if (serverChoice) ...[
-        AuthEyebrowLabel(context.tr('select_platform').toUpperCase()),
+        AuthSectionLabel(context.tr('select_platform')),
         _SegmentedToggle<bool>(
           value: vm.isHosted,
           segments: [
@@ -494,8 +447,39 @@ class _LoginScreenState extends State<LoginScreen> {
           // a server the user has already switched away from.
           onChanged: busy ? null : vm.setHosted,
         ),
-        SizedBox(height: InSpacing.lg(context)),
+        const SizedBox(height: InSpacing.xl),
       ],
+      if (vm.socialEnabled)
+        // Google, Microsoft, then Apple: React's order.
+        AuthProviders(
+          buttons: [
+            if (vm.isHosted && vm.googleEnabled)
+              AuthProviderButton(
+                key: const ValueKey('login_google'),
+                icon: const GoogleLogo(),
+                label: context.tr('sign_in_with_google'),
+                spinning: vm.busyAction == LoginAction.google,
+                onPressed: busy ? null : _onGoogle,
+              ),
+            if (vm.microsoftEnabled)
+              AuthProviderButton(
+                key: const ValueKey('login_microsoft'),
+                icon: const MicrosoftLogo(),
+                label: context.tr('sign_in_with_microsoft'),
+                spinning: vm.busyAction == LoginAction.microsoft,
+                onPressed: busy ? null : _onMicrosoft,
+              ),
+            if (vm.isHosted && vm.appleEnabled)
+              AuthProviderButton(
+                key: const ValueKey('login_apple'),
+                icon: const Icon(Icons.apple, size: 18),
+                label: context.tr('sign_in_with_apple'),
+                spinning: vm.busyAction == LoginAction.apple,
+                onPressed: busy ? null : _onApple,
+                filled: true,
+              ),
+          ],
+        ),
       if (!vm.isHosted && serverChoice) ...[
         // Re-created with the new text when the VM changes the URL (an
         // adopted redirect, [LoginViewModel.useSuggestedUrl]).
@@ -582,76 +566,14 @@ class _LoginScreenState extends State<LoginScreen> {
         onSubmitted: (_) => _onContinue(),
       ),
       const SizedBox(height: InSpacing.xl),
-      _PrimaryButton(
+      AuthPrimaryButton(
         buttonKey: const ValueKey('login_continue'),
         label: context.tr('continue'),
         spinning: vm.busyAction == LoginAction.continueToCredentials,
         onPressed: busy ? null : _onContinue,
       ),
-      if (showSocial) ...[
-        SizedBox(height: InSpacing.lg(context)),
-        const AuthOrDivider(),
-        SizedBox(height: InSpacing.lg(context)),
-        // Google, Microsoft, then Apple: React's order.
-        ..._spaced(context, [
-          if (vm.isHosted && vm.googleEnabled)
-            OutlinedButton.icon(
-              key: const ValueKey('login_google'),
-              onPressed: busy ? null : _onGoogle,
-              icon: vm.busyAction == LoginAction.google
-                  ? const _Spinner()
-                  : const GoogleLogo(),
-              label: Text(context.tr('sign_in_with_google')),
-              style: _providerStyle,
-            ),
-          if (vm.microsoftEnabled)
-            OutlinedButton.icon(
-              key: const ValueKey('login_microsoft'),
-              onPressed: busy ? null : _onMicrosoft,
-              icon: vm.busyAction == LoginAction.microsoft
-                  ? const _Spinner()
-                  : const MicrosoftLogo(),
-              label: Text(context.tr('sign_in_with_microsoft')),
-              style: _providerStyle,
-            ),
-          if (vm.isHosted && vm.appleEnabled)
-            FilledButton.icon(
-              key: const ValueKey('login_apple'),
-              onPressed: busy ? null : _onApple,
-              icon: vm.busyAction == LoginAction.apple
-                  ? _Spinner(color: context.inTheme.surface)
-                  : const Icon(Icons.apple, size: 18),
-              label: Text(context.tr('sign_in_with_apple')),
-              style: FilledButton.styleFrom(
-                // Apple HIG: black-on-light, white-on-dark. `ink` already
-                // inverts with brightness, so the button flips for free.
-                backgroundColor: context.inTheme.ink,
-                foregroundColor: context.inTheme.surface,
-                minimumSize: const Size.fromHeight(48),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(InRadii.r2),
-                ),
-              ),
-            ),
-        ]),
-      ],
     ];
   }
-
-  static final ButtonStyle _providerStyle = OutlinedButton.styleFrom(
-    minimumSize: const Size.fromHeight(48),
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(InRadii.r2),
-    ),
-  );
-
-  /// [buttons] with the provider buttons' gap between each pair.
-  List<Widget> _spaced(BuildContext context, List<Widget> buttons) => [
-    for (var i = 0; i < buttons.length; i++) ...[
-      if (i > 0) SizedBox(height: InSpacing.md(context)),
-      buttons[i],
-    ],
-  ];
 
   /// Step 2: only the credentials this account needs.
   List<Widget> _credentialsStep(BuildContext context) {
@@ -781,7 +703,7 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       ],
       const SizedBox(height: InSpacing.xl),
-      _PrimaryButton(
+      AuthPrimaryButton(
         buttonKey: const ValueKey('login_submit'),
         label: context.tr('login'),
         spinning: vm.busyAction == LoginAction.login,
@@ -796,19 +718,12 @@ class _LoginScreenState extends State<LoginScreen> {
         SizedBox(height: InSpacing.lg(context)),
         const AuthOrDivider(),
         SizedBox(height: InSpacing.lg(context)),
-        OutlinedButton.icon(
+        AuthProviderButton(
           key: const ValueKey('login_passkey'),
+          icon: const Icon(Icons.key, size: 18),
+          label: context.tr('login_with_passkey'),
+          spinning: vm.busyAction == LoginAction.passkey,
           onPressed: busy ? null : _onPasskey,
-          icon: vm.busyAction == LoginAction.passkey
-              ? const _Spinner()
-              : const Icon(Icons.key, size: 18),
-          label: Text(context.tr('login_with_passkey')),
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size.fromHeight(48),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(InRadii.r2),
-            ),
-          ),
         ),
       ],
     ];
@@ -816,57 +731,6 @@ class _LoginScreenState extends State<LoginScreen> {
 }
 
 // ─── Buttons ─────────────────────────────────────────────────────────────
-
-class _PrimaryButton extends StatelessWidget {
-  const _PrimaryButton({
-    required this.buttonKey,
-    required this.label,
-    required this.spinning,
-    required this.onPressed,
-  });
-
-  final Key buttonKey;
-  final String label;
-  final bool spinning;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.inTheme;
-    return FilledButton(
-      key: buttonKey,
-      onPressed: onPressed,
-      style: FilledButton.styleFrom(
-        backgroundColor: tokens.accent,
-        foregroundColor: tokens.onAccent,
-        minimumSize: const Size.fromHeight(48),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(InRadii.r2),
-        ),
-      ),
-      child: spinning ? _Spinner(color: tokens.onAccent) : Text(label),
-    );
-  }
-}
-
-class _Spinner extends StatelessWidget {
-  const _Spinner({this.color, this.size = 16});
-
-  final Color? color;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: size,
-      height: size,
-      child: CircularProgressIndicator(
-        strokeWidth: 2,
-        valueColor: color == null ? null : AlwaysStoppedAnimation(color),
-      ),
-    );
-  }
-}
 
 /// A text link that is a real button (reachable by Tab, activatable by a
 /// screen reader) — "Change", "Forgot your password?", "Disable 2FA".
@@ -920,7 +784,7 @@ class _LinkButton extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (spinning) ...[
-            _Spinner(size: 12, color: context.inTheme.accentInk),
+            AuthSpinner(size: 12, color: context.inTheme.accentInk),
             const SizedBox(width: InSpacing.xs),
           ],
           Flexible(

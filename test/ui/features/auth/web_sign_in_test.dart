@@ -240,8 +240,7 @@ void main() {
         return null;
       };
       final login = LoginViewModel(auth: auth, served: _hosted);
-      final signup = SignupViewModel(auth: auth, served: _hosted)
-        ..setAcceptedTerms(true);
+      final signup = SignupViewModel(auth: auth, served: _hosted);
       addTearDown(login.dispose);
       addTearDown(signup.dispose);
 
