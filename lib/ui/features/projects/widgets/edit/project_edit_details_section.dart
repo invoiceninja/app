@@ -31,9 +31,10 @@ class ProjectEditDetailsSection extends StatelessWidget {
         children: [
           // Related fields two to a row: the project and its number, who it
           // is for and who runs it, when it is due and its colour.
-          // Number is server-assigned on first save and immutable afterwards
-          // (the server owns the sequence; allowing edits can collide).
-          // Surfaced read-only on existing projects so users can copy it.
+          // The number is assigned on first save, so a new project has no
+          // field for it; after that it can be changed, as in React
+          // (invoiceninja/app#243). The server keeps it unique, deleted
+          // projects included, and a clash comes back under the field.
           ...pairFields([
             EntityEditField(
               textCapitalization: TextCapitalization.sentences,
@@ -47,8 +48,9 @@ class ProjectEditDetailsSection extends StatelessWidget {
               EntityEditField(
                 label: context.tr('number'),
                 initial: vm.draft.number,
-                onChanged: (_) {},
-                readOnly: true,
+                onChanged: vm.setNumber,
+                errorText: vm.fieldErrorFor('number'),
+                autocorrect: false,
               ),
           ]),
           FormFieldPair(
