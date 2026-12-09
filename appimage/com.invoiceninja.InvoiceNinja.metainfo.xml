@@ -89,6 +89,17 @@
     <control>touch</control>
   </supports>
   <releases>
+    <release version="5.1.43" date="2026-12-09">
+      <description>
+        <ul>
+          <li>Paste screenshots or files into a record's documents</li>
+          <li>Messages appear in the bottom corner, clear of your buttons</li>
+          <li>Workflow Settings explains each option; project numbers can be changed</li>
+          <li>Date of service only for companies that need it</li>
+          <li>Line items stay where you move them</li>
+        </ul>
+      </description>
+    </release>
     <release version="5.1.42" date="2026-12-08">
       <description>
         <ul>
