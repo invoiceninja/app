@@ -20,7 +20,8 @@ const String kTurnstileSiteKey = '0x4AAAAAAAO8cuP69uruzdUz';
 
 /// The page the native apps show the check on: on a host the site key allows,
 /// as a page loaded from a string has none on Windows (`web/turnstile.html`).
-const String kTurnstilePage = 'https://admin.invoicing.co/turnstile.html';
+/// Without `.html`: the hosted site's Worker answers that with a redirect here.
+const String kTurnstilePage = 'https://admin.invoicing.co/turnstile';
 
 /// Whether this device can show Cloudflare's Turnstile: a web view on iOS,
 /// Android, macOS and Windows, or the page itself on the web. Not Linux, which
