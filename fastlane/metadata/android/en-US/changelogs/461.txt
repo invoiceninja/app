@@ -1,0 +1,7 @@
+- Your running timer in the Mac menu bar, Windows taskbar and Linux system tray
+- Paste screenshots or files into a record's documents
+- Messages appear in the bottom corner, clear of your buttons
+- Workflow Settings explains each option; project numbers can be changed
+- Date of service only for companies that need it
+- Line items stay where you move them
+- Fixes for crashes and freezes on Windows

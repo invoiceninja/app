@@ -309,6 +309,67 @@ List<ReleaseNotes> releasesToShow({
 
 const List<ReleaseNotes> kReleaseNotes = [
   ReleaseNotes(
+    version: '5.1.43',
+    highlights: [
+      ReleaseHighlight(
+        icon: Icons.timer_outlined,
+        title: 'Your timer, always in view',
+        body:
+            'Stop, switch or start a task from the Mac menu bar, the Windows '
+            'taskbar or the Linux system tray.',
+        target: ReleaseHighlightRoute('/tasks', module: EntityType.task),
+        hiddenOn: {ReleaseNoteSurface.nativePhone},
+      ),
+      ReleaseHighlight(
+        icon: Icons.content_paste_outlined,
+        title: 'Paste into documents',
+        body:
+            'Paste a screenshot or copied files straight into a record\'s '
+            'documents.',
+      ),
+      ReleaseHighlight(
+        icon: Icons.notifications_none_outlined,
+        title: 'Messages out of the way',
+        body:
+            'Messages now appear in the bottom corner, clear of your buttons.',
+        hiddenOn: {ReleaseNoteSurface.nativePhone},
+      ),
+    ],
+    items: [
+      ReleaseNoteItem(
+        'Added: See and control your running timer from the Mac menu bar, the '
+        'Windows taskbar or the Linux system tray',
+        hiddenOn: {ReleaseNoteSurface.nativePhone},
+      ),
+      ReleaseNoteItem(
+        'Added: Paste a screenshot or copied files into a record\'s documents, '
+        'and add a template\'s PDF to the record it was run on',
+      ),
+      ReleaseNoteItem(
+        'Updated: Messages appear in the bottom corner, clear of your buttons '
+        '([#239](https://github.com/invoiceninja/app/issues/239))',
+        hiddenOn: {ReleaseNoteSurface.nativePhone},
+      ),
+      ReleaseNoteItem(
+        'Updated: Workflow Settings explains what each option does, and a '
+        'project\'s number can be changed '
+        '([#243](https://github.com/invoiceninja/app/issues/243))',
+      ),
+      ReleaseNoteItem(
+        'Updated: The date of service shows only for companies that need it '
+        '([#224](https://github.com/invoiceninja/app/issues/224))',
+      ),
+      ReleaseNoteItem(
+        'Fixed: Moving a line item to the top or bottom keeps the others in '
+        'place ([#217](https://github.com/invoiceninja/app/issues/217))',
+      ),
+      ReleaseNoteItem(
+        'Fixed: Crashes and freezes on Windows, and Windows now saves what you '
+        'just typed before it closes',
+      ),
+    ],
+  ),
+  ReleaseNotes(
     version: '5.1.42',
     items: [
       ReleaseNoteItem('Updated: Simpler sign-up and login screens'),
