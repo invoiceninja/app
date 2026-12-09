@@ -1,4 +1,8 @@
+import 'dart:ui' show AppExitResponse;
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/app/native_window.dart';
@@ -8,7 +12,56 @@ import 'package:admin/app/native_window.dart';
 /// key: the payload comes from three different runners at three different
 /// versions, so "an older runner keeps the old behaviour exactly" is the
 /// invariant that matters, and it is the one nothing else would catch.
+class _Saves with WidgetsBindingObserver {
+  int asked = 0;
+  AppExitResponse answer = AppExitResponse.exit;
+
+  @override
+  Future<AppExitResponse> didRequestAppExit() async {
+    asked++;
+    return answer;
+  }
+}
+
 void main() {
+  // Windows, whose runner asks because Flutter never does
+  // (windows/runner/flutter_window.cpp).
+  testWidgets('a window that is closing asks the app to save first', (
+    tester,
+  ) async {
+    const channel = MethodChannel('invoice_ninja/native_window');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (call) async => null,
+    );
+    final saves = _Saves();
+    tester.binding.addObserver(saves);
+    addTearDown(() {
+      tester.binding.removeObserver(saves);
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      );
+      channel.setMethodCallHandler(null);
+    });
+    await NativeWindow.instance.listenForNativeEvents();
+
+    Future<Object?> close() async {
+      Object? reply;
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        channel.name,
+        channel.codec.encodeMethodCall(const MethodCall('closing')),
+        (data) => reply = channel.codec.decodeEnvelope(data!),
+      );
+      return reply;
+    }
+
+    expect(await close(), isTrue);
+    expect(saves.asked, 1);
+    saves.answer = AppExitResponse.cancel;
+    expect(await close(), isFalse);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
   group('WindowChrome.fromMap', () {
     test('an empty payload reproduces the default chrome exactly', () {
       expect(WindowChrome.fromMap(const {}), const WindowChrome());

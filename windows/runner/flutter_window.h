@@ -62,6 +62,12 @@ class FlutterWindow : public Win32Window {
   // (invoice_ninja/menu_bar_timer, docs/menu-bar-timer.md).
   std::unique_ptr<TrayTimer> tray_timer_;
 
+  // Whether a close has to wait for Dart to save what it has to.
+  bool WaitsToClose();
+
+  bool close_asked_ = false;
+  bool close_agreed_ = false;
+
   // The payload behind both the `windowChrome` pull and the
   // `windowChromeChanged` push, so the two can never disagree.
   flutter::EncodableMap WindowChromePayload();

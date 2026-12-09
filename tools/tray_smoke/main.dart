@@ -11,9 +11,11 @@ import 'package:flutter/widgets.dart';
 import 'package:admin/app/menu_bar/linux_tray_host_io.dart';
 import 'package:admin/app/menu_bar/tray_bridge.dart';
 import 'package:admin/app/menu_bar/tray_host.dart';
+import 'package:admin/app/native_window.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  unawaited(NativeWindow.instance.listenForNativeEvents());
   final path = Platform.environment['NINJA_TRAY_SMOKE_LOG'];
   void log(String line) {
     // Windows gives a window's program nowhere to write.

@@ -28,11 +28,6 @@ class TrayTimer {
   // is running, and this is where it shows.
   bool HideInsteadOfClosing();
 
-  // Flutter asks Dart before it closes the app's last window, and counts this
-  // one unless it is owned: to be so just while a close is handled, since an
-  // owned window brings its owner forward with its menu.
-  void SetOwned(bool owned);
-
   // Windows, or an installer, is ending the app: the next close is meant.
   void EndSession() { quitting_ = true; }
 

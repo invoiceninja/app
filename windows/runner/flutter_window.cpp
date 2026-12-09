@@ -5,7 +5,23 @@
 #include <flutter/method_channel.h>
 #include <flutter/standard_method_codec.h>
 
+#include <flutter/method_result_functions.h>
+
 #include "flutter/generated_plugin_registrant.h"
+
+namespace {
+
+// Dart, asked whether the window may close, has answered: wparam says what.
+UINT CloseAnswerMessage() {
+  static const UINT message =
+      ::RegisterWindowMessageW(L"InvoiceNinjaCloseAnswer");
+  return message;
+}
+
+constexpr UINT_PTR kCloseTimer = 0x494E;
+constexpr UINT kCloseTimeoutMs = 3000;
+
+}  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -218,13 +234,54 @@ void FlutterWindow::OnDestroy() {
   Win32Window::OnDestroy();
 }
 
+// Flutter asks Dart too, so that what was typed a moment ago is saved, but only
+// as the app's last window closes. It counts every one of the process that
+// nothing owns, hidden or not, and there are always more: GDI+'s, which a plugin
+// starts, and the tray's. So it never did.
+bool FlutterWindow::WaitsToClose() {
+  // Closed again while it waits: the user means it.
+  if (close_agreed_ || close_asked_ || window_channel_ == nullptr) return false;
+  close_asked_ = true;
+  const HWND window = GetHandle();
+  ::SetTimer(window, kCloseTimer, kCloseTimeoutMs, nullptr);
+  // By the window alone, which a late answer may find gone.
+  const auto answer = [window](bool agreed) {
+    ::PostMessageW(window, CloseAnswerMessage(), agreed ? TRUE : FALSE, 0);
+  };
+  window_channel_->InvokeMethod(
+      "closing", nullptr,
+      std::make_unique<flutter::MethodResultFunctions<>>(
+          [answer](const flutter::EncodableValue* result) {
+            const bool* agreed =
+                result != nullptr ? std::get_if<bool>(result) : nullptr;
+            answer(agreed == nullptr || *agreed);
+          },
+          [answer](const std::string&, const std::string&,
+                   const flutter::EncodableValue*) { answer(true); },
+          [answer]() { answer(true); }));
+  return true;
+}
+
 LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
-  // Before Flutter, which answers a close by asking Dart whether to quit.
-  if (message == WM_CLOSE && tray_timer_ &&
-      tray_timer_->HideInsteadOfClosing()) {
+  if (message == WM_CLOSE &&
+      ((tray_timer_ && tray_timer_->HideInsteadOfClosing()) ||
+       WaitsToClose())) {
+    return 0;
+  }
+  if (message == CloseAnswerMessage()) {
+    if (close_asked_) {
+      ::KillTimer(hwnd, kCloseTimer);
+      close_asked_ = false;
+      close_agreed_ = wparam != 0;
+      if (close_agreed_) ::PostMessageW(hwnd, WM_CLOSE, 0, 0);
+    }
+    return 0;
+  }
+  if (message == WM_TIMER && wparam == kCloseTimer) {
+    ::SendMessageW(hwnd, CloseAnswerMessage(), TRUE, 0);
     return 0;
   }
 
@@ -234,12 +291,9 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
 
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
-    const bool closing = message == WM_CLOSE && tray_timer_;
-    if (closing) tray_timer_->SetOwned(true);
     std::optional<LRESULT> result =
         flutter_controller_->HandleTopLevelWindowProc(hwnd, message, wparam,
                                                       lparam);
-    if (closing && tray_timer_) tray_timer_->SetOwned(false);
     if (result) {
       return *result;
     }

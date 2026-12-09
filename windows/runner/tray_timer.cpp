@@ -108,8 +108,8 @@ TrayTimer::TrayTimer(flutter::BinaryMessenger* messenger, HWND main_window)
       ShowMainWindow();
       result->Success();
     } else if (method == "quit") {
-      // Through the window's own close, where Flutter is asked first and saves
-      // what it has to.
+      // Through the window's own close, where Dart is asked first and saves what
+      // it has to.
       quitting_ = true;
       ::PostMessageW(main_window_, WM_CLOSE, 0, 0);
       result->Success();
@@ -153,12 +153,6 @@ bool TrayTimer::HideInsteadOfClosing() {
   ::ShowWindow(main_window_, SW_HIDE);
   channel_->InvokeMethod("closed", nullptr);
   return true;
-}
-
-void TrayTimer::SetOwned(bool owned) {
-  ::SetWindowLongPtrW(
-      window_, GWLP_HWNDPARENT,
-      owned ? reinterpret_cast<LONG_PTR>(main_window_) : 0);
 }
 
 LRESULT CALLBACK TrayTimer::WindowProc(HWND window, UINT message,

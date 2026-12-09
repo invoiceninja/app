@@ -2,6 +2,17 @@
 
 Companion to CLAUDE.md § Strict rules (the pinned toolchain) and `docs/setup.md` § Dependency updates. What was done on 3.47.7 so the move to Flutter 3.50 is a pin change, what 3.50 still needs on the day, and what was measured against 3.50.0 before any pin moved.
 
+## The pin moved to 3.50.2 on 2026-12-09
+
+A patch over 3.50.1, with Dart 3.14.2. What it carries for this app:
+
+- **A Windows crash and freeze** ([flutter#196618](https://github.com/flutter/flutter/issues/196618), new in 3.50.0): the raster and IO threads could be in the GPU driver at once while images load. It may be what the freezes of docs/windows-hang-reports.md were; nothing ties them to it yet.
+- **Linux freezes and high CPU under Wayland** ([flutter#196529](https://github.com/flutter/flutter/issues/196529), [#101591](https://github.com/flutter/flutter/issues/101591)), in 3.50's subsurface renderer.
+- **An iOS crash as the app shuts down** ([flutter#195495](https://github.com/flutter/flutter/issues/195495)), from a plugin's message to an engine that has gone.
+- **Dart 3.14.1's fix for the AOT compiler crash** (`docs/upstream-workarounds.md` entry 21). Its change was a KEEP, so there is nothing to revert.
+
+Tried first with `ci.yaml -f flutter_version=3.50.2`: every platform built and the whole suite passed. No other workaround's fix is in it: [flutter#196451](https://github.com/flutter/flutter/pull/196451) (entry 23, the Linux unwinder) is merged but not among its commits.
+
 ## The pin moved to 3.50.1 on 2026-11-24
 
 A patch over 3.50.0: the same Dart (3.14.0) and framework, so neither lock file moved. What it carries for this app:

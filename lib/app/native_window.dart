@@ -1,3 +1,5 @@
+import 'dart:ui' show AppExitResponse;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -269,6 +271,13 @@ class NativeWindow {
       if (call.method == 'windowChromeChanged') {
         final args = call.arguments as Map<Object?, Object?>?;
         if (args != null) _setChrome(WindowChrome.fromMap(args));
+      }
+      // Windows, where Flutter itself never asks (`WaitsToClose` in
+      // windows/runner/flutter_window.cpp): may the app close? Whatever has to
+      // be saved first is.
+      if (call.method == 'closing') {
+        final answer = await ServicesBinding.instance.handleRequestAppExit();
+        return answer == AppExitResponse.exit;
       }
       return null;
     });
