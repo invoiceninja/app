@@ -353,15 +353,15 @@ const Map<String, SettingOverrideSpec> kSettingOverrideSpecs = {
 
   // Workflow Settings
   'auto_email_invoice': SettingOverrideSpec(
-    'auto_email_invoice',
+    'auto_email_invoice_label',
     'workflow_settings',
   ),
   'auto_archive_invoice': SettingOverrideSpec(
-    'auto_archive_paid_invoices',
+    'auto_archive_paid_invoices_label',
     'workflow_settings',
   ),
   'auto_archive_invoice_cancelled': SettingOverrideSpec(
-    'auto_archive_cancelled_invoices',
+    'auto_archive_cancelled_invoices_label',
     'workflow_settings',
   ),
   'lock_invoices': SettingOverrideSpec(
@@ -370,15 +370,15 @@ const Map<String, SettingOverrideSpec> kSettingOverrideSpecs = {
     OverrideValueKind.word,
   ),
   'global_tag_inheritance': SettingOverrideSpec(
-    'global_tag_inheritance',
+    'global_tag_inheritance_label',
     'workflow_settings',
   ),
   'auto_convert_quote': SettingOverrideSpec(
-    'auto_convert_quote',
+    'auto_convert_quote_label',
     'workflow_settings',
   ),
   'auto_archive_quote': SettingOverrideSpec(
-    'auto_archive_quote',
+    'auto_archive_quote_label',
     'workflow_settings',
   ),
   'show_is_optional_in_quotes': SettingOverrideSpec(

@@ -13,9 +13,9 @@ import 'package:admin/ui/features/settings/widgets/settings_form_shell.dart';
 
 /// Quotes tab — field labels surfaced by the in-app search.
 const kWorkflowSettingsQuotesSearchKeys = <String>[
-  'auto_convert_quote',
-  'auto_archive_quote',
-  'use_quote_terms',
+  'auto_convert_quote_label',
+  'auto_archive_quote_label',
+  'use_quote_terms_label',
   'show_is_optional_in_quotes',
 ];
 
@@ -61,14 +61,14 @@ class WorkflowSettingsQuotesBody extends StatelessWidget {
           title: context.tr('quote_workflow'),
           children: [
             OverridableSwitchField(
-              label: context.tr('auto_convert_quote'),
+              label: context.tr('auto_convert_quote_label'),
               apiKey: 'auto_convert_quote',
-              subtitle: context.tr('auto_convert_quote_help'),
+              subtitle: context.tr('auto_convert_quote_help_detailed'),
             ),
             OverridableSwitchField(
-              label: context.tr('auto_archive_quote'),
+              label: context.tr('auto_archive_quote_label'),
               apiKey: 'auto_archive_quote',
-              subtitle: context.tr('auto_archive_quote_help'),
+              subtitle: context.tr('auto_archive_quote_help_detailed'),
             ),
             if (optionalQuoteItemsSettingSupported(
               host.companyContext,
@@ -81,8 +81,8 @@ class WorkflowSettingsQuotesBody extends StatelessWidget {
               ),
             if (isCompanyScope)
               SwitchListTile(
-                title: Text(context.tr('use_quote_terms')),
-                subtitle: Text(context.tr('use_quote_terms_help')),
+                title: Text(context.tr('use_quote_terms_label')),
+                subtitle: Text(context.tr('use_quote_terms_help_detailed')),
                 value: host.draft?.useQuoteTermsOnConversion ?? false,
                 onChanged: (v) => host.updateCompany(
                   (c) => c.copyWith(useQuoteTermsOnConversion: v),

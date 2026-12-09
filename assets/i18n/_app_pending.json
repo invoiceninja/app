@@ -3623,5 +3623,21 @@
   "system_tray_timer": "Show Timer in System Tray",
   "system_tray_timer_help": "See your running timer and recent tasks. While a timer runs, closing the window keeps Invoice Ninja running. On GNOME this needs the AppIndicator extension.",
   "system_tray_close_hint": "Invoice Ninja is still running, because a timer is. Find it in the system tray.",
-  "sign_up_with_email_in_browser": "Sign up with email in your browser"
+  "sign_up_with_email_in_browser": "Sign up with email in your browser",
+  "auto_convert_quote_label": "Convert approved quotes to invoices",
+  "auto_convert_quote_help_detailed": "When a client approves a quote, an invoice is created, marked sent and shown to them in the portal straight away. It is not emailed, but reminders follow your reminder settings. Turn this off to convert quotes yourself.",
+  "auto_archive_quote_label": "Archive converted quotes",
+  "auto_archive_quote_help_detailed": "Archive a quote once it becomes an invoice.",
+  "use_quote_terms_label": "Use the quote's terms on its invoice",
+  "use_quote_terms_help_detailed": "When a quote becomes an invoice, the invoice keeps the quote's terms instead of your default invoice terms.",
+  "auto_email_invoice_label": "Email recurring invoices",
+  "auto_email_invoice_help_detailed": "Each invoice a recurring invoice creates is emailed to the client. Turn this off to create them as drafts you send yourself.",
+  "stop_on_unpaid_label": "Pause while an invoice is unpaid",
+  "stop_on_unpaid_help_detailed": "A recurring invoice creates no new invoice while an earlier one is still unpaid.",
+  "auto_archive_paid_invoices_label": "Archive paid invoices",
+  "auto_archive_paid_invoices_help_detailed": "Archive an invoice once it is fully paid.",
+  "auto_archive_cancelled_invoices_label": "Archive cancelled invoices",
+  "auto_archive_cancelled_invoices_help_detailed": "Archive an invoice when it is cancelled.",
+  "global_tag_inheritance_label": "Inherit global tags",
+  "global_tag_inheritance_help_detailed": "A global tag on a client, vendor or project is added to the invoices, tasks, expenses and other records created from it."
 }

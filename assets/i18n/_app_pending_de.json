@@ -3380,5 +3380,21 @@
   "assistant_hint_draft": "z. B. Fällig in 14 Tagen",
   "assistant_pending_draft": "Nennen Sie Änderungen und ich passe den Entwurf an",
   "assistant_consent_heading_on": "Bevor Sie beginnen",
-  "assistant_continue": "Weiter"
+  "assistant_continue": "Weiter",
+  "auto_convert_quote_label": "Angenommene Angebote in Rechnungen umwandeln",
+  "auto_convert_quote_help_detailed": "Nimmt ein Kunde ein Angebot an, wird sofort eine Rechnung erstellt, als versendet markiert und ihm im Kundenportal angezeigt. Sie wird nicht per E-Mail verschickt, aber Erinnerungen folgen Ihren Erinnerungseinstellungen. Schalten Sie dies aus, um Angebote selbst umzuwandeln.",
+  "auto_archive_quote_label": "Umgewandelte Angebote archivieren",
+  "auto_archive_quote_help_detailed": "Ein Angebot wird archiviert, sobald daraus eine Rechnung wird.",
+  "use_quote_terms_label": "Bedingungen des Angebots auf der Rechnung verwenden",
+  "use_quote_terms_help_detailed": "Wird ein Angebot zur Rechnung, übernimmt die Rechnung die Bedingungen des Angebots statt Ihrer Standard-Rechnungsbedingungen.",
+  "auto_email_invoice_label": "Wiederkehrende Rechnungen per E-Mail senden",
+  "auto_email_invoice_help_detailed": "Jede Rechnung, die eine wiederkehrende Rechnung erstellt, wird dem Kunden per E-Mail gesendet. Ist dies aus, wird sie als Entwurf erstellt, den Sie selbst versenden.",
+  "stop_on_unpaid_label": "Pausieren, solange eine Rechnung offen ist",
+  "stop_on_unpaid_help_detailed": "Eine wiederkehrende Rechnung erstellt keine neue Rechnung, solange eine frühere noch nicht bezahlt ist.",
+  "auto_archive_paid_invoices_label": "Bezahlte Rechnungen archivieren",
+  "auto_archive_paid_invoices_help_detailed": "Eine Rechnung wird archiviert, sobald sie vollständig bezahlt ist.",
+  "auto_archive_cancelled_invoices_label": "Stornierte Rechnungen archivieren",
+  "auto_archive_cancelled_invoices_help_detailed": "Eine Rechnung wird archiviert, wenn sie storniert wird.",
+  "global_tag_inheritance_label": "Globale Tags übernehmen",
+  "global_tag_inheritance_help_detailed": "Ein globaler Tag eines Kunden, Lieferanten oder Projekts wird den daraus erstellten Rechnungen, Aufgaben, Ausgaben und anderen Datensätzen hinzugefügt."
 }

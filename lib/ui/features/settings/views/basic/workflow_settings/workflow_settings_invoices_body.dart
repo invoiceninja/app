@@ -14,12 +14,12 @@ import 'package:admin/ui/features/settings/widgets/settings_form_shell.dart';
 /// `kWorkflowSettingsQuotesSearchKeys` in `settings_search_catalog.dart` under
 /// the `workflow_settings` section.
 const kWorkflowSettingsInvoicesSearchKeys = <String>[
-  'auto_email_invoice',
-  'stop_on_unpaid',
-  'auto_archive_paid_invoices',
-  'auto_archive_cancelled_invoices',
+  'auto_email_invoice_label',
+  'stop_on_unpaid_label',
+  'auto_archive_paid_invoices_label',
+  'auto_archive_cancelled_invoices_label',
   'lock_invoices',
-  'global_tag_inheritance',
+  'global_tag_inheritance_label',
 ];
 
 /// Invoice-side workflow toggles. Four cascade-aware booleans (`settings.*`)
@@ -58,14 +58,14 @@ class WorkflowSettingsInvoicesBody extends StatelessWidget {
           title: context.tr('invoice_workflow'),
           children: [
             OverridableSwitchField(
-              label: context.tr('auto_email_invoice'),
+              label: context.tr('auto_email_invoice_label'),
               apiKey: 'auto_email_invoice',
-              subtitle: context.tr('auto_email_invoice_help'),
+              subtitle: context.tr('auto_email_invoice_help_detailed'),
             ),
             if (isCompanyScope)
               SwitchListTile(
-                title: Text(context.tr('stop_on_unpaid')),
-                subtitle: Text(context.tr('stop_on_unpaid_help')),
+                title: Text(context.tr('stop_on_unpaid_label')),
+                subtitle: Text(context.tr('stop_on_unpaid_help_detailed')),
                 value: host.draft?.stopOnUnpaidRecurring ?? false,
                 onChanged: (v) => host.updateCompany(
                   (c) => c.copyWith(stopOnUnpaidRecurring: v),
@@ -78,14 +78,16 @@ class WorkflowSettingsInvoicesBody extends StatelessWidget {
             // `auto_archive_invoice` (the wire key). Settings cascade still
             // writes to the wire-keyed binding.
             OverridableSwitchField(
-              label: context.tr('auto_archive_paid_invoices'),
+              label: context.tr('auto_archive_paid_invoices_label'),
               apiKey: 'auto_archive_invoice',
-              subtitle: context.tr('auto_archive_paid_invoices_help'),
+              subtitle: context.tr('auto_archive_paid_invoices_help_detailed'),
             ),
             OverridableSwitchField(
-              label: context.tr('auto_archive_cancelled_invoices'),
+              label: context.tr('auto_archive_cancelled_invoices_label'),
               apiKey: 'auto_archive_invoice_cancelled',
-              subtitle: context.tr('auto_archive_cancelled_invoices_help'),
+              subtitle: context.tr(
+                'auto_archive_cancelled_invoices_help_detailed',
+              ),
             ),
             const Divider(),
             OverridableDropdownField<String>(
@@ -124,9 +126,9 @@ class WorkflowSettingsInvoicesBody extends StatelessWidget {
             title: context.tr('tags'),
             children: [
               OverridableSwitchField(
-                label: context.tr('global_tag_inheritance'),
+                label: context.tr('global_tag_inheritance_label'),
                 apiKey: 'global_tag_inheritance',
-                subtitle: context.tr('global_tag_inheritance_help'),
+                subtitle: context.tr('global_tag_inheritance_help_detailed'),
               ),
             ],
           ),
