@@ -897,6 +897,10 @@ Open:
 
 `resources/views/portal/ninja2020/dashboard/index.blade.php` prints `custom_message_dashboard` as `<pre>{{ … }}</pre>`, so a link in it is not clickable and nothing can be laid out. The ask: render it as the portal's custom header and footer are (`PortalHtmlSanitizer`), and the three invoice / quote messages with it. It already cascades: the view reads the client's merged settings (`PortalComposer`), so the app offers it at group and client scope (React: company only).
 
+### H10. The PDF drops the words "values" and "labels" from public notes — **O** (bug, beta feedback 2026-12-08)
+
+`PdfBuilder::getTableTotals` prints public notes through `str_replace(["labels", "values"], ["", ""], …)`, and terms through `str_replace("labels", "", …)`, so those words vanish from the PDF wherever they appear, inside other words too ("Our values" prints "Our "). Seen on the Business design (a quote's public notes); the editor and the record screen show the text intact. The replace looks meant for the `$labels` / `$values` tokens only. Fix: drop the replace, or match only the tokens.
+
 ### R. Reports — what the client works around — **O**
 
 Found while rebuilding the Reports screen (2026-10), from `app/Export/CSV/BaseExport.php`, the
