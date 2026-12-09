@@ -3364,5 +3364,7 @@
   "assistant_hint_draft": "t.ex. Låt den förfalla om 14 dagar",
   "assistant_pending_draft": "Säg vad som ska ändras så uppdaterar jag utkastet",
   "assistant_consent_heading_on": "Innan du börjar",
-  "assistant_continue": "Fortsätt"
+  "assistant_paused": "Assistenten är pausad just nu. Försök igen senare.",
+  "assistant_paused_at": "Assistenten är pausad just nu. Den är tillbaka kl. :time.",
+  "assistant_paused_tomorrow": "Assistenten är pausad just nu. Den är tillbaka i morgon kl. :time."
 }

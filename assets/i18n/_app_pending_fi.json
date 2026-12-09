@@ -3297,5 +3297,7 @@
   "assistant_hint_draft": "esim. Aseta eräpäivä 14 päivän päähän",
   "assistant_pending_draft": "Pyydä muutoksia, niin päivitän luonnoksen",
   "assistant_consent_heading_on": "Ennen kuin aloitat",
-  "assistant_continue": "Jatka"
+  "assistant_paused": "Avustaja on toistaiseksi tauolla. Yritä myöhemmin uudelleen.",
+  "assistant_paused_at": "Avustaja on toistaiseksi tauolla. Se palaa klo :time.",
+  "assistant_paused_tomorrow": "Avustaja on toistaiseksi tauolla. Se palaa huomenna klo :time."
 }

@@ -3385,5 +3385,7 @@
   "assistant_hint_draft": "مثلاً سررسید را ۱۴ روز دیگر بگذار",
   "assistant_pending_draft": "تغییرات را بخواهید تا پیش‌نویس را به‌روز کنم",
   "assistant_consent_heading_on": "پیش از شروع",
-  "assistant_continue": "ادامه"
+  "assistant_paused": "دستیار فعلاً متوقف شده است. بعداً دوباره تلاش کنید.",
+  "assistant_paused_at": "دستیار فعلاً متوقف شده است. در ساعت :time دوباره در دسترس خواهد بود.",
+  "assistant_paused_tomorrow": "دستیار فعلاً متوقف شده است. فردا ساعت :time دوباره در دسترس خواهد بود."
 }

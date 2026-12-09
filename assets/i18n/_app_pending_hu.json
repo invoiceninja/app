@@ -3332,5 +3332,7 @@
   "assistant_hint_draft": "pl. Legyen 14 nap múlva esedékes",
   "assistant_pending_draft": "Kérjen módosítást, és frissítem a vázlatot",
   "assistant_consent_heading_on": "Mielőtt elkezdi",
-  "assistant_continue": "Folytatás"
+  "assistant_paused": "Az asszisztens jelenleg szünetel. Próbálja újra később.",
+  "assistant_paused_at": "Az asszisztens jelenleg szünetel. :time órakor újra elérhető.",
+  "assistant_paused_tomorrow": "Az asszisztens jelenleg szünetel. Holnap :time órakor újra elérhető."
 }

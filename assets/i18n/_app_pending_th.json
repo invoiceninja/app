@@ -3379,5 +3379,7 @@
   "assistant_hint_draft": "เช่น ให้ครบกำหนดใน 14 วัน",
   "assistant_pending_draft": "บอกสิ่งที่ต้องการแก้ แล้วฉันจะอัปเดตดราฟให้",
   "assistant_consent_heading_on": "ก่อนเริ่มใช้งาน",
-  "assistant_continue": "ดำเนินการต่อ"
+  "assistant_paused": "ผู้ช่วยหยุดชั่วคราวในขณะนี้ ลองอีกครั้งภายหลัง",
+  "assistant_paused_at": "ผู้ช่วยหยุดชั่วคราวในขณะนี้ จะกลับมาเวลา :time",
+  "assistant_paused_tomorrow": "ผู้ช่วยหยุดชั่วคราวในขณะนี้ จะกลับมาพรุ่งนี้เวลา :time"
 }

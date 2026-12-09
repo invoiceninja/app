@@ -3378,5 +3378,7 @@
   "assistant_hint_draft": "bijv. Laat hem over 14 dagen vervallen",
   "assistant_pending_draft": "Vraag om wijzigingen en ik werk het concept bij",
   "assistant_consent_heading_on": "Voordat je begint",
-  "assistant_continue": "Doorgaan"
+  "assistant_paused": "De assistent is voorlopig gepauzeerd. Probeer het later opnieuw.",
+  "assistant_paused_at": "De assistent is voorlopig gepauzeerd. Om :time is hij weer beschikbaar.",
+  "assistant_paused_tomorrow": "De assistent is voorlopig gepauzeerd. Morgen om :time is hij weer beschikbaar."
 }

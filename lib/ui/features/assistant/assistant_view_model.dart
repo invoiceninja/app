@@ -301,6 +301,7 @@ class AssistantViewModel extends ChangeNotifier {
         const {
           AssistantNotice.interrupted,
           AssistantNotice.busy,
+          AssistantNotice.paused,
           AssistantNotice.error,
           AssistantNotice.offline,
         }.contains(last.notice);
@@ -891,7 +892,7 @@ class AssistantViewModel extends ChangeNotifier {
     _nameRecords(reply);
     final refusal = loop.lastRefusal;
     if (end == AssistantLoopEnd.refused &&
-        refusal?.code == 'budget_exhausted' &&
+        const {'budget_exhausted', 'paused'}.contains(refusal?.code) &&
         refusal?.retryAfter != null) {
       // Counted from when it was answered: without the moment that took, a
       // reset at midnight would be named as the day before.
@@ -946,6 +947,7 @@ class AssistantViewModel extends ChangeNotifier {
   static AssistantNotice _refusalNotice(String? code) => switch (code) {
     'budget_exhausted' => AssistantNotice.limit,
     'rate_limited' || 'upstream_busy' => AssistantNotice.busy,
+    'paused' => AssistantNotice.paused,
     'message_in_progress' => AssistantNotice.otherReply,
     'assistant_disabled' => AssistantNotice.off,
     'consent_required' => AssistantNotice.consentRequired,
@@ -1330,6 +1332,9 @@ enum AssistantNotice {
   tooLong,
   limit,
   busy,
+
+  /// Everyone's: the server's limit on what all accounts spend together.
+  paused,
 
   /// One is being written for this user elsewhere (another device).
   otherReply,

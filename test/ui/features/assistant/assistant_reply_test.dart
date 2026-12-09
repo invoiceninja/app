@@ -1124,4 +1124,40 @@ void main() {
       contains('resets tomorrow at 11:59'),
     );
   });
+
+  testWidgets('a pause for everyone says when it ends, never why', (
+    tester,
+  ) async {
+    late BuildContext context;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: kTestLocalizationsDelegates,
+        home: Builder(
+          builder: (c) {
+            context = c;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    String said([DateTime? until]) => assistantNoticeMessage(
+      context,
+      AssistantNotice.paused,
+      resetsAt: until,
+    );
+    final now = DateTime.now();
+    final tonight = DateTime(now.year, now.month, now.day, 23, 30);
+    final tomorrow = DateTime(now.year, now.month, now.day + 1, 1);
+    if (now.isBefore(tonight)) {
+      expect(
+        said(tonight),
+        "The assistant is paused for now. It's back at 11:30 PM.",
+      );
+    }
+    expect(
+      said(tomorrow),
+      "The assistant is paused for now. It's back tomorrow at 1:00 AM.",
+    );
+    expect(said(), 'The assistant is paused for now. Try again later.');
+  });
 }

@@ -3379,5 +3379,7 @@
   "assistant_hint_draft": "p. ej., Que venza en 14 días",
   "assistant_pending_draft": "Pida cambios y actualizaré el borrador",
   "assistant_consent_heading_on": "Antes de empezar",
-  "assistant_continue": "Continuar"
+  "assistant_paused": "El asistente está en pausa por ahora. Inténtelo de nuevo más tarde.",
+  "assistant_paused_at": "El asistente está en pausa por ahora. Vuelve a estar disponible a las :time.",
+  "assistant_paused_tomorrow": "El asistente está en pausa por ahora. Vuelve a estar disponible mañana a las :time."
 }

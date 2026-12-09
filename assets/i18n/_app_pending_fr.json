@@ -3377,5 +3377,7 @@
   "assistant_hint_draft": "ex. Échéance dans 14 jours",
   "assistant_pending_draft": "Demandez des modifications et je mettrai à jour le brouillon",
   "assistant_consent_heading_on": "Avant de commencer",
-  "assistant_continue": "Continuer"
+  "assistant_paused": "L'assistant est en pause pour le moment. Réessayez plus tard.",
+  "assistant_paused_at": "L'assistant est en pause pour le moment. Il sera de retour à :time.",
+  "assistant_paused_tomorrow": "L'assistant est en pause pour le moment. Il sera de retour demain à :time."
 }

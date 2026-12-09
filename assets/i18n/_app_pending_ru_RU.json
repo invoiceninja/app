@@ -3377,5 +3377,7 @@
   "assistant_hint_draft": "напр. Поставь срок оплаты через 14 дней",
   "assistant_pending_draft": "Скажите, что изменить, и я обновлю черновик",
   "assistant_consent_heading_on": "Прежде чем начать",
-  "assistant_continue": "Продолжить"
+  "assistant_paused": "Ассистент временно приостановлен. Попробуйте позже.",
+  "assistant_paused_at": "Ассистент временно приостановлен. Он снова будет доступен в :time.",
+  "assistant_paused_tomorrow": "Ассистент временно приостановлен. Он снова будет доступен завтра в :time."
 }

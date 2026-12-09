@@ -3300,5 +3300,7 @@
   "assistant_hint_draft": "bv. Maak dit oor 14 dae betaalbaar",
   "assistant_pending_draft": "Vra vir veranderinge en ek werk die konsep by",
   "assistant_consent_heading_on": "Voordat jy begin",
-  "assistant_continue": "Gaan voort"
+  "assistant_paused": "Die assistent is tans onderbreek. Probeer later weer.",
+  "assistant_paused_at": "Die assistent is tans onderbreek. Dit is weer om :time beskikbaar.",
+  "assistant_paused_tomorrow": "Die assistent is tans onderbreek. Dit is môre om :time weer beskikbaar."
 }

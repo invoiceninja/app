@@ -3294,5 +3294,7 @@
   "assistant_hint_draft": "例如：改為 14 天後到期",
   "assistant_pending_draft": "告訴我要改什麼，我會更新草稿",
   "assistant_consent_heading_on": "開始之前",
-  "assistant_continue": "繼續"
+  "assistant_paused": "助理目前已暫停。請稍後再試。",
+  "assistant_paused_at": "助理目前已暫停。將於 :time 恢復。",
+  "assistant_paused_tomorrow": "助理目前已暫停。將於明天 :time 恢復。"
 }

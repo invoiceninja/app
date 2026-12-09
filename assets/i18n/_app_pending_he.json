@@ -3295,5 +3295,7 @@
   "assistant_hint_draft": "לדוגמה קבע מועד פירעון בעוד 14 ימים",
   "assistant_pending_draft": "בקש שינויים ואעדכן את הטיוטה",
   "assistant_consent_heading_on": "לפני שמתחילים",
-  "assistant_continue": "המשך"
+  "assistant_paused": "העוזר מושהה כרגע. נסה שוב מאוחר יותר.",
+  "assistant_paused_at": "העוזר מושהה כרגע. הוא יחזור ב-:time.",
+  "assistant_paused_tomorrow": "העוזר מושהה כרגע. הוא יחזור מחר ב-:time."
 }

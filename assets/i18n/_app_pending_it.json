@@ -3378,5 +3378,7 @@
   "assistant_hint_draft": "es. Imposta la scadenza tra 14 giorni",
   "assistant_pending_draft": "Chiedi delle modifiche e aggiornerò la bozza",
   "assistant_consent_heading_on": "Prima di iniziare",
-  "assistant_continue": "Continua"
+  "assistant_paused": "L'assistente è in pausa per ora. Riprova più tardi.",
+  "assistant_paused_at": "L'assistente è in pausa per ora. Torna disponibile alle :time.",
+  "assistant_paused_tomorrow": "L'assistente è in pausa per ora. Torna disponibile domani alle :time."
 }

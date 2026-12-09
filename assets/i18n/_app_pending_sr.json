@@ -3293,5 +3293,7 @@
   "assistant_hint_draft": "npr. Neka dospeva za 14 dana",
   "assistant_pending_draft": "Recite šta da promenim i ažuriraću nacrt",
   "assistant_consent_heading_on": "Pre nego što počnete",
-  "assistant_continue": "Nastavi"
+  "assistant_paused": "Asistent je trenutno pauziran. Pokušajte ponovo kasnije.",
+  "assistant_paused_at": "Asistent je trenutno pauziran. Ponovo je dostupan u :time.",
+  "assistant_paused_tomorrow": "Asistent je trenutno pauziran. Ponovo je dostupan sutra u :time."
 }

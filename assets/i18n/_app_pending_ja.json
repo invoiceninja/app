@@ -3377,5 +3377,7 @@
   "assistant_hint_draft": "例: 支払期日を14日後にして",
   "assistant_pending_draft": "変更を伝えていただければ、下書きを更新します",
   "assistant_consent_heading_on": "始める前に",
-  "assistant_continue": "続ける"
+  "assistant_paused": "アシスタントは現在一時停止中です。後でもう一度お試しください。",
+  "assistant_paused_at": "アシスタントは現在一時停止中です。:timeに再開します。",
+  "assistant_paused_tomorrow": "アシスタントは現在一時停止中です。明日の:timeに再開します。"
 }

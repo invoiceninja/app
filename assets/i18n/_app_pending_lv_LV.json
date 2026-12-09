@@ -3383,5 +3383,7 @@
   "assistant_hint_draft": "piem., Nosaki termiņu pēc 14 dienām",
   "assistant_pending_draft": "Palūdziet izmaiņas, un es atjaunināšu melnrakstu",
   "assistant_consent_heading_on": "Pirms sākat",
-  "assistant_continue": "Turpināt"
+  "assistant_paused": "Asistents pašlaik ir apturēts. Mēģiniet vēlreiz vēlāk.",
+  "assistant_paused_at": "Asistents pašlaik ir apturēts. Tas atsāks darbu plkst. :time.",
+  "assistant_paused_tomorrow": "Asistents pašlaik ir apturēts. Tas atsāks darbu rīt plkst. :time."
 }

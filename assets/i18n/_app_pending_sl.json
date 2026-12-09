@@ -3377,5 +3377,7 @@
   "assistant_hint_draft": "npr. Nastavi rok plačila na 14 dni",
   "assistant_pending_draft": "Povejte, kaj naj spremenim, in posodobim osnutek",
   "assistant_consent_heading_on": "Preden začnete",
-  "assistant_continue": "Nadaljuj"
+  "assistant_paused": "Pomočnik je trenutno začasno ustavljen. Poskusite znova pozneje.",
+  "assistant_paused_at": "Pomočnik je trenutno začasno ustavljen. Znova bo na voljo ob :time.",
+  "assistant_paused_tomorrow": "Pomočnik je trenutno začasno ustavljen. Znova bo na voljo jutri ob :time."
 }

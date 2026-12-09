@@ -3366,5 +3366,7 @@
   "assistant_hint_draft": "ex. Pune scadența peste 14 zile",
   "assistant_pending_draft": "Cereți modificări și actualizez schița",
   "assistant_consent_heading_on": "Înainte de a începe",
-  "assistant_continue": "Continuă"
+  "assistant_paused": "Asistentul este întrerupt deocamdată. Încercați din nou mai târziu.",
+  "assistant_paused_at": "Asistentul este întrerupt deocamdată. Revine la :time.",
+  "assistant_paused_tomorrow": "Asistentul este întrerupt deocamdată. Revine mâine la :time."
 }

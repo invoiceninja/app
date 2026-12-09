@@ -263,6 +263,9 @@ enum AssistantErrorType {
   budgetExhausted('budget_exhausted'),
   rateLimited('rate_limited'),
   upstreamBusy('upstream_busy'),
+
+  /// Paused for everyone until a spend limit resets: never why.
+  paused('paused'),
   upstreamUnavailable('upstream_unavailable'),
 
   /// The conversation was deleted (a day after its last message, or by the

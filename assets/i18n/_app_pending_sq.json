@@ -3379,5 +3379,7 @@
   "assistant_hint_draft": "p.sh. Caktoje afatin pas 14 ditësh",
   "assistant_pending_draft": "Më thuaj çfarë të ndryshoj dhe do ta përditësoj draftin",
   "assistant_consent_heading_on": "Para se të fillosh",
-  "assistant_continue": "Vazhdo"
+  "assistant_paused": "Asistenti është pezulluar për momentin. Provo përsëri më vonë.",
+  "assistant_paused_at": "Asistenti është pezulluar për momentin. Kthehet në :time.",
+  "assistant_paused_tomorrow": "Asistenti është pezulluar për momentin. Kthehet nesër në :time."
 }

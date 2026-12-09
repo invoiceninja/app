@@ -3294,5 +3294,7 @@
   "assistant_hint_draft": "napr. Nastav splatnosť o 14 dní",
   "assistant_pending_draft": "Povedzte, čo zmeniť, a návrh upravím",
   "assistant_consent_heading_on": "Skôr než začnete",
-  "assistant_continue": "Pokračovať"
+  "assistant_paused": "Asistent je zatiaľ pozastavený. Skúste to neskôr.",
+  "assistant_paused_at": "Asistent je zatiaľ pozastavený. Späť bude o :time.",
+  "assistant_paused_tomorrow": "Asistent je zatiaľ pozastavený. Späť bude zajtra o :time."
 }

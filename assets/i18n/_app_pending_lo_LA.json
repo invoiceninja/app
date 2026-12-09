@@ -3377,5 +3377,7 @@
   "assistant_hint_draft": "ຕົວຢ່າງ: ໃຫ້ຄົບກຳນົດໃນ 14 ມື້",
   "assistant_pending_draft": "ຂໍໃຫ້ແກ້ໄຂ ແລ້ວຂ້ອຍຈະປັບປຸງຮ່າງໃຫ້",
   "assistant_consent_heading_on": "ກ່ອນທ່ານເລີ່ມ",
-  "assistant_continue": "ສືບຕໍ່"
+  "assistant_paused": "ຜູ້ຊ່ວຍຖືກຢຸດໄວ້ຊົ່ວຄາວ. ກະລຸນາລອງໃໝ່ພາຍຫຼັງ.",
+  "assistant_paused_at": "ຜູ້ຊ່ວຍຖືກຢຸດໄວ້ຊົ່ວຄາວ. ມັນຈະກັບມາເວລາ :time.",
+  "assistant_paused_tomorrow": "ຜູ້ຊ່ວຍຖືກຢຸດໄວ້ຊົ່ວຄາວ. ມັນຈະກັບມາມື້ອື່ນເວລາ :time."
 }

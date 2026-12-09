@@ -38,6 +38,23 @@ void main() {
           .cast<String, Object?>();
   String? nonBlank(Object? v) => v is String && v.trim().isNotEmpty ? v : null;
 
+  test('no string file names a key twice', () {
+    // `jsonDecode` keeps the last: a key added again silently replaces the
+    // string the app already shows under that name.
+    final key = RegExp(r'^\s*"((?:[^"\\]|\\.)*)"\s*:', multiLine: true);
+    final twice = <String>[];
+    for (final file in Directory('assets/i18n').listSync().whereType<File>()) {
+      if (!file.path.endsWith('.json')) continue;
+      final seen = <String>{};
+      for (final m in key.allMatches(file.readAsStringSync())) {
+        if (!seen.add(m[1]!)) {
+          twice.add('${file.uri.pathSegments.last}: ${m[1]}');
+        }
+      }
+    }
+    expect(twice, isEmpty);
+  });
+
   test('no overlay file for a locale the app does not ship', () {
     final known = nonEnglish.map((k) => '_app_pending_$k.json').toSet();
     final stray = Directory('assets/i18n')

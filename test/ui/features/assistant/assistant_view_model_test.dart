@@ -874,6 +874,7 @@ void main() {
     for (final (code, notice) in [
       ('budget_exhausted', AssistantNotice.limit),
       ('upstream_busy', AssistantNotice.busy),
+      ('paused', AssistantNotice.paused),
       ('consent_required', AssistantNotice.consentRequired),
       ('offline', AssistantNotice.offline),
       ('invalid_request', AssistantNotice.chatEnded),
@@ -889,26 +890,24 @@ void main() {
     }
   });
 
-  test('a spent allowance never resets before the server says', () async {
-    const wait = Duration(hours: 5);
-    final answered = DateTime.now();
-    final vm = _vm(
-      _Model([
-        const AssistantModelRefused('budget_exhausted', retryAfter: wait),
-      ]),
-    );
-    await vm.send('q');
-    final resets = (vm.items.last as AssistantReplyItem).resetsAt!;
-    // The answer took a moment to arrive.
-    expect(
-      resets.isBefore(answered.add(wait + const Duration(seconds: 20))),
-      isFalse,
-    );
-    expect(
-      resets.difference(answered),
-      lessThan(wait + const Duration(minutes: 1)),
-    );
-  });
+  for (final code in ['budget_exhausted', 'paused']) {
+    test('$code: never over before the server says', () async {
+      const wait = Duration(hours: 5);
+      final answered = DateTime.now();
+      final vm = _vm(_Model([AssistantModelRefused(code, retryAfter: wait)]));
+      await vm.send('q');
+      final resets = (vm.items.last as AssistantReplyItem).resetsAt!;
+      // The answer took a moment to arrive.
+      expect(
+        resets.isBefore(answered.add(wait + const Duration(seconds: 20))),
+        isFalse,
+      );
+      expect(
+        resets.difference(answered),
+        lessThan(wait + const Duration(minutes: 1)),
+      );
+    });
+  }
 
   test('the round cap offers Continue, which resumes', () async {
     final again = _turn(tool: 'list_tax_rates');

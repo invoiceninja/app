@@ -3618,7 +3618,6 @@
   "assistant_risk_draft": "Saved as a draft. Nothing is sent to the client, and you can undo it.",
   "assistant_hint_draft": "e.g. Make it due in 14 days",
   "assistant_pending_draft": "Ask for changes and I'll update the draft",
-  "assistant_continue": "Continue",
   "system_tray": "System Tray",
   "system_tray_timer": "Show Timer in System Tray",
   "system_tray_timer_help": "See your running timer and recent tasks. While a timer runs, closing the window keeps Invoice Ninja running. On GNOME this needs the AppIndicator extension.",
@@ -3639,5 +3638,8 @@
   "auto_archive_cancelled_invoices_label": "Archive cancelled invoices",
   "auto_archive_cancelled_invoices_help_detailed": "Archive an invoice when it is cancelled.",
   "global_tag_inheritance_label": "Inherit global tags",
-  "global_tag_inheritance_help_detailed": "A global tag on a client, vendor or project is added to the invoices, tasks, expenses and other records created from it."
+  "global_tag_inheritance_help_detailed": "A global tag on a client, vendor or project is added to the invoices, tasks, expenses and other records created from it.",
+  "assistant_paused": "The assistant is paused for now. Try again later.",
+  "assistant_paused_at": "The assistant is paused for now. It's back at :time.",
+  "assistant_paused_tomorrow": "The assistant is paused for now. It's back tomorrow at :time."
 }

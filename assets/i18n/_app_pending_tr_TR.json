@@ -3381,5 +3381,7 @@
   "assistant_hint_draft": "örn. Vadesini 14 gün sonra yap",
   "assistant_pending_draft": "Değişiklik isteyin, taslağı güncelleyeyim",
   "assistant_consent_heading_on": "Başlamadan önce",
-  "assistant_continue": "Devam et"
+  "assistant_paused": "Asistan şimdilik duraklatıldı. Daha sonra tekrar deneyin.",
+  "assistant_paused_at": "Asistan şimdilik duraklatıldı. :time saatinde geri dönecek.",
+  "assistant_paused_tomorrow": "Asistan şimdilik duraklatıldı. Yarın :time saatinde geri dönecek."
 }

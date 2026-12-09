@@ -3379,5 +3379,7 @@
   "assistant_hint_draft": "на пр. Постави рок од 14 дена",
   "assistant_pending_draft": "Побарајте промени и ќе го ажурирам нацртот",
   "assistant_consent_heading_on": "Пред да започнете",
-  "assistant_continue": "Продолжи"
+  "assistant_paused": "Асистентот е паузиран засега. Обидете се повторно подоцна.",
+  "assistant_paused_at": "Асистентот е паузиран засега. Повторно е достапен во :time.",
+  "assistant_paused_tomorrow": "Асистентот е паузиран засега. Повторно е достапен утре во :time."
 }

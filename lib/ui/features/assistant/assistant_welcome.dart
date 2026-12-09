@@ -401,7 +401,7 @@ class _AssistantWelcomeState extends State<AssistantWelcome> {
       return _Actions(
         key: const ValueKey('pitch'),
         inRow: inRow,
-        label: context.tr('assistant_continue'),
+        label: context.tr('assistant_continue_button'),
         busy: false,
         onNotNow: widget.onNotNow,
         onPressed: _onRead,

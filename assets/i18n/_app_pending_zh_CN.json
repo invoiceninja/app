@@ -3382,5 +3382,7 @@
   "assistant_hint_draft": "例如：改为 14 天后到期",
   "assistant_pending_draft": "告诉我要改什么，我会更新草稿",
   "assistant_consent_heading_on": "开始之前",
-  "assistant_continue": "继续"
+  "assistant_paused": "助手目前已暂停。请稍后重试。",
+  "assistant_paused_at": "助手目前已暂停。将于 :time 恢复。",
+  "assistant_paused_tomorrow": "助手目前已暂停。将于明天 :time 恢复。"
 }

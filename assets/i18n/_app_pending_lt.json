@@ -3335,5 +3335,7 @@
   "assistant_hint_draft": "pvz., Nustatyk terminą po 14 dienų",
   "assistant_pending_draft": "Paprašykite pakeitimų ir aš atnaujinsiu juodraštį",
   "assistant_consent_heading_on": "Prieš pradedant",
-  "assistant_continue": "Tęsti"
+  "assistant_paused": "Asistentas šiuo metu pristabdytas. Bandykite vėliau.",
+  "assistant_paused_at": "Asistentas šiuo metu pristabdytas. Jis grįš :time.",
+  "assistant_paused_tomorrow": "Asistentas šiuo metu pristabdytas. Jis grįš rytoj :time."
 }

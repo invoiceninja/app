@@ -3294,5 +3294,7 @@
   "assistant_hint_draft": "π.χ. Να λήγει σε 14 ημέρες",
   "assistant_pending_draft": "Ζητήστε αλλαγές και θα ενημερώσω το πρόχειρο",
   "assistant_consent_heading_on": "Πριν ξεκινήσετε",
-  "assistant_continue": "Συνέχεια"
+  "assistant_paused": "Ο βοηθός είναι σε παύση προς το παρόν. Δοκιμάστε ξανά αργότερα.",
+  "assistant_paused_at": "Ο βοηθός είναι σε παύση προς το παρόν. Θα είναι ξανά διαθέσιμος στις :time.",
+  "assistant_paused_tomorrow": "Ο βοηθός είναι σε παύση προς το παρόν. Θα είναι ξανά διαθέσιμος αύριο στις :time."
 }

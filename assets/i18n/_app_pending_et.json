@@ -3294,5 +3294,7 @@
   "assistant_hint_draft": "nt Pane tähtajaks 14 päeva",
   "assistant_pending_draft": "Paluge muudatusi ja ma uuendan mustandit",
   "assistant_consent_heading_on": "Enne alustamist",
-  "assistant_continue": "Jätka"
+  "assistant_paused": "Assistent on praegu peatatud. Proovige hiljem uuesti.",
+  "assistant_paused_at": "Assistent on praegu peatatud. See on taas saadaval kell :time.",
+  "assistant_paused_tomorrow": "Assistent on praegu peatatud. See on taas saadaval homme kell :time."
 }

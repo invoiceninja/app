@@ -3294,5 +3294,7 @@
   "assistant_hint_draft": "ex.: Coloca o vencimento a 14 dias",
   "assistant_pending_draft": "Peça alterações e eu atualizo o rascunho",
   "assistant_consent_heading_on": "Antes de começar",
-  "assistant_continue": "Continuar"
+  "assistant_paused": "O assistente está em pausa de momento. Tente novamente mais tarde.",
+  "assistant_paused_at": "O assistente está em pausa de momento. Volta às :time.",
+  "assistant_paused_tomorrow": "O assistente está em pausa de momento. Volta amanhã às :time."
 }

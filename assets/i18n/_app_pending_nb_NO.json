@@ -3380,5 +3380,7 @@
   "assistant_hint_draft": "f.eks. Sett forfall om 14 dager",
   "assistant_pending_draft": "Be om endringer, så oppdaterer jeg kladden",
   "assistant_consent_heading_on": "Før du begynner",
-  "assistant_continue": "Fortsett"
+  "assistant_paused": "Assistenten er satt på pause akkurat nå. Prøv igjen senere.",
+  "assistant_paused_at": "Assistenten er satt på pause akkurat nå. Den er tilbake kl. :time.",
+  "assistant_paused_tomorrow": "Assistenten er satt på pause akkurat nå. Den er tilbake i morgen kl. :time."
 }

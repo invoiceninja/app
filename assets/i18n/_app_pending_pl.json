@@ -3296,5 +3296,7 @@
   "assistant_hint_draft": "np. Ustaw termin za 14 dni",
   "assistant_pending_draft": "Poproś o zmiany, a zaktualizuję wersję roboczą",
   "assistant_consent_heading_on": "Zanim zaczniesz",
-  "assistant_continue": "Dalej"
+  "assistant_paused": "Asystent jest na razie wstrzymany. Spróbuj ponownie później.",
+  "assistant_paused_at": "Asystent jest na razie wstrzymany. Wróci o :time.",
+  "assistant_paused_tomorrow": "Asystent jest na razie wstrzymany. Wróci jutro o :time."
 }

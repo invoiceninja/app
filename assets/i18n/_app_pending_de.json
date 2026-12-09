@@ -3380,7 +3380,6 @@
   "assistant_hint_draft": "z. B. Fällig in 14 Tagen",
   "assistant_pending_draft": "Nennen Sie Änderungen und ich passe den Entwurf an",
   "assistant_consent_heading_on": "Bevor Sie beginnen",
-  "assistant_continue": "Weiter",
   "auto_convert_quote_label": "Angenommene Angebote in Rechnungen umwandeln",
   "auto_convert_quote_help_detailed": "Nimmt ein Kunde ein Angebot an, wird sofort eine Rechnung erstellt, als versendet markiert und ihm im Kundenportal angezeigt. Sie wird nicht per E-Mail verschickt, aber Erinnerungen folgen Ihren Erinnerungseinstellungen. Schalten Sie dies aus, um Angebote selbst umzuwandeln.",
   "auto_archive_quote_label": "Umgewandelte Angebote archivieren",
@@ -3396,5 +3395,8 @@
   "auto_archive_cancelled_invoices_label": "Stornierte Rechnungen archivieren",
   "auto_archive_cancelled_invoices_help_detailed": "Eine Rechnung wird archiviert, wenn sie storniert wird.",
   "global_tag_inheritance_label": "Globale Tags übernehmen",
-  "global_tag_inheritance_help_detailed": "Ein globaler Tag eines Kunden, Lieferanten oder Projekts wird den daraus erstellten Rechnungen, Aufgaben, Ausgaben und anderen Datensätzen hinzugefügt."
+  "global_tag_inheritance_help_detailed": "Ein globaler Tag eines Kunden, Lieferanten oder Projekts wird den daraus erstellten Rechnungen, Aufgaben, Ausgaben und anderen Datensätzen hinzugefügt.",
+  "assistant_paused": "Der Assistent ist gerade pausiert. Versuchen Sie es später noch einmal.",
+  "assistant_paused_at": "Der Assistent ist gerade pausiert. Er ist um :time wieder verfügbar.",
+  "assistant_paused_tomorrow": "Der Assistent ist gerade pausiert. Er ist morgen um :time wieder verfügbar."
 }

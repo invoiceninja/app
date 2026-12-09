@@ -3260,5 +3260,7 @@
   "assistant_hint_draft": "vd: Cho đến hạn sau 14 ngày",
   "assistant_pending_draft": "Hãy yêu cầu chỉnh sửa, tôi sẽ cập nhật bản nháp",
   "assistant_consent_heading_on": "Trước khi bắt đầu",
-  "assistant_continue": "Tiếp tục"
+  "assistant_paused": "Trợ lý hiện đang tạm dừng. Hãy thử lại sau.",
+  "assistant_paused_at": "Trợ lý hiện đang tạm dừng. Trợ lý sẽ hoạt động trở lại lúc :time.",
+  "assistant_paused_tomorrow": "Trợ lý hiện đang tạm dừng. Trợ lý sẽ hoạt động trở lại vào :time ngày mai."
 }

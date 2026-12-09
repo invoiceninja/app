@@ -3298,5 +3298,7 @@
   "assistant_hint_draft": "p. ex. Fes que venci d'aquí a 14 dies",
   "assistant_pending_draft": "Demaneu canvis i actualitzaré l'esborrany",
   "assistant_consent_heading_on": "Abans de començar",
-  "assistant_continue": "Continua"
+  "assistant_paused": "L'assistent està en pausa de moment. Torneu-ho a provar més tard.",
+  "assistant_paused_at": "L'assistent està en pausa de moment. Torna a estar disponible a les :time.",
+  "assistant_paused_tomorrow": "L'assistent està en pausa de moment. Torna a estar disponible demà a les :time."
 }

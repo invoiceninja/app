@@ -850,7 +850,9 @@ change (only with changes on) and never do. A model's `` `code` `` reads in
 the mono face, its `- ` lists as bullets, `**bold**` as bold; nothing else
 of markdown is rendered (no links, images or HTML). A spent allowance names
 the local time it resets (`Retry-After`), today's or tomorrow's, or the day a
-monthly one does.
+monthly one does. A spend breaker (below) pauses it for everyone: 503 `paused`,
+whose wait runs to the next hour or the next day, and the chat says when it is
+back ("The assistant is paused for now. It's back at 7:00 PM."), never why.
 
 Nothing the user says to the assistant, and nothing it reads, reaches a log,
 Sentry, the diagnostics log or the Debug Panel's request capture: the
@@ -1619,7 +1621,8 @@ turns one back; read through a 60-second cache, cleared on every change):
 - Spend breakers: with `ASSISTANT_GLOBAL_HOURLY_CENTS` /
   `ASSISTANT_GLOBAL_DAILY_CENTS` unset, hosted defaults to 5000 / 50000
   cents ($50 an hour, $500 a day); 0 turns one off; self-hosted is
-  unlimited unless set.
+  unlimited unless set. A tripped one refuses 503 `paused` until the next hour
+  or day, and logs one WARNING a period (`Assistant paused: …`).
 - `ended_by` in the turn log: `upstream` (it finished), `client` (it was
   stopped), `deadline`, `upstream_cut` (the connection ended mid-reply),
   `upstream_error` (Anthropic's own error event), `refused` and `unreachable`

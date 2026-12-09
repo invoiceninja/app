@@ -1485,7 +1485,7 @@ class _InlineButton extends StatelessWidget {
 
 /// What a notice says on screen, and to a screen reader: the limit names
 /// the local time the allowance resets, today's or tomorrow's, or the day a
-/// longer one does.
+/// longer one does; a pause, the time it ends.
 String assistantNoticeMessage(
   BuildContext context,
   AssistantNotice notice, {
@@ -1493,8 +1493,21 @@ String assistantNoticeMessage(
   Formatter? formatter,
 }) {
   final at = resetsAt?.toLocal();
+  final now = DateTime.now();
+  String time(DateTime at) => formatTimeOfDay(
+    at.hour,
+    at.minute,
+    military: formatter?.settings.enableMilitaryTime ?? false,
+  );
+  bool today(DateTime at) =>
+      at.year == now.year && at.month == now.month && at.day == now.day;
+  if (notice == AssistantNotice.paused && at != null) {
+    return context.tr(
+      today(at) ? 'assistant_paused_at' : 'assistant_paused_tomorrow',
+      {'time': time(at)},
+    );
+  }
   if (notice == AssistantNotice.limit && at != null) {
-    final now = DateTime.now();
     // From the start of the day after tomorrow.
     if (!at.isBefore(DateTime(now.year, now.month, now.day + 2))) {
       final iso = Date(at.year, at.month, at.day).toIso();
@@ -1502,16 +1515,9 @@ String assistantNoticeMessage(
         'date': formatter?.date(iso) ?? iso,
       });
     }
-    final time = formatTimeOfDay(
-      at.hour,
-      at.minute,
-      military: formatter?.settings.enableMilitaryTime ?? false,
-    );
-    final sameDay =
-        at.year == now.year && at.month == now.month && at.day == now.day;
     return context.tr(
-      sameDay ? 'assistant_limit_at' : 'assistant_limit_tomorrow',
-      {'time': time},
+      today(at) ? 'assistant_limit_at' : 'assistant_limit_tomorrow',
+      {'time': time(at)},
     );
   }
   return context.tr(assistantNoticeKey(notice));
@@ -1525,6 +1531,7 @@ String assistantNoticeKey(AssistantNotice notice) => switch (notice) {
   AssistantNotice.tooLong => 'assistant_long',
   AssistantNotice.limit => 'assistant_limit',
   AssistantNotice.busy => 'assistant_busy',
+  AssistantNotice.paused => 'assistant_paused',
   AssistantNotice.otherReply => 'assistant_other_reply',
   AssistantNotice.off => 'assistant_off',
   AssistantNotice.consentRequired => 'assistant_consent_title',

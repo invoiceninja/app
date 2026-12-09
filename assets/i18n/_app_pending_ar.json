@@ -3293,5 +3293,7 @@
   "assistant_hint_draft": "مثال: اجعلها مستحقة خلال 14 يومًا",
   "assistant_pending_draft": "اطلب تعديلات وسأحدّث المسودة",
   "assistant_consent_heading_on": "قبل أن تبدأ",
-  "assistant_continue": "متابعة"
+  "assistant_paused": "المساعد متوقف مؤقتًا الآن. حاول مرة أخرى لاحقًا.",
+  "assistant_paused_at": "المساعد متوقف مؤقتًا الآن. سيعود في :time.",
+  "assistant_paused_tomorrow": "المساعد متوقف مؤقتًا الآن. سيعود غدًا في :time."
 }

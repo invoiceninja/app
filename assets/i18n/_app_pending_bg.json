@@ -3294,5 +3294,7 @@
   "assistant_hint_draft": "напр. Нека падежът е след 14 дни",
   "assistant_pending_draft": "Поискайте промени и ще обновя черновата",
   "assistant_consent_heading_on": "Преди да започнете",
-  "assistant_continue": "Продължаване"
+  "assistant_paused": "Асистентът е временно спрян. Опитайте отново по-късно.",
+  "assistant_paused_at": "Асистентът е временно спрян. Отново ще е на разположение в :time.",
+  "assistant_paused_tomorrow": "Асистентът е временно спрян. Отново ще е на разположение утре в :time."
 }

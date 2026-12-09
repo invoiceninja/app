@@ -3299,5 +3299,7 @@
   "assistant_hint_draft": "mis. Buat jatuh tempo dalam 14 hari",
   "assistant_pending_draft": "Minta perubahan dan saya akan memperbarui drafnya",
   "assistant_consent_heading_on": "Sebelum Anda mulai",
-  "assistant_continue": "Lanjutkan"
+  "assistant_paused": "Asisten sedang dijeda untuk sementara. Coba lagi nanti.",
+  "assistant_paused_at": "Asisten sedang dijeda untuk sementara. Asisten kembali pukul :time.",
+  "assistant_paused_tomorrow": "Asisten sedang dijeda untuk sementara. Asisten kembali besok pukul :time."
 }
