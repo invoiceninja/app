@@ -196,6 +196,22 @@ else
   echo "         Pin the build by copying the hashes above into that file."
 fi
 
+# --- linuxdeploy-plugin-gtk's AppRun hook: X11 by default, not by force ---
+# The plugin writes `export GDK_BACKEND=x11` into the hook it bundles, so the
+# AppImage always ran under XWayland and a Wayland desktop with fractional
+# scaling drew it at 1x (invoiceninja/app#244). X11 stays the default; a
+# GDK_BACKEND already in the environment wins, as it does for every other GTK
+# app. Patched after the checksum step, so the pinned hash is of the plugin as
+# published; the check below fails the build if the plugin's line changes.
+sed -i 's|^export GDK_BACKEND=x11\b.*$|export GDK_BACKEND="${GDK_BACKEND:-x11}"|' \
+  "$tools_dir/linuxdeploy-plugin-gtk.sh"
+grep -qF 'export GDK_BACKEND="${GDK_BACKEND:-x11}"' "$tools_dir/linuxdeploy-plugin-gtk.sh" \
+  || { echo "ERROR: could not patch GDK_BACKEND in linuxdeploy-plugin-gtk.sh" >&2; exit 1; }
+if grep -qE '^export GDK_BACKEND=x11' "$tools_dir/linuxdeploy-plugin-gtk.sh"; then
+  echo "ERROR: linuxdeploy-plugin-gtk.sh still forces GDK_BACKEND=x11" >&2
+  exit 1
+fi
+
 # --- package ---
 cd "$work"
 export PATH="$tools_dir:$PATH"

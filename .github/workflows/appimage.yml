@@ -274,6 +274,7 @@ jobs:
           readelf -d squashfs-root/usr/bin/admin | grep -m1 NEEDED | grep -q 'libgcc_s.so.1'
           test -x squashfs-root/usr/bin/lib/crashpad_handler  # must be +x or Sentry crashes the app at startup (posix_spawn EACCES)
           test -f squashfs-root/usr/lib/libsqlite3mc.so  # opened by bare name, so it must sit on the rpath beside the engine (app#190)
+          grep -qF 'export GDK_BACKEND="${GDK_BACKEND:-x11}"' squashfs-root/apprun-hooks/linuxdeploy-plugin-gtk.sh  # X11 by default, a GDK_BACKEND set by the user wins (app#244)
           if ldd squashfs-root/usr/bin/admin | grep -i 'not found'; then
             echo "ERROR: unresolved shared libraries in the bundled executable" >&2
             exit 1
