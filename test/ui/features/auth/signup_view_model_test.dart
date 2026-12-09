@@ -6,6 +6,7 @@ import 'package:admin/data/services/auth_service.dart';
 import 'package:admin/data/services/password_cache.dart';
 import 'package:admin/data/services/token_storage.dart';
 import 'package:admin/ui/features/auth/view_models/signup_view_model.dart';
+import 'package:admin/ui/features/auth/widgets/turnstile_check.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +21,7 @@ class _GuardAuthService implements AuthService {
   /// "the service was reached" into an indistinguishable `false`. Counting the
   /// calls asserts the same thing without depending on an exception escaping.
   int calls = 0;
+  String? token;
 
   @override
   Future<LoginResponseApi> signup({
@@ -28,8 +30,10 @@ class _GuardAuthService implements AuthService {
     required String email,
     required String password,
     String referralCode = '',
+    String? turnstileToken,
   }) async {
     calls++;
+    token = turnstileToken;
     throw const NetworkException('offline');
   }
 
@@ -47,6 +51,7 @@ class _ThrowingAuthService implements AuthService {
     required String email,
     required String password,
     String referralCode = '',
+    String? turnstileToken,
   }) async => throw StateError('keychain unavailable');
 
   @override
@@ -161,5 +166,53 @@ void main() {
         expect(vm.googleEnabled, isFalse);
       },
     );
+  });
+
+  group('Cloudflare Turnstile (docs/signup-turnstile.md)', () {
+    SignupViewModel withCheck(TurnstileController check) =>
+        SignupViewModel(auth: auth, turnstile: check)
+          ..setEmail('a@b.test')
+          ..setPassword('pw123456');
+
+    test('waits for the token, sends it, then asks for a fresh one', () async {
+      final check = TurnstileController();
+      final vm = withCheck(check);
+      final attempt = vm.submit();
+      await Future<void>.delayed(Duration.zero);
+      expect(service.calls, 0, reason: 'nothing is sent before the token');
+      check.handle('token:abc');
+      expect(await attempt, isFalse, reason: 'the fake service is offline');
+      expect(service.calls, 1);
+      expect(service.token, 'abc');
+      expect(check.token, isNull, reason: 'a token goes with one signup');
+      expect(check.state, TurnstileState.checking);
+    });
+
+    test('a check that could not run leaves it to the server', () async {
+      final check = TurnstileController()..handle('error:110200');
+      final vm = withCheck(check);
+      expect(await vm.submit(), isFalse, reason: 'the fake service is offline');
+      expect(service.calls, 1);
+      expect(service.token, isNull);
+      expect(check.state, TurnstileState.checking, reason: 'tries again');
+    });
+
+    test('while Cloudflare asks, it waits past the timeout', () async {
+      final check = TurnstileController()..handle('interactive');
+      final wait = check.waitForToken(
+        timeout: const Duration(milliseconds: 10),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      check.handle('token:late');
+      expect(await wait, 'late');
+    });
+
+    test('no token in time is null', () async {
+      final check = TurnstileController();
+      expect(
+        await check.waitForToken(timeout: const Duration(milliseconds: 10)),
+        isNull,
+      );
+    });
   });
 }

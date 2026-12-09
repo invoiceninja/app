@@ -505,9 +505,10 @@ class AuthService {
   }
 
   /// POST `/api/v1/signup`. Native account creation. Mirrors admin-portal's
-  /// `AuthRepository.signUp` — the native body carries no Cloudflare
-  /// Turnstile token (that's a web-frontend bot mitigation; the API doesn't
-  /// require it for native clients). Returns the same [LoginResponseApi]
+  /// `AuthRepository.signUp`, plus Cloudflare's Turnstile token
+  /// ([turnstileToken]) under both names: `cf-turnstile-response`, the one the
+  /// server checks, and `cf-turnstile`, the one React sends
+  /// (docs/signup-turnstile.md). Returns the same [LoginResponseApi]
   /// envelope as `login()`, so the caller drops it into [AuthRepository]
   /// alongside `login()` with no extra plumbing.
   Future<LoginResponseApi> signup({
@@ -516,6 +517,7 @@ class AuthService {
     required String email,
     required String password,
     String referralCode = '',
+    String? turnstileToken,
   }) async {
     final signupChannel = await _signupChannel(isHosted: isHosted);
     // `rc` is always sent, empty or not, as before; the page's campaign tags
@@ -536,6 +538,8 @@ class AuthService {
         'token_name': '${Env.clientPlatform}_client',
         'platform': Env.clientPlatform,
         'signup_channel': ?signupChannel,
+        'cf-turnstile-response': ?turnstileToken,
+        'cf-turnstile': ?turnstileToken,
       }),
     );
     _raiseIfError(response);

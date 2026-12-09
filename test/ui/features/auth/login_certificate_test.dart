@@ -96,6 +96,7 @@ class _Scripted implements AuthService {
     required String email,
     required String password,
     String referralCode = '',
+    String? turnstileToken,
   }) async {
     throw _signup.isNotEmpty
         ? _signup.removeAt(0)

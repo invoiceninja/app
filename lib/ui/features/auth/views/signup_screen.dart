@@ -15,7 +15,13 @@ import 'package:admin/ui/core/widgets/legal_links.dart';
 import 'package:admin/ui/core/widgets/microsoft_logo.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/features/auth/view_models/signup_view_model.dart';
+import 'package:admin/ui/core/utils/external_url.dart';
 import 'package:admin/ui/features/auth/widgets/auth_fields.dart';
+import 'package:admin/ui/features/auth/widgets/turnstile_check.dart';
+
+/// Where email signup goes on a device that cannot show Cloudflare's check
+/// (Linux): the web app's own signup, which shows it.
+const String kBrowserSignupUrl = 'https://app.invoicing.co/#/register';
 
 /// In-app account creation. Hosted-only: the login screen offers its "Create
 /// your account" link only when "Hosted" is selected, matching React's
@@ -33,6 +39,12 @@ class SignupScreen extends StatefulWidget {
 class _SignupScreenState extends State<SignupScreen> {
   late final SignupViewModel _vm;
 
+  /// Cloudflare's check for an email signup, where the device can show it
+  /// (docs/signup-turnstile.md).
+  final TurnstileController? _turnstile = turnstileAvailable
+      ? TurnstileController()
+      : null;
+
   @override
   void initState() {
     super.initState();
@@ -41,6 +53,7 @@ class _SignupScreenState extends State<SignupScreen> {
       auth: services.auth,
       passwordCache: services.passwordCache,
       served: context.read<ServingServer?>(),
+      turnstile: _turnstile,
     );
     // Web: ready the providers' windows before anyone taps (WebSignIn).
     WebSignIn.prepare();
@@ -49,6 +62,7 @@ class _SignupScreenState extends State<SignupScreen> {
   @override
   void dispose() {
     _vm.dispose();
+    _turnstile?.dispose();
     super.dispose();
   }
 
@@ -167,51 +181,65 @@ class _SignupBody extends StatelessWidget {
                   ),
               ],
             ),
-            AuthField(
-              key: const ValueKey('signup_email'),
-              label: context.tr('email_address'),
-              initialValue: vm.email,
-              keyboardType: TextInputType.emailAddress,
-              textInputAction: TextInputAction.next,
-              errorText: vm.emailErrorKey != null
-                  ? context.tr(vm.emailErrorKey!)
-                  : vm.fieldErrors['email']?.first,
-              autofillHints: const [
-                AutofillHints.username,
-                AutofillHints.email,
-              ],
-              onChanged: vm.setEmail,
-            ),
-            SizedBox(height: InSpacing.md(context)),
-            // Once, with the eye to check it by: the server asks for no
-            // confirmation, and a second box is a second chance to mistype.
-            AuthPasswordField(
-              key: const ValueKey('signup_password'),
-              label: context.tr('password'),
-              helper: context.tr('password_min_length', {
-                'count': '$kSignupPasswordMinLength',
-              }),
-              errorText: vm.passwordErrorKey != null
-                  ? context.tr(vm.passwordErrorKey!)
-                  : vm.fieldErrors['password']?.first,
-              textInputAction: TextInputAction.done,
-              // `onSubmitted` owns what Enter does: a failed signup leaves
-              // the caret where it was.
-              onEditingComplete: () {},
-              onChanged: vm.setPassword,
-              onSubmitted: busy ? null : (_) => _onSubmit(context),
-              // `newPassword`, not the widget's `password` default: this is
-              // account creation, so the OS should offer to generate and
-              // save rather than fill an existing credential.
-              autofillHints: const [AutofillHints.newPassword],
-            ),
-            SizedBox(height: InSpacing.lg(context)),
-            AuthPrimaryButton(
-              buttonKey: const ValueKey('signup_submit'),
-              label: context.tr('create_account'),
-              spinning: vm.busyAction == SignupAction.email,
-              onPressed: busy ? null : () => _onSubmit(context),
-            ),
+            if (vm.turnstile case final turnstile?) ...[
+              AuthField(
+                key: const ValueKey('signup_email'),
+                label: context.tr('email_address'),
+                initialValue: vm.email,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
+                errorText: vm.emailErrorKey != null
+                    ? context.tr(vm.emailErrorKey!)
+                    : vm.fieldErrors['email']?.first,
+                autofillHints: const [
+                  AutofillHints.username,
+                  AutofillHints.email,
+                ],
+                onChanged: vm.setEmail,
+              ),
+              SizedBox(height: InSpacing.md(context)),
+              // Once, with the eye to check it by: the server asks for no
+              // confirmation, and a second box is a second chance to mistype.
+              AuthPasswordField(
+                key: const ValueKey('signup_password'),
+                label: context.tr('password'),
+                helper: context.tr('password_min_length', {
+                  'count': '$kSignupPasswordMinLength',
+                }),
+                errorText: vm.passwordErrorKey != null
+                    ? context.tr(vm.passwordErrorKey!)
+                    : vm.fieldErrors['password']?.first,
+                textInputAction: TextInputAction.done,
+                // `onSubmitted` owns what Enter does: a failed signup leaves
+                // the caret where it was.
+                onEditingComplete: () {},
+                onChanged: vm.setPassword,
+                onSubmitted: busy ? null : (_) => _onSubmit(context),
+                // `newPassword`, not the widget's `password` default: this is
+                // account creation, so the OS should offer to generate and
+                // save rather than fill an existing credential.
+                autofillHints: const [AutofillHints.newPassword],
+              ),
+              SizedBox(height: InSpacing.lg(context)),
+              // Cloudflare's check: out of sight unless it asks something.
+              Center(child: TurnstileCheck(controller: turnstile)),
+              AuthPrimaryButton(
+                buttonKey: const ValueKey('signup_submit'),
+                label: context.tr('create_account'),
+                spinning: vm.busyAction == SignupAction.email,
+                onPressed: busy ? null : () => _onSubmit(context),
+              ),
+            ] else
+              // No web view to show the check in (Linux): the web app's
+              // signup shows it, and the new account then signs in here.
+              AuthPrimaryButton(
+                buttonKey: const ValueKey('signup_in_browser'),
+                label: context.tr('sign_up_with_email_in_browser'),
+                spinning: false,
+                onPressed: busy
+                    ? null
+                    : () => launchExternalUri(Uri.parse(kBrowserSignupUrl)),
+              ),
             SizedBox(height: InSpacing.md(context)),
             const LegalConsent(),
             AuthFooterLink(

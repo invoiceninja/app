@@ -71,6 +71,7 @@ class _FakeAuthService implements AuthService {
     required String email,
     required String password,
     String referralCode = '',
+    String? turnstileToken,
   }) => login(
     baseUrl: baseUrl,
     isHosted: isHosted,

@@ -10,6 +10,7 @@ import 'package:admin/data/services/web_sign_in.dart';
 import 'package:admin/data/services/password_cache.dart';
 import 'package:admin/ui/core/widgets/notify.dart' show formatNotifyError;
 import 'package:admin/ui/features/auth/view_models/social_sign_in.dart';
+import 'package:admin/ui/features/auth/widgets/turnstile_check.dart';
 
 /// Which of the signup screen's requests is running, so only its own button
 /// spins.
@@ -29,7 +30,17 @@ const int kSignupPasswordMinLength = 8;
 /// page. Mirrors [LoginViewModel]'s busy / error /
 /// fieldErrors machinery so the screen surfaces server validation inline.
 class SignupViewModel extends ChangeNotifier {
-  SignupViewModel({required this.auth, this.passwordCache, this.served});
+  SignupViewModel({
+    required this.auth,
+    this.passwordCache,
+    this.served,
+    this.turnstile,
+  });
+
+  /// Cloudflare's check, whose token an email signup carries; null where the
+  /// device has no way to show it (Linux: email signup goes to the browser)
+  /// and in tests that don't need it (docs/signup-turnstile.md).
+  final TurnstileController? turnstile;
 
   final AuthRepository auth;
 
@@ -156,13 +167,19 @@ class SignupViewModel extends ChangeNotifier {
     }
     _action = SignupAction.email;
     notifyListeners();
+    String? token;
     try {
+      // The server is the gate: a check that could not run sends no token
+      // and leaves the decision to it, so a Cloudflare setting or outage never
+      // stops signups here (docs/signup-turnstile.md).
+      token = await turnstile?.waitForToken();
       await auth.signup(
         baseUrl: _baseUrl,
         isHosted: true,
         email: email,
         password: password,
         referralCode: served?.referralCode ?? '',
+        turnstileToken: token,
       );
       passwordCache?.set(password);
       return true;
@@ -194,6 +211,8 @@ class SignupViewModel extends ChangeNotifier {
       _setError(message: formatNotifyError(e));
       return false;
     } finally {
+      // A token is good for one signup: a refused one needs another.
+      if (!_disposed) turnstile?.reset();
       _action = null;
       notifyListeners();
     }

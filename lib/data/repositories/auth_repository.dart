@@ -897,6 +897,7 @@ class AuthRepository {
     required String email,
     required String password,
     String referralCode = '',
+    String? turnstileToken,
   }) async {
     final response = await _auth.signup(
       baseUrl: baseUrl,
@@ -904,6 +905,7 @@ class AuthRepository {
       email: email,
       password: password,
       referralCode: referralCode,
+      turnstileToken: turnstileToken,
     );
     // A different user (or a brand-new signup) on this device must not inherit
     // the previous session's preserved database — see [_wipeIfIdentityChanged].

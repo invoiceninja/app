@@ -48,6 +48,7 @@ class _CapturingAuthService implements AuthService {
     required String email,
     required String password,
     String referralCode = '',
+    String? turnstileToken,
   }) async {
     signupBaseUrl = baseUrl;
     signupReferralCode = referralCode;

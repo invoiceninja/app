@@ -1,0 +1,60 @@
+<!doctype html>
+<!--
+  Cloudflare Turnstile for the app's signup (docs/signup-turnstile.md). The
+  native apps load this page, from admin.invoicing.co, in a web view: the check
+  only runs on a host its site key allows, and a page loaded from a string has
+  none on Windows. It sends what happens over whichever bridge the page is in:
+  WebView2's, or webview_flutter's `Turnstile` channel.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Invoice Ninja</title>
+    <style>
+      html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+      #check { display: flex; justify-content: center; }
+    </style>
+  </head>
+  <body>
+    <div id="check"></div>
+    <script>
+      function send(message) {
+        try {
+          if (window.chrome && window.chrome.webview) {
+            window.chrome.webview.postMessage(message);
+          } else if (window.Turnstile && window.Turnstile.postMessage) {
+            window.Turnstile.postMessage(message);
+          }
+        } catch (e) {}
+      }
+      var widget = null;
+      // Each token is taken once, so the app asks for another after a signup
+      // the server refused.
+      window.resetTurnstile = function () {
+        if (widget !== null && window.turnstile) window.turnstile.reset(widget);
+      };
+      window.onTurnstileLoad = function () {
+        var query = new URLSearchParams(location.search);
+        widget = window.turnstile.render('#check', {
+          sitekey: '0x4AAAAAAAO8cuP69uruzdUz',
+          theme: query.get('theme') || 'auto',
+          language: query.get('lang') || 'auto',
+          appearance: 'interaction-only',
+          callback: function (token) { send('token:' + token); },
+          'expired-callback': function () { send('expired'); },
+          'error-callback': function (code) { send('error:' + code); return true; },
+          'before-interactive-callback': function () { send('interactive'); },
+          'after-interactive-callback': function () { send('settled'); },
+        });
+        send('ready');
+      };
+    </script>
+    <script
+      src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTurnstileLoad&render=explicit"
+      async
+      defer
+      onerror="send('error:load')"
+    ></script>
+  </body>
+</html>

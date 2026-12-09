@@ -3622,5 +3622,6 @@
   "system_tray": "System Tray",
   "system_tray_timer": "Show Timer in System Tray",
   "system_tray_timer_help": "See your running timer and recent tasks. While a timer runs, closing the window keeps Invoice Ninja running. On GNOME this needs the AppIndicator extension.",
-  "system_tray_close_hint": "Invoice Ninja is still running, because a timer is. Find it in the system tray."
+  "system_tray_close_hint": "Invoice Ninja is still running, because a timer is. Find it in the system tray.",
+  "sign_up_with_email_in_browser": "Sign up with email in your browser"
 }
