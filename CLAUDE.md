@@ -560,7 +560,7 @@ The block designer (`invoice_design/wysiwyg/`) is a picture of what the server p
 Debug-only (not web) capture of uncaught errors and `WARNING`+ `Logger` records to `claude-diagnostics.log` in the app-support dir; for *"read the diagnostics log"*, the path is in Settings → Advanced → System Logs. → `docs/diagnostics.md`
 
 - **A widget that throws in a release build shows its error, not a grey box.** → `docs/diagnostics.md`
-- **A Windows freeze reports itself through a native watchdog, only under the crash-report opt-in.** → `docs/windows-hang-reports.md`
+- **A Windows freeze or crash reports itself through the runner (a watchdog, an exception filter), only under the crash-report opt-in, and never in place of Windows' own report.** → `docs/windows-hang-reports.md`
 
 ## Deep links
 

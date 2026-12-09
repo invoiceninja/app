@@ -67,10 +67,13 @@ void addNavigationBreadcrumb({required String from, required String to}) {
   );
 }
 
-/// Sends one freeze the app recorded itself — the Windows hang watchdog's
-/// report (docs/windows-hang-reports.md) — as an event with [message],
-/// [tags], [details] (the `app_hang` context) and [fingerprint], dated
-/// [timestamp], with [minidump] attached as [minidumpFileName] when given.
+/// Sends one freeze or crash the app recorded itself — the Windows hang
+/// watchdog's report (docs/windows-hang-reports.md) — as an event with
+/// [message], [tags], [details] (the [contextName] context) and
+/// [fingerprint], dated [timestamp], with [minidump] attached as
+/// [minidumpFileName] when given. A crash's dump ([minidumpIsCrash]) goes as
+/// Sentry's minidump attachment, which the server reads for the crashing
+/// thread's stack; a freeze's stays a plain file.
 ///
 /// It passes the same `shouldSend` gate and scrubber as every other event.
 /// Returns true only once the server accepted it: false while the SDK is not
@@ -85,6 +88,8 @@ Future<bool> captureAppHang({
   required List<String> fingerprint,
   Uint8List? minidump,
   String? minidumpFileName,
+  String contextName = 'app_hang',
+  bool minidumpIsCrash = false,
 }) async {
   if (!Sentry.isEnabled) return false;
   final event = SentryEvent(
@@ -93,7 +98,7 @@ Future<bool> captureAppHang({
     timestamp: timestamp?.toUtc(),
     tags: tags,
     fingerprint: fingerprint,
-    contexts: Contexts()..['app_hang'] = details,
+    contexts: Contexts()..[contextName] = details,
   );
   final hint = minidump == null
       ? Hint()
@@ -102,6 +107,9 @@ Future<bool> captureAppHang({
             minidump,
             minidumpFileName ?? 'hang.dmp',
             contentType: 'application/octet-stream',
+            attachmentType: minidumpIsCrash
+                ? SentryAttachment.typeMinidump
+                : SentryAttachment.typeAttachmentDefault,
           ),
         );
   final id = await Sentry.captureEvent(event, hint: hint);

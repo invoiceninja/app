@@ -61,8 +61,11 @@ class HangReportEvent {
     required this.fingerprint,
     this.minidump,
     this.minidumpFileName,
+    this.isCrash = false,
   });
 
+  /// A crash, not a freeze: its dump holds the crashing thread's context.
+  final bool isCrash;
   final String message;
   final bool fatal;
   final DateTime? timestamp;
@@ -86,6 +89,14 @@ HangReportEvent hangReportEvent(
   String? minidumpFileName,
 }) {
   final kind = sidecar['kind'] is String ? sidecar['kind']! as String : '?';
+  if (kind == 'crash') {
+    return _crashReportEvent(
+      sidecar,
+      dumpStatus: dumpStatus,
+      minidump: minidump,
+      minidumpFileName: minidumpFileName,
+    );
+  }
   final recovered = sidecar['recovered'] == true;
   String yesNo(Object? v) => v == true ? 'yes' : 'no';
   final tags = <String, String>{
@@ -114,6 +125,47 @@ HangReportEvent hangReportEvent(
     fingerprint: ['windows-app-hang', kind],
     minidump: minidump,
     minidumpFileName: minidumpFileName,
+  );
+}
+
+/// A crash the runner wrote down as it happened (`crash-*.json`, the crash
+/// filter in hang_watchdog.cpp): filed under its exception code and the
+/// module it was in, which is what tells one crash from another.
+HangReportEvent _crashReportEvent(
+  Map<String, Object?> sidecar, {
+  required String dumpStatus,
+  Uint8List? minidump,
+  String? minidumpFileName,
+}) {
+  String text(String key) =>
+      sidecar[key] is String && (sidecar[key]! as String).isNotEmpty
+      ? sidecar[key]! as String
+      : '?';
+  final code = text('exceptionCode');
+  final module = text('module');
+  final tags = <String, String>{
+    'crash_code': code,
+    'crash_module': module,
+    'crash_dump': dumpStatus,
+    if (sidecar['access'] case final String access) 'crash_access': access,
+    if (sidecar['nearNull'] is bool)
+      'crash_near_null': sidecar['nearNull'] == true ? 'yes' : 'no',
+    if (sidecar['appVersion'] case final String version when version.isNotEmpty)
+      'crash_app_version': version,
+    if (_primaryGpu(sidecar['gpus']) case final String gpu) 'gpu': gpu,
+  };
+  return HangReportEvent(
+    message: 'App crash (Windows): $code in $module',
+    fatal: true,
+    timestamp: sidecar['detectedAt'] is String
+        ? DateTime.tryParse(sidecar['detectedAt']! as String)
+        : null,
+    tags: tags,
+    details: sidecar,
+    fingerprint: ['windows-crash', code, module],
+    minidump: minidump,
+    minidumpFileName: minidumpFileName,
+    isCrash: true,
   );
 }
 
@@ -190,7 +242,8 @@ class HangReportUploader {
     final sidecars = <File>[
       await for (final entity in dir.list())
         if (entity is File &&
-            p.basename(entity.path).startsWith('hang-') &&
+            (p.basename(entity.path).startsWith('hang-') ||
+                p.basename(entity.path).startsWith('crash-')) &&
             entity.path.endsWith('.json'))
           entity,
     ]..sort((a, b) => a.path.compareTo(b.path));
@@ -206,7 +259,9 @@ class HangReportUploader {
           continue;
         }
         // This launch's hang, still open: the runner rewrites it until then.
-        if (data['launchId'] == location.launchId &&
+        // (A crash report is always an earlier, dead process's.)
+        if (data['kind'] != 'crash' &&
+            data['launchId'] == location.launchId &&
             data['recovered'] != true) {
           continue;
         }

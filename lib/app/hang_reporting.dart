@@ -87,4 +87,6 @@ Future<bool> _sendToCrashReporting(HangReportEvent event) => captureAppHang(
   fingerprint: event.fingerprint,
   minidump: event.minidump,
   minidumpFileName: event.minidumpFileName,
+  contextName: event.isCrash ? 'app_crash' : 'app_hang',
+  minidumpIsCrash: event.isCrash,
 );

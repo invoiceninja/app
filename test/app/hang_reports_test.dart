@@ -129,6 +129,76 @@ void main() {
     expect(hangReportEvent(sidecar(), dumpStatus: 'none').fatal, isFalse);
   });
 
+  Map<String, Object?> crash({String launch = launchId, Object? dump}) => {
+    'schema': 1,
+    'kind': 'crash',
+    'detectedAt': '2026-12-01T11:30:00.000Z',
+    'appVersion': '5.1.43+1',
+    'launchId': launch,
+    'pid': 4242,
+    'threadId': 77,
+    'exceptionCode': '0xC0000005',
+    'module': 'sqlite3mc.dll',
+    'moduleOffset': '0x1A2B',
+    'access': 'read',
+    'nearNull': true,
+    'gpus': [
+      {'name': 'Intel(R) UHD Graphics', 'software': false},
+    ],
+    'dump': dump,
+  };
+
+  test('a crash: filed under its code and module, its dump a minidump', () {
+    final event = hangReportEvent(
+      crash(dump: 'crash-a.dmp'),
+      dumpStatus: 'attached',
+      minidump: Uint8List.fromList([1]),
+      minidumpFileName: 'crash-a.dmp',
+    );
+    expect(event.isCrash, isTrue);
+    expect(event.fatal, isTrue);
+    expect(event.message, 'App crash (Windows): 0xC0000005 in sqlite3mc.dll');
+    expect(event.fingerprint, ['windows-crash', '0xC0000005', 'sqlite3mc.dll']);
+    expect(event.tags, {
+      'crash_code': '0xC0000005',
+      'crash_module': 'sqlite3mc.dll',
+      'crash_dump': 'attached',
+      'crash_access': 'read',
+      'crash_near_null': 'yes',
+      'crash_app_version': '5.1.43+1',
+      'gpu': 'Intel(R) UHD Graphics',
+    });
+    expect(event.details['moduleOffset'], '0x1A2B');
+    expect(hangReportEvent(sidecar(), dumpStatus: 'none').isCrash, isFalse);
+  });
+
+  test(
+    'a crash report is sent and deleted, even one with this launch id',
+    () async {
+      // Never "this launch's, still open": the process that crashed is gone.
+      write(
+        'crash-20261201-113000-4242',
+        crash(dump: 'crash-20261201-113000-4242.dmp'),
+        dump: [0x4d, 0x44, 0x4d, 0x50],
+      );
+      write('hang-20261201-120000-1', sidecar());
+      expect(await uploader().uploadPending(), 2);
+      expect(sent.map((e) => e.isCrash), [true, false]);
+      expect(sent.first.minidump, [0x4d, 0x44, 0x4d, 0x50]);
+      expect(files(), isEmpty);
+    },
+  );
+
+  test(
+    'a crash report waits, like a hang, while nothing may be sent',
+    () async {
+      canSend = false;
+      write('crash-20261201-113000-4242', crash());
+      expect(await uploader().uploadPending(), 0);
+      expect(files(), ['crash-20261201-113000-4242.json']);
+    },
+  );
+
   test('a dump over the cap is left out, and the event still goes', () async {
     write('hang-a', sidecar(dump: 'hang-a.dmp'), dump: List.filled(64, 1));
     expect(await uploader(maxDumpBytes: 32).uploadPending(), 1);

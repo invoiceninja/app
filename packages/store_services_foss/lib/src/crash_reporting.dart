@@ -16,7 +16,7 @@ Future<void> runWithCrashReporting({
 /// FOSS stub: nothing to record a breadcrumb in.
 void addNavigationBreadcrumb({required String from, required String to}) {}
 
-/// FOSS stub: nowhere to send a hang report, so it is never sent and the
+/// FOSS stub: nowhere to send a hang or crash report, so it is never sent and the
 /// caller keeps it (the native side caps how many it keeps).
 Future<bool> captureAppHang({
   required String message,
@@ -27,4 +27,6 @@ Future<bool> captureAppHang({
   required List<String> fingerprint,
   Uint8List? minidump,
   String? minidumpFileName,
+  String contextName = 'app_hang',
+  bool minidumpIsCrash = false,
 }) async => false;

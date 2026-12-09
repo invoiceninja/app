@@ -2,6 +2,7 @@
 // sign-in, no store, and a timer that is made up. Built with `-t` for
 // check_windows.ps1, which opens its menu and closes its window. Logs to $NINJA_TRAY_SMOKE_LOG.
 import 'dart:async';
+import 'dart:ffi';
 import 'dart:io';
 import 'dart:ui' show AppExitResponse;
 
@@ -164,5 +165,15 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 150));
     }
     log('READY');
+    // check_windows_crash.ps1: crash as a user who allows crash reports
+    // would, and leave the report to be found (docs/windows-hang-reports.md).
+    if (Platform.environment['NINJA_CRASH_SMOKE'] == '1') {
+      await const MethodChannel(
+        'invoice_ninja/hang_watchdog',
+      ).invokeMethod<Object?>('ping', {'report': true, 'framePending': false});
+      log('CRASHING');
+      // A read of address zero: an access violation, as a native crash is.
+      Pointer<Int64>.fromAddress(0).value;
+    }
   });
 }

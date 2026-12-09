@@ -372,6 +372,11 @@ jobs:
         shell: pwsh
         run: tools/tray_smoke/check_windows.ps1
 
+      # A native crash leaves a report for the next start (docs/windows-hang-reports.md).
+      - name: Crash it
+        shell: pwsh
+        run: tools/tray_smoke/check_windows_crash.ps1
+
   # The macOS runners (10x billed) — the iOS and macOS release-build gates, one
   # job each because they need different Xcodes. iOS links the iOS 27.1 SDK,
   # which only the separate `xcode-27` image carries: an iOS-26-SDK build is
