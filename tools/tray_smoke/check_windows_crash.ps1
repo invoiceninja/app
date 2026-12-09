@@ -26,6 +26,10 @@ $env:NINJA_CRASH_SMOKE = '1'
 $app = Start-Process -FilePath (Resolve-Path $Exe) -PassThru
 $null = $app.Handle
 if (-not $app.WaitForExit(120000)) {
+  Write-Host "responding: $($app.Responding)"
+  Get-ChildItem $reports -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "file: $($_.Name) $($_.Length)" }
+  Get-ChildItem $reports -Filter 'crash-*.json' -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_.FullName -Raw | Write-Host }
+  Get-Process InvoiceNinja, WerFault -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "process: $($_.Name) $($_.Id)" }
   $app.Kill()
   Fail 'it did not crash within two minutes'
 }
@@ -41,7 +45,7 @@ $report = Get-Content $sidecar.FullName -Raw | ConvertFrom-Json
 Write-Host "report: $(Get-Content $sidecar.FullName -Raw)"
 if ($report.kind -ne 'crash') { Fail "kind is $($report.kind)" }
 if ($report.exceptionCode -ne '0xC0000005') { Fail "exception $($report.exceptionCode)" }
-if (-not $report.module) { Fail 'no module named' }
+if ($report.module -ne 'ucrtbase.dll') { Fail "module $($report.module)" }
 if ($report.access -ne 'read' -or $report.nearNull -ne $true) { Fail 'not a null read' }
 if (-not $report.dump) { Fail "no dump: $($report.dumpError)" }
 $dump = Join-Path $reports $report.dump

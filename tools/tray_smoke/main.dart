@@ -172,8 +172,13 @@ void main() {
         'invoice_ninja/hang_watchdog',
       ).invokeMethod<Object?>('ping', {'report': true, 'framePending': false});
       log('CRASHING');
-      // A read of address zero: an access violation, as a native crash is.
-      Pointer<Int64>.fromAddress(0).value;
+      // A native library reading address zero, as a crash in a driver or the
+      // database is: strlen(NULL) in the C runtime.
+      DynamicLibrary.open('ucrtbase.dll').lookupFunction<
+        IntPtr Function(Pointer<Void>),
+        int Function(Pointer<Void>)
+      >('strlen')(nullptr);
+      log('STILL HERE');
     }
   });
 }
