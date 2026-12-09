@@ -25,7 +25,7 @@ export 'package:admin/ui/core/widgets/toast_controller.dart'
 ///
 /// Rendering is handled by the global [ToastHost] (mounted in `main.dart`),
 /// which reads the [ToastController] off `Services`. On wide windows toasts
-/// stack in the top-right corner (closeable, hover-to-pause); on narrow
+/// stack in the bottom-right corner (closeable, hover-to-pause); on narrow
 /// windows a single toast floats at the bottom (swipe to dismiss).
 class Notify {
   Notify._();

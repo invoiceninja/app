@@ -2852,6 +2852,7 @@ class Services implements SidebarBadgeContext {
     final priorOnActiveCompanyChanged = auth.onActiveCompanyChanged;
     auth.onActiveCompanyChanged = (companyId) {
       settingsLevel.reset();
+      services.toasts.forgetUndos();
       refreshScheduler.start();
       sync.startRetries();
       priorOnActiveCompanyChanged?.call(companyId);

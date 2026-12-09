@@ -54,6 +54,7 @@ import 'package:admin/ui/features/shell/widgets/sync_event_listener.dart';
 import 'package:admin/ui/features/tasks/widgets/running_timer_pill.dart';
 import 'package:admin/ui/core/utils/router_state.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
+import 'package:admin/ui/core/widgets/toast_host.dart';
 import 'package:admin/ui/features/clients/widgets/client_limit.dart';
 
 /// Persistent shell for the authenticated app.
@@ -935,7 +936,24 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
                                                     paneWidth - 32,
                                                   ),
                                                 ),
-                                                child: inner!,
+                                                // Toasts come up in this
+                                                // corner, over a FAB and it.
+                                                child: ToastBottomInset.corner(
+                                                  controller: services.toasts,
+                                                  lift:
+                                                      runningTimerPillBottom(
+                                                        paneWidth: paneWidth,
+                                                        isPhone:
+                                                            Breakpoints.isPhone(
+                                                              context,
+                                                            ),
+                                                        screenAlwaysHasFab:
+                                                            alwaysHasFab,
+                                                      ) -
+                                                      16,
+                                                  inCorner: !atStart,
+                                                  child: inner!,
+                                                ),
                                               ),
                                             );
                                           },
@@ -1085,9 +1103,12 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
                                       top: 0,
                                       bottom: 0,
                                       width: Breakpoints.assistantPanelWidth,
-                                      child: AssistantPanelHost(
-                                        controller: assistant!,
-                                        mode: assistantMode,
+                                      child: ToastBottomInset.end(
+                                        controller: services.toasts,
+                                        child: AssistantPanelHost(
+                                          controller: assistant!,
+                                          mode: assistantMode,
+                                        ),
                                       ),
                                     ),
                                 ],

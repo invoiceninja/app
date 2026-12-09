@@ -346,7 +346,7 @@ void main() {
       ], reason: 'only an Undo is held; a View times out as usual');
 
       c.holdActionable = false;
-      await tester.pump(const Duration(seconds: 7));
+      await tester.pump(const Duration(seconds: 9));
       expect(c.toasts, isEmpty);
       c.dispose();
     });
@@ -383,6 +383,154 @@ void main() {
         const Duration(seconds: 15),
         reason: 'capped',
       );
+      c.dispose();
+    });
+
+    group('several Undos of the same thing', () {
+      late List<String> undone;
+      late ToastController c;
+      var now = DateTime(2026, 12, 9, 12);
+
+      void archive(String name) => c.show(
+        variant: NotifyVariant.success,
+        message: 'Archived invoice',
+        action: NotifyAction('Undo', () => undone.add(name), undo: true),
+      );
+
+      Future<void> wait(WidgetTester tester, int seconds) async {
+        now = now.add(Duration(seconds: seconds));
+        await tester.pump(Duration(seconds: seconds));
+      }
+
+      Future<void> start(WidgetTester tester) async {
+        await tester.pumpWidget(const SizedBox());
+        undone = [];
+        c = ToastController(now: () => now);
+      }
+
+      testWidgets('leave together, from the last of them', (tester) async {
+        await start(tester);
+        archive('A');
+        await wait(tester, 6);
+        archive('B');
+        await wait(tester, 6);
+        expect(c.toasts, hasLength(2), reason: "B's 8 s are A's too");
+        await wait(tester, 3);
+        expect(c.toasts, isEmpty);
+        c.dispose();
+      });
+
+      testWidgets('are closed together', (tester) async {
+        await start(tester);
+        archive('A');
+        c.info('Copied');
+        archive('B');
+        c.dismissGroup(c.toasts.last.id);
+        expect(c.toasts.single.message, 'Copied');
+        expect(c.runNewestUndo(), isFalse, reason: 'closed is closed');
+        c.dispose();
+      });
+
+      testWidgets('the rest have as long again after one is undone', (
+        tester,
+      ) async {
+        await start(tester);
+        archive('A');
+        archive('B');
+        await wait(tester, 7);
+        expect(c.runNewestUndo(), isTrue);
+        expect(undone, ['B']);
+        await wait(tester, 7);
+        expect(c.toasts, hasLength(1));
+        expect(c.runNewestUndo(), isTrue);
+        expect(undone, ['B', 'A']);
+        expect(c.toasts, isEmpty);
+        c.dispose();
+      });
+
+      testWidgets('the chord still works for a while once they have gone', (
+        tester,
+      ) async {
+        await start(tester);
+        archive('A');
+        await wait(tester, 10);
+        archive('B');
+        await wait(tester, 15);
+        expect(c.toasts, isEmpty);
+        expect(c.newestUndo, isNull, reason: 'none to show a chord on');
+        expect(c.runNewestUndo(), isTrue);
+        expect(c.runNewestUndo(), isTrue);
+        expect(undone, ['B', 'A']);
+        expect(c.runNewestUndo(), isFalse);
+
+        archive('C');
+        await wait(tester, 31);
+        expect(c.runNewestUndo(), isFalse, reason: 'too long ago');
+
+        archive('D');
+        await wait(tester, 10);
+        c.clearAll();
+        expect(c.runNewestUndo(), isFalse, reason: 'signed out since');
+        c.dispose();
+      });
+    });
+
+    testWidgets('past the cap an Undo, or an unseen failure, goes last', (
+      tester,
+    ) async {
+      await tester.pumpWidget(const SizedBox());
+      final c = ToastController(maxVisible: 3);
+      c.show(
+        variant: NotifyVariant.success,
+        message: 'Archived',
+        action: NotifyAction('Undo', () {}, undo: true),
+      );
+      c.error('Not saved', untilDismissed: true);
+      c.info('One');
+      c.info('Two');
+      expect(c.toasts.map((t) => t.message), ['Archived', 'Not saved', 'Two']);
+      c.dispose();
+    });
+
+    testWidgets('a pointer over one holds them all, until it closes or leaves '
+        'it', (tester) async {
+      await tester.pumpWidget(const SizedBox());
+      final c = ToastController();
+      c.success('One');
+      final two = c.show(variant: NotifyVariant.success, message: 'Two')!;
+      c.pause(two);
+      c.success('Three');
+      await tester.pump(const Duration(seconds: 20));
+      expect(c.toasts, hasLength(3));
+      // Nothing says the pointer left a card that is no longer there.
+      c.dismissGroup(two);
+      await tester.pump(const Duration(seconds: 4));
+      expect(c.toasts, isEmpty);
+      c.dispose();
+    });
+
+    testWidgets('behind another window a confirmation still times out', (
+      tester,
+    ) async {
+      await tester.pumpWidget(const SizedBox());
+      final c = ToastController();
+      c.success('Saved'); // 3s
+      c.error('Not saved'); // 6s
+      await tester.pump(const Duration(seconds: 2));
+      c.foreground = ToastForeground.behind;
+      c.foreground = ToastForeground.active;
+      c.foreground = ToastForeground.behind;
+      await tester.pump(const Duration(milliseconds: 1100));
+      expect(
+        c.toasts.single.message,
+        'Not saved',
+        reason: 'the 3 s it had, however often the window lost the focus',
+      );
+      await tester.pump(const Duration(minutes: 1));
+      expect(c.toasts, hasLength(1));
+      c.foreground = ToastForeground.active;
+      await tester.pump(const Duration(seconds: 7));
+      expect(c.toasts, isEmpty);
       c.dispose();
     });
 

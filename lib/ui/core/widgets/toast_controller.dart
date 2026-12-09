@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' show Offset;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
@@ -31,6 +33,18 @@ extension NotifyVariantTiming on NotifyVariant {
   }
 }
 
+/// Where the app is, for a toast's timer ([ToastController.foreground]).
+enum ToastForeground {
+  /// In front.
+  active,
+
+  /// On a desktop, with another window in front of it and this one still seen.
+  behind,
+
+  /// Hidden, or in the background.
+  away,
+}
+
 /// Action button rendered to the right of the toast text.
 ///
 /// Defined here (not in `notify.dart`) so [ToastData] can hold one without an
@@ -42,7 +56,7 @@ class NotifyAction {
   final VoidCallback onPressed;
 
   /// The action reverses what the toast reports (an archive's Undo). ⌘Z /
-  /// Ctrl+Z runs the newest such action while its toast shows
+  /// Ctrl+Z runs the newest such action, for a while
   /// ([ToastController.runNewestUndo]) — a keyboard user's way to it, since
   /// the button sits in a toast focus never reaches.
   final bool undo;
@@ -80,6 +94,19 @@ class ToastData {
   /// died once its form had closed).
   final bool untilDismissed;
 
+  /// Offers to take back what it reports ([NotifyAction.undo]).
+  bool get isUndo => action?.undo ?? false;
+
+  /// Whether the two are shown as one card: Undos of the same thing, done to
+  /// several records in turn. Each is still its own toast, with its own Undo.
+  bool groupsWith(ToastData other) =>
+      id == other.id ||
+      (isUndo &&
+          other.isUndo &&
+          variant == other.variant &&
+          message == other.message &&
+          detail == other.detail);
+
   /// One more identical toast coalesced into this one. The toast stands for
   /// the newest occurrence, so it takes that one's [action] when it has one,
   /// and keeps whichever asks for longer: the longer [duration], and no timer
@@ -114,14 +141,19 @@ class ToastData {
 ///   `×N` count and restarts its timer rather than stacking a duplicate, so a
 ///   sync-failure flurry doesn't flood the corner. Never an Undo toast: each
 ///   undoes one record, so each stays its own.
-/// * **Cap** — at most [maxVisible]; the oldest is auto-dropped past the cap.
-/// * **Pause/resume** — the host pauses a toast's auto-dismiss timer while the
-///   pointer hovers it (desktop), so an error can't vanish mid-read.
+///   They share a card instead ([ToastData.groupsWith]) and its timer.
+/// * **Cap** — at most [maxVisible]; past it the oldest goes, an Undo or one
+///   that waits to be dismissed last.
+/// * **Pause/resume** — no toast times out while the pointer is over one
+///   (desktop), so an error can't vanish mid-read, nor a button move away.
 class ToastController extends ChangeNotifier {
-  ToastController({this.maxVisible = 4});
+  ToastController({this.maxVisible = 10, DateTime Function()? now})
+    : _now = now ?? DateTime.now;
 
-  /// Hard cap on simultaneously-queued toasts. The host may render fewer when
-  /// the window is too short; this bounds the controller's own list.
+  final DateTime Function() _now;
+
+  /// Hard cap on simultaneously-queued toasts. The host paints fewer, and one
+  /// card for a run of Undos; this bounds the controller's own list.
   final int maxVisible;
 
   final List<ToastData> _toasts = [];
@@ -157,24 +189,51 @@ class ToastController extends ChangeNotifier {
       if (_bottomInsets[owner] == height) return;
       _bottomInsets[owner] = height;
     }
+    _scheduleInsets();
+  }
+
+  void _scheduleInsets() {
     if (SchedulerBinding.instance.schedulerPhase ==
         SchedulerPhase.persistentCallbacks) {
-      if (_bottomInsetScheduled) return;
-      _bottomInsetScheduled = true;
+      if (_insetsScheduled) return;
+      _insetsScheduled = true;
       SchedulerBinding.instance.addPostFrameCallback((_) {
-        _bottomInsetScheduled = false;
-        _publishBottomInset();
+        _insetsScheduled = false;
+        _publishInsets();
       });
       return;
     }
-    _publishBottomInset();
+    _publishInsets();
   }
 
-  bool _bottomInsetScheduled = false;
+  /// How much further up a wide layout's toasts start, over what floats in the
+  /// same corner (a FAB, the running-timer pill), and how far in from the edge,
+  /// beside a panel docked there.
+  ValueListenable<Offset> get cornerInset => _cornerInset;
+  final ValueNotifier<Offset> _cornerInset = ValueNotifier(Offset.zero);
+  final Map<Object, Offset> _cornerInsets = {};
 
-  void _publishBottomInset() {
+  /// [owner] takes up [size] of the corner, or gives it up (null).
+  void setCornerInset(Object owner, Offset? size) {
+    if (_disposed) return;
+    if (size == null || size == Offset.zero) {
+      if (_cornerInsets.remove(owner) == null) return;
+    } else {
+      if (_cornerInsets[owner] == size) return;
+      _cornerInsets[owner] = size;
+    }
+    _scheduleInsets();
+  }
+
+  bool _insetsScheduled = false;
+
+  void _publishInsets() {
     if (_disposed) return;
     _bottomInset.value = _bottomInsets.values.fold(0, (a, b) => a + b);
+    _cornerInset.value = _cornerInsets.values.fold(
+      Offset.zero,
+      (a, b) => Offset(math.max(a.dx, b.dx), math.max(a.dy, b.dy)),
+    );
   }
 
   // Convenience variants — used by callers that captured the controller
@@ -271,7 +330,7 @@ class ToastController extends ChangeNotifier {
       if (last.variant == variant &&
           last.message == text &&
           last.detail == sub &&
-          !(last.action?.undo ?? false) &&
+          !last.isUndo &&
           !(act?.undo ?? false)) {
         final bumped = last.bump(
           action: act,
@@ -296,115 +355,180 @@ class ToastController extends ChangeNotifier {
       untilDismissed: untilDismissed,
     );
     _toasts.add(data);
-    _armTimer(id, data.duration);
+    if (data.isUndo) _undos.add((toast: data, at: _now()));
+    // A card of several Undos has one timer, from the last of them.
+    _armGroup(data);
 
-    // Cap: drop the oldest beyond the limit.
+    // Cap: drop the oldest beyond the limit, a plain confirmation before an
+    // Undo or a failure nobody has seen.
     while (_toasts.length > maxVisible) {
-      _removeAt(0);
+      final plain = _toasts.indexWhere((t) => !t.isUndo && !t.untilDismissed);
+      _removeAt(plain < 0 ? 0 : plain);
     }
     notifyListeners();
     return id;
   }
 
-  /// Remove a toast now (timer fired, close button, or swipe). Id-tolerant —
-  /// a double-dismiss or a fired timer for an already-gone id is a no-op.
+  /// Remove a toast now (acted on, or a swipe). Id-tolerant — a double-dismiss
+  /// for an already-gone id is a no-op.
   void dismiss(int id) {
+    _undos.removeWhere((u) => u.toast.id == id);
     final idx = _toasts.indexWhere((e) => e.id == id);
     if (idx == -1) {
-      _hovered.remove(id);
       _timers.remove(id)?.cancel();
       return;
     }
+    final data = _toasts[idx];
     _removeAt(idx);
+    // The rest of its card has as long again.
+    for (final t in _toasts.where(data.groupsWith)) {
+      _armTimer(t.id, t.duration);
+    }
     notifyListeners();
   }
 
+  /// Remove all that toast [id] shares a card with: its close button, or with
+  /// [timedOut] its timer.
+  void dismissGroup(int id, {bool timedOut = false}) {
+    final idx = _toasts.indexWhere((e) => e.id == id);
+    if (idx == -1) return;
+    final data = _toasts[idx];
+    final group = _toasts.where(data.groupsWith).toList();
+    for (final t in group) {
+      if (!timedOut) _undos.removeWhere((u) => u.toast.id == t.id);
+      _removeAt(_toasts.indexOf(t));
+    }
+    notifyListeners();
+  }
+
+  /// Every Undo offered lately, oldest first, with when: one that has timed out
+  /// can still be taken by its chord ([availableUndo]).
+  final List<({ToastData toast, DateTime at})> _undos = [];
+
+  /// How long an Undo's chord works, its toast there or not. A keyboard or
+  /// screen-reader user on a desktop is told of the chord rather than left a
+  /// toast that waits for them: nothing there says that one is in use
+  /// (docs/toast-messages.md).
+  static const Duration undoChordFor = Duration(seconds: 30);
+
+  /// Another company is open: the chord is for what is showing only.
+  void forgetUndos() =>
+      _undos.removeWhere((u) => !_toasts.any((t) => t.id == u.toast.id));
+
   /// Whether a toast offering an Undo ([NotifyAction.undo]) waits to be
   /// dismissed instead of timing out. The host sets it while a screen reader
-  /// or switch access is on (`MediaQuery.accessibleNavigation`, or semantics
-  /// enabled at all — NVDA and Narrator do not set the former): such a user
-  /// reaches the toast's button long after the few seconds a timer gives,
-  /// and for an archive that Undo is the only guard there is. Only an Undo:
-  /// a View or Retry can be reached another way, and holding every
-  /// actionable toast piled them up unread.
+  /// or switch access is known to be on: such a user reaches the toast's button
+  /// long after the few seconds a timer gives, and for an archive that Undo is
+  /// the only guard there is. Only an Undo: a View or Retry can be reached
+  /// another way, and holding every actionable toast piled them up unread.
   bool get holdActionable => _holdActionable;
   bool _holdActionable = false;
   set holdActionable(bool value) {
     if (value == _holdActionable) return;
     _holdActionable = value;
     for (final t in _toasts) {
-      if (t.action?.undo ?? false) _armTimer(t.id, t.duration);
+      if (t.isUndo) _armTimer(t.id, t.duration);
     }
   }
 
   /// The newest showing toast whose action is an Undo ([NotifyAction.undo]).
   ToastData? get newestUndo {
     for (final t in _toasts.reversed) {
-      if (t.action?.undo ?? false) return t;
+      if (t.isUndo) return t;
     }
     return null;
   }
 
-  /// Runs the newest Undo ([newestUndo]) and dismisses its toast, as a tap on
-  /// its button does. False when no toast offers one.
+  /// [newestUndo], or one whose toast has timed out within [undoChordFor].
+  ToastData? get availableUndo {
+    if (newestUndo case final showing?) return showing;
+    final now = _now();
+    _undos.removeWhere((u) => now.difference(u.at) >= undoChordFor);
+    return _undos.lastOrNull?.toast;
+  }
+
+  /// Runs the newest Undo ([availableUndo]) and dismisses its toast, as a tap
+  /// on its button does. False when there is none.
   bool runNewestUndo() {
-    final t = newestUndo;
+    final t = availableUndo;
     if (t == null) return false;
     dismiss(t.id);
     t.action!.onPressed();
     return true;
   }
 
-  /// Hover-in: freeze a toast's auto-dismiss timer so it can be read/copied.
+  /// The pointer moved over toast [id]: none of them times out, so nothing
+  /// slides under it, until it leaves.
   void pause(int id) {
-    _hovered.add(id);
-    _timers.remove(id)?.cancel();
+    _hovered = id;
+    _cancelTimers();
   }
 
-  /// Hover-out: re-arm the auto-dismiss timer for the toast's full duration.
+  /// It left: each has its full duration again.
   void resume(int id) {
-    _hovered.remove(id);
-    for (final t in _toasts) {
-      if (t.id == id) {
-        _armTimer(id, t.duration);
-        return;
-      }
-    }
+    if (_hovered != id) return;
+    _hovered = null;
+    _armAll();
   }
 
-  /// Toasts under a hovering mouse: their timers wait for the hover to end.
-  final Set<int> _hovered = {};
+  /// The toast the pointer is over.
+  int? _hovered;
 
-  /// Whether the app is in the foreground. The host sets it from the app's
-  /// lifecycle. While it is false no toast times out, and on return every
-  /// showing toast gets its full duration again: a toast said just before the
-  /// app switches away (the store's subscription page opening over it) ran
-  /// out while the user was in the other app, unread.
-  bool get appActive => _appActive;
-  bool _appActive = true;
-  set appActive(bool value) {
-    if (value == _appActive) return;
-    _appActive = value;
-    if (!value) {
-      for (final t in _timers.values) {
-        t.cancel();
-      }
-      _timers.clear();
-      return;
-    }
-    for (final t in _toasts) {
-      _armTimer(t.id, t.duration);
-    }
-  }
-
-  /// Drop everything (e.g. on logout / company switch) and cancel all timers.
-  void clearAll() {
-    _hovered.clear();
-    if (_toasts.isEmpty && _timers.isEmpty) return;
+  void _cancelTimers() {
     for (final t in _timers.values) {
       t.cancel();
     }
     _timers.clear();
+  }
+
+  /// Those that aren't running.
+  void _armAll() {
+    for (final t in _toasts) {
+      if (!_timers.containsKey(t.id)) _armTimer(t.id, t.duration);
+    }
+  }
+
+  void _armGroup(ToastData data) {
+    for (final t in _toasts.where(data.groupsWith)) {
+      _armTimer(t.id, t.duration);
+    }
+  }
+
+  /// Where the app is, which the host sets from its lifecycle. Away, no toast
+  /// times out, and on return every showing toast gets its full duration again:
+  /// a toast said just before the app switches away (the store's subscription
+  /// page opening over it) ran out while the user was in the other app, unread.
+  /// Behind another window on a desktop, where it can still be seen, a
+  /// confirmation does: otherwise each click into another window and back
+  /// started them all again (invoiceninja/app#239).
+  ToastForeground get foreground => _foreground;
+  ToastForeground _foreground = ToastForeground.active;
+  set foreground(ToastForeground value) {
+    if (value == _foreground) return;
+    _foreground = value;
+    for (final t in _toasts) {
+      if (!_runs(t)) _timers.remove(t.id)?.cancel();
+    }
+    _armAll();
+  }
+
+  bool get appActive => _foreground == ToastForeground.active;
+  set appActive(bool value) =>
+      foreground = value ? ToastForeground.active : ToastForeground.away;
+
+  bool _runs(ToastData t) => switch (_foreground) {
+    ToastForeground.active => true,
+    ToastForeground.behind =>
+      t.variant == NotifyVariant.success || t.variant == NotifyVariant.info,
+    ToastForeground.away => false,
+  };
+
+  /// Drop everything (e.g. on logout / company switch) and cancel all timers.
+  void clearAll() {
+    _hovered = null;
+    _undos.clear();
+    if (_toasts.isEmpty && _timers.isEmpty) return;
+    _cancelTimers();
     _toasts.clear();
     notifyListeners();
   }
@@ -412,6 +536,9 @@ class ToastController extends ChangeNotifier {
   // An actionable toast (Undo / Retry / View …) gets at least this long so the
   // user can read it and act before it auto-dismisses.
   static const Duration _kActionableMin = Duration(seconds: 6);
+
+  // And an Undo, which is gone for good when it goes.
+  static const Duration _kUndoMin = Duration(seconds: 8);
 
   static Duration _atLeast(Duration d, Duration? floor) =>
       (floor != null && floor > d) ? floor : d;
@@ -424,6 +551,7 @@ class ToastController extends ChangeNotifier {
   ) {
     var base = variant.duration;
     if (action != null && base < _kActionableMin) base = _kActionableMin;
+    if ((action?.undo ?? false) && base < _kUndoMin) base = _kUndoMin;
     return _atLeast(base, readingTime(message, detail));
   }
 
@@ -439,19 +567,23 @@ class ToastController extends ChangeNotifier {
 
   void _armTimer(int id, Duration d) {
     _timers.remove(id)?.cancel();
-    if (!_appActive || _hovered.contains(id)) return;
+    if (_hovered != null) return;
     for (final t in _toasts) {
       if (t.id != id) continue;
-      if (t.untilDismissed) return;
-      if (_holdActionable && (t.action?.undo ?? false)) return;
+      if (t.untilDismissed || !_runs(t)) return;
+      if (_holdActionable && t.isUndo) return;
     }
-    _timers[id] = Timer(d, () => dismiss(id));
+    _timers[id] = Timer(d, () => dismissGroup(id, timedOut: true));
   }
 
   void _removeAt(int idx) {
     final t = _toasts.removeAt(idx);
-    _hovered.remove(t.id);
     _timers.remove(t.id)?.cancel();
+    // A card closed under the pointer is never said to have been left.
+    if (_hovered == t.id) {
+      _hovered = null;
+      _armAll();
+    }
   }
 
   bool _disposed = false;
@@ -460,10 +592,8 @@ class ToastController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _bottomInset.dispose();
-    for (final t in _timers.values) {
-      t.cancel();
-    }
-    _timers.clear();
+    _cornerInset.dispose();
+    _cancelTimers();
     super.dispose();
   }
 }

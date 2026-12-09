@@ -25,7 +25,7 @@ Map<ShortcutActivator, Intent> undoChordShortcuts() {
 }
 
 /// Runs [ToastController.runNewestUndo]. Enabled — and so consuming the key —
-/// only while a toast offers an Undo, no text field has focus (there ⌘Z is the
+/// only while there is an Undo ([ToastController.availableUndo]), no text field has focus (there ⌘Z is the
 /// field's own undo) and the `G` leader is not armed. Otherwise the chord
 /// passes on: to a text field, to a surface below that binds its own undo
 /// (the invoice designer), or to the platform menu.
@@ -35,7 +35,7 @@ class UndoToastAction extends Action<UndoToastIntent> {
   final ToastController toasts;
 
   bool get _active =>
-      !leaderModeArmed && !isTextInputFocused() && toasts.newestUndo != null;
+      !leaderModeArmed && !isTextInputFocused() && toasts.availableUndo != null;
 
   @override
   bool isEnabled(UndoToastIntent intent) => _active;

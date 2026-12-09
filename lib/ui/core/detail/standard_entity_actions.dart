@@ -77,10 +77,19 @@ class StandardEntityActions {
   ) {
     if (undoOp == null) return null;
     final restoredMsg = context.tr('restored_$wireName');
-    return NotifyAction(
-      context.tr('undo'),
-      undo: true,
-      () => runMutationWithNotify(context, undoOp, successMsg: restoredMsg),
-    );
+    final failedMsg = context.tr('could_not_save');
+    final toasts = Notify.capture(context);
+    return NotifyAction(context.tr('undo'), undo: true, () async {
+      if (context.mounted) {
+        return runMutationWithNotify(context, undoOp, successMsg: restoredMsg);
+      }
+      // Its chord works a while longer than the page it was done on may last.
+      try {
+        await undoOp();
+        toasts?.success(restoredMsg);
+      } catch (e) {
+        toasts?.error(failedMsg, detail: formatNotifyError(e));
+      }
+    });
   }
 }

@@ -1,10 +1,12 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
-import 'package:admin/app/native_window.dart';
 import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/utils/platform_modifier.dart';
 import 'package:admin/ui/core/utils/store_safe_server_text.dart';
@@ -19,13 +21,19 @@ import 'package:admin/ui/core/widgets/toast_controller.dart';
 /// through to whatever is behind (including a dialog barrier).
 ///
 /// Responsive:
-/// * **Wide (≥ [Breakpoints.wide])** — top-end (top-right, or top-left in a
-///   right-to-left locale), newest nearest the corner,
-///   older stacking downward; each card carries a close button (mouse users
-///   can't swipe) and pauses its auto-dismiss timer while hovered.
+/// * **Wide (≥ [Breakpoints.wide])** — bottom-end (bottom-right, or bottom-left
+///   in a right-to-left locale), each only as wide as it needs, newest on top;
+///   each card carries a close button (mouse users can't swipe) and pauses the
+///   auto-dismiss timers while hovered. Not at the top, which is where nearly
+///   every pane has its actions (invoiceninja/app#239).
 /// * **Narrow** — a single bottom toast, swipe-to-dismiss.
-/// The wide (top-end) card's width cap.
+/// The wide card's width, at most and at least.
 const double kToastMaxWidth = 480;
+const double kToastMinWidth = 240;
+
+/// The most cards a wide window shows, and one too short for a stack of them.
+const int kToastMaxCards = 3;
+const double kToastShortWindow = 500;
 
 /// How many lines a toast's title wraps to before it is cut with an
 /// ellipsis. Two cut a two-sentence notice mid-sentence.
@@ -64,26 +72,24 @@ class _ToastHostState extends State<ToastHost> with WidgetsBindingObserver {
     _onLifecycle(SchedulerBinding.instance.lifecycleState);
     _rendered.addAll(widget.controller.toasts);
     widget.controller.addListener(_sync);
-    widget.controller.bottomInset.addListener(_onBottomInset);
-    // The macOS caption clearance below follows the traffic lights, which
-    // come and go with fullscreen.
-    NativeWindow.instance.chrome.addListener(_onChrome);
+    widget.controller.bottomInset.addListener(_onInset);
+    widget.controller.cornerInset.addListener(_onInset);
     SemanticsBinding.instance.addSemanticsEnabledListener(_holdUndo);
   }
 
   /// A screen reader or switch access reaches a toast's Undo only after
   /// walking to it, so an Undo toast waits to be dismissed rather than timing
   /// out (docs/toast-messages.md). `accessibleNavigation` is what TalkBack,
-  /// VoiceOver and switch access set. NVDA and Narrator on Windows turn on
-  /// semantics without it, so off the phones semantics counts too — but not
-  /// on Android or iOS, where any accessibility service (a password manager's
-  /// autofill, an automation app) turns semantics on, and every Undo toast
-  /// sat over the FAB for good.
+  /// VoiceOver and switch access set, and on the web only a screen reader, or
+  /// the user, turns semantics on. Nowhere else does semantics mean one: Linux
+  /// has it on for everybody, and on Windows and the phones any program that
+  /// asks (a password manager) turns it on for good, so that every Undo toast
+  /// stayed until it was closed (invoiceninja/app#239).
   void _holdUndo() {
     if (!mounted) return;
     final hold =
         MediaQuery.accessibleNavigationOf(context) ||
-        (!Env.isMobile && SemanticsBinding.instance.semanticsEnabled);
+        (kIsWeb && SemanticsBinding.instance.semanticsEnabled);
     if (hold == widget.controller.holdActionable) return;
     widget.controller.holdActionable = hold;
     // A held toast shows a close button on a phone too.
@@ -95,14 +101,13 @@ class _ToastHostState extends State<ToastHost> with WidgetsBindingObserver {
       _onLifecycle(state);
 
   void _onLifecycle(AppLifecycleState? state) {
-    // No state yet (a test binding, or before the engine reports one) counts
-    // as in the foreground.
-    widget.controller.appActive =
-        state == null || state == AppLifecycleState.resumed;
-  }
-
-  void _onChrome() {
-    if (mounted && _rendered.isNotEmpty) setState(() {});
+    widget.controller.foreground = switch (state) {
+      // None yet: a test binding, or before the engine reports one.
+      null || AppLifecycleState.resumed => ToastForeground.active,
+      // On a desktop, only that another window has the focus.
+      AppLifecycleState.inactive when !Env.isMobile => ToastForeground.behind,
+      _ => ToastForeground.away,
+    };
   }
 
   @override
@@ -115,7 +120,7 @@ class _ToastHostState extends State<ToastHost> with WidgetsBindingObserver {
   /// `ToastBottomInset` reports after a frame, but gives its height up from
   /// `dispose`, mid-frame — when nothing may be marked dirty — so that one
   /// waits for the frame to end.
-  void _onBottomInset() {
+  void _onInset() {
     if (!mounted || _rendered.isEmpty) return;
     if (SchedulerBinding.instance.schedulerPhase ==
         SchedulerPhase.persistentCallbacks) {
@@ -132,9 +137,11 @@ class _ToastHostState extends State<ToastHost> with WidgetsBindingObserver {
     super.didUpdateWidget(old);
     if (old.controller != widget.controller) {
       old.controller.removeListener(_sync);
-      old.controller.bottomInset.removeListener(_onBottomInset);
+      old.controller.bottomInset.removeListener(_onInset);
+      old.controller.cornerInset.removeListener(_onInset);
       widget.controller.addListener(_sync);
-      widget.controller.bottomInset.addListener(_onBottomInset);
+      widget.controller.bottomInset.addListener(_onInset);
+      widget.controller.cornerInset.addListener(_onInset);
       _onLifecycle(SchedulerBinding.instance.lifecycleState);
       _sync();
     }
@@ -144,8 +151,8 @@ class _ToastHostState extends State<ToastHost> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     widget.controller.removeListener(_sync);
-    widget.controller.bottomInset.removeListener(_onBottomInset);
-    NativeWindow.instance.chrome.removeListener(_onChrome);
+    widget.controller.bottomInset.removeListener(_onInset);
+    widget.controller.cornerInset.removeListener(_onInset);
     SemanticsBinding.instance.removeSemanticsEnabledListener(_holdUndo);
     // The host is the sole renderer and is mounted once at the app root, so it
     // only unmounts at teardown — cancel pending auto-dismiss timers so they
@@ -174,7 +181,9 @@ class _ToastHostState extends State<ToastHost> with WidgetsBindingObserver {
       // stale ghost on mobile).
       _rendered.removeWhere((r) {
         if (liveIds.contains(r.id)) return false;
-        if (_painted.contains(r.id)) {
+        // One of several on a card that stays: only its count changes.
+        final shared = live.any(r.groupsWith);
+        if (!shared && _painted.contains(r.id)) {
           _exiting.add(r.id);
           return false;
         }
@@ -184,13 +193,34 @@ class _ToastHostState extends State<ToastHost> with WidgetsBindingObserver {
     });
   }
 
-  void _onExited(int id) {
+  void _onExited(List<ToastData> card) {
     if (!mounted) return;
     setState(() {
-      _rendered.removeWhere((e) => e.id == id);
-      _exiting.remove(id);
+      for (final t in card) {
+        _rendered.removeWhere((e) => e.id == t.id);
+        _exiting.remove(t.id);
+      }
     });
   }
+
+  /// What is shown, oldest first: a card for each toast, or for each run of
+  /// Undos of the same thing ([ToastData.groupsWith]), where its newest is.
+  List<List<ToastData>> _cards() {
+    final cards = <List<ToastData>>[];
+    for (final t in _rendered) {
+      final at = cards.indexWhere((c) => c.first.groupsWith(t));
+      cards.add([if (at >= 0) ...cards.removeAt(at), t]);
+    }
+    return cards;
+  }
+
+  /// The same one while a card gains and loses Undos, so it stays put.
+  Key _keyOf(List<ToastData> card) => card.last.isUndo
+      ? ValueKey('undo ${card.last.message} ${card.last.detail}')
+      : ValueKey(card.last.id);
+
+  bool _isExiting(List<ToastData> card) =>
+      card.every((t) => _exiting.contains(t.id));
 
   /// Record which toast ids are painted this frame, and schedule removal of any
   /// `_exiting` toast that has no painted entry to animate it out (the rare
@@ -220,55 +250,56 @@ class _ToastHostState extends State<ToastHost> with WidgetsBindingObserver {
       _painted.clear();
       return const SizedBox.shrink();
     }
-    final isWide = MediaQuery.sizeOf(context).width >= Breakpoints.wide;
+    final size = MediaQuery.sizeOf(context);
+    final isWide = size.width >= Breakpoints.wide;
     final padding = MediaQuery.paddingOf(context);
     final viewInsets = MediaQuery.viewInsetsOf(context);
-    // On the frameless desktop runners the app paints its own title bar, and
-    // this host is a LATER sibling of it in the root `Stack` — so a top-right
-    // toast would sit on top of the drawn minimize/maximize/close cluster and,
-    // being opaque, swallow their clicks. Clear the band. macOS's traffic
-    // lights stay at the physical top-left, which is the toast corner in a
-    // right-to-left locale, so clear their caption there too — while they are
-    // shown (fullscreen moves them into the menu bar). Zero everywhere else.
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    final chrome = NativeWindow.instance.chrome.value;
-    final captionBand = paintsAppTitleBar()
-        ? kAppTitleBarHeight
-        : rtl && hostsMacCaptionRow() && chrome.hasWindowButtons
-        ? chrome.captionHeight
-        : 0.0;
+    final cards = _cards();
+    // Above any actions pinned to the bottom (`ToastBottomInset`): a toast
+    // never covers a checkout's pay button.
+    final bottom =
+        padding.bottom +
+        viewInsets.bottom +
+        widget.controller.bottomInset.value;
 
     if (isWide) {
-      // Top-end, newest at the top. Cap how many we actually paint to the
-      // available height so a tall stack can't run off-screen (the controller
-      // bounds its own list too).
-      final maxCards = ((MediaQuery.sizeOf(context).height - 120) / 76)
-          .floor()
-          .clamp(1, _rendered.length);
-      final newestFirst = _rendered.reversed.take(maxCards).toList();
-      _trackPainted({for (final t in newestFirst) t.id});
+      final corner = widget.controller.cornerInset.value;
+      final end = 16 + corner.dx;
+      final newestFirst = cards.reversed
+          .take(size.height < kToastShortWindow ? 1 : kToastMaxCards)
+          .toList();
+      _trackPainted({
+        for (final card in newestFirst)
+          for (final t in card) t.id,
+      });
       return Stack(
         clipBehavior: Clip.none,
         children: [
           PositionedDirectional(
-            top: 16 + padding.top + captionBand,
-            end: 16,
+            end: end,
+            bottom: 16 + bottom + corner.dy,
             child: ConstrainedBox(
-              // Wide enough for a two-sentence notice in a few lines.
-              constraints: const BoxConstraints(maxWidth: kToastMaxWidth),
+              constraints: BoxConstraints(
+                // Wide enough for a two-sentence notice in a few lines.
+                maxWidth: math.max(
+                  0,
+                  math.min(kToastMaxWidth, size.width - end - 16),
+                ),
+              ),
+              // The oldest in the corner, so that one arriving moves none.
               child: Column(
                 mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  for (final t in newestFirst)
+                  for (final (i, card) in newestFirst.indexed)
                     Padding(
-                      key: ValueKey(t.id),
-                      padding: const EdgeInsets.only(bottom: InSpacing.sm),
+                      key: _keyOf(card),
+                      padding: EdgeInsets.only(top: i == 0 ? 0 : InSpacing.sm),
                       child: _ToastEntry(
-                        data: t,
+                        card: card,
                         isWide: true,
-                        exiting: _exiting.contains(t.id),
-                        onExited: () => _onExited(t.id),
+                        exiting: _isExiting(card),
+                        onExited: () => _onExited(card),
                         controller: widget.controller,
                       ),
                     ),
@@ -281,38 +312,32 @@ class _ToastHostState extends State<ToastHost> with WidgetsBindingObserver {
     }
 
     // Narrow: a single bottom toast (the newest), swipe-to-dismiss.
-    final current = _rendered.last;
-    _trackPainted({current.id});
+    final current = cards.last;
+    _trackPainted({for (final t in current) t.id});
     return Stack(
       clipBehavior: Clip.none,
       children: [
         Positioned(
           left: 12,
           right: 12,
-          // Above any actions pinned to the bottom (`ToastBottomInset`): a
-          // toast never covers a checkout's pay button.
-          bottom:
-              12 +
-              padding.bottom +
-              viewInsets.bottom +
-              widget.controller.bottomInset.value,
+          bottom: 12 + bottom,
           child: Dismissible(
-            key: ValueKey('toast_${current.id}'),
+            key: ValueKey('toast_${current.last.id}'),
             direction: DismissDirection.horizontal,
             // Dismissible owns the swipe-out animation and requires the widget
             // gone from the tree afterward — drop it from `_rendered` right
             // away (don't route through the exit-animation path) and cancel
             // its timer.
             onDismissed: (_) {
-              _onExited(current.id);
-              widget.controller.dismiss(current.id);
+              _onExited(current);
+              widget.controller.dismissGroup(current.last.id);
             },
             child: _ToastEntry(
-              key: ValueKey(current.id),
-              data: current,
+              key: _keyOf(current),
+              card: current,
               isWide: false,
-              exiting: _exiting.contains(current.id),
-              onExited: () => _onExited(current.id),
+              exiting: _isExiting(current),
+              onExited: () => _onExited(current),
               controller: widget.controller,
             ),
           ),
@@ -328,7 +353,7 @@ const Duration _kEnterExit = Duration(milliseconds: 120);
 /// when [exiting] flips true, then calls [onExited]. Honors reduced motion.
 class _ToastEntry extends StatefulWidget {
   const _ToastEntry({
-    required this.data,
+    required this.card,
     required this.isWide,
     required this.exiting,
     required this.onExited,
@@ -336,7 +361,8 @@ class _ToastEntry extends StatefulWidget {
     super.key,
   });
 
-  final ToastData data;
+  /// The toasts it shows, oldest first: one, or several Undos of the same thing.
+  final List<ToastData> card;
   final bool isWide;
   final bool exiting;
   final VoidCallback onExited;
@@ -360,7 +386,11 @@ class _ToastEntryState extends State<_ToastEntry>
   // would otherwise make `dispose` build the object just to tear it down when
   // the entry is removed before its first `build`.
   late final CurvedAnimation _curved;
-  bool _announced = false;
+
+  /// The newest toast a screen reader has been told of.
+  int? _announced;
+
+  ToastData get _data => widget.card.last;
 
   @override
   void initState() {
@@ -379,27 +409,38 @@ class _ToastEntryState extends State<_ToastEntry>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Screen-reader announcement once per toast — a custom overlay (unlike
-    // SnackBar) has no built-in a11y signal; errors are sometimes the only
-    // notice a background save failed.
-    if (!_announced) {
-      _announced = true;
-      final d = widget.data;
-      final message = storeSafeServerText(context, d.message);
-      final text = d.detail == null || d.detail!.isEmpty
-          ? message
-          : '$message. ${storeSafeServerText(context, d.detail!)}';
-      SemanticsService.sendAnnouncement(
-        View.of(context),
-        text,
-        Directionality.of(context),
-      );
-    }
+    _announce();
+  }
+
+  /// Once per toast — a custom overlay (unlike SnackBar) has no built-in a11y
+  /// signal; errors are sometimes the only notice a background save failed.
+  void _announce() {
+    final d = _data;
+    // Not one it goes back to as newer ones are undone.
+    if (_announced != null && d.id <= _announced!) return;
+    _announced = d.id;
+    final apple =
+        defaultTargetPlatform == TargetPlatform.macOS ||
+        defaultTargetPlatform == TargetPlatform.iOS;
+    final parts = [
+      storeSafeServerText(context, d.message),
+      if (d.detail?.isNotEmpty ?? false)
+        storeSafeServerText(context, d.detail!),
+      // In words: a reader says nothing for ⌘.
+      if (d.isUndo && !Env.isTouchPrimary)
+        '${d.action!.label}, ${apple ? 'Command' : 'Control'} Z',
+    ];
+    SemanticsService.sendAnnouncement(
+      View.of(context),
+      parts.join('. '),
+      Directionality.of(context),
+    );
   }
 
   @override
   void didUpdateWidget(_ToastEntry old) {
     super.didUpdateWidget(old);
+    if (!widget.exiting) _announce();
     if (widget.exiting && !old.exiting) {
       if (_anim.status == AnimationStatus.dismissed) {
         // The entry is being removed before its post-frame `forward()` ever
@@ -422,9 +463,32 @@ class _ToastEntryState extends State<_ToastEntry>
 
   @override
   void dispose() {
+    // Gone from under the pointer, which is never said to have left.
+    if (_hovered case final id?) widget.controller.resume(id);
     _curved.dispose();
     _anim.dispose();
     super.dispose();
+  }
+
+  int? _hovered;
+  DateTime? _undone;
+
+  void _close() => widget.controller.dismissGroup(_data.id);
+
+  void _act() {
+    final data = _data;
+    if (data.isUndo) {
+      // A double-click takes back one, not two: the next is under it.
+      final now = DateTime.now();
+      final last = _undone;
+      if (last != null &&
+          now.difference(last) < const Duration(milliseconds: 400)) {
+        return;
+      }
+      _undone = now;
+    }
+    widget.controller.dismiss(data.id);
+    data.action!.onPressed();
   }
 
   @override
@@ -440,48 +504,48 @@ class _ToastEntryState extends State<_ToastEntry>
     // A held toast (an Undo while a screen reader is on) has no timer, and a
     // swipe is hard under TalkBack or VoiceOver: on a phone it gets the close
     // button the wide cards always carry.
-    final held =
-        widget.controller.holdActionable && (widget.data.action?.undo ?? false);
+    final data = _data;
+    final held = widget.controller.holdActionable && data.isUndo;
     Widget card = _NotifyCard(
-      data: widget.data,
-      showClose: widget.isWide || held,
+      data: data,
+      count: math.max(data.count, widget.card.length),
+      hug: widget.isWide,
+      showClose: widget.isWide || held || !Env.isTouchPrimary,
       // Gated on the platform, never the viewport: a tablet's wide card is
       // still closed by a finger (docs/touch-targets.md).
       touchClose: Env.isTouchPrimary,
       // The chord runs the newest Undo only, so only that toast shows it,
       // and only where a keyboard is the norm.
       undoChord:
-          !Env.isTouchPrimary &&
-              widget.controller.newestUndo?.id == widget.data.id
+          !Env.isTouchPrimary && widget.controller.newestUndo?.id == data.id
           ? [platformModifierLabel(), 'Z']
           : null,
-      onClose: () => widget.controller.dismiss(widget.data.id),
-      onAction: widget.data.action == null
-          ? null
-          : () {
-              widget.controller.dismiss(widget.data.id);
-              widget.data.action!.onPressed();
-            },
+      onClose: _close,
+      onAction: data.action == null ? null : _act,
     );
 
     // A screen reader's own dismiss gesture (TalkBack's actions menu,
     // VoiceOver's two-finger scrub) closes it, as the close button does.
-    card = Semantics(
-      onDismiss: () => widget.controller.dismiss(widget.data.id),
-      child: card,
-    );
+    card = Semantics(onDismiss: _close, child: card);
 
-    if (widget.isWide) {
+    if (widget.isWide || !Env.isTouchPrimary) {
       card = MouseRegion(
-        onEnter: (_) => widget.controller.pause(widget.data.id),
-        onExit: (_) => widget.controller.resume(widget.data.id),
+        // Not `onEnter`, which a card appearing under a pointer at rest is: one
+        // that came up where Save had just been clicked stayed there.
+        onHover: (_) => widget.controller.pause(_hovered = data.id),
+        onExit: (_) {
+          if (_hovered case final id?) widget.controller.resume(id);
+          _hovered = null;
+        },
         child: card,
       );
     }
 
     return SizeTransition(
       sizeFactor: _curved,
-      alignment: Alignment.topCenter,
+      alignment: widget.isWide
+          ? AlignmentDirectional.bottomEnd
+          : Alignment.topCenter,
       child: FadeTransition(
         opacity: _curved,
         child: SlideTransition(
@@ -527,6 +591,8 @@ extension _VariantStyle on NotifyVariant {
 class _NotifyCard extends StatelessWidget {
   const _NotifyCard({
     required this.data,
+    required this.count,
+    required this.hug,
     required this.showClose,
     required this.onClose,
     required this.onAction,
@@ -535,6 +601,12 @@ class _NotifyCard extends StatelessWidget {
   });
 
   final ToastData data;
+
+  /// How many times over.
+  final int count;
+
+  /// As wide as it needs, and not as it can be.
+  final bool hug;
   final bool showClose;
 
   /// The close button is a finger's target, not the compact desktop one.
@@ -558,9 +630,12 @@ class _NotifyCard extends StatelessWidget {
     final detailStyle = textTheme.bodySmall?.copyWith(color: t.ink3);
     final action = data.action;
 
-    return Material(
+    final card = Material(
       type: MaterialType.transparency,
-      child: DecoratedBox(
+      child: Container(
+        constraints: hug
+            ? const BoxConstraints(minWidth: kToastMinWidth)
+            : null,
         decoration: BoxDecoration(
           color: t.surface,
           borderRadius: BorderRadius.circular(InRadii.r2),
@@ -591,6 +666,7 @@ class _NotifyCard extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             Flexible(
                               child: Text(
@@ -602,9 +678,9 @@ class _NotifyCard extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                            if (data.count > 1) ...[
+                            if (count > 1) ...[
                               const SizedBox(width: InSpacing.sm),
-                              _CountBadge(count: data.count, accent: accent),
+                              _CountBadge(count: count, accent: accent),
                             ],
                           ],
                         ),
@@ -701,6 +777,7 @@ class _NotifyCard extends StatelessWidget {
         ),
       ),
     );
+    return hug ? IntrinsicWidth(child: card) : card;
   }
 }
 
@@ -749,10 +826,38 @@ class ToastBottomInset extends StatefulWidget {
     required this.child,
     this.paysBottomPadding = false,
     super.key,
-  });
+  }) : cornerLift = null,
+       inCorner = false,
+       atEnd = false;
+
+  /// For what floats in the bottom-end corner, which only a wide layout's
+  /// toasts share ([ToastController.cornerInset]): they start above [child]
+  /// while [inCorner], and [cornerLift] higher whether or not.
+  const ToastBottomInset.corner({
+    required this.controller,
+    required this.child,
+    required double lift,
+    required this.inCorner,
+    super.key,
+  }) : cornerLift = lift,
+       paysBottomPadding = false,
+       atEnd = false;
+
+  /// For a panel at the end edge, which they start beside.
+  const ToastBottomInset.end({
+    required this.controller,
+    required this.child,
+    super.key,
+  }) : cornerLift = null,
+       inCorner = false,
+       paysBottomPadding = false,
+       atEnd = true;
 
   final ToastController? controller;
   final Widget child;
+  final double? cornerLift;
+  final bool inCorner;
+  final bool atEnd;
 
   /// True when [child] pays the bottom safe inset itself (a `SafeArea` at
   /// the bottom of a screen). The toast host already adds that inset, so it
@@ -780,12 +885,26 @@ class _ToastBottomInsetState extends State<ToastBottomInset> {
       final paid = widget.paysBottomPadding
           ? MediaQuery.paddingOf(context).bottom
           : 0.0;
-      widget.controller?.setBottomInset(
-        _owner,
-        current && box is RenderBox && box.hasSize
-            ? box.size.height - paid
-            : null,
-      );
+      final size = current && box is RenderBox && box.hasSize ? box.size : null;
+      if (widget.atEnd) {
+        widget.controller?.setCornerInset(
+          _owner,
+          size == null ? null : Offset(size.width, 0),
+        );
+      } else if (widget.cornerLift case final lift?) {
+        final over = widget.inCorner && size != null && size.height > 0
+            ? size.height + InSpacing.sm
+            : 0.0;
+        widget.controller?.setCornerInset(
+          _owner,
+          size == null ? null : Offset(0, lift + over),
+        );
+      } else {
+        widget.controller?.setBottomInset(
+          _owner,
+          size == null ? null : size.height - paid,
+        );
+      }
     });
   }
 
@@ -794,12 +913,14 @@ class _ToastBottomInsetState extends State<ToastBottomInset> {
     super.didUpdateWidget(old);
     if (old.controller != widget.controller) {
       old.controller?.setBottomInset(_owner, null);
+      old.controller?.setCornerInset(_owner, null);
     }
   }
 
   @override
   void dispose() {
     widget.controller?.setBottomInset(_owner, null);
+    widget.controller?.setCornerInset(_owner, null);
     super.dispose();
   }
 

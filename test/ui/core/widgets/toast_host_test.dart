@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart'
     show debugDefaultTargetPlatformOverride;
 import 'package:material_ui/material_ui.dart';
@@ -71,19 +72,35 @@ void main() {
     c.dispose();
   }, semanticsEnabled: false);
 
-  // NVDA and Narrator turn semantics on without `accessibleNavigation`.
-  testWidgets('on desktop, semantics on holds Undo toasts too', (tester) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-    final c = ToastController();
-    final handle = tester.ensureSemantics();
-    await _pumpHost(tester, c);
-    expect(c.holdActionable, isTrue);
-    handle.dispose();
-    await tester.pump();
-    expect(c.holdActionable, isFalse);
-    debugDefaultTargetPlatformOverride = null;
-    c.dispose();
-  }, semanticsEnabled: false);
+  // Linux has semantics on for everybody, and on Windows any program that asks
+  // turns it on for good: every Undo toast stayed until it was closed
+  // (invoiceninja/app#239).
+  testWidgets(
+    'on a desktop, semantics alone does not hold Undo toasts',
+    (tester) async {
+      final c = ToastController();
+      final handle = tester.ensureSemantics();
+      await _pumpHost(tester, c);
+      expect(c.holdActionable, isFalse);
+      c.show(
+        variant: NotifyVariant.success,
+        message: 'Archived',
+        action: NotifyAction('Undo', () {}, undo: true),
+      );
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 9));
+      await tester.pumpAndSettle();
+      expect(c.toasts, isEmpty);
+      handle.dispose();
+      c.dispose();
+    },
+    semanticsEnabled: false,
+    variant: const TargetPlatformVariant({
+      TargetPlatform.linux,
+      TargetPlatform.windows,
+      TargetPlatform.macOS,
+    }),
+  );
 
   // On a phone any accessibility service (a password manager's autofill, an
   // automation app) turns semantics on; only TalkBack / VoiceOver set
@@ -447,6 +464,212 @@ void main() {
     });
   });
 
+  group('a wide window (invoiceninja/app#239)', () {
+    Rect card(WidgetTester tester, String message) => tester.getRect(
+      find
+          .ancestor(
+            of: find.text(message),
+            matching: find.byType(IntrinsicWidth),
+          )
+          .first,
+    );
+
+    void undoable(ToastController c, String name, [List<String>? undone]) =>
+        c.show(
+          variant: NotifyVariant.success,
+          message: 'Archived invoice',
+          action: NotifyAction('Undo', () => undone?.add(name), undo: true),
+        );
+
+    testWidgets('toasts come up in the bottom corner, as wide as they need', (
+      tester,
+    ) async {
+      final c = ToastController();
+      await _pumpHost(tester, c);
+      c.success('Saved');
+      c.error('Could not save ' * 12);
+      await tester.pumpAndSettle();
+      final host = tester.getSize(find.byType(ToastHost));
+      final first = card(tester, 'Saved');
+      expect(first.bottomRight, Offset(host.width - 16, host.height - 16));
+      expect(first.width, kToastMinWidth);
+      // The newer one above it, in by the same edge.
+      final second = card(tester, ('Could not save ' * 12).trim());
+      expect(second.right, first.right);
+      expect(second.bottom, lessThanOrEqualTo(first.top - 8));
+      expect(second.width, kToastMaxWidth);
+      c.clearAll();
+      await tester.pumpAndSettle();
+      c.dispose();
+    });
+
+    testWidgets('clear of what is pinned to the bottom, and in the corner', (
+      tester,
+    ) async {
+      final c = ToastController();
+      await _pumpHost(tester, c);
+      c.success('Saved');
+      await tester.pumpAndSettle();
+      final at = card(tester, 'Saved');
+      c.setBottomInset('totals', 60);
+      c.setCornerInset('pill', const Offset(0, 100));
+      c.setCornerInset('panel', const Offset(400, 0));
+      await tester.pumpAndSettle();
+      expect(card(tester, 'Saved'), at.shift(const Offset(-400, -160)));
+      c.setBottomInset('totals', null);
+      c.setCornerInset('pill', null);
+      c.setCornerInset('panel', null);
+      await tester.pumpAndSettle();
+      expect(card(tester, 'Saved'), at);
+      c.clearAll();
+      await tester.pumpAndSettle();
+      c.dispose();
+    });
+
+    testWidgets('never more than a few of them', (tester) async {
+      final c = ToastController();
+      await _pumpHost(tester, c);
+      for (var i = 0; i < 8; i++) {
+        c.info('Notice $i');
+      }
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Notice'), findsNWidgets(kToastMaxCards));
+      expect(find.text('Notice 7'), findsOneWidget);
+
+      await _pumpHost(tester, c, size: const Size(900, 400));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Notice'), findsOneWidget);
+      c.clearAll();
+      await tester.pumpAndSettle();
+      c.dispose();
+    });
+
+    testWidgets('several Undos are one card, taken back one at a time', (
+      tester,
+    ) async {
+      final c = ToastController();
+      final undone = <String>[];
+      await _pumpHost(tester, c);
+      undoable(c, 'A', undone);
+      undoable(c, 'B', undone);
+      undoable(c, 'C', undone);
+      await tester.pumpAndSettle();
+      expect(find.text('Archived invoice'), findsOneWidget);
+      expect(find.text('×3'), findsOneWidget);
+
+      await tester.tap(find.text('UNDO'));
+      await tester.tap(find.text('UNDO'));
+      await tester.pump();
+      expect(undone, ['C'], reason: 'a double-click takes back one');
+      expect(find.text('×2'), findsOneWidget);
+      expect(find.text('Archived invoice'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.close));
+      await tester.pumpAndSettle();
+      expect(find.text('Archived invoice'), findsNothing);
+      expect(c.toasts, isEmpty);
+      c.dispose();
+    });
+
+    testWidgets('a card keeps its count as it goes', (tester) async {
+      final c = ToastController();
+      await _pumpHost(tester, c);
+      undoable(c, 'A');
+      undoable(c, 'B');
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 8));
+      await tester.pump(const Duration(milliseconds: 30));
+      expect(find.text('×2'), findsOneWidget, reason: 'on its way out');
+      await tester.pumpAndSettle();
+      expect(find.text('Archived invoice'), findsNothing);
+      c.dispose();
+    });
+
+    testWidgets('one that comes up under a pointer at rest still goes', (
+      tester,
+    ) async {
+      final c = ToastController();
+      await _pumpHost(tester, c);
+      c.success('Saved');
+      await tester.pumpAndSettle();
+      final at = tester.getCenter(find.text('Saved'));
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: at);
+      addTearDown(mouse.removePointer);
+      await tester.pump();
+      c.success('Saved');
+      await tester.pumpAndSettle();
+      expect(find.text('Saved'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      expect(find.text('Saved'), findsNothing);
+      c.dispose();
+    });
+
+    testWidgets('closing one under the pointer lets the rest go', (
+      tester,
+    ) async {
+      final c = ToastController();
+      await _pumpHost(tester, c);
+      c.success('One');
+      c.success('Two');
+      await tester.pumpAndSettle();
+      final close = find.descendant(
+        of: find.ancestor(
+          of: find.text('Two'),
+          matching: find.byType(IntrinsicWidth),
+        ),
+        matching: find.byIcon(Icons.close),
+      );
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(close));
+      await tester.pump(const Duration(seconds: 10));
+      expect(find.text('One'), findsOneWidget, reason: 'held');
+      await tester.tap(close, kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      await mouse.moveTo(Offset.zero);
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      expect(find.text('One'), findsNothing);
+      c.dispose();
+    });
+
+    testWidgets('a screen reader is told how to undo', (tester) async {
+      final said = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler(
+        SystemChannels.accessibility,
+        (message) async {
+          final map = message as Map?;
+          if (map?['type'] == 'announce') {
+            said.add((map!['data'] as Map)['message'] as String);
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger
+            .setMockDecodedMessageHandler(SystemChannels.accessibility, null),
+      );
+      final c = ToastController();
+      await _pumpHost(tester, c);
+      undoable(c, 'A');
+      await tester.pumpAndSettle();
+      undoable(c, 'B');
+      await tester.pumpAndSettle();
+      c.runNewestUndo();
+      await tester.pumpAndSettle();
+      expect(said, List.filled(2, 'Archived invoice. Undo, Control Z'));
+      c.clearAll();
+      await tester.pumpAndSettle();
+      c.dispose();
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+  });
+
   group('ToastHost — right-to-left', () {
     /// The wide stack's [kToastMaxWidth] column — the box `PositionedDirectional` pins.
     Finder stack() => find.descendant(
@@ -456,11 +679,11 @@ void main() {
       ),
     );
 
-    testWidgets('a wide toast sits in the top-LEFT (top-end) corner', (
+    testWidgets('a wide toast sits in the bottom-LEFT (bottom-end) corner', (
       tester,
     ) async {
       // Before the conversion the host was `Positioned(right: 16)`, which pins
-      // the stack to the top-right under every reading direction — on top of
+      // the stack to the right under every reading direction — on top of
       // the RTL content's leading edge and away from where the eye starts.
       final c = ToastController();
       await _pumpHost(tester, c, textDirection: TextDirection.rtl);
@@ -472,7 +695,7 @@ void main() {
       final rect = tester.getRect(stack());
       expect(rect.left, 16, reason: 'end: 16 is the LEFT edge in RTL');
       expect(rect.center.dx, lessThan(surface.width / 2));
-      expect(rect.top, 16);
+      expect(rect.bottom, surface.height - 16);
 
       c.clearAll();
       await tester.pumpAndSettle();
