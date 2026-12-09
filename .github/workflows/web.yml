@@ -178,7 +178,10 @@ jobs:
           # names the folder, so each build's URLs are new. The installed PWA's
           # start_url and scope are the site root, two levels up.
           mkdir -p "server/public/flutter/$id" server/resources/views/flutter
-          rsync -a "${excludes[@]}" build/web/ "server/public/flutter/$id/"
+          # turnstile.html is the hosted signup check's page, and a self-hosted
+          # server offers no signup; the server's own gate refuses an .html
+          # under public/ (check_server_tarball.sh, docs/signup-turnstile.md).
+          rsync -a "${excludes[@]}" --exclude /turnstile.html build/web/ "server/public/flutter/$id/"
           jq '.start_url = "../../" | .scope = "../../"' build/web/manifest.json > "server/public/flutter/$id/manifest.json"
           python3 tools/web_deploy/render_boot_page.py --server --version "$v" --build-id "$id" \
             -o server/resources/views/flutter/index.html
