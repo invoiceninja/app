@@ -72,6 +72,27 @@ It acts with its flap: shut is the plain envelope (no timer), lifted is the logo
 
 Each event (a start, a switch, a stop, nodding off, the menu opening, the Mac having slept) has a cast of moves in `NinjaMenuBarMoves.swift`. `NinjaMenuBarCast.next(event, date, random)` picks one by tier, favourites most often and a few less than one time in a hundred, and none again until three others have played; some moments have moves of their own, such as the first start of the day. A `Move` plays once, in at most two and a half seconds, starts from wherever the last one had got to, and is skipped with Reduce Motion or Device Settings → Appearance → Animate the Icon off. The image is one size throughout, or the time beside it would shift. Nothing moves unless something has just happened.
 
+## Windows and Linux play the ninja from a Dart port that the Swift checks
+
+The Swift is the reference and the Dart follows it, number for number: a change to the icon or a move is made in the Swift, ported to `lib/app/menu_bar/ninja/`, and the references made again on a Mac with `tools/ninja_parity/make_references.sh`. `ninja_parity_test.dart` fails until all three are done, since the references carry the SHA-256 of both Swift files.
+
+- `ninja_pose.dart` is `Pose`, `Ease`, `Key` and `Move`; `ninja_moves.dart` every move, key for key; `ninja_cast.dart` `NinjaMenuBarCast`, draw for draw. None of them draws, so the logic is tested without rendering.
+- `ninja_icon_renderer.dart` is `image(_:darkBar:)`, shape for shape and in the same order, on a `dart:ui` canvas. `NinjaIconRenderer.render(pose, pixelSize, bar)` gives straight RGBA, `pixelSize` wide and 22/34 of that high, with one scale for both, so the proportions are the logo's. The floating timer will use it at about 37 px (100%) and 56 px (150%).
+- `ninja_playback.dart` plays a move from wherever the icon was, as `play(_:)` and `frame()` do. `NinjaSizeVariants` is where a move redesigned for one tray size goes, by that size and the move's name in the cast; there are none yet, and a size without one plays the Mac's.
+- Nothing calls any of it yet: the Windows tray, the Linux tray and the floating window are the next step.
+
+`make_references.sh` compiles `tools/ninja_parity/main.swift` with the two Swift files and writes `test/fixtures/ninja_parity`: for every move (59 and `hello`, each from where it would start, and six caught part way through another), five frames on a dark bar, a light one and a dark one mirrored, at 56 px; its poses at seventeen moments; and 526 picks of a cast fed known random numbers. The test checks the poses to six places and every pick exactly. Swift's `Int.random(in: 0..<n, using:)` is the top 64 bits of `n` times the generator's next number, so an LCG whose top 53 bits are made odd gives the same draws in Dart, `(m * n) >> 53`, and never a redraw.
+
+The frames are compared as masks, since Quartz and Skia smooth edges differently. Every pixel at least half solid in one must have one at least a quarter solid within a pixel in the other, which every frame meets. Strict IoU at half alpha is at least 0.75, and the worst are lines a pixel thin, where the two put the half mark a pixel apart: `posted`'s slot, and `airmail` and `crane` edge-on on a light bar, whose mean alpha differs by 0.098. Run the test with `NINJA_PARITY_SHEETS=<dir>` to see the Swift's frames over the Dart's.
+
+What the port has to do that isn't in the Swift's own lines:
+
+- **The reference is the drawing handler run straight into a bitmap.** An `NSImage` drawn into a bitmap is cached and resampled, half a pixel out and blurred, which first read as a fifth of every frame wrong.
+- **Swift's `min` and `max` keep the first value when the second is NaN** (`swiftMin`, `swiftMax`); a key over 0 seconds divides by zero.
+- **The compositing operation is part of the graphics state**, saved and restored with the clip, so the renderer keeps its own stack beside the canvas's.
+- **Defaults differ:** NSBezierPath's miter limit is 10 and Flutter's 4, and Skia strokes a width of 0 as a hairline, where Quartz shows nothing.
+- **`appendArc(from:to:radius:)` has no Flutter twin**, so the envelope's rounded corners are worked out as tangent points and an arc between them.
+
 ## On Windows the timer is an icon by the clock, and Dart builds its menu
 
 `MenuBarTimer` and the state it sends are the Mac's. In between, `TrayBridge` (`lib/app/menu_bar/tray_bridge.dart`) does what Swift does there: `TrayState` (`lib/domain/menu_bar/tray_menu.dart`) turns the state into rows, and the bridge notices the computer having slept. `windows/runner/tray_timer.cpp` only draws: Dart sends it `tray` (the icon's mood and what hovering says), a click asks for `menu`, and the row chosen comes back as `chosen`.
