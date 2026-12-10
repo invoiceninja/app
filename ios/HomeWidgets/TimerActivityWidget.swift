@@ -19,7 +19,7 @@
       let face = TimerFace(context)
       return DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
-          NinjaView(pose: face.pose, width: 34, badge: face.badge)
+          NinjaView(pose: face.pose, width: 34, badge: face.badge, moving: face.moving)
             .padding(.leading, 6)
             .padding(.top, 6)
         }
@@ -34,7 +34,8 @@
           TimerExpandedBody(face: face).padding(.horizontal, 6).padding(.bottom, 8)
         }
       } compactLeading: {
-        NinjaView(pose: face.pose, width: 24, badge: face.badge).padding(.leading, 2)
+        NinjaView(pose: face.pose, width: 24, badge: face.badge, moving: face.moving)
+          .padding(.leading, 2)
       } compactTrailing: {
         if let row = face.primary {
           TimerClock(row: row, size: 15, color: face.clockColor(dark: true))
@@ -121,11 +122,33 @@
       }
     }
 
-    var pose: NinjaPose {
+    /// The state's own picture (MOTION.md rule 5): what every view that
+    /// never moves draws, and what a move ends on.
+    var picture: NinjaBeat {
       switch mode {
       case .running, .many: .awake
       case .asking: .wary
       case .summary: .stamped
+      }
+    }
+
+    /// The pose this update draws: a move's beat while one plays. Several
+    /// timers never move, and "Still on it?" is always a cut (no code runs
+    /// at its staleDate).
+    var pose: NinjaBeat {
+      switch mode {
+      case .many, .asking: picture
+      case .running, .summary: state.beat ?? picture
+      }
+    }
+
+    /// Whether this update animates to [pose]: a move's update, with Animate
+    /// the Icon on (`animate`, which the app has already folded Reduce
+    /// Motion into); the view checks Reduce Motion again.
+    var moving: Bool {
+      switch mode {
+      case .many, .asking: false
+      case .running, .summary: state.moving == true && state.animate && state.beat != nil
       }
     }
 
@@ -263,6 +286,16 @@
   }
 
   // MARK: - Pieces
+
+  /// Where the Lock Screen card's one ninja is drawn (`TimerCardBody`): its
+  /// size, and nothing else.
+  struct NinjaSlot: View {
+    let width: CGFloat
+
+    var body: some View {
+      Color.clear.frame(width: width, height: width * 247.7 / 478)
+    }
+  }
 
   /// This session: the one clock that ticks seconds, frozen once stopped.
   @available(iOS 17.0, *)
@@ -468,7 +501,8 @@
     var body: some View {
       VStack(alignment: .leading, spacing: 2) {
         HStack(spacing: 6) {
-          NinjaView(pose: face.pose, width: 20, badge: face.badge)
+          // The watch and CarPlay: nothing moves there.
+          NinjaView(pose: face.picture, width: 20, badge: face.badge)
           if let row = face.primary {
             Text(verbatim: caption(row))
               .font(.system(size: 13, weight: .medium))
@@ -508,21 +542,41 @@
 
     var body: some View {
       Group {
+        // A change of card is a cut, never the system's cross-fade of one
+        // card into the next (the ninja over them is what moves).
         switch face.mode {
-        case .running(let row): running(row)
-        case .many(let rows): many(rows)
-        case .asking(let row): TimerAsking(face: face, row: row, dark: dark, dim: dim)
-        case .summary(let row): TimerSummary(face: face, row: row, dark: dark, ninja: 34, clock: 40)
+        case .running(let row): running(row).transition(.identity)
+        case .many(let rows): many(rows).transition(.identity)
+        case .asking(let row):
+          TimerAsking(face: face, row: row, dark: dark, dim: dim).transition(.identity)
+        case .summary(let row):
+          TimerSummary(face: face, row: row, dark: dark, ninja: 34, clock: 40)
+            .transition(.identity)
         }
       }
+      // One ninja for the running card, the question and the summary, drawn
+      // over the slot each leaves for it: the same view across the cards, so
+      // a move (a wink, then the stamp) animates from card to card instead
+      // of cutting. The card for several timers draws its own, smaller one.
+      .overlay(alignment: .topLeading) {
+        NinjaView(pose: face.pose, width: 34, badge: face.badge, moving: face.moving)
+          .padding(.top, 3)
+          .opacity(isMany ? 0 : 1)
+          .ninjaStill(isMany)
+      }
       .padding(14)
+    }
+
+    private var isMany: Bool {
+      if case .many = face.mode { return true }
+      return false
     }
 
     private func running(_ row: TimerActivityState.Row) -> some View {
       let (title, subtitle) = face.names(row, lockScreen: true)
       return VStack(alignment: .leading, spacing: 4) {
         HStack(alignment: .top, spacing: 10) {
-          NinjaView(pose: face.pose, width: 34, badge: face.badge).padding(.top, 3)
+          NinjaSlot(width: 34).padding(.top, 3)
           VStack(alignment: .leading, spacing: 1) {
             Text(verbatim: title).font(.system(size: 15, weight: .semibold)).lineLimit(1)
               .privacySensitive(face.state.lockScreenNames)
@@ -549,7 +603,7 @@
     private func many(_ rows: [TimerActivityState.Row]) -> some View {
       VStack(alignment: .leading, spacing: 6) {
         HStack(spacing: 8) {
-          NinjaView(pose: face.pose, width: 26, badge: face.badge)
+          NinjaView(pose: face.picture, width: 26, badge: face.badge)
           Text(
             verbatim: WidgetText.fill(
               face.label("timer_running_count"), ["count": "\(face.state.runningCount)"])
@@ -611,7 +665,7 @@
     var body: some View {
       VStack(alignment: .leading, spacing: island ? 4 : 8) {
         HStack(alignment: .top, spacing: 10) {
-          if !island { NinjaView(pose: .wary, width: 34, badge: "?").padding(.top, 3) }
+          if !island { NinjaSlot(width: 34).padding(.top, 3) }
           VStack(alignment: .leading, spacing: 1) {
             Text(verbatim: face.label("timer_still_on_it")).font(.system(size: 15, weight: .semibold))
             HStack(spacing: 4) {
@@ -662,7 +716,7 @@
       let stoppedAt = row.stoppedAt ?? row.frozenAt ?? Date()
       VStack(alignment: .leading, spacing: 4) {
         HStack(alignment: .top, spacing: 10) {
-          if ninja > 0 { NinjaView(pose: .stamped, width: ninja).padding(.top, 3) }
+          if ninja > 0 { NinjaSlot(width: ninja).padding(.top, 3) }
           VStack(alignment: .leading, spacing: 1) {
             Text(
               verbatim: row.elsewhere
@@ -685,7 +739,7 @@
           if !row.elsewhere, row.stoppedAt != nil {
             Button(intent: TimerActivityUndoStopIntent(userId: face.userId, row: row)) {
               TimerButtonLabel(
-                text: face.label("undo"), symbol: "arrow.uturn.backward",
+                text: face.label("timer_undo_stop"), symbol: "arrow.uturn.backward",
                 ink: TimerColors.primary(dark), fill: TimerColors.buttonFill(dark))
             }
             .buttonStyle(.plain)
@@ -723,15 +777,18 @@
     var body: some View {
       Group {
         switch face.mode {
-        case .running(let row): running(row)
+        case .running(let row): running(row).transition(.identity)
         case .many(let rows):
           VStack(spacing: 6) {
             ForEach(Array(rows.prefix(3).enumerated()), id: \.offset) { _, row in
               TimerManyRow(face: face, row: row, dark: true, lockScreen: false)
             }
           }
-        case .asking(let row): TimerAsking(face: face, row: row, dark: true, island: true)
-        case .summary(let row): TimerSummary(face: face, row: row, dark: true, ninja: 0, clock: 34)
+          .transition(.identity)
+        case .asking(let row):
+          TimerAsking(face: face, row: row, dark: true, island: true).transition(.identity)
+        case .summary(let row):
+          TimerSummary(face: face, row: row, dark: true, ninja: 0, clock: 34).transition(.identity)
         }
       }
       .foregroundStyle(.white)
@@ -783,11 +840,11 @@
           )
           .progressViewStyle(.circular)
           .tint(WidgetColor.brand)
-          NinjaView(pose: face.pose, width: 13)
+          NinjaView(pose: face.picture, width: 13)
         }
         .ninjaStill(face.state)
       } else {
-        NinjaView(pose: face.pose, width: 18, badge: face.badge)
+        NinjaView(pose: face.picture, width: 18, badge: face.badge)
       }
     }
   }

@@ -3388,6 +3388,7 @@
   "timer_started": "بدأ المؤقت",
   "timer_stopped_at": "توقف عند :time",
   "timer_tap_to_undo": "اضغط للتراجع أو الاستئناف",
+  "timer_undo_stop": "التراجع عن الإيقاف",
   "timer_syncs_when_online": "تتم المزامنة عند الاتصال",
   "timer_stopped_elsewhere": "أُوقف على جهاز آخر",
   "timer_still_on_it": "هل ما زلت تعمل؟",

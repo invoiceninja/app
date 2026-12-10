@@ -3389,6 +3389,7 @@
   "timer_started": "計時器已啟動",
   "timer_stopped_at": "已於 :time 停止",
   "timer_tap_to_undo": "點一下以復原或繼續",
+  "timer_undo_stop": "復原停止",
   "timer_syncs_when_online": "連線後同步",
   "timer_stopped_elsewhere": "已在另一部裝置上停止",
   "timer_still_on_it": "還在進行嗎？",

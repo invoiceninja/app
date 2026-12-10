@@ -3390,6 +3390,7 @@
   "timer_started": "הטיימר הופעל",
   "timer_stopped_at": "נעצר ב-:time",
   "timer_tap_to_undo": "הקש כדי לבטל או להמשיך",
+  "timer_undo_stop": "בטל עצירה",
   "timer_syncs_when_online": "יסונכרן כשיהיה חיבור",
   "timer_stopped_elsewhere": "נעצר במכשיר אחר",
   "timer_still_on_it": "עדיין עובד על זה?",

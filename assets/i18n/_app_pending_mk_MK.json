@@ -3474,6 +3474,7 @@
   "timer_started": "Тајмерот започна",
   "timer_stopped_at": "Сопрен во :time",
   "timer_tap_to_undo": "Допрете за поништување или продолжување",
+  "timer_undo_stop": "Поништи сопирање",
   "timer_syncs_when_online": "Ќе се синхронизира кога ќе бидете онлајн",
   "timer_stopped_elsewhere": "Сопрен на друг уред",
   "timer_still_on_it": "Сè уште работите?",

@@ -157,6 +157,7 @@ enum HomeWidgetsBridge {
   @available(iOS 17.0, *)
   enum TimerActivityHost {
     private static var observer: NSObjectProtocol?
+    private static var background: NSObjectProtocol?
 
     static func install() {
       // A button's perform() returns after its first update; the rest (the
@@ -188,6 +189,13 @@ enum HomeWidgetsBridge {
         forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
       ) { _ in
         Task { await TimerActivityController.shared.reconcile() }
+      }
+      // The activity is hidden while the app is in front: a start made there
+      // wakes as the Island appears.
+      background = NotificationCenter.default.addObserver(
+        forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
+      ) { _ in
+        Task { await TimerActivityController.shared.leftFront() }
       }
     }
   }

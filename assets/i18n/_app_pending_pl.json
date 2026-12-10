@@ -3391,6 +3391,7 @@
   "timer_started": "Licznik czasu uruchomiony",
   "timer_stopped_at": "Zatrzymano o :time",
   "timer_tap_to_undo": "Stuknij, aby cofnąć lub wznowić",
+  "timer_undo_stop": "Cofnij zatrzymanie",
   "timer_syncs_when_online": "Synchronizacja po połączeniu z siecią",
   "timer_stopped_elsewhere": "Zatrzymano na innym urządzeniu",
   "timer_still_on_it": "Nadal pracujesz?",

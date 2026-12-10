@@ -3389,6 +3389,7 @@
   "timer_started": "Таймерът е стартиран",
   "timer_stopped_at": "Спрян в :time",
   "timer_tap_to_undo": "Докоснете за отмяна или продължаване",
+  "timer_undo_stop": "Отмени спирането",
   "timer_syncs_when_online": "Синхронизира се при връзка",
   "timer_stopped_elsewhere": "Спрян на друго устройство",
   "timer_still_on_it": "Още ли работите?",

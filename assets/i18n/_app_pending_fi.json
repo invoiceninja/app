@@ -3392,6 +3392,7 @@
   "timer_started": "Ajastin käynnistetty",
   "timer_stopped_at": "Pysäytetty klo :time",
   "timer_tap_to_undo": "Kumoa tai jatka napauttamalla",
+  "timer_undo_stop": "Kumoa pysäytys",
   "timer_syncs_when_online": "Synkronoidaan, kun yhteys palaa",
   "timer_stopped_elsewhere": "Pysäytetty toisella laitteella",
   "timer_still_on_it": "Vieläkö työn alla?",

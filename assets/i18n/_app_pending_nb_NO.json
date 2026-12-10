@@ -3475,6 +3475,7 @@
   "timer_started": "Tidtaker startet",
   "timer_stopped_at": "Stoppet kl. :time",
   "timer_tap_to_undo": "Trykk for å angre eller fortsette",
+  "timer_undo_stop": "Angre stopp",
   "timer_syncs_when_online": "Synkroniseres når du er på nett",
   "timer_stopped_elsewhere": "Stoppet på en annen enhet",
   "timer_still_on_it": "Fortsatt i gang?",

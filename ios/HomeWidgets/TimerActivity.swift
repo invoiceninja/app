@@ -3,6 +3,7 @@
   import AppIntents
   import Foundation
   import Network
+  import UIKit
   import UserNotifications
 
   // The iPhone's Live Activity (docs/timer-everywhere.md): one activity for
@@ -42,10 +43,43 @@
     /// somewhere else.
     nonisolated(unsafe) static var isForeground: (() -> Bool)?
 
-    /// How long the stopped beat holds before `end()`: the spike measured the
-    /// Island collapsing ~0.2 s after a 0.8 s hold, so the stamp was barely
-    /// seen; ≥ 1.5–2 s after it is drawn (~0.6 s after it is sent).
-    static let stopHold: UInt64 = 2_600_000_000
+    /// How long the stamped back holds before `end()`, from when it is sent:
+    /// the spike measured the Island collapsing ~0.2 s after a 0.8 s hold, so
+    /// the stamp was barely seen; ≥ 1.5–2 s after it is drawn (~0.6 s after
+    /// it is sent).
+    static let stopHold: TimeInterval = 2.6
+
+    /// The first-of-day alert's sound: a near-silent file in the app's bundle
+    /// (ios/Runner), so the Island expands without a chime.
+    static let alertSound = "timer_silence.caf"
+
+    /// The activities a move is playing on (or waiting, for the app to leave
+    /// the front), each with its turn: a newer move (a Stop during a start)
+    /// takes the turn, and the older one stops where it is. While a move
+    /// plays, a reconcile keeps its pose.
+    private var moves: [String: Int] = [:]
+    private var turns = 0
+
+    /// A start made with the app in front, where the activity is hidden: it
+    /// plays when the app leaves the front, as the Island appears.
+    private var waiting: (id: String, steps: [NinjaMove.Step], moving: Bool, turn: Int, at: Date)?
+
+    /// A start that waited longer than this for the app to leave the front is
+    /// old news: it cuts to the running picture instead of waking.
+    static let waitsFor: TimeInterval = 10 * 60
+
+    /// How long after the app leaves the front a start that waited for it
+    /// begins (`leftFront`).
+    static let islandAppears: TimeInterval = 1.0
+
+    /// How much later Keep going's salute begins: the fresh activity's own
+    /// arrival in the Island.
+    static let freshAppears: TimeInterval = 2.5
+
+    private var cast = NinjaCast(
+      played: UserDefaults.standard.stringArray(forKey: TimerActivityController.castKey) ?? [])
+    private static let castKey = "timerActivity.cast.played"
+    private static let lastStartKey = "timerActivity.lastStartDay"
 
     /// How long the stopped summary stays on the Lock Screen: the Undo window.
     static let summaryFor: TimeInterval = 15 * 60
@@ -71,6 +105,11 @@
         return
       }
 
+      // Asked before the activities are read: the actor is reentrant at an
+      // await, and one between reading them and requesting a new one let two
+      // reconciles (the app coming to the front, and Dart writing) each
+      // request one.
+      let motion = await Self.motion(block.animate)
       // Another user's activity never survives a sign-in.
       for a in A.activities where a.attributes.userId != snapshot.userId {
         await a.end(nil, dismissalPolicy: .immediate)
@@ -85,11 +124,16 @@
           snapshot.companies.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a }),
         strings: snapshot.strings, rtl: snapshot.rtl, stopping: queued, now: now)
 
-      guard let built else {
+      guard var built else {
+        Self.noteStartDay(block.lastStartDay)
         // Nothing runs. A summary stopped here keeps its card; its line says
         // whether the app has taken the Stop yet.
         for a in mine where a.content.state.isSummary {
-          let state = a.content.state.mergingSync(queued: queued)
+          var state = a.content.state.mergingSync(queued: queued)
+          if moves[a.id] == nil {
+            state.beat = nil
+            state.moving = nil
+          }
           guard state != a.content.state else { continue }
           if a.activityState == .ended {
             await finish(a, state)
@@ -109,6 +153,9 @@
         } else {
           // Stopped somewhere else (the app refreshed in the background).
           var state = live.content.state
+          // Noticed later: a cut to the stamped back.
+          state.beat = nil
+          state.moving = nil
           for i in state.rows.indices where state.rows[i].running {
             state.rows[i].elsewhere = true
             state.rows[i].frozenAt = TimerActivityState.frozen(since: state.rows[i].since, tap: now)
@@ -121,17 +168,164 @@
         return
       }
 
-      let state = built.merging(stoppedFrom: live?.content.state, queued: queued)
+      built.animate = motion
+      var state = built.merging(stoppedFrom: live?.content.state, queued: queued)
       if let live {
+        Self.noteStartDay(block.lastStartDay)
+        if moves[live.id] != nil {
+          // Mid-move: the move's pose, and whether its last update was moving
+          // (two updates close together may be drawn as one).
+          state.beat = live.content.state.beat
+          state.moving = live.content.state.moving
+        }
         await live.update(ActivityContent(state: state, staleDate: state.staleDate))
       } else {
-        // A new run of timers: a summary still on the Lock Screen goes —
-        // once the new one is up (in the background iOS refuses it, and the
-        // summary stays until the app is next in front).
-        if start(state, userId: snapshot.userId) != nil {
-          for a in mine { await a.end(nil, dismissalPolicy: .immediate) }
+        // A new run of timers: it wakes, and the first of the day says so.
+        let first = Self.isFirstStart(now)
+        let move =
+          motion && state.rows.count == 1
+          ? pick(Self.debugMove() ?? cast.next(for: .start(first: first), at: now, using: &Self.random))
+          : nil
+        state.beat = move?.opening
+        // A summary still on the Lock Screen goes — once the new one is up
+        // (in the background iOS refuses it, and the summary stays until the
+        // app is next in front).
+        if let a = start(state, userId: snapshot.userId) {
+          for old in mine { await old.end(nil, dismissalPolicy: .immediate) }
+          Self.markStarted(now)
+          var steps = move?.start(alert: first) ?? []
+          if move == nil && first {
+            // Motion off: the alert still comes, as a confirmation, carrying
+            // the end pose (MOTION.md rule 2).
+            steps = [NinjaMove.Step(after: 0.45, beat: .awake, alert: true)]
+          }
+          play(steps, on: a.id, moving: move != nil, deferInFront: true)
         }
       }
+    }
+
+    /// The app left the front: a start made there plays now, as the Island
+    /// appears (`TimerActivityHost`).
+    func leftFront() {
+      guard let w = waiting else { return }
+      waiting = nil
+      guard moves[w.id] == w.turn else { return }
+      var steps = w.steps
+      var moving = w.moving
+      // The Island takes a while to show it once the app has gone: in the
+      // Simulator its first frame came 0.6–1.4 s after, and a wake sent
+      // sooner had played before anyone saw it.
+      if !steps.isEmpty { steps[0].after += Self.islandAppears }
+      if Date().timeIntervalSince(w.at) > Self.waitsFor {
+        steps = [NinjaMove.Step(after: 0, beat: .awake)]
+        moving = false
+      }
+      Self.later("timer.start") { [steps, moving] in
+        await TimerActivityController.shared.run(steps, on: w.id, moving: moving, turn: w.turn)
+      }
+    }
+
+    // MARK: Moves
+
+    private func pick(_ move: NinjaMove) -> NinjaMove {
+      UserDefaults.standard.set(cast.played, forKey: Self.castKey)
+      return move
+    }
+
+    /// Plays [steps] on activity [id], detached; with the app in front and
+    /// [deferInFront], once it leaves.
+    private func play(_ steps: [NinjaMove.Step], on id: String, moving: Bool, deferInFront: Bool) {
+      turns += 1
+      let turn = turns
+      guard !steps.isEmpty else {
+        moves[id] = nil
+        return
+      }
+      moves[id] = turn
+      if deferInFront, Self.isForeground?() ?? false {
+        waiting = (id, steps, moving, turn, Date())
+        return
+      }
+      Self.later("timer.move") {
+        await TimerActivityController.shared.run(steps, on: id, moving: moving, turn: turn)
+      }
+    }
+
+    /// [moving] false: the steps are cuts to the end pose (the first-of-day
+    /// alert with motion off).
+    private func run(_ steps: [NinjaMove.Step], on id: String, moving: Bool, turn: Int) async {
+      for (i, step) in steps.enumerated() {
+        try? await Task.sleep(nanoseconds: UInt64(step.after * 1_000_000_000))
+        guard moves[id] == turn,
+          let a = A.activities.first(where: { $0.id == id }),
+          a.activityState == .active || a.activityState == .stale
+        else { return }
+        var state = a.content.state
+        state.beat = moving ? step.beat : nil
+        state.moving = moving ? true : nil
+        let content = ActivityContent(state: state, staleDate: state.staleDate)
+        if step.alert {
+          let row = state.running.first
+          await a.update(
+            content,
+            alertConfiguration: AlertConfiguration(
+              title: LocalizedStringResource(stringLiteral: state.label("timer_started")),
+              body: LocalizedStringResource(
+                stringLiteral: row.map { TimerActivityText.since($0.since, state) } ?? ""),
+              sound: .named(Self.alertSound)))
+        } else {
+          await a.update(content)
+        }
+        if i == steps.count - 1, moves[id] == turn { moves[id] = nil }
+      }
+    }
+
+    /// Animate the Icon (the snapshot's `animate`), unless Reduce Motion is
+    /// on: checked here before anything is sent, and again by the view.
+    private static func motion(_ animate: Bool) async -> Bool {
+      guard animate else { return false }
+      return await MainActor.run { !UIAccessibility.isReduceMotionEnabled }
+    }
+
+    /// The same, at a button's tap: the snapshot as it is now.
+    private static func motionNow() async -> Bool {
+      let block = WidgetFiles.readSnapshot().flatMap { TimerSurface.parse(snapshot: $0) }
+      return await motion(block?.animate ?? true)
+    }
+
+    nonisolated(unsafe) private static var random = SystemRandomNumberGenerator()
+
+    /// The first start of the day: the device's day differs from the last
+    /// start it knows of — its own, or one the snapshot reported (decision
+    /// D6, docs/timer-everywhere.md § The first start of the day).
+    private static func isFirstStart(_ now: Date) -> Bool {
+      #if targetEnvironment(simulator)
+        if UserDefaults.standard.bool(forKey: "timerActivity.sim.first") { return true }
+      #endif
+      return (UserDefaults.standard.string(forKey: lastStartKey) ?? "") < WidgetText.iso(now)
+    }
+
+    private static func markStarted(_ now: Date) {
+      UserDefaults.standard.set(WidgetText.iso(now), forKey: lastStartKey)
+    }
+
+    /// A start the snapshot knows of (in the app, on another device, with the
+    /// activity off) counts, read whenever no start is being made.
+    private static func noteStartDay(_ day: String) {
+      let known = UserDefaults.standard.string(forKey: lastStartKey) ?? ""
+      if day > known { UserDefaults.standard.set(day, forKey: lastStartKey) }
+    }
+
+    /// In the Simulator only, to record each move: `timerActivity.sim.start`
+    /// and `timerActivity.sim.stop` force those moves, and
+    /// `timerActivity.sim.first` makes every start the day's first.
+    private static func debugMove(stop: Bool = false) -> NinjaMove? {
+      #if targetEnvironment(simulator)
+        let key = stop ? "timerActivity.sim.stop" : "timerActivity.sim.start"
+        return UserDefaults.standard.string(forKey: key).flatMap(NinjaMove.init(rawValue:))
+      #else
+        return nil
+      #endif
     }
 
     // MARK: From the buttons
@@ -151,22 +345,63 @@
       let (a, i) = found
       let offline = await Self.isOffline()
       var state = a.content.state
+      let row = state.rows[i]
+      // Stop now, from "Still on it?", breathes out.
+      let asked = state.askingRow?.sinceMs == row.sinceMs && (row.stillOnItAt.map { $0 <= at } ?? false)
       state.rows[i].stoppedAt = at
-      state.rows[i].frozenAt = TimerActivityState.frozen(since: state.rows[i].since, tap: at)
+      state.rows[i].frozenAt = TimerActivityState.frozen(since: row.since, tap: at)
       state.rows[i].sync = offline ? .offline : .syncing
       state.runningCount = max(0, state.runningCount - 1)
+      state.animate = await Self.motionNow()
+      // The meaning first: the clock frozen and greyed, with the wink (or
+      // the breath out); the stamped back follows. Several timers: a cut.
+      var move: NinjaMove?
+      if state.animate, state.rows.count == 1 {
+        move =
+          asked
+          ? .exhale
+          : pick(
+            Self.debugMove(stop: true)
+              ?? cast.next(for: .stopped(after: at.timeIntervalSince(row.since)), at: at, using: &Self.random))
+      }
+      turns += 1
+      let turn = turns
+      moves[a.id] = move == nil ? nil : turn
+      if waiting?.id == a.id { waiting = nil }
+      state.beat = move?.opening
+      state.moving = move == nil ? nil : true
       await a.update(ActivityContent(state: state, staleDate: state.staleDate))
       let id = a.id
       Self.later("timer.stop") {
-        try? await Task.sleep(nanoseconds: Self.stopHold)
-        await TimerActivityController.shared.afterStop(id)
+        await TimerActivityController.shared.stamp(id, move: move, turn: turn)
       }
+    }
+
+    /// The stop's second beat, the stamped back, then — after the hold —
+    /// the summary.
+    private func stamp(_ id: String, move: NinjaMove?, turn: Int) async {
+      if let move {
+        try? await Task.sleep(nanoseconds: UInt64(move.stampAfter * 1_000_000_000))
+        if moves[id] == turn, let a = A.activities.first(where: { $0.id == id }),
+          a.activityState != .ended
+        {
+          var state = a.content.state
+          state.beat = .stamped
+          state.moving = true
+          await a.update(ActivityContent(state: state, staleDate: state.staleDate))
+        }
+      }
+      try? await Task.sleep(nanoseconds: UInt64(Self.stopHold * 1_000_000_000))
+      if moves[id] == turn { moves[id] = nil }
+      await afterStop(id)
     }
 
     private func afterStop(_ id: String) async {
       guard let a = A.activities.first(where: { $0.id == id }), a.activityState != .ended
       else { return }
       var state = a.content.state
+      state.beat = nil
+      state.moving = nil
       let queued = Set(WidgetFiles.pendingStops().keys)
       if state.running.isEmpty {
         Self.cancelReminder()
@@ -193,7 +428,18 @@
       let (a, i) = found
       var state = a.content.state
       state.rows[i].stillOnItAt = state.stillOnItAfter.map { at.addingTimeInterval(TimeInterval($0)) }
-      await replace(a, with: state)
+      // At your service: the fresh activity salutes.
+      state.animate = await Self.motionNow()
+      let salute = state.animate && state.rows.count == 1
+      state.beat = salute ? NinjaMove.salute.opening : nil
+      state.moving = nil
+      if let fresh = await replace(a, with: state), salute {
+        // In the Simulator the Island emptied for ~3 s while the fresh
+        // activity took the old one's place: the salute waits for it.
+        var steps = NinjaMove.salute.start(alert: false)
+        steps[0].after += Self.freshAppears
+        play(steps, on: fresh.id, moving: true, deferInFront: false)
+      }
     }
 
     /// Undo Stop: the session goes on as if never stopped, in a fresh
@@ -224,6 +470,8 @@
       // Today was frozen with the stop; as of now it can't be one countup.
       state.todayStart = nil
       state.todayValue = nil
+      state.beat = nil
+      state.moving = nil
       await replace(a, with: state)
     }
 
@@ -244,21 +492,31 @@
     }
 
     /// A new activity in place of [a] (new first, so the Island never
-    /// empties), else an update of it when iOS refuses a new one.
-    private func replace(_ a: A, with state: TimerActivityState) async {
-      if start(state, userId: a.attributes.userId) != nil {
+    /// empties), else an update of it when iOS refuses a new one; the one
+    /// that now shows.
+    @discardableResult
+    private func replace(_ a: A, with state: TimerActivityState) async -> A? {
+      moves[a.id] = nil
+      if let fresh = start(state, userId: a.attributes.userId) {
         await a.end(nil, dismissalPolicy: .immediate)
+        return fresh
       } else if a.activityState != .ended {
         await a.update(ActivityContent(state: state, staleDate: state.staleDate))
+        return a
       }
+      return nil
     }
 
     @discardableResult
     private func start(_ state: TimerActivityState, userId: String) -> A? {
       do {
+        // A staleDate already past is left out: in the Simulator a request
+        // carrying one put nothing on screen. The views draw the question
+        // anyway once `asOf` is past it (`TimerFace`).
+        let stale = state.staleDate.flatMap { $0 > Date() ? $0 : nil }
         let a = try A.request(
           attributes: TimerActivityAttributes(userId: userId),
-          content: ActivityContent(state: state, staleDate: state.staleDate),
+          content: ActivityContent(state: state, staleDate: stale),
           pushType: nil)
         Self.scheduleReminder(state)
         return a
@@ -272,6 +530,9 @@
     /// Ends [a] on [state]: the summary stays on the Lock Screen for the
     /// Undo window (from the stop), then goes.
     private func finish(_ a: A, _ state: TimerActivityState) async {
+      var state = state
+      state.beat = nil
+      state.moving = nil
       let stoppedAt = state.rows.compactMap(\.stoppedAt).max() ?? Date()
       await a.end(
         ActivityContent(state: state, staleDate: nil),

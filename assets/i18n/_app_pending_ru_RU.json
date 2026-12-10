@@ -3472,6 +3472,7 @@
   "timer_started": "Таймер запущен",
   "timer_stopped_at": "Остановлен в :time",
   "timer_tap_to_undo": "Нажмите, чтобы отменить или возобновить",
+  "timer_undo_stop": "Отменить остановку",
   "timer_syncs_when_online": "Синхронизируется при подключении к сети",
   "timer_stopped_elsewhere": "Остановлен на другом устройстве",
   "timer_still_on_it": "Всё ещё работаете?",

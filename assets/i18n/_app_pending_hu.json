@@ -3427,6 +3427,7 @@
   "timer_started": "Időmérő elindítva",
   "timer_stopped_at": "Leállítva: :time",
   "timer_tap_to_undo": "Koppintson a visszavonáshoz vagy a folytatáshoz",
+  "timer_undo_stop": "Leállítás visszavonása",
   "timer_syncs_when_online": "Online állapotban szinkronizál",
   "timer_stopped_elsewhere": "Másik eszközön leállítva",
   "timer_still_on_it": "Még dolgozik rajta?",

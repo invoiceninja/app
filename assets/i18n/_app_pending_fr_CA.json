@@ -3357,6 +3357,7 @@
   "timer_started": "Minuteur démarré",
   "timer_stopped_at": "Arrêté à :time",
   "timer_tap_to_undo": "Touchez pour annuler ou reprendre",
+  "timer_undo_stop": "Annuler l'arrêt",
   "timer_syncs_when_online": "Synchronisé une fois en ligne",
   "timer_stopped_elsewhere": "Arrêté sur un autre appareil",
   "timer_still_on_it": "Toujours dessus ?",

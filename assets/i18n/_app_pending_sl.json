@@ -3471,6 +3471,7 @@
   "timer_started": "Časovnik zagnan",
   "timer_stopped_at": "Ustavljeno ob :time",
   "timer_tap_to_undo": "Tapnite za razveljavitev ali nadaljevanje",
+  "timer_undo_stop": "Razveljavi ustavitev",
   "timer_syncs_when_online": "Sinhronizira se, ko ste povezani",
   "timer_stopped_elsewhere": "Ustavljeno v drugi napravi",
   "timer_still_on_it": "Še delate na tem?",

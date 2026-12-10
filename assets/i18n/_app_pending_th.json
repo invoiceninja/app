@@ -3474,6 +3474,7 @@
   "timer_started": "เริ่มจับเวลาแล้ว",
   "timer_stopped_at": "หยุดเมื่อ :time",
   "timer_tap_to_undo": "แตะเพื่อเลิกทำหรือทำต่อ",
+  "timer_undo_stop": "เลิกทำการหยุด",
   "timer_syncs_when_online": "ซิงค์เมื่อออนไลน์",
   "timer_stopped_elsewhere": "หยุดบนอุปกรณ์อื่นแล้ว",
   "timer_still_on_it": "ยังทำอยู่ไหม",

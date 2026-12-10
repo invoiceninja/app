@@ -183,6 +183,13 @@ struct TimerActivityState: Codable, Hashable {
   var asOf: Date
   var rtl: Bool
   var labels: [String: String]
+  /// While a move plays (docs/timer-everywhere.md § The ninja moves only on
+  /// an event): the pose this update draws, instead of the state's own
+  /// picture. Optional, so an activity started by an older build still
+  /// decodes.
+  var beat: NinjaBeat? = nil
+  /// This update animates to its beat; anything else is a cut.
+  var moving: Bool? = nil
 
   var running: [Row] { rows.filter(\.running) }
 
@@ -204,7 +211,8 @@ struct TimerActivityState: Codable, Hashable {
     "timer_task_of_estimate", "timer_stopped_at", "timer_tap_to_undo",
     "timer_syncs_when_online", "timer_stopped_elsewhere", "timer_still_on_it",
     "timer_keep_going", "timer_stop_now", "timer_stopped_earlier", "timer_open_task",
-    "timer_switch", "task", "today", "stop", "undo", "syncing",
+    "timer_switch", "timer_started", "timer_undo_stop", "task", "today", "stop", "undo",
+    "syncing",
   ]
 
   static let englishLabels: [String: String] = [
@@ -223,6 +231,8 @@ struct TimerActivityState: Codable, Hashable {
     "timer_stopped_earlier": "Stopped earlier? Pick the time",
     "timer_open_task": "Open task",
     "timer_switch": "Switch…",
+    "timer_started": "Timer started",
+    "timer_undo_stop": "Undo Stop",
     "task": "Task",
     "today": "Today",
     "stop": "Stop",

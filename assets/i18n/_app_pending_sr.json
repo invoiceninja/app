@@ -3387,6 +3387,7 @@
   "timer_started": "Tajmer pokrenut",
   "timer_stopped_at": "Zaustavljeno u :time",
   "timer_tap_to_undo": "Dodirnite da poništite ili nastavite",
+  "timer_undo_stop": "Poništi zaustavljanje",
   "timer_syncs_when_online": "Sinhronizuje se kada ste na mreži",
   "timer_stopped_elsewhere": "Zaustavljeno na drugom uređaju",
   "timer_still_on_it": "Još radite na tome?",

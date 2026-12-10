@@ -74,6 +74,7 @@ const List<String> kWidgetStringKeys = [
   'timer_started',
   'timer_stopped_at',
   'timer_tap_to_undo',
+  'timer_undo_stop',
   'timer_syncs_when_online',
   'timer_stopped_elsewhere',
   'timer_still_on_it',

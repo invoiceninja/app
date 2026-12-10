@@ -3392,6 +3392,7 @@
   "timer_started": "Temporitzador iniciat",
   "timer_stopped_at": "Aturat a les :time",
   "timer_tap_to_undo": "Toqueu per desfer o reprendre",
+  "timer_undo_stop": "Desfés l'aturada",
   "timer_syncs_when_online": "Se sincronitza quan hi hagi connexió",
   "timer_stopped_elsewhere": "Aturat en un altre dispositiu",
   "timer_still_on_it": "Encara hi esteu?",

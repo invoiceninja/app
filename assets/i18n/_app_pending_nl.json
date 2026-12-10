@@ -3472,6 +3472,7 @@
   "timer_started": "Timer gestart",
   "timer_stopped_at": "Gestopt om :time",
   "timer_tap_to_undo": "Tik om ongedaan te maken of te hervatten",
+  "timer_undo_stop": "Stop ongedaan maken",
   "timer_syncs_when_online": "Synchroniseert zodra je online bent",
   "timer_stopped_elsewhere": "Gestopt op een ander apparaat",
   "timer_still_on_it": "Nog mee bezig?",

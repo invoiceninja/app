@@ -3475,6 +3475,7 @@
   "timer_started": "Časovač spuštěn",
   "timer_stopped_at": "Zastaveno v :time",
   "timer_tap_to_undo": "Klepnutím vrátíte zpět nebo obnovíte",
+  "timer_undo_stop": "Vrátit zastavení",
   "timer_syncs_when_online": "Synchronizuje se po připojení",
   "timer_stopped_elsewhere": "Zastaveno na jiném zařízení",
   "timer_still_on_it": "Pořád na tom pracujete?",

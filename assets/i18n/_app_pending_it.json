@@ -3472,6 +3472,7 @@
   "timer_started": "Timer avviato",
   "timer_stopped_at": "Fermato alle :time",
   "timer_tap_to_undo": "Tocca per annullare o riprendere",
+  "timer_undo_stop": "Annulla stop",
   "timer_syncs_when_online": "Si sincronizza quando sei online",
   "timer_stopped_elsewhere": "Fermato su un altro dispositivo",
   "timer_still_on_it": "Ci stai ancora lavorando?",

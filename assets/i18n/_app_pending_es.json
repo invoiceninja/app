@@ -3473,6 +3473,7 @@
   "timer_started": "Temporizador iniciado",
   "timer_stopped_at": "Detenido a las :time",
   "timer_tap_to_undo": "Toque para deshacer o reanudar",
+  "timer_undo_stop": "Deshacer detención",
   "timer_syncs_when_online": "Se sincroniza al tener conexión",
   "timer_stopped_elsewhere": "Detenido en otro dispositivo",
   "timer_still_on_it": "¿Sigue en ello?",

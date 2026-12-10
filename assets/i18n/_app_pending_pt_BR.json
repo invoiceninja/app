@@ -3473,6 +3473,7 @@
   "timer_started": "Cronômetro iniciado",
   "timer_stopped_at": "Parado às :time",
   "timer_tap_to_undo": "Toque para desfazer ou retomar",
+  "timer_undo_stop": "Desfazer Parar",
   "timer_syncs_when_online": "Sincroniza quando estiver online",
   "timer_stopped_elsewhere": "Parado em outro dispositivo",
   "timer_still_on_it": "Ainda trabalhando nisso?",

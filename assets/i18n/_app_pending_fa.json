@@ -3480,6 +3480,7 @@
   "timer_started": "تایمر شروع شد",
   "timer_stopped_at": "متوقف‌شده در :time",
   "timer_tap_to_undo": "برای واگرد یا ادامه ضربه بزنید",
+  "timer_undo_stop": "واگرد توقف",
   "timer_syncs_when_online": "هنگام اتصال همگام‌سازی می‌شود",
   "timer_stopped_elsewhere": "در دستگاه دیگری متوقف شد",
   "timer_still_on_it": "هنوز مشغولید؟",

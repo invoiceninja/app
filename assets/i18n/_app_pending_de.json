@@ -3475,6 +3475,7 @@
   "timer_started": "Timer gestartet",
   "timer_stopped_at": "Angehalten um :time",
   "timer_tap_to_undo": "Tippen zum Rückgängigmachen oder Fortsetzen",
+  "timer_undo_stop": "Anhalten rückgängig",
   "timer_syncs_when_online": "Wird synchronisiert, sobald online",
   "timer_stopped_elsewhere": "Auf einem anderen Gerät angehalten",
   "timer_still_on_it": "Noch dabei?",

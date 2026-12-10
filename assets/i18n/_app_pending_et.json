@@ -3388,6 +3388,7 @@
   "timer_started": "Taimer käivitatud",
   "timer_stopped_at": "Peatatud :time",
   "timer_tap_to_undo": "Puudutage tagasivõtmiseks või jätkamiseks",
+  "timer_undo_stop": "Võta peatamine tagasi",
   "timer_syncs_when_online": "Sünkroonitakse võrguühenduse korral",
   "timer_stopped_elsewhere": "Peatatud teises seadmes",
   "timer_still_on_it": "Ikka veel tegemas?",

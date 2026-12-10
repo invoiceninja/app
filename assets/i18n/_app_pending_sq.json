@@ -3474,6 +3474,7 @@
   "timer_started": "Kohëmatësi u nis",
   "timer_stopped_at": "U ndal në :time",
   "timer_tap_to_undo": "Prekni për ta zhbërë ose për ta vazhduar",
+  "timer_undo_stop": "Zhbëj ndalimin",
   "timer_syncs_when_online": "Sinkronizohet kur jeni në linjë",
   "timer_stopped_elsewhere": "U ndal në një pajisje tjetër",
   "timer_still_on_it": "Ende po punoni?",

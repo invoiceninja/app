@@ -3472,6 +3472,7 @@
   "timer_started": "ເລີ່ມໂມງຈັບເວລາແລ້ວ",
   "timer_stopped_at": "ຢຸດເວລາ :time",
   "timer_tap_to_undo": "ແຕະເພື່ອຍ້ອນກັບ ຫຼື ສືບຕໍ່",
+  "timer_undo_stop": "ຍ້ອນກັບການຢຸດ",
   "timer_syncs_when_online": "ຊິງຄ໌ເມື່ອອອນລາຍ",
   "timer_stopped_elsewhere": "ຢຸດໃນອຸປະກອນອື່ນ",
   "timer_still_on_it": "ຍັງເຮັດຢູ່ບໍ?",

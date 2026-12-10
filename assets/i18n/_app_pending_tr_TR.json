@@ -3476,6 +3476,7 @@
   "timer_started": "Zamanlayıcı başlatıldı",
   "timer_stopped_at": "Durduruldu: :time",
   "timer_tap_to_undo": "Geri almak veya devam etmek için dokunun",
+  "timer_undo_stop": "Durdurmayı geri al",
   "timer_syncs_when_online": "Çevrimiçi olunca eşitlenir",
   "timer_stopped_elsewhere": "Başka bir cihazda durduruldu",
   "timer_still_on_it": "Hâlâ devam ediyor musunuz?",

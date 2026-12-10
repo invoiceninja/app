@@ -3692,6 +3692,7 @@
   "timer_started": "Timer started",
   "timer_stopped_at": "Stopped at :time",
   "timer_tap_to_undo": "Tap to undo or resume",
+  "timer_undo_stop": "Undo Stop",
   "timer_syncs_when_online": "Syncs when online",
   "timer_stopped_elsewhere": "Stopped on another device",
   "timer_still_on_it": "Still on it?",

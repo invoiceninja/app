@@ -3388,6 +3388,7 @@
   "timer_started": "Temporizador iniciado",
   "timer_stopped_at": "Parado a las :time",
   "timer_tap_to_undo": "Toca para deshacer o reanudar",
+  "timer_undo_stop": "Deshacer parada",
   "timer_syncs_when_online": "Se sincroniza al tener conexión",
   "timer_stopped_elsewhere": "Parado en otro dispositivo",
   "timer_still_on_it": "¿Sigues con ello?",

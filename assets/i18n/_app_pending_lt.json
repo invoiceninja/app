@@ -3430,6 +3430,7 @@
   "timer_started": "Laikmatis paleistas",
   "timer_stopped_at": "Sustabdyta :time",
   "timer_tap_to_undo": "Bakstelėkite, kad atšauktumėte arba tęstumėte",
+  "timer_undo_stop": "Atšaukti sustabdymą",
   "timer_syncs_when_online": "Bus sinchronizuota prisijungus",
   "timer_stopped_elsewhere": "Sustabdyta kitame įrenginyje",
   "timer_still_on_it": "Vis dar dirbate?",

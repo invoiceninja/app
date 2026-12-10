@@ -3355,6 +3355,7 @@
   "timer_started": "Đã bắt đầu hẹn giờ",
   "timer_stopped_at": "Đã dừng lúc :time",
   "timer_tap_to_undo": "Chạm để hoàn tác hoặc tiếp tục",
+  "timer_undo_stop": "Hoàn tác Dừng",
   "timer_syncs_when_online": "Đồng bộ khi trực tuyến",
   "timer_stopped_elsewhere": "Đã dừng trên thiết bị khác",
   "timer_still_on_it": "Vẫn đang làm chứ?",

@@ -3460,6 +3460,7 @@
   "timer_started": "Cronometru pornit",
   "timer_stopped_at": "Oprit la :time",
   "timer_tap_to_undo": "Atingeți pentru a anula sau a relua",
+  "timer_undo_stop": "Anulați oprirea",
   "timer_syncs_when_online": "Se sincronizează când sunteți online",
   "timer_stopped_elsewhere": "Oprit pe alt dispozitiv",
   "timer_still_on_it": "Încă lucrați la asta?",

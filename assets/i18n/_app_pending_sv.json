@@ -3459,6 +3459,7 @@
   "timer_started": "Timer startad",
   "timer_stopped_at": "Stoppad kl. :time",
   "timer_tap_to_undo": "Tryck för att ångra eller återuppta",
+  "timer_undo_stop": "Ångra Stoppa",
   "timer_syncs_when_online": "Synkas när du är online",
   "timer_stopped_elsewhere": "Stoppad på en annan enhet",
   "timer_still_on_it": "Håller du fortfarande på?",

@@ -3477,6 +3477,7 @@
   "timer_started": "计时器已启动",
   "timer_stopped_at": "已于 :time 停止",
   "timer_tap_to_undo": "轻点以撤销或继续",
+  "timer_undo_stop": "撤销停止",
   "timer_syncs_when_online": "联网后同步",
   "timer_stopped_elsewhere": "已在另一台设备上停止",
   "timer_still_on_it": "还在进行吗？",

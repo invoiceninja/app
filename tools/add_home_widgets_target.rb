@@ -29,11 +29,13 @@ project = Xcodeproj::Project.open(File.join(ROOT, 'Runner.xcodeproj'))
 runner = project.targets.find { |t| t.name == 'Runner' } or abort 'No Runner target'
 
 TARGET = 'HomeWidgets'
-# TimerSurface (the timer block) and TimerActivity (the Live Activity's
-# attributes, controller and LiveActivityIntents) are in the Runner too: iOS
-# runs a LiveActivityIntent in the app's process only when the app has it.
+# TimerSurface (the timer block), TimerActivity (the Live Activity's
+# attributes, controller and LiveActivityIntents) and NinjaCast (the ninja's
+# moves, which the controller picks and plays) are in the Runner too: iOS runs
+# a LiveActivityIntent in the app's process only when the app has it.
 SHARED_WITH_RUNNER = %w[
   WidgetFiles.swift WidgetSnapshot.swift WidgetIntents.swift TimerSurface.swift TimerActivity.swift
+  NinjaCast.swift
 ].freeze
 
 group = project.main_group.children.find { |g| g.display_name == TARGET } ||
@@ -112,6 +114,10 @@ add_resource(target, file_ref(group, 'Localizable.xcstrings'))
 %w[Localizable.xcstrings InfoPlist.xcstrings].each do |name|
   add_resource(runner, file_ref(runner_group, name))
 end
+
+# The first-of-day Live Activity alert's sound: near-silent, named, in the
+# app's bundle (TimerActivityController.alertSound).
+add_resource(runner, file_ref(runner_group, 'timer_silence.caf'))
 
 # Siri phrases: AppShortcuts.strings per .lproj, NOT a String Catalog — Xcode
 # accepts an AppShortcuts catalog only for an iOS 17 deployment target, and the

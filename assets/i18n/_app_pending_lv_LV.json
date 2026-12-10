@@ -3478,6 +3478,7 @@
   "timer_started": "Taimeris sākts",
   "timer_stopped_at": "Apturēts :time",
   "timer_tap_to_undo": "Pieskarieties, lai atsauktu vai turpinātu",
+  "timer_undo_stop": "Atsaukt apturēšanu",
   "timer_syncs_when_online": "Sinhronizēs, kad būsiet tiešsaistē",
   "timer_stopped_elsewhere": "Apturēts citā ierīcē",
   "timer_still_on_it": "Joprojām strādājat?",

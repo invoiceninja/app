@@ -3393,6 +3393,7 @@
   "timer_started": "Timer startet",
   "timer_stopped_at": "Stoppet kl. :time",
   "timer_tap_to_undo": "Tryk for at fortryde eller genoptage",
+  "timer_undo_stop": "Fortryd stop",
   "timer_syncs_when_online": "Synkroniseres, når du er online",
   "timer_stopped_elsewhere": "Stoppet på en anden enhed",
   "timer_still_on_it": "Stadig i gang?",

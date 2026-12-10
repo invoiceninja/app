@@ -3390,6 +3390,7 @@
   "timer_started": "Štoperica pokrenuta",
   "timer_stopped_at": "Zaustavljeno u :time",
   "timer_tap_to_undo": "Dodirnite za poništavanje ili nastavak",
+  "timer_undo_stop": "Poništi zaustavljanje",
   "timer_syncs_when_online": "Sinkronizira se kad budete na mreži",
   "timer_stopped_elsewhere": "Zaustavljeno na drugom uređaju",
   "timer_still_on_it": "Još radite na tome?",

@@ -3388,6 +3388,7 @@
   "timer_started": "កម្មវិធីកំណត់ម៉ោងបានចាប់ផ្តើម",
   "timer_stopped_at": "បានឈប់នៅម៉ោង :time",
   "timer_tap_to_undo": "ប៉ះដើម្បីមិនធ្វើវិញ ឬបន្ត",
+  "timer_undo_stop": "មិនធ្វើវិញនូវការឈប់",
   "timer_syncs_when_online": "ធ្វើសមកាលកម្មនៅពេលមានអ៊ីនធឺណិត",
   "timer_stopped_elsewhere": "បានឈប់នៅលើឧបករណ៍ផ្សេង",
   "timer_still_on_it": "នៅតែធ្វើវាឬ?",

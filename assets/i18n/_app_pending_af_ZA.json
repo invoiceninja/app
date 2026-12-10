@@ -3395,6 +3395,7 @@
   "timer_started": "Tydhouer begin",
   "timer_stopped_at": "Gestop om :time",
   "timer_tap_to_undo": "Tik om te ontdoen of voort te gaan",
+  "timer_undo_stop": "Ontdoen Stop",
   "timer_syncs_when_online": "Sinkroniseer wanneer aanlyn",
   "timer_stopped_elsewhere": "Op 'n ander toestel gestop",
   "timer_still_on_it": "Nog besig?",

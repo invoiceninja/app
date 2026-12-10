@@ -3472,6 +3472,7 @@
   "timer_started": "タイマーを開始しました",
   "timer_stopped_at": ":time に停止",
   "timer_tap_to_undo": "タップして取り消しまたは再開",
+  "timer_undo_stop": "停止を取り消す",
   "timer_syncs_when_online": "オンライン時に同期します",
   "timer_stopped_elsewhere": "別のデバイスで停止しました",
   "timer_still_on_it": "まだ作業中ですか？",

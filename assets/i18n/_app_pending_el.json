@@ -3389,6 +3389,7 @@
   "timer_started": "Το χρονόμετρο ξεκίνησε",
   "timer_stopped_at": "Διακόπηκε στις :time",
   "timer_tap_to_undo": "Πατήστε για αναίρεση ή συνέχιση",
+  "timer_undo_stop": "Αναίρεση διακοπής",
   "timer_syncs_when_online": "Συγχρονίζεται όταν συνδεθείτε",
   "timer_stopped_elsewhere": "Διακόπηκε σε άλλη συσκευή",
   "timer_still_on_it": "Συνεχίζετε ακόμα;",

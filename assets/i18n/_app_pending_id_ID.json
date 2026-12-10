@@ -3394,6 +3394,7 @@
   "timer_started": "Timer dimulai",
   "timer_stopped_at": "Dihentikan pukul :time",
   "timer_tap_to_undo": "Ketuk untuk mengurungkan atau melanjutkan",
+  "timer_undo_stop": "Urungkan Hentikan",
   "timer_syncs_when_online": "Disinkronkan saat online",
   "timer_stopped_elsewhere": "Dihentikan di perangkat lain",
   "timer_still_on_it": "Masih mengerjakannya?",

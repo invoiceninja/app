@@ -207,6 +207,96 @@ if let (s, t) = timerFixture("v1_timer.json"),
   check(data.count < 4096, "under ActivityKit's 4 KB (\(data.count) bytes)")
 }
 
+// An activity started by the build before the moves still decodes: the
+// move's fields are optional.
+if let (_, t) = timerFixture("v1_timer.json"),
+  var state = TimerActivityState.make(
+    block: t, companyNames: [:], strings: [:], rtl: false, stopping: [], now: Date())
+{
+  state.beat = .wink
+  state.moving = true
+  let data = try! JSONEncoder().encode(state)
+  check(try! JSONDecoder().decode(TimerActivityState.self, from: data) == state, "a beat round-trips")
+  var old = try! JSONSerialization.jsonObject(with: data) as! [String: Any]
+  old["beat"] = nil
+  old["moving"] = nil
+  let decoded = try? JSONDecoder().decode(
+    TimerActivityState.self, from: try! JSONSerialization.data(withJSONObject: old))
+  check(decoded != nil && decoded?.beat == nil, "a state with no beat decodes")
+}
+
+// The ninja's moves (docs/timer-everywhere.md § The ninja moves only on an
+// event): the Mac's cast, cut to the phone's.
+struct Seeded: RandomNumberGenerator {
+  var state: UInt64
+  mutating func next() -> UInt64 {
+    state &+= 0x9E37_79B9_7F4A_7C15
+    var z = state
+    z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+    z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+    return z ^ (z >> 31)
+  }
+}
+
+func at(_ hour: Int, month: Int = 10, day: Int = 14) -> Date {
+  var c = DateComponents()
+  (c.year, c.month, c.day, c.hour) = (2026, month, day, hour)
+  return Calendar.current.date(from: c)!
+}
+
+/// [n] draws, each from a cast that has played nothing ([fresh]) or from one
+/// cast that remembers them.
+func draws(_ event: NinjaCast.Event, at date: Date, _ n: Int = 400, fresh: Bool = false)
+  -> [NinjaMove: Int]
+{
+  var cast = NinjaCast()
+  var random = Seeded(state: 7)
+  var seen: [NinjaMove: Int] = [:]
+  for _ in 0..<n {
+    if fresh { cast = NinjaCast() }
+    seen[cast.next(for: event, at: date, using: &random), default: 0] += 1
+  }
+  return seen
+}
+
+let starts = draws(.start(first: false), at: at(9))
+check(Set(starts.keys) == [.wake, .neck], "a start wakes or cracks its neck")
+check(abs((starts[.wake] ?? 0) - (starts[.neck] ?? 0)) < 80, "both favourites, alike")
+let mornings = draws(.start(first: true), at: at(9), fresh: true)
+check(
+  (mornings[.sunrise] ?? 0) > 120 && (mornings[.sunrise] ?? 0) < 280,
+  "the first start before noon: sunrise about half the time")
+check(draws(.start(first: true), at: at(14))[.sunrise] == nil, "no sunrise after noon")
+check(draws(.start(first: true), at: at(3))[.sunrise] == nil, "nor in the small hours")
+check(draws(.start(first: false), at: at(9))[.sunrise] == nil, "nor on a later start")
+check(Set(draws(.stopped(after: 600), at: at(15)).keys) == [.wink], "a stop winks")
+check((draws(.stopped(after: 5 * 3600), at: at(15))[.exhale] ?? 0) > 0, "hours: a breath out")
+var r = Seeded(state: 1)
+check(
+  (0..<50).allSatisfy { _ in
+    var c = NinjaCast(played: ["exhale"])
+    return c.next(for: .stopped(after: 5 * 3600), at: at(15), using: &r) == .wink
+  }, "once is charming: no breath out right after one")
+let ninjaDay = draws(.start(first: true), at: at(9, month: 12, day: 5), 600)
+check(Set(ninjaDay.keys) == [.sunrise, .wake, .neck], "Ninja Day: anything goes")
+
+for move in NinjaMove.allCases {
+  for alert in [false, true] {
+    let steps = move.start(alert: alert)
+    check(steps.last?.beat == .awake, "\(move) ends on the running picture")
+    check(steps.dropFirst().allSatisfy { $0.after >= 0.6 }, "\(move): beats far enough apart")
+    check(steps.reduce(0) { $0 + $1.after } <= 3.2, "\(move): short")
+    check(steps.filter(\.alert).count == (alert ? 1 : 0), "\(move): the alert only when asked")
+    if alert {
+      check(
+        steps.first?.alert == true && steps.first?.beat == move.opening,
+        "\(move): the Island opens on the opening pose")
+    }
+  }
+}
+check(NinjaMove.wink.opening == .wink && NinjaMove.exhale.opening == .exhale, "a stop opens on its beat")
+check(NinjaMove.wake.opening == .asleep && NinjaMove.sunrise.opening == .dawn, "a start opens asleep")
+
 if failures > 0 {
   print("\(failures) widget snapshot contract check(s) failed")
   exit(1)
