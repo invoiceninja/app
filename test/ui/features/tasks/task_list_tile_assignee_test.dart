@@ -19,9 +19,10 @@ import 'package:admin/ui/features/tasks/widgets/task_list_tile.dart';
 
 import '../../../_localization_helper.dart';
 
-/// The leading assigned-user badge on task rows (invoiceninja/app#57):
-/// present in both layouts, empty-but-reserved when unassigned, and yielding
-/// to the selection checkbox in multi-select.
+/// The assigned-user badge on task rows (invoiceninja/app#57): in the leading
+/// slot wherever a pointer keeps that slot (empty-but-reserved when
+/// unassigned, yielding to the selection checkbox in multi-select), and on a
+/// touch device's phone row on the second line, with no leading slot at all.
 ///
 /// Deliberately NOT on `_shell_test_helpers.buildFixture` like its sibling
 /// `task_list_tile_test.dart`: that fixture's real in-memory Drift database
@@ -141,8 +142,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  // The slot cases: the wide table (any device) and a narrow row with a
+  // pointer, the two places the leading slot is kept.
   for (final wide in [true, false]) {
-    final mode = wide ? 'wide' : 'narrow';
+    final mode = wide ? 'wide' : 'narrow, pointer';
+    final variant = wide
+        ? TargetPlatformVariant.only(TargetPlatform.android)
+        : TargetPlatformVariant.only(TargetPlatform.macOS);
 
     testWidgets('$mode: shows the assigned user\'s initials', (tester) async {
       await pumpTile(
@@ -152,7 +158,7 @@ void main() {
       );
       expect(find.text('AL'), findsOneWidget);
       expect(find.byIcon(Icons.person_outline), findsNothing);
-    });
+    }, variant: variant);
 
     testWidgets('$mode: resolves against the row\'s own company rather than '
         'the session, so a company switch mid-flight can\'t mis-resolve it', (
@@ -166,7 +172,7 @@ void main() {
       final avatar = tester.widget<UserAvatar>(find.byType(UserAvatar));
       expect(avatar.companyId, 'co1');
       expect(avatar.userId, 'u1');
-    });
+    }, variant: variant);
 
     testWidgets('$mode: an unassigned task draws no placeholder in the slot '
         '(a person glyph there read as a button), but keeps the slot', (
@@ -176,7 +182,7 @@ void main() {
       expect(find.byIcon(Icons.person_outline), findsNothing);
       expect(find.text('AL'), findsNothing);
       expect(find.byType(LeadingSelectSlot), findsOneWidget);
-    });
+    }, variant: variant);
 
     testWidgets('$mode: a mouse over the empty slot still reveals the '
         'checkbox', (tester) async {
@@ -188,7 +194,7 @@ void main() {
       await mouse.moveTo(tester.getCenter(find.byType(LeadingSelectSlot)));
       await tester.pump();
       expect(find.byType(SelectionCheckbox), findsOneWidget);
-    });
+    }, variant: variant);
 
     testWidgets('$mode: multi-select swaps the badge for the checkbox', (
       tester,
@@ -201,6 +207,45 @@ void main() {
       );
       expect(find.byType(UserAvatar), findsNothing);
       expect(find.byType(SelectionCheckbox), findsOneWidget);
-    });
+    }, variant: variant);
   }
+
+  // A phone (touch, narrow): no leading slot at rest, so the name starts at
+  // the row's padding; the badge rides the second line, and stays there in
+  // multi-select while the slot comes back as the checkbox.
+  group('narrow, touch', () {
+    testWidgets('no leading slot, assigned or not', (tester) async {
+      await pumpTile(tester, task: _task(assignedUserId: 'u1'), wide: false);
+      expect(find.byType(LeadingSelectSlot), findsNothing);
+      await pumpTile(tester, task: _task(), wide: false);
+      expect(find.byType(LeadingSelectSlot), findsNothing);
+    });
+
+    testWidgets('the badge sits under the name, not before it', (tester) async {
+      await pumpTile(tester, task: _task(assignedUserId: 'u1'), wide: false);
+      final badge = tester.getRect(find.text('AL'));
+      final name = tester.getRect(find.text('Task'));
+      expect(badge.top, greaterThan(name.bottom));
+      expect(tester.getSize(find.byType(UserAvatar)), const Size(20, 20));
+    });
+
+    testWidgets('an unassigned task draws no badge and no empty box', (
+      tester,
+    ) async {
+      await pumpTile(tester, task: _task(), wide: false);
+      expect(find.byType(UserAvatar), findsNothing);
+    });
+
+    testWidgets('multi-select brings the slot back as the checkbox and keeps '
+        'the badge on the second line', (tester) async {
+      await pumpTile(
+        tester,
+        task: _task(assignedUserId: 'u1'),
+        wide: false,
+        selecting: true,
+      );
+      expect(find.byType(SelectionCheckbox), findsOneWidget);
+      expect(find.text('AL'), findsOneWidget);
+    });
+  });
 }

@@ -63,7 +63,6 @@ void main() {
     required Task task,
     required bool wide,
     bool selecting = false,
-    bool showAssignee = true,
     FakeCompany company = const FakeCompany(id: 'co1', name: 'Co'),
   }) async {
     final fixture = await buildFixture(companies: [company]);
@@ -80,7 +79,6 @@ void main() {
           columns: const [],
           wide: wide,
           selecting: selecting,
-          showAssignee: showAssignee,
           onTap: () {},
           onSelectTap: () {},
         ),
@@ -264,7 +262,8 @@ void main() {
 
   // invoiceninja/app#183: the phone row's duration was clamped to 76 px
   // and rolled into days, so it read "1d 12h…"; and every row carried a grey
-  // unassigned placeholder the task name needed the room of.
+  // unassigned placeholder the task name needed the room of. Since the phone
+  // row redesign no touch row reserves the slot at rest.
   group('the narrow row (app#183)', () {
     final long = [
       TimeEntry(
@@ -288,13 +287,8 @@ void main() {
       expect(find.textContaining('1d'), findsNothing);
     });
 
-    testWidgets('no assignee column when no task is assigned', (tester) async {
-      await pumpTile(
-        tester,
-        task: _task(log: _stopped),
-        wide: false,
-        showAssignee: false,
-      );
+    testWidgets('no leading slot on a phone at rest', (tester) async {
+      await pumpTile(tester, task: _task(log: _stopped), wide: false);
       expect(find.byType(LeadingSelectSlot), findsNothing);
     });
 
@@ -303,14 +297,8 @@ void main() {
         tester,
         task: _task(log: _stopped),
         wide: false,
-        showAssignee: false,
         selecting: true,
       );
-      expect(find.byType(LeadingSelectSlot), findsOneWidget);
-    });
-
-    testWidgets('a team that assigns keeps it', (tester) async {
-      await pumpTile(tester, task: _task(log: _stopped), wide: false);
       expect(find.byType(LeadingSelectSlot), findsOneWidget);
     });
   });
