@@ -844,11 +844,9 @@ class _MenuBarSection extends StatelessWidget {
           SettingRow.toggle(
             icon: const Icon(Icons.animation),
             title: context.tr('menu_bar_animations'),
-            subtitle: context.tr(
-              menuBarIsMac
-                  ? 'menu_bar_animations_help'
-                  : 'menu_bar_animations_help_tray',
-            ),
+            subtitle: menuBarIsMac
+                ? context.tr('menu_bar_animations_help')
+                : context.tr('menu_bar_animations_help_tray'),
             value: animated.value,
             onChanged: shown.value ? animated.set : null,
           ),
