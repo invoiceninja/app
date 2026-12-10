@@ -945,6 +945,14 @@ The same user also issues donation receipts ("Spende" / Zuwendungsbestätigung) 
 
 The task timer is coming to the iPhone's Live Activity (Lock Screen, Dynamic Island, StandBy, the Watch's Smart Stack) and Android's ongoing notification (design: `~/.claude/plans/timer-everywhere-design/`). Each updates itself only while the app runs on that phone, so a timer stopped on the Mac, the web or another phone keeps ticking on a phone whose app is asleep, and an iPhone's activity is also mirrored into its Mac's menu bar beside the Mac's own ninja. **Asks, in order:** (1) push-to-update on hosted: on any change to a task's `time_log` that starts or stops a timer, send the user's registered iPhones an ActivityKit `update` / `end` push (APNs, `liveactivity` push type, the activity's push token, which the app registers per device) and the Play build an FCM data message, so the timer stops everywhere within seconds; a route to register and drop those tokens per device and user. (2) Later, push-to-start as an opt-in ("Show timers started on other devices", off by default), since Apple requires an alert with it. Self-hosted servers can't send Apple pushes (no key) and the F-Droid build has no FCM, so both keep the honest fallback: the timer corrects itself when the app next runs. Until (1) ships the iPhone part is on TestFlight only; whether it goes public without push is Hillel's call.
 
+### H22. The bug-report form has no Linux (or macOS) option for the Flutter app — **O** (held: Hillel 2026-12-10)
+
+invoiceninja/invoiceninja's issue form offers the interface "Flutter (Android/iOS/Windows Desktop)", so a Flatpak user on Arch Linux had nowhere to say so (invoiceninja/app#247, transferred from the main repo). **Ask:** add Linux and macOS to that option (`.github/ISSUE_TEMPLATE`), or point Flutter app reports at invoiceninja/app.
+
+### H23. Calculate Taxes gives 0% silently when no tax region is selected, and clears the default tax — **O** (found 2026-12-10, invoiceninja/app#247; held)
+
+A German company with Calculate Taxes on and no region ticked under it got 0% on every line: `BaseRule::isTaxableRegion` is false unless the client's region has `tax_all_subregions` or its subregion `apply_tax`, and nothing tells the user. Every company save carrying `calculate_taxes: true` also blanks `settings.tax_name1..3` / `tax_rate1..3` (`UpdateCompanyRequest::prepareForValidation`), so the Default Tax Rate the user picked came back empty (the app now hides that picker while the switch is on, React still shows it). The user wanted "the standard tax on everything unless a product or line overrides it" with automatic taxes. **Asks:** select the company's own country (or say why it's 0%) when Calculate Taxes is turned on; consider honouring a default rate for domestic sales instead of clearing it.
+
 ### R. Reports — what the client works around — **O**
 
 Found while rebuilding the Reports screen (2026-10), from `app/Export/CSV/BaseExport.php`, the
