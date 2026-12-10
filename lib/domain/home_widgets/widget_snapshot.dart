@@ -13,6 +13,8 @@
 /// Ninja" instead of guessing.
 library;
 
+import 'package:admin/domain/home_widgets/timer_surface.dart';
+
 const int kWidgetSnapshotVersion = 1;
 
 /// The periods a Business snapshot widget can show. The wire value is the
@@ -60,6 +62,7 @@ class WidgetSnapshot {
     this.activeCompanyId = '',
     this.strings = const {},
     this.companies = const [],
+    this.timer = const TimerSurface.off(),
   });
 
   /// What every session end leaves behind: the widgets say "Sign in", not
@@ -69,7 +72,8 @@ class WidgetSnapshot {
       userId = '',
       appLock = false,
       activeCompanyId = '',
-      companies = const [];
+      companies = const [],
+      timer = const TimerSurface.off();
 
   final bool signedIn;
   final String userId;
@@ -88,6 +92,11 @@ class WidgetSnapshot {
   final Map<String, String> strings;
   final List<WidgetCompany> companies;
 
+  /// The running timer outside the app — the Live Activity, the Android Live
+  /// Update, the Controls (`docs/timer-everywhere.md`). Versioned on its own;
+  /// the widgets above ignore it. Off when signed out.
+  final TimerSurface timer;
+
   Map<String, Object?> toJson({required DateTime writtenAt}) => {
     'v': kWidgetSnapshotVersion,
     'writtenAt': writtenAt.millisecondsSinceEpoch,
@@ -98,6 +107,7 @@ class WidgetSnapshot {
     if (signedIn) 'activeCompanyId': activeCompanyId,
     'strings': strings,
     'companies': [for (final c in companies) c.toJson()],
+    'timer': timer.toJson(),
   };
 
   /// The payload without its write time — what the publisher compares, so an

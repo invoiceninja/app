@@ -44,7 +44,28 @@
     "email_invoice": "T:email_invoice",
     "this_month": "T:this_month",
     "last30_days": "T:last30_days",
-    "this_year": "T:this_year"
+    "this_year": "T:this_year",
+    "task": "T:task",
+    "resume": "T:resume",
+    "undo": "T:undo",
+    "syncing": "T:syncing",
+    "timer_running": "T:timer_running",
+    "timer_running_count": "T:timer_running_count",
+    "timer_since": "T:timer_since",
+    "timer_since_yesterday": "T:timer_since_yesterday",
+    "timer_task_of_estimate": "T:timer_task_of_estimate",
+    "timer_started": "T:timer_started",
+    "timer_stopped_at": "T:timer_stopped_at",
+    "timer_tap_to_undo": "T:timer_tap_to_undo",
+    "timer_syncs_when_online": "T:timer_syncs_when_online",
+    "timer_stopped_elsewhere": "T:timer_stopped_elsewhere",
+    "timer_still_on_it": "T:timer_still_on_it",
+    "timer_keep_going": "T:timer_keep_going",
+    "timer_stop_now": "T:timer_stop_now",
+    "timer_stopped_earlier": "T:timer_stopped_earlier",
+    "timer_open_task": "T:timer_open_task",
+    "timer_choose_task": "T:timer_choose_task",
+    "timer_switch": "T:timer_switch"
   },
   "companies": [
     {
@@ -154,5 +175,9 @@
         "doneSeconds": 0
       }
     }
-  ]
+  ],
+  "timer": {
+    "v": 1,
+    "enabled": false
+  }
 }

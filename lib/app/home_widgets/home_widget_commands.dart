@@ -6,8 +6,10 @@ import 'package:logging/logging.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/repositories/auth/auth_session.dart';
 import 'package:admin/data/repositories/task_repository.dart'
-    show TimerStopResult;
+    show TimerReopenResult, TimerStopResult;
 import 'package:admin/data/services/home_widget_bridge.dart';
+import 'package:admin/domain/home_widgets/timer_surface.dart'
+    show kTimerUndoWindow;
 import 'package:admin/domain/home_widgets/widget_command.dart';
 
 final _log = Logger('HomeWidgetCommands');
@@ -73,6 +75,76 @@ class WidgetSessionEndedException implements Exception {
   String toString() => 'The session ended while the widget command applied';
 }
 
+/// What a quick start from outside the app came to.
+enum QuickStartResult {
+  /// Started, at the time of the tap.
+  started,
+
+  /// Running already — a second tap, or started in the app since. Nothing to
+  /// say.
+  running,
+
+  /// No longer a plain start (a booking appeared, the task was invoiced, the
+  /// user may not edit it): nothing written. The user is told, and opens the
+  /// task to start it there.
+  refused,
+}
+
+/// Starts a task in place for a quick start ([WidgetCommandKind.quickStart]),
+/// at [startAt]: `TaskActions.startInBackground` in the app. Throws
+/// [WidgetSessionEndedException] when [stillCurrent] turns false before it
+/// saves, like [StopTimer].
+typedef QuickStartTimer =
+    Future<QuickStartResult> Function({
+      required String companyId,
+      required String taskId,
+      required DateTime startAt,
+      required bool Function() stillCurrent,
+    });
+
+/// Reopens a stopped session for an Undo Stop:
+/// `TaskRepository.reopenStoppedTimer` in the app.
+typedef ReopenTimer =
+    Future<TimerReopenResult> Function({
+      required String companyId,
+      required String taskId,
+      required DateTime runningSince,
+      required bool Function(Task task) only,
+    });
+
+/// What a commands-only drain ([HomeWidgetCommands.drainCommandsOnly]) left
+/// behind, for the native side's "Syncing" (D3).
+class CommandsDrainResult {
+  const CommandsDrainResult({
+    required this.signedIn,
+    this.waiting = 0,
+    this.unsent = 0,
+  });
+
+  final bool signedIn;
+
+  /// Commands still queued: deferred to another company, or failed.
+  final int waiting;
+
+  /// Outbox rows for the tasks the pass touched that haven't reached the
+  /// server (offline, a server error).
+  final int unsent;
+
+  /// Everything the commands asked for is on the server.
+  bool get synced => signedIn && waiting == 0 && unsent == 0;
+
+  Map<String, Object?> toJson() => {
+    'signedIn': signedIn,
+    'synced': synced,
+    'waiting': waiting,
+    'unsent': unsent,
+  };
+}
+
+/// How long a commands-only drain waits for the outbox: well inside an
+/// Android `shortService`'s three minutes.
+const Duration kCommandsDrainTimeout = Duration(seconds: 45);
+
 /// Opens a task and starts its timer for a widget's Start — the app's deep
 /// link choreography (held while locked, company switched behind its
 /// guards), then the same start a tap in the app makes. Not awaited by the
@@ -94,6 +166,12 @@ class HomeWidgetCommands {
     required this.session,
     required this.stopTimer,
     this.startTask,
+    this.quickStart,
+    this.reopenTimer,
+    this.keepGoing,
+    this.inForm,
+    this.syncOutbox,
+    this.unsentFor,
     this.onOutcome,
     this.onHandled,
     DateTime Function()? now,
@@ -112,6 +190,27 @@ class HomeWidgetCommands {
   /// a test harness): a start waits in its file for the next pass.
   StartTask? startTask;
 
+  /// A quick start from outside the app; null keeps it waiting in its file.
+  final QuickStartTimer? quickStart;
+
+  /// An Undo Stop; null keeps it waiting.
+  final ReopenTimer? reopenTimer;
+
+  /// Records a Keep going (`DevicePrefKeys.timerKeepGoing`), which moves the
+  /// session's "Still on it?" on; null keeps it waiting.
+  final Future<void> Function(WidgetCommand command)? keepGoing;
+
+  /// The active company's task open in its edit form: Stop all leaves it
+  /// running, since the form holds its timer as a draft until Save (D8).
+  final String? Function()? inForm;
+
+  /// Sends the active company's outbox now — `SyncRepository.flushNow` — for
+  /// a commands-only drain. Null sends nothing.
+  final Future<void> Function(String companyId)? syncOutbox;
+
+  /// How many outbox rows for [taskIds] are still unsent.
+  final Future<int> Function(String companyId, Set<String> taskIds)? unsentFor;
+
   /// Told of every command handled — the app toasts [changedElsewhere],
   /// [expired], and (once per command per run) [deferred].
   final void Function(WidgetCommand command, WidgetCommandOutcome outcome)?
@@ -119,6 +218,9 @@ class HomeWidgetCommands {
   final DateTime Function() _now;
 
   final Set<String> _applied = {};
+
+  /// The tasks a command wrote to, per company, since the last drain.
+  final Map<String, Set<String>> _touched = {};
   StreamSubscription<void>? _sub;
   Future<void>? _running;
   bool _again = false;
@@ -217,17 +319,38 @@ class HomeWidgetCommands {
     if (_now().difference(command.at) > maxAge) {
       return WidgetCommandOutcome.expired;
     }
-    if (!s.companies.any((c) => c.id == command.companyId)) {
+    if (command.kind != WidgetCommandKind.stopAll &&
+        !s.companies.any((c) => c.id == command.companyId)) {
       return WidgetCommandOutcome.discarded;
     }
     if (_applied.contains(command.id)) return WidgetCommandOutcome.skipped;
-    // The outbox and the edit rule belong to the active company: a stop for
+    // The outbox and the edit rule belong to the active company: a write for
     // another one waits until the user is in it. A start doesn't wait — the
-    // user is opening the app on it, and its link switches company itself.
-    if (command.kind == WidgetCommandKind.stop &&
-        command.companyId != s.currentCompanyId) {
+    // user is opening the app on it, and its link switches company itself —
+    // nor does a Keep going, which writes nothing to the server. A Stop all
+    // decides per timer.
+    final waits = switch (command.kind) {
+      WidgetCommandKind.stop ||
+      WidgetCommandKind.quickStart ||
+      WidgetCommandKind.undoStop => true,
+      _ => false,
+    };
+    if (waits && command.companyId != s.currentCompanyId) {
       return WidgetCommandOutcome.deferred;
     }
+    bool stillCurrent() {
+      final now = session.value;
+      return now != null &&
+          now.userId == s.userId &&
+          now.currentCompanyId == s.currentCompanyId;
+    }
+
+    bool canEdit(Task task) => s.canEditRecord(
+      'task',
+      createdBy: task.userId,
+      assignedTo: task.assignedUserId,
+      recordId: task.id,
+    );
     switch (command.kind) {
       case WidgetCommandKind.start:
         final start = startTask;
@@ -249,29 +372,183 @@ class HomeWidgetCommands {
           taskId: command.taskId,
           stopAt: command.at,
           runningSince: command.runningSince!,
-          only: (task) => s.canEditRecord(
-            'task',
-            createdBy: task.userId,
-            assignedTo: task.assignedUserId,
-            recordId: task.id,
-          ),
-          stillCurrent: () {
-            final now = session.value;
-            return now != null &&
-                now.userId == s.userId &&
-                now.currentCompanyId == s.currentCompanyId;
-          },
+          only: canEdit,
+          stillCurrent: stillCurrent,
         );
         _applied.add(command.id);
-        return switch (result) {
-          TimerStopResult.stopped => WidgetCommandOutcome.applied,
-          TimerStopResult.changedElsewhere =>
-            WidgetCommandOutcome.changedElsewhere,
-          TimerStopResult.missing ||
-          TimerStopResult.notRunning ||
-          TimerStopResult.refused => WidgetCommandOutcome.skipped,
-        };
+        if (result == TimerStopResult.stopped) {
+          _touch(command.companyId, command.taskId);
+        }
+        return _stopOutcome(result);
+      case WidgetCommandKind.stopAll:
+        return _stopAll(s, command, canEdit, stillCurrent);
+      case WidgetCommandKind.quickStart:
+        final start = quickStart;
+        if (start == null) return WidgetCommandOutcome.deferred;
+        final result = await start(
+          companyId: command.companyId,
+          taskId: command.taskId,
+          startAt: command.at,
+          stillCurrent: stillCurrent,
+        );
+        _applied.add(command.id);
+        switch (result) {
+          case QuickStartResult.started:
+            _touch(command.companyId, command.taskId);
+            return WidgetCommandOutcome.applied;
+          case QuickStartResult.running:
+            return WidgetCommandOutcome.skipped;
+          case QuickStartResult.refused:
+            return WidgetCommandOutcome.changedElsewhere;
+        }
+      case WidgetCommandKind.undoStop:
+        // Only from the stopped card, which lives as long as the window: one
+        // tapped later would bill the time since the stop as worked.
+        if (command.at.difference(command.stoppedAt!) > kTimerUndoWindow) {
+          return WidgetCommandOutcome.discarded;
+        }
+        final reopen = reopenTimer;
+        if (reopen == null) return WidgetCommandOutcome.deferred;
+        final result = await reopen(
+          companyId: command.companyId,
+          taskId: command.taskId,
+          runningSince: command.runningSince!,
+          only: canEdit,
+        );
+        _applied.add(command.id);
+        switch (result) {
+          case TimerReopenResult.reopened:
+            _touch(command.companyId, command.taskId);
+            return WidgetCommandOutcome.applied;
+          case TimerReopenResult.changedElsewhere:
+            return WidgetCommandOutcome.changedElsewhere;
+          case TimerReopenResult.running ||
+              TimerReopenResult.missing ||
+              TimerReopenResult.refused:
+            return WidgetCommandOutcome.skipped;
+        }
+      case WidgetCommandKind.keepGoing:
+        final record = keepGoing;
+        if (record == null) return WidgetCommandOutcome.deferred;
+        await record(command);
+        _applied.add(command.id);
+        return WidgetCommandOutcome.applied;
     }
+  }
+
+  /// A Stop all: each timer stopped as its own stop would be — at the tap,
+  /// guarded by the start the native side showed — except one open in its
+  /// edit form. A timer of another company waits for it, and keeps the
+  /// command; the ones handled already this run are skipped when it comes
+  /// round again (and after a restart, a second stop of a stopped timer is a
+  /// quiet `notRunning`).
+  Future<WidgetCommandOutcome> _stopAll(
+    AuthSession s,
+    WidgetCommand command,
+    bool Function(Task task) canEdit,
+    bool Function() stillCurrent,
+  ) async {
+    var deferred = false;
+    var stopped = false;
+    var changed = false;
+    final skip = inForm?.call();
+    for (final t in command.timers) {
+      if (!s.companies.any((c) => c.id == t.companyId)) continue;
+      // Handled in an earlier pass of this run, in its own company.
+      final key = '${command.id}/${t.companyId}/${t.taskId}';
+      if (_applied.contains(key)) continue;
+      if (t.companyId != s.currentCompanyId) {
+        deferred = true;
+        continue;
+      }
+      final result = await stopTimer(
+        companyId: t.companyId,
+        taskId: t.taskId,
+        stopAt: command.at,
+        runningSince: t.runningSince,
+        only: (task) => task.id != skip && canEdit(task),
+        stillCurrent: stillCurrent,
+      );
+      _applied.add(key);
+      switch (_stopOutcome(result)) {
+        case WidgetCommandOutcome.applied:
+          stopped = true;
+          _touch(t.companyId, t.taskId);
+        case WidgetCommandOutcome.changedElsewhere:
+          changed = true;
+        case _:
+          break;
+      }
+    }
+    if (deferred) return WidgetCommandOutcome.deferred;
+    _applied.add(command.id);
+    if (changed) return WidgetCommandOutcome.changedElsewhere;
+    return stopped
+        ? WidgetCommandOutcome.applied
+        : WidgetCommandOutcome.skipped;
+  }
+
+  static WidgetCommandOutcome _stopOutcome(TimerStopResult result) =>
+      switch (result) {
+        TimerStopResult.stopped => WidgetCommandOutcome.applied,
+        TimerStopResult.changedElsewhere =>
+          WidgetCommandOutcome.changedElsewhere,
+        TimerStopResult.missing ||
+        TimerStopResult.notRunning ||
+        TimerStopResult.refused => WidgetCommandOutcome.skipped,
+      };
+
+  void _touch(String companyId, String taskId) =>
+      (_touched[companyId] ??= {}).add(taskId);
+
+  /// Answers the native side's `drainCommands` from now on — D3's
+  /// commands-only path (an Android Stop from the notification or the wrist,
+  /// run by a short service on the app's one engine). Set by `main.dart` once
+  /// the session is restored.
+  void listenForDrain() {
+    bridge.onDrainCommands = () async => (await drainCommandsOnly()).toJson();
+  }
+
+  /// Applies every queued command, then sends the active company's outbox and
+  /// says what is left: no UI, no sync beyond these commands' own rows and
+  /// whatever the outbox's strict order queued ahead of them. Never throws.
+  Future<CommandsDrainResult> drainCommandsOnly({
+    Duration timeout = kCommandsDrainTimeout,
+  }) async {
+    await run();
+    // A pass already running when this was asked returns before the pass
+    // that includes the command just queued.
+    while (_running != null) {
+      await _running;
+    }
+    final s = session.value;
+    if (s == null) return const CommandsDrainResult(signedIn: false);
+    final companyId = s.currentCompanyId;
+    final touched = _touched.remove(companyId) ?? const <String>{};
+    try {
+      if (touched.isNotEmpty) {
+        await syncOutbox?.call(companyId).timeout(timeout);
+      }
+    } catch (e) {
+      // Offline or a server error: the rows stay queued and go with the next
+      // drain; the native side says "Syncs when online".
+      _log.fine('Commands drain left rows unsent: $e');
+    }
+    var unsent = 0;
+    try {
+      if (touched.isNotEmpty) {
+        unsent = await unsentFor?.call(companyId, touched) ?? 0;
+      }
+    } catch (_) {}
+    var waiting = 0;
+    try {
+      waiting = (await bridge.takeCommands()).length;
+    } catch (_) {}
+    return CommandsDrainResult(
+      signedIn: true,
+      waiting: waiting,
+      unsent: unsent,
+    );
   }
 
   void dispose() {

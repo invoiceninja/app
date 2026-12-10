@@ -76,10 +76,14 @@ import 'package:admin/data/services/docuninja/docuninja_api.dart';
 import 'package:admin/data/services/docuninja/docuninja_client.dart';
 import 'package:admin/data/services/docuninja/docuninja_realtime.dart';
 import 'package:admin/data/services/docuninja/docuninja_login_api.dart';
+import 'package:admin/domain/home_widgets/timer_surface.dart'
+    show StillOnItAfter, keepGoingKey, parseKeepGoing, recordKeepGoing;
 import 'package:admin/domain/home_widgets/widget_command.dart'
     show WidgetCommandKind;
 import 'package:admin/app/home_widgets/home_widget_publisher.dart';
 import 'package:admin/app/home_widgets/home_widget_reader.dart';
+import 'package:admin/app/home_widgets/timer_surface_settings.dart';
+import 'package:admin/data/models/domain/task.dart' show TaskDerived;
 import 'package:admin/app/screenshot_window_controller.dart';
 import 'package:admin/app/router.dart';
 import 'package:admin/app/search_focus_registry.dart';
@@ -173,6 +177,8 @@ import 'package:admin/data/services/activities_api.dart';
 import 'package:admin/data/services/api_client.dart';
 import 'package:admin/data/services/assistant/assistant_device_records.dart';
 import 'package:admin/ui/core/utils/phone_actions.dart' show contactClock;
+import 'package:admin/ui/features/tasks/widgets/task_actions.dart'
+    show TaskActions;
 import 'package:admin/ui/features/assistant/tools/account_tools.dart';
 import 'package:admin/ui/features/assistant/tools/assistant_device_handlers.dart';
 import 'package:admin/data/services/api_exception.dart';
@@ -1055,12 +1061,47 @@ class Services implements SidebarBadgeContext {
     fallback: true,
   );
 
-  /// Whether its icon moves.
+  /// Whether its icon moves — Animate the Icon, which the timer outside the
+  /// app follows too (docs/timer-everywhere.md).
   late final DevicePref<bool> menuBarAnimations = DevicePref<bool>(
     devicePrefs,
     DevicePrefKeys.menuBarAnimations,
     fallback: true,
   );
+
+  /// The running timer outside the app — the iPhone's Live Activity, Android's
+  /// timer notification (docs/timer-everywhere.md) — on or off.
+  late final DevicePref<bool> timerEverywhere = DevicePref<bool>(
+    devicePrefs,
+    DevicePrefKeys.timerEverywhere,
+    fallback: true,
+  );
+
+  /// Show task names on the iPhone's Lock Screen (D2: hidden by default).
+  late final DevicePref<bool> timerLockScreenNames = DevicePref<bool>(
+    devicePrefs,
+    DevicePrefKeys.timerLockScreenNames,
+    fallback: false,
+  );
+
+  /// "Ask if a timer is still running after" (`StillOnItAfter.stored`).
+  late final DevicePref<String> timerStillOnItAfter = DevicePref<String>(
+    devicePrefs,
+    DevicePrefKeys.timerStillOnItAfter,
+    fallback: StillOnItAfter.fallback.stored,
+  );
+
+  /// Each running session's last Keep going (`parseKeepGoing`).
+  late final DevicePref<String> timerKeepGoing = DevicePref<String>(
+    devicePrefs,
+    DevicePrefKeys.timerKeepGoing,
+    fallback: '',
+  );
+
+  /// The active company's task open in its edit form, set by `main.dart` from
+  /// the route: the timer outside the app offers Open task instead of Stop
+  /// for it, and Stop all leaves it running (D8).
+  final ValueNotifier<String?> taskInForm = ValueNotifier<String?>(null);
 
   /// Device Settings → Security → "Lock after inactivity" (docs/soft-lock.md).
   /// Read by `SoftLockController`; the Security tab reads it through its root
@@ -2951,6 +2992,7 @@ class Services implements SidebarBadgeContext {
           dashboard: dashboardRepo,
           tasks: entities.tasks,
           clients: entities.clients,
+          projects: entities.projects,
           navFilters: () async => (await db.navStateDao.current())?.filtersJson,
           formatterFor: (companyId) => services.formatterFor(companyId),
         ),
@@ -2960,6 +3002,15 @@ class Services implements SidebarBadgeContext {
             )
             .map((_) {}),
         fetchRequests: fetchRequests.stream,
+        // Read when the publisher starts, after `services` exists.
+        timer: TimerSurfaceSettings(
+          enabled: _LateListenable(() => services.timerEverywhere),
+          lockScreenNames: _LateListenable(() => services.timerLockScreenNames),
+          animate: _LateListenable(() => services.menuBarAnimations),
+          stillOnItAfter: _LateListenable(() => services.timerStillOnItAfter),
+          keepGoing: _LateListenable(() => services.timerKeepGoing),
+          inForm: _LateListenable(() => services.taskInForm),
+        ),
       );
       homeWidgetPublisher = publisher;
       // A deferred stop is announced once per run, not on every resume.
@@ -3002,14 +3053,88 @@ class Services implements SidebarBadgeContext {
                 only: only,
               );
             },
+        // A quick start from outside the app: the menu bar's own start, at the
+        // tap's time. Read first so a second tap, or a start made in the app
+        // since, is no news.
+        quickStart:
+            ({
+              required companyId,
+              required taskId,
+              required startAt,
+              required stillCurrent,
+            }) async {
+              final id = await entities.tasks.resolveId(taskId);
+              final before = await entities.tasks
+                  .watch(companyId: companyId, id: id)
+                  .first;
+              if (before?.isRunning ?? false) return QuickStartResult.running;
+              if (!stillCurrent()) throw const WidgetSessionEndedException();
+              final started = await TaskActions.startInBackground(
+                services,
+                companyId: companyId,
+                taskId: id,
+                at: startAt,
+                tr: (key) => publisher.translate(key) ?? key,
+              );
+              return started
+                  ? QuickStartResult.started
+                  : QuickStartResult.refused;
+            },
+        reopenTimer:
+            ({
+              required companyId,
+              required taskId,
+              required runningSince,
+              required only,
+            }) async => entities.tasks.reopenStoppedTimer(
+              companyId: companyId,
+              taskId: await entities.tasks.resolveId(taskId),
+              runningSince: runningSince,
+              only: only,
+            ),
+        keepGoing: (command) => services.timerKeepGoing.set(
+          recordKeepGoing(
+            parseKeepGoing(services.timerKeepGoing.value),
+            keepGoingKey(
+              command.companyId,
+              command.taskId,
+              command.runningSince!,
+            ),
+            command.at,
+          ),
+        ),
+        inForm: () => services.taskInForm.value,
+        syncOutbox: (companyId) => sync.flushNow(companyId: companyId),
+        unsentFor: (companyId, taskIds) async =>
+            (await db.outboxDao.pendingRowsForCompany(companyId))
+                .where(
+                  (r) => r.entityType == 'task' && taskIds.contains(r.entityId),
+                )
+                .length,
         onHandled: publisher.reloadTimer,
         onOutcome: (command, outcome) {
           // Said aloud only where the widget's "syncs when you open Invoice
           // Ninja" did not come true: the timer was changed elsewhere, the
           // stop waits for another company, or it came too late to apply.
           // A Start promised nothing: the app opened on the task, which shows
-          // whether it runs.
-          if (command.kind != WidgetCommandKind.stop) return;
+          // whether it runs. A quick start or an Undo Stop that couldn't be
+          // applied did promise: the Lock Screen showed the timer running.
+          if (outcome == WidgetCommandOutcome.changedElsewhere) {
+            final key = switch (command.kind) {
+              WidgetCommandKind.quickStart => 'timer_start_not_applied',
+              WidgetCommandKind.undoStop => 'timer_undo_not_applied',
+              _ => null,
+            };
+            final message = key == null ? null : publisher.translate(key);
+            if (message != null) {
+              services.toasts.info(message);
+              return;
+            }
+          }
+          if (command.kind != WidgetCommandKind.stop &&
+              command.kind != WidgetCommandKind.stopAll) {
+            return;
+          }
           final String? message;
           switch (outcome) {
             case WidgetCommandOutcome.changedElsewhere:
@@ -3018,8 +3143,16 @@ class Services implements SidebarBadgeContext {
               message = publisher.translate('widget_stop_expired');
             case WidgetCommandOutcome.deferred:
               if (!toldDeferred.add(command.id)) return;
+              final waitsFor = command.kind == WidgetCommandKind.stopAll
+                  ? command.timers
+                        .map((t) => t.companyId)
+                        .where(
+                          (id) => id != auth.session.value?.currentCompanyId,
+                        )
+                        .firstOrNull
+                  : command.companyId;
               final company = auth.session.value?.companies
-                  .where((c) => c.id == command.companyId)
+                  .where((c) => c.id == waitsFor)
                   .firstOrNull;
               message = publisher.translate('widget_switch_company_to_stop', {
                 'company': company?.displayName ?? '',
@@ -3780,4 +3913,24 @@ Future<bool?> assistantClientSetting(
     clientId: clientId,
   );
   return assistantIsOn(resolved[key]);
+}
+
+/// A [ValueListenable] whose source is read on first use: the home-widget
+/// publisher is built before `Services`, which owns the preferences it
+/// follows (docs/timer-everywhere.md).
+class _LateListenable<T> implements ValueListenable<T> {
+  _LateListenable(this._of);
+
+  final ValueListenable<T> Function() _of;
+  late final ValueListenable<T> _source = _of();
+
+  @override
+  T get value => _source.value;
+
+  @override
+  void addListener(VoidCallback listener) => _source.addListener(listener);
+
+  @override
+  void removeListener(VoidCallback listener) =>
+      _source.removeListener(listener);
 }

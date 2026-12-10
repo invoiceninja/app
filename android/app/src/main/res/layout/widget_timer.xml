@@ -59,9 +59,21 @@
                 android:textSize="20sp"
                 android:textStyle="bold" />
 
-            <!-- One timer running, room to spare: today's total under the
-                 clock, ticking with it ("Today · 3:41:07"). Row 1 only — with
-                 two running, "today" would read as either's. -->
+            <!-- The clock is this session (decision D4); one timer running,
+                 room to spare: the task's whole worked time under it
+                 ("Task · 2:31:07"), then today's total ("Today · 3:41:07"),
+                 ticking with it. Row 1 only — with two running, "today"
+                 would read as either's. -->
+            <Chronometer
+                android:id="@+id/timer1_task"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:fontFeatureSettings="tnum"
+                android:textColor="@color/widget_ink_muted"
+                android:textSize="12sp"
+                android:visibility="gone" />
+
             <Chronometer
                 android:id="@+id/timer1_today"
                 android:layout_width="wrap_content"

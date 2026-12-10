@@ -80,6 +80,7 @@ import 'package:admin/ui/features/payment_links/views/payment_link_edit_screen.d
 import 'package:admin/ui/features/payment_links/views/payment_link_list_screen.dart';
 import 'package:admin/ui/core/widgets/spell_check.dart';
 import 'package:admin/ui/features/settings/views/basic/device_settings_screen.dart';
+import 'package:admin/ui/features/settings/widgets/running_timer_section.dart';
 import 'package:admin/ui/features/settings/widgets/card_reader_section.dart';
 import 'package:admin/ui/features/settings/widgets/contacts_sync_section.dart';
 import 'package:admin/ui/features/settings/widgets/downloads_folder_section.dart';
@@ -586,6 +587,16 @@ const _kDeviceSettingsKeyGates = <String, bool Function(SettingsSearchScope?)>{
   'desktop_app_promo_entry': _desktopAppShown,
   // kHomeWidgetsSearchKeys
   'widget_settings_section': _homeWidgetsShown,
+  // kRunningTimerSearchKeys and its platforms' rows
+  'running_timer': _runningTimerShown,
+  'still_on_it_after': _runningTimerShown,
+  'live_activity': _runningTimerIPhoneShown,
+  'live_activity_help': _runningTimerIPhoneShown,
+  'lock_screen_task_names': _runningTimerIPhoneShown,
+  'show_task_names': _runningTimerIPhoneShown,
+  'hide_task_names': _runningTimerIPhoneShown,
+  'timer_notification': _runningTimerAndroidShown,
+  'timer_notification_help': _runningTimerAndroidShown,
   // kCardReaderSearchKeys
   'card_readers': _cardReaderShown,
   // One of the two: Apple's name on iOS, where the row has it, and only
@@ -599,7 +610,9 @@ const _kDeviceSettingsKeyGates = <String, bool Function(SettingsSearchScope?)>{
   'menu_bar': _menuBarShown,
   'menu_bar_timer': _menuBarShown,
   'menu_bar_timer_help': _menuBarShown,
-  'menu_bar_animations': _menuBarShown,
+  // Animate the Icon: the Mac's menu bar card, or the iPhone's Appearance
+  // card once its Live Activity has shipped.
+  'menu_bar_animations': _animateIconShown,
   'menu_bar_animations_help': _menuBarShown,
   'taskbar': _taskbarShown,
   'taskbar_timer': _taskbarShown,
@@ -632,6 +645,17 @@ bool _scrollbarsShown(SettingsSearchScope? _) => pointerScrollbars;
 bool _contactsSyncShown(SettingsSearchScope? _) => contactsSyncSectionShown();
 
 bool _homeWidgetsShown(SettingsSearchScope? _) => homeWidgetsSectionShown();
+
+bool _runningTimerShown(SettingsSearchScope? _) => runningTimerSectionShown();
+
+bool _runningTimerIPhoneShown(SettingsSearchScope? _) =>
+    runningTimerSectionShown() && runningTimerIsIPhone();
+
+bool _runningTimerAndroidShown(SettingsSearchScope? _) =>
+    runningTimerSectionShown() && !runningTimerIsIPhone();
+
+bool _animateIconShown(SettingsSearchScope? scope) =>
+    _menuBarShown(scope) || _runningTimerIPhoneShown(scope);
 
 bool _cardReaderShown(SettingsSearchScope? scope) =>
     cardReaderSectionShown() && (scope?.showsCardReaders ?? true);

@@ -20,6 +20,10 @@ Code: `lib/domain/home_widgets/` (schema, builder, command), `lib/app/home_widge
 publisher, consumer, host widget), `lib/data/services/home_widget_bridge.dart` (the channel
 `invoice_ninja/home_widgets`). Golden fixtures: `test/fixtures/home_widgets/`.
 
+The same snapshot carries a `timer` block for the running timer outside the app (the iPhone's
+Live Activity, Android's Live Update, the Controls), and the same command queue carries its
+commands: `docs/timer-everywhere.md`.
+
 ## A home-screen widget reads only the app-written snapshot
 
 **A home-screen widget reads only the app-written snapshot (no token, no network, no Dart), and
@@ -77,6 +81,8 @@ rules:
   capped list, a fourth timer could never be mentioned.
 - **Bump `kWidgetSnapshotVersion` only for a change an older widget would misread.** Adding a
   field is not one. A widget meeting a newer `v` shows "Update Invoice Ninja".
+- **The `timer` block is versioned on its own** (`timer.v`, `docs/timer-everywhere.md`), so it
+  never touches `v`. The widgets ignore it; its fixture is `v1_timer.json`.
 
 The golden fixtures in `test/fixtures/home_widgets/` are written by
 `widget_snapshot_builder_test.dart` (regenerate with `UPDATE_WIDGET_FIXTURES=1`). The Swift and
@@ -160,11 +166,31 @@ or a sign-out can't leave a stale fragment behind.
 - **Never name a bridge method `wipe`.** `local_data_disposal_test` greps for `.wipe(` and would
   claim it.
 
+## The Timer widget's big number is this session, with the task's total under it
+
+**The Timer widget's clock counts from `runningSince` (this session), and the task's whole worked
+time (`runningSince − priorSeconds`) is the line under it** — decision D4, so the widget, the Live
+Activity and the notification all mean the same thing by the big number
+(`docs/timer-everywhere.md` § The big number is this session, and Task and Today are bases the
+native side ticks by the minute).
+
+- **iOS / macOS:** "Task" plus a countup under the clock in the small and the one-timer medium; by
+  the minute (`SystemFormatStyle.Timer`, `maxPrecision: .seconds(60)`) on iOS 18 and macOS 15, by
+  the second before them, which have nothing coarser.
+- **Android:** `timer1_task`, a `Chronometer` formatted "Task · %s", in the one-timer row when its
+  full form has room; Today goes under it only when there is room for both.
+- **A Stop queued from the widget freezes the session**, not the task total, where the clock was.
+- `priorSeconds` keeps its meaning: an older widget still on a home screen shows the task's total
+  as its big number until the app is updated.
+
 ## The only write is a queued command
 
 **The only write a widget makes is a queued command that only the app's own code can create (never
 a URL), applied by the app through the outbox — a Stop at the time of the tap, a Start through the
-task's own start once the app has opened on it.** Two commands, `stop` and `start`.
+task's own start once the app has opened on it.** The widgets write two commands, `stop` and
+`start`; the timer outside the app adds `stopAll`, `quickStart`, `undoStop` and `keepGoing`, under
+the same rules (`docs/timer-everywhere.md` § Every timer command is a queued file, applied
+through the outbox at the tap's time).
 
 - **Why not a URL:** any app or web page can fire a URL, and a URL that stops or starts timers is
   a forged mutation away. A `?start=1` link would have been the short way to Start, and is exactly

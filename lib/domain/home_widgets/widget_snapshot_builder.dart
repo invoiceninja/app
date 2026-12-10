@@ -8,6 +8,7 @@ import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/dashboard/needs_attention.dart';
 import 'package:admin/domain/dashboard/totals_math.dart';
 import 'package:admin/domain/tasks/task_schedule.dart';
+import 'package:admin/domain/home_widgets/timer_surface.dart';
 import 'package:admin/domain/home_widgets/widget_snapshot.dart';
 import 'package:admin/utils/formatting.dart';
 
@@ -58,6 +59,30 @@ const List<String> kWidgetStringKeys = [
   'this_month',
   'last30_days',
   'this_year',
+  // The running timer outside the app (docs/timer-everywhere.md): the Live
+  // Activity, the Android Live Update, the Controls. Plus `stop`, `today`
+  // above, and these already shared with the app.
+  'task',
+  'resume',
+  'undo',
+  'syncing',
+  'timer_running',
+  'timer_running_count',
+  'timer_since',
+  'timer_since_yesterday',
+  'timer_task_of_estimate',
+  'timer_started',
+  'timer_stopped_at',
+  'timer_tap_to_undo',
+  'timer_syncs_when_online',
+  'timer_stopped_elsewhere',
+  'timer_still_on_it',
+  'timer_keep_going',
+  'timer_stop_now',
+  'timer_stopped_earlier',
+  'timer_open_task',
+  'timer_choose_task',
+  'timer_switch',
 ];
 
 /// Everything the builder needs about one company, read by the publisher
@@ -167,6 +192,9 @@ WidgetSnapshot buildWidgetSnapshot({
 
   /// The device's local clock, for the "Today" total. Defaults to now.
   DateTime? now,
+
+  /// The running timer outside the app (`buildTimerSurface`).
+  TimerSurface timer = const TimerSurface.off(),
 }) => WidgetSnapshot(
   signedIn: true,
   userId: userId,
@@ -174,6 +202,7 @@ WidgetSnapshot buildWidgetSnapshot({
   rtl: rtl,
   activeCompanyId: activeCompanyId,
   strings: widgetStrings(tr),
+  timer: timer,
   companies: [
     for (final c in companies) _company(c, today, now ?? DateTime.now(), tr),
   ],
@@ -216,7 +245,7 @@ WidgetCompany _company(
         ? null
         : WidgetToday(
             date: today.toIso(),
-            doneSeconds: _doneToday([
+            doneSeconds: widgetDoneToday([
               ...c.runningTasks,
               ...c.recentTasks,
             ], now: now).inSeconds,
@@ -226,7 +255,7 @@ WidgetCompany _company(
 
 /// Finished, worked (not booked) time inside [now]'s local day, across
 /// [tasks] — each counted once. A running entry is left to the widget.
-Duration _doneToday(List<Task> tasks, {required DateTime now}) {
+Duration widgetDoneToday(List<Task> tasks, {required DateTime now}) {
   final local = now.toLocal();
   final midnight = DateTime(local.year, local.month, local.day);
   final seen = <String>{};

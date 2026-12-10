@@ -473,6 +473,139 @@ void main() {
     });
   });
 
+  // docs/timer-everywhere.md: a quick start and an Undo Stop from outside
+  // the app, applied later through the outbox.
+  group('the timer outside the app', () {
+    DateTime secs(DateTime d) => DateTime.fromMillisecondsSinceEpoch(
+      d.millisecondsSinceEpoch ~/ 1000 * 1000,
+    );
+
+    Future<int> queued() async => (await db.outboxDao.nextReady(
+      companyId: 'co',
+      now: 9999999999999,
+    )).length;
+
+    test('a quick start starts at the tap, not when it was applied, and is '
+        'queued for the server', () async {
+      final repo = makeRepo();
+      final id = (await repo.create(companyId: 'co', draft: task())).entity.id;
+      final before = await queued();
+      final tap = secs(DateTime.now().subtract(const Duration(minutes: 40)));
+      expect(
+        await repo.startTimer(companyId: 'co', taskId: id, startAt: tap),
+        TaskStartResult.started,
+      );
+      final after = await repo.watch(companyId: 'co', id: id).first;
+      expect(after!.timeLog.single.start!.isAtSameMomentAs(tap), isTrue);
+      expect(after.isRunning, isTrue);
+      expect(await queued(), greaterThan(before));
+    });
+
+    test('a quick start whose tap is past work logged since is not plain: '
+        'nothing is written', () async {
+      final repo = makeRepo();
+      final now = secs(DateTime.now());
+      final worked = TimeEntry(
+        start: now.subtract(const Duration(minutes: 30)),
+        stop: now.subtract(const Duration(minutes: 10)),
+      );
+      final id = (await repo.create(
+        companyId: 'co',
+        draft: task(timeLog: [worked]),
+      )).entity.id;
+      final result = await repo.startTimer(
+        companyId: 'co',
+        taskId: id,
+        startAt: now.subtract(const Duration(hours: 1)),
+      );
+      expect(result, TaskStartResult.blocked);
+      final after = await repo.watch(companyId: 'co', id: id).first;
+      expect(after!.timeLog, hasLength(1));
+      expect(after.isRunning, isFalse);
+    });
+
+    Future<(TaskRepository, String, DateTime)> stopped() async {
+      final repo = makeRepo();
+      final start = secs(DateTime.now().subtract(const Duration(hours: 2)));
+      final stop = secs(DateTime.now().subtract(const Duration(minutes: 5)));
+      final id = (await repo.create(
+        companyId: 'co',
+        draft: task(
+          timeLog: [
+            TimeEntry(
+              start: start.subtract(const Duration(days: 1)),
+              stop: start.subtract(const Duration(hours: 20)),
+            ),
+            TimeEntry(start: start, stop: stop),
+          ],
+        ),
+      )).entity.id;
+      return (repo, id, start);
+    }
+
+    test(
+      'Undo Stop runs the stopped session again, from its own start',
+      () async {
+        final (repo, id, start) = await stopped();
+        final before = await queued();
+        expect(
+          await repo.reopenStoppedTimer(
+            companyId: 'co',
+            taskId: id,
+            runningSince: start,
+          ),
+          TimerReopenResult.reopened,
+        );
+        final after = await repo.watch(companyId: 'co', id: id).first;
+        expect(after!.isRunning, isTrue);
+        expect(after.timeLog.last.start!.isAtSameMomentAs(start), isTrue);
+        expect(after.timeLog, hasLength(2));
+        expect(await queued(), greaterThan(before));
+      },
+    );
+
+    test(
+      'a second Undo is no news; another session is changed elsewhere',
+      () async {
+        final (repo, id, start) = await stopped();
+        expect(
+          await repo.reopenStoppedTimer(
+            companyId: 'co',
+            taskId: id,
+            runningSince: start.add(const Duration(minutes: 1)),
+          ),
+          TimerReopenResult.changedElsewhere,
+        );
+        await repo.reopenStoppedTimer(
+          companyId: 'co',
+          taskId: id,
+          runningSince: start,
+        );
+        expect(
+          await repo.reopenStoppedTimer(
+            companyId: 'co',
+            taskId: id,
+            runningSince: start,
+          ),
+          TimerReopenResult.running,
+        );
+      },
+    );
+
+    test("Undo Stop honours the caller's edit rule", () async {
+      final (repo, id, start) = await stopped();
+      expect(
+        await repo.reopenStoppedTimer(
+          companyId: 'co',
+          taskId: id,
+          runningSince: start,
+          only: (_) => false,
+        ),
+        TimerReopenResult.refused,
+      );
+    });
+  });
+
   test('startTimer appends a running entry (B7 bulk start)', () async {
     final repo = makeRepo();
     final created = await repo.create(companyId: 'co', draft: task());

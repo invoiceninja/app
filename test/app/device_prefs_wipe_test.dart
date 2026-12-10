@@ -385,6 +385,25 @@ final Map<PrefKey<Object>, _Probe> _probes = {
     (s) => s.devicePrefs.write(DevicePrefKeys.menuBarTimerUsedOn, '2026-12-08'),
     (s) => s.devicePrefs.read(DevicePrefKeys.menuBarTimerUsedOn) == null,
   ),
+  // How this phone shows its timer outside the app (docs/timer-everywhere.md).
+  DevicePrefKeys.timerEverywhere: _Probe(
+    (s) => s.timerEverywhere.set(false),
+    (s) => s.timerEverywhere.value,
+  ),
+  DevicePrefKeys.timerStillOnItAfter: _Probe(
+    (s) => s.timerStillOnItAfter.set('2'),
+    (s) => s.timerStillOnItAfter.value == '6',
+  ),
+  // Names on a locked phone: the next person starts hidden.
+  DevicePrefKeys.timerLockScreenNames: _Probe(
+    (s) => s.timerLockScreenNames.set(true),
+    (s) => !s.timerLockScreenNames.value,
+  ),
+  // It names the account's tasks.
+  DevicePrefKeys.timerKeepGoing: _Probe(
+    (s) => s.timerKeepGoing.set('{"co|t|0":1}'),
+    (s) => s.timerKeepGoing.value.isEmpty,
+  ),
   DevicePrefKeys.productPickerSort: _Probe(
     (s) => s.devicePrefs.write(DevicePrefKeys.productPickerSort, 'custom2'),
     (s) => s.devicePrefs.read(DevicePrefKeys.productPickerSort) == null,

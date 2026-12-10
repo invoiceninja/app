@@ -8,6 +8,8 @@ import 'package:logging/logging.dart';
 import 'package:provider/provider.dart';
 import 'package:store_services/store_services.dart';
 
+import 'package:admin/ui/features/tasks/widgets/running_timer_pill.dart'
+    show taskIdBeingEdited;
 import 'package:admin/app/serving_server.dart';
 import 'package:admin/app/app_reload.dart';
 import 'package:admin/app/browser_chrome.dart';
@@ -500,6 +502,10 @@ Future<void> _bootstrap() async {
   // queued-command consumer starts in `HomeWidgetsHost`, once the strings its
   // toast needs exist.
   services.homeWidgets?.start(sessionKnown: sessionRestored);
+  // The native side's commands-only drain (a Stop from the timer notification
+  // or the wrist, docs/timer-everywhere.md): answered from here, before any
+  // frame, since a launch for it may never draw one.
+  services.homeWidgetCommands?.listenForDrain();
 
   // Warm the statics cache before any screen mounts so dropdowns reading
   // `Services.statics` (Company Details size/industry, Localization currency/
@@ -992,6 +998,10 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
             taskId: command.taskId,
           ),
         );
+    // The task open in its edit form, which the timer outside the app offers
+    // to open rather than stop (docs/timer-everywhere.md).
+    _router.routerDelegate.addListener(_onRouteForTimer);
+    _onRouteForTimer();
     // Set before `HomeWidgetsHost` (a child) starts the first pass, so a
     // cold start's Start is applied by it.
     // Same wiring, same reasons, for a file shared in from another app.
@@ -1070,8 +1080,12 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
     );
   }
 
+  void _onRouteForTimer() => widget.services.taskInForm.value =
+      taskIdBeingEdited(_router.routerDelegate.currentConfiguration.uri);
+
   @override
   void dispose() {
+    _router.routerDelegate.removeListener(_onRouteForTimer);
     if (_purchaseResume case final observer?) {
       WidgetsBinding.instance.removeObserver(observer);
     }

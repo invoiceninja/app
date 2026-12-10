@@ -634,6 +634,39 @@ abstract final class DevicePrefKeys {
     PrefScope.device,
   );
 
+  /// The running timer outside the app — the iPhone's Live Activity, the
+  /// Android timer notification (docs/timer-everywhere.md); on when unset. How
+  /// this phone shows things, so it stays with the device.
+  static const timerEverywhere = PrefKey<bool>(
+    'timer_everywhere',
+    PrefCodec.boolean,
+    PrefScope.device,
+  );
+
+  /// Show task names on the iPhone's Lock Screen (decision D2: hidden when
+  /// unset). Forgotten at a sign-out, so the next person starts hidden.
+  static const timerLockScreenNames = PrefKey<bool>(
+    'timer_lock_screen_names',
+    PrefCodec.boolean,
+    PrefScope.account,
+  );
+
+  /// "Ask if a timer is still running after" (`StillOnItAfter.stored`); six
+  /// hours when unset.
+  static const timerStillOnItAfter = PrefKey<String>(
+    'timer_still_on_it_after',
+    PrefCodec.string,
+    PrefScope.device,
+  );
+
+  /// Each running session's last Keep going, as JSON `{key: epochMs}`
+  /// (`keepGoingKey`). It names the account's tasks, so it goes with them.
+  static const timerKeepGoing = PrefKey<String>(
+    'timer_keep_going_json',
+    PrefCodec.string,
+    PrefScope.account,
+  );
+
   /// In the order they were added; append new keys at the end.
   static const List<PrefKey<Object>> all = [
     locale,
@@ -699,6 +732,10 @@ abstract final class DevicePrefKeys {
     menuBarTotals,
     menuBarTotalsFetch,
     trayHintShown,
+    timerEverywhere,
+    timerLockScreenNames,
+    timerStillOnItAfter,
+    timerKeepGoing,
   ];
 
   /// The account preferences a sign-out keeps aside for the SAME user's
@@ -725,6 +762,7 @@ abstract final class DevicePrefKeys {
     commentReads.name,
     lineItemHiddenColumns.name,
     menuBarTimerUsedOn.name,
+    timerLockScreenNames.name,
   };
 
   /// The rows a data wipe leaves in place: the [PrefScope.device] keys and the
