@@ -3492,5 +3492,13 @@
   "web_app_default_switch_back_confirm": "ທີ່ຢູ່ເວັບຂອງເຊີບເວີຂອງທ່ານຈະເປີດແອັບນີ້ອີກຄັ້ງ, ສຳລັບທຸກຄົນທີ່ໃຊ້ເຊີບເວີ.",
   "web_app_default_switched_back_native": "ທີ່ຢູ່ເວັບຂອງເຊີບເວີຂອງທ່ານເປີດແອັບນີ້ອີກຄັ້ງ.",
   "web_app_default_switched_back_web": "ທີ່ຢູ່ເວັບຂອງເຊີບເວີຂອງທ່ານເປີດແອັບນີ້ອີກຄັ້ງ. ໂຫຼດໜ້າຄືນໃໝ່ເພື່ອເປີດມັນ.",
-  "calculate_taxes_help_label": "ຄິດໄລ່ພາສີໂດຍອັດຕະໂນມັດເມື່ອບັນທຶກໃບແຈ້ງໜີ້"
+  "calculate_taxes_help_label": "ຄິດໄລ່ພາສີໂດຍອັດຕະໂນມັດເມື່ອບັນທຶກໃບແຈ້ງໜີ້",
+  "timer_this_session": "ເຊດຊັນນີ້",
+  "timer_task_estimate_label": "ວຽກ · :estimate ໂດຍປະມານ",
+  "timer_notification_blocked": "Android ບໍ່ອະນຸຍາດການແຈ້ງເຕືອນຈາກ Invoice Ninja, ສະນັ້ນໂມງຈັບເວລາບໍ່ສາມາດສະແດງຢູ່ບ່ອນນັ້ນໄດ້.",
+  "timer_notification_allow": "ອະນຸຍາດການແຈ້ງເຕືອນ",
+  "timer_notification_not_promoted": "ມັນສະແດງຢູ່ໃນລາຍການແຈ້ງເຕືອນ, ບໍ່ແມ່ນແຖບສະຖານະ: ການອັບເດດສົດຖືກປິດສຳລັບ Invoice Ninja.",
+  "timer_notification_hidden": "ເຊື່ອງໄວ້ຈົນກວ່າໂມງຈັບເວລາຈະປ່ຽນ. ທ່ານປັດມັນອອກແລ້ວ; ໂມງຈັບເວລາຍັງເຮັດວຽກຢູ່.",
+  "timer_notification_offer_title": "ເບິ່ງເຫັນໂມງຈັບເວລາຂອງທ່ານສະເໝີ",
+  "timer_notification_offer_body": "ເບິ່ງມັນຢູ່ແຖບສະຖານະ ແລະ ໜ້າຈໍລັອກ, ແລະ ຢຸດມັນຈາກບ່ອນນັ້ນ. Android ຂໍອະນຸຍາດເພື່ອສະແດງການແຈ້ງເຕືອນ."
 }

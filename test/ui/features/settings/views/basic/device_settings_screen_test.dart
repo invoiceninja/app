@@ -364,9 +364,10 @@ void main() {
     setUp(() => debugTimerSurfaceShipped = true);
     tearDown(() => debugTimerSurfaceShipped = null);
 
-    // Android's Live Update is a later step; the iPhone's has shipped.
+    // Both phones' native halves have shipped; a platform that hasn't gets
+    // no card.
     testWidgets('not offered before its platform has shipped', (tester) async {
-      debugTimerSurfaceShipped = null;
+      debugTimerSurfaceShipped = false;
       await _pump(tester, await _fixture(), width: 390, tab: 'phone');
       expect(find.text('Running timer'), findsNothing);
       await _dispose(tester);
@@ -424,6 +425,21 @@ void main() {
       expect(fixture.services.menuBarAnimations.value, isFalse);
       await _dispose(tester);
     }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets('Android: offered, its native half having shipped', (
+      tester,
+    ) async {
+      debugTimerSurfaceShipped = null;
+      await _pump(
+        tester,
+        await _fixture(),
+        width: 390,
+        height: 3600,
+        tab: 'phone',
+      );
+      expect(find.text('Timer notification'), findsOneWidget);
+      await _dispose(tester);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
     testWidgets('Android: the notification, whose names follow the system, '
         'and nothing to animate', (tester) async {

@@ -3494,5 +3494,13 @@
   "switch_back": "Přepnout zpět",
   "web_app_default_switch_back_confirm": "Webová adresa vašeho serveru bude opět otevírat tuto aplikaci, pro všechny, kdo server používají.",
   "web_app_default_switched_back_native": "Webová adresa vašeho serveru opět otevírá tuto aplikaci.",
-  "web_app_default_switched_back_web": "Webová adresa vašeho serveru opět otevírá tuto aplikaci. Obnovte stránku, abyste ji otevřeli."
+  "web_app_default_switched_back_web": "Webová adresa vašeho serveru opět otevírá tuto aplikaci. Obnovte stránku, abyste ji otevřeli.",
+  "timer_this_session": "Tato relace",
+  "timer_task_estimate_label": "Úloha · odhad :estimate",
+  "timer_notification_blocked": "Android nepovoluje oznámení z Invoice Ninja, takže se tam časovač nemůže zobrazit.",
+  "timer_notification_allow": "Povolit oznámení",
+  "timer_notification_not_promoted": "Zobrazuje se v seznamu oznámení, ne na stavovém řádku: živé aktualizace jsou pro Invoice Ninja vypnuté.",
+  "timer_notification_hidden": "Skryto, dokud se časovač nezmění. Odsunuli jste ho; časovač stále běží.",
+  "timer_notification_offer_title": "Mějte časovač na očích",
+  "timer_notification_offer_body": "Uvidíte ho na stavovém řádku a na zamykací obrazovce a odtud ho i zastavíte. Android požádá o povolení zobrazovat oznámení."
 }

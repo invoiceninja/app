@@ -3413,5 +3413,13 @@
   "switch_back": "Beralih kembali",
   "web_app_default_switch_back_confirm": "Alamat web server Anda akan membuka aplikasi ini lagi, untuk semua orang yang menggunakan server.",
   "web_app_default_switched_back_native": "Alamat web server Anda membuka aplikasi ini lagi.",
-  "web_app_default_switched_back_web": "Alamat web server Anda membuka aplikasi ini lagi. Muat ulang halaman untuk membukanya."
+  "web_app_default_switched_back_web": "Alamat web server Anda membuka aplikasi ini lagi. Muat ulang halaman untuk membukanya.",
+  "timer_this_session": "Sesi ini",
+  "timer_task_estimate_label": "Tugas · perkiraan :estimate",
+  "timer_notification_blocked": "Android tidak mengizinkan notifikasi dari Invoice Ninja, jadi timer tidak dapat tampil di sana.",
+  "timer_notification_allow": "Izinkan notifikasi",
+  "timer_notification_not_promoted": "Timer tampil di daftar notifikasi, bukan di bilah status: Pembaruan Langsung nonaktif untuk Invoice Ninja.",
+  "timer_notification_hidden": "Disembunyikan sampai timer berubah. Anda menggesernya; timer masih berjalan.",
+  "timer_notification_offer_title": "Pantau timer Anda",
+  "timer_notification_offer_body": "Lihat di bilah status dan layar kunci, dan hentikan dari sana. Android meminta izin untuk menampilkan notifikasi."
 }

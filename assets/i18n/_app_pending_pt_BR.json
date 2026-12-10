@@ -3493,5 +3493,13 @@
   "web_app_default_switch_back_confirm": "O endereço web do seu servidor voltará a abrir este aplicativo, para todos que usam o servidor.",
   "web_app_default_switched_back_native": "O endereço web do seu servidor voltou a abrir este aplicativo.",
   "web_app_default_switched_back_web": "O endereço web do seu servidor voltou a abrir este aplicativo. Recarregue a página para abri-lo.",
-  "calculate_taxes_help_label": "Calcule impostos automaticamente ao salvar faturas"
+  "calculate_taxes_help_label": "Calcule impostos automaticamente ao salvar faturas",
+  "timer_this_session": "Esta sessão",
+  "timer_task_estimate_label": "Tarefa · :estimate est.",
+  "timer_notification_blocked": "O Android não permite notificações do Invoice Ninja, então o timer não pode aparecer lá.",
+  "timer_notification_allow": "Permitir notificações",
+  "timer_notification_not_promoted": "Ele aparece na lista de notificações, não na barra de status: as atualizações ao vivo estão desativadas para o Invoice Ninja.",
+  "timer_notification_hidden": "Oculto até o timer mudar. Você o deslizou para fora; o timer continua rodando.",
+  "timer_notification_offer_title": "Mantenha seu timer à vista",
+  "timer_notification_offer_body": "Veja-o na barra de status e na tela de bloqueio, e pare-o por ali. O Android pede permissão para mostrar notificações."
 }

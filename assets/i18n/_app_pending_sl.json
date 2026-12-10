@@ -3491,5 +3491,13 @@
   "web_app_default_switch_back_confirm": "Spletni naslov vašega strežnika bo znova odpiral to aplikacijo, za vse, ki uporabljajo strežnik.",
   "web_app_default_switched_back_native": "Spletni naslov vašega strežnika znova odpre to aplikacijo.",
   "web_app_default_switched_back_web": "Spletni naslov vašega strežnika znova odpre to aplikacijo. Znova naložite stran, da jo odprete.",
-  "calculate_taxes_help_label": "Samodejni izračun davkov pri shranjevanju računov"
+  "calculate_taxes_help_label": "Samodejni izračun davkov pri shranjevanju računov",
+  "timer_this_session": "Ta seja",
+  "timer_task_estimate_label": "Opravilo · ocenjeno :estimate",
+  "timer_notification_blocked": "Android ne dovoli obvestil iz Invoice Ninja, zato se časovnik tam ne more prikazati.",
+  "timer_notification_allow": "Dovoli obvestila",
+  "timer_notification_not_promoted": "Prikaže se na seznamu obvestil, ne v vrstici stanja: posodobitve v živo so za Invoice Ninja izklopljene.",
+  "timer_notification_hidden": "Skrito, dokler se časovnik ne spremeni. Odrinili ste ga; časovnik še vedno teče.",
+  "timer_notification_offer_title": "Imejte časovnik na očeh",
+  "timer_notification_offer_body": "Vidite ga v vrstici stanja in na zaklenjenem zaslonu ter ga od tam ustavite. Android prosi za dovoljenje za prikaz obvestil."
 }

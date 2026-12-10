@@ -3407,5 +3407,13 @@
   "web_app_default_switch_back_confirm": "Veb adresa vašeg servera će ponovo otvarati ovu aplikaciju, za sve koji koriste server.",
   "web_app_default_switched_back_native": "Veb adresa vašeg servera ponovo otvara ovu aplikaciju.",
   "web_app_default_switched_back_web": "Veb adresa vašeg servera ponovo otvara ovu aplikaciju. Ponovo učitajte stranicu da biste je otvorili.",
-  "calculate_taxes_help_label": "Automatski obračunavajte poreze prilikom čuvanja faktura"
+  "calculate_taxes_help_label": "Automatski obračunavajte poreze prilikom čuvanja faktura",
+  "timer_this_session": "Ova sesija",
+  "timer_task_estimate_label": "Zadatak · procenjeno :estimate",
+  "timer_notification_blocked": "Android ne dozvoljava obaveštenja iz Invoice Ninja, pa tajmer ne može da se prikaže tamo.",
+  "timer_notification_allow": "Dozvoli obaveštenja",
+  "timer_notification_not_promoted": "Prikazuje se na listi obaveštenja, ne na statusnoj traci: ažuriranja uživo su isključena za Invoice Ninja.",
+  "timer_notification_hidden": "Sakriveno dok se tajmer ne promeni. Prevukli ste ga u stranu; tajmer i dalje radi.",
+  "timer_notification_offer_title": "Tajmer uvek na oku",
+  "timer_notification_offer_body": "Vidite ga na statusnoj traci i zaključanom ekranu i zaustavite ga odatle. Android traži dozvolu za prikaz obaveštenja."
 }

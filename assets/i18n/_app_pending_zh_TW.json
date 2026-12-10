@@ -3409,5 +3409,13 @@
   "web_app_default_switch_back_confirm": "您伺服器的網址將重新開啟此應用程式，適用於所有使用該伺服器的人。",
   "web_app_default_switched_back_native": "您伺服器的網址已重新開啟此應用程式。",
   "web_app_default_switched_back_web": "您伺服器的網址已重新開啟此應用程式。請重新載入頁面以開啟它。",
-  "calculate_taxes_help_label": "儲存發票時自動計算稅費"
+  "calculate_taxes_help_label": "儲存發票時自動計算稅費",
+  "timer_this_session": "本次計時",
+  "timer_task_estimate_label": "任務 · 預估 :estimate",
+  "timer_notification_blocked": "Android 不允許 Invoice Ninja 傳送通知，因此計時器無法在那裡顯示。",
+  "timer_notification_allow": "允許通知",
+  "timer_notification_not_promoted": "它顯示在通知清單中，而不是狀態列：Invoice Ninja 的即時動態已關閉。",
+  "timer_notification_hidden": "已隱藏，直到計時器變更。你已將它滑走；計時器仍在執行。",
+  "timer_notification_offer_title": "讓計時器隨時可見",
+  "timer_notification_offer_body": "在狀態列和鎖定畫面上查看，並可直接停止。Android 會要求顯示通知的權限。"
 }

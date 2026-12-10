@@ -3412,5 +3412,13 @@
   "web_app_default_switch_back_confirm": "L'adreça web del vostre servidor tornarà a obrir aquesta aplicació, per a tothom qui utilitzi el servidor.",
   "web_app_default_switched_back_native": "L'adreça web del vostre servidor torna a obrir aquesta aplicació.",
   "web_app_default_switched_back_web": "L'adreça web del vostre servidor torna a obrir aquesta aplicació. Torneu a carregar la pàgina per obrir-la.",
-  "calculate_taxes_help_label": "Calcula automàticament els impostos en desar les factures"
+  "calculate_taxes_help_label": "Calcula automàticament els impostos en desar les factures",
+  "timer_this_session": "Aquesta sessió",
+  "timer_task_estimate_label": "Tasca · :estimate est.",
+  "timer_notification_blocked": "Android no permet les notificacions d'Invoice Ninja, així que el temporitzador no s'hi pot mostrar.",
+  "timer_notification_allow": "Permet les notificacions",
+  "timer_notification_not_promoted": "Es mostra a la llista de notificacions, no a la barra d'estat: les actualitzacions en directe estan desactivades per a Invoice Ninja.",
+  "timer_notification_hidden": "Amagat fins que el temporitzador canviï. L'has fet lliscar; el temporitzador encara funciona.",
+  "timer_notification_offer_title": "Tingues el temporitzador a la vista",
+  "timer_notification_offer_body": "Veu-lo a la barra d'estat i a la pantalla de bloqueig, i atura'l des d'allà. Android demana permís per mostrar notificacions."
 }

@@ -3493,5 +3493,13 @@
   "switch_back": "Kthehu",
   "web_app_default_switch_back_confirm": "Adresa web e serverit tuaj do të hapë përsëri këtë aplikacion, për të gjithë ata që përdorin serverin.",
   "web_app_default_switched_back_native": "Adresa web e serverit tuaj hap përsëri këtë aplikacion.",
-  "web_app_default_switched_back_web": "Adresa web e serverit tuaj hap përsëri këtë aplikacion. Ringarkoni faqen për ta hapur."
+  "web_app_default_switched_back_web": "Adresa web e serverit tuaj hap përsëri këtë aplikacion. Ringarkoni faqen për ta hapur.",
+  "timer_this_session": "Kjo seancë",
+  "timer_task_estimate_label": "Detyra · :estimate të vlerësuara",
+  "timer_notification_blocked": "Android nuk lejon njoftime nga Invoice Ninja, prandaj kohëmatësi nuk mund të shfaqet atje.",
+  "timer_notification_allow": "Lejo njoftimet",
+  "timer_notification_not_promoted": "Shfaqet në listën e njoftimeve, jo në shiritin e statusit: Përditësimet drejtpërdrejt janë çaktivizuar për Invoice Ninja.",
+  "timer_notification_hidden": "I fshehur derisa të ndryshojë kohëmatësi. E rrëshqitët tutje; kohëmatësi vazhdon të ecë.",
+  "timer_notification_offer_title": "Mbaje kohëmatësin para syve",
+  "timer_notification_offer_body": "Shiheni në shiritin e statusit dhe në ekranin e kyçjes, dhe ndaleni që andej. Android kërkon leje për të shfaqur njoftime."
 }

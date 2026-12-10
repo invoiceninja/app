@@ -14,8 +14,8 @@ bool timerSurfacePlatform() =>
 
 /// Whether this platform's native half has shipped, and so whether Device
 /// Settings offers its Running timer card. Flipped per platform by the step
-/// that builds it (the Android Live Update, the iPhone Live Activity); until
-/// then the card would be a switch for nothing.
+/// that builds it: both have (the iPhone's Live Activity from iOS 17, the
+/// Android Live Update). Elsewhere the card would be a switch for nothing.
 @visibleForTesting
 bool? debugTimerSurfaceShipped;
 
@@ -28,7 +28,8 @@ bool timerSurfaceShipped({String Function() system = hostSystemDescription}) {
     // The Live Activity with a working Stop needs iOS 17 (its
     // LiveActivityIntent); below it there is nothing to switch.
     TargetPlatform.iOS => liveActivitiesSupported(system()),
-    TargetPlatform.android => false,
+    // The timer notification (Live Update) and its Stop that syncs at once.
+    TargetPlatform.android => true,
     _ => false,
   };
 }

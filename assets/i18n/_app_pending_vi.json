@@ -3375,5 +3375,13 @@
   "web_app_default_switch_back_confirm": "Địa chỉ web của máy chủ bạn sẽ mở lại ứng dụng này, cho tất cả những ai dùng máy chủ.",
   "web_app_default_switched_back_native": "Địa chỉ web của máy chủ bạn đã mở lại ứng dụng này.",
   "web_app_default_switched_back_web": "Địa chỉ web của máy chủ bạn đã mở lại ứng dụng này. Hãy tải lại trang để mở nó.",
-  "calculate_taxes_help_label": "Tự động tính thuế khi lưu hóa đơn"
+  "calculate_taxes_help_label": "Tự động tính thuế khi lưu hóa đơn",
+  "timer_this_session": "Phiên này",
+  "timer_task_estimate_label": "Nhiệm vụ · ước tính :estimate",
+  "timer_notification_blocked": "Android không cho phép thông báo từ Invoice Ninja nên bộ hẹn giờ không thể hiển thị ở đó.",
+  "timer_notification_allow": "Cho phép thông báo",
+  "timer_notification_not_promoted": "Nó hiển thị trong danh sách thông báo, không phải thanh trạng thái: Cập nhật trực tiếp đang tắt cho Invoice Ninja.",
+  "timer_notification_hidden": "Ẩn cho đến khi bộ hẹn giờ thay đổi. Bạn đã vuốt nó đi; bộ hẹn giờ vẫn đang chạy.",
+  "timer_notification_offer_title": "Luôn thấy bộ hẹn giờ của bạn",
+  "timer_notification_offer_body": "Xem nó trên thanh trạng thái và màn hình khóa, và dừng nó ngay tại đó. Android sẽ xin quyền hiển thị thông báo."
 }

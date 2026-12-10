@@ -3414,5 +3414,13 @@
   "switch_back": "Skakel terug",
   "web_app_default_switch_back_confirm": "Jou bediener se webadres sal weer hierdie toep oopmaak, vir almal wat die bediener gebruik.",
   "web_app_default_switched_back_native": "Jou bediener se webadres maak weer hierdie toep oop.",
-  "web_app_default_switched_back_web": "Jou bediener se webadres maak weer hierdie toep oop. Herlaai die bladsy om dit oop te maak."
+  "web_app_default_switched_back_web": "Jou bediener se webadres maak weer hierdie toep oop. Herlaai die bladsy om dit oop te maak.",
+  "timer_this_session": "Hierdie sessie",
+  "timer_task_estimate_label": "Taak · :estimate geskat",
+  "timer_notification_blocked": "Android laat nie kennisgewings van Invoice Ninja toe nie, so die tydhouer kan nie daar wys nie.",
+  "timer_notification_allow": "Laat kennisgewings toe",
+  "timer_notification_not_promoted": "Dit wys in die kennisgewinglys, nie in die statusbalk nie: Lewende opdaterings is af vir Invoice Ninja.",
+  "timer_notification_hidden": "Versteek totdat die tydhouer verander. Jy het dit weggevee; die tydhouer loop steeds.",
+  "timer_notification_offer_title": "Hou jou tydhouer in sig",
+  "timer_notification_offer_body": "Sien dit in die statusbalk en op jou sluitskerm, en stop dit van daar af. Android vra toestemming om kennisgewings te wys."
 }

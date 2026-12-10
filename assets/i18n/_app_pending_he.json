@@ -3410,5 +3410,13 @@
   "web_app_default_switch_back_confirm": "כתובת האינטרנט של השרת שלך תפתח שוב את האפליקציה הזו, לכל מי שמשתמש בשרת.",
   "web_app_default_switched_back_native": "כתובת האינטרנט של השרת שלך פותחת שוב את האפליקציה הזו.",
   "web_app_default_switched_back_web": "כתובת האינטרנט של השרת שלך פותחת שוב את האפליקציה הזו. יש לטעון מחדש את הדף כדי לפתוח אותה.",
-  "calculate_taxes_help_label": "חישוב מסים אוטומטית בעת שמירת חשבוניות"
+  "calculate_taxes_help_label": "חישוב מסים אוטומטית בעת שמירת חשבוניות",
+  "timer_this_session": "הסשן הזה",
+  "timer_task_estimate_label": "משימה · הערכה של :estimate",
+  "timer_notification_blocked": "Android לא מתיר התראות מ-Invoice Ninja, ולכן הטיימר לא יכול להופיע שם.",
+  "timer_notification_allow": "התרת התראות",
+  "timer_notification_not_promoted": "היא מופיעה ברשימת ההתראות, לא בשורת הסטטוס: העדכונים החיים כבויים עבור Invoice Ninja.",
+  "timer_notification_hidden": "מוסתר עד שהטיימר ישתנה. החלקת אותו הצידה; הטיימר עדיין פועל.",
+  "timer_notification_offer_title": "הטיימר תמיד לנגד עיניך",
+  "timer_notification_offer_body": "רואים אותו בשורת הסטטוס ובמסך הנעילה, ועוצרים אותו משם. Android מבקש הרשאה להציג התראות."
 }

@@ -3410,5 +3410,13 @@
   "web_app_default_switch_back_confirm": "Web-adresa vašeg poslužitelja ponovno će otvarati ovu aplikaciju, za sve koji koriste poslužitelj.",
   "web_app_default_switched_back_native": "Web-adresa vašeg poslužitelja ponovno otvara ovu aplikaciju.",
   "web_app_default_switched_back_web": "Web-adresa vašeg poslužitelja ponovno otvara ovu aplikaciju. Ponovno učitajte stranicu da biste je otvorili.",
-  "calculate_taxes_help_label": "Automatski izračunajte poreze prilikom spremanja faktura"
+  "calculate_taxes_help_label": "Automatski izračunajte poreze prilikom spremanja faktura",
+  "timer_this_session": "Ova sesija",
+  "timer_task_estimate_label": "Zadatak · procijenjeno :estimate",
+  "timer_notification_blocked": "Android ne dopušta obavijesti iz Invoice Ninje pa se mjerač vremena ondje ne može prikazati.",
+  "timer_notification_allow": "Dopusti obavijesti",
+  "timer_notification_not_promoted": "Prikazuje se na popisu obavijesti, ne na traci statusa: ažuriranja uživo isključena su za Invoice Ninju.",
+  "timer_notification_hidden": "Skriveno dok se mjerač vremena ne promijeni. Povukli ste ga u stranu; mjerač vremena i dalje radi.",
+  "timer_notification_offer_title": "Mjerač vremena uvijek na oku",
+  "timer_notification_offer_body": "Vidite ga na traci statusa i na zaključanom zaslonu te ga odande zaustavite. Android traži dopuštenje za prikaz obavijesti."
 }

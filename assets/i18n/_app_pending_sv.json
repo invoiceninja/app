@@ -3479,5 +3479,13 @@
   "web_app_default_switch_back_confirm": "Serverns webbadress kommer att öppna den här appen igen, för alla som använder servern.",
   "web_app_default_switched_back_native": "Serverns webbadress öppnar den här appen igen.",
   "web_app_default_switched_back_web": "Serverns webbadress öppnar den här appen igen. Läs in sidan igen för att öppna den.",
-  "calculate_taxes_help_label": "Beräkna skatter automatiskt när du sparar fakturor"
+  "calculate_taxes_help_label": "Beräkna skatter automatiskt när du sparar fakturor",
+  "timer_this_session": "Den här sessionen",
+  "timer_task_estimate_label": "Uppgift · :estimate uppsk.",
+  "timer_notification_blocked": "Android tillåter inte aviseringar från Invoice Ninja, så timern kan inte visas där.",
+  "timer_notification_allow": "Tillåt aviseringar",
+  "timer_notification_not_promoted": "Den visas i aviseringslistan, inte i statusfältet: liveuppdateringar är avstängda för Invoice Ninja.",
+  "timer_notification_hidden": "Dold tills timern ändras. Du svepte bort den; timern går fortfarande.",
+  "timer_notification_offer_title": "Ha timern i sikte",
+  "timer_notification_offer_body": "Se den i statusfältet och på låsskärmen, och stoppa den därifrån. Android ber om tillåtelse att visa aviseringar."
 }

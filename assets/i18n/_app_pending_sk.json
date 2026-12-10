@@ -3408,5 +3408,13 @@
   "web_app_default_switch_back_confirm": "Webová adresa vášho servera bude opäť otvárať túto aplikáciu, pre všetkých, ktorí server používajú.",
   "web_app_default_switched_back_native": "Webová adresa vášho servera opäť otvára túto aplikáciu.",
   "web_app_default_switched_back_web": "Webová adresa vášho servera opäť otvára túto aplikáciu. Obnovte stránku, aby ste ju otvorili.",
-  "calculate_taxes_help_label": "Automaticky vypočítajte dane pri ukladaní faktúr"
+  "calculate_taxes_help_label": "Automaticky vypočítajte dane pri ukladaní faktúr",
+  "timer_this_session": "Táto relácia",
+  "timer_task_estimate_label": "Úloha · odhad :estimate",
+  "timer_notification_blocked": "Android nepovoľuje upozornenia z Invoice Ninja, takže sa tam časovač nemôže zobraziť.",
+  "timer_notification_allow": "Povoliť upozornenia",
+  "timer_notification_not_promoted": "Zobrazuje sa v zozname upozornení, nie v stavovom riadku: živé aktualizácie sú pre Invoice Ninja vypnuté.",
+  "timer_notification_hidden": "Skryté, kým sa časovač nezmení. Odsunuli ste ho; časovač stále beží.",
+  "timer_notification_offer_title": "Majte časovač na očiach",
+  "timer_notification_offer_body": "Uvidíte ho v stavovom riadku a na uzamknutej obrazovke a odtiaľ ho aj zastavíte. Android požiada o povolenie zobrazovať upozornenia."
 }

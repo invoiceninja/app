@@ -3492,5 +3492,13 @@
   "web_app_default_switch_back_confirm": "Веб-адрес вашего сервера снова будет открывать это приложение, для всех, кто пользуется сервером.",
   "web_app_default_switched_back_native": "Веб-адрес вашего сервера снова открывает это приложение.",
   "web_app_default_switched_back_web": "Веб-адрес вашего сервера снова открывает это приложение. Перезагрузите страницу, чтобы открыть его.",
-  "calculate_taxes_help_label": "Автоматически рассчитывать налоги при сохранении Счета"
+  "calculate_taxes_help_label": "Автоматически рассчитывать налоги при сохранении Счета",
+  "timer_this_session": "Этот сеанс",
+  "timer_task_estimate_label": "Задача · оценка :estimate",
+  "timer_notification_blocked": "Android не разрешает уведомления от Invoice Ninja, поэтому таймер не может там отображаться.",
+  "timer_notification_allow": "Разрешить уведомления",
+  "timer_notification_not_promoted": "Он показывается в списке уведомлений, а не в строке состояния: обновления в реальном времени отключены для Invoice Ninja.",
+  "timer_notification_hidden": "Скрыт, пока таймер не изменится. Вы смахнули его; таймер всё ещё идёт.",
+  "timer_notification_offer_title": "Таймер всегда на виду",
+  "timer_notification_offer_body": "Он виден в строке состояния и на экране блокировки, и его можно остановить прямо оттуда. Android запросит разрешение на показ уведомлений."
 }

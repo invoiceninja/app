@@ -3411,5 +3411,13 @@
   "web_app_default_switch_back_confirm": "Adres internetowy Twojego serwera znów będzie otwierał tę aplikację, dla wszystkich użytkowników serwera.",
   "web_app_default_switched_back_native": "Adres internetowy Twojego serwera znów otwiera tę aplikację.",
   "web_app_default_switched_back_web": "Adres internetowy Twojego serwera znów otwiera tę aplikację. Odśwież stronę, aby ją otworzyć.",
-  "calculate_taxes_help_label": "Automatyczne obliczanie podatków podczas zapisywania faktur"
+  "calculate_taxes_help_label": "Automatyczne obliczanie podatków podczas zapisywania faktur",
+  "timer_this_session": "Ta sesja",
+  "timer_task_estimate_label": "Zadanie · szacowane :estimate",
+  "timer_notification_blocked": "Android nie zezwala na powiadomienia z Invoice Ninja, więc licznik czasu nie może się tam pojawić.",
+  "timer_notification_allow": "Zezwól na powiadomienia",
+  "timer_notification_not_promoted": "Wyświetla się na liście powiadomień, a nie na pasku stanu: aktualizacje na żywo są wyłączone dla Invoice Ninja.",
+  "timer_notification_hidden": "Ukryte do zmiany licznika. Odsunięto je; licznik nadal działa.",
+  "timer_notification_offer_title": "Miej licznik czasu na oku",
+  "timer_notification_offer_body": "Zobacz go na pasku stanu i na ekranie blokady i zatrzymaj go stamtąd. Android poprosi o zgodę na wyświetlanie powiadomień."
 }

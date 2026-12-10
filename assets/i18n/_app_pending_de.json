@@ -3495,5 +3495,13 @@
   "web_app_default_switch_back_confirm": "Die Webadresse Ihres Servers öffnet dann wieder diese App, für alle, die den Server nutzen.",
   "web_app_default_switched_back_native": "Die Webadresse Ihres Servers öffnet wieder diese App.",
   "web_app_default_switched_back_web": "Die Webadresse Ihres Servers öffnet wieder diese App. Laden Sie die Seite neu, um sie zu öffnen.",
-  "calculate_taxes_help_label": "Steuern beim Speichern von Rechnungen automatisch berechnen."
+  "calculate_taxes_help_label": "Steuern beim Speichern von Rechnungen automatisch berechnen.",
+  "timer_this_session": "Diese Sitzung",
+  "timer_task_estimate_label": "Aufgabe · geschätzt :estimate",
+  "timer_notification_blocked": "Android lässt keine Benachrichtigungen von Invoice Ninja zu, daher kann der Timer dort nicht erscheinen.",
+  "timer_notification_allow": "Benachrichtigungen erlauben",
+  "timer_notification_not_promoted": "Er erscheint in der Benachrichtigungsliste, nicht in der Statusleiste: Live-Updates sind für Invoice Ninja deaktiviert.",
+  "timer_notification_hidden": "Ausgeblendet, bis sich der Timer ändert. Sie haben ihn weggewischt; der Timer läuft weiter.",
+  "timer_notification_offer_title": "Den Timer immer im Blick",
+  "timer_notification_offer_body": "Sehen Sie ihn in der Statusleiste und auf dem Sperrbildschirm und halten Sie ihn dort an. Android fragt nach der Erlaubnis, Benachrichtigungen anzuzeigen."
 }

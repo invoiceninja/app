@@ -3480,5 +3480,13 @@
   "web_app_default_switch_back_confirm": "Adresa web a serverului tău va deschide din nou această aplicație, pentru toți cei care folosesc serverul.",
   "web_app_default_switched_back_native": "Adresa web a serverului tău deschide din nou această aplicație.",
   "web_app_default_switched_back_web": "Adresa web a serverului tău deschide din nou această aplicație. Reîncarcă pagina pentru a o deschide.",
-  "calculate_taxes_help_label": "Calculați automat taxele atunci când salvați facturile"
+  "calculate_taxes_help_label": "Calculați automat taxele atunci când salvați facturile",
+  "timer_this_session": "Această sesiune",
+  "timer_task_estimate_label": "Task · :estimate est.",
+  "timer_notification_blocked": "Android nu permite notificările de la Invoice Ninja, așa că cronometrul nu poate apărea acolo.",
+  "timer_notification_allow": "Permite notificările",
+  "timer_notification_not_promoted": "Apare în lista de notificări, nu în bara de stare: actualizările live sunt dezactivate pentru Invoice Ninja.",
+  "timer_notification_hidden": "Ascuns până când cronometrul se schimbă. L-ați glisat deoparte; cronometrul încă rulează.",
+  "timer_notification_offer_title": "Ține cronometrul la vedere",
+  "timer_notification_offer_body": "Vezi-l în bara de stare și pe ecranul de blocare și oprește-l de acolo. Android cere permisiunea de a afișa notificări."
 }

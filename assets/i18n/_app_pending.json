@@ -3712,5 +3712,13 @@
   "web_app_default_switch_back_confirm": "Your server's web address will open this app again, for everyone who uses the server.",
   "web_app_default_switched_back_native": "Your server's web address opens this app again.",
   "web_app_default_switched_back_web": "Your server's web address opens this app again. Reload the page to open it.",
-  "calculate_taxes_help_label": "Automatically calculate taxes when saving invoices"
+  "calculate_taxes_help_label": "Automatically calculate taxes when saving invoices",
+  "timer_this_session": "This session",
+  "timer_task_estimate_label": "Task · :estimate est.",
+  "timer_notification_blocked": "Android isn't allowing notifications from Invoice Ninja, so the timer can't show there.",
+  "timer_notification_allow": "Allow notifications",
+  "timer_notification_not_promoted": "It shows in the notification list, not the status bar: Live Updates are off for Invoice Ninja.",
+  "timer_notification_hidden": "Hidden until the timer changes. You swiped it away; the timer is still running.",
+  "timer_notification_offer_title": "Keep your timer in sight",
+  "timer_notification_offer_body": "See it in the status bar and on your Lock Screen, and stop it from there. Android asks for permission to show notifications."
 }

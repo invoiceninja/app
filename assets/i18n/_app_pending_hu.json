@@ -3447,5 +3447,13 @@
   "web_app_default_switch_back_confirm": "A szervered webcíme ismét ezt az alkalmazást nyitja meg, mindenkinek, aki a szervert használja.",
   "web_app_default_switched_back_native": "A szervered webcíme ismét ezt az alkalmazást nyitja meg.",
   "web_app_default_switched_back_web": "A szervered webcíme ismét ezt az alkalmazást nyitja meg. Töltsd újra az oldalt a megnyitásához.",
-  "calculate_taxes_help_label": "segítség az adók számításához"
+  "calculate_taxes_help_label": "segítség az adók számításához",
+  "timer_this_session": "Ez a munkamenet",
+  "timer_task_estimate_label": "Feladat · becsült :estimate",
+  "timer_notification_blocked": "Az Android nem engedélyezi az Invoice Ninja értesítéseit, így az időzítő ott nem jelenhet meg.",
+  "timer_notification_allow": "Értesítések engedélyezése",
+  "timer_notification_not_promoted": "Az értesítések listájában jelenik meg, nem az állapotsoron: az élő frissítések ki vannak kapcsolva az Invoice Ninja számára.",
+  "timer_notification_hidden": "Rejtve, amíg az időzítő nem változik. Elhúzta; az időzítő továbbra is fut.",
+  "timer_notification_offer_title": "Tartsa szem előtt az időzítőt",
+  "timer_notification_offer_body": "Lássa az állapotsoron és a lezárási képernyőn, és állítsa le onnan. Az Android engedélyt kér az értesítések megjelenítéséhez."
 }

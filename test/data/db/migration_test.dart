@@ -333,6 +333,7 @@ void main() {
         'timer_lock_screen_names',
         'timer_still_on_it_after',
         'timer_keep_going_json',
+        'timer_notification_offered',
       };
       for (final key in DevicePrefKeys.all) {
         if (addedAfterV12.contains(key.name)) {

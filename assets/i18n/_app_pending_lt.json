@@ -3450,5 +3450,13 @@
   "web_app_default_switch_back_confirm": "Jūsų serverio žiniatinklio adresas vėl atidarys šią programą, visiems serverio naudotojams.",
   "web_app_default_switched_back_native": "Jūsų serverio žiniatinklio adresas vėl atidaro šią programą.",
   "web_app_default_switched_back_web": "Jūsų serverio žiniatinklio adresas vėl atidaro šią programą. Įkelkite puslapį iš naujo, kad ją atidarytumėte.",
-  "calculate_taxes_help_label": "Išsaugodami sąskaitas faktūras, automatiškai apskaičiuokite mokesčius"
+  "calculate_taxes_help_label": "Išsaugodami sąskaitas faktūras, automatiškai apskaičiuokite mokesčius",
+  "timer_this_session": "Ši sesija",
+  "timer_task_estimate_label": "Užduotis · numatyta :estimate",
+  "timer_notification_blocked": "Android neleidžia Invoice Ninja pranešimų, todėl laikmatis ten negali būti rodomas.",
+  "timer_notification_allow": "Leisti pranešimus",
+  "timer_notification_not_promoted": "Jis rodomas pranešimų sąraše, ne būsenos juostoje: Invoice Ninja tiesioginiai atnaujinimai išjungti.",
+  "timer_notification_hidden": "Paslėptas, kol laikmatis pasikeis. Nubraukėte jį; laikmatis vis dar veikia.",
+  "timer_notification_offer_title": "Laikmatis visada akyse",
+  "timer_notification_offer_body": "Matykite jį būsenos juostoje ir užrakinimo ekrane ir sustabdykite iš ten. Android paprašys leidimo rodyti pranešimus."
 }

@@ -3493,5 +3493,13 @@
   "switch_back": "สลับกลับ",
   "web_app_default_switch_back_confirm": "ที่อยู่เว็บของเซิร์ฟเวอร์ของคุณจะเปิดแอปนี้อีกครั้ง สำหรับทุกคนที่ใช้เซิร์ฟเวอร์",
   "web_app_default_switched_back_native": "ที่อยู่เว็บของเซิร์ฟเวอร์ของคุณเปิดแอปนี้อีกครั้งแล้ว",
-  "web_app_default_switched_back_web": "ที่อยู่เว็บของเซิร์ฟเวอร์ของคุณเปิดแอปนี้อีกครั้งแล้ว โหลดหน้าใหม่เพื่อเปิด"
+  "web_app_default_switched_back_web": "ที่อยู่เว็บของเซิร์ฟเวอร์ของคุณเปิดแอปนี้อีกครั้งแล้ว โหลดหน้าใหม่เพื่อเปิด",
+  "timer_this_session": "เซสชันนี้",
+  "timer_task_estimate_label": "งาน · ประมาณไว้ :estimate",
+  "timer_notification_blocked": "Android ไม่อนุญาตการแจ้งเตือนจาก Invoice Ninja ตัวจับเวลาจึงแสดงที่นั่นไม่ได้",
+  "timer_notification_allow": "อนุญาตการแจ้งเตือน",
+  "timer_notification_not_promoted": "แสดงอยู่ในรายการแจ้งเตือน ไม่ใช่แถบสถานะ: การอัปเดตแบบสดปิดอยู่สำหรับ Invoice Ninja",
+  "timer_notification_hidden": "ซ่อนไว้จนกว่าตัวจับเวลาจะเปลี่ยน คุณปัดทิ้งไปแล้ว แต่ตัวจับเวลายังทำงานอยู่",
+  "timer_notification_offer_title": "เห็นตัวจับเวลาได้ตลอด",
+  "timer_notification_offer_body": "ดูได้ที่แถบสถานะและหน้าจอล็อก และหยุดได้จากตรงนั้น Android จะขออนุญาตแสดงการแจ้งเตือน"
 }

@@ -3409,5 +3409,13 @@
   "web_app_default_switch_back_confirm": "Уеб адресът на вашия сървър отново ще отваря това приложение, за всички, които използват сървъра.",
   "web_app_default_switched_back_native": "Уеб адресът на вашия сървър отново отваря това приложение.",
   "web_app_default_switched_back_web": "Уеб адресът на вашия сървър отново отваря това приложение. Презаредете страницата, за да го отворите.",
-  "calculate_taxes_help_label": "Автоматично изчисляване на данъци при запазване Фактури"
+  "calculate_taxes_help_label": "Автоматично изчисляване на данъци при запазване Фактури",
+  "timer_this_session": "Тази сесия",
+  "timer_task_estimate_label": "Задача · :estimate прогн.",
+  "timer_notification_blocked": "Android не позволява известия от Invoice Ninja, затова таймерът не може да се показва там.",
+  "timer_notification_allow": "Разрешаване на известията",
+  "timer_notification_not_promoted": "Показва се в списъка с известия, не в лентата на състоянието: актуализациите на живо са изключени за Invoice Ninja.",
+  "timer_notification_hidden": "Скрит, докато таймерът се промени. Плъзнахте го встрани; таймерът още тече.",
+  "timer_notification_offer_title": "Таймерът винаги пред очите ви",
+  "timer_notification_offer_body": "Вижте го в лентата на състоянието и на заключения екран и го спрете оттам. Android иска разрешение за показване на известия."
 }

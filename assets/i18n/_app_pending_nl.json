@@ -3492,5 +3492,13 @@
   "web_app_default_switch_back_confirm": "Het webadres van je server opent dan weer deze app, voor iedereen die de server gebruikt.",
   "web_app_default_switched_back_native": "Het webadres van je server opent weer deze app.",
   "web_app_default_switched_back_web": "Het webadres van je server opent weer deze app. Laad de pagina opnieuw om hem te openen.",
-  "calculate_taxes_help_label": "Bereken automatisch belastingen bij het opslaan van facturen"
+  "calculate_taxes_help_label": "Bereken automatisch belastingen bij het opslaan van facturen",
+  "timer_this_session": "Deze sessie",
+  "timer_task_estimate_label": "Taak · :estimate geschat",
+  "timer_notification_blocked": "Android staat geen meldingen van Invoice Ninja toe, dus de timer kan daar niet verschijnen.",
+  "timer_notification_allow": "Meldingen toestaan",
+  "timer_notification_not_promoted": "Hij staat in de meldingenlijst, niet in de statusbalk: live-updates staan uit voor Invoice Ninja.",
+  "timer_notification_hidden": "Verborgen tot de timer verandert. Je hebt hem weggeveegd; de timer loopt nog.",
+  "timer_notification_offer_title": "Houd je timer in het zicht",
+  "timer_notification_offer_body": "Zie hem in de statusbalk en op je vergrendelscherm, en stop hem daar. Android vraagt toestemming om meldingen te tonen."
 }

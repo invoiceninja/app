@@ -3408,5 +3408,13 @@
   "web_app_default_switch_back_confirm": "Sinu serveri veebiaadress avab taas selle rakenduse, kõigile, kes serverit kasutavad.",
   "web_app_default_switched_back_native": "Sinu serveri veebiaadress avab taas selle rakenduse.",
   "web_app_default_switched_back_web": "Sinu serveri veebiaadress avab taas selle rakenduse. Selle avamiseks laadi leht uuesti.",
-  "calculate_taxes_help_label": "Arved salvestamisel automaatselt maksud arvutada"
+  "calculate_taxes_help_label": "Arved salvestamisel automaatselt maksud arvutada",
+  "timer_this_session": "See seanss",
+  "timer_task_estimate_label": "Ülesanne · hinnanguliselt :estimate",
+  "timer_notification_blocked": "Android ei luba Invoice Ninja märguandeid, seega taimer ei saa seal kuvada.",
+  "timer_notification_allow": "Luba märguanded",
+  "timer_notification_not_promoted": "See kuvatakse märguannete loendis, mitte olekuribal: Invoice Ninja reaalajas värskendused on välja lülitatud.",
+  "timer_notification_hidden": "Peidetud, kuni taimer muutub. Pühkisite selle ära; taimer töötab endiselt.",
+  "timer_notification_offer_title": "Hoia taimerit silma all",
+  "timer_notification_offer_body": "Näe seda olekuribal ja lukustuskuval ning peata see sealt. Android küsib luba märguannete kuvamiseks."
 }

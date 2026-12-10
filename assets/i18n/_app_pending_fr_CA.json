@@ -3377,5 +3377,13 @@
   "web_app_default_switch_back_confirm": "L'adresse web de votre serveur ouvrira de nouveau cette application, pour tous ceux qui utilisent le serveur.",
   "web_app_default_switched_back_native": "L'adresse web de votre serveur ouvre de nouveau cette application.",
   "web_app_default_switched_back_web": "L'adresse web de votre serveur ouvre de nouveau cette application. Rechargez la page pour l'ouvrir.",
-  "calculate_taxes_help_label": "Calcul automatique des taxes à la sauvegarde des factures"
+  "calculate_taxes_help_label": "Calcul automatique des taxes à la sauvegarde des factures",
+  "timer_this_session": "Cette session",
+  "timer_task_estimate_label": "Tâche · :estimate estimé",
+  "timer_notification_blocked": "Android n'autorise pas les notifications d'Invoice Ninja, le minuteur ne peut donc pas s'y afficher.",
+  "timer_notification_allow": "Autoriser les notifications",
+  "timer_notification_not_promoted": "Il s'affiche dans la liste des notifications, pas dans la barre d'état : les mises à jour en direct sont désactivées pour Invoice Ninja.",
+  "timer_notification_hidden": "Masqué jusqu'à ce que le minuteur change. Vous l'avez glissé ; le minuteur tourne toujours.",
+  "timer_notification_offer_title": "Gardez votre minuteur à l'œil",
+  "timer_notification_offer_body": "Voyez-le dans la barre d'état et sur l'écran de verrouillage, et arrêtez-le de là. Android demande l'autorisation d'afficher des notifications."
 }

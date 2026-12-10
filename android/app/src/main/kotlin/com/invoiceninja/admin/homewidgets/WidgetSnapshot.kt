@@ -25,6 +25,12 @@ data class WidgetSnapshot(
     val activeCompanyId: String,
     val strings: Map<String, String>,
     val companies: List<Company>,
+    /**
+     * The running timer outside the app (docs/timer-everywhere.md) — read by
+     * the timer notification, never by a widget. Null when the snapshot has
+     * none.
+     */
+    val timer: TimerBlock? = null,
 ) {
   data class Money(val text: String, val compact: String)
 
@@ -146,6 +152,7 @@ data class WidgetSnapshot(
           activeCompanyId = json.optString("activeCompanyId", ""),
           strings = strings,
           companies = json.optJSONArray("companies").objects().map(::company),
+          timer = TimerBlock.parse(json.optJSONObject("timer")),
       )
     }
 

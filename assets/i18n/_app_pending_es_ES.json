@@ -3408,5 +3408,13 @@
   "web_app_default_switch_back_confirm": "La dirección web de tu servidor volverá a abrir esta aplicación, para todos los que usan el servidor.",
   "web_app_default_switched_back_native": "La dirección web de tu servidor vuelve a abrir esta aplicación.",
   "web_app_default_switched_back_web": "La dirección web de tu servidor vuelve a abrir esta aplicación. Recarga la página para abrirla.",
-  "calculate_taxes_help_label": "Calcular automáticamente los impuestos al guardar las facturas"
+  "calculate_taxes_help_label": "Calcular automáticamente los impuestos al guardar las facturas",
+  "timer_this_session": "Esta sesión",
+  "timer_task_estimate_label": "Tarea · :estimate est.",
+  "timer_notification_blocked": "Android no permite notificaciones de Invoice Ninja, así que el temporizador no puede mostrarse ahí.",
+  "timer_notification_allow": "Permitir notificaciones",
+  "timer_notification_not_promoted": "Aparece en la lista de notificaciones, no en la barra de estado: las actualizaciones en directo están desactivadas para Invoice Ninja.",
+  "timer_notification_hidden": "Oculto hasta que cambie el temporizador. Lo has deslizado para quitarlo; el temporizador sigue en marcha.",
+  "timer_notification_offer_title": "Ten tu temporizador a la vista",
+  "timer_notification_offer_body": "Míralo en la barra de estado y en la pantalla de bloqueo, y detenlo desde ahí. Android pide permiso para mostrar notificaciones."
 }

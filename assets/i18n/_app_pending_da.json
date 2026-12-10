@@ -3413,5 +3413,13 @@
   "web_app_default_switch_back_confirm": "Din servers webadresse vil åbne denne app igen, for alle, der bruger serveren.",
   "web_app_default_switched_back_native": "Din servers webadresse åbner denne app igen.",
   "web_app_default_switched_back_web": "Din servers webadresse åbner denne app igen. Genindlæs siden for at åbne den.",
-  "calculate_taxes_help_label": "Beregn automatisk skat, når du gemmer Fakturaer"
+  "calculate_taxes_help_label": "Beregn automatisk skat, når du gemmer Fakturaer",
+  "timer_this_session": "Denne session",
+  "timer_task_estimate_label": "Opgave · anslået :estimate",
+  "timer_notification_blocked": "Android tillader ikke notifikationer fra Invoice Ninja, så timeren kan ikke vises der.",
+  "timer_notification_allow": "Tillad notifikationer",
+  "timer_notification_not_promoted": "Den vises på notifikationslisten, ikke i statuslinjen: Liveopdateringer er slået fra for Invoice Ninja.",
+  "timer_notification_hidden": "Skjult, indtil timeren ændrer sig. Du strøg den væk; timeren kører stadig.",
+  "timer_notification_offer_title": "Hold øje med din timer",
+  "timer_notification_offer_body": "Se den i statuslinjen og på låseskærmen, og stop den derfra. Android beder om tilladelse til at vise notifikationer."
 }

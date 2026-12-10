@@ -3495,5 +3495,13 @@
   "switch_back": "Geri dön",
   "web_app_default_switch_back_confirm": "Sunucunuzun web adresi, sunucuyu kullanan herkes için yeniden bu uygulamayı açacak.",
   "web_app_default_switched_back_native": "Sunucunuzun web adresi yeniden bu uygulamayı açıyor.",
-  "web_app_default_switched_back_web": "Sunucunuzun web adresi yeniden bu uygulamayı açıyor. Açmak için sayfayı yeniden yükleyin."
+  "web_app_default_switched_back_web": "Sunucunuzun web adresi yeniden bu uygulamayı açıyor. Açmak için sayfayı yeniden yükleyin.",
+  "timer_this_session": "Bu oturum",
+  "timer_task_estimate_label": "Görev · tahmini :estimate",
+  "timer_notification_blocked": "Android, Invoice Ninja bildirimlerine izin vermiyor; bu yüzden zamanlayıcı orada görünemez.",
+  "timer_notification_allow": "Bildirimlere izin ver",
+  "timer_notification_not_promoted": "Durum çubuğunda değil, bildirim listesinde görünüyor: Invoice Ninja için Canlı Güncellemeler kapalı.",
+  "timer_notification_hidden": "Zamanlayıcı değişene kadar gizli. Kaydırarak kapattınız; zamanlayıcı hâlâ çalışıyor.",
+  "timer_notification_offer_title": "Zamanlayıcınız hep gözünüzün önünde",
+  "timer_notification_offer_body": "Durum çubuğunda ve kilit ekranında görün, oradan durdurun. Android bildirim göstermek için izin ister."
 }

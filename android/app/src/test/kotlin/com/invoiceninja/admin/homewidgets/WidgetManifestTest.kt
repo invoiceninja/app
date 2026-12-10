@@ -42,4 +42,16 @@ class WidgetManifestTest {
 
   @Test
   fun theStartActivityIsPrivate() = assertPrivate("activity", ".homewidgets.WidgetStartActivity")
+
+  /** The timer notification's Stop, Undo and Keep going (docs/timer-everywhere.md). */
+  @Test
+  fun theTimerNotificationReceiverIsPrivate() = assertPrivate("receiver", ".homewidgets.TimerActionReceiver")
+
+  /** The drain a Stop runs (D3): private, and a short service, which needs no extra permission. */
+  @Test
+  fun theDrainServiceIsAPrivateShortService() {
+    assertPrivate("service", ".homewidgets.TimerDrainService")
+    val service = component("service", ".homewidgets.TimerDrainService")!!
+    assertEquals("shortService", service.getAttributeNS(ns, "foregroundServiceType"))
+  }
 }

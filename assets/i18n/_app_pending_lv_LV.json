@@ -3497,5 +3497,13 @@
   "switch_back": "Pārslēgt atpakaļ",
   "web_app_default_switch_back_confirm": "Jūsu servera tīmekļa adrese atkal atvērs šo lietotni, visiem servera lietotājiem.",
   "web_app_default_switched_back_native": "Jūsu servera tīmekļa adrese atkal atver šo lietotni.",
-  "web_app_default_switched_back_web": "Jūsu servera tīmekļa adrese atkal atver šo lietotni. Pārlādējiet lapu, lai to atvērtu."
+  "web_app_default_switched_back_web": "Jūsu servera tīmekļa adrese atkal atver šo lietotni. Pārlādējiet lapu, lai to atvērtu.",
+  "timer_this_session": "Šī sesija",
+  "timer_task_estimate_label": "Uzdevums · paredzēts :estimate",
+  "timer_notification_blocked": "Android neatļauj Invoice Ninja paziņojumus, tāpēc taimeris tur nevar parādīties.",
+  "timer_notification_allow": "Atļaut paziņojumus",
+  "timer_notification_not_promoted": "Tas tiek rādīts paziņojumu sarakstā, nevis statusa joslā: Invoice Ninja tiešraides atjauninājumi ir izslēgti.",
+  "timer_notification_hidden": "Paslēpts, līdz taimeris mainīsies. Jūs to novilkāt; taimeris joprojām darbojas.",
+  "timer_notification_offer_title": "Turiet taimeri redzeslokā",
+  "timer_notification_offer_body": "Redziet to statusa joslā un bloķēšanas ekrānā un apturiet to no turienes. Android lūgs atļauju rādīt paziņojumus."
 }

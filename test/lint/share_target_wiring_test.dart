@@ -213,7 +213,14 @@ void main() {
       contains('"$name"'),
     );
     expect(read(swiftRunner), contains('HomeWidgetsBridge.register'));
-    expect(read(kotlinMain), contains('HomeWidgetsChannel('));
+    // On the app's one engine, not the activity: the timer notification's
+    // drain runs with none (docs/timer-everywhere.md), and MainActivity
+    // adopts that engine.
+    expect(
+      read('android/app/src/main/kotlin/com/invoiceninja/admin/AppEngine.kt'),
+      contains('HomeWidgetsChannel('),
+    );
+    expect(read(kotlinMain), contains('AppEngine.forActivity('));
   });
 
   test('the Runner embeds the widget extension with the Share Extension', () {

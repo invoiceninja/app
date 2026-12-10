@@ -17,6 +17,7 @@ object WidgetStore {
   private const val FOLDER = "home_widgets"
   private const val SNAPSHOT = "snapshot.json"
   private const val COMMANDS = "commands"
+  private const val TIMER_STATE = "timer_notification.json"
 
   /** A command file name: a UUID and `.json`, nothing a caller can path out of. */
   private val COMMAND_NAME = Regex("^[A-Za-z0-9-]{1,64}\\.json$")
@@ -94,6 +95,70 @@ object WidgetStore {
   }
 
   fun stopKey(taskId: String, runningSince: Long) = "$taskId|$runningSince"
+
+  /**
+   * [pendingStops]' keys plus the sessions every queued Stop all names — what
+   * the timer notification hides as stopped already, whoever queued it.
+   */
+  fun pendingStoppedSessions(context: Context): Set<String> {
+    val out = mutableSetOf<String>()
+    for (entry in commands(context)) {
+      val json = runCatching { JSONObject(entry["json"] ?: "") }.getOrNull() ?: continue
+      when (json.optString("kind")) {
+        "stop" -> out += stopKey(json.optString("taskId"), json.optLong("runningSince"))
+        "stopAll" ->
+            json.optJSONArray("timers")?.let { a ->
+              for (i in 0 until a.length()) {
+                val t = a.optJSONObject(i) ?: continue
+                out += stopKey(t.optString("taskId"), t.optLong("runningSince"))
+              }
+            }
+      }
+    }
+    return out
+  }
+
+  /**
+   * How many queued commands are for a company other than [companyId] — they
+   * wait for a company switch, so a drain's `waiting` counts them however well
+   * it went.
+   */
+  fun queuedElsewhere(context: Context, companyId: String): Int =
+      commands(context).count { entry ->
+        val json = runCatching { JSONObject(entry["json"] ?: "") }.getOrNull() ?: return@count false
+        val company =
+            json.optString("companyId", "").ifEmpty {
+              json.optJSONArray("timers")?.optJSONObject(0)?.optString("companyId", "") ?: ""
+            }
+        company.isNotEmpty() && company != companyId
+      }
+
+  /** The timer notification's own memory (`TimerNotificationState`). */
+  @Synchronized
+  fun readTimerState(context: Context): TimerNotificationState {
+    val file = File(root(context), TIMER_STATE)
+    if (!file.exists()) return TimerNotificationState()
+    return runCatching { TimerNotificationState.parse(JSONObject(file.readText())) }
+        .getOrDefault(TimerNotificationState())
+  }
+
+  @Synchronized
+  fun writeTimerState(context: Context, state: TimerNotificationState) {
+    val dir = root(context).apply { mkdirs() }
+    val tmp = File(dir, "$TIMER_STATE.tmp")
+    val text = state.toJson().toString()
+    tmp.writeText(text)
+    if (!tmp.renameTo(File(dir, TIMER_STATE))) {
+      File(dir, TIMER_STATE).writeText(text)
+      tmp.delete()
+    }
+  }
+
+  /** Forgets the timer notification's memory: the session it belonged to has ended. */
+  @Synchronized
+  fun clearTimerState(context: Context) {
+    File(root(context), TIMER_STATE).delete()
+  }
 
   /**
    * A Start, as the app reads it (`HomeWidgetCommand`): the same file and id

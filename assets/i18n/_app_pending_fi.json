@@ -3412,5 +3412,13 @@
   "web_app_default_switch_back_confirm": "Palvelimesi verkko-osoite avaa taas tämän sovelluksen, kaikille palvelimen käyttäjille.",
   "web_app_default_switched_back_native": "Palvelimesi verkko-osoite avaa taas tämän sovelluksen.",
   "web_app_default_switched_back_web": "Palvelimesi verkko-osoite avaa taas tämän sovelluksen. Lataa sivu uudelleen avataksesi sen.",
-  "calculate_taxes_help_label": "Laske verot automaattisesti, kun tallennat Laskut"
+  "calculate_taxes_help_label": "Laske verot automaattisesti, kun tallennat Laskut",
+  "timer_this_session": "Tämä istunto",
+  "timer_task_estimate_label": "Tehtävä · arvio :estimate",
+  "timer_notification_blocked": "Android ei salli Invoice Ninjan ilmoituksia, joten ajastin ei voi näkyä siellä.",
+  "timer_notification_allow": "Salli ilmoitukset",
+  "timer_notification_not_promoted": "Se näkyy ilmoitusluettelossa, ei tilarivillä: Live-päivitykset ovat pois päältä Invoice Ninjalta.",
+  "timer_notification_hidden": "Piilotettu, kunnes ajastin muuttuu. Pyyhkäisit sen pois; ajastin käy yhä.",
+  "timer_notification_offer_title": "Pidä ajastin näkyvillä",
+  "timer_notification_offer_body": "Näe se tilarivillä ja lukitusnäytöllä, ja pysäytä se sieltä. Android pyytää lupaa näyttää ilmoituksia."
 }

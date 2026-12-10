@@ -3499,5 +3499,13 @@
   "switch_back": "بازگشت",
   "web_app_default_switch_back_confirm": "آدرس وب سرور شما دوباره این برنامه را باز خواهد کرد، برای همه کسانی که از سرور استفاده می‌کنند.",
   "web_app_default_switched_back_native": "آدرس وب سرور شما دوباره این برنامه را باز می‌کند.",
-  "web_app_default_switched_back_web": "آدرس وب سرور شما دوباره این برنامه را باز می‌کند. برای باز کردن آن، صفحه را دوباره بارگیری کنید."
+  "web_app_default_switched_back_web": "آدرس وب سرور شما دوباره این برنامه را باز می‌کند. برای باز کردن آن، صفحه را دوباره بارگیری کنید.",
+  "timer_this_session": "این جلسه",
+  "timer_task_estimate_label": "وظیفه · :estimate تخمینی",
+  "timer_notification_blocked": "Android اجازهٔ اعلان‌های Invoice Ninja را نمی‌دهد، پس زمان‌سنج نمی‌تواند آنجا نمایش داده شود.",
+  "timer_notification_allow": "اجازه دادن به اعلان‌ها",
+  "timer_notification_not_promoted": "در فهرست اعلان‌ها نمایش داده می‌شود، نه در نوار وضعیت: به‌روزرسانی‌های زنده برای Invoice Ninja خاموش است.",
+  "timer_notification_hidden": "تا وقتی زمان‌سنج تغییر کند پنهان است. آن را کنار کشیدید؛ زمان‌سنج هنوز در حال اجراست.",
+  "timer_notification_offer_title": "زمان‌سنج را جلوی چشم داشته باشید",
+  "timer_notification_offer_body": "آن را در نوار وضعیت و صفحهٔ قفل ببینید و از همان‌جا متوقفش کنید. Android برای نمایش اعلان‌ها اجازه می‌خواهد."
 }

@@ -3492,5 +3492,13 @@
   "web_app_default_switch_back_confirm": "サーバーを使うすべての人に対して、サーバーのウェブアドレスで再びこのアプリが開くようになります。",
   "web_app_default_switched_back_native": "サーバーのウェブアドレスで再びこのアプリが開くようになりました。",
   "web_app_default_switched_back_web": "サーバーのウェブアドレスで再びこのアプリが開くようになりました。開くにはページを再読み込みしてください。",
-  "calculate_taxes_help_label": "請求書を保存するときに税金を自動計算します"
+  "calculate_taxes_help_label": "請求書を保存するときに税金を自動計算します",
+  "timer_this_session": "このセッション",
+  "timer_task_estimate_label": "タスク · 見積 :estimate",
+  "timer_notification_blocked": "Android が Invoice Ninja の通知を許可していないため、タイマーをそこに表示できません。",
+  "timer_notification_allow": "通知を許可",
+  "timer_notification_not_promoted": "ステータスバーではなく通知リストに表示されます。Invoice Ninja のライブアップデートがオフになっています。",
+  "timer_notification_hidden": "タイマーが変わるまで非表示です。スワイプで閉じましたが、タイマーは動いています。",
+  "timer_notification_offer_title": "タイマーをいつも目の届くところに",
+  "timer_notification_offer_body": "ステータスバーとロック画面に表示され、そこから停止できます。Android が通知の表示を許可するよう求めます。"
 }

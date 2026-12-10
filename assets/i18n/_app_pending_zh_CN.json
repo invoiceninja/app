@@ -3496,5 +3496,13 @@
   "switch_back": "切换回来",
   "web_app_default_switch_back_confirm": "您服务器的网址将重新打开此应用，适用于所有使用该服务器的人。",
   "web_app_default_switched_back_native": "您服务器的网址已重新打开此应用。",
-  "web_app_default_switched_back_web": "您服务器的网址已重新打开此应用。请重新加载页面以打开它。"
+  "web_app_default_switched_back_web": "您服务器的网址已重新打开此应用。请重新加载页面以打开它。",
+  "timer_this_session": "本次计时",
+  "timer_task_estimate_label": "任务 · 预计 :estimate",
+  "timer_notification_blocked": "Android 不允许 Invoice Ninja 发送通知，因此计时器无法在那里显示。",
+  "timer_notification_allow": "允许通知",
+  "timer_notification_not_promoted": "它显示在通知列表中，而不是状态栏：Invoice Ninja 的实时动态已关闭。",
+  "timer_notification_hidden": "已隐藏，直到计时器发生变化。你已将它滑走；计时器仍在运行。",
+  "timer_notification_offer_title": "让计时器随时可见",
+  "timer_notification_offer_body": "在状态栏和锁屏上查看，并可直接停止。Android 会请求显示通知的权限。"
 }

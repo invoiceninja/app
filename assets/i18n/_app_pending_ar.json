@@ -3408,5 +3408,13 @@
   "web_app_default_switch_back_confirm": "سيفتح عنوان الويب الخاص بخادمك هذا التطبيق مرة أخرى، لكل من يستخدم الخادم.",
   "web_app_default_switched_back_native": "أصبح عنوان الويب الخاص بخادمك يفتح هذا التطبيق مرة أخرى.",
   "web_app_default_switched_back_web": "أصبح عنوان الويب الخاص بخادمك يفتح هذا التطبيق مرة أخرى. أعد تحميل الصفحة لفتحه.",
-  "calculate_taxes_help_label": "حساب الضرائب تلقائيًا عند حفظ الفواتير"
+  "calculate_taxes_help_label": "حساب الضرائب تلقائيًا عند حفظ الفواتير",
+  "timer_this_session": "هذه الجلسة",
+  "timer_task_estimate_label": "المهمة · :estimate تقديريًا",
+  "timer_notification_blocked": "لا يسمح Android بالإشعارات من Invoice Ninja، لذا لا يمكن عرض المؤقت هناك.",
+  "timer_notification_allow": "السماح بالإشعارات",
+  "timer_notification_not_promoted": "يظهر في قائمة الإشعارات، لا في شريط الحالة: التحديثات المباشرة متوقفة لـ Invoice Ninja.",
+  "timer_notification_hidden": "مخفي حتى يتغير المؤقت. لقد أزلته بالسحب؛ المؤقت ما زال يعمل.",
+  "timer_notification_offer_title": "أبقِ مؤقتك أمام عينيك",
+  "timer_notification_offer_body": "شاهده في شريط الحالة وعلى شاشة القفل، وأوقفه من هناك. يطلب Android الإذن لعرض الإشعارات."
 }

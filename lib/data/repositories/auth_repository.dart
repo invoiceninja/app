@@ -1805,7 +1805,12 @@ class AuthRepository {
 
   /// Read on app start: if we have a token cached, rebuild the session from
   /// Drift + secure storage so the user lands inside the shell immediately.
-  Future<void> restore() async {
+  ///
+  /// [refreshSession] false skips the background full `/refresh` that heals
+  /// the restored session: a launch for the timer notification's drain makes
+  /// no request but its commands' (docs/timer-everywhere.md), and runs
+  /// [refreshSessionQuietly] once the app is opened.
+  Future<void> restore({bool refreshSession = true}) async {
     // These five reads are independent platform round-trips (iOS Keychain
     // / Android Keystore). Issued sequentially they stacked ~5× the
     // single-read latency onto the cold-start path; `Future.wait` collapses
@@ -2067,7 +2072,14 @@ class AuthRepository {
     // (the company picker shows "Only the account owner can add companies"
     // even though they are). If we're offline / unauthorized / parse fails,
     // leave the restored session as-is.
-    unawaited(_refreshSessionQuietly());
+    if (refreshSession) unawaited(_refreshSessionQuietly());
+  }
+
+  /// The restore's background full `/refresh`, run later — for a restore
+  /// that skipped it. A no-op signed out. Never throws.
+  Future<void> refreshSessionQuietly() async {
+    if (!isAuthenticated) return;
+    await _refreshSessionQuietly();
   }
 
   Future<void> _refreshSessionQuietly() async {

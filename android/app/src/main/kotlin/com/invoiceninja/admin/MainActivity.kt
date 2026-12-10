@@ -7,7 +7,7 @@ import android.provider.Settings
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
-import com.invoiceninja.admin.homewidgets.HomeWidgetsChannel
+import com.invoiceninja.admin.homewidgets.TimerNotificationChannel
 import java.io.File
 import org.json.JSONArray
 
@@ -57,7 +57,36 @@ class MainActivity : FlutterFragmentActivity() {
   private var linkChannel: MethodChannel? = null
   private var appSettingsChannel: MethodChannel? = null
   private var appIdentityChannel: MethodChannel? = null
-  private var homeWidgetsChannel: HomeWidgetsChannel? = null
+  private var timerNotificationChannel: TimerNotificationChannel? = null
+
+  /** Whether the engine was already running Dart when this activity adopted it. */
+  private var adoptedRunning = false
+
+  /**
+   * The app's one engine ([AppEngine]), shared with the timer notification's
+   * drain: one a drain started is adopted, never a second one made. Not
+   * destroyed with the fragment (an engine the host provides never is);
+   * [onDestroy] hands it back.
+   */
+  override fun provideFlutterEngine(context: android.content.Context): FlutterEngine {
+    val engine = AppEngine.forActivity(this)
+    adoptedRunning = engine.dartExecutor.isExecutingDart
+    return engine
+  }
+
+  override fun onDestroy() {
+    super.onDestroy()
+    AppEngine.activityGone(isChangingConfigurations)
+  }
+
+  override fun onRequestPermissionsResult(
+      requestCode: Int,
+      permissions: Array<out String>,
+      grantResults: IntArray,
+  ) {
+    if (timerNotificationChannel?.onPermissionResult(requestCode, grantResults) == true) return
+    super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+  }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     val token = sanitize(intent)
@@ -104,8 +133,16 @@ class MainActivity : FlutterFragmentActivity() {
             }
           }
         }
-    // The home-screen widgets' snapshot and queued commands (HomeWidgetBridge).
-    homeWidgetsChannel = HomeWidgetsChannel(this, messenger)
+    // The home-screen widgets' snapshot and queued commands (HomeWidgetBridge)
+    // live on the engine itself (AppEngine), since a drain has no activity.
+    // The timer notification's permission and settings need this activity.
+    timerNotificationChannel = TimerNotificationChannel(this, messenger)
+    if (adoptedRunning) {
+      // Dart booted before this activity (a drain, or a recreation): a link
+      // or a share claimed in onCreate has nobody pulling it, so say so.
+      shareChannel?.invokeMethod("sharesAvailable", null)
+      linkChannel?.invokeMethod("linksAvailable", null)
+    }
     // A camera permission refused for good ("Don't ask again") can only be
     // switched back on from this app's page in the system settings, and no URL
     // reaches it — the toast's Settings action lands here.
@@ -170,8 +207,8 @@ class MainActivity : FlutterFragmentActivity() {
     appSettingsChannel = null
     appIdentityChannel?.setMethodCallHandler(null)
     appIdentityChannel = null
-    homeWidgetsChannel?.dispose()
-    homeWidgetsChannel = null
+    timerNotificationChannel?.dispose()
+    timerNotificationChannel = null
     super.cleanUpFlutterEngine(flutterEngine)
   }
 
