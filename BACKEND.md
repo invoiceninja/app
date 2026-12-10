@@ -925,6 +925,14 @@ A user wants every new quote to start with the same public notes (a text or a ta
 
 A multi-line text custom field (`<entity>N|multi_line_text`) keeps its line breaks as typed in every client (the app's field takes Enter as a new line), but the PDF joins the lines: `Helpers::formatCustomFieldValue` has no `multi_line_text` case, so the value goes into the HTML as it is, where a newline is only a space. A user types `<br>` to get a second line, which then shows as `<br>` in every client. Fix: a `multi_line_text` case that keeps the line breaks (`nl2br` on the escaped value, or `white-space: pre-line` on the custom field's element in the templates).
 
+### H17. Turnstile is checked only when a token is sent — **O** (spam signups, 2026-12-09)
+
+Dave reported spam account creation. `AccountController::store` verifies a Cloudflare Turnstile token only `if ($request->has('cf-turnstile-response'))`, so a signup that sends none goes through. React sends its token as `cf-turnstile`, which the server never reads, so React's check is not verified either; `CreateAccountRequest` has the `cf-turnstile` rule commented out. Since 5.1.43 the app sends its token under both names (docs/signup-turnstile.md). **Asks:** require a token on hosted signups (either name); add `admin.invoicing.co` to the allowed hostnames of site key `0x4AAAAAAAO8cuP69uruzdUz` (React's), which the app's check runs on; and pick the moment to enforce, since app versions already installed send no token and their email signup would then fail until they update. Google, Microsoft and Apple signups (`/oauth_login`) check no token.
+
+### H18. An approved quote's invoice reaches the client at once, with reminders — **O** (feature request, beta feedback 2026-12-08)
+
+With `auto_convert_quote` on (the default), `QuoteService::approve` converts the quote, calls `markSent()` on the new invoice (which runs `setReminder()`) and the portal redirects the client to it (`ClientPortal/QuoteController::approve`). A German user asked that the client not get the invoice right away; a business may need to review it first. The app now says all this in Workflow Settings ("Convert approved quotes to invoices"). **Ask:** a choice to convert an approved quote into a draft invoice: not marked sent, no reminders, no redirect (the portal then shows the quote as approved).
+
 ### R. Reports — what the client works around — **O**
 
 Found while rebuilding the Reports screen (2026-10), from `app/Export/CSV/BaseExport.php`, the
