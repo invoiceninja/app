@@ -119,9 +119,11 @@ Common fields: `v: 1`, `id` (unique per tap; the file is named after it), `kind`
 
 ## Device Settings offers the Running timer card only once its platform has shipped
 
-**`timerSurfaceShipped()` is false on both platforms until the step that builds that platform's native half flips it; until then the card, its search keys and the iPhone's Animate the Icon row are hidden** — a switch for nothing would be worse than none.
+**`timerSurfaceShipped()` is false on a platform until the step that builds its native half flips it; until then the card, its search keys and the iPhone's Animate the Icon row are hidden** — a switch for nothing would be worse than none.
 
-- **iPhone**: Live Activity on / off; Task names on the Lock Screen, Hide (default) / Show, with "While App Lock is on, names are always hidden"; Ask if a timer is still running after. Appearance gains Animate the Icon (the Mac's switch, `DevicePrefKeys.menuBarAnimations`, in the iPhone's words). Below iOS 17 the card should hide (the native step reports it).
+- **Shipped: the iPhone on iOS 17 and later** (`liveActivitiesSupported`, from `Platform.operatingSystemVersion`; an unreadable string counts as yes). Android is still false.
+
+- **iPhone**: Live Activity on / off; Task names on the Lock Screen, Hide (default) / Show, with "While App Lock is on, names are always hidden"; Ask if a timer is still running after. Appearance gains Animate the Icon (the Mac's switch, `DevicePrefKeys.menuBarAnimations`, in the iPhone's words). Below iOS 17 the card hides.
 - **Android**: Timer notification on / off; one line that names follow the system's sensitive-content setting and a swiped-away notification stays hidden until the timer changes; the same threshold. No Animate the Icon: a notification never moves.
 
 ## Push is held, and nothing here needs the server
@@ -137,3 +139,69 @@ Common fields: `v: 1`, `id` (unique per tap; the file is named after it), `kind`
 - Offer Stop only where `canStop`, Open task where `inForm`; skip `inForm` timers in a Stop all.
 - Start in place only from a `quickStart` entry before its `validUntil`; else continue in the app.
 - Flip `timerSurfaceShipped()` for the platform, and decode `test/fixtures/home_widgets/v1_timer.json` in their contract test.
+
+## The iPhone's Live Activity is one activity for all of the user's timers, run by the app's process from the snapshot
+
+**`TimerActivityController` (`ios/HomeWidgets/TimerActivity.swift`, compiled into the Runner and the widget extension) starts, updates and ends one `Activity<TimerActivityAttributes>` from the snapshot file, after every write that says `timer: true` and whenever the app comes to the front; its content state (`TimerActivityState`, `TimerSurface.swift`) is built from the `timer` block alone.**
+
+```
+Dart write(timer: true) ─► HomeWidgetsBridge.timerChanged ─► TimerActivityController.reconcile()
+app becomes active ──────► TimerActivityHost (AppDelegate) ─┘      │ reads snapshot.json
+                                                                    ▼
+                         Activity.request / update(staleDate: first stillOnItAt) / end
+Lock Screen · Island · StandBy · Smart Stack ◄── TimerActivityWidget.swift (extension) draws the state
+Stop / Keep going / Undo ─► LiveActivityIntent.perform() in the APP's process ─► commands/<uuid>.json
+                                                         └─► Darwin notification ─► Dart applies now (if running)
+```
+
+- **Started only in front.** ActivityKit refuses `Activity.request` from a backgrounded app (but not from a `LiveActivityIntent`), so a timer started on another device appears when the app next comes to the front — the reconcile on `didBecomeActive` — and a failed request is simply retried then. Push is decision D1 (held).
+- **Ended by**: a missing block, `enabled: false`, signed out, a newer `timer.v`, Live Activities off; another user's activity on any sign-in (`attributes.userId`). The signed-out stub every session end writes carries `timer: true`, so the activity goes with the session.
+- **A timer that vanishes from a snapshot**: written with the app in front, the user stopped it here — the activity just ends. Written in the background (a refresh), it was stopped elsewhere: the card cuts to the stamped back, "Stopped on another device", and stays 15 min.
+- **The content is self-contained**: the names, Task's and Today's bases, the estimate, `stillOnItAt`, and the words in the app's language (the snapshot's `strings`, English fallback in `TimerActivityState.englishLabels`). The contract test checks it encodes under ActivityKit's 4 KB.
+- **The extension stays at iOS 17, the Runner at 15**: every ActivityKit use is `@available(iOS 17.0, *)`; `NSSupportsLiveActivities` is in the Runner's Info.plist. No entitlement is needed until push.
+
+## Live Activity buttons are LiveActivityIntents that run in the app's process, write the command at the tap, and return after the first update
+
+**Stop, Keep going and Undo (`TimerActivity*Intent`) are in both targets, so iOS runs `perform()` in the app's process — launching it in the background if it was killed, with no scene and so no Flutter engine; perform() writes the command file with `at` = now, updates the activity once, posts the commands-queued Darwin notification, and finishes the rest detached under a background task (`TimerActivityHost`).**
+
+- **Why detached** (spike 1k): updates sent inside `perform()` drew normally at normal load, but under heavy load none drew until it returned; returning after the meaning update and finishing detached drew every beat in every run.
+- **Why the app's process**: a `LiveActivityIntent` must update the activity, and only the app (or an intent the app owns) can. It never needs Dart: the command is applied through the outbox when Dart next runs — at once if the app is alive, since `HomeWidgetsBridge` forwards the Darwin notification as `commandsQueued`.
+- **Stop**: freezes that row's clock, shows the stamped back with "Syncing…" (or "Syncs when online" when `NWPathMonitor` sees no network within 0.3 s), holds **2.6 s**, then ends on the summary, kept on the Lock Screen 15 min (`dismissalPolicy: .after(stop + 15 min)`, the Undo window). With other timers running it removes the row instead. Spike 4: with a 0.8 s hold the Island collapsed ~0.2 s after the stamp drew; hold ≥ 1.5–2 s after it is drawn (~0.6 s after it is sent).
+- **The frozen clock shows the second the screen will show when the update lands** (`TimerActivityState.frozen`: tap + 0.6 s, rounded up). Frozen at the tap it stepped back one second in every spike run (4b). The command keeps the true tap time.
+- **"Syncing…" lasts until the app has taken the Stop** — its command file is gone, which the next reconcile sees (`mergingSync`). A row stopped here is carried over a newer snapshot (`merging(stoppedFrom:)`) rather than vanishing mid-beat.
+- **Keep going** writes `keepGoing`, moves that row's `stillOnItAt` on by the threshold, and replaces the activity with a fresh one (new first, then the old ended `.immediate`) — which also restarts iOS's 8-hour limit.
+- **Undo** (on the summary, within 15 min of the stop) writes `undoStop` and brings the session back running in a fresh activity. Whether a button on an **ended** activity's Lock Screen card runs its intent is a device test; the card's tap opens the task either way (Resume lives there).
+- **Open task** replaces Stop for a timer open in its form (`inForm`) or one the user can't stop (`canStop` false); **Switch…** and "Stopped earlier? Pick the time ›" are links into the app.
+
+## "Still on it?" is the activity's staleDate, drawn as a cut with no code running
+
+**The activity's `staleDate` is its earliest running row's `stillOnItAt`; past it the system re-renders with `context.isStale` and the views draw the wary amber ninja with "?", "Still on it?", the session in amber, Stop now / Keep going and "Stopped earlier? Pick the time ›".** A state updated after that moment draws the question too (`askingRow` against `asOf`).
+
+- **The 8-hour limit**: iOS ends an activity 8 hours after it starts. Keep going starts a fresh one. Where the user already lets the app notify (authorized or provisional — the app never asks for this), a local notification at the 8-hour mark says "Still on it?" with "Since 9:42 AM"; a tap opens the app, whose return starts a fresh activity.
+
+## Names on the Lock Screen follow Show names, in the Island they follow App Lock only
+
+**The Lock Screen card, StandBy and the `.small` view (watch Smart Stack, CarPlay) name a task only with `lockScreenNames`; else "Timer running · Since 9:42 AM". The expanded Island names it unless App Lock is on; the compact and minimal Island never name anything.**
+
+- With Show names on, the names carry `.privacySensitive()`, so a system that redacts on a locked phone does. Whether redaction works under default settings is a device test; Hide is therefore a plain "no names", never "hidden until unlocked".
+- Several timers with names hidden: each row reads its company's name (only when the timers are in more than one company) and "Since …", the one way to tell them apart.
+- "Since yesterday 11:40 PM" for a session that began before today (`TimerActivityText.since`).
+
+## The session is the only clock that ticks seconds; Task and Today tick by the minute on iOS 18
+
+**The big clock is `Text(timerInterval: since...)`, in the fixed brand blue (`WidgetColor.brand`, never the user's accent); Task and Today are `Text(.durationOffset(to:), format: .units(allowed: [.hours, .minutes], width: .narrow, fractionalPart: .hide(rounded: .down)))`, which ticks in the same frame as the seconds clock with no updates (spike 5).**
+
+- **A ticking `Text` is laid out as wide as anything it could ever show**, so left to itself it pushes the rest of its line, or the whole Lock Screen card, off screen (in the Simulator the card drew empty and the Island cut the task's first letter off). The session clock's range therefore ends at `since + 99:59:59` (`TimerClock.longest`), never `Date.distantFuture`, and a minute value is sized by a hidden copy of the widest value its hour can reach ("2h 59m") with the ticking text drawn over it (`TimerFace.ticking`). Never `.fixedSize()` one.
+- **`.hide(rounded: .down)` matters**: without it the units style rounds to the nearest minute (2h 32m at 2:31:33). `SystemFormatStyle.Timer` with `maxPrecision: .seconds(60)` also ticks but only in words ("2 hours, 31 minutes").
+- **iOS 17 has no minute ticking**: the Task line shows only the estimate's bar (`ProgressView(timerInterval:)`, which moves by itself) and Today appears only on the stopped summary, frozen.
+- **Today with several timers** is as of the last update (`todayValue`); with one it is a countup from `todayStart`. Both hide once the local day is not `day`.
+
+## Every Live Activity view takes the still path, or the system animates it anyway
+
+**Every view carries `.ninjaStill(value)` — `.transition(.identity)`, `.contentTransition(.identity)` and `.animation(nil, value:)` — so a state change is a clean cut; a view without them animates with the system's ~0.35 s default and its text blurs (spike 2).** `Transaction` is unavailable in Live Activities. Motion (the wake, the wink → stamp) is a later step and must keep this path for Animate the Icon off and Reduce Motion.
+
+- **The ninja** (`NinjaView.swift`) is the Mac's traced logo built from built-in transforms only — the flap a positive `scaleEffect(y:)` at its hinge, the eyes capsules, the stamped back a second face behind a `rotation3DEffect` — because a custom `Shape`'s interpolation isn't promised in a Live Activity, and a scale through zero cuts (spike 1e). One pose per state for now: running = the logo's brow, Still on it? = wary in amber with "?", stopped = the green stamped back. Never a bare envelope.
+
+## What needs an iPhone, not the Simulator
+
+The Simulator has no Always-On, StandBy, Face ID redaction, watch, CarPlay, Action button or real latency. On a device: `privacySensitive` redaction; whether an ended activity's Undo runs; Always-On (`isLuminanceReduced` hides the buttons and the bar, greys the clock); StandBy (the Lock Screen card at 2×); the Smart Stack's `.small` view; tap → first update, warm and cold; Keep going's fresh activity (does the Island hold?); the 8-hour reminder.

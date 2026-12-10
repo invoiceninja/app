@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:admin/app/host_system.dart';
 import 'package:admin/domain/home_widgets/timer_surface.dart';
 
 /// Whether this platform has a running timer outside the app at all: the
@@ -18,15 +19,28 @@ bool timerSurfacePlatform() =>
 @visibleForTesting
 bool? debugTimerSurfaceShipped;
 
-bool timerSurfaceShipped() {
+/// [system] is the OS's own description (`hostSystemDescription`).
+bool timerSurfaceShipped({String Function() system = hostSystemDescription}) {
   final override = debugTimerSurfaceShipped;
   if (override != null) return override;
   if (!timerSurfacePlatform()) return false;
   return switch (defaultTargetPlatform) {
-    TargetPlatform.iOS => false,
+    // The Live Activity with a working Stop needs iOS 17 (its
+    // LiveActivityIntent); below it there is nothing to switch.
+    TargetPlatform.iOS => liveActivitiesSupported(system()),
     TargetPlatform.android => false,
     _ => false,
   };
+}
+
+/// Whether the iOS version in [description] (`Platform.operatingSystemVersion`,
+/// e.g. `Version 17.2 (Build 21C52)`) runs the Live Activity: 17 or later.
+/// Unreadable counts as yes — the native side does nothing where it can't.
+@visibleForTesting
+bool liveActivitiesSupported(String description) {
+  final match = RegExp(r'^Version (\d+)\.').firstMatch(description);
+  final major = match == null ? null : int.tryParse(match.group(1)!);
+  return major == null || major >= 17;
 }
 
 /// The device preferences the timer block follows, each owned by its

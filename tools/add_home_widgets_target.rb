@@ -29,7 +29,12 @@ project = Xcodeproj::Project.open(File.join(ROOT, 'Runner.xcodeproj'))
 runner = project.targets.find { |t| t.name == 'Runner' } or abort 'No Runner target'
 
 TARGET = 'HomeWidgets'
-SHARED_WITH_RUNNER = %w[WidgetFiles.swift WidgetSnapshot.swift WidgetIntents.swift].freeze
+# TimerSurface (the timer block) and TimerActivity (the Live Activity's
+# attributes, controller and LiveActivityIntents) are in the Runner too: iOS
+# runs a LiveActivityIntent in the app's process only when the app has it.
+SHARED_WITH_RUNNER = %w[
+  WidgetFiles.swift WidgetSnapshot.swift WidgetIntents.swift TimerSurface.swift TimerActivity.swift
+].freeze
 
 group = project.main_group.children.find { |g| g.display_name == TARGET } ||
         project.main_group.new_group(TARGET, TARGET)

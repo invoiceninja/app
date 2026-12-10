@@ -15,6 +15,9 @@ struct HomeWidgetsBundle: WidgetBundle {
         NewTaskControl()
         StopTimerControl()
       }
+      // The running timer's Live Activity (docs/timer-everywhere.md); on
+      // iOS 18 also the watch's Smart Stack and CarPlay.
+      TimerLiveActivity()
     #endif
   }
 }

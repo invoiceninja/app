@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		047C5288B109C475691D8899 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C3A016208579E5A2222E8AD /* ShareViewController.swift */; };
+		07BA1EADE0BEADC7E7BB425D /* TimerActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CBB642E2673091BD9419855 /* TimerActivity.swift */; };
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
 		17AB895E0D7AF65BA9DEC7E9 /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6E8A309ED12E3B1802B16B36 /* Pods_RunnerTests.framework */; };
 		331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C807B294A618700263BE5 /* RunnerTests.swift */; };
@@ -19,18 +20,23 @@
 		5514A5729D916F115BFA4D5A /* WidgetIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = D573200A269522DFAD2245C7 /* WidgetIntents.swift */; };
 		5D9F1F40D3C73838AC0D22FE /* WidgetIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = D573200A269522DFAD2245C7 /* WidgetIntents.swift */; };
 		5E8FABB18876022746F35036 /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 95FA372DB9A5FE1EEF1253DF /* Pods_Runner.framework */; };
+		68704BBC976906C36F38AD0F /* TimerSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCE703F77F1D1DDFAA447B27 /* TimerSurface.swift */; };
 		705586406056955F7164BF77 /* ShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = F07724B61E6B57FC676E1181 /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		7225BD2247CA9F5786D1C971 /* HomeWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4BAAA6F49AD314BD4D32F23F /* HomeWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
 		7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */; };
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
+		81B829B3BC6D64E30C450476 /* TimerActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CBB642E2673091BD9419855 /* TimerActivity.swift */; };
 		94CE83923E3D43A3FF5ED2E0 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B2C4A6146A5020E90BF4F11B /* PrivacyInfo.xcprivacy */; };
+		95AA5EAAF2A3FB0918D96FF0 /* NinjaView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0784415CA3C4068196AD8CD /* NinjaView.swift */; };
 		96750A118112F0C76581A0A9 /* SnapshotWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13272CC7730710C4F556ED1D /* SnapshotWidget.swift */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
+		A3E4A36BDDACE9AF7728C014 /* TimerSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCE703F77F1D1DDFAA447B27 /* TimerSurface.swift */; };
 		A8653B2B820AA345431AE346 /* WidgetFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94B0B96067A92232E48238F2 /* WidgetFiles.swift */; };
 		AEFEA872B5C78BD951236CA3 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 731949CA7A605A86CC85E118 /* Localizable.xcstrings */; };
+		B06E95BE725364F640FF7C21 /* TimerActivityWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F8E8EE4F41F18AEF3C9B568 /* TimerActivityWidget.swift */; };
 		B76A491B420735E2C3E49F92 /* TimerWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70933BF8F3A64F6AFA33CBFD /* TimerWidget.swift */; };
 		BB36B55DF1B9DC0B26F2A684 /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 712DEB545FB165EAC34F083F /* WidgetSnapshot.swift */; };
 		C0D10203BF72EAD690D055E5 /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 712DEB545FB165EAC34F083F /* WidgetSnapshot.swift */; };
@@ -109,6 +115,7 @@
 		331C8081294A63A400263BE5 /* RunnerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RunnerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		332535795ECA05581A44829C /* pl */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = pl; path = pl.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = AppFrameworkInfo.plist; path = Flutter/AppFrameworkInfo.plist; sourceTree = "<group>"; };
+		3CBB642E2673091BD9419855 /* TimerActivity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TimerActivity.swift; sourceTree = "<group>"; };
 		48294FEEF325DEDEE8C269C3 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; includeInIndex = 1; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		4A15CE5788DC7342A081EB8F /* Controls.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Controls.swift; sourceTree = "<group>"; };
 		4BAAA6F49AD314BD4D32F23F /* HomeWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = HomeWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -136,6 +143,7 @@
 		78E0A7A72DC9AD7400C4905E /* FlutterGeneratedPluginSwiftPackage */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = FlutterGeneratedPluginSwiftPackage; path = Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage; sourceTree = "<group>"; };
 		7AA2E5684B2C1E2FF921D78E /* hr */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = hr; path = hr.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release.xcconfig; path = Flutter/Release.xcconfig; sourceTree = "<group>"; };
+		7F8E8EE4F41F18AEF3C9B568 /* TimerActivityWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TimerActivityWidget.swift; sourceTree = "<group>"; };
 		8523DB43B65DEB9641FCB403 /* HomeWidgetsBridge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeWidgetsBridge.swift; sourceTree = "<group>"; };
 		8564601F3023833114187E11 /* vi */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = vi; path = vi.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		8C3A016208579E5A2222E8AD /* ShareViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
@@ -155,6 +163,7 @@
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		9A93C6F0F461CCB20F878806 /* HomeWidgetsBundle.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeWidgetsBundle.swift; sourceTree = "<group>"; };
 		9BA66B61C403D4BE203F663F /* fr-CA */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = "fr-CA"; path = "fr-CA.lproj/AppShortcuts.strings"; sourceTree = "<group>"; };
+		A0784415CA3C4068196AD8CD /* NinjaView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NinjaView.swift; sourceTree = "<group>"; };
 		A4451201EBBC7D61C70AF745 /* Pods-Runner.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.profile.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.profile.xcconfig"; sourceTree = "<group>"; };
 		A52B2D614D6EB4C811F6CC30 /* fr */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		A581F346CB18C554EAC66933 /* HomeWidgets.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = HomeWidgets.entitlements; sourceTree = "<group>"; };
@@ -171,6 +180,7 @@
 		BB95AFBB52B0E7436FCC706F /* ro */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = ro; path = ro.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		BC9A31C1186498C969150ACD /* pt-PT */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = "pt-PT"; path = "pt-PT.lproj/AppShortcuts.strings"; sourceTree = "<group>"; };
 		CB8FEB4C5413296A60B74CEB /* ShareExtension.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = ShareExtension.xcconfig; sourceTree = "<group>"; };
+		CCE703F77F1D1DDFAA447B27 /* TimerSurface.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TimerSurface.swift; sourceTree = "<group>"; };
 		CF26CB7FF39DE299768AA4F8 /* sk */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = sk; path = sk.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		D258CE8649E06C53A624ED07 /* en */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		D2F8ADB770DFA5DC4CEB5CCA /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -253,6 +263,10 @@
 				212AD3379636B25BAF3A388D /* StopTimerIntent.swift */,
 				4A15CE5788DC7342A081EB8F /* Controls.swift */,
 				57EB66E4CD8AE19F6B369261 /* Localizable.xcstrings */,
+				A0784415CA3C4068196AD8CD /* NinjaView.swift */,
+				3CBB642E2673091BD9419855 /* TimerActivity.swift */,
+				7F8E8EE4F41F18AEF3C9B568 /* TimerActivityWidget.swift */,
+				CCE703F77F1D1DDFAA447B27 /* TimerSurface.swift */,
 			);
 			name = HomeWidgets;
 			path = HomeWidgets;
@@ -682,6 +696,10 @@
 				46A66EFB1C1E53E3ADE1FCFA /* WidgetViews.swift in Sources */,
 				43DDA836CA47DDBEDE467F0D /* StopTimerIntent.swift in Sources */,
 				E72A66D5EC9C90EDAB0AA61A /* Controls.swift in Sources */,
+				95AA5EAAF2A3FB0918D96FF0 /* NinjaView.swift in Sources */,
+				81B829B3BC6D64E30C450476 /* TimerActivity.swift in Sources */,
+				B06E95BE725364F640FF7C21 /* TimerActivityWidget.swift in Sources */,
+				A3E4A36BDDACE9AF7728C014 /* TimerSurface.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -697,6 +715,8 @@
 				5514A5729D916F115BFA4D5A /* WidgetIntents.swift in Sources */,
 				DB96A26462024590DA85E9E5 /* HomeWidgetsBridge.swift in Sources */,
 				D343A1E6BBD8EBA71463361A /* AppShortcuts.swift in Sources */,
+				68704BBC976906C36F38AD0F /* TimerSurface.swift in Sources */,
+				07BA1EADE0BEADC7E7BB425D /* TimerActivity.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -948,9 +968,9 @@
 				DEVELOPMENT_TEAM = NPC44Y2C98;
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = Runner/Info.plist;
-				IN_TAP_TO_PAY_ENTITLED = NO;
 				INFOPLIST_KEY_CFBundleDisplayName = "Invoice Ninja";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
+				IN_TAP_TO_PAY_ENTITLED = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -1217,9 +1237,9 @@
 				DEVELOPMENT_TEAM = NPC44Y2C98;
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = Runner/Info.plist;
-				IN_TAP_TO_PAY_ENTITLED = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Invoice Ninja";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
+				IN_TAP_TO_PAY_ENTITLED = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -1245,9 +1265,9 @@
 				DEVELOPMENT_TEAM = NPC44Y2C98;
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = Runner/Info.plist;
-				IN_TAP_TO_PAY_ENTITLED = NO;
 				INFOPLIST_KEY_CFBundleDisplayName = "Invoice Ninja";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
+				IN_TAP_TO_PAY_ENTITLED = NO;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",

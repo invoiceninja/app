@@ -364,12 +364,13 @@ void main() {
     setUp(() => debugTimerSurfaceShipped = true);
     tearDown(() => debugTimerSurfaceShipped = null);
 
+    // Android's Live Update is a later step; the iPhone's has shipped.
     testWidgets('not offered before its platform has shipped', (tester) async {
       debugTimerSurfaceShipped = null;
       await _pump(tester, await _fixture(), width: 390, tab: 'phone');
       expect(find.text('Running timer'), findsNothing);
       await _dispose(tester);
-    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
     testWidgets('iPhone: the Live Activity, names hidden by default, and when '
         'to ask "Still on it?"', (tester) async {

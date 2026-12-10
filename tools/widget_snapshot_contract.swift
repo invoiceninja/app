@@ -77,6 +77,136 @@ check(g?.companies.first?.figures?.outstanding == nil, "a mistyped field is just
 check(WidgetText.fill(":count of :countdown", ["count": "3", "countdown": "10"]) == "3 of 10",
   "placeholders fill longest first")
 
+// The timer block (docs/timer-everywhere.md): the Live Activity's reader.
+func timerFixture(_ name: String) -> (WidgetSnapshot, TimerSurface)? {
+  guard let data = FileManager.default.contents(atPath: "\(dir)/\(name)") else {
+    print("FAIL: missing fixture \(dir)/\(name)")
+    failures += 1
+    return nil
+  }
+  guard let s = WidgetSnapshot.parse(data), let t = TimerSurface.parse(snapshot: data) else {
+    print("FAIL: \(name) has no timer block")
+    failures += 1
+    return nil
+  }
+  return (s, t)
+}
+
+if let (s, t) = timerFixture("v1_timer.json") {
+  check(t.v == 1 && !t.tooNew, "timer block version 1")
+  check(t.enabled && t.names && !t.lockScreenNames && t.animate, "timer flags")
+  check(t.stillOnItAfter == 21600, "stillOnItAfter")
+  check(t.day == "2026-10-14" && t.lastStartDay == "2026-10-14", "days")
+  check(t.todayDone == 3600, "todayDone")
+  check(t.todayStart?.timeIntervalSince1970 == 1_791_968_400, "todayStart")
+  check(t.timers.count == 2 && t.runningCount == 2, "two timers")
+  let a = t.timers[0]
+  check(a.companyId == "co1" && a.taskId == "t1", "timer ids")
+  check(a.title == "Homepage hero redesign" && a.client == "Bramble & Oak Coffee", "timer names")
+  check(a.project == "Website", "timer project")
+  check(a.runningSince.timeIntervalSince1970 == 1_791_972_000, "runningSince")
+  check(a.workedSoFar == 7800 && a.estimate == 10800, "worked and estimate")
+  check(a.canStop && !a.inForm, "canStop")
+  check(a.stillOnItAt?.timeIntervalSince1970 == 1_791_993_600, "stillOnItAt")
+  let b = t.timers[1]
+  check(b.estimate == nil && b.stillOnItAt == nil, "no estimate, Never")
+  check(!b.canStop && b.inForm, "in its form")
+  check(t.recent.count == 2 && t.recent[0].quickStart, "recent")
+  check(t.recent[0].validUntil?.timeIntervalSince1970 == 1_792_020_600, "validUntil")
+  check(t.recent[1].validUntil == nil && !t.recent[1].quickStart, "not quick")
+
+  // The Live Activity's state, as of the snapshot's day.
+  var cal = Calendar(identifier: .gregorian)
+  cal.timeZone = .current
+  let now = WidgetText.day("2026-10-14")!.addingTimeInterval(12 * 3600)
+  let state = TimerActivityState.make(
+    block: t, companyNames: ["co1": "Acme Studio", "co2": "Globex"], strings: s.strings,
+    rtl: false, stopping: [], now: now, calendar: cal)
+  check(state?.rows.count == 2, "a row per timer")
+  check(state?.rows[0].title == "Homepage hero redesign", "names carried")
+  check(state?.rows[0].subtitle == "Bramble & Oak Coffee · Website", "client · project")
+  check(state?.rows[0].company == "Acme Studio", "companies named when there are two")
+  check(
+    state?.rows[0].taskStart == a.runningSince.addingTimeInterval(-7800), "Task counts from its base")
+  check(state?.todayStart == nil && state?.todayValue != nil, "two timers: Today as of the update")
+  check(state?.staleDate == a.stillOnItAt, "staleDate is the first Still on it?")
+  check(state?.label("timer_running") == "T:timer_running", "the app's words")
+  check(state?.label("nope") == "nope", "an unknown key is itself")
+  check(state?.lockScreenNames == false, "names hidden on the Lock Screen by default")
+
+  // A Stop queued here leaves its session out; the other timer stays.
+  let stopping = TimerActivityState.make(
+    block: t, companyNames: [:], strings: [:], rtl: false,
+    stopping: [WidgetFiles.stopKey("t1", a.runningSince)], now: now, calendar: cal)
+  check(stopping?.rows.map(\.taskId) == ["t9"], "a queued Stop's session is left out")
+  check(stopping?.rows.first?.company == "", "one company left: not named")
+
+  // App Lock: no names anywhere, whatever the block carried.
+  var locked = t
+  locked.names = false
+  let lockedState = TimerActivityState.make(
+    block: locked, companyNames: [:], strings: [:], rtl: false, stopping: [], now: now,
+    calendar: cal)
+  check(lockedState?.rows.allSatisfy { $0.title.isEmpty && $0.subtitle.isEmpty } == true,
+    "App Lock: no names")
+  check(TimerSurface.parse(["v": 1, "enabled": true, "names": false, "lockScreenNames": true])?
+    .lockScreenNames == false, "Show names never without names")
+
+  // Nothing running: no activity.
+  var idle = t
+  idle.timers = []
+  check(TimerActivityState.make(
+    block: idle, companyNames: [:], strings: [:], rtl: false, stopping: [], now: now,
+    calendar: cal) == nil, "nothing runs: no state")
+
+  // Stopped here, then a newer snapshot without it: kept, its line updated.
+  if var stopped = state {
+    stopped.rows[0].stoppedAt = now
+    stopped.rows[0].frozenAt = now
+    stopped.rows[0].sync = .syncing
+    let next = stopping!.merging(stoppedFrom: stopped, queued: [])
+    check(next.rows.count == 2 && next.rows.last?.taskId == "t1", "the stopped row is carried")
+    check(next.rows.last?.sync == .done, "the app took the Stop: no more Syncing")
+    let still = stopping!.merging(
+      stoppedFrom: stopped, queued: [WidgetFiles.stopKey("t1", a.runningSince)])
+    check(still.rows.last?.sync == .syncing, "still queued: Syncing")
+    check(still.isSummary == false && still.running.count == 1, "the other still runs")
+  }
+}
+
+// The stopped clock freezes on the second it will show when drawn, rounded
+// up — never a step back (spike 4b).
+let since = Date(timeIntervalSince1970: 1000)
+check(TimerActivityState.frozen(since: since, tap: since.addingTimeInterval(5.2)) == since
+  .addingTimeInterval(6), "freeze rounds up past the landing")
+check(TimerActivityState.frozen(since: since, tap: since.addingTimeInterval(5.5)) == since
+  .addingTimeInterval(7), "freeze at the landing second")
+
+// Commands in the contract's shape.
+let stopCmd = TimerCommand.stop(
+  userId: "u1", companyId: "co1", taskId: "t1", runningSince: 1_791_972_000_000,
+  at: Date(timeIntervalSince1970: 1_791_980_000))
+check(stopCmd["kind"] as? String == "stop" && stopCmd["v"] as? Int == 1, "stop kind")
+check(stopCmd["at"] as? Int == 1_791_980_000_000, "stop at the tap, in ms")
+check(stopCmd["runningSince"] as? Int == 1_791_972_000_000, "stop names its session")
+check((stopCmd["id"] as? String)?.isEmpty == false, "a command has an id")
+let undo = TimerCommand.undoStop(
+  userId: "u1", companyId: "co1", taskId: "t1", runningSince: 1, stoppedAt: 2, at: Date())
+check(undo["kind"] as? String == "undoStop" && undo["stoppedAt"] as? Int == 2, "undoStop")
+let keep = TimerCommand.keepGoing(
+  userId: "u1", companyId: "co1", taskId: "t1", runningSince: 1, at: Date())
+check(keep["kind"] as? String == "keepGoing", "keepGoing")
+
+// A state survives the round trip ActivityKit makes of it.
+if let (s, t) = timerFixture("v1_timer.json"),
+  let state = TimerActivityState.make(
+    block: t, companyNames: [:], strings: s.strings, rtl: false, stopping: [], now: Date())
+{
+  let data = try! JSONEncoder().encode(state)
+  check(try! JSONDecoder().decode(TimerActivityState.self, from: data) == state, "Codable")
+  check(data.count < 4096, "under ActivityKit's 4 KB (\(data.count) bytes)")
+}
+
 if failures > 0 {
   print("\(failures) widget snapshot contract check(s) failed")
   exit(1)

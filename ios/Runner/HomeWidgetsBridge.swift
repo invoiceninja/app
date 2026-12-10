@@ -1,5 +1,6 @@
 #if os(iOS)
   import Flutter
+  import UIKit
 #else
   import FlutterMacOS
 #endif
@@ -38,6 +39,7 @@ enum HomeWidgetsBridge {
           do {
             try WidgetFiles.writeSnapshot(data)
             reload(args["reload"] as? [String])
+            if args["timer"] as? Bool == true { timerChanged() }
             DispatchQueue.main.async { result(nil) }
           } catch {
             DispatchQueue.main.async {
@@ -92,6 +94,16 @@ enum HomeWidgetsBridge {
       WidgetFiles.commandsQueuedNotification as CFString, nil, .deliverImmediately)
   }
 
+  /// The snapshot's `timer` block changed: the iPhone's Live Activity
+  /// follows it (docs/timer-everywhere.md). Nothing on macOS.
+  private static func timerChanged() {
+    #if os(iOS)
+      if #available(iOS 17.0, *) {
+        Task { await TimerActivityController.shared.reconcile() }
+      }
+    #endif
+  }
+
   /// Reloads the widgets of [kinds] — all of them when nil; none for an empty
   /// list (iOS budgets reloads; the widget reads the file at its next one).
   private static func reload(_ kinds: [String]?) {
@@ -137,3 +149,46 @@ enum HomeWidgetsBridge {
     }
   }
 }
+
+#if os(iOS)
+  /// The app's side of the Live Activity (docs/timer-everywhere.md), set up
+  /// at every launch — including the background launch iOS makes to run a
+  /// Live Activity button, which brings up no scene and no Flutter engine.
+  @available(iOS 17.0, *)
+  enum TimerActivityHost {
+    private static var observer: NSObjectProtocol?
+
+    static func install() {
+      // A button's perform() returns after its first update; the rest (the
+      // stopped beat's hold, then end()) finishes under a background task.
+      TimerActivityController.detach = { name, work in
+        DispatchQueue.main.async {
+          var id = UIBackgroundTaskIdentifier.invalid
+          id = UIApplication.shared.beginBackgroundTask(withName: name) {
+            UIApplication.shared.endBackgroundTask(id)
+            id = .invalid
+          }
+          Task {
+            await work()
+            await MainActor.run {
+              if id != .invalid { UIApplication.shared.endBackgroundTask(id) }
+            }
+          }
+        }
+      }
+      TimerActivityController.isForeground = {
+        let read = { UIApplication.shared.applicationState == .active }
+        return Thread.isMainThread ? read() : DispatchQueue.main.sync(execute: read)
+      }
+      // In front is the only time an activity can be started (and iOS may
+      // have ended ours: the 8-hour limit, a swipe): every return re-reads
+      // the snapshot.
+      guard observer == nil else { return }
+      observer = NotificationCenter.default.addObserver(
+        forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
+      ) { _ in
+        Task { await TimerActivityController.shared.reconcile() }
+      }
+    }
+  }
+#endif

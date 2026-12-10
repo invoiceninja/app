@@ -28,6 +28,10 @@
 		<false/>
 		<key>LSRequiresIPhoneOS</key>
 		<true/>
+		<!-- The running task timer's Live Activity on the Lock Screen and in the
+		     Dynamic Island (docs/timer-everywhere.md), iOS 17 and later. -->
+		<key>NSSupportsLiveActivities</key>
+		<true/>
 		<!-- Stripe Terminal (docs/in-person-payments.md): its SDK uses
 		     CoreBluetooth and CoreLocation, so the binary needs both strings. -->
 		<!-- Stripe Terminal's SDK checks for bluetooth-central before it

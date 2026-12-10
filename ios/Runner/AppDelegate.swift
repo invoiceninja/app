@@ -14,6 +14,7 @@ import VisionKit
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    if #available(iOS 17.0, *) { TimerActivityHost.install() }
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 

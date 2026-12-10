@@ -10,5 +10,6 @@ cp tools/widget_snapshot_contract.swift "$work/main.swift"
 swiftc -O -o "$work/contract" \
   ios/HomeWidgets/WidgetSnapshot.swift \
   ios/HomeWidgets/WidgetFiles.swift \
+  ios/HomeWidgets/TimerSurface.swift \
   "$work/main.swift"
 "$work/contract" test/fixtures/home_widgets
