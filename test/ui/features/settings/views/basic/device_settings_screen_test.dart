@@ -380,14 +380,21 @@ void main() {
       expect(services.menuBarAnimations.value, isFalse);
     }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
-    testWidgets('on Windows: the taskbar, with nothing to animate', (
+    testWidgets('on Windows: the taskbar, its ninja animated too', (
       tester,
     ) async {
       final fixture = await _fixture();
       await _pump(tester, fixture, width: 1440, height: 3600);
       expect(find.text('Menu Bar'), findsNothing);
       expect(find.text('Taskbar'), findsOneWidget);
-      expect(find.text('Animate the Icon'), findsNothing);
+      // Its help names no Mac.
+      expect(
+        find.textContaining('turned off in your system settings'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Animate the Icon'));
+      await tester.pump();
+      expect(fixture.services.menuBarAnimations.value, isFalse);
       await tester.tap(find.text('Show Timer in Taskbar'));
       await tester.pump();
       expect(fixture.services.menuBarTimer.value, isFalse);
@@ -404,7 +411,7 @@ void main() {
       await _pump(tester, await _fixture(), width: 1440, height: 3600);
       expect(find.text('System Tray'), findsOneWidget);
       expect(find.text('Show Timer in System Tray'), findsOneWidget);
-      expect(find.text('Animate the Icon'), findsNothing);
+      expect(find.text('Animate the Icon'), findsOneWidget);
     }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
   });
 

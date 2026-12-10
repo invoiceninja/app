@@ -3384,6 +3384,7 @@
   "menu_bar": "Izvēlņu josla",
   "menu_bar_animations": "Animēt ikonu",
   "menu_bar_animations_help": "Nindzja reaģē, kad sākat, pārslēdzat vai apturat uzdevumu. Tas paliek mierīgs, ja jūsu Mac ir ieslēgts Reduce Motion.",
+  "menu_bar_animations_help_tray": "Nindzja reaģē, kad sākat, pārslēdzat vai apturat uzdevumu. Tas paliek mierīgs, ja sistēmas iestatījumos animācijas ir izslēgtas.",
   "stops_named_task": "Aptur “:task”",
   "saving_to_server": "Saglabā serverī…",
   "not_saved_yet_retrying": "Tas vēl nav sasniedzis serveri. Drīz tiks nosūtīts vēlreiz.",

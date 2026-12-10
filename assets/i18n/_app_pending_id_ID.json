@@ -3300,6 +3300,7 @@
   "menu_bar": "Bilah Menu",
   "menu_bar_animations": "Animasikan Ikon",
   "menu_bar_animations_help": "Ninja bereaksi saat Anda memulai, beralih, atau menghentikan tugas. Ikon tetap diam jika Kurangi Gerakan di Mac Anda aktif.",
+  "menu_bar_animations_help_tray": "Ninja bereaksi saat Anda memulai, beralih, atau menghentikan tugas. Ikon tetap diam jika animasi dimatikan di pengaturan sistem Anda.",
   "stops_named_task": "Menghentikan “:task”",
   "saving_to_server": "Menyimpan ke server…",
   "not_saved_yet_retrying": "Ini belum sampai ke server. Akan dikirim ulang sebentar lagi.",

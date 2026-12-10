@@ -4,7 +4,9 @@
 #include <flutter/standard_method_codec.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <utility>
+#include <vector>
 
 #include "resource.h"
 
@@ -76,6 +78,57 @@ bool TaskbarIsLight() {
          light != 0;
 }
 
+// Dart's frame as an icon: straight RGBA, top row first, `size` square. An
+// icon's colour is straight (not premultiplied) BGRA; its mask is ignored
+// where the colour has alpha, but there must be one.
+HICON IconFromRgba(int size, const std::vector<uint8_t>& rgba) {
+  if (size <= 0 || size > 256 ||
+      rgba.size() != static_cast<size_t>(size) * size * 4) {
+    return nullptr;
+  }
+  BITMAPV5HEADER header = {};
+  header.bV5Size = sizeof(header);
+  header.bV5Width = size;
+  header.bV5Height = -size;
+  header.bV5Planes = 1;
+  header.bV5BitCount = 32;
+  header.bV5Compression = BI_BITFIELDS;
+  header.bV5RedMask = 0x00FF0000;
+  header.bV5GreenMask = 0x0000FF00;
+  header.bV5BlueMask = 0x000000FF;
+  header.bV5AlphaMask = 0xFF000000;
+  void* bits = nullptr;
+  const HDC screen = ::GetDC(nullptr);
+  const HBITMAP color =
+      ::CreateDIBSection(screen, reinterpret_cast<BITMAPINFO*>(&header),
+                         DIB_RGB_COLORS, &bits, nullptr, 0);
+  ::ReleaseDC(nullptr, screen);
+  if (color == nullptr || bits == nullptr) {
+    if (color != nullptr) ::DeleteObject(color);
+    return nullptr;
+  }
+  auto* out = static_cast<uint8_t*>(bits);
+  for (size_t i = 0; i < rgba.size(); i += 4) {
+    out[i] = rgba[i + 2];
+    out[i + 1] = rgba[i + 1];
+    out[i + 2] = rgba[i];
+    out[i + 3] = rgba[i + 3];
+  }
+  const std::vector<uint8_t> blank(((size + 15) / 16) * 2 * size, 0);
+  const HBITMAP mask = ::CreateBitmap(size, size, 1, 1, blank.data());
+  HICON icon = nullptr;
+  if (mask != nullptr) {
+    ICONINFO info = {};
+    info.fIcon = TRUE;
+    info.hbmMask = mask;
+    info.hbmColor = color;
+    icon = ::CreateIconIndirect(&info);
+    ::DeleteObject(mask);
+  }
+  ::DeleteObject(color);
+  return icon;
+}
+
 }  // namespace
 
 TrayTimer::TrayTimer(flutter::BinaryMessenger* messenger, HWND main_window)
@@ -104,6 +157,17 @@ TrayTimer::TrayTimer(flutter::BinaryMessenger* messenger, HWND main_window)
         Update(*state);
       }
       result->Success();
+    } else if (method == "iconSpec") {
+      const flutter::EncodableMap spec = IconSpec();
+      spec_known_ = true;
+      spec_size_ = std::get<int32_t>(spec.at(flutter::EncodableValue("size")));
+      spec_dark_ = std::get<bool>(spec.at(flutter::EncodableValue("dark")));
+      spec_motion_ = std::get<bool>(spec.at(flutter::EncodableValue("motion")));
+      result->Success(flutter::EncodableValue(spec));
+    } else if (method == "icon") {
+      const auto* image = std::get_if<flutter::EncodableMap>(call.arguments());
+      result->Success(
+          flutter::EncodableValue(image != nullptr && SetDrawnIcon(*image)));
     } else if (method == "showWindow") {
       ShowMainWindow();
       result->Success();
@@ -141,6 +205,7 @@ TrayTimer::~TrayTimer() {
   // Or it stays, dead, until the mouse passes over it.
   Remove();
   if (icon_ != nullptr) ::DestroyIcon(icon_);
+  if (drawn_icon_ != nullptr) ::DestroyIcon(drawn_icon_);
   if (window_ != nullptr) {
     ::SetWindowLongPtrW(window_, GWLP_USERDATA, 0);
     ::DestroyWindow(window_);
@@ -178,6 +243,7 @@ LRESULT TrayTimer::Handle(UINT message, WPARAM wparam, LPARAM lparam) {
     Remove();
     if (visible_) AddOrModify();
     ShowIfStranded();
+    SendIconSpecIfChanged();
     return 0;
   }
   switch (message) {
@@ -215,6 +281,8 @@ LRESULT TrayTimer::Handle(UINT message, WPARAM wparam, LPARAM lparam) {
     case WM_DPICHANGED:
     case WM_DISPLAYCHANGE:
       if (visible_) AddOrModify();
+      // Dart draws the next frame for it.
+      SendIconSpecIfChanged();
       return 0;
     default:
       return ::DefWindowProcW(window_, message, wparam, lparam);
@@ -243,14 +311,14 @@ void TrayTimer::ShowIfStranded() {
 
 void TrayTimer::AddOrModify() {
   const HICON old = icon_;
-  icon_ = LoadMood();
+  icon_ = drawn_icon_ != nullptr ? nullptr : LoadMood();
   NOTIFYICONDATAW data = {};
   data.cbSize = sizeof(data);
   data.hWnd = window_;
   data.uID = kIconId;
   data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP;
   data.uCallbackMessage = kIconMessage;
-  data.hIcon = icon_;
+  data.hIcon = drawn_icon_ != nullptr ? drawn_icon_ : icon_;
   ::lstrcpynW(data.szTip, tip_.c_str(), ARRAYSIZE(data.szTip));
   added_ = added_ && ::Shell_NotifyIconW(NIM_MODIFY, &data);
   if (!added_ && ::Shell_NotifyIconW(NIM_ADD, &data)) {
@@ -261,7 +329,73 @@ void TrayTimer::AddOrModify() {
   if (old != nullptr) ::DestroyIcon(old);
 }
 
+bool TrayTimer::SetDrawnIcon(const flutter::EncodableMap& image) {
+  const auto* size_value = Find(image, "size");
+  const auto* size = size_value ? std::get_if<int32_t>(size_value) : nullptr;
+  const auto* rgba_value = Find(image, "rgba");
+  const auto* rgba =
+      rgba_value ? std::get_if<std::vector<uint8_t>>(rgba_value) : nullptr;
+  if (size == nullptr || rgba == nullptr) return false;
+  const HICON icon = IconFromRgba(*size, *rgba);
+  if (icon == nullptr) return false;
+  bool shown = true;
+  if (added_) {
+    NOTIFYICONDATAW data = {};
+    data.cbSize = sizeof(data);
+    data.hWnd = window_;
+    data.uID = kIconId;
+    data.uFlags = NIF_ICON;
+    data.hIcon = icon;
+    shown = ::Shell_NotifyIconW(NIM_MODIFY, &data) != FALSE;
+  }
+  // The taskbar keeps a copy of its own: the old one can go.
+  const HICON old = drawn_icon_;
+  drawn_icon_ = icon;
+  if (old != nullptr) ::DestroyIcon(old);
+  if (shown && icon_ != nullptr) {
+    ::DestroyIcon(icon_);
+    icon_ = nullptr;
+  }
+  return shown;
+}
+
+flutter::EncodableMap TrayTimer::IconSpec() const {
+  const HWND taskbar = ::FindWindowW(L"Shell_TrayWnd", nullptr);
+  const UINT dpi =
+      taskbar != nullptr ? ::GetDpiForWindow(taskbar) : ::GetDpiForSystem();
+  const int size = ::GetSystemMetricsForDpi(SM_CXSMICON, dpi == 0 ? 96 : dpi);
+  // Off with "Animation effects" off, or "Animate controls and elements".
+  BOOL animate = TRUE;
+  ::SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animate, 0);
+  return flutter::EncodableMap{
+      {flutter::EncodableValue("size"),
+       flutter::EncodableValue(static_cast<int32_t>(size))},
+      {flutter::EncodableValue("dark"),
+       flutter::EncodableValue(!TaskbarIsLight())},
+      {flutter::EncodableValue("motion"),
+       flutter::EncodableValue(animate != FALSE)},
+  };
+}
+
+void TrayTimer::SendIconSpecIfChanged() {
+  // Not before Dart has asked: it asks as the icon first shows.
+  if (!spec_known_) return;
+  const flutter::EncodableMap spec = IconSpec();
+  const int size = std::get<int32_t>(spec.at(flutter::EncodableValue("size")));
+  const bool dark = std::get<bool>(spec.at(flutter::EncodableValue("dark")));
+  const bool motion = std::get<bool>(spec.at(flutter::EncodableValue("motion")));
+  if (size == spec_size_ && dark == spec_dark_ && motion == spec_motion_) {
+    return;
+  }
+  spec_size_ = size;
+  spec_dark_ = dark;
+  spec_motion_ = motion;
+  channel_->InvokeMethod("iconSpec",
+                         std::make_unique<flutter::EncodableValue>(spec));
+}
+
 void TrayTimer::Remove() {
+
   if (!added_) return;
   added_ = false;
   NOTIFYICONDATAW data = {};

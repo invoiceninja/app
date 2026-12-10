@@ -14,6 +14,60 @@ class TrayPixmap {
   final List<int> argb;
 }
 
+/// When the tray is told of a new icon: once it has read the last one, or
+/// after [patience] if it never does. An animated icon changes twelve times a
+/// second, and a panel slow to read them would fall further behind with each;
+/// whatever it reads is the newest.
+class IconThrottle {
+  IconThrottle({
+    required this.announce,
+    this.patience = const Duration(seconds: 1),
+  });
+
+  /// Sends `NewIcon`.
+  final Future<void> Function() announce;
+  final Duration patience;
+
+  bool _unread = false;
+  bool _owed = false;
+  Timer? _waiting;
+
+  /// The icon has changed.
+  Future<void> changed() async {
+    if (_unread) {
+      _owed = true;
+      return;
+    }
+    await _announce();
+  }
+
+  /// The tray has read the icon, as it is now.
+  void read() {
+    _unread = false;
+    _owed = false;
+    _waiting?.cancel();
+    _waiting = null;
+  }
+
+  Future<void> _announce() async {
+    _unread = true;
+    _owed = false;
+    _waiting?.cancel();
+    _waiting = Timer(patience, () {
+      _waiting = null;
+      _unread = false;
+      // Never read, or missed: it is told again.
+      if (_owed) unawaited(_announce());
+    });
+    await announce();
+  }
+
+  void dispose() {
+    _waiting?.cancel();
+    _waiting = null;
+  }
+}
+
 /// An icon in a Linux desktop's system tray, and its menu
 /// (docs/menu-bar-timer.md): `org.kde.StatusNotifierItem` and
 /// `com.canonical.dbusmenu`, which KDE has, Ubuntu's GNOME has, and others have
@@ -27,6 +81,7 @@ class StatusNotifier {
     required this.onChosen,
     required this.onActivated,
     required this.onShown,
+    this.onOpened,
     DBusClient Function()? connect,
   }) : _connect = connect ?? DBusClient.session;
 
@@ -41,6 +96,9 @@ class StatusNotifier {
 
   /// [isShown] changed.
   final void Function() onShown;
+
+  /// The menu opened.
+  final void Function()? onOpened;
 
   final DBusClient Function() _connect;
 
@@ -61,6 +119,9 @@ class StatusNotifier {
     final client = _client = _connect();
     final menuObject = _menu = _MenuObject(this);
     final item = _item = _ItemObject(menuObject.path, onActivated);
+    item.icons = IconThrottle(
+      announce: () => item.emitSignal(_ItemObject._interface, 'NewIcon'),
+    );
     await client.registerObject(item);
     await client.registerObject(menuObject);
     _watching = client.nameOwnerChanged.listen((event) {
@@ -119,6 +180,7 @@ class StatusNotifier {
     _closed = true;
     _isShown = false;
     _menu?.dispose();
+    _item?.icons?.dispose();
     await _watching?.cancel();
     await _client?.close();
     _client = null;
@@ -137,6 +199,7 @@ class _ItemObject extends DBusObject {
 
   final DBusObjectPath menuPath;
   final void Function() onActivated;
+  IconThrottle? icons;
 
   List<TrayPixmap> _icon = const [];
   String _tip = '';
@@ -156,7 +219,7 @@ class _ItemObject extends DBusObject {
     _icon = icon;
     _tip = tip;
     _label = label;
-    if (newIcon) await emitSignal(_interface, 'NewIcon');
+    if (newIcon) await icons?.changed();
     if (newTip) {
       await emitSignal(_interface, 'NewToolTip');
       await emitSignal(_interface, 'NewTitle');
@@ -208,16 +271,19 @@ class _ItemObject extends DBusObject {
   @override
   Future<DBusMethodResponse> getProperty(String interface, String name) async {
     final value = interface == _interface ? _properties[name] : null;
+    if (name == 'IconPixmap' && value != null) icons?.read();
     return value == null
         ? DBusMethodErrorResponse.unknownProperty()
         : DBusGetPropertyResponse(value);
   }
 
   @override
-  Future<DBusMethodResponse> getAllProperties(String interface) async =>
-      DBusGetAllPropertiesResponse(
-        interface == _interface ? _properties : const {},
-      );
+  Future<DBusMethodResponse> getAllProperties(String interface) async {
+    if (interface == _interface) icons?.read();
+    return DBusGetAllPropertiesResponse(
+      interface == _interface ? _properties : const {},
+    );
+  }
 
   @override
   Future<DBusMethodResponse> handleMethodCall(DBusMethodCall call) async {
@@ -507,6 +573,7 @@ class _MenuObject extends DBusObject {
       if (key != null) owner.onChosen(key);
     } else if (id == 0 && name == 'opened') {
       _opened = DateTime.now();
+      owner.onOpened?.call();
     } else if (id == 0 && name == 'closed') {
       _opened = null;
       _late?.cancel();

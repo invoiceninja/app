@@ -519,8 +519,8 @@ the honest default.
 | Task — `Upcoming` status tab + sidebar counter | ❌ | ❌ | ✅ |  | app#149 |
 | Task — "Due now" on the shell timer pill | ❌ | ❌ | ✅ |  | app#149 |
 | Task — the running timer in the Mac's menu bar: stop, switch, resume or start a task, time totals for the day, week and month beside the same point in the one before, and an offer to stop when the Mac slept; its icon is the logo, animated (Device Settings turns off either) | — | — | ✅ | | invoiceninja#3142; `docs/menu-bar-timer.md` |
-| Task — the same timer in Windows' taskbar, by the clock: the time on hovering, and the Mac's menu; closing the window keeps the app running while a timer does | — | — | ✅ | | invoiceninja#3142; `docs/menu-bar-timer.md` § On Windows the timer is an icon by the clock, and Dart builds its menu |
-| Task — the same timer in Linux's system tray, where the desktop has one (KDE, Xfce, Ubuntu; GNOME with the AppIndicator extension) | — | — | ✅ | | invoiceninja#3142; `docs/menu-bar-timer.md` § On Linux the timer is in the system tray, over D-Bus, where there is one |
+| Task — the same timer in Windows' taskbar, by the clock: the time on hovering, and the Mac's menu; closing the window keeps the app running while a timer does; its icon is the ninja, animated as on the Mac | — | — | ✅ | | invoiceninja#3142; `docs/menu-bar-timer.md` § On Windows the timer is an icon by the clock, and Dart builds its menu |
+| Task — the same timer in Linux's system tray, where the desktop has one (KDE, Xfce, Ubuntu; GNOME with the AppIndicator extension); its icon is the ninja, animated as on the Mac | — | — | ✅ | | invoiceninja#3142; `docs/menu-bar-timer.md` § On Linux the timer is in the system tray, over D-Bus, where there is one |
 | Task — the shell's floating timer minimizes (duration and Stop only) and moves to the other bottom corner by its grip, both remembered on the device | — | — | ✅ | | Beta request: it covered a side pane's last field on desktop |
 | Task — kanban drag-to-reorder within status | ✅ | ✅ | ✅ | ✅ | |
 | Task — kanban filter by project / client / assignee | ✅ | ✅ | ✅ | ✅ | |

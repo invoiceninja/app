@@ -3295,6 +3295,7 @@
   "menu_bar": "選單列",
   "menu_bar_animations": "讓圖示動起來",
   "menu_bar_animations_help": "當您開始、切換或停止工作項目時，忍者會有反應。若您的 Mac 已開啟「減少動態效果」，它會保持靜止。",
+  "menu_bar_animations_help_tray": "當您開始、切換或停止工作項目時，忍者會有反應。若您在系統設定中關閉了動畫，它會保持靜止。",
   "stops_named_task": "停止「:task」",
   "saving_to_server": "正在儲存到伺服器…",
   "not_saved_yet_retrying": "這尚未送達伺服器，稍後會再次傳送。",

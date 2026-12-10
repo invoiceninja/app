@@ -1,15 +1,20 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import 'package:admin/app/menu_bar/ninja/ninja_cast.dart';
+import 'package:admin/app/menu_bar/ninja/ninja_moves.dart';
+import 'package:admin/app/menu_bar/ninja/ninja_pose.dart';
 import 'package:admin/app/menu_bar/tray_host.dart';
+import 'package:admin/app/menu_bar/tray_ninja.dart';
 import 'package:admin/data/services/menu_bar_bridge.dart';
 import 'package:admin/domain/menu_bar/tray_menu.dart';
 
 /// [MenuBarBridge] for Windows and Linux, where the far end ([TrayHost]) only
-/// draws an icon and a menu: what they say, and the computer having slept, are
-/// worked out here.
+/// draws an icon and a menu: what they say, the computer having slept, and the
+/// ninja's moves ([TrayNinja]) are worked out here.
 class TrayBridge implements MenuBarBridge {
   TrayBridge({
     required this.ask,
@@ -18,8 +23,24 @@ class TrayBridge implements MenuBarBridge {
     required TrayHost host,
     this.hintKey = 'trayHint',
     DateTime Function()? now,
+    NinjaCast? cast,
+    bool Function()? reducedMotion,
+    bool ticking = true,
   }) : _host = host,
-       _now = now ?? DateTime.now;
+       _now = now ?? DateTime.now,
+       _reducedMotion = reducedMotion {
+    ninja = TrayNinja(
+      show: host.icon,
+      still: () => !_state.animated || _stillness(),
+      cast: cast,
+      ticking: ticking,
+    );
+  }
+
+  /// The ninja on the icon.
+  @visibleForTesting
+  late final TrayNinja ninja;
+  final bool Function()? _reducedMotion;
 
   /// Asks what to call a new task; null when that was cancelled.
   final Future<String?> Function({required String question, String note}) ask;
@@ -45,7 +66,13 @@ class TrayBridge implements MenuBarBridge {
   Timer? _ticker;
 
   @override
-  Future<void> update(Map<String, Object?> state) {
+  Future<void> update(Map<String, Object?> state) async {
+    if (_askedSpec == null && state['visible'] == true) {
+      _askedSpec = _askSpec();
+    }
+    // Every update waits here, so they keep their order.
+    await _askedSpec;
+    final old = _state;
     _state = TrayState(state);
     final slept = _sleptAt;
     if (slept != null &&
@@ -62,7 +89,151 @@ class TrayBridge implements MenuBarBridge {
         (_) => tick(),
       );
     }
+    _announce(old);
+    ninja.mirrored = _state.rtl;
     return _drawAll();
+  }
+
+  // The ninja's moves, cued as `NinjaMenuBarTimer.swift` cues them.
+
+  /// What the icon is drawn at, asked once, as it first shows.
+  Future<void>? _askedSpec;
+
+  Future<void> _askSpec() async {
+    try {
+      ninja.spec = await _host.iconSpec();
+    } catch (_) {
+      // Where it can't be asked, the icon is the host's own.
+    }
+  }
+
+  /// The last start or switch, and the last start (for the first of a day).
+  DateTime? _began;
+  DateTime? _lastStart;
+
+  /// When each timer stopped from the menu was stopped at.
+  final Map<String, DateTime> _chosenStops = {};
+
+  /// Awake for a moment after a stop from the menu, before it nods off.
+  Timer? _justStopped;
+  DateTime? _menuOpened;
+  int _menuTimes = 0;
+
+  bool _stillness() =>
+      _reducedMotion?.call() ??
+      (ninja.spec?.reduceMotion == true ||
+          PlatformDispatcher.instance.accessibilityFeatures.disableAnimations);
+
+  NinjaPose get _restPose {
+    if (!_state.visible) return NinjaPose.asleep;
+    if (_state.timers.isEmpty) {
+      return _justStopped == null ? NinjaPose.asleep : NinjaPose.awake;
+    }
+    return _sleptAt == null ? NinjaPose.awake : NinjaPose.wary;
+  }
+
+  void _clearJustStopped() {
+    _justStopped?.cancel();
+    _justStopped = null;
+  }
+
+  void _announce(TrayState old) {
+    if (!_state.visible) {
+      _clearJustStopped();
+      return ninja.jumpTo(NinjaPose.asleep);
+    }
+    if (!old.visible || old.companyId != _state.companyId) {
+      _clearJustStopped();
+      _chosenStops.clear();
+      if (old.visible) return;
+      // Asleep, to wake with the timer that brought it here.
+      ninja.jumpTo(NinjaPose.asleep);
+      if (_state.timers.isNotEmpty) {
+        ninja.play(const NinjaStarted(first: false));
+      }
+      return;
+    }
+    final before = {for (final t in old.timers) t['id']};
+    final after = {for (final t in _state.timers) t['id']};
+    if (after.difference(before).isNotEmpty) {
+      _clearJustStopped();
+      final now = _now();
+      final began = _began;
+      ninja.play(
+        before.isEmpty
+            ? NinjaStarted(first: _firstToday(now))
+            : NinjaSwitched(
+                began == null
+                    ? double.infinity
+                    : now.difference(began).inMilliseconds / 1000,
+              ),
+      );
+      _began = now;
+    } else if (before.difference(after).isNotEmpty && after.isEmpty) {
+      final last = old.timers.first;
+      final end = _chosenStops[last['id']];
+      _chosenStops.clear();
+      if (end != null) {
+        final length = end.difference(TrayState.since(last));
+        _justStopped = Timer(const Duration(seconds: 3), () {
+          _justStopped = null;
+          ninja.rest = _restPose;
+        });
+        ninja.play(
+          NinjaStopped(math.max(0, length.inMilliseconds / 1000).toDouble()),
+        );
+      }
+    }
+    if (_state.animated && !old.animated) {
+      ninja.playMove('hello', NinjaMoves.hello(_restPose));
+    }
+  }
+
+  bool _firstToday(DateTime now) {
+    final last = _lastStart;
+    _lastStart = now;
+    return last == null ||
+        last.year != now.year ||
+        last.month != now.month ||
+        last.day != now.day;
+  }
+
+  /// A stop chosen from the menu, which the ninja answers once the timer is
+  /// gone; a stop made anywhere else only sends it to sleep.
+  void _choosing(TrayAction action) {
+    final now = _now();
+    if (action.method == 'stopAll') {
+      for (final t in _state.timers) {
+        _chosenStops['${t['id']}'] = now;
+      }
+    } else if (action.method == 'stop') {
+      final each = action.choice == TrayChoice.sendEach
+          ? [for (final a in action.args['each'] as List? ?? const []) a as Map]
+          : [action.args];
+      for (final args in each) {
+        final at = args['at'];
+        _chosenStops['${args['id']}'] = at is int
+            ? DateTime.fromMillisecondsSinceEpoch(at)
+            : now;
+      }
+    }
+  }
+
+  /// The menu opening, which the ninja notices; pestered, it says so.
+  void _menuOpening() {
+    if (!_state.visible) return;
+    final now = _now();
+    final last = _menuOpened;
+    final again =
+        last != null && now.difference(last) < const Duration(seconds: 8);
+    _menuTimes = again ? _menuTimes + 1 : 1;
+    _menuOpened = now;
+    final pose = ninja.pose;
+    if (!ninja.busy && (pose == NinjaPose.awake || pose == NinjaPose.asleep)) {
+      ninja.play(
+        NinjaMenuOpened(awake: pose == NinjaPose.awake, times: _menuTimes),
+      );
+    }
   }
 
   @override
@@ -77,6 +248,8 @@ class TrayBridge implements MenuBarBridge {
     if (onChoice == null) {
       _ticker?.cancel();
       _ticker = null;
+      _clearJustStopped();
+      ninja.dispose();
     }
     _host.listen(onChoice == null ? null : _onCall);
   }
@@ -108,6 +281,9 @@ class TrayBridge implements MenuBarBridge {
   }
 
   Future<void> _drawAll() async {
+    ninja.rest = _restPose;
+    // So the icon is drawn before it is shown.
+    await ninja.drawn;
     await _draw();
     if (_host.keeps && _state.visible) await _host.send('menuChanged');
   }
@@ -115,7 +291,13 @@ class TrayBridge implements MenuBarBridge {
   Future<Object?> _onCall(String method, Object? arguments) async {
     switch (method) {
       case 'menu':
+        // Windows asks as it opens.
+        if (!_host.keeps) _menuOpening();
         return _menu();
+      case 'opened':
+        _menuOpening();
+      case 'iconSpec':
+        ninja.spec = TrayIconSpec.fromMap(arguments) ?? ninja.spec;
       case 'chosen':
         final action = _actions[arguments as String? ?? ''];
         if (action != null) await _run(action);
@@ -166,6 +348,7 @@ class TrayBridge implements MenuBarBridge {
   }
 
   Future<void> _run(TrayAction action) async {
+    _choosing(action);
     switch (action.choice) {
       case TrayChoice.open:
         await showWindow();

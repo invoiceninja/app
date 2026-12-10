@@ -3299,6 +3299,7 @@
   "menu_bar": "Barra de menús",
   "menu_bar_animations": "Anima la icona",
   "menu_bar_animations_help": "El ninja reacciona quan inicieu, canvieu o atureu una tasca. Es queda quiet si teniu activat Redueix el moviment al Mac.",
+  "menu_bar_animations_help_tray": "El ninja reacciona quan inicieu, canvieu o atureu una tasca. Es queda quiet si les animacions estan desactivades a la configuració del sistema.",
   "stops_named_task": "Atura «:task»",
   "saving_to_server": "S'està desant al servidor…",
   "not_saved_yet_retrying": "Això encara no ha arribat al servidor. Es tornarà a enviar d'aquí a poc.",

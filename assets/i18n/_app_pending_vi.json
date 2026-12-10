@@ -3261,6 +3261,7 @@
   "menu_bar": "Thanh menu",
   "menu_bar_animations": "Làm động biểu tượng",
   "menu_bar_animations_help": "Ninja phản ứng khi bạn bắt đầu, chuyển hoặc dừng một nhiệm vụ. Nó đứng yên nếu Giảm chuyển động trên máy Mac của bạn được bật.",
+  "menu_bar_animations_help_tray": "Ninja phản ứng khi bạn bắt đầu, chuyển hoặc dừng một nhiệm vụ. Nó đứng yên nếu hiệu ứng động bị tắt trong cài đặt hệ thống.",
   "stops_named_task": "Dừng “:task”",
   "saving_to_server": "Đang lưu lên máy chủ…",
   "not_saved_yet_retrying": "Mục này chưa đến máy chủ. Sẽ được gửi lại sau ít phút.",

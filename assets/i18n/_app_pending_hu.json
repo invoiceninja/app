@@ -3333,6 +3333,7 @@
   "menu_bar": "Menüsor",
   "menu_bar_animations": "Ikon animálása",
   "menu_bar_animations_help": "A nindzsa reagál, amikor feladatot indít, vált vagy leállít. Mozdulatlan marad, ha a Mac gépén be van kapcsolva a Mozgáscsökkentés.",
+  "menu_bar_animations_help_tray": "A nindzsa reagál, amikor feladatot indít, vált vagy leállít. Mozdulatlan marad, ha a rendszerbeállításokban ki vannak kapcsolva az animációk.",
   "stops_named_task": "Leállítja: „:task”",
   "saving_to_server": "Mentés a szerverre…",
   "not_saved_yet_retrying": "Ez még nem érte el a szervert. Hamarosan újra elküldjük.",

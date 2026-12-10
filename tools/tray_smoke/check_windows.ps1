@@ -1,5 +1,7 @@
 # Puts the Windows tray timer (windows/runner/tray_timer.cpp) through everything
-# that could crash the app, and fails if it does. Run on Windows, after
+# that could crash the app, and fails if it does, or if the ninja (drawn in
+# Dart, frame by frame) can't be drawn and put on the icon, with the window
+# shown or hidden. Run on Windows, after
 #   flutter build windows --release -t tools/tray_smoke/main.dart
 param([string]$Exe = "build\windows\x64\runner\Release\InvoiceNinja.exe")
 $ErrorActionPreference = 'Stop'
@@ -75,8 +77,26 @@ function Until([string]$what, [scriptblock]$test, [int]$seconds = 60) {
   Fail "Never: $what"
 }
 function Logged([string]$line) { (Test-Path $log) -and ((Get-Content $log) -contains $line) }
+# The ninja's frames that reached the icon, from the line $after on: drawn,
+# with the disc in them (at least half the square solid), and taken.
+function Frames([string]$after) {
+  $lines = @(Get-Content $log)
+  $from = if ($after -eq '') { 0 } else { [Array]::IndexOf($lines, $after) }
+  if ($from -lt 0) { return @() }
+  @($lines[$from..($lines.Count - 1)] | Where-Object {
+    $_ -match '^ICON (\d+) opaque=(\d+) set$' -and [int]$Matches[2] -gt ([int]$Matches[1] * [int]$Matches[1] / 2)
+  })
+}
+function NoFailedFrames {
+  $failed = @(Get-Content $log | Where-Object { $_ -like 'ICON FAILED*' })
+  if ($failed.Count -gt 0) { Fail ('A frame was not put on the icon: ' + $failed[0]) }
+}
 
 Until 'it starts' { Logged 'READY' } 120
+$drawn = Frames ''
+if ($drawn.Count -eq 0) { Fail 'The ninja was never drawn on the icon' }
+NoFailedFrames
+Write-Host ("ok: the ninja drawn, {0} frames" -f $drawn.Count)
 $main = [Win]::FindWindow('FLUTTER_RUNNER_WIN32_WINDOW', 'Invoice Ninja')
 $tray = [Win]::FindWindow('InvoiceNinjaTray', $null)
 if ($main -eq [IntPtr]::Zero -or $tray -eq [IntPtr]::Zero) { Fail 'A window is missing' }
@@ -114,6 +134,15 @@ Alive "its own window being closed"
 Post $main $close
 Until 'closing hides it' { -not [Win]::IsWindowVisible($main) } 10
 Until 'Dart is told' { Logged 'CLOSED' } 10
+# Closing hides the window while a timer runs, and the icon goes on moving:
+# dart:ui must still draw with no window on screen (docs/menu-bar-timer.md).
+Until 'a move played with the window hidden' { Logged 'HIDDEN DONE' } 30
+if ([Win]::IsWindowVisible($main)) { Fail 'The window came back while the ninja moved' }
+$hidden = Frames 'CLOSED'
+if ($hidden.Count -lt 5) { Fail ("Only {0} frames reached the icon with the window hidden" -f $hidden.Count) }
+NoFailedFrames
+Write-Host ("ok: {0} frames drawn and shown with the window hidden" -f $hidden.Count)
+
 Post $tray $icon 0x400
 Alive 'the menu, with the window hidden'
 Post $tray $cancel

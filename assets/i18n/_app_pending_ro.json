@@ -3367,6 +3367,7 @@
   "menu_bar": "Bara de meniu",
   "menu_bar_animations": "Animează pictograma",
   "menu_bar_animations_help": "Ninja reacționează când porniți, schimbați sau opriți o sarcină. Rămâne nemișcat dacă Reduce Motion este activat pe Mac.",
+  "menu_bar_animations_help_tray": "Ninja reacționează când porniți, schimbați sau opriți o sarcină. Rămâne nemișcat dacă animațiile sunt dezactivate în setările sistemului.",
   "stops_named_task": "Oprește „:task”",
   "saving_to_server": "Se salvează pe server…",
   "not_saved_yet_retrying": "Aceasta nu a ajuns încă pe server. Va fi trimisă din nou în curând.",

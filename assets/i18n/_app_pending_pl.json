@@ -3297,6 +3297,7 @@
   "menu_bar": "Pasek menu",
   "menu_bar_animations": "Animuj ikonę",
   "menu_bar_animations_help": "Ninja reaguje, gdy uruchamiasz, przełączasz lub zatrzymujesz zadanie. Pozostaje nieruchomy, jeśli na Macu włączono Ogranicz ruch.",
+  "menu_bar_animations_help_tray": "Ninja reaguje, gdy uruchamiasz, przełączasz lub zatrzymujesz zadanie. Pozostaje nieruchomy, jeśli animacje są wyłączone w ustawieniach systemu.",
   "stops_named_task": "Zatrzymuje „:task”",
   "saving_to_server": "Zapisywanie na serwerze…",
   "not_saved_yet_retrying": "To jeszcze nie dotarło do serwera. Zostanie wysłane ponownie za chwilę.",

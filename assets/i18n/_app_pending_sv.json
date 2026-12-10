@@ -3365,6 +3365,7 @@
   "menu_bar": "Menyrad",
   "menu_bar_animations": "Animera ikonen",
   "menu_bar_animations_help": "Ninjan reagerar när du startar, byter eller stoppar en uppgift. Den står still om Minska rörelser är på för din Mac.",
+  "menu_bar_animations_help_tray": "Ninjan reagerar när du startar, byter eller stoppar en uppgift. Den står still om animeringar är avstängda i systeminställningarna.",
   "stops_named_task": "Stoppar ”:task”",
   "saving_to_server": "Sparar på servern…",
   "not_saved_yet_retrying": "Detta har inte nått servern än. Det skickas igen inom kort.",

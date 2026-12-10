@@ -5,7 +5,9 @@ import 'package:dbus/dbus.dart';
 import 'package:flutter/services.dart';
 import 'package:logging/logging.dart';
 
+import 'package:admin/app/menu_bar/ninja/ninja_icon_renderer.dart';
 import 'package:admin/app/menu_bar/tray_host.dart';
+import 'package:admin/app/menu_bar/tray_ninja.dart';
 import 'package:admin/data/services/status_notifier.dart';
 
 final _log = Logger('LinuxTray');
@@ -20,9 +22,13 @@ class LinuxTrayHost implements TrayHost {
     MethodChannel? window,
     DBusClient Function()? connect,
     Future<List<TrayPixmap>> Function(String mood)? icons,
+    this.sizes = defaultSizes,
   }) : _window = window ?? const MethodChannel('invoice_ninja/menu_bar_timer'),
        _connect = connect,
        _icons = icons ?? _bundledIcons;
+
+  /// The sizes the ninja is drawn at, in pixels.
+  final List<int> sizes;
 
   final MethodChannel _window;
   final DBusClient Function()? _connect;
@@ -34,6 +40,38 @@ class LinuxTrayHost implements TrayHost {
   bool _unavailable = false;
   bool? _keptRunning;
   final Map<String, List<TrayPixmap>> _loaded = {};
+
+  /// The ninja as the app draws it, once it has; till then the bundled icons.
+  List<TrayPixmap>? _drawn;
+
+  /// Offered largest first: some trays take the first and shrink it. KDE's
+  /// panel asks for 22, Ubuntu's 16 (32 at twice the scale), and 48 is for
+  /// KDE's at twice.
+  static const defaultSizes = [48, 32, 24, 22, 20, 16];
+
+  /// Panels could be any colour: the disc keeps its grey ring on all of them.
+  @override
+  Future<TrayIconSpec?> iconSpec() async =>
+      TrayIconSpec(sizes: sizes, darkBar: true);
+
+  @override
+  Future<void> icon(List<NinjaFrame> images) {
+    _drawn = [for (final image in images) _argb(image)];
+    return _enqueue(_draw);
+  }
+
+  /// As StatusNotifierItem has it: alpha first, big-endian.
+  static TrayPixmap _argb(NinjaFrame image) {
+    final rgba = image.rgba;
+    final argb = Uint8List(rgba.length);
+    for (var i = 0; i < rgba.length; i += 4) {
+      argb[i] = rgba[i + 3];
+      argb[i + 1] = rgba[i];
+      argb[i + 2] = rgba[i + 1];
+      argb[i + 3] = rgba[i + 2];
+    }
+    return TrayPixmap(image.width, argb);
+  }
 
   /// One at a time, in order.
   Future<void> _queue = Future.value();
@@ -89,7 +127,7 @@ class LinuxTrayHost implements TrayHost {
         final tray = _tray ??= await _open();
         final mood = _state['mood'] as String? ?? '';
         await tray.update(
-          icon: _loaded[mood] ??= await _icons(mood),
+          icon: _drawn ?? (_loaded[mood] ??= await _icons(mood)),
           tip: _state['tip'] as String? ?? '',
           label: _state['label'] as String? ?? '',
           rtl: _state['rtl'] == true,
@@ -109,6 +147,7 @@ class LinuxTrayHost implements TrayHost {
       ],
       onChosen: (key) => unawaited(_onCall?.call('chosen', key)),
       onActivated: () => unawaited(send('showWindow')),
+      onOpened: () => unawaited(_onCall?.call('opened', null)),
       onShown: () => unawaited(_enqueue(_tellWindow)),
     );
     try {
@@ -193,13 +232,6 @@ class LinuxTrayHost implements TrayHost {
     ))!.buffer.asUint8List();
     image.dispose();
     codec.dispose();
-    final argb = Uint8List(rgba.length);
-    for (var i = 0; i < rgba.length; i += 4) {
-      argb[i] = rgba[i + 3];
-      argb[i + 1] = rgba[i];
-      argb[i + 2] = rgba[i + 1];
-      argb[i + 3] = rgba[i + 2];
-    }
-    return TrayPixmap(size, argb);
+    return _argb(NinjaFrame(size, size, rgba));
   }
 }

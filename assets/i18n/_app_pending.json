@@ -3558,6 +3558,7 @@
   "menu_bar": "Menu Bar",
   "menu_bar_animations": "Animate the Icon",
   "menu_bar_animations_help": "The ninja reacts when you start, switch or stop a task. It stays still if your Mac's Reduce Motion is on.",
+  "menu_bar_animations_help_tray": "The ninja reacts when you start, switch or stop a task. It stays still if animations are turned off in your system settings.",
   "stops_named_task": "Stops “:task”",
   "saving_to_server": "Saving to the server…",
   "not_saved_yet_retrying": "This hasn't reached the server yet. It will be sent again shortly.",

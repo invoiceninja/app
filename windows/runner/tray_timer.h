@@ -15,7 +15,9 @@
 //
 // Dart decides everything, on `invoice_ninja/menu_bar_timer`. It sends what the
 // icon shows (`tray`); a click asks it for the menu (`menu`), which is drawn
-// here, and the row chosen goes back (`chosen`).
+// here, and the row chosen goes back (`chosen`). The icon itself is drawn in
+// Dart too, frame by frame (`icon`), at the size and for the taskbar this says
+// (`iconSpec`); the bundled .ico files are only for before the first frame.
 class TrayTimer {
  public:
   TrayTimer(flutter::BinaryMessenger* messenger, HWND main_window);
@@ -38,6 +40,13 @@ class TrayTimer {
 
   void Update(const flutter::EncodableMap& state);
   void AddOrModify();
+  // Puts Dart's frame on the icon; false if it couldn't be made or shown.
+  bool SetDrawnIcon(const flutter::EncodableMap& image);
+  // The icon's size at the taskbar's scale, the taskbar's colour, and whether
+  // Windows animates.
+  flutter::EncodableMap IconSpec() const;
+  // Tells Dart when that has changed.
+  void SendIconSpecIfChanged();
   // Shows the main window again if it was hidden and there is no icon left to
   // bring it back by.
   void ShowIfStranded();
@@ -73,7 +82,16 @@ class TrayTimer {
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
   std::string mood_ = "asleep";
   std::wstring tip_;
+  // The bundled icon for the mood, until Dart has drawn one.
   HICON icon_ = nullptr;
+  // Dart's latest frame, which takes its place.
+  HICON drawn_icon_ = nullptr;
+  // What Dart was last told of the icon spec.
+  bool spec_known_ = false;
+  int spec_size_ = 0;
+  bool spec_dark_ = false;
+  bool spec_motion_ = true;
+
   UINT taskbar_created_ = 0;
 };
 

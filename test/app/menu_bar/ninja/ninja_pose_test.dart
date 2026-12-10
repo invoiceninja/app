@@ -139,28 +139,6 @@ void main() {
     });
   });
 
-  group('NinjaSizeVariants', () {
-    test('a size with its own move plays it; the others play the Mac\'s', () {
-      final small = NinjaMove(to: NinjaPose.awake);
-      final variants = NinjaSizeVariants({
-        16: {'wake': small},
-      });
-      expect(variants.moveFor('wake', NinjaMoves.wake, 16), same(small));
-      expect(
-        variants.moveFor('wake', NinjaMoves.wake, 37),
-        same(NinjaMoves.wake),
-      );
-      expect(
-        variants.moveFor('spin', NinjaMoves.spin, 16),
-        same(NinjaMoves.spin),
-      );
-      expect(
-        const NinjaSizeVariants().moveFor('wake', NinjaMoves.wake, 16),
-        same(NinjaMoves.wake),
-      );
-    });
-  });
-
   group('NinjaIconRenderer', () {
     test('draws at the size asked, keeping the 34 x 22 proportions', () async {
       for (final (size, height) in [(37, 24), (56, 36), (68, 44)]) {

@@ -3297,6 +3297,7 @@
   "menu_bar": "Traka izbornika",
   "menu_bar_animations": "Animiraj ikonu",
   "menu_bar_animations_help": "Ninja reagira kad pokrenete, promijenite ili zaustavite zadatak. Ostaje miran ako je na vašem Macu uključeno Smanji pokret.",
+  "menu_bar_animations_help_tray": "Ninja reagira kad pokrenete, promijenite ili zaustavite zadatak. Ostaje miran ako su animacije isključene u postavkama sustava.",
   "stops_named_task": "Zaustavlja “:task”",
   "saving_to_server": "Spremanje na poslužitelj…",
   "not_saved_yet_retrying": "Ovo još nije stiglo na poslužitelj. Uskoro će biti ponovno poslano.",

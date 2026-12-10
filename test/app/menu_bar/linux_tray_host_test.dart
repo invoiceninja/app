@@ -8,6 +8,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/app/menu_bar/linux_tray_host_io.dart';
+import 'package:admin/app/menu_bar/ninja/ninja_icon_renderer.dart';
+import 'package:admin/app/menu_bar/ninja/ninja_pose.dart';
+import 'package:admin/app/menu_bar/ninja/ninja_tray.dart';
+import 'package:admin/app/menu_bar/tray_bridge.dart';
 import 'package:admin/data/services/status_notifier.dart';
 
 /// The Linux system tray over a real bus, with a desktop's part played here.
@@ -87,6 +91,8 @@ void main() {
     host = LinuxTrayHost(
       window: _window,
       connect: () => hasBus ? connect() : throw StateError('no session bus'),
+      // Small: on a Mac, the bus this runs on loses a message over 8 KB.
+      sizes: const [22, 16],
       icons: (mood) async => [
         TrayPixmap(1, switch (mood) {
           'awake' => const [255, 1, 2, 3],
@@ -203,6 +209,8 @@ void main() {
   test('only what changed is announced', () async {
     await startDesktop();
     await show();
+    // As a desktop does, once it has the item.
+    await property('IconPixmap');
     final signals = <String>[];
     final listening = DBusSignalStream(
       desktop,
@@ -371,6 +379,152 @@ void main() {
     await desktop.requestName('org.freedesktop.Notifications');
     await host.send('notify', 'Still running');
     expect(notified.single[4].asString(), 'Still running');
+  });
+
+  /// A frame [size] square of one colour, as `TrayNinja` draws them: RGBA.
+  NinjaFrame frame(int size, int red) => NinjaFrame(
+    size,
+    size,
+    Uint8List.fromList([
+      for (var i = 0; i < size * size; i++) ...[red, 2, 3, 255],
+    ]),
+  );
+
+  test('the ninja\'s frames, at every size the tray may ask for', () async {
+    await startDesktop();
+    expect(LinuxTrayHost.defaultSizes, [48, 32, 24, 22, 20, 16]);
+    final spec = await host.iconSpec();
+    expect(spec!.sizes, [22, 16]);
+    await host.icon([for (final size in spec.sizes) frame(size, 7)]);
+    await show();
+    final pixmaps = [
+      for (final p in (await property('IconPixmap')).asArray()) p.asStruct(),
+    ];
+    expect([for (final p in pixmaps) p[0].asInt32()], spec.sizes);
+    expect([for (final p in pixmaps) p[1].asInt32()], spec.sizes);
+    // Alpha first, big-endian.
+    expect(pixmaps.last[2].asByteArray().take(4), [255, 7, 2, 3]);
+    expect(pixmaps.last[2].asByteArray(), hasLength(16 * 16 * 4));
+    // The mood no longer picks the bundled icon.
+    await show(state(mood: 'asleep'));
+    final last = (await property('IconPixmap')).asArray().last.asStruct();
+    expect(last[2].asByteArray().take(4), [255, 7, 2, 3]);
+  });
+
+  test('a panel slow to read is told of the newest frame, not each', () async {
+    await startDesktop();
+    await show();
+    await property('IconPixmap');
+    final signals = <String>[];
+    final listening = DBusSignalStream(
+      desktop,
+      sender: watcher.items.last.$1,
+    ).listen((s) => signals.add(s.name));
+    await settle();
+    final sizes = (await host.iconSpec())!.sizes;
+    int told() => signals.where((s) => s == 'NewIcon').length;
+    for (var red = 10; red < 20; red++) {
+      await host.icon([for (final size in sizes) frame(size, red)]);
+    }
+    await settle();
+    expect(told(), 1);
+    // When it reads, it has the last.
+    final newest = (await property('IconPixmap')).asArray().last.asStruct();
+    expect(newest[2].asByteArray().take(4), [255, 19, 2, 3]);
+    await host.icon([for (final size in sizes) frame(size, 30)]);
+    await settle();
+    expect(told(), 2);
+    // One that never reads is told again, a second on.
+    await host.icon([for (final size in sizes) frame(size, 31)]);
+    await settle();
+    expect(told(), 2);
+    await Future<void>.delayed(const Duration(milliseconds: 1200));
+    expect(told(), 3);
+    await listening.cancel();
+  });
+
+  test('a start plays on the icon, frame by frame, and ends at rest', () async {
+    await startDesktop();
+    final tray = LinuxTrayHost(
+      window: _window,
+      connect: connect,
+      sizes: const [22, 16],
+    );
+    final bridge = TrayBridge(
+      host: tray,
+      ask: ({required question, note = ''}) async => null,
+      hintShown: () => true,
+      setHintShown: () async {},
+      reducedMotion: () => false,
+      ticking: false,
+    );
+    bridge.listen((method, arguments) async => null);
+    final now = DateTime.now().millisecondsSinceEpoch;
+    Map<String, Object?> state(List<String> timers) => {
+      'visible': true,
+      'companyId': 'co',
+      'timers': [
+        for (final id in timers)
+          {'id': id, 'since': now - 60000, 'canStop': true},
+      ],
+    };
+    await bridge.update(state(const []));
+    await settle();
+    final signals = <String>[];
+    final listening = DBusSignalStream(
+      desktop,
+      sender: watcher.items.last.$1,
+    ).listen((s) => signals.add(s.name));
+    // The panel reads each icon it is told of, as a desktop does.
+    final read = <List<int>>[];
+    Future<void> readIcon() async {
+      final pixmaps = (await property('IconPixmap')).asArray();
+      expect([for (final p in pixmaps) p.asStruct()[0].asInt32()], [22, 16]);
+      read.add(pixmaps.last.asStruct()[2].asByteArray().toList());
+    }
+
+    await readIcon();
+    await bridge.update(state(const ['a']));
+    expect(bridge.ninja.busy, isTrue);
+    while (bridge.ninja.busy) {
+      bridge.ninja.step();
+      await bridge.ninja.drawn;
+      await settle();
+      await readIcon();
+    }
+    expect(signals.where((s) => s == 'NewIcon').length, greaterThan(3));
+    expect(read.toSet().length, greaterThan(3), reason: 'it moved');
+    // The last is the rest for a running timer, as the renderer draws it.
+    final rest = await NinjaTrayIcon.render(
+      NinjaTrayFrame.rest(NinjaPose.awake, const NinjaTraySize(16)),
+      const NinjaTraySize(16),
+      darkBar: true,
+    );
+    final rgba = rest.rgba;
+    expect(read.last, [
+      for (var i = 0; i < rgba.length; i += 4) ...[
+        rgba[i + 3],
+        rgba[i],
+        rgba[i + 1],
+        rgba[i + 2],
+      ],
+    ]);
+    await listening.cancel();
+    bridge.listen(null);
+    await settle();
+  });
+
+  test('the menu opening is passed on, for the ninja to notice', () async {
+    await startDesktop();
+    await show();
+    await menu('Event', [
+      const DBusInt32(0),
+      const DBusString('opened'),
+      const DBusVariant(DBusInt32(0)),
+      const DBusUint32(0),
+    ]);
+    await settle();
+    expect([for (final c in calls) c.$1], contains('opened'));
   });
 }
 

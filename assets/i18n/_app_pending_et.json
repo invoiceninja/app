@@ -3295,6 +3295,7 @@
   "menu_bar": "Menüüriba",
   "menu_bar_animations": "Animeeri ikooni",
   "menu_bar_animations_help": "Ninja reageerib, kui alustate, vahetate või peatate ülesannet. Ta jääb liikumatuks, kui teie Macis on sisse lülitatud Vähenda liikumist.",
+  "menu_bar_animations_help_tray": "Ninja reageerib, kui alustate, vahetate või peatate ülesannet. Ta jääb liikumatuks, kui animatsioonid on süsteemi seadetes välja lülitatud.",
   "stops_named_task": "Peatab ülesande „:task“",
   "saving_to_server": "Serverisse salvestamine…",
   "not_saved_yet_retrying": "See pole veel serverisse jõudnud. See saadetakse varsti uuesti.",

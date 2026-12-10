@@ -3264,6 +3264,7 @@
   "menu_bar": "Barre des menus",
   "menu_bar_animations": "Animer l’icône",
   "menu_bar_animations_help": "Le ninja réagit quand vous démarrez, changez ou arrêtez une tâche. Il reste immobile si Réduire les animations est activé sur votre Mac.",
+  "menu_bar_animations_help_tray": "Le ninja réagit quand vous démarrez, changez ou arrêtez une tâche. Il reste immobile si les animations sont désactivées dans les paramètres du système.",
   "stops_named_task": "Arrête « :task »",
   "saving_to_server": "Enregistrement sur le serveur…",
   "not_saved_yet_retrying": "Ceci n’est pas encore parvenu au serveur. Il sera renvoyé sous peu.",

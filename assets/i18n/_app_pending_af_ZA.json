@@ -3301,6 +3301,7 @@
   "menu_bar": "Kieslysbalk",
   "menu_bar_animations": "Animeer die ikoon",
   "menu_bar_animations_help": "Die ninja reageer wanneer jy ’n taak begin, wissel of stop. Dit bly stil as jou Mac se Reduce Motion aan is.",
+  "menu_bar_animations_help_tray": "Die ninja reageer wanneer jy ’n taak begin, wissel of stop. Dit bly stil as animasies in jou stelselinstellings afgeskakel is.",
   "stops_named_task": "Stop “:task”",
   "saving_to_server": "Stoor tans op die bediener…",
   "not_saved_yet_retrying": "Dit het nog nie die bediener bereik nie. Dit sal binnekort weer gestuur word.",

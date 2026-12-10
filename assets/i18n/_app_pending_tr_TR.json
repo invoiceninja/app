@@ -3382,6 +3382,7 @@
   "menu_bar": "Menü Çubuğu",
   "menu_bar_animations": "Simgeyi Canlandır",
   "menu_bar_animations_help": "Bir görevi başlattığınızda, değiştirdiğinizde veya durdurduğunuzda ninja tepki verir. Mac'inizde Hareketi Azalt açıksa hareketsiz kalır.",
+  "menu_bar_animations_help_tray": "Bir görevi başlattığınızda, değiştirdiğinizde veya durdurduğunuzda ninja tepki verir. Sistem ayarlarınızda animasyonlar kapalıysa hareketsiz kalır.",
   "stops_named_task": "“:task” görevini durdurur",
   "saving_to_server": "Sunucuya kaydediliyor…",
   "not_saved_yet_retrying": "Bu henüz sunucuya ulaşmadı. Kısa süre içinde yeniden gönderilecek.",

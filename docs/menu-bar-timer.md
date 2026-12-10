@@ -77,9 +77,9 @@ Each event (a start, a switch, a stop, nodding off, the menu opening, the Mac ha
 The Swift is the reference and the Dart follows it, number for number: a change to the icon or a move is made in the Swift, ported to `lib/app/menu_bar/ninja/`, and the references made again on a Mac with `tools/ninja_parity/make_references.sh`. `ninja_parity_test.dart` fails until all three are done, since the references carry the SHA-256 of both Swift files.
 
 - `ninja_pose.dart` is `Pose`, `Ease`, `Key` and `Move`; `ninja_moves.dart` every move, key for key; `ninja_cast.dart` `NinjaMenuBarCast`, draw for draw. None of them draws, so the logic is tested without rendering.
-- `ninja_icon_renderer.dart` is `image(_:darkBar:)`, shape for shape and in the same order, on a `dart:ui` canvas. `NinjaIconRenderer.render(pose, pixelSize, bar)` gives straight RGBA, `pixelSize` wide and 22/34 of that high, with one scale for both, so the proportions are the logo's. The floating timer will use it at about 37 px (100%) and 56 px (150%).
-- `ninja_playback.dart` plays a move from wherever the icon was, as `play(_:)` and `frame()` do. `NinjaSizeVariants` is where a move redesigned for one tray size goes, by that size and the move's name in the cast; there are none yet, and a size without one plays the Mac's.
-- Nothing calls any of it yet: the Windows tray, the Linux tray and the floating window are the next step.
+- `ninja_icon_renderer.dart` is `image(_:darkBar:)`, shape for shape and in the same order, on a `dart:ui` canvas. `NinjaIconRenderer.render(pose, pixelSize, bar)` gives straight RGBA, `pixelSize` wide and 22/34 of that high, with one scale for both, so the proportions are the logo's. The floating timer will use it at about 37 px (100%) and 56 px (150%). A `NinjaDrawing` changes only what a tray needs (a square box, a drop, whole-pixel eyes and props); `NinjaDrawing.mac`, the default, is the Swift's drawing and what the parity test checks.
+- `ninja_playback.dart` plays a move from wherever the icon was, as `play(_:)` and `frame()` do.
+- `ninja_tray.dart` is the ninja at tray sizes: `NinjaTraySize`, `NinjaSizeVariants` (the animator's triage, by the move's name in the cast and the size), `NinjaTrayClip` (a move as twelve frames a second) and `NinjaTrayIcon` (a frame in the logo's disc). `lib/app/menu_bar/tray_ninja.dart` plays it on the Windows and Linux trays; the floating window is the next step.
 
 `make_references.sh` compiles `tools/ninja_parity/main.swift` with the two Swift files and writes `test/fixtures/ninja_parity`: for every move (59 and `hello`, each from where it would start, and six caught part way through another), five frames on a dark bar, a light one and a dark one mirrored, at 56 px; its poses at seventeen moments; and 526 picks of a cast fed known random numbers. The test checks the poses to six places and every pick exactly. Swift's `Int.random(in: 0..<n, using:)` is the top 64 bits of `n` times the generator's next number, so an LCG whose top 53 bits are made odd gives the same draws in Dart, `(m * n) >> 53`, and never a redraw.
 
@@ -93,7 +93,48 @@ What the port has to do that isn't in the Swift's own lines:
 - **Defaults differ:** NSBezierPath's miter limit is 10 and Flutter's 4, and Skia strokes a width of 0 as a hairline, where Quartz shows nothing.
 - **`appendArc(from:to:radius:)` has no Flutter twin**, so the envelope's rounded corners are worked out as tangent points and an arc between them.
 
+## The tray ninja is the Mac's drawing at the logo's proportions, drawn in Dart and handed over as pixels
+
+The Windows and Linux icon is the logo: its black disc, and inside it the Mac's envelope, white, its eyes cut out so the disc shows through them, with a grey ring around the disc on a dark taskbar so it doesn't sink into it (Linux panels could be any colour, so they always get the ring). `NinjaTrayIcon.render` draws it with `NinjaIconRenderer`, the Mac's own drawing, so every frame and every rest pose come from one renderer, and a still icon is exactly a move's last frame (`ninja_tray_test.dart` checks it).
+
+- **One scale both ways, never a stretch.** The envelope is half the icon's height in whole pixels (`NinjaTraySize.envelope`), 1.34 times the logo's own zoom, so its top and bottom edges fall on whole pixels and the disc crops its corners. The old `.ico` drawing stretched it 1.12 (24, 32 px) to 1.22 times (16, 20 px) tall, its eyes up to 1.3 times wide and its brow steeper: the animator's `proportion-check.png` laid it over the logo.
+- **KDE's 22 px is a drawing of its own,** not the 24 scaled: an envelope of 11, half a pixel up (`NinjaTraySize.nudge`) so its edges stay on whole pixels, acting as 24 does.
+- **The eyes are put on whole pixels** (`NinjaDrawing.pixelsPerPoint`): a whole number of pixels across, centred on the grid, and a shut eye is still a whole row. Without it the logo's 2.2 px eyes and 0.6 px brow merge into one band at 16 px, as the logo itself does resampled.
+- **Smoothed greys are pushed towards black or white** (the animator's `crispenGreys`: fully at 16 and 20, half above), so a line a pixel thin reads as a line.
+- **At 16 and 20 a thin prop is a whole pixel** (`NinjaDrawing.simpler`): a letter's writing is one dark line, not three merged into a grey bar; the slot, a barbell's bar and a sword's cut are one pixel; a barbell's plates two. At 24 the shell game's cups have no faces (`cupsWithoutEyes`).
+
+On Windows `TrayHost.iconSpec` asks the runner for the small-icon size at the taskbar's scale (`SM_CXSMICON` for its DPI: 16, 20, 24, 28, 32 or 40), the taskbar's colour, and Windows' animation switch; the runner sends `iconSpec` again when any of those change (a scale or theme change, `TaskbarCreated`), and Dart redraws. A frame goes over as straight RGBA (`icon`), and `tray_timer.cpp` makes it an icon with a 32-bit top-down DIB section (BGRA, straight alpha) and an empty mask, `CreateIconIndirect`, and `NIM_MODIFY`; the previous one is destroyed once the taskbar has its copy, the runner's last at exit, so no `HICON` leaks. It answers whether the taskbar took it. Until the first frame, and if Dart can draw none, the bundled `.ico` for the mood shows; `TrayBridge` draws before it sends `tray`, so in practice it never does.
+
+On Linux every frame is drawn at six sizes, largest first (`LinuxTrayHost.defaultSizes`: 48, 32, 24, 22, 20, 16): KDE's panel asks for 22 (44 at twice), Ubuntu's 16 (32 at twice), and a panel picks the nearest. Each is `IconPixmap` ARGB32, big-endian.
+
+## A tray's frames go one at a time, the newest winning, and a panel is told of a new icon only once it has read the last
+
+`TrayNinja` draws a frame at every size and hands them over, then the next; a frame asked for while one is being drawn or shown waits, and one asked for after it replaces it, so a slow taskbar or panel gets the newest frame and the last (the rest pose) always arrives (`tray_ninja_test.dart`). A drawing held for several frames is sent once. A frame that fails to draw is logged once and the icon keeps what it had.
+
+On Linux, `NewIcon` makes the panel read all six pixmaps (about 20 KB). `IconThrottle` (`status_notifier.dart`) sends it only once the panel has read the icon it was last told of (a `Get` of `IconPixmap`, or `GetAll`), or a second on if it never does; whatever it reads is the newest. A panel twelve times a second behind would otherwise fall further behind with every frame.
+
+On a Mac, the in-process bus `linux_tray_host_test.dart` runs on never delivers a message over about 8 KB (a 48 px pixmap alone is 9 KB), so its tray is drawn at 22 and 16 only; the six sizes are what a real session bus carries, as the bundled icons (64 to 24 px, about 30 KB) always have.
+
+## In a tray the ninja moves only when something happens, as the animator's triage has each move at each size
+
+The cues are the Mac's (`NinjaMenuBarTimer.swift`), in `TrayBridge`: a start (the first of the day by the clock since the app opened), a switch, a stop chosen from the menu (`stopped`; then awake for three seconds, then a nap), any other stop (a nap), nodding off, the menu opening (Windows asks for it as it opens; Linux's dbusmenu sends `opened`), a long sleep with a timer on (`slept`, as the rest goes `wary`), the icon appearing with a timer running, and Animate the Icon switched on (`hello`). `NinjaCast` picks the move, draw for draw as on the Mac. Between events it is still: no timer is shut, running is the brow, after a long sleep wary.
+
+Every move plays at twelve frames a second with the tray's rules (`NinjaTrayClip.trayPose`, the animator's `trayPose`): no squash or stretch, so a crouch is the whole envelope dropping in whole pixels (40% of its height at most for `deflate`); hops, slides and sinks in whole pixels; below 32 px no tilt, a turn that would be edge-on (all black, a flash on the taskbar) skips to the nearest instant with a face or a back, and a smiling eye is a shut one; at 32 a tilt is 5 degrees at most. Moves are sampled from the Mac's, except the four the animator timed by hand from exposure sheets (`tray.swift`): `wake`, `spin`, `wink` and `doze`, a drawing and how many frames it is held, with an anticipation frame before each big change and the end held at least three frames.
+
+`NinjaSizeVariants.of(name, pixels)` is the triage (`all-moves/triage.tsv`), by the triage's column (16, 20, 24 or 32; KDE's 22 and Windows' 28 follow 24, 40 and 48 follow 32): as is; simplified, with a `NinjaTrayTweak` (a prop drawn bigger, a tilt become a pixel of side-to-side or bob, a moved prop, a capped drop, the sword's halves a pixel apart) or a drawing rule above; or falling back to the event's own move (`bubble` to `doze` at 16, `crane` to `wink` at 16, `shells` to `spin`, `parkour` to `wake`, `disguise` to `notice` at 16 and 20, `child` to `notice` at 16). `ninja_tray_test.dart` holds the triage and checks every move at every column against it. Run it with `NINJA_TRAY_SHEETS=<dir>` for contact sheets of the frames as played at 16, 20, 22, 24 and 32.
+
+Where this differs from the triage: `wake`, `spin` and `doze` are "as is" there, and `wink` at 32 too, but play the animator's hand-timed sheets, which are those moves drawn for the tray; and the hand-pixelled notes (`fireworks`' bursts, `disguise`'s blot at 24) are left to the renderer's whole-pixel rules.
+
+## Animate the Icon and reduced motion keep the tray icon still, at the rest the same renderer draws
+
+Device Settings → Appearance → Animate the Icon shows on every platform with a tray (`menu_bar_animations_help_tray` says what turns it off there). With it off, or the system asking for less motion (Windows' "Animation effects", `SPI_GETCLIENTAREAANIMATION`, sent with the icon spec; on Linux GTK's, which Flutter reports as `disableAnimations`), no move plays: the icon goes straight to the rest for the state, drawn as a moving one ends.
+
+## The tray ninja is drawn with the window hidden, which CI proves on Windows
+
+Closing the window hides it while a timer runs, and the icon goes on moving, so `dart:ui` has to draw (`Picture.toImageSync`, `Image.toByteData`) with no window on screen. Those go through the engine's raster thread and its own resource context, not the window's surface, so nothing in them waits for the window. `tools/tray_smoke/main.dart`, once it is told its window was closed, starts a second timer (a switch) and logs every frame that reached the icon (`ICON <size> opaque=<pixels> set`); `check_windows.ps1` fails unless at least five frames with the disc in them reached the icon while the window stayed hidden, and none failed. The smoke runner ignores Windows' animation switch, since a CI machine may have it off. Linux renders by the same engine path; there is no Linux tray check in CI, so `linux_tray_host_test.dart` plays a start through `TrayBridge` and `LinuxTrayHost` over a real bus, frame by frame to the rest, and `tools/tray_smoke` runs on Linux by hand. If drawing ever fails, the failure is logged once and the icon keeps its last frame.
+
 ## On Windows the timer is an icon by the clock, and Dart builds its menu
+
 
 `MenuBarTimer` and the state it sends are the Mac's. In between, `TrayBridge` (`lib/app/menu_bar/tray_bridge.dart`) does what Swift does there: `TrayState` (`lib/domain/menu_bar/tray_menu.dart`) turns the state into rows, and the bridge notices the computer having slept. `windows/runner/tray_timer.cpp` only draws: Dart sends it `tray` (the icon's mood and what hovering says), a click asks for `menu`, and the row chosen comes back as `chosen`.
 
@@ -105,9 +146,10 @@ What the port has to do that isn't in the Swift's own lines:
 - **The icon's owner is a window of its own, never shown.** A menu's owner has to come to the front or a click elsewhere won't close it, and the app's window would come too. It can't be message-only: those miss `TaskbarCreated` (Explorer restarted and forgot every icon, or the display's scale changed and it kept them, so the icon is deleted before it is added) and the taskbar changing colour.
 - **Sleep** is a 30-second timer that stood still for half an hour, or the display being off that long (`kDisplayState`). A computer that wakes with its screen off, for an update at 3 AM, is still asleep: the offer is from when the screen went off.
 
-The icon is the logo zoomed until its envelope fills the circle, since the whole logo at 16 px is a smudge, with a gray ring on a dark taskbar. `tools/tray_icons/make_icons.sh` draws the `.ico` files. The window's title must stay `Invoice Ninja`: `main.cpp` finds the running copy by it, hidden or not.
+The icon is the ninja, drawn in Dart frame by frame (below). The `.ico` files `tools/tray_icons/make_icons.sh` drew (the old, stretched drawing) are only what shows if Dart has drawn nothing, which `TrayBridge` avoids by drawing the first frame before it sends `tray`. The window's title must stay `Invoice Ninja`: `main.cpp` finds the running copy by it, hidden or not.
 
-`tools/tray_smoke` is the Windows build's crash test: `main.dart` is the runner and the tray with nothing else of the app, and `check_windows.ps1`, run by `ci.yaml`, opens its menu, closes its window, restarts Explorer under it and quits it.
+`tools/tray_smoke` is the Windows build's crash test: `main.dart` is the runner and the tray with nothing else of the app, and `check_windows.ps1`, run by `ci.yaml`, opens its menu, closes its window, restarts Explorer under it and quits it. It also fails unless the ninja's frames reach the icon, with the window shown and with it hidden.
+
 
 ## On Linux the timer is in the system tray, over D-Bus, where there is one
 

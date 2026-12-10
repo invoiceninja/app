@@ -3379,6 +3379,7 @@
   "menu_bar": "Menubalk",
   "menu_bar_animations": "Pictogram animeren",
   "menu_bar_animations_help": "De ninja reageert als je een taak start, wisselt of stopt. Hij blijft stil als Beweging verminderen aan staat op je Mac.",
+  "menu_bar_animations_help_tray": "De ninja reageert als je een taak start, wisselt of stopt. Hij blijft stil als animaties uit staan in je systeeminstellingen.",
   "stops_named_task": "Stopt ‘:task’",
   "saving_to_server": "Opslaan op de server…",
   "not_saved_yet_retrying": "Dit heeft de server nog niet bereikt. Het wordt zo opnieuw verzonden.",

@@ -3295,6 +3295,7 @@
   "menu_bar": "Panel ponúk",
   "menu_bar_animations": "Animovať ikonu",
   "menu_bar_animations_help": "Ninja reaguje, keď spustíte, prepnete alebo zastavíte úlohu. Zostane nehybný, ak je na vašom Macu zapnuté Obmedziť pohyb.",
+  "menu_bar_animations_help_tray": "Ninja reaguje, keď spustíte, prepnete alebo zastavíte úlohu. Zostane nehybný, ak sú v nastaveniach systému vypnuté animácie.",
   "stops_named_task": "Zastaví „:task“",
   "saving_to_server": "Ukladá sa na server…",
   "not_saved_yet_retrying": "Toto sa ešte nedostalo na server. Čoskoro sa odošle znova.",

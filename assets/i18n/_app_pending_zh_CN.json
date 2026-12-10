@@ -3383,6 +3383,7 @@
   "menu_bar": "菜单栏",
   "menu_bar_animations": "让图标动起来",
   "menu_bar_animations_help": "当您开始、切换或停止任务时，忍者会有反应。如果您的 Mac 开启了“减少动态效果”，它会保持静止。",
+  "menu_bar_animations_help_tray": "当您开始、切换或停止任务时，忍者会有反应。如果您在系统设置中关闭了动画，它会保持静止。",
   "stops_named_task": "停止“:task”",
   "saving_to_server": "正在保存到服务器…",
   "not_saved_yet_retrying": "这还没有到达服务器，稍后会再次发送。",

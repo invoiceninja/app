@@ -3379,6 +3379,7 @@
   "menu_bar": "Barra dei menu",
   "menu_bar_animations": "Anima l’icona",
   "menu_bar_animations_help": "Il ninja reagisce quando avvii, cambi o fermi un’attività. Resta fermo se Riduci movimento è attivo sul tuo Mac.",
+  "menu_bar_animations_help_tray": "Il ninja reagisce quando avvii, cambi o fermi un’attività. Resta fermo se le animazioni sono disattivate nelle impostazioni di sistema.",
   "stops_named_task": "Ferma “:task”",
   "saving_to_server": "Salvataggio sul server…",
   "not_saved_yet_retrying": "Non è ancora arrivato al server. Verrà inviato di nuovo a breve.",

@@ -1,8 +1,10 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:admin/app/menu_bar/ninja/ninja_icon_renderer.dart';
 import 'package:admin/app/menu_bar/tray_bridge.dart';
 import 'package:admin/app/menu_bar/tray_host.dart';
+import 'package:admin/app/menu_bar/tray_ninja.dart';
 import 'package:admin/domain/menu_bar/tray_menu.dart';
 
 /// The Windows taskbar timer, from the state `buildMenuBarState` makes to what
@@ -95,6 +97,12 @@ class _KeepingHost implements TrayHost {
     sent.add(method);
     if (method == 'tray') label = (arguments! as Map)['label'];
   }
+
+  @override
+  Future<TrayIconSpec?> iconSpec() async => null;
+
+  @override
+  Future<void> icon(List<NinjaFrame> images) async {}
 }
 
 void main() {

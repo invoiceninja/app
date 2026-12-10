@@ -3378,6 +3378,7 @@
   "menu_bar": "メニューバー",
   "menu_bar_animations": "アイコンをアニメーションさせる",
   "menu_bar_animations_help": "タスクの開始・切り替え・停止に合わせて忍者が反応します。Mac で「視差効果を減らす」がオンの場合は動きません。",
+  "menu_bar_animations_help_tray": "タスクの開始・切り替え・停止に合わせて忍者が反応します。システム設定でアニメーションがオフの場合は動きません。",
   "stops_named_task": "「:task」を停止します",
   "saving_to_server": "サーバーに保存中…",
   "not_saved_yet_retrying": "まだサーバーに届いていません。まもなく再送されます。",

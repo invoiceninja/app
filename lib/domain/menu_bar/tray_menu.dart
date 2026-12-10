@@ -89,6 +89,9 @@ class TrayState {
   ];
 
   bool get visible => _flag('visible');
+
+  /// Device Settings' Animate the Icon; on when unsaid.
+  bool get animated => _map['animated'] != false;
   bool get locked => _flag('locked');
   bool get rtl => _flag('rtl');
   bool get military => _flag('military');

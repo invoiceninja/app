@@ -9,6 +9,41 @@ import 'package:admin/app/menu_bar/ninja/ninja_pose.dart';
 /// envelope is drawn in lines and the eyes filled in.
 enum NinjaBar { dark, light }
 
+/// How a tray icon draws the Mac's picture: in a box of another shape, moved
+/// down, and with what a tray's few pixels need (docs/menu-bar-timer.md). The
+/// Mac's own drawing is [NinjaDrawing.mac].
+class NinjaDrawing {
+  const NinjaDrawing({
+    this.width = NinjaIconRenderer.width,
+    this.height = NinjaIconRenderer.height,
+    this.drop = 0,
+    this.pixelsPerPoint,
+    this.simpler = false,
+    this.cupsWithoutEyes = false,
+  });
+
+  static const mac = NinjaDrawing();
+
+  /// The canvas, in points; the picture is in the middle of it.
+  final double width;
+  final double height;
+
+  /// Points the envelope is moved down (up when less than 0), with nothing
+  /// clipped: a tray's crouch, which never squashes it.
+  final double drop;
+
+  /// The pixels a point is drawn at, when they are few enough that the eyes
+  /// are put on whole pixels.
+  final double? pixelsPerPoint;
+
+  /// At 16 and 20 pixels: a letter's writing is one line, and the slot, a
+  /// barbell's bar and a sword's cut are a whole pixel.
+  final bool simpler;
+
+  /// The shell game's cups, with no room for faces.
+  final bool cupsWithoutEyes;
+}
+
 /// One drawn frame: straight (not premultiplied) RGBA, row by row.
 class NinjaFrame {
   const NinjaFrame(this.width, this.height, this.rgba);
@@ -39,12 +74,14 @@ abstract final class NinjaIconRenderer {
     NinjaPose pose,
     NinjaBar bar, {
     ui.Color? color,
+    NinjaDrawing drawing = NinjaDrawing.mac,
   }) {
     _Drawing(
       canvas,
       pose,
       bar == NinjaBar.dark,
       color ?? defaultColor(bar),
+      drawing,
     ).draw();
   }
 
@@ -179,15 +216,24 @@ ui.Path _roundedRect(
       ..addRRect(ui.RRect.fromRectXY(ui.Rect.fromLTWH(x, y, w, h), rx, ry));
 
 class _Drawing {
-  _Drawing(this.canvas, this.pose, this.darkBar, this.color);
+  _Drawing(this.canvas, this.pose, this.darkBar, this.color, this.drawing);
 
   final ui.Canvas canvas;
   final NinjaPose pose;
   final bool darkBar;
   final ui.Color color;
+  final NinjaDrawing drawing;
 
-  static const _w = NinjaIconRenderer.width;
-  static const _h = NinjaIconRenderer.height;
+  late final double _w = drawing.width;
+  late final double _h = drawing.height;
+
+  /// [v] points as a whole number of pixels, at least [least], where the
+  /// drawing is [NinjaDrawing.simpler]; as the Mac has it otherwise.
+  double _pixels(double v, {double least = 0}) {
+    final m = drawing.pixelsPerPoint;
+    if (m == null || !drawing.simpler) return v;
+    return swiftMax(least, (v * m).roundToDouble()) / m;
+  }
 
   // The graphics state: the compositing operation is a part of it, saved and
   // restored with the clip, as NSGraphicsContext's is.
@@ -275,7 +321,7 @@ class _Drawing {
   late final _Affine stage = _Affine()
     ..translate(
       _w / 2 + corner + swiftMin(sway, swiftMax(-sway, pose.side)),
-      floor - lift + pose.sink,
+      floor - lift + pose.sink + drawing.drop,
     )
     ..rotate(tilt)
     ..translate(-corner, (329.5 - body.bottom) * scale * pose.tall)
@@ -384,10 +430,11 @@ class _Drawing {
     _fill(shape);
   }
 
-  void small(double width, double look, _Affine at) {
+  void small(double width, double look, _Affine at, {bool eyes = true}) {
     final (w, h) = (width / 2, width * 0.28);
     sheet(at.transform(_path([(-w, -h), (w, -h), (w, h), (-w, h)])));
     line([(-w, -h), (0, -h * 0.1), (w, -h)], 0.8, at);
+    if (!eyes) return;
     for (final side in const [-1.0, 1.0]) {
       blot(
         _circle(side * w * 0.36 + look * w * 0.12, h * 0.2, width * 0.085, at),
@@ -517,8 +564,8 @@ class _Drawing {
     ];
     lay([...face, for (final f in _folds.reversed) (f.x, f.shut)], back: 1.5);
     _op = ink;
-    _fill(stage.transform(_eye(244.2, pose.left, pose)));
-    _fill(stage.transform(_eye(419.8, pose.right, pose)));
+    _fill(_placedEye(244.2, pose.left));
+    _fill(_placedEye(419.8, pose.right));
     // Over the eyes, which look out from between them.
     lay([...roof.reversed, ...brow]);
     for (var i = 0; i < _panels.length; i++) {
@@ -545,9 +592,11 @@ class _Drawing {
       stage.transform(_path([(196, top), (474, top), (474, 400), (196, 400)])),
     );
     const ends = [424.0, 442.0, 396.0];
-    for (var i = 0; i < ends.length; i++) {
+    // Three lines a pixel apart are one grey bar: one dark line reads.
+    final simpler = drawing.simpler && drawing.pixelsPerPoint != null;
+    for (var i = simpler ? 1 : 0; i < (simpler ? 2 : ends.length); i++) {
       final y = top + 46 + 36 * i;
-      line([(240, y), (ends[i], y)], 1.1, stage);
+      line([(240, y), (ends[i], y)], _pixels(1.1, least: 1), stage);
     }
     _restore();
   }
@@ -625,10 +674,12 @@ class _Drawing {
           blot(at.transform(_oval(-0.5, -7, 1, 6)));
         }
       case NinjaProp.barbell:
-        for (final (x, w, h) in const [
-          (0.0, 29.0, 1.4),
-          (-12.0, 2.6, 6.0),
-          (12.0, 2.6, 6.0),
+        final size = swiftMax(0.01, pose.propSize);
+        for (final (x, w, h) in [
+          // A bar a pixel thick with plates of two, at 16 and 20.
+          (0.0, 29.0, _pixels(1.4 * size, least: 1) / size),
+          (-12.0, _pixels(2.6 * size, least: 2) / size, 6.0),
+          (12.0, _pixels(2.6 * size, least: 2) / size, 6.0),
           (-14.4, 1.8, 4.0),
           (14.4, 1.8, 4.0),
         ]) {
@@ -639,7 +690,7 @@ class _Drawing {
       case NinjaProp.child:
         small(10, pose.propWay * pose.facing, at);
       default:
-        _fill(_props(pose));
+        _fill(_props(pose, _w, _h));
     }
     // Behind it, with a little air between.
     _op = ui.BlendMode.dstOut;
@@ -654,7 +705,7 @@ class _Drawing {
     _op = ink;
     _stroke(
       stage.transform(_path([(400, 142), (400 - 115 * way, 142 + 332 * way)])),
-      width,
+      _pixels(width, least: 1),
     );
   }
 
@@ -738,7 +789,12 @@ class _Drawing {
         line(const [(-6, 1.6), (3.4, 1.6)], 1.1, at);
       case NinjaForm.trio:
         for (final p in _trio(pose.formWay)) {
-          small(9.6, 0, spot(pose.facing * p.$1 * k, p.$2));
+          small(
+            9.6,
+            0,
+            spot(pose.facing * p.$1 * k, p.$2),
+            eyes: !drawing.cupsWithoutEyes,
+          );
         }
       case NinjaForm.boat:
         sheet(at.transform(_path(const [(-4.6, 1.6), (0, -8), (4.6, 1.6)])));
@@ -827,7 +883,7 @@ class _Drawing {
 
     _save();
     if (pose.sink > 0) {
-      _clip(ui.Path()..addRect(const ui.Rect.fromLTWH(0, 0, _w, 18.9)));
+      _clip(ui.Path()..addRect(ui.Rect.fromLTWH(0, 0, _w, _h / 2 + 7.9)));
     }
     if (pose.folded >= 0.5) {
       folded();
@@ -884,7 +940,13 @@ class _Drawing {
         case NinjaProp.slot:
           _op = ui.BlendMode.srcOver;
           final w = 16 * pose.propSize;
-          _fill(_roundedRect(_w / 2 - w, 19.7, 2 * w, 1.8, 0.9, 0.9));
+          // A bar a pixel thick, on whole pixels, at 16 and 20.
+          final m = drawing.pixelsPerPoint;
+          final y = drawing.simpler && m != null
+              ? ((_h / 2 + 8.7) * m).roundToDouble() / m
+              : _h / 2 + 8.7;
+          final high = _pixels(1.8, least: 1);
+          _fill(_roundedRect(_w / 2 - w, y, 2 * w, high, high / 2, high / 2));
         default:
           break;
       }
@@ -895,6 +957,52 @@ class _Drawing {
 
 double _hypot(double x, double y) => math.sqrt(x * x + y * y);
 
+extension on _Drawing {
+  /// An eye on the stage: on the Mac as it falls, and in a tray, facing
+  /// front and upright, a whole number of pixels across and on the pixel
+  /// grid, or at 16 pixels the logo's two eyes and brow run together.
+  ui.Path _placedEye(double x, double open) {
+    final m = drawing.pixelsPerPoint;
+    final upright =
+        m != null &&
+        pose.tilt == 0 &&
+        (wide - 1).abs() < 1e-9 &&
+        (high - 1).abs() < 1e-9 &&
+        over > 0;
+    if (!upright) return stage.transform(_eye(x, open, pose));
+    // Pixels per logo unit, either way.
+    final s = scale * m;
+    final radius = 34.5 * pose.eyes;
+    final opened = swiftMin(1, swiftMax(0, open));
+    final smile = swiftMax(0, -open);
+    final cx = x + pose.look * 24;
+    final cy = 287 + 90 * (1 - pose.rise) + 6 * (1 - opened);
+    final at = stage.apply(cx, cy);
+    final (dx, dy) = (at.dx * m, at.dy * m);
+    final across = swiftMax(2, (2 * radius * s).roundToDouble());
+    final snapX = across % 2 == 0
+        ? dx.roundToDouble()
+        : (dx - 0.5).roundToDouble() + 0.5;
+    final snapY = (dy * 2).roundToDouble() / 2;
+    final k = across / (2 * radius * s);
+    // Shut, it is still a whole row of pixels.
+    final half = swiftMax(
+      (9 + (radius - 9) * opened + 3 * smile) * k,
+      opened < 0.15 && smile == 0 ? 0.5 / s : 0,
+    );
+    return stage.transform(
+      _eyeShape(
+        cx + (snapX - dx) / s,
+        cy + (snapY - dy) / s,
+        radius * k,
+        half,
+        opened,
+        smile * k,
+      ),
+    );
+  }
+}
+
 /// A round eye, flattened to a line as it shuts, that can bend into a smile.
 ui.Path _eye(double x, double open, NinjaPose pose) {
   final radius = 34.5 * pose.eyes;
@@ -902,6 +1010,19 @@ ui.Path _eye(double x, double open, NinjaPose pose) {
   final opened = swiftMin(1, swiftMax(0, open));
   final y = 287 + 90 * (1 - pose.rise) + 6 * (1 - opened);
   final half = 9 + (radius - 9) * opened + 3 * smile;
+  return _eyeShape(x + pose.look * 24, y, radius, half, opened, smile);
+}
+
+/// The eye about ([x], [y]): [radius] across, [half] high, as square as
+/// [opened] makes it and bent by [smile].
+ui.Path _eyeShape(
+  double x,
+  double y,
+  double radius,
+  double half,
+  double opened,
+  double smile,
+) {
   // From a circle to a bar with round ends.
   final square = 1 - 0.35 * (1 - opened);
   double round(double v) =>
@@ -912,19 +1033,16 @@ ui.Path _eye(double x, double open, NinjaPose pose) {
         final angle = i * (math.pi / 24);
         final dx = round(math.cos(angle));
         return (
-          x + pose.look * 24 + dx * radius,
+          x + dx * radius,
           y + round(math.sin(angle)) * half + 36 * smile * (dx * dx - 0.65),
         );
       }(),
   ]);
 }
 
-ui.Path _props(NinjaPose pose) {
+ui.Path _props(NinjaPose pose, double width, double height) {
   final (size, out) = (pose.propSize, pose.propWay);
-  const middle = (
-    x: NinjaIconRenderer.width / 2,
-    y: NinjaIconRenderer.height / 2,
-  );
+  final middle = (x: width / 2, y: height / 2);
   if (pose.prop == NinjaProp.sparks) {
     final shape = ui.Path();
     for (final x in const [-10.5, 0.0, 10.5]) {

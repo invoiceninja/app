@@ -802,7 +802,7 @@ class _PrivateNotesToneRow extends StatelessWidget {
 /// that the scroll bar was hard to find (docs/scrollbars.md). Beside Density,
 /// the other "how the screen reads" control. Pointer platforms only.
 /// The timer in the Mac's menu bar, Windows' taskbar or Linux's system tray
-/// (docs/menu-bar-timer.md): whether it shows and, on the Mac, whether it moves.
+/// (docs/menu-bar-timer.md): whether it shows, and whether it moves.
 class _MenuBarSection extends StatelessWidget {
   const _MenuBarSection();
 
@@ -841,14 +841,17 @@ class _MenuBarSection extends StatelessWidget {
             value: shown.value,
             onChanged: shown.set,
           ),
-          if (menuBarIsMac)
-            SettingRow.toggle(
-              icon: const Icon(Icons.animation),
-              title: context.tr('menu_bar_animations'),
-              subtitle: context.tr('menu_bar_animations_help'),
-              value: animated.value,
-              onChanged: shown.value ? animated.set : null,
+          SettingRow.toggle(
+            icon: const Icon(Icons.animation),
+            title: context.tr('menu_bar_animations'),
+            subtitle: context.tr(
+              menuBarIsMac
+                  ? 'menu_bar_animations_help'
+                  : 'menu_bar_animations_help_tray',
             ),
+            value: animated.value,
+            onChanged: shown.value ? animated.set : null,
+          ),
         ]),
       ),
     );

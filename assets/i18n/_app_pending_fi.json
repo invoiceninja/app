@@ -3298,6 +3298,7 @@
   "menu_bar": "Valikkopalkki",
   "menu_bar_animations": "Animoi kuvake",
   "menu_bar_animations_help": "Ninja reagoi, kun aloitat, vaihdat tai pysäytät tehtävän. Se pysyy paikallaan, jos Macin Vähennä liikettä on päällä.",
+  "menu_bar_animations_help_tray": "Ninja reagoi, kun aloitat, vaihdat tai pysäytät tehtävän. Se pysyy paikallaan, jos animaatiot on poistettu käytöstä järjestelmän asetuksista.",
   "stops_named_task": "Pysäyttää tehtävän “:task”",
   "saving_to_server": "Tallennetaan palvelimelle…",
   "not_saved_yet_retrying": "Tämä ei ole vielä päässyt palvelimelle. Se lähetetään pian uudelleen.",

@@ -3295,6 +3295,7 @@
   "menu_bar": "Barra de menús",
   "menu_bar_animations": "Animar el icono",
   "menu_bar_animations_help": "El ninja reacciona cuando inicias, cambias o paras una tarea. Se queda quieto si tienes activado Reducir movimiento en tu Mac.",
+  "menu_bar_animations_help_tray": "El ninja reacciona cuando inicias, cambias o paras una tarea. Se queda quieto si tienes las animaciones desactivadas en la configuración del sistema.",
   "stops_named_task": "Para «:task»",
   "saving_to_server": "Guardando en el servidor…",
   "not_saved_yet_retrying": "Esto aún no ha llegado al servidor. Se enviará de nuevo en breve.",

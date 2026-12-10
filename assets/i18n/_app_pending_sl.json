@@ -3378,6 +3378,7 @@
   "menu_bar": "Menijska vrstica",
   "menu_bar_animations": "Animiraj ikono",
   "menu_bar_animations_help": "Nindža se odzove, ko začnete, zamenjate ali ustavite opravilo. Miruje, če je na vašem Macu vklopljeno Zmanjšaj gibanje.",
+  "menu_bar_animations_help_tray": "Nindža se odzove, ko začnete, zamenjate ali ustavite opravilo. Miruje, če so animacije v sistemskih nastavitvah izklopljene.",
   "stops_named_task": "Ustavi »:task«",
   "saving_to_server": "Shranjevanje na strežnik …",
   "not_saved_yet_retrying": "To še ni doseglo strežnika. Kmalu bo poslano znova.",

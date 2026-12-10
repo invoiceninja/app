@@ -3380,6 +3380,7 @@
   "menu_bar": "Shiriti i menysë",
   "menu_bar_animations": "Animo ikonën",
   "menu_bar_animations_help": "Ninja reagon kur nisni, ndërroni ose ndaloni një detyrë. Qëndron i palëvizur nëse Reduce Motion është i aktivizuar në Mac-un tuaj.",
+  "menu_bar_animations_help_tray": "Ninja reagon kur nisni, ndërroni ose ndaloni një detyrë. Qëndron i palëvizur nëse animacionet janë të çaktivizuara në cilësimet e sistemit.",
   "stops_named_task": "Ndalon “:task”",
   "saving_to_server": "Po ruhet në server…",
   "not_saved_yet_retrying": "Kjo nuk ka arritur ende te serveri. Do të dërgohet përsëri së shpejti.",

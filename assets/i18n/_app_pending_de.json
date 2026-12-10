@@ -3397,6 +3397,7 @@
   "menu_bar": "Menüleiste",
   "menu_bar_animations": "Symbol animieren",
   "menu_bar_animations_help": "Der Ninja reagiert, wenn Sie eine Aufgabe starten, wechseln oder anhalten. Er bleibt still, wenn auf Ihrem Mac „Bewegung reduzieren“ aktiviert ist.",
+  "menu_bar_animations_help_tray": "Der Ninja reagiert, wenn Sie eine Aufgabe starten, wechseln oder anhalten. Er bleibt still, wenn Animationen in Ihren Systemeinstellungen ausgeschaltet sind.",
   "stops_named_task": "Hält „:task“ an",
   "saving_to_server": "Wird auf dem Server gespeichert …",
   "not_saved_yet_retrying": "Das hat den Server noch nicht erreicht. Es wird in Kürze erneut gesendet.",

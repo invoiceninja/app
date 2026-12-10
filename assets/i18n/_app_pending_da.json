@@ -3299,6 +3299,7 @@
   "menu_bar": "Menulinjen",
   "menu_bar_animations": "Animér ikonet",
   "menu_bar_animations_help": "Ninjaen reagerer, når du starter, skifter eller stopper en opgave. Den står stille, hvis Reducer bevægelse er slået til på din Mac.",
+  "menu_bar_animations_help_tray": "Ninjaen reagerer, når du starter, skifter eller stopper en opgave. Den står stille, hvis animationer er slået fra i dine systemindstillinger.",
   "stops_named_task": "Stopper “:task”",
   "saving_to_server": "Gemmer på serveren…",
   "not_saved_yet_retrying": "Dette har ikke nået serveren endnu. Det sendes igen om lidt.",

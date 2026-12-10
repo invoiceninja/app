@@ -3336,6 +3336,7 @@
   "menu_bar": "Meniu juosta",
   "menu_bar_animations": "Animuoti piktogramą",
   "menu_bar_animations_help": "Nindzė reaguoja, kai pradedate, perjungiate ar sustabdote užduotį. Jis lieka vietoje, jei jūsų „Mac“ įjungta Reduce Motion.",
+  "menu_bar_animations_help_tray": "Nindzė reaguoja, kai pradedate, perjungiate ar sustabdote užduotį. Jis lieka vietoje, jei sistemos nustatymuose animacijos išjungtos.",
   "stops_named_task": "Sustabdo „:task“",
   "saving_to_server": "Saugoma serveryje…",
   "not_saved_yet_retrying": "Tai dar nepasiekė serverio. Netrukus bus išsiųsta dar kartą.",

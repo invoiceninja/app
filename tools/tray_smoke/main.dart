@@ -1,6 +1,8 @@
 // The app's own runner and system tray, with nothing else of the app: no
 // sign-in, no store, and a timer that is made up. Built with `-t` for
-// check_windows.ps1, which opens its menu and closes its window. Logs to $NINJA_TRAY_SMOKE_LOG.
+// check_windows.ps1, which opens its menu and closes its window, and checks
+// the ninja is drawn and put on the icon with the window hidden. Logs to
+// $NINJA_TRAY_SMOKE_LOG.
 import 'dart:async';
 import 'dart:ffi';
 import 'dart:io';
@@ -10,8 +12,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'package:admin/app/menu_bar/linux_tray_host_io.dart';
+import 'package:admin/app/menu_bar/ninja/ninja_icon_renderer.dart';
 import 'package:admin/app/menu_bar/tray_bridge.dart';
 import 'package:admin/app/menu_bar/tray_host.dart';
+import 'package:admin/app/menu_bar/tray_ninja.dart';
 import 'package:admin/app/native_window.dart';
 
 void main() {
@@ -106,14 +110,33 @@ void main() {
 
   var hinted = false;
   late final TrayBridge bridge;
+
+  /// With the window hidden, as it is while a timer runs: another timer
+  /// starts (a switch, which plays a move), and the first is left running.
+  Future<void> whileHidden() async {
+    log('HIDDEN DRAWING');
+    await bridge.update(state(timers: 2));
+    await Future<void>.delayed(const Duration(milliseconds: 2500));
+    await bridge.update(state());
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    log('HIDDEN DONE');
+  }
+
   bridge = TrayBridge(
-    host: Platform.isLinux ? linuxTrayHost() : ChannelTrayHost(),
+    host: _LoggingHost(
+      Platform.isLinux ? linuxTrayHost() : ChannelTrayHost(),
+      log,
+    ),
     ask: ({required question, note = ''}) async => 'Named',
     hintShown: () => hinted,
     setHintShown: () async {
       log('CLOSED');
       hinted = true;
+      unawaited(whileHidden());
     },
+    // A CI machine may have Windows' animations off: the moves are what is
+    // being checked.
+    reducedMotion: () => false,
   );
   bridge.listen((method, arguments) async {
     log('CHOICE $method ${arguments['id'] ?? ''}'.trim());
@@ -181,4 +204,56 @@ void main() {
       log('STILL HERE');
     }
   });
+}
+
+/// The tray as it is, saying what the ninja's frames came to.
+class _LoggingHost implements TrayHost {
+  _LoggingHost(this._host, this._log);
+
+  final TrayHost _host;
+  final void Function(String line) _log;
+
+  @override
+  bool get keeps => _host.keeps;
+
+  @override
+  Future<void> send(String method, [Object? arguments]) =>
+      _host.send(method, arguments);
+
+  @override
+  void listen(
+    Future<Object?> Function(String method, Object? arguments)? onCall,
+  ) => _host.listen(
+    onCall == null
+        ? null
+        : (method, arguments) {
+            if (method == 'iconSpec') _log('SPEC $arguments');
+            return onCall(method, arguments);
+          },
+  );
+
+  @override
+  Future<TrayIconSpec?> iconSpec() async {
+    final spec = await _host.iconSpec();
+    _log('SPEC $spec');
+    return spec;
+  }
+
+  /// `ICON <size> opaque=<pixels> set`: the frame was drawn, has the disc in
+  /// it, and the tray took it.
+  @override
+  Future<void> icon(List<NinjaFrame> images) async {
+    final image = images.first;
+    var opaque = 0;
+    for (var i = 3; i < image.rgba.length; i += 4) {
+      if (image.rgba[i] == 255) opaque++;
+    }
+    try {
+      await _host.icon(images);
+      _log('ICON ${image.width} opaque=$opaque set');
+    } catch (e) {
+      _log('ICON FAILED $e');
+      rethrow;
+    }
+  }
 }
