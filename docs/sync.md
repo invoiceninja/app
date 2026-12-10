@@ -189,12 +189,26 @@ Pinned by `auth_repository_test` › a delta that did not fully land keeps the w
 
 Limits, each deliberate:
 
-1. **The default sort sends nothing.** A sorted page is a narrowed fetch (a non-empty extra filter), so it neither reads nor advances the delta cursor, whose seed assumes the server's order. A default list stays un-narrowed and keeps the cursor (§ A delta asks for every state and pages to its end).
+1. **A newest-first default sends nothing.** A sorted page is a narrowed fetch (a non-empty extra filter), so it neither reads nor advances the delta cursor, whose seed assumes the server's order. A newest-first default list stays un-narrowed and keeps the cursor (§ A delta asks for every state and pages to its end). An A to Z default is not exempt (§ Any sort but a newest-first default pages on the server).
 2. **Only a column the server orders the way the device does is mapped, read off that entity's `*Filters::sort`.** A column the server does not honour falls back to `id DESC` without a word, which is this bug again, so every entry is checked against the PHP, not guessed. Left out: `number` (the server orders its digits alone, `REGEXP_REPLACE(number,'[^0-9]+','')+0`, or `ABS(number)` on recurring expenses), foreign keys (sorted by the related name on the server), computed statuses, payload-only fields, and everything `ExpenseFilters` / `RecurringExpenseFilters` leave off their fixed lists (amount, date, public notes, id number, custom values) or order their own way (payment date and payment type with blanks last in both directions, a payment type by name).
 3. **A grouped list sends nothing**: its window is ordered by the group first.
 4. **Expenses and recurring expenses have no tie-break.** Their filters order nothing by `id`, and MySQL returns rows that tie on the sort column in any order, so offset paging can skip one at a page boundary. Only a Sync pass brings it in (the `/refresh` delta carries only rows changed since its watermark). React's tables page the same way. Every other mapped entity sends `sort[1]=id|<dir>`, which also makes near-constant columns (`partial`, `balance` on paid invoices) safe to page.
 
 Pinned by `server_list_sort_test` (shapes, and the columns that must stay local) and `generic_list_view_model_server_sort_test`.
+
+## Any sort but a newest-first default pages on the server
+
+**Any sort but a newest-first default pages on the server, the A to Z default of Clients, Vendors, Projects and Products included.** The first cut exempted every default sort, to keep the delta cursor. That is right only where `id DESC` already approximates the default, which `defaultSortAscending == false` marks (a number, date or update time running with the id): `GenericListViewModel.defaultSortFollowsServerOrder` defaults to `!defaultSortAscending`, and `serverSort` sends nothing only for that. An A to Z default is nothing like `id DESC`. Shipped as a self-hosted user's report (server 5.14.1, web, 2026-12-10): their Clients list, A to Z, was missing clients that belonged near the top; a search found them, and after clearing it they stayed, because the search had fetched them into the cache; and the list looked different on each browser, because each had its own cache. With only the newest fifty clients cached, the list drew those fifty A to Z, and older clients came in only as the user scrolled far enough for their `id DESC` page, often landing above rows already on screen. Neither a browser reload nor a cache clear helped (the reopened list read the cursor and fetched only changes); pull-to-refresh or a Sync, which download every page, did.
+
+Three parts, each needed:
+
+1. **The A to Z default goes on the wire** — `sort[0]=name|asc&sort[1]=id|asc` on every page. The default list is then a narrowed fetch, so it no longer reads the delta cursor on open: page 1 is the first fifty by name, fetched fresh, and a record changed on a later page comes in when that page loads, from the `/refresh` delta, or from a Sync — exactly what a sort the user picks has always done.
+2. **`name` is mapped for clients, vendors and projects** (it was left out, so even a picked A to Z sent nothing). Products' `product_key` was already mapped.
+3. **The device sorts a name the way the server does.** MySQL's `_ci` collation ignores case, so `ClientDao` and `VendorDao` order `LOWER(...)` (projects and products already did); BINARY drew "acme" below "Zeta". `ClientFilters::sort` orders a blank client name by its first contact's first name, else email: `ClientDao` falls back to `display_name`, which starts with that first name. Residual, known: SQLite's `LOWER` folds ASCII only, so an accented initial (`É`) sorts after `z` on the device but with `E` on the server; ties on the name break by the hashed id on the device and the numeric id on the server.
+
+Still local: a default the server cannot page in (recurring expenses by next send date — `RecurringExpenseFilters` has no such sort), and the newest-first defaults, which keep the cursor.
+
+Pinned by `client_list_name_sort_paging_test` (only the newest page cached, A to Z on open: the first rows are the server's first by name, case-insensitively and with a nameless client by its contact; Load more continues; Z to A pages from the other end — the first two fail without the fix), `generic_list_view_model_server_sort_test` › an A to Z default and › a newest-first default, and `server_list_sort_test` › clients, vendors and projects page by name.
 
 ## Keeping all data on the device
 

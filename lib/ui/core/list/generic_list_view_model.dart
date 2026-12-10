@@ -160,6 +160,17 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
   /// to.
   bool get defaultSortAscending => true;
 
+  /// Whether the server's own order (`id DESC`) already pages the default
+  /// sort, so the default list sends no `sort[]` and keeps its delta cursor
+  /// ([serverSort]).
+  ///
+  /// True for a newest-first default (a descending number, date or update
+  /// time, which runs with the id). An ascending default (clients and vendors
+  /// A to Z, products by key) is nothing like `id DESC`: sorting the cached
+  /// newest pages left older records missing from the top, so it pages in its
+  /// own order on the server wherever the server can ([serverSortParams]).
+  bool get defaultSortFollowsServerOrder => !defaultSortAscending;
+
   /// True when [field] is a column id this entity recognises. The base uses
   /// this both as a sort-allowlist check and during hydration so a stale
   /// persisted blob can't drive the DAO with a garbage column id.
@@ -570,15 +581,21 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
   /// The `sort[]` parameters this list's pages are fetched in
   /// ([serverSortParams]), or empty to page in the server's own order.
   ///
-  /// Only a sort the user picked: the default sort keeps the server's order,
-  /// so a default list stays an un-narrowed fetch and keeps its delta cursor
-  /// (docs/sync.md). And not while grouped: the window is ordered by the
+  /// A newest-first default ([defaultSortFollowsServerOrder]) sends nothing:
+  /// the server's own `id DESC` already pages it, so the list stays an
+  /// un-narrowed fetch and keeps its delta cursor (docs/sync.md). Every other
+  /// sort goes on the wire, the default A to Z of a name-sorted list included:
+  /// paged `id DESC`, a Clients list showed the newest fifty clients A to Z,
+  /// and an older client that belonged near the top was missing until a
+  /// search fetched it. And not while grouped: the window is ordered by the
   /// group first, which no server sort can match.
   @visibleForTesting
   Map<String, String> get serverSort {
     if (_groupField != null) return const {};
     final field = sortField;
-    if (field == defaultSortField && _sortAscending == defaultSortAscending) {
+    if (defaultSortFollowsServerOrder &&
+        field == defaultSortField &&
+        _sortAscending == defaultSortAscending) {
       return const {};
     }
     return serverSortParams(entityType, field, ascending: _sortAscending);

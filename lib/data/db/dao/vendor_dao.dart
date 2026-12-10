@@ -221,8 +221,10 @@ class VendorDao extends BaseEntityDao<$VendorsTable, VendorRow>
       return v.name; // release-mode safety net for the assert above.
     }
     switch (field) {
+      // Case-insensitive, as the server pages it (`server_list_sort.dart`):
+      // BINARY drew "acme" below "Zeta", out of the server's order.
       case VendorFieldIds.name:
-        return v.name;
+        return v.name.lower();
       case VendorFieldIds.number:
         return v.number;
       case VendorFieldIds.updatedAt:

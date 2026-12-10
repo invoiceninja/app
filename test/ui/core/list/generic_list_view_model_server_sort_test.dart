@@ -18,11 +18,15 @@ class _FakeVm extends GenericListViewModel<dynamic> {
     required super.navStateDao,
     required super.userSettings,
     required this.type,
+    this.defaultField = 'number',
+    this.defaultAscending = true,
     super.searchDebounce,
     super.persistDebounce,
   });
 
   final EntityType type;
+  final String defaultField;
+  final bool defaultAscending;
 
   int fetchCount = 0;
   Map<String, Set<String>> lastFetchExtraFilters = const {};
@@ -37,7 +41,10 @@ class _FakeVm extends GenericListViewModel<dynamic> {
   List<String> get defaultColumnIds => const [];
 
   @override
-  String get defaultSortField => 'number';
+  String get defaultSortField => defaultField;
+
+  @override
+  bool get defaultSortAscending => defaultAscending;
 
   @override
   bool isValidColumnId(String field) => true;
@@ -80,12 +87,18 @@ void main() {
   setUp(() => db = AppDatabase(NativeDatabase.memory()));
   tearDown(() async => db.close());
 
-  Future<_FakeVm> makeVm(EntityType type) async {
+  Future<_FakeVm> makeVm(
+    EntityType type, {
+    String defaultField = 'number',
+    bool defaultAscending = true,
+  }) async {
     final vm = _FakeVm(
       companyId: 'co',
       navStateDao: db.navStateDao,
       userSettings: UserSettingsRepository(db: db),
       type: type,
+      defaultField: defaultField,
+      defaultAscending: defaultAscending,
       searchDebounce: const Duration(milliseconds: 1),
       persistDebounce: const Duration(milliseconds: 1),
     );
@@ -107,11 +120,17 @@ void main() {
   });
 
   test(
-    'the default sort sends none, so the list keeps its delta cursor',
+    'a newest-first default sends none, so the list keeps its delta cursor',
     () async {
-      final vm = await makeVm(EntityType.expense);
+      final vm = await makeVm(
+        EntityType.payment,
+        defaultField: 'date',
+        defaultAscending: false,
+      );
+      expect(vm.serverSort, isEmpty);
       await vm.setSort(field: 'date', ascending: true);
-      await vm.setSort(field: 'number', ascending: true);
+      expect(vm.lastFetchExtraFilters[kServerSortFilterKey], {'date|asc'});
+      await vm.setSort(field: 'date', ascending: false);
       expect(vm.serverSort, isEmpty);
       expect(
         vm.lastFetchExtraFilters.containsKey(kServerSortFilterKey),
@@ -120,6 +139,20 @@ void main() {
       vm.dispose();
     },
   );
+
+  test('an A to Z default pages A to Z on the server from the first fetch: '
+      'paged id DESC, a Clients list showed the newest fifty clients A to Z '
+      'and older ones near the top were missing', () async {
+    final vm = await makeVm(
+      EntityType.client,
+      defaultField: 'name',
+      defaultAscending: true,
+    );
+    expect(vm.fetchCount, greaterThan(0));
+    expect(vm.lastFetchExtraFilters[kServerSortFilterKey], {'name|asc'});
+    expect(vm.lastFetchExtraFilters[kServerSortTieBreakKey], {'id|asc'});
+    vm.dispose();
+  });
 
   test('an invoice list sorts by amount, then id', () async {
     final vm = await makeVm(EntityType.invoice);

@@ -1,13 +1,16 @@
-/// The `sort=<column>|<dir>` a list sends with each page when the user sorts
-/// it by something other than its default.
+/// The `sort=<column>|<dir>` a list sends with each page whenever its sort is
+/// not the newest-first order the server pages in anyway — a sort the user
+/// picked, or an A to Z default (`GenericListViewModel.serverSort`).
 ///
 /// A list renders from Drift under `LIMIT pageSize * loadedPages`, ordered by
 /// the user's sort, but the server pages in its own order (`id DESC`,
 /// `QueryFilters::ensureDefaultOrder`). Sorting the cached window is right
 /// only once the whole set is cached: an expense list sorted oldest first
 /// showed the oldest of the fifty newest expenses, and the 2023 ones never
-/// appeared (beta feedback, 2026-12-04). With the sort on the wire, page N is
-/// the next fifty in the order the list draws, as React's tables page.
+/// appeared (beta feedback, 2026-12-04); a Clients list, A to Z by default,
+/// was missing older clients near the top until a search fetched them
+/// (self-hosted report, 2026-12-10). With the sort on the wire, page N is the
+/// next fifty in the order the list draws, as React's tables page.
 ///
 /// Only a plain table column is mapped: the server orders it the way the
 /// device's `_sortExpression` does. A column the server orders differently
@@ -106,13 +109,18 @@ const Map<EntityType, Map<String, String>> _byEntity = {
   },
   // `RecurringExpenseFilters::sort`: the same list without amount.
   EntityType.recurringExpense: {..._customValues, 'date': 'date'},
+  // A name sorts case-insensitively on both ends (MySQL's `_ci` collation;
+  // `LOWER` in the DAOs). `ClientFilters::sort` orders a blank client name by
+  // its first contact's first name, else email; `ClientDao` by the display
+  // name, which begins with that first name.
   EntityType.client: {
     ..._common,
+    'name': 'name',
     'balance': 'balance',
     'paid_to_date': 'paid_to_date',
     'credit_balance': 'credit_balance',
   },
-  EntityType.vendor: _common,
+  EntityType.vendor: {..._common, 'name': 'name'},
   EntityType.product: {
     ..._common,
     'product_key': 'product_key',
@@ -132,6 +140,7 @@ const Map<EntityType, Map<String, String>> _byEntity = {
   },
   EntityType.project: {
     ..._common,
+    'name': 'name',
     'due_date': 'due_date',
     'task_rate': 'task_rate',
     'budgeted_hours': 'budgeted_hours',

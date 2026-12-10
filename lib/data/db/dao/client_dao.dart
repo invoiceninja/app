@@ -413,8 +413,15 @@ class ClientDao extends BaseEntityDao<$ClientsTable, ClientRow>
       return c.name; // release-mode safety net for the assert above.
     }
     switch (field) {
+      // The order the server pages a name sort in (`ClientFilters::sort`,
+      // `server_list_sort.dart`): case-insensitive, and a nameless client by
+      // its contact, which is what its display name starts with. The raw
+      // BINARY `name` drew "acme" below "Zeta" and every nameless client at
+      // the top, out of the server's order.
       case ClientFieldIds.name:
-        return c.name;
+        return const CustomExpression<String>(
+          "LOWER(COALESCE(NULLIF(name, ''), display_name))",
+        );
       case ClientFieldIds.number:
         return c.number;
       // Balance is stored as text (Decimal.toString()); sorting it as text

@@ -36,6 +36,19 @@ void main() {
     },
   );
 
+  test('clients, vendors and projects page by name, then id', () {
+    for (final type in [
+      EntityType.client,
+      EntityType.vendor,
+      EntityType.project,
+    ]) {
+      expect(serverSortParams(type, 'name', ascending: true), {
+        'sort[0]': 'name|asc',
+        'sort[1]': 'id|asc',
+      }, reason: type.name);
+    }
+  });
+
   test("archived is the server's soft-delete column", () {
     expect(
       serverSortParams(EntityType.quote, 'archived_at', ascending: true),
