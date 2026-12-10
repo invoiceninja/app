@@ -171,9 +171,16 @@ class _GalleryScreenState extends State<GalleryScreen> {
                 Padding(
                   padding: EdgeInsets.only(bottom: wide ? 16 : 0),
                   child: wide
-                      ? Text(
-                          context.tr('gallery_intro'),
-                          style: TextStyle(color: t.ink2, height: 1.45),
+                      ? ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 640),
+                          child: Text(
+                            context.tr('gallery_intro'),
+                            style: TextStyle(
+                              fontSize: 15,
+                              color: t.ink2,
+                              height: 1.55,
+                            ),
+                          ),
                         )
                       : const SizedBox(width: double.infinity),
                 ),
@@ -188,8 +195,11 @@ class _GalleryScreenState extends State<GalleryScreen> {
                         vm: _vm,
                         labelledSort: wide,
                       ),
-                      const SizedBox(height: 8),
-                      _CategoryStrip(vm: _vm),
+                      const SizedBox(height: 12),
+                      _CategoryStrip(vm: _vm, wrap: wide),
+                      const SizedBox(height: 18),
+                      Divider(height: 1, color: t.border),
+                      _ResultLine(vm: _vm),
                     ],
                   ),
                 ),
@@ -209,7 +219,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
   }) {
     final gridPad = EdgeInsetsDirectional.fromSTEB(
       pad.start - 4,
-      18,
+      8,
       pad.end - 4,
       32,
     );
@@ -269,6 +279,19 @@ class _GalleryScreenState extends State<GalleryScreen> {
             subtitle: _vm.query.isEmpty
                 ? null
                 : context.tr('gallery_no_match_hint'),
+            action: _vm.query.isEmpty && _vm.category.isEmpty
+                ? null
+                : OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(64, 40),
+                    ),
+                    onPressed: () {
+                      _search.clear();
+                      _vm.setQuery('');
+                      _vm.selectCategory('');
+                    },
+                    child: Text(context.tr('clear_filters')),
+                  ),
           ),
         ),
       ];
@@ -336,13 +359,15 @@ class _GalleryScreenState extends State<GalleryScreen> {
     // A card is a thumbnail plus three text lines; the text's height doesn't
     // scale with the card's width, so the extent is computed, not a ratio.
     final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-    final textHeight = 10 + 3 * 19 * textScale + 14;
+    final textHeight = sets
+        ? 10 + 3 * 19 * textScale + 14
+        : 12 + 21 * textScale + 18 * textScale + 10;
     return _CardGridDelegate(
       maxCrossAxisExtent: sets ? 340 : (wide ? 230 : 200),
       thumbAspect: sets ? 1.6 : 0.78,
       textHeight: textHeight,
-      spacing: wide ? 14 : 8,
-      runSpacing: wide ? 16 : 12,
+      spacing: wide ? 20 : 8,
+      runSpacing: wide ? 28 : 16,
     );
   }
 }
@@ -487,12 +512,7 @@ class _SearchRow extends StatelessWidget {
     );
     return Row(
       children: [
-        Flexible(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 400),
-            child: field,
-          ),
-        ),
+        Expanded(child: field),
         const SizedBox(width: 12),
         sort,
       ],
@@ -500,85 +520,104 @@ class _SearchRow extends StatelessWidget {
   }
 }
 
-/// All, then the gallery's own categories with their counts.
-class _CategoryStrip extends StatefulWidget {
-  const _CategoryStrip({required this.vm});
+/// All, then the gallery's own categories with their counts, as a wrapped
+/// row of buttons (the selected one filled, as in the dashboard's wrapped
+/// status strip).
+class _CategoryStrip extends StatelessWidget {
+  const _CategoryStrip({required this.vm, required this.wrap});
 
   final GalleryBrowseViewModel vm;
 
+  /// Wrapped onto as many rows as it takes; on a phone it is one row that
+  /// scrolls sideways, or the categories would push the templates off screen.
+  final bool wrap;
+
   @override
-  State<_CategoryStrip> createState() => _CategoryStripState();
+  Widget build(BuildContext context) {
+    final cats = vm.categories;
+    if (cats.isEmpty) return const SizedBox(height: 36);
+    final buttons = [
+      _CategoryButton(
+        label: context.tr('all'),
+        selected: vm.category.isEmpty,
+        onTap: () => vm.selectCategory(''),
+      ),
+      for (final c in cats)
+        _CategoryButton(
+          label: kGalleryCategoryLabelKeys[c.slug] == null
+              ? c.short
+              : context.tr(kGalleryCategoryLabelKeys[c.slug]!),
+          count: c.slug == kGallerySetsCategory ? null : c.count,
+          selected: vm.category == c.slug,
+          onTap: () => vm.selectCategory(c.slug),
+        ),
+    ];
+    if (wrap) return Wrap(spacing: 6, runSpacing: 6, children: buttons);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (var i = 0; i < buttons.length; i++) ...[
+            if (i > 0) const SizedBox(width: 6),
+            buttons[i],
+          ],
+        ],
+      ),
+    );
+  }
 }
 
-class _CategoryStripState extends State<_CategoryStrip>
-    with TickerProviderStateMixin {
-  TabController? _controller;
+class _CategoryButton extends StatelessWidget {
+  const _CategoryButton({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.count,
+  });
 
-  List<String> get _slugs => ['', for (final c in widget.vm.categories) c.slug];
-
-  int get _index =>
-      _slugs.indexOf(widget.vm.category).clamp(0, _slugs.length - 1);
-
-  /// Follows the view model: a new list re-creates the controller, a moved
-  /// selection (a search leaving Sets for All) animates to it.
-  void _sync() {
-    final length = _slugs.length;
-    final c = _controller;
-    if (c == null || c.length != length) {
-      c?.dispose();
-      _controller = TabController(
-        length: length,
-        initialIndex: _index,
-        vsync: this,
-      );
-    } else if (c.index != _index && !c.indexIsChanging) {
-      c.animateTo(_index);
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller?.dispose();
-    super.dispose();
-  }
+  final String label;
+  final int? count;
+  final bool selected;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final t = context.inTheme;
-    final cats = widget.vm.categories;
-    if (cats.isEmpty) return const SizedBox(height: 46);
-    _sync();
-    final slugs = _slugs;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: t.border)),
-      ),
-      child: TabBar(
-        controller: _controller,
-        isScrollable: true,
-        tabAlignment: TabAlignment.start,
-        padding: EdgeInsets.zero,
-        dividerHeight: 0,
-        onTap: (i) => widget.vm.selectCategory(slugs[i]),
-        tabs: [
-          Tab(text: context.tr('all')),
-          for (final c in cats)
-            Tab(
+    final radius = BorderRadius.circular(InRadii.r2);
+    return Semantics(
+      role: SemanticsRole.tab,
+      selected: selected,
+      child: Material(
+        color: selected ? t.accentSoft : t.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: BorderSide(color: selected ? t.accentSoft : t.border),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 36),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    kGalleryCategoryLabelKeys[c.slug] == null
-                        ? c.short
-                        : context.tr(kGalleryCategoryLabelKeys[c.slug]!),
+                    label,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                      color: selected ? t.accentInk : t.ink2,
+                    ),
                   ),
-                  if (c.count != null && c.slug != kGallerySetsCategory) ...[
+                  if (count != null) ...[
                     const SizedBox(width: 6),
                     Text(
-                      '${c.count}',
+                      '$count',
                       style: TextStyle(
                         fontSize: 12,
-                        color: t.ink3,
+                        color: selected ? t.accentInk : t.ink3,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
@@ -586,7 +625,8 @@ class _CategoryStripState extends State<_CategoryStrip>
                 ],
               ),
             ),
-        ],
+          ),
+        ),
       ),
     );
   }
@@ -663,4 +703,33 @@ class _CentredState extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Under the categories: how many templates the category holds, or what is
+/// being searched for. The gallery gives no total for All or for a search.
+class _ResultLine extends StatelessWidget {
+  const _ResultLine({required this.vm});
+
+  final GalleryBrowseViewModel vm;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.inTheme;
+    final count = vm.categories
+        .where((c) => c.slug == vm.category)
+        .firstOrNull
+        ?.count;
+    final text = vm.query.isNotEmpty
+        ? context.tr('gallery_results_for', {'query': vm.query})
+        : count == null
+        ? null
+        : context.tr(
+            vm.showingSets ? 'gallery_set_count' : 'gallery_template_count',
+            {'count': '$count'},
+          );
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Text(text ?? '', style: TextStyle(fontSize: 13, color: t.ink3)),
+    );
+  }
 }

@@ -15,6 +15,7 @@ import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/utils/external_url.dart';
 import 'package:admin/ui/core/widgets/copyable_value.dart';
 import 'package:admin/ui/core/widgets/empty_state.dart';
+import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/features/gallery/view_models/gallery_browse_view_model.dart';
 import 'package:admin/ui/features/gallery/widgets/gallery_add_dialog.dart';
 import 'package:admin/ui/features/gallery/widgets/gallery_card.dart';
@@ -172,7 +173,7 @@ class _GalleryItemBody extends StatelessWidget {
                   children: [
                     Expanded(child: GalleryPreviewPane(item: item)),
                     const SizedBox(width: 32),
-                    SizedBox(width: 400, child: _Details(item: item)),
+                    SizedBox(width: 380, child: _Details(item: item)),
                   ],
                 ),
               ),
@@ -514,88 +515,49 @@ class _Details extends StatelessWidget {
     final fieldsKey = galleryFieldsKey(item.fields);
     final site = galleryWebsiteUrl();
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Text(
+          galleryKindText(context, item).toUpperCase(),
+          style: galleryOverline(t),
+        ),
+        const SizedBox(height: 6),
         SelectableText(
           item.name,
           style: TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.w600,
+            fontSize: 26,
+            height: 1.15,
+            fontWeight: FontWeight.w700,
             color: t.ink,
-            letterSpacing: -0.2,
+            letterSpacing: -0.3,
           ),
         ),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 6,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text(
-              galleryKindText(context, item),
-              style: TextStyle(color: t.ink2),
-            ),
-            Text('·', style: TextStyle(color: t.ink4)),
-            Text(
-              context.tr('gallery_by', {'name': item.creator.name}),
-              style: TextStyle(color: t.ink2),
-            ),
-            if (item.creator.official)
-              Icon(
-                Icons.verified_outlined,
-                size: 16,
-                color: t.accent,
-                semanticLabel: context.tr('gallery_official'),
-              ),
-            Text('·', style: TextStyle(color: t.ink4)),
-            Text(
-              context.tr('gallery_version_n', {'version': '${item.version}'}),
-              style: TextStyle(color: t.ink2),
-            ),
+        const SizedBox(height: 8),
+        GalleryByLine(
+          creator: item.creator,
+          trailing: [
+            context.tr('gallery_version_n', {'version': '${item.version}'}),
           ],
         ),
-        const SizedBox(height: 18),
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            FilledButton.icon(
-              style: FilledButton.styleFrom(minimumSize: const Size(64, 44)),
-              onPressed: item.kind == GalleryKind.unknown
-                  ? null
-                  : () => startGalleryAdd(context, items: [item]),
-              icon: const Icon(Icons.add),
-              label: Text(context.tr('add')),
-            ),
-            Tooltip(
-              message: context.tr('gallery_copy_id'),
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(64, 44),
-                ),
-                onPressed: () => copyToClipboard(context, item.id),
-                icon: const Icon(Icons.content_copy, size: 18),
-                label: Text(item.id),
-              ),
-            ),
-          ],
+        const SizedBox(height: 20),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(minimumSize: const Size(64, 44)),
+          onPressed: item.kind == GalleryKind.unknown
+              ? null
+              : () => startGalleryAdd(context, items: [item]),
+          icon: const Icon(Icons.add),
+          label: Text(
+            context.tr(item.isPdf ? 'gallery_add_to_designs' : 'add'),
+          ),
         ),
         const SizedBox(height: 10),
-        Tooltip(
-          message: context.tr('gallery_safety_tooltip'),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.verified_user_outlined, size: 16, color: t.ink3),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  context.tr('gallery_safety_checked'),
-                  style: TextStyle(fontSize: 12.5, color: t.ink3),
-                ),
-              ),
-            ],
-          ),
+        GalleryIdRow(
+          labelKey: 'gallery_template_id',
+          tooltipKey: 'gallery_copy_id',
+          id: item.id,
         ),
+        const SizedBox(height: 10),
+        const GallerySafetyLine(),
         if (requires != null)
           _Section(
             title: context.tr('gallery_before_you_add'),
@@ -610,7 +572,12 @@ class _Details extends StatelessWidget {
         if (works.isNotEmpty)
           _Section(
             title: context.tr('gallery_works_for'),
-            children: [for (final w in works) _WorksForLine(row: w)],
+            children: [
+              for (var i = 0; i < works.length; i++) ...[
+                if (i > 0) const SizedBox(height: 14),
+                _WorksFor(row: works[i]),
+              ],
+            ],
           ),
         if (item.isPdf ||
             item.kind == GalleryKind.emailStyle ||
@@ -658,29 +625,31 @@ class _Details extends StatelessWidget {
           _Section(
             title: context.tr('gallery_part_of_set'),
             children: [
-              for (final s in item.sets)
-                _Line(
-                  icon: Icons.collections_bookmark_outlined,
-                  tone: _Tone.muted,
-                  text: context.tr('gallery_set_name', {'name': s.name}),
-                  onTap: () => context.go(GallerySetRef(s.id).route),
-                ),
+              for (var i = 0; i < item.sets.length; i++) ...[
+                if (i > 0) const SizedBox(height: 8),
+                _SetCard(ref: item.sets[i], fallback: item),
+              ],
             ],
           ),
         _Section(
           children: [
             Wrap(
+              // Full width, so Report a problem sits at the end.
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 16,
               runSpacing: 4,
               children: [
                 if (item.url.isNotEmpty)
                   TextButton.icon(
+                    style: TextButton.styleFrom(foregroundColor: t.ink2),
                     onPressed: () => openExternalUrl(context, item.url),
                     icon: const Icon(Icons.open_in_new, size: 16),
                     iconAlignment: IconAlignment.end,
                     label: Text(context.tr('gallery_open_website')),
                   ),
                 TextButton(
+                  style: TextButton.styleFrom(foregroundColor: t.ink3),
                   onPressed: () =>
                       openExternalUrl(context, '$site/report/${item.id}'),
                   child: Text(context.tr('gallery_report_problem')),
@@ -690,6 +659,251 @@ class _Details extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// The small uppercase line over a title or a section.
+TextStyle galleryOverline(InTheme t) => TextStyle(
+  fontSize: 12,
+  fontWeight: FontWeight.w600,
+  letterSpacing: 0.7,
+  color: t.ink3,
+);
+
+/// A template's or set's ID, which Import Design takes, with its Copy
+/// button.
+class GalleryIdRow extends StatelessWidget {
+  const GalleryIdRow({
+    super.key,
+    required this.labelKey,
+    required this.tooltipKey,
+    required this.id,
+  });
+
+  final String labelKey;
+  final String tooltipKey;
+  final String id;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.inTheme;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 44),
+      padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 4, 4),
+      decoration: BoxDecoration(
+        color: t.surface,
+        border: Border.all(color: t.border),
+        borderRadius: BorderRadius.circular(InRadii.r2),
+      ),
+      child: Row(
+        children: [
+          Text(
+            context.tr(labelKey),
+            style: TextStyle(fontSize: 13, color: t.ink3),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: LtrText(
+              id,
+              style: TextStyle(
+                fontFamily: kMonoFontFamily,
+                fontSize: 14,
+                color: t.ink,
+              ),
+            ),
+          ),
+          Tooltip(
+            message: context.tr(tooltipKey),
+            child: TextButton.icon(
+              style: TextButton.styleFrom(
+                foregroundColor: t.ink2,
+                backgroundColor: t.surfaceAlt,
+                minimumSize: const Size(64, 36),
+              ),
+              onPressed: () => copyToClipboard(context, id),
+              icon: const Icon(Icons.content_copy, size: 16),
+              label: Text(context.tr('copy')),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// What it works for, as chips, and where to choose it.
+class _WorksFor extends StatelessWidget {
+  const _WorksFor({required this.row});
+
+  final GalleryWorksForRow row;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.inTheme;
+    final params = {
+      for (final e in row.whereParams.entries) e.key: context.tr(e.value),
+    };
+    final path = row.where.map((k) => context.tr(k, params)).join(' › ');
+    final hint = context.tr(
+      row.settings.length > 1
+          ? 'gallery_choose_under_each'
+          : 'gallery_choose_under',
+      {'where': path},
+    );
+    final at = hint.indexOf(path);
+    final note = row.noteKey == null ? null : context.tr(row.noteKey!);
+    final muted = TextStyle(fontSize: 13, color: t.ink3, height: 1.45);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final label in row.label)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: t.surface,
+                  border: Border.all(color: t.border),
+                  borderRadius: BorderRadius.circular(InRadii.r1),
+                ),
+                child: Text(
+                  context.tr(label),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: t.ink,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text.rich(
+          at < 0
+              ? TextSpan(text: hint)
+              : TextSpan(
+                  children: [
+                    TextSpan(text: hint.substring(0, at)),
+                    TextSpan(
+                      text: path,
+                      style: TextStyle(
+                        color: t.ink2,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    TextSpan(text: hint.substring(at + path.length)),
+                  ],
+                ),
+          style: muted,
+        ),
+        if (note != null) Text(note, style: muted),
+      ],
+    );
+  }
+}
+
+/// A set this item is part of: its first page, name and description.
+class _SetCard extends StatefulWidget {
+  const _SetCard({required this.ref, required this.fallback});
+
+  final GallerySetMembership ref;
+  final GalleryItem fallback;
+
+  @override
+  State<_SetCard> createState() => _SetCardState();
+}
+
+class _SetCardState extends State<_SetCard> {
+  GallerySet? _set;
+
+  @override
+  void initState() {
+    super.initState();
+    final repo = context.read<GalleryRepository>();
+    unawaited(
+      repo.set(widget.ref.id).then((s) {
+        if (mounted) setState(() => _set = s);
+      }, onError: (Object _) {}),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.inTheme;
+    final set = _set;
+    final firstItem = set?.items.firstOrNull ?? widget.fallback;
+    final preview = firstItem.previews.firstOrNull;
+    final subtitle =
+        set?.description ??
+        (set == null
+            ? null
+            : context.tr('gallery_template_count', {
+                'count': '${set.items.length}',
+              }));
+    final radius = BorderRadius.circular(InRadii.r2);
+    return Material(
+      color: t.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: BorderSide(color: t.border),
+      ),
+      child: InkWell(
+        borderRadius: radius,
+        onTap: () => context.go(GallerySetRef(widget.ref.id).route),
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: Colors.white, // the paper
+                  border: Border.all(color: t.border),
+                  borderRadius: BorderRadius.circular(InRadii.r1),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(InRadii.r1 - 1),
+                  child: GalleryPreviewImage(preview: preview),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      context.tr('gallery_set_name', {'name': widget.ref.name}),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: t.ink,
+                      ),
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12.5, color: t.ink3),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(Icons.chevron_right, color: t.ink3),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -704,29 +918,21 @@ class _Section extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.inTheme;
     return Container(
-      margin: const EdgeInsets.only(top: 14),
-      padding: const EdgeInsets.only(top: 14),
+      margin: const EdgeInsets.only(top: 20),
+      padding: const EdgeInsets.only(top: 20),
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: t.border)),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (title != null) ...[
             Semantics(
               header: true,
               headingLevel: 2,
-              child: Text(
-                title!.toUpperCase(),
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.7,
-                  color: t.ink3,
-                ),
-              ),
+              child: Text(title!.toUpperCase(), style: galleryOverline(t)),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
           ],
           ...children,
         ],
@@ -738,13 +944,7 @@ class _Section extends StatelessWidget {
 enum _Tone { yes, no, muted }
 
 class _Line extends StatelessWidget {
-  const _Line({
-    required this.icon,
-    required this.tone,
-    required this.text,
-    this.secondary,
-    this.onTap,
-  });
+  const _Line({required this.icon, required this.tone, required this.text});
 
   factory _Line.yesNo(bool yes, String whenYes, String whenNo) => _Line(
     icon: yes ? Icons.check : Icons.remove,
@@ -755,8 +955,6 @@ class _Line extends StatelessWidget {
   final IconData icon;
   final _Tone tone;
   final String text;
-  final String? secondary;
-  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -766,8 +964,8 @@ class _Line extends StatelessWidget {
       _Tone.no => t.ink4,
       _Tone.muted => t.ink3,
     };
-    final content = Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -777,63 +975,93 @@ class _Line extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  text,
-                  style: TextStyle(
-                    color: onTap == null ? t.ink : t.accentInk,
-                    height: 1.35,
-                  ),
-                ),
-                if (secondary != null)
-                  Text(
-                    secondary!,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: t.ink3,
-                      height: 1.4,
-                    ),
-                  ),
-              ],
-            ),
+            child: Text(text, style: TextStyle(color: t.ink, height: 1.35)),
           ),
         ],
-      ),
-    );
-    if (onTap == null) return content;
-    return Material(
-      type: MaterialType.transparency,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(InRadii.r1),
-        child: content,
       ),
     );
   }
 }
 
-class _WorksForLine extends StatelessWidget {
-  const _WorksForLine({required this.row});
-
-  final GalleryWorksForRow row;
+/// "Safety-checked by Invoice Ninja", with what that means on hover.
+class GallerySafetyLine extends StatelessWidget {
+  const GallerySafetyLine({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final params = {
-      for (final e in row.whereParams.entries) e.key: context.tr(e.value),
-    };
-    final path = row.where.map((k) => context.tr(k, params)).join(' › ');
-    final where = row.settings.isEmpty
-        ? path
-        : '$path: ${row.settings.map(context.tr).join(', ')}';
-    final note = row.noteKey == null ? null : context.tr(row.noteKey!);
-    return _Line(
-      icon: Icons.check,
-      tone: _Tone.yes,
-      text: row.label.map(context.tr).join(', '),
-      secondary: note == null ? where : '$where\n$note',
+    final t = context.inTheme;
+    return Tooltip(
+      message: context.tr('gallery_safety_tooltip'),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.verified_user_outlined, size: 16, color: t.paid),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              context.tr('gallery_safety_checked'),
+              style: TextStyle(fontSize: 13, color: t.ink3),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "by **Invoice Ninja**" with the official badge, after any [leading] parts.
+class GalleryByLine extends StatelessWidget {
+  const GalleryByLine({
+    super.key,
+    required this.creator,
+    this.leading = const [],
+    this.trailing = const [],
+  });
+
+  final GalleryCreator creator;
+  final List<String> leading;
+  final List<String> trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.inTheme;
+    final by = context.tr('gallery_by', {'name': creator.name});
+    final at = by.indexOf(creator.name);
+    final meta = TextStyle(fontSize: 14, color: t.ink2);
+    Widget dot() => Text('·', style: TextStyle(color: t.ink4));
+    return Wrap(
+      spacing: 6,
+      runSpacing: 2,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        for (final l in leading) ...[Text(l, style: meta), dot()],
+        Text.rich(
+          at < 0
+              ? TextSpan(text: by)
+              : TextSpan(
+                  children: [
+                    TextSpan(text: by.substring(0, at)),
+                    TextSpan(
+                      text: creator.name,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: t.ink,
+                      ),
+                    ),
+                    TextSpan(text: by.substring(at + creator.name.length)),
+                  ],
+                ),
+          style: meta,
+        ),
+        if (creator.official)
+          Icon(
+            Icons.verified,
+            size: 16,
+            color: t.accent,
+            semanticLabel: context.tr('gallery_official'),
+          ),
+        for (final l in trailing) ...[dot(), Text(l, style: meta)],
+      ],
     );
   }
 }

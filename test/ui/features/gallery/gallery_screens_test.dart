@@ -32,7 +32,11 @@ Map<String, Object?> _item(String id, {String kind = 'template'}) => {
   'adapts_to': {'logo': true, 'colours': false, 'language': true},
   'min_version': id == 'ts2' ? '5.14.0' : '5.16.0',
   'status': 'published',
-  'sets': <Object>[],
+  'sets': id == 'ledger'
+      ? [
+          {'id': 's-ledger', 'name': 'Ledger', 'path': '/templates/sets/x'},
+        ]
+      : <Object>[],
   'previews': <Object>[],
   'description': 'A statement with an aging summary.',
   'fields': 'fixed',
@@ -65,6 +69,17 @@ GalleryRepository _repo() => GalleryRepository(
         };
       } else if (path.endsWith('/items/ts2')) {
         body = _item('ts2');
+      } else if (path.endsWith('/items/ledger')) {
+        body = _item('ledger', kind: 'design');
+      } else if (path.endsWith('/sets/s-ledger')) {
+        body = {
+          'id': 's-ledger',
+          'name': 'Ledger',
+          'url': 'https://www.invoiceninja.org/templates/sets/s-ledger/x',
+          'creator': {'name': 'Invoice Ninja', 'official': true},
+          'description': 'Ledger invoices with a matching statement.',
+          'items': [_item('ledger', kind: 'design'), _item('ts2')],
+        };
       } else {
         return http.Response(
           jsonEncode({
@@ -169,8 +184,9 @@ void main() {
     expect(find.text('Invoices'), findsOneWidget);
     expect(find.text('14'), findsOneWidget);
     expect(find.text('Color statement'), findsOneWidget);
-    expect(find.text('Statement'), findsOneWidget);
-    expect(find.text('Invoice design'), findsOneWidget);
+    // What it is and who made it, on one line under the name.
+    expect(find.text('Statement · Invoice Ninja'), findsOneWidget);
+    expect(find.text('Invoice design · Invoice Ninja'), findsOneWidget);
     // Above the baseline: the card says so.
     expect(find.text('Requires 5.16'), findsOneWidget);
   });
@@ -184,7 +200,10 @@ void main() {
     expect(find.text('WORKS FOR'), findsOneWidget);
     expect(find.text('Client statements'), findsOneWidget);
     expect(
-      find.text('Settings › Invoice Design › Statement Design'),
+      find.text(
+        'Choose it under Settings › Invoice Design › Statement Design.',
+        findRichText: true,
+      ),
       findsOneWidget,
     );
     expect(find.text('Uses your logo'), findsOneWidget);
@@ -213,7 +232,7 @@ void main() {
       ),
     );
     await _pump(tester, _repo(), '/gallery/ts2');
-    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Add to your designs'));
     await tester.pumpAndSettle();
     expect(find.text('Add Color statement'), findsOneWidget);
     expect(
@@ -226,6 +245,30 @@ void main() {
     expect(json['name'], 'Color statement (Invoice Ninja)');
     expect(json['is_template'], isTrue);
     expect(json['entities'], 'client');
+  });
+
+  testWidgets('a design shows its template ID and the set it is part of', (
+    tester,
+  ) async {
+    await _pump(tester, _repo(), '/gallery/ledger');
+    expect(find.text('INVOICE DESIGN'), findsOneWidget);
+    expect(find.text('Template ID'), findsOneWidget);
+    expect(find.text('ledger'), findsOneWidget);
+    expect(find.text('Invoices'), findsOneWidget);
+    expect(find.text('Quotes'), findsOneWidget);
+    expect(
+      find.text(
+        'Choose it under Settings › Invoice Design for each document type.',
+        findRichText: true,
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Ledger set'), findsOneWidget);
+    // The card says what the set is, from the set itself.
+    expect(
+      find.text('Ledger invoices with a matching statement.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('an unknown ID says so and offers the gallery', (tester) async {

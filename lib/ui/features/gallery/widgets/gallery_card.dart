@@ -184,15 +184,22 @@ class GalleryTile extends StatelessWidget {
     required this.thumb,
     required this.title,
     required this.subtitle,
-    required this.footer,
     required this.onTap,
     required this.semanticsLabel,
+    this.footer,
+    this.overline,
+    this.titleTrailing,
   });
 
+  /// Beside the title, at its end (the official badge).
+  final Widget? titleTrailing;
+
+  /// A small uppercase line above the title (what the item is, in a set).
+  final String? overline;
   final Widget thumb;
   final String title;
   final String subtitle;
-  final Widget footer;
+  final Widget? footer;
   final VoidCallback onTap;
   final String semanticsLabel;
 
@@ -217,25 +224,48 @@ class GalleryTile extends StatelessWidget {
               children: [
                 thumb,
                 const SizedBox(height: 10),
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: t.ink,
+                if (overline != null) ...[
+                  Text(
+                    overline!.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.6,
+                      color: t.ink3,
+                    ),
                   ),
+                  const SizedBox(height: 3),
+                ],
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: t.ink,
+                        ),
+                      ),
+                    ),
+                    if (titleTrailing != null) ...[
+                      const SizedBox(width: 8),
+                      titleTrailing!,
+                    ],
+                  ],
                 ),
                 const SizedBox(height: 2),
                 Text(
                   subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12.5, color: t.ink2),
+                  style: TextStyle(fontSize: 13, color: t.ink3),
                 ),
-                const SizedBox(height: 3),
-                footer,
+                if (footer != null) ...[const SizedBox(height: 3), footer!],
               ],
             ),
           ),
@@ -247,10 +277,19 @@ class GalleryTile extends StatelessWidget {
 
 /// One item in a grid.
 class GalleryItemCard extends StatelessWidget {
-  const GalleryItemCard({super.key, required this.item, required this.onTap});
+  const GalleryItemCard({
+    super.key,
+    required this.item,
+    required this.onTap,
+    this.inSet = false,
+  });
 
   final GalleryItem item;
   final VoidCallback onTap;
+
+  /// On a set's page: what it is above the name and what it works for under
+  /// it, with no creator line (the set names its creator once).
+  final bool inSet;
 
   @override
   Widget build(BuildContext context) {
@@ -286,12 +325,30 @@ class GalleryItemCard extends StatelessWidget {
           preview: item.previews.isEmpty ? null : item.previews.first,
         ),
       ),
+      overline: inSet ? kind : null,
       title: item.name,
-      subtitle: kind,
-      footer: GalleryCreatorLine(
-        creator: item.creator,
-        addedLabel: item.addedLabel,
-      ),
+      titleTrailing: !inSet && item.creator.official
+          ? Tooltip(
+              message: context.tr('gallery_official'),
+              child: Icon(
+                Icons.verified,
+                size: 16,
+                color: context.inTheme.accent,
+                semanticLabel: context.tr('gallery_official'),
+              ),
+            )
+          : null,
+      subtitle: inSet
+          ? [
+              for (final row in galleryWorksFor(item))
+                for (final label in row.label) context.tr(label),
+            ].join(', ')
+          : [
+              kind,
+              item.creator.name,
+              if (item.addedLabel != null)
+                context.tr('gallery_added_count', {'count': item.addedLabel!}),
+            ].join(' · '),
     );
   }
 }
