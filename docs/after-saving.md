@@ -114,7 +114,9 @@ save is mounted (`_watchInBackground`, the same `awaitRow`):
   the same form. It never moves under the user's hands: while anything in
   the form has focus (a field, or a picker whose popover is open, which keeps
   its field focused) it waits for focus to leave (`_awaitFormBlur`). A form
-  with an edit stays, and its next Save is rebound by the repository.
+  with an edit stays. Moving or not, the form stands on the server's copy
+  from the landing on (§ An editor whose create landed stands on the
+  server's copy, before it can move).
 
 The wait is kept where moving on needs the server's answer. Each case is named
 where it is decided:
@@ -301,9 +303,10 @@ the saved `tmp_` id through `id_remap` (`resolveAnyType`): the `tmp_` id after a
 online), offline, or after a timeout; the real id after a save that waited.
 An editor on a `tmp_` id moves to the real id once the create lands, if its
 form holds no edit (§ Save never waits for the server). One with an edit
-stays on that route and shows `SyncFirstBanner`. Its next Save is rebound to
-the real id by the repository, which then takes what the server gave the
-record and the draft lacks (the next section). Leaving `/x/new` replaces its history entry
+stays on that route, rebased on the server's copy with its edit carried
+(§ An editor whose create landed stands on the server's copy, before it can
+move); a Save that still names the `tmp_` id is rebound to the real id by the
+repository (the next section). Leaving `/x/new` replaces its history entry
 (`isTransientCreateRoute`), and the edit route sits under the record's, so
 Back and ✕ land on the record. A new record's Documents tab goes with the
 create form: a saved record's files are on its record screen.
@@ -392,6 +395,49 @@ the ids from the create's reply on the same rule
 deletes the invitations whose keys a save leaves out and then restores the
 trashed one for the same contact (`BaseRepository::save`), so the key — and,
 unless the request says otherwise, `can_sign` — survive.
+
+## An editor whose create landed stands on the server's copy, before it can move
+
+A new record's editor opens on the `tmp_` copy the device wrote: the create
+form's draft, so no number, and blank wherever the user left a field to its
+default — the terms and footer a new document shows muted (`createCascade`),
+the client's public notes. The server fills those in on create
+(`InvoiceService::fillDefaults`), and only on create: an update stores what
+it is sent. The editor moves to the real id when the create lands only while
+nothing holds it there (an edit, a focused field, another section on screen),
+so a user still working in the form kept that copy. Then (invoiceninja/app#246,
+a beta user's new invoice for a project):
+
+- the terms field read blank where the record had the default terms, and
+  the next Save sent them back blank — wiping them on the server;
+- Print / Download PDF, which skip the save on a clean form, dispatched the
+  draft and its `tmp_` id (`requireSynced`'s "sync first" toast);
+- after the Save's reload remounted the strip, `SyncFirstBanner` found no
+  create row and said "not synced yet" over a Sync now with nothing to send.
+
+So `_followLandedCreate` first rebases the form in place
+(`_rebaseOnLanded`): its original becomes the stored record, read through
+`fetchExisting` with the `tmp_` id (the repository's `watch` follows
+`id_remap`), and an edit in it is laid over that record by the screen's
+`carryEdit` — only the wire keys the user changed, the rest as the server
+has them. Nothing is rebuilt (the user may be typing, or have a picker
+open), so a field shows what it showed until the form moves or reloads; the
+Save and every action already act on the server's copy. Once only, never
+while a save of the form is out (its landing reloads the form,
+§ Save never waits for the server), and not on a screen without `carryEdit`.
+
+The strip, for its part, treats a `tmp_` id with an `id_remap` row as synced:
+a create that landed before it first looked says nothing
+(`SyncFirstBanner._readLanded`).
+
+Not covered: an update queued *before* the create landed (offline, or two
+Saves inside a second) was written from the copy the form had then, and
+still sends its blanks; only the number is dropped from it (the previous
+section but one).
+
+Tests: `test/ui/core/edit/landed_create_rebase_test.dart`;
+`sync_first_banner_test.dart` › a record whose create already landed says
+nothing.
 
 ## Save stays enabled, gives the focus back, and never creates twice
 

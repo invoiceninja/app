@@ -55,6 +55,43 @@ void main() {
     expect(find.byIcon(Icons.cloud_upload_outlined), findsOneWidget);
   });
 
+  // invoiceninja/app#246: an editor still on a new invoice's `tmp_` id after
+  // its create landed (the user was in the form) said it had not synced, over
+  // a Sync now with nothing to send.
+  testWidgets('a record whose create already landed says nothing', (
+    tester,
+  ) async {
+    final fixture = await buildFixture(
+      companies: [const FakeCompany(id: 'co1', name: 'Co')],
+      closeStreamsSynchronously: true,
+    );
+    addTearDown(fixture.dispose);
+    await tester.runAsync(
+      () => fixture.services.db.idRemapDao.remember(
+        entityType: 'invoice',
+        tempId: 'tmp_1',
+        realId: 'Wpmbk5ezJn',
+        now: 0,
+      ),
+    );
+    await tester.pumpWidget(
+      wrapWithShell(
+        fixture.services,
+        const Scaffold(body: SyncFirstBanner(entityId: 'tmp_1')),
+      ),
+    );
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    await tester.pump(SyncFirstBanner.appearAfter);
+    expect(find.byIcon(Icons.cloud_upload_outlined), findsNothing);
+    expect(find.text('Sync now'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   group('says what is happening to the record', () {
     Future<(ShellFixture, int)> queued(WidgetTester tester) async {
       final fixture = await buildFixture(

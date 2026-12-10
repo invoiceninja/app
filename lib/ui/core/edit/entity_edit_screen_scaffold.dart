@@ -1354,9 +1354,14 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
   /// whose create the outbox is still sending — moves to the record's real
   /// id once it lands, if the form holds no edit: there it reads the
   /// server's copy (the number it assigned) and loses the "not synced yet"
-  /// strip. A form with an edit stays, and its next Save is rebound to the
-  /// real id by the repository (docs/after-saving.md § Save never waits for
-  /// the server).
+  /// strip. A form with an edit stays (docs/after-saving.md § Save never
+  /// waits for the server).
+  ///
+  /// Moving or not, the form stands on the server's copy from the landing on
+  /// ([_rebaseOnLanded]): a form that stayed — an edit in it, a field
+  /// focused, out of sight — kept the copy it opened on, so its next Save
+  /// sent back blanks the server had filled (the terms, wiped), and a PDF
+  /// from it asked for the `tmp_` id (invoiceninja/app#246).
   ///
   /// Asked once now (the create may have landed while the editor opened) and
   /// again whenever a row of this entity lands ([SyncRepository.landed], an
@@ -1380,8 +1385,12 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
       } catch (_) {
         return;
       }
+      if (realId == null || !mounted || _vm == null) return;
+      // A save in progress: its own landing asks again.
+      if (_vm!.isSaving) return;
+      await _rebaseOnLanded(services, _vm!, existingId, realId);
       final vm = _vm;
-      if (realId == null || !mounted || vm == null) return;
+      if (!mounted || vm == null) return;
       if (vm.isDirty || vm.isSaving) return;
       if (!_onStage()) {
         _landedSwapWaiting = true;
@@ -1419,6 +1428,61 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
       // A host without a sync engine (a test's fake): nothing lands.
     }
     unawaited(check());
+  }
+
+  /// Put [vm] — a form opened on the `tmp_` copy of a record whose create
+  /// has landed as [realId] — on the server's copy, in place: its original
+  /// becomes the stored record, and an edit in it is carried over that
+  /// record by the screen's [EntityEditScreenScaffold.carryEdit], which lays
+  /// only what the user changed over it. Its next Save then updates the real
+  /// record without sending back what the server filled in on create (the
+  /// number, default terms and footer, invitation keys), and an action from
+  /// it acts on the real id.
+  ///
+  /// Nothing is rebuilt: the user may be typing, or have a picker open. A
+  /// field shows what it showed until the form moves to the real id or is
+  /// reloaded after its next Save. Once only; a screen without `carryEdit`
+  /// keeps the copy it opened on, as before.
+  Future<void> _rebaseOnLanded(
+    Services services,
+    VM vm,
+    String existingId,
+    String realId,
+  ) async {
+    final carry = widget.carryEdit;
+    final opened = vm.original;
+    if (carry == null || opened == null) return;
+    if (widget.entityIdOf(opened) != existingId) return;
+    // A save of it still out holds an edit the stored copy lacks; its
+    // landing reloads the form from the server ([_onBackgroundSaveSettled]).
+    if (vm.hasSaveInBackground) return;
+    final T? stored;
+    try {
+      // A `tmp_` id reads the record under the id it landed as.
+      stored = await widget.fetchExisting(
+        context,
+        services,
+        _companyId,
+        existingId,
+      );
+    } catch (_) {
+      return;
+    }
+    if (!mounted || stored == null || !identical(_vm, vm)) return;
+    if (vm.isSaving || vm.hasSaveInBackground) return;
+    if (!identical(vm.original, opened)) return;
+    if (widget.entityIdOf(stored) != realId) return;
+    final edited = vm.isDirty ? vm.draft : null;
+    vm.adoptSavedRecord(stored);
+    if (edited == null) return;
+    final result = carry(opened, edited, stored);
+    if (result.record != stored) vm.adoptUnsavedDraft(result.record);
+    if (result.dropped.isNotEmpty) {
+      Notify.warning(
+        context,
+        context.tr('contacts_changed_while_saving_not_kept'),
+      );
+    }
   }
 
   StreamSubscription<SyncEvent>? _failedSub;

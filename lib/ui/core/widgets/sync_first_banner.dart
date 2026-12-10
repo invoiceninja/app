@@ -28,6 +28,12 @@ final _log = Logger('SyncFirstBanner');
 /// to do (a beta user, 2026-12-08). On its way, it now says so, with no
 /// button; waiting to be sent again, it offers Sync now; failed, the Outbox.
 ///
+/// **A create that has landed is synced.** An editor can stay on a new
+/// record's `tmp_` id after its create landed (the user was still in the
+/// form), and a strip that first looked after the landing found no create and
+/// said "not synced yet" over a Sync now with nothing to send
+/// (invoiceninja/app#246). A `tmp_` id with an `id_remap` row says nothing.
+///
 /// Mirrors [OfflineBanner]'s slim-strip shape.
 class SyncFirstBanner extends StatefulWidget {
   const SyncFirstBanner({required this.entityId, super.key});
@@ -62,6 +68,9 @@ class _SyncFirstBannerState extends State<SyncFirstBanner> {
   ({String state, int nextAttemptAt})? _create;
   bool _hadCreate = false;
 
+  /// The record's create has landed: its `tmp_` id maps to a real one.
+  bool _landed = false;
+
   /// How long a create that could go out may sit before Sync now is offered:
   /// it may be behind a long upload, or nothing may be sending at all.
   static const Duration _stuckAfter = Duration(seconds: 15);
@@ -79,6 +88,7 @@ class _SyncFirstBannerState extends State<SyncFirstBanner> {
     _creates = null;
     _create = null;
     _hadCreate = false;
+    _landed = false;
     final id = widget.entityId;
     if (id == null || !_unsynced) return;
     // Read while it waits, so it opens knowing what to say.
@@ -87,6 +97,8 @@ class _SyncFirstBannerState extends State<SyncFirstBanner> {
       if (!mounted) return;
       _create = create;
       _hadCreate |= create != null;
+      // No create, and none seen: one that landed before this looked.
+      if (create == null && !_hadCreate) unawaited(_readLanded(services, id));
       if (_due) setState(() {});
     });
     _timer = Timer(SyncFirstBanner.appearAfter, () {
@@ -98,6 +110,17 @@ class _SyncFirstBannerState extends State<SyncFirstBanner> {
         if (mounted) setState(() {});
       });
     });
+  }
+
+  Future<void> _readLanded(Services services, String id) async {
+    final String? realId;
+    try {
+      realId = await services.db.idRemapDao.resolveAnyType(id);
+    } catch (_) {
+      return;
+    }
+    if (!mounted || realId == null || widget.entityId != id) return;
+    setState(() => _landed = true);
   }
 
   @override
@@ -138,7 +161,7 @@ class _SyncFirstBannerState extends State<SyncFirstBanner> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_unsynced || !_due) return const SizedBox.shrink();
+    if (!_unsynced || !_due || _landed) return const SizedBox.shrink();
     // Landed: its id is about to follow.
     if (_create == null && _hadCreate) return const SizedBox.shrink();
     final standing = _standing;
