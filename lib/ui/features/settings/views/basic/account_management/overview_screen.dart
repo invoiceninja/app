@@ -8,14 +8,35 @@ import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/data/repositories/auth/auth_session.dart';
 import 'package:admin/domain/upgrade/upgrade_launcher.dart';
+import 'package:admin/domain/web_app_default.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/settings/settings_actions.dart';
 import 'package:admin/ui/core/widgets/copyable_value.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/features/settings/views/basic/account_management/company_settings_gate.dart';
 import 'package:admin/ui/features/settings/views/basic/account_management/plan_screen.dart';
+import 'package:admin/ui/features/settings/views/basic/account_management/web_app_section.dart';
 import 'package:admin/ui/features/settings/widgets/form_section.dart';
 import 'package:admin/ui/features/settings/widgets/settings_form_shell.dart';
+
+/// Settings-search labels for the Overview tab, spread by
+/// `kSettingsSearchCatalog`. `web_app` renders only where
+/// [webAppDefaultSectionShown] says, and the catalog gates it the same way.
+const List<String> kAccountManagementOverviewSearchKeys = [
+  'account_id',
+  'email',
+  'set_default_company',
+  // Issue #104: the only searchable route to `auth.addCompany()`. The
+  // `CompanyPicker` sheet's row can never be one, and that sheet's entry
+  // point on a single-company mobile drawer is an unlabelled footer icon.
+  'new_company',
+  'web_app',
+  'activate_company',
+  'enable_pdf_markdown',
+  'enable_email_markdown',
+  'include_drafts',
+  'include_deleted',
+];
 
 /// Account Management → Overview. Five cards:
 ///   1. Plan info (plan name, trial countdown OR expiry, hosted client cap).
@@ -27,8 +48,10 @@ import 'package:admin/ui/features/settings/widgets/settings_form_shell.dart';
 ///      into the drawer footer, where it is a 24-px unlabelled icon, so a
 ///      one-company owner needed a findable path that isn't behind it. This
 ///      one is also a settings-search key, which the picker row can never be.
-///   5. Company toggles (activate, PDF/email markdown, include drafts/deleted).
-///   6. Data (Force full sync — pre-existing).
+///   5. Web App — self-hosted owners and admins only ([WebAppSection]):
+///      make the server open Invoice Ninja Web instead of this app.
+///   6. Company toggles (activate, PDF/email markdown, include drafts/deleted).
+///   7. Data (Force full sync — pre-existing).
 ///
 /// The self-hosted White Label card (Purchase / Renew / Apply License) used to
 /// live here; it moved to the Plan tab in issue #41, which left that tab with
@@ -78,6 +101,8 @@ class _AccountManagementOverviewScreenState
                       onPressed: _onSetDefaultCompany,
                     ),
                   NewCompanySection(session: value),
+                  if (webAppDefaultSectionShown(value))
+                    WebAppSection(session: value),
                   _CompanyTogglesCard(company: company, ready: ready),
                 ],
               ),
@@ -410,7 +435,7 @@ class _CompanyTogglesCard extends StatelessWidget {
       spacing: 0,
       children: [
         _ToggleRow(
-          titleKey: 'activate_company',
+          labelKey: 'activate_company',
           subtitleKey: 'activate_company_help',
           value: !company.isDisabled,
           onChanged: ready
@@ -418,7 +443,7 @@ class _CompanyTogglesCard extends StatelessWidget {
               : null,
         ),
         _ToggleRow(
-          titleKey: 'enable_pdf_markdown',
+          labelKey: 'enable_pdf_markdown',
           subtitleKey: 'enable_markdown_help',
           value: company.markdownEnabled,
           onChanged: ready
@@ -426,7 +451,7 @@ class _CompanyTogglesCard extends StatelessWidget {
               : null,
         ),
         _ToggleRow(
-          titleKey: 'enable_email_markdown',
+          labelKey: 'enable_email_markdown',
           subtitleKey: 'enable_email_markdown_help',
           value: company.markdownEmailEnabled,
           onChanged: ready
@@ -434,7 +459,7 @@ class _CompanyTogglesCard extends StatelessWidget {
               : null,
         ),
         _ToggleRow(
-          titleKey: 'include_drafts',
+          labelKey: 'include_drafts',
           subtitleKey: 'include_drafts_help',
           value: company.reportIncludeDrafts,
           onChanged: ready
@@ -442,7 +467,7 @@ class _CompanyTogglesCard extends StatelessWidget {
               : null,
         ),
         _ToggleRow(
-          titleKey: 'include_deleted',
+          labelKey: 'include_deleted',
           subtitleKey: 'include_deleted_help',
           value: company.reportIncludeDeleted,
           onChanged: ready
@@ -465,13 +490,13 @@ class _CompanyTogglesCard extends StatelessWidget {
 
 class _ToggleRow extends StatelessWidget {
   const _ToggleRow({
-    required this.titleKey,
+    required this.labelKey,
     required this.subtitleKey,
     required this.value,
     required this.onChanged,
   });
 
-  final String titleKey;
+  final String labelKey;
   final String subtitleKey;
   final bool value;
 
@@ -483,7 +508,7 @@ class _ToggleRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return SwitchListTile(
       contentPadding: EdgeInsets.zero,
-      title: Text(context.tr(titleKey)),
+      title: Text(context.tr(labelKey)),
       subtitle: Text(context.tr(subtitleKey)),
       value: value,
       onChanged: onChanged,

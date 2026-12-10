@@ -3479,5 +3479,16 @@
   "timer_stopped_earlier": "Ste končali prej? Izberite čas",
   "timer_open_task": "Odpri opravilo",
   "timer_choose_task": "Izberi opravilo",
-  "timer_switch": "Zamenjaj…"
+  "timer_switch": "Zamenjaj…",
+  "use_invoice_ninja_web": "Uporabi Invoice Ninja Web",
+  "web_app_default_help": "Spletni naslov vašega strežnika odpre to aplikacijo. Nastavite lahko, da namesto nje odpre Invoice Ninja Web, za vse, ki uporabljajo strežnik.",
+  "web_app_default_confirm": "Spletni naslov vašega strežnika bo namesto te aplikacije odpiral Invoice Ninja Web, za vse, ki uporabljajo strežnik. Invoice Ninja Web nima nastavitve za vrnitev; vrnete se lahko tukaj, v namizni ali mobilni aplikaciji.",
+  "web_app_default_is_react": "Spletni naslov vašega strežnika odpre Invoice Ninja Web, za vse, ki uporabljajo strežnik.",
+  "web_app_default_switched_native": "Spletni naslov vašega strežnika zdaj odpre Invoice Ninja Web. Ta aplikacija deluje kot prej.",
+  "web_app_default_switched_web": "Spletni naslov vašega strežnika zdaj odpre Invoice Ninja Web. Znova naložite stran, da ga odprete.",
+  "reload_now": "Znova naloži zdaj",
+  "switch_back": "Preklopi nazaj",
+  "web_app_default_switch_back_confirm": "Spletni naslov vašega strežnika bo znova odpiral to aplikacijo, za vse, ki uporabljajo strežnik.",
+  "web_app_default_switched_back_native": "Spletni naslov vašega strežnika znova odpre to aplikacijo.",
+  "web_app_default_switched_back_web": "Spletni naslov vašega strežnika znova odpre to aplikacijo. Znova naložite stran, da jo odprete."
 }

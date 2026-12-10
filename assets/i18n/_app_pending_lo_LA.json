@@ -3480,5 +3480,16 @@
   "timer_stopped_earlier": "ຢຸດກ່ອນໜ້ານີ້ບໍ? ເລືອກເວລາ",
   "timer_open_task": "ເປີດວຽກ",
   "timer_choose_task": "ເລືອກວຽກ",
-  "timer_switch": "ສະຫຼັບ…"
+  "timer_switch": "ສະຫຼັບ…",
+  "use_invoice_ninja_web": "ໃຊ້ Invoice Ninja Web",
+  "web_app_default_help": "ທີ່ຢູ່ເວັບຂອງເຊີບເວີຂອງທ່ານເປີດແອັບນີ້. ທ່ານສາມາດໃຫ້ມັນເປີດ Invoice Ninja Web ແທນໄດ້, ສຳລັບທຸກຄົນທີ່ໃຊ້ເຊີບເວີ.",
+  "web_app_default_confirm": "ທີ່ຢູ່ເວັບຂອງເຊີບເວີຂອງທ່ານຈະເປີດ Invoice Ninja Web ແທນແອັບນີ້, ສຳລັບທຸກຄົນທີ່ໃຊ້ເຊີບເວີ. Invoice Ninja Web ບໍ່ມີການຕັ້ງຄ່າເພື່ອປ່ຽນກັບຄືນ; ທ່ານສາມາດປ່ຽນກັບຄືນໄດ້ຢູ່ບ່ອນນີ້, ໃນແອັບຄອມພິວເຕີ ຫຼື ມືຖື.",
+  "web_app_default_is_react": "ທີ່ຢູ່ເວັບຂອງເຊີບເວີຂອງທ່ານເປີດ Invoice Ninja Web, ສຳລັບທຸກຄົນທີ່ໃຊ້ເຊີບເວີ.",
+  "web_app_default_switched_native": "ຕອນນີ້ທີ່ຢູ່ເວັບຂອງເຊີບເວີຂອງທ່ານເປີດ Invoice Ninja Web. ແອັບນີ້ເຮັດວຽກຄືເກົ່າ.",
+  "web_app_default_switched_web": "ຕອນນີ້ທີ່ຢູ່ເວັບຂອງເຊີບເວີຂອງທ່ານເປີດ Invoice Ninja Web. ໂຫຼດໜ້າຄືນໃໝ່ເພື່ອເປີດມັນ.",
+  "reload_now": "ໂຫຼດຄືນໃໝ່ດຽວນີ້",
+  "switch_back": "ປ່ຽນກັບຄືນ",
+  "web_app_default_switch_back_confirm": "ທີ່ຢູ່ເວັບຂອງເຊີບເວີຂອງທ່ານຈະເປີດແອັບນີ້ອີກຄັ້ງ, ສຳລັບທຸກຄົນທີ່ໃຊ້ເຊີບເວີ.",
+  "web_app_default_switched_back_native": "ທີ່ຢູ່ເວັບຂອງເຊີບເວີຂອງທ່ານເປີດແອັບນີ້ອີກຄັ້ງ.",
+  "web_app_default_switched_back_web": "ທີ່ຢູ່ເວັບຂອງເຊີບເວີຂອງທ່ານເປີດແອັບນີ້ອີກຄັ້ງ. ໂຫຼດໜ້າຄືນໃໝ່ເພື່ອເປີດມັນ."
 }

@@ -3483,5 +3483,16 @@
   "timer_stopped_earlier": "Skončili jste dřív? Vyberte čas",
   "timer_open_task": "Otevřít úlohu",
   "timer_choose_task": "Vybrat úlohu",
-  "timer_switch": "Přepnout…"
+  "timer_switch": "Přepnout…",
+  "use_invoice_ninja_web": "Použít Invoice Ninja Web",
+  "web_app_default_help": "Webová adresa vašeho serveru otevírá tuto aplikaci. Můžete nastavit, aby místo ní otevírala Invoice Ninja Web, pro všechny, kdo server používají.",
+  "web_app_default_confirm": "Webová adresa vašeho serveru bude otevírat Invoice Ninja Web místo této aplikace, pro všechny, kdo server používají. Invoice Ninja Web nemá nastavení pro návrat; vrátit se můžete zde, v desktopové nebo mobilní aplikaci.",
+  "web_app_default_is_react": "Webová adresa vašeho serveru otevírá Invoice Ninja Web, pro všechny, kdo server používají.",
+  "web_app_default_switched_native": "Webová adresa vašeho serveru nyní otevírá Invoice Ninja Web. Tato aplikace funguje jako dříve.",
+  "web_app_default_switched_web": "Webová adresa vašeho serveru nyní otevírá Invoice Ninja Web. Obnovte stránku, abyste jej otevřeli.",
+  "reload_now": "Obnovit nyní",
+  "switch_back": "Přepnout zpět",
+  "web_app_default_switch_back_confirm": "Webová adresa vašeho serveru bude opět otevírat tuto aplikaci, pro všechny, kdo server používají.",
+  "web_app_default_switched_back_native": "Webová adresa vašeho serveru opět otevírá tuto aplikaci.",
+  "web_app_default_switched_back_web": "Webová adresa vašeho serveru opět otevírá tuto aplikaci. Obnovte stránku, abyste ji otevřeli."
 }

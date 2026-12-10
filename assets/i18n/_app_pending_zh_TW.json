@@ -3397,5 +3397,16 @@
   "timer_stopped_earlier": "早已停止？選擇時間",
   "timer_open_task": "開啟任務",
   "timer_choose_task": "選擇任務",
-  "timer_switch": "切換…"
+  "timer_switch": "切換…",
+  "use_invoice_ninja_web": "使用 Invoice Ninja Web",
+  "web_app_default_help": "您伺服器的網址會開啟此應用程式。您可以讓它改為開啟 Invoice Ninja Web，適用於所有使用該伺服器的人。",
+  "web_app_default_confirm": "您伺服器的網址將開啟 Invoice Ninja Web 而非此應用程式，適用於所有使用該伺服器的人。Invoice Ninja Web 沒有切換回來的設定；您可以在桌面或行動應用程式的這裡切換回來。",
+  "web_app_default_is_react": "您伺服器的網址會開啟 Invoice Ninja Web，適用於所有使用該伺服器的人。",
+  "web_app_default_switched_native": "您伺服器的網址現在會開啟 Invoice Ninja Web。此應用程式照常運作。",
+  "web_app_default_switched_web": "您伺服器的網址現在會開啟 Invoice Ninja Web。請重新載入頁面以開啟它。",
+  "reload_now": "立即重新載入",
+  "switch_back": "切換回來",
+  "web_app_default_switch_back_confirm": "您伺服器的網址將重新開啟此應用程式，適用於所有使用該伺服器的人。",
+  "web_app_default_switched_back_native": "您伺服器的網址已重新開啟此應用程式。",
+  "web_app_default_switched_back_web": "您伺服器的網址已重新開啟此應用程式。請重新載入頁面以開啟它。"
 }

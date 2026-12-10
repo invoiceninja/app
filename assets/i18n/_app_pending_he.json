@@ -3398,5 +3398,16 @@
   "timer_stopped_earlier": "עצרת קודם? בחר את השעה",
   "timer_open_task": "פתח משימה",
   "timer_choose_task": "בחר משימה",
-  "timer_switch": "החלף…"
+  "timer_switch": "החלף…",
+  "use_invoice_ninja_web": "שימוש ב-Invoice Ninja Web",
+  "web_app_default_help": "כתובת האינטרנט של השרת שלך פותחת את האפליקציה הזו. אפשר לגרום לה לפתוח במקום זאת את Invoice Ninja Web, לכל מי שמשתמש בשרת.",
+  "web_app_default_confirm": "כתובת האינטרנט של השרת שלך תפתח את Invoice Ninja Web במקום האפליקציה הזו, לכל מי שמשתמש בשרת. ב-Invoice Ninja Web אין הגדרה לחזרה; אפשר לחזור מכאן, באפליקציה למחשב או לנייד.",
+  "web_app_default_is_react": "כתובת האינטרנט של השרת שלך פותחת את Invoice Ninja Web, לכל מי שמשתמש בשרת.",
+  "web_app_default_switched_native": "כתובת האינטרנט של השרת שלך פותחת כעת את Invoice Ninja Web. האפליקציה הזו עובדת כמו קודם.",
+  "web_app_default_switched_web": "כתובת האינטרנט של השרת שלך פותחת כעת את Invoice Ninja Web. יש לטעון מחדש את הדף כדי לפתוח אותו.",
+  "reload_now": "טעינה מחדש עכשיו",
+  "switch_back": "חזרה",
+  "web_app_default_switch_back_confirm": "כתובת האינטרנט של השרת שלך תפתח שוב את האפליקציה הזו, לכל מי שמשתמש בשרת.",
+  "web_app_default_switched_back_native": "כתובת האינטרנט של השרת שלך פותחת שוב את האפליקציה הזו.",
+  "web_app_default_switched_back_web": "כתובת האינטרנט של השרת שלך פותחת שוב את האפליקציה הזו. יש לטעון מחדש את הדף כדי לפתוח אותה."
 }

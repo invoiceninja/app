@@ -145,6 +145,7 @@ Repositories never call mutation endpoints directly. The accepted exceptions are
 - the Danger Zone's purge and company delete (`CompanyRepository.deleteCompany`): irreversible, so sent now or not at all. The delete was queued until 5.1.41, and one that failed stayed queued past the user's Cancel: offline, it went out by itself about a minute later, and after a wrong password, the next time the user typed theirs for anything. `CompanySyncDispatcher` drops one an older version left queued;
 - `ImportApi` (Import & Export: a file goes up once, the server imports it in the background and the user waits only to hear it was taken);
 - `PortalAccessApi` (View Portal's five-minute signed login link, wanted at the tap or not at all — docs/viewing-the-portal-as-a-contact.md).
+- `AuthRepository.setReactAsDefaultWebApp` (Account Management's Web App card: it changes what a self-hosted server opens at its web address for everyone, either way, and on the web the card offers to reload into it, so it needs the server's answer at the tap — docs/web-deploy.md).
 - `GalleryImportRepository` (Add from the template gallery: the server fetches, checks and applies the item and keeps the backup for Undo, so the dialog needs its answer — added, refused, partial — at the tap; docs/template-gallery.md) and `GalleryRepository.createDraft` (Share to gallery, to invoiceninja.org, not the user's server).
 
 ## Strict-rule evidence

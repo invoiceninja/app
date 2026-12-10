@@ -3467,5 +3467,16 @@
   "timer_stopped_earlier": "Slutade du tidigare? Välj tiden",
   "timer_open_task": "Öppna uppgift",
   "timer_choose_task": "Välj uppgift",
-  "timer_switch": "Byt…"
+  "timer_switch": "Byt…",
+  "use_invoice_ninja_web": "Använd Invoice Ninja Web",
+  "web_app_default_help": "Serverns webbadress öppnar den här appen. Du kan låta den öppna Invoice Ninja Web i stället, för alla som använder servern.",
+  "web_app_default_confirm": "Serverns webbadress kommer att öppna Invoice Ninja Web i stället för den här appen, för alla som använder servern. Invoice Ninja Web har ingen inställning för att byta tillbaka; du kan byta tillbaka här, i dator- eller mobilappen.",
+  "web_app_default_is_react": "Serverns webbadress öppnar Invoice Ninja Web, för alla som använder servern.",
+  "web_app_default_switched_native": "Serverns webbadress öppnar nu Invoice Ninja Web. Den här appen fungerar som tidigare.",
+  "web_app_default_switched_web": "Serverns webbadress öppnar nu Invoice Ninja Web. Läs in sidan igen för att öppna den.",
+  "reload_now": "Läs in igen nu",
+  "switch_back": "Byt tillbaka",
+  "web_app_default_switch_back_confirm": "Serverns webbadress kommer att öppna den här appen igen, för alla som använder servern.",
+  "web_app_default_switched_back_native": "Serverns webbadress öppnar den här appen igen.",
+  "web_app_default_switched_back_web": "Serverns webbadress öppnar den här appen igen. Läs in sidan igen för att öppna den."
 }

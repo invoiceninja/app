@@ -178,6 +178,7 @@ LoginResponseApi _envelope({
   String latestVersion = '',
   bool isDocker = false,
   bool disableAutoUpdate = false,
+  bool setReactAsDefaultAp = false,
   Map<String, dynamic> staticData = const <String, dynamic>{},
   Map<String, dynamic>? assistant,
 }) {
@@ -214,6 +215,7 @@ LoginResponseApi _envelope({
             latestVersion: latestVersion,
             isDocker: isDocker,
             disableAutoUpdate: disableAutoUpdate,
+            setReactAsDefaultAp: setReactAsDefaultAp,
           ),
         ),
     ],
@@ -4615,6 +4617,130 @@ void main() {
         expect(refreshUrl, isNotNull);
       },
     );
+
+    test('setReactAsDefaultWebApp PUTs the one field to the active account '
+        'and writes the flag to the session and the stored envelope, '
+        'which a restore reads back', () async {
+      authService.queueLogin(_envelope(accountId: 'acct_1'));
+      await repo.login(
+        baseUrl: 'https://test',
+        isHosted: false,
+        email: 'a',
+        password: 'b',
+      );
+      expect(repo.session.value!.reactIsDefaultWebApp, isFalse);
+
+      http.Request? put;
+      repo.apiClient = ApiClient(
+        credentials: repo.credentials,
+        passwordCache: PasswordCache(),
+        onUnauthorized: () async {},
+        httpClient: MockClient((req) async {
+          if (req.method == 'PUT' &&
+              req.url.path == '/api/v1/accounts/acct_1') {
+            put = req;
+            return http.Response(
+              jsonEncode({
+                'data': {'id': 'acct_1', 'set_react_as_default_ap': true},
+              }),
+              200,
+            );
+          }
+          return http.Response('not found', 404);
+        }),
+      );
+
+      await repo.setReactAsDefaultWebApp(true);
+
+      expect(put, isNotNull);
+      expect(jsonDecode(put!.body), {'set_react_as_default_ap': true});
+      expect(put!.headers['Idempotency-Key'], isNotEmpty);
+      expect(repo.session.value!.reactIsDefaultWebApp, isTrue);
+      // The rest of the account is untouched.
+      expect(repo.session.value!.plan, 'pro');
+
+      final restoreRepo = AuthRepository(
+        db: db,
+        authService: _FakeAuthService(),
+        tokenStorage: storage,
+        passwordCache: passwordCache,
+      );
+      await restoreRepo.restore();
+      expect(restoreRepo.session.value!.reactIsDefaultWebApp, isTrue);
+      expect(restoreRepo.session.value!.plan, 'pro');
+    });
+
+    test('setReactAsDefaultWebApp leaves everything as it was when the '
+        'server refuses', () async {
+      authService.queueLogin(_envelope(accountId: 'acct_1'));
+      await repo.login(
+        baseUrl: 'https://test',
+        isHosted: false,
+        email: 'a',
+        password: 'b',
+      );
+      repo.apiClient = ApiClient(
+        credentials: repo.credentials,
+        passwordCache: PasswordCache(),
+        onUnauthorized: () async {},
+        httpClient: MockClient(
+          (req) async => http.Response(
+            jsonEncode({'message': 'This action is unauthorized.'}),
+            403,
+          ),
+        ),
+      );
+
+      await expectLater(repo.setReactAsDefaultWebApp(true), throwsA(anything));
+
+      expect(repo.session.value, isNotNull);
+      expect(repo.session.value!.reactIsDefaultWebApp, isFalse);
+      final rows = await db.companiesDao.allAccounts();
+      final stored = jsonDecode(rows.single.featuresJson!) as Map;
+      expect(stored['set_react_as_default_ap'], isFalse);
+    });
+
+    test('setReactAsDefaultWebApp(false) switches back: PUTs false and '
+        'clears the flag everywhere', () async {
+      authService.queueLogin(
+        _envelope(accountId: 'acct_1', setReactAsDefaultAp: true),
+      );
+      await repo.login(
+        baseUrl: 'https://test',
+        isHosted: false,
+        email: 'a',
+        password: 'b',
+      );
+      expect(repo.session.value!.reactIsDefaultWebApp, isTrue);
+
+      http.Request? put;
+      repo.apiClient = ApiClient(
+        credentials: repo.credentials,
+        passwordCache: PasswordCache(),
+        onUnauthorized: () async {},
+        httpClient: MockClient((req) async {
+          if (req.method == 'PUT' &&
+              req.url.path == '/api/v1/accounts/acct_1') {
+            put = req;
+            return http.Response(
+              jsonEncode({
+                'data': {'id': 'acct_1', 'set_react_as_default_ap': false},
+              }),
+              200,
+            );
+          }
+          return http.Response('not found', 404);
+        }),
+      );
+
+      await repo.setReactAsDefaultWebApp(false);
+
+      expect(jsonDecode(put!.body), {'set_react_as_default_ap': false});
+      expect(repo.session.value!.reactIsDefaultWebApp, isFalse);
+      final rows = await db.companiesDao.allAccounts();
+      final stored = jsonDecode(rows.single.featuresJson!) as Map;
+      expect(stored['set_react_as_default_ap'], isFalse);
+    });
   });
 
   // `data[N].account` is each company's OWN account, and a user can hold

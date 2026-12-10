@@ -1268,6 +1268,7 @@ Field-level breakdown of every option under each settings panel. Source of truth
 | Account ID (read-only) | ✅ | ✅ | ✅ | ✅ | |
 | Account email (read-only) | ✅ | ✅ | ✅ | ✅ | |
 | Set Default Company | ✅ | ✅ | ✅ | ✅ | |
+| Make the self-hosted server open Invoice Ninja Web, and Switch back (`set_react_as_default_ap`; owner / admin, not white-labeled; confirmed; web offers a reload) | ❌ | 🟡 | ✅ | | v1 sets it, no way back |
 | Activate / deactivate company | ✅ | ✅ | ✅ | ✅ | |
 | Enable PDF Markdown | ✅ | ✅ | ✅ | ✅ | |
 | Enable Email Markdown | ✅ | ✅ | ✅ | ✅ | |

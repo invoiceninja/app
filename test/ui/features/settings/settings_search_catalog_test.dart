@@ -380,6 +380,50 @@ void main() {
       expect(offered(admin(shows: true)), isTrue);
     });
 
+    // Overview's Web App card renders only for a self-hosted owner or admin
+    // on a server that is not white-labeled (`webAppDefaultSectionShown`).
+    test('Web App only where its card renders', () {
+      final l10n = bundledLocalization();
+      bool offered(SettingsSearchScope? scope) =>
+          searchSettings(l10n.lookup('web_app'), l10n, scope: scope).any(
+            (h) =>
+                h.route == '/settings/account_management/overview' &&
+                h.fieldKey == 'web_app',
+          );
+      SettingsSearchScope from({
+        bool isHosted = false,
+        bool isOwner = true,
+        String plan = '',
+      }) => SettingsSearchScope.from(
+        AuthSession(
+          baseUrl: 'https://in.example.com',
+          isHosted: isHosted,
+          accountId: 'a1',
+          plan: plan,
+          companies: [
+            AuthCompany(
+              id: 'c1',
+              name: 'Acme',
+              displayName: 'Acme',
+              permissions: '',
+              isAdmin: false,
+              isOwner: isOwner,
+            ),
+          ],
+          currentCompanyId: 'c1',
+        ),
+        SettingsLevelController(),
+        serverVersion: null,
+      );
+
+      expect(offered(from()), isTrue);
+      expect(offered(from(isHosted: true)), isFalse);
+      expect(offered(from(isOwner: false)), isFalse);
+      expect(offered(from(plan: 'white_label')), isFalse);
+      // Absent on most sessions, so no scope fails closed.
+      expect(offered(null), isFalse);
+    });
+
     group('Device Settings cards that render only somewhere', () {
       final l10n = bundledLocalization();
       // Every label of [keys] that reaches Device Settings under [scope].

@@ -3438,5 +3438,16 @@
   "timer_stopped_earlier": "Baigėte anksčiau? Pasirinkite laiką",
   "timer_open_task": "Atidaryti užduotį",
   "timer_choose_task": "Pasirinkti užduotį",
-  "timer_switch": "Perjungti…"
+  "timer_switch": "Perjungti…",
+  "use_invoice_ninja_web": "Naudoti Invoice Ninja Web",
+  "web_app_default_help": "Jūsų serverio žiniatinklio adresas atidaro šią programą. Galite nustatyti, kad vietoj jos būtų atidaromas Invoice Ninja Web, visiems serverio naudotojams.",
+  "web_app_default_confirm": "Jūsų serverio žiniatinklio adresas vietoj šios programos atidarys Invoice Ninja Web, visiems serverio naudotojams. Invoice Ninja Web neturi nustatymo grįžti atgal; grįžti galite čia, kompiuterio ar mobiliojoje programoje.",
+  "web_app_default_is_react": "Jūsų serverio žiniatinklio adresas atidaro Invoice Ninja Web, visiems serverio naudotojams.",
+  "web_app_default_switched_native": "Jūsų serverio žiniatinklio adresas dabar atidaro Invoice Ninja Web. Ši programa veikia kaip anksčiau.",
+  "web_app_default_switched_web": "Jūsų serverio žiniatinklio adresas dabar atidaro Invoice Ninja Web. Įkelkite puslapį iš naujo, kad jį atidarytumėte.",
+  "reload_now": "Įkelti iš naujo dabar",
+  "switch_back": "Grįžti atgal",
+  "web_app_default_switch_back_confirm": "Jūsų serverio žiniatinklio adresas vėl atidarys šią programą, visiems serverio naudotojams.",
+  "web_app_default_switched_back_native": "Jūsų serverio žiniatinklio adresas vėl atidaro šią programą.",
+  "web_app_default_switched_back_web": "Jūsų serverio žiniatinklio adresas vėl atidaro šią programą. Įkelkite puslapį iš naujo, kad ją atidarytumėte."
 }

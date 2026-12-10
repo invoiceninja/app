@@ -3480,5 +3480,16 @@
   "timer_stopped_earlier": "Eerder gestopt? Kies de tijd",
   "timer_open_task": "Taak openen",
   "timer_choose_task": "Taak kiezen",
-  "timer_switch": "Wisselen…"
+  "timer_switch": "Wisselen…",
+  "use_invoice_ninja_web": "Invoice Ninja Web gebruiken",
+  "web_app_default_help": "Het webadres van je server opent deze app. Je kunt het in plaats daarvan Invoice Ninja Web laten openen, voor iedereen die de server gebruikt.",
+  "web_app_default_confirm": "Het webadres van je server opent dan Invoice Ninja Web in plaats van deze app, voor iedereen die de server gebruikt. Invoice Ninja Web heeft geen instelling om terug te schakelen; je kunt hier terugschakelen, in de desktop- of mobiele app.",
+  "web_app_default_is_react": "Het webadres van je server opent Invoice Ninja Web, voor iedereen die de server gebruikt.",
+  "web_app_default_switched_native": "Het webadres van je server opent nu Invoice Ninja Web. Deze app werkt zoals voorheen.",
+  "web_app_default_switched_web": "Het webadres van je server opent nu Invoice Ninja Web. Laad de pagina opnieuw om het te openen.",
+  "reload_now": "Nu opnieuw laden",
+  "switch_back": "Terugschakelen",
+  "web_app_default_switch_back_confirm": "Het webadres van je server opent dan weer deze app, voor iedereen die de server gebruikt.",
+  "web_app_default_switched_back_native": "Het webadres van je server opent weer deze app.",
+  "web_app_default_switched_back_web": "Het webadres van je server opent weer deze app. Laad de pagina opnieuw om hem te openen."
 }

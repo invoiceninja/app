@@ -3488,5 +3488,16 @@
   "timer_stopped_earlier": "زودتر تمام کردید؟ زمان را انتخاب کنید",
   "timer_open_task": "باز کردن وظیفه",
   "timer_choose_task": "انتخاب وظیفه",
-  "timer_switch": "تعویض…"
+  "timer_switch": "تعویض…",
+  "use_invoice_ninja_web": "استفاده از Invoice Ninja Web",
+  "web_app_default_help": "آدرس وب سرور شما این برنامه را باز می‌کند. می‌توانید کاری کنید که به جای آن Invoice Ninja Web باز شود، برای همه کسانی که از سرور استفاده می‌کنند.",
+  "web_app_default_confirm": "آدرس وب سرور شما به جای این برنامه Invoice Ninja Web را باز خواهد کرد، برای همه کسانی که از سرور استفاده می‌کنند. Invoice Ninja Web تنظیمی برای بازگشت ندارد؛ می‌توانید از همین‌جا، در برنامه دسکتاپ یا موبایل، برگردید.",
+  "web_app_default_is_react": "آدرس وب سرور شما Invoice Ninja Web را باز می‌کند، برای همه کسانی که از سرور استفاده می‌کنند.",
+  "web_app_default_switched_native": "آدرس وب سرور شما اکنون Invoice Ninja Web را باز می‌کند. این برنامه مانند قبل کار می‌کند.",
+  "web_app_default_switched_web": "آدرس وب سرور شما اکنون Invoice Ninja Web را باز می‌کند. برای باز کردن آن، صفحه را دوباره بارگیری کنید.",
+  "reload_now": "بارگیری دوباره",
+  "switch_back": "بازگشت",
+  "web_app_default_switch_back_confirm": "آدرس وب سرور شما دوباره این برنامه را باز خواهد کرد، برای همه کسانی که از سرور استفاده می‌کنند.",
+  "web_app_default_switched_back_native": "آدرس وب سرور شما دوباره این برنامه را باز می‌کند.",
+  "web_app_default_switched_back_web": "آدرس وب سرور شما دوباره این برنامه را باز می‌کند. برای باز کردن آن، صفحه را دوباره بارگیری کنید."
 }

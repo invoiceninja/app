@@ -730,6 +730,12 @@ abstract class AccountEnvelopeApi with _$AccountEnvelopeApi {
     @JsonKey(name: 'enablebanking_enabled')
     @Default(false)
     bool enableBankingEnabled,
+    // Self-hosted: the server opens Invoice Ninja Web (React) at its root
+    // instead of this app (`BaseController::flutterRoute`). Set from
+    // Account Management (docs/web-deploy.md).
+    @JsonKey(name: 'set_react_as_default_ap')
+    @Default(false)
+    bool setReactAsDefaultAp,
   }) = _AccountEnvelopeApi;
 
   factory AccountEnvelopeApi.fromJson(Map<String, dynamic> json) =>

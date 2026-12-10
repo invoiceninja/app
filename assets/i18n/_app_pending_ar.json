@@ -3396,5 +3396,16 @@
   "timer_stopped_earlier": "توقفت قبل ذلك؟ اختر الوقت",
   "timer_open_task": "فتح المهمة",
   "timer_choose_task": "اختيار مهمة",
-  "timer_switch": "تبديل…"
+  "timer_switch": "تبديل…",
+  "use_invoice_ninja_web": "استخدم Invoice Ninja Web",
+  "web_app_default_help": "يفتح عنوان الويب الخاص بخادمك هذا التطبيق. يمكنك جعله يفتح Invoice Ninja Web بدلاً من ذلك، لكل من يستخدم الخادم.",
+  "web_app_default_confirm": "سيفتح عنوان الويب الخاص بخادمك Invoice Ninja Web بدلاً من هذا التطبيق، لكل من يستخدم الخادم. لا يحتوي Invoice Ninja Web على إعداد للرجوع؛ يمكنك الرجوع من هنا، في تطبيق سطح المكتب أو الهاتف.",
+  "web_app_default_is_react": "يفتح عنوان الويب الخاص بخادمك Invoice Ninja Web، لكل من يستخدم الخادم.",
+  "web_app_default_switched_native": "أصبح عنوان الويب الخاص بخادمك يفتح Invoice Ninja Web. يعمل هذا التطبيق كما كان من قبل.",
+  "web_app_default_switched_web": "أصبح عنوان الويب الخاص بخادمك يفتح Invoice Ninja Web. أعد تحميل الصفحة لفتحه.",
+  "reload_now": "إعادة التحميل الآن",
+  "switch_back": "الرجوع",
+  "web_app_default_switch_back_confirm": "سيفتح عنوان الويب الخاص بخادمك هذا التطبيق مرة أخرى، لكل من يستخدم الخادم.",
+  "web_app_default_switched_back_native": "أصبح عنوان الويب الخاص بخادمك يفتح هذا التطبيق مرة أخرى.",
+  "web_app_default_switched_back_web": "أصبح عنوان الويب الخاص بخادمك يفتح هذا التطبيق مرة أخرى. أعد تحميل الصفحة لفتحه."
 }

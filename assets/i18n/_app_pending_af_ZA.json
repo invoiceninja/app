@@ -3403,5 +3403,16 @@
   "timer_stopped_earlier": "Vroeër gestop? Kies die tyd",
   "timer_open_task": "Maak taak oop",
   "timer_choose_task": "Kies taak",
-  "timer_switch": "Wissel…"
+  "timer_switch": "Wissel…",
+  "use_invoice_ninja_web": "Gebruik Invoice Ninja Web",
+  "web_app_default_help": "Jou bediener se webadres maak hierdie toep oop. Jy kan dit eerder Invoice Ninja Web laat oopmaak, vir almal wat die bediener gebruik.",
+  "web_app_default_confirm": "Jou bediener se webadres sal Invoice Ninja Web oopmaak in plaas van hierdie toep, vir almal wat die bediener gebruik. Invoice Ninja Web het geen instelling om terug te skakel nie; jy kan hier terugskakel, in die rekenaar- of mobiele toep.",
+  "web_app_default_is_react": "Jou bediener se webadres maak Invoice Ninja Web oop, vir almal wat die bediener gebruik.",
+  "web_app_default_switched_native": "Jou bediener se webadres maak nou Invoice Ninja Web oop. Hierdie toep werk soos voorheen.",
+  "web_app_default_switched_web": "Jou bediener se webadres maak nou Invoice Ninja Web oop. Herlaai die bladsy om dit oop te maak.",
+  "reload_now": "Herlaai nou",
+  "switch_back": "Skakel terug",
+  "web_app_default_switch_back_confirm": "Jou bediener se webadres sal weer hierdie toep oopmaak, vir almal wat die bediener gebruik.",
+  "web_app_default_switched_back_native": "Jou bediener se webadres maak weer hierdie toep oop.",
+  "web_app_default_switched_back_web": "Jou bediener se webadres maak weer hierdie toep oop. Herlaai die bladsy om dit oop te maak."
 }

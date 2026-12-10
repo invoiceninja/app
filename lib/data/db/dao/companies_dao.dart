@@ -124,6 +124,15 @@ class CompaniesDao extends DatabaseAccessor<AppDatabase>
   Future<void> upsertAccount(AccountsCompanion row) =>
       into(accounts).insertOnConflictUpdate(row);
 
+  /// Rewrites one account's stored envelope blob — after an account-level
+  /// change the server confirmed, so a restore reads it before the next
+  /// `/refresh` (which would otherwise be the only writer).
+  Future<void> setAccountFeaturesJson(String accountId, String json) async {
+    await (update(accounts)..where((a) => a.id.equals(accountId))).write(
+      AccountsCompanion(featuresJson: Value(json)),
+    );
+  }
+
   /// Full-sync reconciliation: drop the companies the response no longer
   /// carries and the accounts none of its companies belong to ([accountIds]
   /// — one user can hold companies of several accounts), and leave every

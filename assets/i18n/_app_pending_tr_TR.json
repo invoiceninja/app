@@ -3484,5 +3484,16 @@
   "timer_stopped_earlier": "Daha önce mi bıraktınız? Saati seçin",
   "timer_open_task": "Görevi aç",
   "timer_choose_task": "Görev seç",
-  "timer_switch": "Değiştir…"
+  "timer_switch": "Değiştir…",
+  "use_invoice_ninja_web": "Invoice Ninja Web'i kullan",
+  "web_app_default_help": "Sunucunuzun web adresi bu uygulamayı açıyor. Bunun yerine Invoice Ninja Web'i açmasını sağlayabilirsiniz; bu, sunucuyu kullanan herkes için geçerlidir.",
+  "web_app_default_confirm": "Sunucunuzun web adresi, sunucuyu kullanan herkes için bu uygulama yerine Invoice Ninja Web'i açacak. Invoice Ninja Web'de geri dönme ayarı yoktur; buradan, masaüstü veya mobil uygulamada geri dönebilirsiniz.",
+  "web_app_default_is_react": "Sunucunuzun web adresi, sunucuyu kullanan herkes için Invoice Ninja Web'i açıyor.",
+  "web_app_default_switched_native": "Sunucunuzun web adresi artık Invoice Ninja Web'i açıyor. Bu uygulama eskisi gibi çalışır.",
+  "web_app_default_switched_web": "Sunucunuzun web adresi artık Invoice Ninja Web'i açıyor. Açmak için sayfayı yeniden yükleyin.",
+  "reload_now": "Şimdi yeniden yükle",
+  "switch_back": "Geri dön",
+  "web_app_default_switch_back_confirm": "Sunucunuzun web adresi, sunucuyu kullanan herkes için yeniden bu uygulamayı açacak.",
+  "web_app_default_switched_back_native": "Sunucunuzun web adresi yeniden bu uygulamayı açıyor.",
+  "web_app_default_switched_back_web": "Sunucunuzun web adresi yeniden bu uygulamayı açıyor. Açmak için sayfayı yeniden yükleyin."
 }

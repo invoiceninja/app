@@ -3400,5 +3400,16 @@
   "timer_stopped_earlier": "Lopetitko aiemmin? Valitse aika",
   "timer_open_task": "Avaa tehtävä",
   "timer_choose_task": "Valitse tehtävä",
-  "timer_switch": "Vaihda…"
+  "timer_switch": "Vaihda…",
+  "use_invoice_ninja_web": "Käytä Invoice Ninja Webiä",
+  "web_app_default_help": "Palvelimesi verkko-osoite avaa tämän sovelluksen. Voit määrittää sen avaamaan sen sijaan Invoice Ninja Webin, kaikille palvelimen käyttäjille.",
+  "web_app_default_confirm": "Palvelimesi verkko-osoite avaa tämän sovelluksen sijaan Invoice Ninja Webin, kaikille palvelimen käyttäjille. Invoice Ninja Webissä ei ole asetusta takaisin vaihtamiseen; voit vaihtaa takaisin täällä, työpöytä- tai mobiilisovelluksessa.",
+  "web_app_default_is_react": "Palvelimesi verkko-osoite avaa Invoice Ninja Webin, kaikille palvelimen käyttäjille.",
+  "web_app_default_switched_native": "Palvelimesi verkko-osoite avaa nyt Invoice Ninja Webin. Tämä sovellus toimii kuten ennenkin.",
+  "web_app_default_switched_web": "Palvelimesi verkko-osoite avaa nyt Invoice Ninja Webin. Lataa sivu uudelleen avataksesi sen.",
+  "reload_now": "Lataa uudelleen nyt",
+  "switch_back": "Vaihda takaisin",
+  "web_app_default_switch_back_confirm": "Palvelimesi verkko-osoite avaa taas tämän sovelluksen, kaikille palvelimen käyttäjille.",
+  "web_app_default_switched_back_native": "Palvelimesi verkko-osoite avaa taas tämän sovelluksen.",
+  "web_app_default_switched_back_web": "Palvelimesi verkko-osoite avaa taas tämän sovelluksen. Lataa sivu uudelleen avataksesi sen."
 }

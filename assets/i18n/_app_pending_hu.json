@@ -3435,5 +3435,16 @@
   "timer_stopped_earlier": "Korábban abbahagyta? Válassza ki az időt",
   "timer_open_task": "Feladat megnyitása",
   "timer_choose_task": "Feladat választása",
-  "timer_switch": "Váltás…"
+  "timer_switch": "Váltás…",
+  "use_invoice_ninja_web": "Invoice Ninja Web használata",
+  "web_app_default_help": "A szervered webcíme ezt az alkalmazást nyitja meg. Beállíthatod, hogy helyette az Invoice Ninja Web nyíljon meg, mindenkinek, aki a szervert használja.",
+  "web_app_default_confirm": "A szervered webcíme ezután az Invoice Ninja Web-et nyitja meg ezen alkalmazás helyett, mindenkinek, aki a szervert használja. Az Invoice Ninja Web-ben nincs beállítás a visszaváltáshoz; itt válthatsz vissza, az asztali vagy mobilalkalmazásban.",
+  "web_app_default_is_react": "A szervered webcíme az Invoice Ninja Web-et nyitja meg, mindenkinek, aki a szervert használja.",
+  "web_app_default_switched_native": "A szervered webcíme mostantól az Invoice Ninja Web-et nyitja meg. Ez az alkalmazás ugyanúgy működik, mint eddig.",
+  "web_app_default_switched_web": "A szervered webcíme mostantól az Invoice Ninja Web-et nyitja meg. Töltsd újra az oldalt a megnyitásához.",
+  "reload_now": "Újratöltés most",
+  "switch_back": "Visszaváltás",
+  "web_app_default_switch_back_confirm": "A szervered webcíme ismét ezt az alkalmazást nyitja meg, mindenkinek, aki a szervert használja.",
+  "web_app_default_switched_back_native": "A szervered webcíme ismét ezt az alkalmazást nyitja meg.",
+  "web_app_default_switched_back_web": "A szervered webcíme ismét ezt az alkalmazást nyitja meg. Töltsd újra az oldalt a megnyitásához."
 }

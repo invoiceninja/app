@@ -3395,5 +3395,16 @@
   "timer_stopped_earlier": "Završili ste ranije? Izaberite vreme",
   "timer_open_task": "Otvori zadatak",
   "timer_choose_task": "Izaberi zadatak",
-  "timer_switch": "Promeni…"
+  "timer_switch": "Promeni…",
+  "use_invoice_ninja_web": "Koristi Invoice Ninja Web",
+  "web_app_default_help": "Veb adresa vašeg servera otvara ovu aplikaciju. Možete podesiti da umesto nje otvara Invoice Ninja Web, za sve koji koriste server.",
+  "web_app_default_confirm": "Veb adresa vašeg servera će otvarati Invoice Ninja Web umesto ove aplikacije, za sve koji koriste server. Invoice Ninja Web nema podešavanje za vraćanje; možete se vratiti ovde, u aplikaciji za računar ili telefon.",
+  "web_app_default_is_react": "Veb adresa vašeg servera otvara Invoice Ninja Web, za sve koji koriste server.",
+  "web_app_default_switched_native": "Veb adresa vašeg servera sada otvara Invoice Ninja Web. Ova aplikacija radi kao i ranije.",
+  "web_app_default_switched_web": "Veb adresa vašeg servera sada otvara Invoice Ninja Web. Ponovo učitajte stranicu da biste ga otvorili.",
+  "reload_now": "Ponovo učitaj sada",
+  "switch_back": "Vrati nazad",
+  "web_app_default_switch_back_confirm": "Veb adresa vašeg servera će ponovo otvarati ovu aplikaciju, za sve koji koriste server.",
+  "web_app_default_switched_back_native": "Veb adresa vašeg servera ponovo otvara ovu aplikaciju.",
+  "web_app_default_switched_back_web": "Veb adresa vašeg servera ponovo otvara ovu aplikaciju. Ponovo učitajte stranicu da biste je otvorili."
 }

@@ -31,6 +31,7 @@ import 'package:admin/ui/features/settings/views/basic/company_details/documents
 import 'package:admin/ui/features/settings/views/basic/company_details/logo_screen.dart';
 import 'package:admin/ui/features/settings/views/basic/account_management/danger_zone_screen.dart';
 import 'package:admin/ui/features/settings/views/basic/account_management/integrations_screen.dart';
+import 'package:admin/ui/features/settings/views/basic/account_management/overview_screen.dart';
 import 'package:admin/ui/features/settings/views/basic/backup_restore/backup_restore_shell.dart';
 import 'package:admin/ui/features/settings/views/basic/backup_restore/widgets/backup_tab.dart';
 import 'package:admin/ui/features/settings/views/basic/backup_restore/widgets/restore_tab.dart';
@@ -94,6 +95,7 @@ void main() {
         'client_portal/customize': kClientPortalCustomizeSearchKeys,
         'workflow_settings/': kWorkflowSettingsInvoicesSearchKeys,
         'workflow_settings/quotes': kWorkflowSettingsQuotesSearchKeys,
+        'account_management/overview': kAccountManagementOverviewSearchKeys,
         'account_management/danger_zone':
             kAccountManagementDangerZoneSearchKeys,
         'account_management/integrations':
@@ -443,6 +445,14 @@ final List<_TabUnderTest> _tabsUnderTest = [
       'lib/ui/features/settings/views/basic/import_export/e_invoice_import_section.dart',
     ],
     keys: kImportExportSearchKeys,
+  ),
+  const _TabUnderTest(
+    label: 'account_management/overview',
+    sourcePaths: [
+      'lib/ui/features/settings/views/basic/account_management/overview_screen.dart',
+      'lib/ui/features/settings/views/basic/account_management/web_app_section.dart',
+    ],
+    keys: kAccountManagementOverviewSearchKeys,
   ),
   const _TabUnderTest(
     label: 'account_management/danger_zone',

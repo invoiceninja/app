@@ -3402,5 +3402,16 @@
   "timer_stopped_earlier": "Berhenti lebih awal? Pilih waktunya",
   "timer_open_task": "Buka tugas",
   "timer_choose_task": "Pilih tugas",
-  "timer_switch": "Ganti…"
+  "timer_switch": "Ganti…",
+  "use_invoice_ninja_web": "Gunakan Invoice Ninja Web",
+  "web_app_default_help": "Alamat web server Anda membuka aplikasi ini. Anda dapat membuatnya membuka Invoice Ninja Web sebagai gantinya, untuk semua orang yang menggunakan server.",
+  "web_app_default_confirm": "Alamat web server Anda akan membuka Invoice Ninja Web alih-alih aplikasi ini, untuk semua orang yang menggunakan server. Invoice Ninja Web tidak memiliki pengaturan untuk beralih kembali; Anda dapat beralih kembali di sini, di aplikasi desktop atau seluler.",
+  "web_app_default_is_react": "Alamat web server Anda membuka Invoice Ninja Web, untuk semua orang yang menggunakan server.",
+  "web_app_default_switched_native": "Alamat web server Anda sekarang membuka Invoice Ninja Web. Aplikasi ini berfungsi seperti sebelumnya.",
+  "web_app_default_switched_web": "Alamat web server Anda sekarang membuka Invoice Ninja Web. Muat ulang halaman untuk membukanya.",
+  "reload_now": "Muat ulang sekarang",
+  "switch_back": "Beralih kembali",
+  "web_app_default_switch_back_confirm": "Alamat web server Anda akan membuka aplikasi ini lagi, untuk semua orang yang menggunakan server.",
+  "web_app_default_switched_back_native": "Alamat web server Anda membuka aplikasi ini lagi.",
+  "web_app_default_switched_back_web": "Alamat web server Anda membuka aplikasi ini lagi. Muat ulang halaman untuk membukanya."
 }

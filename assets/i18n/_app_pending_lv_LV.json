@@ -3486,5 +3486,16 @@
   "timer_stopped_earlier": "Beidzāt agrāk? Izvēlieties laiku",
   "timer_open_task": "Atvērt uzdevumu",
   "timer_choose_task": "Izvēlēties uzdevumu",
-  "timer_switch": "Pārslēgt…"
+  "timer_switch": "Pārslēgt…",
+  "use_invoice_ninja_web": "Izmantot Invoice Ninja Web",
+  "web_app_default_help": "Jūsu servera tīmekļa adrese atver šo lietotni. Varat iestatīt, lai tā vietā tiktu atvērts Invoice Ninja Web, visiem servera lietotājiem.",
+  "web_app_default_confirm": "Jūsu servera tīmekļa adrese šīs lietotnes vietā atvērs Invoice Ninja Web, visiem servera lietotājiem. Invoice Ninja Web nav iestatījuma, lai pārslēgtos atpakaļ; varat pārslēgties atpakaļ šeit, datora vai mobilajā lietotnē.",
+  "web_app_default_is_react": "Jūsu servera tīmekļa adrese atver Invoice Ninja Web, visiem servera lietotājiem.",
+  "web_app_default_switched_native": "Jūsu servera tīmekļa adrese tagad atver Invoice Ninja Web. Šī lietotne darbojas kā iepriekš.",
+  "web_app_default_switched_web": "Jūsu servera tīmekļa adrese tagad atver Invoice Ninja Web. Pārlādējiet lapu, lai to atvērtu.",
+  "reload_now": "Pārlādēt tagad",
+  "switch_back": "Pārslēgt atpakaļ",
+  "web_app_default_switch_back_confirm": "Jūsu servera tīmekļa adrese atkal atvērs šo lietotni, visiem servera lietotājiem.",
+  "web_app_default_switched_back_native": "Jūsu servera tīmekļa adrese atkal atver šo lietotni.",
+  "web_app_default_switched_back_web": "Jūsu servera tīmekļa adrese atkal atver šo lietotni. Pārlādējiet lapu, lai to atvērtu."
 }

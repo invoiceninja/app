@@ -3400,5 +3400,16 @@
   "timer_stopped_earlier": "Ho heu deixat abans? Trieu l'hora",
   "timer_open_task": "Obre la tasca",
   "timer_choose_task": "Tria una tasca",
-  "timer_switch": "Canvia…"
+  "timer_switch": "Canvia…",
+  "use_invoice_ninja_web": "Utilitza Invoice Ninja Web",
+  "web_app_default_help": "L'adreça web del vostre servidor obre aquesta aplicació. Podeu fer que obri Invoice Ninja Web, per a tothom qui utilitzi el servidor.",
+  "web_app_default_confirm": "L'adreça web del vostre servidor obrirà Invoice Ninja Web en lloc d'aquesta aplicació, per a tothom qui utilitzi el servidor. Invoice Ninja Web no té cap opció per tornar enrere; podeu tornar enrere aquí, a l'aplicació d'escriptori o mòbil.",
+  "web_app_default_is_react": "L'adreça web del vostre servidor obre Invoice Ninja Web, per a tothom qui utilitzi el servidor.",
+  "web_app_default_switched_native": "L'adreça web del vostre servidor ara obre Invoice Ninja Web. Aquesta aplicació funciona com abans.",
+  "web_app_default_switched_web": "L'adreça web del vostre servidor ara obre Invoice Ninja Web. Torneu a carregar la pàgina per obrir-lo.",
+  "reload_now": "Torna a carregar ara",
+  "switch_back": "Torna enrere",
+  "web_app_default_switch_back_confirm": "L'adreça web del vostre servidor tornarà a obrir aquesta aplicació, per a tothom qui utilitzi el servidor.",
+  "web_app_default_switched_back_native": "L'adreça web del vostre servidor torna a obrir aquesta aplicació.",
+  "web_app_default_switched_back_web": "L'adreça web del vostre servidor torna a obrir aquesta aplicació. Torneu a carregar la pàgina per obrir-la."
 }

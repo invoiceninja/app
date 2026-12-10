@@ -90,6 +90,7 @@ class AuthSession {
     this.serverLatestVersion = '',
     this.isDocker = false,
     this.disableAutoUpdate = false,
+    this.reactIsDefaultWebApp = false,
   });
 
   final String baseUrl;
@@ -267,6 +268,12 @@ class AuthSession {
   /// `account.disable_auto_update` — the server's `DISABLE_AUTO_UPDATE`; the
   /// app offers no update at all.
   final bool disableAutoUpdate;
+
+  /// `account.set_react_as_default_ap` — a self-hosted server opens Invoice
+  /// Ninja Web (React) at its web address instead of this app
+  /// (`BaseController::flutterRoute`). Set from Account Management → Overview
+  /// (`AuthRepository.setReactAsDefaultWebApp`, docs/web-deploy.md).
+  final bool reactIsDefaultWebApp;
 
   /// Whether a send-email `cc_email` reaches anyone: the server drops it
   /// unless the install is self-hosted or the hosted account is premium
@@ -572,6 +579,7 @@ class AuthSession {
         serverLatestVersion: a.latestVersion,
         isDocker: a.isDocker,
         disableAutoUpdate: a.disableAutoUpdate,
+        reactIsDefaultWebApp: a.setReactAsDefaultAp,
       );
 
   /// Every account-level field takes a parameter so a company switch can swap
@@ -604,6 +612,7 @@ class AuthSession {
     String? serverLatestVersion,
     bool? isDocker,
     bool? disableAutoUpdate,
+    bool? reactIsDefaultWebApp,
     bool? googleTwoFactorEnabled,
     bool? verifiedPhoneNumber,
     String? userPhone,
@@ -655,6 +664,7 @@ class AuthSession {
     serverLatestVersion: serverLatestVersion ?? this.serverLatestVersion,
     isDocker: isDocker ?? this.isDocker,
     disableAutoUpdate: disableAutoUpdate ?? this.disableAutoUpdate,
+    reactIsDefaultWebApp: reactIsDefaultWebApp ?? this.reactIsDefaultWebApp,
   );
 }
 

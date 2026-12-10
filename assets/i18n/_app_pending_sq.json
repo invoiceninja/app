@@ -3482,5 +3482,16 @@
   "timer_stopped_earlier": "U ndalët më herët? Zgjidhni orën",
   "timer_open_task": "Hap detyrën",
   "timer_choose_task": "Zgjidh detyrën",
-  "timer_switch": "Ndërro…"
+  "timer_switch": "Ndërro…",
+  "use_invoice_ninja_web": "Përdor Invoice Ninja Web",
+  "web_app_default_help": "Adresa web e serverit tuaj hap këtë aplikacion. Mund ta bëni që të hapë Invoice Ninja Web në vend të tij, për të gjithë ata që përdorin serverin.",
+  "web_app_default_confirm": "Adresa web e serverit tuaj do të hapë Invoice Ninja Web në vend të këtij aplikacioni, për të gjithë ata që përdorin serverin. Invoice Ninja Web nuk ka cilësim për t'u kthyer; mund të ktheheni këtu, në aplikacionin për kompjuter ose celular.",
+  "web_app_default_is_react": "Adresa web e serverit tuaj hap Invoice Ninja Web, për të gjithë ata që përdorin serverin.",
+  "web_app_default_switched_native": "Adresa web e serverit tuaj tani hap Invoice Ninja Web. Ky aplikacion funksionon si më parë.",
+  "web_app_default_switched_web": "Adresa web e serverit tuaj tani hap Invoice Ninja Web. Ringarkoni faqen për ta hapur.",
+  "reload_now": "Ringarko tani",
+  "switch_back": "Kthehu",
+  "web_app_default_switch_back_confirm": "Adresa web e serverit tuaj do të hapë përsëri këtë aplikacion, për të gjithë ata që përdorin serverin.",
+  "web_app_default_switched_back_native": "Adresa web e serverit tuaj hap përsëri këtë aplikacion.",
+  "web_app_default_switched_back_web": "Adresa web e serverit tuaj hap përsëri këtë aplikacion. Ringarkoni faqen për ta hapur."
 }

@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:collection/collection.dart';
 import 'package:crypto/crypto.dart';
 import 'package:logging/logging.dart';
+import 'package:uuid/uuid.dart';
 
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/models/api/login_response_api_model.dart';
@@ -1393,6 +1394,54 @@ class AuthRepository {
     // Plan / feature flags live on the account envelope, which the server
     // doesn't gate by `updated_at` — force a full snapshot so they refresh.
     await refresh(fullSync: true);
+  }
+
+  /// Self-hosted only: make Invoice Ninja Web (React) what the server opens
+  /// at its web address instead of this app ([on] true), or this app again
+  /// ([on] false) — `PUT /api/v1/accounts/{id}` with
+  /// `set_react_as_default_ap` (`AccountController::update`, which only
+  /// an admin or owner of the account may call, and which keeps no other
+  /// field). The server reads the flag in `BaseController::flutterRoute`.
+  ///
+  /// Sent now or not at all, never queued: it changes what the server serves,
+  /// so the screen needs the answer at the tap (docs/architecture.md § Every
+  /// write goes through the outbox). On success the account's flag is
+  /// written to memory, the stored envelope and the session at once, read
+  /// from the server's answer; a later `/refresh` carries it too. Throws on
+  /// transport / HTTP failure, leaving everything as it was.
+  Future<void> setReactAsDefaultWebApp(bool on) async {
+    final s = _session.value;
+    final accountId = s?.accountId ?? '';
+    if (s == null || accountId.isEmpty) {
+      throw StateError('setReactAsDefaultWebApp called without an account');
+    }
+    final raw = await _requireApi.mutate(
+      method: 'PUT',
+      path: '/api/v1/accounts/$accountId',
+      idempotencyKey: const Uuid().v4(),
+      body: {'set_react_as_default_ap': on},
+    );
+    // The answer is the account (`AccountTransformer`); trust its flag, and
+    // what was asked for when it says nothing.
+    var value = on;
+    if (raw is Map && raw['data'] is Map) {
+      final v = (raw['data'] as Map)['set_react_as_default_ap'];
+      if (v is bool) value = v;
+    }
+    final a = _accountsById[accountId];
+    if (a != null) {
+      final patched = a.copyWith(setReactAsDefaultAp: value);
+      _accountsById = {..._accountsById, accountId: patched};
+      await _db.companiesDao.setAccountFeaturesJson(
+        accountId,
+        jsonEncode(patched.toJson()),
+      );
+    }
+    // Re-read: a company switch may have landed during the request.
+    final now = _session.value;
+    if (now != null && now.accountId == accountId) {
+      _session.value = now.copyWith(reactIsDefaultWebApp: value);
+    }
   }
 
   /// Pull `/api/v1/refresh` and re-persist the session. Used by [addCompany]
@@ -2962,6 +3011,7 @@ class AuthRepository {
       latestVersion: asStr(decoded['latest_version']),
       isDocker: decoded['is_docker'] == true,
       disableAutoUpdate: decoded['disable_auto_update'] == true,
+      setReactAsDefaultAp: decoded['set_react_as_default_ap'] == true,
     );
   }
 

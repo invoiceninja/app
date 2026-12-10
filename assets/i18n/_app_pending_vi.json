@@ -3363,5 +3363,16 @@
   "timer_stopped_earlier": "Đã dừng sớm hơn? Chọn thời gian",
   "timer_open_task": "Mở nhiệm vụ",
   "timer_choose_task": "Chọn nhiệm vụ",
-  "timer_switch": "Chuyển…"
+  "timer_switch": "Chuyển…",
+  "use_invoice_ninja_web": "Dùng Invoice Ninja Web",
+  "web_app_default_help": "Địa chỉ web của máy chủ bạn mở ứng dụng này. Bạn có thể đặt để nó mở Invoice Ninja Web thay thế, cho tất cả những ai dùng máy chủ.",
+  "web_app_default_confirm": "Địa chỉ web của máy chủ bạn sẽ mở Invoice Ninja Web thay cho ứng dụng này, cho tất cả những ai dùng máy chủ. Invoice Ninja Web không có cài đặt để chuyển lại; bạn có thể chuyển lại tại đây, trong ứng dụng máy tính hoặc di động.",
+  "web_app_default_is_react": "Địa chỉ web của máy chủ bạn mở Invoice Ninja Web, cho tất cả những ai dùng máy chủ.",
+  "web_app_default_switched_native": "Địa chỉ web của máy chủ bạn giờ mở Invoice Ninja Web. Ứng dụng này vẫn hoạt động như trước.",
+  "web_app_default_switched_web": "Địa chỉ web của máy chủ bạn giờ mở Invoice Ninja Web. Hãy tải lại trang để mở nó.",
+  "reload_now": "Tải lại ngay",
+  "switch_back": "Chuyển lại",
+  "web_app_default_switch_back_confirm": "Địa chỉ web của máy chủ bạn sẽ mở lại ứng dụng này, cho tất cả những ai dùng máy chủ.",
+  "web_app_default_switched_back_native": "Địa chỉ web của máy chủ bạn đã mở lại ứng dụng này.",
+  "web_app_default_switched_back_web": "Địa chỉ web của máy chủ bạn đã mở lại ứng dụng này. Hãy tải lại trang để mở nó."
 }

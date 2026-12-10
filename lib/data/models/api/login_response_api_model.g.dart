@@ -482,6 +482,7 @@ _AccountEnvelopeApi _$AccountEnvelopeApiFromJson(Map<String, dynamic> json) =>
       docuninjaNumUsers: (json['docuninja_num_users'] as num?)?.toInt() ?? 0,
       nordigenEnabled: json['nordigen_enabled'] as bool?,
       enableBankingEnabled: json['enablebanking_enabled'] as bool? ?? false,
+      setReactAsDefaultAp: json['set_react_as_default_ap'] as bool? ?? false,
     );
 
 Map<String, dynamic> _$AccountEnvelopeApiToJson(_AccountEnvelopeApi instance) =>
@@ -508,4 +509,5 @@ Map<String, dynamic> _$AccountEnvelopeApiToJson(_AccountEnvelopeApi instance) =>
       'docuninja_num_users': instance.docuninjaNumUsers,
       'nordigen_enabled': instance.nordigenEnabled,
       'enablebanking_enabled': instance.enableBankingEnabled,
+      'set_react_as_default_ap': instance.setReactAsDefaultAp,
     };

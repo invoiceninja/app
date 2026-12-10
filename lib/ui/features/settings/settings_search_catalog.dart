@@ -14,6 +14,7 @@ import 'package:admin/domain/assistant/assistant_availability.dart';
 import 'package:admin/domain/companion_apps.dart';
 import 'package:admin/domain/file_name_pattern.dart';
 import 'package:admin/domain/terminal/terminal_eligibility.dart';
+import 'package:admin/domain/web_app_default.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/l10n/tap_to_pay_names.dart';
 import 'package:admin/ui/core/widgets/in_scrollbar.dart';
@@ -26,6 +27,7 @@ import 'package:admin/ui/features/settings/views/advanced/tags_screen.dart';
 import 'package:admin/ui/features/settings/views/basic/account_management/assistant_settings_screen.dart';
 import 'package:admin/ui/features/settings/views/basic/account_management/danger_zone_screen.dart';
 import 'package:admin/ui/features/settings/views/basic/account_management/integrations_screen.dart';
+import 'package:admin/ui/features/settings/views/basic/account_management/overview_screen.dart';
 import 'package:admin/ui/features/settings/views/basic/account_management/plan_screen.dart';
 import 'package:admin/ui/features/settings/views/basic/account_management/quickbooks_screen.dart';
 import 'package:admin/ui/features/settings/views/basic/backup_restore/backup_restore_shell.dart';
@@ -739,6 +741,12 @@ bool _wordPressPluginShown(SettingsSearchScope? scope) =>
 bool _changePlanShown(SettingsSearchScope? scope) =>
     scope?.showsChangePlan ?? true;
 
+/// Overview's Web App card renders only for a self-hosted owner or admin,
+/// not white-labeled (`webAppDefaultSectionShown`). Without a scope it fails
+/// closed, unlike the other gates: the card is absent on most sessions.
+bool _webAppDefaultShown(SettingsSearchScope? scope) =>
+    scope?.showsWebAppDefault ?? false;
+
 bool _chromeExtensionShown(SettingsSearchScope? scope) =>
     scope?.showsChromeExtension ?? true;
 
@@ -913,20 +921,12 @@ const kSettingsSearchCatalog = <String, List<SettingsSearchTab>>{
       titleKey: 'plan',
       keyGates: {'change_plan': _changePlanShown},
     ),
-    SettingsSearchTab('overview', [
-      'account_id',
-      'email',
-      'set_default_company',
-      // Issue #104: the only searchable route to `auth.addCompany()`. The
-      // `CompanyPicker` sheet's row can never be one, and that sheet's entry
-      // point on a single-company mobile drawer is an unlabelled footer icon.
-      'new_company',
-      'activate_company',
-      'enable_pdf_markdown',
-      'enable_email_markdown',
-      'include_drafts',
-      'include_deleted',
-    ], titleKey: 'overview'),
+    SettingsSearchTab(
+      'overview',
+      kAccountManagementOverviewSearchKeys,
+      titleKey: 'overview',
+      keyGates: {'web_app': _webAppDefaultShown},
+    ),
     // Slug is still `enabled_modules`; the tab is labelled Modules.
     SettingsSearchTab('enabled_modules', ['modules'], titleKey: 'modules'),
     // The Integrations hub and the screens it opens — reached via Account
@@ -1485,6 +1485,7 @@ class SettingsSearchScope {
     this.showsCardReaders = true,
     this.supportsPortalLinks = false,
     this.showsAssistant = false,
+    this.showsWebAppDefault = false,
   });
 
   /// [session] null (not loaded yet) fails open on hosted, matching
@@ -1555,6 +1556,7 @@ class SettingsSearchScope {
             isHosted: session.isHosted,
             isDemo: session.isDemo,
           ).showsEntry,
+      showsWebAppDefault: webAppDefaultSectionShown(session),
     );
   }
 
@@ -1579,6 +1581,11 @@ class SettingsSearchScope {
   /// `assistantEntryFor`). False until the server reports it, so the opt-in
   /// page is never a search hit before launch.
   final bool showsAssistant;
+
+  /// Whether Account Management → Overview draws its Web App card
+  /// (`webAppDefaultSectionShown`): self-hosted, an owner or admin, not
+  /// white-labeled.
+  final bool showsWebAppDefault;
 
   /// Editing a client's or a group's settings. A company-only page opened
   /// from there renders under the "editing client X" banner with override

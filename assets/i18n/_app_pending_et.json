@@ -3396,5 +3396,16 @@
   "timer_stopped_earlier": "Lõpetasite varem? Valige aeg",
   "timer_open_task": "Ava ülesanne",
   "timer_choose_task": "Vali ülesanne",
-  "timer_switch": "Vaheta…"
+  "timer_switch": "Vaheta…",
+  "use_invoice_ninja_web": "Kasuta Invoice Ninja Webi",
+  "web_app_default_help": "Sinu serveri veebiaadress avab selle rakenduse. Saad panna selle hoopis Invoice Ninja Webi avama, kõigile, kes serverit kasutavad.",
+  "web_app_default_confirm": "Sinu serveri veebiaadress avab selle rakenduse asemel Invoice Ninja Webi, kõigile, kes serverit kasutavad. Invoice Ninja Webis pole tagasilülitamise seadet; saad tagasi lülitada siin, töölaua- või mobiilirakenduses.",
+  "web_app_default_is_react": "Sinu serveri veebiaadress avab Invoice Ninja Webi, kõigile, kes serverit kasutavad.",
+  "web_app_default_switched_native": "Sinu serveri veebiaadress avab nüüd Invoice Ninja Webi. See rakendus töötab nagu varem.",
+  "web_app_default_switched_web": "Sinu serveri veebiaadress avab nüüd Invoice Ninja Webi. Selle avamiseks laadi leht uuesti.",
+  "reload_now": "Laadi kohe uuesti",
+  "switch_back": "Lülita tagasi",
+  "web_app_default_switch_back_confirm": "Sinu serveri veebiaadress avab taas selle rakenduse, kõigile, kes serverit kasutavad.",
+  "web_app_default_switched_back_native": "Sinu serveri veebiaadress avab taas selle rakenduse.",
+  "web_app_default_switched_back_web": "Sinu serveri veebiaadress avab taas selle rakenduse. Selle avamiseks laadi leht uuesti."
 }

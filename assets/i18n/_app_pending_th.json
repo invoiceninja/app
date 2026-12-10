@@ -3482,5 +3482,16 @@
   "timer_stopped_earlier": "หยุดไปก่อนแล้ว? เลือกเวลา",
   "timer_open_task": "เปิดงาน",
   "timer_choose_task": "เลือกงาน",
-  "timer_switch": "สลับ…"
+  "timer_switch": "สลับ…",
+  "use_invoice_ninja_web": "ใช้ Invoice Ninja Web",
+  "web_app_default_help": "ที่อยู่เว็บของเซิร์ฟเวอร์ของคุณจะเปิดแอปนี้ คุณสามารถตั้งให้เปิด Invoice Ninja Web แทนได้ สำหรับทุกคนที่ใช้เซิร์ฟเวอร์",
+  "web_app_default_confirm": "ที่อยู่เว็บของเซิร์ฟเวอร์ของคุณจะเปิด Invoice Ninja Web แทนแอปนี้ สำหรับทุกคนที่ใช้เซิร์ฟเวอร์ Invoice Ninja Web ไม่มีการตั้งค่าให้สลับกลับ คุณสลับกลับได้ที่นี่ ในแอปเดสก์ท็อปหรือแอปมือถือ",
+  "web_app_default_is_react": "ที่อยู่เว็บของเซิร์ฟเวอร์ของคุณเปิด Invoice Ninja Web สำหรับทุกคนที่ใช้เซิร์ฟเวอร์",
+  "web_app_default_switched_native": "ตอนนี้ที่อยู่เว็บของเซิร์ฟเวอร์ของคุณเปิด Invoice Ninja Web แล้ว แอปนี้ยังทำงานเหมือนเดิม",
+  "web_app_default_switched_web": "ตอนนี้ที่อยู่เว็บของเซิร์ฟเวอร์ของคุณเปิด Invoice Ninja Web แล้ว โหลดหน้าใหม่เพื่อเปิด",
+  "reload_now": "โหลดใหม่ตอนนี้",
+  "switch_back": "สลับกลับ",
+  "web_app_default_switch_back_confirm": "ที่อยู่เว็บของเซิร์ฟเวอร์ของคุณจะเปิดแอปนี้อีกครั้ง สำหรับทุกคนที่ใช้เซิร์ฟเวอร์",
+  "web_app_default_switched_back_native": "ที่อยู่เว็บของเซิร์ฟเวอร์ของคุณเปิดแอปนี้อีกครั้งแล้ว",
+  "web_app_default_switched_back_web": "ที่อยู่เว็บของเซิร์ฟเวอร์ของคุณเปิดแอปนี้อีกครั้งแล้ว โหลดหน้าใหม่เพื่อเปิด"
 }

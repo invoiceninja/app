@@ -3468,5 +3468,16 @@
   "timer_stopped_earlier": "Ați oprit mai devreme? Alegeți ora",
   "timer_open_task": "Deschide task-ul",
   "timer_choose_task": "Alege task-ul",
-  "timer_switch": "Schimbă…"
+  "timer_switch": "Schimbă…",
+  "use_invoice_ninja_web": "Folosește Invoice Ninja Web",
+  "web_app_default_help": "Adresa web a serverului tău deschide această aplicație. O poți face să deschidă Invoice Ninja Web în schimb, pentru toți cei care folosesc serverul.",
+  "web_app_default_confirm": "Adresa web a serverului tău va deschide Invoice Ninja Web în locul acestei aplicații, pentru toți cei care folosesc serverul. Invoice Ninja Web nu are o setare pentru revenire; poți reveni de aici, în aplicația pentru desktop sau mobil.",
+  "web_app_default_is_react": "Adresa web a serverului tău deschide Invoice Ninja Web, pentru toți cei care folosesc serverul.",
+  "web_app_default_switched_native": "Adresa web a serverului tău deschide acum Invoice Ninja Web. Această aplicație funcționează ca înainte.",
+  "web_app_default_switched_web": "Adresa web a serverului tău deschide acum Invoice Ninja Web. Reîncarcă pagina pentru a-l deschide.",
+  "reload_now": "Reîncarcă acum",
+  "switch_back": "Revino",
+  "web_app_default_switch_back_confirm": "Adresa web a serverului tău va deschide din nou această aplicație, pentru toți cei care folosesc serverul.",
+  "web_app_default_switched_back_native": "Adresa web a serverului tău deschide din nou această aplicație.",
+  "web_app_default_switched_back_web": "Adresa web a serverului tău deschide din nou această aplicație. Reîncarcă pagina pentru a o deschide."
 }

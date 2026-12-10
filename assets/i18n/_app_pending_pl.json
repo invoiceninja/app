@@ -3399,5 +3399,16 @@
   "timer_stopped_earlier": "Zatrzymano wcześniej? Wybierz godzinę",
   "timer_open_task": "Otwórz zadanie",
   "timer_choose_task": "Wybierz zadanie",
-  "timer_switch": "Przełącz…"
+  "timer_switch": "Przełącz…",
+  "use_invoice_ninja_web": "Użyj Invoice Ninja Web",
+  "web_app_default_help": "Adres internetowy Twojego serwera otwiera tę aplikację. Możesz sprawić, by zamiast niej otwierał Invoice Ninja Web, dla wszystkich użytkowników serwera.",
+  "web_app_default_confirm": "Adres internetowy Twojego serwera będzie otwierał Invoice Ninja Web zamiast tej aplikacji, dla wszystkich użytkowników serwera. Invoice Ninja Web nie ma ustawienia powrotu; możesz wrócić tutaj, w aplikacji na komputer lub telefon.",
+  "web_app_default_is_react": "Adres internetowy Twojego serwera otwiera Invoice Ninja Web, dla wszystkich użytkowników serwera.",
+  "web_app_default_switched_native": "Adres internetowy Twojego serwera otwiera teraz Invoice Ninja Web. Ta aplikacja działa jak dotąd.",
+  "web_app_default_switched_web": "Adres internetowy Twojego serwera otwiera teraz Invoice Ninja Web. Odśwież stronę, aby go otworzyć.",
+  "reload_now": "Odśwież teraz",
+  "switch_back": "Przełącz z powrotem",
+  "web_app_default_switch_back_confirm": "Adres internetowy Twojego serwera znów będzie otwierał tę aplikację, dla wszystkich użytkowników serwera.",
+  "web_app_default_switched_back_native": "Adres internetowy Twojego serwera znów otwiera tę aplikację.",
+  "web_app_default_switched_back_web": "Adres internetowy Twojego serwera znów otwiera tę aplikację. Odśwież stronę, aby ją otworzyć."
 }

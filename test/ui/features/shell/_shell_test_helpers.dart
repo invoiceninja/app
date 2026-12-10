@@ -151,6 +151,9 @@ Future<ShellFixture> buildFixture({
   // a server older than v5.8.10 does.
   bool? nordigenEnabled,
   bool enableBankingEnabled = false,
+  // `account.set_react_as_default_ap`: the self-hosted server opens Invoice
+  // Ninja Web at its root instead of this app.
+  bool reactIsDefaultWebApp = false,
   bool online = false,
   // Every fixture session is hosted unless a test says otherwise — the
   // self-hosted case (server-version gates, `ServerFeatures`) passes false.
@@ -204,6 +207,7 @@ Future<ShellFixture> buildFixture({
             'has_iap_plan': hasIapPlan,
             if (nordigenEnabled != null) 'nordigen_enabled': nordigenEnabled,
             'enablebanking_enabled': enableBankingEnabled,
+            if (reactIsDefaultWebApp) 'set_react_as_default_ap': true,
           }),
         ),
         updatedAt: 0,
