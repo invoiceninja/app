@@ -7,7 +7,9 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/app/theme.dart';
 import 'package:admin/data/models/domain/company.dart';
+import 'package:admin/data/models/domain/tax_rate.dart';
 import 'package:admin/data/repositories/auth_repository.dart';
+import 'package:admin/data/repositories/tax_rate_repository.dart';
 import 'package:admin/ui/features/settings/widgets/form_section.dart';
 import 'package:admin/ui/features/settings/state/settings_level_controller.dart';
 import 'package:admin/ui/features/settings/view_models/settings_draft_view_model.dart';
@@ -65,9 +67,21 @@ class _FakeAuth implements AuthRepository {
       throw UnimplementedError(invocation.memberName.toString());
 }
 
+/// No rates defined: the picker draws its empty-state row.
+class _FakeTaxRates implements TaxRateRepository {
+  @override
+  Stream<List<TaxRate>> watchAll({required String companyId}) =>
+      Stream.value(const []);
+  @override
+  Object? noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError(invocation.memberName.toString());
+}
+
 class _FakeServices implements Services {
   @override
   final AuthRepository auth = _FakeAuth();
+  @override
+  final TaxRateRepository taxRates = _FakeTaxRates();
   @override
   Formatter? formatterIfReady(String companyId) => null;
   @override
@@ -79,9 +93,13 @@ Future<void> _pump(
   WidgetTester tester, {
   required SettingsLevel level,
   required bool calculateTaxes,
+  int enabledItemTaxRates = 0,
 }) async {
-  // No tax-rate slots, so no rate picker (and its repository) mounts.
-  final company = Company(id: 'co-A', calculateTaxes: calculateTaxes);
+  final company = Company(
+    id: 'co-A',
+    calculateTaxes: calculateTaxes,
+    enabledItemTaxRates: enabledItemTaxRates,
+  );
   final scope = SettingsLevelController();
   if (level != SettingsLevel.company) {
     scope.setLevel(level, targetId: 'target', targetName: 'Target');
@@ -141,5 +159,36 @@ void main() {
 
     expect(find.text('Invoice Item Tax Rates'), findsOneWidget);
     expect(find.text('Inclusive Taxes'), findsNothing);
+  });
+
+  // invoiceninja/app#247: with Calculate Taxes on, the server blanks the
+  // default tax rate on every company save (`UpdateCompanyRequest`), so the
+  // picked rate "went empty". The engine sets each line's tax then; there is
+  // no default to offer.
+  for (final level in SettingsLevel.values) {
+    testWidgets('${level.name} scope offers no Default Tax Rate while '
+        'Calculate Taxes is on', (tester) async {
+      await _pump(
+        tester,
+        level: level,
+        calculateTaxes: true,
+        enabledItemTaxRates: 1,
+      );
+
+      expect(find.text('Default Tax Rate'), findsNothing);
+    });
+  }
+
+  testWidgets('line-item taxes alone offer the Default Tax Rate', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      level: SettingsLevel.company,
+      calculateTaxes: false,
+      enabledItemTaxRates: 1,
+    );
+
+    expect(find.text('Default Tax Rate'), findsWidgets);
   });
 }

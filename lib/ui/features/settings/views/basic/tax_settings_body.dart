@@ -48,8 +48,8 @@ const kTaxSettingsSearchKeys = <String>[
 ///   * Section B — Default Tax Rates: picker rows for slots `1..enabledTaxRates`.
 ///     Visible when `enabledTaxRates >= 1`.
 ///   * Section B′ — Default Item Tax Rates: same picker shape, visible
-///     when `enabledItemTaxRates >= 1 && enabledTaxRates == 0` (matches
-///     React's `DefaultLineItemTaxes`).
+///     when `enabledItemTaxRates >= 1 && enabledTaxRates == 0` and Calculate
+///     Taxes is off (React's `DefaultLineItemTaxes`, which ignores the switch).
 ///   * Section C — Calculate Taxes: a toggle + (when on) the regional
 ///     editor (seller subregion + per-region accordions).
 class TaxSettingsBody extends StatelessWidget {
@@ -160,10 +160,14 @@ class TaxSettingsBody extends StatelessWidget {
 
         // ── Section B′ — Default Item Tax Rates ─────────────────────────
         // Mirrors React `DefaultLineItemTaxes` (shown when
-        // `enabled_item_tax_rates > 0 && !enabled_tax_rates`) — which stays
-        // visible when Calculate Taxes is on (it sets item rates to 1), so we
-        // deliberately do NOT gate this on `!calculateTaxes`.
-        if (invoiceTaxRates == 0 && itemTaxRates >= 1)
+        // `enabled_item_tax_rates > 0 && !enabled_tax_rates`) — except while
+        // Calculate Taxes is on, where React still shows it. The server
+        // blanks `tax_name1..3` / `tax_rate1..3` on every company save that
+        // carries `calculate_taxes: true` (`UpdateCompanyRequest::
+        // prepareForValidation`), and this app sends it on every save, so a
+        // picked rate came back empty (invoiceninja/app#247). The engine
+        // sets each line's tax then, so there is no default to pick.
+        if (!calculateTaxes && invoiceTaxRates == 0 && itemTaxRates >= 1)
           FormSection(
             title: context.tr('default_tax_rate'),
             children: [
