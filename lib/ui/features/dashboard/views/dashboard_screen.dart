@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/ui/features/tasks/timer_panel/timer_panel.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/app/services.dart';
@@ -262,10 +263,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
   /// and Scan Receipt right after Enter Expense where it can work: a phone or
   /// tablet (a camera; never web or desktop) on a plan that takes attachments
   /// — without them the photo would be dropped, leaving a plain New Expense.
-  List<QuickCreateOption> _createOptions(List<EntityType> creatable) {
+  List<QuickCreateOption> _createOptions(
+    List<EntityType> creatable, {
+    required bool wide,
+  }) {
     final scanReceipt =
         Env.isMobile &&
         (_services.auth.session.value?.canAttachDocuments ?? false);
+    // The timer panel's door with nothing running, in the narrow sheet only:
+    // the wide bar's buttons are creates (docs/mobile-timer-panel.md).
+    final startTimer =
+        !wide &&
+        (_services.auth.session.value?.currentCompany?.can('view_task') ??
+            false);
     return [
       for (final type in creatable) ...[
         QuickCreateOption(
@@ -276,6 +286,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
         if (type == EntityType.expense && scanReceipt)
           const QuickCreateOption.scanReceipt(),
+        if (type == EntityType.task && startTimer)
+          const QuickCreateOption.startTimer(),
       ],
     ];
   }
@@ -284,6 +296,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<void> _onCreateOption(QuickCreateOption option) =>
       switch (option.action) {
         QuickCreateAction.scanReceipt => _scanReceipt(),
+        QuickCreateAction.startTimer => showTimerPanel(context),
         null => _create(option.type),
       };
 
@@ -613,7 +626,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         // One list for both layouts: the narrow `+` opens a sheet of it, the
         // wide top bar shows as much of it as fits and puts the rest under
         // More. Neither can offer something the other does not.
-        final createOptions = _createOptions(creatable);
+        final createOptions = _createOptions(creatable, wide: wide);
         final scaffold = Builder(
           builder: (context) {
             final tokens = context.inTheme;

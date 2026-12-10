@@ -214,6 +214,28 @@ class InTheme extends ThemeExtension<InTheme> {
       ? InTheme.lightSand.warning
       : InTheme.darkCarbon.warning;
 
+  /// A running timer's clock, dot and estimate bar on [inverseSurface]: the
+  /// fixed brand blue the Lock Screen, the Island and the widgets use, never
+  /// the user's [accent] — the light tint on the light presets' near-black
+  /// fill, the stock blue on the dark presets' near-white one
+  /// (docs/mobile-timer-panel.md). A getter for the same reason as
+  /// [onOverdue].
+  Color get runningOnInverse => brightness == Brightness.dark
+      ? const Color(0xFF2F7DC3)
+      : const Color(0xFF7AB4E8);
+
+  /// The unfilled part of the estimate bar on [inverseSurface].
+  Color get runningTrackOnInverse =>
+      onInverse.withValues(alpha: brightness == Brightness.dark ? 0.14 : 0.18);
+
+  /// A tonal button's fill on [inverseSurface] (the timer bar's Stop square).
+  Color get onInverseTonal =>
+      onInverse.withValues(alpha: brightness == Brightness.dark ? 0.10 : 0.14);
+
+  /// A line on [inverseSurface]: the timer bar's grabber, an outlined button's
+  /// edge on a timer card.
+  Color get onInverseLine => onInverse.withValues(alpha: 0.28);
+
   /// Foreground colour for content placed *on* the filled [accent] background
   /// (the calendars' "today" marker, for example).
   ///

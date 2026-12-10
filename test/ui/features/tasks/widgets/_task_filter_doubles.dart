@@ -25,6 +25,10 @@ import 'package:admin/data/repositories/project_repository.dart';
 import 'package:admin/data/repositories/user_repository.dart';
 import 'package:admin/ui/features/tasks/view_models/task_filters_mixin.dart';
 import 'package:admin/data/prefs/device_prefs_store.dart';
+import 'package:admin/data/prefs/device_pref.dart';
+import 'package:admin/data/prefs/device_pref_keys.dart';
+import 'package:admin/data/repositories/task_repository.dart';
+import 'package:admin/ui/features/tasks/timer_panel/timer_panel_controller.dart';
 
 /// The whole filter state, with no view model, no Drift and no repositories.
 class TaskFiltersDouble extends ChangeNotifier with TaskFiltersMixin {}
@@ -158,6 +162,43 @@ class FakeServices implements Services {
   @override
   final DevicePrefsStore devicePrefs = DevicePrefsStore(null);
 
+  /// The timer pill's model. The fake session lists no company, so it never
+  /// reads a task: nothing runs.
+  @override
+  late final TimerPanelController timerPanel = TimerPanelController(
+    tasks: _NoTasks(),
+    clients: clients,
+    projects: projects,
+    session: auth.session,
+    startedHere: DevicePref<String>(
+      devicePrefs,
+      DevicePrefKeys.timerStartedHere,
+      fallback: '',
+    ),
+    queuedStops: DevicePref<String>(
+      devicePrefs,
+      DevicePrefKeys.timerQueuedStops,
+      fallback: '',
+    ),
+    keepGoing: DevicePref<String>(
+      devicePrefs,
+      DevicePrefKeys.timerKeepGoing,
+      fallback: '',
+    ),
+    stillOnItAfter: DevicePref<String>(
+      devicePrefs,
+      DevicePrefKeys.timerStillOnItAfter,
+      fallback: '',
+    ),
+    taskInForm: ValueNotifier<String?>(null),
+    taskChanges: const Stream<void>.empty(),
+  );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}
+
+class _NoTasks implements TaskRepository {
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }

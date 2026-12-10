@@ -1064,7 +1064,7 @@ class TaskActions {
   /// booking the user isn't looking at, resolve the In-progress status (the
   /// repository can't — `builtInTaskStatusKey` is a `lib/ui` symbol and
   /// `layering_test` forbids reaching it from `lib/data`), and offer Undo.
-  static Future<void> _beginTimer(
+  static Future<TaskStartResult?> _beginTimer(
     BuildContext context,
     Services services,
     String companyId,
@@ -1156,13 +1156,13 @@ class TaskActions {
       // The only branch that genuinely needs a live context — a dialog has to
       // be pushed on a navigator. Nothing has been written yet, so bailing
       // here loses nothing.
-      if (!context.mounted) return;
+      if (!context.mounted) return null;
       final confirmed = await showConfirmStartScheduledDialog(
         context,
         message: _claimPrompt(context, task, formatter),
         subject: _confirmSubject(task),
       );
-      if (!confirmed) return;
+      if (!confirmed) return null;
       result = await start(confirmed: true);
     }
 
@@ -1209,6 +1209,26 @@ class TaskActions {
           ),
         );
     }
+    return result;
+  }
+
+  /// The timer panel's Start (docs/mobile-timer-panel.md): the same start a
+  /// list row's makes — the booking question, the In-progress status, Undo on
+  /// a claim — and true once the timer runs, so a Switch stops the one it
+  /// switched from only then.
+  static Future<bool> startFromPanel(
+    BuildContext context,
+    Services services,
+    String companyId,
+    Task task,
+  ) async {
+    if (task.isRunning || !canToggleTimer(task)) return false;
+    if (!canEditTask(services.auth.session.value, task)) return false;
+    if (!requireSynced(context, task.id)) return false;
+    final result = await _beginTimer(context, services, companyId, task);
+    return result == TaskStartResult.started ||
+        result == TaskStartResult.claimed ||
+        result == TaskStartResult.resumed;
   }
 
   /// The body of the claim prompt, phrased for whichever case triggered it.

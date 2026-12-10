@@ -333,6 +333,8 @@ void main() {
         'timer_lock_screen_names',
         'timer_still_on_it_after',
         'timer_keep_going_json',
+        'timer_started_here_json',
+        'timer_queued_stops_json',
       };
       for (final key in DevicePrefKeys.all) {
         if (addedAfterV12.contains(key.name)) {

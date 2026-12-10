@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/ui/features/tasks/timer_panel/timer_panel.dart';
 import 'package:admin/app/services.dart';
 
 import 'package:admin/app/design_tokens.dart';
@@ -101,6 +102,8 @@ PreferredSizeWidget buildTasksViewAppBar(
                   viewAction,
                   const SizedBox(width: InSpacing.sm),
                 ],
+                TimersButton(size: actionButtonSize()),
+                const SizedBox(width: InSpacing.sm),
                 TasksViewToggle(active: active, wide: true),
               ],
             ),
@@ -145,6 +148,7 @@ PreferredSizeWidget buildTasksViewAppBar(
     actions: [
       if (filterAction != null) filterAction,
       ?viewAction,
+      const TimersButton(),
       Padding(
         padding: const EdgeInsetsDirectional.only(end: 8),
         child: TasksViewToggle(active: active, wide: false),

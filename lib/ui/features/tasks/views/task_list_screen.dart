@@ -22,6 +22,8 @@ import 'package:admin/ui/features/tasks/views/kanban_screen.dart';
 import 'package:admin/ui/features/tasks/views/task_calendar_screen.dart';
 import 'package:admin/ui/features/tasks/views/task_daily_screen.dart';
 import 'package:admin/ui/features/tasks/views/task_weekly_screen.dart';
+import 'package:admin/ui/core/list/entity_list_constants.dart';
+import 'package:admin/ui/features/tasks/timer_panel/timer_panel.dart';
 import 'package:admin/ui/features/tasks/widgets/task_actions.dart';
 import 'package:admin/ui/features/tasks/widgets/task_list_tile.dart';
 import 'package:admin/ui/features/tasks/widgets/task_token_search_field.dart';
@@ -188,6 +190,8 @@ class TaskListScreen extends StatelessWidget {
       searchFieldBuilder: (context, vm, wide) =>
           TaskTokenSearchField(vm: vm, wide: wide),
       extraAppBarActions: (context, vm, wide) => [
+        // The timer panel's door when nothing runs (docs/mobile-timer-panel.md).
+        if (!embedded) TimersButton(size: wide ? actionButtonSize() : null),
         TasksViewToggle(active: view, wide: wide),
       ],
       tileBuilder: (context, vm, task, index, options) {

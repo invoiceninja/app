@@ -18,6 +18,7 @@ import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/home_widgets/timer_surface_builder.dart';
 import 'package:admin/domain/home_widgets/widget_snapshot.dart';
 import 'package:admin/domain/menu_bar/menu_bar_state.dart' show isOwnTimer;
+import 'package:admin/domain/tasks/timer_panel_rules.dart' show isPanelTimer;
 import 'package:admin/domain/home_widgets/widget_snapshot_builder.dart';
 import 'package:admin/utils/formatting.dart';
 
@@ -49,7 +50,13 @@ class HomeWidgetReader {
     required this.navFilters,
     required this.formatterFor,
     this.projects,
+    this.startedHere,
   });
+
+  /// The sessions started on this device (`timerStartKey`s): the timer block
+  /// names such a timer even on a teammate's task, until it stops, as the
+  /// app's own timer panel does (docs/mobile-timer-panel.md).
+  final Set<String> Function()? startedHere;
 
   final DashboardRepository dashboard;
   final TaskRepository tasks;
@@ -216,12 +223,19 @@ class HomeWidgetReader {
     if (!company.moduleEnabled(EntityType.task) || !company.can('view_task')) {
       return TimerSurfaceCompanyInput(id: id);
     }
+    final started = startedHere?.call() ?? const <String>{};
     bool own(Task t) => isOwnTimer(t, session.userId);
+    bool shown(Task t) => isPanelTimer(
+      t,
+      companyId: id,
+      userId: session.userId,
+      startedHere: started,
+    );
     final running =
         (await tasks
                 .watchRunningList(companyId: id, limit: kWidgetTaskScan)
                 .first)
-            .where(own)
+            .where(shown)
             .toList();
     final recent =
         (await tasks

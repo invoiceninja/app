@@ -11,6 +11,7 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/app/theme.dart';
 import 'package:admin/data/db/app_database.dart';
+import 'package:admin/domain/tasks/timer_panel_rules.dart';
 import 'package:admin/ui/core/widgets/toast_controller.dart';
 import 'package:admin/ui/features/tasks/widgets/running_duration_label.dart';
 import 'package:admin/ui/features/tasks/widgets/running_timer_pill.dart';
@@ -39,15 +40,14 @@ final _theme = ThemeData.light().copyWith(
 RunningTimerDockSurface _running({
   VoidCallback? onOpen,
   VoidCallback? onStop,
-  VoidCallback? onStopAll,
   int count = 1,
 }) => RunningTimerDockSurface.running(
   label: 'Kitchen refit',
   start: DateTime.now().subtract(const Duration(minutes: 30)),
   runningCount: count,
   onOpen: onOpen ?? () {},
-  onStop: onStop ?? () {},
-  onStopAll: onStopAll ?? () {},
+  // With several the bar has no Stop: it would have to say which.
+  onStop: count > 1 ? null : (onStop ?? () {}),
 );
 
 /// Records the MediaQuery the content is handed, and keeps a counter so a
@@ -133,8 +133,8 @@ void main() {
         (w) => w is Material && w.color == InTheme.light.inverseSurface,
       ),
     );
-    // 48 px of bar plus the safe inset it paints beneath itself, flush with
-    // the bottom of the window.
+    // 56 px of bar (a grabber over a 48 px row) plus the safe inset it
+    // paints beneath itself, flush with the bottom of the window.
     expect(bar.height, kRunningTimerDockHeight + _inset);
     expect(bar.bottom, _window.height);
     // The content ends where the bar begins, and is told there is no inset
@@ -201,7 +201,7 @@ void main() {
     expect(toasts.bottomInset.value, 0);
   });
 
-  testWidgets('stop is a 44 px target; the body opens the task', (
+  testWidgets('stop is a 44 px target; the body opens the panel', (
     tester,
   ) async {
     var opened = 0;
@@ -218,19 +218,68 @@ void main() {
     expect(opened, 1);
   });
 
-  testWidgets('concurrent timers offer Stop all with the count', (
+  testWidgets('several timers: the count, no Stop, and the tap opens the '
+      'panel (Stop all lives there)', (tester) async {
+    var opened = 0;
+    await _pump(tester, surface: _running(count: 3, onOpen: () => opened++));
+    expect(find.text('3 timers'), findsOneWidget);
+    expect(find.byTooltip('Stop'), findsNothing);
+    expect(find.textContaining('Stop all'), findsNothing);
+    await tester.tap(find.text('3 timers'));
+    expect(opened, 1);
+  });
+
+  testWidgets('a flick up opens the panel, as a tap does', (tester) async {
+    var opened = 0;
+    await _pump(tester, surface: _running(onOpen: () => opened++));
+    await tester.fling(find.text('Kitchen refit'), const Offset(0, -80), 1000);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(opened, 1);
+  });
+
+  testWidgets('Still on it?: the question and the clock in amber', (
     tester,
   ) async {
-    var all = 0;
-    await _pump(tester, surface: _running(count: 3, onStopAll: () => all++));
-    // The test font draws every glyph a square, so here the text is about
-    // twice its real width and the bar collapses it to the badged icon; the
-    // real-font group below pins which form shows when.
-    final text = find.textContaining('(3)');
-    await tester.tap(
-      text.evaluate().isNotEmpty ? text : find.byTooltip('Stop all'),
+    await _pump(
+      tester,
+      surface: RunningTimerDockSurface.running(
+        label: 'Kitchen refit',
+        start: DateTime.now().subtract(const Duration(hours: 7)),
+        stillOnIt: true,
+        onOpen: () {},
+        onStop: () {},
+      ),
     );
-    expect(all, 1);
+    const t = InTheme.light;
+    expect(
+      tester.widget<Text>(find.text('Still on it?')).style?.color,
+      t.warningOnInverse,
+    );
+    final clock = tester.widget<RunningDurationLabel>(
+      find.byType(RunningDurationLabel),
+    );
+    expect(clock.style?.color, t.warningOnInverse);
+    expect(find.byTooltip('Stop'), findsOneWidget);
+  });
+
+  testWidgets('stopped from the bar: Stopped, the session, and a 44 px Undo '
+      'Stop', (tester) async {
+    var undone = 0;
+    await _pump(
+      tester,
+      surface: RunningTimerDockSurface.stopped(
+        label: 'Kitchen refit',
+        session: const Duration(hours: 1, minutes: 23, seconds: 45),
+        onOpen: () {},
+        onUndo: () => undone++,
+      ),
+    );
+    expect(find.text('Stopped'), findsOneWidget);
+    expect(find.text('1:23:45'), findsOneWidget);
+    final undo = find.bySemanticsLabel('Undo stop of Kitchen refit');
+    expect(tester.getSize(undo).height, greaterThanOrEqualTo(44));
+    await tester.tap(find.text('Undo Stop'));
+    expect(undone, 1);
   });
 
   testWidgets('a booked block that is due now offers Start', (tester) async {
@@ -260,20 +309,41 @@ void main() {
       ),
       findsOneWidget,
     );
-    final label = tester.widget<Text>(find.text('Kitchen refit'));
-    expect(label.style?.color, t.onInverseMuted);
+    // The name in the light ink, bold; the client after it, muted.
+    final label = tester.widget<RichText>(
+      find.byWidgetPredicate(
+        (w) => w is RichText && w.text.toPlainText() == 'Kitchen refit',
+      ),
+    );
+    TextStyle? nameStyle;
+    label.text.visitChildren((span) {
+      if (span is TextSpan && span.text == 'Kitchen refit') {
+        nameStyle = span.style;
+      }
+      return true;
+    });
+    expect(nameStyle?.color, t.onInverse);
+    // The clock and its dot are the fixed brand blue, never the accent.
     final duration = tester.widget<RunningDurationLabel>(
       find.byType(RunningDurationLabel),
     );
     expect(duration.style?.fontFamily, kMonoFontFamily);
-    expect(duration.style?.color, t.onInverse);
-    final stop = tester.widget<IconButton>(
-      find.ancestor(
+    expect(duration.style?.color, t.runningOnInverse);
+    expect(duration.dotColor, t.runningOnInverse);
+    expect(t.runningOnInverse, const Color(0xFF7AB4E8));
+    expect(InTheme.dark.runningOnInverse, const Color(0xFF2F7DC3));
+    // Stop: a tonal square on the fill.
+    expect(
+      find.descendant(
         of: find.byTooltip('Stop'),
-        matching: find.byType(IconButton),
+        matching: find.byWidgetPredicate(
+          (w) =>
+              w is Container &&
+              (w.decoration as BoxDecoration?)?.color == t.onInverseTonal,
+        ),
       ),
+      findsOneWidget,
     );
-    expect(stop.color, t.onInverse);
   });
 
   testWidgets('due now keeps its warning cue on the inverted bar', (
@@ -293,11 +363,8 @@ void main() {
     expect(find.byType(RunningDurationLabel), findsNothing);
     final due = tester.widget<Text>(find.text('Due now'));
     expect(due.style?.color, t.warningOnInverse);
-    final start = tester.widget<IconButton>(
-      find.ancestor(
-        of: find.byTooltip('Start'),
-        matching: find.byType(IconButton),
-      ),
+    final start = tester.widget<Icon>(
+      find.descendant(of: find.byTooltip('Start'), matching: find.byType(Icon)),
     );
     expect(start.color, t.warningOnInverse);
   });
@@ -336,8 +403,8 @@ void main() {
       WidgetTester tester, {
       required double width,
       required Duration elapsed,
+      int count = 1,
       VoidCallback? onStop,
-      VoidCallback? onStopAll,
     }) async {
       final size = Size(width, 700);
       tester.view.physicalSize = size;
@@ -355,11 +422,11 @@ void main() {
               child: RunningTimerDockLayout(
                 surface: RunningTimerDockSurface.running(
                   label: 'Kitchen refit',
+                  detail: 'Acme Corporation',
                   start: DateTime.now().subtract(elapsed),
-                  runningCount: 3,
+                  runningCount: count,
                   onOpen: () {},
-                  onStop: onStop ?? () {},
-                  onStopAll: onStopAll ?? () {},
+                  onStop: count > 1 ? null : (onStop ?? () {}),
                 ),
                 child: const SizedBox.expand(),
               ),
@@ -373,15 +440,13 @@ void main() {
     for (final width in const [320.0, 360.0]) {
       for (final elapsed in const [Duration(hours: 30), Duration(hours: 2)]) {
         testWidgets('${width.toInt()} px, a ${elapsed.inHours} h timer: '
-            'Stop and Stop all stay on screen and tappable', (tester) async {
+            'Stop stays on screen and tappable', (tester) async {
           var stopped = 0;
-          var all = 0;
           await pumpTight(
             tester,
             width: width,
             elapsed: elapsed,
             onStop: () => stopped++,
-            onStopAll: () => all++,
           );
           expect(tester.takeException(), isNull);
           final stop = tester.getRect(find.byTooltip('Stop'));
@@ -389,51 +454,61 @@ void main() {
           expect(stop.right, lessThanOrEqualTo(width));
           await tester.tap(find.byTooltip('Stop'));
           expect(stopped, 1);
-          // Full text where it fits, an icon with the count where it does not
-          // — either way it is reachable.
-          final stopAll = find.byTooltip('Stop all').evaluate().isNotEmpty
-              ? find.byTooltip('Stop all')
-              : find.textContaining('(3)');
-          final r = tester.getRect(stopAll);
-          expect(r.left, greaterThanOrEqualTo(0));
-          expect(r.right, lessThanOrEqualTo(stop.left + 0.5));
-          await tester.tap(stopAll);
-          expect(all, 1);
+        });
+
+        testWidgets('${width.toInt()} px, a ${elapsed.inHours} h timer of '
+            'three: the count stays on screen', (tester) async {
+          await pumpTight(tester, width: width, elapsed: elapsed, count: 3);
+          expect(tester.takeException(), isNull);
+          final count = tester.getRect(find.text('3 timers'));
+          expect(count.left, greaterThanOrEqualTo(0));
+          expect(count.right, lessThanOrEqualTo(width));
         });
       }
     }
-
-    testWidgets('a roomy bar keeps the "Stop all (N)" text', (tester) async {
-      await pumpTight(tester, width: 600, elapsed: const Duration(hours: 2));
-      expect(tester.takeException(), isNull);
-      expect(find.textContaining('(3)'), findsOneWidget);
-    });
   });
 
   group('RunningTimerDock over the real task streams', () {
-    Future<void> running(ShellFixture f, {required bool on}) =>
-        f.db.taskDao.upsert(
-          TasksCompanion.insert(
-            id: 't1',
-            companyId: 'co1',
-            updatedAt: on ? 1 : 2,
-            isRunning: Value(on),
-            payload: jsonEncode({
-              'id': 't1',
-              'number': '0042',
-              'description': 'Kitchen refit',
-              'time_log': jsonEncode([
-                [1700000000, on ? 0 : 1700003600, '', true],
-              ]),
-            }),
+    // The fixture's session names no user, so no task is anyone's own: the
+    // timer shows because it was started on this device.
+    Future<void> running(ShellFixture f, {required bool on}) async {
+      await f.services.timerStartedHere.set(
+        recordTimerStart(
+          '',
+          timerStartKey(
+            'co1',
+            't1',
+            DateTime.fromMillisecondsSinceEpoch(1700000000 * 1000),
           ),
-        );
-
-    Future<void> settle(WidgetTester tester) async {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        ),
       );
-      await tester.pump();
+      await f.db.taskDao.upsert(
+        TasksCompanion.insert(
+          id: 't1',
+          companyId: 'co1',
+          updatedAt: on ? 1 : 2,
+          isRunning: Value(on),
+          payload: jsonEncode({
+            'id': 't1',
+            'number': '0042',
+            'description': 'Kitchen refit',
+            'time_log': jsonEncode([
+              [1700000000, on ? 0 : 1700003600, '', true],
+            ]),
+          }),
+        ),
+      );
+    }
+
+    // The timer panel's model reads several queries per change, each one
+    // answered on a real-async turn and delivered on a pump.
+    Future<void> settle(WidgetTester tester) async {
+      for (var i = 0; i < 12; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+      }
     }
 
     Widget host(Services services, {String? hiddenTaskId}) =>
@@ -496,8 +571,10 @@ void main() {
         closeStreamsSynchronously: true,
       );
       addTearDown(f.dispose);
+      // A pump first: the preference write below waits on a database turn
+      // the fixture's own start left queued in the fake zone.
+      await tester.pump();
       await tester.runAsync(() => running(f, on: true));
-
       await tester.pumpWidget(host(f.services, hiddenTaskId: 't1'));
       await settle(tester);
       expect(find.text('Kitchen refit'), findsNothing);
@@ -511,7 +588,6 @@ void main() {
       await tester.pumpWidget(host(f.services, hiddenTaskId: 't1'));
       await settle(tester);
       expect(find.text('Kitchen refit'), findsNothing);
-
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 1));
     });

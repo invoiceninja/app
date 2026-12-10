@@ -1,0 +1,1915 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
+import 'package:admin/app/design_tokens.dart';
+import 'package:admin/app/entity_links.dart';
+import 'package:admin/app/services.dart';
+import 'package:admin/data/models/domain/task.dart';
+import 'package:admin/domain/tasks/task_schedule.dart';
+import 'package:admin/domain/tasks/timer_panel_rules.dart';
+import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/adaptive.dart';
+import 'package:admin/ui/core/fold_geometry.dart';
+import 'package:admin/ui/core/utils/haptics.dart';
+import 'package:admin/ui/core/widgets/back_dismissible_menu_anchor.dart';
+import 'package:admin/ui/core/widgets/ltr_value.dart';
+import 'package:admin/ui/core/widgets/notify.dart';
+import 'package:admin/ui/features/tasks/timer_panel/timer_panel_controller.dart';
+import 'package:admin/ui/features/tasks/widgets/running_duration_label.dart';
+import 'package:admin/ui/features/tasks/widgets/task_actions.dart';
+import 'package:admin/utils/formatting.dart';
+
+/// Opens the running-timer panel (docs/mobile-timer-panel.md): a modal bottom
+/// sheet on a phone, either way up; on a tablet or desktop a popover beside
+/// [anchor] — the floating pill, or the Tasks app bar's Timers button. One
+/// [TimerPanelContent] in both hosts, so its rules live once.
+Future<void> showTimerPanel(BuildContext context, {Rect? anchor}) async {
+  final services = context.read<Services>();
+  final controller = services.timerPanel;
+  if (controller.shown.value) return;
+  final router = GoRouter.of(context);
+  unawaited(controller.refresh());
+  controller.shown.value = true;
+  try {
+    if (anchor == null || Breakpoints.isPhone(context)) {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        anchorPoint: foldAnchorPoint(context),
+        // Reduced motion: it is simply there, and simply gone.
+        sheetAnimationStyle: InMotion.of(context).enabled
+            ? null
+            : AnimationStyle.noAnimation,
+        backgroundColor: context.inTheme.surface,
+        // A landscape phone's sheet: centred, as wide as a phone.
+        constraints: const BoxConstraints(maxWidth: 560),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(InRadii.r3)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        builder: (sheet) => _TimerPanelSheet(
+          controller: controller,
+          actions: TimerPanelActions(services, router, sheet),
+        ),
+      );
+    } else {
+      await Navigator.of(context).push(
+        _TimerPopoverRoute(
+          anchor: anchor,
+          barrierLabel: MaterialLocalizations.of(
+            context,
+          ).modalBarrierDismissLabel,
+          builder: (popover) => TimerPanelContent(
+            controller: controller,
+            actions: TimerPanelActions(services, router, popover),
+            grabber: false,
+          ),
+        ),
+      );
+    }
+  } finally {
+    controller.shown.value = false;
+  }
+}
+
+/// What the panel's taps lead to outside it: each closes the panel first.
+class TimerPanelActions {
+  TimerPanelActions(this.services, this.router, this.host);
+
+  final Services services;
+  final GoRouter router;
+
+  /// The panel's own route context, popped before navigating.
+  final BuildContext host;
+
+  void _close() {
+    if (host.mounted) Navigator.of(host).pop();
+  }
+
+  /// Opens [taskId]'s edit screen — editing is the card's tap — switching
+  /// company first through the deep-link path (its guards) for another one.
+  void openTask(String companyId, String taskId) {
+    _close();
+    if (companyId == services.auth.session.value?.currentCompanyId) {
+      router.go('/tasks/$taskId/edit');
+      return;
+    }
+    unawaited(
+      services.deepLinks.open(
+        Uri(
+          scheme: kAppLinkScheme,
+          host: kAppLinkHost,
+          path: '/tasks/$taskId',
+          queryParameters: {'company': companyId},
+        ),
+      ),
+    );
+  }
+
+  void allTasks() {
+    _close();
+    router.go('/tasks');
+  }
+}
+
+class _TimerPanelSheet extends StatelessWidget {
+  const _TimerPanelSheet({required this.controller, required this.actions});
+
+  final TimerPanelController controller;
+  final TimerPanelActions actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.only(bottom: keyboard),
+      child: LayoutBuilder(
+        // Sized to its content, no closer than 12 to the top of the area
+        // below the status bar: past that the body scrolls under the pinned
+        // header and footer.
+        builder: (context, box) => ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: box.maxHeight - 12),
+          child: TimerPanelContent(controller: controller, actions: actions),
+        ),
+      ),
+    );
+  }
+}
+
+/// The panel itself: a header (Timers, Today, ⋮), the running timers as
+/// inverted cards (each its own Stop and ⋮, the card's tap opening the task),
+/// what was just stopped with Undo Stop, what to start or switch to next, and
+/// a pinned "What are you working on?" box that finds before it makes.
+class TimerPanelContent extends StatefulWidget {
+  const TimerPanelContent({
+    super.key,
+    required this.controller,
+    required this.actions,
+    this.grabber = true,
+  });
+
+  final TimerPanelController controller;
+  final TimerPanelActions actions;
+
+  /// The sheet's grabber; a popover has none.
+  final bool grabber;
+
+  @override
+  State<TimerPanelContent> createState() => _TimerPanelContentState();
+}
+
+class _TimerPanelContentState extends State<TimerPanelContent> {
+  TimerPanelController get _c => widget.controller;
+  TimerPanelActions get _actions => widget.actions;
+  Services get _services => _actions.services;
+
+  final TextEditingController _query = TextEditingController();
+  final FocusNode _queryFocus = FocusNode();
+  List<PanelStartable> _matches = const [];
+  int _searchSeq = 0;
+
+  /// Today, the estimate lines and the Just stopped window move by the minute.
+  Timer? _minute;
+
+  @override
+  void initState() {
+    super.initState();
+    _c.addListener(_changed);
+    _query.addListener(_search);
+    _queryFocus.addListener(_changed);
+    _minute = Timer.periodic(const Duration(seconds: 30), (_) => _changed());
+  }
+
+  @override
+  void dispose() {
+    _minute?.cancel();
+    _c.removeListener(_changed);
+    _query.dispose();
+    _queryFocus.dispose();
+    super.dispose();
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _search() async {
+    final text = _query.text;
+    final seq = ++_searchSeq;
+    final found = await _c.search(text);
+    if (!mounted || seq != _searchSeq) return;
+    setState(() => _matches = found);
+  }
+
+  // ---- what the buttons do ----
+
+  Future<void> _stop(PanelTimer t) async {
+    unawaited(InHaptics.light());
+    await _c.stop(t);
+  }
+
+  Future<void> _undo(PanelStopped s) async {
+    final ok = await _c.undo(s);
+    if (!mounted) return;
+    if (ok) {
+      unawaited(InHaptics.light());
+    } else {
+      Notify.warning(context, context.tr('timer_undo_not_applied'));
+    }
+  }
+
+  /// Starts [task]; with [switchFrom], stops that one only once the start
+  /// worked, so a switch that fails loses no time.
+  Future<void> _start(Task task, {PanelTimer? switchFrom}) async {
+    final companyId = _c.activeCompanyId;
+    if (companyId == null) return;
+    final ok = await TaskActions.startFromPanel(
+      context,
+      _services,
+      companyId,
+      task,
+    );
+    if (!ok) return;
+    unawaited(InHaptics.light());
+    if (switchFrom != null) await _c.stop(switchFrom);
+    if (_query.text.isNotEmpty) _query.clear();
+  }
+
+  /// The New task row and Go: a running task named [name], In progress.
+  Future<void> _create(String name, {PanelTimer? switchFrom}) async {
+    final companyId = _c.activeCompanyId;
+    if (companyId == null || name.trim().isEmpty) return;
+    final id = await TaskActions.createInBackground(
+      _services,
+      companyId: companyId,
+      description: name.trim(),
+      tr: context.trBundled,
+    );
+    if (id == null) {
+      if (mounted) Notify.error(context, context.tr('an_error_occurred'));
+      return;
+    }
+    unawaited(InHaptics.light());
+    if (switchFrom != null) await _c.stop(switchFrom);
+    _query.clear();
+    _queryFocus.unfocus();
+  }
+
+  bool get _canCreate =>
+      _services.auth.session.value?.currentCompany?.can('create_task') ?? false;
+
+  // ---- layout ----
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    final now = _c.now();
+    final searching = _query.text.trim().isNotEmpty;
+    return Material(
+      color: tokens.surface,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.grabber)
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                margin: const EdgeInsets.only(top: 8),
+                decoration: BoxDecoration(
+                  color: tokens.brightness == Brightness.dark
+                      ? tokens.ink4
+                      : tokens.borderStrong,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            )
+          else
+            const SizedBox(height: 12),
+          _Header(
+            today: _c.todayAt(now),
+            actions: _actions,
+            canCreate: _canCreate,
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.only(bottom: InSpacing.sm),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: searching
+                    ? _searchBody(context)
+                    : _body(context, now),
+              ),
+            ),
+          ),
+          _footer(context),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _body(BuildContext context, DateTime now) {
+    final running = _c.running;
+    final stopped = _c.stoppedAt(now);
+    final activeId = _c.activeCompanyId;
+    final out = <Widget>[];
+    final verb = timerStartVerb(running.length);
+    final switchFrom = verb == TimerStartVerb.switchTo ? running.single : null;
+    final stoppable = [
+      for (final t in running)
+        if (t.canStop && !t.inForm) t,
+    ];
+
+    Widget stoppedRow(PanelStopped s, {required bool inRunning}) => _StoppedRow(
+      stopped: s,
+      inRunning: inRunning,
+      queued: _c.isQueued(s),
+      onUndo: () => _undo(s),
+    );
+
+    if (running.isNotEmpty) {
+      final active = [
+        for (final t in running)
+          if (t.activeCompany) t,
+      ];
+      out.add(
+        _Section(
+          label: running.length > 1
+              ? '${context.tr('running')} · ${running.length}'
+              : context.tr('running'),
+          first: true,
+          trailing: stoppable.length >= 2
+              ? _LinkButton(
+                  label: context.tr('stop_all'),
+                  leading: const _StopGlyph(size: 11),
+                  ink: true,
+                  onPressed: () async {
+                    unawaited(InHaptics.light());
+                    await _c.stopAll();
+                  },
+                )
+              : null,
+        ),
+      );
+      for (final t in active) {
+        out.add(_card(t));
+      }
+      for (final s in stopped) {
+        if (s.companyId == activeId) out.add(stoppedRow(s, inRunning: true));
+      }
+      // Another company's timers, under its name.
+      final others = <String>{
+        for (final t in running)
+          if (!t.activeCompany) t.companyId,
+        for (final s in stopped)
+          if (s.companyId != activeId) s.companyId,
+      };
+      for (final companyId in others) {
+        out.add(
+          _Section(
+            label: context.tr('timer_in_company', {
+              'company': _c.companyName(companyId),
+            }),
+            icon: Icons.business_outlined,
+          ),
+        );
+        for (final t in running) {
+          if (t.companyId == companyId) out.add(_card(t));
+        }
+        for (final s in stopped) {
+          if (s.companyId == companyId) {
+            out.add(stoppedRow(s, inRunning: true));
+          }
+        }
+      }
+    } else {
+      out.add(
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 4),
+          child: Text(
+            context.tr('no_timer_running'),
+            style: TextStyle(fontSize: 14, color: context.inTheme.ink3),
+          ),
+        ),
+      );
+      if (stopped.isNotEmpty) {
+        out.add(
+          _Section(
+            label: context.tr('timer_just_stopped'),
+            caption: context.tr('timer_undo_window_help'),
+          ),
+        );
+        for (final s in stopped) {
+          out.add(stoppedRow(s, inRunning: false));
+        }
+      }
+    }
+
+    // What to start next.
+    final due = _c.due;
+    final recent = _c.recent
+        .where((r) => r.task.id != due?.task.id)
+        .take(timerPanelRecentCount(running.length))
+        .toList();
+    if (due == null && recent.isEmpty) return out;
+    out.add(
+      _Section(
+        label: running.isEmpty
+            ? context.tr('start_a_timer')
+            : verb == TimerStartVerb.switchTo
+            ? context.tr('switch_to')
+            : context.tr('start_another'),
+        caption: _startCaption(context, running),
+        trailing: _LinkButton(
+          label: context.tr('all_tasks'),
+          trailingIcon: Icons.chevron_right,
+          onPressed: _actions.allTasks,
+        ),
+      ),
+    );
+    var first = true;
+    if (due != null) {
+      out.add(
+        _StartRow(
+          item: due,
+          due: true,
+          verb: verb,
+          first: first,
+          formatter: _services.formatterIfReady(activeId ?? ''),
+          onStart: () => _start(due.task, switchFrom: switchFrom),
+          onStartAlongside: switchFrom == null ? null : () => _start(due.task),
+          onOpen: () => _actions.openTask(activeId ?? '', due.task.id),
+        ),
+      );
+      first = false;
+    }
+    for (final r in recent) {
+      out.add(
+        _StartRow(
+          item: r,
+          verb: verb,
+          first: first,
+          formatter: _services.formatterIfReady(activeId ?? ''),
+          onStart: () => _start(r.task, switchFrom: switchFrom),
+          onStartAlongside: switchFrom == null ? null : () => _start(r.task),
+          onOpen: () => _actions.openTask(activeId ?? '', r.task.id),
+        ),
+      );
+      first = false;
+    }
+    return out;
+  }
+
+  String? _startCaption(BuildContext context, List<PanelTimer> running) {
+    if (running.isEmpty) return null;
+    if (running.length == 1) {
+      return context.tr('timer_starts_then_stops', {
+        'name': running.single.title,
+      });
+    }
+    return context.tr('timer_starts_alongside', {'count': '${running.length}'});
+  }
+
+  List<Widget> _searchBody(BuildContext context) {
+    final running = _c.running;
+    final verb = timerStartVerb(running.length);
+    final switchFrom = verb == TimerStartVerb.switchTo ? running.single : null;
+    final activeId = _c.activeCompanyId ?? '';
+    final name = _query.text.trim();
+    return [
+      _Section(label: context.tr('your_tasks'), first: true),
+      for (final (i, m) in _matches.indexed)
+        _StartRow(
+          item: m,
+          verb: verb,
+          first: i == 0,
+          formatter: _services.formatterIfReady(activeId),
+          highlight: name,
+          onStart: () => _start(m.task, switchFrom: switchFrom),
+          onStartAlongside: switchFrom == null ? null : () => _start(m.task),
+          onOpen: () => _actions.openTask(activeId, m.task.id),
+        ),
+      if (_canCreate)
+        _NewTaskRow(
+          name: name,
+          caption: _startCaption(context, running),
+          first: _matches.isEmpty,
+          onStart: () => _create(name, switchFrom: switchFrom),
+        ),
+    ];
+  }
+
+  Widget _card(PanelTimer t) => _TimerCard(
+    timer: t,
+    now: _c.now(),
+    military:
+        _services.formatterIfReady(t.companyId)?.settings.enableMilitaryTime ??
+        false,
+    onStop: () => _stop(t),
+    onOpen: () => _actions.openTask(t.companyId, t.taskId),
+    onKeepGoing: () => unawaited(_c.keepGoingOn(t)),
+  );
+
+  Widget _footer(BuildContext context) {
+    final tokens = context.inTheme;
+    final focused = _queryFocus.hasFocus;
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        border: Border(top: BorderSide(color: tokens.border)),
+      ),
+      child: Padding(
+        padding: EdgeInsetsDirectional.fromSTEB(16, 12, 16, 12 + bottom),
+        child: TextField(
+          controller: _query,
+          focusNode: _queryFocus,
+          keyboardType: TextInputType.text,
+          textCapitalization: TextCapitalization.sentences,
+          textInputAction: TextInputAction.go,
+          onSubmitted: (value) {
+            final running = _c.running;
+            final switchFrom =
+                timerStartVerb(running.length) == TimerStartVerb.switchTo
+                ? running.single
+                : null;
+            if (_matches.isNotEmpty) {
+              unawaited(_start(_matches.first.task, switchFrom: switchFrom));
+            } else if (_canCreate) {
+              unawaited(_create(value, switchFrom: switchFrom));
+            }
+          },
+          style: TextStyle(fontSize: 15, color: tokens.ink),
+          decoration: InputDecoration(
+            isDense: true,
+            filled: true,
+            fillColor: focused ? tokens.surface : tokens.surfaceAlt,
+            hintText: context.tr('what_are_you_working_on'),
+            hintStyle: TextStyle(fontSize: 15, color: tokens.ink3),
+            prefixIcon: Icon(
+              focused ? Icons.search : Icons.add,
+              size: 20,
+              color: focused ? tokens.accent : tokens.ink3,
+            ),
+            contentPadding: const EdgeInsets.symmetric(vertical: 12),
+            enabledBorder: InFieldOutlineBorder(
+              borderRadius: BorderRadius.circular(InRadii.r2),
+              borderSide: BorderSide(color: tokens.border),
+            ),
+            focusedBorder: InFieldOutlineBorder(
+              borderRadius: BorderRadius.circular(InRadii.r2),
+              borderSide: BorderSide(color: tokens.accent, width: 2),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header({
+    required this.today,
+    required this.actions,
+    required this.canCreate,
+  });
+
+  final Duration? today;
+  final TimerPanelActions actions;
+  final bool canCreate;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 52),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.only(start: 16, end: 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                headingLevel: 1,
+                child: Text(
+                  context.tr('timers'),
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w600,
+                    color: tokens.ink,
+                  ),
+                ),
+              ),
+            ),
+            // Gives up its size before the title does, at a large text scale.
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerEnd,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(
+                      context.tr('today'),
+                      style: TextStyle(fontSize: 13, color: tokens.ink3),
+                    ),
+                    const SizedBox(width: 6),
+                    // A dash when it isn't known, never a zero (as the menu
+                    // bar).
+                    LtrText(
+                      today == null ? '-' : timerHoursMinutes(today!),
+                      style: _mono(15, tokens.ink2),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 4),
+            _MoreMenu(
+              color: tokens.ink2,
+              items: [
+                (
+                  context.tr('all_tasks'),
+                  Icons.task_outlined,
+                  actions.allTasks,
+                ),
+                if (canCreate)
+                  (
+                    context.tr('new_task'),
+                    Icons.add,
+                    () {
+                      if (actions.host.mounted) {
+                        Navigator.of(actions.host).pop();
+                      }
+                      actions.router.go('/tasks/new');
+                    },
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+TextStyle _mono(double size, Color color, {FontWeight? weight}) => TextStyle(
+  fontFamily: kMonoFontFamily,
+  fontFamilyFallback: const [kSansFontFamily],
+  fontFeatures: const [FontFeature.tabularFigures()],
+  fontSize: size,
+  fontWeight: weight ?? FontWeight.w500,
+  color: color,
+);
+
+/// A section label (13/600 `ink3`), with its caption under it and an action
+/// at the end. A screen-reader heading.
+class _Section extends StatelessWidget {
+  const _Section({
+    required this.label,
+    this.caption,
+    this.trailing,
+    this.icon,
+    this.first = false,
+  });
+
+  final String label;
+  final String? caption;
+  final Widget? trailing;
+  final IconData? icon;
+  final bool first;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    return Padding(
+      padding: EdgeInsetsDirectional.fromSTEB(16, first ? 4 : 16, 20, 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(
+                  header: true,
+                  headingLevel: 2,
+                  child: Row(
+                    children: [
+                      if (icon != null) ...[
+                        Icon(icon, size: 16, color: tokens.ink3),
+                        const SizedBox(width: 6),
+                      ],
+                      Flexible(
+                        child: Text(
+                          label,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: tokens.ink3,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (caption != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      caption!,
+                      style: TextStyle(fontSize: 12, color: tokens.ink3),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (trailing != null)
+            Transform.translate(offset: const Offset(0, -12), child: trailing),
+        ],
+      ),
+    );
+  }
+}
+
+/// A text action in a section's end slot: Stop all, All tasks ›.
+class _LinkButton extends StatelessWidget {
+  const _LinkButton({
+    required this.label,
+    required this.onPressed,
+    this.leading,
+    this.trailingIcon,
+    this.ink = false,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+  final Widget? leading;
+  final IconData? trailingIcon;
+
+  /// Ink rather than the accent: Stop all is not a link.
+  final bool ink;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    final color = ink ? tokens.ink : tokens.accentInk;
+    return TextButton(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        foregroundColor: color,
+        minimumSize: const Size(44, InSizes.touchTarget),
+        padding: const EdgeInsetsDirectional.only(start: 12, end: 4),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(InRadii.r2),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (leading != null) ...[
+            IconTheme(
+              data: IconThemeData(color: color),
+              child: DefaultTextStyle.merge(
+                style: TextStyle(color: color),
+                child: leading!,
+              ),
+            ),
+            const SizedBox(width: 6),
+          ],
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+          if (trailingIcon != null) Icon(trailingIcon, size: 20, color: color),
+        ],
+      ),
+    );
+  }
+}
+
+/// The Stop glyph: a rounded square, sized to sit with the text's cap height.
+class _StopGlyph extends StatelessWidget {
+  const _StopGlyph({this.size = 12, this.color});
+
+  final double size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      color: color ?? IconTheme.of(context).color,
+      borderRadius: BorderRadius.circular(InRadii.r0 - 0.5),
+    ),
+  );
+}
+
+/// The vertical ⋮ with a menu, which Android's back closes first.
+class _MoreMenu extends StatelessWidget {
+  const _MoreMenu({required this.items, required this.color});
+
+  final List<(String, IconData, VoidCallback)> items;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => BackDismissibleMenuAnchor(
+    consumeOutsideTap: true,
+    menuChildren: [
+      for (final (label, icon, onTap) in items)
+        MenuItemButton(
+          leadingIcon: Icon(icon, size: 18),
+          onPressed: onTap,
+          child: Text(label),
+        ),
+    ],
+    builder: (context, controller, _) => IconButton(
+      tooltip: context.tr('more_actions'),
+      icon: const Icon(Icons.more_vert, size: 22),
+      color: color,
+      constraints: const BoxConstraints.tightFor(
+        width: InSizes.touchTarget,
+        height: InSizes.touchTarget,
+      ),
+      padding: EdgeInsets.zero,
+      style: const ButtonStyle(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+      onPressed: () =>
+          controller.isOpen ? controller.close() : controller.open(),
+    ),
+  );
+}
+
+/// Whether the text is scaled far enough that the card stacks (state 14).
+bool _largeText(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(16) / 16 >= 1.5;
+
+/// One running timer: an inverted card, the same "one live thing" as the bar.
+/// Its clock is the focal point, in the fixed brand blue; Stop is its one
+/// fill; the card's tap opens the task (the › says so); ⋮ holds the rest.
+class _TimerCard extends StatelessWidget {
+  const _TimerCard({
+    required this.timer,
+    required this.now,
+    required this.military,
+    required this.onStop,
+    required this.onOpen,
+    required this.onKeepGoing,
+  });
+
+  final PanelTimer timer;
+  final DateTime now;
+  final bool military;
+  final VoidCallback onStop;
+  final VoidCallback onOpen;
+  final VoidCallback onKeepGoing;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    final t = timer;
+    final asking = t.askingAt(now);
+    final large = _largeText(context);
+    final clockColor = asking
+        ? tokens.warningOnInverse
+        : tokens.runningOnInverse;
+    final name = t.title.isEmpty ? context.tr('running') : t.title;
+    final sub = [t.client, t.project].where((s) => s.isNotEmpty).join(' · ');
+    final stoppable = t.canStop && !t.inForm;
+
+    final clock = RunningDurationLabel(
+      start: t.since,
+      showDot: false,
+      style: _mono(30, clockColor).copyWith(letterSpacing: -0.9, height: 1),
+    );
+    final menu = _MoreMenu(
+      color: tokens.onInverse,
+      items: [
+        (
+          t.activeCompany
+              ? context.tr('timer_open_task')
+              : context.tr('timer_open_task_switches', {
+                  'company': t.companyName,
+                }),
+          Icons.open_in_new,
+          onOpen,
+        ),
+        if (t.activeCompany)
+          (context.tr('timer_stopped_earlier'), Icons.history, onOpen),
+      ],
+    );
+    final stop = !stoppable
+        ? (t.inForm
+              ? Text(
+                  context.tr('timer_open_to_stop'),
+                  style: TextStyle(fontSize: 13, color: tokens.onInverseMuted),
+                )
+              : null)
+        : _FilledStop(
+            label: asking ? context.tr('timer_stop_now') : context.tr('stop'),
+            semanticsLabel: context.tr('timer_stop_named', {'name': name}),
+            onPressed: onStop,
+            height: large ? 48 : 44,
+          );
+
+    final nameRow = Row(
+      children: [
+        Flexible(
+          child: Text(
+            name,
+            maxLines: large ? null : 1,
+            overflow: large ? null : TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 16,
+              height: 22 / 16,
+              fontWeight: FontWeight.w600,
+              color: tokens.onInverse,
+            ),
+          ),
+        ),
+        Icon(Icons.chevron_right, size: 18, color: tokens.onInverseMuted),
+      ],
+    );
+
+    final children = <Widget>[
+      if (asking)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Row(
+            children: [
+              Icon(
+                Icons.help_outline,
+                size: 16,
+                color: tokens.warningOnInverse,
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  '${context.tr('timer_still_on_it')} · ${context.tr('timer_since', {'time': _time(t.since)})}',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: tokens.warningOnInverse,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: InSizes.touchTarget),
+        child: Row(
+          children: [
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FittedBox(fit: BoxFit.scaleDown, child: clock),
+              ),
+            ),
+            if (stop != null && !large && !asking) ...[
+              const SizedBox(width: 4),
+              stop,
+            ],
+            menu,
+          ],
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsetsDirectional.only(top: 6, end: 48),
+        child: nameRow,
+      ),
+      if (sub.isNotEmpty)
+        Padding(
+          padding: const EdgeInsetsDirectional.only(top: 1, end: 48),
+          child: Text(
+            sub,
+            maxLines: large ? null : 1,
+            overflow: large ? null : TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13,
+              height: 18 / 13,
+              color: tokens.onInverseMuted,
+            ),
+          ),
+        ),
+      Padding(
+        padding: const EdgeInsetsDirectional.only(top: 12, end: 48),
+        child: _EstimateLine(timer: t, now: now),
+      ),
+      if (asking)
+        Padding(
+          padding: const EdgeInsetsDirectional.only(top: 16, end: 12),
+          child: Row(
+            children: [
+              if (stop != null) Expanded(child: stop),
+              if (stop != null) const SizedBox(width: InSpacing.sm),
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () {
+                    unawaited(InHaptics.light());
+                    onKeepGoing();
+                  },
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(64, 44),
+                    foregroundColor: tokens.onInverse,
+                    side: BorderSide(color: tokens.onInverseLine),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(InRadii.r2),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  child: Text(context.tr('timer_keep_going')),
+                ),
+              ),
+            ],
+          ),
+        )
+      else if (stop != null && large)
+        Padding(
+          padding: const EdgeInsetsDirectional.only(top: 16, end: 12),
+          child: stop is _FilledStop ? stop : Center(child: stop),
+        ),
+      if (asking && t.activeCompany)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 0),
+          child: TextButton(
+            onPressed: onOpen,
+            style: TextButton.styleFrom(
+              foregroundColor: tokens.onInverseMuted,
+              minimumSize: const Size(0, InSizes.touchTarget),
+              padding: EdgeInsets.zero,
+              alignment: AlignmentDirectional.centerStart,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    context.tr('timer_stopped_earlier'),
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                ),
+                const Icon(Icons.chevron_right, size: 18),
+              ],
+            ),
+          ),
+        ),
+    ];
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 8),
+      child: Material(
+        color: tokens.inverseSurface,
+        borderRadius: BorderRadius.circular(InRadii.r3),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onOpen,
+          overlayColor: _inverseOverlay(tokens),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 4, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _time(DateTime at) {
+    final l = at.toLocal();
+    return formatTimeOfDay(l.hour, l.minute, military: military);
+  }
+}
+
+/// The ripple and hover wash on [InTheme.inverseSurface].
+WidgetStateProperty<Color?> _inverseOverlay(InTheme tokens) =>
+    WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.pressed) ||
+          states.contains(WidgetState.focused)) {
+        return tokens.onInverse.withValues(alpha: 0.14);
+      }
+      if (states.contains(WidgetState.hovered)) {
+        return tokens.onInverse.withValues(alpha: 0.08);
+      }
+      return null;
+    });
+
+/// A card's Stop: the card's one fill.
+class _FilledStop extends StatelessWidget {
+  const _FilledStop({
+    required this.label,
+    required this.semanticsLabel,
+    required this.onPressed,
+    this.height = 44,
+  });
+
+  final String label;
+  final String semanticsLabel;
+  final VoidCallback onPressed;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    return Semantics(
+      button: true,
+      label: semanticsLabel,
+      onTap: onPressed,
+      excludeSemantics: true,
+      child: FilledButton(
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: tokens.onInverse,
+          foregroundColor: tokens.inverseSurface,
+          minimumSize: Size(64, height),
+          padding: const EdgeInsetsDirectional.only(start: 14, end: 16),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(InRadii.r2),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _StopGlyph(color: tokens.inverseSurface),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "Task 2h 31m of 3h est." with its bar, or "Task 4h 05m": the task's worked
+/// time with this session, by the minute.
+class _EstimateLine extends StatelessWidget {
+  const _EstimateLine({required this.timer, required this.now});
+
+  final PanelTimer timer;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    final session = now.difference(timer.since);
+    final worked =
+        timer.workedBefore + (session.isNegative ? Duration.zero : session);
+    final muted = TextStyle(
+      fontSize: 12,
+      height: 16 / 12,
+      color: tokens.onInverseMuted,
+    );
+    final value = _mono(12, tokens.onInverse);
+    final estimate = timer.estimate;
+    final text = estimate == null
+        ? Text.rich(
+            TextSpan(
+              style: muted,
+              children: [
+                TextSpan(text: '${context.tr('task')} '),
+                TextSpan(text: timerHoursMinutes(worked), style: value),
+              ],
+            ),
+          )
+        : Text.rich(
+            TextSpan(
+              style: muted,
+              children: _placeholderSpans(
+                context.tr('timer_task_of_estimate', {
+                  'worked': '\u0001',
+                  'estimate': '\u0002',
+                }),
+                {
+                  '\u0001': timerHoursMinutes(worked),
+                  '\u0002': timerHoursMinutes(estimate),
+                },
+                value,
+              ),
+            ),
+          );
+    if (estimate == null) return text;
+    final fraction = (worked.inSeconds / estimate.inSeconds).clamp(0.0, 1.0);
+    return Wrap(
+      spacing: 12,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        text,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 96, maxWidth: 160),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(2),
+            child: LinearProgressIndicator(
+              value: fraction,
+              minHeight: 4,
+              color: tokens.runningOnInverse,
+              backgroundColor: tokens.runningTrackOnInverse,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// [text] split at each marker in [values], the values drawn in [style].
+List<InlineSpan> _placeholderSpans(
+  String text,
+  Map<String, String> values,
+  TextStyle style,
+) {
+  final spans = <InlineSpan>[];
+  var rest = text;
+  while (rest.isNotEmpty) {
+    var at = -1;
+    String? marker;
+    for (final m in values.keys) {
+      final i = rest.indexOf(m);
+      if (i >= 0 && (at < 0 || i < at)) {
+        at = i;
+        marker = m;
+      }
+    }
+    if (marker == null) {
+      spans.add(TextSpan(text: rest));
+      break;
+    }
+    if (at > 0) spans.add(TextSpan(text: rest.substring(0, at)));
+    spans.add(TextSpan(text: values[marker], style: style));
+    rest = rest.substring(at + marker.length);
+  }
+  return spans;
+}
+
+/// A timer stopped here: a soft block with Undo Stop for the rest of the 15
+/// minutes, and, for another company, when its Stop is sent.
+class _StoppedRow extends StatelessWidget {
+  const _StoppedRow({
+    required this.stopped,
+    required this.inRunning,
+    required this.queued,
+    required this.onUndo,
+  });
+
+  final PanelStopped stopped;
+
+  /// Among running timers: "Stopped Bug triage · 0:12:08 logged · 3:41 PM".
+  /// Under Just stopped: "Bug triage · 0:12:08 · stopped 3:41 PM".
+  final bool inRunning;
+  final bool queued;
+  final VoidCallback onUndo;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    final s = stopped;
+    final military =
+        context
+            .read<Services>()
+            .formatterIfReady(s.companyId)
+            ?.settings
+            .enableMilitaryTime ??
+        false;
+    final local = s.stoppedAt.toLocal();
+    final time = formatTimeOfDay(local.hour, local.minute, military: military);
+    final duration = formatDuration(s.session, compactDays: true);
+    final name = s.title.isEmpty ? context.tr('task') : s.title;
+    final title = inRunning
+        ? context.tr('timer_stopped_named', {'name': name})
+        : name;
+    final sub = inRunning
+        ? context.tr('timer_logged_at', {'duration': duration, 'time': time})
+        : context.tr('timer_stopped_time', {
+            'duration': duration,
+            'time': time,
+          });
+    final fill = tokens.brightness == Brightness.dark
+        ? tokens.surfaceAlt
+        : tokens.bg;
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 8),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 64),
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 4, 10),
+        decoration: BoxDecoration(
+          color: fill,
+          borderRadius: BorderRadius.circular(InRadii.r3),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.check_circle, size: 20, color: tokens.paid),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: tokens.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        sub,
+                        style: TextStyle(fontSize: 12, color: tokens.ink3),
+                      ),
+                    ],
+                  ),
+                ),
+                Semantics(
+                  button: true,
+                  label: context.tr('timer_undo_stop_named', {'name': name}),
+                  onTap: onUndo,
+                  excludeSemantics: true,
+                  child: TextButton.icon(
+                    onPressed: onUndo,
+                    icon: const Icon(Icons.undo, size: 18),
+                    label: Text(context.tr('timer_undo_stop')),
+                    style: TextButton.styleFrom(
+                      foregroundColor: tokens.accentInk,
+                      minimumSize: const Size(44, InSizes.touchTarget),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      textStyle: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(InRadii.r2),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (queued)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 32, top: 4),
+                child: Row(
+                  children: [
+                    Icon(Icons.sync, size: 14, color: tokens.ink3),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        context.tr('timer_sends_when_opened', {
+                          'company': s.companyName,
+                        }),
+                        style: TextStyle(fontSize: 12, color: tokens.ink3),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A task to start: its name, "Client · when", one quiet outlined Start (or
+/// Switch) and ⋮. The row's tap opens the task.
+class _StartRow extends StatelessWidget {
+  const _StartRow({
+    required this.item,
+    required this.verb,
+    required this.first,
+    required this.formatter,
+    required this.onStart,
+    required this.onOpen,
+    this.onStartAlongside,
+    this.due = false,
+    this.highlight,
+  });
+
+  final PanelStartable item;
+  final TimerStartVerb verb;
+  final bool first;
+  final Formatter? formatter;
+  final VoidCallback onStart;
+  final VoidCallback onOpen;
+
+  /// With one timer running, ⋮ offers a start that stops nothing.
+  final VoidCallback? onStartAlongside;
+  final bool due;
+
+  /// The search's words, in bold.
+  final String? highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    final name = item.title.isEmpty ? context.tr('task') : item.title;
+    final switching = verb == TimerStartVerb.switchTo;
+    final color = due ? tokens.warning : tokens.accentInk;
+    final label = switching ? context.tr('switch') : context.tr('start');
+    final semantics = switching
+        ? context.tr('timer_switch_named', {'name': name})
+        : context.tr('timer_start_named', {'name': name});
+    final when = _when(context);
+    final military = formatter?.settings.enableMilitaryTime ?? false;
+    final subStyle = TextStyle(
+      fontSize: 13,
+      height: 18 / 13,
+      color: tokens.ink3,
+    );
+
+    Widget sub;
+    if (due) {
+      final window = _bookedWindow(item.task, military);
+      final rest = [window, item.client].where((s) => s.isNotEmpty).join(' · ');
+      sub = Row(
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+              color: tokens.warning,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            context.tr('due_now'),
+            style: subStyle.copyWith(
+              color: tokens.warning,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          Flexible(
+            child: Text(
+              rest.isEmpty ? '' : ' · $rest',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: subStyle,
+            ),
+          ),
+        ],
+      );
+    } else {
+      sub = Text(
+        [item.client, when].where((s) => s.isNotEmpty).join(' · '),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: subStyle,
+      );
+    }
+
+    return InkWell(
+      onTap: onOpen,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 60),
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 6, 8, 6),
+        decoration: BoxDecoration(
+          border: first
+              ? null
+              : BorderDirectional(top: BorderSide(color: tokens.border)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(end: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _Highlighted(
+                      text: name,
+                      highlight: highlight,
+                      style: TextStyle(
+                        fontSize: 15,
+                        height: 20 / 15,
+                        fontWeight: FontWeight.w500,
+                        color: tokens.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    sub,
+                  ],
+                ),
+              ),
+            ),
+            Semantics(
+              button: true,
+              label: semantics,
+              onTap: onStart,
+              excludeSemantics: true,
+              child: OutlinedButton(
+                onPressed: onStart,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(64, 40),
+                  foregroundColor: due ? tokens.warning : tokens.ink,
+                  side: BorderSide(color: tokens.borderStrong),
+                  padding: const EdgeInsetsDirectional.only(start: 12, end: 14),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(InRadii.r2),
+                  ),
+                  textStyle: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      switching ? Icons.swap_horiz : Icons.play_circle_outlined,
+                      size: 18,
+                      color: color,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(label),
+                  ],
+                ),
+              ),
+            ),
+            _MoreMenu(
+              color: tokens.ink3,
+              items: [
+                if (onStartAlongside != null)
+                  (
+                    context.tr('timer_start_alongside'),
+                    Icons.play_circle_outlined,
+                    onStartAlongside!,
+                  ),
+                (context.tr('timer_open_task'), Icons.open_in_new, onOpen),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// When the task was last worked: "1h 10m today", "Yesterday", a date.
+  String _when(BuildContext context) {
+    DateTime? last;
+    for (final e in item.task.timeLog) {
+      final at = e.stop ?? e.start;
+      if (at != null && (last == null || at.isAfter(last))) last = at;
+    }
+    if (last == null) return '';
+    final now = DateTime.now();
+    final local = last.toLocal();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(local.year, local.month, local.day);
+    if (day == today) {
+      var worked = Duration.zero;
+      for (final e in item.task.timeLog) {
+        final start = e.start;
+        final stop = e.stop;
+        if (start == null || stop == null || stop.isAfter(now)) continue;
+        final from = start.isAfter(today) ? start : today;
+        if (stop.isAfter(from)) worked += stop.difference(from);
+      }
+      return worked > Duration.zero
+          ? '${timerHoursMinutes(worked)} ${context.tr('today_marker')}'
+          : context.tr('today_marker');
+    }
+    if (today.difference(day).inDays == 1) return context.tr('yesterday');
+    final iso =
+        '${local.year.toString().padLeft(4, '0')}-'
+        '${local.month.toString().padLeft(2, '0')}-'
+        '${local.day.toString().padLeft(2, '0')}';
+    return formatter?.date(iso) ?? iso;
+  }
+
+  /// The booking's window today: "2:00 PM - 3:00 PM".
+  String _bookedWindow(Task task, bool military) {
+    final now = DateTime.now();
+    for (final e in task.timeLog) {
+      final start = e.start;
+      final stop = e.stop;
+      if (start == null || stop == null) continue;
+      if (!isTimeEntryBooking(e, now: now, dueDate: task.dueDate)) continue;
+      if (start.isAfter(now) || stop.isBefore(now)) continue;
+      String t(DateTime d) {
+        final l = d.toLocal();
+        return formatTimeOfDay(l.hour, l.minute, military: military);
+      }
+
+      return '${t(start)} - ${t(stop)}';
+    }
+    return '';
+  }
+}
+
+/// [text] with each word of [highlight] it contains in bold.
+class _Highlighted extends StatelessWidget {
+  const _Highlighted({required this.text, required this.style, this.highlight});
+
+  final String text;
+  final TextStyle style;
+  final String? highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = (highlight ?? '')
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+    if (words.isEmpty) {
+      return Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: style,
+      );
+    }
+    final lower = text.toLowerCase();
+    final bold = List<bool>.filled(text.length, false);
+    for (final w in words) {
+      var i = lower.indexOf(w);
+      while (i >= 0) {
+        for (var k = i; k < i + w.length && k < bold.length; k++) {
+          bold[k] = true;
+        }
+        i = lower.indexOf(w, i + w.length);
+      }
+    }
+    final spans = <TextSpan>[];
+    var start = 0;
+    for (var i = 1; i <= text.length; i++) {
+      if (i == text.length || bold[i] != bold[start]) {
+        spans.add(
+          TextSpan(
+            text: text.substring(start, i),
+            style: bold[start]
+                ? const TextStyle(fontWeight: FontWeight.w700)
+                : null,
+          ),
+        );
+        start = i;
+      }
+    }
+    return Text.rich(
+      TextSpan(style: style, children: spans),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+  }
+}
+
+/// The find-or-make box's last row: New task "…", started at once.
+class _NewTaskRow extends StatelessWidget {
+  const _NewTaskRow({
+    required this.name,
+    required this.caption,
+    required this.first,
+    required this.onStart,
+  });
+
+  final String name;
+  final String? caption;
+  final bool first;
+  final VoidCallback onStart;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    final label = context.tr('timer_new_task_named', {'name': name});
+    return InkWell(
+      onTap: onStart,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 60),
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 6, 52, 6),
+        decoration: BoxDecoration(
+          border: first
+              ? null
+              : BorderDirectional(top: BorderSide(color: tokens.border)),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.add, size: 22, color: tokens.accentInk),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: tokens.accentInk,
+                    ),
+                  ),
+                  if (caption != null)
+                    Text(
+                      caption!,
+                      style: TextStyle(fontSize: 13, color: tokens.ink3),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Semantics(
+              button: true,
+              label: context.tr('timer_start_named', {'name': name}),
+              onTap: onStart,
+              excludeSemantics: true,
+              child: FilledButton.icon(
+                onPressed: onStart,
+                icon: const Icon(Icons.play_circle_outlined, size: 18),
+                label: Text(context.tr('start')),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(64, 40),
+                  backgroundColor: tokens.accent,
+                  foregroundColor: tokens.onAccent,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(InRadii.r2),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The tablet and desktop host: the panel as a popover beside its anchor —
+/// above the floating pill, at whichever corner the grip put it; below a
+/// button in an app bar. Esc, a tap outside and Android's back close it, as
+/// any modal route's.
+class _TimerPopoverRoute extends PopupRoute<void> {
+  _TimerPopoverRoute({
+    required this.anchor,
+    required this.builder,
+    required String barrierLabel,
+  }) : _barrierLabel = barrierLabel;
+
+  final Rect anchor;
+  final WidgetBuilder builder;
+  final String _barrierLabel;
+
+  @override
+  Color? get barrierColor => null;
+
+  @override
+  bool get barrierDismissible => true;
+
+  @override
+  String? get barrierLabel => _barrierLabel;
+
+  @override
+  Duration get transitionDuration => InMotion.fast;
+
+  @override
+  Widget buildPage(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+  ) {
+    final tokens = context.inTheme;
+    final size = MediaQuery.sizeOf(context);
+    final padding = MediaQuery.paddingOf(context);
+    final above = anchor.center.dy > size.height / 2;
+    final maxHeight = above
+        ? anchor.top - 8 - padding.top - 8
+        : size.height - anchor.bottom - 8 - padding.bottom - 8;
+    return CustomSingleChildLayout(
+      delegate: _PopoverLayout(anchor: anchor, above: above),
+      child: SizedBox(
+        width: 392,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxHeight.clamp(240, 900)),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(InRadii.r3),
+              boxShadow: tokens.shadow2,
+              border: Border.all(color: tokens.border),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(InRadii.r3),
+              child: Builder(builder: builder),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (!InMotion.of(context).enabled) return child;
+    return FadeTransition(
+      opacity: CurvedAnimation(parent: animation, curve: InMotion.out),
+      child: child,
+    );
+  }
+}
+
+class _PopoverLayout extends SingleChildLayoutDelegate {
+  _PopoverLayout({required this.anchor, required this.above});
+
+  final Rect anchor;
+  final bool above;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      BoxConstraints.loose(
+        Size(constraints.maxWidth - 16, constraints.maxHeight - 16),
+      );
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    // rtl: physical — the anchor is a global rect; the popover takes the
+    // anchor's side of the screen, whichever corner that is.
+    final alignEnd = anchor.center.dx > size.width / 2;
+    var x = alignEnd ? anchor.right - childSize.width : anchor.left;
+    x = x.clamp(8, size.width - childSize.width - 8);
+    final y = above ? anchor.top - 8 - childSize.height : anchor.bottom + 8;
+    return Offset(x, y.clamp(8, size.height - childSize.height - 8));
+  }
+
+  @override
+  bool shouldRelayout(_PopoverLayout old) =>
+      old.anchor != anchor || old.above != above;
+}
+
+/// The Timers button on the Tasks app bar: the panel's door when nothing is
+/// running (no idle ribbon) — start a recent task, or Undo Stop for 15
+/// minutes.
+class TimersButton extends StatelessWidget {
+  const TimersButton({super.key, this.size});
+
+  /// A square box for a dense header row (the wide Tasks views'); the
+  /// app bar's own size when null.
+  final double? size;
+
+  @override
+  Widget build(BuildContext context) {
+    final company = context.read<Services>().auth.session.value?.currentCompany;
+    if (company == null || !company.can('view_task')) {
+      return const SizedBox.shrink();
+    }
+    final size = this.size;
+    return IconButton(
+      tooltip: context.tr('timers'),
+      icon: const Icon(Icons.timer_outlined),
+      constraints: size == null
+          ? null
+          : BoxConstraints.tightFor(width: size, height: size),
+      padding: size == null ? null : EdgeInsets.zero,
+      onPressed: () {
+        // A phone's panel is the sheet; elsewhere a popover under the button.
+        final box = context.findRenderObject();
+        final anchor = box is RenderBox && box.hasSize
+            ? box.localToGlobal(Offset.zero) & box.size
+            : null;
+        unawaited(showTimerPanel(context, anchor: anchor));
+      },
+    );
+  }
+}

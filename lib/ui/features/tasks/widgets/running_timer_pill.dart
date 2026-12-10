@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -8,14 +9,17 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/data/prefs/device_pref.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
+import 'package:admin/domain/tasks/timer_panel_rules.dart';
 import 'package:admin/ui/core/adaptive.dart';
+import 'package:admin/ui/core/utils/haptics.dart';
+import 'package:admin/ui/core/widgets/notify.dart';
+import 'package:admin/ui/features/tasks/timer_panel/timer_panel.dart';
+import 'package:admin/ui/features/tasks/timer_panel/timer_panel_controller.dart';
 import 'package:admin/ui/features/tasks/widgets/task_actions.dart';
 import 'package:admin/domain/tasks/task_day.dart';
 import 'package:admin/app/services.dart';
-import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/tasks/widgets/running_duration_label.dart';
-import 'package:admin/ui/core/widgets/toast_controller.dart';
 import 'package:admin/ui/core/widgets/toast_host.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/utils/formatting.dart';
@@ -33,11 +37,14 @@ import 'package:admin/utils/formatting.dart';
 ///    control reachable from every screen, which is the point: the alternative
 ///    is finding the Tasks list, picking a view and scrolling.
 ///
-/// Hidden when neither holds.
+/// Hidden when neither holds. Both read [TimerPanelController]: the user's own
+/// timers in every company, plus any started on this device
+/// (docs/mobile-timer-panel.md).
 ///
-/// Tapping the pill body → opens the task's edit screen.
-/// Tapping the stop icon → enqueues a save with `stop = now` on the
-/// running entry; no edit-screen detour required.
+/// Tapping the pill body → opens the timer panel, as a popover above the pill
+/// (a sheet on a landscape phone) — never a task. With one timer the stop icon
+/// stops it in place; with several the pill names the newest and says how
+/// many, and each one's Stop and Stop all are in the panel.
 ///
 /// The shell's railed (wide) branch floats it at [runningTimerPillBottom];
 /// the narrow branch docks the same two modes under the content instead
@@ -175,6 +182,9 @@ String? taskIdBeingEdited(Uri uri) {
 
 class _RunningTimerPillState extends State<RunningTimerPill>
     with WidgetsBindingObserver {
+  late final Services _services = context.read<Services>();
+  TimerPanelController get _panel => _services.timerPanel;
+
   @override
   void initState() {
     super.initState();
@@ -201,7 +211,7 @@ class _RunningTimerPillState extends State<RunningTimerPill>
 
   void _openPrefs() {
     if (_minimized != null) return;
-    final prefs = context.read<Services>().devicePrefs;
+    final prefs = _services.devicePrefs;
     _minimized = DevicePref<bool>(
       prefs,
       DevicePrefKeys.timerPillMinimized,
@@ -240,43 +250,15 @@ class _RunningTimerPillState extends State<RunningTimerPill>
     );
   }
 
-  /// The running streams, held so a rebuild — the shell rebuilds this widget
-  /// on every route change, the keyboard on every inset — re-subscribes only
-  /// when the company or [RunningTimerPill.hiddenTaskId] actually changed.
-  (String, String?)? _streamsKey;
-  Stream<Task?>? _running;
-  Stream<int>? _count;
-
-  void _openStreams(Services services, String companyId) {
-    final key = (companyId, widget.hiddenTaskId);
-    if (key == _streamsKey) return;
-    _streamsKey = key;
-    _running = services.tasks.watchRunning(
-      companyId: companyId,
-      exceptTaskId: widget.hiddenTaskId,
-    );
-    _count = services.tasks.watchRunningCount(
-      companyId: companyId,
-      exceptTaskId: widget.hiddenTaskId,
-    );
-  }
-
-  /// "Due now" is computed against `DateTime.now()` at build time, and Drift
-  /// only emits when a row changes — so a booking whose window opens while the
-  /// app sits in a pocket would never surface it. A periodic ticker is the
-  /// wrong tool for one transition per booking (and `task_day_load.dart`
-  /// refuses one for far less); the frame that actually matters to someone
-  /// between jobs is the first one after they unlock the phone.
+  /// "Due now" and "Still on it?" are decided against the clock when the
+  /// tasks are read, and Drift only emits on a write — so read again on
+  /// resume, the frame that matters to someone between jobs.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
-      setState(() => _resumes++);
+      unawaited(_panel.refresh());
     }
   }
-
-  /// Keys [_DueNowPill], so a resume re-creates it and re-opens its stream —
-  /// a rebuild alone reuses the element, and its stream with it.
-  int _resumes = 0;
 
   /// Whether the on-screen keyboard is up on a touch device. The pill floats
   /// over the wide shell's content, and an unfolded foldable (or a tablet in
@@ -315,14 +297,34 @@ class _RunningTimerPillState extends State<RunningTimerPill>
     if (up != _keyboardUp) setState(() => _keyboardUp = up);
   }
 
+  void _openPanel() {
+    final box = context.findRenderObject();
+    unawaited(
+      showTimerPanel(
+        context,
+        anchor: box is RenderBox && box.hasSize
+            ? box.localToGlobal(Offset.zero) & box.size
+            : null,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    // Offstage, not removed: the streams below keep their subscriptions.
-    return Offstage(
-      offstage: _keyboardUp,
-      child: ListenableBuilder(
-        listenable: Listenable.merge([_minimized, _atStart]),
-        builder: (context, _) => ValueListenableBuilder<double>(
+    // Offstage, not removed: the controller keeps reading.
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        _minimized,
+        _atStart,
+        _panel,
+        _panel.shown,
+      ]),
+      builder: (context, _) => Offstage(
+        // A landscape phone's sheet covers the screen; the pill steps aside
+        // under it. A tablet's popover sits above the pill, which stays.
+        offstage:
+            _keyboardUp || (_panel.shown.value && Breakpoints.isPhone(context)),
+        child: ValueListenableBuilder<double>(
           valueListenable: _dragDx,
           // A drag moves the pill under the finger; the corner changes on
           // release, so the shell's `Positioned` never chases the pointer.
@@ -335,111 +337,87 @@ class _RunningTimerPillState extends State<RunningTimerPill>
   }
 
   Widget _buildPill(BuildContext context, _PillControls controls) {
-    final services = context.read<Services>();
-    // Listen to the session so the pill REBUILDS + re-subscribes when the
-    // active company changes. `Provider<Services>.value` never notifies and
-    // this widget is mounted as a `const` instance, so without this the pill
-    // kept the FIRST company's `watchRunning` stream for the whole app session
-    // (showing another company's timer, a dead stop button, and hiding the
-    // current company's running timer).
-    return ValueListenableBuilder(
-      valueListenable: services.auth.session,
-      builder: (context, session, _) {
-        if (session == null) return const SizedBox.shrink();
-        // Permission gate — non-admin users without `view_task` shouldn't see
-        // the pill (they can't open the task it points to anyway).
-        final company = session.currentCompany;
-        if (company == null || !company.can('view_task')) {
-          return const SizedBox.shrink();
-        }
-        _openStreams(services, session.currentCompanyId);
-        return StreamBuilder<Task?>(
-          stream: _running,
-          builder: (context, snapshot) {
-            // A `StreamBuilder` keeps its last data across a stream swap, so
-            // the frames before the new stream answers can still hold the task
-            // whose editor just opened.
-            final data = snapshot.data;
-            final task = data?.id == widget.hiddenTaskId ? null : data;
-            if (task == null || !task.isRunning || task.timeLog.isEmpty) {
-              // Nothing running — but a booked job whose window is open right
-              // now is the other thing worth a permanent, thumb-height
-              // control. This pill is the only task affordance reachable from
-              // every screen, and for someone standing outside a customer's
-              // house it beats finding the Tasks list, picking a view and
-              // scrolling (invoiceninja/app#149).
-              return _DueNowPill(
-                key: ValueKey(_resumes),
-                services: services,
-                companyId: session.currentCompanyId,
-                hiddenTaskId: widget.hiddenTaskId,
-                controls: controls,
-              );
+    final panel = _panel;
+    final now = panel.now();
+    final hidden = widget.hiddenTaskId;
+    final timers = [
+      for (final t in panel.running)
+        if (!(t.activeCompany && t.taskId == hidden)) t,
+    ];
+    if (timers.isEmpty) {
+      final due = panel.due;
+      if (due == null || due.task.id == hidden) return const SizedBox.shrink();
+      return _DueNowPill(
+        item: due,
+        onOpen: _openPanel,
+        onStart: () => TaskActions.toggleTimer(
+          context,
+          _services,
+          panel.activeCompanyId ?? '',
+          due.task,
+        ),
+        controls: controls,
+      );
+    }
+    final newest = timers.first;
+    return _Pill(
+      timer: newest,
+      count: timers.length,
+      asking: newest.askingAt(now),
+      onOpen: _openPanel,
+      onStop: timers.length == 1 && newest.canStop && !newest.inForm
+          ? () {
+              unawaited(InHaptics.light());
+              unawaited(panel.stop(newest));
             }
-            return StreamBuilder<int>(
-              stream: _count,
-              builder: (context, countSnap) => _Pill(
-                task: task,
-                services: services,
-                runningCount: countSnap.data ?? 1,
-                hiddenTaskId: widget.hiddenTaskId,
-                controls: controls,
-              ),
-            );
-          },
-        );
-      },
+          : null,
+      controls: controls,
     );
   }
 }
 
 class _Pill extends StatelessWidget {
   const _Pill({
-    required this.task,
-    required this.services,
-    required this.runningCount,
+    required this.timer,
+    required this.count,
+    required this.asking,
+    required this.onOpen,
     required this.controls,
-    this.hiddenTaskId,
+    this.onStop,
   });
 
-  final Task task;
-  final Services services;
+  final PanelTimer timer;
+
+  /// Timers shown in the panel; with more than one the pill names the newest
+  /// and says how many, and Stop all lives in the panel.
+  final int count;
+  final bool asking;
+  final VoidCallback onOpen;
+  final VoidCallback? onStop;
   final _PillControls controls;
-
-  /// Left out of "Stop all" as well as the count: its form holds the draft.
-  final String? hiddenTaskId;
-
-  /// Total running timers for the company. When > 1 the pill surfaces a
-  /// "Stop all (N)" affordance — `watchRunning` only shows the newest one,
-  /// so without this concurrent timers would accrue invisibly.
-  final int runningCount;
-
-  Future<void> _stop(BuildContext context) => _stopTimer(services, task);
-
-  Future<void> _stopAll(BuildContext context) =>
-      _stopAllTimers(services, exceptTaskId: hiddenTaskId);
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.inTheme;
-    // The newest running timer may be a teammate's: no Stop for a task this
-    // user may not edit (`TaskActions.canTimeTask`).
-    final canStop = TaskActions.canEditTask(services.auth.session.value, task);
-    final label = _runningLabel(context, task);
+    final label = _runningLabel(context, timer);
     final minimized = controls.minimized;
+    final clockColor = asking
+        ? tokens.warningOnInverse
+        : tokens.runningOnInverse;
     return _FloatingBarShell(
-      onTap: () => context.go('/tasks/${task.id}/edit'),
+      onTap: onOpen,
       controls: controls,
       // Minimized, the description leaves the row, so the screen reader
-      // still hears which task the pill opens.
+      // still hears which task the pill names.
       semanticsLabel: minimized ? label : null,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           RunningDurationLabel(
-            start: task.timeLog.last.start!,
+            start: timer.since,
             dotSize: 6,
-            style: _durationStyle(tokens, fontSize: 13),
+            dotColor: clockColor,
+            style: _durationStyle(clockColor, fontSize: 13),
           ),
           if (!minimized) ...[
             const SizedBox(width: 10),
@@ -456,55 +434,37 @@ class _Pill extends StatelessWidget {
               ),
             ),
           ],
-          if (canStop) ...[
+          if (onStop != null) ...[
             const SizedBox(width: 6),
             IconButton(
               tooltip: context.tr('stop'),
               icon: const Icon(Icons.stop_circle_outlined, size: 20),
               color: tokens.onInverse,
-              onPressed: () => _stop(context),
+              onPressed: onStop,
               visualDensity: _pillButtonDensity,
               constraints: _pillButtonConstraints,
               style: _pillButtonStyle,
               padding: EdgeInsets.zero,
             ),
           ],
-          // Concurrent timers stay visible + clearable: this pill only
-          // renders the newest running task, so surface a count + a
-          // one-tap "stop them all" — an icon with the count when minimized.
-          if (runningCount > 1 && minimized)
-            IconButton(
-              tooltip: '${context.tr('stop_all')} ($runningCount)',
-              icon: _badged(
-                const Icon(Icons.stop_circle, size: 20),
-                runningCount,
-                tokens,
-              ),
-              color: tokens.onInverse,
-              onPressed: () => _stopAll(context),
-              visualDensity: _pillButtonDensity,
-              constraints: _pillButtonConstraints,
-              style: _pillButtonStyle,
-              padding: EdgeInsets.zero,
-            )
-          else if (runningCount > 1) ...[
-            const SizedBox(width: 2),
-            TextButton(
-              onPressed: () => _stopAll(context),
-              style: TextButton.styleFrom(
-                minimumSize: const Size(0, 32),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                visualDensity: VisualDensity.compact,
-                foregroundColor: tokens.onInverse,
-              ),
-              child: Text(
-                '${context.tr('stop_all')} ($runningCount)',
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                ),
+          // Several: how many. The panel (the pill's tap) holds each one's
+          // Stop, and Stop all.
+          if (count > 1) ...[
+            const SizedBox(width: 8),
+            Text(
+              context.tr('timer_n_timers', {'count': '$count'}),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: tokens.onInverseMuted,
               ),
             ),
+            Icon(
+              Icons.keyboard_arrow_up,
+              size: 18,
+              color: tokens.onInverseMuted,
+            ),
+            const SizedBox(width: 4),
           ],
         ],
       ),
@@ -518,123 +478,64 @@ class _Pill extends StatelessWidget {
 /// Deliberately the same slot, chrome and geometry as the running pill: one
 /// place on screen means one thing ("the job you are on"), and the two states
 /// can never collide, since claiming a booking is what makes it running.
-class _DueNowPill extends StatefulWidget {
+class _DueNowPill extends StatelessWidget {
   const _DueNowPill({
-    super.key,
-    required this.services,
-    required this.companyId,
+    required this.item,
+    required this.onOpen,
+    required this.onStart,
     required this.controls,
-    this.hiddenTaskId,
   });
 
-  final Services services;
-  final String companyId;
-  final String? hiddenTaskId;
+  final PanelStartable item;
+  final VoidCallback onOpen;
+  final VoidCallback onStart;
   final _PillControls controls;
 
   @override
-  State<_DueNowPill> createState() => _DueNowPillState();
-}
-
-class _DueNowPillState extends State<_DueNowPill> {
-  late Stream<Task?> _stream = _open();
-
-  /// Held in `State`, not rebuilt in `build`. `watchDueNow` selects up to 50
-  /// rows and decodes each one's payload, and the parent rebuilds on every
-  /// emission of the running-task stream — so an inline stream re-subscribed
-  /// on any task write, with a null frame in between that blinks the pill.
-  ///
-  /// The freshness this used to get for free from that churn now comes from
-  /// [_RunningTimerPillState.didChangeAppLifecycleState], which re-creates this
-  /// element on resume — the frame that matters between jobs.
-  Stream<Task?> _open() => widget.services.tasks.watchDueNow(
-    companyId: widget.companyId,
-    exceptTaskId: widget.hiddenTaskId,
-  );
-
-  @override
-  void didUpdateWidget(_DueNowPill old) {
-    super.didUpdateWidget(old);
-    if (old.companyId != widget.companyId ||
-        old.hiddenTaskId != widget.hiddenTaskId) {
-      _stream = _open();
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final services = widget.services;
-    final companyId = widget.companyId;
     final tokens = context.inTheme;
-    return StreamBuilder<Task?>(
-      stream: _stream,
-      builder: (context, snap) {
-        final task = snap.data;
-        // Stale across a stream swap, as in the running pill.
-        if (task == null || task.id == widget.hiddenTaskId) {
-          return const SizedBox.shrink();
-        }
-        final label = taskPrimaryLabel(task);
-        final minimized = widget.controls.minimized;
-        return _FloatingBarShell(
-          onTap: () => context.go('/tasks/${task.id}/edit'),
-          controls: widget.controls,
-          semanticsLabel: minimized ? label : null,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _DueNowLabel(fontSize: 13, dotSize: 6),
-              if (!minimized) ...[
-                const SizedBox(width: 10),
-                Flexible(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 200),
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: tokens.onInverseMuted,
-                      ),
-                    ),
-                  ),
+    final label = taskPrimaryLabel(item.task);
+    final minimized = controls.minimized;
+    return _FloatingBarShell(
+      onTap: onOpen,
+      controls: controls,
+      semanticsLabel: minimized ? label : null,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const _DueNowLabel(fontSize: 13, dotSize: 6),
+          if (!minimized) ...[
+            const SizedBox(width: 10),
+            Flexible(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 200),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 13, color: tokens.onInverseMuted),
                 ),
-              ],
-              // The whole point: start the job without leaving the screen
-              // you are on. Routed through `TaskActions.toggleTimer` so it
-              // claims the booking, moves the status and offers Undo
-              // exactly as the list row does. Not for a booking this user
-              // may not edit (`TaskActions.canTimeTask`).
-              if (TaskActions.canEditTask(
-                services.auth.session.value,
-                task,
-              )) ...[
-                const SizedBox(width: 6),
-                IconButton(
-                  tooltip: context.tr('start'),
-                  icon: const Icon(Icons.play_circle_outlined, size: 20),
-                  // Same box as `_Pill`'s stop button — without the zeroed
-                  // padding an `IconButton`'s default `EdgeInsets.all(8)`
-                  // makes this pill taller than the one it alternates
-                  // with, in the same slot.
-                  padding: EdgeInsets.zero,
-                  color: tokens.warningOnInverse,
-                  onPressed: () => TaskActions.toggleTimer(
-                    context,
-                    services,
-                    companyId,
-                    task,
-                  ),
-                  visualDensity: _pillButtonDensity,
-                  constraints: _pillButtonConstraints,
-                  style: _pillButtonStyle,
-                ),
-              ],
-            ],
+              ),
+            ),
+          ],
+          // The whole point: start the job without leaving the screen you are
+          // on, through `TaskActions.toggleTimer`, so it claims the booking,
+          // moves the status and offers Undo as the list row does. The panel
+          // offers only bookings this user may edit.
+          const SizedBox(width: 6),
+          IconButton(
+            tooltip: context.tr('start'),
+            icon: const Icon(Icons.play_circle_outlined, size: 20),
+            // Same box as `_Pill`'s stop button.
+            padding: EdgeInsets.zero,
+            color: tokens.warningOnInverse,
+            onPressed: onStart,
+            visualDensity: _pillButtonDensity,
+            constraints: _pillButtonConstraints,
+            style: _pillButtonStyle,
           ),
-        );
-      },
+        ],
+      ),
     );
   }
 }
@@ -645,17 +546,17 @@ class _DueNowPillState extends State<_DueNowPill> {
 /// glance, in either brightness (docs/tasks-views.md § The running timer is
 /// an inverted bar).
 ///
-/// The duration is in the mono face: the digits keep one width, so the label
-/// does not shimmy as the seconds tick.
-TextStyle _durationStyle(InTheme tokens, {required double fontSize}) =>
-    TextStyle(
-      fontFamily: kMonoFontFamily,
-      fontFamilyFallback: const [kSansFontFamily],
-      fontFeatures: const [FontFeature.tabularFigures()],
-      fontSize: fontSize,
-      fontWeight: FontWeight.w500,
-      color: tokens.onInverse,
-    );
+/// The duration is in the mono face, in the fixed brand blue
+/// ([InTheme.runningOnInverse]) — amber when "Still on it?" is asked: the
+/// digits keep one width, so the label does not shimmy as the seconds tick.
+TextStyle _durationStyle(Color color, {required double fontSize}) => TextStyle(
+  fontFamily: kMonoFontFamily,
+  fontFamilyFallback: const [kSansFontFamily],
+  fontFeatures: const [FontFeature.tabularFigures()],
+  fontSize: fontSize,
+  fontWeight: FontWeight.w500,
+  color: color,
+);
 
 /// The ripple and hover wash on [InTheme.inverseSurface]: the theme's own
 /// overlay is ink-on-surface, which on an ink fill paints nothing visible.
@@ -672,13 +573,19 @@ WidgetStateProperty<Color?> _inverseOverlay(InTheme tokens) =>
     });
 
 /// "Due now", led by a still dot — both in [InTheme.warningOnInverse], so a
-/// booked block never reads as a running timer, whose dot is the accent and
-/// pulses. The dot holds still on purpose: nothing is ticking yet.
+/// booked block never reads as a running timer, whose dot is blue and
+/// pulses. The dot holds still on purpose: nothing is ticking yet. "Still on
+/// it?" wears the same.
 class _DueNowLabel extends StatelessWidget {
-  const _DueNowLabel({required this.fontSize, required this.dotSize});
+  const _DueNowLabel({
+    required this.fontSize,
+    required this.dotSize,
+    this.labelKey = 'due_now',
+  });
 
   final double fontSize;
   final double dotSize;
+  final String labelKey;
 
   @override
   Widget build(BuildContext context) {
@@ -696,7 +603,7 @@ class _DueNowLabel extends StatelessWidget {
         ),
         const SizedBox(width: 6),
         Text(
-          context.tr('due_now'),
+          context.tr(labelKey),
           style: TextStyle(
             fontSize: fontSize,
             fontWeight: FontWeight.w600,
@@ -732,17 +639,15 @@ class _FloatingBarShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = context.inTheme;
     final radius = BorderRadius.circular(InRadii.r3);
-    final body = InkWell(
-      onTap: onTap,
-      overlayColor: _inverseOverlay(tokens),
-      child: Padding(
-        padding: EdgeInsetsDirectional.only(
-          start: InSpacing.xs,
-          end: InSpacing.xs,
-          top: InSpacing.xs,
-          bottom: InSpacing.xs,
+    final body = Semantics(
+      onTapHint: context.tr('timer_show_timers'),
+      child: InkWell(
+        onTap: onTap,
+        overlayColor: _inverseOverlay(tokens),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.all(InSpacing.xs),
+          child: child,
         ),
-        child: child,
       ),
     );
     return DecoratedBox(
@@ -791,7 +696,7 @@ class _FloatingBarShell extends StatelessWidget {
 /// The grip at the pill's start: drag it toward the content's other bottom
 /// corner and the pill goes there on release; tap it (or Enter / Space) and
 /// it goes at once. Its own gesture, apart from the body's tap that opens the
-/// task.
+/// panel.
 class _MoveGrip extends StatelessWidget {
   const _MoveGrip({required this.controls});
 
@@ -844,79 +749,35 @@ class _MoveGrip extends StatelessWidget {
   }
 }
 
-/// [icon] with [count] over its top-end corner — "Stop all" shown as an icon.
-Widget _badged(Widget icon, int count, InTheme tokens) => Stack(
-  clipBehavior: Clip.none,
-  children: [
-    icon,
-    PositionedDirectional(
-      top: -6,
-      end: -8,
-      // Clamped: a count past 1.3x would cover the icon it labels.
-      child: MediaQuery.withClampedTextScaling(
-        maxScaleFactor: 1.3,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          decoration: BoxDecoration(
-            color: tokens.accent,
-            borderRadius: BorderRadius.circular(InRadii.r1),
-          ),
-          child: LtrText(
-            '$count',
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              color: tokens.onAccent,
-            ),
-          ),
-        ),
-      ),
-    ),
-  ],
-);
-
 /// The running task's one-line name, shared by the pill and the dock.
-String _runningLabel(BuildContext context, Task task) =>
-    task.description.isEmpty
-    ? (task.number.isEmpty ? context.tr('running') : '#${task.number}')
-    : task.description;
-
-/// Stop [task]'s running entry. Centralized in the repo so the
-/// read-modify-write logic + outbox enqueue lives in one place (see
-/// `TaskRepository.stopRunningTimer`).
-Future<void> _stopTimer(Services services, Task task) async {
-  final session = services.auth.session.value;
-  if (session == null) return;
-  await services.tasks.stopRunningTimer(
-    companyId: session.currentCompanyId,
-    taskId: task.id,
-  );
-}
-
-/// Stop every running timer this user may edit. Every running timer in the
-/// company is in Drift, a teammate's too — the server refuses the rest (401).
-/// [exceptTaskId] is the task whose edit screen is open: the pill does not
-/// count it, so "Stop all" does not stop it under its form's draft.
-Future<void> _stopAllTimers(Services services, {String? exceptTaskId}) async {
-  final session = services.auth.session.value;
-  if (session == null) return;
-  await services.tasks.stopAllRunning(
-    companyId: session.currentCompanyId,
-    only: (t) => t.id != exceptTaskId && TaskActions.canEditTask(session, t),
-  );
-}
+String _runningLabel(BuildContext context, PanelTimer timer) =>
+    timer.title.isEmpty ? context.tr('running') : timer.title;
 
 /// The height of the docked timer bar, before the bottom safe inset it pays
-/// beneath itself. A floor (`minHeight`), never a fixed height: at a large
-/// text scale the row grows rather than slicing its descenders.
-const double kRunningTimerDockHeight = 48;
+/// beneath itself: a 48 px row under a grabber. A floor (`minHeight`), never a
+/// fixed height: at a large text scale the row grows rather than slicing its
+/// descenders.
+const double kRunningTimerDockHeight = 56;
 
-/// The phone form of [RunningTimerPill]: the same two modes (a running timer;
-/// a booked block that is due now), docked as a full-width bar **under** the
-/// content instead of floating over it.
+/// The phone form of [RunningTimerPill], docked as a full-width bar **under**
+/// the content instead of floating over it. Its tap — or a flick up — opens
+/// the timer panel (docs/mobile-timer-panel.md), whatever it shows; it never
+/// opens a task itself.
 ///
-/// The floating pill hid a field or a row on most phone screens (it sat 112 px
-/// up, above the FAB's clearance, so no list or form paid for it). Docked, the
+/// What it shows, from [TimerPanelController]:
+///
+/// * **one timer** — the clock, the name and client, and Stop;
+/// * **several** — the newest one's clock and name, and "N timers ⌃": no Stop,
+///   which would have to say which timer it stops; Stop all is in the panel;
+/// * **Still on it?** — the Lock Screen's question, in amber, past the Device
+///   Settings threshold;
+/// * **Due now** — nothing running and a booked block's window open: Start;
+/// * **Stopped** — its own Stop just ended the last timer: Undo Stop for
+///   [kTimerBarUndoTime], paused while a finger is on the bar and with no
+///   limit while a screen reader is on; the panel's Just stopped then keeps it
+///   for the rest of the 15 minutes.
+///
+/// The floating pill hid a field or a row on most phone screens. Docked, the
 /// bar is layout rather than overlay, so every screen above it is simply
 /// shorter — scrollables, FABs, the billing editors' sticky totals bar and the
 /// list selection bar all end above it with no per-screen code.
@@ -930,12 +791,9 @@ const double kRunningTimerDockHeight = 48;
 ///   time. `CLAUDE.md` § Design system: one owner, and it is the last thing.
 /// * **It hides while the keyboard is up.** The screen's own `Scaffold`
 ///   subtracts `viewInsets.bottom` from its box; with the bar still below it
-///   that box is already 48 px + inset short, so the field the keyboard is
-///   meant to reveal would land that far too high, and the bar would sit
-///   behind the keyboard anyway.
-/// * **It lifts the bottom toast above itself** through [ToastBottomInset]
-///   (the toast host already adds the safe inset, so only the bar's own row
-///   is reported).
+///   that box is already the bar's height short, so the field the keyboard is
+///   meant to reveal would land that far too high.
+/// * **It lifts the bottom toast above itself** through [ToastBottomInset].
 ///
 /// [child] keeps its place in the tree in every state — the bar is a trailing
 /// sibling, and the `MediaQuery` around [child] is always mounted — so a timer
@@ -959,171 +817,170 @@ class RunningTimerDock extends StatefulWidget {
 class _RunningTimerDockState extends State<RunningTimerDock>
     with WidgetsBindingObserver {
   late final Services _services = context.read<Services>();
+  TimerPanelController get _panel => _services.timerPanel;
 
-  /// The company whose streams are open; null when there is no session or the
-  /// user may not view tasks (the pill's permission gate).
-  String? _companyId;
-
-  /// The [RunningTimerDock.hiddenTaskId] those streams leave out.
-  String? _hiddenTaskId;
-  StreamSubscription<Task?>? _runningSub;
-  StreamSubscription<int>? _countSub;
-  StreamSubscription<Task?>? _dueSub;
-  Task? _running;
-  int _runningCount = 1;
-  Task? _due;
+  /// The timer the bar's own Stop just ended, while its Undo Stop shows.
+  PanelStopped? _stopped;
+  BarUndoClock? _undoClock;
+  Timer? _undoTicker;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _services.auth.session.addListener(_onSession);
-    _resubscribe();
-  }
-
-  @override
-  void didUpdateWidget(RunningTimerDock oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // A build follows `didUpdateWidget` anyway, so no `setState` here.
-    if (oldWidget.hiddenTaskId != widget.hiddenTaskId) _resubscribe();
+    _panel.addListener(_changed);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _services.auth.session.removeListener(_onSession);
-    _cancelAll();
+    _panel.removeListener(_changed);
+    _undoTicker?.cancel();
     super.dispose();
   }
 
-  /// "Due now" is decided against `DateTime.now()` when the booked rows emit,
-  /// and Drift only emits on a write — so re-open that one stream on resume,
-  /// the frame that matters to someone between jobs (as the pill does).
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed || !mounted) return;
-    _dueSub?.cancel();
-    _dueSub = null;
-    _syncDue();
-  }
-
-  void _cancelAll() {
-    _runningSub?.cancel();
-    _countSub?.cancel();
-    _dueSub?.cancel();
-    _runningSub = null;
-    _countSub = null;
-    _dueSub = null;
-  }
-
-  void _onSession() {
-    if (_resubscribe() && mounted) setState(() {});
-  }
-
-  /// Re-opens the streams for the current company and hidden task; false when
-  /// neither changed.
-  bool _resubscribe() {
-    final session = _services.auth.session.value;
-    final company = session?.currentCompany;
-    final id = session != null && company != null && company.can('view_task')
-        ? session.currentCompanyId
-        : null;
-    final hidden = widget.hiddenTaskId;
-    if (id == _companyId && hidden == _hiddenTaskId) return false;
-    final sameCompany = id == _companyId;
-    _cancelAll();
-    _companyId = id;
-    _hiddenTaskId = hidden;
-    // Only the hidden task changed (a task editor opened or closed): keep
-    // what the bar shows until the new streams answer, unless it is the task
-    // now hidden. Clearing it dropped the 48 px bar for a frame and moved the
-    // whole screen under it on every route into or out of an editor.
-    if (!sameCompany || _running?.id == hidden) {
-      _running = null;
-      _runningCount = 1;
+  void _changed() {
+    if (!mounted) return;
+    // A timer started since the bar's Stop: the running state wins.
+    if (_stopped != null && _timers.isNotEmpty) {
+      _undoTicker?.cancel();
+      _undoTicker = null;
+      _stopped = null;
+      _undoClock = null;
     }
-    if (!sameCompany || _due?.id == hidden) _due = null;
-    if (id != null) {
-      _runningSub = _services.tasks
-          .watchRunning(companyId: id, exceptTaskId: hidden)
-          .listen(_onRunning);
-      _syncDue();
-    }
-    return true;
-  }
-
-  void _onRunning(Task? task) {
-    final id = _companyId;
-    if (id == null) return;
-    final running = task != null && task.isRunning && task.timeLog.isNotEmpty
-        ? task
-        : null;
-    _running = running;
-    if (running != null) {
-      _countSub ??= _services.tasks
-          .watchRunningCount(companyId: id, exceptTaskId: _hiddenTaskId)
-          .listen((n) => setState(() => _runningCount = n));
-    } else {
-      _countSub?.cancel();
-      _countSub = null;
-      _runningCount = 1;
-    }
-    _syncDue();
     setState(() {});
   }
 
-  /// Due-now is only ever shown while nothing runs (claiming a booking is
-  /// what makes it running), so its stream — up to 50 decoded rows per
-  /// emission — is open only then.
-  void _syncDue() {
-    final id = _companyId;
-    if (id != null && _running == null) {
-      _dueSub ??= _services.tasks
-          .watchDueNow(companyId: id, exceptTaskId: _hiddenTaskId)
-          .listen((t) => setState(() => _due = t));
-    } else {
-      _dueSub?.cancel();
-      _dueSub = null;
-      _due = null;
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      unawaited(_panel.refresh());
     }
   }
 
-  RunningTimerDockSurface? _surface(BuildContext context) {
-    final session = _services.auth.session.value;
-    final running = _running;
-    if (running != null) {
-      final canStop = TaskActions.canEditTask(session, running);
+  List<PanelTimer> get _timers => [
+    for (final t in _panel.running)
+      if (!(t.activeCompany && t.taskId == widget.hiddenTaskId)) t,
+  ];
+
+  Future<void> _stop(PanelTimer timer) async {
+    unawaited(InHaptics.light());
+    final last = _timers.length == 1;
+    await _panel.stop(timer);
+    if (!mounted || !last) return;
+    final stopped = _panel
+        .stoppedAt(_panel.now())
+        .where((s) => s.key == timer.key)
+        .firstOrNull;
+    if (stopped == null) return;
+    final clock = BarUndoClock()..resume(_panel.now());
+    setState(() {
+      _stopped = stopped;
+      _undoClock = clock;
+    });
+    // Said once, politely: the row it replaced is gone.
+    unawaited(
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        context.tr('timer_stopped_announce', {'name': stopped.title}),
+        Directionality.of(context),
+      ),
+    );
+    _undoTicker?.cancel();
+    _undoTicker = Timer.periodic(const Duration(milliseconds: 250), (_) {
+      if (!mounted) return;
+      final unlimited =
+          MediaQuery.maybeAccessibleNavigationOf(context) ?? false;
+      if (_undoClock?.expired(_panel.now(), unlimited: unlimited) ?? true) {
+        _clearStopped();
+      }
+    });
+  }
+
+  void _clearStopped() {
+    _undoTicker?.cancel();
+    _undoTicker = null;
+    if (_stopped == null) return;
+    setState(() {
+      _stopped = null;
+      _undoClock = null;
+    });
+  }
+
+  Future<void> _undo(PanelStopped stopped) async {
+    _clearStopped();
+    final ok = await _panel.undo(stopped);
+    if (!mounted) return;
+    if (ok) {
+      unawaited(InHaptics.light());
+    } else {
+      Notify.warning(context, context.tr('timer_undo_not_applied'));
+    }
+  }
+
+  void _openPanel() => unawaited(showTimerPanel(context));
+
+  RunningTimerDockSurface? _surface() {
+    final panel = _panel;
+    final timers = _timers;
+    final now = panel.now();
+    if (timers.isNotEmpty) {
+      final newest = timers.first;
       return RunningTimerDockSurface.running(
-        label: _runningLabel(context, running),
-        start: running.timeLog.last.start!,
-        runningCount: _runningCount,
-        onOpen: () => context.go('/tasks/${running.id}/edit'),
-        onStop: canStop ? () => _stopTimer(_services, running) : null,
-        onStopAll: () => _stopAllTimers(_services, exceptTaskId: _hiddenTaskId),
+        label: _runningLabel(context, newest),
+        detail: newest.client,
+        start: newest.since,
+        runningCount: timers.length,
+        stillOnIt: newest.askingAt(now),
+        onOpen: _openPanel,
+        onStop: timers.length == 1 && newest.canStop && !newest.inForm
+            ? () => _stop(newest)
+            : null,
+        onOpenTask: newest.activeCompany
+            ? () => context.go('/tasks/${newest.taskId}/edit')
+            : null,
       );
     }
-    final due = _due;
-    final companyId = _companyId;
-    if (due == null || companyId == null) return null;
+    final stopped = _stopped;
+    if (stopped != null) {
+      return RunningTimerDockSurface.stopped(
+        label: stopped.title,
+        session: stopped.session,
+        onOpen: _openPanel,
+        onUndo: () => _undo(stopped),
+      );
+    }
+    final due = panel.due;
+    if (due == null || due.task.id == widget.hiddenTaskId) return null;
     return RunningTimerDockSurface.dueNow(
-      label: taskPrimaryLabel(due),
-      onOpen: () => context.go('/tasks/${due.id}/edit'),
-      onStart: TaskActions.canEditTask(session, due)
-          ? () => TaskActions.toggleTimer(context, _services, companyId, due)
-          : null,
+      label: taskPrimaryLabel(due.task),
+      detail: due.client,
+      onOpen: _openPanel,
+      onStart: () => TaskActions.toggleTimer(
+        context,
+        _services,
+        panel.activeCompanyId ?? '',
+        due.task,
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) => RunningTimerDockLayout(
-    surface: _surface(context),
+    surface: _surface(),
     toasts: _services.toasts,
+    // A finger on the bar holds its Undo Stop.
+    onHold: (held) {
+      final clock = _undoClock;
+      if (clock == null) return;
+      held ? clock.pause(_panel.now()) : clock.resume(_panel.now());
+    },
     child: widget.child,
   );
 }
 
-/// What the dock shows — resolved by [RunningTimerDock] from the task streams,
-/// and plain data so [RunningTimerDockLayout] can be pumped without
+/// What the dock shows — resolved by [RunningTimerDock] from the timer panel's
+/// model, and plain data so [RunningTimerDockLayout] can be pumped without
 /// `Services`.
 @immutable
 class RunningTimerDockSurface {
@@ -1131,38 +988,79 @@ class RunningTimerDockSurface {
     required this.label,
     required DateTime this.start,
     required this.onOpen,
+    this.detail = '',
     this.runningCount = 1,
+    this.stillOnIt = false,
     this.onStop,
-    this.onStopAll,
-  }) : dueNow = false,
-       onStart = null;
+    this.onOpenTask,
+  }) : kind = DockKind.running,
+       onStart = null,
+       onUndo = null,
+       session = null;
 
   const RunningTimerDockSurface.dueNow({
     required this.label,
     required this.onOpen,
+    this.detail = '',
     this.onStart,
-  }) : dueNow = true,
+  }) : kind = DockKind.dueNow,
        start = null,
        runningCount = 0,
+       stillOnIt = false,
        onStop = null,
-       onStopAll = null;
+       onOpenTask = null,
+       onUndo = null,
+       session = null;
 
-  /// A booked block whose window is open, nothing running.
-  final bool dueNow;
+  const RunningTimerDockSurface.stopped({
+    required this.label,
+    required Duration this.session,
+    required this.onOpen,
+    required VoidCallback this.onUndo,
+  }) : kind = DockKind.stopped,
+       detail = '',
+       start = null,
+       runningCount = 0,
+       stillOnIt = false,
+       onStop = null,
+       onStart = null,
+       onOpenTask = null;
+
+  final DockKind kind;
+  bool get dueNow => kind == DockKind.dueNow;
+
+  /// The task's name.
   final String label;
 
-  /// The running entry's start; null for [dueNow].
+  /// The client, after the name.
+  final String detail;
+
+  /// The running entry's start; null unless running.
   final DateTime? start;
 
-  /// Running timers in the company; > 1 adds "Stop all (N)".
+  /// The stopped session's length.
+  final Duration? session;
+
+  /// Running timers; more than one shows "N timers" and no Stop.
   final int runningCount;
+
+  /// Past the "Still on it?" threshold: the question, in amber.
+  final bool stillOnIt;
+
+  /// Opens the timer panel: the bar's tap and its flick up.
   final VoidCallback onOpen;
 
-  /// Null when this user may not edit the task — no Stop / Start then.
+  /// Null with several timers or no permission — no Stop then.
   final VoidCallback? onStop;
-  final VoidCallback? onStopAll;
   final VoidCallback? onStart;
+  final VoidCallback? onUndo;
+
+  /// The screen reader's direct way to the one timer's task.
+  final VoidCallback? onOpenTask;
 }
+
+/// The dock's states.
+enum DockKind { running, dueNow, stopped }
 
 /// The dock's layout: [child] above, the bar below it owning the bottom safe
 /// inset. See [RunningTimerDock] for the three rules it keeps.
@@ -1171,12 +1069,16 @@ class RunningTimerDockLayout extends StatelessWidget {
     required this.surface,
     required this.child,
     this.toasts,
+    this.onHold,
     super.key,
   });
 
   /// Null renders no bar, and [child] keeps the whole box and the inset.
   final RunningTimerDockSurface? surface;
   final ToastController? toasts;
+
+  /// A finger went down on the bar (true) or came up (false).
+  final ValueChanged<bool>? onHold;
   final Widget child;
 
   @override
@@ -1195,129 +1097,93 @@ class RunningTimerDockLayout extends StatelessWidget {
             child: child,
           ),
         ),
-        if (docked) _DockBar(surface: s, toasts: toasts),
+        if (docked) _DockBar(surface: s, toasts: toasts, onHold: onHold),
       ],
     );
   }
 }
 
 class _DockBar extends StatelessWidget {
-  const _DockBar({required this.surface, required this.toasts});
+  const _DockBar({required this.surface, required this.toasts, this.onHold});
 
   final RunningTimerDockSurface surface;
   final ToastController? toasts;
+  final ValueChanged<bool>? onHold;
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.inTheme;
     final s = surface;
-    final gutter = InSpacing.lg(context);
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     // `Ink` idiom (CLAUDE.md): the inverted fill rides on the `Material`
     // itself, so the `InkWell` ripple shows over it. It paints into the
     // gesture strip too — the bar is the last thing on screen, like a bottom
     // navigation bar. No top rule: the fill is the edge.
-    return Material(
-      color: tokens.inverseSurface,
-      child: Padding(
-        padding: EdgeInsets.only(bottom: bottomInset),
-        child: ToastBottomInset(
-          controller: toasts,
-          child: InkWell(
-            onTap: s.onOpen,
-            overlayColor: _inverseOverlay(tokens),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minHeight: kRunningTimerDockHeight,
-              ),
-              child: Padding(
-                padding: EdgeInsetsDirectional.only(
-                  start: gutter,
-                  end: InSpacing.xs,
-                ),
-                // Tight (a 320 px phone at 2x text, three timers, one past a
-                // day) the fixed children outgrew the row and pushed Stop off
-                // the screen. Stop stays the last child and never shrinks;
-                // "Stop all (N)" collapses to an icon with the count, and the
-                // duration scales down before anything overflows.
-                child: LayoutBuilder(
-                  builder: (context, box) {
-                    final stopAll = s.runningCount > 1 && s.onStopAll != null
-                        ? '${context.tr('stop_all')} (${s.runningCount})'
-                        : null;
-                    final compactStopAll =
-                        stopAll != null &&
-                        _dockStopAllIsTight(
-                          context,
-                          s,
-                          stopAll,
-                          box.maxWidth,
-                          tokens,
-                        );
-                    return Row(
-                      children: [
-                        Flexible(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: AlignmentDirectional.centerStart,
-                            child: s.dueNow
-                                ? const _DueNowLabel(fontSize: 14, dotSize: 8)
-                                : RunningDurationLabel(
-                                    start: s.start!,
-                                    dotSize: 8,
-                                    style: _durationStyle(tokens, fontSize: 14),
-                                  ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            s.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: tokens.onInverseMuted,
+    return Listener(
+      onPointerDown: (_) => onHold?.call(true),
+      onPointerUp: (_) => onHold?.call(false),
+      onPointerCancel: (_) => onHold?.call(false),
+      child: Material(
+        color: tokens.inverseSurface,
+        child: Padding(
+          padding: EdgeInsets.only(bottom: bottomInset),
+          child: ToastBottomInset(
+            controller: toasts,
+            child: GestureDetector(
+              // A flick up opens the panel, as a tap does. A drag that began
+              // on Stop never stops the timer: the button loses the arena.
+              onVerticalDragEnd: (d) {
+                if ((d.primaryVelocity ?? 0) < -300) {
+                  unawaited(InHaptics.selection());
+                  s.onOpen();
+                }
+              },
+              child: Semantics(
+                label: _semanticsLabel(context),
+                onTapHint: context.tr('timer_show_timers'),
+                customSemanticsActions: {
+                  if (s.onStop != null)
+                    CustomSemanticsAction(label: context.tr('stop')): s.onStop!,
+                  if (s.onOpenTask != null)
+                    CustomSemanticsAction(label: context.tr('timer_open_task')):
+                        s.onOpenTask!,
+                },
+                child: InkWell(
+                  onTap: s.onOpen,
+                  overlayColor: _inverseOverlay(tokens),
+                  child: Stack(
+                    children: [
+                      // The grabber: an affordance only.
+                      PositionedDirectional(
+                        top: 6,
+                        start: 0,
+                        end: 0,
+                        child: Center(
+                          child: Container(
+                            width: 32,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: tokens.onInverseLine,
+                              borderRadius: BorderRadius.circular(2),
                             ),
                           ),
                         ),
-                        if (stopAll != null && compactStopAll)
-                          _DockIconButton(
-                            tooltip: context.tr('stop_all'),
-                            icon: Icons.stop_circle,
-                            color: tokens.onInverse,
-                            badge: s.runningCount,
-                            onPressed: s.onStopAll!,
-                          )
-                        else if (stopAll != null)
-                          TextButton(
-                            onPressed: s.onStopAll,
-                            style: TextButton.styleFrom(
-                              minimumSize: const Size(0, 44),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: InSpacing.sm,
-                              ),
-                              foregroundColor: tokens.onInverse,
-                            ),
-                            child: Text(stopAll, style: _dockStopAllStyle),
+                      ),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: kRunningTimerDockHeight,
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsetsDirectional.only(
+                            start: 16,
+                            end: 6,
+                            top: 8,
                           ),
-                        if (s.onStop != null)
-                          _DockIconButton(
-                            tooltip: context.tr('stop'),
-                            icon: Icons.stop_circle_outlined,
-                            color: tokens.onInverse,
-                            onPressed: s.onStop!,
-                          ),
-                        if (s.onStart != null)
-                          _DockIconButton(
-                            tooltip: context.tr('start'),
-                            icon: Icons.play_circle_outlined,
-                            color: tokens.warningOnInverse,
-                            onPressed: s.onStart!,
-                          ),
-                      ],
-                    );
-                  },
+                          child: Row(children: _row(context, tokens)),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -1326,93 +1192,185 @@ class _DockBar extends StatelessWidget {
       ),
     );
   }
-}
 
-const _dockStopAllStyle = TextStyle(fontSize: 13, fontWeight: FontWeight.w600);
-
-/// The narrowest the dock lets the task's name get before "Stop all (N)"
-/// gives up its text.
-const double _dockMinLabelWidth = 64;
-
-/// Whether "Stop all (N)" as text leaves the name less than
-/// [_dockMinLabelWidth], measured with the real font and text scale: the
-/// duration as it reads now, the gap, the button and Stop.
-bool _dockStopAllIsTight(
-  BuildContext context,
-  RunningTimerDockSurface s,
-  String stopAll,
-  double maxWidth,
-  InTheme tokens,
-) {
-  final scaler = MediaQuery.textScalerOf(context);
-  final direction = Directionality.of(context);
-  double width(String text, TextStyle style) {
-    final painter = TextPainter(
-      text: TextSpan(text: text, style: style),
-      textDirection: direction,
-      textScaler: scaler,
-      maxLines: 1,
-    )..layout();
-    final w = painter.width;
-    painter.dispose();
-    return w;
+  String _semanticsLabel(BuildContext context) {
+    final s = surface;
+    return switch (s.kind) {
+      DockKind.running when s.runningCount > 1 =>
+        '${context.tr('timer_running_count', {'count': '${s.runningCount}'})}, ${s.label}',
+      DockKind.running when s.stillOnIt =>
+        '${context.tr('timer_still_on_it')}, ${s.label}',
+      DockKind.running => '${context.tr('timer_running')}, ${s.label}',
+      DockKind.dueNow => '${context.tr('due_now')}, ${s.label}',
+      DockKind.stopped => context.tr('timer_stopped_named', {'name': s.label}),
+    };
   }
 
-  final start = s.start;
-  final duration = start == null
-      ? 0.0
-      : 8 +
-            6 +
-            width(
-              formatDuration(
-                DateTime.now().difference(start),
-                compactDays: true,
-                showSeconds: true,
-              ),
-              _durationStyle(tokens, fontSize: 14),
-            );
-  final button =
-      width(
-        stopAll,
-        (Theme.of(context).textTheme.labelLarge ?? const TextStyle()).merge(
-          _dockStopAllStyle,
+  List<Widget> _row(BuildContext context, InTheme tokens) {
+    final s = surface;
+    final nameStyle = TextStyle(
+      fontSize: 14,
+      height: 20 / 14,
+      fontWeight: FontWeight.w600,
+      color: tokens.onInverse,
+    );
+    final detailStyle = TextStyle(
+      fontSize: 14,
+      height: 20 / 14,
+      color: tokens.onInverseMuted,
+    );
+    Widget name({bool bold = true}) => Expanded(
+      child: Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(text: s.label, style: bold ? nameStyle : detailStyle),
+            if (s.detail.isNotEmpty)
+              TextSpan(text: ' · ${s.detail}', style: detailStyle),
+          ],
         ),
-      ) +
-      2 * InSpacing.sm;
-  final stop = s.onStop != null ? InSizes.touchTarget : 0.0;
-  return duration + 12 + button + stop + _dockMinLabelWidth > maxWidth;
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
+    const gap = SizedBox(width: 10);
+    switch (s.kind) {
+      case DockKind.stopped:
+        return [
+          Icon(Icons.check, size: 20, color: tokens.onInverse),
+          gap,
+          Text(context.tr('stopped'), style: nameStyle),
+          gap,
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: LtrText(
+                formatDuration(s.session, compactDays: true),
+                style: _durationStyle(tokens.onInverseMuted, fontSize: 15),
+              ),
+            ),
+          ),
+          const Spacer(),
+          _TonalButton(
+            icon: Icons.undo,
+            label: context.tr('timer_undo_stop'),
+            semanticsLabel: context.tr('timer_undo_stop_named', {
+              'name': s.label,
+            }),
+            onPressed: s.onUndo!,
+          ),
+        ];
+      case DockKind.dueNow:
+        return [
+          const _DueNowLabel(fontSize: 14, dotSize: 8),
+          gap,
+          name(),
+          if (s.onStart != null)
+            _DockSquare(
+              tooltip: context.tr('start'),
+              onPressed: s.onStart!,
+              child: Icon(
+                Icons.play_circle_outlined,
+                size: 20,
+                color: tokens.warningOnInverse,
+              ),
+            ),
+        ];
+      case DockKind.running:
+        final clockColor = s.stillOnIt
+            ? tokens.warningOnInverse
+            : tokens.runningOnInverse;
+        return [
+          if (s.stillOnIt) ...[
+            const Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: _DueNowLabel(
+                  fontSize: 14,
+                  dotSize: 8,
+                  labelKey: 'timer_still_on_it',
+                ),
+              ),
+            ),
+            gap,
+          ],
+          // The clock scales down before anything overflows; the name gives
+          // up its room first, and Stop never shrinks.
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: RunningDurationLabel(
+                start: s.start!,
+                dotSize: 8,
+                showDot: !s.stillOnIt,
+                dotColor: tokens.runningOnInverse,
+                style: _durationStyle(clockColor, fontSize: 16),
+              ),
+            ),
+          ),
+          gap,
+          name(bold: !s.stillOnIt),
+          if (s.runningCount > 1)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 8, end: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    context.tr('timer_n_timers', {
+                      'count': '${s.runningCount}',
+                    }),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: tokens.onInverseMuted,
+                    ),
+                  ),
+                  Icon(
+                    Icons.keyboard_arrow_up,
+                    size: 20,
+                    color: tokens.onInverseMuted,
+                  ),
+                ],
+              ),
+            )
+          else if (s.onStop != null)
+            _DockSquare(
+              tooltip: context.tr('stop'),
+              onPressed: s.onStop!,
+              child: Container(
+                width: 12,
+                height: 12,
+                decoration: BoxDecoration(
+                  color: tokens.onInverse,
+                  borderRadius: BorderRadius.circular(InRadii.r0 - 0.5),
+                ),
+              ),
+            ),
+        ];
+    }
+  }
 }
 
-/// A 44 px target with no compact density — `VisualDensity.compact` would
-/// take 8 px off it (`docs/touch-targets.md`, trap 2) — and `shrinkWrap` so a
-/// touch platform's padded tap size does not grow its layout past the bar.
-class _DockIconButton extends StatelessWidget {
-  const _DockIconButton({
+/// The bar's Stop / Start: a tonal rounded square, 36 in a 44 target.
+class _DockSquare extends StatelessWidget {
+  const _DockSquare({
     required this.tooltip,
-    required this.icon,
-    required this.color,
     required this.onPressed,
-    this.badge,
+    required this.child,
   });
 
   final String tooltip;
-  final IconData icon;
-  final Color color;
   final VoidCallback onPressed;
-
-  /// A count drawn over the icon's top-end corner ("Stop all" collapsed).
-  final int? badge;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final count = badge;
     final tokens = context.inTheme;
     return IconButton(
       tooltip: tooltip,
-      icon: count == null
-          ? Icon(icon, size: 24)
-          : _badged(Icon(icon, size: 24), count, tokens),
-      color: color,
       onPressed: onPressed,
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints.tightFor(
@@ -1420,6 +1378,58 @@ class _DockIconButton extends StatelessWidget {
         height: InSizes.touchTarget,
       ),
       style: const ButtonStyle(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+      icon: Container(
+        width: 36,
+        height: 36,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: tokens.onInverseTonal,
+          borderRadius: BorderRadius.circular(InRadii.r2),
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// The Stopped bar's Undo Stop: tonal, a full 44 tall.
+class _TonalButton extends StatelessWidget {
+  const _TonalButton({
+    required this.icon,
+    required this.label,
+    required this.semanticsLabel,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String label;
+  final String semanticsLabel;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    return Semantics(
+      button: true,
+      label: semanticsLabel,
+      onTap: onPressed,
+      excludeSemantics: true,
+      child: TextButton.icon(
+        onPressed: onPressed,
+        icon: Icon(icon, size: 18),
+        label: Text(label),
+        style: TextButton.styleFrom(
+          backgroundColor: tokens.onInverseTonal,
+          foregroundColor: tokens.onInverse,
+          minimumSize: const Size(64, InSizes.touchTarget),
+          padding: const EdgeInsetsDirectional.only(start: 12, end: 14),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(InRadii.r2),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -239,6 +239,9 @@ import 'package:admin/ui/features/billing_shared/pdf/pdf_render_cache.dart';
 import 'package:admin/ui/features/billing_shared/seed_billing_create_defaults.dart';
 import 'package:admin/ui/core/unsaved_changes/unsaved_changes_guard.dart';
 import 'package:admin/ui/core/widgets/toast_controller.dart';
+import 'package:admin/domain/tasks/timer_panel_rules.dart'
+    show parseTimerStarts, recordTimerStart, timerStartKey;
+import 'package:admin/ui/features/tasks/timer_panel/timer_panel_controller.dart';
 import 'package:admin/ui/features/expenses/view_models/expense_edit_view_model.dart';
 import 'package:admin/ui/features/settings/state/settings_level_controller.dart';
 import 'package:admin/utils/formatting.dart';
@@ -1096,6 +1099,41 @@ class Services implements SidebarBadgeContext {
     devicePrefs,
     DevicePrefKeys.timerKeepGoing,
     fallback: '',
+  );
+
+  /// The running sessions started on this device (`recordTimerStart`), which
+  /// the timer panel and the Lock Screen show even on a teammate's task.
+  late final DevicePref<String> timerStartedHere = DevicePref<String>(
+    devicePrefs,
+    DevicePrefKeys.timerStartedHere,
+    fallback: '',
+  );
+
+  /// The timer panel's Stops for companies that aren't active
+  /// (`QueuedTimerStop`), waiting for their company to be opened.
+  late final DevicePref<String> timerQueuedStops = DevicePref<String>(
+    devicePrefs,
+    DevicePrefKeys.timerQueuedStops,
+    fallback: '',
+  );
+
+  /// The phone's running-timer panel and its bar, and the wide shell's pill:
+  /// the user's own timers in every company, Just stopped, and the queued
+  /// Stops for other companies (docs/mobile-timer-panel.md). Built on first
+  /// read — the shell's timer surface — and kept for the app's life.
+  late final TimerPanelController timerPanel = TimerPanelController(
+    tasks: tasks,
+    clients: clients,
+    projects: projects,
+    session: auth.session,
+    startedHere: timerStartedHere,
+    queuedStops: timerQueuedStops,
+    keepGoing: timerKeepGoing,
+    stillOnItAfter: timerStillOnItAfter,
+    taskInForm: taskInForm,
+    taskChanges: db
+        .tableUpdates(TableUpdateQuery.onAllTables([db.tasks]))
+        .map((_) {}),
   );
 
   /// The active company's task open in its edit form, set by `main.dart` from
@@ -2995,6 +3033,8 @@ class Services implements SidebarBadgeContext {
           projects: entities.projects,
           navFilters: () async => (await db.navStateDao.current())?.filtersJson,
           formatterFor: (companyId) => services.formatterFor(companyId),
+          startedHere: () =>
+              parseTimerStarts(services.timerStartedHere.value).toSet(),
         ),
         dataChanges: db
             .tableUpdates(
@@ -3866,6 +3906,16 @@ class Services implements SidebarBadgeContext {
       countWatchers: entities.countWatchers,
       firstPagePrefetchers: entities.firstPagePrefetchers,
       refreshDeltaAppliers: entities.refreshDeltaAppliers,
+    );
+    // Every session this device starts, for the timer panel's "started here"
+    // rule (docs/mobile-timer-panel.md).
+    entities.tasks.onTimerStartedHere = (companyId, taskId, since) => unawaited(
+      services.timerStartedHere.set(
+        recordTimerStart(
+          services.timerStartedHere.value,
+          timerStartKey(companyId, taskId, since),
+        ),
+      ),
     );
     services._releaseMemory = () {
       for (final repo in entities.repos.values) {

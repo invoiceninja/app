@@ -404,6 +404,15 @@ final Map<PrefKey<Object>, _Probe> _probes = {
     (s) => s.timerKeepGoing.set('{"co|t|0":1}'),
     (s) => s.timerKeepGoing.value.isEmpty,
   ),
+  // Both name the account's tasks.
+  DevicePrefKeys.timerStartedHere: _Probe(
+    (s) => s.timerStartedHere.set('["co|t|0"]'),
+    (s) => s.timerStartedHere.value.isEmpty,
+  ),
+  DevicePrefKeys.timerQueuedStops: _Probe(
+    (s) => s.timerQueuedStops.set('[]'),
+    (s) => s.timerQueuedStops.value.isEmpty,
+  ),
   DevicePrefKeys.productPickerSort: _Probe(
     (s) => s.devicePrefs.write(DevicePrefKeys.productPickerSort, 'custom2'),
     (s) => s.devicePrefs.read(DevicePrefKeys.productPickerSort) == null,

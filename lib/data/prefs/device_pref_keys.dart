@@ -667,6 +667,25 @@ abstract final class DevicePrefKeys {
     PrefScope.account,
   );
 
+  /// The running sessions started on this device, as a JSON list of
+  /// `timerStartKey`s, the newest twenty. The phone's timer panel
+  /// and the Lock Screen show such a timer even on a teammate's task, until it
+  /// stops (docs/mobile-timer-panel.md). It names the account's tasks.
+  static const timerStartedHere = PrefKey<String>(
+    'timer_started_here_json',
+    PrefCodec.string,
+    PrefScope.account,
+  );
+
+  /// Stops made in the timer panel for a company that wasn't the active one,
+  /// as a JSON list (`QueuedTimerStop`), applied at the tap's time once that
+  /// company is opened. Unsynced work, so kept for the same user's return.
+  static const timerQueuedStops = PrefKey<String>(
+    'timer_queued_stops_json',
+    PrefCodec.string,
+    PrefScope.account,
+  );
+
   /// In the order they were added; append new keys at the end.
   static const List<PrefKey<Object>> all = [
     locale,
@@ -736,6 +755,8 @@ abstract final class DevicePrefKeys {
     timerLockScreenNames,
     timerStillOnItAfter,
     timerKeepGoing,
+    timerStartedHere,
+    timerQueuedStops,
   ];
 
   /// The account preferences a sign-out keeps aside for the SAME user's
@@ -763,6 +784,7 @@ abstract final class DevicePrefKeys {
     lineItemHiddenColumns.name,
     menuBarTimerUsedOn.name,
     timerLockScreenNames.name,
+    timerQueuedStops.name,
   };
 
   /// The rows a data wipe leaves in place: the [PrefScope.device] keys and the

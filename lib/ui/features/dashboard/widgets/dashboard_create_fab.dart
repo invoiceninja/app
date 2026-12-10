@@ -14,6 +14,11 @@ enum QuickCreateAction {
   /// Take a photo, then open New Expense with it attached — the receipt flow,
   /// on a phone only (`DashboardScreen._createOptions`).
   scanReceipt,
+
+  /// Open the timer panel (docs/mobile-timer-panel.md): with nothing running
+  /// it is the panel's door — start a recent task, or Undo Stop. The narrow
+  /// sheet only, right after New Task.
+  startTimer,
 }
 
 /// One entry in the dashboard's create sheet: an entity the user may start,
@@ -31,6 +36,12 @@ class QuickCreateOption {
       icon = Icons.receipt_long_outlined,
       action = QuickCreateAction.scanReceipt;
 
+  /// Start a Timer: the entity it starts is a task.
+  const QuickCreateOption.startTimer()
+    : type = EntityType.task,
+      icon = Icons.timer_outlined,
+      action = QuickCreateAction.startTimer;
+
   /// The entity this entry creates.
   final EntityType type;
   final IconData icon;
@@ -42,6 +53,7 @@ class QuickCreateOption {
   /// Invoice", "Enter Payment", "Scan Receipt".
   String get labelKey => switch (action) {
     QuickCreateAction.scanReceipt => 'scan_receipt',
+    QuickCreateAction.startTimer => 'start_a_timer',
     null => quickCreateLabelKey(type),
   };
 

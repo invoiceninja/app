@@ -93,6 +93,21 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
   final TasksApi api;
   final int pageSize;
 
+  /// Told of every session this device starts — a save that leaves a task
+  /// running from a start it wasn't running from before. The phone's timer
+  /// panel and the Lock Screen show such a timer even on a teammate's task
+  /// until it stops (docs/mobile-timer-panel.md). Set by `Services`.
+  void Function(String companyId, String taskId, DateTime since)?
+  onTimerStartedHere;
+
+  /// The running session's start in [task]'s log, or null.
+  static DateTime? _runningSince(Task? task) {
+    final last = task == null || task.timeLog.isEmpty
+        ? null
+        : task.timeLog.last;
+    return last != null && last.isRunning ? last.start : null;
+  }
+
   @override
   String get entityTypeName => 'task';
 
@@ -410,6 +425,8 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
     // Resolved OUTSIDE the transaction — see TagNameResolver.
     final tagNames = await resolveTagNames(companyId, stored.tagIds);
 
+    final since = _runningSince(stored);
+    if (since != null) onTimerStartedHere?.call(companyId, tmpId, since);
     var rowId = 0;
     await db.transaction(() async {
       final companion = _domainToCompanion(
@@ -458,6 +475,26 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
 
     // Resolved OUTSIDE the transaction — see TagNameResolver.
     final tagNames = await resolveTagNames(companyId, task.tagIds);
+    // A session this save starts — read only when it leaves one running.
+    final runningSince = _runningSince(task);
+    final wasRunningSince = runningSince == null || onTimerStartedHere == null
+        ? null
+        : _runningSince(
+            (await db.taskDao.getByIds(
+              companyId: companyId,
+              ids: [await resolveId(task.id)],
+            )).map(_fromRow).firstOrNull,
+          );
+    // Told before the write, so whoever the write wakes already knows.
+    if (runningSince != null &&
+        (wasRunningSince == null ||
+            !wasRunningSince.isAtSameMomentAs(runningSince))) {
+      onTimerStartedHere?.call(
+        companyId,
+        await resolveId(task.id),
+        runningSince,
+      );
+    }
     var rowId = 0;
     await db.transaction(() async {
       // If this entity's offline create already drained while the edit

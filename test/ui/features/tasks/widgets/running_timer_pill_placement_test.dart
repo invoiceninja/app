@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/domain/tasks/timer_panel_rules.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/db/app_database.dart';
@@ -65,31 +66,52 @@ void main() {
   });
 
   group('RunningTimerPill over the real task streams', () {
-    Future<void> upsertRunning(ShellFixture f, int i, {required bool newest}) =>
-        f.db.taskDao.upsert(
-          TasksCompanion.insert(
-            id: 't$i',
-            companyId: 'co1',
-            updatedAt: i,
-            isRunning: const Value(true),
-            payload: jsonEncode({
-              'id': 't$i',
-              'number': '004$i',
-              'description': newest ? 'Kitchen refit' : 'Task $i',
-              'time_log': jsonEncode([
-                [1700000000 + i, 0, '', true],
-              ]),
-            }),
+    // The fixture's session names no user, so no task is anyone's own: each
+    // timer shows because it was started on this device.
+    Future<void> upsertRunning(
+      ShellFixture f,
+      int i, {
+      required bool newest,
+    }) async {
+      await f.services.timerStartedHere.set(
+        recordTimerStart(
+          f.services.timerStartedHere.value,
+          timerStartKey(
+            'co1',
+            't$i',
+            DateTime.fromMillisecondsSinceEpoch((1700000000 + i) * 1000),
           ),
-        );
-
-    Future<void> settle(WidgetTester tester) async {
-      await tester.runAsync(
-        () => Future<void>.delayed(
-          const Duration(milliseconds: 50),
-        ).timeout(_guard),
+        ),
       );
-      await tester.pump();
+      await f.db.taskDao.upsert(
+        TasksCompanion.insert(
+          id: 't$i',
+          companyId: 'co1',
+          updatedAt: i,
+          isRunning: const Value(true),
+          payload: jsonEncode({
+            'id': 't$i',
+            'number': '004$i',
+            'description': newest ? 'Kitchen refit' : 'Task $i',
+            'time_log': jsonEncode([
+              [1700000000 + i, 0, '', true],
+            ]),
+          }),
+        ),
+      );
+    }
+
+    // The timer panel's model reads several queries per change, each one
+    // answered on a real-async turn and delivered on a pump.
+    Future<void> settle(WidgetTester tester) async {
+      for (var i = 0; i < 12; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(
+            const Duration(milliseconds: 10),
+          ).timeout(_guard),
+        );
+        await tester.pump();
+      }
     }
 
     Future<void> unmount(WidgetTester tester) async {
@@ -117,6 +139,9 @@ void main() {
       // Registered after the fixture's, so it runs first: the pill's streams
       // and ticker go before the database does, even when a test fails.
       addTearDown(() => unmount(tester));
+      // A pump first: the started-here write waits on a database turn the
+      // fixture's own start left queued in the fake zone.
+      await tester.pump();
       for (var i = 1; i <= count; i++) {
         await tester.runAsync(
           () => upsertRunning(f, i, newest: i == count).timeout(_guard),
@@ -176,7 +201,7 @@ void main() {
         f.services.devicePrefs.read(DevicePrefKeys.timerPillMinimized),
         true,
       );
-      // A screen reader still hears which task the pill opens.
+      // A screen reader still hears which task the pill names.
       expect(find.bySemanticsLabel(RegExp('Kitchen refit')), findsWidgets);
 
       await tester.tap(find.byTooltip('Expand'));
@@ -202,14 +227,17 @@ void main() {
       }
     });
 
-    testWidgets('minimized with several timers, Stop all stays as a badged '
-        'icon', (tester) async {
+    testWidgets('several timers: the newest, the count and no Stop (Stop '
+        'all is in the panel); minimized keeps the count', (tester) async {
       await pump(tester, count: 3);
-      expect(find.textContaining('(3)'), findsOneWidget);
+      expect(find.text('Kitchen refit'), findsOneWidget);
+      expect(find.text('3 timers'), findsOneWidget);
+      expect(find.byTooltip('Stop'), findsNothing);
+      expect(find.textContaining('Stop all'), findsNothing);
       await tester.tap(find.byTooltip('Minimize'));
       await settle(tester);
-      expect(find.textContaining('(3)'), findsNothing);
-      expect(find.byTooltip('Stop all (3)'), findsOneWidget);
+      expect(find.text('Kitchen refit'), findsNothing);
+      expect(find.text('3 timers'), findsOneWidget);
     });
 
     testWidgets('a tap on the grip sends it to the other corner and back', (

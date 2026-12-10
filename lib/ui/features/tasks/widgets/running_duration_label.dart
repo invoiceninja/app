@@ -27,6 +27,7 @@ class RunningDurationLabel extends StatefulWidget {
     this.hoursOnly = false,
     this.style,
     this.dotSize = 8,
+    this.dotColor,
   });
 
   /// Timestamp of the running entry's start. The label renders
@@ -70,6 +71,10 @@ class RunningDurationLabel extends StatefulWidget {
   final TextStyle? style;
 
   final double dotSize;
+
+  /// The dot's colour; the theme's accent when null. The running-timer bar
+  /// passes the fixed brand blue (`InTheme.runningOnInverse`).
+  final Color? dotColor;
 
   @override
   State<RunningDurationLabel> createState() => _RunningDurationLabelState();
@@ -249,7 +254,7 @@ class _RunningDurationLabelState extends State<RunningDurationLabel>
                 height: widget.dotSize,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: tokens.accent,
+                  color: widget.dotColor ?? tokens.accent,
                 ),
               ),
             ),
