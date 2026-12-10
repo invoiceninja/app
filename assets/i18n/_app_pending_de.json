@@ -3436,5 +3436,7 @@
   "system_tray_timer_help": "Sehen Sie Ihren laufenden Zeitmesser und die letzten Aufgaben. Solange ein Zeitmesser läuft, bleibt Invoice Ninja beim Schließen des Fensters aktiv. Unter GNOME wird dafür die Erweiterung AppIndicator benötigt.",
   "system_tray_close_hint": "Invoice Ninja läuft noch, weil ein Zeitmesser läuft. Sie finden es im Infobereich.",
   "sign_up_with_email_in_browser": "Mit E-Mail im Browser registrieren",
-  "line_items_up_down": "Bei Preis, Menge oder Rabatt: die Zeile darüber oder darunter"
+  "line_items_up_down": "Bei Preis, Menge oder Rabatt: die Zeile darüber oder darunter",
+  "hidden_in_main_menu": "Im Hauptmenü dieses Geräts ausgeblendet",
+  "show_in_menu": "Im Menü anzeigen"
 }

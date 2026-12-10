@@ -79,6 +79,23 @@ class SidebarMenuController extends ChangeNotifier {
     await _persist();
   }
 
+  /// Whether the user hid [id]'s row in the main menu.
+  bool isHidden(String id) => _entries.any((e) => e.id == id && !e.visible);
+
+  /// Show [ids]' rows again, each where the user left it. Only visibility
+  /// changes, so unlike [setEntries] this never narrows the stored list; the
+  /// Modules screen calls it when a switched-on module's row is hidden
+  /// (invoiceninja/app#245).
+  Future<void> showEntries(Set<String> ids) async {
+    if (!_entries.any((e) => ids.contains(e.id) && !e.visible)) return;
+    _entries = List.unmodifiable([
+      for (final e in _entries)
+        ids.contains(e.id) ? e.copyWith(visible: true) : e,
+    ]);
+    notifyListeners();
+    await _persist();
+  }
+
   /// Put the menu back on the app's own order with everything shown. Leaves
   /// [layout] alone — that control is right there beside it and resetting it
   /// from under the user would read as a bug.

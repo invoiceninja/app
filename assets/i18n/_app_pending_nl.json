@@ -3433,5 +3433,7 @@
   "auto_archive_cancelled_invoices_label": "Geannuleerde facturen archiveren",
   "auto_archive_cancelled_invoices_help_detailed": "Archiveert een factuur wanneer ze wordt geannuleerd.",
   "global_tag_inheritance_label": "Globale tags overnemen",
-  "global_tag_inheritance_help_detailed": "Een globale tag op een klant, leverancier of project wordt toegevoegd aan de facturen, taken, uitgaven en andere records die ermee worden gemaakt."
+  "global_tag_inheritance_help_detailed": "Een globale tag op een klant, leverancier of project wordt toegevoegd aan de facturen, taken, uitgaven en andere records die ermee worden gemaakt.",
+  "hidden_in_main_menu": "Verborgen in het hoofdmenu van dit apparaat",
+  "show_in_menu": "Tonen in menu"
 }

@@ -3642,5 +3642,7 @@
   "assistant_paused": "The assistant is paused for now. Try again later.",
   "assistant_paused_at": "The assistant is paused for now. It's back at :time.",
   "assistant_paused_tomorrow": "The assistant is paused for now. It's back tomorrow at :time.",
-  "line_items_up_down": "In a price, quantity or discount: the line above or below"
+  "line_items_up_down": "In a price, quantity or discount: the line above or below",
+  "hidden_in_main_menu": "Hidden in this device's main menu",
+  "show_in_menu": "Show in menu"
 }

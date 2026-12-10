@@ -192,4 +192,39 @@ void main() {
       expect(controller.hasCustomEntries, isFalse);
     });
   });
+
+  test('showEntries shows hidden rows where they were, and persists', () async {
+    final controller = SidebarMenuController(prefs: DevicePrefsStore(db));
+    await controller.setEntries(const [
+      SidebarMenuEntryPref(id: 'invoice'),
+      SidebarMenuEntryPref(id: 'task', visible: false),
+      SidebarMenuEntryPref(id: 'client'),
+      SidebarMenuEntryPref(id: 'recurringExpense', visible: false),
+    ]);
+    expect(controller.isHidden('task'), isTrue);
+    expect(controller.isHidden('client'), isFalse);
+    expect(controller.isHidden('vendor'), isFalse, reason: 'never stored');
+
+    await controller.showEntries({'recurringExpense'});
+    expect(controller.isHidden('recurringExpense'), isFalse);
+    expect(controller.isHidden('task'), isTrue, reason: 'only what was asked');
+
+    final restored = await relaunch();
+    expect([for (final e in restored.entriesFor(const [])) e.id], isEmpty);
+    expect(restored.isHidden('recurringExpense'), isFalse);
+    expect(restored.isHidden('task'), isTrue);
+    expect(
+      [
+        for (final e in restored.entriesFor(const [
+          'invoice',
+          'task',
+          'client',
+          'recurringExpense',
+        ]))
+          e.id,
+      ],
+      ['invoice', 'task', 'client', 'recurringExpense'],
+      reason: 'the order the user chose stays',
+    );
+  });
 }

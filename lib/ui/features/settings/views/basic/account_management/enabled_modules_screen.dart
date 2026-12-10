@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/data/models/domain/enabled_modules.dart';
+import 'package:admin/domain/entity_type.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/features/settings/views/basic/account_management/company_settings_gate.dart';
@@ -79,6 +81,11 @@ class _AccountManagementEnabledModulesScreenState
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(context.tr(module.labelKey)),
+                      // On, but its row hidden in this device's main menu: the
+                      // menu would show nothing for it (invoiceninja/app#245).
+                      subtitle: isModuleEnabled(company.enabledModules, module)
+                          ? _HiddenInMenu(module: module)
+                          : null,
                       value: isModuleEnabled(company.enabledModules, module),
                       // Gated on `ready`: the canonical company must be fetched
                       // before a toggle PUTs the whole row (else cached
@@ -111,5 +118,41 @@ class _AccountManagementEnabledModulesScreenState
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+}
+
+/// "Hidden in this device's main menu", with a button that shows the row
+/// again, under a switched-on module whose menu row the user hid in Device
+/// Settings → Main menu. Nothing otherwise.
+class _HiddenInMenu extends StatelessWidget {
+  const _HiddenInMenu({required this.module});
+
+  final EnabledModule module;
+
+  @override
+  Widget build(BuildContext context) {
+    final menu = context.read<Services>().sidebarMenu;
+    final ids = {
+      for (final type in EntityType.values)
+        if (moduleForEntityType(type) == module) type.name,
+    };
+    return ListenableBuilder(
+      listenable: menu,
+      builder: (context, _) {
+        if (!ids.any(menu.isHidden)) return const SizedBox.shrink();
+        return Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: InSpacing.sm,
+          children: [
+            Text(context.tr('hidden_in_main_menu')),
+            TextButton(
+              key: ValueKey('show_in_menu_${module.labelKey}'),
+              onPressed: () => menu.showEntries(ids),
+              child: Text(context.tr('show_in_menu')),
+            ),
+          ],
+        );
+      },
+    );
   }
 }
