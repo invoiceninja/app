@@ -933,6 +933,14 @@ Dave reported spam account creation. `AccountController::store` verifies a Cloud
 
 With `auto_convert_quote` on (the default), `QuoteService::approve` converts the quote, calls `markSent()` on the new invoice (which runs `setReminder()`) and the portal redirects the client to it (`ClientPortal/QuoteController::approve`). A German user asked that the client not get the invoice right away; a business may need to review it first. The app now says all this in Workflow Settings ("Convert approved quotes to invoices"). **Ask:** a choice to convert an approved quote into a draft invoice: not marked sent, no reminders, no redirect (the portal then shows the quote as approved).
 
+### H19. No legal note for reverse charge or tax exemption — **O** (feature request, beta feedback 2026-12-10)
+
+A German user selling to clients in other countries must print a note such as "Reverse charge" / "Steuerschuldnerschaft des Leistungsempfängers" on those invoices, and writes it into each group's footer by hand. The tax rules already know the case (`app/DataMapper/Tax/*/Rule.php` mark an EU business sale as reverse charge; the line item tax category has `reverse_tax`), and the e-invoice sends `vat_reverse_charge`, but nothing prints it. **Ask:** when a document's tax treatment is reverse charge (or exempt), add the localized legal note to the PDF (a `$reverse_charge_note`-style variable, or automatically near the totals), in the client's language. Today a per-client or per-group footer or terms (client ⋮ → Settings → Company Details → Defaults) does it by hand.
+
+### H20. No donation receipt or cancellation invoice document type — **O** (feature request, beta feedback 2026-12-10)
+
+The same user also issues donation receipts ("Spende" / Zuwendungsbestätigung) and cancellation invoices ("Stornorechnung"). Neither is a document type: the server has invoices, quotes, credits, purchase orders and recurring invoices; `cancel` sets an invoice's status and makes no document. A credit is the closest to a cancellation invoice, and Custom Labels can rename "Credit" (but for every credit). **Ask:** a cancellation document generated from an invoice (a credit linked to it, titled as a cancellation, numbered in its own series), which German practice expects; donation receipts are rarer and could stay an invoice with its own design.
+
 ### R. Reports — what the client works around — **O**
 
 Found while rebuilding the Reports screen (2026-10), from `app/Export/CSV/BaseExport.php`, the
