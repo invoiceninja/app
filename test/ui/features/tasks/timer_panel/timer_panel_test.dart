@@ -258,6 +258,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Logo');
     await settle(tester);
     expect(find.text('Your tasks'), findsOneWidget);
+    expect(find.bySemanticsLabel('Start Logo variations'), findsOneWidget);
     expect(find.text('Monthly report'), findsNothing);
     expect(find.text('New task “Logo”'), findsOneWidget);
 

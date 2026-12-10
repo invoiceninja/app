@@ -1424,7 +1424,7 @@ class _TonalButton extends StatelessWidget {
           minimumSize: const Size(64, InSizes.touchTarget),
           padding: const EdgeInsetsDirectional.only(start: 12, end: 14),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          textStyle: _buttonText(context, 14),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(InRadii.r2),
           ),
@@ -1433,3 +1433,9 @@ class _TonalButton extends StatelessWidget {
     );
   }
 }
+
+/// A button label's style: the theme's (so the app's font family), at
+/// [size] and semibold. A bare `TextStyle` here would drop the family.
+TextStyle? _buttonText(BuildContext context, double size) => Theme.of(
+  context,
+).textTheme.labelLarge?.copyWith(fontSize: size, fontWeight: FontWeight.w600);

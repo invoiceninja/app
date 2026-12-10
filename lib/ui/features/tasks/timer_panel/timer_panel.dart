@@ -381,9 +381,10 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
         for (final t in running) {
           if (t.companyId == companyId) out.add(_card(t));
         }
+        // Under the company's name, as Just stopped reads them.
         for (final s in stopped) {
           if (s.companyId == companyId) {
-            out.add(stoppedRow(s, inRunning: true));
+            out.add(stoppedRow(s, inRunning: false));
           }
         }
       }
@@ -412,8 +413,14 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
 
     // What to start next.
     final due = _c.due;
+    // A task just stopped is offered its Undo Stop above, not a new start.
+    final justStopped = {
+      for (final s in stopped)
+        if (s.companyId == activeId) s.taskId,
+    };
     final recent = _c.recent
         .where((r) => r.task.id != due?.task.id)
+        .where((r) => !justStopped.contains(r.task.id))
         .take(timerPanelRecentCount(running.length))
         .toList();
     if (due == null && recent.isEmpty) return out;
@@ -1028,10 +1035,7 @@ class _TimerCard extends StatelessWidget {
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(InRadii.r2),
                     ),
-                    textStyle: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    textStyle: _buttonText(context, 15),
                   ),
                   child: Text(context.tr('timer_keep_going')),
                 ),
@@ -1217,6 +1221,26 @@ class _EstimateLine extends StatelessWidget {
           );
     if (estimate == null) return text;
     final fraction = (worked.inSeconds / estimate.inSeconds).clamp(0.0, 1.0);
+    final bar = ClipRRect(
+      borderRadius: BorderRadius.circular(2),
+      child: LinearProgressIndicator(
+        value: fraction,
+        minHeight: 4,
+        color: tokens.runningOnInverse,
+        backgroundColor: tokens.runningTrackOnInverse,
+      ),
+    );
+    // Beside the words, ending under Stop; on its own line at a large text
+    // scale.
+    if (!_largeText(context)) {
+      return Row(
+        children: [
+          text,
+          const SizedBox(width: 12),
+          Expanded(child: bar),
+        ],
+      );
+    }
     return Wrap(
       spacing: 12,
       runSpacing: 8,
@@ -1367,10 +1391,7 @@ class _StoppedRow extends StatelessWidget {
                       minimumSize: const Size(44, InSizes.touchTarget),
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      textStyle: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      textStyle: _buttonText(context, 14),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(InRadii.r2),
                       ),
@@ -1543,10 +1564,7 @@ class _StartRow extends StatelessWidget {
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(InRadii.r2),
                   ),
-                  textStyle: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  textStyle: _buttonText(context, 14),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -1913,3 +1931,9 @@ class TimersButton extends StatelessWidget {
     );
   }
 }
+
+/// A button label's style: the theme's (so the app's font family), at
+/// [size] and semibold. A bare `TextStyle` here would drop the family.
+TextStyle? _buttonText(BuildContext context, double size) => Theme.of(
+  context,
+).textTheme.labelLarge?.copyWith(fontSize: size, fontWeight: FontWeight.w600);

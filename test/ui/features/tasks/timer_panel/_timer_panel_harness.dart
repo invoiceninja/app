@@ -110,6 +110,9 @@ Future<void> seedTask(
     companyId: company,
     updatedAt: updated,
     isRunning: Value(stop == null),
+    // The search reads the column, as a repository save writes it.
+    description: Value(name),
+    clientId: Value(client),
     payload: jsonEncode({
       'id': id,
       'description': name,
