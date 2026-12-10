@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/home_widgets/timer_surface_settings.dart';
 import 'package:admin/app/services.dart';
+import 'package:admin/data/services/timer_notification_bridge.dart';
 import 'package:admin/domain/home_widgets/timer_surface.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/in_segmented.dart';
@@ -70,16 +74,30 @@ class RunningTimerSection extends StatelessWidget {
                 ? context.tr('live_activity_help')
                 : context.tr('timer_notification_help'),
             value: enabled.value,
-            onChanged: enabled.set,
+            onChanged: (on) {
+              unawaited(enabled.set(on));
+              // Switched on, Android 13+ asks for notifications there and
+              // then; the status line below follows the answer.
+              if (on && !iPhone) {
+                unawaited(services.timerNotifications.requestPermission());
+              }
+            },
           ),
           if (enabled.value) ...[
             if (iPhone)
               _LockScreenNamesRow(showNames: names.value, onChanged: names.set)
             else
               SettingBlock(
-                child: Text(
-                  context.tr('task_names_follow_android'),
-                  style: Theme.of(context).textTheme.bodySmall,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const AndroidTimerNotificationStatus(),
+                    Text(
+                      context.tr('task_names_follow_android'),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
                 ),
               ),
             SettingRow(
@@ -163,6 +181,113 @@ class _LockScreenNamesRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// What Android says about the timer notification, under its switch: not
+/// allowed (with Allow), not a Live Update (with the system's switch), or
+/// swiped away (hidden until the timer changes). Nothing while all is well.
+/// Read again whenever the app comes back to the front — from the system's
+/// settings, say.
+class AndroidTimerNotificationStatus extends StatefulWidget {
+  const AndroidTimerNotificationStatus({super.key});
+
+  @override
+  State<AndroidTimerNotificationStatus> createState() =>
+      _AndroidTimerNotificationStatusState();
+}
+
+class _AndroidTimerNotificationStatusState
+    extends State<AndroidTimerNotificationStatus>
+    with WidgetsBindingObserver {
+  late final TimerNotificationBridge _bridge = context
+      .read<Services>()
+      .timerNotifications;
+  TimerNotificationState? _state;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_load());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final state = await _bridge.state();
+    if (mounted) setState(() => _state = state);
+  }
+
+  Future<void> _allow() async {
+    if (!await _bridge.requestPermission()) {
+      // Refused for good: only the system's page can turn it back on.
+      await _bridge.openSettings();
+    }
+    await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = _state;
+    if (state == null) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final style = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    Widget line(String text, {String? action, VoidCallback? onPressed}) =>
+        Padding(
+          padding: const EdgeInsetsDirectional.only(bottom: InSpacing.sm),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(text, style: style),
+              if (action != null) ...[
+                const SizedBox(height: InSpacing.xs),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(64, 40),
+                  ),
+                  onPressed: onPressed,
+                  child: Text(action),
+                ),
+              ],
+            ],
+          ),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (!state.permitted)
+          line(
+            context.tr('timer_notification_blocked'),
+            action: context.tr('timer_notification_allow'),
+            onPressed: () => unawaited(_allow()),
+          )
+        else ...[
+          if (state.promoted == false)
+            line(
+              context.tr('timer_notification_not_promoted'),
+              action: context.tr('open_settings'),
+              onPressed: () => unawaited(
+                _bridge.openSettings(promotion: true).then((_) => _load()),
+              ),
+            ),
+          if (state.hidden) line(context.tr('timer_notification_hidden')),
+        ],
+      ],
     );
   }
 }

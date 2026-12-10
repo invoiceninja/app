@@ -32,7 +32,7 @@ void main() {
       isFalse,
     );
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    expect(timerSurfaceShipped(), isFalse);
+    expect(timerSurfaceShipped(), isTrue);
     debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
     expect(timerSurfaceShipped(), isFalse);
   });

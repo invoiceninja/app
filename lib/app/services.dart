@@ -8,6 +8,8 @@ import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:http/http.dart' as http;
 
 import 'package:admin/app/portal_links_notice_controller.dart';
+import 'package:admin/app/background_launch.dart';
+import 'package:admin/data/services/timer_notification_bridge.dart';
 import 'package:admin/data/services/gallery/gallery_client.dart';
 import 'package:admin/data/services/cloudflare/cloudflare_clearance.dart';
 import 'package:admin/data/services/cloudflare/cloudflare_clearance_client.dart';
@@ -452,6 +454,8 @@ class Services implements SidebarBadgeContext {
     required this.realtime,
     this.homeWidgets,
     this.homeWidgetCommands,
+    required this.foregroundGate,
+    required this.timerNotifications,
     this.purchases,
     required this.entityRegistry,
     required this.connectivity,
@@ -828,6 +832,15 @@ class Services implements SidebarBadgeContext {
 
   /// Applies what the widgets queued (Stop timer) — null with [homeWidgets].
   final HomeWidgetCommands? homeWidgetCommands;
+
+  /// Open from the start, except on a launch for the timer notification's
+  /// drain, where it opens when the app is opened (`Services.build
+  /// (backgroundLaunch:)`, docs/timer-everywhere.md).
+  final ForegroundGate foregroundGate;
+
+  /// Android's timer notification: its permission, its state, its settings
+  /// (docs/timer-everywhere.md). Answers null or false elsewhere.
+  final TimerNotificationBridge timerNotifications;
 
   /// Delivers paid App Store / Play purchases to the hosted service from app
   /// start — renewals, Ask to Buy approvals and interrupted purchases
@@ -2081,7 +2094,12 @@ class Services implements SidebarBadgeContext {
     SignupAttribution signupAttribution = SignupAttribution.none,
     DiagnosticsLog? diagnosticsLog,
     DebugCaptureStore? debugCaptureStore,
+    // Only `main.dart`, on a launch for the timer notification's drain
+    // (docs/timer-everywhere.md): each company activation's foreground work
+    // and the realtime socket wait for the app to be opened.
+    bool backgroundLaunch = false,
   }) {
+    final foregroundGate = ForegroundGate(background: backgroundLaunch);
     final passwordCache = PasswordCache();
     final tokenStore = tokenStorage ?? defaultTokenStorage();
     // Built at the end of this factory and returned directly, so the closures
@@ -2818,6 +2836,11 @@ class Services implements SidebarBadgeContext {
       enabled: realtimeUpdates,
     );
     connectivity.onOnline.listen((_) => realtime.onOnline());
+    // A launch for the timer's drain opens no socket until the app is opened.
+    if (!foregroundGate.isOpen) {
+      realtime.pause();
+      foregroundGate.whenOpen(realtime.resume);
+    }
     // DocuNinja's own socket (docs/docuninja.md § Live updates), on the same
     // opt-in: it follows the DocuNinja session and lives as long as the app.
     if (realtimeUpdates) {
@@ -3006,6 +3029,18 @@ class Services implements SidebarBadgeContext {
             ),
       );
     };
+    // A launch for the timer's drain (docs/timer-everywhere.md): the restore's
+    // activation only lets the outbox send — the drain's own rows — and the
+    // rest of it (the refresh pump, the prefetches, the full download, …)
+    // runs once the app is opened, for the company active then.
+    if (!foregroundGate.isOpen) {
+      auth.onActiveCompanyChanged = activationAfter(
+        foregroundGate,
+        whenForeground: auth.onActiveCompanyChanged,
+        meanwhile: sync.resume,
+        current: () => auth.session.value?.currentCompanyId,
+      );
+    }
     // Follows the session from here on: StoreKit hands over its pending
     // transactions only to a listener, and Play refunds a purchase nobody
     // acknowledges within three days.
@@ -3835,6 +3870,12 @@ class Services implements SidebarBadgeContext {
       realtime: realtime,
       homeWidgets: homeWidgetPublisher,
       homeWidgetCommands: homeWidgetCommands,
+      foregroundGate: foregroundGate,
+      // Off unless the app asked for the widgets, as their own bridge: a
+      // harness must never reach a channel `flutter_test` hasn't registered.
+      timerNotifications: TimerNotificationBridge(
+        supported: homeWidgets ? null : false,
+      ),
       purchases: purchases,
       entityRegistry: registry,
       connectivity: connectivity,

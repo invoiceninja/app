@@ -9,6 +9,13 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
+    <!-- The running timer's notification (docs/timer-everywhere.md): asked
+         for on Android 13+ at the first timer start or from Device Settings;
+         a Live Update (promoted ongoing notification) on Android 16+; and the
+         short foreground service a Stop from it runs to sync at once (D3). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
@@ -243,6 +250,20 @@
             android:noHistory="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.NoDisplay" />
+        <!-- The timer notification's buttons (Stop, Stop all, Keep going, Undo),
+             its swipe-away and its re-render alarm. NOT exported and no intent
+             filter, as the widget's Stop receiver: only this app's own
+             PendingIntents reach it. -->
+        <receiver
+            android:name=".homewidgets.TimerActionReceiver"
+            android:exported="false" />
+        <!-- Sends a Stop from the notification at once through the app's one
+             engine (D3): a short service, about three minutes at most, which
+             handles onTimeout. NOT exported. -->
+        <service
+            android:name=".homewidgets.TimerDrainService"
+            android:exported="false"
+            android:foregroundServiceType="shortService" />
         <!-- Redraws at midnight / a stale threshold (an inexact alarm), and when
              the clock or time zone changes - both protected system broadcasts,
              exempt from the implicit-broadcast limits. -->

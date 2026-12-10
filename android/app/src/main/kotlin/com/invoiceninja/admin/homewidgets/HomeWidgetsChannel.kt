@@ -36,6 +36,9 @@ class HomeWidgetsChannel(context: Context, messenger: BinaryMessenger) {
                   // (the widget reads the file at its next update anyway).
                   val reload = call.argument<List<String>>("reload")
                   HomeWidgets.update(app, reload?.toSet())
+                  // The timer block changed: the notification re-renders from
+                  // the file it just wrote (docs/timer-everywhere.md).
+                  if (call.argument<Boolean>("timer") == true) TimerNotifications.update(app)
                   null
                 }
                 "installed" -> HomeWidgets.installed(app)
@@ -70,6 +73,26 @@ class HomeWidgetsChannel(context: Context, messenger: BinaryMessenger) {
   /** Tells Dart a widget queued a command while the app was running. */
   fun notifyCommandsQueued() {
     main.post { channel.invokeMethod("commandsQueued", null) }
+  }
+
+  /**
+   * Asks Dart for a commands-only drain (`drainCommands`, D3) and hands its
+   * reply — `{signedIn, synced, waiting, unsent}` — to [done], or null when
+   * Dart didn't answer: not listening yet (a launch for the drain is still
+   * booting), or no handler. Main thread.
+   */
+  fun drain(done: (Map<*, *>?) -> Unit) {
+    channel.invokeMethod(
+        "drainCommands",
+        null,
+        object : MethodChannel.Result {
+          override fun success(result: Any?) = done(result as? Map<*, *>)
+
+          override fun error(code: String, message: String?, details: Any?) = done(null)
+
+          override fun notImplemented() = done(null)
+        },
+    )
   }
 
   /** Tells Dart a widget was added or reconfigured, so it fetches what that needs. */

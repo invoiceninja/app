@@ -16,7 +16,12 @@ class WidgetRolloverReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
     if (intent.action !in ACTIONS) return
     val pending = goAsync()
-    HomeWidgets.updateAsync(context, null) { pending.finish() }
+    val app = context.applicationContext
+    HomeWidgets.updateAsync(context, null) {
+      // The timer notification's "Since" and Today follow the clock too.
+      if (intent.action != ACTION_ROLLOVER) TimerNotifications.update(app)
+      pending.finish()
+    }
   }
 
   companion object {

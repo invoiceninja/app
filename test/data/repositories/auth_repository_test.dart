@@ -2765,6 +2765,55 @@ void main() {
   });
 
   group('restore', () {
+    // docs/timer-everywhere.md: a launch for the timer notification's drain
+    // makes no request but its commands', and heals the session once opened.
+    test(
+      'refreshSession: false skips the background /refresh until asked',
+      () async {
+        authService.queueLogin(_envelope());
+        await repo.login(
+          baseUrl: 'https://test',
+          isHosted: false,
+          email: 'a',
+          password: 'b',
+        );
+        var refreshes = 0;
+        AuthRepository restoring() {
+          final r = AuthRepository(
+            db: db,
+            authService: _FakeAuthService(),
+            tokenStorage: storage,
+            passwordCache: passwordCache,
+          );
+          r.apiClient = ApiClient(
+            credentials: r.credentials,
+            passwordCache: PasswordCache(),
+            onUnauthorized: () async {},
+            httpClient: MockClient((req) async {
+              if (req.url.path == '/api/v1/refresh') refreshes++;
+              // A failed heal is quiet, as at a cold start offline.
+              return http.Response('not found', 404);
+            }),
+          );
+          return r;
+        }
+
+        final fresh = restoring();
+        await fresh.restore(refreshSession: false);
+        await pumpEventQueue();
+        expect(fresh.credentials.value!.token, 'tok_a');
+        expect(refreshes, 0);
+
+        await fresh.refreshSessionQuietly();
+        expect(refreshes, 1);
+
+        final normal = restoring();
+        await normal.restore();
+        await pumpEventQueue();
+        expect(refreshes, 2);
+      },
+    );
+
     test('rebuilds session + credentials from disk on next launch', () async {
       authService.queueLogin(_envelope());
       await repo.login(

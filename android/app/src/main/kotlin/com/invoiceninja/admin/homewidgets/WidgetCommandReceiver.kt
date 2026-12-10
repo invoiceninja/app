@@ -42,6 +42,8 @@ class WidgetCommandReceiver : BroadcastReceiver() {
       try {
         WidgetStore.queueCommand(app, command)
         HomeWidgets.update(app, setOf(HomeWidgets.KIND_TIMER))
+        // The timer notification hides a queued stop too, whoever queued it.
+        TimerNotifications.update(app)
         HomeWidgetsChannel.active?.notifyCommandsQueued()
       } catch (e: Throwable) {
         // A full disk, say: the Stop is lost (the widget keeps showing the

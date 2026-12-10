@@ -12,6 +12,7 @@ import 'package:admin/ui/features/tasks/widgets/running_timer_pill.dart'
     show taskIdBeingEdited;
 import 'package:admin/app/serving_server.dart';
 import 'package:admin/app/app_reload.dart';
+import 'package:admin/app/background_launch.dart';
 import 'package:admin/app/browser_chrome.dart';
 import 'package:admin/app/purchase_notices.dart';
 import 'package:admin/app/corrupt_store_boot.dart';
@@ -127,7 +128,13 @@ import 'package:admin/ui/core/fold_geometry.dart';
 ///   4. Read persisted nav state so the app reopens where it left off
 ///   5. Run the app — the router watches `AuthRepository.credentials` and
 ///      flips between `/login` and the authenticated shell on its own.
-Future<void> main() async {
+///
+/// [args] carries [kTimerDrainLaunchArg] when Android's timer notification
+/// started the engine only to drain a Stop (docs/timer-everywhere.md): then
+/// the foreground work waits for the app to be opened.
+Future<void> main([List<String> args = const []]) async {
+  final forDrain = launchedForDrain(args);
+  Future<void> bootstrap() => _bootstrap(forDrain: forDrain);
   // Wrap everything past `ensureInitialized` in `runZonedGuarded` so async
   // errors that escape the Flutter tree (timers, untracked Futures) hit our
   // diagnostics log AND the in-memory debug-capture ring. The diagnostics log
@@ -156,10 +163,10 @@ Future<void> main() async {
         reportErrors: _authForSentry?.session.value?.reportErrors ?? false,
       ),
       redact: redact,
-      appRunner: () => runZonedGuarded(_bootstrap, _zoneOnError),
+      appRunner: () => runZonedGuarded(bootstrap, _zoneOnError),
     );
   } else {
-    await runZonedGuarded(_bootstrap, _zoneOnError);
+    await runZonedGuarded(bootstrap, _zoneOnError);
   }
 }
 
@@ -218,7 +225,7 @@ const _kNavStateBudget = Duration(seconds: 10);
 /// way; this only keeps it from depending on a frame-timing report.
 const _kStoreSweepCeiling = Duration(seconds: 5);
 
-Future<void> _bootstrap() async {
+Future<void> _bootstrap({bool forDrain = false}) async {
   WidgetsFlutterBinding.ensureInitialized();
   // The Invoice Ninja server that served this web page, if one did
   // (docs/web-deploy.md): the sign-in uses its URL, and `?signup=true` there
@@ -351,7 +358,12 @@ Future<void> _bootstrap() async {
     homeWidgets: true,
     storePurchases: isStoreBillingBuild,
     signupAttribution: signupAttribution,
+    backgroundLaunch: forDrain,
   );
+  // A launch for the timer notification's drain: what waits for the app to
+  // be opened runs when it resumes (docs/timer-everywhere.md).
+  final gate = services.foregroundGate;
+  gate.openOnResume();
   // A Cloudflare zone that refuses the replayed clearance is served through a
   // hidden web view where this device has one (docs/cloudflare-challenge.md).
   services.cloudflare.tunnelOpener = cloudflareTunnelOpener();
@@ -375,7 +387,10 @@ Future<void> _bootstrap() async {
   var sessionRestored = false;
   try {
     await Future.wait([
-      services.auth.restore().then((_) => sessionRestored = true),
+      // The restore's full `/refresh` waits for the app to be opened.
+      services.auth
+          .restore(refreshSession: gate.isOpen)
+          .then((_) => sessionRestored = true),
       services.devicePrefs.load(),
       services.recentlyViewed.restore(),
     ]).timeout(_kRestoreBudget);
@@ -384,6 +399,9 @@ Future<void> _bootstrap() async {
     Logger('main').warning('Session/preference restore failed at boot', e, st);
   }
   mark('restore (auth/theme/locale/sidebar)');
+  if (!gate.isOpen) {
+    gate.whenOpen(() => unawaited(services.auth.refreshSessionQuietly()));
+  }
 
   // Before the demo bootstrap, whose session says nothing about this device:
   // a store this open didn't create, or a session it restored, is a device
@@ -501,7 +519,11 @@ Future<void> _bootstrap() async {
   // same as signed out: the widgets keep what they had until one arrives. The
   // queued-command consumer starts in `HomeWidgetsHost`, once the strings its
   // toast needs exist.
-  services.homeWidgets?.start(sessionKnown: sessionRestored);
+  // A launch for the drain writes no snapshot and fetches no figures: the
+  // notification keeps its own record of the Stop until the app is opened.
+  gate.whenOpen(
+    () => services.homeWidgets?.start(sessionKnown: sessionRestored),
+  );
   // The native side's commands-only drain (a Stop from the timer notification
   // or the wrist, docs/timer-everywhere.md): answered from here, before any
   // frame, since a launch for it may never draw one.
@@ -512,10 +534,11 @@ Future<void> _bootstrap() async {
   // language/country, …) render populated on first frame instead of flashing
   // "loading". Reads from the Drift cache when fresh (≤ TTL); only the rare
   // stale/empty case pays a network round-trip.
-  if (services.auth.isAuthenticated) {
-    // Time-bounded + guarded: warming statics is a nice-to-have, never a
-    // reason to block the first frame. A slow/failed fetch just means the
-    // first screen reads statics from cache (or lazily warms later).
+  // Time-bounded + guarded: warming statics is a nice-to-have, never a
+  // reason to block the first frame. A slow/failed fetch just means the
+  // first screen reads statics from cache (or lazily warms later).
+  Future<void> warmStatics() async {
+    if (!services.auth.isAuthenticated) return;
     try {
       await services.statics.ensureLoaded().timeout(
         const Duration(seconds: 10),
@@ -525,6 +548,9 @@ Future<void> _bootstrap() async {
     }
     mark('statics warm');
   }
+
+  // A launch for the drain warms them once the app is opened, before its UI.
+  if (gate.isOpen) await warmStatics();
 
   // Resume where you left off: pick the persisted route if we have one and
   // the user is still authenticated. Unauthenticated → /login regardless.
@@ -647,17 +673,30 @@ Future<void> _bootstrap() async {
   // config, so the build deploys to any static host. Do NOT add
   // `setUrlStrategy(PathUrlStrategy())` — it would break deep links on
   // hosts without an index fallback. (Locked decision — see plan.)
-  runApp(
-    InvoiceNinjaApp(
-      services: services,
-      // The demo wipes its local data on every load by design, so a reset
-      // has nothing to tell a visitor about.
-      dbWasReset: opened.wasReset && Env.demoApiToken.isEmpty,
-      localDataRecovery: opened.recovery,
-      initialLocation: initialLocation,
-      servingServer: servingServer,
-    ),
+  final app = InvoiceNinjaApp(
+    services: services,
+    // The demo wipes its local data on every load by design, so a reset
+    // has nothing to tell a visitor about.
+    dbWasReset: opened.wasReset && Env.demoApiToken.isEmpty,
+    localDataRecovery: opened.recovery,
+    initialLocation: initialLocation,
+    servingServer: servingServer,
   );
+  if (gate.isOpen) {
+    runApp(app);
+    return;
+  }
+  // A launch for the drain: boot still reaches `runApp`, with nothing in it
+  // — the app's screens would fetch for a UI nobody sees. The app itself
+  // runs once it is opened (its activity attached and resumed).
+  runApp(const SizedBox.shrink());
+  Future<void> whenOpened() async {
+    await warmStatics();
+    runApp(app);
+  }
+
+  // Bound to this zone, so an error there still reaches `_zoneOnError`.
+  gate.whenOpen(Zone.current.bindCallback(() => unawaited(whenOpened())));
 }
 
 /// Wire up the debug-only Claude-readable diagnostics log. Returns `null`

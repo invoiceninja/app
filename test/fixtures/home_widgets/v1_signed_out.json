@@ -64,7 +64,10 @@
     "timer_stopped_earlier": "T:timer_stopped_earlier",
     "timer_open_task": "T:timer_open_task",
     "timer_choose_task": "T:timer_choose_task",
-    "timer_switch": "T:timer_switch"
+    "timer_switch": "T:timer_switch",
+    "timer_this_session": "T:timer_this_session",
+    "timer_task_estimate_label": "T:timer_task_estimate_label",
+    "stop_all": "T:stop_all"
   },
   "companies": [],
   "timer": {

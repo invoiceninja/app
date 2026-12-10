@@ -12,7 +12,7 @@ App (Dart)                                          Native (Swift / Kotlin)
                                 the outbox  ◄── drainCommands (Android short service, D3)
 ```
 
-Code: `lib/domain/home_widgets/timer_surface.dart` (the block, `StillOnItAfter`, Keep going storage), `timer_surface_builder.dart` (`buildTimerSurface`, `quickStartUntil`), `widget_command.dart` (the command kinds), `lib/app/home_widgets/timer_surface_settings.dart` (the preferences, `timerSurfaceShipped`), `home_widget_commands.dart` (applying them, `drainCommandsOnly`), `lib/ui/features/settings/widgets/running_timer_section.dart` (Device Settings). Golden fixture: `test/fixtures/home_widgets/v1_timer.json`.
+Code: `lib/domain/home_widgets/timer_surface.dart` (the block, `StillOnItAfter`, Keep going storage), `timer_surface_builder.dart` (`buildTimerSurface`, `quickStartUntil`), `widget_command.dart` (the command kinds), `lib/app/home_widgets/timer_surface_settings.dart` (the preferences, `timerSurfaceShipped`), `home_widget_commands.dart` (applying them, `drainCommandsOnly`), `lib/app/background_launch.dart` (a launch for the drain), `lib/ui/features/settings/widgets/running_timer_section.dart` (Device Settings). Android: `android/app/src/main/kotlin/com/invoiceninja/admin/AppEngine.kt` and `homewidgets/Timer*.kt` (`TimerNotificationModelTest`). Golden fixture: `test/fixtures/home_widgets/v1_timer.json`.
 
 ## The timer outside the app reads only the snapshot's `timer` block, which names only the user's own timers
 
@@ -45,7 +45,7 @@ The block (every field optional on the native side; `enabled: false` carries not
 | `runningCount` | Every running timer, of which `timers` is the newest few. |
 | `recent[]` | The active company's recently worked tasks that aren't running, newest work first, at most 5: `companyId`, `taskId`, `title`, `client`, `project`, `quickStart`, `validUntil` (ms, only when `quickStart`). |
 
-The words the native side draws come in the snapshot's `strings`, in the app's language: `timer_running`, `timer_running_count`, `timer_since`, `timer_since_yesterday`, `timer_task_of_estimate`, `timer_started`, `timer_stopped_at`, `timer_tap_to_undo`, `timer_syncs_when_online`, `timer_stopped_elsewhere`, `timer_still_on_it`, `timer_keep_going`, `timer_stop_now`, `timer_stopped_earlier`, `timer_open_task`, `timer_choose_task`, `timer_switch`, plus `task`, `today`, `stop`, `resume`, `undo`, `syncing`. Text the OS shows before any snapshot exists (gallery names, the Control's title) stays in the native string catalogs.
+The words the native side draws come in the snapshot's `strings`, in the app's language: `timer_running`, `timer_running_count`, `timer_since`, `timer_since_yesterday`, `timer_task_of_estimate`, `timer_started`, `timer_stopped_at`, `timer_tap_to_undo`, `timer_syncs_when_online`, `timer_stopped_elsewhere`, `timer_still_on_it`, `timer_keep_going`, `timer_stop_now`, `timer_stopped_earlier`, `timer_open_task`, `timer_choose_task`, `timer_switch`, `timer_this_session`, `timer_task_estimate_label`, plus `task`, `today`, `stop`, `stop_all`, `resume`, `undo`, `syncing`, `widget_stopped_syncs`. Android's notification channel is named by the widgets' `widget_timer_name` ("Running timer", in the device's language). Text the OS shows before any snapshot exists (gallery names, the Control's title) stays in the native string catalogs.
 
 ## The big number is this session, and Task and Today are bases the native side ticks by the minute
 
@@ -94,12 +94,36 @@ Common fields: `v: 1`, `id` (unique per tap; the file is named after it), `kind`
 
 ## An Android Stop drains through the app's one engine, commands only
 
-**A Stop from the notification or the wrist is sent at once (decision D3): a `shortService` runs the app's one engine (cached or live, never a second) and calls `drainCommands` on `invoice_ninja/home_widgets`; the reply says whether it reached the server.**
+**A Stop from the notification or the wrist is sent at once (decision D3): `TimerDrainService`, a `shortService`, borrows the app's one engine (`AppEngine` — the live app's, or one started for it, never a second) and calls `drainCommands` on `invoice_ninja/home_widgets` until the reply says `synced`.**
 
-- **The Dart half is built**: `HomeWidgetCommands.drainCommandsOnly()` applies every queued command, then sends the active company's outbox (`SyncRepository.flushNow`) only if a command wrote something, and replies `{signedIn, synced, waiting, unsent}`. `waiting` counts commands still queued (another company's, a failure); `unsent` the outbox rows of the tasks it touched that didn't go (offline, a server error). `main.dart` sets the handler right after the session restore (`listenForDrain`), before any frame, since a launch for it may never draw one.
+- **Dart**: `HomeWidgetCommands.drainCommandsOnly()` applies every queued command, then sends the active company's outbox (`SyncRepository.flushNow`) only if a command wrote something, and replies `{signedIn, synced, waiting, unsent}`. `waiting` counts commands still queued (another company's, a failure); `unsent` the outbox rows of the tasks it touched that didn't go (offline, a server error). `main.dart` sets the handler right after the session restore (`listenForDrain`), before any frame, since a launch for it never draws one.
+- **One engine** (`android/.../AppEngine.kt`): `MainActivity.provideFlutterEngine` adopts it, so an app opened while a drain runs shows the engine the drain started, and a drain while the app runs uses the app's. It lives while an activity holds it or a drain runs; the last one out destroys it, as the activity used to destroy its own, except across a configuration change. The `invoice_ninja/home_widgets` channel is the engine's, not the activity's (a drain has none). An activity that adopts a running engine pings `linksAvailable` / `sharesAvailable`, since Dart pulled before it existed.
+- **A launch for the drain does nothing else** (`kTimerDrainLaunchArg`, `--timer-drain`, the Dart entrypoint's argument): `ForegroundGate` (`lib/app/background_launch.dart`) holds back the restore's full `/refresh`, the realtime socket, each company activation's work (`activationAfter`: the refresh pump, prefetches, the full download, tags, …; only `sync.resume()` runs), the widgets' publisher and fetches, the statics warm-up and the app's UI (`runApp` gets an empty box). All of it runs at the first `resumed` — the activity attached — and then `runApp` gets the app.
 - **No UI and no unrelated sync**: nothing in the drain refreshes, opens a socket or syncs another table. The outbox's strict order means rows queued earlier for the same company go first.
-- **Left for the Android step**: the service itself (`onTimeout` handled, "Syncing" until `synced`, "Syncs when online" after), adopting the engine, and keeping a background launch from running the app's own boot work (the `/refresh`, the realtime socket, the statics warm-up) — the week-0 spike decides how.
-- **A stop for a company that isn't active can't go at once**: the outbox is bound to the active company's token (`docs/sync.md` § A page or mutation is bound to the company whose token fetched it). It stays queued and the notification says it syncs when the app opens.
+- **The service**: it shows the stopped card as its foreground notification ("Syncing…"), asks again every 500 ms while Dart boots (the call waits in the channel buffer, or is answered null before `listenForDrain`), up to 40 s; when not synced it asks again after 10, 25 and 45 s, inside 160 s; `onTimeout` (Android 14 and 15 forms) ends it the same way. It counts `synced` when `unsent` is 0 and `waiting` is no more than the queued commands for other companies. Then the card says "Syncs when online" or nothing, and the outbox sends it later. Below Android 14 it is a plain foreground service with the same budget.
+- **A stop for a company that isn't active can't go at once**: the outbox is bound to the active company's token (`docs/sync.md` § A page or mutation is bound to the company whose token fetched it). It stays queued, no service starts, and the card says it syncs when the app opens (`widget_stopped_syncs`). So does a Stop whose service Android refused to start (the live app, if any, is pinged instead).
+
+## Android's timer notification renders only from the files, and is a Live Update only where Android promotes it
+
+**`TimerNotifications.update` redraws both notifications — the running timer(s) and the stopped card — from the snapshot, the queued commands and the notification's own state (`timer_notification.json`), on every `write` with `timer: true`, every tap, its own re-render alarm and a clock change; `TimerNotificationModel` decides the words and buttons and is tested on the JVM.**
+
+- **Styles**: Android 17 `MetricStyle` with three stopwatches — This session (chronometer format), Task · 3h est., Today (adaptive format, a paused value when several timers or a stop of ours make it unable to tick) — built by reflection, since the app compiles against API 36, and falling back to 16's on any missing piece. Android 16 `ProgressStyle`: the task's worked minutes against its estimate, the ninja as the tracker, "Task 2h 31m of 3h est. · Today 5h 42m" as the text. Older: the same text with a plain bar. Several timers: `BigTextStyle`, a line each. All four are allowed for promotion; promotion is requested with the `android.requestPromotedOngoing` extra and `POST_PROMOTED_NOTIFICATIONS`.
+- **The chip and the header tick this session** (`setWhen` + `setUsesChronometer`), so nothing re-posts to keep it current; the words (Task, Today) are re-posted every ten minutes, at "Still on it?" and at midnight by an inexact alarm.
+- **Brand blue, fixed** (`#2F7DC3`, never the user's accent), amber for "Still on it?", green for the stopped card; a promoted notification may not be colourised, so it tints the icon only. The small icon is the ninja (`ic_stat_ninja`, drawn by `tools/android_status_icon/` from the tray's geometry): the envelope's paper with the eyes and folds cut out.
+- **Names follow the system (D2)**: `VISIBILITY_PRIVATE` with a public version that says "Timer running · Since 9:42 AM"; under App Lock the block has no names at all.
+- **Buttons**: one timer — Stop and Switch… (the task list), Open task instead of Stop for a task in its form, no Stop without `canStop`; "Still on it?" (one timer past `stillOnItAt`, or the last Keep going plus the setting) — Stop now and Keep going, the tap opening the task to pick an earlier time; two timers — a Stop each, named, and Stop all; more — Stop all and Switch…. Three at most, Android's limit. A bridged Wear OS notification fires the same intents.
+- **Every button is `TimerActionReceiver`, not exported**, as the widget's Stop: it queues the command, redraws, and only then starts the service.
+- **Swiped away (Android 14+)**: the delete intent records the running set's signature, and the notification stays hidden until that set changes (a start, a stop, "Still on it?"); it is never re-posted on a timer. Device Settings says so.
+- **Signed out, disabled or a block too new**: both notifications go, and so does the state (the queued commands stay for the same user).
+
+## A Stop tapped in the notification hides its session until the app writes a snapshot after it
+
+**A Stop writes a `stop` command per timer (a Stop all is a batch at one `at`) and a stop record with the timer as shown; the session stays hidden while its command is queued or the snapshot predates the tap, because a drain on a background launch writes no snapshot.**
+
+- **The stopped card** is the latest batch: "Stopped at 11:06 AM", the session's length, and "Syncing…" (while the service runs), "Syncs when online" or nothing; for another company "Stopped 11:06 AM · syncs when you open Invoice Ninja". It offers Undo for 15 minutes (`kTimerUndoWindow`) and times out with it.
+- **Undo writes an `undoStop` per record** and shows the timer running again, as it was shown, until a snapshot written after the Undo says otherwise.
+- **Keep going writes a `keepGoing`** and moves "Still on it?" on at once; the app records it when it next runs.
+- **Records go** once past the Undo window and settled by a later snapshot, or after a day.
 
 ## "Still on it?" is each timer's `stillOnItAt`, moved on by a Keep going
 
@@ -125,6 +149,13 @@ Common fields: `v: 1`, `id` (unique per tap; the file is named after it), `kind`
 
 - **iPhone**: Live Activity on / off; Task names on the Lock Screen, Hide (default) / Show, with "While App Lock is on, names are always hidden"; Ask if a timer is still running after. Appearance gains Animate the Icon (the Mac's switch, `DevicePrefKeys.menuBarAnimations`, in the iPhone's words). Below iOS 17 the card hides.
 - **Android**: Timer notification on / off; one line that names follow the system's sensitive-content setting and a swiped-away notification stays hidden until the timer changes; the same threshold. No Animate the Icon: a notification never moves.
+**`timerSurfaceShipped()` is true on Android (the Live Update has shipped) and false on the iPhone until its Live Activity step flips it; until then the card, its search keys and the iPhone's Animate the Icon row are hidden** — a switch for nothing would be worse than none.
+
+- **Android**: Timer notification on / off (switching it on raises the system's notification prompt on Android 13+); one line that names follow the system's sensitive-content setting and a swiped-away notification stays hidden until the timer changes; the same threshold. Above that line, read from `invoice_ninja/timer_notification` (`TimerNotificationBridge`) whenever the app comes to the front: notifications not allowed (Allow, or the system's page once refused for good), not a Live Update on Android 16+ (Open settings, the promotion switch), or swiped away. No Animate the Icon: a notification never moves.
+
+## The first timer on Android asks for notifications once, after saying what will show
+
+**The first timer started in the app (`TaskActions._beginTimer`) on an Android phone that hasn't allowed notifications shows "Keep your timer in sight", and Continue raises the system's prompt; asked once per device (`DevicePrefKeys.timerNotificationOffered`), Not now leaves it to Device Settings** (board 09). Allowed already, it is marked offered and never shown.
 
 ## Push is held, and nothing here needs the server
 

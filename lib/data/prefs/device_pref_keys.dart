@@ -686,6 +686,15 @@ abstract final class DevicePrefKeys {
     PrefScope.account,
   );
 
+  /// Whether the first timer start on Android has offered the timer
+  /// notification (and so asked for notifications): offered once per device,
+  /// and only Device Settings asks again (docs/timer-everywhere.md).
+  static const timerNotificationOffered = PrefKey<bool>(
+    'timer_notification_offered',
+    PrefCodec.boolean,
+    PrefScope.device,
+  );
+
   /// In the order they were added; append new keys at the end.
   static const List<PrefKey<Object>> all = [
     locale,
@@ -757,6 +766,7 @@ abstract final class DevicePrefKeys {
     timerKeepGoing,
     timerStartedHere,
     timerQueuedStops,
+    timerNotificationOffered,
   ];
 
   /// The account preferences a sign-out keeps aside for the SAME user's

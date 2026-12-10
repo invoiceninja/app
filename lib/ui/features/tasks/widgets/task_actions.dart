@@ -51,6 +51,7 @@ import 'package:admin/ui/features/tasks/task_create_defaults.dart';
 import 'package:admin/ui/features/tasks/task_round_up_lookup.dart';
 import 'package:admin/ui/features/tasks/view_models/task_edit_view_model.dart';
 import 'package:admin/ui/features/tasks/widgets/task_status_dialog.dart';
+import 'package:admin/ui/features/tasks/widgets/timer_notification_offer.dart';
 import 'package:admin/utils/formatting.dart';
 
 final _log = Logger('TaskActions');
@@ -1084,6 +1085,8 @@ class TaskActions {
     // in a toast; one that moved a booking or continued an entry still does
     // (beta feedback, 2026-12-10).
     final quietStart = Breakpoints.isPhone(context);
+    // Outlives this widget, for the first start's notification offer.
+    final rootNavigator = Navigator.maybeOf(context, rootNavigator: true);
     final startedMsg = context.tr('started_task');
     final claimedDetail = context.tr('booking_moved_to_now');
     final blockedMsg = context.tr('task_time_log_blocks_start');
@@ -1208,6 +1211,24 @@ class TaskActions {
             ),
           ),
         );
+    }
+    // The first timer on an Android phone that hasn't allowed notifications:
+    // what the timer notification is, and the system's prompt (once).
+    final ran = switch (result) {
+      TaskStartResult.started ||
+      TaskStartResult.claimed ||
+      TaskStartResult.resumed => true,
+      _ => false,
+    };
+    if (ran && rootNavigator != null && rootNavigator.mounted) {
+      unawaited(
+        offerTimerNotification(
+          rootNavigator.context,
+          bridge: services.timerNotifications,
+          prefs: services.devicePrefs,
+          enabled: services.timerEverywhere.value,
+        ),
+      );
     }
     return result;
   }

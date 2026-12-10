@@ -84,6 +84,10 @@ const List<String> kWidgetStringKeys = [
   'timer_open_task',
   'timer_choose_task',
   'timer_switch',
+  // Android's timer notification: MetricStyle's labels, and Stop all.
+  'timer_this_session',
+  'timer_task_estimate_label',
+  'stop_all',
 ];
 
 /// Everything the builder needs about one company, read by the publisher
