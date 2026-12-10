@@ -1311,14 +1311,14 @@ struct NinjaMenuBarCast {
     case .start:
       return [
         ("wake", .favourite, Icon.wake), ("rattle", .common, Icon.rattle),
-        ("periscope", .common, Icon.periscope), ("neck", .common, Icon.neck),
+        ("periscope", .common, Icon.periscope), ("neck", .favourite, Icon.neck),
         ("letter", .occasional, Icon.letter), ("poof", .occasional, Icon.poof),
         ("barbell", .occasional, Icon.barbell), ("rabbit", .rare, Icon.rabbit),
         ("parkour", .blueMoon, Icon.parkour),
       ]
     case .switched:
       return [
-        ("spin", .favourite, Icon.spin), ("somersault", .common, Icon.somersault),
+        ("spin", .favourite, Icon.spin), ("somersault", .favourite, Icon.somersault),
         ("posted", .common, Icon.posted), ("whoops", .occasional, Icon.whoops),
         ("star", .occasional, Icon.star), ("crumpled", .occasional, Icon.crumpled),
         ("shells", .rare, Icon.shells), ("log", .blueMoon, Icon.log),
@@ -1341,9 +1341,9 @@ struct NinjaMenuBarCast {
       ]
     case .menu(awake: true, _):
       return [
-        ("notice", .favourite, Icon.notice), ("salute", .common, Icon.salute),
-        ("peer", .common, Icon.peer), ("innocent", .common, Icon.innocent),
-        ("closeUp", .occasional, Icon.closeUp), ("disguise", .rare, Icon.disguise),
+        ("notice", .favourite, Icon.notice), ("salute", .favourite, Icon.salute),
+        ("peer", .common, Icon.peer), ("innocent", .favourite, Icon.innocent),
+        ("closeUp", .favourite, Icon.closeUp), ("disguise", .rare, Icon.disguise),
         ("child", .blueMoon, Icon.child),
       ]
     case .menu(awake: false, _):

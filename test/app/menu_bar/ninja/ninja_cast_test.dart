@@ -36,7 +36,14 @@ void main() {
     expect(mean(NinjaOdds.common), greaterThan(mean(NinjaOdds.occasional)));
     expect(mean(NinjaOdds.occasional), greaterThan(mean(NinjaOdds.rare)));
     expect(mean(NinjaOdds.rare), greaterThan(mean(NinjaOdds.blueMoon)));
-    expect(counts['wake'], greaterThan(counts.values.reduce(math.max) - 1));
+    // Wake up and Crack neck share the top tier (Shalom's picks): each beats
+    // every move outside it.
+    final others = byOdds.entries
+        .where((e) => e.key != NinjaOdds.favourite)
+        .expand((e) => e.value)
+        .reduce(math.max);
+    expect(counts['wake'], greaterThan(others));
+    expect(counts['neck'], greaterThan(others));
     expect(counts['parkour']! / 20000, lessThan(0.01));
     expect(counts['parkour'], greaterThan(0));
   });
