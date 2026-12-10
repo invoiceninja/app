@@ -1,7 +1,8 @@
 // The keyboard in the desktop line-item table (invoiceninja/app#236, #238):
 // Enter picks the highlighted product and moves on to what is left to enter;
 // Tab keeps the name as typed, as in React, and still works after Escape has
-// closed the list.
+// closed the list. Up and down move between the lines' prices, quantities
+// and discounts, as in a spreadsheet.
 
 import 'dart:convert';
 
@@ -245,6 +246,69 @@ void main() {
     await _settle(tester);
     await _enter(tester);
     expect(_items.first.productKey, 'Widgetry');
+    await _teardown(tester);
+  }, variant: desktop);
+
+  testWidgets('↑ / ↓ move to the same amount on the line above or below', (
+    tester,
+  ) async {
+    await _pump(tester, [_line('Advice'), _line('Widgetry')]);
+    // Five cells a row: Item, Description, Unit Cost, Quantity, Tax.
+    await tester.tap(_cells.at(3));
+    await _settle(tester);
+    expect(_focusedCell(tester), 3);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await _settle(tester);
+    expect(_focusedCell(tester), 8, reason: "the second line's quantity");
+    final second = tester.widget<EditableText>(_cells.at(8)).controller;
+    expect(
+      second.selection,
+      TextSelection(baseOffset: 0, extentOffset: second.text.length),
+      reason: 'selected, so typing replaces it',
+    );
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await _settle(tester);
+    expect(_focusedCell(tester), 13, reason: 'the new line, at the bottom');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await _settle(tester);
+    expect(_focusedCell(tester), 13, reason: 'nothing below it');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await _settle(tester);
+    expect(_focusedCell(tester), 3);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await _settle(tester);
+    expect(_focusedCell(tester), 3, reason: 'nothing above the first line');
+
+    // The price column too.
+    await tester.tap(_cells.at(2));
+    await _settle(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await _settle(tester);
+    expect(_focusedCell(tester), 7);
+    await _teardown(tester);
+  }, variant: desktop);
+
+  testWidgets('Shift with an arrow, or an arrow in the description, stays', (
+    tester,
+  ) async {
+    await _pump(tester, [_line('Advice'), _line('Widgetry')]);
+    await tester.tap(_cells.at(3));
+    await _settle(tester);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await _settle(tester);
+    expect(_focusedCell(tester), 3, reason: 'Shift selects in the field');
+
+    await tester.tap(_cells.at(1));
+    await _settle(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await _settle(tester);
+    expect(_focusedCell(tester), 1, reason: 'a description can have lines');
     await _teardown(tester);
   }, variant: desktop);
 }

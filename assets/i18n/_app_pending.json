@@ -3641,5 +3641,6 @@
   "global_tag_inheritance_help_detailed": "A global tag on a client, vendor or project is added to the invoices, tasks, expenses and other records created from it.",
   "assistant_paused": "The assistant is paused for now. Try again later.",
   "assistant_paused_at": "The assistant is paused for now. It's back at :time.",
-  "assistant_paused_tomorrow": "The assistant is paused for now. It's back tomorrow at :time."
+  "assistant_paused_tomorrow": "The assistant is paused for now. It's back tomorrow at :time.",
+  "line_items_up_down": "In a price, quantity or discount: the line above or below"
 }

@@ -764,6 +764,7 @@ class _LineItemTableDesktopState extends State<LineItemTableDesktop> {
   /// before that frame, which would otherwise traverse past the placeholders
   /// — so the Tab waits a frame, for the rows, then moves.
   KeyEventResult _onTableKey(FocusNode node, KeyEvent event) {
+    if (_moveUpOrDown(event)) return KeyEventResult.handled;
     if (!_hasDeferredRows && !_rowsArriving) return KeyEventResult.ignored;
     _mountDeferredRows();
     if (event is KeyUpEvent || event.logicalKey != LogicalKeyboardKey.tab) {
@@ -776,6 +777,45 @@ class _LineItemTableDesktopState extends State<LineItemTableDesktop> {
       back ? focus.previousFocus() : focus.nextFocus();
     });
     return KeyEventResult.handled;
+  }
+
+  /// ↑ / ↓ in a price, quantity or discount cell: the same cell on the line
+  /// above or below, its value selected so typing replaces it, as in a
+  /// spreadsheet (docs/keyboard.md). Only these cells: the item's arrows pick
+  /// from its list, and the description and custom fields can hold several
+  /// lines. With a modifier the arrow is the field's own (Shift selects).
+  bool _moveUpOrDown(KeyEvent event) {
+    if (event is KeyUpEvent) return false;
+    final up = event.logicalKey == LogicalKeyboardKey.arrowUp;
+    if (!up && event.logicalKey != LogicalKeyboardKey.arrowDown) return false;
+    final keys = HardwareKeyboard.instance;
+    if (keys.isShiftPressed ||
+        keys.isAltPressed ||
+        keys.isControlPressed ||
+        keys.isMetaPressed) {
+      return false;
+    }
+    final focused = FocusManager.instance.primaryFocus;
+    if (focused == null) return false;
+    for (var i = 0; i < _rows.length; i++) {
+      final column = _rows[i].amountColumnOf(focused);
+      if (column == null) continue;
+      final to = up ? i - 1 : i + 1;
+      // The ghost row is the last; past either end, nothing moves.
+      if (to < 0 || to >= _rows.length) return true;
+      if (to == _rows.length - 1 && !widget.allowNewRows) return true;
+      final target = _rows[to];
+      if (target.deferred) {
+        _mountDeferredRows();
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) target.focusAmount(column);
+        });
+      } else {
+        target.focusAmount(column);
+      }
+      return true;
+    }
+    return false;
   }
 
   /// Flush every row's debounced text onto the parent, and return the list
@@ -2432,6 +2472,27 @@ class _RowState {
   final FocusNode costFocus = FocusNode();
   final FocusNode quantityFocus = FocusNode();
   final FocusNode discountFocus = FocusNode();
+
+  /// Which of the price (0), quantity (1) and discount (2) cells [node] is,
+  /// or null — the columns ↑ / ↓ move between (`_moveUpOrDown`).
+  int? amountColumnOf(FocusNode node) {
+    if (identical(node, costFocus)) return 0;
+    if (identical(node, quantityFocus)) return 1;
+    if (identical(node, discountFocus)) return 2;
+    return null;
+  }
+
+  /// Focuses this row's price, quantity or discount cell with its value
+  /// selected, if the cell is drawn.
+  void focusAmount(int column) {
+    final (focus, controller) = switch (column) {
+      0 => (costFocus, cost),
+      1 => (quantityFocus, quantity),
+      _ => (discountFocus, discount),
+    };
+    if (focus.context == null) return;
+    _focusAndSelect(focus, controller);
+  }
 
   /// The row's text cells' focus, in the order the row draws them.
   Iterable<FocusNode> get cellFocusNodes => [

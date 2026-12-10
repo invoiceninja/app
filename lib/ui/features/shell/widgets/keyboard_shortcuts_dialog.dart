@@ -220,6 +220,15 @@ class _KeyboardShortcutsDialog extends StatelessWidget {
             ],
             description: context.tr('find_in_items'),
           ),
+          // Alternatives: in a line's price, quantity or discount, the same
+          // cell on the line above or below (`_moveUpOrDown`).
+          _Row(
+            chords: const [
+              ['↑'],
+              ['↓'],
+            ],
+            description: context.tr('line_items_up_down'),
+          ),
           // Invoices, quotes, credits, recurring invoices and purchase orders
           // — the editors with a Print PDF (`EntityEditScaffold.printAction`).
           _Row(

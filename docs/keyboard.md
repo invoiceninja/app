@@ -148,3 +148,13 @@ On the desktop table (`line_item_table_desktop.dart`), from invoiceninja/app#235
 
 None of it on touch, where Enter is the soft keyboard's Done. Pinned by
 `line_item_table_keyboard_test.dart` and `in_date_field_test.dart`.
+
+## In a line's price, quantity or discount, ↑ and ↓ go to the same cell on the line above or below
+
+Beta feedback (Dec 2026): Tab moves right, but adjusting a column of amounts meant a click per line. `_moveUpOrDown` in `line_item_table_desktop.dart`, called first from the table's `_onTableKey`, moves focus to the same cell (`_RowState.amountColumnOf` / `focusAmount`) with its value selected, so typing replaces it, as in a spreadsheet. It reaches the table before the field's own arrows because the table's `Focus` sits between the field and the app-level text shortcuts.
+
+- **Only the amounts.** The Item cell's arrows pick from its list, and the description and custom fields can hold several lines, where the arrows move the caret. A tax or switch cell is a picker.
+- **No modifier.** Shift selects, Alt and ⌘ jump in the text, so any modifier leaves the arrow to the field.
+- **The ends stop.** ↓ from the last line goes to the empty new line (when the table takes new lines) and no further; ↑ from the first stays. A line still drawn as a placeholder (the staged mount) is drawn first, then focused a frame later.
+- Listed in the `?` dialog's Forms section (`line_items_up_down`); pinned by `line_item_table_keyboard_test.dart`.
+
