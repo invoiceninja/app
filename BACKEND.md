@@ -921,6 +921,10 @@ A user wants every new quote to start with the same public notes (a text or a ta
 
 `QuoteService::fillDefaults` copies `client->public_notes` only `if (! isset($this->quote->public_notes))`, and every client sends the key on create (the app sends `public_notes: ""`), so it is always set and never filled. `InvoiceService::fillDefaults` uses `empty()` and fills it. Fix: `empty()` for the quote, as for the invoice.
 
+### H16. A multi-line custom field prints on one line — **O** (bug, beta feedback 2026-12-10)
+
+A multi-line text custom field (`<entity>N|multi_line_text`) keeps its line breaks as typed in every client (the app's field takes Enter as a new line), but the PDF joins the lines: `Helpers::formatCustomFieldValue` has no `multi_line_text` case, so the value goes into the HTML as it is, where a newline is only a space. A user types `<br>` to get a second line, which then shows as `<br>` in every client. Fix: a `multi_line_text` case that keeps the line breaks (`nl2br` on the escaped value, or `white-space: pre-line` on the custom field's element in the templates).
+
 ### R. Reports — what the client works around — **O**
 
 Found while rebuilding the Reports screen (2026-10), from `app/Export/CSV/BaseExport.php`, the
