@@ -3490,5 +3490,6 @@
   "switch_back": "Preklopi nazaj",
   "web_app_default_switch_back_confirm": "Spletni naslov vašega strežnika bo znova odpiral to aplikacijo, za vse, ki uporabljajo strežnik.",
   "web_app_default_switched_back_native": "Spletni naslov vašega strežnika znova odpre to aplikacijo.",
-  "web_app_default_switched_back_web": "Spletni naslov vašega strežnika znova odpre to aplikacijo. Znova naložite stran, da jo odprete."
+  "web_app_default_switched_back_web": "Spletni naslov vašega strežnika znova odpre to aplikacijo. Znova naložite stran, da jo odprete.",
+  "calculate_taxes_help_label": "Samodejni izračun davkov pri shranjevanju računov"
 }

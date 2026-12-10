@@ -3408,5 +3408,6 @@
   "switch_back": "切換回來",
   "web_app_default_switch_back_confirm": "您伺服器的網址將重新開啟此應用程式，適用於所有使用該伺服器的人。",
   "web_app_default_switched_back_native": "您伺服器的網址已重新開啟此應用程式。",
-  "web_app_default_switched_back_web": "您伺服器的網址已重新開啟此應用程式。請重新載入頁面以開啟它。"
+  "web_app_default_switched_back_web": "您伺服器的網址已重新開啟此應用程式。請重新載入頁面以開啟它。",
+  "calculate_taxes_help_label": "儲存發票時自動計算稅費"
 }

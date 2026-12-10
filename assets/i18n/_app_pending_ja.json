@@ -3491,5 +3491,6 @@
   "switch_back": "元に戻す",
   "web_app_default_switch_back_confirm": "サーバーを使うすべての人に対して、サーバーのウェブアドレスで再びこのアプリが開くようになります。",
   "web_app_default_switched_back_native": "サーバーのウェブアドレスで再びこのアプリが開くようになりました。",
-  "web_app_default_switched_back_web": "サーバーのウェブアドレスで再びこのアプリが開くようになりました。開くにはページを再読み込みしてください。"
+  "web_app_default_switched_back_web": "サーバーのウェブアドレスで再びこのアプリが開くようになりました。開くにはページを再読み込みしてください。",
+  "calculate_taxes_help_label": "請求書を保存するときに税金を自動計算します"
 }

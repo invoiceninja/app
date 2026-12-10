@@ -3374,5 +3374,6 @@
   "switch_back": "Chuyển lại",
   "web_app_default_switch_back_confirm": "Địa chỉ web của máy chủ bạn sẽ mở lại ứng dụng này, cho tất cả những ai dùng máy chủ.",
   "web_app_default_switched_back_native": "Địa chỉ web của máy chủ bạn đã mở lại ứng dụng này.",
-  "web_app_default_switched_back_web": "Địa chỉ web của máy chủ bạn đã mở lại ứng dụng này. Hãy tải lại trang để mở nó."
+  "web_app_default_switched_back_web": "Địa chỉ web của máy chủ bạn đã mở lại ứng dụng này. Hãy tải lại trang để mở nó.",
+  "calculate_taxes_help_label": "Tự động tính thuế khi lưu hóa đơn"
 }

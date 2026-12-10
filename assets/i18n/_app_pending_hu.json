@@ -3446,5 +3446,6 @@
   "switch_back": "Visszaváltás",
   "web_app_default_switch_back_confirm": "A szervered webcíme ismét ezt az alkalmazást nyitja meg, mindenkinek, aki a szervert használja.",
   "web_app_default_switched_back_native": "A szervered webcíme ismét ezt az alkalmazást nyitja meg.",
-  "web_app_default_switched_back_web": "A szervered webcíme ismét ezt az alkalmazást nyitja meg. Töltsd újra az oldalt a megnyitásához."
+  "web_app_default_switched_back_web": "A szervered webcíme ismét ezt az alkalmazást nyitja meg. Töltsd újra az oldalt a megnyitásához.",
+  "calculate_taxes_help_label": "segítség az adók számításához"
 }

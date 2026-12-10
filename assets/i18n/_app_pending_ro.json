@@ -3479,5 +3479,6 @@
   "switch_back": "Revino",
   "web_app_default_switch_back_confirm": "Adresa web a serverului tău va deschide din nou această aplicație, pentru toți cei care folosesc serverul.",
   "web_app_default_switched_back_native": "Adresa web a serverului tău deschide din nou această aplicație.",
-  "web_app_default_switched_back_web": "Adresa web a serverului tău deschide din nou această aplicație. Reîncarcă pagina pentru a o deschide."
+  "web_app_default_switched_back_web": "Adresa web a serverului tău deschide din nou această aplicație. Reîncarcă pagina pentru a o deschide.",
+  "calculate_taxes_help_label": "Calculați automat taxele atunci când salvați facturile"
 }

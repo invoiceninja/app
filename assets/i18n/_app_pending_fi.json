@@ -3411,5 +3411,6 @@
   "switch_back": "Vaihda takaisin",
   "web_app_default_switch_back_confirm": "Palvelimesi verkko-osoite avaa taas tämän sovelluksen, kaikille palvelimen käyttäjille.",
   "web_app_default_switched_back_native": "Palvelimesi verkko-osoite avaa taas tämän sovelluksen.",
-  "web_app_default_switched_back_web": "Palvelimesi verkko-osoite avaa taas tämän sovelluksen. Lataa sivu uudelleen avataksesi sen."
+  "web_app_default_switched_back_web": "Palvelimesi verkko-osoite avaa taas tämän sovelluksen. Lataa sivu uudelleen avataksesi sen.",
+  "calculate_taxes_help_label": "Laske verot automaattisesti, kun tallennat Laskut"
 }

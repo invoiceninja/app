@@ -3410,5 +3410,6 @@
   "switch_back": "Przełącz z powrotem",
   "web_app_default_switch_back_confirm": "Adres internetowy Twojego serwera znów będzie otwierał tę aplikację, dla wszystkich użytkowników serwera.",
   "web_app_default_switched_back_native": "Adres internetowy Twojego serwera znów otwiera tę aplikację.",
-  "web_app_default_switched_back_web": "Adres internetowy Twojego serwera znów otwiera tę aplikację. Odśwież stronę, aby ją otworzyć."
+  "web_app_default_switched_back_web": "Adres internetowy Twojego serwera znów otwiera tę aplikację. Odśwież stronę, aby ją otworzyć.",
+  "calculate_taxes_help_label": "Automatyczne obliczanie podatków podczas zapisywania faktur"
 }

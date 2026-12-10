@@ -3491,5 +3491,6 @@
   "switch_back": "Terugschakelen",
   "web_app_default_switch_back_confirm": "Het webadres van je server opent dan weer deze app, voor iedereen die de server gebruikt.",
   "web_app_default_switched_back_native": "Het webadres van je server opent weer deze app.",
-  "web_app_default_switched_back_web": "Het webadres van je server opent weer deze app. Laad de pagina opnieuw om hem te openen."
+  "web_app_default_switched_back_web": "Het webadres van je server opent weer deze app. Laad de pagina opnieuw om hem te openen.",
+  "calculate_taxes_help_label": "Bereken automatisch belastingen bij het opslaan van facturen"
 }

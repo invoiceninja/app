@@ -3412,5 +3412,6 @@
   "switch_back": "Skift tilbage",
   "web_app_default_switch_back_confirm": "Din servers webadresse vil åbne denne app igen, for alle, der bruger serveren.",
   "web_app_default_switched_back_native": "Din servers webadresse åbner denne app igen.",
-  "web_app_default_switched_back_web": "Din servers webadresse åbner denne app igen. Genindlæs siden for at åbne den."
+  "web_app_default_switched_back_web": "Din servers webadresse åbner denne app igen. Genindlæs siden for at åbne den.",
+  "calculate_taxes_help_label": "Beregn automatisk skat, når du gemmer Fakturaer"
 }

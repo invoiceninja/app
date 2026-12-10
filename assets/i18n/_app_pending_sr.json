@@ -3406,5 +3406,6 @@
   "switch_back": "Vrati nazad",
   "web_app_default_switch_back_confirm": "Veb adresa vašeg servera će ponovo otvarati ovu aplikaciju, za sve koji koriste server.",
   "web_app_default_switched_back_native": "Veb adresa vašeg servera ponovo otvara ovu aplikaciju.",
-  "web_app_default_switched_back_web": "Veb adresa vašeg servera ponovo otvara ovu aplikaciju. Ponovo učitajte stranicu da biste je otvorili."
+  "web_app_default_switched_back_web": "Veb adresa vašeg servera ponovo otvara ovu aplikaciju. Ponovo učitajte stranicu da biste je otvorili.",
+  "calculate_taxes_help_label": "Automatski obračunavajte poreze prilikom čuvanja faktura"
 }

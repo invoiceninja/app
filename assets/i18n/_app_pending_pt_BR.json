@@ -3492,5 +3492,6 @@
   "switch_back": "Voltar",
   "web_app_default_switch_back_confirm": "O endereço web do seu servidor voltará a abrir este aplicativo, para todos que usam o servidor.",
   "web_app_default_switched_back_native": "O endereço web do seu servidor voltou a abrir este aplicativo.",
-  "web_app_default_switched_back_web": "O endereço web do seu servidor voltou a abrir este aplicativo. Recarregue a página para abri-lo."
+  "web_app_default_switched_back_web": "O endereço web do seu servidor voltou a abrir este aplicativo. Recarregue a página para abri-lo.",
+  "calculate_taxes_help_label": "Calcule impostos automaticamente ao salvar faturas"
 }

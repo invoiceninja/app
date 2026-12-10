@@ -3407,5 +3407,6 @@
   "switch_back": "Lülita tagasi",
   "web_app_default_switch_back_confirm": "Sinu serveri veebiaadress avab taas selle rakenduse, kõigile, kes serverit kasutavad.",
   "web_app_default_switched_back_native": "Sinu serveri veebiaadress avab taas selle rakenduse.",
-  "web_app_default_switched_back_web": "Sinu serveri veebiaadress avab taas selle rakenduse. Selle avamiseks laadi leht uuesti."
+  "web_app_default_switched_back_web": "Sinu serveri veebiaadress avab taas selle rakenduse. Selle avamiseks laadi leht uuesti.",
+  "calculate_taxes_help_label": "Arved salvestamisel automaatselt maksud arvutada"
 }

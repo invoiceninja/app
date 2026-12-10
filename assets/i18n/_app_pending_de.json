@@ -3494,5 +3494,6 @@
   "switch_back": "Zurückwechseln",
   "web_app_default_switch_back_confirm": "Die Webadresse Ihres Servers öffnet dann wieder diese App, für alle, die den Server nutzen.",
   "web_app_default_switched_back_native": "Die Webadresse Ihres Servers öffnet wieder diese App.",
-  "web_app_default_switched_back_web": "Die Webadresse Ihres Servers öffnet wieder diese App. Laden Sie die Seite neu, um sie zu öffnen."
+  "web_app_default_switched_back_web": "Die Webadresse Ihres Servers öffnet wieder diese App. Laden Sie die Seite neu, um sie zu öffnen.",
+  "calculate_taxes_help_label": "Steuern beim Speichern von Rechnungen automatisch berechnen."
 }

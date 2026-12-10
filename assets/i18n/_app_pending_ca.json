@@ -3411,5 +3411,6 @@
   "switch_back": "Torna enrere",
   "web_app_default_switch_back_confirm": "L'adreça web del vostre servidor tornarà a obrir aquesta aplicació, per a tothom qui utilitzi el servidor.",
   "web_app_default_switched_back_native": "L'adreça web del vostre servidor torna a obrir aquesta aplicació.",
-  "web_app_default_switched_back_web": "L'adreça web del vostre servidor torna a obrir aquesta aplicació. Torneu a carregar la pàgina per obrir-la."
+  "web_app_default_switched_back_web": "L'adreça web del vostre servidor torna a obrir aquesta aplicació. Torneu a carregar la pàgina per obrir-la.",
+  "calculate_taxes_help_label": "Calcula automàticament els impostos en desar les factures"
 }

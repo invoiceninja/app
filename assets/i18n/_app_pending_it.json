@@ -3491,5 +3491,6 @@
   "switch_back": "Torna indietro",
   "web_app_default_switch_back_confirm": "L'indirizzo web del tuo server aprirà di nuovo questa app, per tutti quelli che usano il server.",
   "web_app_default_switched_back_native": "L'indirizzo web del tuo server apre di nuovo questa app.",
-  "web_app_default_switched_back_web": "L'indirizzo web del tuo server apre di nuovo questa app. Ricarica la pagina per aprirla."
+  "web_app_default_switched_back_web": "L'indirizzo web del tuo server apre di nuovo questa app. Ricarica la pagina per aprirla.",
+  "calculate_taxes_help_label": "Calcola automaticamente le tasse quando salvi le fatture"
 }

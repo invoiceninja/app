@@ -3711,5 +3711,6 @@
   "switch_back": "Switch back",
   "web_app_default_switch_back_confirm": "Your server's web address will open this app again, for everyone who uses the server.",
   "web_app_default_switched_back_native": "Your server's web address opens this app again.",
-  "web_app_default_switched_back_web": "Your server's web address opens this app again. Reload the page to open it."
+  "web_app_default_switched_back_web": "Your server's web address opens this app again. Reload the page to open it.",
+  "calculate_taxes_help_label": "Automatically calculate taxes when saving invoices"
 }

@@ -3409,5 +3409,6 @@
   "switch_back": "Vrati natrag",
   "web_app_default_switch_back_confirm": "Web-adresa vašeg poslužitelja ponovno će otvarati ovu aplikaciju, za sve koji koriste poslužitelj.",
   "web_app_default_switched_back_native": "Web-adresa vašeg poslužitelja ponovno otvara ovu aplikaciju.",
-  "web_app_default_switched_back_web": "Web-adresa vašeg poslužitelja ponovno otvara ovu aplikaciju. Ponovno učitajte stranicu da biste je otvorili."
+  "web_app_default_switched_back_web": "Web-adresa vašeg poslužitelja ponovno otvara ovu aplikaciju. Ponovno učitajte stranicu da biste je otvorili.",
+  "calculate_taxes_help_label": "Automatski izračunajte poreze prilikom spremanja faktura"
 }

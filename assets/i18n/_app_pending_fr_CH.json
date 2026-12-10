@@ -3409,5 +3409,6 @@
   "switch_back": "Revenir",
   "web_app_default_switch_back_confirm": "L'adresse web de votre serveur ouvrira de nouveau cette application, pour tous ceux qui utilisent le serveur.",
   "web_app_default_switched_back_native": "L'adresse web de votre serveur ouvre de nouveau cette application.",
-  "web_app_default_switched_back_web": "L'adresse web de votre serveur ouvre de nouveau cette application. Rechargez la page pour l'ouvrir."
+  "web_app_default_switched_back_web": "L'adresse web de votre serveur ouvre de nouveau cette application. Rechargez la page pour l'ouvrir.",
+  "calculate_taxes_help_label": "Calculer automatiquement les taxes lors de l'enregistrement des factures"
 }

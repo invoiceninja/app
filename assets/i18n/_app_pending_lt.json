@@ -3449,5 +3449,6 @@
   "switch_back": "Grįžti atgal",
   "web_app_default_switch_back_confirm": "Jūsų serverio žiniatinklio adresas vėl atidarys šią programą, visiems serverio naudotojams.",
   "web_app_default_switched_back_native": "Jūsų serverio žiniatinklio adresas vėl atidaro šią programą.",
-  "web_app_default_switched_back_web": "Jūsų serverio žiniatinklio adresas vėl atidaro šią programą. Įkelkite puslapį iš naujo, kad ją atidarytumėte."
+  "web_app_default_switched_back_web": "Jūsų serverio žiniatinklio adresas vėl atidaro šią programą. Įkelkite puslapį iš naujo, kad ją atidarytumėte.",
+  "calculate_taxes_help_label": "Išsaugodami sąskaitas faktūras, automatiškai apskaičiuokite mokesčius"
 }

@@ -305,7 +305,7 @@ class _CalculateTaxesToggle extends StatelessWidget {
     return SwitchListTile(
       contentPadding: EdgeInsets.zero,
       title: Text(context.tr('calculate_taxes')),
-      subtitle: Text(context.tr('calculate_taxes_help')),
+      subtitle: Text(context.tr('calculate_taxes_help_label')),
       value: company.calculateTaxes,
       onChanged: (v) async {
         if (v) {

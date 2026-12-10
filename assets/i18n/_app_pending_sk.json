@@ -3407,5 +3407,6 @@
   "switch_back": "Prepnúť späť",
   "web_app_default_switch_back_confirm": "Webová adresa vášho servera bude opäť otvárať túto aplikáciu, pre všetkých, ktorí server používajú.",
   "web_app_default_switched_back_native": "Webová adresa vášho servera opäť otvára túto aplikáciu.",
-  "web_app_default_switched_back_web": "Webová adresa vášho servera opäť otvára túto aplikáciu. Obnovte stránku, aby ste ju otvorili."
+  "web_app_default_switched_back_web": "Webová adresa vášho servera opäť otvára túto aplikáciu. Obnovte stránku, aby ste ju otvorili.",
+  "calculate_taxes_help_label": "Automaticky vypočítajte dane pri ukladaní faktúr"
 }
