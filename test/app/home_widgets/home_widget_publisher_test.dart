@@ -12,6 +12,8 @@ import 'package:admin/data/models/domain/dashboard/dashboard_totals.dart';
 import 'package:admin/data/models/value/company_format_settings.dart';
 import 'package:admin/data/models/value/currency.dart';
 import 'package:admin/app/home_widgets/home_widget_reader.dart';
+import 'package:admin/app/home_widgets/timer_surface_settings.dart';
+import 'package:admin/domain/home_widgets/timer_surface_builder.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/repositories/auth/auth_session.dart';
 import 'package:admin/data/services/home_widget_bridge.dart';
@@ -28,9 +30,12 @@ import 'package:admin/utils/formatting.dart';
 /// is not a dev dependency.
 
 class _Write {
-  _Write(this.json, this.reload);
+  _Write(this.json, this.reload, {this.timer = false});
   final Map<String, Object?> json;
   final Set<WidgetKind>? reload;
+
+  /// The write said the `timer` block changed.
+  final bool timer;
 }
 
 class _FakeBridge extends HomeWidgetBridge {
@@ -49,8 +54,9 @@ class _FakeBridge extends HomeWidgetBridge {
   Future<bool> write(
     Map<String, Object?> snapshot, {
     Set<WidgetKind>? reload,
+    bool timer = false,
   }) async {
-    writes.add(_Write(snapshot, reload));
+    writes.add(_Write(snapshot, reload, timer: timer));
     return writeSucceeds;
   }
 
@@ -114,6 +120,19 @@ class _FakeReader implements HomeWidgetReader {
       ],
     );
   }
+
+  @override
+  Future<TimerSurfaceCompanyInput> readTimer(
+    AuthSession session,
+    AuthCompany company,
+  ) async => TimerSurfaceCompanyInput(
+    id: company.id,
+    running: [
+      if (company.id == session.currentCompanyId)
+        for (final id in runningTaskIds) _running(id),
+    ],
+    canEdit: (_) => true,
+  );
 
   @override
   Future<void> fetch(
@@ -209,8 +228,11 @@ class _Rig {
     AuthSession? session,
     Duration? heartbeat,
     Duration sessionFetchDelay = Duration.zero,
+    TimerSurfaceSettings? timer,
   }) : session = ValueNotifier(session) {
     publisher = HomeWidgetPublisher(
+      timer: timer,
+      timerSupported: timer != null,
       heartbeatEvery: heartbeat,
       sessionFetchDelay: sessionFetchDelay,
       bridge: bridge,
@@ -246,7 +268,116 @@ class _Rig {
   }
 }
 
+class _TimerPrefs {
+  final enabled = ValueNotifier(true);
+  final names = ValueNotifier(false);
+  final animate = ValueNotifier(true);
+  final stillOnIt = ValueNotifier('6');
+  final keepGoing = ValueNotifier('');
+  final inForm = ValueNotifier<String?>(null);
+
+  TimerSurfaceSettings get settings => TimerSurfaceSettings(
+    enabled: enabled,
+    lockScreenNames: names,
+    animate: animate,
+    stillOnItAfter: stillOnIt,
+    keepGoing: keepGoing,
+    inForm: inForm,
+  );
+}
+
 void main() {
+  group('the timer block (docs/timer-everywhere.md)', () {
+    testWidgets('a timer change says so, and reloads the Timer widget only', (
+      tester,
+    ) async {
+      final prefs = _TimerPrefs();
+      final rig = _Rig(session: _session(), timer: prefs.settings)..start();
+      addTearDown(rig.dispose);
+      await tester.pump(const Duration(seconds: 3));
+      expect(rig.bridge.writes, hasLength(1));
+      final first = rig.bridge.writes.single.json['timer']! as Map;
+      expect(first['enabled'], isTrue);
+      expect(first['timers'], isEmpty);
+
+      rig.reader.runningTaskIds = ['t1'];
+      rig.changes.add(null);
+      await tester.pump(const Duration(seconds: 3));
+      final write = rig.bridge.writes.last;
+      expect(write.timer, isTrue);
+      expect(write.reload, {WidgetKind.timer});
+      final timers = (write.json['timer']! as Map)['timers']! as List;
+      expect((timers.single as Map)['taskId'], 't1');
+    });
+
+    testWidgets('a preference change rewrites the block, and nothing else', (
+      tester,
+    ) async {
+      final prefs = _TimerPrefs();
+      final rig = _Rig(session: _session(), timer: prefs.settings)..start();
+      addTearDown(rig.dispose);
+      await tester.pump(const Duration(seconds: 3));
+      prefs.names.value = true;
+      await tester.pump(const Duration(seconds: 3));
+      expect(rig.bridge.writes, hasLength(2));
+      final write = rig.bridge.writes.last;
+      expect(write.timer, isTrue);
+      expect(write.reload, isEmpty);
+      expect((write.json['timer']! as Map)['lockScreenNames'], isTrue);
+    });
+
+    testWidgets('switched off, the block is off and names nothing', (
+      tester,
+    ) async {
+      final prefs = _TimerPrefs();
+      final rig = _Rig(session: _session(), timer: prefs.settings)..start();
+      addTearDown(rig.dispose);
+      rig.reader.runningTaskIds = ['t1'];
+      await tester.pump(const Duration(seconds: 3));
+      prefs.enabled.value = false;
+      await tester.pump(const Duration(seconds: 3));
+      expect(rig.bridge.writes.last.timer, isTrue);
+      expect(rig.bridge.writes.last.json['timer'], {'v': 1, 'enabled': false});
+    });
+
+    testWidgets('a sign-out tells the native side to end the timer', (
+      tester,
+    ) async {
+      final prefs = _TimerPrefs();
+      final rig = _Rig(session: _session(), timer: prefs.settings)..start();
+      addTearDown(rig.dispose);
+      rig.reader.runningTaskIds = ['t1'];
+      await tester.pump(const Duration(seconds: 3));
+      await rig.publisher.signOut();
+      final stub = rig.bridge.writes.last;
+      expect(stub.json['signedIn'], isFalse);
+      expect(stub.timer, isTrue);
+      expect(stub.json['timer'], {'v': 1, 'enabled': false});
+    });
+
+    testWidgets('a running timer is re-confirmed hourly with no widget', (
+      tester,
+    ) async {
+      final prefs = _TimerPrefs();
+      final rig = _Rig(
+        session: _session(),
+        timer: prefs.settings,
+        heartbeat: const Duration(minutes: 30),
+      );
+      rig.bridge.installedValue = const InstalledWidgets();
+      rig.reader.runningTaskIds = ['t1'];
+      rig.start();
+      addTearDown(rig.dispose);
+      await tester.pump(const Duration(seconds: 3));
+      expect(rig.bridge.writes, hasLength(1));
+      rig.clock = rig.clock.add(const Duration(minutes: 61));
+      await tester.pump(const Duration(minutes: 31));
+      await tester.pump(const Duration(seconds: 3));
+      expect(rig.bridge.writes, hasLength(2));
+      expect(rig.bridge.writes.last.reload, isEmpty);
+    });
+  });
+
   testWidgets('writes once after the debounce, not per change', (tester) async {
     final rig = _Rig(session: _session())..start();
     addTearDown(rig.dispose);

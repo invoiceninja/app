@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'package:admin/app/design_tokens.dart';
+import 'package:admin/app/home_widgets/timer_surface_settings.dart';
 import 'package:admin/app/lock_after_inactivity_controller.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/app/text_scale_controller.dart';
@@ -20,6 +21,7 @@ import 'package:admin/app/theme.dart';
 import 'package:admin/data/models/domain/enabled_modules.dart';
 import 'package:admin/data/services/device_contacts_service.dart';
 import 'package:admin/domain/entity_type.dart';
+import 'package:admin/domain/home_widgets/timer_surface.dart';
 import 'package:admin/domain/private_notes_tone.dart';
 import 'package:admin/domain/sidebar_badge_modes.dart';
 import 'package:admin/domain/sidebar_menu.dart';
@@ -354,6 +356,87 @@ void main() {
         await _dispose(tester);
       });
     }
+  });
+
+  // docs/timer-everywhere.md: the Live Activity (iPhone) or the timer
+  // notification (Android), offered once that platform's native half ships.
+  group('the running timer card', () {
+    setUp(() => debugTimerSurfaceShipped = true);
+    tearDown(() => debugTimerSurfaceShipped = null);
+
+    testWidgets('not offered before its platform has shipped', (tester) async {
+      debugTimerSurfaceShipped = null;
+      await _pump(tester, await _fixture(), width: 390, tab: 'phone');
+      expect(find.text('Running timer'), findsNothing);
+      await _dispose(tester);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets('iPhone: the Live Activity, names hidden by default, and when '
+        'to ask "Still on it?"', (tester) async {
+      final fixture = await _fixture();
+      final services = fixture.services;
+      // Wide enough for the test font's square glyphs to keep the four
+      // segments on the line.
+      await _pump(tester, fixture, width: 600, height: 3600, tab: 'phone');
+      expect(find.text('Running timer'), findsOneWidget);
+      expect(find.text('Live Activity'), findsOneWidget);
+      expect(find.text('Timer notification'), findsNothing);
+      expect(services.timerLockScreenNames.value, isFalse);
+      final hide = tester.widget<RadioGroup<bool>>(
+        find.byType(RadioGroup<bool>),
+      );
+      expect(hide.groupValue, isFalse);
+
+      await tester.tap(find.text('Show names'));
+      await tester.pump();
+      expect(services.timerLockScreenNames.value, isTrue);
+
+      await tester.tap(find.text('2 h'));
+      await tester.pump();
+      expect(services.timerStillOnItAfter.value, '2');
+      await tester.tap(
+        find.descendant(
+          of: find.byType(InSegmented<StillOnItAfter>),
+          matching: find.text('Never'),
+        ),
+      );
+      await tester.pump();
+      expect(services.timerStillOnItAfter.value, 'never');
+
+      // Off: nothing more to choose.
+      await tester.tap(find.text('Live Activity'));
+      await tester.pump();
+      expect(services.timerEverywhere.value, isFalse);
+      expect(find.text('Show names'), findsNothing);
+      expect(find.text('2 h'), findsNothing);
+      await _dispose(tester);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets("iPhone: Animate the Icon is in Appearance, in the iPhone's "
+        'words', (tester) async {
+      final fixture = await _fixture();
+      await _pump(tester, fixture, width: 390, height: 3600);
+      expect(find.text('Animate the Icon'), findsOneWidget);
+      expect(find.textContaining('in the Dynamic Island'), findsOneWidget);
+      await tester.tap(find.text('Animate the Icon'));
+      await tester.pump();
+      expect(fixture.services.menuBarAnimations.value, isFalse);
+      await _dispose(tester);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets('Android: the notification, whose names follow the system, '
+        'and nothing to animate', (tester) async {
+      final fixture = await _fixture();
+      await _pump(tester, fixture, width: 390, height: 3600, tab: 'phone');
+      expect(find.text('Timer notification'), findsOneWidget);
+      expect(find.text('Live Activity'), findsNothing);
+      expect(find.text('Show names'), findsNothing);
+      expect(find.textContaining('sensitive notifications'), findsOneWidget);
+      await _dispose(tester);
+      await _pump(tester, fixture, width: 390, height: 3600);
+      expect(find.text('Animate the Icon'), findsNothing);
+      await _dispose(tester);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
   });
 
   group('the menu bar card', () {

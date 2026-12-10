@@ -16,6 +16,7 @@ import 'package:admin/data/models/value/company_format_settings.dart';
 import 'package:admin/data/models/value/currency.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/models/value/datetime_format.dart';
+import 'package:admin/domain/home_widgets/timer_surface.dart';
 import 'package:admin/domain/home_widgets/widget_snapshot.dart';
 import 'package:admin/domain/home_widgets/widget_snapshot_builder.dart';
 import 'package:admin/utils/formatting.dart';
@@ -570,6 +571,59 @@ void main() {
       'v1_signed_out.json': WidgetSnapshot.signedOut(
         strings: widgetStrings(_tr),
       ).toJson(writtenAt: _fetched),
+      // The running timer outside the app (docs/timer-everywhere.md): what
+      // the Live Activity and the Android Live Update decode. Built by hand,
+      // in UTC, so the file is the same in every time zone.
+      'v1_timer.json': {
+        ...full().toJson(writtenAt: _fetched),
+        'timer': TimerSurface(
+          enabled: true,
+          names: true,
+          animate: true,
+          stillOnItAfter: const Duration(hours: 6),
+          day: '2026-10-14',
+          todayDone: 3600,
+          todayStart: DateTime.utc(2026, 10, 14, 9),
+          lastStartDay: '2026-10-14',
+          runningCount: 2,
+          timers: [
+            TimerSurfaceTimer(
+              companyId: 'co1',
+              taskId: 't1',
+              title: 'Homepage hero redesign',
+              client: 'Bramble & Oak Coffee',
+              project: 'Website',
+              runningSince: DateTime.utc(2026, 10, 14, 10),
+              workedSoFar: 7800,
+              estimate: 10800,
+              canStop: true,
+              stillOnItAt: DateTime.utc(2026, 10, 14, 16),
+            ),
+            TimerSurfaceTimer(
+              companyId: 'co2',
+              taskId: 't9',
+              title: 'Sprint planning call',
+              runningSince: DateTime.utc(2026, 10, 14, 9, 42),
+              workedSoFar: 0,
+              inForm: true,
+            ),
+          ],
+          recent: [
+            TimerSurfaceTask(
+              companyId: 'co1',
+              taskId: 't2',
+              title: 'Logo refresh',
+              client: 'Lumen Labs',
+              quickStartUntil: DateTime.utc(2026, 10, 14, 23, 30),
+            ),
+            const TimerSurfaceTask(
+              companyId: 'co1',
+              taskId: 't3',
+              title: 'On-site install',
+            ),
+          ],
+        ).toJson(),
+      },
       // A newer schema than any shipped widget knows: it must say "Update",
       // not crash or guess.
       'v99_future.json': {
@@ -582,6 +636,7 @@ void main() {
     for (final name in const [
       'v1_full.json',
       'v1_signed_out.json',
+      'v1_timer.json',
       'v99_future.json',
     ]) {
       test(name, () {

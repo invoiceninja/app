@@ -44,6 +44,7 @@ import 'package:admin/ui/features/settings/widgets/local_data_copies.dart';
 import 'package:admin/ui/features/settings/widgets/desktop_app_section.dart';
 import 'package:admin/ui/features/settings/widgets/mobile_app_section.dart';
 import 'package:admin/ui/features/settings/widgets/phone_actions_section.dart';
+import 'package:admin/ui/features/settings/widgets/running_timer_section.dart';
 import 'package:admin/ui/features/settings/widgets/setting_row.dart';
 import 'package:admin/ui/features/settings/widgets/settings_form_shell.dart';
 import 'package:admin/ui/features/settings/widgets/settings_screen_scaffold.dart';
@@ -118,6 +119,9 @@ const kDeviceSettingsSecuritySearchKeys = <String>[
 const kDeviceSettingsPhoneSearchKeys = <String>[
   ...kPhoneActionsSearchKeys,
   ...kContactsSyncSearchKeys,
+  ...kRunningTimerSearchKeys,
+  ...kRunningTimerIPhoneSearchKeys,
+  ...kRunningTimerAndroidSearchKeys,
   ...kHomeWidgetsSearchKeys,
   ...kCardReaderSearchKeys,
   ...kMobileAppSearchKeys,
@@ -354,6 +358,13 @@ class _AppearanceTab extends StatelessWidget {
             _PrivateNotesToneRow(controller: services.privateNotesTone),
             const SettingRowDivider(),
             CustomizeColorsSection(controller: services.theme),
+            // The Mac's switch, which stills the ninja in the Dynamic Island
+            // and on the Lock Screen too (docs/timer-everywhere.md). Android's
+            // notification never moves, so it has nothing to switch there.
+            if (runningTimerSectionShown() && runningTimerIsIPhone()) ...[
+              const SettingRowDivider(),
+              const _AnimateIconRow(),
+            ],
           ],
         ),
         const _ListsSection(),
@@ -433,6 +444,9 @@ class _PhoneTab extends StatelessWidget {
         // Native mobile only — hides itself where the app can't write the
         // address book (desktop, web).
         ContactsSyncSection(),
+        // iPhone and Android, once each has shipped: the timer on the Lock
+        // Screen, in the Island or the notification.
+        RunningTimerSection(),
         // iOS, Android and macOS: how to add the home-screen widgets, which
         // nothing else in the app mentions.
         HomeWidgetsSection(),
@@ -851,6 +865,27 @@ class _MenuBarSection extends StatelessWidget {
             onChanged: shown.value ? animated.set : null,
           ),
         ]),
+      ),
+    );
+  }
+}
+
+/// Animate the Icon on the iPhone: the Mac's switch and its words, with the
+/// iPhone's places in the help.
+class _AnimateIconRow extends StatelessWidget {
+  const _AnimateIconRow();
+
+  @override
+  Widget build(BuildContext context) {
+    final animated = context.read<Services>().menuBarAnimations;
+    return ValueListenableBuilder<bool>(
+      valueListenable: animated,
+      builder: (context, value, _) => SettingRow.toggle(
+        icon: const Icon(Icons.animation),
+        title: context.tr('menu_bar_animations'),
+        subtitle: context.tr('animate_icon_help_iphone'),
+        value: value,
+        onChanged: animated.set,
       ),
     );
   }

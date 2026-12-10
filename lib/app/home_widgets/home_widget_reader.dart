@@ -10,11 +10,14 @@ import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/repositories/auth/auth_session.dart';
 import 'package:admin/data/repositories/client_repository.dart';
 import 'package:admin/data/repositories/dashboard_repository.dart';
+import 'package:admin/data/repositories/project_repository.dart';
 import 'package:admin/data/repositories/task_repository.dart';
 import 'package:admin/data/services/home_widget_bridge.dart';
 import 'package:admin/domain/dashboard/totals_math.dart';
 import 'package:admin/domain/entity_type.dart';
+import 'package:admin/domain/home_widgets/timer_surface_builder.dart';
 import 'package:admin/domain/home_widgets/widget_snapshot.dart';
+import 'package:admin/domain/menu_bar/menu_bar_state.dart' show isOwnTimer;
 import 'package:admin/domain/home_widgets/widget_snapshot_builder.dart';
 import 'package:admin/utils/formatting.dart';
 
@@ -45,11 +48,15 @@ class HomeWidgetReader {
     required this.clients,
     required this.navFilters,
     required this.formatterFor,
+    this.projects,
   });
 
   final DashboardRepository dashboard;
   final TaskRepository tasks;
   final ClientRepository clients;
+
+  /// For the timer block's project names; none are written without it.
+  final ProjectRepository? projects;
 
   /// `nav_state.filters_json` — where the dashboard keeps its saved filter.
   final Future<String?> Function() navFilters;
@@ -193,6 +200,76 @@ class HomeWidgetReader {
       recentTasks: recent,
       clientNames: names,
       canEditTask: canEdit,
+    );
+  }
+
+  /// What the timer block (`docs/timer-everywhere.md`) needs about [company]:
+  /// the user's own running and recently worked tasks — own as the menu bar
+  /// counts them (`isOwnTimer`), since a Lock Screen is as public as a menu
+  /// bar — with their client and project names. Nothing for a company whose
+  /// tasks the user can't see.
+  Future<TimerSurfaceCompanyInput> readTimer(
+    AuthSession session,
+    AuthCompany company,
+  ) async {
+    final id = company.id;
+    if (!company.moduleEnabled(EntityType.task) || !company.can('view_task')) {
+      return TimerSurfaceCompanyInput(id: id);
+    }
+    bool own(Task t) => isOwnTimer(t, session.userId);
+    final running =
+        (await tasks
+                .watchRunningList(companyId: id, limit: kWidgetTaskScan)
+                .first)
+            .where(own)
+            .toList();
+    final recent =
+        (await tasks
+                .watchRecentlyWorked(companyId: id, limit: kWidgetTaskScan)
+                .first)
+            .where((t) => own(t) && !t.isRunning)
+            .toList();
+    Set<String> ids(String Function(Task t) of) => {
+      for (final t in [...running, ...recent])
+        if (of(t).isNotEmpty) of(t),
+    };
+    final clientIds = ids((t) => t.clientId);
+    final projectIds = ids((t) => t.projectId);
+    final projectRepo = projects;
+    return TimerSurfaceCompanyInput(
+      id: id,
+      running: running,
+      recent: recent,
+      clientNames: clientIds.isEmpty
+          ? const {}
+          : {
+              for (final c in await clients.getByIds(
+                companyId: id,
+                ids: clientIds,
+              ))
+                c.id: c.displayName,
+            },
+      projectNames: projectIds.isEmpty || projectRepo == null
+          ? const {}
+          : {
+              for (final p in await projectRepo.getByIds(
+                companyId: id,
+                ids: projectIds,
+              ))
+                p.id: p.name,
+            },
+      canEdit: (task) => id == session.currentCompanyId
+          ? session.canEditRecord(
+              'task',
+              createdBy: task.userId,
+              assignedTo: task.assignedUserId,
+              recordId: task.id,
+            )
+          // As for the widget's Stop: checked again once this company is the
+          // active one, when a command for it is applied.
+          : company.can('edit_task') ||
+                task.userId == session.userId ||
+                task.assignedUserId == session.userId,
     );
   }
 

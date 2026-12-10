@@ -213,11 +213,17 @@ class TaskActions {
   /// False, having written nothing, when it takes a person: a booking to claim
   /// or ask about, or a task this user can't start. The caller then opens the
   /// record and goes through [startFromWidget].
+  ///
+  /// [at] is the tap's time for a start made outside the app and applied
+  /// later — a quick start from the Lock Screen or a Control
+  /// (docs/timer-everywhere.md): the entry starts then, and the plan is made
+  /// as of then.
   static Future<bool> startInBackground(
     Services services, {
     required String companyId,
     required String taskId,
     required String Function(String key) tr,
+    DateTime? at,
   }) async {
     // The server's copy first, as in [startFromWidget], but for less long:
     // the menu has closed and nothing says the click was heard.
@@ -239,9 +245,10 @@ class TaskActions {
       companyId: companyId,
       clientId: task.clientId,
     );
+    final now = DateTime.now();
     final plan = planTaskStart(
       task.timeLog,
-      now: DateTime.now(),
+      now: at == null || at.isAfter(now) ? now : at,
       dueDate: task.dueDate,
       estimatedSeconds: task.estimatedSeconds,
       roundUpSeconds: roundUpSeconds,
@@ -258,6 +265,7 @@ class TaskActions {
       taskId: taskId,
       startStatusId: _inProgressIn(statuses, task, tr)?.id,
       roundUpSeconds: roundUpSeconds,
+      startAt: at,
     );
     return result == TaskStartResult.started ||
         result == TaskStartResult.resumed;

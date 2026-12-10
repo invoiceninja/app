@@ -82,6 +82,18 @@ class HomeWidgetBridge {
 
   bool _listening = false;
 
+  Future<Object?> Function()? _onDrainCommands;
+
+  /// Answers the native side's `drainCommands` — the commands-only path an
+  /// Android short service runs on the app's one engine after a Stop from the
+  /// notification or the wrist (docs/timer-everywhere.md, decision D3). Its
+  /// reply is the drain's result, which the service shows as "Syncing" until
+  /// it says synced.
+  set onDrainCommands(Future<Object?> Function()? handler) {
+    _onDrainCommands = handler;
+    _listen();
+  }
+
   /// Fires when a widget queued a command while the app was running (macOS,
   /// or an Android widget tapped with the app in the background).
   ///
@@ -123,6 +135,8 @@ class HomeWidgetBridge {
         _commandsQueued.add(null);
       case 'widgetsChanged':
         _widgetsChanged.add(null);
+      case 'drainCommands':
+        return await _onDrainCommands?.call();
     }
     return null;
   }
@@ -131,12 +145,18 @@ class HomeWidgetBridge {
   /// all of them when null. The file is written atomically by the native side.
   /// Returns whether it was written — a caller must not treat a failed write
   /// as delivered, or an identical snapshot is never sent again.
+  ///
+  /// [timer] says the snapshot's `timer` block changed: the native side then
+  /// updates the Live Activity or the timer notification from it
+  /// (docs/timer-everywhere.md), which no widget reload reaches.
   Future<bool> write(
     Map<String, Object?> snapshot, {
     Set<WidgetKind>? reload,
+    bool timer = false,
   }) async => (await _call<void>('write', {
     'json': jsonEncode(snapshot),
     if (reload != null) 'reload': [for (final k in reload) k.wire],
+    if (timer) 'timer': true,
   })).ok;
 
   /// The placed widgets, or null when the native side didn't answer — which

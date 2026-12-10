@@ -5,9 +5,12 @@ import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 
 import 'package:admin/app/home_widgets/home_widget_reader.dart';
+import 'package:admin/app/home_widgets/timer_surface_settings.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/repositories/auth/auth_session.dart';
 import 'package:admin/data/services/home_widget_bridge.dart';
+import 'package:admin/domain/home_widgets/timer_surface.dart';
+import 'package:admin/domain/home_widgets/timer_surface_builder.dart';
 import 'package:admin/domain/home_widgets/widget_snapshot.dart';
 import 'package:admin/domain/home_widgets/widget_snapshot_builder.dart';
 import 'package:admin/utils/perf_trace.dart';
@@ -68,10 +71,13 @@ class HomeWidgetPublisher {
     this.reloadGap = kWidgetReloadGap,
     this.heartbeatEvery = const Duration(minutes: 30),
     this.sessionFetchDelay = kWidgetSessionFetchDelay,
+    this.timer,
+    bool? timerSupported,
     DateTime Function()? now,
     Date Function()? today,
   }) : _now = now ?? DateTime.now,
        _today = today ?? Date.today,
+       _timerSupported = timerSupported ?? timerSurfacePlatform(),
        _dataChanges = dataChanges,
        _fetchRequests = fetchRequests;
 
@@ -87,6 +93,14 @@ class HomeWidgetPublisher {
 
   /// [kWidgetSessionFetchDelay]; injectable for tests.
   final Duration sessionFetchDelay;
+
+  /// What the snapshot's `timer` block follows (docs/timer-everywhere.md);
+  /// null writes it off.
+  final TimerSurfaceSettings? timer;
+
+  /// Whether this platform has a timer outside the app to feed
+  /// ([timerSurfacePlatform]).
+  final bool _timerSupported;
   final DateTime Function() _now;
   final Date Function() _today;
   final Stream<void> _dataChanges;
@@ -108,6 +122,7 @@ class HomeWidgetPublisher {
   String? _lastBase;
   String? _lastTimers;
   String? _lastFigures;
+  String? _lastTimerBlock;
   DateTime? _lastFigureReload;
   bool _figureReloadOwed = false;
 
@@ -180,6 +195,9 @@ class HomeWidgetPublisher {
     // something changed or a running timer's stamp is an hour old.
     final every = heartbeatEvery;
     if (every != null) _heartbeat = Timer.periodic(every, (_) => schedule());
+    for (final l in timer?.listenables ?? const <Listenable>[]) {
+      l.addListener(schedule);
+    }
     _onSession();
   }
 
@@ -305,7 +323,7 @@ class HomeWidgetPublisher {
     _blocked = true;
     _blockedUserId = session.value?.userId;
     _generation++;
-    _lastBase = _lastTimers = _lastFigures = null;
+    _lastBase = _lastTimers = _lastFigures = _lastTimerBlock = null;
     _reloadedParts = const {};
     _lastWriteAt = null;
     _wroteSignedIn = false;
@@ -316,6 +334,8 @@ class HomeWidgetPublisher {
         strings: tr == null ? const {} : widgetStrings(tr),
         rtl: _rtl,
       ).toJson(writtenAt: _now()),
+      // The Live Activity ends and the notification goes with the session.
+      timer: true,
     );
     if (dropCommands) await bridge.deleteAllCommands();
   }
@@ -336,6 +356,7 @@ class HomeWidgetPublisher {
         final showFigures = installed.kinds.any((k) => k != WidgetKind.timer);
         final showTimers = installed.kinds.contains(WidgetKind.timer);
         final wanted = {s.currentCompanyId, ...installed.companyIds};
+        final timerSurface = await _timerSurface(s);
         return buildWidgetSnapshot(
           userId: s.userId,
           activeCompanyId: s.currentCompanyId,
@@ -343,6 +364,7 @@ class HomeWidgetPublisher {
           rtl: _rtl,
           tr: tr,
           today: today,
+          timer: timerSurface,
           companies: [
             for (final c in s.companies)
               await reader.read(
@@ -366,11 +388,36 @@ class HomeWidgetPublisher {
     }
   }
 
+  /// The `timer` block: every company's own timers, whether or not a widget
+  /// is installed — the Live Activity and the notification need no widget.
+  Future<TimerSurface> _timerSurface(AuthSession s) async {
+    final settings = timer;
+    if (settings == null || !_timerSupported || !settings.enabled.value) {
+      return const TimerSurface.off();
+    }
+    return buildTimerSurface(
+      enabled: true,
+      appLock: s.biometricEnabled,
+      lockScreenNames: settings.lockScreenNames.value,
+      animate: settings.animate.value,
+      stillOnItAfter: settings.stillOnIt,
+      activeCompanyId: s.currentCompanyId,
+      companies: [for (final c in s.companies) await reader.readTimer(s, c)],
+      now: _now(),
+      keepGoing: settings.keepGoings,
+      inFormTaskId: settings.inForm.value,
+    );
+  }
+
   Future<void> _write(WidgetSnapshot snapshot, int generation) async {
     final json = snapshot.comparable();
     final companies = (json['companies']! as List).cast<Map<String, Object?>>();
+    // The timer block has its own reader (the Live Activity, the notification)
+    // and reloads no widget: it is compared on its own.
+    final timerBlock = jsonEncode(json['timer']);
     final base = jsonEncode({
-      ...json,
+      for (final e in json.entries)
+        if (e.key != 'timer') e.key: e.value,
       'companies': [
         for (final c in companies)
           {
@@ -397,18 +444,21 @@ class HomeWidgetPublisher {
     final baseChanged = base != _lastBase;
     final timersChanged = timers != _lastTimers;
     final figuresChanged = figures != _lastFigures;
+    final timerBlockChanged = timerBlock != _lastTimerBlock;
     final now = _now();
     if (!baseChanged &&
         !timersChanged &&
         !figuresChanged &&
+        !timerBlockChanged &&
         !_timerReloadOwed) {
       // Nothing changed — but a widget reads `writtenAt` as "the app last
       // confirmed this", and after 12 h stops trusting a running timer
       // ("Running since 9:14"). So while one runs, the app re-confirms it
       // hourly, without a reload: the widget picks the stamp up at its next.
-      final runs = companies.any(
-        (c) => (c['timers'] as List?)?.isNotEmpty ?? false,
-      );
+      final block = json['timer'];
+      final runs =
+          companies.any((c) => (c['timers'] as List?)?.isNotEmpty ?? false) ||
+          (block is Map && ((block['timers'] as List?)?.isNotEmpty ?? false));
       final last = _lastWriteAt;
       if (!runs || (last != null && now.difference(last) < kWidgetHeartbeat)) {
         return;
@@ -451,6 +501,7 @@ class HomeWidgetPublisher {
     final ok = await bridge.write(
       snapshot.toJson(writtenAt: now),
       reload: reload,
+      timer: timerBlockChanged,
     );
     // Not written: nothing is remembered, so the next rebuild tries again.
     if (!ok) return;
@@ -464,6 +515,7 @@ class HomeWidgetPublisher {
     _lastBase = base;
     _lastTimers = timers;
     _lastFigures = figures;
+    _lastTimerBlock = timerBlock;
     _lastWriteAt = now;
     _wroteSignedIn = true;
   }
@@ -490,6 +542,11 @@ class HomeWidgetPublisher {
     _heartbeat?.cancel();
     _sessionFetch?.cancel();
     session.removeListener(_onSession);
+    if (_started) {
+      for (final l in timer?.listenables ?? const <Listenable>[]) {
+        l.removeListener(schedule);
+      }
+    }
     for (final sub in _subs) {
       unawaited(sub.cancel());
     }

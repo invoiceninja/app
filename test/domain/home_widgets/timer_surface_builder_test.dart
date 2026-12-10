@@ -1,0 +1,432 @@
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:admin/data/models/domain/task.dart';
+import 'package:admin/data/models/domain/time_entry.dart';
+import 'package:admin/data/models/value/date.dart';
+import 'package:admin/domain/home_widgets/timer_surface.dart';
+import 'package:admin/domain/home_widgets/timer_surface_builder.dart';
+import 'package:admin/domain/home_widgets/widget_snapshot.dart';
+import 'package:admin/ui/features/tasks/view_models/task_edit_view_model.dart'
+    show emptyTask;
+
+/// The snapshot's `timer` block (docs/timer-everywhere.md): what the Live
+/// Activity, the Android Live Update and the Controls are told. Every time
+/// here is the device's local time, so the day boundaries hold in any zone.
+
+final _now = DateTime(2026, 10, 14, 11, 6);
+final _since = DateTime(2026, 10, 14, 9, 42);
+
+Task _task(
+  String id, {
+  List<TimeEntry> log = const [],
+  String description = '',
+  String clientId = '',
+  String projectId = '',
+  int estimate = 0,
+  Date? dueDate,
+}) => emptyTask().copyWith(
+  id: id,
+  description: description.isEmpty ? 'Task $id' : description,
+  clientId: clientId,
+  projectId: projectId,
+  estimatedSeconds: estimate,
+  dueDate: dueDate,
+  timeLog: log,
+);
+
+TimeEntry _entry(DateTime start, [DateTime? stop]) =>
+    TimeEntry(start: start, stop: stop);
+
+TimerSurface _build({
+  bool enabled = true,
+  bool appLock = false,
+  bool lockScreenNames = false,
+  StillOnItAfter stillOnIt = StillOnItAfter.hours6,
+  String active = 'co1',
+  required List<TimerSurfaceCompanyInput> companies,
+  Map<String, DateTime> keepGoing = const {},
+  String? inForm,
+  DateTime? now,
+}) => buildTimerSurface(
+  enabled: enabled,
+  appLock: appLock,
+  lockScreenNames: lockScreenNames,
+  animate: true,
+  stillOnItAfter: stillOnIt,
+  activeCompanyId: active,
+  companies: companies,
+  now: now ?? _now,
+  keepGoing: keepGoing,
+  inFormTaskId: inForm,
+);
+
+bool _yes(Task _) => true;
+
+/// One running task (2 h 10 m worked yesterday, an estimate of 3 h), and a
+/// task finished this morning (8:00–9:00).
+TimerSurfaceCompanyInput _oneRunning({String id = 'co1'}) =>
+    TimerSurfaceCompanyInput(
+      id: id,
+      running: [
+        _task(
+          't1',
+          description: 'Homepage hero redesign',
+          clientId: 'c1',
+          projectId: 'p1',
+          estimate: 3 * 3600,
+          log: [
+            _entry(DateTime(2026, 10, 13, 14), DateTime(2026, 10, 13, 16, 10)),
+            _entry(_since),
+          ],
+        ),
+      ],
+      recent: [
+        _task(
+          't2',
+          log: [_entry(DateTime(2026, 10, 14, 8), DateTime(2026, 10, 14, 9))],
+        ),
+      ],
+      clientNames: const {'c1': 'Bramble & Oak Coffee'},
+      projectNames: const {'p1': 'Website'},
+      canEdit: _yes,
+    );
+
+void main() {
+  test('switched off, it names nothing', () {
+    final s = _build(enabled: false, companies: [_oneRunning()]);
+    expect(s.toJson(), {'v': kTimerContractVersion, 'enabled': false});
+  });
+
+  test('a signed-out snapshot carries the block off', () {
+    final json = const WidgetSnapshot.signedOut().toJson(
+      writtenAt: DateTime.utc(2026),
+    );
+    expect(json['timer'], {'v': 1, 'enabled': false});
+  });
+
+  group('one timer', () {
+    late Map<String, Object?> json;
+    late Map<String, Object?> timer;
+    setUp(() {
+      json = _build(companies: [_oneRunning()]).toJson();
+      timer = (json['timers']! as List).single as Map<String, Object?>;
+    });
+
+    test('the session is the big number (D4); the task counts from what was '
+        'worked before it', () {
+      expect(timer['runningSince'], _since.millisecondsSinceEpoch);
+      expect(timer['workedSoFar'], (2 * 60 + 10) * 60);
+      expect(timer['estimate'], 3 * 3600);
+    });
+
+    test("Today's base: finished work today, and with one timer the "
+        'moment Today counts up from', () {
+      expect(json['day'], '2026-10-14');
+      expect(json['todayDone'], 3600);
+      expect(
+        json['todayStart'],
+        _since.subtract(const Duration(hours: 1)).millisecondsSinceEpoch,
+      );
+    });
+
+    test('names it, with its client and project', () {
+      expect(json['names'], isTrue);
+      expect(json['lockScreenNames'], isFalse);
+      expect(timer['title'], 'Homepage hero redesign');
+      expect(timer['client'], 'Bramble & Oak Coffee');
+      expect(timer['project'], 'Website');
+      expect(timer['canStop'], isTrue);
+      expect(timer['inForm'], isFalse);
+      expect(json['runningCount'], 1);
+    });
+
+    test('asks "Still on it?" the threshold after the start', () {
+      expect(
+        timer['stillOnItAt'],
+        _since.add(const Duration(hours: 6)).millisecondsSinceEpoch,
+      );
+      expect(json['stillOnItAfter'], 6 * 3600);
+    });
+
+    test('the first start of the day is the native side\'s to work out from '
+        'the last one', () {
+      expect(json['lastStartDay'], '2026-10-14');
+    });
+  });
+
+  test(
+    'a session that began before midnight counts in Today from midnight',
+    () {
+      final start = DateTime(2026, 10, 13, 23, 40);
+      final s = _build(
+        companies: [
+          TimerSurfaceCompanyInput(
+            id: 'co1',
+            running: [
+              _task('t1', log: [_entry(start)]),
+            ],
+          ),
+        ],
+        now: DateTime(2026, 10, 14, 0, 30),
+      );
+      expect(s.todayStart, DateTime(2026, 10, 14));
+      expect(s.todayDone, 0);
+    },
+  );
+
+  test('a Keep going moves the question on; Never asks nothing', () {
+    final asked = _since.add(const Duration(hours: 6, minutes: 1));
+    final kept = _build(
+      companies: [_oneRunning()],
+      keepGoing: {keepGoingKey('co1', 't1', _since): asked},
+    );
+    expect(kept.timers.single.stillOnItAt, asked.add(const Duration(hours: 6)));
+    final never = _build(
+      companies: [_oneRunning()],
+      stillOnIt: StillOnItAfter.never,
+    ).toJson();
+    expect(never.containsKey('stillOnItAfter'), isFalse);
+    expect(
+      ((never['timers']! as List).single as Map).containsKey('stillOnItAt'),
+      isFalse,
+    );
+  });
+
+  test('a Keep going for an earlier session of the task is ignored', () {
+    final s = _build(
+      companies: [_oneRunning()],
+      keepGoing: {
+        keepGoingKey('co1', 't1', DateTime(2026, 10, 13, 14)): DateTime(
+          2026,
+          10,
+          13,
+          20,
+        ),
+      },
+    );
+    expect(s.timers.single.stillOnItAt, _since.add(const Duration(hours: 6)));
+  });
+
+  test('App Lock names nothing, and overrides Show names', () {
+    final json = _build(
+      appLock: true,
+      lockScreenNames: true,
+      companies: [_oneRunning()],
+    ).toJson();
+    expect(json['names'], isFalse);
+    expect(json['lockScreenNames'], isFalse);
+    final timer = (json['timers']! as List).single as Map;
+    expect([timer['title'], timer['client'], timer['project']], ['', '', '']);
+    final recent = (json['recent']! as List).single as Map;
+    expect(recent['title'], '');
+  });
+
+  test('Show names reaches the Lock Screen flag', () {
+    expect(
+      _build(lockScreenNames: true, companies: [_oneRunning()]).lockScreenNames,
+      isTrue,
+    );
+  });
+
+  test('two timers in two companies: newest first, each with its company, '
+      'and no single Today countup', () {
+    final later = DateTime(2026, 10, 14, 10, 53);
+    final s = _build(
+      companies: [
+        _oneRunning(),
+        TimerSurfaceCompanyInput(
+          id: 'co2',
+          running: [
+            _task('t9', log: [_entry(later)]),
+          ],
+          canEdit: (_) => false,
+        ),
+      ],
+    );
+    expect(s.runningCount, 2);
+    expect([for (final t in s.timers) t.companyId], ['co2', 'co1']);
+    expect(s.timers.first.runningSince, later);
+    expect(s.timers.first.canStop, isFalse);
+    expect(s.todayStart, isNull);
+    expect(s.todayDone, 3600);
+  });
+
+  test('the task open in its form is marked, in the active company only', () {
+    final s = _build(
+      companies: [
+        _oneRunning(),
+        _oneRunning(id: 'co2'),
+      ],
+      inForm: 't1',
+    );
+    final byCompany = {for (final t in s.timers) t.companyId: t.inForm};
+    expect(byCompany, {'co1': true, 'co2': false});
+  });
+
+  test('more than three running: three listed, all counted', () {
+    final s = _build(
+      companies: [
+        TimerSurfaceCompanyInput(
+          id: 'co1',
+          running: [
+            for (var i = 0; i < 5; i++)
+              _task('t$i', log: [_entry(_since.add(Duration(minutes: i)))]),
+          ],
+        ),
+      ],
+    );
+    expect(s.timers, hasLength(kTimerSurfaceMaxTimers));
+    expect(s.runningCount, 5);
+  });
+
+  group('quick start', () {
+    test('a plain start is valid until local midnight', () {
+      final until = quickStartUntil(
+        _task('t2', log: [_entry(DateTime(2026, 10, 14, 8), _since)]),
+        now: DateTime(2026, 10, 14, 15),
+        canEdit: true,
+      );
+      expect(until, DateTime(2026, 10, 15));
+    });
+
+    test('a booking ahead is not quick: a start would claim it, a question '
+        'only the app asks', () {
+      final booking = DateTime(2026, 10, 14, 15);
+      final task = _task(
+        't2',
+        dueDate: const Date(2026, 10, 15),
+        log: [_entry(DateTime(2026, 10, 14, 8), DateTime(2026, 10, 14, 9))],
+      );
+      expect(
+        quickStartUntil(
+          task.copyWith(
+            timeLog: [
+              ...task.timeLog,
+              _entry(booking, booking.add(const Duration(hours: 1))),
+            ],
+          ),
+          now: _now,
+          canEdit: true,
+        ),
+        isNull,
+      );
+    });
+
+    test('a block worked across now is in the way: no quick start', () {
+      expect(
+        quickStartUntil(
+          _task(
+            't2',
+            log: [
+              _entry(DateTime(2026, 10, 14, 9), DateTime(2026, 10, 14, 17)),
+            ],
+          ),
+          now: _now,
+          canEdit: true,
+        ),
+        isNull,
+      );
+    });
+
+    test('never for a task the user may not edit, one not on the server, or '
+        'an invoiced one', () {
+      final task = _task(
+        't2',
+        log: [_entry(DateTime(2026, 10, 13, 8), _since)],
+      );
+      expect(quickStartUntil(task, now: _now, canEdit: false), isNull);
+      expect(
+        quickStartUntil(task.copyWith(id: 'tmp_abc'), now: _now, canEdit: true),
+        isNull,
+      );
+      expect(
+        quickStartUntil(
+          task.copyWith(invoiceId: 'inv1'),
+          now: _now,
+          canEdit: true,
+        ),
+        isNull,
+      );
+    });
+
+    test('never later than twelve hours on, down to the hour', () {
+      final early = DateTime(2026, 10, 14, 0, 30);
+      expect(
+        quickStartUntil(_task('t2'), now: early, canEdit: true),
+        DateTime(2026, 10, 14, 12),
+      );
+    });
+
+    test('the recent list: the active company only, newest work first, with '
+        'its validity', () {
+      final s = _build(
+        companies: [
+          TimerSurfaceCompanyInput(
+            id: 'co1',
+            recent: [
+              _task(
+                'old',
+                log: [
+                  _entry(DateTime(2026, 10, 12, 8), DateTime(2026, 10, 12, 9)),
+                ],
+              ),
+              _task(
+                'new',
+                log: [
+                  _entry(DateTime(2026, 10, 14, 8), DateTime(2026, 10, 14, 9)),
+                ],
+              ),
+            ],
+            canEdit: _yes,
+          ),
+          TimerSurfaceCompanyInput(
+            id: 'co2',
+            recent: [_task('elsewhere')],
+            canEdit: _yes,
+          ),
+        ],
+      );
+      final json = s.toJson()['recent']! as List;
+      expect([for (final r in json) (r as Map)['taskId']], ['new', 'old']);
+      expect((json.first as Map)['quickStart'], isTrue);
+      expect(
+        (json.first as Map)['validUntil'],
+        // Twelve hours on (11:06 → 23:00) comes before midnight here.
+        DateTime(2026, 10, 14, 23).millisecondsSinceEpoch,
+      );
+    });
+
+    test('one that would ask a question is listed, not quick', () {
+      final s = _build(
+        companies: [
+          TimerSurfaceCompanyInput(id: 'co1', recent: [_task('t2')]),
+        ],
+      );
+      final recent = (s.toJson()['recent']! as List).single as Map;
+      expect(recent['quickStart'], isFalse);
+      expect(recent.containsKey('validUntil'), isFalse);
+    });
+  });
+
+  test('the Keep going store keeps the newest twenty and reads back', () {
+    var stored = '';
+    for (var i = 0; i < 25; i++) {
+      stored = recordKeepGoing(
+        parseKeepGoing(stored),
+        'k$i',
+        DateTime.utc(2026, 10, 14, 0, i),
+      );
+    }
+    final back = parseKeepGoing(stored);
+    expect(back, hasLength(kKeepGoingKept));
+    expect(back.containsKey('k24'), isTrue);
+    expect(back.containsKey('k0'), isFalse);
+    expect(parseKeepGoing('not json'), isEmpty);
+  });
+
+  test('"Still on it?" is stored by name, six hours when unset', () {
+    expect(StillOnItAfter.parse(null), StillOnItAfter.hours6);
+    expect(StillOnItAfter.parse('2').after, const Duration(hours: 2));
+    expect(StillOnItAfter.parse('never').after, isNull);
+  });
+}

@@ -325,6 +325,10 @@ void main() {
         'timer_pill_at_start',
         'keep_all_data',
         'full_download_at_json',
+        'timer_everywhere',
+        'timer_lock_screen_names',
+        'timer_still_on_it_after',
+        'timer_keep_going_json',
       };
       for (final key in DevicePrefKeys.all) {
         if (addedAfterV12.contains(key.name)) {

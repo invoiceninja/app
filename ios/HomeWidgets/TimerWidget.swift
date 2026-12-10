@@ -7,8 +7,10 @@ import WidgetKit
 /// recently worked tasks. Lock screen: rectangular and inline.
 ///
 /// The clock is `Text(timerInterval:)`, which ticks on its own — no timeline
-/// reloads. It starts at `runningSince − priorSeconds`, so it shows the task's
-/// whole worked time, not just this session.
+/// reloads. It is this session, from `runningSince` (decision D4: the big
+/// number is the session everywhere); the task's whole worked time is the
+/// line under it, from `runningSince − priorSeconds`, by the minute where the
+/// system can tick one (docs/timer-everywhere.md).
 @available(iOS 17.0, macOS 14.0, *)
 struct TimerWidget: Widget {
   var body: some WidgetConfiguration {
@@ -108,8 +110,36 @@ struct TimerWidgetView: View {
     return entry.date.timeIntervalSince(s.writtenAt) > kWidgetTimerStaleAfter
   }
 
-  private func clockStart(_ t: WidgetSnapshot.Timer) -> Date {
+  /// The big number: this session.
+  private func clockStart(_ t: WidgetSnapshot.Timer) -> Date { t.runningSince }
+
+  /// The task's whole worked time counts up from here.
+  private func taskStart(_ t: WidgetSnapshot.Timer) -> Date {
     t.runningSince.addingTimeInterval(-TimeInterval(t.priorSeconds))
+  }
+
+  /// "Task 2:31", ticking by the minute on iOS 18 and macOS 15 (only the
+  /// session ticks seconds); by the second before them, which have no
+  /// minute-precision timer.
+  @ViewBuilder
+  private func taskLine(_ s: WidgetSnapshot, _ t: WidgetSnapshot.Timer) -> some View {
+    if ticking(t) {
+      HStack(spacing: 4) {
+        Text(s.string("task", "Task"))
+        if #available(iOS 18.0, macOS 15.0, *) {
+          Text(
+            .currentDate,
+            format: .timer(
+              countingUpIn: taskStart(t)..<Date.distantFuture, maxPrecision: .seconds(60)))
+        } else {
+          Text(timerInterval: taskStart(t)...Date.distantFuture, countsDown: false)
+        }
+      }
+      .font(.caption2)
+      .monospacedDigit()
+      .foregroundStyle(.secondary)
+      .lineLimit(1)
+    }
   }
 
   /// Whether `t`'s clock ticks: not stopped from this widget, not too old to trust.
@@ -262,6 +292,7 @@ struct TimerWidgetView: View {
           .privacySensitive()
       }
       clock(s, t, font: .system(size: clockSize, weight: .bold, design: .rounded))
+      taskLine(s, t)
     }
   }
 

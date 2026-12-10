@@ -45,6 +45,25 @@ enum TimerStopResult {
   changedElsewhere,
 }
 
+/// What [TaskRepository.reopenStoppedTimer] did — an Undo Stop from outside
+/// the app (docs/timer-everywhere.md).
+enum TimerReopenResult {
+  reopened,
+
+  /// No such task here.
+  missing,
+
+  /// Running again already (a second tap, or restarted in the app).
+  running,
+
+  /// The caller's edit rule refused it.
+  refused,
+
+  /// The stopped session is no longer the task's last entry, or isn't there:
+  /// changed elsewhere since.
+  changedElsewhere,
+}
+
 /// Source of truth for Task data. Mirrors `ProductRepository`'s shape with
 /// two task-specific additions:
 ///   * `watchAllForKanban` — un-paginated stream for the kanban board.
@@ -608,6 +627,13 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
   /// stopped continues that entry ([TaskStartResult.resumed]) instead of being
   /// blocked as an overlap (invoiceninja/app#220). The default, 1, never
   /// resumes.
+  ///
+  /// [startAt] is when the start was asked for, for one that reaches the app
+  /// later than it was made — a quick start from the Lock Screen or a Control,
+  /// whose clock has been running there since the tap. The plan is made as of
+  /// that moment (never later than now), and anything but a plain start —
+  /// a booking to claim, an entry logged since — is [TaskStartResult.blocked]
+  /// with nothing written.
   Future<TaskStartResult> startTimer({
     required String companyId,
     required String taskId,
@@ -615,6 +641,7 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
     String? claimStatusId,
     String? startStatusId,
     int roundUpSeconds = 1,
+    DateTime? startAt,
   }) async {
     final row = await db.taskDao
         .watchById(companyId: companyId, id: taskId)
@@ -633,12 +660,20 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
       // turns on the calendar day (claim vs. claimOtherDay), so a test that
       // cannot stub it cannot cover a midnight boundary — and two of them were
       // wall-clock flaky against a real one.
-      now: now(),
+      now: startAt == null || startAt.isAfter(now()) ? now() : startAt,
       dueDate: task.dueDate,
       estimatedSeconds: task.estimatedSeconds,
       roundUpSeconds: roundUpSeconds,
     );
     if (plan.outcome == TaskStartOutcome.blocked) {
+      return TaskStartResult.blocked;
+    }
+    // A start made earlier is only ever a plain one: as of a past moment, an
+    // entry logged since reads as a booking, and claiming it would turn
+    // worked time into the running entry.
+    if (startAt != null &&
+        plan.outcome != TaskStartOutcome.append &&
+        plan.outcome != TaskStartOutcome.resume) {
       return TaskStartResult.blocked;
     }
     final needsConfirm =
@@ -695,6 +730,46 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
     due.sort((a, b) => bookedStart(a).compareTo(bookedStart(b)));
     return due.first;
   });
+
+  /// Undo a Stop made outside the app: run the session that started at
+  /// [runningSince] again, from its own start, so the time since the stop is
+  /// billed as worked. Only while that session is still the task's last entry
+  /// and the task isn't running — a timer started or edited since is left
+  /// alone. Through the outbox, like every timer write.
+  Future<TimerReopenResult> reopenStoppedTimer({
+    required String companyId,
+    required String taskId,
+    required DateTime runningSince,
+    bool Function(Task task)? only,
+  }) async {
+    final row = await db.taskDao
+        .watchById(companyId: companyId, id: taskId)
+        .first;
+    if (row == null) return TimerReopenResult.missing;
+    final task = _fromRow(row);
+    if (task.isRunning) return TimerReopenResult.running;
+    if (task.isInvoiced || task.isDeleted) return TimerReopenResult.refused;
+    if (only != null && !only(task)) return TimerReopenResult.refused;
+    final log = sortTimeLog(task.timeLog);
+    final last = log.lastOrNull;
+    // Second resolution: the wire log holds whole seconds.
+    int secs(DateTime d) => d.millisecondsSinceEpoch ~/ 1000;
+    if (last == null ||
+        last.start == null ||
+        last.stop == null ||
+        secs(last.start!) != secs(runningSince)) {
+      return TimerReopenResult.changedElsewhere;
+    }
+    final entries = [...log]..[log.length - 1] = last.copyWith(stop: null);
+    if (timeLogProblem(entries) != null) {
+      return TimerReopenResult.changedElsewhere;
+    }
+    await save(
+      companyId: companyId,
+      task: task.copyWith(timeLog: entries),
+    );
+    return TimerReopenResult.reopened;
+  }
 
   /// Put a task's `time_log` and status back — the inverse of a claim, for the
   /// Undo on its toast.

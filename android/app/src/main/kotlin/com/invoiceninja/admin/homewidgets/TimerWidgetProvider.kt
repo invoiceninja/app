@@ -12,8 +12,9 @@ import com.invoiceninja.admin.R
 import java.util.Date
 
 /**
- * Running timer: up to three running tasks, each with a live clock and a
- * one-tap Stop (and, for a lone timer, today's total ticking under it); idle,
+ * Running timer: up to three running tasks, each with a live clock of this
+ * session (decision D4) and a one-tap Stop (and, for a lone timer, the task's
+ * whole worked time and today's total ticking under it); idle,
  * "Start a task", the two most recently worked tasks — each a one-tap Start —
  * and what was logged today.
  *
@@ -185,11 +186,13 @@ class TimerWidgetProvider : BaseWidgetProvider() {
           }
       val plan = plan(heights, company.runningCount, gap = 4f, moreDp = 4 + smallDp, roomDp = room)
 
-      // Today's total, under the clock: only with exactly one timer running
-      // and ticking (a stopped or stale one has no live share to add), and
-      // only where the row's full form has room for one more line.
+      // Under the clock (this session, decision D4): the task's whole worked
+      // time, then today's total — only with exactly one timer running and
+      // ticking (a stopped or stale one has no live share to add), and only
+      // as many lines as the row's full form has room for.
       val today = company.today?.takeIf { HomeWidgets.parseDate(it.date) == HomeWidgets.today() }
       val todayLabel = snapshot.string("today", "Today")
+      val taskLabel = snapshot.string("task", "Task")
       val single = shownTimers.singleOrNull()
       val singleRunning =
           single != null &&
@@ -197,15 +200,33 @@ class TimerWidgetProvider : BaseWidgetProvider() {
               !stale &&
               pending[WidgetStore.stopKey(single.taskId, single.runningSince)] == null
       var need = plan.needDp
-      val todayRow =
-          if (today != null && singleRunning && plan.rows.singleOrNull() == Fit.FULL) {
-            val client = if (single!!.client.isNotEmpty()) smallDp else 0f
-            val grown = rowDp(titleDp + client + clockDp + 2 + smallDp)
-            (need - heights[0][Fit.FULL.ordinal] + grown).takeIf { it <= room }
-          } else null
-      show(views, R.id.timer1_today, todayRow != null)
-      if (todayRow != null && today != null && single != null) {
-        need = todayRow
+      var lines = 0
+      if (singleRunning && plan.rows.singleOrNull() == Fit.FULL) {
+        val client = if (single!!.client.isNotEmpty()) smallDp else 0f
+        val others = need - heights[0][Fit.FULL.ordinal]
+        for (n in (if (today != null) 2 else 1) downTo 1) {
+          val grown = others + rowDp(titleDp + client + clockDp + n * (2 + smallDp))
+          if (grown <= room) {
+            lines = n
+            need = grown
+            break
+          }
+        }
+      }
+      show(views, R.id.timer1_task, lines >= 1)
+      if (lines >= 1 && single != null) {
+        val worked = System.currentTimeMillis() - single.runningSince + single.priorSeconds * 1000
+        // The Chronometer's format is a format string: a `%` in a
+        // translation would be read as a conversion.
+        views.setChronometer(
+            R.id.timer1_task,
+            SystemClock.elapsedRealtime() - worked.coerceAtLeast(0),
+            "${taskLabel.replace("%", "%%")} · %s",
+            true,
+        )
+      }
+      show(views, R.id.timer1_today, lines >= 2)
+      if (lines >= 2 && today != null && single != null) {
         val now = System.currentTimeMillis()
         val runningShare = now - maxOf(single.runningSince, HomeWidgets.localMidnight())
         val totalMs = today.doneSeconds * 1000 + runningShare.coerceAtLeast(0)
@@ -244,9 +265,8 @@ class TimerWidgetProvider : BaseWidgetProvider() {
             show(views, slot.frozen, !compact)
             views.setTextViewText(
                 slot.frozen,
-                HomeWidgets.elapsedText(
-                    (stoppedAt - (timer.runningSince - timer.priorSeconds * 1000)) / 1000,
-                ),
+                // This session, where the clock was (decision D4).
+                HomeWidgets.elapsedText((stoppedAt - timer.runningSince) / 1000),
             )
             show(views, slot.status, true)
             views.setInt(slot.status, "setMaxLines", if (fit == Fit.FULL) 2 else 1)
@@ -274,9 +294,10 @@ class TimerWidgetProvider : BaseWidgetProvider() {
             show(views, slot.status, false)
             show(views, slot.frozen, false)
             show(views, slot.clock, true)
+            // This session (decision D4); the task's total is the line under
+            // it, where there is room.
             val elapsed = System.currentTimeMillis() - timer.runningSince
-            val base = SystemClock.elapsedRealtime() - elapsed - timer.priorSeconds * 1000
-            views.setChronometer(slot.clock, base, null, true)
+            views.setChronometer(slot.clock, SystemClock.elapsedRealtime() - elapsed, null, true)
             showStop(context, views, slot, timer, company, snapshot, id, i)
           }
         }
