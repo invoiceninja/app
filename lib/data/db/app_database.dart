@@ -264,7 +264,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 23;
+  int get schemaVersion => 24;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -410,6 +410,14 @@ class AppDatabase extends _$AppDatabase {
     // declared `drafts` for this, and nothing ever wrote a row to it; it
     // stays declared, unused, because a schema version only ever adds
     // (`schema_additive_test`).
+    //
+    // v23 → v24: no table or column, like v13, v19 and v21. The client and
+    // vendor lists now order by name case-insensitively, as the server pages
+    // them (a nameless client by its contact), so their default-sort index
+    // changed expression, and with it its name (`kDefaultSortIndexNames`):
+    // `IF NOT EXISTS` would leave the installed one on bare `name`, which the
+    // planner can't use, and page 1 sorted every client again. The step drops
+    // the old index; the index pass below creates the new one.
     onUpgrade: (m, from, to) async {
       // One transaction, and every step safe to run twice. drift calls
       // `onUpgrade` outside any transaction and bumps `user_version` only after
@@ -523,6 +531,15 @@ class AppDatabase extends _$AppDatabase {
             // The AI assistant's availability. Added null (hidden); the next
             // login / refresh writes it.
             await _addColumnIfMissing(m, companies, companies.assistantJson);
+          }
+          if (from < 24) {
+            // Replaced by `kDefaultSortIndexNames`' case-insensitive indexes,
+            // which the index pass below creates. `IF EXISTS`: safe to re-run.
+            for (final t in kDefaultSortIndexNames.keys) {
+              await customStatement(
+                'DROP INDEX IF EXISTS idx_${t}_company_sort',
+              );
+            }
           }
           // Create any declared table this database is missing, before the
           // index pass below touches it.
@@ -1284,7 +1301,7 @@ Future<void> createListSortIndexes(AppDatabase db) async {
   }
   for (final MapEntry(key: t, value: sortKey) in kDefaultSortIndexes.entries) {
     await db.customStatement(
-      'CREATE INDEX IF NOT EXISTS idx_${t}_company_sort '
+      'CREATE INDEX IF NOT EXISTS ${defaultSortIndexName(t)} '
       'ON $t (company_id, $sortKey)',
     );
   }
@@ -1365,9 +1382,15 @@ const kActiveRecordIndexColumns = <String, String>{
 /// byte for byte (`LOWER("name")` matches `LOWER(name)`, `"name"` does not
 /// match `LOWER(name)`), or the planner silently ignores it; `migration_test`
 /// checks the plan of each list's real first-page query.
+///
+/// Changing a table's expression needs a new index name
+/// ([kDefaultSortIndexNames]) and a schema bump that drops the old index:
+/// `IF NOT EXISTS` leaves an installed index as it was.
 const kDefaultSortIndexes = <String, String>{
-  'clients': 'name',
-  'vendors': 'name',
+  // `ClientDao._sortExpression`'s name sort: case-insensitive, a nameless
+  // client by its contact (its display name), the order the server pages in.
+  'clients': "LOWER(COALESCE(NULLIF(name, ''), display_name))",
+  'vendors': 'LOWER(name)',
   'projects': 'LOWER(name)',
   'products': 'LOWER(product_key)',
   'payments': 'date',
@@ -1376,6 +1399,18 @@ const kDefaultSortIndexes = <String, String>{
   'recurring_expenses': 'next_send_date',
   'document_records': 'created_at',
 };
+
+/// The default-sort indexes renamed when their expression changed (v24: the
+/// client and vendor name sorts became case-insensitive); every other table's
+/// is `idx_<table>_company_sort`. The upgrade drops the old name.
+const kDefaultSortIndexNames = <String, String>{
+  'clients': 'idx_clients_company_sort_ci',
+  'vendors': 'idx_vendors_company_sort_ci',
+};
+
+/// The name of [table]'s [kDefaultSortIndexes] index.
+String defaultSortIndexName(String table) =>
+    kDefaultSortIndexNames[table] ?? 'idx_${table}_company_sort';
 
 /// Shared denormalized columns every entity table carries: id, company id,
 /// tmp id, timestamps, dirty/deleted flags, and the four optional

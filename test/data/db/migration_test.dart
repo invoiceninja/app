@@ -82,6 +82,10 @@ void main() {
     // v22 adds `edit_drafts` (an editor's unsaved changes).
     22: '0e15b14af7a9d0954dbf1c03399379965637fa8fe1827f77622a508ca446e59f',
     23: '27e3dad5490290619f6fc8eef55da4a7b8ea0ec61a5f1a702bad7d8bf19cee00',
+    // Byte-identical to v23: v24 only swaps the client and vendor
+    // default-sort indexes for case-insensitive ones, which the index tests
+    // pin.
+    24: '27e3dad5490290619f6fc8eef55da4a7b8ea0ec61a5f1a702bad7d8bf19cee00',
   };
 
   // The live schema version the Dart code declares. (Building one throwaway DB
@@ -450,7 +454,7 @@ void main() {
       for (final t in kDefaultSortIndexes.keys) {
         expect(
           await indexesOn(t),
-          contains('idx_${t}_company_sort'),
+          contains(defaultSortIndexName(t)),
           reason: 'the upgrade must reach installed databases',
         );
       }
@@ -718,6 +722,61 @@ void main() {
       await rerun.close();
     });
 
+    test('v23 → v24 swaps the client and vendor name-sort indexes for '
+        'case-insensitive ones the lists walk — and re-runs cleanly', () async {
+      final schema = await verifier.schemaAt(23);
+      // What v23's index pass left on an installed database.
+      schema.rawDatabase
+        ..execute(
+          'CREATE INDEX idx_clients_company_sort ON clients (company_id, name)',
+        )
+        ..execute(
+          'CREATE INDEX idx_vendors_company_sort ON vendors (company_id, name)',
+        );
+
+      final recorder = _SelectRecorder();
+      final db = AppDatabase(schema.newConnection().interceptWith(recorder));
+      await verifier.migrateAndValidate(db, schemaVersion);
+      Future<Iterable<Object?>> indexesOn(String t) async =>
+          (await db.customSelect('PRAGMA index_list($t)').get()).map(
+            (r) => r.data['name'],
+          );
+      for (final t in ['clients', 'vendors']) {
+        expect(await indexesOn(t), contains('idx_${t}_company_sort_ci'));
+        expect(
+          await indexesOn(t),
+          isNot(contains('idx_${t}_company_sort')),
+          reason: 'the bare-name index no list can walk any more is dropped',
+        );
+      }
+      final reads = <String, Future<Object?> Function()>{
+        'clients': () =>
+            db.clientDao.watchPage(companyId: 'co', offset: 0, limit: 50).first,
+        'vendors': () =>
+            db.vendorDao.watchPage(companyId: 'co', offset: 0, limit: 50).first,
+      };
+      for (final MapEntry(key: table, value: read) in reads.entries) {
+        final detail = await _planOf(db, recorder, table, read);
+        expect(detail, contains('idx_${table}_company_sort_ci'));
+        expect(detail, isNot(contains('USE TEMP B-TREE FOR ORDER BY')));
+      }
+      await db.close();
+
+      // A kill between the step's commit and drift's `user_version` write
+      // re-runs the whole upgrade: the step must be a no-op.
+      final again = AppDatabase(schema.newConnection());
+      await again.customStatement('PRAGMA user_version = 23');
+      await again.close();
+      final rerun = AppDatabase(schema.newConnection());
+      await verifier.migrateAndValidate(rerun, schemaVersion);
+      final names =
+          (await rerun.customSelect('PRAGMA index_list(clients)').get()).map(
+            (r) => r.data['name'],
+          );
+      expect(names, contains('idx_clients_company_sort_ci'));
+      await rerun.close();
+    });
+
     test('a pre-squash v1 database missing a table still migrates', () async {
       // `user_version = 1` is not one schema. v1 was re-squashed repeatedly
       // while the app was pre-beta, so tables joined the baseline with no
@@ -980,7 +1039,7 @@ void main() {
         final detail = await _planOf(db, recorder, table, read);
         expect(
           detail,
-          contains('idx_${table}_company_sort'),
+          contains(defaultSortIndexName(table)),
           reason: '$table page 1 should walk its sort index, got: $detail',
         );
         expect(
