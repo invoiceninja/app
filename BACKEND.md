@@ -913,6 +913,14 @@ The same user wants a custom field holding a span, from one date to another. The
 
 `UpdateProjectRequest` (and the store request) checks `number` with `Rule::unique('projects')->where('company_id', …)`, which counts deleted and archived projects, so a number used once can never be reused. The user asks for deleted projects to free their number. Fix: ignore `is_deleted` rows in the rule (and decide whether archived ones count). The app shows the 422 under the field.
 
+### H14. No preset public notes for new quotes or invoices — **O** (feature request, beta feedback 2026-12-10)
+
+A user wants every new quote to start with the same public notes (a text or a table to fill in). The settings have preset terms and footers per document type (`quote_terms`, `quote_footer`, `invoice_terms`, …, applied in `QuoteService::fillDefaults` / `InvoiceService::fillDefaults`), but public notes only ever come from the client's own `public_notes`. `purchase_order_public_notes` exists in `CompanySettings` but nothing reads it except `MapSettings` (purchase orders take the vendor's notes). The ask: `quote_public_notes` and `invoice_public_notes` (and `credit_`), used by `fillDefaults` when the document has none and the client has none, and the PO one actually applied. The app would show them as Company Details → Defaults fields, beside the terms and footers.
+
+### H15. A new quote never takes the client's public notes — **O** (bug, found 2026-12-10)
+
+`QuoteService::fillDefaults` copies `client->public_notes` only `if (! isset($this->quote->public_notes))`, and every client sends the key on create (the app sends `public_notes: ""`), so it is always set and never filled. `InvoiceService::fillDefaults` uses `empty()` and fills it. Fix: `empty()` for the quote, as for the invoice.
+
 ### R. Reports — what the client works around — **O**
 
 Found while rebuilding the Reports screen (2026-10), from `app/Export/CSV/BaseExport.php`, the
