@@ -40,6 +40,7 @@ import 'package:admin/ui/core/detail/standard_entity_actions.dart';
 import 'package:admin/ui/core/sync/require_synced.dart';
 import 'package:admin/ui/core/utils/task_status_colors.dart';
 import 'package:admin/ui/core/widgets/add_to_invoice_dialog.dart';
+import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/invoice_append_context.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/unbilled_line_items.dart';
@@ -1078,6 +1079,11 @@ class TaskActions {
     // the toast and, with it, the only Undo. `Notify.capture` exists for
     // exactly this: the toast host is global and outlives any context.
     final toasts = Notify.capture(context);
+    // On a phone the timer is seen starting to count where it was started
+    // (the row, the shell's timer pill), so a plain start says nothing more
+    // in a toast; one that moved a booking or continued an entry still does
+    // (beta feedback, 2026-12-10).
+    final quietStart = Breakpoints.isPhone(context);
     final startedMsg = context.tr('started_task');
     final claimedDetail = context.tr('booking_moved_to_now');
     final blockedMsg = context.tr('task_time_log_blocks_start');
@@ -1169,6 +1175,8 @@ class TaskActions {
         // this widget's copy is a beat stale (the task is already running, or
         // has just been invoiced), and silence there is the honest answer —
         // the surface it came from is about to rebuild with the truth.
+        break;
+      case TaskStartResult.started when quietStart:
         break;
       case TaskStartResult.started when startStatusId == null:
         toasts?.success(startedMsg);
