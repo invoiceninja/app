@@ -173,6 +173,7 @@ import 'package:admin/data/services/activities_api.dart';
 import 'package:admin/data/services/api_client.dart';
 import 'package:admin/data/services/assistant/assistant_device_records.dart';
 import 'package:admin/ui/core/utils/phone_actions.dart' show contactClock;
+import 'package:admin/ui/features/assistant/tools/account_tools.dart';
 import 'package:admin/ui/features/assistant/tools/assistant_device_handlers.dart';
 import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/data/services/auth_service.dart';
@@ -3257,6 +3258,13 @@ class Services implements SidebarBadgeContext {
               ) ??
               true)
             id,
+      },
+      automaticReminders: (companyId) async {
+        final session = services.auth.session.value;
+        final company = await services.company.get(companyId);
+        return session == null || company == null
+            ? null
+            : assistantRemindersOn(company, session);
       },
       receiptsToAll: (companyId, clientIds) async => {
         for (final id in clientIds)

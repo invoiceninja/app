@@ -62,6 +62,14 @@ const _turnOn = 'Turn on the AI assistant';
 const _allow = 'Allow and continue';
 const _continue = 'Continue';
 
+/// Taps [f] where it is: what is agreed to comes before its button, so it may
+/// need scrolling to, as it would by hand.
+Future<void> _tapInView(WidgetTester tester, Finder f) async {
+  await tester.ensureVisible(f);
+  await tester.pump();
+  await tester.tap(f);
+}
+
 class _Auth implements AuthRepository {
   _Auth(this.session);
   @override
@@ -339,8 +347,18 @@ void main() {
         find.text('Ask questions, check records, prepare changes'),
         findsOneWidget,
       );
-      expect(find.text('“Create an invoice for…”'), findsOneWidget);
+      expect(
+        find.text(
+          '“Create a new invoice for [client] for 10 hours of consulting”',
+        ),
+        findsOneWidget,
+      );
       expect(find.textContaining('sub-processor for Acme'), findsNothing);
+      // What it knows is how the account is set up.
+      expect(
+        find.textContaining('The assistant works from your settings'),
+        findsOneWidget,
+      );
       expect(find.text(_turnOn), findsNothing);
       await tester.tap(find.text(_continue));
       await tester.pump();
@@ -370,16 +388,21 @@ void main() {
         find.text('Ask questions, check records, prepare changes'),
         findsNothing,
       );
-      expect(find.text('“Create an invoice for…”'), findsNothing);
+      expect(
+        find.text(
+          '“Create a new invoice for [client] for 10 hours of consulting”',
+        ),
+        findsNothing,
+      );
       expect(find.text('What can the assistant do?'), findsNothing);
 
       // A second click of the first button is no answer to the second.
-      await tester.tap(find.text(_allow));
+      await _tapInView(tester, find.text(_allow));
       await tester.pump();
       expect(app.requests, isEmpty);
 
       await tester.pump(const Duration(milliseconds: 600));
-      await tester.tap(find.text(_allow));
+      await _tapInView(tester, find.text(_allow));
       await tester.pumpAndSettle();
       expect(app.requests, ['POST /api/v1/assistant/consent']);
       expect(app.controller.entry, AssistantEntry.chat);
@@ -413,7 +436,7 @@ void main() {
       await tester.tap(find.text(_continue));
       await tester.pump();
       // A second click of it agrees to nothing.
-      await tester.tap(find.text(_allow));
+      await _tapInView(tester, find.text(_allow));
       await tester.pumpAndSettle();
       expect(app.requests, isEmpty);
       await tester.pump(const Duration(milliseconds: 600));
@@ -423,7 +446,8 @@ void main() {
         "What's sent to Anthropic",
         'Your messages and what the assistant reads to answer them: your '
             "records, your company's settings and your reports. These can "
-            "include your clients' names, email addresses and amounts.",
+            "include your clients' names, email addresses and amounts. "
+            'Anthropic deletes them within 30 days.',
         'You approve every change',
         'Answers can be wrong. Review before you approve.',
         'Turn it off any time',
@@ -432,14 +456,16 @@ void main() {
         expect(find.text(fact), findsOneWidget, reason: fact);
       }
       // Said by the version of the consent that is agreed to with it.
+      // Hosted: its use is limited, and the user is told before agreeing.
+      expect(find.text('Use has a limit'), findsOneWidget);
       expect(
-        find.text('Deleted within 24 hours'),
+        find.text('Deleted from Invoice Ninja within 24 hours'),
         kAssistantConsentVersion >= 3 ? findsOneWidget : findsNothing,
       );
       expect(find.text(_turnOn), findsNothing);
       expect(find.text('AI assistant · Active'), findsNothing);
 
-      await tester.tap(find.text('Not now'));
+      await _tapInView(tester, find.text('Not now'));
       await tester.pumpAndSettle();
       expect(app.controller.isOpen, isFalse);
       expect(app.requests, isEmpty);
@@ -597,7 +623,7 @@ void main() {
         ..body = '{"error_type":"assistant_disabled","message":"Off"}';
       await app.pump(tester);
       await app.open(tester);
-      await tester.tap(find.text(_allow));
+      await _tapInView(tester, find.text(_allow));
       await tester.pumpAndSettle();
       expect(find.text(_turnOn), findsOneWidget);
       expect(
@@ -780,7 +806,7 @@ void main() {
         expect(find.byType(AssistantPhonePage), findsOneWidget);
         expect(find.text(_turnOn), findsOneWidget);
 
-        await tester.tap(find.text('Not now'));
+        await _tapInView(tester, find.text('Not now'));
         await tester.pumpAndSettle();
         expect(find.byType(AssistantPhonePage), findsNothing);
         expect(badge().isLabelVisible, isFalse);
@@ -806,7 +832,7 @@ void main() {
         await tester.pump(const Duration(seconds: 1));
         await tester.ensureVisible(find.text(_allow));
         await tester.pumpAndSettle();
-        await tester.tap(find.text(_allow));
+        await _tapInView(tester, find.text(_allow));
         await tester.pumpAndSettle();
         expect(app.controller.entry, AssistantEntry.chat);
         expect(tester.takeException(), isNull);

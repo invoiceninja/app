@@ -820,23 +820,22 @@ whatever it grows by — a streaming reply, a card folding into its receipt —
 is added to the offset, so what the user went back to read stays put. The
 list's own extent is an estimate, which is why it isn't used for this.
 
-The empty state offers at most four starters (`assistantStarters`): what is
-overdue with its real figures ("3 invoices overdue · $9,840. Which ones?", sent
-as it reads, like every starter; the
-biggest currency's, from Drift by the Overdue tab's own predicate, less those
-whose client or its group isn't on this device, which may be in any currency:
-with nothing else overdue, the fixed question), "Create an
-invoice for…" with changes on and the permission, which fills the composer
-for the user to finish rather than sending, and one question a day to
-discover (where a setting is, on a server that can say). An account with no
-invoices at all is offered only what works without any: to create one, the
-review, where a setting is. None on this device says nothing of an account that
-has just signed in, so there the server is asked how many there are
-(`hasNoInvoices`); unknown is not new. "Review my account"
-waits for a server that offers `review_account`, as "Revenue by client this
-year" and "What else could help me?", two of the questions to discover, do for
-`build_report` and `feature_usage`, and as the outlook's and late payers' do for
-theirs. A project's own are to bill it and what is unbilled on it, a task's
+The empty state offers at most six starters (`assistantStarters`), plain
+questions the assistant answers well, never one as broad as "Review my account"
+(it is for a new account only): what is overdue with its real figures ("3
+invoices overdue · $9,840. Which ones?", sent as it reads, like every starter;
+the biggest currency's, from Drift by the Overdue tab's own predicate, less
+those whose client or its group isn't on this device, which may be in any
+currency: with nothing else overdue, the fixed question, and with nothing
+overdue at all, "List all payments received this week" instead), "Create an
+invoice for…" with changes on and the permission, which fills the composer for
+the user to finish rather than sending, then what is due this week, which client
+owes the most, the quotes still waiting (where quotes can be read) and the
+clients with unbilled time (where tasks can). An account with no invoices at
+all is offered only what works without any: to create one, the review, where a
+setting is. None on this device says nothing of an account that has just signed
+in, so there the server is asked how many there are (`hasNoInvoices`); unknown
+is not new. A project's own are to bill it and what is unbilled on it, a task's
 its timer. They
 are the fixed ones until the figures land, which the empty chat reads each
 time it appears (`refreshStarters`). On an invoice or a client they are that

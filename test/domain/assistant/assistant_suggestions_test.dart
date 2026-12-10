@@ -794,75 +794,36 @@ void main() {
       );
     });
 
-    test('a report is one of the days\', where it can be run', () {
-      final days = {
-        for (var d = 0; d < 8; d++)
-          ...starters(
-            today: _today.addDays(d),
-            tools: {'find_setting', 'build_report'},
-          ),
-      };
-      expect(days, contains('assistant_starter_report{}'));
-      expect({
-        for (var d = 0; d < 8; d++) ...starters(today: _today.addDays(d)),
-      }, isNot(contains('assistant_starter_report{}')));
-    });
-
-    test('one discovery a day, both when nothing is late; create only with '
-        'permission', () {
-      final day1 = starters(overdue: [total('', 2, 50)]);
-      final day2 = starters(
+    test('plain questions, the late ones first; each only where it can be '
+        'answered, and never the review', () {
+      expect(starters(overdue: [total('', 2, 50)]), [
+        'assistant_starter_money_many_read{count: 2, amount: \$50/}',
+        'assistant_starter_create{}',
+        'assistant_starter_due_week{}',
+        'assistant_starter_top_client{}',
+      ]);
+      final all = starters(
         overdue: [total('', 2, 50)],
-        today: _today.addDays(1),
+        tools: {'find_quotes', 'find_tasks', 'review_account', 'find_setting'},
       );
-      expect(day1, hasLength(3));
-      expect(day1[1], 'assistant_starter_create{}');
-      expect(day1.last, isNot(day2.last));
+      expect(all, hasLength(kAssistantMaxStarters));
+      expect(all.skip(4), [
+        'assistant_starter_quotes_waiting{}',
+        'assistant_starter_unbilled{}',
+      ]);
+      expect(all, isNot(contains('assistant_starter_review{}')));
+      // Nothing late: what came in instead.
       expect(starters(overdue: const [], can: const AssistantAbilities()), [
-        contains('assistant_starter_'),
-        contains('assistant_starter_'),
+        'assistant_starter_due_week{}',
+        'assistant_starter_top_client{}',
+        'assistant_starter_payments_week{}',
       ]);
       expect(
         starters(can: const AssistantAbilities(changes: true)),
         isNot(contains('assistant_starter_create{}')),
       );
-    });
-
-    test('Review my account waits for a server that has it; never more than '
-        'four', () {
-      expect(starters(), isNot(contains('assistant_starter_review{}')));
-      final shown = starters(overdue: const [], tools: {'review_account'});
-      expect(shown, contains('assistant_starter_review{}'));
-      expect(shown.length, lessThanOrEqualTo(kAssistantMaxStarters));
-    });
-
-    test('what else could help is asked in its turn, of a server that can '
-        'say', () {
-      Set<String> over(Set<String> tools) => {
-        for (var day = 0; day < 6; day++)
-          ...starters(tools: tools, today: _today.addDays(day)),
-      };
-      const ask = 'assistant_starter_usage{}';
-      expect(over(const {}), isNot(contains(ask)));
-      expect(over({'feature_usage'}), contains(ask));
-    });
-
-    test('where a setting is, is asked in its turn, of a server that can '
-        'say', () {
-      Set<String> over(Set<String> tools) => {
-        for (var day = 0; day < 6; day++)
-          ...starters(tools: tools, today: _today.addDays(day)),
-      };
-      const ask = 'assistant_starter_find_setting{}';
-      expect(over(const {}), isNot(contains(ask)));
-      expect(over({'find_setting'}), contains(ask));
-      expect(
-        over({'find_setting'}),
-        containsAll([
-          'assistant_starter_top_debtor{}',
-          'assistant_starter_payments{}',
-        ]),
-      );
+      // The same every day.
+      expect(starters(today: _today.addDays(3)), starters());
     });
 
     test('an invoice on screen: its own starters', () {
@@ -926,21 +887,6 @@ void main() {
       );
     });
 
-    test('what is expected and who pays late are asked in their turn, of a '
-        'server that can say', () {
-      Set<String> over(Set<String> tools) => {
-        for (var day = 0; day < 8; day++)
-          ...starters(tools: tools, today: _today.addDays(day)),
-      };
-      for (final (tool, ask) in [
-        ('cashflow_outlook', 'assistant_starter_cashflow{}'),
-        ('late_payers', 'assistant_starter_payers{}'),
-      ]) {
-        expect(over(const {}), isNot(contains(ask)));
-        expect(over({tool}), contains(ask));
-      }
-    });
-
     test('a client on screen: its own once it is read; a payment has none', () {
       const record = (type: 'client', id: 'c');
       expect(starters(record: record).first, 'assistant_starter_overdue{}');
@@ -960,6 +906,28 @@ void main() {
         'assistant_starter_overdue{}',
       );
     });
+  });
+
+  test('reminders sent where none go by themselves: how to turn them on, '
+      'of a server that can say where', () {
+    const outcome = AssistantWriteOutcome(
+      status: AssistantWriteStatus.done,
+      modelText: '',
+      recordIds: ['A'],
+    );
+    List<String> after({bool off = true, bool finds = true}) => [
+      for (final s in assistantReceiptFollowUps(
+        tool: 'send_invoice_reminders',
+        outcome: outcome,
+        can: _all,
+        remindersOff: off,
+        findsSettings: finds,
+      ))
+        '$s',
+    ];
+    expect(after(), ['assistant_next_auto_reminders{}']);
+    expect(after(off: false), isEmpty);
+    expect(after(finds: false), isEmpty);
   });
 
   test('every suggestion has its words', () {

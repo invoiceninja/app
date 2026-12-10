@@ -709,6 +709,7 @@ class AssistantViewModel extends ChangeNotifier {
     AssistantWriteCard card,
     AssistantAbilities can, {
     String clientName = '',
+    bool findsSettings = false,
   }) {
     final outcome = card.outcome;
     if (outcome == null ||
@@ -734,6 +735,8 @@ class AssistantViewModel extends ChangeNotifier {
       receiptEmailed: card.data?.payment?.emailsReceipt ?? false,
       timerStarted: card.data?.record?.draft.startsTimer ?? false,
       more: _moreAfter(outcome),
+      remindersOff: card.data?.remindersOff ?? false,
+      findsSettings: findsSettings,
     );
   }
 

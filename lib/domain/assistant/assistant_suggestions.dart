@@ -173,44 +173,39 @@ final RegExp _drawsNothing = RegExp(
 // ---------------------------------------------------------------------------
 // Starters
 
-const int kAssistantMaxStarters = 4;
+const int kAssistantMaxStarters = 6;
 
-/// The discovery starters, one a day in turn.
-const _discoveries = [
-  AssistantSuggestion(
-    AssistantSuggestionKind.topDebtor,
-    'assistant_starter_top_debtor',
-  ),
-  AssistantSuggestion(
-    AssistantSuggestionKind.payments,
-    'assistant_starter_payments',
-  ),
-];
-
-/// The others, where the server can answer them.
+/// The questions the empty chat offers, past what is late and making an
+/// invoice: each a plain thing to ask, which the assistant answers well.
+const _dueThisWeek = AssistantSuggestion(
+  AssistantSuggestionKind.overdue,
+  'assistant_starter_due_week',
+);
+const _topClient = AssistantSuggestion(
+  AssistantSuggestionKind.topDebtor,
+  'assistant_starter_top_client',
+);
+const _quotesWaiting = AssistantSuggestion(
+  AssistantSuggestionKind.records,
+  'assistant_starter_quotes_waiting',
+);
+const _unbilled = AssistantSuggestion(
+  AssistantSuggestionKind.start,
+  'assistant_starter_unbilled',
+);
+const _paymentsThisWeek = AssistantSuggestion(
+  AssistantSuggestionKind.payments,
+  'assistant_starter_payments_week',
+);
 const _findSetting = AssistantSuggestion(
   AssistantSuggestionKind.findSetting,
   'assistant_starter_find_setting',
 );
-const _report = AssistantSuggestion(
-  AssistantSuggestionKind.report,
-  'assistant_starter_report',
-);
-const _usage = AssistantSuggestion(
-  AssistantSuggestionKind.usage,
-  'assistant_starter_usage',
-);
-const _cashflow = AssistantSuggestion(
-  AssistantSuggestionKind.cashflow,
-  'assistant_starter_cashflow',
-);
-const _payers = AssistantSuggestion(
-  AssistantSuggestionKind.payers,
-  'assistant_starter_payers',
-);
 
-/// What the empty chat offers, at most [kAssistantMaxStarters]; [offers] says
-/// which tools the server has, so that none is suggested that nothing answers.
+/// What the empty chat offers, at most [kAssistantMaxStarters]: plain
+/// questions, never one as broad as reviewing the account but where it is new;
+/// [offers] says which tools the server has, so that none is suggested that
+/// nothing answers.
 ///
 /// [overdue] is what this device says is past due, null while that is read
 /// (the starters are then the fixed ones). [money] formats an amount, null
@@ -283,23 +278,15 @@ List<AssistantSuggestion> assistantStarters({
             params: {'count': '${top.count}', 'amount': amount},
           );
   }
-  final discoveries = [
-    ..._discoveries,
-    if (has('find_setting')) _findSetting,
-    if (has('build_report')) _report,
-    if (has('feature_usage')) _usage,
-    if (has('cashflow_outlook')) _cashflow,
-    if (has('late_payers')) _payers,
-  ];
-  final day =
-      today.differenceInDays(const Date(2026, 1, 1)) % discoveries.length;
   return [
     ?late,
-    if (has('review_account')) review,
     if (can.mayCreate) create,
-    discoveries[day],
+    _dueThisWeek,
+    _topClient,
+    if (has('find_quotes')) _quotesWaiting,
+    if (has('find_tasks')) _unbilled,
     // Nothing late to lead with: another one too.
-    if (late == null) discoveries[(day + 1) % discoveries.length],
+    if (late == null) _paymentsThisWeek,
   ].take(kAssistantMaxStarters).toList();
 }
 
@@ -795,7 +782,9 @@ List<AssistantSuggestion> _agingFollowUps(List<Map<String, Object?>> rows) => [
 /// quote was converted to; a payment recorded without a receipt ([receiptEmailed]
 /// false) has one emailed; a new client is billed, and a new vendor paid; a
 /// timer is stopped ([timerStarted]: a new task's was started with it), or
-/// started; reminders for a whole page of a list lead to its next ([more]).
+/// started; reminders for a whole page of a list lead to its next ([more]),
+/// and where the company sends none by itself ([remindersOff]), to how it
+/// could ([findsSettings]: the server can say where).
 /// [tool] is the curated tool that made the change; [clientName] names who a new
 /// document is for, or the new client or vendor itself.
 List<AssistantSuggestion> assistantReceiptFollowUps({
@@ -806,6 +795,8 @@ List<AssistantSuggestion> assistantReceiptFollowUps({
   bool receiptEmailed = false,
   bool timerStarted = false,
   int more = 0,
+  bool remindersOff = false,
+  bool findsSettings = false,
 }) {
   if (outcome.status != AssistantWriteStatus.done) return const [];
   final count = outcome.recordIds.length;
@@ -881,7 +872,14 @@ List<AssistantSuggestion> assistantReceiptFollowUps({
         ),
       ];
     case 'send_invoice_reminders':
-      return [?_nextPage(more)];
+      return [
+        ?_nextPage(more),
+        if (remindersOff && findsSettings)
+          const AssistantSuggestion(
+            AssistantSuggestionKind.findSetting,
+            'assistant_next_auto_reminders',
+          ),
+      ];
     // The invoices, said so: "it" could be the quote.
     case 'convert_quotes' when outcome.created.isNotEmpty && can.mayEmail:
       return [

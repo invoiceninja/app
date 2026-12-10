@@ -181,6 +181,7 @@ String assistantOpenedInEditor(AssistantDoc doc) =>
 /// the server first, then read from this device's records).
 class AssistantCardData {
   const AssistantCardData({
+    this.remindersOff = false,
     this.plan,
     this.clients = const {},
     this.defaults = const {},
@@ -197,6 +198,10 @@ class AssistantCardData {
 
   /// Why the change can't be approved at all (no permission, its module is
   /// off), as a copy-deck key.
+  /// A reminder card's: the company sends none by itself, which its receipt
+  /// can say how to change.
+  final bool remindersOff;
+
   final String? blockedKey;
 
   /// The day a new invoice or quote is dated where the request doesn't say:

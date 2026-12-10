@@ -187,17 +187,21 @@ class _AssistantWelcomeState extends State<AssistantWelcome> {
     if (mounted && path() != before) widget.onNotNow();
   }
 
-  /// What it can be asked.
+  /// What it can be asked: plain things, each of which it answers well.
   List<String> _examples() {
     final can = _controller.abilities;
     return [
       'assistant_starter_overdue',
       can.mayCreate
-          ? 'assistant_starter_create'
-          : 'assistant_starter_top_debtor',
-      _controller.offers('review_account')
-          ? 'assistant_starter_review'
-          : 'assistant_starter_payments',
+          ? 'assistant_example_create'
+          : 'assistant_starter_top_client',
+      'assistant_starter_payments_week',
+      // Where a setting is, the server can say.
+      _controller.offers('find_setting')
+          ? 'assistant_example_reminders'
+          : _controller.offers('find_quotes')
+          ? 'assistant_starter_quotes_waiting'
+          : 'assistant_starter_due_week',
     ];
   }
 
@@ -368,12 +372,15 @@ class _AssistantWelcomeState extends State<AssistantWelcome> {
           const SizedBox(height: InSpacing.xs),
           _Words(context.tr('assistant_consent_ai')),
           const SizedBox(height: 12),
-          const _Facts([
+          _Facts([
             ('assistant_fact_sent', 'assistant_fact_sent_body'),
             // What a build agrees to: the server stores chats from version 3.
             if (kAssistantConsentVersion >= 3)
               ('assistant_fact_deleted', 'assistant_consent_saved'),
             ('assistant_fact_approve', 'assistant_fact_approve_body'),
+            // Hosted pays for it: a self-hosted server's own key has no limit.
+            if (_controller.isHosted)
+              ('assistant_fact_limit', 'assistant_fact_limit_body'),
             ('assistant_fact_off', 'assistant_fact_off_body'),
           ]),
         ],
@@ -546,6 +553,12 @@ class _Pitch extends StatelessWidget {
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: AssistantWhatCanButton(onPressed: onWhatCan),
+        ),
+        const SizedBox(height: 12),
+        // It knows the business only as the account is set up.
+        Text(
+          context.tr('assistant_works_from_settings'),
+          style: TextStyle(color: theme.ink2, fontSize: 14, height: 1.45),
         ),
       ],
     );

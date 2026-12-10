@@ -497,6 +497,9 @@ class _ChatView extends StatelessWidget {
                                             card,
                                             can,
                                             clientName: _clientOf(card),
+                                            findsSettings: controller.offers(
+                                              'find_setting',
+                                            ),
                                           ),
                                           onSend: send,
                                           onFill: vm.fillComposer,
@@ -1233,14 +1236,14 @@ class _ComposerState extends State<_Composer> {
       style: TextStyle(color: theme.ink, fontSize: _kTyped),
       decoration: InputDecoration(
         hintStyle: TextStyle(color: theme.ink3, fontSize: _kTyped),
+        // A second line would leave the field taller than what is typed.
+        hintMaxLines: 1,
         hintText: context.tr(
           drafting
               ? 'assistant_hint_draft'
               : pending
               ? 'assistant_hint_pending'
-              : widget.vm.proposesChanges
-              ? 'assistant_hint_ask_or_do'
-              : 'assistant_hint_ask',
+              : 'assistant_hint_dictate',
         ),
         filled: false,
         border: InputBorder.none,

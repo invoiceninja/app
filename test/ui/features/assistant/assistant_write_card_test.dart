@@ -1739,7 +1739,7 @@ void _cardTests() {
           return true;
         },
       );
-      expect(find.text('Created a draft quote'), findsOneWidget);
+      expect(find.text('Quote saved as a draft'), findsOneWidget);
       expect(
         find.text('The card showed 1549. Check the quote.'),
         findsOneWidget,

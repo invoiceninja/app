@@ -88,6 +88,7 @@ class AssistantController extends ChangeNotifier {
     refreshClients,
     Future<Set<String>> Function(String companyId, Set<String> clientIds)?
     markPaidReceipts,
+    Future<bool?> Function(String companyId)? automaticReminders,
     Future<Set<String>> Function(String companyId, Set<String> clientIds)?
     receiptsToAll,
     Future<AssistantPaymentDefaults> Function(
@@ -138,6 +139,7 @@ class AssistantController extends ChangeNotifier {
        _createDefaults = createDefaults,
        _refreshClients = refreshClients,
        _markPaidReceipts = markPaidReceipts,
+       _automaticReminders = automaticReminders,
        _receiptsToAll = receiptsToAll,
        _paymentDefaults = paymentDefaults,
        _paymentTypes = paymentTypes,
@@ -218,6 +220,9 @@ class AssistantController extends ChangeNotifier {
   })?
   _saveSwitch;
   final Future<Set<String>> Function(String, Set<String>)? _markPaidReceipts;
+
+  /// Whether the company sends reminders by itself; null where unknown.
+  final Future<bool?> Function(String companyId)? _automaticReminders;
   final Future<Set<String>> Function(String, Set<String>)? _receiptsToAll;
 
   /// What recording a client's payment needs from this device, and the ways
@@ -424,7 +429,16 @@ class AssistantController extends ChangeNotifier {
                 );
               }
               final markPaid = write.call.data['action'] == 'mark_paid';
+              bool? reminders;
+              if (plan?.kind == AssistantBulkKind.remind) {
+                try {
+                  reminders = await _automaticReminders?.call(companyId);
+                } catch (_) {
+                  // Unknown: nothing is said of it.
+                }
+              }
               return AssistantCardData(
+                remindersOff: reminders == false,
                 plan: plan,
                 clients: await _loadClients(companyId, clientIds),
                 defaults:
@@ -578,6 +592,10 @@ class AssistantController extends ChangeNotifier {
       'build_report' => me.can('view_reports') && session.hasProAccess,
       'cashflow_outlook' || 'late_payers' => me.can('view_dashboard'),
       'explain_invoice' => me.mayBrowse(EntityType.invoice),
+      'find_quotes' =>
+        me.moduleEnabled(EntityType.quote) && me.mayBrowse(EntityType.quote),
+      'find_tasks' =>
+        me.moduleEnabled(EntityType.task) && me.mayBrowse(EntityType.task),
       'explain_quote' =>
         me.moduleEnabled(EntityType.quote) && me.mayBrowse(EntityType.quote),
       _ => true,
@@ -1123,6 +1141,9 @@ class AssistantController extends ChangeNotifier {
 
   bool _isAdmin = false;
   bool _isHosted = false;
+
+  /// Whether this is Invoice Ninja's own hosting, whose use is limited.
+  bool get isHosted => _isHosted;
   bool _isDemo = false;
 
   void _recompute({bool? isAdmin, bool? isHosted, bool? isDemo}) {

@@ -261,6 +261,8 @@ void main() {
     expect(find.text('Before you turn it on'), findsOneWidget);
     expect(requests, isEmpty, reason: 'nothing leaves before consent');
 
+    await tester.ensureVisible(find.text('Allow and continue'));
+    await tester.pump();
     await tester.tap(find.text('Allow and continue'));
     await tester.pumpAndSettle();
 

@@ -107,7 +107,7 @@ Map<String, AssistantDeviceHandler> assistantAccountTools(
           if (me.moduleEnabled(type) && me.can(createPermissionFor(type))) type,
       },
       isAdmin: isAdmin,
-      remindersOn: _remindersOn(company, session),
+      remindersOn: assistantRemindersOn(company, session),
       canConnectBanks: bankFeedProvidersFor(session).isNotEmpty,
       canSendEInvoices:
           isAdmin &&
@@ -204,7 +204,7 @@ const Duration _kCountTimeout = Duration(seconds: 8);
 /// Whether the server emails about an overdue invoice by itself, by the
 /// company's own settings: `ReminderJob` sends none without `send_reminders`,
 /// none that isn't enabled, and on hosted none for a free plan.
-bool _remindersOn(Company company, AuthSession session) {
+bool assistantRemindersOn(Company company, AuthSession session) {
   final s = company.settings;
   return s.sendReminders != false &&
       [
@@ -228,7 +228,7 @@ AssistantSetupFacts assistantSetupFacts(
   final s = company.settings;
   bool has(String? value) => (value ?? '').trim().isNotEmpty;
   return AssistantSetupFacts(
-    remindersOn: _remindersOn(company, session),
+    remindersOn: assistantRemindersOn(company, session),
     gateways: gateways.length,
     liveGateways: gateways.where((test) => !test).length,
     hasLogo: hasLogo || has(s.companyLogo),

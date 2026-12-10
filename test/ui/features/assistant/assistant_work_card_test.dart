@@ -556,7 +556,7 @@ void main() {
         );
       final r = await _pump(tester, c);
       await tester.pumpAndSettle();
-      _has(['Created a draft invoice', 'Saved with a total of €209.00']);
+      _has(['Invoice saved as a draft', 'Saved with a total of €209.00']);
       await tester.tap(find.textContaining('Invoice 0044'));
       expect(r.opened, ['invoices/I9']);
     });
