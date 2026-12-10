@@ -3439,5 +3439,8 @@
   "assistant_draft_not_sent": "Rien n'a encore été envoyé au client.",
   "assistant_hint_dictate": "Demandez, tapez ou dictez…",
   "assistant_example_reminders": "Comment configurer des rappels automatiques pour mes factures ?",
-  "assistant_works_from_settings": "L'assistant s'appuie sur vos paramètres et vos données. Pour de meilleurs résultats, vérifiez vos paramètres et vos préférences afin qu'ils correspondent à la façon dont vous gérez votre entreprise."
+  "assistant_works_from_settings": "L'assistant s'appuie sur vos paramètres et vos données. Pour de meilleurs résultats, vérifiez vos paramètres et vos préférences afin qu'ils correspondent à la façon dont vous gérez votre entreprise.",
+  "line_items_up_down": "Dans un prix, une quantité ou une remise : la ligne au-dessus ou en dessous",
+  "hidden_in_main_menu": "Masqué dans le menu principal de cet appareil",
+  "show_in_menu": "Afficher dans le menu"
 }

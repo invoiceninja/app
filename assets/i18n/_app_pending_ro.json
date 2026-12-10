@@ -3428,5 +3428,8 @@
   "assistant_draft_not_sent": "Încă nu a fost trimisă clientului.",
   "assistant_hint_dictate": "Întrebați, scrieți sau dictați…",
   "assistant_example_reminders": "Cum configurez mementouri automate pentru facturile mele?",
-  "assistant_works_from_settings": "Asistentul lucrează pe baza setărilor și înregistrărilor dumneavoastră. Pentru cele mai bune rezultate, verificați setările și preferințele astfel încât să se potrivească modului în care vă conduceți afacerea."
+  "assistant_works_from_settings": "Asistentul lucrează pe baza setărilor și înregistrărilor dumneavoastră. Pentru cele mai bune rezultate, verificați setările și preferințele astfel încât să se potrivească modului în care vă conduceți afacerea.",
+  "line_items_up_down": "Într-un preț, o cantitate sau o reducere: rândul de deasupra sau de dedesubt",
+  "hidden_in_main_menu": "Ascuns în meniul principal al acestui dispozitiv",
+  "show_in_menu": "Afișează în meniu"
 }

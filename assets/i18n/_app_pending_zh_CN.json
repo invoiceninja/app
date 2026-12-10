@@ -3444,5 +3444,8 @@
   "assistant_draft_not_sent": "尚未发送给客户。",
   "assistant_hint_dictate": "提问、输入或语音输入…",
   "assistant_example_reminders": "如何为我的账单设置自动提醒？",
-  "assistant_works_from_settings": "助手根据您的设置和记录工作。为获得最佳效果，请检查您的设置和偏好，使其符合您的业务运营方式。"
+  "assistant_works_from_settings": "助手根据您的设置和记录工作。为获得最佳效果，请检查您的设置和偏好，使其符合您的业务运营方式。",
+  "line_items_up_down": "在价格、数量或折扣中：上一行或下一行",
+  "hidden_in_main_menu": "在此设备的主菜单中已隐藏",
+  "show_in_menu": "在菜单中显示"
 }

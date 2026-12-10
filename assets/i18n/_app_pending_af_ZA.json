@@ -3362,5 +3362,8 @@
   "assistant_draft_not_sent": "Dit is nog nie aan die kliënt gestuur nie.",
   "assistant_hint_dictate": "Vra, tik of dikteer…",
   "assistant_example_reminders": "Hoe stel ek outomatiese herinneringe vir my fakture op?",
-  "assistant_works_from_settings": "Die assistent werk vanuit jou instellings en rekords. Vir die beste resultate, hersien jou instellings en voorkeure sodat hulle pas by hoe jy jou besigheid bestuur."
+  "assistant_works_from_settings": "Die assistent werk vanuit jou instellings en rekords. Vir die beste resultate, hersien jou instellings en voorkeure sodat hulle pas by hoe jy jou besigheid bestuur.",
+  "line_items_up_down": "In 'n prys, hoeveelheid of afslag: die reël bo of onder",
+  "hidden_in_main_menu": "Versteek in hierdie toestel se hoofkieslys",
+  "show_in_menu": "Wys in kieslys"
 }

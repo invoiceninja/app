@@ -3439,5 +3439,8 @@
   "assistant_draft_not_sent": "まだ顧客に送信されていません。",
   "assistant_hint_dictate": "質問を入力、または音声入力…",
   "assistant_example_reminders": "請求書の自動リマインダーはどう設定しますか？",
-  "assistant_works_from_settings": "アシスタントは、設定と記録をもとに動作します。最良の結果を得るために、設定と環境設定がビジネスの運営方法に合っているか確認してください。"
+  "assistant_works_from_settings": "アシスタントは、設定と記録をもとに動作します。最良の結果を得るために、設定と環境設定がビジネスの運営方法に合っているか確認してください。",
+  "line_items_up_down": "価格・数量・値引きの欄で：上または下の行へ",
+  "hidden_in_main_menu": "このデバイスのメインメニューで非表示",
+  "show_in_menu": "メニューに表示"
 }

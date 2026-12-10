@@ -3443,5 +3443,8 @@
   "assistant_draft_not_sent": "Klientovi zatím nebyla odeslána.",
   "assistant_hint_dictate": "Zeptejte se, pište nebo diktujte…",
   "assistant_example_reminders": "Jak nastavím automatické připomínky pro své faktury?",
-  "assistant_works_from_settings": "Asistent vychází z vašeho nastavení a záznamů. Pro nejlepší výsledky zkontrolujte svá nastavení a předvolby, aby odpovídaly tomu, jak vedete svou firmu."
+  "assistant_works_from_settings": "Asistent vychází z vašeho nastavení a záznamů. Pro nejlepší výsledky zkontrolujte svá nastavení a předvolby, aby odpovídaly tomu, jak vedete svou firmu.",
+  "line_items_up_down": "V ceně, množství nebo slevě: řádek nad nebo pod",
+  "hidden_in_main_menu": "Skryto v hlavní nabídce tohoto zařízení",
+  "show_in_menu": "Zobrazit v nabídce"
 }

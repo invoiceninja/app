@@ -3322,5 +3322,8 @@
   "assistant_draft_not_sent": "Chưa được gửi cho khách hàng.",
   "assistant_hint_dictate": "Hỏi, nhập hoặc đọc…",
   "assistant_example_reminders": "Làm thế nào để thiết lập nhắc nhở tự động cho hóa đơn của tôi?",
-  "assistant_works_from_settings": "Trợ lý làm việc dựa trên cài đặt và dữ liệu của bạn. Để có kết quả tốt nhất, hãy xem lại cài đặt và tùy chọn của bạn sao cho phù hợp với cách bạn điều hành doanh nghiệp."
+  "assistant_works_from_settings": "Trợ lý làm việc dựa trên cài đặt và dữ liệu của bạn. Để có kết quả tốt nhất, hãy xem lại cài đặt và tùy chọn của bạn sao cho phù hợp với cách bạn điều hành doanh nghiệp.",
+  "line_items_up_down": "Trong giá, số lượng hoặc giảm giá: dòng trên hoặc dưới",
+  "hidden_in_main_menu": "Đã ẩn trong menu chính của thiết bị này",
+  "show_in_menu": "Hiện trong menu"
 }

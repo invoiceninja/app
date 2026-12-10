@@ -3358,5 +3358,8 @@
   "assistant_draft_not_sent": "Još ništa nije poslano klijentu.",
   "assistant_hint_dictate": "Pitajte, upišite ili diktirajte…",
   "assistant_example_reminders": "Kako postaviti automatske podsjetnike za svoje račune?",
-  "assistant_works_from_settings": "Asistent radi na temelju vaših postavki i zapisa. Za najbolje rezultate pregledajte svoje postavke i preferencije kako bi odgovarale načinu na koji vodite svoje poslovanje."
+  "assistant_works_from_settings": "Asistent radi na temelju vaših postavki i zapisa. Za najbolje rezultate pregledajte svoje postavke i preferencije kako bi odgovarale načinu na koji vodite svoje poslovanje.",
+  "line_items_up_down": "U cijeni, količini ili popustu: redak iznad ili ispod",
+  "hidden_in_main_menu": "Skriveno u glavnom izborniku ovog uređaja",
+  "show_in_menu": "Prikaži u izborniku"
 }

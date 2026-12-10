@@ -3360,5 +3360,8 @@
   "assistant_draft_not_sent": "Encara no s'ha enviat al client.",
   "assistant_hint_dictate": "Pregunteu, escriviu o dicteu…",
   "assistant_example_reminders": "Com configuro recordatoris automàtics per a les meves factures?",
-  "assistant_works_from_settings": "L'assistent treballa a partir dels vostres paràmetres i registres. Per obtenir els millors resultats, reviseu els paràmetres i les preferències perquè s'ajustin a la manera com gestioneu el vostre negoci."
+  "assistant_works_from_settings": "L'assistent treballa a partir dels vostres paràmetres i registres. Per obtenir els millors resultats, reviseu els paràmetres i les preferències perquè s'ajustin a la manera com gestioneu el vostre negoci.",
+  "line_items_up_down": "En un preu, una quantitat o un descompte: la línia de dalt o de baix",
+  "hidden_in_main_menu": "Amagat al menú principal d'aquest dispositiu",
+  "show_in_menu": "Mostra al menú"
 }

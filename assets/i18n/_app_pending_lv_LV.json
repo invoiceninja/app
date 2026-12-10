@@ -3445,5 +3445,8 @@
   "assistant_draft_not_sent": "Tas vēl nav nosūtīts klientam.",
   "assistant_hint_dictate": "Jautājiet, rakstiet vai diktējiet…",
   "assistant_example_reminders": "Kā iestatīt automātiskus atgādinājumus saviem rēķiniem?",
-  "assistant_works_from_settings": "Asistents strādā, balstoties uz jūsu iestatījumiem un ierakstiem. Labākajam rezultātam pārskatiet savus iestatījumus un preferences, lai tie atbilstu tam, kā vadāt savu uzņēmumu."
+  "assistant_works_from_settings": "Asistents strādā, balstoties uz jūsu iestatījumiem un ierakstiem. Labākajam rezultātam pārskatiet savus iestatījumus un preferences, lai tie atbilstu tam, kā vadāt savu uzņēmumu.",
+  "line_items_up_down": "Cenā, daudzumā vai atlaidē: rinda augstāk vai zemāk",
+  "hidden_in_main_menu": "Paslēpts šīs ierīces galvenajā izvēlnē",
+  "show_in_menu": "Rādīt izvēlnē"
 }

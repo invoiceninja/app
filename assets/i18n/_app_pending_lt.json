@@ -3397,5 +3397,8 @@
   "assistant_draft_not_sent": "Klientui ji dar neišsiųsta.",
   "assistant_hint_dictate": "Klauskite, rašykite arba diktuokite…",
   "assistant_example_reminders": "Kaip nustatyti automatinius priminimus savo sąskaitoms?",
-  "assistant_works_from_settings": "Asistentas remiasi jūsų nustatymais ir įrašais. Kad rezultatai būtų geriausi, peržiūrėkite savo nustatymus ir nuostatas, kad jie atitiktų tai, kaip vedate savo verslą."
+  "assistant_works_from_settings": "Asistentas remiasi jūsų nustatymais ir įrašais. Kad rezultatai būtų geriausi, peržiūrėkite savo nustatymus ir nuostatas, kad jie atitiktų tai, kaip vedate savo verslą.",
+  "line_items_up_down": "Kainoje, kiekyje ar nuolaidoje: eilutė aukščiau ar žemiau",
+  "hidden_in_main_menu": "Paslėpta šio įrenginio pagrindiniame meniu",
+  "show_in_menu": "Rodyti meniu"
 }

@@ -3443,5 +3443,8 @@
   "assistant_draft_not_sent": "Henüz müşteriye gönderilmedi.",
   "assistant_hint_dictate": "Sorun, yazın veya dikte edin…",
   "assistant_example_reminders": "Faturalarım için otomatik hatırlatıcıları nasıl ayarlarım?",
-  "assistant_works_from_settings": "Asistan, ayarlarınıza ve kayıtlarınıza göre çalışır. En iyi sonuçlar için ayarlarınızı ve tercihlerinizi gözden geçirerek işinizi yürütme şeklinize uygun olduklarından emin olun."
+  "assistant_works_from_settings": "Asistan, ayarlarınıza ve kayıtlarınıza göre çalışır. En iyi sonuçlar için ayarlarınızı ve tercihlerinizi gözden geçirerek işinizi yürütme şeklinize uygun olduklarından emin olun.",
+  "line_items_up_down": "Fiyat, miktar veya iskontoda: üstteki veya alttaki satır",
+  "hidden_in_main_menu": "Bu cihazın ana menüsünde gizli",
+  "show_in_menu": "Menüde göster"
 }

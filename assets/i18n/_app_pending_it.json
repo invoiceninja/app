@@ -3440,5 +3440,8 @@
   "assistant_draft_not_sent": "Non è ancora stato inviato nulla al cliente.",
   "assistant_hint_dictate": "Chiedi, scrivi o detta…",
   "assistant_example_reminders": "Come imposto i promemoria automatici per le mie fatture?",
-  "assistant_works_from_settings": "L'assistente lavora a partire dalle tue impostazioni e dai tuoi dati. Per ottenere i risultati migliori, controlla le impostazioni e le preferenze in modo che corrispondano a come gestisci la tua attività."
+  "assistant_works_from_settings": "L'assistente lavora a partire dalle tue impostazioni e dai tuoi dati. Per ottenere i risultati migliori, controlla le impostazioni e le preferenze in modo che corrispondano a come gestisci la tua attività.",
+  "line_items_up_down": "In un prezzo, una quantità o uno sconto: la riga sopra o sotto",
+  "hidden_in_main_menu": "Nascosto nel menu principale di questo dispositivo",
+  "show_in_menu": "Mostra nel menu"
 }

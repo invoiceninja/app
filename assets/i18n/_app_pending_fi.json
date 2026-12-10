@@ -3359,5 +3359,8 @@
   "assistant_draft_not_sent": "Sitä ei ole vielä lähetetty asiakkaalle.",
   "assistant_hint_dictate": "Kysy, kirjoita tai sanele…",
   "assistant_example_reminders": "Miten otan käyttöön automaattiset muistutukset laskuilleni?",
-  "assistant_works_from_settings": "Avustaja toimii asetustesi ja tietojesi pohjalta. Parhaan tuloksen saat, kun tarkistat asetuksesi ja mieltymyksesi vastaamaan sitä, miten pyörität liiketoimintaasi."
+  "assistant_works_from_settings": "Avustaja toimii asetustesi ja tietojesi pohjalta. Parhaan tuloksen saat, kun tarkistat asetuksesi ja mieltymyksesi vastaamaan sitä, miten pyörität liiketoimintaasi.",
+  "line_items_up_down": "Hinnassa, määrässä tai alennuksessa: rivi ylempänä tai alempana",
+  "hidden_in_main_menu": "Piilotettu tämän laitteen päävalikossa",
+  "show_in_menu": "Näytä valikossa"
 }

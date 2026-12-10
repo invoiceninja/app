@@ -3442,5 +3442,8 @@
   "assistant_draft_not_sent": "Ikke sendt til kunden ennå.",
   "assistant_hint_dictate": "Spør, skriv eller dikter…",
   "assistant_example_reminders": "Hvordan setter jeg opp automatiske påminnelser for fakturaene mine?",
-  "assistant_works_from_settings": "Assistenten jobber ut fra innstillingene og oppføringene dine. For best resultat bør du gå gjennom innstillingene og preferansene dine slik at de passer til måten du driver virksomheten din på."
+  "assistant_works_from_settings": "Assistenten jobber ut fra innstillingene og oppføringene dine. For best resultat bør du gå gjennom innstillingene og preferansene dine slik at de passer til måten du driver virksomheten din på.",
+  "line_items_up_down": "I en pris, et antall eller en rabatt: linjen over eller under",
+  "hidden_in_main_menu": "Skjult i hovedmenyen på denne enheten",
+  "show_in_menu": "Vis i menyen"
 }

@@ -3426,5 +3426,8 @@
   "assistant_draft_not_sent": "Den har inte skickats till kunden än.",
   "assistant_hint_dictate": "Fråga, skriv eller diktera…",
   "assistant_example_reminders": "Hur ställer jag in automatiska påminnelser för mina fakturor?",
-  "assistant_works_from_settings": "Assistenten utgår från dina inställningar och uppgifter. För bästa resultat bör du gå igenom dina inställningar och preferenser så att de stämmer med hur du driver ditt företag."
+  "assistant_works_from_settings": "Assistenten utgår från dina inställningar och uppgifter. För bästa resultat bör du gå igenom dina inställningar och preferenser så att de stämmer med hur du driver ditt företag.",
+  "line_items_up_down": "I ett pris, ett antal eller en rabatt: raden ovanför eller nedanför",
+  "hidden_in_main_menu": "Dold i den här enhetens huvudmeny",
+  "show_in_menu": "Visa i menyn"
 }

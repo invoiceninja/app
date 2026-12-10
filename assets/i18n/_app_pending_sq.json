@@ -3441,5 +3441,8 @@
   "assistant_draft_not_sent": "Ende nuk i është dërguar klientit.",
   "assistant_hint_dictate": "Pyet, shkruaj ose dikto…",
   "assistant_example_reminders": "Si t'i konfiguroj përkujtuesit automatikë për faturat e mia?",
-  "assistant_works_from_settings": "Asistenti punon mbi bazën e rregullimeve dhe të dhënave të tua. Për rezultatet më të mira, rishiko rregullimet dhe preferencat e tua që të përputhen me mënyrën si e drejton biznesin tënd."
+  "assistant_works_from_settings": "Asistenti punon mbi bazën e rregullimeve dhe të dhënave të tua. Për rezultatet më të mira, rishiko rregullimet dhe preferencat e tua që të përputhen me mënyrën si e drejton biznesin tënd.",
+  "line_items_up_down": "Në një çmim, sasi ose zbritje: rreshti sipër ose poshtë",
+  "hidden_in_main_menu": "I fshehur në menynë kryesore të kësaj pajisjeje",
+  "show_in_menu": "Shfaq në meny"
 }

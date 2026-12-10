@@ -3439,5 +3439,8 @@
   "assistant_draft_not_sent": "Stranki še ni bilo nič poslano.",
   "assistant_hint_dictate": "Vprašajte, pišite ali narekujte…",
   "assistant_example_reminders": "Kako nastavim samodejne opomnike za svoje račune?",
-  "assistant_works_from_settings": "Pomočnik deluje na podlagi vaših nastavitev in zapisov. Za najboljše rezultate preglejte svoje nastavitve in želje, da se ujemajo z načinom, kako vodite svoje podjetje."
+  "assistant_works_from_settings": "Pomočnik deluje na podlagi vaših nastavitev in zapisov. Za najboljše rezultate preglejte svoje nastavitve in želje, da se ujemajo z načinom, kako vodite svoje podjetje.",
+  "line_items_up_down": "V ceni, količini ali popustu: vrstica zgoraj ali spodaj",
+  "hidden_in_main_menu": "Skrito v glavnem meniju te naprave",
+  "show_in_menu": "Prikaži v meniju"
 }

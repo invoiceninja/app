@@ -3356,5 +3356,8 @@
   "assistant_draft_not_sent": "Aún no se ha enviado al cliente.",
   "assistant_hint_dictate": "Pregunta, escribe o dicta…",
   "assistant_example_reminders": "¿Cómo configuro recordatorios automáticos para mis facturas?",
-  "assistant_works_from_settings": "El asistente trabaja a partir de tu configuración y tus registros. Para obtener los mejores resultados, revisa tu configuración y tus preferencias para que se ajusten a la forma en que gestionas tu negocio."
+  "assistant_works_from_settings": "El asistente trabaja a partir de tu configuración y tus registros. Para obtener los mejores resultados, revisa tu configuración y tus preferencias para que se ajusten a la forma en que gestionas tu negocio.",
+  "line_items_up_down": "En un precio, una cantidad o un descuento: la línea de arriba o de abajo",
+  "hidden_in_main_menu": "Oculto en el menú principal de este dispositivo",
+  "show_in_menu": "Mostrar en el menú"
 }

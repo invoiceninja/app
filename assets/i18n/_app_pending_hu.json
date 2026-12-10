@@ -3394,5 +3394,8 @@
   "assistant_draft_not_sent": "Még nem lett elküldve az ügyfélnek.",
   "assistant_hint_dictate": "Kérdezzen, gépeljen vagy diktáljon…",
   "assistant_example_reminders": "Hogyan állíthatok be automatikus emlékeztetőket a számláimhoz?",
-  "assistant_works_from_settings": "Az asszisztens az Ön beállításai és adatai alapján dolgozik. A legjobb eredmény érdekében tekintse át beállításait és preferenciáit, hogy azok illeszkedjenek ahhoz, ahogyan a vállalkozását vezeti."
+  "assistant_works_from_settings": "Az asszisztens az Ön beállításai és adatai alapján dolgozik. A legjobb eredmény érdekében tekintse át beállításait és preferenciáit, hogy azok illeszkedjenek ahhoz, ahogyan a vállalkozását vezeti.",
+  "line_items_up_down": "Árban, mennyiségben vagy kedvezményben: a fenti vagy lenti sor",
+  "hidden_in_main_menu": "Rejtve az eszköz főmenüjében",
+  "show_in_menu": "Megjelenítés a menüben"
 }

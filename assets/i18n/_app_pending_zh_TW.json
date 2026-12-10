@@ -3356,5 +3356,8 @@
   "assistant_draft_not_sent": "尚未傳送給客戶。",
   "assistant_hint_dictate": "提問、輸入或語音輸入…",
   "assistant_example_reminders": "如何為我的發票設定自動提醒？",
-  "assistant_works_from_settings": "助理會依據您的設定和記錄運作。為獲得最佳效果，請檢查您的設定和偏好，使其符合您的業務經營方式。"
+  "assistant_works_from_settings": "助理會依據您的設定和記錄運作。為獲得最佳效果，請檢查您的設定和偏好，使其符合您的業務經營方式。",
+  "line_items_up_down": "在價格、數量或折扣中：上一行或下一行",
+  "hidden_in_main_menu": "在此裝置的主選單中已隱藏",
+  "show_in_menu": "在選單中顯示"
 }

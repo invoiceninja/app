@@ -3361,5 +3361,8 @@
   "assistant_draft_not_sent": "Belum dikirim ke klien.",
   "assistant_hint_dictate": "Tanya, ketik, atau dikte…",
   "assistant_example_reminders": "Bagaimana cara mengatur pengingat otomatis untuk faktur saya?",
-  "assistant_works_from_settings": "Asisten bekerja berdasarkan pengaturan dan catatan Anda. Untuk hasil terbaik, tinjau pengaturan dan preferensi Anda agar sesuai dengan cara Anda menjalankan bisnis."
+  "assistant_works_from_settings": "Asisten bekerja berdasarkan pengaturan dan catatan Anda. Untuk hasil terbaik, tinjau pengaturan dan preferensi Anda agar sesuai dengan cara Anda menjalankan bisnis.",
+  "line_items_up_down": "Di harga, kuantitas, atau diskon: baris di atas atau di bawah",
+  "hidden_in_main_menu": "Disembunyikan di menu utama perangkat ini",
+  "show_in_menu": "Tampilkan di menu"
 }

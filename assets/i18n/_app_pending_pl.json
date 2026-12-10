@@ -3358,5 +3358,8 @@
   "assistant_draft_not_sent": "Nie została jeszcze wysłana do klienta.",
   "assistant_hint_dictate": "Zapytaj, wpisz lub podyktuj…",
   "assistant_example_reminders": "Jak ustawić automatyczne przypomnienia dla moich faktur?",
-  "assistant_works_from_settings": "Asystent działa na podstawie Twoich ustawień i danych. Aby uzyskać najlepsze wyniki, przejrzyj swoje ustawienia i preferencje, tak aby odpowiadały temu, jak prowadzisz swoją firmę."
+  "assistant_works_from_settings": "Asystent działa na podstawie Twoich ustawień i danych. Aby uzyskać najlepsze wyniki, przejrzyj swoje ustawienia i preferencje, tak aby odpowiadały temu, jak prowadzisz swoją firmę.",
+  "line_items_up_down": "W cenie, ilości lub rabacie: wiersz powyżej lub poniżej",
+  "hidden_in_main_menu": "Ukryte w menu głównym tego urządzenia",
+  "show_in_menu": "Pokaż w menu"
 }

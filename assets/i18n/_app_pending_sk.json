@@ -3356,5 +3356,8 @@
   "assistant_draft_not_sent": "Zákazníkovi ešte nebola odoslaná.",
   "assistant_hint_dictate": "Opýtajte sa, píšte alebo diktujte…",
   "assistant_example_reminders": "Ako nastavím automatické upomienky pre svoje faktúry?",
-  "assistant_works_from_settings": "Asistent vychádza z vašich nastavení a záznamov. Pre najlepšie výsledky skontrolujte svoje nastavenia a predvoľby, aby zodpovedali tomu, ako vediete svoju firmu."
+  "assistant_works_from_settings": "Asistent vychádza z vašich nastavení a záznamov. Pre najlepšie výsledky skontrolujte svoje nastavenia a predvoľby, aby zodpovedali tomu, ako vediete svoju firmu.",
+  "line_items_up_down": "V cene, množstve alebo zľave: riadok nad alebo pod",
+  "hidden_in_main_menu": "Skryté v hlavnej ponuke tohto zariadenia",
+  "show_in_menu": "Zobraziť v ponuke"
 }

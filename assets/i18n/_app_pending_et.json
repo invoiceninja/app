@@ -3356,5 +3356,8 @@
   "assistant_draft_not_sent": "Seda pole veel kliendile saadetud.",
   "assistant_hint_dictate": "Küsige, tippige või dikteerige…",
   "assistant_example_reminders": "Kuidas seadistada oma arvetele automaatsed meeldetuletused?",
-  "assistant_works_from_settings": "Assistent töötab teie seadete ja kirjete põhjal. Parimate tulemuste saamiseks vaadake oma seaded ja eelistused üle, et need vastaksid sellele, kuidas te oma äri ajate."
+  "assistant_works_from_settings": "Assistent töötab teie seadete ja kirjete põhjal. Parimate tulemuste saamiseks vaadake oma seaded ja eelistused üle, et need vastaksid sellele, kuidas te oma äri ajate.",
+  "line_items_up_down": "Hinnas, koguses või allahindluses: rida üleval või all",
+  "hidden_in_main_menu": "Selle seadme peamenüüs peidetud",
+  "show_in_menu": "Näita menüüs"
 }
