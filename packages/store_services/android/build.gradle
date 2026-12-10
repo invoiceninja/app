@@ -1,7 +1,8 @@
 // The store build's Android-only half of store_services: on-device receipt
 // OCR with Google ML Kit (docs/receipt-ocr.md), passkeys through Credential
-// Manager (docs/passkeys.md), and Stripe Terminal's device check and
-// permissions (StripeTerminalPlugin). ML Kit and the passkey provider are
+// Manager (docs/passkeys.md), Stripe Terminal's device check and
+// permissions (StripeTerminalPlugin) and the barcode scanner
+// (BarcodeScannerPlugin). ML Kit, the code scanner and the passkey provider are
 // non-free, and the Stripe channel is useless without Stripe's SDK, so this
 // folder must never reach the F-Droid build — tools/prepare_foss.sh deletes
 // it before F-Droid's scan, and the FOSS twin has no android/ at all.
@@ -43,4 +44,7 @@ dependencies {
     // already pulls, so Gradle resolves one copy.
     implementation 'androidx.credentials:credentials:1.6.0'
     implementation 'androidx.credentials:credentials-play-services-auth:1.6.0'
+    // The barcode scanner: Play Services' own camera screen, so the app needs
+    // no camera permission (docs/barcode-scanning.md).
+    implementation 'com.google.android.gms:play-services-code-scanner:16.1.0'
 }

@@ -851,7 +851,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Invoice Ninja uses the camera to photograph receipts and documents you attach to expenses and other records."
+            "value" : "Invoice Ninja uses the camera to photograph receipts and documents you attach to expenses and other records, and to scan product barcodes."
           }
         }
       }

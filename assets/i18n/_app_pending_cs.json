@@ -3446,5 +3446,8 @@
   "assistant_works_from_settings": "Asistent vychází z vašeho nastavení a záznamů. Pro nejlepší výsledky zkontrolujte svá nastavení a předvolby, aby odpovídaly tomu, jak vedete svou firmu.",
   "line_items_up_down": "V ceně, množství nebo slevě: řádek nad nebo pod",
   "hidden_in_main_menu": "Skryto v hlavní nabídce tohoto zařízení",
-  "show_in_menu": "Zobrazit v nabídce"
+  "show_in_menu": "Zobrazit v nabídce",
+  "scan_barcode": "Naskenovat čárový kód",
+  "scan_camera_denied": "Přístup ke kameře je vypnutý. Povolte ho v Nastavení, abyste mohli skenovat čárové kódy.",
+  "scan_failed": "Čárový kód se nepodařilo naskenovat. Zkuste to znovu."
 }

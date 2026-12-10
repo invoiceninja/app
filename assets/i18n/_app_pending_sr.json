@@ -3358,5 +3358,8 @@
   "assistant_works_from_settings": "Asistent radi na osnovu vaših podešavanja i zapisa. Za najbolje rezultate, pregledajte svoja podešavanja i preferencije kako bi odgovarali načinu na koji vodite svoje poslovanje.",
   "line_items_up_down": "U ceni, količini ili popustu: red iznad ili ispod",
   "hidden_in_main_menu": "Skriveno u glavnom meniju ovog uređaja",
-  "show_in_menu": "Prikaži u meniju"
+  "show_in_menu": "Prikaži u meniju",
+  "scan_barcode": "Skeniraj bar-kod",
+  "scan_camera_denied": "Pristup kameri je isključen. Dozvolite ga u Podešavanjima da biste skenirali bar-kodove.",
+  "scan_failed": "Bar-kod nije moguće skenirati. Pokušajte ponovo."
 }

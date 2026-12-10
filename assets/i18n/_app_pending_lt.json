@@ -3400,5 +3400,8 @@
   "assistant_works_from_settings": "Asistentas remiasi jūsų nustatymais ir įrašais. Kad rezultatai būtų geriausi, peržiūrėkite savo nustatymus ir nuostatas, kad jie atitiktų tai, kaip vedate savo verslą.",
   "line_items_up_down": "Kainoje, kiekyje ar nuolaidoje: eilutė aukščiau ar žemiau",
   "hidden_in_main_menu": "Paslėpta šio įrenginio pagrindiniame meniu",
-  "show_in_menu": "Rodyti meniu"
+  "show_in_menu": "Rodyti meniu",
+  "scan_barcode": "Nuskaityti brūkšninį kodą",
+  "scan_camera_denied": "Prieiga prie kameros išjungta. Leiskite ją nustatymuose, kad galėtumėte nuskaityti brūkšninius kodus.",
+  "scan_failed": "Brūkšninio kodo nuskaityti nepavyko. Bandykite dar kartą."
 }

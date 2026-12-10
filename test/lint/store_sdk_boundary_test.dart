@@ -305,8 +305,9 @@ void main() {
     }
   });
 
-  // ML Kit (receipt OCR, docs/receipt-ocr.md) is a Gradle artifact, not a
-  // pub package, so the import and lockfile checks above can't see it.
+  // ML Kit (receipt OCR, docs/receipt-ocr.md) and Google's code scanner
+  // (docs/barcode-scanning.md) are Gradle artifacts, not pub packages, so the
+  // import and lockfile checks above can't see them.
   group('ML Kit stays in the store package\'s Android plugin', () {
     test('no other Gradle file names it', () {
       final offenders = <String>[];
@@ -316,7 +317,9 @@ void main() {
           final name = f.uri.pathSegments.last;
           if (!name.startsWith('build.gradle')) continue;
           if (f.path.startsWith('packages/store_services/android/')) continue;
-          if (f.readAsStringSync().contains('com.google.mlkit')) {
+          final text = f.readAsStringSync();
+          if (text.contains('com.google.mlkit') ||
+              text.contains('play-services-code-scanner')) {
             offenders.add(f.path);
           }
         }

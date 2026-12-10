@@ -3448,5 +3448,8 @@
   "assistant_works_from_settings": "Asistents strādā, balstoties uz jūsu iestatījumiem un ierakstiem. Labākajam rezultātam pārskatiet savus iestatījumus un preferences, lai tie atbilstu tam, kā vadāt savu uzņēmumu.",
   "line_items_up_down": "Cenā, daudzumā vai atlaidē: rinda augstāk vai zemāk",
   "hidden_in_main_menu": "Paslēpts šīs ierīces galvenajā izvēlnē",
-  "show_in_menu": "Rādīt izvēlnē"
+  "show_in_menu": "Rādīt izvēlnē",
+  "scan_barcode": "Skenēt svītrkodu",
+  "scan_camera_denied": "Piekļuve kamerai ir izslēgta. Atļaujiet to iestatījumos, lai skenētu svītrkodus.",
+  "scan_failed": "Svītrkodu neizdevās noskenēt. Mēģiniet vēlreiz."
 }

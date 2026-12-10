@@ -16,6 +16,7 @@ import 'package:admin/app/corrupt_store_boot.dart';
 import 'package:admin/app/entity_links.dart';
 import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/comments_inbox_controller.dart';
+import 'package:admin/data/services/barcode_scanner.dart';
 import 'package:admin/data/services/cloudflare/cloudflare_clearance.dart';
 import 'package:admin/data/repositories/gallery_repository.dart';
 import 'package:admin/data/repositories/docuninja/docuninja_session.dart';
@@ -1260,6 +1261,9 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
         // New Expense reads receipts with it, as `ReceiptScanner?`: a screen
         // and its tests work without one (docs/receipt-ocr.md).
         Provider<ReceiptScanner>.value(value: widget.services.receiptScanner),
+        // The line-item picker's scan button, read as `BarcodeScanner?`
+        // (docs/barcode-scanning.md).
+        Provider<BarcodeScanner>.value(value: widget.services.barcodeScanner),
         // The Free plan client count, read as `ClientUsage?` by the clients
         // list, the Plan screen and the New-client gate, so a screen and its
         // tests work without one (docs/free-plan-limits.md).

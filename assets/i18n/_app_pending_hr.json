@@ -3361,5 +3361,8 @@
   "assistant_works_from_settings": "Asistent radi na temelju vaših postavki i zapisa. Za najbolje rezultate pregledajte svoje postavke i preferencije kako bi odgovarale načinu na koji vodite svoje poslovanje.",
   "line_items_up_down": "U cijeni, količini ili popustu: redak iznad ili ispod",
   "hidden_in_main_menu": "Skriveno u glavnom izborniku ovog uređaja",
-  "show_in_menu": "Prikaži u izborniku"
+  "show_in_menu": "Prikaži u izborniku",
+  "scan_barcode": "Skeniraj crtični kod",
+  "scan_camera_denied": "Pristup kameri je isključen. Dopustite ga u Postavkama za skeniranje crtičnih kodova.",
+  "scan_failed": "Crtični kod nije moguće skenirati. Pokušajte ponovno."
 }

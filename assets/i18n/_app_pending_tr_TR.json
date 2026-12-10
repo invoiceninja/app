@@ -3446,5 +3446,8 @@
   "assistant_works_from_settings": "Asistan, ayarlarınıza ve kayıtlarınıza göre çalışır. En iyi sonuçlar için ayarlarınızı ve tercihlerinizi gözden geçirerek işinizi yürütme şeklinize uygun olduklarından emin olun.",
   "line_items_up_down": "Fiyat, miktar veya iskontoda: üstteki veya alttaki satır",
   "hidden_in_main_menu": "Bu cihazın ana menüsünde gizli",
-  "show_in_menu": "Menüde göster"
+  "show_in_menu": "Menüde göster",
+  "scan_barcode": "Barkod tara",
+  "scan_camera_denied": "Kamera erişimi kapalı. Barkod taramak için Ayarlar'dan izin verin.",
+  "scan_failed": "Barkod taranamadı. Tekrar deneyin."
 }

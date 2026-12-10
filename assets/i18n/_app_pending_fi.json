@@ -3362,5 +3362,8 @@
   "assistant_works_from_settings": "Avustaja toimii asetustesi ja tietojesi pohjalta. Parhaan tuloksen saat, kun tarkistat asetuksesi ja mieltymyksesi vastaamaan sitä, miten pyörität liiketoimintaasi.",
   "line_items_up_down": "Hinnassa, määrässä tai alennuksessa: rivi ylempänä tai alempana",
   "hidden_in_main_menu": "Piilotettu tämän laitteen päävalikossa",
-  "show_in_menu": "Näytä valikossa"
+  "show_in_menu": "Näytä valikossa",
+  "scan_barcode": "Skannaa viivakoodi",
+  "scan_camera_denied": "Kameran käyttö on pois päältä. Salli se asetuksissa, jotta voit skannata viivakoodeja.",
+  "scan_failed": "Viivakoodia ei voitu skannata. Yritä uudelleen."
 }

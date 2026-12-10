@@ -18,9 +18,11 @@ import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/value/currency.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/data/repositories/search_fetch.dart';
+import 'package:admin/data/services/barcode_scanner.dart';
 import 'package:admin/domain/date_placeholders.dart';
 import 'package:admin/domain/entity_state.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/utils/haptics.dart';
 import 'package:admin/ui/core/widgets/back_dismissible_menu_anchor.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/overflow_tooltip_text.dart';
@@ -151,6 +153,14 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
   List<Product> _products = const [];
   StreamSubscription<List<Product>>? _productSub;
 
+  /// Whether this phone can scan a barcode (`docs/barcode-scanning.md`).
+  bool _canScan = false;
+
+  /// A scanned code still waiting for its product: ticked as soon as the
+  /// search for it holds exactly one product whose key or custom field is
+  /// the code. Dropped when the filter changes to anything else.
+  String? _pendingScan;
+
   /// The column the products are listed by ([DevicePrefKeys.productPickerSort]).
   late String _productSort;
 
@@ -223,6 +233,9 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
         services.devicePrefs.read(DevicePrefKeys.productPickerSort) ??
         ProductFieldIds.productKey;
     _subscribeProducts(initial: true);
+    context.read<BarcodeScanner?>()?.isSupported().then((ok) {
+      if (ok && mounted) setState(() => _canScan = true);
+    });
     _loadTasksAndExpenses();
     _loadLookupMaps();
     _loadRateContext();
@@ -630,6 +643,7 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
           setState(() {
             _products = _inSortOrder(rows);
             _loadingProducts = false;
+            _tickScannedProduct();
           });
         });
   }
@@ -637,6 +651,7 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
   void _onFilterChanged() {
     final next = _filterCtl.text;
     if (next == _filter) return;
+    if (next.trim() != _pendingScan) _pendingScan = null;
     setState(() => _filter = next);
     // Products: 250 ms debounce → re-subscribe with server `search=`.
     // Tasks/Expenses: in-memory list filter, no debounce.
@@ -940,11 +955,24 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
             vertical: 14,
           ),
           border: const InFieldOutlineBorder(),
-          suffixIcon: _filter.isEmpty
+          suffixIcon: _filter.isEmpty && !_canScan
               ? null
-              : IconButton(
-                  icon: const Icon(Icons.close, size: 18),
-                  onPressed: () => _filterCtl.clear(),
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_filter.isNotEmpty)
+                      IconButton(
+                        icon: const Icon(Icons.close, size: 18),
+                        tooltip: context.tr('clear'),
+                        onPressed: () => _filterCtl.clear(),
+                      ),
+                    if (_canScan)
+                      IconButton(
+                        icon: const Icon(Icons.qr_code_scanner, size: 20),
+                        tooltip: context.tr('scan_barcode'),
+                        onPressed: _scanBarcode,
+                      ),
+                  ],
                 ),
         ),
       ),
@@ -1034,6 +1062,58 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
         Notify.error(context, context.tr('could_not_save'), error: e);
       }
     }
+  }
+
+  /// Scans a barcode into the filter, as a handheld scanner types one, then
+  /// ticks the product it names ([_tickScannedProduct]). No match leaves the
+  /// search showing, with its Create row.
+  Future<void> _scanBarcode() async {
+    final scanner = context.read<BarcodeScanner?>();
+    if (scanner == null) return;
+    final String? code;
+    try {
+      code = await scanner.scan(title: context.tr('scan_barcode'));
+    } on BarcodeScanException catch (e) {
+      if (!mounted) return;
+      Notify.warning(
+        context,
+        context.tr(e.cameraDenied ? 'scan_camera_denied' : 'scan_failed'),
+      );
+      return;
+    }
+    if (code == null || !mounted) return;
+    unawaited(InHaptics.success());
+    final productsTab = _tabs.indexOf(_TabKind.products);
+    if (productsTab >= 0) _tabCtl.index = productsTab;
+    setState(() => _pendingScan = code);
+    _filterCtl.text = code;
+    // The same code again finds its rows already loaded.
+    setState(_tickScannedProduct);
+  }
+
+  /// Ticks the one product the pending scan names. Waits while the rows are
+  /// for another search, or hold none or several such products: the
+  /// server's answer can still bring it, and of several the user picks.
+  void _tickScannedProduct() {
+    final code = _pendingScan;
+    if (code == null || _productSearch != code) return;
+    final wanted = code.toLowerCase();
+    bool names(String value) => value.trim().toLowerCase() == wanted;
+    final hits = _products
+        .where(
+          (p) =>
+              names(p.productKey) ||
+              names(p.customValue1) ||
+              names(p.customValue2) ||
+              names(p.customValue3) ||
+              names(p.customValue4),
+        )
+        .toList(growable: false);
+    if (hits.length != 1) return;
+    final product = hits.single;
+    _pendingScan = null;
+    _selProducts.add(product.id);
+    _selectedProductsById[product.id] = product;
   }
 
   /// Enter in the filter creates when the create row is the only option on

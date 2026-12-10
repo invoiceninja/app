@@ -3445,5 +3445,8 @@
   "assistant_works_from_settings": "Assistenten jobber ut fra innstillingene og oppføringene dine. For best resultat bør du gå gjennom innstillingene og preferansene dine slik at de passer til måten du driver virksomheten din på.",
   "line_items_up_down": "I en pris, et antall eller en rabatt: linjen over eller under",
   "hidden_in_main_menu": "Skjult i hovedmenyen på denne enheten",
-  "show_in_menu": "Vis i menyen"
+  "show_in_menu": "Vis i menyen",
+  "scan_barcode": "Skann en strekkode",
+  "scan_camera_denied": "Kameratilgang er slått av. Tillat det i Innstillinger for å skanne strekkoder.",
+  "scan_failed": "Strekkoden kunne ikke skannes. Prøv igjen."
 }

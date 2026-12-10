@@ -3359,5 +3359,8 @@
   "assistant_works_from_settings": "Assistent töötab teie seadete ja kirjete põhjal. Parimate tulemuste saamiseks vaadake oma seaded ja eelistused üle, et need vastaksid sellele, kuidas te oma äri ajate.",
   "line_items_up_down": "Hinnas, koguses või allahindluses: rida üleval või all",
   "hidden_in_main_menu": "Selle seadme peamenüüs peidetud",
-  "show_in_menu": "Näita menüüs"
+  "show_in_menu": "Näita menüüs",
+  "scan_barcode": "Skanni vöötkood",
+  "scan_camera_denied": "Kaamera juurdepääs on välja lülitatud. Luba see seadetes, et vöötkoode skannida.",
+  "scan_failed": "Vöötkoodi ei õnnestunud skannida. Proovi uuesti."
 }

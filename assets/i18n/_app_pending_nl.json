@@ -3443,5 +3443,8 @@
   "assistant_hint_dictate": "Vraag, typ of dicteer…",
   "assistant_example_reminders": "Hoe stel ik automatische herinneringen in voor mijn facturen?",
   "assistant_works_from_settings": "De assistent werkt op basis van je instellingen en gegevens. Controleer voor de beste resultaten je instellingen en voorkeuren, zodat ze passen bij hoe je je bedrijf runt.",
-  "line_items_up_down": "In een prijs, aantal of korting: de regel erboven of eronder"
+  "line_items_up_down": "In een prijs, aantal of korting: de regel erboven of eronder",
+  "scan_barcode": "Barcode scannen",
+  "scan_camera_denied": "Cameratoegang staat uit. Sta het toe in Instellingen om barcodes te scannen.",
+  "scan_failed": "De barcode kon niet worden gescand. Probeer het opnieuw."
 }

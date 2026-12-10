@@ -81,7 +81,7 @@ Measured by scanning every Android plugin's `build.gradle` (2026-09):
 | `in_app_review` | `com.google.android.play:review`, `play-services-base` | Play's In-App Review sheet (`docs/review-prompt.md`); the twin's `StoreReview.isStoreBuild` is false, so F-Droid asks through the app's own card instead |
 | `mek_stripe_terminal` | `com.stripe:stripeterminal*` (with Play Services) | Stripe's closed-source Terminal SDK — in-person card payments (`docs/in-person-payments.md`); the twin's `StripeTerminal.isAvailable` is false, so F-Droid never offers them |
 | `sentry_flutter` | sentry-android (MIT) | Free, but F-Droid tags it with the *Tracking* anti-feature, and it is inert anyway without the `IN_SENTRY_DSN` define |
-| `store_services`' own Android plugin | `com.google.mlkit:text-recognition` (+ `datatransport` telemetry); `credentials-play-services-auth` | Google's proprietary OCR — receipt reading (`docs/receipt-ocr.md`); Play Services' Credential Manager provider for passkeys, so the F-Droid build has no passkey channel on Android and shows no passkey UI (`docs/passkeys.md`) |
+| `store_services`' own Android plugin | `com.google.mlkit:text-recognition` (+ `datatransport` telemetry); `play-services-code-scanner`; `credentials-play-services-auth` | Google's proprietary OCR — receipt reading (`docs/receipt-ocr.md`); Play Services' barcode scanner, so the F-Droid build has no scan button (`docs/barcode-scanning.md`); Play Services' Credential Manager provider for passkeys, so the F-Droid build has no passkey channel on Android and shows no passkey UI (`docs/passkeys.md`) |
 
 Everything else is androidx, Kotlin, Tink (`flutter_secure_storage`) or Apache Tika
 (`file_picker`). `jni` was pulled in only by Sentry. After the swap, `pub get` reports 16
@@ -108,8 +108,9 @@ pub-level checks can't see a Gradle artifact, so three others do:
   snapshot carries the folder back, uncommitted edits included.
 - **CI's classpath grep** names `com.google.mlkit`, `com.google.android.datatransport` and
   `com.stripe`, and a step fails if the folder survived prepare.
-- **`store_sdk_boundary_test`** fails a `com.google.mlkit` line in any other `build.gradle*`, an
-  `android/` folder in the twin, or a prepare script that stops deleting (or snapshotting) it.
+- **`store_sdk_boundary_test`** fails a `com.google.mlkit` or `play-services-code-scanner` line in
+  any other `build.gradle*`, an `android/` folder in the twin, or a prepare script that stops
+  deleting (or snapshotting) it.
 
 The lint test compares the two packages' public declarations. CI's `build-android-foss` job
 compiles the app against the twin.

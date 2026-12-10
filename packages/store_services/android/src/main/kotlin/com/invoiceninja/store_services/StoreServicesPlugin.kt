@@ -6,45 +6,52 @@ import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
 
 /**
  * The one Android plugin class store_services can declare (pubspec
- * `pluginClass`), hosting its three channels: receipt OCR
- * (`ReceiptOcrPlugin`), and passkeys (`PasskeysPlugin`) and Stripe Terminal's
- * device check and permissions (`StripeTerminalPlugin`), which also need the
- * activity.
+ * `pluginClass`), hosting its four channels: receipt OCR
+ * (`ReceiptOcrPlugin`), and passkeys (`PasskeysPlugin`), Stripe Terminal's
+ * device check and permissions (`StripeTerminalPlugin`) and the barcode
+ * scanner (`BarcodeScannerPlugin`), which also need the activity.
  */
 class StoreServicesPlugin : FlutterPlugin, ActivityAware {
   private val receiptOcr = ReceiptOcrPlugin()
   private val passkeys = PasskeysPlugin()
   private val stripeTerminal = StripeTerminalPlugin()
+  private val barcodeScanner = BarcodeScannerPlugin()
 
   override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
     receiptOcr.onAttachedToEngine(binding)
     passkeys.onAttachedToEngine(binding)
     stripeTerminal.onAttachedToEngine(binding)
+    barcodeScanner.onAttachedToEngine(binding)
   }
 
   override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
     receiptOcr.onDetachedFromEngine(binding)
     passkeys.onDetachedFromEngine(binding)
     stripeTerminal.onDetachedFromEngine(binding)
+    barcodeScanner.onDetachedFromEngine(binding)
   }
 
   override fun onAttachedToActivity(binding: ActivityPluginBinding) {
     passkeys.onAttachedToActivity(binding)
     stripeTerminal.onAttachedToActivity(binding)
+    barcodeScanner.onAttachedToActivity(binding)
   }
 
   override fun onDetachedFromActivityForConfigChanges() {
     passkeys.onDetachedFromActivityForConfigChanges()
     stripeTerminal.onDetachedFromActivityForConfigChanges()
+    barcodeScanner.onDetachedFromActivityForConfigChanges()
   }
 
   override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) {
     passkeys.onReattachedToActivityForConfigChanges(binding)
     stripeTerminal.onReattachedToActivityForConfigChanges(binding)
+    barcodeScanner.onReattachedToActivityForConfigChanges(binding)
   }
 
   override fun onDetachedFromActivity() {
     passkeys.onDetachedFromActivity()
     stripeTerminal.onDetachedFromActivity()
+    barcodeScanner.onDetachedFromActivity()
   }
 }

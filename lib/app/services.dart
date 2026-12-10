@@ -195,6 +195,7 @@ import 'package:admin/data/services/refresh_scheduler.dart';
 import 'package:admin/data/services/reports_api.dart';
 import 'package:admin/data/services/search_api.dart';
 import 'package:admin/data/services/pdf_raster.dart';
+import 'package:admin/data/services/barcode_scanner.dart';
 import 'package:admin/data/services/receipt_text_recognizer.dart';
 import 'package:admin/data/services/shared_intake_files.dart';
 import 'package:admin/data/services/smtp_api.dart';
@@ -1195,6 +1196,11 @@ class Services implements SidebarBadgeContext {
   /// The app-owned copies of files shared into the app from other ones, and
   /// the only code that deletes them.
   final SharedIntakeFiles sharedIntakeFiles;
+
+  /// Reads a barcode with the phone's camera, for the line-item picker
+  /// (`docs/barcode-scanning.md`). Provided at the root as `BarcodeScanner?`,
+  /// like [receiptScanner], so a screen's tests run without one.
+  late final BarcodeScanner barcodeScanner = ChannelBarcodeScanner();
 
   /// Reads a receipt photo or PDF into New Expense's fields, on the device
   /// (`docs/receipt-ocr.md`). Provided at the root as `ReceiptScanner?` —

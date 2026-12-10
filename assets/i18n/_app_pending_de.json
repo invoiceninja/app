@@ -3445,5 +3445,8 @@
   "assistant_draft_not_sent": "Noch nicht an den Kunden gesendet.",
   "assistant_hint_dictate": "Fragen, tippen oder diktieren…",
   "assistant_example_reminders": "Wie richte ich automatische Mahnungen für meine Rechnungen ein?",
-  "assistant_works_from_settings": "Der Assistent arbeitet mit Ihren Einstellungen und Daten. Für die besten Ergebnisse prüfen Sie Ihre Einstellungen und Präferenzen, damit sie zu Ihrer Arbeitsweise passen."
+  "assistant_works_from_settings": "Der Assistent arbeitet mit Ihren Einstellungen und Daten. Für die besten Ergebnisse prüfen Sie Ihre Einstellungen und Präferenzen, damit sie zu Ihrer Arbeitsweise passen.",
+  "scan_barcode": "Barcode scannen",
+  "scan_camera_denied": "Der Kamerazugriff ist aus. Erlaube ihn in den Einstellungen, um Barcodes zu scannen.",
+  "scan_failed": "Der Barcode konnte nicht gescannt werden. Versuche es erneut."
 }

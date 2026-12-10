@@ -3429,5 +3429,8 @@
   "assistant_works_from_settings": "Assistenten utgår från dina inställningar och uppgifter. För bästa resultat bör du gå igenom dina inställningar och preferenser så att de stämmer med hur du driver ditt företag.",
   "line_items_up_down": "I ett pris, ett antal eller en rabatt: raden ovanför eller nedanför",
   "hidden_in_main_menu": "Dold i den här enhetens huvudmeny",
-  "show_in_menu": "Visa i menyn"
+  "show_in_menu": "Visa i menyn",
+  "scan_barcode": "Skanna en streckkod",
+  "scan_camera_denied": "Kameraåtkomst är avstängd. Tillåt den i Inställningar för att skanna streckkoder.",
+  "scan_failed": "Streckkoden kunde inte skannas. Försök igen."
 }

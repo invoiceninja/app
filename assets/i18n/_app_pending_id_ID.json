@@ -3364,5 +3364,8 @@
   "assistant_works_from_settings": "Asisten bekerja berdasarkan pengaturan dan catatan Anda. Untuk hasil terbaik, tinjau pengaturan dan preferensi Anda agar sesuai dengan cara Anda menjalankan bisnis.",
   "line_items_up_down": "Di harga, kuantitas, atau diskon: baris di atas atau di bawah",
   "hidden_in_main_menu": "Disembunyikan di menu utama perangkat ini",
-  "show_in_menu": "Tampilkan di menu"
+  "show_in_menu": "Tampilkan di menu",
+  "scan_barcode": "Pindai barcode",
+  "scan_camera_denied": "Akses kamera nonaktif. Izinkan di Pengaturan untuk memindai barcode.",
+  "scan_failed": "Barcode tidak dapat dipindai. Coba lagi."
 }

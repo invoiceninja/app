@@ -1,3 +1,4 @@
+import AVFoundation
 import CoreBluetooth
 import CoreLocation
 import Flutter
@@ -5,6 +6,7 @@ import ImageIO
 import ProximityReader
 import UIKit
 import Vision
+import VisionKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -28,6 +30,9 @@ import Vision
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "StripeTerminal") {
       StripeTerminalBridge.register(messenger: registrar.messenger())
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "BarcodeScanner") {
+      BarcodeScanner.register(messenger: registrar.messenger())
     }
   }
 }
@@ -468,5 +473,150 @@ final class StripeTerminalBridge: NSObject, CLLocationManagerDelegate {
   func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
     if manager.authorizationStatus == .notDetermined { return }
     answerPending()
+  }
+}
+
+/// The iOS half of `invoice_ninja/barcode_scanner` (`BarcodeScanner`,
+/// docs/barcode-scanning.md): VisionKit's live scanner, full screen over the
+/// app, closed on the first code it reads. iOS 16+ on a device VisionKit
+/// supports; elsewhere `isAvailable` is false and the scan button hides.
+///
+/// `scan {title}` → the code, or nil when the user cancels. Errors carry a
+/// code only (`no_camera`, `busy`, `failed`), never what was scanned.
+enum BarcodeScanner {
+  /// Held so the handler outlives the registration call.
+  private static var channel: FlutterMethodChannel?
+
+  static func register(messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(
+      name: "invoice_ninja/barcode_scanner", binaryMessenger: messenger)
+    channel.setMethodCallHandler { call, result in
+      switch call.method {
+      case "isAvailable":
+        if #available(iOS 16.0, *) {
+          result(DataScannerViewController.isSupported)
+        } else {
+          result(false)
+        }
+      case "scan":
+        guard #available(iOS 16.0, *) else {
+          return result(FlutterError(code: "failed", message: nil, details: nil))
+        }
+        let title = (call.arguments as? [String: Any])?["title"] as? String ?? ""
+        BarcodeScanSession.start(title: title, result: result)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+    self.channel = channel
+  }
+}
+
+/// One scan: asks for the camera if it hasn't been asked yet, shows the
+/// scanner with a Cancel button, and answers exactly once.
+@available(iOS 16.0, *)
+final class BarcodeScanSession: NSObject, DataScannerViewControllerDelegate {
+  private static var current: BarcodeScanSession?
+
+  private var result: FlutterResult?
+  private var scanner: DataScannerViewController?
+
+  private init(result: @escaping FlutterResult) {
+    self.result = result
+  }
+
+  static func start(title: String, result: @escaping FlutterResult) {
+    guard current == nil else {
+      return result(FlutterError(code: "busy", message: nil, details: nil))
+    }
+    let session = BarcodeScanSession(result: result)
+    current = session
+    switch AVCaptureDevice.authorizationStatus(for: .video) {
+    case .authorized:
+      session.present(title: title)
+    case .notDetermined:
+      AVCaptureDevice.requestAccess(for: .video) { granted in
+        DispatchQueue.main.async {
+          if granted { session.present(title: title) } else { session.finish(error: "no_camera") }
+        }
+      }
+    default:
+      session.finish(error: "no_camera")
+    }
+  }
+
+  private func present(title: String) {
+    // isAvailable is false without camera access or under a restriction.
+    guard DataScannerViewController.isAvailable,
+      let root = UIApplication.shared.connectedScenes
+        .compactMap({ ($0 as? UIWindowScene)?.keyWindow?.rootViewController })
+        .first
+    else { return finish(error: "no_camera") }
+    var top = root
+    while let presented = top.presentedViewController { top = presented }
+
+    let scanner = DataScannerViewController(
+      recognizedDataTypes: [.barcode()],
+      qualityLevel: .balanced,
+      recognizesMultipleItems: false,
+      isHighFrameRateTrackingEnabled: false,
+      isPinchToZoomEnabled: true,
+      isGuidanceEnabled: true,
+      isHighlightingEnabled: true)
+    scanner.delegate = self
+    scanner.title = title
+    scanner.navigationItem.leftBarButtonItem = UIBarButtonItem(
+      systemItem: .cancel,
+      primaryAction: UIAction { [weak self] _ in self?.finish(code: nil) })
+    self.scanner = scanner
+    let nav = UINavigationController(rootViewController: scanner)
+    nav.modalPresentationStyle = .fullScreen
+    top.present(nav, animated: true) { [weak self] in
+      do {
+        try scanner.startScanning()
+      } catch {
+        self?.finish(error: "failed")
+      }
+    }
+  }
+
+  func dataScanner(
+    _ dataScanner: DataScannerViewController, didAdd addedItems: [RecognizedItem],
+    allItems: [RecognizedItem]
+  ) {
+    for item in addedItems {
+      if case .barcode(let code) = item, let value = code.payloadStringValue, !value.isEmpty {
+        return finish(code: value)
+      }
+    }
+  }
+
+  func dataScanner(
+    _ dataScanner: DataScannerViewController,
+    becameUnavailableWithError error: DataScannerViewController.ScanningUnavailable
+  ) {
+    finish(error: "no_camera")
+  }
+
+  private func finish(code: String?) {
+    reply(code)
+  }
+
+  private func finish(error: String) {
+    reply(FlutterError(code: error, message: nil, details: nil))
+  }
+
+  /// Answers once, then closes the scanner if it is showing.
+  private func reply(_ value: Any?) {
+    guard let result = result else { return }
+    self.result = nil
+    BarcodeScanSession.current = nil
+    scanner?.stopScanning()
+    if let nav = scanner?.navigationController, nav.presentingViewController != nil {
+      nav.dismiss(animated: true) { result(value) }
+    } else {
+      result(value)
+    }
+    scanner = nil
   }
 }

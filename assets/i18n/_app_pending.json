@@ -3651,5 +3651,8 @@
   "assistant_draft_not_sent": "It hasn't been sent to the client yet.",
   "assistant_hint_dictate": "Ask, type or dictate…",
   "assistant_example_reminders": "How do I set up automatic reminders for my invoices?",
-  "assistant_works_from_settings": "The assistant works from your settings and records. For the best results, review your settings and preferences so they match how you run your business."
+  "assistant_works_from_settings": "The assistant works from your settings and records. For the best results, review your settings and preferences so they match how you run your business.",
+  "scan_barcode": "Scan a barcode",
+  "scan_camera_denied": "Camera access is off. Allow it in Settings to scan barcodes.",
+  "scan_failed": "The barcode couldn't be scanned. Try again."
 }

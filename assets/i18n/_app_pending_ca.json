@@ -3363,5 +3363,8 @@
   "assistant_works_from_settings": "L'assistent treballa a partir dels vostres paràmetres i registres. Per obtenir els millors resultats, reviseu els paràmetres i les preferències perquè s'ajustin a la manera com gestioneu el vostre negoci.",
   "line_items_up_down": "En un preu, una quantitat o un descompte: la línia de dalt o de baix",
   "hidden_in_main_menu": "Amagat al menú principal d'aquest dispositiu",
-  "show_in_menu": "Mostra al menú"
+  "show_in_menu": "Mostra al menú",
+  "scan_barcode": "Escaneja un codi de barres",
+  "scan_camera_denied": "L'accés a la càmera està desactivat. Permet-lo a Configuració per escanejar codis de barres.",
+  "scan_failed": "No s'ha pogut escanejar el codi de barres. Torna-ho a provar."
 }

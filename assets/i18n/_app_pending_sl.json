@@ -3442,5 +3442,8 @@
   "assistant_works_from_settings": "Pomočnik deluje na podlagi vaših nastavitev in zapisov. Za najboljše rezultate preglejte svoje nastavitve in želje, da se ujemajo z načinom, kako vodite svoje podjetje.",
   "line_items_up_down": "V ceni, količini ali popustu: vrstica zgoraj ali spodaj",
   "hidden_in_main_menu": "Skrito v glavnem meniju te naprave",
-  "show_in_menu": "Prikaži v meniju"
+  "show_in_menu": "Prikaži v meniju",
+  "scan_barcode": "Skeniraj črtno kodo",
+  "scan_camera_denied": "Dostop do kamere je izklopljen. Dovolite ga v Nastavitvah za skeniranje črtnih kod.",
+  "scan_failed": "Črtne kode ni bilo mogoče skenirati. Poskusite znova."
 }

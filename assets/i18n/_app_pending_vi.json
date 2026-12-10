@@ -3325,5 +3325,8 @@
   "assistant_works_from_settings": "Trợ lý làm việc dựa trên cài đặt và dữ liệu của bạn. Để có kết quả tốt nhất, hãy xem lại cài đặt và tùy chọn của bạn sao cho phù hợp với cách bạn điều hành doanh nghiệp.",
   "line_items_up_down": "Trong giá, số lượng hoặc giảm giá: dòng trên hoặc dưới",
   "hidden_in_main_menu": "Đã ẩn trong menu chính của thiết bị này",
-  "show_in_menu": "Hiện trong menu"
+  "show_in_menu": "Hiện trong menu",
+  "scan_barcode": "Quét mã vạch",
+  "scan_camera_denied": "Quyền truy cập máy ảnh đang tắt. Hãy cho phép trong Cài đặt để quét mã vạch.",
+  "scan_failed": "Không thể quét mã vạch. Hãy thử lại."
 }

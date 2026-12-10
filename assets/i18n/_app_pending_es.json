@@ -3444,5 +3444,8 @@
   "assistant_works_from_settings": "El asistente trabaja a partir de su configuración y sus registros. Para obtener los mejores resultados, revise su configuración y sus preferencias para que se ajusten a la forma en que gestiona su negocio.",
   "line_items_up_down": "En un precio, una cantidad o un descuento: la línea de arriba o de abajo",
   "hidden_in_main_menu": "Oculto en el menú principal de este dispositivo",
-  "show_in_menu": "Mostrar en el menú"
+  "show_in_menu": "Mostrar en el menú",
+  "scan_barcode": "Escanear un código de barras",
+  "scan_camera_denied": "El acceso a la cámara está desactivado. Permítelo en Ajustes para escanear códigos de barras.",
+  "scan_failed": "No se pudo escanear el código de barras. Inténtalo de nuevo."
 }

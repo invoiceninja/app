@@ -3447,5 +3447,8 @@
   "assistant_works_from_settings": "助手根据您的设置和记录工作。为获得最佳效果，请检查您的设置和偏好，使其符合您的业务运营方式。",
   "line_items_up_down": "在价格、数量或折扣中：上一行或下一行",
   "hidden_in_main_menu": "在此设备的主菜单中已隐藏",
-  "show_in_menu": "在菜单中显示"
+  "show_in_menu": "在菜单中显示",
+  "scan_barcode": "扫描条形码",
+  "scan_camera_denied": "相机访问已关闭。请在设置中允许，以扫描条形码。",
+  "scan_failed": "无法扫描条形码。请重试。"
 }

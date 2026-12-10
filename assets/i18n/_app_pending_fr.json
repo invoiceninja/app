@@ -3442,5 +3442,8 @@
   "assistant_works_from_settings": "L'assistant s'appuie sur vos paramètres et vos données. Pour de meilleurs résultats, vérifiez vos paramètres et vos préférences afin qu'ils correspondent à la façon dont vous gérez votre entreprise.",
   "line_items_up_down": "Dans un prix, une quantité ou une remise : la ligne au-dessus ou en dessous",
   "hidden_in_main_menu": "Masqué dans le menu principal de cet appareil",
-  "show_in_menu": "Afficher dans le menu"
+  "show_in_menu": "Afficher dans le menu",
+  "scan_barcode": "Scanner un code-barres",
+  "scan_camera_denied": "L'accès à l'appareil photo est désactivé. Autorisez-le dans les Réglages pour scanner des codes-barres.",
+  "scan_failed": "Le code-barres n'a pas pu être scanné. Réessayez."
 }

@@ -3359,5 +3359,8 @@
   "assistant_works_from_settings": "O assistente trabalha com base nas suas definições e registos. Para obter os melhores resultados, reveja as suas definições e preferências para que correspondam à forma como gere o seu negócio.",
   "line_items_up_down": "Num preço, quantidade ou desconto: a linha acima ou abaixo",
   "hidden_in_main_menu": "Oculto no menu principal deste dispositivo",
-  "show_in_menu": "Mostrar no menu"
+  "show_in_menu": "Mostrar no menu",
+  "scan_barcode": "Digitalizar um código de barras",
+  "scan_camera_denied": "O acesso à câmara está desativado. Permita-o nas Definições para digitalizar códigos de barras.",
+  "scan_failed": "Não foi possível digitalizar o código de barras. Tente novamente."
 }
