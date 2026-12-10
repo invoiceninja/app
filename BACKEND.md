@@ -901,6 +901,18 @@ Open:
 
 `PdfBuilder::getTableTotals` prints public notes through `str_replace(["labels", "values"], ["", ""], …)`, and terms through `str_replace("labels", "", …)`, so those words vanish from the PDF wherever they appear, inside other words too ("Our values" prints "Our "). Seen on the Business design (a quote's public notes); the editor and the record screen show the text intact. The replace looks meant for the `$labels` / `$values` tokens only. Fix: drop the replace, or match only the tokens.
 
+### H11. Only four custom fields per record — **O** (feature request, beta feedback 2026-12-10)
+
+A user wants more than four custom fields on an invoice (a project number, a name, production details, a location and more). Every entity has exactly four columns (`custom_value1..4`), `company.custom_fields` labels four slots per entity (`invoice1..4`), and the PDF variables are `$invoice.custom1..4` (`HtmlEngine`, `MakesInvoiceValues` for line items). React and both apps share the limit. The ask: more slots, which means a migration on every entity table, four more keys per entity in `custom_fields`, the PDF variables, the filters (`custom_value*` in `QueryFilters`) and the exports. The client draws each slot from the company's `custom_fields`, so it would follow once the server sends more.
+
+### H12. No date range custom field type — **O** (feature request, beta feedback 2026-12-10)
+
+The same user wants a custom field holding a span, from one date to another. The types are `single_line_text`, `multi_line_text`, `switch`, `dropdown` (an option list) and `date`, and the PDF prints each through `Helpers::formatCustomFieldValue`, which formats a `date` with the company's date format and prints anything else verbatim. A range the client stored on its own (`2026-12-01|2026-12-05`) would print raw on the PDF, so it waits for the server: a `date_range` type, stored as two ISO dates, printed as two formatted dates. Today two `date` fields (from / to) do it, at the cost of two of the four slots (H11).
+
+### H13. A deleted project still holds its number — **O** (feature request, invoiceninja/app#243)
+
+`UpdateProjectRequest` (and the store request) checks `number` with `Rule::unique('projects')->where('company_id', …)`, which counts deleted and archived projects, so a number used once can never be reused. The user asks for deleted projects to free their number. Fix: ignore `is_deleted` rows in the rule (and decide whether archived ones count). The app shows the 422 under the field.
+
 ### R. Reports — what the client works around — **O**
 
 Found while rebuilding the Reports screen (2026-10), from `app/Export/CSV/BaseExport.php`, the
