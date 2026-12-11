@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
+import 'package:admin/app/sidebar_menu_controller.dart';
 import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/data/models/domain/enabled_modules.dart';
 import 'package:admin/domain/entity_type.dart';
@@ -78,21 +79,16 @@ class _AccountManagementEnabledModulesScreenState
                 spacing: 0,
                 children: [
                   for (final module in kEnabledModulesOrder)
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(context.tr(module.labelKey)),
-                      // On, but its row hidden in this device's main menu: the
-                      // menu would show nothing for it (invoiceninja/app#245).
-                      subtitle: isModuleEnabled(company.enabledModules, module)
-                          ? _HiddenInMenu(module: module)
-                          : null,
-                      value: isModuleEnabled(company.enabledModules, module),
+                    EnabledModuleTile(
+                      module: module,
+                      menu: services.sidebarMenu,
+                      enabled: isModuleEnabled(company.enabledModules, module),
                       // Gated on `ready`: the canonical company must be fetched
                       // before a toggle PUTs the whole row (else cached
                       // server-only defaults clobber the server).
                       onChanged: (!ready || _saving)
                           ? null
-                          : (_) => _onToggle(company, module),
+                          : () => _onToggle(company, module),
                     ),
                 ],
               ),
@@ -121,17 +117,28 @@ class _AccountManagementEnabledModulesScreenState
   }
 }
 
-/// "Hidden in this device's main menu", with a button that shows the row
-/// again, under a switched-on module whose menu row the user hid in Device
-/// Settings → Main menu. Nothing otherwise.
-class _HiddenInMenu extends StatelessWidget {
-  const _HiddenInMenu({required this.module});
+/// One module's switch. On, but its row hidden in this device's main menu, it
+/// says so with Show in menu, since the menu shows nothing for it
+/// (invoiceninja/app#245). Otherwise it has no second line: a subtitle that
+/// draws nothing still makes a `ListTile` two lines tall.
+class EnabledModuleTile extends StatelessWidget {
+  const EnabledModuleTile({
+    required this.module,
+    required this.menu,
+    required this.enabled,
+    required this.onChanged,
+    super.key,
+  });
 
   final EnabledModule module;
+  final SidebarMenuController menu;
+  final bool enabled;
+
+  /// Null disables the switch.
+  final VoidCallback? onChanged;
 
   @override
   Widget build(BuildContext context) {
-    final menu = context.read<Services>().sidebarMenu;
     final ids = {
       for (final type in EntityType.values)
         if (moduleForEntityType(type) == module) type.name,
@@ -139,18 +146,27 @@ class _HiddenInMenu extends StatelessWidget {
     return ListenableBuilder(
       listenable: menu,
       builder: (context, _) {
-        if (!ids.any(menu.isHidden)) return const SizedBox.shrink();
-        return Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: InSpacing.sm,
-          children: [
-            Text(context.tr('hidden_in_main_menu')),
-            TextButton(
-              key: ValueKey('show_in_menu_${module.labelKey}'),
-              onPressed: () => menu.showEntries(ids),
-              child: Text(context.tr('show_in_menu')),
-            ),
-          ],
+        final hidden = enabled && ids.any(menu.isHidden);
+        final onChanged = this.onChanged;
+        return SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(context.tr(module.labelKey)),
+          subtitle: hidden
+              ? Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: InSpacing.sm,
+                  children: [
+                    Text(context.tr('hidden_in_main_menu')),
+                    TextButton(
+                      key: ValueKey('show_in_menu_${module.labelKey}'),
+                      onPressed: () => menu.showEntries(ids),
+                      child: Text(context.tr('show_in_menu')),
+                    ),
+                  ],
+                )
+              : null,
+          value: enabled,
+          onChanged: onChanged == null ? null : (_) => onChanged(),
         );
       },
     );
