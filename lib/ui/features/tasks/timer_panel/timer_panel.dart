@@ -222,17 +222,27 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
     }
   }
 
+  /// A start or New task in flight: a second tap meanwhile (the create reads
+  /// settings and statuses first) would make a second running task.
+  bool _starting = false;
+
   /// Starts [task]; with [switchFrom], stops that one only once the start
   /// worked, so a switch that fails loses no time.
   Future<void> _start(Task task, {PanelTimer? switchFrom}) async {
     final companyId = _c.activeCompanyId;
-    if (companyId == null) return;
-    final ok = await TaskActions.startFromPanel(
-      context,
-      _services,
-      companyId,
-      task,
-    );
+    if (companyId == null || _starting) return;
+    _starting = true;
+    final bool ok;
+    try {
+      ok = await TaskActions.startFromPanel(
+        context,
+        _services,
+        companyId,
+        task,
+      );
+    } finally {
+      _starting = false;
+    }
     if (!ok) return;
     unawaited(InHaptics.light());
     if (switchFrom != null) await _c.stop(switchFrom);
@@ -242,13 +252,19 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
   /// The New task row and Go: a running task named [name], In progress.
   Future<void> _create(String name, {PanelTimer? switchFrom}) async {
     final companyId = _c.activeCompanyId;
-    if (companyId == null || name.trim().isEmpty) return;
-    final id = await TaskActions.createInBackground(
-      _services,
-      companyId: companyId,
-      description: name.trim(),
-      tr: context.trBundled,
-    );
+    if (companyId == null || name.trim().isEmpty || _starting) return;
+    _starting = true;
+    final String? id;
+    try {
+      id = await TaskActions.createInBackground(
+        _services,
+        companyId: companyId,
+        description: name.trim(),
+        tr: context.trBundled,
+      );
+    } finally {
+      _starting = false;
+    }
     if (id == null) {
       if (mounted) Notify.error(context, context.tr('an_error_occurred'));
       return;
@@ -318,8 +334,10 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
     final stopped = _c.stoppedAt(now);
     final activeId = _c.activeCompanyId;
     final out = <Widget>[];
-    final verb = timerStartVerb(running.length);
-    final switchFrom = verb == TimerStartVerb.switchTo ? running.single : null;
+    final switchFrom = _switchFromOf(running);
+    final verb = switchFrom == null
+        ? TimerStartVerb.start
+        : TimerStartVerb.switchTo;
     final stoppable = [
       for (final t in running)
         if (t.canStop && !t.inForm) t,
@@ -472,20 +490,34 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
     return out;
   }
 
+  /// The timer a start here switches from: the one running, when the panel
+  /// can stop it. One it can't (a `tmp_` task not yet synced, or open in its
+  /// edit form) would run on beside the new one, so the start is a plain
+  /// Start instead of a Switch that only half happens.
+  static PanelTimer? _switchFromOf(List<PanelTimer> running) {
+    if (timerStartVerb(running.length) != TimerStartVerb.switchTo) {
+      return null;
+    }
+    final only = running.single;
+    return only.canStop && !only.inForm ? only : null;
+  }
+
   String? _startCaption(BuildContext context, List<PanelTimer> running) {
     if (running.isEmpty) return null;
-    if (running.length == 1) {
-      return context.tr('timer_starts_then_stops', {
-        'name': running.single.title,
-      });
+    final switchFrom = _switchFromOf(running);
+    if (switchFrom != null) {
+      return context.tr('timer_starts_then_stops', {'name': switchFrom.title});
     }
+    if (running.length == 1) return null;
     return context.tr('timer_starts_alongside', {'count': '${running.length}'});
   }
 
   List<Widget> _searchBody(BuildContext context) {
     final running = _c.running;
-    final verb = timerStartVerb(running.length);
-    final switchFrom = verb == TimerStartVerb.switchTo ? running.single : null;
+    final switchFrom = _switchFromOf(running);
+    final verb = switchFrom == null
+        ? TimerStartVerb.start
+        : TimerStartVerb.switchTo;
     final activeId = _c.activeCompanyId ?? '';
     final name = _query.text.trim();
     return [
@@ -540,11 +572,7 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
           textCapitalization: TextCapitalization.sentences,
           textInputAction: TextInputAction.go,
           onSubmitted: (value) {
-            final running = _c.running;
-            final switchFrom =
-                timerStartVerb(running.length) == TimerStartVerb.switchTo
-                ? running.single
-                : null;
+            final switchFrom = _switchFromOf(_c.running);
             if (_matches.isNotEmpty) {
               unawaited(_start(_matches.first.task, switchFrom: switchFrom));
             } else if (_canCreate) {
@@ -1827,25 +1855,34 @@ class _TimerPopoverRoute extends PopupRoute<void> {
     final tokens = context.inTheme;
     final size = MediaQuery.sizeOf(context);
     final padding = MediaQuery.paddingOf(context);
+    // A popup route avoids no keyboard by itself: without this the soft
+    // keyboard (a tablet) covered "What are you working on?" as it was typed
+    // in. The layout area ends at the keyboard, so the popover moves up and
+    // shrinks to stay above it.
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final bottomEdge = keyboard > padding.bottom ? keyboard : padding.bottom;
     final above = anchor.center.dy > size.height / 2;
     final maxHeight = above
         ? anchor.top - 8 - padding.top - 8
-        : size.height - anchor.bottom - 8 - padding.bottom - 8;
-    return CustomSingleChildLayout(
-      delegate: _PopoverLayout(anchor: anchor, above: above),
-      child: SizedBox(
-        width: 392,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: maxHeight.clamp(240, 900)),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(InRadii.r3),
-              boxShadow: tokens.shadow2,
-              border: Border.all(color: tokens.border),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(InRadii.r3),
-              child: Builder(builder: builder),
+        : size.height - anchor.bottom - 8 - bottomEdge - 8;
+    return Padding(
+      padding: EdgeInsets.only(bottom: keyboard),
+      child: CustomSingleChildLayout(
+        delegate: _PopoverLayout(anchor: anchor, above: above),
+        child: SizedBox(
+          width: 392,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: maxHeight.clamp(240, 900)),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(InRadii.r3),
+                boxShadow: tokens.shadow2,
+                border: Border.all(color: tokens.border),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(InRadii.r3),
+                child: Builder(builder: builder),
+              ),
             ),
           ),
         ),

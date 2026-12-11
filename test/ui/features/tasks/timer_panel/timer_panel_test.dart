@@ -128,6 +128,29 @@ void main() {
     await unmountPanel(tester, f);
   });
 
+  testWidgets('one timer the panel cannot stop (not synced yet): a start is '
+      'a plain Start, never a Switch that leaves both running', (tester) async {
+    phoneView(tester);
+    final f = await panelFixture(tester);
+    await tester.runAsync(() async {
+      await seedTask(
+        f,
+        id: 'tmp_new',
+        name: 'Website redesign',
+        start: ago(const Duration(minutes: 30)),
+      );
+      await seedRecent(f);
+    });
+    await tester.pumpWidget(panelHost(f.services));
+    await open(tester);
+
+    expect(find.text('Switch To'), findsNothing);
+    expect(find.text('Switch'), findsNothing);
+    expect(find.textContaining('then stops'), findsNothing);
+    expect(find.text('Start'), findsNWidgets(2));
+    await unmountPanel(tester, f);
+  });
+
   testWidgets('several timers: newest first, Running · 2 with Stop all, and '
       'starts go alongside', (tester) async {
     phoneView(tester);
@@ -271,6 +294,27 @@ void main() {
     await unmountPanel(tester, f);
   });
 
+  testWidgets('New task tapped twice while it is being made makes one task', (
+    tester,
+  ) async {
+    phoneView(tester);
+    final f = await panelFixture(tester);
+    await tester.runAsync(() => seedRecent(f));
+    await tester.pumpWidget(panelHost(f.services));
+    await open(tester);
+
+    await tester.enterText(find.byType(TextField), 'Logo');
+    await settle(tester);
+    await tester.tap(find.text('New task “Logo”'));
+    await tester.tap(find.text('New task “Logo”'));
+    await settle(tester);
+    final made = await tester.runAsync(
+      () => f.services.tasks.watchRunningList(companyId: 'co1', limit: 5).first,
+    );
+    expect(made!.length, 1);
+    await unmountPanel(tester, f);
+  });
+
   testWidgets("another company's timer stops in place, queued until that "
       'company is opened; its Undo Stop takes the stop back', (tester) async {
     phoneView(tester);
@@ -407,6 +451,31 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(TimerPanelContent), findsNothing);
+    await unmountPanel(tester, f);
+  });
+
+  testWidgets("a tablet's popover stays above the soft keyboard, so the "
+      'field typed in is seen', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final f = await panelFixture(tester);
+    await tester.runAsync(() => seedRecent(f));
+    await tester.pumpWidget(panelHost(f.services, dock: false));
+    await settle(tester);
+    await tester.tap(find.byTooltip('Timers'));
+    await settle(tester);
+    await tester.pump(const Duration(milliseconds: 300));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 560);
+    await tester.pump();
+    final field = tester.getRect(
+      find.descendant(
+        of: find.byType(TimerPanelContent),
+        matching: find.byType(TextField),
+      ),
+    );
+    expect(field.bottom, lessThanOrEqualTo(800 - 560));
+    tester.view.resetViewInsets();
     await unmountPanel(tester, f);
   });
 
