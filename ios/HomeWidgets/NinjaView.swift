@@ -6,8 +6,8 @@
   // scale, `u` points per logo unit, for every part. Every part that moves is
   // a built-in transform (docs/timer-everywhere.md: a Live Activity animates
   // built-in modifiers; a custom Shape's interpolation isn't promised): the
-  // flap is a positive scale at its hinge (thrown open, it is a second,
-  // mirrored flap: never a scale through zero), the eyes are capsules, the
+  // flap is a positive scale at its hinge (never a scale through zero: it
+  // cuts, spike 1e), the eyes are capsules, the
   // stamped back is a second face turned with rotation3DEffect, the stage is
   // scale / rotation / offset, and the sun is a view of its own. Nothing is
   // stroked: the traced pieces are the logo's paper exactly, so its dark lines
@@ -15,11 +15,15 @@
   // checked against the app icon in
   // ~/.claude/plans/timer-everywhere-design/logo-match.
   //
-  // A move is a run of content-state updates, one `NinjaBeat` each
-  // (NinjaCast.swift); this view gives every part the animation that suits
-  // the beat it is going to. With `moving` false (Animate the Icon off,
-  // Reduce Motion, Always-On, or an update that isn't a move's) every part
-  // takes the still path: a clean cut.
+  // A move is ONE content-state update (NinjaCast.swift): each part of the
+  // pose goes to its new place on the move's own spring and delay
+  // (`NinjaBase`), each part on its own view (the stage, the brow and its
+  // line, each eye's lids, the eyes' place, the sun), and an excursion is a
+  // spring's own bounce past where the part is going. What is drawn once
+  // they have played is the new pose, whatever the system drops or merges:
+  // nothing is ever held off it. With `moving` false
+  // (Animate the Icon off, Reduce Motion, Always-On, or an update that isn't
+  // a move's) every part takes the still path: a clean cut.
 
   private typealias LogoPoints = [(CGFloat, CGFloat)]
 
@@ -87,17 +91,6 @@
     }
   }
 
-  /// A shut, smiling eye: an arch.
-  private struct Arch: Shape {
-    func path(in rect: CGRect) -> Path {
-      var p = Path()
-      p.addArc(
-        center: CGPoint(x: rect.midX, y: rect.maxY), radius: rect.width / 2,
-        startAngle: .degrees(200), endAngle: .degrees(340), clockwise: false)
-      return p
-    }
-  }
-
   /// The sun of the Mac's sunrise: a disc and eight rays.
   private struct Sun: Shape {
     func path(in rect: CGRect) -> Path {
@@ -128,53 +121,54 @@
 
     /// One moving part: [animation] when [moving], else the still path. The
     /// only way this file animates anything (`ninja_motion_still_path_test`).
-    func ninjaMove<V: Equatable>(_ moving: Bool, _ animation: Animation, value: V) -> some View {
+    func ninjaMove<V: Equatable>(_ moving: Bool, _ animation: Animation?, value: V) -> some View {
       transition(.identity).contentTransition(.identity)
         .animation(moving ? animation : nil, value: value)
     }
   }
 
-  /// Every number the drawing needs for one beat: the Mac's `Pose` fields.
+  extension NinjaCurve {
+    var spring: Animation { .spring(duration: duration, bounce: bounce).delay(delay) }
+  }
+
+  /// Every number the drawing needs for one pose: the Mac's `Pose` fields.
+  /// A move is the way from one of these to the next, so an opening pose is
+  /// set where the move's springs want to start. Nothing leans: in the
+  /// Simulator a stage turning from a lean to upright drew the whole move as
+  /// a cut (docs/timer-everywhere.md § A move plays inside one update).
   struct NinjaFrame: Equatable {
-    /// 0 shut, 1 the logo's brow, 1.5 raised, past ~2.2 thrown open.
+    /// 0 shut, 1 the logo's brow, 1.3 raised.
     var flap: CGFloat = 1
     /// How far the eyes have come up out of the pocket.
     var rise: CGFloat = 1
-    /// 1 open, 0 shut, -1 shut and smiling.
+    /// 1 open, 0 shut.
     var left: CGFloat = 1
     var right: CGFloat = 1
     /// Where they look: 1 is at the time.
     var look: CGFloat = 0
-    var eyes: CGFloat = 1
     /// Its height; the width gives way, so that it keeps its volume.
     var tall: CGFloat = 1
-    /// In degrees, towards the time.
-    var tilt: CGFloat = 0
-    /// Off the ground, in envelope heights.
-    var lift: CGFloat = 0
     var turned = false
     var amber = false
-    /// 0 gone, 1 just showing behind it, 2 up.
-    var sun: CGFloat = 0
-    /// Moves played inside one update, with per-part delays.
-    var crack = false
-    var hop = false
+    /// The sun just showing behind it (sunrise's opening); else up, and gone.
+    var sun = false
 
     init(_ beat: NinjaBeat) {
       switch beat {
-      case .awake: break
       case .doze: flap = 0.85; left = 0; right = 0
       case .wary: flap = 1.2; look = 1; left = 0.4; right = 0.4; amber = true
       case .stamped: turned = true
-      case .asleep: flap = 0; rise = 0; tall = 0.86
-      case .dawn: flap = 0; rise = 0; tall = 0.8; sun = 1
-      case .pop: flap = 2.8; eyes = 1.15; look = 0.6; tall = 1.14; lift = 0.1
-      case .crack: flap = 1.1; left = 0.45; right = 0.45; crack = true
-      case .sunUp: flap = 1.5; look = -0.8; tall = 1.08; sun = 2
-      case .wink: flap = 1.4; right = -1; look = 1; tilt = 6; tall = 1.02
-      case .exhale: flap = 1.5; left = -1; right = -1; tall = 0.86
-      case .crouch: tall = 0.88
-      case .salute: flap = 1.9; tall = 1.06; hop = true
+      // Down in the pocket, the eyes half shut, ready to come up.
+      case .asleep: flap = 0; rise = 0; tall = 0.84; left = 0.45; right = 0.45
+      // Nodded off, deeper: sunk lower, the eyes nearly shut.
+      case .nod: flap = 0; rise = 0; tall = 0.78; left = 0.3; right = 0.3
+      case .dawn: flap = 0; rise = 0; tall = 0.8; left = 0.45; right = 0.45; sun = true
+      case .crouch: tall = 0.84; flap = 0.7
+      // Upright, so a stop never holds a lean.
+      case .wink: flap = 1.3; right = 0; look = 0.8
+      case .exhale: flap = 1.3; left = 0; right = 0; tall = 0.94
+      // The running picture, and the old build's passing frames (never drawn).
+      case .awake, .pop, .crack, .sunUp, .salute: break
       }
     }
   }
@@ -185,8 +179,10 @@
     let width: CGFloat
     /// A small badge at the top corner: "?" when wary, a count of timers.
     var badge: String? = nil
-    /// This update is a move's: animate to [pose].
+    /// This update animates.
     var moving = false
+    /// The move the state carries and its update: a new one plays the move.
+    var cue: NinjaCue = .none
     var paper = Color(red: 0.96, green: 0.95, blue: 0.93)
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -198,6 +194,12 @@
     private static let sunColor = Color(red: 1.0, green: 0.76, blue: 0.22)
     private let ink = Color.black
 
+    /// What every animation fires on: a new pose, or a new move.
+    struct Key: Equatable {
+      var pose: NinjaBeat
+      var cue: NinjaCue
+    }
+
     /// The view checks again what the app checked before sending (MOTION.md
     /// rule 2): Reduce Motion, and Always-On's dim screen.
     private var animated: Bool { moving && !reduceMotion && !dim }
@@ -207,12 +209,14 @@
       let h = width * Logo.body.height / Logo.body.width
       let u = width / Logo.body.width
       let m = animated
+      let key = Key(pose: pose, cue: cue)
+      let base = cue.move?.base ?? NinjaBase()
       ZStack {
-        sun(v, h: h)
-        front(v, u: u)
+        sun(v, h: h, base: base, key: key)
+        front(v, u: u, base: base, key: key)
           .rotation3DEffect(.degrees(v.turned ? 90 : 0), axis: (0, 1, 0), perspective: 0.6)
           .opacity(v.turned ? 0 : 1)
-          .ninjaMove(m, .spring(duration: 0.3, bounce: 0), value: pose)
+          .ninjaMove(m, .spring(duration: 0.3, bounce: 0), value: key)
         // Green and stamped from its first frame, so the white address side
         // never shows; the back comes round half a spring later, and the
         // stamp lands with the turn (FINAL-ANIMATION-REVIEW.md must-change 3).
@@ -221,32 +225,15 @@
           .rotation3DEffect(.degrees(v.turned ? 0 : -90), axis: (0, 1, 0), perspective: 0.6)
           .opacity(v.turned ? 1 : 0)
           .ninjaMove(
-            m, .spring(duration: 0.32, bounce: 0.25).delay(v.turned ? 0.15 : 0), value: pose)
+            m, .spring(duration: 0.32, bounce: 0.25).delay(v.turned ? 0.15 : 0), value: key)
       }
       .frame(width: width, height: h)
-      // The stage: tall keeps its volume, the tilt leans on the corner nearer
-      // the time, the lift hops.
+      // The stage: tall keeps its volume. One transform on one curve: a Live
+      // Activity draws the transforms on one view as one, so a second layer
+      // here could never keep a timing of its own (docs/timer-everywhere.md
+      // § A move plays inside one update).
       .scaleEffect(x: 1 / sqrt(v.tall), y: v.tall, anchor: .bottom)
-      .rotationEffect(.degrees(v.tilt), anchor: .bottomTrailing)
-      .offset(y: -v.lift * h)
-      .ninjaMove(m, stage(pose), value: pose)
-      // Crack neck, in one update: three turns that sum to nothing, each
-      // starting later. Leaving it, all three go back on one spring, so
-      // their sum stays at nothing.
-      .rotationEffect(.degrees(v.crack ? 5 : 0), anchor: .bottom)
-      .ninjaMove(m, v.crack ? .spring(duration: 0.16, bounce: 0).delay(0.3) : Self.undo, value: pose)
-      .rotationEffect(.degrees(v.crack ? -10 : 0), anchor: .bottom)
-      .ninjaMove(
-        m, v.crack ? .spring(duration: 0.18, bounce: 0).delay(0.55) : Self.undo, value: pose)
-      .rotationEffect(.degrees(v.crack ? 5 : 0), anchor: .bottom)
-      .ninjaMove(
-        m, v.crack ? .spring(duration: 0.24, bounce: 0.3).delay(0.82) : Self.undo, value: pose)
-      // The salute's hop, the same way: up, then down a beat later.
-      .offset(y: v.hop ? -0.35 * h : 0)
-      .ninjaMove(m, v.hop ? .spring(duration: 0.18, bounce: 0) : Self.undo, value: pose)
-      .offset(y: v.hop ? 0.35 * h : 0)
-      .ninjaMove(
-        m, v.hop ? .spring(duration: 0.24, bounce: 0.35).delay(0.2) : Self.undo, value: pose)
+      .ninjaMove(m, base.stage.spring, value: key)
       .overlay(alignment: .topTrailing) {
         if let badge {
           Text(verbatim: badge)
@@ -264,69 +251,29 @@
       .accessibilityHidden(true)
     }
 
-    /// What every in-update layer goes back on: one curve for all of them.
-    private static let undo = Animation.spring(duration: 0.3, bounce: 0)
-
-    private func stage(_ to: NinjaBeat) -> Animation {
-      switch to {
-      case .pop: .spring(duration: 0.4, bounce: 0.5)
-      // The brow lands.
-      case .awake: .spring(duration: 0.5, bounce: 0.45)
-      case .sunUp: .spring(duration: 1.0, bounce: 0.15)
-      // Relief: no bounce.
-      case .exhale: .easeInOut(duration: 1.0)
-      case .wink: .spring(duration: 0.4, bounce: 0.4)
-      case .salute: .spring(duration: 0.35, bounce: 0.5)
-      default: .spring(duration: 0.4, bounce: 0.3)
-      }
-    }
-
-    private func flapAnimation(_ to: NinjaBeat) -> Animation {
-      switch to {
-      case .pop: .spring(duration: 0.34, bounce: 0.55)
-      case .awake: .spring(duration: 0.42, bounce: 0.55).delay(0.05)
-      case .sunUp: .easeOut(duration: 0.7).delay(0.25)
-      case .exhale: .easeInOut(duration: 0.8)
-      default: .spring(duration: 0.34, bounce: 0.5)
-      }
-    }
-
-    private func eyeAnimation(_ to: NinjaBeat) -> Animation {
-      switch to {
-      // The eyes come a beat after the flap.
-      case .pop: .spring(duration: 0.3, bounce: 0.35).delay(0.14)
-      case .sunUp: .easeOut(duration: 0.5).delay(0.35)
-      case .exhale: .easeInOut(duration: 0.5).delay(0.1)
-      default: .spring(duration: 0.3, bounce: 0.3).delay(0.1)
-      }
-    }
-
-    private func sun(_ v: NinjaFrame, h: CGFloat) -> some View {
+    private func sun(_ v: NinjaFrame, h: CGFloat, base: NinjaBase, key: Key) -> some View {
       let size = width * 0.5
       // Behind the envelope, to the left: just showing over its top edge,
-      // then up, then gone.
-      let low = v.sun > 0.5 && v.sun < 1.5
+      // then up (its place, a layout change), then gone.
       return Sun()
         .fill(Self.sunColor)
         .frame(width: size, height: size)
-        .scaleEffect(v.sun > 0.5 ? 1 : 0.6)
-        .opacity(v.sun > 0.5 ? 1 : 0)
-        .offset(x: -0.27 * width, y: (low ? -0.3 : -0.9) * h)
-        .ninjaMove(
-          animated, v.sun > 1.5 ? .easeOut(duration: 1.1) : .easeIn(duration: 0.35), value: pose)
+        .opacity(v.sun ? 1 : 0)
+        .ninjaMove(animated, base.sunFade.spring, value: key)
+        .position(x: width * 0.23, y: (v.sun ? 0.2 : -0.4) * h)
+        .ninjaMove(animated, base.sun.spring, value: key)
     }
 
-    private func front(_ v: NinjaFrame, u: CGFloat) -> some View {
+    private func front(_ v: NinjaFrame, u: CGFloat, base: NinjaBase, key: Key) -> some View {
       let face = LogoShape(points: Logo.shut)
       let tint = v.amber ? Self.amber : paper
       // The pieces of paper are the trace's own shapes, unstroked: the dark
       // lines of the logo are the ink showing between them.
       // The flap, hinged on the top edge: k is its depth against shut (1),
-      // the brow at browScale, raised past it, flat at 0. The brow piece is
-      // drawn at k / browScale of the traced brow, and the dark line under it
-      // scaled to keep the logo's weight at the middle. Past flat it is thrown
-      // open: a second, mirrored flap above the edge. Every scale is positive
-      // (a scale through zero cuts: spike 1e).
+      // the brow at browScale, raised past it. The brow piece is drawn at
+      // k / browScale of the traced brow, and the dark line under it scaled
+      // to keep the logo's weight at the middle. Every scale is positive (a
+      // scale through zero cuts: spike 1e).
       let k = 1 - (1 - Logo.browScale) * v.flap
       let s = max(0.001, k) / Logo.browScale
       // Capped: shut (s 2.15) the line would reach past the face into the side
@@ -344,8 +291,8 @@
         // grown half a line into the dark lines round it, never to its own
         // edge, which would leave a pale hairline there.
         ZStack {
-          eye(v.left, x: Logo.eyeCentres[0], v, u: u)
-          eye(v.right, x: Logo.eyeCentres[1], v, u: u)
+          eye(v.left, x: Logo.eyeCentres[0], v, u: u, base: base, key: key)
+          eye(v.right, x: Logo.eyeCentres[1], v, u: u, base: base, key: key)
         }
         .mask {
           ZStack {
@@ -355,15 +302,10 @@
         }
         LogoShape(points: Logo.underBrowInk).fill(ink)
           .scaleEffect(x: 1, y: line, anchor: .top)
-          .ninjaMove(animated, flapAnimation(pose), value: pose)
+          .ninjaMove(animated, base.flap.spring, value: key)
         LogoShape(points: Logo.brow).fill(tint)
           .scaleEffect(x: 1, y: s, anchor: .top)
-          .ninjaMove(animated, flapAnimation(pose), value: pose)
-        face.fill(tint)
-          .scaleEffect(x: 1, y: -1, anchor: .top)
-          .scaleEffect(x: 1, y: max(0.001, -k), anchor: .top)
-          .opacity(k < 0 ? 1 : 0)
-          .ninjaMove(animated, flapAnimation(pose), value: pose)
+          .ninjaMove(animated, base.flap.spring, value: key)
       }
       // On a light ground the paper would meet the card: there it sits on the
       // logo's own black, one line's weight all round, nothing inside thicker
@@ -375,29 +317,25 @@
           .ninjaStill(scheme))
     }
 
-    /// Open, shut (a bar), half-shut, or shut and smiling (an arch).
-    private func eye(_ open: CGFloat, x: CGFloat, _ v: NinjaFrame, u: CGFloat) -> some View {
-      let smiling = open < 0
+    /// Open, shut (a bar), or between. Its lids are its one transform; its
+    /// place (up out of the pocket, the look) is layout, so the two keep
+    /// their own curves.
+    private func eye(
+      _ open: CGFloat, x: CGFloat, _ v: NinjaFrame, u: CGFloat, base: NinjaBase, key: Key
+    ) -> some View {
       let o = min(1, max(0, open))
       let d = Logo.eyeRadius * 2 * u
       let shut: CGFloat = 18 / (Logo.eyeRadius * 2)
       // Down in the pocket (rise 0) it is wholly below the face's mask.
-      let y = Logo.eyeY + 100 * (1 - v.rise) + 6 * (1 - o) - (smiling ? 8 : 0)
+      let y = Logo.eyeY + 100 * (1 - v.rise) + 6 * (1 - o)
       let at = CGPoint(x: (x - Logo.body.minX + v.look * 24) * u, y: (y - Logo.body.minY) * u)
-      return ZStack {
-        Capsule()
-          .fill(ink)
-          .frame(width: d, height: d)
-          .scaleEffect(x: 1, y: smiling ? shut : shut + (1 - shut) * o)
-          .opacity(smiling ? 0 : 1)
-        Arch()
-          .stroke(ink, style: StrokeStyle(lineWidth: 18 * u, lineCap: .round))
-          .frame(width: d, height: d * 0.5)
-          .opacity(smiling ? 1 : 0)
-      }
-      .scaleEffect(v.eyes)
-      .position(at)
-      .ninjaMove(animated, eyeAnimation(pose), value: pose)
+      return Capsule()
+        .fill(ink)
+        .frame(width: d, height: d)
+        .scaleEffect(x: 1, y: shut + (1 - shut) * o)
+        .ninjaMove(animated, base.lids.spring, value: key)
+        .position(at)
+        .ninjaMove(animated, base.eyes.spring, value: key)
     }
 
     /// Its own back, green from its first frame, stamped.

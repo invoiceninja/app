@@ -19,7 +19,7 @@
       let face = TimerFace(context)
       return DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
-          NinjaView(pose: face.pose, width: 34, badge: face.badge, moving: face.moving)
+          NinjaView(pose: face.pose, width: 34, badge: face.badge, moving: face.moving, cue: face.cue)
             .padding(.leading, 6)
             .padding(.top, 6)
         }
@@ -34,7 +34,7 @@
           TimerExpandedBody(face: face).padding(.horizontal, 6).padding(.bottom, 8)
         }
       } compactLeading: {
-        NinjaView(pose: face.pose, width: 24, badge: face.badge, moving: face.moving)
+        NinjaView(pose: face.pose, width: 24, badge: face.badge, moving: face.moving, cue: face.cue)
           .padding(.leading, 2)
       } compactTrailing: {
         if let row = face.primary {
@@ -132,23 +132,32 @@
       }
     }
 
-    /// The pose this update draws: a move's beat while one plays. Several
-    /// timers never move, and "Still on it?" is always a cut (no code runs
-    /// at its staleDate).
+    /// The pose this update draws: the state's picture, or a pose a move's
+    /// update holds (a start's opening pose; a stop's upright wink or breath
+    /// out). Several timers never move, and "Still on it?" is always
+    /// a cut (no code runs at its staleDate).
     var pose: NinjaBeat {
       switch mode {
       case .many, .asking: picture
-      case .running, .summary: state.beat ?? picture
+      case .running, .summary: state.beat.flatMap { $0.held ? $0 : nil } ?? picture
       }
     }
 
-    /// Whether this update animates to [pose]: a move's update, with Animate
-    /// the Icon on (`animate`, which the app has already folded Reduce
-    /// Motion into); the view checks Reduce Motion again.
+    /// Whether this update animates: a move's update, with Animate the Icon
+    /// on (`animate`, which the app has already folded Reduce Motion into);
+    /// the view checks Reduce Motion again.
     var moving: Bool {
       switch mode {
       case .many, .asking: false
-      case .running, .summary: state.moving == true && state.animate && state.beat != nil
+      case .running, .summary: state.moving == true && state.animate
+      }
+    }
+
+    /// The move the state carries, and its update (a new one plays it).
+    var cue: NinjaCue {
+      switch mode {
+      case .many, .asking: .none
+      case .running, .summary: NinjaCue(move: state.move, id: state.cue ?? 0)
       }
     }
 
@@ -559,7 +568,7 @@
       // a move (a wink, then the stamp) animates from card to card instead
       // of cutting. The card for several timers draws its own, smaller one.
       .overlay(alignment: .topLeading) {
-        NinjaView(pose: face.pose, width: 34, badge: face.badge, moving: face.moving)
+        NinjaView(pose: face.pose, width: 34, badge: face.badge, moving: face.moving, cue: face.cue)
           .padding(.top, 3)
           .opacity(isMany ? 0 : 1)
           .ninjaStill(isMany)

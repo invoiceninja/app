@@ -172,9 +172,13 @@
       var state = built.merging(stoppedFrom: live?.content.state, queued: queued)
       if let live {
         Self.noteStartDay(block.lastStartDay)
+        // The move and its cue stay as the controller last sent them: a
+        // reconcile never sets a move off.
+        state.move = live.content.state.move
+        state.cue = live.content.state.cue
         if moves[live.id] != nil {
-          // Mid-move: the move's pose, and whether its last update was moving
-          // (two updates close together may be drawn as one).
+          // Mid-move: the pose it holds, and whether its last update was
+          // moving (two updates close together may be drawn as one).
           state.beat = live.content.state.beat
           state.moving = live.content.state.moving
         }
@@ -195,9 +199,9 @@
           Self.markStarted(now)
           var steps = move?.start(alert: first) ?? []
           if move == nil && first {
-            // Motion off: the alert still comes, as a confirmation, carrying
-            // the end pose (MOTION.md rule 2).
-            steps = [NinjaMove.Step(after: 0.45, beat: .awake, alert: true)]
+            // Motion off: the alert still comes, as a confirmation, on the
+            // end pose (MOTION.md rule 2).
+            steps = [NinjaMove.Step(after: 0.45, alert: true)]
           }
           play(steps, on: a.id, moving: move != nil, deferInFront: true)
         }
@@ -217,7 +221,7 @@
       // sooner had played before anyone saw it.
       if !steps.isEmpty { steps[0].after += Self.islandAppears }
       if Date().timeIntervalSince(w.at) > Self.waitsFor {
-        steps = [NinjaMove.Step(after: 0, beat: .awake)]
+        steps = [NinjaMove.Step(after: 0)]
         moving = false
       }
       Self.later("timer.start") { [steps, moving] in
@@ -252,7 +256,10 @@
     }
 
     /// [moving] false: the steps are cuts to the end pose (the first-of-day
-    /// alert with motion off).
+    /// alert with motion off). A step that plays a move sets it off with a
+    /// new cue; every other step is a cut, and the settle (no pose, no move)
+    /// changes nothing drawn (docs/timer-everywhere.md § A move plays inside
+    /// one update).
     private func run(_ steps: [NinjaMove.Step], on id: String, moving: Bool, turn: Int) async {
       for (i, step) in steps.enumerated() {
         try? await Task.sleep(nanoseconds: UInt64(step.after * 1_000_000_000))
@@ -260,9 +267,18 @@
           let a = A.activities.first(where: { $0.id == id }),
           a.activityState == .active || a.activityState == .stale
         else { return }
+        // In the Simulator only: the move's update never sent, as if the
+        // system had dropped it, to see that the rest still ends at rest.
+        if step.plays != nil, Self.simDrops { continue }
         var state = a.content.state
         state.beat = moving ? step.beat : nil
-        state.moving = moving ? true : nil
+        if moving, let move = step.plays {
+          state.move = move
+          state.cue = (state.cue ?? 0) + 1
+          state.moving = true
+        } else {
+          state.moving = nil
+        }
         let content = ActivityContent(state: state, staleDate: state.staleDate)
         if step.alert {
           let row = state.running.first
@@ -328,6 +344,18 @@
       #endif
     }
 
+    /// In the Simulator only: `timerActivity.sim.drop` leaves out every
+    /// move's own update, as if the system had dropped it (a stop's wink is
+    /// merged into its stamped back), to record that a move still ends at
+    /// rest.
+    private static var simDrops: Bool {
+      #if targetEnvironment(simulator)
+        UserDefaults.standard.bool(forKey: "timerActivity.sim.drop")
+      #else
+        false
+      #endif
+    }
+
     // MARK: From the buttons
 
     /// Stop: the command first (at the tap's time), then the stopped beat,
@@ -368,26 +396,44 @@
       let turn = turns
       moves[a.id] = move == nil ? nil : turn
       if waiting?.id == a.id { waiting = nil }
+      // The wink (or the breath out) plays whole in this one update, to a
+      // whole, upright pose it holds until the stamped back; with no move,
+      // a cut to the stamped back.
       state.beat = move?.opening
-      state.moving = move == nil ? nil : true
+      // In the Simulator, `timerActivity.sim.drop` leaves the move out of
+      // this update and plays it in the next, as if the system had merged
+      // the two.
+      let dropped = move != nil && Self.simDrops
+      if let move, !dropped {
+        state.move = move
+        state.cue = (state.cue ?? 0) + 1
+        state.moving = true
+      } else {
+        state.moving = nil
+      }
       await a.update(ActivityContent(state: state, staleDate: state.staleDate))
       let id = a.id
       Self.later("timer.stop") {
-        await TimerActivityController.shared.stamp(id, move: move, turn: turn)
+        await TimerActivityController.shared.stamp(id, move: move, turn: turn, dropped: dropped)
       }
     }
 
-    /// The stop's second beat, the stamped back, then — after the hold —
-    /// the summary.
-    private func stamp(_ id: String, move: NinjaMove?, turn: Int) async {
+    /// The stop's second update, `stampAfter` later: the stamped back, the
+    /// stopped state's own picture (it keeps the move, so nothing else
+    /// moves), then — after the hold — the summary.
+    private func stamp(_ id: String, move: NinjaMove?, turn: Int, dropped: Bool) async {
       if let move {
         try? await Task.sleep(nanoseconds: UInt64(move.stampAfter * 1_000_000_000))
         if moves[id] == turn, let a = A.activities.first(where: { $0.id == id }),
           a.activityState != .ended
         {
           var state = a.content.state
-          state.beat = .stamped
+          state.beat = nil
           state.moving = true
+          if dropped {
+            state.move = move
+            state.cue = (state.cue ?? 0) + 1
+          }
           await a.update(ActivityContent(state: state, staleDate: state.staleDate))
         }
       }
@@ -497,6 +543,9 @@
     @discardableResult
     private func replace(_ a: A, with state: TimerActivityState) async -> A? {
       moves[a.id] = nil
+      var state = state
+      // A fresh activity has played no move.
+      (state.move, state.cue) = (nil, nil)
       if let fresh = start(state, userId: a.attributes.userId) {
         await a.end(nil, dismissalPolicy: .immediate)
         return fresh

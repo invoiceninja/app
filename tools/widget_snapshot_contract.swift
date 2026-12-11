@@ -215,14 +215,25 @@ if let (_, t) = timerFixture("v1_timer.json"),
 {
   state.beat = .wink
   state.moving = true
+  state.move = .wink
+  state.cue = 3
   let data = try! JSONEncoder().encode(state)
-  check(try! JSONDecoder().decode(TimerActivityState.self, from: data) == state, "a beat round-trips")
+  check(try! JSONDecoder().decode(TimerActivityState.self, from: data) == state, "a move round-trips")
   var old = try! JSONSerialization.jsonObject(with: data) as! [String: Any]
   old["beat"] = nil
   old["moving"] = nil
+  old["move"] = nil
+  old["cue"] = nil
   let decoded = try? JSONDecoder().decode(
     TimerActivityState.self, from: try! JSONSerialization.data(withJSONObject: old))
-  check(decoded != nil && decoded?.beat == nil, "a state with no beat decodes")
+  check(decoded != nil && decoded?.beat == nil && decoded?.move == nil, "a state with no move decodes")
+  // The build before one-update moves held a passing pose; it still decodes.
+  var older = old
+  older["beat"] = "pop"
+  older["moving"] = true
+  let held = try? JSONDecoder().decode(
+    TimerActivityState.self, from: try! JSONSerialization.data(withJSONObject: older))
+  check(held?.beat == .pop && held?.beat?.held == false, "an older build's beat decodes, undrawn")
 }
 
 // The ninja's moves (docs/timer-everywhere.md § The ninja moves only on an
@@ -280,22 +291,48 @@ check(
 let ninjaDay = draws(.start(first: true), at: at(9, month: 12, day: 5), 600)
 check(Set(ninjaDay.keys) == [.sunrise, .wake, .neck], "Ninja Day: anything goes")
 
+// A move plays inside one update, and the view rests on the state's own
+// picture whatever is dropped (docs/timer-everywhere.md § A move plays inside
+// one update; the resting pose comes from the timer's state, never the last
+// beat).
 for move in NinjaMove.allCases {
   for alert in [false, true] {
     let steps = move.start(alert: alert)
-    check(steps.last?.beat == .awake, "\(move) ends on the running picture")
-    check(steps.dropFirst().allSatisfy { $0.after >= 0.6 }, "\(move): beats far enough apart")
-    check(steps.reduce(0) { $0 + $1.after } <= 3.2, "\(move): short")
+    check(steps.filter { $0.plays != nil }.count == 1, "\(move): the move is one update")
+    check(steps.first { $0.plays != nil }?.plays == move, "\(move): it plays itself")
+    check(steps.first { $0.plays != nil }?.beat == nil, "\(move): played to the state's picture")
+    check(
+      steps.last?.beat == nil && steps.last?.plays == nil && !(steps.last?.alert ?? true),
+      "\(move): ends on a settle to the state's picture")
+    check(steps.dropFirst().allSatisfy { $0.after >= NinjaMove.gap }, "\(move): updates ≥ 1.2 s apart")
+    check(
+      (steps.last?.after ?? 0) >= move.length + 0.6, "\(move): the settle waits for the move")
+    check(steps.reduce(0) { $0 + $1.after } <= 4.5, "\(move): short")
     check(steps.filter(\.alert).count == (alert ? 1 : 0), "\(move): the alert only when asked")
     if alert {
       check(
-        steps.first?.alert == true && steps.first?.beat == move.opening,
-        "\(move): the Island opens on the opening pose")
+        steps.first?.alert == true && steps.first?.beat == move.opening
+          && steps.first?.plays == nil,
+        "\(move): the Island opens on the opening pose, still")
     }
   }
+  // It plays out within 1 s of its update (in the Simulator a move with a
+  // part due at 1.3 s drew as a cut, every part at once), and the stop's
+  // stamped back waits for it.
+  check(move.length <= 1.0, "\(move): plays out within 1 s (\(move.length))")
+  check(move.stampAfter >= NinjaMove.gap && move.stampAfter >= move.length, "\(move): stamp after it")
 }
-check(NinjaMove.wink.opening == .wink && NinjaMove.exhale.opening == .exhale, "a stop opens on its beat")
+check(NinjaMove.wink.opening == .wink && NinjaMove.exhale.opening == .exhale, "a stop holds its pose")
+check(NinjaMove.allCases.filter(\.stops) == [.wink, .exhale], "the stops")
 check(NinjaMove.wake.opening == .asleep && NinjaMove.sunrise.opening == .dawn, "a start opens asleep")
+check(NinjaMove.neck.opening == .nod, "crack neck opens nodded off")
+check(NinjaMove.salute.opening == .crouch, "Keep going opens crouched")
+check(
+  [NinjaBeat.asleep, .nod, .dawn, .crouch, .awake, .wink, .exhale].allSatisfy(\.held),
+  "held poses are drawn")
+check(
+  [NinjaBeat.pop, .crack, .sunUp, .salute].allSatisfy { !$0.held },
+  "an older build's passing frames are drawn as the state's picture")
 
 if failures > 0 {
   print("\(failures) widget snapshot contract check(s) failed")

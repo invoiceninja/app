@@ -68,8 +68,10 @@ void main() {
       if (args.contains('moving:')) {
         expect(args, contains('moving: face.moving'), reason: call.group(0));
         expect(args, contains('pose: face.pose'), reason: call.group(0));
+        expect(args, contains('cue: face.cue'), reason: call.group(0));
       } else {
         expect(args, contains('pose: face.picture'), reason: call.group(0));
+        expect(args, isNot(contains('cue:')), reason: call.group(0));
       }
     }
   });

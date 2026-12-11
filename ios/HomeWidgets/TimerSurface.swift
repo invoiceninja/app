@@ -183,13 +183,18 @@ struct TimerActivityState: Codable, Hashable {
   var asOf: Date
   var rtl: Bool
   var labels: [String: String]
-  /// While a move plays (docs/timer-everywhere.md § The ninja moves only on
-  /// an event): the pose this update draws, instead of the state's own
-  /// picture. Optional, so an activity started by an older build still
+  /// A pose this update holds instead of the state's own picture: a start's
+  /// opening pose, or a stop's upright wink (or breath out)
+  /// (docs/timer-everywhere.md § A move plays inside one update). Optional,
+  /// like the three below, so an activity started by an older build still
   /// decodes.
   var beat: NinjaBeat? = nil
-  /// This update animates to its beat; anything else is a cut.
+  /// This update animates; anything else is a cut.
   var moving: Bool? = nil
+  /// The last move played on this activity (whose springs its parts take),
+  /// and that move's update: a new `cue` is what sets a move off.
+  var move: NinjaMove? = nil
+  var cue: Int? = nil
 
   var running: [Row] { rows.filter(\.running) }
 
