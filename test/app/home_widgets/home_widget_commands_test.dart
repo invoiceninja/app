@@ -340,6 +340,14 @@ void _startTests() {
       },
     );
 
+    test('a timestamp no DateTime can hold reads as unparseable, never a '
+        'throw that stalls every command', () {
+      for (final bad in [1e20, double.nan, double.infinity, -1e20]) {
+        expect(WidgetCommand.tryParse(_cmd()..['at'] = bad), isNull);
+        expect(WidgetCommand.tryParse(_cmd()..['runningSince'] = bad), isNull);
+      }
+    });
+
     test('is handed to the app once, and its file deleted', () async {
       final rig = _Rig();
       final started = <String>[];

@@ -125,9 +125,10 @@ class WidgetCommand {
 
     DateTime? millis(Map<Object?, Object?> m, String key) {
       final v = m[key];
-      return v is num
-          ? DateTime.fromMillisecondsSinceEpoch(v.toInt(), isUtc: true)
-          : null;
+      // `toInt` throws on NaN or infinity, and `DateTime` past ±8.64e15 ms:
+      // one such file would stop every command after it.
+      if (v is! num || !v.isFinite || v.abs() > 8640000000000000) return null;
+      return DateTime.fromMillisecondsSinceEpoch(v.toInt(), isUtc: true);
     }
 
     final id = str(raw, 'id');
