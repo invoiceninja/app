@@ -3439,5 +3439,6 @@
   "gallery_add_all_n": "הוסף את כל :count התבניות",
   "gallery_add_to_designs": "הוסף לעיצובים שלך",
   "gallery_choose_under": "בחר אותו תחת :where.",
-  "gallery_choose_under_each": "בחר אותו תחת :where לכל סוג מסמך."
+  "gallery_choose_under_each": "בחר אותו תחת :where לכל סוג מסמך.",
+  "timer_stop_not_applied": "העצירה לא הוחלה. פתחו את Invoice Ninja כדי לראות את הטיימר."
 }

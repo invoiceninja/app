@@ -3524,5 +3524,6 @@
   "gallery_add_to_designs": "Přidat do vašich vzhledů",
   "gallery_choose_under": "Vyberte ho v :where.",
   "gallery_choose_under_each": "Vyberte ho v :where pro každý typ dokladu.",
-  "calculate_taxes_help_label": "Automaticky vypočítat daně při ukládání faktur"
+  "calculate_taxes_help_label": "Automaticky vypočítat daně při ukládání faktur",
+  "timer_stop_not_applied": "Zastavení nebylo použito. Otevřete Invoice Ninja a podívejte se na časovač."
 }

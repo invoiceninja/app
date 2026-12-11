@@ -3526,5 +3526,6 @@
   "gallery_add_to_designs": "添加到您的设计",
   "gallery_choose_under": "请在 :where 中选择。",
   "gallery_choose_under_each": "请在 :where 中为每种文档类型选择。",
-  "calculate_taxes_help_label": "保存账单时自动计算税费"
+  "calculate_taxes_help_label": "保存账单时自动计算税费",
+  "timer_stop_not_applied": "停止操作未生效。打开 Invoice Ninja 查看计时器。"
 }

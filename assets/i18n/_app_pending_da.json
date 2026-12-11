@@ -3441,5 +3441,6 @@
   "gallery_add_all_n": "Tilføj alle :count skabeloner",
   "gallery_add_to_designs": "Tilføj til dine designs",
   "gallery_choose_under": "Vælg det under :where.",
-  "gallery_choose_under_each": "Vælg det under :where for hver dokumenttype."
+  "gallery_choose_under_each": "Vælg det under :where for hver dokumenttype.",
+  "timer_stop_not_applied": "Stop blev ikke anvendt. Åbn Invoice Ninja for at se timeren."
 }

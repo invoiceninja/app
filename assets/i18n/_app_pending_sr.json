@@ -3435,5 +3435,6 @@
   "gallery_add_all_n": "Dodaj sve šablone (:count)",
   "gallery_add_to_designs": "Dodaj u svoje dizajne",
   "gallery_choose_under": "Izaberite ga u :where.",
-  "gallery_choose_under_each": "Izaberite ga u :where za svaki tip dokumenta."
+  "gallery_choose_under_each": "Izaberite ga u :where za svaki tip dokumenta.",
+  "timer_stop_not_applied": "Zaustavljanje nije primenjeno. Otvorite Invoice Ninja da vidite tajmer."
 }

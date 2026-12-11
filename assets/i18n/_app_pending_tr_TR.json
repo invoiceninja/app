@@ -3525,5 +3525,6 @@
   "gallery_add_to_designs": "Tasarımlarınıza ekle",
   "gallery_choose_under": "Bunu :where bölümünden seçin.",
   "gallery_choose_under_each": "Her belge türü için bunu :where bölümünden seçin.",
-  "calculate_taxes_help_label": "Faturaları kaydederken vergileri otomatik olarak hesapla"
+  "calculate_taxes_help_label": "Faturaları kaydederken vergileri otomatik olarak hesapla",
+  "timer_stop_not_applied": "Durdurma uygulanmadı. Zamanlayıcıyı görmek için Invoice Ninja'yı açın."
 }

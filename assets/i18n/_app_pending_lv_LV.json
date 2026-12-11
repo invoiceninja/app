@@ -3527,5 +3527,6 @@
   "gallery_add_to_designs": "Pievienot jūsu dizainiem",
   "gallery_choose_under": "Izvēlieties to sadaļā :where.",
   "gallery_choose_under_each": "Izvēlieties to sadaļā :where katram dokumenta veidam.",
-  "calculate_taxes_help_label": "Automātiski aprēķināt nodokļus, saglabājot rēķinus"
+  "calculate_taxes_help_label": "Automātiski aprēķināt nodokļus, saglabājot rēķinus",
+  "timer_stop_not_applied": "Apturēšana netika piemērota. Atveriet Invoice Ninja, lai redzētu taimeri."
 }

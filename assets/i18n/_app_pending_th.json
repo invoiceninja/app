@@ -3523,5 +3523,6 @@
   "gallery_add_to_designs": "เพิ่มไปยังการออกแบบของคุณ",
   "gallery_choose_under": "เลือกได้ที่ :where",
   "gallery_choose_under_each": "เลือกได้ที่ :where สำหรับเอกสารแต่ละประเภท",
-  "calculate_taxes_help_label": "คำนวณภาษีโดยอัตโนมัติเมื่อบันทึกใบแจ้งหนี้"
+  "calculate_taxes_help_label": "คำนวณภาษีโดยอัตโนมัติเมื่อบันทึกใบแจ้งหนี้",
+  "timer_stop_not_applied": "ไม่ได้ใช้การหยุด เปิด Invoice Ninja เพื่อดูตัวจับเวลา"
 }

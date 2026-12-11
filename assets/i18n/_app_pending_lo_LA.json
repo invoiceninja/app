@@ -3520,5 +3520,6 @@
   "gallery_add_all_n": "ເພີ່ມແມ່ແບບທັງໝົດ :count ອັນ",
   "gallery_add_to_designs": "ເພີ່ມໃສ່ການອອກແບບຂອງທ່ານ",
   "gallery_choose_under": "ເລືອກມັນໃນ :where.",
-  "gallery_choose_under_each": "ເລືອກມັນໃນ :where ສຳລັບເອກະສານແຕ່ລະປະເພດ."
+  "gallery_choose_under_each": "ເລືອກມັນໃນ :where ສຳລັບເອກະສານແຕ່ລະປະເພດ.",
+  "timer_stop_not_applied": "ການຢຸດບໍ່ຖືກນຳໃຊ້. ເປີດ Invoice Ninja ເພື່ອເບິ່ງໂມງຈັບເວລາ."
 }

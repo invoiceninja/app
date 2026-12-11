@@ -3520,5 +3520,6 @@
   "gallery_add_all_n": "テンプレート :count 件をすべて追加",
   "gallery_add_to_designs": "デザインに追加",
   "gallery_choose_under": ":where で選択してください。",
-  "gallery_choose_under_each": "書類の種類ごとに :where で選択してください。"
+  "gallery_choose_under_each": "書類の種類ごとに :where で選択してください。",
+  "timer_stop_not_applied": "停止は適用されませんでした。Invoice Ninja を開いてタイマーを確認してください。"
 }

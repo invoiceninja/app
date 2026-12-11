@@ -3440,5 +3440,6 @@
   "gallery_add_all_n": "Afegeix les :count plantilles",
   "gallery_add_to_designs": "Afegeix als vostres dissenys",
   "gallery_choose_under": "Trieu-lo a :where.",
-  "gallery_choose_under_each": "Trieu-lo a :where per a cada tipus de document."
+  "gallery_choose_under_each": "Trieu-lo a :where per a cada tipus de document.",
+  "timer_stop_not_applied": "L'aturada no s'ha aplicat. Obre Invoice Ninja per veure el temporitzador."
 }

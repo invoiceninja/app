@@ -3508,5 +3508,6 @@
   "gallery_add_all_n": "Adăugați toate cele :count șabloane",
   "gallery_add_to_designs": "Adăugați la design-urile dvs.",
   "gallery_choose_under": "Alegeți-l în :where.",
-  "gallery_choose_under_each": "Alegeți-l în :where pentru fiecare tip de document."
+  "gallery_choose_under_each": "Alegeți-l în :where pentru fiecare tip de document.",
+  "timer_stop_not_applied": "Oprirea nu a fost aplicată. Deschide Invoice Ninja pentru a vedea cronometrul."
 }

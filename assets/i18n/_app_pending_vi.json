@@ -3403,5 +3403,6 @@
   "gallery_add_all_n": "Thêm tất cả :count bản mẫu",
   "gallery_add_to_designs": "Thêm vào thiết kế của bạn",
   "gallery_choose_under": "Chọn nó trong :where.",
-  "gallery_choose_under_each": "Chọn nó trong :where cho từng loại tài liệu."
+  "gallery_choose_under_each": "Chọn nó trong :where cho từng loại tài liệu.",
+  "timer_stop_not_applied": "Lệnh Dừng không được áp dụng. Mở Invoice Ninja để xem bộ hẹn giờ."
 }

@@ -3520,5 +3520,6 @@
   "gallery_add_all_n": "Alle :count sjablonen toevoegen",
   "gallery_add_to_designs": "Toevoegen aan uw ontwerpen",
   "gallery_choose_under": "Kies het onder :where.",
-  "gallery_choose_under_each": "Kies het onder :where voor elk documenttype."
+  "gallery_choose_under_each": "Kies het onder :where voor elk documenttype.",
+  "timer_stop_not_applied": "De Stop is niet toegepast. Open Invoice Ninja om de timer te zien."
 }

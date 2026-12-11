@@ -414,7 +414,24 @@ void main() {
         'synced': true,
         'waiting': 0,
         'unsent': 0,
+        'notApplied': <String>[],
       });
+    });
+
+    test('a Stop the timer changed under says so by id, once, instead of '
+        'reading as synced with nothing sent', () async {
+      final rig = _Rig()
+        ..stopResult = ((_) => TimerStopResult.changedElsewhere);
+      rig.bridge.files['f'] = _json(
+        _stopAll(id: 'gone', timers: [('co1', 't1')]),
+      );
+      final result = await rig.commands.drainCommandsOnly();
+      expect(rig.bridge.deleted, ['f']);
+      expect(rig.synced, isEmpty);
+      expect(result.notApplied, ['gone']);
+      expect(result.toJson()['notApplied'], ['gone']);
+      // Told once: the next drain has nothing to say.
+      expect((await rig.commands.drainCommandsOnly()).notApplied, isEmpty);
     });
 
     test(

@@ -3444,5 +3444,6 @@
   "gallery_add_to_designs": "Voeg by jou ontwerpe",
   "gallery_choose_under": "Kies dit onder :where.",
   "gallery_choose_under_each": "Kies dit onder :where vir elke dokumenttipe.",
-  "calculate_taxes_help_label": "Bereken belasting outomaties wanneer fakture gestoor word"
+  "calculate_taxes_help_label": "Bereken belasting outomaties wanneer fakture gestoor word",
+  "timer_stop_not_applied": "Stop is nie toegepas nie. Maak Invoice Ninja oop om die tydhouer te sien."
 }

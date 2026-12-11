@@ -3437,5 +3437,6 @@
   "gallery_add_all_n": "新增全部 :count 個範本",
   "gallery_add_to_designs": "新增至您的設計",
   "gallery_choose_under": "請在 :where 中選擇。",
-  "gallery_choose_under_each": "請在 :where 中為每種文件類型選擇。"
+  "gallery_choose_under_each": "請在 :where 中為每種文件類型選擇。",
+  "timer_stop_not_applied": "停止操作未套用。開啟 Invoice Ninja 查看計時器。"
 }

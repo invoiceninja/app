@@ -3507,5 +3507,6 @@
   "gallery_add_all_n": "Lägg till alla :count mallar",
   "gallery_add_to_designs": "Lägg till i dina designer",
   "gallery_choose_under": "Välj den under :where.",
-  "gallery_choose_under_each": "Välj den under :where för varje dokumenttyp."
+  "gallery_choose_under_each": "Välj den under :where för varje dokumenttyp.",
+  "timer_stop_not_applied": "Stoppa tillämpades inte. Öppna Invoice Ninja för att se timern."
 }

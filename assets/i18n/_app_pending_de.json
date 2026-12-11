@@ -3523,5 +3523,6 @@
   "gallery_add_all_n": "Alle :count Vorlagen hinzufügen",
   "gallery_add_to_designs": "Zu Ihren Designs hinzufügen",
   "gallery_choose_under": "Wählen Sie es unter :where aus.",
-  "gallery_choose_under_each": "Wählen Sie es unter :where für jeden Dokumenttyp aus."
+  "gallery_choose_under_each": "Wählen Sie es unter :where für jeden Dokumenttyp aus.",
+  "timer_stop_not_applied": "Das Anhalten wurde nicht übernommen. Öffnen Sie Invoice Ninja, um den Timer zu sehen."
 }

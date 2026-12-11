@@ -3521,5 +3521,6 @@
   "gallery_add_all_n": "Agregar las :count plantillas",
   "gallery_add_to_designs": "Agregar a sus diseños",
   "gallery_choose_under": "Selecciónelo en :where.",
-  "gallery_choose_under_each": "Selecciónelo en :where para cada tipo de documento."
+  "gallery_choose_under_each": "Selecciónelo en :where para cada tipo de documento.",
+  "timer_stop_not_applied": "No se aplicó la detención. Abra Invoice Ninja para ver el temporizador."
 }

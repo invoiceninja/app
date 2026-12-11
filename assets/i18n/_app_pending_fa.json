@@ -3529,5 +3529,6 @@
   "gallery_add_to_designs": "افزودن به طرح‌های شما",
   "gallery_choose_under": "آن را در :where انتخاب کنید.",
   "gallery_choose_under_each": "آن را در :where برای هر نوع سند انتخاب کنید.",
-  "calculate_taxes_help_label": "محاسبه خودکار مالیات هنگام ذخیره فاکتورها"
+  "calculate_taxes_help_label": "محاسبه خودکار مالیات هنگام ذخیره فاکتورها",
+  "timer_stop_not_applied": "توقف اعمال نشد. برای دیدن تایمر، Invoice Ninja را باز کنید."
 }

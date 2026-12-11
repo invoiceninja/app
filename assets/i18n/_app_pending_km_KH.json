@@ -3436,5 +3436,6 @@
   "gallery_add_all_n": "បន្ថែមគំរូទាំង :count",
   "gallery_add_to_designs": "បន្ថែមទៅការរចនារបស់អ្នក",
   "gallery_choose_under": "ជ្រើសរើសវានៅក្នុង :where។",
-  "gallery_choose_under_each": "ជ្រើសរើសវានៅក្នុង :where សម្រាប់ប្រភេទឯកសារនីមួយៗ។"
+  "gallery_choose_under_each": "ជ្រើសរើសវានៅក្នុង :where សម្រាប់ប្រភេទឯកសារនីមួយៗ។",
+  "timer_stop_not_applied": "ការឈប់មិនត្រូវបានអនុវត្តទេ។ បើក Invoice Ninja ដើម្បីមើលកម្មវិធីកំណត់ម៉ោង។"
 }

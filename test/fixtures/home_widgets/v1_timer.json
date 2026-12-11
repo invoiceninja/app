@@ -59,6 +59,7 @@
     "timer_tap_to_undo": "T:timer_tap_to_undo",
     "timer_undo_stop": "T:timer_undo_stop",
     "timer_syncs_when_online": "T:timer_syncs_when_online",
+    "timer_stop_not_applied": "T:timer_stop_not_applied",
     "timer_stopped_elsewhere": "T:timer_stopped_elsewhere",
     "timer_still_on_it": "T:timer_still_on_it",
     "timer_keep_going": "T:timer_keep_going",

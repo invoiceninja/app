@@ -3436,5 +3436,6 @@
   "gallery_add_all_n": "Adicionar todos os :count modelos",
   "gallery_add_to_designs": "Adicionar aos seus modelos",
   "gallery_choose_under": "Escolha-o em :where.",
-  "gallery_choose_under_each": "Escolha-o em :where para cada tipo de documento."
+  "gallery_choose_under_each": "Escolha-o em :where para cada tipo de documento.",
+  "timer_stop_not_applied": "A paragem não foi aplicada. Abra o Invoice Ninja para ver o cronómetro."
 }

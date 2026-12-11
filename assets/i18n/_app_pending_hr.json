@@ -3438,5 +3438,6 @@
   "gallery_add_all_n": "Dodaj sve predloške (:count)",
   "gallery_add_to_designs": "Dodaj u svoje dizajne",
   "gallery_choose_under": "Odaberite ga u :where.",
-  "gallery_choose_under_each": "Odaberite ga u :where za svaku vrstu dokumenta."
+  "gallery_choose_under_each": "Odaberite ga u :where za svaku vrstu dokumenta.",
+  "timer_stop_not_applied": "Zaustavljanje nije primijenjeno. Otvorite Invoice Ninja da vidite štopericu."
 }

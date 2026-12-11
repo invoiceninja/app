@@ -3478,5 +3478,6 @@
   "gallery_add_all_n": "Pridėti visus šablonus (:count)",
   "gallery_add_to_designs": "Pridėti prie jūsų dizainų",
   "gallery_choose_under": "Pasirinkite jį skiltyje :where.",
-  "gallery_choose_under_each": "Pasirinkite jį skiltyje :where kiekvienam dokumento tipui."
+  "gallery_choose_under_each": "Pasirinkite jį skiltyje :where kiekvienam dokumento tipui.",
+  "timer_stop_not_applied": "Sustabdymas nepritaikytas. Atidarykite Invoice Ninja, kad pamatytumėte laikmatį."
 }

@@ -3523,5 +3523,6 @@
   "gallery_add_to_designs": "Shto te dizajnet tuaja",
   "gallery_choose_under": "Zgjidheni te :where.",
   "gallery_choose_under_each": "Zgjidheni te :where për çdo lloj dokumenti.",
-  "calculate_taxes_help_label": "Llogarit taksat automatikisht kur ruhen faturat"
+  "calculate_taxes_help_label": "Llogarit taksat automatikisht kur ruhen faturat",
+  "timer_stop_not_applied": "Ndalimi nuk u zbatua. Hapni Invoice Ninja për të parë kohëmatësin."
 }

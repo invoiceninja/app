@@ -3523,5 +3523,6 @@
   "gallery_add_to_designs": "Legg til i designene dine",
   "gallery_choose_under": "Velg det under :where.",
   "gallery_choose_under_each": "Velg det under :where for hver dokumenttype.",
-  "calculate_taxes_help_label": "Beregn skatt automatisk når fakturaer lagres"
+  "calculate_taxes_help_label": "Beregn skatt automatisk når fakturaer lagres",
+  "timer_stop_not_applied": "Stopp ble ikke brukt. Åpne Invoice Ninja for å se tidtakeren."
 }

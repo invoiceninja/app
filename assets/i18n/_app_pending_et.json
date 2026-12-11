@@ -3436,5 +3436,6 @@
   "gallery_add_all_n": "Lisa kõik :count malli",
   "gallery_add_to_designs": "Lisa oma kujunduste hulka",
   "gallery_choose_under": "Valige see jaotises :where.",
-  "gallery_choose_under_each": "Valige see jaotises :where iga dokumenditüübi jaoks."
+  "gallery_choose_under_each": "Valige see jaotises :where iga dokumenditüübi jaoks.",
+  "timer_stop_not_applied": "Peatamist ei rakendatud. Ava Invoice Ninja, et taimerit näha."
 }

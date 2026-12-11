@@ -3729,5 +3729,6 @@
   "timer_notification_not_promoted": "It shows in the notification list, not the status bar: Live Updates are off for Invoice Ninja.",
   "timer_notification_hidden": "Hidden until the timer changes. You swiped it away; the timer is still running.",
   "timer_notification_offer_title": "Keep your timer in sight",
-  "timer_notification_offer_body": "See it in the status bar and on your Lock Screen, and stop it from there. Android asks for permission to show notifications."
+  "timer_notification_offer_body": "See it in the status bar and on your Lock Screen, and stop it from there. Android asks for permission to show notifications.",
+  "timer_stop_not_applied": "Stop wasn't applied. Open Invoice Ninja to see the timer."
 }

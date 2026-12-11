@@ -106,7 +106,11 @@ object TimerActions {
   }
 
   /** Where the records still syncing got to, once a drain has answered or given up. */
-  fun settle(context: Context, phase: TimerNotificationState.Phase) {
+  fun settle(
+      context: Context,
+      phase: TimerNotificationState.Phase,
+      notApplied: Set<String> = emptySet(),
+  ) {
     val state = WidgetStore.readTimerState(context)
     if (state.stops.none { it.phase == TimerNotificationState.Phase.SYNCING }) return
     WidgetStore.writeTimerState(
@@ -114,7 +118,12 @@ object TimerActions {
         state.copy(
             stops =
                 state.stops.map {
-                  if (it.phase == TimerNotificationState.Phase.SYNCING) it.copy(phase = phase) else it
+                  when {
+                    it.phase != TimerNotificationState.Phase.SYNCING -> it
+                    // Dropped by the app (the drain reply's `notApplied`).
+                    it.id in notApplied -> it.copy(phase = TimerNotificationState.Phase.NOT_APPLIED)
+                    else -> it.copy(phase = phase)
+                  }
                 },
         ),
     )

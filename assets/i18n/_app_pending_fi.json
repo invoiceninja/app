@@ -3440,5 +3440,6 @@
   "gallery_add_all_n": "Lisää kaikki :count mallia",
   "gallery_add_to_designs": "Lisää omiin malleihisi",
   "gallery_choose_under": "Valitse se kohdassa :where.",
-  "gallery_choose_under_each": "Valitse se kohdassa :where jokaiselle asiakirjatyypille."
+  "gallery_choose_under_each": "Valitse se kohdassa :where jokaiselle asiakirjatyypille.",
+  "timer_stop_not_applied": "Pysäytystä ei otettu käyttöön. Avaa Invoice Ninja nähdäksesi ajastimen."
 }

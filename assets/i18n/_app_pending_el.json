@@ -3437,5 +3437,6 @@
   "gallery_add_all_n": "Προσθήκη και των :count προτύπων",
   "gallery_add_to_designs": "Προσθήκη στα σχέδιά σας",
   "gallery_choose_under": "Επιλέξτε το στην ενότητα :where.",
-  "gallery_choose_under_each": "Επιλέξτε το στην ενότητα :where για κάθε τύπο εγγράφου."
+  "gallery_choose_under_each": "Επιλέξτε το στην ενότητα :where για κάθε τύπο εγγράφου.",
+  "timer_stop_not_applied": "Η Διακοπή δεν εφαρμόστηκε. Ανοίξτε το Invoice Ninja για να δείτε το χρονόμετρο."
 }

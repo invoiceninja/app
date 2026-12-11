@@ -3475,5 +3475,6 @@
   "gallery_add_all_n": "Mind a(z) :count sablon hozzáadása",
   "gallery_add_to_designs": "Hozzáadás a dizájnjaihoz",
   "gallery_choose_under": "Válassza ki itt: :where.",
-  "gallery_choose_under_each": "Válassza ki itt: :where, minden dokumentumtípushoz."
+  "gallery_choose_under_each": "Válassza ki itt: :where, minden dokumentumtípushoz.",
+  "timer_stop_not_applied": "A leállítás nem lett alkalmazva. Nyissa meg az Invoice Ninját az időzítő megtekintéséhez."
 }

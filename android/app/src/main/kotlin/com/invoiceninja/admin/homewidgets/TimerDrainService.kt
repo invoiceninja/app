@@ -40,6 +40,9 @@ class TimerDrainService : Service() {
   private var borrowed = false
   private var lastStartId = 0
 
+  /** Stops the app dropped unapplied this drain (the reply's `notApplied`). */
+  private val notApplied = mutableSetOf<String>()
+
   override fun onBind(intent: Intent?): IBinder? = null
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -67,6 +70,7 @@ class TimerDrainService : Service() {
       draining = true
       startedAt = System.currentTimeMillis()
       retries = 0
+      notApplied.clear()
       main.postDelayed({ end(TimerNotificationState.Phase.OFFLINE) }, TOTAL_BUDGET_MS)
       ask()
     }
@@ -102,6 +106,8 @@ class TimerDrainService : Service() {
       return
     }
     if (reply["signedIn"] != true) return end(TimerNotificationState.Phase.LATER)
+    // Told once by the app, so kept for whichever reply ends the drain.
+    (reply["notApplied"] as? List<*>)?.forEach { if (it is String) notApplied += it }
     if (again) {
       again = false
       return ask()
@@ -139,8 +145,9 @@ class TimerDrainService : Service() {
     main.removeCallbacksAndMessages(null)
     val app = applicationContext
     val startId = lastStartId
+    val dropped = notApplied.toSet()
     HomeWidgets.worker.execute {
-      TimerActions.settle(app, phase)
+      TimerActions.settle(app, phase, dropped)
       main.post {
         if (draining) return@post // a new tap started another drain meanwhile
         running = false

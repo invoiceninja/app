@@ -3436,5 +3436,6 @@
   "gallery_add_all_n": "Pridať všetky šablóny (:count)",
   "gallery_add_to_designs": "Pridať do vašich vzhľadov",
   "gallery_choose_under": "Vyberte ho v :where.",
-  "gallery_choose_under_each": "Vyberte ho v :where pre každý typ dokladu."
+  "gallery_choose_under_each": "Vyberte ho v :where pre každý typ dokladu.",
+  "timer_stop_not_applied": "Zastavenie sa nepoužilo. Otvorte Invoice Ninja a pozrite si časovač."
 }

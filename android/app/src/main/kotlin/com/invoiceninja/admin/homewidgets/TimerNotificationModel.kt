@@ -295,8 +295,11 @@ class TimerNotificationModel(
     if (now >= until && !syncing) return null
     val time = text.time(latest.stoppedAt)
     val later = batch.all { it.phase == TimerNotificationState.Phase.LATER }
+    val notApplied = batch.all { it.phase == TimerNotificationState.Phase.NOT_APPLIED }
     val title =
-        if (later)
+        if (notApplied)
+            s.string("timer_stop_not_applied", "Stop wasn't applied. Open Invoice Ninja to see the timer.")
+        else if (later)
             HomeWidgets.fill(
                 s.string("widget_stopped_syncs", "Stopped :time · syncs when you open Invoice Ninja"),
                 mapOf("time" to time),
@@ -319,7 +322,8 @@ class TimerNotificationModel(
         title = title,
         text = listOfNotNull(clocks, status).joinToString(" · "),
         syncing = syncing,
-        undo = if (now < until) Action.Undo(batch, s.string("undo", "Undo")) else null,
+        // Nothing was stopped, so nothing to undo.
+        undo = if (now < until && !notApplied) Action.Undo(batch, s.string("undo", "Undo")) else null,
         until = until,
         openTask = batch.singleOrNull()?.timer,
     )

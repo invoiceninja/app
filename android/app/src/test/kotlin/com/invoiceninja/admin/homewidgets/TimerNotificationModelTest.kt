@@ -208,6 +208,11 @@ class TimerNotificationModelTest {
     )
     // Undo is offered for 15 minutes, and the card goes with it.
     assertNull(card(TimerNotificationState.Phase.SYNCED, at = now + 15 * minute))
+    // Dropped by the app (changed on another device): it says so, never
+    // "synced", and offers no Undo of a stop that didn't happen.
+    val dropped = card(TimerNotificationState.Phase.NOT_APPLIED)!!
+    assertEquals("Stop wasn't applied. Open Invoice Ninja to see the timer.", dropped.title)
+    assertNull(dropped.undo)
   }
 
   @Test

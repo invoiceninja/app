@@ -3436,5 +3436,6 @@
   "gallery_add_all_n": "إضافة جميع القوالب (:count)",
   "gallery_add_to_designs": "إضافة إلى تصاميمك",
   "gallery_choose_under": "اختره من :where.",
-  "gallery_choose_under_each": "اختره من :where لكل نوع مستند."
+  "gallery_choose_under_each": "اختره من :where لكل نوع مستند.",
+  "timer_stop_not_applied": "لم يُطبَّق الإيقاف. افتح Invoice Ninja لرؤية المؤقت."
 }

@@ -3519,5 +3519,6 @@
   "gallery_add_all_n": "Ajouter les :count modèles",
   "gallery_add_to_designs": "Ajouter à vos designs",
   "gallery_choose_under": "Choisissez-le dans :where.",
-  "gallery_choose_under_each": "Choisissez-le dans :where pour chaque type de document."
+  "gallery_choose_under_each": "Choisissez-le dans :where pour chaque type de document.",
+  "timer_stop_not_applied": "L'arrêt n'a pas été appliqué. Ouvrez Invoice Ninja pour voir le minuteur."
 }

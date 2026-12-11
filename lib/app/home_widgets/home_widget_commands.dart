@@ -119,6 +119,7 @@ class CommandsDrainResult {
     required this.signedIn,
     this.waiting = 0,
     this.unsent = 0,
+    this.notApplied = const [],
   });
 
   final bool signedIn;
@@ -130,6 +131,13 @@ class CommandsDrainResult {
   /// server (offline, a server error).
   final int unsent;
 
+  /// The Stops (and Stop alls) this drain dropped without stopping anything,
+  /// by command id: the timer changed on another device since the tap, or the
+  /// tap was too old. Nothing of theirs is left to send, so the native card
+  /// says it wasn't stopped instead of "synced" — a drain launch has no UI to
+  /// toast it.
+  final List<String> notApplied;
+
   /// Everything the commands asked for is on the server.
   bool get synced => signedIn && waiting == 0 && unsent == 0;
 
@@ -138,6 +146,7 @@ class CommandsDrainResult {
     'synced': synced,
     'waiting': waiting,
     'unsent': unsent,
+    'notApplied': notApplied,
   };
 }
 
@@ -274,6 +283,10 @@ class HomeWidgetCommands {
     }
   }
 
+  /// Stops dropped unapplied since the last drain asked
+  /// ([CommandsDrainResult.notApplied]).
+  final Set<String> _notApplied = {};
+
   /// One pass over the waiting commands; whether it removed any.
   Future<bool> _applyAll(AuthSession first) async {
     var handled = false;
@@ -298,6 +311,13 @@ class HomeWidgetCommands {
           outcome != WidgetCommandOutcome.failed) {
         await bridge.deleteCommand(fileId);
         handled = true;
+      }
+      if (command != null &&
+          (command.kind == WidgetCommandKind.stop ||
+              command.kind == WidgetCommandKind.stopAll) &&
+          (outcome == WidgetCommandOutcome.changedElsewhere ||
+              outcome == WidgetCommandOutcome.expired)) {
+        _notApplied.add(command.id);
       }
       if (command != null) {
         _log.info('Widget command ${command.kind.wire}: ${outcome.name}');
@@ -549,10 +569,13 @@ class HomeWidgetCommands {
     try {
       waiting = (await bridge.takeCommands()).length;
     } catch (_) {}
+    final notApplied = [..._notApplied];
+    _notApplied.clear();
     return CommandsDrainResult(
       signedIn: true,
       waiting: waiting,
       unsent: unsent,
+      notApplied: notApplied,
     );
   }
 

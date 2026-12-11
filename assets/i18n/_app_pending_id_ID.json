@@ -3443,5 +3443,6 @@
   "gallery_add_to_designs": "Tambahkan ke desain Anda",
   "gallery_choose_under": "Pilih di :where.",
   "gallery_choose_under_each": "Pilih di :where untuk setiap jenis dokumen.",
-  "calculate_taxes_help_label": "Hitung pajak secara otomatis saat menyimpan faktur"
+  "calculate_taxes_help_label": "Hitung pajak secara otomatis saat menyimpan faktur",
+  "timer_stop_not_applied": "Hentikan tidak diterapkan. Buka Invoice Ninja untuk melihat timer."
 }

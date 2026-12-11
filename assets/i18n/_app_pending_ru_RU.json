@@ -3520,5 +3520,6 @@
   "gallery_add_all_n": "Добавить все шаблоны (:count)",
   "gallery_add_to_designs": "Добавить в ваши дизайны",
   "gallery_choose_under": "Выберите его в разделе :where.",
-  "gallery_choose_under_each": "Выберите его в разделе :where для каждого типа документа."
+  "gallery_choose_under_each": "Выберите его в разделе :where для каждого типа документа.",
+  "timer_stop_not_applied": "Остановка не применена. Откройте Invoice Ninja, чтобы увидеть таймер."
 }

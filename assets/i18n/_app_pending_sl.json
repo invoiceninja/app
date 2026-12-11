@@ -3519,5 +3519,6 @@
   "gallery_add_all_n": "Dodaj vse predloge (:count)",
   "gallery_add_to_designs": "Dodaj med vaše izglede",
   "gallery_choose_under": "Izberite ga v :where.",
-  "gallery_choose_under_each": "Izberite ga v :where za vsako vrsto dokumenta."
+  "gallery_choose_under_each": "Izberite ga v :where za vsako vrsto dokumenta.",
+  "timer_stop_not_applied": "Ustavitev ni bila uveljavljena. Odprite Invoice Ninja, da vidite časovnik."
 }

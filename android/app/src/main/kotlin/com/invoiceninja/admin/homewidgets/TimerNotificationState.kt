@@ -36,6 +36,13 @@ data class TimerNotificationState(
 
     /** For a company that isn't the app's active one, or signed out: it goes when the app opens. */
     LATER,
+
+    /**
+     * The drain dropped it without stopping anything: the timer changed on
+     * another device since the tap, or the tap was too old. Nothing is left
+     * to send, and there is nothing to undo.
+     */
+    NOT_APPLIED,
   }
 
   data class StopRecord(
