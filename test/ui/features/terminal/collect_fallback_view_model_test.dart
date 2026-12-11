@@ -493,7 +493,9 @@ void main() {
         platform.session.confirms.add(
           const TerminalError(TerminalErrorCode.outcomeUnknown),
         );
-        repo.completes.add(fakeCompletion('requires_payment_method'));
+        repo.completes.add(
+          fakeCompletion('requires_payment_method', declined: true),
+        );
 
         await vm.collect();
 
@@ -502,6 +504,25 @@ void main() {
         vm.dispose();
       },
     );
+
+    test('requires_payment_method without `declined` is a card never charged: '
+        'no decline receipt, which the server would refuse', () async {
+      final vm = await ready();
+      repo.creates.add(fakeIntent());
+      platform.session.reads.add(fakeCard);
+      repo.finalizes.add(fakeFinalize(10000));
+      platform.session.confirms.add(
+        const TerminalError(TerminalErrorCode.outcomeUnknown),
+      );
+      repo.completes.add(fakeCompletion('requires_payment_method'));
+
+      await vm.collect();
+
+      expect(vm.stage, CollectStage.declined);
+      expect(vm.problem?.code, TerminalErrorCode.cardNotRead);
+      expect(vm.declineReceiptAvailable, isFalse);
+      vm.dispose();
+    });
 
     test('sending, then sent — to the same PaymentIntent, on the fallback '
         'too', () async {

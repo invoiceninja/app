@@ -431,6 +431,7 @@ the honest default.
 | Payment — Enter Payment from a payment (record tile, menu, and the editor, where it saves first): the next payment for the same client, with what its invoices still owe allocated (the client alone while the payment is unsynced) | — | — | ✅ | | Beta feedback: several payments in a row, or one invoice paid by cash + card + cheque |
 | Payment — refund (partial / full) | ✅ | ✅ | ✅ | ✅ | |
 | Payment — email receipt | ✅ | ✅ | ✅ | ✅ | |
+| Payment — collect a card in person on an invoice (Stripe Terminal: Tap to Pay on Android and iPhone, Bluetooth readers); the amount charged is always the amount asked for, no surcharge | ❌ | ❌ | 🟡 | | Server invoiceninja#13435 merged 2026-12-11 (`docs/in-person-payments.md`); 🟡 until it is live on hosted |
 | Email — no address on file: inline Add email (writes the invited contact), bulk sends skip those documents; recurring Send Now offers Send anyway (the invoice is still created) | ✅ | — | ✅ | | |
 | Payment — new payment for a client defaults its Type to that client's last manual payment type (a type set on the client wins; then the group / company default), with a "Last used for this client" hint | ❌ | ❌ | ✅ | | app#191 — `docs/payment-types.md` |
 | Payment — Type picker shows every type without typing, under the company's own names, with hidden types left out (still searchable) and a Manage payment types link | 🟡 | ❌ | ✅ | | React's create dropdown shows renamed types; neither hides types |

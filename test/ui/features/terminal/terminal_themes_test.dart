@@ -127,14 +127,9 @@ void main() {
       );
       final on = iPhone ? 'iPhone' : 'Android';
       for (final scene in CollectScene.values) {
-        // Tap to Pay on iPhone takes no surcharge yet.
-        if (iPhone && scene == CollectScene.surcharge) continue;
         testWidgets('$on: ${scene.name}', (tester) async {
           final h = await CollectHarness.start(tester, iPhone: iPhone);
           await h.drive(tester, scene);
-          if (scene == CollectScene.surcharge) {
-            expect(find.text('Surcharge'), findsOneWidget);
-          }
           if (scene == CollectScene.declined || scene == CollectScene.unread) {
             h.repo.cancels.add(fakeCompletion('canceled'));
           }

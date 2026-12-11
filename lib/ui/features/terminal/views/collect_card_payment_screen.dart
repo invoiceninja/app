@@ -22,7 +22,6 @@ import 'package:admin/ui/core/widgets/copyable_value.dart';
 import 'package:admin/ui/core/widgets/form_save_scope.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
-import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/core/widgets/qr_code_image.dart';
 import 'package:admin/ui/features/terminal/how_to_tap.dart';
 import 'package:admin/ui/features/terminal/tap_to_pay_icon.dart';
@@ -632,33 +631,6 @@ class _CollectCardPaymentScreenState extends State<CollectCardPaymentScreen> {
     if (mounted) Navigator.of(context).pop();
   }
 
-  Future<void> _acknowledgeSurcharge() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      anchorPoint: foldAnchorPoint(context),
-      builder: (context) => AlertDialog(
-        title: Text(context.tr('terminal_surcharge_rules_title')),
-        content: SingleChildScrollView(
-          child: Text(context.tr('terminal_surcharge_rules')),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(context.tr('cancel')),
-          ),
-          PrimaryDialogAction(
-            label: context.tr('terminal_surcharge_accept'),
-            // A legal acknowledgement: never Enter's default.
-            autofocus: false,
-            showEnterHint: false,
-            onPressed: () => Navigator.of(context).pop(true),
-          ),
-        ],
-      ),
-    );
-    if (ok == true) await _vm.acknowledgeSurcharge();
-  }
-
   Future<void> _pickReader() async {
     final reader = await showReaderPickerSheet(
       context,
@@ -770,32 +742,6 @@ class _CollectCardPaymentScreenState extends State<CollectCardPaymentScreen> {
       context.tr('terminal_checking_card'),
       amount: _totalText(),
     ),
-    CollectStage.surchargeNotice => CollectStageLayout(
-      actions: [
-        StageButtonPair(
-          secondary: StageButton(
-            kind: StageButtonKind.outlined,
-            label: context.tr('cancel'),
-            onPressed: _vm.cancel,
-          ),
-          primary: StageButton(
-            label: context.tr('continue'),
-            onPressed: () async => _vm.continueWithSurcharge(),
-          ),
-        ),
-      ],
-      children: [
-        CollectStageHero(
-          tone: StageTone.accent,
-          icon: Icons.credit_card_outlined,
-          amount: _totalText(),
-          message: context.tr('terminal_surcharge_notice', {
-            'total': _totalText(),
-            'surcharge': _money(_vm.finalized?.surcharge),
-          }),
-        ),
-      ],
-    ),
     CollectStage.settling => _busy(context.tr('terminal_settling')),
     CollectStage.processing => _busy(
       context.tr('terminal_processing'),
@@ -896,8 +842,6 @@ class _CollectCardPaymentScreenState extends State<CollectCardPaymentScreen> {
   /// the reader stands below, and the one button pinned at the bottom.
   Widget _configure(BuildContext context) {
     final quote = _vm.quote;
-    final surcharged =
-        _vm.applySurcharge && quote != null && quote.feeGross > Decimal.zero;
     final text = Theme.of(context).textTheme;
     final tokens = context.inTheme;
     final quiet = text.bodySmall?.copyWith(
@@ -1042,20 +986,15 @@ class _CollectCardPaymentScreenState extends State<CollectCardPaymentScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        // What the customer pays: one quiet line while it is the amount
-        // above, a breakdown once a surcharge makes it differ.
+        // What the customer pays: one quiet line, the amount above in the
+        // currency the card is charged in.
         if (quote != null)
           Semantics(
             liveRegion: true,
             child: Text(
-              surcharged
-                  ? context.tr('terminal_customer_pays_surcharge', {
-                      'total': _money(quote.total),
-                      'amount': _money(quote.amount),
-                    })
-                  : context.tr('terminal_customer_pays', {
-                      'total': _money(quote.total),
-                    }),
+              context.tr('terminal_customer_pays', {
+                'total': _money(quote.total),
+              }),
               textAlign: TextAlign.center,
               style: text.bodyMedium?.copyWith(
                 fontSize: 15,
@@ -1098,89 +1037,6 @@ class _CollectCardPaymentScreenState extends State<CollectCardPaymentScreen> {
             style: quiet,
           ),
         ],
-        if (_vm.surchargeUnavailable) ...[
-          const SizedBox(height: InSpacing.sm),
-          Text(
-            context.tr('terminal_surcharge_unavailable_ttp', {
-              'name': tapToPayNameFor(
-                context,
-                'terminal_surcharge_unavailable_ttp',
-              ),
-            }),
-            textAlign: TextAlign.center,
-            style: quiet,
-          ),
-        ],
-        if (surcharged) ...[
-          const SizedBox(height: 16),
-          CollectDetails(
-            rows: [
-              CollectDetailRow(
-                label: context.tr('amount'),
-                value: _money(quote.amount),
-              ),
-              CollectDetailRow(
-                label: context.tr('surcharge'),
-                value: _money(quote.feeGross),
-              ),
-              CollectDetailRow(
-                label: context.tr('total'),
-                value: _money(quote.total),
-                strong: true,
-              ),
-            ],
-          ),
-        ],
-        if (_vm.surchargeNeedsAcknowledgement) ...[
-          const SizedBox(height: InSpacing.sm),
-          if (_vm.isAdmin)
-            Center(
-              child: TextButton(
-                onPressed: _acknowledgeSurcharge,
-                child: Text(context.tr('terminal_surcharge_set_up')),
-              ),
-            )
-          else
-            Text(
-              context.tr('terminal_surcharge_ask_admin'),
-              textAlign: TextAlign.center,
-              style: quiet,
-            ),
-        ],
-        if (_vm.surchargeOffered) ...[
-          const SizedBox(height: 16),
-          Material(
-            color: tokens.surfaceAlt,
-            clipBehavior: Clip.antiAlias,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(InRadii.r3),
-              side: BorderSide(color: tokens.border),
-            ),
-            child: SwitchListTile(
-              contentPadding: const EdgeInsetsDirectional.only(
-                start: 16,
-                end: 8,
-              ),
-              value: _vm.applySurcharge,
-              onChanged: _vm.setSurcharge,
-              title: Text(_surchargeLabel(context)),
-              subtitle: Text(context.tr('terminal_surcharge_credit_only')),
-            ),
-          ),
-        ],
-        if (_vm.surchargeRefusal case final reason?) ...[
-          const SizedBox(height: InSpacing.sm),
-          Text(
-            context.tr(switch (reason) {
-              'region' => 'terminal_surcharge_refused_region',
-              'adjust_fee_percent' => 'terminal_surcharge_refused_adjust',
-              'over_cap' => 'terminal_surcharge_refused_cap',
-              _ => 'terminal_surcharge_refused_invoice',
-            }),
-            textAlign: TextAlign.center,
-            style: quiet,
-          ),
-        ],
         if (status != null) ...[const SizedBox(height: InSpacing.xl), status],
         if (_vm.problem != null && _vm.readerState != ReaderState.failed) ...[
           const SizedBox(height: 16),
@@ -1194,25 +1050,10 @@ class _CollectCardPaymentScreenState extends State<CollectCardPaymentScreen> {
     );
   }
 
-  /// "Add credit card surcharge (3%)", or without the figure when the fee
-  /// is a fixed amount.
-  String _surchargeLabel(BuildContext context) {
-    final percent = _vm.gateway?.surcharge.feePercent ?? Decimal.zero;
-    if (percent <= Decimal.zero) {
-      return context.tr('terminal_add_surcharge_plain');
-    }
-    final f = _formatter;
-    final text = f == null
-        ? percent.toString()
-        : f.inputAmount(percent.toDouble());
-    return context.tr('terminal_add_surcharge', {'percent': text});
-  }
-
   Widget _waiting(BuildContext context) {
     final message = _readerMessage;
     final tapToPay = _vm.reader?.kind == TerminalReaderKind.tapToPay;
-    final finalized = _vm.finalized;
-    final again = _vm.readAgain && finalized != null;
+    final again = _vm.readAgain && _vm.finalized != null;
     final iPhone = _vm.tapToPayOnIPhone;
     return CollectStageLayout(
       actions: [
@@ -1232,11 +1073,7 @@ class _CollectCardPaymentScreenState extends State<CollectCardPaymentScreen> {
               ? Icons.credit_card_outlined
               : Icons.contactless_outlined,
           title: again
-              ? (finalized.surcharge > Decimal.zero
-                    ? context.tr('terminal_tap_again_surcharge', {
-                        'amount': _money(finalized.amount),
-                      })
-                    : context.tr('terminal_tap_again'))
+              ? context.tr('terminal_tap_again')
               : message != null
               ? context.tr(_readerMessageKey(message))
               : context.tr(
@@ -1316,8 +1153,8 @@ class _CollectCardPaymentScreenState extends State<CollectCardPaymentScreen> {
     final done = _vm.completion;
     final text = Theme.of(context).textTheme;
     final tokens = context.inTheme;
-    // What the server recorded: after a refunded surcharge, or for another
-    // attempt's payment, that is not what this screen quoted.
+    // What the server recorded: for another attempt's payment, that is not
+    // what this screen quoted.
     final charged = done != null && done.isRecorded
         ? _money(done.applied + done.unapplied)
         : _money(_vm.finalized?.amount ?? _vm.quote?.total);

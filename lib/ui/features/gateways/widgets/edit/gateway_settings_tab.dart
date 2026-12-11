@@ -97,7 +97,7 @@ class GatewaySettingsTab extends StatelessWidget {
                   title: Text(_typeLabel(context, statics, typeId)),
                   // Card present is taken with the mobile app, never in the
                   // client portal (docs/in-person-payments.md).
-                  subtitle: typeId == '32'
+                  subtitle: typeId == kGatewayTypeCardPresent
                       ? Text(_cardPresentHelp(context))
                       : null,
                   value: draft.feesAndLimits[typeId]?.isEnabled ?? false,

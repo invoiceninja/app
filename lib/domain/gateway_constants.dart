@@ -217,6 +217,11 @@ const Map<String, String> kGatewayTypeLabelKey = <String, String>{
   '32': 'card_present',
 };
 
+/// Gateway type 32, in-person card payments (Stripe Terminal,
+/// docs/in-person-payments.md). Its `fees_and_limits` entry is the switch and
+/// the min / max limits; the server never adds a fee to it, so it has no fees.
+const String kGatewayTypeCardPresent = '32';
+
 /// Maps a gateway provider key to the `system_log.type_id` value(s) the server
 /// stamps on log rows for that provider (see `SystemLog.typeDisplay`). Used to
 /// scope the per-gateway System Logs section on the detail screen.

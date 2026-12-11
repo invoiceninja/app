@@ -425,11 +425,11 @@ class TerminalController extends ChangeNotifier {
     unawaited(_load(companyId, keep: entry?.config));
   }
 
-  /// Re-reads the company's answer — after an admin acknowledged the
-  /// surcharge or created a Location.
+  /// Re-reads the company's answer — after an admin turned Card present on
+  /// or created a Location, or a connection token was refused.
   ///
   /// A load already under way may have been asked before the change this
-  /// caller made (an acknowledgement, a new Location): it is waited out,
+  /// caller made (Card present on, a new Location): it is waited out,
   /// then the config is read again.
   Future<TerminalConfig?> refreshConfig(String companyId) async {
     final running = _loading[companyId];

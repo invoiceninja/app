@@ -3,8 +3,10 @@
 Companion to CLAUDE.md § Strict rules (the store-SDK bullet, whose general evidence is in
 `docs/fdroid.md`; this doc is Stripe Terminal's part of it). Taking a card in person — Tap to Pay on
 the phone or a Stripe M2 Bluetooth reader — and paying an invoice with it. The server half is
-invoiceninja/invoiceninja#13435 (gateway type 32, `card_present`): it creates every PaymentIntent
-and records every payment, and the device only reads the card.
+invoiceninja/invoiceninja#13435 (gateway type 32, `card_present`, merged 2026-12-11): it creates
+every PaymentIntent and records every payment, and the device only reads the card. **The amount
+charged is always the amount asked for**: the server has no surcharge, no two-pass read and no
+automatic refund, so the app has none either.
 
 How it is turned on, who sees it, the collection step by step, what a failure looks like at each
 step, how support untangles one, and what the SDK costs every store user.
@@ -20,10 +22,9 @@ static on `StripeTerminal`; each payment is a `TerminalPayment` from `beginPayme
   error becomes a `TerminalError(code, message)`. A `PlatformException` keeps only its code and
   message — its details can carry the PaymentIntent.
 - **A payment is one object, and its steps are guarded.** `collect()` reads the card without
-  charging; after the server changes the PaymentIntent, `collect()` again (Stripe needs a fresh
-  read). `confirm(paymentIntentId:, amount:)` charges only the card `collect()` read, for that
-  PaymentIntent at that amount, so a stale read or a read made before the server raised the amount
-  can never be charged. One payment at a time; a second `beginPayment` while one is unfinished
+  charging, so the server can check the invoice (`finalize`) before the charge.
+  `confirm(paymentIntentId:, amount:)` charges only the card `collect()` read, for that
+  PaymentIntent at that amount, so a stale read can never be charged. One payment at a time; a second `beginPayment` while one is unfinished
   throws `readerBusy`, and a step while another runs throws `invalidState`.
 - **A cancel is never lost.** `cancel()` works until `confirm()` starts. Between steps it marks the
   payment cancelled, so every later step throws `canceled`; during a read it also cancels the SDK
@@ -76,14 +77,13 @@ static on `StripeTerminal`; each payment is a `TerminalPayment` from `beginPayme
   Stripe account is in `kTapToPayAndroidCountries`, else a Bluetooth reader only once one has been
   connected in this app (`DevicePrefKeys.cardReaderUsed`, account scope) — not on every phone that
   merely has Bluetooth. A hosted plan below Pro shows it as an upgrade.
-- **Build switches**: `IN_CARD_PRESENT`, `IN_CARD_PRESENT_BLUETOOTH`, `IN_CARD_PRESENT_SURCHARGE`
-  (all default true) pull the feature or one part of it without a code change.
-- **The server offers no surcharge for now.** It was taken out of invoiceninja#13435 before the
-  merge (2026-11-16): nothing reported the surcharge to the card networks, and a debit card could be
-  surcharged and then refunded. `terminal/config` carries no `surcharge` key, so
-  `TerminalSurchargeConfig` parses as not allowed and every surcharge surface stays hidden; `quote`
-  answers `total == amount` and `finalize` always answers `recollect: false`. The app's surcharge
-  flow below is kept for when the server offers one again.
+- **Build switches**: `IN_CARD_PRESENT`, `IN_CARD_PRESENT_BLUETOOTH` (both default true) pull the
+  feature or its card readers without a code change.
+- **There is no surcharge, anywhere.** It was taken out of invoiceninja#13435 before the merge:
+  nothing reported it to the card networks, and a debit card could be surcharged and then refunded.
+  The app's own surcharge (the switch, the admin's acknowledgement, the notice before a second tap,
+  the raised read) went with it on 2026-12-11. The gateway's Limits & Fees tab shows Card present's
+  limits, which the server applies, but no fees, which it never adds (`kGatewayTypeCardPresent`).
 - **The SDK session is one Stripe account and Location** (`account: company/gateway/location`): a
   connection token belongs to exactly one.
 - **A session end or a company switch resets it** (`onBeforeLogout`, `onActiveCompanyChanged`):
@@ -94,17 +94,45 @@ static on `StripeTerminal`; each payment is a `TerminalPayment` from `beginPayme
   company's `RequestScope`; a refusal the screen branches on comes back as a
   `TerminalServerError(code, message, data)` read from the body's `error_code` — 409 and 403 bodies
   are kept on `ConflictException.body` / `ServerException.body` for this — and a plain 422 is
-  `field_errors` with its first message. `apply_fee` goes in the quote's query as `1` / `0`, and at
-  create only with a fee the quote actually came to (one that rounds to nothing is `fee_not_allowed`).
+  `field_errors` with its first message.
   `finalize` times out at 12 s for the answer to start and 12 s more for its body, so it can take
   about 24 s; what keeps a charge inside Stripe's 30 s between reading a card and charging it is the
   25 s staleness check below, not this timeout. A refused connection token (a gateway an admin just
   switched off, say) reaches the SDK as its own generic error, so the controller keeps the server's
-  reason for the screen (`takeTokenError`) and re-reads the config. A collection's finalize, complete,
+  reason for the screen (`takeTokenError`) and re-reads the config; for `location_required` (a
+  Location no longer the gateway's) the screen also forgets its Location, so Retry takes the
+  gateway's list as the config now has it. A collection's finalize, complete,
   cancel and receipt are addressed under its invoice (`invoices/{invoice}/terminal/payment_intents/
   {pi}/…`): the server keeps a collection on the invoice's payment hash and finds it by the invoice. The invoice is re-read after a create (a draft was marked
   sent) and after every `complete` / `cancel`; a recorded payment also re-reads its client and the
   payment.
+
+## The app's calls match the merged server, route for route
+
+Checked against `origin/v5-develop` after #13435 merged (2026-12-11): `TerminalController`, the
+`app/Http/Requests/Terminal/*` rules, `CardPresent`, `RecordTerminalPayment` and
+`TerminalException`. `test/data/repositories/terminal_repository_test.dart` pins each request and
+answer, with the shapes `StripeTerminalTest` asserts exactly.
+
+| Route (`/api/v1/…`) | App sends | Server answers |
+|---|---|---|
+| `GET terminal/config` | nothing | `enabled`, `plan_ok`, `gateways[]` (`company_gateway_id`, `label`, `livemode`, `account_country`, `default_currency`, `card_payments_active`, `locations[]` of `id` / `display_name`), `setup_gateways[]` (`company_gateway_id`, `label`, `account_country`, `card_payments_active`), `company_country` |
+| `POST company_gateways/{cg}/terminal/connection_token` | `location_id` | `secret` |
+| `POST company_gateways/{cg}/terminal/locations` (admin) | nothing | `id`, `display_name` |
+| `GET invoices/{inv}/terminal/quote` | query `company_gateway_id`, `amount` | `amount`, `total` (= `amount`), `currency_id` |
+| `POST invoices/{inv}/terminal/payment_intents` | `company_gateway_id`, `amount`, `collection_id` (uuid) | `collection_id`, `payment_intent_id`, `client_secret`, `amount`, `total` (= `amount`), `currency`, `livemode` |
+| `POST invoices/{inv}/terminal/payment_intents/{pi}/finalize` | nothing | `recollect` (always false, unread), `amount`, `amount_minor` |
+| `POST …/{pi}/complete`, `…/{pi}/cancel` | nothing | recorded: `status` (`recorded` / `unapplied`), `payment_id`, `applied`, `unapplied`, `invoice_balance`, `brand`, `last4`, `receipt_url` (may be null); otherwise `status` alone (`canceled`, `failed`, `orphaned`, `rejected`, `processing`, `recording`, or Stripe's), plus `declined`, `brand`, `last4` when the last card was declined |
+| `POST …/{pi}/receipt` | `email` | `message` |
+
+Refusals are `{message, error_code, …}`: `disabled` and `plan_required` (403, new collections and
+`finalize` only — finishing one never is), `not_enabled` (403 on a token or a Location, 422 at
+create), `unsupported_currency` (422), `collection_open` (409, with `payment_intent_id`, `user`,
+`age`), `collection_closed`, `already_paid`, `amount_mismatch` (409, a resumed create), `balance_changed`
+(409, with `balance`), `send_invoice_first` (422, Verifactu), `location_address_required` (422, with
+`missing`), `location_required` (422), `receipt_limit` (429). An amount over the balance and an
+unpayable invoice are plain 422 field errors (`amount`, `invoice`). A user without the permission
+gets a 401 refusal, which the API client tells from a dead session (CLAUDE.md § Sync).
 
 ## A collection, step by step
 
@@ -118,8 +146,8 @@ the root navigator that is never saved as a route; `CollectCardPaymentViewModel`
    currency; `TerminalConfig.gatewayFor`, the first usable one when the client isn't known) and its
    Location; a config that never loaded is a connection problem with a Retry that loads it again,
    never "Card present is off". The amount (a deposit if one is due, a
-   draft's amount, else the balance); the surcharge switch only when the gateway allows it (an admin
-   acknowledges the rules first, `surcharge_acknowledgement`). Every figure is the server's `quote`,
+   draft's amount, else the balance), which is what the card is charged. Every figure is the
+   server's `quote`,
    shown in the currency the quote names (`currency_id`, which the server resolves through the
    client's group) — before the first quote, in the client's or its group's currency.
    Permissions, the SDK and the reader start in parallel, so nothing waits after "Collect".
@@ -127,10 +155,13 @@ the root navigator that is never saved as a route; `CollectCardPaymentViewModel`
    is unknown (the server answers the same PaymentIntent). `collection_closed` gets a new id once;
    `collection_open` offers **Cancel it and start again** (the server's cancel records the payment
    instead if it was charged after all).
-3. **Read, then finalize — after every read.** `finalize` may raise the PaymentIntent for a credit
-   card's surcharge, or lower it again for a debit card on the next read: then the card is read
-   again (at most four reads in a row: base, raised, lowered, and one that went stale). A read more than 25 s old by the time finalize answers is read again
-   too (Stripe allows 30 s), and a finalize that fails cancels — a charge is never made on a guess.
+3. **Read, then finalize — after every read.** `finalize` checks the invoice still takes the
+   amount (not deleted, cancelled or reversed, balance not below it: `balance_changed`; the client's
+   currency unchanged: `unsupported_currency`) and answers the amount to confirm; it never changes
+   the PaymentIntent, so the card is not read again for it (the server's `recollect` is always
+   false, and the app no longer reads it). A read more than 25 s old by the time finalize answers is
+   read again (Stripe allows 30 s; at most four reads in a row), and a finalize that fails
+   cancels — a charge is never made on a guess.
 4. **Confirm** at the latest `amount_minor`. From finalize to the server's answer everything runs
    inside `TerminalController.guardCharge`: nothing — not Cancel, Back, a company switch or a
    sign-out — interrupts it. A company switch (a deep link's) is refused outright while any payment
@@ -144,7 +175,7 @@ the root navigator that is never saved as a route; `CollectCardPaymentViewModel`
 |---|---|
 | `recorded`, `unapplied` | Approved (and the unapplied note), receipt by email or QR |
 | `recording` (the server holds the charge and is recording it) | Recording — "Charged. The payment is being recorded." + Check again |
-| `requires_payment_method` after a confirm | Declined — the charge failed; another card on a new payment session |
+| `requires_payment_method` after a confirm | Declined — another card on a new payment session. With `declined: true` the charge was declined (a decline receipt applies); without it the card was never charged (`cardNotRead`, no receipt: the server would answer `collection_closed`) |
 | Stripe's own `processing`, other `requires_*` after a confirm started, a confirm with an unknown outcome, `complete` failing (asked 3 times) | Checking — "We couldn't confirm whether the card was charged. Don't take another card for this invoice yet." + Check again, or Cancel the payment (the server records it instead if it was charged) |
 | `rejected`, `orphaned` | Charged, couldn't be recorded — contact support (the server alerted) |
 | `canceled`, `failed` | Cancelled — the only screen that says the card wasn't charged, with a decline. Pay another way is offered here too |
@@ -152,11 +183,7 @@ the root navigator that is never saved as a route; `CollectCardPaymentViewModel`
 A decline leaves the PaymentIntent open: **Try another card** reads again and finalizes again. Every
 SDK and server code has words (`terminal_error_text.dart`, tested exhaustively).
 
-Before a second tap that raises the amount, the screen stops on the surcharge (`surchargeNotice`:
-"Credit card: $103.00, including a $3.00 surcharge…") with Continue / Cancel — the customer may
-decline it and pay another way (a debit card isn't surcharged: Continue, then present it). **Try
-another card** on a PaymentIntent the surcharge already raised shows the notice again first: the
-next card is read at the raised amount. "Charging" is shown only during a confirm; asking the server about a
+"Charging" is shown only during a confirm; asking the server about a
 payment (Check again, a cancel) is `settling` ("Checking with Stripe…").
 
 **A charge the app never heard back about isn't forgotten.** From the moment a confirm starts until
@@ -234,7 +261,7 @@ every read, so a cancel that turns up a charge after all (`recorded`) hands the 
   offers Pay another way; its own Close leaves.
 
 **A decline receipt needs a declined charge.** `declineReceiptAvailable` is true only after a confirm
-that Stripe declined (or a `complete` answering `requires_payment_method`) — never for a card that
+that Stripe declined (or a `complete` answering `requires_payment_method` with `declined: true`) — never for a card that
 merely couldn't be read, which has no charge for the server to write a receipt about. It is the same
 `receipt` endpoint as a paid one's: the server answers a collection that is open or cancelled with its
 own decline receipt, a few per collection. **Try another card** forgets it: the next card is a new
@@ -308,8 +335,7 @@ choice of colour.
   are where every payment hash keeps them (`data->invoices`, `fee_total`, `payment_id`).
   `terminal.status_id`: 1 creating (Stripe hadn't answered the create), 2 open, 3 recorded,
   4 cancelled, 5 failed (never got a PaymentIntent, or it no longer exists at Stripe), 6 orphaned,
-  7 rejected. `surcharge_path`, `surcharge_refunded` (minor units) and `receipts_sent` explain the
-  money around it.
+  7 rejected. `receipts_sent` / `decline_receipts_sent` count the receipts (three each).
 - **Checking / Recording.** Nothing to do by hand: the server records every charge from Stripe's
   webhook, `complete`, and its reconciliation job (one per collection, queued when its PaymentIntent
   opens and again on a resumed create, except on the `sync` queue driver, where a delayed job would
@@ -327,10 +353,6 @@ choice of colour.
   (account, mode, currency); an orphaned one lost its invoice and client. Either refund it in Stripe,
   or record it by hand with Enter Payment using the Stripe charge id as the transaction reference. The
   server alerted (System Logs, and Sentry where configured).
-- **Alert "the surcharge could not be refunded".** A surcharge charged to a card it doesn't apply
-  to (debit, prepaid, Interac, or an invoice paid meanwhile) is refunded by the server; when Stripe
-  refuses that refund the payment is recorded anyway, with the surcharge as the client's unapplied
-  money. Refund the surcharge in Stripe: the refund comes out of that unapplied money.
 - **Alert "reconciliation could not record a charge".** A charged collection that fails to record
   for a reason other than Stripe (a data problem on the invoice or client) stays open; its job keeps
   trying every 10 minutes and alerts once. Fix the cause and it records itself; if you enter the
@@ -488,9 +510,6 @@ on an iPhone. Everything here is gated on `isIPhonePlatform()` (or the VM's / co
 - **Latency** (5.6) is logged by `TapToPayLatency`: the press, the sheet requested (the read
   starts), and the sheet shown (the app goes inactive under it). Pre-creating PaymentIntents is
   deferred unless the p90 on a phone is over a second.
-- **No surcharge.** Stripe's iOS SDK can't put one on Apple's sheet, so the switch and the
-  surcharge setup are replaced by "Surcharges aren't available with Tap to Pay on iPhone yet." and
-  `apply_fee` is never sent.
 - **`card_present_help`** never mentions Android on iOS or macOS (`card_present_help_apple`).
 
 ## Tap to Pay on iPhone can be turned on outside checkout
@@ -592,8 +611,8 @@ It ships to every store user, whether or not they ever take a card.
   `UsbEventReceiverActivity`). Harmless.
 - **F-Droid** drops the SDK with the rest of the store graph (`docs/fdroid.md`); the CI classpath
   check also greps for `com.stripe`.
-- **The fork.** mek 5.7.3 has no `collectPaymentMethod` / `confirmPaymentIntent`, which the
-  surcharge flow needs (read the card, let the server decide, then charge). The app pins
+- **The fork.** mek 5.7.3 has no `collectPaymentMethod` / `confirmPaymentIntent`, which
+  `finalize` needs (read the card, let the server check the invoice, then charge). The app pins
   `hillelcoren/mek-packages@6b0d37ed` (BreX900/mek-packages#171, which also fixes an Android cancel
   that never answered, plus two fixes of ours: a re-created engine's token handler, and an iOS
   cancel race) until a release ships it — `docs/upstream-workarounds.md` entry 19.

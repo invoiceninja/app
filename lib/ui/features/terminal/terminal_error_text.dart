@@ -85,12 +85,13 @@ String? terminalServerErrorKey(String code, {bool tapToPay = false}) =>
       TerminalServerError.alreadyPaid => 'terminal_server_already_paid',
       TerminalServerError.balanceChanged => 'terminal_server_balance_changed',
       TerminalServerError.amountMismatch => 'terminal_server_amount_mismatch',
-      TerminalServerError.feeNotAllowed => 'terminal_server_fee_not_allowed',
       TerminalServerError.sendInvoiceFirst =>
         'terminal_server_send_invoice_first',
-      TerminalServerError.notCollected => 'terminal_error_card_not_read',
       TerminalServerError.locationAddressRequired =>
         'terminal_server_location_address',
+      // The Location went away at Stripe: Retry connects with the gateway's
+      // own list, read again.
+      TerminalServerError.locationRequired => 'terminal_error_unknown',
       TerminalServerError.receiptLimit => 'terminal_receipt_limit',
       'collection_starting' => 'terminal_collection_starting',
       'no_gateway_for_currency' => 'terminal_no_gateway_for_currency',

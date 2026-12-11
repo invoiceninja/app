@@ -22,10 +22,12 @@ class TerminalServerError implements Exception {
   static const alreadyPaid = 'already_paid';
   static const balanceChanged = 'balance_changed';
   static const amountMismatch = 'amount_mismatch';
-  static const feeNotAllowed = 'fee_not_allowed';
   static const sendInvoiceFirst = 'send_invoice_first';
-  static const notCollected = 'not_collected';
   static const locationAddressRequired = 'location_address_required';
+
+  /// `connection_token` for a Location that isn't the gateway's (any more):
+  /// deleted at Stripe since the config was read.
+  static const locationRequired = 'location_required';
 
   /// A receipt (a paid one's, or a decline's) was sent as often as the
   /// server allows for one collection.
@@ -46,10 +48,9 @@ class TerminalServerError implements Exception {
     alreadyPaid,
     balanceChanged,
     amountMismatch,
-    feeNotAllowed,
     sendInvoiceFirst,
-    notCollected,
     locationAddressRequired,
+    locationRequired,
     receiptLimit,
     fieldErrors,
   };

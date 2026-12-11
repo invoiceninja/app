@@ -83,17 +83,16 @@ class FakeTerminalRepo implements TerminalRepository {
   final completes = Script<TerminalCompletion>();
   final cancels = Script<TerminalCompletion>();
   final createdCollectionIds = <String>[];
-  final createApplyFees = <bool>[];
 
   /// What `terminal/config` answers instead of the one USD gateway: a
   /// [TerminalConfig], or an exception to throw.
   Object? configAnswer;
 
-  /// The surcharge a quote with `apply_fee` comes back with.
-  Decimal quoteFee = Decimal.fromInt(3);
-
   /// What a connection-token fetch throws instead of answering.
   Object? tokenError;
+
+  /// The Location of every connection-token fetch, in order.
+  final tokenLocations = <String>[];
 
   /// Holds every quote until completed — a press while quoting.
   Completer<void>? quoteGate;
@@ -123,10 +122,6 @@ class FakeTerminalRepo implements TerminalRepository {
         accountCountry: 'US',
         defaultCurrency: 'usd',
         cardPaymentsActive: true,
-        surcharge: TerminalSurchargeConfig.fromJson(const {
-          'allowed': true,
-          'fee_percent': 3,
-        }),
         locations: const [TerminalLocation(id: 'tml_1', displayName: 'Main')],
       ),
     ],
@@ -138,6 +133,7 @@ class FakeTerminalRepo implements TerminalRepository {
     required String companyGatewayId,
     required String locationId,
   }) async {
+    tokenLocations.add(locationId);
     final error = tokenError;
     if (error != null) throw error;
     return 'pst_test_x';
@@ -149,19 +145,12 @@ class FakeTerminalRepo implements TerminalRepository {
     required String invoiceId,
     required String companyGatewayId,
     required Decimal amount,
-    required bool applyFee,
   }) async {
-    calls.add('quote:$amount:$applyFee');
+    calls.add('quote:$amount');
     final gate = quoteGate;
     if (gate != null) await gate.future;
-    final fee = applyFee ? quoteFee : Decimal.zero;
-    return TerminalQuote(
-      amount: amount,
-      feeGross: fee,
-      total: amount + fee,
-      surchargeAllowed: true,
-      reason: null,
-    );
+    // Like the server: the amount asked for is the amount charged.
+    return TerminalQuote(amount: amount, total: amount);
   }
 
   @override
@@ -170,13 +159,10 @@ class FakeTerminalRepo implements TerminalRepository {
     required String invoiceId,
     required String companyGatewayId,
     required Decimal amount,
-    required bool applyFee,
     required String collectionId,
-    required Decimal expectedTotal,
   }) {
-    calls.add('create:$collectionId:$expectedTotal');
+    calls.add('create:$collectionId:$amount');
     createdCollectionIds.add(collectionId);
-    createApplyFees.add(applyFee);
     return creates.next('create');
   }
 
@@ -456,35 +442,30 @@ TerminalIntent fakeIntent([String pi = 'pi_1']) => TerminalIntent(
   paymentIntentId: pi,
   clientSecret: '${pi}_secret_x',
   amount: Decimal.fromInt(100),
-  feeGross: Decimal.zero,
   total: Decimal.fromInt(100),
   currency: 'usd',
   livemode: false,
 );
 
-TerminalFinalize fakeFinalize(
-  int minor, {
-  bool recollect = false,
-  int surcharge = 0,
-}) => TerminalFinalize(
-  path: recollect ? 'recollect' : 'none',
-  recollect: recollect,
-  funding: 'credit',
+TerminalFinalize fakeFinalize(int minor) => TerminalFinalize(
   amount: Decimal.parse((minor / 100).toString()),
   amountMinor: minor,
-  surcharge: Decimal.fromInt(surcharge),
 );
 
-TerminalCompletion fakeCompletion(String status) => TerminalCompletion(
-  status: status,
-  paymentId: status == 'recorded' ? 'pay_1' : '',
-  applied: Decimal.zero,
-  unapplied: Decimal.zero,
-  invoiceBalance: null,
-  brand: 'visa',
-  last4: '4242',
-  receiptUrl: '',
-);
+/// [declined]: the server says the card presented last was declined (a
+/// `requires_payment_method` answer).
+TerminalCompletion fakeCompletion(String status, {bool declined = false}) =>
+    TerminalCompletion(
+      status: status,
+      declined: declined,
+      paymentId: status == 'recorded' ? 'pay_1' : '',
+      applied: Decimal.zero,
+      unapplied: Decimal.zero,
+      invoiceBalance: null,
+      brand: 'visa',
+      last4: '4242',
+      receiptUrl: '',
+    );
 
 const fakeCard = TerminalCollected(
   paymentIntentId: 'pi_1',

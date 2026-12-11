@@ -116,19 +116,13 @@ void main() {
     },
   );
 
-  test('surcharge on a credit card: raised, read again, charged at the raised '
-      'amount', () async {
+  test('the amount asked is the amount charged: one read, confirmed at '
+      'the amount the PaymentIntent was created for', () async {
     final vm = await ready();
-    vm.setSurcharge(true);
-    await pumpEventQueue();
-    expect(vm.quote!.total, Decimal.fromInt(103));
+    expect(vm.quote!.total, vm.amount);
     repo.creates.add(fakeIntent());
-    platform.session.reads
-      ..add(fakeCard)
-      ..add(fakeRead(10300));
-    repo.finalizes
-      ..add(fakeFinalize(10300, recollect: true, surcharge: 3))
-      ..add(fakeFinalize(10300, surcharge: 3));
+    platform.session.reads.add(fakeCard);
+    repo.finalizes.add(fakeFinalize(10000));
     platform.session.confirms.add(
       const TerminalPaymentOutcome(
         paymentIntentId: 'pi_1',
@@ -137,49 +131,13 @@ void main() {
     );
     repo.completes.add(fakeCompletion('recorded'));
 
-    final collecting = vm.collect();
-    await pumpEventQueue();
-    // The customer hears about the surcharge before the second tap.
-    expect(vm.stage, CollectStage.surchargeNotice);
-    expect(platform.session.calls, ['collect']);
-    vm.continueWithSurcharge();
-    await collecting;
+    await vm.collect();
 
-    expect(repo.calls, contains('create:col_1:103'));
-    expect(platform.session.calls, [
-      'collect',
-      'collect',
-      'confirm:pi_1:10300',
-    ]);
+    expect(repo.calls.where((c) => c.startsWith('quote')), ['quote:100']);
+    expect(repo.calls, contains('create:col_1:100'));
+    expect(platform.session.calls, ['collect', 'confirm:pi_1:10000']);
     expect(vm.stage, CollectStage.approved);
   });
-
-  test(
-    'a debit card on the second read is charged the lowered amount',
-    () async {
-      final vm = await ready();
-      repo.creates.add(fakeIntent());
-      platform.session.reads
-        ..add(fakeCard)
-        ..add(fakeRead(10300, funding: 'debit'))
-        ..add(fakeRead(10000, funding: 'debit'));
-      repo.finalizes
-        ..add(fakeFinalize(10300, recollect: true))
-        ..add(fakeFinalize(10000, recollect: true))
-        ..add(fakeFinalize(10000));
-      platform.session.confirms.add(
-        const TerminalPaymentOutcome(
-          paymentIntentId: 'pi_1',
-          status: 'succeeded',
-        ),
-      );
-      repo.completes.add(fakeCompletion('recorded'));
-
-      await vm.collect();
-
-      expect(platform.session.calls.last, 'confirm:pi_1:10000');
-    },
-  );
 
   test(
     'a finalize that fails cancels; nothing is charged on a guess',
@@ -772,24 +730,6 @@ void main() {
       status: 'succeeded',
     );
 
-    test('a customer who declines the surcharge is not charged', () async {
-      final vm = await ready();
-      repo.creates.add(fakeIntent());
-      platform.session.reads.add(fakeCard);
-      repo.finalizes.add(fakeFinalize(10300, recollect: true, surcharge: 3));
-      repo.cancels.add(fakeCompletion('canceled'));
-
-      final collecting = vm.collect();
-      await pumpEventQueue();
-      expect(vm.stage, CollectStage.surchargeNotice);
-      await vm.cancel();
-      await collecting;
-
-      expect(vm.stage, CollectStage.cancelled);
-      expect(platform.session.calls, isNot(contains(startsWith('confirm'))));
-      expect(repo.calls, contains('cancel:pi_1'));
-    });
-
     test(
       'Stripe\'s own "processing" is not "charged": it is checked',
       () async {
@@ -882,7 +822,6 @@ void main() {
           accountCountry: currency == 'cad' ? 'CA' : 'US',
           defaultCurrency: currency,
           cardPaymentsActive: true,
-          surcharge: TerminalSurchargeConfig.fromJson(const {}),
           locations: const [TerminalLocation(id: 'tml_1', displayName: 'Main')],
         );
 
@@ -962,70 +901,6 @@ void main() {
       expect(vm.canCollect, isTrue);
     });
 
-    test(
-      'a surcharge that rounds to nothing is not asked for at create',
-      () async {
-        final vm = await ready();
-        repo.quoteFee = Decimal.zero;
-        vm.setSurcharge(true);
-        await pumpEventQueue();
-        repo.creates.add(fakeIntent());
-        platform.session.reads.add(fakeCard);
-        repo.finalizes.add(fakeFinalize(10000));
-        platform.session.confirms.add(
-          const TerminalPaymentOutcome(
-            paymentIntentId: 'pi_1',
-            status: 'succeeded',
-          ),
-        );
-        repo.completes.add(fakeCompletion('recorded'));
-        await vm.collect();
-        expect(repo.createApplyFees, [false]);
-        expect(vm.stage, CollectStage.approved);
-      },
-    );
-
-    test('another card on a PaymentIntent the surcharge raised is told the '
-        'surcharge first', () async {
-      final vm = await ready();
-      vm.setSurcharge(true);
-      await pumpEventQueue();
-      repo.creates.add(fakeIntent());
-      platform.session.reads
-        ..add(fakeCard)
-        ..add(fakeRead(10300))
-        ..add(fakeRead(10300));
-      repo.finalizes
-        ..add(fakeFinalize(10300, recollect: true, surcharge: 3))
-        ..add(fakeFinalize(10300, surcharge: 3))
-        ..add(fakeFinalize(10300, surcharge: 3));
-      platform.session.confirms
-        ..add(const TerminalError(TerminalErrorCode.declined))
-        ..add(
-          const TerminalPaymentOutcome(
-            paymentIntentId: 'pi_1',
-            status: 'succeeded',
-          ),
-        );
-      repo.completes.add(fakeCompletion('recorded'));
-
-      final collecting = vm.collect();
-      await pumpEventQueue();
-      expect(vm.stage, CollectStage.surchargeNotice);
-      vm.continueWithSurcharge();
-      await collecting;
-      expect(vm.stage, CollectStage.declined);
-
-      final again = vm.tryAnotherCard();
-      await pumpEventQueue();
-      // The next card is read at the raised amount: its holder is told.
-      expect(vm.stage, CollectStage.surchargeNotice);
-      expect(platform.session.calls.where((c) => c == 'collect'), hasLength(2));
-      vm.continueWithSurcharge();
-      await again;
-      expect(vm.stage, CollectStage.approved);
-    });
-
     test('a refused connection token says why, not just "unknown"', () async {
       repo.tokenError = const TerminalServerError(
         TerminalServerError.notEnabled,
@@ -1039,6 +914,48 @@ void main() {
       await pumpEventQueue();
       expect(repo.configCalls, 2);
     });
+
+    test(
+      'a Location the server no longer lists (location_required) is '
+      'forgotten: Retry connects with the gateway\'s list read again',
+      () async {
+        repo.tokenError = const TerminalServerError(
+          TerminalServerError.locationRequired,
+          'Choose one of the gateway\'s card reader locations.',
+        );
+        final vm = vmFor();
+        await vm.start();
+        expect(vm.readerState, ReaderState.failed);
+        expect(vm.problem?.serverCode, TerminalServerError.locationRequired);
+        expect(repo.tokenLocations, ['tml_1']);
+
+        // The config read again lists the Location Stripe has now.
+        final gateway = FakeTerminalRepo.defaultConfig.gateways.single;
+        repo
+          ..tokenError = null
+          ..configAnswer = TerminalConfig(
+            enabled: true,
+            planOk: true,
+            gateways: [
+              TerminalGatewayConfig(
+                companyGatewayId: gateway.companyGatewayId,
+                label: gateway.label,
+                livemode: gateway.livemode,
+                accountCountry: gateway.accountCountry,
+                defaultCurrency: gateway.defaultCurrency,
+                cardPaymentsActive: true,
+                locations: const [
+                  TerminalLocation(id: 'tml_2', displayName: 'Main'),
+                ],
+              ),
+            ],
+          );
+        await terminal.refreshConfig('co_a');
+        await vm.prepareReader();
+        expect(vm.readerState, ReaderState.ready);
+        expect(repo.tokenLocations.last, 'tml_2');
+      },
+    );
 
     test('a screen closed while the gateway loads asks for nothing', () async {
       var asked = false;
@@ -1325,7 +1242,6 @@ void main() {
             accountCountry: 'US',
             defaultCurrency: 'usd',
             cardPaymentsActive: true,
-            surcharge: TerminalSurchargeConfig.fromJson(const {}),
             locations: const [],
           ),
         ],
@@ -1445,26 +1361,6 @@ void main() {
       repo.quoteGate = null;
       await pumpEventQueue();
       expect(repo.calls.where((c) => c.startsWith('create')), isEmpty);
-    });
-
-    test('no surcharge on Tap to Pay on iPhone, so no apply_fee', () async {
-      final vm = iPhoneVm();
-      await vm.start();
-      expect(vm.surchargeOffered, isFalse);
-      expect(vm.surchargeUnavailable, isTrue);
-      vm.setSurcharge(true);
-      expect(vm.applySurcharge, isFalse);
-      repo.creates.add(fakeIntent());
-      platform.session.reads.add(Completer<TerminalCollected>());
-      unawaited(vm.pressTapToPay(askLocation: allow));
-      await pumpEventQueue();
-      expect(vm.stage, CollectStage.waiting);
-      expect(
-        repo.calls.where((c) => c.startsWith('quote')),
-        everyElement(endsWith(':false')),
-      );
-      expect(repo.createApplyFees, [false]);
-      await vm.cancel();
     });
 
     test('Apple\'s button is known before anything loads', () async {
@@ -1644,7 +1540,6 @@ void main() {
         final vm = await ready();
         expect(vm.tapToPayOnIPhone, isFalse);
         expect(platform.permissionRequests, 1);
-        expect(vm.surchargeOffered, isTrue);
       },
     );
   });

@@ -75,9 +75,6 @@ final Client kHarnessClient = emptyClient().copyWith(
 /// Where a scene leaves the collect screen.
 enum CollectScene {
   configure,
-
-  /// A surcharge quoted: its breakdown under the amount.
-  surcharge,
   waiting,
 
   /// Charged and declined: the fallback and the decline receipt apply.
@@ -281,8 +278,6 @@ class CollectHarness {
     switch (scene) {
       case CollectScene.configure:
         break;
-      case CollectScene.surcharge:
-        vm.setSurcharge(true);
       case CollectScene.waiting:
         repo.creates.add(fakeIntent());
         platform.session.reads.add(Completer<TerminalCollected>());

@@ -25,7 +25,7 @@ final _latency = Logger('TapToPayLatency');
 
 /// Where a collection stands (docs/in-person-payments.md).
 enum CollectStage {
-  /// Amount, surcharge and reader; nothing created yet.
+  /// Amount and reader; nothing created yet.
   configure,
 
   /// Creating the PaymentIntent.
@@ -37,12 +37,9 @@ enum CollectStage {
   /// Reading the card (or reading it again).
   waiting,
 
-  /// The server is deciding the amount for the card just read.
+  /// The server is checking the invoice still takes the amount, for the card
+  /// just read.
   finalizing,
-
-  /// A credit card was read: the customer is told the surcharge before the
-  /// second tap, and may say no.
-  surchargeNotice,
 
   /// Asking the server about a payment (Check again, a cancel): no card is
   /// being read or charged.
@@ -224,8 +221,8 @@ class CollectCardPaymentViewModel extends ChangeNotifier {
   /// the card is read again instead.
   static const confirmWindow = Duration(seconds: 25);
 
-  /// Base, raised, lowered — plus one read that went stale: a card is read
-  /// at most this often in a row.
+  /// A card is read at most this often in a row: the first read, then again
+  /// only when one went stale or no longer matched the PaymentIntent.
   static const maxReads = 4;
 
   Invoice _invoice;
@@ -243,8 +240,9 @@ class CollectCardPaymentViewModel extends ChangeNotifier {
 
   bool get livemode => _gateway?.livemode ?? true;
 
+  /// What the card is charged: always exactly this, never more (the server
+  /// has no surcharge).
   late Decimal amount;
-  bool applySurcharge = false;
 
   TerminalQuote? get quote => _quote;
   TerminalQuote? _quote;
@@ -262,50 +260,9 @@ class CollectCardPaymentViewModel extends ChangeNotifier {
   TerminalPermission? get permission => _permission;
 
   /// Tap to Pay on iPhone: everything Apple's App Review asks applies — the
-  /// button sets it up when pressed, opening the screen never prompts, and
-  /// no surcharge (Stripe can't show one on Apple's sheet yet).
+  /// button sets it up when pressed, and opening the screen never prompts.
   bool get tapToPayOnIPhone =>
       _iPhone && _readerChoice == TerminalReaderChoice.tapToPay;
-
-  /// The gateway's surcharge, before an invoice is involved.
-  bool get surchargeOffered =>
-      kCardPresentSurcharge &&
-      !tapToPayOnIPhone &&
-      (_gateway?.surcharge.allowed ?? false);
-
-  /// A surcharge is set up for the gateway, but Tap to Pay on iPhone can't
-  /// take one: the screen says so instead of offering it.
-  bool get surchargeUnavailable =>
-      kCardPresentSurcharge &&
-      tapToPayOnIPhone &&
-      ((_gateway?.surcharge.allowed ?? false) ||
-          (_gateway?.surcharge.needsAcknowledgement ?? false));
-
-  /// Why a configured surcharge won't be added, for the line under the
-  /// switch: the business's state or country, "adjust fee percent", or this
-  /// invoice (locked, over the cap, …). Null when it will be, or when none is
-  /// configured.
-  String? get surchargeRefusal {
-    if (!kCardPresentSurcharge || tapToPayOnIPhone) return null;
-    final configured = _gateway?.surcharge;
-    if (configured == null) return null;
-    if (!configured.allowed) {
-      return switch (configured.reason) {
-        'region' || 'adjust_fee_percent' => configured.reason,
-        _ => null,
-      };
-    }
-    final quote = _quote;
-    if (applySurcharge && quote != null && quote.feeGross <= Decimal.zero) {
-      return quote.reason ?? 'invoice';
-    }
-    return null;
-  }
-
-  bool get surchargeNeedsAcknowledgement =>
-      kCardPresentSurcharge &&
-      !tapToPayOnIPhone &&
-      (_gateway?.surcharge.needsAcknowledgement ?? false);
 
   String? _collectionId;
   TerminalIntent? get intent => _intent;
@@ -323,13 +280,10 @@ class CollectCardPaymentViewModel extends ChangeNotifier {
   /// answer to the cancel made of the stage.
   bool _abandoned = false;
 
-  /// The surcharge changed the amount and the card must be read again.
+  /// The last read went stale (or no longer matched), and the card must be
+  /// read again.
   bool get readAgain => _readAgain;
   bool _readAgain = false;
-
-  /// "Try another card" on a PaymentIntent the surcharge raised: the next
-  /// customer's card is read at the raised amount, so they are told first.
-  bool _noticeAgain = false;
 
   TerminalCompletion? get completion => _completion;
   TerminalCompletion? _completion;
@@ -350,7 +304,6 @@ class CollectCardPaymentViewModel extends ChangeNotifier {
     CollectStage.creating ||
     CollectStage.waiting ||
     CollectStage.finalizing ||
-    CollectStage.surchargeNotice ||
     CollectStage.processing ||
     CollectStage.settling ||
     CollectStage.declined => true,
@@ -476,7 +429,6 @@ class CollectCardPaymentViewModel extends ChangeNotifier {
         _needsStripe = setup == null;
         _gateway = null;
         _readerChoice = TerminalReaderChoice.tapToPay;
-        applySurcharge = false;
         return false;
       }
     }
@@ -495,8 +447,6 @@ class CollectCardPaymentViewModel extends ChangeNotifier {
     _readerChoice = _bluetoothConnected
         ? TerminalReaderChoice.bluetooth
         : _terminal.readerChoiceFor(gateway.accountCountry);
-    // Never a surcharge on Tap to Pay on iPhone, so never an `apply_fee`.
-    if (tapToPayOnIPhone) applySurcharge = false;
     return true;
   }
 
@@ -562,17 +512,36 @@ class CollectCardPaymentViewModel extends ChangeNotifier {
         _setReader(ReaderState.needsReader);
       }
     } catch (e) {
-      _setReader(
-        ReaderState.failed,
-        _problemOf(_terminal.takeTokenError() ?? e),
-      );
+      _setReader(ReaderState.failed, _readerProblem(e));
     }
   }
+
+  /// A reader's failure, as the counter sees it. A connection token refused
+  /// for its Location (`location_required`: no longer one of the gateway's)
+  /// forgets that Location, so the next try takes the gateway's list as the
+  /// server has it now — the controller is already reading it again.
+  CollectProblem _readerProblem(Object e) {
+    final error = _terminal.takeTokenError() ?? e;
+    if (error is TerminalServerError &&
+        error.code == TerminalServerError.locationRequired) {
+      _location = null;
+    }
+    return _problemOf(error);
+  }
+
+  /// [gateway] as the latest config has it: its Locations may have changed.
+  TerminalGatewayConfig _freshGateway(TerminalGatewayConfig gateway) =>
+      _terminal
+          .configFor(companyId)
+          ?.gateways
+          .where((g) => g.companyGatewayId == gateway.companyGatewayId)
+          .firstOrNull ??
+      gateway;
 
   Future<TerminalLocation?> _ensureLocation(
     TerminalGatewayConfig gateway,
   ) async {
-    final existing = _location ?? gateway.locations.firstOrNull;
+    final existing = _location ?? _freshGateway(gateway).locations.firstOrNull;
     if (existing != null) return _location = existing;
     if (!isAdmin) {
       // Only an admin can create the Stripe Location.
@@ -608,8 +577,10 @@ class CollectCardPaymentViewModel extends ChangeNotifier {
 
   /// The reader the person picked in the sheet.
   Future<void> connectReader(TerminalReader reader) async {
-    final location = _location;
-    if (location == null) return;
+    final gateway = _gateway;
+    final location =
+        _location ?? (gateway == null ? null : await _ensureLocation(gateway));
+    if (location == null || _disposed) return;
     _setReader(ReaderState.connecting);
     try {
       _reader = await _terminal.connectBluetooth(
@@ -620,10 +591,7 @@ class CollectCardPaymentViewModel extends ChangeNotifier {
       _readerChoice = TerminalReaderChoice.bluetooth;
       _setReader(ReaderState.ready);
     } catch (e) {
-      _setReader(
-        ReaderState.needsReader,
-        _problemOf(_terminal.takeTokenError() ?? e),
-      );
+      _setReader(ReaderState.needsReader, _readerProblem(e));
     }
   }
 
@@ -679,14 +647,6 @@ class CollectCardPaymentViewModel extends ChangeNotifier {
     return true;
   }
 
-  void setSurcharge(bool value) {
-    if (_stage != CollectStage.configure || !surchargeOffered) return;
-    amountEdited();
-    applySurcharge = value;
-    _collectionId = null;
-    unawaited(requote());
-  }
-
   /// "Retry" under the figures: loads the gateway again if that is what
   /// failed, else quotes again.
   Future<void> retry() => _gateway == null ? start() : requote();
@@ -705,7 +665,6 @@ class CollectCardPaymentViewModel extends ChangeNotifier {
         invoiceId: _invoice.id,
         companyGatewayId: gateway.companyGatewayId,
         amount: amount,
-        applyFee: applySurcharge && surchargeOffered,
       );
       if (seq != _quoteSeq) return;
       _quote = quote;
@@ -724,29 +683,6 @@ class CollectCardPaymentViewModel extends ChangeNotifier {
         _notify();
         _runPendingPress();
       }
-    }
-  }
-
-  /// An admin accepted the surcharge rules.
-  Future<void> acknowledgeSurcharge() async {
-    final gateway = _gateway;
-    if (gateway == null || !isAdmin) return;
-    try {
-      await _repo.acknowledgeSurcharge(
-        companyId,
-        companyGatewayId: gateway.companyGatewayId,
-      );
-      final config = await _terminal.refreshConfig(companyId);
-      // The same gateway, with its surcharge now acknowledged.
-      _gateway =
-          config?.gateways
-              .where((g) => g.companyGatewayId == gateway.companyGatewayId)
-              .firstOrNull ??
-          gateway;
-      _notify();
-    } catch (e) {
-      _problem = _problemOf(e);
-      _notify();
     }
   }
 
@@ -803,7 +739,7 @@ class CollectCardPaymentViewModel extends ChangeNotifier {
       await _blocked(seq);
       return;
     }
-    final location = _location ?? gateway.locations.firstOrNull;
+    final location = _location ?? _freshGateway(gateway).locations.firstOrNull;
     if (_permission != TerminalPermission.granted || location == null) return;
     _location = location;
     _setReader(ReaderState.connecting);
@@ -820,11 +756,11 @@ class CollectCardPaymentViewModel extends ChangeNotifier {
       _setReader(ReaderState.ready);
       // Apple's education, if it is still owed on this account.
       await onReady?.call();
-    } catch (_) {
+    } catch (e) {
       // Not linked yet, or not ready: the press says why, and fixes what it
       // can. Opening never shows a failure it didn't ask for.
       if (_disposed || seq != _readerSeq) return;
-      _terminal.takeTokenError();
+      _readerProblem(e);
       _setReader(ReaderState.idle);
     }
   }
@@ -1055,10 +991,7 @@ class CollectCardPaymentViewModel extends ChangeNotifier {
       return true;
     } catch (e) {
       if (_disposed || seq != _readerSeq) return false;
-      _setReader(
-        ReaderState.failed,
-        _problemOf(_terminal.takeTokenError() ?? e),
-      );
+      _setReader(ReaderState.failed, _readerProblem(e));
       return false;
     } finally {
       _pressing = false;
@@ -1172,7 +1105,6 @@ class CollectCardPaymentViewModel extends ChangeNotifier {
 
   Future<TerminalIntent?> _create() async {
     final gateway = _gateway!;
-    final quote = _quote!;
     for (var attempt = 0; attempt < 3; attempt++) {
       try {
         return await _repo.createPaymentIntent(
@@ -1180,14 +1112,7 @@ class CollectCardPaymentViewModel extends ChangeNotifier {
           invoiceId: _invoice.id,
           companyGatewayId: gateway.companyGatewayId,
           amount: amount,
-          // Only a fee the server actually quoted: one that rounds to
-          // nothing is refused at create (`fee_not_allowed`).
-          applyFee:
-              applySurcharge &&
-              quote.surchargeAllowed &&
-              quote.feeGross > Decimal.zero,
           collectionId: _collectionId!,
-          expectedTotal: quote.total,
         );
       } on TerminalServerError catch (e) {
         if (e.code == TerminalServerError.collectionClosed && attempt == 0) {
@@ -1293,7 +1218,8 @@ class CollectCardPaymentViewModel extends ChangeNotifier {
     }
   }
 
-  /// Reads the card, then lets the server decide; again while it asks.
+  /// Reads the card, then lets the server check it; again only when a read
+  /// went stale.
   Future<void> _read() async {
     final session = _session!;
     final intent = _intent!;
@@ -1304,22 +1230,6 @@ class CollectCardPaymentViewModel extends ChangeNotifier {
         // Never a reader prompt over a screen that has closed.
         await _abandon();
         return;
-      }
-      final raised = _finalized;
-      if (raised != null &&
-          raised.surcharge > Decimal.zero &&
-          ((_readAgain && raised.recollect) || _noticeAgain)) {
-        _noticeAgain = false;
-        // Card brands want the surcharge shown before the charge, with a way
-        // to say no (pay with a debit card, or not at all).
-        _stage = CollectStage.surchargeNotice;
-        _notify();
-        final decision = _surchargeDecision = Completer<bool>();
-        if (!await decision.future) {
-          await _abandon();
-          return;
-        }
-        if (_abandoned) return;
       }
       _stage = CollectStage.waiting;
       _notify();
@@ -1388,7 +1298,9 @@ class CollectCardPaymentViewModel extends ChangeNotifier {
       await _abandon();
       return false;
     }
-    if (finalized.recollect || _clock().difference(readAt) > confirmWindow) {
+    // The server never changes the amount after a read; only a read Stripe
+    // would no longer charge is taken again.
+    if (_clock().difference(readAt) > confirmWindow) {
       return _readAgainOrStop();
     }
     _readAgain = false;
@@ -1438,23 +1350,6 @@ class CollectCardPaymentViewModel extends ChangeNotifier {
     return true;
   }
 
-  Completer<bool>? _surchargeDecision;
-
-  /// "Continue" on the surcharge notice: read the card again at the raised
-  /// amount.
-  void continueWithSurcharge() {
-    final decision = _surchargeDecision;
-    if (_stage != CollectStage.surchargeNotice || decision == null) return;
-    _surchargeDecision = null;
-    decision.complete(true);
-  }
-
-  void _declineSurcharge() {
-    final decision = _surchargeDecision;
-    _surchargeDecision = null;
-    if (decision != null && !decision.isCompleted) decision.complete(false);
-  }
-
   void _declined(TerminalError e) {
     // Not charged: nothing left to check.
     final pi = _intent?.paymentIntentId;
@@ -1494,9 +1389,6 @@ class CollectCardPaymentViewModel extends ChangeNotifier {
     _chargeDeclined = false;
     _declineReceipt = DeclineReceiptState.idle;
     _declineReceiptProblem = null;
-    // The PaymentIntent still carries the surcharge the last card was told
-    // about; whoever presents the next card is told again.
-    _noticeAgain = (_finalized?.surcharge ?? Decimal.zero) > Decimal.zero;
     await _read();
   }
 
@@ -1524,9 +1416,14 @@ class CollectCardPaymentViewModel extends ChangeNotifier {
           return;
         }
         if (result.status == 'requires_payment_method') {
-          // The charge failed: the PaymentIntent takes another card.
-          _chargeDeclined = true;
-          _problem = const CollectProblem(code: TerminalErrorCode.declined);
+          // Not charged: the PaymentIntent takes another card. Only a charge
+          // the server says was declined has a decline receipt to send.
+          _chargeDeclined = result.declined;
+          _problem = CollectProblem(
+            code: result.declined
+                ? TerminalErrorCode.declined
+                : TerminalErrorCode.cardNotRead,
+          );
           _stage = CollectStage.declined;
           _notify();
           if (_disposed) unawaited(_abandon());
@@ -1624,10 +1521,6 @@ class CollectCardPaymentViewModel extends ChangeNotifier {
         // "Try another card" has nothing to say once it is cancelled.
         if (_problem?.code == TerminalErrorCode.declined) _problem = null;
         await _abandon();
-        return;
-      case CollectStage.surchargeNotice:
-        // [_read] gives the payment up when the notice is declined.
-        _declineSurcharge();
         return;
       default:
         return;
@@ -1822,11 +1715,9 @@ class CollectCardPaymentViewModel extends ChangeNotifier {
     _completion = null;
     _collectionId = null;
     _settlingPaymentIntentId = null;
-    _surchargeDecision = null;
     _reads = 0;
     _abandoned = false;
     _readAgain = false;
-    _noticeAgain = false;
     _chargeDeclined = false;
     _declineReceipt = DeclineReceiptState.idle;
     _declineReceiptProblem = null;
@@ -1984,8 +1875,6 @@ class CollectCardPaymentViewModel extends ChangeNotifier {
     switch (_stage) {
       case CollectStage.waiting || CollectStage.declined:
         unawaited(_abandon());
-      case CollectStage.surchargeNotice:
-        _declineSurcharge();
       default:
     }
     super.dispose();

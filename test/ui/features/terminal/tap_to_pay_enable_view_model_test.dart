@@ -153,7 +153,6 @@ void main() {
           accountCountry: 'US',
           defaultCurrency: 'usd',
           cardPaymentsActive: true,
-          surcharge: TerminalSurchargeConfig.fromJson(const {}),
           locations: const [],
         ),
       ],

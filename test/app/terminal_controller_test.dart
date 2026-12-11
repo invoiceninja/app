@@ -197,7 +197,6 @@ TerminalGatewayConfig _gateway({
   accountCountry: country,
   defaultCurrency: 'usd',
   cardPaymentsActive: true,
-  surcharge: TerminalSurchargeConfig.fromJson(const {}),
   locations: const [TerminalLocation(id: 'tml_1', displayName: 'Main')],
 );
 
@@ -598,7 +597,6 @@ void main() {
         accountCountry: 'IE',
         defaultCurrency: 'eur',
         cardPaymentsActive: true,
-        surcharge: TerminalSurchargeConfig.fromJson(const {}),
         locations: const [TerminalLocation(id: 'tml_2', displayName: 'EU')],
       );
       final warm = ensure(admin: false);
@@ -820,7 +818,6 @@ void main() {
               accountCountry: 'US',
               defaultCurrency: 'usd',
               cardPaymentsActive: true,
-              surcharge: TerminalSurchargeConfig.fromJson(const {}),
               locations: const [],
             ),
           ],

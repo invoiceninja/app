@@ -219,76 +219,83 @@ class _LimitsAndFeesEditor extends StatelessWidget {
               ),
           ],
         ),
-        FormSection(
-          title: context.tr('fees'),
-          children: [
-            LabeledField(
-              label: context.tr('fee_amount'),
-              child: TextFormField(
-                initialValue: _seed(fees.feeAmount),
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                  signed: true,
+        // Card present charges exactly the amount asked for: the server adds
+        // no fee to an in-person payment, so there is none to set.
+        if (typeId != kGatewayTypeCardPresent)
+          FormSection(
+            title: context.tr('fees'),
+            children: [
+              LabeledField(
+                label: context.tr('fee_amount'),
+                child: TextFormField(
+                  initialValue: _seed(fees.feeAmount),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                    signed: true,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: context.tr('fee_amount'),
+                  ),
+                  onChanged: (v) => vm.updateFees(
+                    typeId,
+                    fees.copyWith(feeAmount: _parse(v)),
+                  ),
                 ),
-                decoration: InputDecoration(
-                  labelText: context.tr('fee_amount'),
+              ),
+              LabeledField(
+                label: context.tr('fee_percent'),
+                child: TextFormField(
+                  initialValue: _seed(fees.feePercent),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                    signed: true,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: context.tr('fee_percent'),
+                  ),
+                  onChanged: (v) => vm.updateFees(
+                    typeId,
+                    fees.copyWith(feePercent: _parse(v)),
+                  ),
                 ),
+              ),
+              // Fee-tax slots — one per company item-tax-rate (0-3). Each picks
+              // a bundled tax rate and writes the `fee_tax_name<N>` /
+              // `fee_tax_rate<N>` pair together, mirroring React + admin-portal.
+              for (var slot = 1; slot <= taxRateSlots && slot <= 3; slot++)
+                _FeeTaxPicker(
+                  vm: vm,
+                  typeId: typeId,
+                  fees: fees,
+                  slot: slot,
+                  singleSlot: taxRateSlots == 1,
+                ),
+              LabeledField(
+                label: context.tr('fee_cap'),
+                child: TextFormField(
+                  initialValue: _seed(fees.feeCap),
+                  // NOT signed, unlike the fee amount / percent above: those can
+                  // be negative (a discount for using this method), but a ceiling
+                  // on a fee has no negative form — same reason min_amount and
+                  // max_amount stay unsigned.
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(labelText: context.tr('fee_cap')),
+                  onChanged: (v) =>
+                      vm.updateFees(typeId, fees.copyWith(feeCap: _parse(v))),
+                ),
+              ),
+              SwitchListTile(
+                title: Text(context.tr('adjust_fee_percent')),
+                value: fees.adjustFeePercent,
                 onChanged: (v) =>
-                    vm.updateFees(typeId, fees.copyWith(feeAmount: _parse(v))),
+                    vm.updateFees(typeId, fees.copyWith(adjustFeePercent: v)),
+                contentPadding: EdgeInsets.zero,
               ),
-            ),
-            LabeledField(
-              label: context.tr('fee_percent'),
-              child: TextFormField(
-                initialValue: _seed(fees.feePercent),
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                  signed: true,
-                ),
-                decoration: InputDecoration(
-                  labelText: context.tr('fee_percent'),
-                ),
-                onChanged: (v) =>
-                    vm.updateFees(typeId, fees.copyWith(feePercent: _parse(v))),
-              ),
-            ),
-            // Fee-tax slots — one per company item-tax-rate (0-3). Each picks
-            // a bundled tax rate and writes the `fee_tax_name<N>` /
-            // `fee_tax_rate<N>` pair together, mirroring React + admin-portal.
-            for (var slot = 1; slot <= taxRateSlots && slot <= 3; slot++)
-              _FeeTaxPicker(
-                vm: vm,
-                typeId: typeId,
-                fees: fees,
-                slot: slot,
-                singleSlot: taxRateSlots == 1,
-              ),
-            LabeledField(
-              label: context.tr('fee_cap'),
-              child: TextFormField(
-                initialValue: _seed(fees.feeCap),
-                // NOT signed, unlike the fee amount / percent above: those can
-                // be negative (a discount for using this method), but a ceiling
-                // on a fee has no negative form — same reason min_amount and
-                // max_amount stay unsigned.
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: InputDecoration(labelText: context.tr('fee_cap')),
-                onChanged: (v) =>
-                    vm.updateFees(typeId, fees.copyWith(feeCap: _parse(v))),
-              ),
-            ),
-            SwitchListTile(
-              title: Text(context.tr('adjust_fee_percent')),
-              value: fees.adjustFeePercent,
-              onChanged: (v) =>
-                  vm.updateFees(typeId, fees.copyWith(adjustFeePercent: v)),
-              contentPadding: EdgeInsets.zero,
-            ),
-            _FeePreview(fees: fees, companyId: vm.companyId),
-          ],
-        ),
+              _FeePreview(fees: fees, companyId: vm.companyId),
+            ],
+          ),
       ],
     );
   }

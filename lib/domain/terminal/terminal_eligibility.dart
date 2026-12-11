@@ -6,18 +6,14 @@ import 'package:admin/data/models/domain/invoice.dart';
 /// facts so every gate is testable (docs/in-person-payments.md). A leaf: no
 /// services, no SDK.
 
-/// Build-time switches, all on: `--dart-define=IN_CARD_PRESENT=false` removes
-/// the feature, the other two remove one part of it.
+/// Build-time switches, both on: `--dart-define=IN_CARD_PRESENT=false`
+/// removes the feature, `IN_CARD_PRESENT_BLUETOOTH=false` the card readers.
 const bool kCardPresentEnabled = bool.fromEnvironment(
   'IN_CARD_PRESENT',
   defaultValue: true,
 );
 const bool kCardPresentBluetooth = bool.fromEnvironment(
   'IN_CARD_PRESENT_BLUETOOTH',
-  defaultValue: true,
-);
-const bool kCardPresentSurcharge = bool.fromEnvironment(
-  'IN_CARD_PRESENT_SURCHARGE',
   defaultValue: true,
 );
 

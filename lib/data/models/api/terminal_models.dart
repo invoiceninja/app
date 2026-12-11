@@ -6,16 +6,16 @@ import 'package:admin/data/models/value/money.dart';
 ///
 /// Read online and never stored: the server owns every figure, so these are
 /// plain values, not Drift rows. Money is a [Decimal] as the server sent it —
-/// sums like `amount + fee_gross` arrive as PHP floats (`103.30000000000001`),
-/// so a figure is shown through `Formatter`, which rounds, and compared only
-/// in minor units ([TerminalFinalize.amountMinor]).
+/// a PHP float, so a figure is shown through `Formatter`, which rounds, and
+/// compared only in minor units ([TerminalFinalize.amountMinor]).
+///
+/// The amount charged is always the amount asked for: the server has no
+/// surcharge, so `total` is `amount` on every answer
+/// (invoiceninja/invoiceninja#13435).
 
 String _string(Object? raw) => raw == null ? '' : '$raw';
 
 bool _bool(Object? raw) => raw == true || raw == 1 || raw == '1';
-
-Map<String, dynamic> _map(Object? raw) =>
-    raw is Map<String, dynamic> ? raw : const {};
 
 /// `GET /terminal/config`: whether this company can take a card, and with
 /// which Stripe gateways.
@@ -104,7 +104,6 @@ class TerminalGatewayConfig {
     required this.accountCountry,
     required this.defaultCurrency,
     required this.cardPaymentsActive,
-    required this.surcharge,
     required this.locations,
   });
 
@@ -116,7 +115,6 @@ class TerminalGatewayConfig {
         accountCountry: _string(json['account_country']).toUpperCase(),
         defaultCurrency: _string(json['default_currency']).toLowerCase(),
         cardPaymentsActive: _bool(json['card_payments_active']),
-        surcharge: TerminalSurchargeConfig.fromJson(_map(json['surcharge'])),
         locations: [
           for (final l
               in json['locations'] is List ? json['locations'] as List : [])
@@ -137,7 +135,6 @@ class TerminalGatewayConfig {
   /// ISO 4217, lower case, as Stripe reports it.
   final String defaultCurrency;
   final bool cardPaymentsActive;
-  final TerminalSurchargeConfig surcharge;
   final List<TerminalLocation> locations;
 }
 
@@ -173,35 +170,6 @@ class TerminalSetupGateway {
   final bool cardPaymentsActive;
 }
 
-class TerminalSurchargeConfig {
-  const TerminalSurchargeConfig({
-    required this.allowed,
-    required this.reason,
-    required this.feePercent,
-    required this.feeAmount,
-  });
-
-  factory TerminalSurchargeConfig.fromJson(Map<String, dynamic> json) =>
-      TerminalSurchargeConfig(
-        allowed: _bool(json['allowed']),
-        reason: json['reason'] == null ? null : _string(json['reason']),
-        feePercent: parseMoney(json['fee_percent']),
-        feeAmount: parseMoney(json['fee_amount']),
-      );
-
-  final bool allowed;
-
-  /// Why not: `not_configured`, `not_acknowledged`, `region`,
-  /// `adjust_fee_percent`, … (an invoice-specific reason only comes with a
-  /// quote).
-  final String? reason;
-  final Decimal feePercent;
-  final Decimal feeAmount;
-
-  /// An admin can switch it on by acknowledging the rules.
-  bool get needsAcknowledgement => reason == 'not_acknowledged';
-}
-
 class TerminalLocation {
   const TerminalLocation({required this.id, required this.displayName});
 
@@ -219,27 +187,21 @@ class TerminalLocation {
 class TerminalQuote {
   const TerminalQuote({
     required this.amount,
-    required this.feeGross,
     required this.total,
-    required this.surchargeAllowed,
-    required this.reason,
     this.currencyId = '',
   });
 
   factory TerminalQuote.fromJson(Map<String, dynamic> json) => TerminalQuote(
     amount: parseMoney(json['amount']),
-    feeGross: parseMoney(json['fee_gross']),
     total: parseMoney(json['total']),
-    surchargeAllowed: _bool(json['surcharge_allowed']),
-    reason: json['reason'] == null ? null : _string(json['reason']),
     currencyId: _string(json['currency_id']),
   );
 
+  /// The amount asked for, rounded to the client's currency.
   final Decimal amount;
-  final Decimal feeGross;
+
+  /// What the card is charged: always [amount].
   final Decimal total;
-  final bool surchargeAllowed;
-  final String? reason;
 
   /// The currency the card is charged in — the client's, resolved by the
   /// server through its group and the company. Every figure on the screen
@@ -256,7 +218,6 @@ class TerminalIntent {
     required this.paymentIntentId,
     required this.clientSecret,
     required this.amount,
-    required this.feeGross,
     required this.total,
     required this.currency,
     required this.livemode,
@@ -267,7 +228,6 @@ class TerminalIntent {
     paymentIntentId: _string(json['payment_intent_id']),
     clientSecret: _string(json['client_secret']),
     amount: parseMoney(json['amount']),
-    feeGross: parseMoney(json['fee_gross']),
     total: parseMoney(json['total']),
     currency: _string(json['currency']).toLowerCase(),
     livemode: _bool(json['livemode']),
@@ -277,7 +237,6 @@ class TerminalIntent {
   final String paymentIntentId;
   final String clientSecret;
   final Decimal amount;
-  final Decimal feeGross;
   final Decimal total;
   final String currency;
   final bool livemode;
@@ -286,23 +245,15 @@ class TerminalIntent {
   String toString() => 'TerminalIntent($paymentIntentId)';
 }
 
-/// `POST /terminal/payment_intents/{pi}/finalize`, after every read: whether
-/// to read the card again, and the amount a confirm must match.
+/// `POST /terminal/payment_intents/{pi}/finalize`, after every read: the
+/// invoice still takes the amount, and the amount a confirm must match. The
+/// server never changes the PaymentIntent here (it also sends
+/// `recollect: false`, always — the card is never read again for it).
 class TerminalFinalize {
-  const TerminalFinalize({
-    required this.path,
-    required this.recollect,
-    required this.funding,
-    required this.amount,
-    required this.amountMinor,
-    required this.surcharge,
-  });
+  const TerminalFinalize({required this.amount, required this.amountMinor});
 
   factory TerminalFinalize.fromJson(Map<String, dynamic> json) =>
       TerminalFinalize(
-        path: _string(json['path']),
-        recollect: _bool(json['recollect']),
-        funding: json['funding'] == null ? null : _string(json['funding']),
         amount: parseMoney(json['amount']),
         amountMinor: switch (json['amount_minor']) {
           final int v => v,
@@ -310,23 +261,13 @@ class TerminalFinalize {
           final String v => int.tryParse(v) ?? -1,
           _ => -1,
         },
-        surcharge: parseMoney(json['surcharge']),
       );
 
-  /// `recollect` when the surcharge raised the PaymentIntent, else `none`.
-  final String path;
-
-  /// The PaymentIntent changed: read the card again before confirming.
-  final bool recollect;
-  final String? funding;
   final Decimal amount;
 
   /// The PaymentIntent's amount in the currency's minor units; -1 when the
   /// server sent none, which no read can match.
   final int amountMinor;
-
-  /// The surcharge kept on this read, 0 when none.
-  final Decimal surcharge;
 }
 
 /// `POST /terminal/payment_intents/{pi}/complete` (and `cancel`): what the

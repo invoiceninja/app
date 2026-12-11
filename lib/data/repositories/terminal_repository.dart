@@ -85,23 +85,12 @@ class TerminalRepository {
     ),
   );
 
-  /// Records that an admin accepted the surcharge rules for this gateway.
-  Future<void> acknowledgeSurcharge(
-    String companyId, {
-    required String companyGatewayId,
-  }) => _run(
-    companyId,
-    () => _api.postJson(
-      '/api/v1/company_gateways/$companyGatewayId/terminal/surcharge_acknowledgement',
-    ),
-  );
-
+  /// The amount in the client's currency, for the screen to show.
   Future<TerminalQuote> quote(
     String companyId, {
     required String invoiceId,
     required String companyGatewayId,
     required Decimal amount,
-    required bool applyFee,
   }) async => TerminalQuote.fromJson(
     _body(
       await _run(
@@ -111,8 +100,6 @@ class TerminalRepository {
           query: {
             'company_gateway_id': companyGatewayId,
             'amount': amount.toString(),
-            // Laravel's `boolean` rule refuses "true" / "false".
-            'apply_fee': applyFee ? '1' : '0',
           },
         ),
       ),
@@ -120,16 +107,14 @@ class TerminalRepository {
   );
 
   /// Creates (or, for the same [collectionId], returns) the collection's
-  /// PaymentIntent. The server marks a draft sent here, so the invoice is
-  /// re-fetched whatever the outcome.
+  /// PaymentIntent, at exactly [amount]. The server marks a draft sent here,
+  /// so the invoice is re-fetched whatever the outcome.
   Future<TerminalIntent> createPaymentIntent(
     String companyId, {
     required String invoiceId,
     required String companyGatewayId,
     required Decimal amount,
-    required bool applyFee,
     required String collectionId,
-    required Decimal expectedTotal,
   }) async {
     try {
       return TerminalIntent.fromJson(
@@ -141,9 +126,7 @@ class TerminalRepository {
               body: {
                 'company_gateway_id': companyGatewayId,
                 'amount': amount.toString(),
-                'apply_fee': applyFee,
                 'collection_id': collectionId,
-                'expected_total': expectedTotal.toString(),
               },
             ),
           ),

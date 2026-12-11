@@ -127,6 +127,11 @@ void main() {
     headers: {'content-type': 'application/json'},
   );
 
+  // The answers below are the merged server's own (invoiceninja/invoiceninja
+  // #13435): `TerminalController`, `CardPresent::quote` / `intentResponse` /
+  // `finalize`, `RecordTerminalPayment::response`, and the shapes
+  // `StripeTerminalTest` asserts exactly.
+
   test('config reads the gateways the server offers', () async {
     final r = repo(
       (_) => json({
@@ -140,27 +145,57 @@ void main() {
             'account_country': 'us',
             'default_currency': 'USD',
             'card_payments_active': true,
-            'surcharge': {
-              'allowed': false,
-              'reason': 'not_acknowledged',
-              'fee_percent': 3,
-              'fee_amount': 0,
-            },
             'locations': [
               {'id': 'tml_1', 'display_name': 'Main'},
             ],
           },
         ],
+        // `testConfigListsTheStripeGatewaysCardPresentCouldBeSwitchedOnFor`:
+        // exactly these four keys.
+        'setup_gateways': [
+          {
+            'company_gateway_id': 'cg_2',
+            'label': 'Stripe 2',
+            'account_country': 'US',
+            'card_payments_active': false,
+          },
+        ],
+        'company_country': 'US',
       }),
     );
     final config = await r.config('co_a');
+    expect(requests.single.method, 'GET');
     expect(requests.single.url.path, '/api/v1/terminal/config');
+    expect(config.enabled, isTrue);
+    expect(config.planOk, isTrue);
+    expect(config.companyCountry, 'US');
+    expect(config.declineReceipts, isTrue);
     final g = config.usableGateway!;
+    expect(g.companyGatewayId, 'cg_1');
+    expect(g.livemode, isFalse);
     expect(g.accountCountry, 'US');
     expect(g.defaultCurrency, 'usd');
-    expect(g.surcharge.needsAcknowledgement, isTrue);
-    expect(g.surcharge.feePercent, Decimal.fromInt(3));
     expect(g.locations.single.id, 'tml_1');
+    final setup = config.setupGateways.single;
+    expect(setup.companyGatewayId, 'cg_2');
+    expect(setup.cardPaymentsActive, isFalse);
+  });
+
+  test('config with the switch off: nothing to collect with', () async {
+    final r = repo(
+      (_) => json({
+        'enabled': false,
+        'plan_ok': false,
+        'gateways': <Object>[],
+        'setup_gateways': <Object>[],
+        'company_country': 'US',
+      }),
+    );
+    final config = await r.config('co_a');
+    expect(config.enabled, isFalse);
+    expect(config.planOk, isFalse);
+    expect(config.usableGateway, isNull);
+    expect(config.setupGateways, isEmpty);
   });
 
   test('an older server without the route is a plain 404', () async {
@@ -173,33 +208,28 @@ void main() {
     );
   });
 
-  test('quote sends apply_fee as 1/0, which Laravel accepts', () async {
+  test('quote asks for the amount only, and answers it unchanged '
+      '(testTheQuoteIsTheAmountInTheClientsCurrency)', () async {
     final r = repo(
-      (_) => json({
-        'amount': 100,
-        'fee_gross': 3,
-        'fee_net': 3,
-        'total': 103.00000000000001,
-        'surcharge_allowed': true,
-        'reason': null,
-      }),
+      (_) => json({'amount': 100.5, 'total': 100.5, 'currency_id': '1'}),
     );
     final quote = await r.quote(
       'co_a',
       invoiceId: 'inv_1',
       companyGatewayId: 'cg_1',
-      amount: Decimal.parse('100'),
-      applyFee: true,
+      amount: Decimal.parse('100.5'),
     );
-    final url = requests.single.url;
-    expect(url.path, '/api/v1/invoices/inv_1/terminal/quote');
-    expect(url.queryParameters, {
+    final req = requests.single;
+    expect(req.method, 'GET');
+    expect(req.url.path, '/api/v1/invoices/inv_1/terminal/quote');
+    // `QuoteTerminalPaymentRequest`: these two rules, nothing else.
+    expect(req.url.queryParameters, {
       'company_gateway_id': 'cg_1',
-      'amount': '100',
-      'apply_fee': '1',
+      'amount': '100.5',
     });
-    expect(quote.surchargeAllowed, isTrue);
-    expect(quote.feeGross, Decimal.fromInt(3));
+    expect(quote.amount, Decimal.parse('100.5'));
+    expect(quote.total, quote.amount);
+    expect(quote.currencyId, '1');
   });
 
   test('createPaymentIntent posts the collection and keeps the secret out '
@@ -210,9 +240,8 @@ void main() {
         'payment_intent_id': 'pi_1',
         'client_secret': 'pi_1_secret_abc',
         'amount': 100,
-        'fee_gross': 0,
         'total': 100,
-        'currency': 'USD',
+        'currency': 'usd',
         'livemode': false,
       }),
     );
@@ -221,19 +250,25 @@ void main() {
       invoiceId: 'inv_1',
       companyGatewayId: 'cg_1',
       amount: Decimal.parse('100'),
-      applyFee: false,
       collectionId: 'col_1',
-      expectedTotal: Decimal.parse('100'),
     );
-    expect(jsonDecode(requests.single.body), {
+    final req = requests.single;
+    expect(req.method, 'POST');
+    expect(req.url.path, '/api/v1/invoices/inv_1/terminal/payment_intents');
+    // `StoreTerminalPaymentIntentRequest`: the quote's rules plus the
+    // collection id - no fee, no expected total.
+    expect(jsonDecode(req.body), {
       'company_gateway_id': 'cg_1',
       'amount': '100',
-      'apply_fee': false,
       'collection_id': 'col_1',
-      'expected_total': '100',
     });
+    expect(intent.collectionId, 'col_1');
+    expect(intent.paymentIntentId, 'pi_1');
     expect(intent.clientSecret, 'pi_1_secret_abc');
+    expect(intent.amount, Decimal.fromInt(100));
+    expect(intent.total, intent.amount);
     expect(intent.currency, 'usd');
+    expect(intent.livemode, isFalse);
     expect('$intent', isNot(contains('secret')));
     // A draft is marked sent here, so the invoice is re-read.
     expect(refreshed, ['invoice:inv_1']);
@@ -256,9 +291,7 @@ void main() {
         invoiceId: 'inv_1',
         companyGatewayId: 'cg_1',
         amount: Decimal.one,
-        applyFee: false,
         collectionId: 'col_1',
-        expectedTotal: Decimal.one,
       ),
       throwsA(
         isA<TerminalServerError>()
@@ -305,7 +338,6 @@ void main() {
         invoiceId: 'inv_1',
         companyGatewayId: 'cg_1',
         amount: Decimal.fromInt(9999),
-        applyFee: false,
       ),
       throwsA(
         isA<TerminalServerError>()
@@ -319,28 +351,186 @@ void main() {
     );
   });
 
-  test('finalize reads amount_minor and has a short timeout', () async {
+  test('finalize reads amount_minor and has a short timeout '
+      '(testFinalizeChecksTheInvoiceBeforeTheCardIsCharged)', () async {
     final r = repo(
-      (_) => json({
-        'path': 'recollect',
-        'recollect': true,
-        'funding': 'credit',
-        'amount': 103.00000000000001,
-        'amount_minor': 10300,
-        'surcharge': 3,
-      }),
+      (_) => json({'recollect': false, 'amount': 100.1, 'amount_minor': 10010}),
     );
     final f = await r.finalize('co_a', 'pi_1', invoiceId: 'inv_1');
+    expect(requests.single.method, 'POST');
     expect(
       requests.single.url.path,
       '/api/v1/invoices/inv_1/terminal/payment_intents/pi_1/finalize',
     );
-    expect(f.recollect, isTrue);
-    expect(f.amountMinor, 10300);
+    expect(f.amount, Decimal.parse('100.1'));
+    expect(f.amountMinor, 10010);
     expect(
       TerminalRepository.finalizeTimeout,
       lessThan(const Duration(seconds: 30)),
     );
+  });
+
+  test('finalize refusals: balance_changed (409) and unsupported_currency '
+      '(422) are terminal errors', () async {
+    var reply = json({
+      'message': 'The invoice balance has changed.',
+      'error_code': 'balance_changed',
+      'balance': 40,
+    }, 409);
+    final r = repo((_) => reply);
+    await expectLater(
+      r.finalize('co_a', 'pi_1', invoiceId: 'inv_1'),
+      throwsA(
+        isA<TerminalServerError>()
+            .having((e) => e.code, 'code', TerminalServerError.balanceChanged)
+            .having((e) => e.data['balance'], 'balance', 40),
+      ),
+    );
+    reply = json({
+      'message':
+          'In-person card payments can only be taken in USD on this account.',
+      'error_code': 'unsupported_currency',
+    }, 422);
+    await expectLater(
+      r.finalize('co_a', 'pi_1', invoiceId: 'inv_1'),
+      throwsA(
+        isA<TerminalServerError>().having(
+          (e) => e.code,
+          'code',
+          TerminalServerError.unsupportedCurrency,
+        ),
+      ),
+    );
+  });
+
+  test('a connection token for a Location that is not the gateway\'s is '
+      'location_required (422)', () async {
+    final r = repo(
+      (_) => json({
+        'message': "Choose one of the gateway's card reader locations.",
+        'error_code': 'location_required',
+      }, 422),
+    );
+    await expectLater(
+      r.connectionToken('co_a', companyGatewayId: 'cg_1', locationId: 'tml_x'),
+      throwsA(
+        isA<TerminalServerError>().having(
+          (e) => e.code,
+          'code',
+          TerminalServerError.locationRequired,
+        ),
+      ),
+    );
+    final req = requests.single;
+    expect(req.method, 'POST');
+    expect(
+      req.url.path,
+      '/api/v1/company_gateways/cg_1/terminal/connection_token',
+    );
+    expect(jsonDecode(req.body), {'location_id': 'tml_x'});
+  });
+
+  test(
+    'locations creates the gateway\'s Location from the company address',
+    () async {
+      final r = repo((_) => json({'id': 'tml_9', 'display_name': 'Acme'}));
+      final location = await r.createLocation('co_a', companyGatewayId: 'cg_1');
+      expect(requests.single.method, 'POST');
+      expect(
+        requests.single.url.path,
+        '/api/v1/company_gateways/cg_1/terminal/locations',
+      );
+      expect(location.id, 'tml_9');
+      expect(location.displayName, 'Acme');
+    },
+  );
+
+  test('receipt posts the email; the fourth is receipt_limit (429), and a '
+      'collection with nothing to send is collection_closed (409)', () async {
+    var reply = json({'message': 'Emailed payment'});
+    final r = repo((_) => reply);
+    await r.receipt('co_a', 'pi_1', invoiceId: 'inv_1', email: 'a@b.co');
+    expect(requests.single.method, 'POST');
+    expect(
+      requests.single.url.path,
+      '/api/v1/invoices/inv_1/terminal/payment_intents/pi_1/receipt',
+    );
+    expect(jsonDecode(requests.single.body), {'email': 'a@b.co'});
+
+    reply = json({
+      'message':
+          'The receipt for this payment has already been sent the maximum '
+          'number of times.',
+      'error_code': 'receipt_limit',
+    }, 429);
+    await expectLater(
+      r.receipt('co_a', 'pi_1', invoiceId: 'inv_1', email: 'a@b.co'),
+      throwsA(
+        isA<TerminalServerError>().having(
+          (e) => e.code,
+          'code',
+          TerminalServerError.receiptLimit,
+        ),
+      ),
+    );
+    reply = json({
+      'message': 'This card payment was cancelled.',
+      'error_code': 'collection_closed',
+    }, 409);
+    await expectLater(
+      r.receipt('co_a', 'pi_1', invoiceId: 'inv_1', email: 'a@b.co'),
+      throwsA(
+        isA<TerminalServerError>().having(
+          (e) => e.code,
+          'code',
+          TerminalServerError.collectionClosed,
+        ),
+      ),
+    );
+  });
+
+  test('complete: a declined card keeps Stripe\'s status and says which '
+      'card; a card not read yet is not declined '
+      '(testADeclinedCardKeepsStripesStatusAndSaysWhichCard)', () async {
+    var reply = json({'status': 'requires_payment_method'});
+    final r = repo((_) => reply);
+    final unread = await r.complete('co_a', 'pi_1', invoiceId: 'inv_1');
+    expect(unread.status, 'requires_payment_method');
+    expect(unread.declined, isFalse);
+    expect(unread.isRecorded, isFalse);
+
+    reply = json({
+      'status': 'requires_payment_method',
+      'declined': true,
+      'brand': 'visa',
+      'last4': '0002',
+    });
+    final declined = await r.complete('co_a', 'pi_1', invoiceId: 'inv_1');
+    expect(declined.declined, isTrue);
+    expect(declined.brand, 'visa');
+    expect(declined.last4, '0002');
+    expect(declined.isRecorded, isFalse);
+  });
+
+  test('complete: money the invoice did not take is unapplied, and an answer '
+      'may carry no receipt', () async {
+    final r = repo(
+      (_) => json({
+        'status': 'unapplied',
+        'payment_id': 'pay_1',
+        'applied': 0,
+        'unapplied': 100,
+        'invoice_balance': null,
+        'brand': 'visa',
+        'last4': '4242',
+        'receipt_url': null,
+      }),
+    );
+    final done = await r.complete('co_a', 'pi_1', invoiceId: 'inv_1');
+    expect(done.isRecorded, isTrue);
+    expect(done.unapplied, Decimal.fromInt(100));
+    expect(done.invoiceBalance, isNull);
+    expect(done.receiptUrl, '');
   });
 
   test('complete refreshes the invoice, its client and the payment once '

@@ -103,6 +103,12 @@ void main() {
     expect(vm.readerState, ReaderState.ready);
     expect(find.text('TEST MODE'), findsOneWidget);
     expect(find.textContaining('Customer pays'), findsOneWidget);
+    // The amount asked is the amount charged: nothing adds to it.
+    expect(find.byType(SwitchListTile), findsNothing);
+    expect(
+      find.textContaining(RegExp('surcharge', caseSensitive: false)),
+      findsNothing,
+    );
     expect(find.text('Tap to Pay on this phone'), findsOneWidget);
     final collect = find.ancestor(
       of: find.textContaining(RegExp(r'^Collect ')),
@@ -273,7 +279,7 @@ void main() {
     }, variant: iOS);
 
     testWidgets('opening on the screen alone never prompts; the button is '
-        'Apple\'s and there is no surcharge', (tester) async {
+        'Apple\'s, with nothing to switch on', (tester) async {
       final (vm, _, platform) = await pump(
         tester,
         iPhone: true,
@@ -284,10 +290,6 @@ void main() {
       expect(button(), findsOneWidget);
       expect(find.textContaining(RegExp(r'^Collect .*\d')), findsNothing);
       expect(find.byType(SwitchListTile), findsNothing);
-      expect(
-        find.text("Surcharges aren't available with Tap to Pay on iPhone yet."),
-        findsOneWidget,
-      );
       expect(find.byIcon(Icons.contactless_outlined), findsNothing);
       expect(vm.tapToPayOnIPhone, isTrue);
     }, variant: iOS);
