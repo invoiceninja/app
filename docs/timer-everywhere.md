@@ -116,6 +116,10 @@ Common fields: `v: 1`, `id` (unique per tap; the file is named after it), `kind`
 - **Swiped away (Android 14+)**: the delete intent records the running set's signature, and the notification stays hidden until that set changes (a start, a stop, "Still on it?"); it is never re-posted on a timer. Device Settings says so.
 - **Signed out, disabled or a block too new**: both notifications go, and so does the state (the queued commands stay for the same user).
 
+## A rejected notification style falls back
+
+`MetricStyle` is reflection against an API the app doesn't compile with, so Android may refuse it while the notification is built or posted (an `IllegalArgumentException` from `notify`). Then the running notification would be missing altogether: `update()` catches the throw and nothing is posted. `TimerNotifications.postRunning` tries the tiers `TimerNotificationStyle.tiersFor(SDK_INT)` gives, richest first (17: MetricStyle, ProgressStyle, plain; 16: ProgressStyle, plain; older: plain), and posts the first one accepted, logging each refusal. Plain is the pre-16 shape: the text with a classic progress bar (several timers and "Still on it?" are `BigTextStyle` in every tier). A `SecurityException` (notifications refused) is not retried. `TimerNotificationStyleTest` pins the order and the fallback.
+
 ## A Stop tapped in the notification hides its session until the app writes a snapshot after it
 
 **A Stop writes a `stop` command per timer (a Stop all is a batch at one `at`) and a stop record with the timer as shown; the session stays hidden while its command is queued or the snapshot predates the tap, because a drain on a background launch writes no snapshot.**

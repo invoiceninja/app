@@ -61,7 +61,7 @@ object TimerNotifications {
   private const val EXTRA_REQUEST_PROMOTED = "android.requestPromotedOngoing"
 
   /** Android 17's `MetricStyle`. */
-  private const val API_METRIC_STYLE = 37
+  private const val API_METRIC_STYLE = TimerNotificationStyle.API_METRIC
 
   fun ensureChannel(context: Context) {
     val manager = context.getSystemService(NotificationManager::class.java) ?: return
@@ -145,7 +145,7 @@ object TimerNotifications {
     if (running == null || running.hidden) {
       manager.cancel(RUNNING_ID)
     } else {
-      notify(manager, RUNNING_ID, buildRunning(context, running))
+      postRunning(context, manager, running)
     }
     val stopped = model.stopped()
     if (stopped == null) {
@@ -159,6 +159,28 @@ object TimerNotifications {
   private fun notify(manager: NotificationManager, id: Int, notification: Notification) {
     try {
       manager.notify(id, notification)
+    } catch (e: SecurityException) {
+      // Notifications refused (Android 13+): Device Settings says so.
+      Log.i(TAG, "Timer notification not allowed", e)
+    }
+  }
+
+  /**
+   * Posts the running notification in the richest style Android accepts: a
+   * style refused while building or posting (MetricStyle is reflection
+   * against a reference the app doesn't compile with) is retried one tier
+   * down, so the timer is never left without its notification.
+   */
+  private fun postRunning(context: Context, manager: NotificationManager, r: TimerNotificationModel.Running) {
+    try {
+      val posted =
+          TimerNotificationStyle.firstAccepted(
+              TimerNotificationStyle.tiersFor(Build.VERSION.SDK_INT),
+              rejected = { tier, e -> Log.w(TAG, "Timer notification refused in its $tier style", e) },
+          ) { tier ->
+            manager.notify(RUNNING_ID, buildRunning(context, r, tier))
+          }
+      if (posted == null) Log.w(TAG, "Timer notification refused in every style")
     } catch (e: SecurityException) {
       // Notifications refused (Android 13+): Device Settings says so.
       Log.i(TAG, "Timer notification not allowed", e)
@@ -181,7 +203,11 @@ object TimerNotifications {
         .build()
   }
 
-  private fun buildRunning(context: Context, r: TimerNotificationModel.Running): Notification {
+  private fun buildRunning(
+      context: Context,
+      r: TimerNotificationModel.Running,
+      tier: TimerNotificationStyle,
+  ): Notification {
     val color = if (r.stillOnIt) AMBER else BLUE
     val open =
         HomeWidgets.link(
@@ -221,10 +247,10 @@ object TimerNotifications {
     for ((i, action) in r.actions.withIndex()) {
       b.addAction(buildAction(context, action, i))
     }
-    val style = style(context, r)
+    val style = style(context, r, tier)
     if (style != null) {
       b.setStyle(style)
-    } else if (Build.VERSION.SDK_INT < 36 && r.estimateSeconds != null && r.workedSeconds != null) {
+    } else if (tier == TimerNotificationStyle.PLAIN && r.estimateSeconds != null && r.workedSeconds != null) {
       val max = minutes(r.estimateSeconds)
       b.setProgress(max, minOf(max, minutes(r.workedSeconds)), false)
     }
@@ -234,11 +260,20 @@ object TimerNotifications {
     return b.build()
   }
 
-  private fun style(context: Context, r: TimerNotificationModel.Running): Notification.Style? {
+  private fun style(
+      context: Context,
+      r: TimerNotificationModel.Running,
+      tier: TimerNotificationStyle,
+  ): Notification.Style? {
     if (r.lines.isNotEmpty()) return Notification.BigTextStyle().bigText(r.lines.joinToString("\n"))
     if (r.stillOnIt) return Notification.BigTextStyle().bigText(r.text)
-    if (Build.VERSION.SDK_INT >= API_METRIC_STYLE) metricStyle(r)?.let { return it }
-    if (Build.VERSION.SDK_INT >= 36 && r.estimateSeconds != null && r.workedSeconds != null) {
+    if (tier == TimerNotificationStyle.METRIC && Build.VERSION.SDK_INT >= API_METRIC_STYLE) {
+      metricStyle(r)?.let { return it }
+    }
+    if (tier != TimerNotificationStyle.PLAIN &&
+        Build.VERSION.SDK_INT >= 36 &&
+        r.estimateSeconds != null &&
+        r.workedSeconds != null) {
       val max = minutes(r.estimateSeconds)
       return Notification.ProgressStyle()
           .setStyledByProgress(true)
