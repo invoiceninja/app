@@ -560,6 +560,7 @@ The block designer (`invoice_design/wysiwyg/`) is a picture of what the server p
 ## Integration tests
 
 - **CI runs only `app_smoke_test.dart`, on headless Chrome, and it blocks — never re-add `continue-on-error`; the macOS suite (incl. `demo/*`) is local-only, via `tools/run_integration_local.sh` (no Metal on hosted runners).** → `docs/integration-tests.md`
+- **CI launches the store release APK on API 34 and 36 emulators (`android-smoke`) and fails on any crash, ANR, R8 symptom or blank screen; a new way the Android app starts (a service, a receiver, a launch argument) gets a step in `tools/check_android_launch.sh`.** → `docs/android-launch-smoke.md`
 
 ## Diagnostics log
 

@@ -187,6 +187,98 @@ jobs:
       - name: Build Android APK (compile gate, --release)
         run: flutter build apk --release
 
+  # Android launch smoke (docs/android-launch-smoke.md): the store release
+  # build — R8 included, debug-signed as above — run on an emulator through a
+  # cold launch, configuration changes, the timer notification's Stop and
+  # drain launch into a cold process, and relaunches, failing on any crash,
+  # ANR, R8 symptom or blank screen. The one place CI starts the Android app.
+  # Built once for x86_64 here, run on each API level below; separate from
+  # build-android so neither can break the other.
+  android-smoke-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      # Pinned — keep in lockstep with the analyze job.
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ inputs.flutter_version || '3.50.2' }}
+          cache: true
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-smoke-${{ runner.os }}-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties', 'pubspec.lock') }}
+          restore-keys: gradle-smoke-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Generate code
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Build Android APK (release, x86_64)
+        run: flutter build apk --release --target-platform android-x64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-smoke-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 3
+          if-no-files-found: error
+
+  android-smoke:
+    needs: android-smoke-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        # 34: the short service's first release; 36: Android 16, where the
+        # timer notification is a Live Update.
+        api-level: [34, 36]
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-smoke-apk
+          path: apk
+
+      # Hosted Ubuntu runners have KVM, but only root may open it.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # google_apis, not google_apis_playstore: the script needs `adb root`
+      # to start the timer's drain service, which is not exported.
+      - name: Launch smoke (API ${{ matrix.api-level }})
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api-level }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: bash tools/check_android_launch.sh apk/app-release.apk android-smoke-api${{ matrix.api-level }}
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-smoke-api${{ matrix.api-level }}
+          path: android-smoke-api${{ matrix.api-level }}
+          retention-days: 7
+          if-no-files-found: ignore
+
   # F-Droid (FOSS) compile gate — docs/fdroid.md. Builds exactly what F-Droid
   # builds (tools/prepare_foss.sh swaps store_services for its FOSS twin and
   # compiles SQLite from source), then proves the APK carries no non-free code.

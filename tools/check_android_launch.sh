@@ -1,0 +1,429 @@
+#!/usr/bin/env bash
+# Puts the Android release build through what could crash it as it starts, on
+# an emulator, and fails if it does (docs/android-launch-smoke.md).
+#
+#   tools/check_android_launch.sh <apk> [out-dir]
+#
+# Run by ci.yaml's `android-smoke` job inside reactivecircus/android-emulator-
+# runner, with one emulator attached (a google_apis image: `adb root` must
+# work, since the timer's drain service is not exported). Steps:
+#   1. A cold launch.
+#   2. A rotation, a configuration change that recreates the activity (bold
+#      text) and a trip to the background and back, in the same process.
+#   3. A force-stop, then the timer notification's Stop broadcast and the
+#      drain service it starts, each into a cold process with no UI.
+#   4. A normal launch after that, then a launch while a drain is booting
+#      Dart (the activity adopts the drain's engine).
+# Every step fails on a crash (Java, native, ANR), an R8 symptom in the app's
+# own log lines, a dead process, or a screen the app never drew on. Steps whose
+# components a build doesn't have (main before the Android Live Update) are
+# skipped with a note. Writes logcat, screenshots and summary.txt to out-dir.
+#
+# ANDROID_SMOKE_ALLOW: an ERE of log lines to ignore, for a benign library
+# message that matches a crash pattern (say why next to it in ci.yaml).
+set -euo pipefail
+
+apk="${1:?usage: tools/check_android_launch.sh <apk> [out-dir]}"
+out="${2:-android-smoke}"
+settle="${ANDROID_SMOKE_SETTLE_SECONDS:-25}"
+drain_limit="${ANDROID_SMOKE_DRAIN_LIMIT_SECONDS:-60}"
+allow="${ANDROID_SMOKE_ALLOW:-}"
+
+pkg=com.invoiceninja.admin
+pkg_re='com\.invoiceninja\.admin'
+activity="$pkg/.MainActivity"
+receiver="$pkg/.homewidgets.TimerActionReceiver"
+drain="$pkg/.homewidgets.TimerDrainService"
+# TimerDrainService.BOOT_BUDGET_MS: a drain still running this long never
+# heard back from Dart.
+boot_budget=40
+# AppEngine's line when the last holder lets the engine go.
+engine_gone='AppEngine: No activity and no drain: destroying the engine'
+# Dart's own lines (tag `flutter`): its errors are warned about, not read as
+# R8 symptoms (Dart has a NoSuchMethodError of its own).
+dart_tag=' [VDIWEF] flutter +: '
+
+mkdir -p "$out"
+log="$out/logcat.txt"
+summary="$out/summary.txt"
+: >"$summary"
+
+ok() {
+  echo "ok: $*"
+  echo "ok: $*" >>"$summary"
+}
+note() {
+  echo "note: $*"
+  echo "note: $*" >>"$summary"
+}
+warn() {
+  echo "::warning::$*"
+  echo "warning: $*" >>"$summary"
+}
+
+logcat_pid=
+cleanup() {
+  if [ -n "$logcat_pid" ]; then kill "$logcat_pid" 2>/dev/null || true; fi
+}
+trap cleanup EXIT
+
+# Never fails on its own: callers read what the device said.
+sh_() { { adb shell "$@" 2>&1 || true; } | tr -d '\r'; }
+pid_now() { { adb shell pidof "$pkg" 2>/dev/null || true; } | tr -d '\r' | awk '{print $1}'; }
+lines() { wc -l <"$log" | tr -d ' '; }
+since() { tail -n "+$(($1 + 1))" "$log"; }
+# Whether the log since line $1 has a line matching $2. No grep -q on a pipe:
+# under pipefail its early exit fails the writer, and the answer with it.
+logged_since() { since "$1" | grep -E -- "$2" >/dev/null; }
+
+# Every pid the app has had: the system's "Start proc" lines, and the live one.
+app_pids() {
+  {
+    grep -oE "Start proc [0-9]+:$pkg_re/" "$log" | grep -oE '[0-9]+' || true
+    pid_now
+  } | sort -u
+}
+
+# The app's own log lines (threadtime: the pid is the third field).
+app_lines() {
+  awk -v pids="$(app_pids | tr '\n' ' ')" \
+    'BEGIN { n = split(pids, a, " "); for (i = 1; i <= n; i++) p[a[i]] = 1 } ($3 in p)' "$log"
+}
+
+unallowed() {
+  if [ -n "$allow" ]; then grep -vE "$allow" || true; else cat; fi
+}
+
+# To stderr: it may run inside a $(...), whose exit status set -e then acts on.
+fail() {
+  {
+    echo "::error::$*"
+    echo "FAILED: $*" >>"$summary"
+    adb exec-out screencap -p >"$out/failure.png" 2>/dev/null || true
+    sleep 2
+    echo "--- the app's last log lines ---"
+    app_lines | tail -n 150 || true
+  } >&2
+  exit 1
+}
+
+# A crash anywhere so far: the system's records of it for this package, and in
+# the app's own lines the exceptions R8 leaves behind when it strips or renames
+# something reached by name.
+crashes() {
+  sleep 2 # logcat reaches the file a moment late
+  local found
+  found="$(
+    {
+      grep -E "AndroidRuntime: Process: ${pkg_re}[,:]|ANR in $pkg_re|>>> ${pkg_re}[: ]|am_(crash|anr): \[[^]]*$pkg_re" "$log" || true
+      app_lines | grep -vE "$dart_tag" | grep -E 'FATAL EXCEPTION|ClassNotFoundException|NoClassDefFoundError|NoSuchMethodError|NoSuchFieldError|AbstractMethodError|IncompatibleClassChangeError|Didn.t find class' || true
+    } | unallowed
+  )"
+  if [ -n "$found" ]; then
+    head -n 60 <<<"$found"
+    fail "$1: the app crashed (above)"
+  fi
+}
+
+alive() {
+  local pid
+  pid="$(pid_now)"
+  [ -n "$pid" ] || fail "$1: the app's process is gone"
+  echo "$pid"
+}
+
+same_pid() {
+  local pid
+  pid="$(alive "$1")"
+  [ "$pid" = "$2" ] || fail "$1: the process restarted ($2 -> $pid)"
+}
+
+shot() { adb exec-out screencap -p >"$out/$1.png" 2>/dev/null || warn "no screenshot for $1"; }
+
+# Fails if the screen, between the system bars, is one colour: the app never
+# drew (a blank window, or a black surface the engine never reached).
+drew() {
+  shot "$2"
+  adb exec-out screencap >"$out/.raw" 2>/dev/null || {
+    warn "$1: no raw screenshot to check"
+    return
+  }
+  local colours
+  colours="$(
+    python3 -I - "$out/.raw" <<'PY'
+import struct, sys
+data = open(sys.argv[1], 'rb').read()
+w, h, fmt = struct.unpack_from('<III', data, 0)
+header = len(data) - w * h * 4
+if w == 0 or h == 0 or fmt not in (1, 2, 5) or header not in (12, 16):
+    print('unknown')
+    sys.exit(0)
+seen = set()
+for y in range(int(h * 0.12), int(h * 0.88), max(1, h // 120)):
+    row = header + y * w * 4
+    for x in range(int(w * 0.05), int(w * 0.95), max(1, w // 60)):
+        seen.add(data[row + x * 4:row + x * 4 + 3])
+print(len(seen))
+PY
+  )"
+  rm -f "$out/.raw"
+  case "$colours" in
+    unknown | '') warn "$1: screenshot format unknown, not checked" ;;
+    1) fail "$1: the screen is one colour, so the app drew nothing (see $2.png)" ;;
+    *) echo "  $2.png: $colours colours" ;;
+  esac
+}
+
+launch() {
+  local said
+  said="$(sh_ am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$activity")"
+  if grep -qE '^Error' <<<"$said"; then fail "$1: am start said: $said"; fi
+  grep -E 'TotalTime|WaitTime' <<<"$said" | tr '\n' ' ' || true
+}
+
+# The hash of the live MainActivity object (Activity.dump's "Local Activity"),
+# which a recreation changes.
+activity_id() {
+  sh_ dumpsys activity top |
+    awk -v a="ACTIVITY $activity" 'index($0, a) { on = 1 } on && !id && match($0, /Local (Fragment)?Activity [0-9a-f]+/) { s = substr($0, RSTART, RLENGTH); n = split(s, p, " "); id = p[n] } END { print id }'
+}
+
+drain_running() {
+  local said
+  said="$(sh_ dumpsys activity services "$pkg")"
+  grep -q 'ServiceRecord.*TimerDrainService' <<<"$said"
+}
+
+# Whether the APK declares a component: main has no timer notification yet.
+# shellcheck disable=SC2012 # versioned dirs, no odd names
+aapt2="$(ls -d "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/nonexistent}}"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -n 1 || true)"
+[ -n "$aapt2" ] || fail "setup: no aapt2 under \$ANDROID_HOME/build-tools"
+manifest="$("$aapt2" dump xmltree --file AndroidManifest.xml "$apk")"
+has() { grep -q "$1" <<<"$manifest"; }
+
+# Waits for the drain service to come and go; prints the seconds it ran and
+# whether it was ever seen running.
+await_drain_end() {
+  local t0 seen=0 now
+  t0="$(date +%s)"
+  while :; do
+    now=$(($(date +%s) - t0))
+    if drain_running; then
+      seen=1
+    elif [ "$seen" = 1 ] || [ "$now" -ge 5 ]; then
+      break
+    fi
+    [ "$now" -lt "$drain_limit" ] || fail "$1: the drain service still runs after ${drain_limit} s (a short service has 3 min, then onTimeout)"
+    sleep 1
+  done
+  echo "$now $seen"
+}
+
+# A drain that could not run: the system refused its foreground service, or
+# no engine could be had.
+drain_refused() {
+  local found
+  found="$(since "$2" | grep -E 'TimerDrainService: (Drain service not started|No engine for the drain)' || true)"
+  if [ -n "$found" ]; then
+    echo "$found"
+    fail "$1: the drain did not run (above)"
+  fi
+}
+
+# --- setup -------------------------------------------------------------------
+
+adb wait-for-device
+adb root >/dev/null 2>&1 || true
+# adbd restarts as root; the old connection can answer once before it drops.
+rooted=0
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  sleep 1
+  adb wait-for-device
+  if [ "$(sh_ id -u)" = 0 ]; then
+    rooted=1
+    break
+  fi
+done
+sh_ svc power stayon true >/dev/null
+sh_ input keyevent KEYCODE_WAKEUP >/dev/null
+sh_ wm dismiss-keyguard >/dev/null || true
+sh_ settings put system accelerometer_rotation 0 >/dev/null
+sh_ settings put system user_rotation 0 >/dev/null
+api="$(sh_ getprop ro.build.version.sdk)"
+
+adb logcat -c || true
+adb logcat -b main -b system -b crash -b events -v threadtime >"$log" 2>&1 &
+logcat_pid=$!
+
+adb install -r -g "$apk" >/dev/null || fail "setup: install failed"
+ok "installed $(basename "$apk") on API $api$([ "$rooted" = 1 ] || echo ', no root')"
+
+# --- 1. cold launch ----------------------------------------------------------
+
+sh_ am force-stop "$pkg" >/dev/null
+timing="$(launch 'cold launch')"
+sleep "$settle"
+pid="$(alive 'cold launch')"
+crashes 'cold launch'
+drew 'cold launch' 01-cold-launch
+ok "cold launch: alive after ${settle} s, pid $pid ($timing)"
+
+# --- 2. configuration changes, background and back ---------------------------
+
+sh_ settings put system user_rotation 1 >/dev/null
+sleep 6
+same_pid 'rotation' "$pid"
+crashes 'rotation'
+drew 'rotation' 02-landscape
+sh_ settings put system user_rotation 0 >/dev/null
+sleep 4
+same_pid 'rotation back' "$pid"
+crashes 'rotation back'
+ok "rotated to landscape and back in the same process (MainActivity handles orientation itself)"
+
+# fontWeightAdjust is not in MainActivity's configChanges, so bold text
+# recreates the activity: the new one must adopt the engine, not lose it.
+if [ "$api" -ge 31 ]; then
+  before="$(activity_id)"
+  mark="$(lines)"
+  sh_ settings put secure font_weight_adjustment 300 >/dev/null
+  sleep 8
+  same_pid 'recreation (bold text)' "$pid"
+  crashes 'recreation (bold text)'
+  drew 'recreation (bold text)' 03-recreated
+  after="$(activity_id)"
+  if logged_since "$mark" "$engine_gone"; then
+    fail "recreation (bold text): the engine was destroyed by a configuration change"
+  fi
+  sh_ settings put secure font_weight_adjustment 0 >/dev/null
+  sleep 6
+  same_pid 'recreation back' "$pid"
+  crashes 'recreation back'
+  if [ -n "$before" ] && [ -n "$after" ] && [ "$before" != "$after" ]; then
+    ok "recreated by a configuration change (activity $before -> $after) and back, same process, engine kept"
+  else
+    warn "bold text did not visibly recreate the activity (ids '$before' / '$after'); no crash, but the adopt-on-recreate path may not have run"
+  fi
+fi
+
+sh_ input keyevent KEYCODE_HOME >/dev/null
+sleep 5
+same_pid 'background' "$pid"
+crashes 'background'
+launch 'foreground' >/dev/null
+sleep 6
+same_pid 'foreground' "$pid"
+crashes 'foreground'
+drew 'foreground' 04-foreground
+ok "to the background and back, same process"
+
+# --- 3. the timer notification's Stop, into a cold process -------------------
+
+drain_ran=0
+if ! has TimerActionReceiver; then
+  note "skipped the Stop broadcast and the drain: this build has no timer notification"
+elif [ "$rooted" != 1 ]; then
+  warn "skipped the Stop broadcast and the drain: no adb root, and they are not exported"
+else
+  sh_ am force-stop "$pkg" >/dev/null
+  sleep 1
+  [ -z "$(pid_now)" ] || fail "force-stop: the process is still there"
+
+  # The Stop button's own broadcast (TimerActionReceiver.stop), for no timer:
+  # nothing is queued, so it starts no drain. -f 32 reaches a stopped package.
+  mark="$(lines)"
+  said="$(sh_ "am broadcast -f 32 -n $receiver -a $pkg.timer.STOP --es timers '[]'")"
+  grep -q 'Broadcast completed' <<<"$said" || fail "Stop broadcast: am said: $said"
+  sleep 5
+  crashes 'Stop broadcast'
+  if logged_since "$mark" "Start proc [0-9]+:$pkg_re/.*broadcast"; then
+    ok "the notification's Stop ran in a cold process with nothing queued"
+  else
+    warn "no process start seen for the Stop broadcast (it may have run in a live one)"
+  fi
+
+  # What the receiver starts when a Stop is queued for the active company:
+  # the short service, which boots Dart with --timer-drain and no UI, asks it
+  # to drain (signed out here, so it answers at once) and gives the engine back.
+  if has TimerDrainService; then
+    sh_ am force-stop "$pkg" >/dev/null
+    sleep 1
+    mark="$(lines)"
+    said="$(sh_ am start-foreground-service -n "$drain")"
+    if grep -qiE 'error|exception' <<<"$said"; then fail "drain: am said: $said"; fi
+    # Not inside the here-string, where a failed wait would not stop the script.
+    waited="$(await_drain_end 'drain')"
+    read -r ran seen <<<"$waited"
+    crashes 'drain'
+    drain_refused 'drain' "$mark"
+    [ "$seen" = 1 ] || fail "drain: the service was never seen running"
+    if logged_since "$mark" "cmp=$pkg_re/\.MainActivity|Displayed $pkg_re/"; then
+      fail "drain: a launch for the drain opened the app's UI"
+    fi
+    [ "$ran" -lt "$boot_budget" ] ||
+      fail "drain: it ran ${ran} s, its boot budget: Dart never answered drainCommands"
+    if logged_since "$mark" "$engine_gone"; then
+      ok "the drain launch booted Dart with no UI, ended in ${ran} s and gave the engine back"
+    else
+      warn "drain ended in ${ran} s with no crash, but AppEngine's release line was not logged"
+    fi
+    drain_ran=1
+  fi
+fi
+
+# --- 4. relaunch: after a drain, and during one ------------------------------
+
+# With no drain run, a second cold launch; after one, into the process it left.
+[ "$drain_ran" = 1 ] || sh_ am force-stop "$pkg" >/dev/null
+sleep 1
+was="$(pid_now)"
+timing="$(launch 'relaunch')"
+sleep "$settle"
+pid="$(alive 'relaunch')"
+crashes 'relaunch'
+drew 'relaunch' 05-relaunch
+if [ -n "$was" ] && [ "$was" = "$pid" ]; then
+  ok "relaunched into the process the drain left, with a new engine ($timing)"
+else
+  ok "relaunched cold ($timing)"
+fi
+
+if [ "$drain_ran" = 1 ]; then
+  sh_ am force-stop "$pkg" >/dev/null
+  sleep 1
+  mark="$(lines)"
+  sh_ am start-foreground-service -n "$drain" >/dev/null
+  sleep 2
+  drain_pid="$(alive 'adopt (drain started)')"
+  opened="$(lines)"
+  launch 'adopt' >/dev/null
+  sleep "$settle"
+  same_pid 'adopt' "$drain_pid"
+  await_drain_end 'adopt' >/dev/null
+  crashes 'adopt'
+  drain_refused 'adopt' "$mark"
+  if logged_since "$opened" "$engine_gone"; then
+    fail "adopt: the engine was destroyed while the activity held it"
+  fi
+  drew 'adopt' 06-adopted
+  ok "opened during a drain: the activity adopted the drain's engine and drew, same process"
+fi
+
+# --- 5. the system's own record of how the process ended ---------------------
+
+if [ "$api" -ge 30 ]; then
+  sh_ dumpsys activity exit-info "$pkg" >"$out/exit-info.txt" || true
+  bad="$(grep -E 'reason=[0-9]+ \((CRASH|CRASH_NATIVE|ANR|INITIALIZATION_FAILURE)\)' "$out/exit-info.txt" || true)"
+  [ -z "$bad" ] || {
+    echo "$bad"
+    fail "exit info: the system recorded a crash (above, exit-info.txt)"
+  }
+  ok "no crash, native crash or ANR in the system's exit records"
+fi
+
+dart="$(app_lines | grep -E ' E flutter +: |Unhandled Exception|MissingPluginException' | unallowed | head -n 20 || true)"
+if [ -n "$dart" ]; then
+  echo "$dart"
+  warn "Dart logged errors (above); not a crash, but worth a look"
+fi
+ok "Android launch smoke passed on API $api"
