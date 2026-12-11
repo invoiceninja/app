@@ -3217,7 +3217,7 @@ class Services implements SidebarBadgeContext {
             case WidgetCommandOutcome.expired:
               message = publisher.translate('widget_stop_expired');
             case WidgetCommandOutcome.deferred:
-              if (!toldDeferred.add(command.id)) return;
+              if (toldDeferred.contains(command.id)) return;
               final waitsFor = command.kind == WidgetCommandKind.stopAll
                   ? command.timers
                         .map((t) => t.companyId)
@@ -3232,6 +3232,10 @@ class Services implements SidebarBadgeContext {
               message = publisher.translate('widget_switch_company_to_stop', {
                 'company': company?.displayName ?? '',
               });
+              // Told once — but only once it could be said: a launch for the
+              // notification's drain has no strings yet, and the app opened
+              // on the same engine says it then.
+              if (message != null) toldDeferred.add(command.id);
             case WidgetCommandOutcome.applied ||
                 WidgetCommandOutcome.skipped ||
                 WidgetCommandOutcome.discarded ||
