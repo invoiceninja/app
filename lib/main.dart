@@ -11,6 +11,7 @@ import 'package:store_services/store_services.dart';
 import 'package:admin/ui/features/tasks/widgets/running_timer_pill.dart'
     show taskIdBeingEdited;
 import 'package:admin/app/serving_server.dart';
+import 'package:admin/app/android_edge_to_edge.dart';
 import 'package:admin/app/app_reload.dart';
 import 'package:admin/app/background_launch.dart';
 import 'package:admin/app/browser_chrome.dart';
@@ -247,6 +248,10 @@ Future<void> _bootstrap({bool forDrain = false}) async {
   // Error, in place of the framework's blank grey box (invoiceninja/app#211).
   // Debug keeps the red screen.
   if (!kDebugMode) ErrorWidget.builder = releaseErrorWidgetBuilder;
+  // Edge to edge on every Android version, not just 15+ (where the target SDK
+  // forces it): Flutter's resume refresh would otherwise undo `MainActivity`'s
+  // `enableEdgeToEdge()` on Android 10 (docs/android-edge-to-edge.md).
+  unawaited(enableAndroidEdgeToEdge());
   // Before `Services.build` constructs the first `HttpClient`: the overrides
   // apply only to clients created after they are installed. A no-op on web,
   // where the browser owns TLS (docs/trusting-a-self-hosted-certificate.md).

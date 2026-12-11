@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import androidx.activity.enableEdgeToEdge
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -96,6 +97,13 @@ class MainActivity : FlutterFragmentActivity() {
     if (savedInstanceState == null && !launchedFromHistory(intent)) {
       Handoff.claim(token)
     }
+    // Edge to edge on every version, as Android 15+ already forces for a
+    // target SDK of 35+ (Play flags an app that does not opt in). The bars go
+    // transparent and the content draws under them; Flutter hands the insets
+    // to the widgets as `MediaQuery.viewPadding`, and `enableAndroidEdgeToEdge`
+    // in `main.dart` keeps the engine from undoing it on resume
+    // (docs/android-edge-to-edge.md).
+    enableEdgeToEdge()
     super.onCreate(savedInstanceState)
   }
 

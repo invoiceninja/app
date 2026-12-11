@@ -446,6 +446,17 @@ When an upstream fix ships: follow the revert, verify, then **delete the entry**
 - Revert: drop the `reservedPadding:` argument and its constant; the test says whether upstream still needs it.
 - Recheck trigger: each Flutter / `material_ui` bump.
 
+## 34. Stripe Terminal: consumer rules keep whole third-party libraries
+
+- Issue / waiting on: not filed with Stripe. Terminal 6.x already drops the `kotlin.**`, `okio.**`, `javax.**`, `dagger.**` and `com.squareup.**` blankets, but its Tap to Pay artifact still keeps `com.google.android.gms.**` and `com.google.android.play.**` whole. • Found: 2026-12-11 (Play Console: DEX optimization "Low", 13%) • Flutter: 3.50.2, Stripe Terminal 5.8.2 via `mek_stripe_terminal`
+- Symptom: Play rates the store build's DEX optimization and obfuscation at 13%, below its 25% threshold, and warns it may limit visibility and publishing.
+- Root cause: every `stripeterminal-*` AAR's consumer rules carry `-keep class kotlin.** { *; }` and the like, applied to the whole app; R8 cannot override a keep rule (`docs/android-code-shrinking.md`).
+- Commit ref: (this change)
+- Change(s):
+  - `android/app/build.gradle.kts` — **MUST-REVERT**: `keepRules { ignoreFrom(...) }` on the release build type, `stripeTerminalModules`, `hasStripeTerminal` and the `FilterStripeTerminalRules` task that feeds R8 the filtered copy.
+- Revert: delete those four pieces once the Stripe artifacts the app links no longer keep any of the dropped packages whole, then rebuild and re-measure (`docs/android-code-shrinking.md` § Stripe Terminal's consumer keep rules reach R8 only through the filtered copy built in `android/app/build.gradle.kts`).
+- Recheck trigger: each `mek_stripe_terminal` / Stripe Terminal bump.
+
 ## Considered but NOT tracked (permanent adaptations — do not revert)
 
 These look workaround-shaped but are correct-forever (or inherent), not "waiting on an upstream fix". Listed so they aren't re-litigated:

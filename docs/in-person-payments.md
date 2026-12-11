@@ -594,9 +594,11 @@ It ships to every store user, whether or not they ever take a card.
   about 12 MB of dex, roughly +24 MB installed on an arm64 phone. On iOS `StripeTerminal.framework`
   is a 34 MB dynamic framework, loaded at every cold start.
 - **R8.** Stripe's consumer rules keep everything under `kotlin.**`, `kotlinx.**`, `okhttp3.**`,
-  `okio.**`, `com.google.gson.**`, `dagger.**`, `javax.**` and `com.squareup.**`, and rename every
-  frame's source file to `SourceFile` — app-wide, not just for Stripe — so release stack traces need
-  the mapping file. `packages/store_services/android/consumer-rules.pro` adds one `-dontwarn`:
+  `okio.**`, `com.google.gson.**`, `dagger.**`, `javax.**`, `com.squareup.**` and (Tap to Pay)
+  `com.google.android.gms.**` / `com.google.android.play.**`, which held Play's DEX optimization
+  score at 13%. The release build reads a filtered copy of them instead
+  (`docs/android-code-shrinking.md`). They also rename every frame's source file to `SourceFile`
+  — app-wide, not just for Stripe — so release stack traces need the mapping file. `packages/store_services/android/consumer-rules.pro` adds one `-dontwarn`:
   `play:review-ktx` (from `in_app_review`) references
   `com.google.android.gms.common.annotation.NoNullnessRewrite`, which nothing here defines, and
   Stripe's `-keepattributes *Annotation*` made R8 resolve it and fail the release build.

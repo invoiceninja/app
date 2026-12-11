@@ -1,0 +1,18 @@
+# Android edge to edge
+
+Companion to CLAUDE.md § Design system (v2). Why the Android app draws under the status and navigation bars on every version, what turns it on, and where the insets are paid.
+
+## Android is edge to edge on every version: `MainActivity` calls `enableEdgeToEdge()` and boot asks for `SystemUiMode.edgeToEdge`
+
+**The finding.** Play Console flagged 5.1.43 with "Edge-to-edge may not display for all users": from Android 15 an app targeting SDK 35+ is drawn edge to edge whether it asks or not (the app targets 36, where the opt-out is gone too), and Play wants the app to opt in on older versions as well, through androidx's `enableEdgeToEdge()`. Until then the app was edge to edge on Android 15+ only, and inset the old way below that.
+
+**What turns it on.**
+
+- `MainActivity.onCreate` calls `androidx.activity.enableEdgeToEdge()` before `super.onCreate`: transparent bars (with the system's contrast scrim behind three-button navigation) and `WindowCompat.setDecorFitsSystemWindows(window, false)`. `FlutterFragmentActivity` is a `ComponentActivity`, so the androidx extension applies directly; androidx.activity is already on the classpath through the embedding, and it is free software, so the F-Droid build gets the same call.
+- `main.dart` calls `enableAndroidEdgeToEdge()` (`lib/app/android_edge_to_edge.dart`), which asks the framework for `SystemUiMode.edgeToEdge`. Without it Flutter's `PlatformPlugin` re-applies its legacy `View.SYSTEM_UI_FLAG_LAYOUT_*` flags on every `onPostResume` (`updateSystemUiOverlays`), and on Android 10 those flags drop `LAYOUT_HIDE_NAVIGATION`, putting the content back above the navigation bar. On API 30+ the `setDecorFitsSystemWindows(false)` call already wins over the legacy flags; on API 26–28 Flutter treats the mode as a no-op and the navigation bar stays outside the content. It is not awaited: a platform-channel call never stands in front of `runApp` (CLAUDE.md § Strict rules, boot must reach `runApp`).
+
+`test/app/android_edge_to_edge_test.dart` pins the channel call, its Android-only gate and both call sites.
+
+**Where the deprecated APIs Play lists come from.** None of our code or plugins call `Window.setStatusBarColor`, `setNavigationBarColor`, `setNavigationBarDividerColor`, `setDecorFitsSystemWindows` on `Window` or `LAYOUT_IN_DISPLAY_CUTOUT_MODE_*` (a grep of every plugin's `android/` source finds none). The references are in the Flutter engine: `FlutterFragmentActivity.configureStatusBarForFullscreenFlutterExperience` and `PlatformPlugin.setSystemChromeSystemUIOverlayStyle`, both already guarded by `Build.VERSION.SDK_INT < 35`. Play's scan reads the bytecode, not the guard, so a "deprecated API" note naming those classes goes away only with an engine release that drops them. `SystemUiOverlayStyle(statusBarColor: Colors.transparent)` in `entity_list_app_bar.dart` is harmless: the engine skips the colour on 35+, and below it a transparent bar is what edge to edge wants anyway.
+
+**Who pays the insets.** Nothing new: Android 15 and 16 users have run the app edge to edge since the target moved to 35, so every surface already reads `MediaQuery.viewPadding` — `SafeArea` on screens, the sidebar's one safe-area owner, the phone timer dock that owns the bottom inset, `Scaffold` FAB margins, and `useSafeArea: true` on scroll-controlled sheets (`docs/sidebar-and-shell.md` § One surface, one safe-area owner — and the owner must be last, `docs/bottom-sheet-safe-area.md`). The change only extends the same layout to Android 10–14. Check on a device below Android 15 with three-button navigation: the bottom of a list, a FAB, the timer bar, a bottom sheet's last button, and the dashboard's `+` sheet.

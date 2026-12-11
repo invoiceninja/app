@@ -103,6 +103,7 @@ Rules that turn into bugs or CI failures if forgotten. Read this block first.
 - **A passkey is offered only where `PasskeyReadiness` has proven it works on this device against this server, and no OS sheet opens on options `allowsCeremony` refuses — a failed ceremony costs a lockout strike or orphans the credential, and the app ships before the server and hosting changes it needs.** → `docs/passkeys.md`
 - **A file part is made only by `UploadSource.toMultipartFile`, which sends a photo without its GPS location (`photoBytesToSend`); metadata it can't make sense of is sent exactly as it is, and the user's own file is never changed.** → `docs/photo-location.md`
 - **ML Kit lives only in `packages/store_services/android`, which `prepare_foss.sh` removes before F-Droid's scan.** → `docs/receipt-ocr.md`
+- **Stripe Terminal's consumer keep rules reach R8 only through the filtered copy built in `android/app/build.gradle.kts`** — they keep Kotlin, Play Services and more whole, which held Play's DEX optimization at 13%; a Stripe bump re-checks the filter. → `docs/android-code-shrinking.md`
 - **The F-Droid APK is built only by `fdroid build` running `tools/foss/com.invoiceninja.admin.yml` in F-Droid's digest-pinned image, signed only by the dedicated F-Droid key, and published only after a varied rebuild matches it.** → `docs/fdroid.md`
 - **Flatpak: built by Flathub from the release tag on the FOSS graph; the Linux app ID is `com.invoiceninja.InvoiceNinja` but the keyring ID stays `com.invoiceninja.admin`.** → `docs/flatpak.md`
 - **No agent writes Flathub packaging or a Flathub PR: no manifest, `foreign.json`, `flathub.json` or file in a `flathub/*` repo, and no Flathub PR text, commit or review reply — Flathub's AI policy; Hillel does those by hand.** → `docs/flatpak.md`
@@ -189,6 +190,7 @@ Token-based visual language.
 
 - **On a narrow viewport nothing above a screen owns a `Scaffold`, so every full-page host must bring its own — and a missing one costs keyboard avoidance, silently.** → `docs/sidebar-and-shell.md`
 - **A scroll-controlled bottom sheet passes `useSafeArea: true`.** → `docs/bottom-sheet-safe-area.md`
+- **Android is edge to edge on every version: `MainActivity` calls `enableEdgeToEdge()` and boot asks for `SystemUiMode.edgeToEdge`.** → `docs/android-edge-to-edge.md`
 - **A scroll view under a `RefreshIndicator` that is handed a `controller:` must ask for `physics: const AlwaysScrollableScrollPhysics()`, or a list shorter than its viewport can never be pulled.** → `docs/pull-to-refresh.md`
 - **Every lazy list sets `addAutomaticKeepAlives: false`, a fixed `itemExtent`, or `// lint: allow-keep-alives <reason>`.** → `docs/lazy-list-keep-alives.md`
 - **A `ReorderableListView` inside an outer scroll view is wrapped in `ReorderEdgeAutoScroll`, its `onReorderStart` / `onReorderEnd` wired to the handle, or a drag to the edge scrolls nothing.** → `docs/reordering-long-lists.md`
