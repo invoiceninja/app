@@ -3,7 +3,11 @@
 <!-- The app's own privacy manifest. Plugins ship their own for the APIs they
      call; this one declares the required-reason APIs in our Swift:
      AppDelegate.swift reads the creation and modification dates of files the
-     app wrote into its own container (shared intake), reason C617.1.
+     app wrote into its own container (shared intake), reason C617.1; the Live
+     Activity's controller (HomeWidgets/TimerActivity.swift, compiled into the
+     app too) keeps the ninja's played moves and the last start day in the
+     app's own UserDefaults, reason CA92.1 (the extension's manifest says the
+     same for its copy).
      Collected data: what a hosted account stores on Invoice Ninja's servers
      (its users' and clients' names, emails, phones and addresses; invoices,
      payments and other financial records; emails the user sends; photos and
@@ -247,6 +251,14 @@
 			<key>NSPrivacyAccessedAPITypeReasons</key>
 			<array>
 				<string>C617.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
 			</array>
 		</dict>
 	</array>

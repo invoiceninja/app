@@ -207,3 +207,9 @@ v1 (`com.invoiceninja.app`) becomes **Invoice Ninja Legacy** and keeps working b
 - **Why the app declares it:** the framework built from that source ships no manifest of its own, so without this entry an App Store upload gets ITMS-91053.
 - **The other entry:** `stat` / `fstat` / `lstat` are file-timestamp APIs, already covered by `C617.1`.
 - **macOS:** Apple doesn't enforce the macOS manifest at upload today; it carries the same entry so the two stay in step.
+
+## Every iOS binary's privacy manifest declares the required-reason APIs its own code calls
+
+App Store Connect checks each binary against the manifests in its own bundle (ITMS-91053 names the binary, `Runner.app/Runner` or `Runner.app/PlugIns/HomeWidgets.appex/HomeWidgets`).
+- **UserDefaults (`CA92.1`):** `ios/HomeWidgets/TimerActivity.swift` (5.1.44, the Live Activity) keeps the ninja's played moves and the last start day in `UserDefaults.standard`. The file is compiled into the Runner and the extension, so both manifests declare it: `ios/Runner/PrivacyInfo.xcprivacy` and the extension's own `ios/HomeWidgets/PrivacyInfo.xcprivacy`, which `tools/add_home_widgets_target.rb` adds to its Resources phase. Before 5.1.44 no iOS Swift of ours used it, and the extension had no manifest.
+- **The check:** `test/lint/ios_privacy_manifest_test.dart` fails when a target's Swift reaches a UserDefaults, file-timestamp, boot-time or disk-space API its manifest doesn't list.

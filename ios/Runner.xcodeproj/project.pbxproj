@@ -39,6 +39,7 @@
 		AEFEA872B5C78BD951236CA3 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 731949CA7A605A86CC85E118 /* Localizable.xcstrings */; };
 		B06E95BE725364F640FF7C21 /* TimerActivityWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F8E8EE4F41F18AEF3C9B568 /* TimerActivityWidget.swift */; };
 		B76A491B420735E2C3E49F92 /* TimerWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70933BF8F3A64F6AFA33CBFD /* TimerWidget.swift */; };
+		B7EAA4757368E9B35562A6CB /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = EBBF9AA8E27191B6CD623BCB /* PrivacyInfo.xcprivacy */; };
 		BB36B55DF1B9DC0B26F2A684 /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 712DEB545FB165EAC34F083F /* WidgetSnapshot.swift */; };
 		BEA4B113C78DBBCAF28AB5FD /* NinjaCast.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6551CED09F035E6CE75D37C1 /* NinjaCast.swift */; };
 		C0D10203BF72EAD690D055E5 /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 712DEB545FB165EAC34F083F /* WidgetSnapshot.swift */; };
@@ -198,6 +199,7 @@
 		E5BFE161BB582664C2D054BF /* tr */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = tr; path = tr.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		EAA9BEC51EC1FC744E1224E9 /* cs */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = cs; path = cs.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		EB04E14A3E96A88B1761EEA2 /* HomeWidgets.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = HomeWidgets.xcconfig; sourceTree = "<group>"; };
+		EBBF9AA8E27191B6CD623BCB /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		F07724B61E6B57FC676E1181 /* ShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		F456AFA7477456239B85B69C /* AppShortcuts.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppShortcuts.swift; sourceTree = "<group>"; };
 		F5FD8968482D182C4D1005E1 /* ca */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = ca; path = ca.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
@@ -273,6 +275,7 @@
 				7F8E8EE4F41F18AEF3C9B568 /* TimerActivityWidget.swift */,
 				CCE703F77F1D1DDFAA447B27 /* TimerSurface.swift */,
 				6551CED09F035E6CE75D37C1 /* NinjaCast.swift */,
+				EBBF9AA8E27191B6CD623BCB /* PrivacyInfo.xcprivacy */,
 			);
 			name = HomeWidgets;
 			path = HomeWidgets;
@@ -574,6 +577,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				412C422733192EC5DD268E99 /* Localizable.xcstrings in Resources */,
+				B7EAA4757368E9B35562A6CB /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

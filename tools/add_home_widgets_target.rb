@@ -111,6 +111,9 @@ def add_resource(target, ref)
 end
 
 add_resource(target, file_ref(group, 'Localizable.xcstrings'))
+# Its own privacy manifest: TimerActivity.swift uses UserDefaults, a
+# required-reason API, and Apple checks the extension's binary on its own.
+add_resource(target, file_ref(group, 'PrivacyInfo.xcprivacy'))
 %w[Localizable.xcstrings InfoPlist.xcstrings].each do |name|
   add_resource(runner, file_ref(runner_group, name))
 end
