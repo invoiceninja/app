@@ -64,6 +64,14 @@ class MainActivity : FlutterFragmentActivity() {
   private var adoptedRunning = false
 
   /**
+   * Whether this activity took a hold on [AppEngine] — so only a hold it took
+   * is given back. An activity destroyed before its fragment attached never
+   * took one, and handing back another instance's would destroy the engine
+   * under it.
+   */
+  private var holdsEngine = false
+
+  /**
    * The app's one engine ([AppEngine]), shared with the timer notification's
    * drain: one a drain started is adopted, never a second one made. Not
    * destroyed with the fragment (an engine the host provides never is);
@@ -71,13 +79,17 @@ class MainActivity : FlutterFragmentActivity() {
    */
   override fun provideFlutterEngine(context: android.content.Context): FlutterEngine {
     val engine = AppEngine.forActivity(this)
+    holdsEngine = true
     adoptedRunning = engine.dartExecutor.isExecutingDart
     return engine
   }
 
   override fun onDestroy() {
     super.onDestroy()
-    AppEngine.activityGone(isChangingConfigurations)
+    if (holdsEngine) {
+      holdsEngine = false
+      AppEngine.activityGone(isChangingConfigurations)
+    }
   }
 
   override fun onRequestPermissionsResult(

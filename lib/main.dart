@@ -696,6 +696,11 @@ Future<void> _bootstrap({bool forDrain = false}) async {
   // runs once it is opened (its activity attached and resumed).
   runApp(const SizedBox.shrink());
   Future<void> whenOpened() async {
+    // Boot's request found no activity to ask (Flutter's PlatformPlugin is
+    // the activity's), so the one that just attached starts on its legacy
+    // flags, which on Android 10 lift the content off the navigation bar
+    // (docs/android-edge-to-edge.md).
+    unawaited(enableAndroidEdgeToEdge());
     await warmStatics();
     runApp(app);
   }

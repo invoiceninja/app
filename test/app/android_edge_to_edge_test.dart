@@ -67,6 +67,20 @@ void main() {
   test('boot and MainActivity both turn it on', () {
     final mainDart = File('lib/main.dart').readAsStringSync();
     expect(mainDart, contains('unawaited(enableAndroidEdgeToEdge())'));
+    // A launch for the timer drain boots with no activity, so boot's request
+    // reaches no PlatformPlugin: the app asks again once it is opened.
+    final opened = mainDart.indexOf('Future<void> whenOpened() async {');
+    expect(opened, isNonNegative);
+    final again = mainDart.indexOf(
+      'unawaited(enableAndroidEdgeToEdge())',
+      opened,
+    );
+    expect(again, isNonNegative, reason: 'whenOpened must re-ask');
+    expect(
+      again,
+      lessThan(mainDart.indexOf('runApp(app)', opened)),
+      reason: 'whenOpened must re-ask for edge to edge before the app runs',
+    );
 
     final activity = File(
       'android/app/src/main/kotlin/com/invoiceninja/admin/MainActivity.kt',
