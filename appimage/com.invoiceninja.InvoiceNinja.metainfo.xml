@@ -89,6 +89,19 @@
     <control>touch</control>
   </supports>
   <releases>
+    <release version="5.1.44" date="2026-12-11">
+      <description>
+        <ul>
+          <li>Your running timer on the Lock Screen, status bar and Dynamic Island</li>
+          <li>All your timers in one panel: stop, switch or start, with Undo Stop</li>
+          <li>Scan a product's barcode when adding items</li>
+          <li>The Tasks list on a phone is easier to read</li>
+          <li>The Timer widget shows the current session's time</li>
+          <li>A new invoice keeps its terms while you keep editing</li>
+          <li>The Clients list sorted A to Z no longer misses clients</li>
+        </ul>
+      </description>
+    </release>
     <release version="5.1.43" date="2026-12-09">
       <description>
         <ul>
