@@ -15,4 +15,19 @@
     <uses-permission
         android:name="android.permission.ACCESS_FINE_LOCATION"
         tools:remove="android:maxSdkVersion" />
+    <application>
+        <!-- The barcode scanner's UI is a Play Services module that is
+             downloaded on first use, and a scan before it arrives fails
+             ("Waiting for the Barcode UI module to be downloaded"). Asking
+             for it here has Play Services fetch it when the app is
+             installed (docs/barcode-scanning.md). ML Kit reads one comma
+             list: no other library in the store graph declares this key
+             (receipt OCR's text-recognition is the bundled model), so a
+             future one fails the manifest merge rather than being dropped;
+             then list both here, comma-separated, with
+             tools:replace="android:value". Store builds only. -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="barcode_ui" />
+    </application>
 </manifest>

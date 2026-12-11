@@ -42,3 +42,9 @@ Like ML Kit it is non-free, so it is declared in that `build.gradle` only and de
 folder before F-Droid's scan; `store_sdk_boundary_test` fails it anywhere else
 (`docs/fdroid.md`). The FOSS twin has no plugin, so the channel ends in a
 `MissingPluginException`, read as "no scanner".
+
+## The code scanner's module is fetched at install, and what it reaches by name is kept by our own rules
+
+**Install-time module.** The scanner's screen is a Play Services module (`barcode_ui`), downloaded on first use; a scan before it arrives fails with "Waiting for the Barcode UI module to be downloaded". `packages/store_services/android/src/main/AndroidManifest.xml` declares `com.google.mlkit.vision.DEPENDENCIES` = `barcode_ui`, so Play Services fetches it when the app is installed. ML Kit reads that key as one comma list. No other library in the store graph declares it today (receipt OCR uses the bundled text-recognition model), so a library that adds one later fails the manifest merge instead of being silently dropped: list both values there, comma-separated, with `tools:replace="android:value"`.
+
+**R8.** `play-services-code-scanner` 16.1.0 ships no consumer rules, and until 5.1.44 Stripe Terminal's blanket `com.google.android.gms.**` keep hid that (`docs/android-code-shrinking.md`). Read from its `classes.jar` (`javap`), it reaches three things by name: the delegate activity its manifest declares, which launches `com.google.android.gms.mlkit.ACTION_SCAN_BARCODE`; the result, a SafeParcelable read back from the `extra_barcode_result` bytes through its `CREATOR`; and ML Kit's `ComponentRegistrar`s, created from manifest meta-data names. Play Services' and Firebase's own rules keep the last two. `packages/store_services/android/consumer-rules.pro` keeps all three anyway, narrowly, so the scanner doesn't depend on another library's rules. The module check, the download request and the telemetry are direct calls and Binder IPC, so R8 is free to rename them.
