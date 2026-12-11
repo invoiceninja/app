@@ -390,11 +390,14 @@ Future<void> _bootstrap({bool forDrain = false}) async {
   // The session's own restore, apart from the preferences': only it decides
   // whether "no session" means signed out (home-screen widgets, below).
   var sessionRestored = false;
+  // Read once: the gate may open while the restore runs, and the `/refresh`
+  // it skipped must still run then.
+  final refreshInRestore = gate.isOpen;
   try {
     await Future.wait([
       // The restore's full `/refresh` waits for the app to be opened.
       services.auth
-          .restore(refreshSession: gate.isOpen)
+          .restore(refreshSession: refreshInRestore)
           .then((_) => sessionRestored = true),
       services.devicePrefs.load(),
       services.recentlyViewed.restore(),
@@ -404,7 +407,8 @@ Future<void> _bootstrap({bool forDrain = false}) async {
     Logger('main').warning('Session/preference restore failed at boot', e, st);
   }
   mark('restore (auth/theme/locale/sidebar)');
-  if (!gate.isOpen) {
+  if (!refreshInRestore) {
+    // Now if the app was opened during the restore, else once it is.
     gate.whenOpen(() => unawaited(services.auth.refreshSessionQuietly()));
   }
 
