@@ -3484,5 +3484,16 @@
   "timer_notification_not_promoted": "Jis rodomas pranešimų sąraše, ne būsenos juostoje: Invoice Ninja tiesioginiai atnaujinimai išjungti.",
   "timer_notification_hidden": "Paslėptas, kol laikmatis pasikeis. Nubraukėte jį; laikmatis vis dar veikia.",
   "timer_notification_offer_title": "Laikmatis visada akyse",
-  "timer_notification_offer_body": "Matykite jį būsenos juostoje ir užrakinimo ekrane ir sustabdykite iš ten. Android paprašys leidimo rodyti pranešimus."
+  "timer_notification_offer_body": "Matykite jį būsenos juostoje ir užrakinimo ekrane ir sustabdykite iš ten. Android paprašys leidimo rodyti pranešimus.",
+  "gallery_template_id": "Šablono ID",
+  "gallery_set_count": "Rinkinių skaičius: :count",
+  "gallery_results_for": "Rezultatai pagal „:query“",
+  "gallery_set_id": "Rinkinio ID",
+  "gallery_copy_set_id": "Kopijuoti rinkinio ID",
+  "gallery_template_set": "Šablonų rinkinys",
+  "gallery_in_this_set": "Šiame rinkinyje",
+  "gallery_add_all_n": "Pridėti visus šablonus (:count)",
+  "gallery_add_to_designs": "Pridėti prie jūsų dizainų",
+  "gallery_choose_under": "Pasirinkite jį skiltyje :where.",
+  "gallery_choose_under_each": "Pasirinkite jį skiltyje :where kiekvienam dokumento tipui."
 }

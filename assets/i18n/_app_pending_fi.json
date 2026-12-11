@@ -3446,5 +3446,16 @@
   "timer_notification_not_promoted": "Se näkyy ilmoitusluettelossa, ei tilarivillä: Live-päivitykset ovat pois päältä Invoice Ninjalta.",
   "timer_notification_hidden": "Piilotettu, kunnes ajastin muuttuu. Pyyhkäisit sen pois; ajastin käy yhä.",
   "timer_notification_offer_title": "Pidä ajastin näkyvillä",
-  "timer_notification_offer_body": "Näe se tilarivillä ja lukitusnäytöllä, ja pysäytä se sieltä. Android pyytää lupaa näyttää ilmoituksia."
+  "timer_notification_offer_body": "Näe se tilarivillä ja lukitusnäytöllä, ja pysäytä se sieltä. Android pyytää lupaa näyttää ilmoituksia.",
+  "gallery_template_id": "Mallin tunnus",
+  "gallery_set_count": ":count sarjaa",
+  "gallery_results_for": "Tulokset haulle ”:query”",
+  "gallery_set_id": "Sarjan tunnus",
+  "gallery_copy_set_id": "Kopioi sarjan tunnus",
+  "gallery_template_set": "Mallisarja",
+  "gallery_in_this_set": "Tässä sarjassa",
+  "gallery_add_all_n": "Lisää kaikki :count mallia",
+  "gallery_add_to_designs": "Lisää omiin malleihisi",
+  "gallery_choose_under": "Valitse se kohdassa :where.",
+  "gallery_choose_under_each": "Valitse se kohdassa :where jokaiselle asiakirjatyypille."
 }

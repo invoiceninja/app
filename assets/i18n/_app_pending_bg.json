@@ -3443,5 +3443,16 @@
   "timer_notification_not_promoted": "Показва се в списъка с известия, не в лентата на състоянието: актуализациите на живо са изключени за Invoice Ninja.",
   "timer_notification_hidden": "Скрит, докато таймерът се промени. Плъзнахте го встрани; таймерът още тече.",
   "timer_notification_offer_title": "Таймерът винаги пред очите ви",
-  "timer_notification_offer_body": "Вижте го в лентата на състоянието и на заключения екран и го спрете оттам. Android иска разрешение за показване на известия."
+  "timer_notification_offer_body": "Вижте го в лентата на състоянието и на заключения екран и го спрете оттам. Android иска разрешение за показване на известия.",
+  "gallery_template_id": "ID на шаблона",
+  "gallery_set_count": "Комплекти: :count",
+  "gallery_results_for": "Резултати за „:query“",
+  "gallery_set_id": "ID на комплекта",
+  "gallery_copy_set_id": "Копиране на ID на комплекта",
+  "gallery_template_set": "Комплект шаблони",
+  "gallery_in_this_set": "В този комплект",
+  "gallery_add_all_n": "Добавяне на всички шаблони (:count)",
+  "gallery_add_to_designs": "Добавяне към вашите дизайни",
+  "gallery_choose_under": "Изберете го в :where.",
+  "gallery_choose_under_each": "Изберете го в :where за всеки тип документ."
 }

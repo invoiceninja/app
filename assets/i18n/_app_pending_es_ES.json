@@ -3442,5 +3442,16 @@
   "timer_notification_not_promoted": "Aparece en la lista de notificaciones, no en la barra de estado: las actualizaciones en directo están desactivadas para Invoice Ninja.",
   "timer_notification_hidden": "Oculto hasta que cambie el temporizador. Lo has deslizado para quitarlo; el temporizador sigue en marcha.",
   "timer_notification_offer_title": "Ten tu temporizador a la vista",
-  "timer_notification_offer_body": "Míralo en la barra de estado y en la pantalla de bloqueo, y detenlo desde ahí. Android pide permiso para mostrar notificaciones."
+  "timer_notification_offer_body": "Míralo en la barra de estado y en la pantalla de bloqueo, y detenlo desde ahí. Android pide permiso para mostrar notificaciones.",
+  "gallery_template_id": "ID de la plantilla",
+  "gallery_set_count": ":count conjuntos",
+  "gallery_results_for": "Resultados para «:query»",
+  "gallery_set_id": "ID del conjunto",
+  "gallery_copy_set_id": "Copiar el ID del conjunto",
+  "gallery_template_set": "Conjunto de plantillas",
+  "gallery_in_this_set": "En este conjunto",
+  "gallery_add_all_n": "Añadir las :count plantillas",
+  "gallery_add_to_designs": "Añadir a tus diseños",
+  "gallery_choose_under": "Selecciónalo en :where.",
+  "gallery_choose_under_each": "Selecciónalo en :where para cada tipo de documento."
 }

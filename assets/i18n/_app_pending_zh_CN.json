@@ -3531,5 +3531,17 @@
   "timer_notification_not_promoted": "它显示在通知列表中，而不是状态栏：Invoice Ninja 的实时动态已关闭。",
   "timer_notification_hidden": "已隐藏，直到计时器发生变化。你已将它滑走；计时器仍在运行。",
   "timer_notification_offer_title": "让计时器随时可见",
-  "timer_notification_offer_body": "在状态栏和锁屏上查看，并可直接停止。Android 会请求显示通知的权限。"
+  "timer_notification_offer_body": "在状态栏和锁屏上查看，并可直接停止。Android 会请求显示通知的权限。",
+  "gallery_template_id": "模板 ID",
+  "gallery_set_count": ":count 个套组",
+  "gallery_results_for": "“:query”的搜索结果",
+  "gallery_set_id": "套组 ID",
+  "gallery_copy_set_id": "复制套组 ID",
+  "gallery_template_set": "模板套组",
+  "gallery_in_this_set": "此套组包含",
+  "gallery_add_all_n": "添加全部 :count 个模板",
+  "gallery_add_to_designs": "添加到您的设计",
+  "gallery_choose_under": "请在 :where 中选择。",
+  "gallery_choose_under_each": "请在 :where 中为每种文档类型选择。",
+  "calculate_taxes_help_label": "保存账单时自动计算税费"
 }

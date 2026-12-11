@@ -3532,5 +3532,17 @@
   "timer_notification_not_promoted": "Tas tiek rādīts paziņojumu sarakstā, nevis statusa joslā: Invoice Ninja tiešraides atjauninājumi ir izslēgti.",
   "timer_notification_hidden": "Paslēpts, līdz taimeris mainīsies. Jūs to novilkāt; taimeris joprojām darbojas.",
   "timer_notification_offer_title": "Turiet taimeri redzeslokā",
-  "timer_notification_offer_body": "Redziet to statusa joslā un bloķēšanas ekrānā un apturiet to no turienes. Android lūgs atļauju rādīt paziņojumus."
+  "timer_notification_offer_body": "Redziet to statusa joslā un bloķēšanas ekrānā un apturiet to no turienes. Android lūgs atļauju rādīt paziņojumus.",
+  "gallery_template_id": "Veidnes ID",
+  "gallery_set_count": "Kopu skaits: :count",
+  "gallery_results_for": "Rezultāti vaicājumam „:query”",
+  "gallery_set_id": "Kopas ID",
+  "gallery_copy_set_id": "Kopēt kopas ID",
+  "gallery_template_set": "Veidņu kopa",
+  "gallery_in_this_set": "Šajā kopā",
+  "gallery_add_all_n": "Pievienot visas veidnes (:count)",
+  "gallery_add_to_designs": "Pievienot jūsu dizainiem",
+  "gallery_choose_under": "Izvēlieties to sadaļā :where.",
+  "gallery_choose_under_each": "Izvēlieties to sadaļā :where katram dokumenta veidam.",
+  "calculate_taxes_help_label": "Automātiski aprēķināt nodokļus, saglabājot rēķinus"
 }

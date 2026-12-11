@@ -3481,5 +3481,16 @@
   "timer_notification_not_promoted": "Az értesítések listájában jelenik meg, nem az állapotsoron: az élő frissítések ki vannak kapcsolva az Invoice Ninja számára.",
   "timer_notification_hidden": "Rejtve, amíg az időzítő nem változik. Elhúzta; az időzítő továbbra is fut.",
   "timer_notification_offer_title": "Tartsa szem előtt az időzítőt",
-  "timer_notification_offer_body": "Lássa az állapotsoron és a lezárási képernyőn, és állítsa le onnan. Az Android engedélyt kér az értesítések megjelenítéséhez."
+  "timer_notification_offer_body": "Lássa az állapotsoron és a lezárási képernyőn, és állítsa le onnan. Az Android engedélyt kér az értesítések megjelenítéséhez.",
+  "gallery_template_id": "Sablonazonosító",
+  "gallery_set_count": ":count készlet",
+  "gallery_results_for": "Találatok erre: „:query”",
+  "gallery_set_id": "Készletazonosító",
+  "gallery_copy_set_id": "Készletazonosító másolása",
+  "gallery_template_set": "Sablonkészlet",
+  "gallery_in_this_set": "Ebben a készletben",
+  "gallery_add_all_n": "Mind a(z) :count sablon hozzáadása",
+  "gallery_add_to_designs": "Hozzáadás a dizájnjaihoz",
+  "gallery_choose_under": "Válassza ki itt: :where.",
+  "gallery_choose_under_each": "Válassza ki itt: :where, minden dokumentumtípushoz."
 }

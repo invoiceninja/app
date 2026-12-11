@@ -3534,5 +3534,17 @@
   "timer_notification_not_promoted": "در فهرست اعلان‌ها نمایش داده می‌شود، نه در نوار وضعیت: به‌روزرسانی‌های زنده برای Invoice Ninja خاموش است.",
   "timer_notification_hidden": "تا وقتی زمان‌سنج تغییر کند پنهان است. آن را کنار کشیدید؛ زمان‌سنج هنوز در حال اجراست.",
   "timer_notification_offer_title": "زمان‌سنج را جلوی چشم داشته باشید",
-  "timer_notification_offer_body": "آن را در نوار وضعیت و صفحهٔ قفل ببینید و از همان‌جا متوقفش کنید. Android برای نمایش اعلان‌ها اجازه می‌خواهد."
+  "timer_notification_offer_body": "آن را در نوار وضعیت و صفحهٔ قفل ببینید و از همان‌جا متوقفش کنید. Android برای نمایش اعلان‌ها اجازه می‌خواهد.",
+  "gallery_template_id": "شناسه الگو",
+  "gallery_set_count": ":count مجموعه",
+  "gallery_results_for": "نتایج برای «:query»",
+  "gallery_set_id": "شناسه مجموعه",
+  "gallery_copy_set_id": "کپی شناسه مجموعه",
+  "gallery_template_set": "مجموعه الگو",
+  "gallery_in_this_set": "در این مجموعه",
+  "gallery_add_all_n": "افزودن همه :count الگو",
+  "gallery_add_to_designs": "افزودن به طرح‌های شما",
+  "gallery_choose_under": "آن را در :where انتخاب کنید.",
+  "gallery_choose_under_each": "آن را در :where برای هر نوع سند انتخاب کنید.",
+  "calculate_taxes_help_label": "محاسبه خودکار مالیات هنگام ذخیره فاکتورها"
 }

@@ -3527,5 +3527,17 @@
   "timer_notification_not_promoted": "Се прикажува во листата со известувања, не во лентата за статус: ажурирањата во живо се исклучени за Invoice Ninja.",
   "timer_notification_hidden": "Скриено додека тајмерот не се промени. Го повлековте настрана; тајмерот сè уште работи.",
   "timer_notification_offer_title": "Тајмерот секогаш пред очи",
-  "timer_notification_offer_body": "Видете го во лентата за статус и на заклучениот екран и запрете го од таму. Android бара дозвола за прикажување известувања."
+  "timer_notification_offer_body": "Видете го во лентата за статус и на заклучениот екран и запрете го од таму. Android бара дозвола за прикажување известувања.",
+  "gallery_template_id": "ID на шаблонот",
+  "gallery_set_count": "Комплети: :count",
+  "gallery_results_for": "Резултати за „:query“",
+  "gallery_set_id": "ID на комплетот",
+  "gallery_copy_set_id": "Копирај го ID-то на комплетот",
+  "gallery_template_set": "Комплет шаблони",
+  "gallery_in_this_set": "Во овој комплет",
+  "gallery_add_all_n": "Додај ги сите шаблони (:count)",
+  "gallery_add_to_designs": "Додај во вашите дизајни",
+  "gallery_choose_under": "Изберете го во :where.",
+  "gallery_choose_under_each": "Изберете го во :where за секој тип на документ.",
+  "calculate_taxes_help_label": "Автоматски пресметувај даноци при зачувување фактури"
 }

@@ -3529,5 +3529,16 @@
   "timer_notification_not_promoted": "Er erscheint in der Benachrichtigungsliste, nicht in der Statusleiste: Live-Updates sind für Invoice Ninja deaktiviert.",
   "timer_notification_hidden": "Ausgeblendet, bis sich der Timer ändert. Sie haben ihn weggewischt; der Timer läuft weiter.",
   "timer_notification_offer_title": "Den Timer immer im Blick",
-  "timer_notification_offer_body": "Sehen Sie ihn in der Statusleiste und auf dem Sperrbildschirm und halten Sie ihn dort an. Android fragt nach der Erlaubnis, Benachrichtigungen anzuzeigen."
+  "timer_notification_offer_body": "Sehen Sie ihn in der Statusleiste und auf dem Sperrbildschirm und halten Sie ihn dort an. Android fragt nach der Erlaubnis, Benachrichtigungen anzuzeigen.",
+  "gallery_template_id": "Vorlagen-ID",
+  "gallery_set_count": ":count Sets",
+  "gallery_results_for": "Ergebnisse für „:query“",
+  "gallery_set_id": "Set-ID",
+  "gallery_copy_set_id": "Set-ID kopieren",
+  "gallery_template_set": "Vorlagen-Set",
+  "gallery_in_this_set": "In diesem Set",
+  "gallery_add_all_n": "Alle :count Vorlagen hinzufügen",
+  "gallery_add_to_designs": "Zu Ihren Designs hinzufügen",
+  "gallery_choose_under": "Wählen Sie es unter :where aus.",
+  "gallery_choose_under_each": "Wählen Sie es unter :where für jeden Dokumenttyp aus."
 }

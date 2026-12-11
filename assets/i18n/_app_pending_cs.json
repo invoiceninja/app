@@ -3529,5 +3529,17 @@
   "timer_notification_not_promoted": "Zobrazuje se v seznamu oznámení, ne na stavovém řádku: živé aktualizace jsou pro Invoice Ninja vypnuté.",
   "timer_notification_hidden": "Skryto, dokud se časovač nezmění. Odsunuli jste ho; časovač stále běží.",
   "timer_notification_offer_title": "Mějte časovač na očích",
-  "timer_notification_offer_body": "Uvidíte ho na stavovém řádku a na zamykací obrazovce a odtud ho i zastavíte. Android požádá o povolení zobrazovat oznámení."
+  "timer_notification_offer_body": "Uvidíte ho na stavovém řádku a na zamykací obrazovce a odtud ho i zastavíte. Android požádá o povolení zobrazovat oznámení.",
+  "gallery_template_id": "ID šablony",
+  "gallery_set_count": "Počet sad: :count",
+  "gallery_results_for": "Výsledky pro „:query“",
+  "gallery_set_id": "ID sady",
+  "gallery_copy_set_id": "Kopírovat ID sady",
+  "gallery_template_set": "Sada šablon",
+  "gallery_in_this_set": "V této sadě",
+  "gallery_add_all_n": "Přidat všechny šablony (:count)",
+  "gallery_add_to_designs": "Přidat do vašich vzhledů",
+  "gallery_choose_under": "Vyberte ho v :where.",
+  "gallery_choose_under_each": "Vyberte ho v :where pro každý typ dokladu.",
+  "calculate_taxes_help_label": "Automaticky vypočítat daně při ukládání faktur"
 }

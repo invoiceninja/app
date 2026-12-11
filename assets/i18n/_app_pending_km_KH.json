@@ -3442,5 +3442,16 @@
   "timer_notification_not_promoted": "វាបង្ហាញក្នុងបញ្ជីការជូនដំណឹង មិនមែននៅរបារស្ថានភាពទេ៖ ការធ្វើបច្ចុប្បន្នភាពផ្ទាល់ត្រូវបានបិទសម្រាប់ Invoice Ninja។",
   "timer_notification_hidden": "លាក់រហូតដល់កម្មវិធីកំណត់ម៉ោងផ្លាស់ប្ដូរ។ អ្នកបានអូសវាចេញ កម្មវិធីកំណត់ម៉ោងនៅតែដំណើរការ។",
   "timer_notification_offer_title": "រក្សាកម្មវិធីកំណត់ម៉ោងនៅក្នុងភ្នែក",
-  "timer_notification_offer_body": "មើលវានៅរបារស្ថានភាព និងលើអេក្រង់ចាក់សោ ហើយបញ្ឈប់វាពីទីនោះ។ Android សុំការអនុញ្ញាតដើម្បីបង្ហាញការជូនដំណឹង។"
+  "timer_notification_offer_body": "មើលវានៅរបារស្ថានភាព និងលើអេក្រង់ចាក់សោ ហើយបញ្ឈប់វាពីទីនោះ។ Android សុំការអនុញ្ញាតដើម្បីបង្ហាញការជូនដំណឹង។",
+  "gallery_template_id": "លេខសម្គាល់គំរូ",
+  "gallery_set_count": ":count ឈុត",
+  "gallery_results_for": "លទ្ធផលសម្រាប់ “:query”",
+  "gallery_set_id": "លេខសម្គាល់ឈុត",
+  "gallery_copy_set_id": "ចម្លងលេខសម្គាល់ឈុត",
+  "gallery_template_set": "ឈុតគំរូ",
+  "gallery_in_this_set": "នៅក្នុងឈុតនេះ",
+  "gallery_add_all_n": "បន្ថែមគំរូទាំង :count",
+  "gallery_add_to_designs": "បន្ថែមទៅការរចនារបស់អ្នក",
+  "gallery_choose_under": "ជ្រើសរើសវានៅក្នុង :where។",
+  "gallery_choose_under_each": "ជ្រើសរើសវានៅក្នុង :where សម្រាប់ប្រភេទឯកសារនីមួយៗ។"
 }

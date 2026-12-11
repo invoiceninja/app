@@ -3525,5 +3525,16 @@
   "timer_notification_not_promoted": "Prikaže se na seznamu obvestil, ne v vrstici stanja: posodobitve v živo so za Invoice Ninja izklopljene.",
   "timer_notification_hidden": "Skrito, dokler se časovnik ne spremeni. Odrinili ste ga; časovnik še vedno teče.",
   "timer_notification_offer_title": "Imejte časovnik na očeh",
-  "timer_notification_offer_body": "Vidite ga v vrstici stanja in na zaklenjenem zaslonu ter ga od tam ustavite. Android prosi za dovoljenje za prikaz obvestil."
+  "timer_notification_offer_body": "Vidite ga v vrstici stanja in na zaklenjenem zaslonu ter ga od tam ustavite. Android prosi za dovoljenje za prikaz obvestil.",
+  "gallery_template_id": "ID predloge",
+  "gallery_set_count": "Število kompletov: :count",
+  "gallery_results_for": "Rezultati za »:query«",
+  "gallery_set_id": "ID kompleta",
+  "gallery_copy_set_id": "Kopiraj ID kompleta",
+  "gallery_template_set": "Komplet predlog",
+  "gallery_in_this_set": "V tem kompletu",
+  "gallery_add_all_n": "Dodaj vse predloge (:count)",
+  "gallery_add_to_designs": "Dodaj med vaše izglede",
+  "gallery_choose_under": "Izberite ga v :where.",
+  "gallery_choose_under_each": "Izberite ga v :where za vsako vrsto dokumenta."
 }

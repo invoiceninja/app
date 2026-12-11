@@ -3444,5 +3444,16 @@
   "timer_notification_not_promoted": "Prikazuje se na popisu obavijesti, ne na traci statusa: ažuriranja uživo isključena su za Invoice Ninju.",
   "timer_notification_hidden": "Skriveno dok se mjerač vremena ne promijeni. Povukli ste ga u stranu; mjerač vremena i dalje radi.",
   "timer_notification_offer_title": "Mjerač vremena uvijek na oku",
-  "timer_notification_offer_body": "Vidite ga na traci statusa i na zaključanom zaslonu te ga odande zaustavite. Android traži dopuštenje za prikaz obavijesti."
+  "timer_notification_offer_body": "Vidite ga na traci statusa i na zaključanom zaslonu te ga odande zaustavite. Android traži dopuštenje za prikaz obavijesti.",
+  "gallery_template_id": "ID predloška",
+  "gallery_set_count": "Broj skupova: :count",
+  "gallery_results_for": "Rezultati za „:query”",
+  "gallery_set_id": "ID skupa",
+  "gallery_copy_set_id": "Kopiraj ID skupa",
+  "gallery_template_set": "Skup predložaka",
+  "gallery_in_this_set": "U ovom skupu",
+  "gallery_add_all_n": "Dodaj sve predloške (:count)",
+  "gallery_add_to_designs": "Dodaj u svoje dizajne",
+  "gallery_choose_under": "Odaberite ga u :where.",
+  "gallery_choose_under_each": "Odaberite ga u :where za svaku vrstu dokumenta."
 }

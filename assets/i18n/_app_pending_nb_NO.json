@@ -3528,5 +3528,17 @@
   "timer_notification_not_promoted": "Den vises i varsellisten, ikke i statusfeltet: Live-oppdateringer er slått av for Invoice Ninja.",
   "timer_notification_hidden": "Skjult til tidtakeren endres. Du sveipet den bort; tidtakeren går fortsatt.",
   "timer_notification_offer_title": "Ha tidtakeren i syne",
-  "timer_notification_offer_body": "Se den i statusfeltet og på låseskjermen, og stopp den derfra. Android ber om tillatelse til å vise varsler."
+  "timer_notification_offer_body": "Se den i statusfeltet og på låseskjermen, og stopp den derfra. Android ber om tillatelse til å vise varsler.",
+  "gallery_template_id": "Mal-ID",
+  "gallery_set_count": ":count sett",
+  "gallery_results_for": "Resultater for «:query»",
+  "gallery_set_id": "Sett-ID",
+  "gallery_copy_set_id": "Kopier sett-ID-en",
+  "gallery_template_set": "Malsett",
+  "gallery_in_this_set": "I dette settet",
+  "gallery_add_all_n": "Legg til alle :count malene",
+  "gallery_add_to_designs": "Legg til i designene dine",
+  "gallery_choose_under": "Velg det under :where.",
+  "gallery_choose_under_each": "Velg det under :where for hver dokumenttype.",
+  "calculate_taxes_help_label": "Beregn skatt automatisk når fakturaer lagres"
 }

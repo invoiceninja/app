@@ -3441,5 +3441,16 @@
   "timer_notification_not_promoted": "Prikazuje se na listi obaveštenja, ne na statusnoj traci: ažuriranja uživo su isključena za Invoice Ninja.",
   "timer_notification_hidden": "Sakriveno dok se tajmer ne promeni. Prevukli ste ga u stranu; tajmer i dalje radi.",
   "timer_notification_offer_title": "Tajmer uvek na oku",
-  "timer_notification_offer_body": "Vidite ga na statusnoj traci i zaključanom ekranu i zaustavite ga odatle. Android traži dozvolu za prikaz obaveštenja."
+  "timer_notification_offer_body": "Vidite ga na statusnoj traci i zaključanom ekranu i zaustavite ga odatle. Android traži dozvolu za prikaz obaveštenja.",
+  "gallery_template_id": "ID šablona",
+  "gallery_set_count": "Broj skupova: :count",
+  "gallery_results_for": "Rezultati za „:query”",
+  "gallery_set_id": "ID skupa",
+  "gallery_copy_set_id": "Kopiraj ID skupa",
+  "gallery_template_set": "Skup šablona",
+  "gallery_in_this_set": "U ovom skupu",
+  "gallery_add_all_n": "Dodaj sve šablone (:count)",
+  "gallery_add_to_designs": "Dodaj u svoje dizajne",
+  "gallery_choose_under": "Izaberite ga u :where.",
+  "gallery_choose_under_each": "Izaberite ga u :where za svaki tip dokumenta."
 }

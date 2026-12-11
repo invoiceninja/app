@@ -3526,5 +3526,16 @@
   "timer_notification_not_promoted": "ມັນສະແດງຢູ່ໃນລາຍການແຈ້ງເຕືອນ, ບໍ່ແມ່ນແຖບສະຖານະ: ການອັບເດດສົດຖືກປິດສຳລັບ Invoice Ninja.",
   "timer_notification_hidden": "ເຊື່ອງໄວ້ຈົນກວ່າໂມງຈັບເວລາຈະປ່ຽນ. ທ່ານປັດມັນອອກແລ້ວ; ໂມງຈັບເວລາຍັງເຮັດວຽກຢູ່.",
   "timer_notification_offer_title": "ເບິ່ງເຫັນໂມງຈັບເວລາຂອງທ່ານສະເໝີ",
-  "timer_notification_offer_body": "ເບິ່ງມັນຢູ່ແຖບສະຖານະ ແລະ ໜ້າຈໍລັອກ, ແລະ ຢຸດມັນຈາກບ່ອນນັ້ນ. Android ຂໍອະນຸຍາດເພື່ອສະແດງການແຈ້ງເຕືອນ."
+  "timer_notification_offer_body": "ເບິ່ງມັນຢູ່ແຖບສະຖານະ ແລະ ໜ້າຈໍລັອກ, ແລະ ຢຸດມັນຈາກບ່ອນນັ້ນ. Android ຂໍອະນຸຍາດເພື່ອສະແດງການແຈ້ງເຕືອນ.",
+  "gallery_template_id": "ລະຫັດແມ່ແບບ",
+  "gallery_set_count": ":count ຊຸດ",
+  "gallery_results_for": "ຜົນການຄົ້ນຫາສຳລັບ “:query”",
+  "gallery_set_id": "ລະຫັດຊຸດ",
+  "gallery_copy_set_id": "ສຳເນົາລະຫັດຊຸດ",
+  "gallery_template_set": "ຊຸດແມ່ແບບ",
+  "gallery_in_this_set": "ໃນຊຸດນີ້",
+  "gallery_add_all_n": "ເພີ່ມແມ່ແບບທັງໝົດ :count ອັນ",
+  "gallery_add_to_designs": "ເພີ່ມໃສ່ການອອກແບບຂອງທ່ານ",
+  "gallery_choose_under": "ເລືອກມັນໃນ :where.",
+  "gallery_choose_under_each": "ເລືອກມັນໃນ :where ສຳລັບເອກະສານແຕ່ລະປະເພດ."
 }

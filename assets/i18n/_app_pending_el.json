@@ -3443,5 +3443,16 @@
   "timer_notification_not_promoted": "Εμφανίζεται στη λίστα ειδοποιήσεων, όχι στη γραμμή κατάστασης: οι ζωντανές ενημερώσεις είναι απενεργοποιημένες για το Invoice Ninja.",
   "timer_notification_hidden": "Κρυφό μέχρι να αλλάξει το χρονόμετρο. Το σύρατε για απόρριψη· το χρονόμετρο συνεχίζει να τρέχει.",
   "timer_notification_offer_title": "Το χρονόμετρο πάντα σε κοινή θέα",
-  "timer_notification_offer_body": "Δείτε το στη γραμμή κατάστασης και στην οθόνη κλειδώματος και σταματήστε το από εκεί. Το Android ζητά άδεια για την εμφάνιση ειδοποιήσεων."
+  "timer_notification_offer_body": "Δείτε το στη γραμμή κατάστασης και στην οθόνη κλειδώματος και σταματήστε το από εκεί. Το Android ζητά άδεια για την εμφάνιση ειδοποιήσεων.",
+  "gallery_template_id": "Αναγνωριστικό προτύπου",
+  "gallery_set_count": ":count σετ",
+  "gallery_results_for": "Αποτελέσματα για «:query»",
+  "gallery_set_id": "Αναγνωριστικό σετ",
+  "gallery_copy_set_id": "Αντιγραφή αναγνωριστικού σετ",
+  "gallery_template_set": "Σετ προτύπων",
+  "gallery_in_this_set": "Σε αυτό το σετ",
+  "gallery_add_all_n": "Προσθήκη και των :count προτύπων",
+  "gallery_add_to_designs": "Προσθήκη στα σχέδιά σας",
+  "gallery_choose_under": "Επιλέξτε το στην ενότητα :where.",
+  "gallery_choose_under_each": "Επιλέξτε το στην ενότητα :where για κάθε τύπο εγγράφου."
 }

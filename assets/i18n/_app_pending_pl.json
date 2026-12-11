@@ -3445,5 +3445,16 @@
   "timer_notification_not_promoted": "Wyświetla się na liście powiadomień, a nie na pasku stanu: aktualizacje na żywo są wyłączone dla Invoice Ninja.",
   "timer_notification_hidden": "Ukryte do zmiany licznika. Odsunięto je; licznik nadal działa.",
   "timer_notification_offer_title": "Miej licznik czasu na oku",
-  "timer_notification_offer_body": "Zobacz go na pasku stanu i na ekranie blokady i zatrzymaj go stamtąd. Android poprosi o zgodę na wyświetlanie powiadomień."
+  "timer_notification_offer_body": "Zobacz go na pasku stanu i na ekranie blokady i zatrzymaj go stamtąd. Android poprosi o zgodę na wyświetlanie powiadomień.",
+  "gallery_template_id": "ID szablonu",
+  "gallery_set_count": "Zestawy: :count",
+  "gallery_results_for": "Wyniki dla „:query”",
+  "gallery_set_id": "ID zestawu",
+  "gallery_copy_set_id": "Kopiuj ID zestawu",
+  "gallery_template_set": "Zestaw szablonów",
+  "gallery_in_this_set": "W tym zestawie",
+  "gallery_add_all_n": "Dodaj wszystkie szablony (:count)",
+  "gallery_add_to_designs": "Dodaj do swoich motywów",
+  "gallery_choose_under": "Wybierz go w :where.",
+  "gallery_choose_under_each": "Wybierz go w :where dla każdego typu dokumentu."
 }

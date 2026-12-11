@@ -3525,5 +3525,16 @@
   "timer_notification_not_promoted": "Il s'affiche dans la liste des notifications, pas dans la barre d'état : les mises à jour en direct sont désactivées pour Invoice Ninja.",
   "timer_notification_hidden": "Masqué jusqu'à ce que le minuteur change. Vous l'avez balayé ; le minuteur tourne toujours.",
   "timer_notification_offer_title": "Gardez votre minuteur sous les yeux",
-  "timer_notification_offer_body": "Voyez-le dans la barre d'état et sur l'écran de verrouillage, et arrêtez-le de là. Android demande l'autorisation d'afficher des notifications."
+  "timer_notification_offer_body": "Voyez-le dans la barre d'état et sur l'écran de verrouillage, et arrêtez-le de là. Android demande l'autorisation d'afficher des notifications.",
+  "gallery_template_id": "ID du modèle",
+  "gallery_set_count": ":count ensembles",
+  "gallery_results_for": "Résultats pour « :query »",
+  "gallery_set_id": "ID de l'ensemble",
+  "gallery_copy_set_id": "Copier l'ID de l'ensemble",
+  "gallery_template_set": "Ensemble de modèles",
+  "gallery_in_this_set": "Dans cet ensemble",
+  "gallery_add_all_n": "Ajouter les :count modèles",
+  "gallery_add_to_designs": "Ajouter à vos designs",
+  "gallery_choose_under": "Choisissez-le dans :where.",
+  "gallery_choose_under_each": "Choisissez-le dans :where pour chaque type de document."
 }

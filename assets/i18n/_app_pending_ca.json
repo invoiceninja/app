@@ -3446,5 +3446,16 @@
   "timer_notification_not_promoted": "Es mostra a la llista de notificacions, no a la barra d'estat: les actualitzacions en directe estan desactivades per a Invoice Ninja.",
   "timer_notification_hidden": "Amagat fins que el temporitzador canviï. L'has fet lliscar; el temporitzador encara funciona.",
   "timer_notification_offer_title": "Tingues el temporitzador a la vista",
-  "timer_notification_offer_body": "Veu-lo a la barra d'estat i a la pantalla de bloqueig, i atura'l des d'allà. Android demana permís per mostrar notificacions."
+  "timer_notification_offer_body": "Veu-lo a la barra d'estat i a la pantalla de bloqueig, i atura'l des d'allà. Android demana permís per mostrar notificacions.",
+  "gallery_template_id": "ID de la plantilla",
+  "gallery_set_count": ":count conjunts",
+  "gallery_results_for": "Resultats per a «:query»",
+  "gallery_set_id": "ID del conjunt",
+  "gallery_copy_set_id": "Copia l'ID del conjunt",
+  "gallery_template_set": "Conjunt de plantilles",
+  "gallery_in_this_set": "En aquest conjunt",
+  "gallery_add_all_n": "Afegeix les :count plantilles",
+  "gallery_add_to_designs": "Afegeix als vostres dissenys",
+  "gallery_choose_under": "Trieu-lo a :where.",
+  "gallery_choose_under_each": "Trieu-lo a :where per a cada tipus de document."
 }

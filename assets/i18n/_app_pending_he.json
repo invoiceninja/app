@@ -3445,5 +3445,16 @@
   "timer_notification_not_promoted": "היא מופיעה ברשימת ההתראות, לא בשורת הסטטוס: העדכונים החיים כבויים עבור Invoice Ninja.",
   "timer_notification_hidden": "מוסתר עד שהטיימר ישתנה. החלקת אותו הצידה; הטיימר עדיין פועל.",
   "timer_notification_offer_title": "הטיימר תמיד לנגד עיניך",
-  "timer_notification_offer_body": "רואים אותו בשורת הסטטוס ובמסך הנעילה, ועוצרים אותו משם. Android מבקש הרשאה להציג התראות."
+  "timer_notification_offer_body": "רואים אותו בשורת הסטטוס ובמסך הנעילה, ועוצרים אותו משם. Android מבקש הרשאה להציג התראות.",
+  "gallery_template_id": "מזהה תבנית",
+  "gallery_set_count": ":count ערכות",
+  "gallery_results_for": "תוצאות עבור “:query”",
+  "gallery_set_id": "מזהה ערכה",
+  "gallery_copy_set_id": "העתק את מזהה הערכה",
+  "gallery_template_set": "ערכת תבניות",
+  "gallery_in_this_set": "בערכה זו",
+  "gallery_add_all_n": "הוסף את כל :count התבניות",
+  "gallery_add_to_designs": "הוסף לעיצובים שלך",
+  "gallery_choose_under": "בחר אותו תחת :where.",
+  "gallery_choose_under_each": "בחר אותו תחת :where לכל סוג מסמך."
 }

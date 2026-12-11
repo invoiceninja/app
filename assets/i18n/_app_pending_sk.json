@@ -3442,5 +3442,16 @@
   "timer_notification_not_promoted": "Zobrazuje sa v zozname upozornení, nie v stavovom riadku: živé aktualizácie sú pre Invoice Ninja vypnuté.",
   "timer_notification_hidden": "Skryté, kým sa časovač nezmení. Odsunuli ste ho; časovač stále beží.",
   "timer_notification_offer_title": "Majte časovač na očiach",
-  "timer_notification_offer_body": "Uvidíte ho v stavovom riadku a na uzamknutej obrazovke a odtiaľ ho aj zastavíte. Android požiada o povolenie zobrazovať upozornenia."
+  "timer_notification_offer_body": "Uvidíte ho v stavovom riadku a na uzamknutej obrazovke a odtiaľ ho aj zastavíte. Android požiada o povolenie zobrazovať upozornenia.",
+  "gallery_template_id": "ID šablóny",
+  "gallery_set_count": "Počet sád: :count",
+  "gallery_results_for": "Výsledky pre „:query“",
+  "gallery_set_id": "ID sady",
+  "gallery_copy_set_id": "Kopírovať ID sady",
+  "gallery_template_set": "Sada šablón",
+  "gallery_in_this_set": "V tejto sade",
+  "gallery_add_all_n": "Pridať všetky šablóny (:count)",
+  "gallery_add_to_designs": "Pridať do vašich vzhľadov",
+  "gallery_choose_under": "Vyberte ho v :where.",
+  "gallery_choose_under_each": "Vyberte ho v :where pre každý typ dokladu."
 }

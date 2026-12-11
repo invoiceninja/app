@@ -3442,5 +3442,16 @@
   "timer_notification_not_promoted": "See kuvatakse märguannete loendis, mitte olekuribal: Invoice Ninja reaalajas värskendused on välja lülitatud.",
   "timer_notification_hidden": "Peidetud, kuni taimer muutub. Pühkisite selle ära; taimer töötab endiselt.",
   "timer_notification_offer_title": "Hoia taimerit silma all",
-  "timer_notification_offer_body": "Näe seda olekuribal ja lukustuskuval ning peata see sealt. Android küsib luba märguannete kuvamiseks."
+  "timer_notification_offer_body": "Näe seda olekuribal ja lukustuskuval ning peata see sealt. Android küsib luba märguannete kuvamiseks.",
+  "gallery_template_id": "Malli ID",
+  "gallery_set_count": ":count komplekti",
+  "gallery_results_for": "Tulemused päringule „:query“",
+  "gallery_set_id": "Komplekti ID",
+  "gallery_copy_set_id": "Kopeeri komplekti ID",
+  "gallery_template_set": "Mallikomplekt",
+  "gallery_in_this_set": "Selles komplektis",
+  "gallery_add_all_n": "Lisa kõik :count malli",
+  "gallery_add_to_designs": "Lisa oma kujunduste hulka",
+  "gallery_choose_under": "Valige see jaotises :where.",
+  "gallery_choose_under_each": "Valige see jaotises :where iga dokumenditüübi jaoks."
 }

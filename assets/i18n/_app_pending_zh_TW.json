@@ -3443,5 +3443,16 @@
   "timer_notification_not_promoted": "它顯示在通知清單中，而不是狀態列：Invoice Ninja 的即時動態已關閉。",
   "timer_notification_hidden": "已隱藏，直到計時器變更。你已將它滑走；計時器仍在執行。",
   "timer_notification_offer_title": "讓計時器隨時可見",
-  "timer_notification_offer_body": "在狀態列和鎖定畫面上查看，並可直接停止。Android 會要求顯示通知的權限。"
+  "timer_notification_offer_body": "在狀態列和鎖定畫面上查看，並可直接停止。Android 會要求顯示通知的權限。",
+  "gallery_template_id": "範本 ID",
+  "gallery_set_count": ":count 個套組",
+  "gallery_results_for": "「:query」的搜尋結果",
+  "gallery_set_id": "套組 ID",
+  "gallery_copy_set_id": "複製套組 ID",
+  "gallery_template_set": "範本套組",
+  "gallery_in_this_set": "此套組包含",
+  "gallery_add_all_n": "新增全部 :count 個範本",
+  "gallery_add_to_designs": "新增至您的設計",
+  "gallery_choose_under": "請在 :where 中選擇。",
+  "gallery_choose_under_each": "請在 :where 中為每種文件類型選擇。"
 }

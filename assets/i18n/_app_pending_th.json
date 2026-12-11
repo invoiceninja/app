@@ -3528,5 +3528,17 @@
   "timer_notification_not_promoted": "แสดงอยู่ในรายการแจ้งเตือน ไม่ใช่แถบสถานะ: การอัปเดตแบบสดปิดอยู่สำหรับ Invoice Ninja",
   "timer_notification_hidden": "ซ่อนไว้จนกว่าตัวจับเวลาจะเปลี่ยน คุณปัดทิ้งไปแล้ว แต่ตัวจับเวลายังทำงานอยู่",
   "timer_notification_offer_title": "เห็นตัวจับเวลาได้ตลอด",
-  "timer_notification_offer_body": "ดูได้ที่แถบสถานะและหน้าจอล็อก และหยุดได้จากตรงนั้น Android จะขออนุญาตแสดงการแจ้งเตือน"
+  "timer_notification_offer_body": "ดูได้ที่แถบสถานะและหน้าจอล็อก และหยุดได้จากตรงนั้น Android จะขออนุญาตแสดงการแจ้งเตือน",
+  "gallery_template_id": "รหัสเทมเพลต",
+  "gallery_set_count": ":count ชุด",
+  "gallery_results_for": "ผลลัพธ์สำหรับ “:query”",
+  "gallery_set_id": "รหัสชุด",
+  "gallery_copy_set_id": "คัดลอกรหัสชุด",
+  "gallery_template_set": "ชุดเทมเพลต",
+  "gallery_in_this_set": "ในชุดนี้",
+  "gallery_add_all_n": "เพิ่มเทมเพลตทั้ง :count รายการ",
+  "gallery_add_to_designs": "เพิ่มไปยังการออกแบบของคุณ",
+  "gallery_choose_under": "เลือกได้ที่ :where",
+  "gallery_choose_under_each": "เลือกได้ที่ :where สำหรับเอกสารแต่ละประเภท",
+  "calculate_taxes_help_label": "คำนวณภาษีโดยอัตโนมัติเมื่อบันทึกใบแจ้งหนี้"
 }

@@ -3442,5 +3442,16 @@
   "timer_notification_not_promoted": "يظهر في قائمة الإشعارات، لا في شريط الحالة: التحديثات المباشرة متوقفة لـ Invoice Ninja.",
   "timer_notification_hidden": "مخفي حتى يتغير المؤقت. لقد أزلته بالسحب؛ المؤقت ما زال يعمل.",
   "timer_notification_offer_title": "أبقِ مؤقتك أمام عينيك",
-  "timer_notification_offer_body": "شاهده في شريط الحالة وعلى شاشة القفل، وأوقفه من هناك. يطلب Android الإذن لعرض الإشعارات."
+  "timer_notification_offer_body": "شاهده في شريط الحالة وعلى شاشة القفل، وأوقفه من هناك. يطلب Android الإذن لعرض الإشعارات.",
+  "gallery_template_id": "معرّف القالب",
+  "gallery_set_count": "المجموعات: :count",
+  "gallery_results_for": "نتائج البحث عن «:query»",
+  "gallery_set_id": "معرّف المجموعة",
+  "gallery_copy_set_id": "نسخ معرّف المجموعة",
+  "gallery_template_set": "مجموعة قوالب",
+  "gallery_in_this_set": "في هذه المجموعة",
+  "gallery_add_all_n": "إضافة جميع القوالب (:count)",
+  "gallery_add_to_designs": "إضافة إلى تصاميمك",
+  "gallery_choose_under": "اختره من :where.",
+  "gallery_choose_under_each": "اختره من :where لكل نوع مستند."
 }

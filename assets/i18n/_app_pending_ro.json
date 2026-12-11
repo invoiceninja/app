@@ -3514,5 +3514,16 @@
   "timer_notification_not_promoted": "Apare în lista de notificări, nu în bara de stare: actualizările live sunt dezactivate pentru Invoice Ninja.",
   "timer_notification_hidden": "Ascuns până când cronometrul se schimbă. L-ați glisat deoparte; cronometrul încă rulează.",
   "timer_notification_offer_title": "Ține cronometrul la vedere",
-  "timer_notification_offer_body": "Vezi-l în bara de stare și pe ecranul de blocare și oprește-l de acolo. Android cere permisiunea de a afișa notificări."
+  "timer_notification_offer_body": "Vezi-l în bara de stare și pe ecranul de blocare și oprește-l de acolo. Android cere permisiunea de a afișa notificări.",
+  "gallery_template_id": "ID șablon",
+  "gallery_set_count": ":count seturi",
+  "gallery_results_for": "Rezultate pentru „:query”",
+  "gallery_set_id": "ID set",
+  "gallery_copy_set_id": "Copiați ID-ul setului",
+  "gallery_template_set": "Set de șabloane",
+  "gallery_in_this_set": "În acest set",
+  "gallery_add_all_n": "Adăugați toate cele :count șabloane",
+  "gallery_add_to_designs": "Adăugați la design-urile dvs.",
+  "gallery_choose_under": "Alegeți-l în :where.",
+  "gallery_choose_under_each": "Alegeți-l în :where pentru fiecare tip de document."
 }

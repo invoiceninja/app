@@ -3526,5 +3526,16 @@
   "timer_notification_not_promoted": "Hij staat in de meldingenlijst, niet in de statusbalk: live-updates staan uit voor Invoice Ninja.",
   "timer_notification_hidden": "Verborgen tot de timer verandert. Je hebt hem weggeveegd; de timer loopt nog.",
   "timer_notification_offer_title": "Houd je timer in het zicht",
-  "timer_notification_offer_body": "Zie hem in de statusbalk en op je vergrendelscherm, en stop hem daar. Android vraagt toestemming om meldingen te tonen."
+  "timer_notification_offer_body": "Zie hem in de statusbalk en op je vergrendelscherm, en stop hem daar. Android vraagt toestemming om meldingen te tonen.",
+  "gallery_template_id": "Sjabloon-ID",
+  "gallery_set_count": ":count sets",
+  "gallery_results_for": "Resultaten voor “:query”",
+  "gallery_set_id": "Set-ID",
+  "gallery_copy_set_id": "Set-ID kopiëren",
+  "gallery_template_set": "Sjabloonset",
+  "gallery_in_this_set": "In deze set",
+  "gallery_add_all_n": "Alle :count sjablonen toevoegen",
+  "gallery_add_to_designs": "Toevoegen aan uw ontwerpen",
+  "gallery_choose_under": "Kies het onder :where.",
+  "gallery_choose_under_each": "Kies het onder :where voor elk documenttype."
 }

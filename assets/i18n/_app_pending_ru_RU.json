@@ -3526,5 +3526,16 @@
   "timer_notification_not_promoted": "Он показывается в списке уведомлений, а не в строке состояния: обновления в реальном времени отключены для Invoice Ninja.",
   "timer_notification_hidden": "Скрыт, пока таймер не изменится. Вы смахнули его; таймер всё ещё идёт.",
   "timer_notification_offer_title": "Таймер всегда на виду",
-  "timer_notification_offer_body": "Он виден в строке состояния и на экране блокировки, и его можно остановить прямо оттуда. Android запросит разрешение на показ уведомлений."
+  "timer_notification_offer_body": "Он виден в строке состояния и на экране блокировки, и его можно остановить прямо оттуда. Android запросит разрешение на показ уведомлений.",
+  "gallery_template_id": "ID шаблона",
+  "gallery_set_count": "Наборов: :count",
+  "gallery_results_for": "Результаты по запросу «:query»",
+  "gallery_set_id": "ID набора",
+  "gallery_copy_set_id": "Копировать ID набора",
+  "gallery_template_set": "Набор шаблонов",
+  "gallery_in_this_set": "В этом наборе",
+  "gallery_add_all_n": "Добавить все шаблоны (:count)",
+  "gallery_add_to_designs": "Добавить в ваши дизайны",
+  "gallery_choose_under": "Выберите его в разделе :where.",
+  "gallery_choose_under_each": "Выберите его в разделе :where для каждого типа документа."
 }

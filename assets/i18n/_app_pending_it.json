@@ -3526,5 +3526,16 @@
   "timer_notification_not_promoted": "Compare nell'elenco delle notifiche, non nella barra di stato: gli aggiornamenti in tempo reale sono disattivati per Invoice Ninja.",
   "timer_notification_hidden": "Nascosto finché il timer non cambia. L'hai fatto scorrere via; il timer è ancora in funzione.",
   "timer_notification_offer_title": "Tieni il timer sott'occhio",
-  "timer_notification_offer_body": "Vedilo nella barra di stato e nella schermata di blocco, e fermalo da lì. Android chiede il permesso di mostrare le notifiche."
+  "timer_notification_offer_body": "Vedilo nella barra di stato e nella schermata di blocco, e fermalo da lì. Android chiede il permesso di mostrare le notifiche.",
+  "gallery_template_id": "ID del modello",
+  "gallery_set_count": ":count set",
+  "gallery_results_for": "Risultati per “:query”",
+  "gallery_set_id": "ID del set",
+  "gallery_copy_set_id": "Copia l'ID del set",
+  "gallery_template_set": "Set di modelli",
+  "gallery_in_this_set": "In questo set",
+  "gallery_add_all_n": "Aggiungi tutti i :count modelli",
+  "gallery_add_to_designs": "Aggiungi ai tuoi stili",
+  "gallery_choose_under": "Sceglilo in :where.",
+  "gallery_choose_under_each": "Sceglilo in :where per ogni tipo di documento."
 }

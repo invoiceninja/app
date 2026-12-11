@@ -3448,5 +3448,17 @@
   "timer_notification_not_promoted": "Timer tampil di daftar notifikasi, bukan di bilah status: Pembaruan Langsung nonaktif untuk Invoice Ninja.",
   "timer_notification_hidden": "Disembunyikan sampai timer berubah. Anda menggesernya; timer masih berjalan.",
   "timer_notification_offer_title": "Pantau timer Anda",
-  "timer_notification_offer_body": "Lihat di bilah status dan layar kunci, dan hentikan dari sana. Android meminta izin untuk menampilkan notifikasi."
+  "timer_notification_offer_body": "Lihat di bilah status dan layar kunci, dan hentikan dari sana. Android meminta izin untuk menampilkan notifikasi.",
+  "gallery_template_id": "ID templat",
+  "gallery_set_count": ":count set",
+  "gallery_results_for": "Hasil untuk “:query”",
+  "gallery_set_id": "ID set",
+  "gallery_copy_set_id": "Salin ID set",
+  "gallery_template_set": "Set templat",
+  "gallery_in_this_set": "Dalam set ini",
+  "gallery_add_all_n": "Tambahkan semua :count templat",
+  "gallery_add_to_designs": "Tambahkan ke desain Anda",
+  "gallery_choose_under": "Pilih di :where.",
+  "gallery_choose_under_each": "Pilih di :where untuk setiap jenis dokumen.",
+  "calculate_taxes_help_label": "Hitung pajak secara otomatis saat menyimpan faktur"
 }

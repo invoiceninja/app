@@ -3526,5 +3526,16 @@
   "timer_notification_not_promoted": "ステータスバーではなく通知リストに表示されます。Invoice Ninja のライブアップデートがオフになっています。",
   "timer_notification_hidden": "タイマーが変わるまで非表示です。スワイプで閉じましたが、タイマーは動いています。",
   "timer_notification_offer_title": "タイマーをいつも目の届くところに",
-  "timer_notification_offer_body": "ステータスバーとロック画面に表示され、そこから停止できます。Android が通知の表示を許可するよう求めます。"
+  "timer_notification_offer_body": "ステータスバーとロック画面に表示され、そこから停止できます。Android が通知の表示を許可するよう求めます。",
+  "gallery_template_id": "テンプレートID",
+  "gallery_set_count": ":count セット",
+  "gallery_results_for": "「:query」の検索結果",
+  "gallery_set_id": "セットID",
+  "gallery_copy_set_id": "セットIDをコピー",
+  "gallery_template_set": "テンプレートセット",
+  "gallery_in_this_set": "このセットの内容",
+  "gallery_add_all_n": "テンプレート :count 件をすべて追加",
+  "gallery_add_to_designs": "デザインに追加",
+  "gallery_choose_under": ":where で選択してください。",
+  "gallery_choose_under_each": "書類の種類ごとに :where で選択してください。"
 }

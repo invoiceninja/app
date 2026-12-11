@@ -3513,5 +3513,16 @@
   "timer_notification_not_promoted": "Den visas i aviseringslistan, inte i statusfältet: liveuppdateringar är avstängda för Invoice Ninja.",
   "timer_notification_hidden": "Dold tills timern ändras. Du svepte bort den; timern går fortfarande.",
   "timer_notification_offer_title": "Ha timern i sikte",
-  "timer_notification_offer_body": "Se den i statusfältet och på låsskärmen, och stoppa den därifrån. Android ber om tillåtelse att visa aviseringar."
+  "timer_notification_offer_body": "Se den i statusfältet och på låsskärmen, och stoppa den därifrån. Android ber om tillåtelse att visa aviseringar.",
+  "gallery_template_id": "Mall-ID",
+  "gallery_set_count": ":count uppsättningar",
+  "gallery_results_for": "Resultat för ”:query”",
+  "gallery_set_id": "Uppsättnings-ID",
+  "gallery_copy_set_id": "Kopiera uppsättningens ID",
+  "gallery_template_set": "Malluppsättning",
+  "gallery_in_this_set": "I den här uppsättningen",
+  "gallery_add_all_n": "Lägg till alla :count mallar",
+  "gallery_add_to_designs": "Lägg till i dina designer",
+  "gallery_choose_under": "Välj den under :where.",
+  "gallery_choose_under_each": "Välj den under :where för varje dokumenttyp."
 }

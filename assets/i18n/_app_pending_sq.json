@@ -3528,5 +3528,17 @@
   "timer_notification_not_promoted": "Shfaqet në listën e njoftimeve, jo në shiritin e statusit: Përditësimet drejtpërdrejt janë çaktivizuar për Invoice Ninja.",
   "timer_notification_hidden": "I fshehur derisa të ndryshojë kohëmatësi. E rrëshqitët tutje; kohëmatësi vazhdon të ecë.",
   "timer_notification_offer_title": "Mbaje kohëmatësin para syve",
-  "timer_notification_offer_body": "Shiheni në shiritin e statusit dhe në ekranin e kyçjes, dhe ndaleni që andej. Android kërkon leje për të shfaqur njoftime."
+  "timer_notification_offer_body": "Shiheni në shiritin e statusit dhe në ekranin e kyçjes, dhe ndaleni që andej. Android kërkon leje për të shfaqur njoftime.",
+  "gallery_template_id": "ID-ja e shabllonit",
+  "gallery_set_count": ":count komplete",
+  "gallery_results_for": "Rezultatet për „:query“",
+  "gallery_set_id": "ID-ja e kompletit",
+  "gallery_copy_set_id": "Kopjo ID-në e kompletit",
+  "gallery_template_set": "Komplet shabllonesh",
+  "gallery_in_this_set": "Në këtë komplet",
+  "gallery_add_all_n": "Shto të :count shabllonet",
+  "gallery_add_to_designs": "Shto te dizajnet tuaja",
+  "gallery_choose_under": "Zgjidheni te :where.",
+  "gallery_choose_under_each": "Zgjidheni te :where për çdo lloj dokumenti.",
+  "calculate_taxes_help_label": "Llogarit taksat automatikisht kur ruhen faturat"
 }

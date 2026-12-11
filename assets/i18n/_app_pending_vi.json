@@ -3409,5 +3409,16 @@
   "timer_notification_not_promoted": "Nó hiển thị trong danh sách thông báo, không phải thanh trạng thái: Cập nhật trực tiếp đang tắt cho Invoice Ninja.",
   "timer_notification_hidden": "Ẩn cho đến khi bộ hẹn giờ thay đổi. Bạn đã vuốt nó đi; bộ hẹn giờ vẫn đang chạy.",
   "timer_notification_offer_title": "Luôn thấy bộ hẹn giờ của bạn",
-  "timer_notification_offer_body": "Xem nó trên thanh trạng thái và màn hình khóa, và dừng nó ngay tại đó. Android sẽ xin quyền hiển thị thông báo."
+  "timer_notification_offer_body": "Xem nó trên thanh trạng thái và màn hình khóa, và dừng nó ngay tại đó. Android sẽ xin quyền hiển thị thông báo.",
+  "gallery_template_id": "ID bản mẫu",
+  "gallery_set_count": ":count bộ",
+  "gallery_results_for": "Kết quả cho “:query”",
+  "gallery_set_id": "ID bộ",
+  "gallery_copy_set_id": "Sao chép ID bộ",
+  "gallery_template_set": "Bộ bản mẫu",
+  "gallery_in_this_set": "Trong bộ này",
+  "gallery_add_all_n": "Thêm tất cả :count bản mẫu",
+  "gallery_add_to_designs": "Thêm vào thiết kế của bạn",
+  "gallery_choose_under": "Chọn nó trong :where.",
+  "gallery_choose_under_each": "Chọn nó trong :where cho từng loại tài liệu."
 }

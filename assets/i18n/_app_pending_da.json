@@ -3447,5 +3447,16 @@
   "timer_notification_not_promoted": "Den vises på notifikationslisten, ikke i statuslinjen: Liveopdateringer er slået fra for Invoice Ninja.",
   "timer_notification_hidden": "Skjult, indtil timeren ændrer sig. Du strøg den væk; timeren kører stadig.",
   "timer_notification_offer_title": "Hold øje med din timer",
-  "timer_notification_offer_body": "Se den i statuslinjen og på låseskærmen, og stop den derfra. Android beder om tilladelse til at vise notifikationer."
+  "timer_notification_offer_body": "Se den i statuslinjen og på låseskærmen, og stop den derfra. Android beder om tilladelse til at vise notifikationer.",
+  "gallery_template_id": "Skabelon-ID",
+  "gallery_set_count": ":count sæt",
+  "gallery_results_for": "Resultater for »:query«",
+  "gallery_set_id": "Sæt-ID",
+  "gallery_copy_set_id": "Kopiér sæt-ID'et",
+  "gallery_template_set": "Skabelonsæt",
+  "gallery_in_this_set": "I dette sæt",
+  "gallery_add_all_n": "Tilføj alle :count skabeloner",
+  "gallery_add_to_designs": "Tilføj til dine designs",
+  "gallery_choose_under": "Vælg det under :where.",
+  "gallery_choose_under_each": "Vælg det under :where for hver dokumenttype."
 }

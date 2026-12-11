@@ -3530,5 +3530,17 @@
   "timer_notification_not_promoted": "Durum çubuğunda değil, bildirim listesinde görünüyor: Invoice Ninja için Canlı Güncellemeler kapalı.",
   "timer_notification_hidden": "Zamanlayıcı değişene kadar gizli. Kaydırarak kapattınız; zamanlayıcı hâlâ çalışıyor.",
   "timer_notification_offer_title": "Zamanlayıcınız hep gözünüzün önünde",
-  "timer_notification_offer_body": "Durum çubuğunda ve kilit ekranında görün, oradan durdurun. Android bildirim göstermek için izin ister."
+  "timer_notification_offer_body": "Durum çubuğunda ve kilit ekranında görün, oradan durdurun. Android bildirim göstermek için izin ister.",
+  "gallery_template_id": "Şablon kimliği",
+  "gallery_set_count": ":count set",
+  "gallery_results_for": "“:query” için sonuçlar",
+  "gallery_set_id": "Set kimliği",
+  "gallery_copy_set_id": "Set kimliğini kopyala",
+  "gallery_template_set": "Şablon seti",
+  "gallery_in_this_set": "Bu sette",
+  "gallery_add_all_n": ":count şablonun tümünü ekle",
+  "gallery_add_to_designs": "Tasarımlarınıza ekle",
+  "gallery_choose_under": "Bunu :where bölümünden seçin.",
+  "gallery_choose_under_each": "Her belge türü için bunu :where bölümünden seçin.",
+  "calculate_taxes_help_label": "Faturaları kaydederken vergileri otomatik olarak hesapla"
 }
