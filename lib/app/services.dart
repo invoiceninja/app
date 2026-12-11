@@ -3194,7 +3194,9 @@ class Services implements SidebarBadgeContext {
           // A Start promised nothing: the app opened on the task, which shows
           // whether it runs. A quick start or an Undo Stop that couldn't be
           // applied did promise: the Lock Screen showed the timer running.
-          if (outcome == WidgetCommandOutcome.changedElsewhere) {
+          if (outcome == WidgetCommandOutcome.changedElsewhere ||
+              (outcome == WidgetCommandOutcome.expired &&
+                  command.kind == WidgetCommandKind.quickStart)) {
             final key = switch (command.kind) {
               WidgetCommandKind.quickStart => 'timer_start_not_applied',
               WidgetCommandKind.undoStop => 'timer_undo_not_applied',

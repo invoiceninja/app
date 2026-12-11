@@ -7,6 +7,8 @@ import 'package:admin/data/repositories/auth/auth_session.dart';
 import 'package:admin/data/repositories/task_repository.dart'
     show TimerReopenResult, TimerStopResult;
 import 'package:admin/data/services/home_widget_bridge.dart';
+import 'package:admin/domain/home_widgets/timer_surface.dart'
+    show kQuickStartMaxValidity;
 import 'package:admin/domain/home_widgets/widget_command.dart';
 import 'package:admin/ui/features/tasks/view_models/task_edit_view_model.dart'
     show emptyTask;
@@ -319,6 +321,26 @@ void main() {
       );
       await rig.commands.run();
       expect(rig.starts, hasLength(1));
+    });
+    test('a quick start that waited past its validity (a company switch '
+        'left it queued) is dropped, never started days back', () async {
+      final rig = _Rig();
+      rig.bridge.files['f'] = _json(
+        WidgetCommand(
+          id: 'q',
+          kind: WidgetCommandKind.quickStart,
+          userId: 'u1',
+          companyId: 'co1',
+          taskId: 't1',
+          at: _now.subtract(
+            kQuickStartMaxValidity + const Duration(minutes: 1),
+          ),
+        ),
+      );
+      await rig.commands.run();
+      expect(rig.starts, isEmpty);
+      expect(rig.bridge.deleted, ['f']);
+      expect(rig.outcomes.single.$2, WidgetCommandOutcome.expired);
     });
   });
 

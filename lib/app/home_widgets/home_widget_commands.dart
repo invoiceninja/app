@@ -9,7 +9,7 @@ import 'package:admin/data/repositories/task_repository.dart'
     show TimerReopenResult, TimerStopResult;
 import 'package:admin/data/services/home_widget_bridge.dart';
 import 'package:admin/domain/home_widgets/timer_surface.dart'
-    show kTimerUndoWindow;
+    show kQuickStartMaxValidity, kTimerUndoWindow;
 import 'package:admin/domain/home_widgets/widget_command.dart';
 
 final _log = Logger('HomeWidgetCommands');
@@ -313,9 +313,14 @@ class HomeWidgetCommands {
   ) async {
     if (command == null) return WidgetCommandOutcome.discarded;
     if (command.userId != s.userId) return WidgetCommandOutcome.discarded;
-    final maxAge = command.kind == WidgetCommandKind.start
-        ? kWidgetStartMaxAge
-        : kWidgetCommandMaxAge;
+    final maxAge = switch (command.kind) {
+      WidgetCommandKind.start => kWidgetStartMaxAge,
+      // Its clock has run since the tap, but no longer than the snapshot it
+      // came from promised: one that waited days for its company would start
+      // a running entry days back.
+      WidgetCommandKind.quickStart => kQuickStartMaxValidity,
+      _ => kWidgetCommandMaxAge,
+    };
     if (_now().difference(command.at) > maxAge) {
       return WidgetCommandOutcome.expired;
     }
