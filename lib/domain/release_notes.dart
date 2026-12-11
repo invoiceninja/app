@@ -309,6 +309,68 @@ List<ReleaseNotes> releasesToShow({
 
 const List<ReleaseNotes> kReleaseNotes = [
   ReleaseNotes(
+    version: '5.1.44',
+    highlights: [
+      ReleaseHighlight(
+        icon: Icons.lock_clock_outlined,
+        title: 'Your timer on the Lock Screen',
+        body:
+            'See your running timer on your phone\'s Lock Screen and status '
+            'bar, and in the Dynamic Island on iPhone, with Stop right there.',
+        hiddenOn: {ReleaseNoteSurface.withoutHomeWidgets},
+      ),
+      ReleaseHighlight(
+        icon: Icons.timer_outlined,
+        title: 'All your timers in one panel',
+        body:
+            'Tap the timer bar to stop, switch or start a timer, with Undo '
+            'Stop.',
+        target: ReleaseHighlightRoute('/tasks', module: EntityType.task),
+      ),
+      ReleaseHighlight(
+        icon: Icons.qr_code_scanner,
+        title: 'Scan a barcode',
+        body:
+            'Scan a product\'s barcode with your phone\'s camera when adding '
+            'items.',
+      ),
+    ],
+    items: [
+      ReleaseNoteItem(
+        'Added: Your running timer on your phone\'s Lock Screen and status '
+        'bar, and in the Dynamic Island on iPhone, with Stop right there',
+        hiddenOn: {ReleaseNoteSurface.withoutHomeWidgets},
+      ),
+      ReleaseNoteItem(
+        'Added: See all your running timers in one panel, and stop, switch or '
+        'start one, with Undo Stop',
+      ),
+      ReleaseNoteItem(
+        'Added: Scan a product\'s barcode with your phone\'s camera when '
+        'adding items',
+      ),
+      ReleaseNoteItem(
+        'Added: The timer icon in the Windows taskbar and Linux tray comes '
+        'alive, like the Mac\'s',
+        hiddenOn: {ReleaseNoteSurface.nativePhone},
+      ),
+      ReleaseNoteItem(
+        'Updated: The Tasks list on a phone is easier to read, and the Timer '
+        'widget shows the current session\'s time',
+      ),
+      ReleaseNoteItem(
+        'Updated: Self-hosted servers can open Invoice Ninja Web instead of '
+        'this app',
+        hiddenOn: {ReleaseNoteSurface.hosted},
+      ),
+      ReleaseNoteItem(
+        'Fixed: A new invoice saved while you keep editing keeps its terms '
+        '([#246](https://github.com/invoiceninja/app/issues/246)), and the '
+        'Clients list sorted A to Z no longer misses clients',
+      ),
+    ],
+  ),
+  ReleaseNotes(
     version: '5.1.43',
     highlights: [
       ReleaseHighlight(

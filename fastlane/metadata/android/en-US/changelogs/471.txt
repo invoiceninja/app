@@ -1,0 +1,7 @@
+- Your running timer on the Lock Screen, status bar and Dynamic Island
+- All your timers in one panel: stop, switch or start, with Undo Stop
+- Scan a product's barcode when adding items
+- The Tasks list on a phone is easier to read
+- The Timer widget shows the current session's time
+- A new invoice keeps its terms while you keep editing
+- The Clients list sorted A to Z no longer misses clients
