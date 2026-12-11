@@ -353,6 +353,31 @@ void main() {
     await unmountPanel(tester, f);
   });
 
+  testWidgets('a stop sent through a company no longer open offers no Undo '
+      'Stop, which could only fail', (tester) async {
+    phoneView(tester);
+    final f = await panelFixture(tester, globex: true);
+    await tester.runAsync(
+      () => seedTask(
+        f,
+        id: 't1',
+        name: 'Website redesign',
+        start: ago(const Duration(minutes: 30)),
+      ),
+    );
+    await tester.pumpWidget(panelHost(f.services));
+    await open(tester);
+    await tester.tap(find.bySemanticsLabel('Stop Website redesign'));
+    await settle(tester);
+    expect(find.text('Undo Stop'), findsOneWidget);
+
+    await tester.runAsync(() => f.services.auth.switchCompany('co2'));
+    await settle(tester);
+    expect(find.text('Website redesign'), findsWidgets);
+    expect(find.text('Undo Stop'), findsNothing);
+    await unmountPanel(tester, f);
+  });
+
   testWidgets("only your own timers: a teammate's is left out, one started on "
       'this device is shown', (tester) async {
     phoneView(tester);

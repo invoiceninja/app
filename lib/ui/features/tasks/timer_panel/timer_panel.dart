@@ -343,12 +343,17 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
         if (t.canStop && !t.inForm) t,
     ];
 
-    Widget stoppedRow(PanelStopped s, {required bool inRunning}) => _StoppedRow(
-      stopped: s,
-      inRunning: inRunning,
-      queued: _c.isQueued(s),
-      onUndo: () => _undo(s),
-    );
+    Widget stoppedRow(PanelStopped s, {required bool inRunning}) {
+      final queued = _c.isQueued(s);
+      return _StoppedRow(
+        stopped: s,
+        inRunning: inRunning,
+        queued: queued,
+        // Stopped through its company's outbox, which is no longer the open
+        // one: an Undo Stop could only say it wasn't applied, every tap.
+        onUndo: queued || s.companyId == activeId ? () => _undo(s) : null,
+      );
+    }
 
     if (running.isNotEmpty) {
       final active = [
@@ -1337,7 +1342,10 @@ class _StoppedRow extends StatelessWidget {
   /// Under Just stopped: "Bug triage · 0:12:08 · stopped 3:41 PM".
   final bool inRunning;
   final bool queued;
-  final VoidCallback onUndo;
+
+  /// Null hides Undo Stop: a stop already in another company's outbox can't
+  /// be taken back from here.
+  final VoidCallback? onUndo;
 
   @override
   Widget build(BuildContext context) {
@@ -1405,27 +1413,28 @@ class _StoppedRow extends StatelessWidget {
                     ],
                   ),
                 ),
-                Semantics(
-                  button: true,
-                  label: context.tr('timer_undo_stop_named', {'name': name}),
-                  onTap: onUndo,
-                  excludeSemantics: true,
-                  child: TextButton.icon(
-                    onPressed: onUndo,
-                    icon: const Icon(Icons.undo, size: 18),
-                    label: Text(context.tr('timer_undo_stop')),
-                    style: TextButton.styleFrom(
-                      foregroundColor: tokens.accentInk,
-                      minimumSize: const Size(44, InSizes.touchTarget),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      textStyle: _buttonText(context, 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(InRadii.r2),
+                if (onUndo != null)
+                  Semantics(
+                    button: true,
+                    label: context.tr('timer_undo_stop_named', {'name': name}),
+                    onTap: onUndo,
+                    excludeSemantics: true,
+                    child: TextButton.icon(
+                      onPressed: onUndo,
+                      icon: const Icon(Icons.undo, size: 18),
+                      label: Text(context.tr('timer_undo_stop')),
+                      style: TextButton.styleFrom(
+                        foregroundColor: tokens.accentInk,
+                        minimumSize: const Size(44, InSizes.touchTarget),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        textStyle: _buttonText(context, 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(InRadii.r2),
+                        ),
                       ),
                     ),
                   ),
-                ),
               ],
             ),
             if (queued)
