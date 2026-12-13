@@ -196,6 +196,89 @@ jobs:
         working-directory: android
         run: ./gradlew -q :app:testDebugUnitTest :store_services:testDebugUnitTest
 
+  # The Wear OS app (docs/watch-apps.md § The Wear OS app): its own Gradle
+  # build in wear/, store only, never part of the phone's APK or the F-Droid
+  # build. Its JVM and Robolectric tests (the projection decode, every command
+  # against the phone's own WatchRelayCheck, the reducer, the offline queue,
+  # the tile, the complications, every screen rendered), then the release APK
+  # (R8, debug-signed here) for wear-smoke and the release bundle Play takes.
+  # The screens' renders are uploaded for a look.
+  build-wear:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # wear/ commits no wrapper jar (as android/, whose gradlew Flutter
+      # writes): the same Gradle the phone build pins.
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.5.0'
+
+      - name: Wear OS app tests, release APK and bundle
+        run: gradle -p wear --no-daemon testDebugUnitTest assembleRelease bundleRelease
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wear-release-apk
+          path: build/wear/outputs/apk/release/invoice-ninja-wear-release.apk
+          retention-days: 3
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wear-renders
+          path: build/wear/renders
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # The Wear OS app's launch smoke: the release APK on a Wear OS emulator,
+  # failing on a crash, an ANR or an R8 symptom as it starts, its tile is
+  # added and shown, and it starts again cold (tools/check_wear_launch.sh).
+  # No phone: the Data Layer pairing needs a device (docs/watch-apps.md).
+  wear-smoke:
+    needs: build-wear
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: wear-release-apk
+          path: apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Wear OS launch smoke (API 33)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: android-wear
+          arch: x86_64
+          profile: wearos_large_round
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: bash tools/check_wear_launch.sh apk/invoice-ninja-wear-release.apk wear-smoke
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wear-smoke
+          path: wear-smoke
+          retention-days: 7
+          if-no-files-found: ignore
+
   # Android launch smoke (docs/android-launch-smoke.md): the store release
   # build — R8 included, debug-signed as above — run on an emulator through a
   # cold launch, configuration changes, the timer notification's Stop and
@@ -349,10 +432,13 @@ jobs:
         working-directory: android
         run: ./gradlew -q :app:testDebugUnitTest
 
-      # prepare_foss.sh deletes the store package's Android plugin (ML Kit),
-      # which F-Droid's scan would otherwise read.
+      # prepare_foss.sh deletes the store package's Android plugin (ML Kit)
+      # and the Wear OS app (the Data Layer), which F-Droid's scan would
+      # otherwise read.
       - name: No ML Kit sources in the FOSS tree
-        run: test ! -e packages/store_services/android
+        run: |
+          test ! -e packages/store_services/android
+          test ! -e wear
 
       - name: No non-free artifacts on the release runtime classpath
         working-directory: android
