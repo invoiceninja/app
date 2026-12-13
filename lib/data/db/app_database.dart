@@ -425,7 +425,10 @@ class AppDatabase extends _$AppDatabase {
     // sort key changed expression and name (`numberSortIndexName`,
     // `parentRecordIndexName`, `activeRecordIndexName`). The step drops the
     // `LOWER(number)` ones, which no list can walk any more; the index pass
-    // below creates the new ones.
+    // below creates the new ones. The payments list's default sort gained the
+    // order the payments of one day were entered in (`PaymentDao`'s
+    // `_enteredOrder`), so its sort and parent-record indexes were rebuilt
+    // the same way (`kPaymentSortKey`).
     onUpgrade: (m, from, to) async {
       // One transaction, and every step safe to run twice. drift calls
       // `onUpgrade` outside any transaction and bumps `user_version` only after
@@ -560,6 +563,13 @@ class AppDatabase extends _$AppDatabase {
               ]) {
                 await customStatement('DROP INDEX IF EXISTS $old');
               }
+            }
+            // Replaced by the `kPaymentSortKey` indexes, likewise.
+            for (final old in [
+              'idx_payments_company_sort',
+              for (final fk in kIndexedForeignKeys) 'idx_payments_company_$fk',
+            ]) {
+              await customStatement('DROP INDEX IF EXISTS $old');
             }
           }
           // Create any declared table this database is missing, before the
@@ -1272,12 +1282,16 @@ const kIndexedForeignKeys = <String>[
 ];
 
 /// The name of [table]'s [kIndexedForeignKeys] index on [fk]. A billing
-/// document's ends in [kNumberSortKey], and was renamed when that changed
-/// (v25); the upgrade drops the old name.
-String parentRecordIndexName(String table, String fk) =>
-    kNumberSortedTables.contains(table)
-    ? 'idx_${table}_company_${fk}_natural'
-    : 'idx_${table}_company_$fk';
+/// document's ends in [kNumberSortKey] and a payment's in [kPaymentSortKey];
+/// both were renamed when those changed (v25), and the upgrade drops the old
+/// names.
+String parentRecordIndexName(String table, String fk) {
+  if (kNumberSortedTables.contains(table)) {
+    return 'idx_${table}_company_${fk}_natural';
+  }
+  if (table == 'payments') return 'idx_payments_company_${fk}_entered';
+  return 'idx_${table}_company_$fk';
+}
 
 /// Targeted indexes for the high-cardinality Client filter columns
 /// (`country_id` / `group_settings_id`) that the generic
@@ -1448,7 +1462,7 @@ const kDefaultSortIndexes = <String, String>{
   'vendors': 'LOWER(name)',
   'projects': 'LOWER(name)',
   'products': 'LOWER(product_key)',
-  'payments': 'date',
+  'payments': kPaymentSortKey,
   'expenses': 'date',
   'bank_transactions': 'date',
   'recurring_expenses': 'next_send_date',
@@ -1456,12 +1470,23 @@ const kDefaultSortIndexes = <String, String>{
 };
 
 /// The default-sort indexes renamed when their expression changed (v24: the
-/// client and vendor name sorts became case-insensitive); every other table's
+/// client and vendor name sorts became case-insensitive; v25: payments by
+/// date, then the order entered); every other table's
 /// is `idx_<table>_company_sort`. The upgrade drops the old name.
 const kDefaultSortIndexNames = <String, String>{
   'clients': 'idx_clients_company_sort_ci',
   'vendors': 'idx_vendors_company_sort_ci',
+  // v25: [kPaymentSortKey].
+  'payments': 'idx_payments_company_sort_entered',
 };
+
+/// The payments list's default order (`PaymentDao.watchPage`): the date, then
+/// the order a day's payments were entered in (`_enteredOrder`: an unsent
+/// payment, `created_at` 0, newest, then `created_at`), all in the sort's
+/// direction, then `id`. The `created_at = 0` must stay a literal in the DAO,
+/// never a bound `?`, or no index matches it; `migration_test` checks the
+/// plans.
+const kPaymentSortKey = 'date, created_at = 0, created_at';
 
 /// The name of [table]'s [kDefaultSortIndexes] index.
 String defaultSortIndexName(String table) =>

@@ -406,10 +406,17 @@ class PaymentDao extends BaseEntityDao<$PaymentsTable, PaymentRow>
   /// pages a tie by `id` in the sort's direction (`serverSortParams`) and
   /// React lists payments `sort=id|desc`. A payment created on this device
   /// and not sent yet has no `created_at` (0): it is the newest of all.
+  ///
+  /// The `0` is a literal, never a bound `?`: the payments' sort and
+  /// parent-record indexes are built on this exact order (`kPaymentSortKey`,
+  /// `app_database.dart`), and no index matches a bound value.
   static List<OrderClauseGenerator<$PaymentsTable>> _enteredOrder(
     OrderingMode mode,
   ) => [
-    (p) => OrderingTerm(expression: p.createdAt.equals(0), mode: mode),
+    (p) => OrderingTerm(
+      expression: p.createdAt.equalsExp(const Constant(0)),
+      mode: mode,
+    ),
     (p) => OrderingTerm(expression: p.createdAt, mode: mode),
   ];
 

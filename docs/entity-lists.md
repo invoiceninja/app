@@ -132,7 +132,10 @@ indexes are built on the same expression (`kNumberSortKey`, `app_database.dart`,
 schema v25), so page 1 still walks an index instead of sorting every row. The
 key is one `printf('%d%010d%s', number = '', LENGTH(number), LOWER(number))`,
 every argument a literal: a bound `''` (drift's `.equals('')`) can match no
-index. `migration_test` checks each list's plan.
+index. `migration_test` checks each list's plan. The payments list, ordered by date and
+then by the order a day's payments were entered (`created_at = 0`, then
+`created_at`), got the same treatment in v25 (`kPaymentSortKey`).
+
 
 ### Money columns end-aligned, emphasis per column
 

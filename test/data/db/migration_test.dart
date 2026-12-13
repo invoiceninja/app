@@ -783,7 +783,8 @@ void main() {
     });
 
     test('v24 → v25 swaps the billing documents\' LOWER(number) indexes for '
-        'natural-order ones the lists walk', () async {
+        'natural-order ones, and the payments\' date indexes for date-then-'
+        'entered ones, that the lists walk', () async {
       final schema = await verifier.schemaAt(24);
       // What v24's index pass left on an installed database: the Number-sort,
       // active-record and parent-record indexes, each on `LOWER(number)`.
@@ -806,6 +807,20 @@ void main() {
         }
         old[t] = statements.keys.toList();
       }
+      // And the payments' on `date` alone, before the order entered joined it.
+      final paymentColumns = schema.rawDatabase
+          .select("SELECT name FROM pragma_table_info('payments')")
+          .map((r) => r['name'] as String)
+          .toSet();
+      final oldPayments = <String, String>{
+        'idx_payments_company_sort': 'company_id, date',
+        for (final fk in kIndexedForeignKeys)
+          if (paymentColumns.contains(fk))
+            'idx_payments_company_$fk': 'company_id, $fk, date',
+      };
+      for (final MapEntry(key: name, value: on) in oldPayments.entries) {
+        schema.rawDatabase.execute('CREATE INDEX $name ON payments ($on)');
+      }
 
       final recorder = _SelectRecorder();
       final db = AppDatabase(schema.newConnection().interceptWith(recorder));
@@ -823,6 +838,40 @@ void main() {
         }
         expect(now, contains(numberSortIndexName(t)));
         expect(now, contains(activeRecordIndexName(t)));
+      }
+      final paymentIndexes =
+          (await db.customSelect('PRAGMA index_list(payments)').get()).map(
+            (r) => r.data['name'],
+          );
+      for (final name in oldPayments.keys) {
+        expect(
+          paymentIndexes,
+          isNot(contains(name)),
+          reason: 'the date-only index the payments list no longer walks',
+        );
+      }
+      expect(paymentIndexes, contains(defaultSortIndexName('payments')));
+      expect(
+        paymentIndexes,
+        contains(parentRecordIndexName('payments', 'client_id')),
+      );
+      for (final (index, read) in [
+        (
+          defaultSortIndexName('payments'),
+          () => db.paymentDao
+              .watchPage(companyId: 'co', offset: 0, limit: 50)
+              .first,
+        ),
+        (
+          parentRecordIndexName('payments', 'client_id'),
+          () => db.paymentDao
+              .watchPage(companyId: 'co', offset: 0, limit: 50, clientId: 'c1')
+              .first,
+        ),
+      ]) {
+        final detail = await _planOf(db, recorder, 'payments', read);
+        expect(detail, contains(index));
+        expect(detail, isNot(contains('USE TEMP B-TREE FOR ORDER BY')));
       }
       final reads = <String, Future<Object?> Function()>{
         'invoices': () => db.invoiceDao
