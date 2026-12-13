@@ -3655,5 +3655,6 @@
   "keyring_app_folder_confirm": "Säilytetäänkö avain sovelluksen kansiossa?",
   "keyring_app_folder_confirm_action": "Säilytä siellä",
   "keyring_app_folder_refused": "Se ei ole mahdollista tässä: tällä laitteella jo olevat tiedot avautuvat vain avainnippusi avaimella. Kaikki jo synkronoitu on turvassa palvelimellasi.",
-  "keyring_app_folder_failed": "Avainta ei voitu säilyttää sovelluksen kansiossa."
+  "keyring_app_folder_failed": "Avainta ei voitu säilyttää sovelluksen kansiossa.",
+  "table_deleted": "Taulukko poistettu"
 }

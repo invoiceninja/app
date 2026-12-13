@@ -3736,5 +3736,6 @@
   "keyring_app_folder_confirm": "¿Guardar la clave en la carpeta de la aplicación?",
   "keyring_app_folder_confirm_action": "Guardarla ahí",
   "keyring_app_folder_refused": "Aquí no es posible: los datos que ya hay en este dispositivo solo se abren con la clave de tu llavero. Todo lo ya sincronizado está seguro en tu servidor.",
-  "keyring_app_folder_failed": "No se pudo guardar la clave en la carpeta de la aplicación."
+  "keyring_app_folder_failed": "No se pudo guardar la clave en la carpeta de la aplicación.",
+  "table_deleted": "Tabla eliminada"
 }

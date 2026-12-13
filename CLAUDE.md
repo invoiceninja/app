@@ -548,6 +548,7 @@ The block designer (`invoice_design/wysiwyg/`) is a picture of what the server p
 - **These fields are HTML on the wire, so the editor emits HTML — and that HTML must carry no newline characters.** → `docs/rich-text-editing.md`
 - **A read-only render of a notes field goes through `plainTextFromHtml`, and so does every "is it empty" gate in front of one.** → `docs/rich-text-editing.md`
 - **A field with no editor converts at its seams: seeded from a stored value ⇒ `htmlFromEditableValue`; always typed ⇒ `htmlFromPlainText`.** → `docs/rich-text-editing.md`
+- **A stored table is never folded: `documentFromStoredValue` cuts each top-level table out whole into an `HtmlTableNode` and the writer emits it as stored; only a table it can't cut out cleanly goes to source.** → `docs/rich-text-editing.md`
 - **Inbound HTML is folded to markdown by `markdownFromLegacyHtml` (`lib/utils/legacy_html_markdown.dart`) — never handed to the deserializer raw, and never with a hand-rolled `replaceAll`.** → `docs/rich-text-editing.md`
 - **Template variables are inline placeholders the markdown never sees.** → `docs/template-variables.md`
 - **Every markdown field guards `$variables` from linkify.** → `docs/template-variables.md`

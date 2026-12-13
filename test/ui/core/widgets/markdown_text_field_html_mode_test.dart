@@ -49,9 +49,10 @@ class _FakeHost extends SettingsDraftHost {
 }
 
 /// `MarkdownTextField`'s HTML source mode (invoiceninja/app#174): a value
-/// the document cannot hold — a table, or anything the fold would delete text
-/// from — is shown as its own HTML, verbatim, and any other field can be
-/// switched to its source and back.
+/// the document cannot hold — a table that isn't at the top level, or anything
+/// the fold would delete text from — is shown as its own HTML, verbatim, and
+/// any other field can be switched to its source and back. A top-level table
+/// opens in the document now (`markdown_text_field_tables_test.dart`).
 
 const _notice =
     "Shown as HTML because the rich text editor can't display this content "
@@ -173,13 +174,13 @@ const _debounce = Duration(milliseconds: 400);
 void main() {
   testWidgets('a table is shown as its own HTML, verbatim, and opening it '
       'emits nothing', (tester) async {
-    final h = await _pump(tester, kTipTapTable);
+    final h = await _pump(tester, kTableInAList);
 
     expect(find.byType(TextField), findsOneWidget);
     expect(find.byType(SuperReader), findsNothing);
     expect(find.byType(SuperEditor), findsNothing);
     // The stored string, not the document's flattened re-serialization.
-    expect(_source(tester), kTipTapTable);
+    expect(_source(tester), kTableInAList);
     expect(find.text(_notice), findsOneWidget);
 
     await tester.pump(_debounce);
@@ -196,20 +197,6 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the footers that used to come out BLANK are shown, not '
-      'emptied', (tester) async {
-    // The report's "appears empty": each cell opens with a tag the fold
-    // refuses, the deserializer deletes the line, and the user is looking at
-    // an empty box that their first keystroke saves over the table.
-    for (final table in kBlankingTables) {
-      final h = await _pump(tester, table);
-      expect(find.byType(SuperReader), findsNothing, reason: table);
-      expect(_source(tester), table, reason: table);
-      expect(h.emitted, isEmpty, reason: table);
-      await tester.pumpWidget(const SizedBox());
-    }
-  });
-
   testWidgets('text the fold would delete forces source without any table', (
     tester,
   ) async {
@@ -221,12 +208,12 @@ void main() {
   testWidgets('an edit emits the table intact, with no newline in it', (
     tester,
   ) async {
-    final h = await _pump(tester, kTinyMceTable);
-    expect(_source(tester), kTinyMceTable, reason: 'shown as stored');
+    final h = await _pump(tester, kTinyMceTableInAList);
+    expect(_source(tester), kTinyMceTableInAList, reason: 'shown as stored');
 
     await tester.enterText(
       find.byType(TextField),
-      kTinyMceTable.replaceFirst('Company GmbH', 'Company AG'),
+      kTinyMceTableInAList.replaceFirst('Company GmbH', 'Company AG'),
     );
     expect(h.emitted, isEmpty, reason: 'still inside the debounce');
     await tester.pump(_debounce);
@@ -237,8 +224,11 @@ void main() {
     expect(emitted, isNot(contains('\n')));
     expect(emitted, isNot(contains('\r')));
     expect(emitted, contains('<td>Company AG</td><td>Bank: ACME</td>'));
-    expect(emitted, startsWith('<table style="border-collapse: collapse;'));
-    expect(emitted, endsWith('</tr></tbody></table>'));
+    expect(
+      emitted,
+      startsWith('<ul><li><table style="border-collapse: collapse;'),
+    );
+    expect(emitted, endsWith('</tr></tbody></table></li></ul>'));
     expect(h.editing, [true, false]);
     // The box keeps showing what was typed, line breaks and all.
     expect(_source(tester), contains('\n<td>Company AG</td>\n'));
@@ -248,10 +238,10 @@ void main() {
   testWidgets('typing and taking it back emits nothing and ends clean', (
     tester,
   ) async {
-    final h = await _pump(tester, kTipTapTable);
-    await tester.enterText(find.byType(TextField), '${kTipTapTable}x');
+    final h = await _pump(tester, kTableInAList);
+    await tester.enterText(find.byType(TextField), '${kTableInAList}x');
     await tester.pump(const Duration(milliseconds: 100));
-    await tester.enterText(find.byType(TextField), kTipTapTable);
+    await tester.enterText(find.byType(TextField), kTableInAList);
     await tester.pump(_debounce);
 
     expect(h.emitted, isEmpty);
@@ -261,12 +251,12 @@ void main() {
   });
 
   testWidgets('a blur flushes the pending edit at once', (tester) async {
-    final h = await _pump(tester, kTipTapTable);
+    final h = await _pump(tester, kTableInAList);
     await tester.tap(find.byType(TextField));
     await tester.pump();
     await tester.enterText(
       find.byType(TextField),
-      kTipTapTable.replaceFirst('VAT: DE123', 'VAT: DE999'),
+      kTableInAList.replaceFirst('VAT: DE123', 'VAT: DE999'),
     );
     await _blur(tester);
     expect(h.emitted.single, contains('<p>VAT: DE999</p>'));
@@ -285,14 +275,14 @@ void main() {
       Center(
         child: SizedBox(
           width: 480,
-          child: _field(h, kTipTapTable, externalValueKey: key),
+          child: _field(h, kTableInAList, externalValueKey: key),
         ),
       ),
     );
     await tester.pumpWidget(build('k1'));
     await tester.pump();
 
-    final typed = kTipTapTable.replaceFirst('Bank: ACME', 'Bank: OTHER');
+    final typed = kTableInAList.replaceFirst('Bank: ACME', 'Bank: OTHER');
     await tester.enterText(find.byType(TextField), typed);
     await tester.pumpWidget(build('k2'));
     await tester.pump();
@@ -314,14 +304,14 @@ void main() {
         ),
       ),
     );
-    await tester.pumpWidget(build(kTipTapTable));
+    await tester.pumpWidget(build(kTableInAList));
     await tester.pump();
     expect(find.byType(TextField), findsOneWidget);
 
     // To another table: the box follows.
-    await tester.pumpWidget(build(kTinyMceTable));
+    await tester.pumpWidget(build(kTinyMceTableInAList));
     await tester.pump();
-    expect(_source(tester), kTinyMceTable);
+    expect(_source(tester), kTinyMceTableInAList);
 
     // To something the document can hold: back to the reader, by itself.
     await tester.pumpWidget(build('<p>Thanks</p>'));
@@ -369,7 +359,7 @@ void main() {
     await _switchToSource(tester);
     expect(find.text('Rich text'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), kTipTapTable);
+    await tester.enterText(find.byType(TextField), kTableInAList);
     await tester.pump(_debounce);
     expect(find.text('Rich text'), findsNothing);
     expect(find.text(_notice), findsOneWidget);
@@ -389,18 +379,18 @@ void main() {
       'back to it clears the override', (tester) async {
     // The Send Email body: an empty value over a default. One edited word in
     // the document used to send the flattened table.
-    final h = await _pump(tester, '', defaultValue: kTipTapTable);
-    expect(_source(tester), kTipTapTable);
+    final h = await _pump(tester, '', defaultValue: kTableInAList);
+    expect(_source(tester), kTableInAList);
     expect(find.text('Default'), findsOneWidget);
     expect(h.emitted, isEmpty);
 
-    final edited = kTipTapTable.replaceFirst('Company GmbH', 'Company AG');
+    final edited = kTableInAList.replaceFirst('Company GmbH', 'Company AG');
     await tester.enterText(find.byType(TextField), edited);
     await tester.pump(_debounce);
     expect(h.emitted, [edited]);
     expect(find.text('Default'), findsNothing);
 
-    await tester.enterText(find.byType(TextField), kTipTapTable);
+    await tester.enterText(find.byType(TextField), kTableInAList);
     await tester.pump(_debounce);
     expect(h.emitted.last, '');
     expect(find.text('Default'), findsOneWidget);
@@ -430,7 +420,7 @@ void main() {
     await _switchToSource(tester);
 
     await tester.enterText(find.byType(TextField), '<p>My own');
-    await tester.pumpWidget(build(kTipTapTable));
+    await tester.pumpWidget(build(kTableInAList));
     await tester.pump();
     expect(
       _source(tester),
@@ -444,7 +434,7 @@ void main() {
     // The billing notes tabs: `showLabel: false, expand: true`. Everything the
     // mode adds lives inside the frame, because a label-row action here would
     // put an `Expanded` frame into an unbounded Column.
-    for (final value in ['<p>Thanks</p>', kTipTapTable]) {
+    for (final value in ['<p>Thanks</p>', kTableInAList]) {
       final h = _Harness();
       addTearDown(h.toasts.dispose);
       await tester.pumpWidget(
@@ -473,7 +463,11 @@ void main() {
   testWidgets('the box keeps the height floor and grows to the ceiling', (
     tester,
   ) async {
-    await _pump(tester, '<table><tr><td>a</td></tr></table>', height: 200);
+    await _pump(
+      tester,
+      '<ul><li><table><tr><td>a</td></tr></table></li></ul>',
+      height: 200,
+    );
     final short = tester.getSize(find.byType(TextField)).height;
     expect(short, 200);
     // A second pump of the same widget type would reuse the State — and with
@@ -483,7 +477,11 @@ void main() {
     final tall = [
       for (var i = 0; i < 80; i++) '<tr><td>row $i</td></tr>',
     ].join('\n');
-    await _pump(tester, '<table>\n$tall\n</table>', height: 200);
+    await _pump(
+      tester,
+      '<ul><li><table>\n$tall\n</table></li></ul>',
+      height: 200,
+    );
     final grown = tester.getSize(find.byType(TextField)).height;
     expect(grown, greaterThan(200));
     expect(grown, lessThanOrEqualTo(480));
@@ -503,7 +501,7 @@ void main() {
       ].join('\n');
       final h = await _pump(
         tester,
-        '<table>\n$tall\n</table>',
+        '<ul><li><table>\n$tall\n</table></li></ul>',
         enabled: enabled,
         readOnly: readOnly,
       );
@@ -532,7 +530,7 @@ void main() {
   testWidgets('Insert variable writes the raw token at the caret', (
     tester,
   ) async {
-    const stored = '<table><tr><td>Total: </td></tr></table>';
+    const stored = '<ul><li><table><tr><td>Total: </td></tr></table></li></ul>';
     final h = await _pump(
       tester,
       stored,
@@ -540,7 +538,7 @@ void main() {
     );
     await tester.tap(find.byType(TextField));
     await tester.pump();
-    const caret = '<table><tr><td>Total: '.length;
+    const caret = '<ul><li><table><tr><td>Total: '.length;
     tester.widget<TextField>(find.byType(TextField)).controller!.selection =
         const TextSelection.collapsed(offset: caret);
     await tester.pump();
@@ -554,13 +552,16 @@ void main() {
     // The token is the text: there are no chips in source.
     expect(
       _source(tester),
-      r'<table><tr><td>Total: $balance</td></tr></table>',
+      r'<ul><li><table><tr><td>Total: $balance</td></tr></table></li></ul>',
     );
-    expect(h.emitted.last, r'<table><tr><td>Total: $balance</td></tr></table>');
+    expect(
+      h.emitted.last,
+      r'<ul><li><table><tr><td>Total: $balance</td></tr></table></li></ul>',
+    );
   });
 
   testWidgets('the box turns every text-assist feature off', (tester) async {
-    await _pump(tester, kTipTapTable);
+    await _pump(tester, kTableInAList);
     final field = tester.widget<TextField>(find.byType(TextField));
     // iOS smart quotes turn `style="…"` into the curly-quoted shape the fold
     // refuses — the one that blanks the field.
@@ -578,8 +579,8 @@ void main() {
       'the wire', (tester) async {
     final logo = 'iVBORw0KGgo${'A' * 4000}=';
     final stored =
-        '<table><tr><td><img src="data:image/png;base64,$logo"></td>'
-        '<td>Company</td></tr></table>';
+        '<ul><li><table><tr><td><img src="data:image/png;base64,$logo"></td>'
+        '<td>Company</td></tr></table></li></ul>';
     final h = await _pump(tester, stored);
     expect(_source(tester), isNot(contains(logo)));
     expect(_source(tester), contains('[base64-data-1-3KB]'));
@@ -597,8 +598,8 @@ void main() {
   testWidgets('a pending edit is not lost when the field is torn down', (
     tester,
   ) async {
-    final h = await _pump(tester, kTipTapTable);
-    final edited = kTipTapTable.replaceFirst('Company GmbH', 'Company AG');
+    final h = await _pump(tester, kTableInAList);
+    final edited = kTableInAList.replaceFirst('Company GmbH', 'Company AG');
     await tester.enterText(find.byType(TextField), edited);
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
@@ -619,7 +620,7 @@ void main() {
         Builder(
           builder: (context) => Column(
             children: [
-              SizedBox(width: 480, child: _field(h, kTipTapTable)),
+              SizedBox(width: 480, child: _field(h, kTableInAList)),
               ElevatedButton(
                 onPressed: () => runSettingsSave(context, host),
                 child: const Text('Save'),
@@ -632,7 +633,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byType(TextField));
     await tester.pump();
-    final edited = kTipTapTable.replaceFirst('Bank: ACME', 'Bank: OTHER');
+    final edited = kTableInAList.replaceFirst('Bank: ACME', 'Bank: OTHER');
     await tester.enterText(find.byType(TextField), edited);
     expect(h.emitted, isEmpty);
 
@@ -645,7 +646,8 @@ void main() {
   });
 
   group('preview', () {
-    const table = '<table><tr><td>Project</td><td>Film</td></tr></table>';
+    const table =
+        '<ul><li><table><tr><td>Project</td><td>Film</td></tr></table></li></ul>';
 
     testWidgets('shows a table as it will look, and goes back', (tester) async {
       final h = await _pump(tester, table);

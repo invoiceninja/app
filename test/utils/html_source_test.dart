@@ -86,14 +86,31 @@ void main() {
   });
 
   group('richEditorCannotHold', () {
-    test('every table, flattened or blanked', () {
+    test('a top-level table is held whole, however it was written', () {
+      // Cut out before the fold runs (`splitTopLevelTables`), so neither the
+      // flattening nor the blanking can reach it.
       for (final table in [
         kTipTapTable,
         kTinyMceTable,
         kIndentedTable,
         ...kBlankingTables,
+        '<p>Before</p>$kTipTapTable<p>After</p>',
       ]) {
-        expect(richEditorCannotHold(table), isTrue, reason: table);
+        expect(richEditorCannotHold(table), isFalse, reason: table);
+      }
+    });
+
+    test('a table it cannot cut out cleanly is still source', () {
+      for (final value in [
+        kTableInAList,
+        kTinyMceTableInAList,
+        '<blockquote>$kTipTapTable</blockquote>',
+        '<div style="text-align: center">$kTipTapTable</div>',
+        '<table><tr><td>never closed',
+        '<td>a cell with no table</td>',
+        '$kTipTapTable</table>',
+      ]) {
+        expect(richEditorCannotHold(value), isTrue, reason: value);
       }
     });
 

@@ -35,9 +35,10 @@
 ///
 /// Known lossy edge, preferred over deleting the text: table cells flatten to
 /// paragraphs. **A table is no longer
-/// expected to arrive here at all** — `MarkdownTextField` shows a value that
-/// contains one as HTML source instead (invoiceninja/app#174), because
-/// flattening is the *good* outcome: a cell tag written in a shape
+/// expected to arrive here at all** — `MarkdownTextField` cuts a top-level one
+/// out whole before folding (`documentFromStoredValue`) and shows any other as
+/// HTML source (invoiceninja/app#174), because flattening is the *good*
+/// outcome: a cell tag written in a shape
 /// [kHtmlTagPattern] refuses (`<td nowrap>`) is left raw, and the deserializer
 /// then deletes its text. [foldLeftRawHtmlBlock] is how a caller finds that
 /// out before it happens. A GFM table would not help: it has no cell widths,

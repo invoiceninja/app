@@ -3658,5 +3658,6 @@
   "keyring_app_folder_confirm": "Vols desar la clau a la carpeta de l'aplicació?",
   "keyring_app_folder_confirm_action": "Desa-la allà",
   "keyring_app_folder_refused": "Aquí no és possible: les dades que ja hi ha en aquest dispositiu només s'obren amb la clau del clauer. Tot el que ja s'ha sincronitzat és segur al teu servidor.",
-  "keyring_app_folder_failed": "No s'ha pogut desar la clau a la carpeta de l'aplicació."
+  "keyring_app_folder_failed": "No s'ha pogut desar la clau a la carpeta de l'aplicació.",
+  "table_deleted": "S'ha suprimit la taula"
 }

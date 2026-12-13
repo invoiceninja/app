@@ -3652,5 +3652,6 @@
   "keyring_app_folder_confirm": "要將金鑰保存在 App 資料夾中嗎？",
   "keyring_app_folder_confirm_action": "保存在那裡",
   "keyring_app_folder_refused": "此處無法這樣做：此裝置上已有的資料只能用您金鑰圈中的金鑰開啟。所有已同步的內容都安全地保存在您的伺服器上。",
-  "keyring_app_folder_failed": "無法將金鑰保存在 App 資料夾中。"
+  "keyring_app_folder_failed": "無法將金鑰保存在 App 資料夾中。",
+  "table_deleted": "表格已刪除"
 }

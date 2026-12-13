@@ -3745,5 +3745,6 @@
   "keyring_app_folder_confirm": "将密钥保存在应用文件夹中？",
   "keyring_app_folder_confirm_action": "保存在那里",
   "keyring_app_folder_refused": "此处无法这样做：此设备上已有的数据只能用您密钥环中的密钥打开。所有已同步的内容都安全地保存在您的服务器上。",
-  "keyring_app_folder_failed": "无法将密钥保存在应用文件夹中。"
+  "keyring_app_folder_failed": "无法将密钥保存在应用文件夹中。",
+  "table_deleted": "表格已删除"
 }

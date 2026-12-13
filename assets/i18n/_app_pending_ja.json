@@ -3735,5 +3735,6 @@
   "keyring_app_folder_confirm": "鍵をアプリのフォルダーに保管しますか?",
   "keyring_app_folder_confirm_action": "そこに保管",
   "keyring_app_folder_refused": "ここではできません。このデバイスに既にあるデータは、キーリング内の鍵でしか開けません。同期済みのデータはすべてサーバー上で安全です。",
-  "keyring_app_folder_failed": "鍵をアプリのフォルダーに保管できませんでした。"
+  "keyring_app_folder_failed": "鍵をアプリのフォルダーに保管できませんでした。",
+  "table_deleted": "テーブルを削除しました"
 }

@@ -3723,5 +3723,6 @@
   "keyring_app_folder_confirm": "Păstrați cheia în folderul aplicației?",
   "keyring_app_folder_confirm_action": "Păstreaz-o acolo",
   "keyring_app_folder_refused": "Nu este posibil aici: datele aflate deja pe acest dispozitiv se deschid doar cu cheia din brelocul dvs. de chei. Tot ce a fost deja sincronizat este în siguranță pe serverul dvs.",
-  "keyring_app_folder_failed": "Cheia nu a putut fi păstrată în folderul aplicației."
+  "keyring_app_folder_failed": "Cheia nu a putut fi păstrată în folderul aplicației.",
+  "table_deleted": "Tabel șters"
 }

@@ -52,7 +52,7 @@ Companion to CLAUDE.md § Rich text editing. `MarkdownTextField` is the shared W
 
 **It is a document walker, not `serializeDocumentToMarkdown` + `markdownToHtml`.** super_editor's markdown serializer escapes nothing (`document_to_markdown_serializer.dart:406-547`), so a paragraph whose plain text is `5 * 3 * 2`, `# 1 priority`, `- see below` or `a_b_c` serializes verbatim — and re-parsing that as markdown would promote the user's own words to emphasis, a heading or a list, then *persist* the result. Reading the document's node types and attributions directly means nothing in the text can become markup. It also keeps super_editor's private dialect (`¬underline¬`, `~strike~`, `:---:` alignment rows, `![a](u =100x50)` size notation) out of a value three other clients have to read. The inline writer mirrors `AttributedTextMarkdownSerializer` step for step — same visitor, same open/close ordering, link outside the style marks — plus a stack that closes and reopens tags around *partially* overlapping spans, which markdown tolerates as `**a*b**c*` and HTML does not.
 
-**Byte-stability across the server is not the invariant; the fixed point is.** `Purify::clean` reparses with `DOMDocument` and re-serializes with `saveHTML`, so `<br>` and attribute order are the server's call. What must hold is that `htmlFromEditorDocument(deserialize(markdownFromLegacyHtml(v)))` is stable — otherwise every open-and-save churns the record. `editor_html_test.dart` pins that over ~23 stored shapes, including the ones that degrade **once** and then hold. A `<pre>` block used to be one of them, the app's own Preformatted included; it now keeps its block (§ Code is taken out of the fold before anything else runs). A `<table>` flattens if it gets this far — but in `MarkdownTextField` it no longer does: flattening turned out to be the *best* case of three, and a value containing a table is shown as its own HTML instead (§ A value the document cannot hold is shown as HTML source, below). The one place a table still reaches the fold is `htmlFromEditableValue`, i.e. the Custom gateway `text` field.
+**Byte-stability across the server is not the invariant; the fixed point is.** `Purify::clean` reparses with `DOMDocument` and re-serializes with `saveHTML`, so `<br>` and attribute order are the server's call. What must hold is that `htmlFromEditorDocument(deserialize(markdownFromLegacyHtml(v)))` is stable — otherwise every open-and-save churns the record. `editor_html_test.dart` pins that over ~23 stored shapes, including the ones that degrade **once** and then hold. A `<pre>` block used to be one of them, the app's own Preformatted included; it now keeps its block (§ Code is taken out of the fold before anything else runs). A `<table>` flattens if it gets this far — but in `MarkdownTextField` it never does: a top-level table is cut out whole before the fold runs (§ A top-level table is cut out whole and written back as stored), and any other is shown as its own HTML (§ A value the document cannot hold is shown as HTML source). The one place a table still reaches the fold is `htmlFromEditableValue`, i.e. the Custom gateway `text` field, which has no editor; editing a stored table there flattens it, a known gap.
 
 Closing that loop needed four fixes on the inbound side, each of which was a leak before: `<img>` now maps to `![alt](src)` (it used to fall through as an unmapped inline tag and be painted at the user as raw markup); `<blockquote>` keeps its `>` marker (a quote used to degrade to a plain paragraph on the next save); an *interior* `<p></p>` asks for four newlines, which is exactly one empty `ParagraphNode` to `_EmptyLinePreservingParagraphSyntax`, so a blank line somebody typed survives; and a link destination's entities are decoded, since nothing downstream decodes inside one and `?a=1&amp;b=2` would otherwise gain an `&amp;` every trip.
 
@@ -166,9 +166,12 @@ the flag is still set that request is dropped too.
 
 ## A value the document cannot hold is shown as HTML source
 
-**A value containing a table — or one the fold would delete text from — is shown as its own HTML,
-verbatim, in a plain source box; any other field can be switched to its source from the formatting
-toolbar, and back from the strip above the box (invoiceninja/app#174).**
+**A value with a table the document can't cut out cleanly — or one the fold would delete text
+from — is shown as its own HTML, verbatim, in a plain source box; any other field can be switched to
+its source from the formatting toolbar, and back from the strip above the box
+(invoiceninja/app#174).** A table at the top level of the value opens in the document now, whole
+(§ A top-level table is cut out whole and written back as stored); a table inside a list item, a
+quote or another element, and unbalanced table markup, still come here.
 
 The report was a three-column company footer, written in the web app, that "appears empty" in
 Settings → Company Details → Defaults. The fold has no rule for a table and cannot have a faithful
@@ -191,15 +194,15 @@ then sets `currentValue` back to it, so pasted HTML is stored as typed until the
 the WYSIWYG. Opening and saving untouched was always safe — nothing is emitted until a real edit —
 but an empty box invites the edit.
 
-**Why not a table in the document.** super_editor has a `TableBlockNode` and a GFM table syntax, and
-`editor_html.dart` can already write one. Neither carries a cell width, an alignment, a `colspan`, or
-block content inside a cell (`<td><p>…</p><p>…</p></td>` is what TipTap writes), so the footer would
-still be rewritten on the first edit — just into a prettier wrong thing. Every other client keeps
-the markup: React has a table menu and that source view, and the old Flutter app bound all of these
-fields to plain multi-line text boxes.
+**Why not super_editor's own table.** It has a `TableBlockNode` and a GFM table syntax, and
+`editor_html.dart` can write one. Neither carries a cell width, an alignment, a `colspan`, or block
+content inside a cell (`<td><p>…</p><p>…</p></td>` is what TipTap writes), so the footer would still
+be rewritten on the first edit — just into a prettier wrong thing. That is why a table is now held as
+its stored string instead (§ A top-level table is cut out whole and written back as stored).
 
-**Two detectors, permissive on purpose.** `hasTableMarkup` (`lib/utils/html_source.dart`) matches a
-table-family tag on its **name alone**. `kHtmlTagPattern` is strict because it *rewrites* — matching
+**Two detectors, permissive on purpose.** They are asked of the HTML *around* the tables
+`splitTopLevelTables` cut out, and of the whole value when it found one it couldn't.
+`hasTableMarkup` (`lib/utils/html_source.dart`) matches a table-family tag on its **name alone**. `kHtmlTagPattern` is strict because it *rewrites* — matching
 prose eats the user's words — but this one only *routes*: a false positive opens a field as source
 with the value exactly as stored, a false negative hands a table to an editor that flattens it. So
 `<td nowrap>` is caught here even though the fold refuses it. (`<` must still abut the name:
@@ -265,8 +268,9 @@ emptied box never got its default back, and a default that arrived mid-edit was 
 rich → HTML does **not** reseed: the toolbar is only up while a `SuperEditor` is mounted, and it is
 still holding the composer a reseed would dispose.
 
-**A consequence on the email surfaces.** A *customised* template that contains a table opens as
-source in Templates & Reminders and in Send Email, without chips. That is the right trade — one
+**A consequence on the email surfaces.** A *customised* template with a table at its top level
+opens in the document, the table drawn and the chips live around it; one with a table it can't cut
+out opens as source in Templates & Reminders and in Send Email, without chips. That is the right trade — one
 edited word there used to send the flattened table — and it is not the common case: none of the
 server's default templates contains a table (`EmailTemplateDefaults.php`), and Send Email's default
 body is the template's own body, not the wrapped email (`TemplateEngine.php:169`). "Insert variable"
@@ -310,6 +314,26 @@ all they had, and the only way to see the result was the PDF below.
 It renders `_held`, not the box's text, in which embedded images are cut short, and always on white:
 the colours in pasted HTML are chosen for paper. It is an `HtmlWidget`, not a web view, since several
 can sit on one form. Inline styles apply; a `<style>` block does not.
+
+## A top-level table is cut out whole and written back as stored
+
+**`documentFromStoredValue` (`editor_html.dart`) cuts every top-level `<table>…</table>` out of the stored value before anything is folded, and each becomes one `HtmlTableNode` (`lib/utils/html_table.dart`) holding the stored string; `htmlFromEditorDocument` writes it back as `wireHtmlFromSource(stored)`.** No edit anywhere else in the field can rewrite a table, because nothing ever parses it into a model: the only change on the way out is the source box's line-break rule (a `\n` between tags dropped, one between words a `<br>`), which keeps "the output never contains a newline" and is what the server does for the web app anyway. The PDF then prints the same table, minus the blank line `nl2br` used to put above a pretty-printed one.
+
+`splitTopLevelTables` is a scanner, not a regex: quote-aware (`title="a > b"`), nesting-aware (a table in a cell belongs to its outer table), case-insensitive, and it skips comments and `<style>` / `<script>` text at any depth. It stops at the last `>`, so a long value of unclosed brackets is linear, and a value with no table markup never reaches it: `richEditorCannotHold` and `documentFromStoredValue` take their old path for it, unchanged. "Top level" means no element is open around the table, except a `<p>`, which a table closes as every HTML parser closes it. A table inside a list item, a quote, a `<div>` whose attributes would be lost, or unbalanced table markup returns null, and `richEditorCannotHold` (now asked per segment) sends the value to source as before. It never rewrites what it finds, so it accepts any attribute syntax, smart quotes included: the three shapes that used to come out blank (#174) open as tables.
+
+The pieces of the seed that compare or test the value had to learn about the block. `_serialize` passes `HtmlTableMarkdownSerializer`, which writes a one-line stand-in keyed by the table's content, because super_editor's markdown serializer skips a node nobody claims and a table's removal compared equal to nothing having happened. "Blank" (`_isBlankStored`) asks for a liftable table as well as an empty fold, since a fresh table from the web app has only empty cells and folds to `''`. The default template is lifted the same way as the value. An untouched field holding a table answers `MarkdownFieldController.flush()` with null, the documented "nothing to flush", so "Save as default" hands company settings the stored footer rather than one with its line breaks resolved. An empty paragraph sits before a table that opens the document, after one that ends it and between two that touch, so the caret always has somewhere to go; the writer drops a blank paragraph at either end, as it always did, and a padding paragraph anywhere while it is still the node the opener made, so opening and saving adds nothing. The mark is an `Expando` on that node instance, not metadata: super_editor copies a paragraph's metadata on Enter, so a blank line the user typed would have inherited a metadata mark, while any edit makes a new node, which carries no `Expando` entry. Something stored between two tables that folds to nothing (`<p></p>`, `<br>`, the web app's way to keep them apart) opens as an unmarked blank paragraph and is written back as `<p></p>`.
+
+Proven over the shapes the server actually stores. `kStoredTableCorpus` (`test/_html_table_fixtures.dart`) is generated by `tool/purify_check.php`, which runs the real `Purify::clean` out of the server checkout: TipTap with resized columns, TinyMCE pretty-printed, hand-written with `nowrap` and inline styles, a three-column presentation footer, merged cells under a `<thead>`, a list and a paragraph in one cell, a nested table, TipTap 3.35.1's fresh insert, `&nbsp;` cells, a code block in a cell, two adjacent tables. `notes_tables_test.dart` asserts for each: it opens as one block per table, is written back as stored untouched and after an edit around it, open-and-save is a fixed point, and what it writes opens as the same tables (a draft restore). `notes_tables_server_test.dart` sends every output through the same oracle and asserts the server stores exactly what the editor sent; like `totals_parity_test.dart` it reports SKIPPED, never passed, without PHP and the checkout, so CI does not run it.
+
+## A table is deletable, and every removal is offered back
+
+**A table block stays deletable, as a table is in the web app, and `MarkdownTextField` offers each removal back with "Table deleted · Undo", whatever removed it.** Making it non-deletable (`NodeMetadata.isDeletable: false`) was tried and measured: the table then survived every path, but Backspace at the start of the paragraph after it merged that paragraph into the one *above* the table (`mergeTextNodeWithUpstreamTextNode` skips a non-deletable block), on macOS, Android and iOS alike, and a range deletion moved the text after the table above it. Deletable, super_editor behaves as TipTap does: Backspace after a table moves the caret onto it, a second Backspace removes it (replacing it with an empty paragraph that keeps its node id), and nothing jumps. super_editor's history is off in this app, so the safety net is the Undo: `_offerTableUndo` reads `NodeRemovedEvent`s off every document change, so Backspace, a range deletion, typing over one and a cut are all covered by one hook. One toast per change, its action marked `undo: true`: the toast controller merges identical toasts and keeps only the newest action, which lost the first of two tables deleted together, and an undo action is never merged (and ⌘Z runs it). Its Undo restores every table the change took, in document order, each under a new id into the empty paragraph super_editor left in its place (it keeps the table's id), else after the nearest node before it that still exists (`_nodeOrder`, a snapshot of the order before each change; a table restored by the same Undo counts), else first. When the change emptied the body and the default came back before the tap, Undo restores the value from before the change, as the chip Undo does. Pinned by `markdown_text_field_tables_test.dart`.
+
+## A table is drawn on paper, from its stored HTML
+
+**`HtmlTableComponentBuilder` (`notes_table_block.dart`) draws a table block with `HtmlWidget`, on white in either theme, with pointers passing through to the editor; it is registered on the `SuperEditor` and the `SuperReader` alike.** White, as the source Preview is and the PDF prints it: a stored table's own colours are chosen for paper. `HtmlWidget` lays out `colspan` / `rowspan`, borders, `text-align` and block content in cells; what it leaves out is supplied by a `customStylesBuilder` from the web app editor's own table CSS (`TipTapEditor.tsx`): a 1 px grid and a filled header, neither for `role="presentation"`, and no margin on the `<p>` TipTap puts in every cell (with one, every row was three lines tall). It does not read a `<colgroup>`; the first row's cells get their column's width from it, and `HtmlWidget` still spreads the columns within the table's own width, so a resized TipTap table shows its total width but even columns. The PDF is the server's render and is unaffected. The table is capped at the field's width (so `%` resolves against it) and keeps a `px` width it was given, and one wider than the field scales down to fit: a document block cannot scroll sideways. It keeps the stored direction, left to right (`// rtl: physical`), and a screen reader reads its words.
+
+A tap on a table, in the reader (an exact hit in `_enterEditing`) or the editor (`_HtmlTableTapDelegate`), switches the field to its source, where the cells can be edited, with the strip's way back open: the document holds the table, so nothing forces source. The table editor replaces that.
 
 ## A notes field shows its cascade default only over a value that is truly `''`
 

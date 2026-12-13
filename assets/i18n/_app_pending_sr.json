@@ -3650,5 +3650,6 @@
   "keyring_app_folder_confirm": "Čuvati ključ u fascikli aplikacije?",
   "keyring_app_folder_confirm_action": "Čuvaj ga tamo",
   "keyring_app_folder_refused": "Ovde to nije moguće: podaci koji su već na ovom uređaju otvaraju se samo ključem iz vašeg priveska ključeva. Sve što je već sinhronizovano bezbedno je na vašem serveru.",
-  "keyring_app_folder_failed": "Ključ nije bilo moguće sačuvati u fascikli aplikacije."
+  "keyring_app_folder_failed": "Ključ nije bilo moguće sačuvati u fascikli aplikacije.",
+  "table_deleted": "Tabela je obrisana"
 }

@@ -3651,5 +3651,6 @@
   "keyring_app_folder_confirm": "هل تريد حفظ المفتاح في مجلد التطبيق؟",
   "keyring_app_folder_confirm_action": "احفظه هناك",
   "keyring_app_folder_refused": "هذا غير ممكن هنا: البيانات الموجودة على هذا الجهاز لا تُفتح إلا بالمفتاح الموجود في سلسلة المفاتيح. كل ما تمت مزامنته آمن على خادمك.",
-  "keyring_app_folder_failed": "تعذّر حفظ المفتاح في مجلد التطبيق."
+  "keyring_app_folder_failed": "تعذّر حفظ المفتاح في مجلد التطبيق.",
+  "table_deleted": "تم حذف الجدول"
 }

@@ -3734,5 +3734,6 @@
   "keyring_app_folder_confirm": "Želite ključ hraniti v mapi aplikacije?",
   "keyring_app_folder_confirm_action": "Hrani ga tam",
   "keyring_app_folder_refused": "Tu to ni mogoče: podatki, ki so že v tej napravi, se odprejo le s ključem iz vašega obeska za ključe. Vse, kar je že sinhronizirano, je varno na vašem strežniku.",
-  "keyring_app_folder_failed": "Ključa ni bilo mogoče hraniti v mapi aplikacije."
+  "keyring_app_folder_failed": "Ključa ni bilo mogoče hraniti v mapi aplikacije.",
+  "table_deleted": "Tabela izbrisana"
 }

@@ -3693,5 +3693,6 @@
   "keyring_app_folder_confirm": "Laikyti raktą programos aplanke?",
   "keyring_app_folder_confirm_action": "Laikyti ten",
   "keyring_app_folder_refused": "Čia tai neįmanoma: šiame įrenginyje jau esantys duomenys atsidaro tik su raktu iš jūsų raktinės. Viskas, kas jau sinchronizuota, saugiai laikoma jūsų serveryje.",
-  "keyring_app_folder_failed": "Nepavyko laikyti rakto programos aplanke."
+  "keyring_app_folder_failed": "Nepavyko laikyti rakto programos aplanke.",
+  "table_deleted": "Lentelė ištrinta"
 }

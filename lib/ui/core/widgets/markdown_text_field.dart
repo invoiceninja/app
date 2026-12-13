@@ -17,6 +17,7 @@ import 'package:admin/ui/core/utils/text_input_focus.dart';
 import 'package:admin/ui/core/widgets/back_dismissible_menu_anchor.dart';
 import 'package:admin/ui/core/widgets/field_action_button.dart';
 import 'package:admin/ui/core/widgets/html_inline_svg.dart';
+import 'package:admin/ui/core/widgets/notes_table_block.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/selection_edge_affinity.dart';
 import 'package:admin/ui/core/widgets/template_variables/markdown_template_variables.dart';
@@ -25,6 +26,7 @@ import 'package:admin/ui/core/widgets/template_variables/template_variable_chip.
 import 'package:admin/ui/core/widgets/template_variables/template_variable_picker.dart';
 import 'package:admin/utils/editor_html.dart';
 import 'package:admin/utils/html_source.dart';
+import 'package:admin/utils/html_table.dart';
 import 'package:admin/utils/legacy_html_markdown.dart';
 
 /// Handle the host can pass into [MarkdownTextField] to force the
@@ -72,9 +74,13 @@ class MarkdownFieldController {
 /// Plain text and legacy markdown still load correctly; they are rewritten to
 /// HTML on the user's first real edit, never merely by being opened.
 ///
+/// **A table at the top level of the value is held whole** (`HtmlTableNode`,
+/// `documentFromStoredValue`): drawn from its stored string and written back
+/// as stored, so no edit around it can rewrite it.
+///
 /// **A value the document cannot hold is shown as its own HTML instead**
-/// (invoiceninja/app#174): one containing a table, or one the fold would
-/// silently delete text from — see `richEditorCannotHold`. The frame then
+/// (invoiceninja/app#174): one with a table it can't cut out cleanly, or one
+/// the fold would silently delete text from — see `richEditorCannotHold`. The frame then
 /// hosts a plain source box holding the stored string verbatim, and nothing
 /// about it is converted in either direction except line breaks on the way out
 /// (`wireHtmlFromSource`). Any other field can be switched to its source from
@@ -462,13 +468,22 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
     _debounce = null;
     final value = _emitCurrent();
     _reportEditing(false);
-    return _htmlMode && !_emittedSinceSeed ? null : value;
+    if (_emittedSinceSeed) return value;
+    // Untouched. A source box has nothing to flush; nor has a document
+    // holding a table, whose canonical form would resolve the table's line
+    // breaks and hand "Save as default" a footer nobody changed.
+    if (_htmlMode || _document.any((node) => node is HtmlTableNode)) {
+      return null;
+    }
+    return value;
   }
 
   /// Every serialize goes through here: chips back into tokens, stray U+FFFC
   /// dropped — the markdown serializer knows nothing of placeholders.
-  String _serialize() =>
-      serializeDocumentToMarkdown(detokenizeTemplateVariables(_document));
+  String _serialize() => serializeDocumentToMarkdown(
+    detokenizeTemplateVariables(_document),
+    customNodeSerializers: _kNodeSerializers,
+  );
 
   /// The value the parent should hold, given the markdown [md] this document
   /// currently serializes to: `''` when that is the default template (so
@@ -683,22 +698,31 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
       _composer.dispose();
     }
 
-    final sanitized = _sanitize(value);
     final defaultMarkdown = _sanitize(widget.defaultValue ?? '');
+    // Blank means nothing to show. Asked of the fold, and of the tables the
+    // fold would flatten: a fresh table from the web app has only empty cells,
+    // so its fold is '' although there is a table to show.
+    final valueBlank = _isBlankStored(value);
+    final defaultBlank = _isBlankStored(widget.defaultValue ?? '');
     // An empty value shows the default template, when there is one.
-    final source = sanitized.isEmpty ? defaultMarkdown : sanitized;
     final scope = widget.templateVariables;
     // super_editor's visitor throws on a few malformed shapes. That used to
     // take the whole field down; a value the document cannot even be built
     // from is now simply one more that is shown as source (below).
-    final parsed = source.isEmpty ? null : _tryDeserialize(source);
-    final seedFailed = source.isNotEmpty && parsed == null;
+    // Built from the value as stored, not from its fold: a top-level table is
+    // cut out whole before anything is folded (`documentFromStoredValue`).
+    final sourceBlank = valueBlank && defaultBlank;
+    final parsed = sourceBlank
+        ? null
+        : _tryDocument(valueBlank ? widget.defaultValue ?? '' : value);
+    final seedFailed = !sourceBlank && parsed == null;
     var document = parsed ?? MutableDocument.empty();
     // Every field: undo linkify's `$client.name` → link corruption in content
     // saved while it was live. Before the baseline, so it emits nothing.
     document = healTemplateVariableLinks(document);
     if (scope != null) document = tokenizeTemplateVariables(document, scope);
     _document = document;
+    _recordNodeOrder();
     _composer = MutableDocumentComposer();
     // Disposed with the composer on the next reseed, listener and all.
     _composer.selectionNotifier.addListener(_scheduleCaretReveal);
@@ -714,13 +738,17 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
           document: editContext.document,
           onChipTap: (hit) => _onChipTap(hit, fromEditor: true),
         ),
+      (editContext) => _HtmlTableTapDelegate(
+        document: editContext.document,
+        onTableTap: _onTableTap,
+      ),
       superEditorLaunchLinkTapHandlerFactory,
     ];
     _document.addListener(_onDocumentChange);
-    final defaultDocument = defaultMarkdown.isEmpty
+    final defaultDocument = defaultBlank
         ? null
-        : _tryDeserialize(defaultMarkdown);
-    _defaultSerialized = defaultMarkdown.isEmpty
+        : _tryDocument(widget.defaultValue ?? '');
+    _defaultSerialized = defaultBlank
         ? null
         // A default that will not parse still *is* a default — the badge, the
         // caption and "an empty value means the default" all hang off this
@@ -729,6 +757,7 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
         ? defaultMarkdown
         : serializeDocumentToMarkdown(
             healTemplateVariableLinks(defaultDocument),
+            customNodeSerializers: _kNodeSerializers,
           );
     // Baseline against what the editor would actually serialize right now —
     // not against the unsanitized input. The deserialize → serialize round
@@ -741,7 +770,7 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
     // stored as legacy plain text or markdown is rewritten on the user's first
     // real edit, never merely by being opened or saved untouched — the
     // `md == _lastSerialized` guard in `_emitCurrent` is what makes that true.
-    final showsDefault = sanitized.isEmpty && _defaultSerialized != null;
+    final showsDefault = valueBlank && _defaultSerialized != null;
     _lastEmitted = showsDefault ? '' : _valueFor(_lastSerialized);
     _held = value;
     _emittedSinceSeed = false;
@@ -772,9 +801,11 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
     _isApplyingExternal = false;
   }
 
-  MutableDocument? _tryDeserialize(String markdown) {
+  /// The document [stored] opens as, or null when it cannot be built (the
+  /// field then shows the value as source).
+  MutableDocument? _tryDocument(String stored) {
     try {
-      return deserializeMarkdownToDocument(markdown);
+      return documentFromStoredValue(stored);
     } catch (_) {
       return null;
     }
@@ -785,6 +816,11 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
   /// render as literal text — it takes its whole block out of the document —
   /// so this runs on every seed. See `markdownFromLegacyHtml`.
   String _sanitize(String md) => markdownFromLegacyHtml(md);
+
+  /// Whether a stored value has nothing to show: its fold is empty and it
+  /// holds no table the document would show.
+  bool _isBlankStored(String value) =>
+      _sanitize(value).isEmpty && !hasLiftableTable(value);
 
   /// The source box's `onChanged` — [_onDocumentChange] for the other mode,
   /// deliberately the same three steps. Wired through `TextField.onChanged`
@@ -797,10 +833,11 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
     if (mounted) const UserActivityNotification().dispatch(context);
   }
 
-  void _onDocumentChange(DocumentChangeLog _) {
+  void _onDocumentChange(DocumentChangeLog log) {
     // The document is hidden behind the source box and is not the value; an
     // edit to it there (a late chip Undo) must not be emitted over the source.
     if (_isApplyingExternal || _htmlMode) return;
+    _offerTableUndo(log);
     // Before the debounce: a host whose dirty flag is read during build can't
     // wait for `onChanged`. `_isApplyingExternal` above is what keeps this to
     // genuine user edits — a seed installs a *new* document and this listener
@@ -814,6 +851,96 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
     // document is no `TextEditingController`, and a soft keyboard sends no
     // key events. Same `_isApplyingExternal` gate — a reseed is not the user.
     if (mounted) const UserActivityNotification().dispatch(context);
+  }
+
+  /// The document's node ids in order, as of the last change. A removal event
+  /// names the node but not its place, and the place is what Undo needs.
+  List<String> _nodeOrder = const [];
+
+  void _recordNodeOrder() =>
+      _nodeOrder = [for (final node in _document) node.id];
+
+  /// A table can leave the document by any of the ways a block can: a second
+  /// Backspace after it, a range deletion or typing over one, a cut. It is
+  /// deletable, as in the web app, and super_editor's history is off in this
+  /// app, so each removal is offered back, from wherever it came: one toast per
+  /// change, whose Undo restores every table that change took, in order.
+  ///
+  /// Each goes back into the empty paragraph super_editor left in its place
+  /// (it keeps the table's id), else after the nearest node before it that
+  /// still exists, a table restored by the same Undo included. A change that
+  /// emptied the body and brought the default back is undone as the chip Undo
+  /// does it: the value from before the change is restored.
+  void _offerTableUndo(DocumentChangeLog log) {
+    final order = _nodeOrder;
+    _recordNodeOrder();
+    final removed = [
+      for (final change in log.changes)
+        if (change is NodeRemovedEvent && change.removedNode is HtmlTableNode)
+          change.removedNode as HtmlTableNode,
+    ]..sort((a, b) => order.indexOf(a.id).compareTo(order.indexOf(b.id)));
+    if (removed.isEmpty || !mounted) return;
+    final document = _document;
+    final valueBefore = _lastEmitted;
+    var done = false;
+    Notify.info(
+      context,
+      context.tr('table_deleted'),
+      action: NotifyAction(context.tr('undo'), undo: true, () {
+        if (!mounted || _htmlMode || done) return;
+        if (!identical(document, _document)) {
+          // Only our own reseed of the default is undone, and only while the
+          // default is untouched; any other reseed was a later choice.
+          if (identical(document, _clearedDocument) &&
+              _serialize() == _defaultSerialized) {
+            done = true;
+            _restore(valueBefore);
+          }
+          return;
+        }
+        done = true;
+        // Old id -> the id it is back under (a new one, or the paragraph that
+        // kept it), for the tables after it to anchor on.
+        final back = <String, String>{};
+        final present = {for (final node in _document) node.id};
+        final requests = <EditRequest>[];
+        for (final table in removed) {
+          final again = HtmlTableNode(
+            id: Editor.createNodeId(),
+            html: table.html,
+          );
+          back[table.id] = again.id;
+          final stand = _document.getNodeById(table.id);
+          if (stand is ParagraphNode && stand.text.toPlainText().isEmpty) {
+            requests.add(
+              ReplaceNodeRequest(existingNodeId: table.id, newNode: again),
+            );
+            continue;
+          }
+          String? anchor;
+          for (var i = order.indexOf(table.id) - 1; i >= 0; i--) {
+            final id = order[i];
+            if (back.containsKey(id)) {
+              anchor = back[id];
+              break;
+            }
+            if (present.contains(id)) {
+              anchor = id;
+              break;
+            }
+          }
+          requests.add(
+            anchor == null
+                ? InsertNodeAtIndexRequest(nodeIndex: 0, newNode: again)
+                : InsertNodeAfterNodeRequest(
+                    existingNodeId: anchor,
+                    newNode: again,
+                  ),
+          );
+        }
+        _editor.execute(requests);
+      }),
+    );
   }
 
   void _reportEditing(bool editing) {
@@ -1113,6 +1240,26 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
     return true;
   }
 
+  /// Whether [globalPosition] is on a table in the reader: an exact hit, not
+  /// the nearest position, so a tap beside a table still places the caret.
+  bool _readerTableAt(Offset globalPosition) {
+    final Object? layout = _readerLayoutKey.currentState;
+    if (layout is! DocumentLayout) return false;
+    final position = layout.getDocumentPositionAtOffset(
+      layout.getDocumentOffsetFromAncestorOffset(globalPosition),
+    );
+    return position != null &&
+        _document.getNodeById(position.nodeId) is HtmlTableNode;
+  }
+
+  /// A tap on a table. Its cells can't be edited in the document, so for now
+  /// the field shows its source, where they can, and the strip above the box
+  /// is the way back. (The table editor will open here instead.)
+  void _onTableTap() {
+    if (!widget.enabled || widget.readOnly || _htmlMode) return;
+    _showSource();
+  }
+
   /// The document position under [globalPosition], from the reader's layout.
   /// Null when the reader isn't laid out yet (or this is the editor already).
   DocumentPosition? _readerPositionAt(Offset globalPosition) {
@@ -1270,6 +1417,10 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
   /// taps straight from one markdown field to another.
   void _enterEditing({Offset? at}) {
     if (_editing) return;
+    if (at != null && _readerTableAt(at)) {
+      _onTableTap();
+      return;
+    }
     // Where the user actually pointed, resolved against the READER's layout —
     // the editor doesn't exist yet. Captured here because the reader is torn
     // down in the same frame the editor mounts.
@@ -1636,6 +1787,7 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
                     editor: _editor,
                     focusNode: _focusNode,
                     documentLayoutKey: _editorLayoutKey,
+                    componentBuilders: _kComponentBuilders,
                     // The reader had no editing focus to hand over, so grab focus on
                     // mount ([_takeFocusOnMount] where this is dropped). Caret lands at the document edge rather than the exact
                     // tap offset — an accepted tradeoff for never colliding IME
@@ -1664,6 +1816,7 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
                 : SuperReader(
                     editor: _editor,
                     documentLayoutKey: _readerLayoutKey,
+                    componentBuilders: _kComponentBuilders,
                     stylesheet: _buildStylesheet(t, muted: _showingDefault),
                   ),
           );
@@ -2037,6 +2190,43 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
     );
   }
 }
+
+/// The field's own blocks (a stored table) ahead of super_editor's.
+final _kComponentBuilders = <ComponentBuilder>[
+  const HtmlTableComponentBuilder(),
+  ...defaultComponentBuilders,
+];
+
+/// A tap on a table in the live editor, handed to the field instead of
+/// placing the caret on it.
+class _HtmlTableTapDelegate extends ContentTapDelegate {
+  _HtmlTableTapDelegate({required this.document, required this.onTableTap});
+
+  final Document document;
+  final VoidCallback onTableTap;
+
+  @override
+  TapHandlingInstruction onTap(DocumentTapDetails details) {
+    // An exact hit: a tap beside a table still places the caret there.
+    final position = details.documentLayout.getDocumentPositionAtOffset(
+      details.layoutOffset,
+    );
+    if (position == null ||
+        document.getNodeById(position.nodeId) is! HtmlTableNode) {
+      return TapHandlingInstruction.continueHandling;
+    }
+    onTableTap();
+    return TapHandlingInstruction.halt;
+  }
+}
+
+/// Serializers for this field's own node types, on top of super_editor's, for
+/// the markdown every internal comparison runs on. super_editor's serializer
+/// skips a node nobody claims, so a table's removal would otherwise compare
+/// equal to nothing having happened.
+const _kNodeSerializers = <DocumentNodeMarkdownSerializer>[
+  HtmlTableMarkdownSerializer(),
+];
 
 /// Block type, font size and top padding for each heading level.
 const _kHeadingStyles = <(String, double, double)>[

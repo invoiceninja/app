@@ -3690,5 +3690,6 @@
   "keyring_app_folder_confirm": "Tárolja a kulcsot az alkalmazás mappájában?",
   "keyring_app_folder_confirm_action": "Tárolás ott",
   "keyring_app_folder_refused": "Ez itt nem lehetséges: az eszközön már meglévő adatok csak a kulcstartójában lévő kulccsal nyithatók meg. Minden már szinkronizált adat biztonságban van a szerverén.",
-  "keyring_app_folder_failed": "Nem sikerült a kulcsot az alkalmazás mappájában tárolni."
+  "keyring_app_folder_failed": "Nem sikerült a kulcsot az alkalmazás mappájában tárolni.",
+  "table_deleted": "Táblázat törölve"
 }

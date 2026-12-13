@@ -3651,5 +3651,6 @@
   "keyring_app_folder_confirm": "Guardar a chave na pasta da aplicação?",
   "keyring_app_folder_confirm_action": "Guardar lá",
   "keyring_app_folder_refused": "Não é possível aqui: os dados que já existem neste dispositivo só abrem com a chave do seu porta-chaves. Tudo o que já foi sincronizado está seguro no seu servidor.",
-  "keyring_app_folder_failed": "Não foi possível guardar a chave na pasta da aplicação."
+  "keyring_app_folder_failed": "Não foi possível guardar a chave na pasta da aplicação.",
+  "table_deleted": "Tabela eliminada"
 }

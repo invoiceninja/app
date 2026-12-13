@@ -3742,5 +3742,6 @@
   "keyring_app_folder_confirm": "Keep the key in the app's folder?",
   "keyring_app_folder_confirm_action": "Keep it there",
   "keyring_app_folder_refused": "That isn't possible here: the data already on this device opens only with the key in your keyring. Anything already synced is safe on your server.",
-  "keyring_app_folder_failed": "Couldn't keep the key in the app's folder."
+  "keyring_app_folder_failed": "Couldn't keep the key in the app's folder.",
+  "table_deleted": "Table deleted"
 }

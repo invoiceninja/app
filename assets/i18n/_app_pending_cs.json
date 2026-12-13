@@ -3742,5 +3742,6 @@
   "keyring_app_folder_confirm": "Uchovávat klíč ve složce aplikace?",
   "keyring_app_folder_confirm_action": "Uchovávat tam",
   "keyring_app_folder_refused": "Zde to není možné: data, která už v tomto zařízení jsou, lze otevřít jen klíčem z vaší klíčenky. Vše, co už je synchronizováno, je na vašem serveru v bezpečí.",
-  "keyring_app_folder_failed": "Klíč se nepodařilo uložit do složky aplikace."
+  "keyring_app_folder_failed": "Klíč se nepodařilo uložit do složky aplikace.",
+  "table_deleted": "Tabulka byla smazána"
 }

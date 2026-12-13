@@ -40,6 +40,7 @@ library;
 import 'package:super_editor/super_editor.dart';
 
 import 'package:admin/utils/html_source.dart';
+import 'package:admin/utils/html_table.dart';
 import 'package:admin/utils/legacy_html_markdown.dart';
 import 'package:admin/utils/notes_html.dart';
 
@@ -92,6 +93,25 @@ String htmlFromEditableValue(String value) => htmlFromEditorDocument(
 /// keeps the cost of this off every plain-text note.
 bool richEditorCannotHold(String value) {
   if (!value.contains('<')) return false;
+  // No table: exactly the question it always was.
+  if (!hasTableMarkup(value)) return _textCannotHold(value);
+  // A table at the top level is cut out and held whole ([documentFromStoredValue]);
+  // the question is then asked of the HTML around it.
+  final segments = splitTopLevelTables(value);
+  if (segments == null) return true;
+  for (final segment in segments) {
+    if (segment is StoredTextSegment && _textCannotHold(segment.html)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/// [richEditorCannotHold] for HTML with no liftable table in it. Table markup
+/// left in it — a table inside a list item, an unbalanced `<td>` — is still
+/// the #174 case: the fold would flatten or delete it.
+bool _textCannotHold(String value) {
+  if (!value.contains('<')) return false;
   if (hasTableMarkup(value)) return true;
   final folded = markdownFromLegacyHtml(value);
   if (foldLeftRawHtmlBlock(folded)) return true;
@@ -109,6 +129,67 @@ bool richEditorCannotHold(String value) {
     return true;
   }
 }
+
+/// The document a stored notes value opens as.
+///
+/// Top-level tables are cut out whole ([splitTopLevelTables]) and become one
+/// [HtmlTableNode] each, holding the stored string; everything around them is
+/// folded and deserialized as it always was, segment by segment. Without a
+/// table this is exactly `deserializeMarkdownToDocument(markdownFromLegacyHtml(value))`.
+///
+/// An empty paragraph goes before a table that opens the document, after one
+/// that ends it, and between two that touch, so there is always somewhere to
+/// put the caret. The writer leaves out a blank paragraph at either end, as it
+/// always has, and one of these padding paragraphs anywhere while it is the
+/// node the opener made ([_kTablePadding]), so opening and saving adds
+/// nothing. A blank line stored between two tables is the user's, and stays.
+///
+/// Throws what the deserializer throws; the caller shows the value as source.
+MutableDocument documentFromStoredValue(String value) {
+  final segments = hasTableMarkup(value) ? splitTopLevelTables(value) : null;
+  if (segments == null || !segments.any((s) => s is StoredTableSegment)) {
+    return deserializeMarkdownToDocument(markdownFromLegacyHtml(value));
+  }
+  final nodes = <DocumentNode>[];
+  ParagraphNode padding() {
+    final node = ParagraphNode(
+      id: Editor.createNodeId(),
+      text: AttributedText(),
+    );
+    _kTablePadding[node] = true;
+    return node;
+  }
+
+  for (final (index, segment) in segments.indexed) {
+    switch (segment) {
+      case StoredTableSegment(:final html):
+        if (nodes.isEmpty || nodes.last is HtmlTableNode) nodes.add(padding());
+        nodes.add(HtmlTableNode(id: Editor.createNodeId(), html: html));
+      case StoredTextSegment(:final html):
+        final markdown = markdownFromLegacyHtml(html);
+        if (markdown.trim().isNotEmpty) {
+          nodes.addAll(deserializeMarkdownToDocument(markdown));
+        } else if (html.trim().isNotEmpty &&
+            index > 0 &&
+            index < segments.length - 1) {
+          // Something stood between two tables that folds to nothing: a
+          // `<p></p>` or a `<br>`, the web app's way to keep them apart. A
+          // blank line of the user's, which the writer keeps.
+          nodes.add(
+            ParagraphNode(id: Editor.createNodeId(), text: AttributedText()),
+          );
+        }
+    }
+  }
+  if (nodes.last is HtmlTableNode) nodes.add(padding());
+  return MutableDocument(nodes: nodes);
+}
+
+/// The empty paragraphs [documentFromStoredValue] puts beside a table, marked
+/// on the node instance, not in its metadata: super_editor copies a
+/// paragraph's metadata on Enter, and a blank line the user typed would have
+/// inherited it, but any edit makes a new node, which carries no mark.
+final _kTablePadding = Expando<bool>('table padding');
 
 /// Renders [document] as the HTML to store.
 ///
@@ -144,7 +225,8 @@ String htmlFromEditorDocument(Document document) {
       }
       continue;
     }
-    _writeBlock(buffer, node);
+    // The paragraph the editor keeps between two tables, untouched.
+    if (_kTablePadding[node] != true) _writeBlock(buffer, node);
     i++;
   }
   return buffer.toString();
@@ -154,6 +236,13 @@ bool _isBlankParagraph(DocumentNode node) =>
     node is ParagraphNode && node.text.toPlainText().trim().isEmpty;
 
 void _writeBlock(StringBuffer buffer, DocumentNode node) {
+  if (node is HtmlTableNode) {
+    // As stored. Only its line breaks are resolved, by the rule the source
+    // box uses: the server `nl2br`s these fields on the PDF path, and this
+    // writer's output never contains a newline.
+    buffer.write(wireHtmlFromSource(node.html));
+    return;
+  }
   if (node is ParagraphNode) {
     final blockType = node.getMetadataValue('blockType');
     final heading = _kHeadingTags[blockType];

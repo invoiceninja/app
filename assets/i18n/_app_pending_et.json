@@ -3651,5 +3651,6 @@
   "keyring_app_folder_confirm": "Kas hoida võtit rakenduse kaustas?",
   "keyring_app_folder_confirm_action": "Hoia seal",
   "keyring_app_folder_refused": "See pole siin võimalik: selles seadmes juba olevad andmed avanevad ainult sinu võtmerõngas oleva võtmega. Kõik juba sünkroonitu on sinu serveris turvaliselt alles.",
-  "keyring_app_folder_failed": "Võtit ei õnnestunud rakenduse kaustas hoida."
+  "keyring_app_folder_failed": "Võtit ei õnnestunud rakenduse kaustas hoida.",
+  "table_deleted": "Tabel kustutatud"
 }

@@ -3663,5 +3663,6 @@
   "keyring_app_folder_confirm": "Hou die sleutel in die toep se vouer?",
   "keyring_app_folder_confirm_action": "Hou dit daar",
   "keyring_app_folder_refused": "Dit is nie hier moontlik nie: die data wat reeds op hierdie toestel is, maak net oop met die sleutel in jou sleutelring. Alles wat reeds gesinkroniseer is, is veilig op jou bediener.",
-  "keyring_app_folder_failed": "Kon nie die sleutel in die toep se vouer hou nie."
+  "keyring_app_folder_failed": "Kon nie die sleutel in die toep se vouer hou nie.",
+  "table_deleted": "Tabel uitgevee"
 }
