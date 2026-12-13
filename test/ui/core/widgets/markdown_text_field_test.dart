@@ -3,6 +3,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart' as legacy show Theme;
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:super_editor/super_editor.dart';
 
@@ -415,6 +416,40 @@ void main() {
     await tester.pump();
     final paragraph = tester.getRect(find.byType(TextComponent).first);
     expect(paragraph.width, greaterThan(900));
+  });
+
+  testWidgets('the text is in the app\'s font, with its script fallbacks', (
+    tester,
+  ) async {
+    // super_editor does not inherit the ambient text style: with no family
+    // the notes drew in the platform's system font.
+    await tester.pumpWidget(
+      wrap(
+        MarkdownTextField(
+          label: 'Terms',
+          initialValue: '<p>Hello</p>',
+          onChanged: (_) {},
+        ),
+      ),
+    );
+    await tester.pump();
+    final paragraph = tester.allRenderObjects
+        .whereType<RenderParagraph>()
+        .firstWhere((p) => p.text.toPlainText().contains('Hello'));
+    TextStyle? styleOf(InlineSpan span) {
+      if (span is TextSpan) {
+        if (span.text?.contains('Hello') ?? false) return span.style;
+        for (final child in span.children ?? const <InlineSpan>[]) {
+          final found = styleOf(child);
+          if (found != null) return span.style?.merge(found) ?? found;
+        }
+      }
+      return null;
+    }
+
+    final style = styleOf(paragraph.text);
+    expect(style?.fontFamily, kSansFontFamily);
+    expect(style?.fontFamilyFallback, kScriptFallbackFonts);
   });
 
   testWidgets('a pasted email keeps its line breaks, as HTML', (tester) async {

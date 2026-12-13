@@ -2311,6 +2311,12 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
               vertical: InSpacing.xs,
             ),
             Styles.textStyle: TextStyle(
+              // The app's face and its bundled script fallbacks, as the theme
+              // sets them everywhere else: super_editor does not inherit the
+              // ambient text style, so with no family the notes drew in the
+              // platform's system font (and, on the web, a fetched one).
+              fontFamily: kSansFontFamily,
+              fontFamilyFallback: kScriptFallbackFonts,
               // The untouched default template reads muted.
               color: muted ? t.ink2 : t.ink,
               fontSize: 14,
