@@ -99,7 +99,10 @@ Accounts and **roles** that must exist before any credential can be minted. The 
 > secret (`IOS_WATCH_APPSTORE_PROVISIONING_PROFILE_BASE64`,
 > `IOS_WATCH_WIDGETS_APPSTORE_PROVISIONING_PROFILE_BASE64`). Until both
 > secrets are set the dispatch does **not** fail: it archives without the
-> watch app and says so as a warning.
+> watch app and says so as a warning. Once a build carries the watch app,
+> **App Store Connect needs Apple Watch screenshots** (the app's version page,
+> Apple Watch tab) before that version can be submitted for review —
+> TestFlight doesn't need them.
 >
 > **The macOS widgets add the same on the Mac side:** the Mac app and its
 > widgets share a team-prefixed App Group,
