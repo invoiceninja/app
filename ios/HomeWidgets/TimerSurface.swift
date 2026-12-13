@@ -385,3 +385,19 @@ enum TimerCommand {
     ["v": 1, "id": UUID().uuidString, "kind": kind, "userId": userId, "at": ms(at)]
   }
 }
+
+/// Whether the iPhone leaves its 8-hour "Still on it?" reminder to the watch
+/// (one owner per notification, D11; docs/watch-apps.md). Only when the
+/// watch app has proven alive lately — it sent a look or a command within
+/// [aliveWindow] — so a watch app that installed itself and never ran costs
+/// nobody the reminder; and never with "Still on it?" set to Never, since
+/// the watch then never asks while the Live Activity still ends at 8 hours.
+enum WatchReminderPolicy {
+  static let aliveWindow: TimeInterval = 7 * 24 * 3600
+
+  static func leaveToWatch(block: TimerSurface?, heardAt: Date?, now: Date) -> Bool {
+    guard let block, block.watch, block.stillOnItAfter != nil, let heardAt else { return false }
+    let since = now.timeIntervalSince(heardAt)
+    return since <= aliveWindow && since >= -300
+  }
+}

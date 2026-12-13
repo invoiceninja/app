@@ -130,6 +130,13 @@ enum WatchRelayCore {
     CFGetTypeID(n) == CFBooleanGetTypeID()
   }
 
+  /// Whether the watch app's presence changed enough to tell the app
+  /// ([previous] nil: never recorded). A first launch with no watch app is
+  /// not a change: every iPhone user would otherwise pay a widget fetch.
+  static func installedChanged(previous: Bool?, now: Bool) -> Bool {
+    previous.map { $0 != now } ?? now
+  }
+
   /// [seen] with [id] added, the newest [seenKept] kept (in order).
   static func remember(_ id: String, in seen: [String]) -> [String] {
     var out = seen.filter { $0 != id }

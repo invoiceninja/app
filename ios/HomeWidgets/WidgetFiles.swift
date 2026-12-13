@@ -85,18 +85,39 @@ enum WidgetFiles {
     return try? Data(contentsOf: url)
   }
 
-  static func readWatchRelaySeen() -> [String] {
+  private static func readWatchRelay() -> [String: Any] {
     guard
       let url = watchRelayURL, let data = try? Data(contentsOf: url),
       let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-    else { return [] }
-    return (json["seen"] as? [Any])?.compactMap { $0 as? String } ?? []
+    else { return [:] }
+    return json
+  }
+
+  private static func updateWatchRelay(_ change: (inout [String: Any]) -> Void) {
+    var json = readWatchRelay()
+    change(&json)
+    guard let url = watchRelayURL, let data = try? JSONSerialization.data(withJSONObject: json)
+    else { return }
+    try? data.write(to: url, options: [.atomic])
+  }
+
+  static func readWatchRelaySeen() -> [String] {
+    (readWatchRelay()["seen"] as? [Any])?.compactMap { $0 as? String } ?? []
   }
 
   static func writeWatchRelaySeen(_ seen: [String]) {
-    guard let url = watchRelayURL, let data = try? JSONSerialization.data(withJSONObject: ["seen": seen])
-    else { return }
-    try? data.write(to: url, options: [.atomic])
+    updateWatchRelay { $0["seen"] = seen }
+  }
+
+  /// When the watch app last sent anything (a look or a command): proof it
+  /// is alive, for `WatchReminderPolicy`.
+  static func watchHeardAt() -> Date? {
+    guard let ms = (readWatchRelay()["heardAt"] as? NSNumber)?.doubleValue, ms > 0 else { return nil }
+    return Date(timeIntervalSince1970: ms / 1000)
+  }
+
+  static func recordWatchHeard(_ at: Date = Date()) {
+    updateWatchRelay { $0["heardAt"] = NSNumber(value: Int64(at.timeIntervalSince1970 * 1000)) }
   }
 
   /// A command file name: a UUID and `.json`, nothing that can path out.

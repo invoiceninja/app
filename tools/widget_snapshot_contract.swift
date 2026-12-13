@@ -412,6 +412,40 @@ if let cases = jsonFile("watch_relay_cases.json"),
   check(many.count == WatchRelayCore.seenKept && many.last == "id\(WatchRelayCore.seenKept + 9)", "relay: seen ids capped")
 }
 
+// Review fix 4: the iPhone leaves its 8-hour "Still on it?" to the watch only
+// once the watch has proven alive lately, and never with Still on it? = Never.
+do {
+  let now = Date(timeIntervalSince1970: 1_791_977_400)
+  var block = TimerSurface.parse(["v": 1, "enabled": true, "watch": true, "stillOnItAfter": 21600])
+  check(
+    WatchReminderPolicy.leaveToWatch(block: block, heardAt: now.addingTimeInterval(-3600), now: now),
+    "reminder: a watch heard from an hour ago asks itself")
+  check(
+    !WatchReminderPolicy.leaveToWatch(block: block, heardAt: nil, now: now),
+    "reminder: a watch app never heard from (auto-installed, never opened) doesn't")
+  check(
+    !WatchReminderPolicy.leaveToWatch(
+      block: block, heardAt: now.addingTimeInterval(-8 * 24 * 3600), now: now),
+    "reminder: a watch silent for over a week doesn't")
+  block = TimerSurface.parse(["v": 1, "enabled": true, "watch": true])
+  check(
+    !WatchReminderPolicy.leaveToWatch(block: block, heardAt: now, now: now),
+    "reminder: Still on it? = Never: the watch never asks, so the iPhone does")
+  block = TimerSurface.parse(["v": 1, "enabled": true, "stillOnItAfter": 21600])
+  check(
+    !WatchReminderPolicy.leaveToWatch(block: block, heardAt: now, now: now),
+    "reminder: no watch app")
+  check(!WatchReminderPolicy.leaveToWatch(block: nil, heardAt: now, now: now), "reminder: no block")
+}
+
+// Review fix 7: only a real change in the watch app's presence asks the app
+// to rebuild (a widget fetch), not every launch's activation.
+check(!WatchRelayCore.installedChanged(previous: nil, now: false), "installed: none, as before")
+check(WatchRelayCore.installedChanged(previous: nil, now: true), "installed: first seen")
+check(!WatchRelayCore.installedChanged(previous: true, now: true), "installed: unchanged")
+check(WatchRelayCore.installedChanged(previous: true, now: false), "installed: removed")
+check(WatchRelayCore.installedChanged(previous: false, now: true), "installed: added")
+
 if failures > 0 {
   print("\(failures) widget snapshot contract check(s) failed")
   exit(1)
