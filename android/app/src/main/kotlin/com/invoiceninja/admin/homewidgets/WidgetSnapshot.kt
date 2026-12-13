@@ -133,7 +133,7 @@ data class WidgetSnapshot(
     const val VERSION = 1
 
     fun parse(json: JSONObject): WidgetSnapshot {
-      val version = json.optInt("v", 0)
+      val version = json.optVersion()
       val strings = mutableMapOf<String, String>()
       json.optJSONObject("strings")?.let { s ->
         for (key in s.keys()) {
@@ -144,7 +144,7 @@ data class WidgetSnapshot(
       return WidgetSnapshot(
           version = version,
           tooNew = version > VERSION,
-          writtenAt = json.optLong("writtenAt", 0),
+          writtenAt = json.optEpochMs("writtenAt") ?: 0,
           signedIn = json.optBoolean("signedIn", false),
           userId = json.optString("userId", ""),
           appLock = json.optBoolean("appLock", false),
@@ -159,13 +159,14 @@ data class WidgetSnapshot(
     private fun company(c: JSONObject): Company {
       val timers =
           c.optJSONArray("timers").objects().mapNotNull { t ->
-            val since = t.optLongOrNull("runningSince") ?: return@mapNotNull null
+            // 0 or before is no start: not a timer "running since 1970".
+            val since = t.optEpochMs("runningSince") ?: return@mapNotNull null
             Timer(
                 taskId = t.optString("taskId", ""),
                 description = t.optString("description", ""),
                 client = t.optString("client", ""),
                 runningSince = since,
-                priorSeconds = t.optLong("priorSeconds", 0),
+                priorSeconds = t.optCount("priorSeconds").coerceAtLeast(0),
                 canStop = t.optBoolean("canStop", false),
             )
           }
@@ -191,7 +192,7 @@ data class WidgetSnapshot(
               c.optJSONObject("today")?.let { t ->
                 val date = t.optString("date", "")
                 if (date.isEmpty()) null
-                else Today(date = date, doneSeconds = t.optLong("doneSeconds", 0).coerceAtLeast(0))
+                else Today(date = date, doneSeconds = t.optCount("doneSeconds").coerceAtLeast(0))
               },
       )
     }
@@ -206,7 +207,7 @@ data class WidgetSnapshot(
                   label = v.optString("label", ""),
                   name = v.optString("name", ""),
                   endsOn = v.optString("endsOn", ""),
-                  fetchedAt = v.optLongOrNull("fetchedAt"),
+                  fetchedAt = v.optEpochMs("fetchedAt"),
                   invoices = v.optJSONObject("invoices")?.let(::figure),
                   payments = v.optJSONObject("payments")?.let(::figure),
                   expenses = v.optJSONObject("expenses")?.let(::figure),
@@ -214,7 +215,7 @@ data class WidgetSnapshot(
         }
       }
       return Figures(
-          fetchedAt = f.optLongOrNull("fetchedAt"),
+          fetchedAt = f.optEpochMs("fetchedAt"),
           outstanding =
               f.optJSONObject("outstanding")?.let { o ->
                 val amount = o.optJSONObject("amount")?.let(::money) ?: return@let null
@@ -271,10 +272,36 @@ data class WidgetSnapshot(
     private fun JSONArray?.objects(): List<JSONObject> =
         if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
 
-    private fun JSONObject.optLongOrNull(key: String): Long? =
-        if (has(key) && !isNull(key)) optLong(key) else null
-
     private fun JSONObject.optStringOrNull(key: String): String? =
         if (has(key) && !isNull(key)) optString(key).takeIf { it.isNotEmpty() } else null
   }
+}
+
+/**
+ * The snapshot's numbers, bounded, so nothing read from the file can wrap a
+ * sum further on (docs/native-tests.md). A JSON number past ±2^53 is no longer
+ * exact, and the JVM's and Android's org.json read one differently (the
+ * JVM's wraps it, Android's saturates); through a double both agree.
+ */
+internal const val MAX_EXACT = 9_007_199_254_740_992.0
+
+/** The latest epoch ms a time may be: the year 275760. */
+internal const val MAX_EPOCH_MS = 8.64e15
+
+/** `v`, clamped: a huge version is newer than this build, never wrapped to an old one. */
+internal fun JSONObject.optVersion(): Int = optDouble("v", 0.0).let { if (it.isNaN()) 0 else it.toInt() }
+
+/** A whole number clamped to ±2^53; 0 when absent or not a number. */
+internal fun JSONObject.optCount(key: String): Long =
+    optDouble(key, 0.0).let { if (it.isNaN()) 0L else it.coerceIn(-MAX_EXACT, MAX_EXACT).toLong() }
+
+/** [optCount], or null when absent. */
+internal fun JSONObject.optCountOrNull(key: String): Long? =
+    if (has(key) && !isNull(key)) optCount(key) else null
+
+/** A time in epoch ms; null when absent, 0 or before, past the year 275760, or not a number. */
+internal fun JSONObject.optEpochMs(key: String): Long? {
+  if (!has(key) || isNull(key)) return null
+  val ms = optDouble(key, Double.NaN)
+  return if (ms.isFinite() && ms > 0 && ms <= MAX_EPOCH_MS) ms.toLong() else null
 }

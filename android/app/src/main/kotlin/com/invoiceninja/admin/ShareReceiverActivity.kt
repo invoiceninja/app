@@ -19,7 +19,6 @@ import android.provider.OpenableColumns
 import android.view.Gravity
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.webkit.MimeTypeMap
 import android.widget.FrameLayout
 import android.widget.ProgressBar
 import java.io.File
@@ -66,18 +65,8 @@ class ShareReceiverActivity : Activity() {
     /** Long edge of a converted image. A receipt needs nothing larger. */
     private const val MAX_EDGE = 4096
 
-    /** A file name's base, in UTF-8 bytes — well inside the 255-byte limit. */
-    private const val MAX_BASE_BYTES = 150
-
     /** How long a copy may run before the user is shown it is working. */
     private const val PROGRESS_DELAY_MS = 300L
-
-    /** Image types the server takes as-is; any other image is converted. */
-    private val SERVER_IMAGE_TYPES =
-        setOf("image/jpeg", "image/jpg", "image/png", "image/gif", "image/webp")
-    private val SERVER_IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "gif", "webp")
-    private val IMAGE_EXTENSIONS =
-        SERVER_IMAGE_EXTENSIONS + setOf("heic", "heif", "bmp", "tif", "tiff", "svg")
   }
 
   private val executor = Executors.newSingleThreadExecutor()
@@ -284,21 +273,24 @@ class ShareReceiverActivity : Activity() {
     // The provider's type; when it won't name one, the type the sender put on
     // the share — only a specific one (a mixed SEND_MULTIPLE says `*/*`).
     val providerMime = runCatching { contentResolver.getType(uri) }.getOrNull()?.lowercase()
-    val mime = specificMime(providerMime) ?: specificMime(intent.type?.lowercase()) ?: providerMime
+    val mime =
+        ShareNames.specificMime(providerMime)
+            ?: ShareNames.specificMime(intent.type?.lowercase())
+            ?: providerMime
     val (queriedName, size) = queryMeta(uri)
-    val name = safeName(queriedName ?: uri.lastPathSegment, mime, index)
+    val name = ShareNames.safeName(queriedName ?: uri.lastPathSegment, mime, index)
     entry.put("name", name)
     // Known up front: don't download 25 MB to find out.
     if (size != null && size > MAX_BYTES) return entry.put("issue", "tooLarge")
     var target: File? = null
     try {
       folder.mkdirs()
-      target = uniqueFile(folder, name)
+      target = ShareNames.uniqueFile(folder, name)
       if (!copyCapped(uri, target)) {
         target.delete()
         return entry.put("issue", "tooLarge")
       }
-      if (needsConversion(mime, name)) {
+      if (ShareNames.needsConversion(mime, name)) {
         val converted = toJpeg(target, folder)
         target.delete()
         if (converted == null) return entry.put("issue", "unsupported")
@@ -359,28 +351,6 @@ class ShareReceiverActivity : Activity() {
     }
   }
 
-  /**
-   * An image the server won't take. A specific `image/…` type is trusted; when
-   * the sender gave none, or a generic one (`application/octet-stream` from some
-   * file managers), the extension decides — a HEIC must not slip through as
-   * "not an image" and die as a 422 on upload.
-   */
-  private fun needsConversion(mime: String?, name: String): Boolean {
-    val ext = name.substringAfterLast('.', "").lowercase()
-    // A wildcard `image/*` says nothing about which image: decide by the name,
-    // or a JPEG gets re-encoded and a PNG loses its transparency.
-    val type = specificMime(mime)
-    val typeIsImage = type?.startsWith("image/") == true
-    if (!typeIsImage && ext !in IMAGE_EXTENSIONS) return false
-    return if (typeIsImage) type !in SERVER_IMAGE_TYPES else ext !in SERVER_IMAGE_EXTENSIONS
-  }
-
-  /** [mime] when it names a type — not empty, a wildcard, or octet-stream. */
-  private fun specificMime(mime: String?): String? =
-      mime?.takeIf {
-        it.isNotEmpty() && it != "application/octet-stream" && !it.endsWith("/*")
-      }
-
   /** [source] re-encoded as JPEG beside it, or null when it can't be. */
   private fun toJpeg(source: File, folder: File): File? {
     val decoded = decode(source) ?: return null
@@ -396,7 +366,7 @@ class ShareReceiverActivity : Activity() {
       decoded.recycle()
       return null
     }
-    val target = uniqueFile(folder, source.nameWithoutExtension + ".jpg")
+    val target = ShareNames.uniqueFile(folder, source.nameWithoutExtension + ".jpg")
     return try {
       val written =
           FileOutputStream(target).use { encodable.compress(Bitmap.CompressFormat.JPEG, 90, it) }
@@ -441,85 +411,4 @@ class ShareReceiverActivity : Activity() {
         null
       }
 
-  /**
-   * The sending app's name for the file, made safe as a file name, with an
-   * extension that names what the file IS — the server and Dart's validation
-   * both read the type from it.
-   *
-   * A dot is not an extension: "Receipt 12.05.2024" or "Inv. 42" for a PDF
-   * keeps its whole name and gains `.pdf`. A trailing word is kept as the
-   * extension only when it names the type the provider reports (or the
-   * provider reports none). The base is truncated by UTF-8 bytes, never the
-   * extension, and never mid-character.
-   */
-  private fun safeName(raw: String?, mime: String?, index: Int): String {
-    val cleaned =
-        (raw ?: "")
-            .substringAfterLast('/')
-            .replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_")
-            .trim()
-            .trimStart('.')
-    val specificMime = specificMime(mime)
-    val dot = cleaned.lastIndexOf('.')
-    val tail = if (dot > 0) cleaned.substring(dot + 1).lowercase() else ""
-    val tailMime = tail.takeIf { it.isNotEmpty() }?.let {
-      MimeTypeMap.getSingleton().getMimeTypeFromExtension(it)
-    }
-    val mimeExt = specificMime?.let { extensionFor(it) }
-    val (base, ext) =
-        when {
-          tailMime != null && (specificMime == null || sameType(tailMime, specificMime)) ->
-              cleaned.substring(0, dot) to tail
-          mimeExt != null -> cleaned to mimeExt
-          tail.isNotEmpty() -> cleaned.substring(0, dot) to tail
-          else -> cleaned to ""
-        }
-    // Nothing but dots would name the folder itself ("." / "..").
-    val safeBase =
-        truncateUtf8(base.trim(), MAX_BASE_BYTES).takeIf { b ->
-          b.any { it != '.' && !it.isWhitespace() }
-        } ?: "shared_${index + 1}"
-    return if (ext.isEmpty()) safeBase else "$safeBase.${ext.take(10)}"
-  }
-
-  private fun extensionFor(mime: String): String? =
-      if (mime == "image/jpg") "jpg" else MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
-
-  private fun sameType(a: String, b: String): Boolean {
-    fun norm(t: String) = if (t.equals("image/jpg", ignoreCase = true)) "image/jpeg" else t.lowercase()
-    return norm(a) == norm(b)
-  }
-
-  /** The longest prefix of [s] that fits [maxBytes] of UTF-8, whole code points only. */
-  private fun truncateUtf8(s: String, maxBytes: Int): String {
-    var bytes = 0
-    var end = 0
-    while (end < s.length) {
-      val codePoint = s.codePointAt(end)
-      val length =
-          when {
-            codePoint < 0x80 -> 1
-            codePoint < 0x800 -> 2
-            codePoint < 0x10000 -> 3
-            else -> 4
-          }
-      if (bytes + length > maxBytes) break
-      bytes += length
-      end += Character.charCount(codePoint)
-    }
-    return s.substring(0, end)
-  }
-
-  /** [name] in [folder], or `name (2).ext`… when a multi-share repeats it. */
-  private fun uniqueFile(folder: File, name: String): File {
-    var candidate = File(folder, name)
-    var n = 2
-    while (candidate.exists()) {
-      val base = name.substringBeforeLast('.', name)
-      val ext = name.substringAfterLast('.', "")
-      candidate = File(folder, if (ext.isEmpty()) "$base ($n)" else "$base ($n).$ext")
-      n++
-    }
-    return candidate
-  }
 }

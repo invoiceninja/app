@@ -69,17 +69,17 @@ data class TimerBlock(
     /** The block in [json], or null when the snapshot has none. */
     fun parse(json: JSONObject?): TimerBlock? {
       if (json == null) return null
-      val version = json.optInt("v", 0)
+      val version = json.optVersion()
       val timers = json.optJSONArray("timers").objects().mapNotNull(::timer)
       return TimerBlock(
           version = version,
           tooNew = version > VERSION,
           enabled = json.optBoolean("enabled", false),
           names = json.optBoolean("names", false),
-          stillOnItAfterSeconds = json.optLongOrNull("stillOnItAfter")?.takeIf { it > 0 },
+          stillOnItAfterSeconds = json.optCountOrNull("stillOnItAfter")?.takeIf { it > 0 },
           day = json.optString("day", ""),
-          todayDone = json.optLong("todayDone", 0).coerceAtLeast(0),
-          todayStart = json.optLongOrNull("todayStart"),
+          todayDone = json.optCount("todayDone").coerceAtLeast(0),
+          todayStart = json.optEpochMs("todayStart"),
           timers = timers,
           runningCount = json.optInt("runningCount", timers.size).coerceAtLeast(timers.size),
       )
@@ -87,7 +87,7 @@ data class TimerBlock(
 
     /** One `timers[]` entry; null without the ids and the start it needs. */
     fun timer(t: JSONObject): Timer? {
-      val since = t.optLongOrNull("runningSince") ?: return null
+      val since = t.optEpochMs("runningSince") ?: return null
       val companyId = t.optString("companyId", "")
       val taskId = t.optString("taskId", "")
       if (companyId.isEmpty() || taskId.isEmpty() || since <= 0) return null
@@ -98,18 +98,15 @@ data class TimerBlock(
           client = t.optString("client", ""),
           project = t.optString("project", ""),
           runningSince = since,
-          workedSoFar = t.optLong("workedSoFar", 0).coerceAtLeast(0),
-          estimate = t.optLongOrNull("estimate")?.takeIf { it > 0 },
+          workedSoFar = t.optCount("workedSoFar").coerceAtLeast(0),
+          estimate = t.optCountOrNull("estimate")?.takeIf { it > 0 },
           canStop = t.optBoolean("canStop", false),
           inForm = t.optBoolean("inForm", false),
-          stillOnItAt = t.optLongOrNull("stillOnItAt"),
+          stillOnItAt = t.optEpochMs("stillOnItAt"),
       )
     }
 
     private fun JSONArray?.objects(): List<JSONObject> =
         if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
-
-    private fun JSONObject.optLongOrNull(key: String): Long? =
-        if (has(key) && !isNull(key)) optLong(key) else null
   }
 }

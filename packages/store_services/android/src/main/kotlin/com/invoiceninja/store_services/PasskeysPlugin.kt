@@ -213,7 +213,8 @@ class PasskeysPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHan
     }
   }
 
-  private companion object {
+  // Internal, not private, for PasskeysErrorCodeTest (docs/native-tests.md).
+  internal companion object {
     /** Same name as `NativePasskeys.channel`. */
     const val CHANNEL = "invoice_ninja/passkeys"
 

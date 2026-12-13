@@ -45,11 +45,21 @@ object WidgetStore {
     return runCatching { WidgetSnapshot.parse(JSONObject(file.readText())) }.getOrNull()
   }
 
-  /** Queues a command for the app. Returns its file id. */
+  /**
+   * Queues a command for the app. Returns its file id: the command's `id`
+   * when that makes a command name, else a fresh UUID — a file [commands]
+   * would never list could never be applied or deleted.
+   */
+  fun queueCommand(context: Context, command: JSONObject): String =
+      queueCommand(commandsDir(context), command)
+
+  /** [queueCommand] into [commandsDir] (docs/native-tests.md). */
   @Synchronized
-  fun queueCommand(context: Context, command: JSONObject): String {
-    val dir = commandsDir(context).apply { mkdirs() }
-    val id = command.optString("id").takeIf { it.isNotEmpty() } ?: UUID.randomUUID().toString()
+  internal fun queueCommand(commandsDir: File, command: JSONObject): String {
+    val dir = commandsDir.apply { mkdirs() }
+    val id =
+        command.optString("id").takeIf { COMMAND_NAME.matches("$it.json") }
+            ?: UUID.randomUUID().toString()
     val name = "$id.json"
     val tmp = File(dir, "$name.tmp")
     tmp.writeText(command.toString())
@@ -62,9 +72,10 @@ object WidgetStore {
   }
 
   /** Every queued command as `{fileId, json}`, oldest tap first (by `at`, as iOS). */
-  fun commands(context: Context): List<Map<String, String>> {
-    val files =
-        commandsDir(context).listFiles { f -> COMMAND_NAME.matches(f.name) } ?: return emptyList()
+  fun commands(context: Context): List<Map<String, String>> = commands(commandsDir(context))
+
+  internal fun commands(commandsDir: File): List<Map<String, String>> {
+    val files = commandsDir.listFiles { f -> COMMAND_NAME.matches(f.name) } ?: return emptyList()
     return files
         .mapNotNull { f ->
           runCatching {
@@ -84,9 +95,11 @@ object WidgetStore {
    * stop still waiting (deferred for another company) must not mark a later,
    * restarted session of the same task as stopped.
    */
-  fun pendingStops(context: Context): Map<String, Long> {
+  fun pendingStops(context: Context): Map<String, Long> = pendingStops(commandsDir(context))
+
+  internal fun pendingStops(commandsDir: File): Map<String, Long> {
     val out = mutableMapOf<String, Long>()
-    for (entry in commands(context)) {
+    for (entry in commands(commandsDir)) {
       val json = runCatching { JSONObject(entry["json"] ?: "") }.getOrNull() ?: continue
       if (json.optString("kind") != "stop") continue
       out[stopKey(json.optString("taskId"), json.optLong("runningSince"))] = json.optLong("at")
@@ -100,9 +113,12 @@ object WidgetStore {
    * [pendingStops]' keys plus the sessions every queued Stop all names — what
    * the timer notification hides as stopped already, whoever queued it.
    */
-  fun pendingStoppedSessions(context: Context): Set<String> {
+  fun pendingStoppedSessions(context: Context): Set<String> =
+      pendingStoppedSessions(commandsDir(context))
+
+  internal fun pendingStoppedSessions(commandsDir: File): Set<String> {
     val out = mutableSetOf<String>()
-    for (entry in commands(context)) {
+    for (entry in commands(commandsDir)) {
       val json = runCatching { JSONObject(entry["json"] ?: "") }.getOrNull() ?: continue
       when (json.optString("kind")) {
         "stop" -> out += stopKey(json.optString("taskId"), json.optLong("runningSince"))
@@ -124,7 +140,10 @@ object WidgetStore {
    * it went.
    */
   fun queuedElsewhere(context: Context, companyId: String): Int =
-      commands(context).count { entry ->
+      queuedElsewhere(commandsDir(context), companyId)
+
+  internal fun queuedElsewhere(commandsDir: File, companyId: String): Int =
+      commands(commandsDir).count { entry ->
         val json = runCatching { JSONObject(entry["json"] ?: "") }.getOrNull() ?: return@count false
         val company =
             json.optString("companyId", "").ifEmpty {
@@ -134,17 +153,22 @@ object WidgetStore {
       }
 
   /** The timer notification's own memory (`TimerNotificationState`). */
+  fun readTimerState(context: Context): TimerNotificationState = readTimerState(root(context))
+
   @Synchronized
-  fun readTimerState(context: Context): TimerNotificationState {
-    val file = File(root(context), TIMER_STATE)
+  internal fun readTimerState(root: File): TimerNotificationState {
+    val file = File(root, TIMER_STATE)
     if (!file.exists()) return TimerNotificationState()
     return runCatching { TimerNotificationState.parse(JSONObject(file.readText())) }
         .getOrDefault(TimerNotificationState())
   }
 
+  fun writeTimerState(context: Context, state: TimerNotificationState) =
+      writeTimerState(root(context), state)
+
   @Synchronized
-  fun writeTimerState(context: Context, state: TimerNotificationState) {
-    val dir = root(context).apply { mkdirs() }
+  internal fun writeTimerState(root: File, state: TimerNotificationState) {
+    val dir = root.apply { mkdirs() }
     val tmp = File(dir, "$TIMER_STATE.tmp")
     val text = state.toJson().toString()
     tmp.writeText(text)
@@ -176,9 +200,11 @@ object WidgetStore {
           .put("taskId", taskId)
           .put("at", at)
 
-  fun deleteCommand(context: Context, fileId: String) {
+  fun deleteCommand(context: Context, fileId: String) = deleteCommand(commandsDir(context), fileId)
+
+  internal fun deleteCommand(commandsDir: File, fileId: String) {
     if (!COMMAND_NAME.matches(fileId)) return
-    File(commandsDir(context), fileId).delete()
+    File(commandsDir, fileId).delete()
   }
 
   fun deleteAllCommands(context: Context) {

@@ -104,6 +104,12 @@ android {
     dependenciesInfo {
         includeInApk = false
     }
+
+    // Robolectric's widget, notification and receiver tests read the app's
+    // own layouts and strings (docs/native-tests.md).
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
 }
 
 // F-Droid's split-APK versionCode: build * 10 + ABI digit, overriding Flutter's
@@ -253,4 +259,9 @@ dependencies {
     // because android.jar's copy is a stub that throws on the JVM.
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
+    // The widgets drawn from their RemoteViews, the timer notification posted
+    // on each Android it styles differently, and the receivers' intents, on
+    // the JVM (docs/native-tests.md). Test-only, like the two above.
+    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation("androidx.test:core:1.7.0")
 }
