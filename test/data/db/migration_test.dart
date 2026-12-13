@@ -339,6 +339,8 @@ void main() {
         'timer_started_here_json',
         'timer_queued_stops_json',
         'timer_notification_offered',
+        'timer_watch_offers_json',
+        'timer_watch_results_json',
       };
       for (final key in DevicePrefKeys.all) {
         if (addedAfterV12.contains(key.name)) {

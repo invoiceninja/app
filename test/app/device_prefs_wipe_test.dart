@@ -482,6 +482,19 @@ final Map<PrefKey<Object>, _Probe> _probes = {
     (s) => s.expenseDuplicatesKept.set('{"co":["a|b"]}'),
     (s) => s.expenseDuplicatesKept.value.isEmpty,
   ),
+  // The watch apps' offers and results name the account's tasks
+  // (docs/watch-apps.md).
+  DevicePrefKeys.timerWatchOffers: _Probe(
+    (s) =>
+        s.timerWatchOffers.set('[{"companyId":"co","taskId":"t","until":1}]'),
+    (s) => s.timerWatchOffers.value.isEmpty,
+  ),
+  DevicePrefKeys.timerWatchResults: _Probe(
+    (s) => s.timerWatchResults.set(
+      '[{"id":"c","kind":"stop","outcome":"applied","at":1}]',
+    ),
+    (s) => s.timerWatchResults.value.isEmpty,
+  ),
   DevicePrefKeys.productPickerSort: _Probe(
     (s) => s.devicePrefs.write(DevicePrefKeys.productPickerSort, 'custom2'),
     (s) => s.devicePrefs.read(DevicePrefKeys.productPickerSort) == null,
