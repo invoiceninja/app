@@ -262,9 +262,12 @@ fun RunningScreen(frame: Frame, state: WristState.Ready, timer: TimerView, on: W
       }
     }
     if (firstSeconds) {
-      item { ListHeader { Text(stringResource(R.string.wrong_task), modifier = Modifier.semantics { heading() }) } }
+      // Only a task offered for the original tap: Wrong task? keeps that time.
       val offered =
           state.starts.filterIsInstance<StartRow.Plain>().filter { it.wristUntil > start!!.at }
+      if (offered.isNotEmpty()) {
+        item { ListHeader { Text(stringResource(R.string.wrong_task), modifier = Modifier.semantics { heading() }) } }
+      }
       items(offered.size) { i ->
         val row = offered[i]
         TaskButton(row.recent, state, onClick = { on.wrongTask(timer, row.recent) }, cue = "▶")

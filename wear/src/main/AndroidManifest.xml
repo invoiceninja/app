@@ -18,6 +18,12 @@
         android:supportsRtl="true"
         android:theme="@android:style/Theme.DeviceDefault">
 
+        <!-- Ambient mode (AmbientLifecycleObserver) reads the watch's shared
+             library; without this the activity throws as it starts. -->
+        <uses-library
+            android:name="com.google.android.wearable"
+            android:required="false" />
+
         <!-- A companion of the phone app, never on its own: it reads only what
              the phone sends and holds no token (docs/watch-apps.md). -->
         <meta-data

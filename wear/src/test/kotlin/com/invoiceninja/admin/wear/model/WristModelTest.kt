@@ -211,6 +211,8 @@ class WristModelTest {
     val after = ready(listOf(stop, undo))
     assertEquals(1791972000000L, after.single!!.runningSince)
     assertNull(after.stopped)
+    // Today counts the session once, running, not also as done.
+    assertEquals(3600L + 5400, after.todaySeconds)
   }
 
   @Test

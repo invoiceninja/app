@@ -30,7 +30,11 @@ class MainActivity : ComponentActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-    lifecycle.addObserver(AmbientLifecycleObserver(this, ambientCallback))
+    // Ambient needs the watch's shared library (the manifest's uses-library);
+    // anywhere without it (a phone emulator in a test) the app runs without.
+    if (packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)) {
+      lifecycle.addObserver(AmbientLifecycleObserver(this, ambientCallback))
+    }
     val wrist = Wrist.get(this)
     setContent { WristApp(wrist, ambient.value) }
     if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
