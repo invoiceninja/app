@@ -3751,5 +3751,6 @@
   "keyring_app_folder_failed": "نگه‌داشتن کلید در پوشهٔ برنامه ممکن نشد.",
   "table_deleted": "جدول حذف شد",
   "notes_table": "جدول",
-  "text_format": "قالب‌بندی"
+  "text_format": "قالب‌بندی",
+  "source_code": "کد منبع"
 }

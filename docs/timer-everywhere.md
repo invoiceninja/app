@@ -149,12 +149,9 @@ Common fields: `v: 1`, `id` (unique per tap; the file is named after it), `kind`
 
 **`timerSurfaceShipped()` is false on a platform until the step that builds its native half flips it; until then the card, its search keys and the iPhone's Animate the Icon row are hidden** — a switch for nothing would be worse than none.
 
-- **Shipped: the iPhone on iOS 17 and later** (`liveActivitiesSupported`, from `Platform.operatingSystemVersion`; an unreadable string counts as yes). Android is still false.
+- **Shipped: the iPhone on iOS 17 and later** (`liveActivitiesSupported`, from `Platform.operatingSystemVersion`; an unreadable string counts as yes), **and Android** (the timer notification, a Live Update where Android promotes it, with its Stop that syncs at once; 5.1.44, `453896cb2`). Every other platform is false.
 
 - **iPhone**: Live Activity on / off; Task names on the Lock Screen, Hide (default) / Show, with "While App Lock is on, names are always hidden"; Ask if a timer is still running after. Appearance gains Animate the Icon (the Mac's switch, `DevicePrefKeys.menuBarAnimations`, in the iPhone's words). Below iOS 17 the card hides.
-- **Android**: Timer notification on / off; one line that names follow the system's sensitive-content setting and a swiped-away notification stays hidden until the timer changes; the same threshold. No Animate the Icon: a notification never moves.
-**`timerSurfaceShipped()` is true on Android (the Live Update has shipped) and false on the iPhone until its Live Activity step flips it; until then the card, its search keys and the iPhone's Animate the Icon row are hidden** — a switch for nothing would be worse than none.
-
 - **Android**: Timer notification on / off (switching it on raises the system's notification prompt on Android 13+); one line that names follow the system's sensitive-content setting and a swiped-away notification stays hidden until the timer changes; the same threshold. Above that line, read from `invoice_ninja/timer_notification` (`TimerNotificationBridge`) whenever the app comes to the front: notifications not allowed (Allow, or the system's page once refused for good), not a Live Update on Android 16+ (Open settings, the promotion switch), or swiped away. No Animate the Icon: a notification never moves.
 
 ## The first timer on Android asks for notifications once, after saying what will show

@@ -3745,5 +3745,6 @@
   "keyring_app_folder_failed": "Kunne ikke oppbevare nøkkelen i appens mappe.",
   "table_deleted": "Tabellen er slettet",
   "notes_table": "Tabell",
-  "text_format": "Formatering"
+  "text_format": "Formatering",
+  "source_code": "Kildekode"
 }

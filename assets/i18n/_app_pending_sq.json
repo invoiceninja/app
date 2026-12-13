@@ -3745,5 +3745,6 @@
   "keyring_app_folder_failed": "Çelësi nuk mund të mbahej në dosjen e aplikacionit.",
   "table_deleted": "Tabela u fshi",
   "notes_table": "Tabela",
-  "text_format": "Formatimi"
+  "text_format": "Formatimi",
+  "source_code": "Kodi burimor"
 }

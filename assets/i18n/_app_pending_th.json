@@ -3745,5 +3745,6 @@
   "keyring_app_folder_failed": "เก็บกุญแจไว้ในโฟลเดอร์ของแอปไม่ได้",
   "table_deleted": "ลบตารางแล้ว",
   "notes_table": "ตาราง",
-  "text_format": "รูปแบบ"
+  "text_format": "รูปแบบ",
+  "source_code": "ซอร์สโค้ด"
 }

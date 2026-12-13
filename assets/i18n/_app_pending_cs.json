@@ -3745,5 +3745,6 @@
   "keyring_app_folder_failed": "Klíč se nepodařilo uložit do složky aplikace.",
   "table_deleted": "Tabulka smazána",
   "notes_table": "Tabulka",
-  "text_format": "Formát"
+  "text_format": "Formát",
+  "source_code": "Zdrojový kód"
 }

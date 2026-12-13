@@ -3661,5 +3661,6 @@
   "keyring_app_folder_failed": "No s'ha pogut desar la clau a la carpeta de l'aplicació.",
   "table_deleted": "Taula eliminada",
   "notes_table": "Taula",
-  "text_format": "Format"
+  "text_format": "Format",
+  "source_code": "Codi font"
 }

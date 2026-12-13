@@ -3749,5 +3749,6 @@
   "keyring_app_folder_failed": "Neizdevās glabāt atslēgu lietotnes mapē.",
   "table_deleted": "Tabula izdzēsta",
   "notes_table": "Tabula",
-  "text_format": "Formatējums"
+  "text_format": "Formatējums",
+  "source_code": "Pirmkods"
 }

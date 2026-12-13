@@ -3748,5 +3748,6 @@
   "keyring_app_folder_failed": "无法将密钥保存在应用文件夹中。",
   "table_deleted": "表格已删除",
   "notes_table": "表格",
-  "text_format": "格式"
+  "text_format": "格式",
+  "source_code": "源代码"
 }

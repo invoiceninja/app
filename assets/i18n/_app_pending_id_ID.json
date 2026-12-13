@@ -3665,5 +3665,6 @@
   "keyring_app_folder_failed": "Tidak dapat menyimpan kunci di folder aplikasi.",
   "table_deleted": "Tabel dihapus",
   "notes_table": "Tabel",
-  "text_format": "Format"
+  "text_format": "Format",
+  "source_code": "Kode sumber"
 }

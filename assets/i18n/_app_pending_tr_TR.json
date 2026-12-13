@@ -3746,5 +3746,6 @@
   "keyring_app_folder_failed": "Anahtar uygulamanın klasöründe saklanamadı.",
   "table_deleted": "Tablo silindi",
   "notes_table": "Tablo",
-  "text_format": "Biçim"
+  "text_format": "Biçim",
+  "source_code": "Kaynak kodu"
 }

@@ -3666,5 +3666,6 @@
   "keyring_app_folder_failed": "Kon nie die sleutel in die toep se vouer hou nie.",
   "table_deleted": "Tabel verwyder",
   "notes_table": "Tabel",
-  "text_format": "Formatering"
+  "text_format": "Formatering",
+  "source_code": "Bronkode"
 }
