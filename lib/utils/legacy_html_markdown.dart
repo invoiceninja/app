@@ -247,6 +247,8 @@ String markdownFromLegacyHtml(String input) {
   // Code comes out first, before any rule below can rewrite what is in it.
   final code = <String>[];
   var text = _protectCode(input, code);
+  final inlineCode = <String>[];
+  text = _protectInlineCode(text, inlineCode);
 
   text = text.replaceAllMapped(_kAnchorPattern, (match) {
     final href = _hrefOf(match.group(1) ?? '');
@@ -452,7 +454,13 @@ String markdownFromLegacyHtml(String input) {
   final tail = text.substring(cursor);
   if (tail.trim().isNotEmpty) out.writeText(tail);
 
-  return out.toString().trim();
+  final folded = out.toString().trim();
+  return inlineCode.isEmpty
+      ? folded
+      : folded.replaceAllMapped(
+          _kInlineCodeSlot,
+          (match) => _codeSpan(inlineCode[int.parse(match.group(1)!)]),
+        );
 }
 
 /// Accumulates markdown while merging the line breaks the rewriter asks for.
@@ -735,3 +743,50 @@ String _escapeCodeText(String code) => code
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;');
+
+/// Inline `<code>` holding only text, an entity among it (`&lt;`, `&amp;`).
+final _kInlineCodePattern = RegExp(
+  '<code\\b$kHtmlAttrs\\s*>([^<\\n]*&[^<\\n]*)</code\\s*>',
+  caseSensitive: false,
+);
+
+/// What [_protectInlineCode] leaves in a code span's place: private-use
+/// characters around its index, which no rule of the fold reads as markup and
+/// which, being text, keep the whitespace around them.
+final _kInlineCodeSlot = RegExp('(\\d+)');
+
+/// Takes inline code holding an entity out of [input] into [code], decoded,
+/// until the fold has run ([markdownFromLegacyHtml] puts it back as a code
+/// span).
+///
+/// A code span is literal to markdown, so nothing downstream decodes inside
+/// one: left to the inline-fence rule, `<code>&lt;b&gt;</code>` opened as the
+/// four characters `&lt;`, and the writer stored them as `&amp;lt;`, one more
+/// `&amp;` on every save. Decoded in place, its `<b>` would be read as a tag
+/// by the rules below, hence the slot. Code with no entity in it keeps the
+/// inline-fence rule.
+String _protectInlineCode(String input, List<String> code) {
+  if (input.contains('')) return input;
+  return input.replaceAllMapped(_kInlineCodePattern, (match) {
+    final text = decodeHtmlEntities(match.group(1)!);
+    if (text.trim().isEmpty) return match.group(0)!;
+    code.add(text);
+    return '${code.length - 1}';
+  });
+}
+
+/// [text] as a markdown code span: fenced by a backtick run longer than any
+/// inside it, and padded with a space where CommonMark strips one (a leading
+/// or trailing backtick, or a space at both ends).
+String _codeSpan(String text) {
+  var longest = 0;
+  for (final run in RegExp('`+').allMatches(text)) {
+    if (run.group(0)!.length > longest) longest = run.group(0)!.length;
+  }
+  final fence = '`' * (longest + 1);
+  final pad =
+      text.startsWith('`') ||
+      text.endsWith('`') ||
+      (text.startsWith(' ') && text.endsWith(' '));
+  return pad ? '$fence $text $fence' : '$fence$text$fence';
+}

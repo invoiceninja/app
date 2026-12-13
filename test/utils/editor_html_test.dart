@@ -232,6 +232,12 @@ void main() {
       '<pre><code>&lt;div&gt; a &amp;&amp; b</code></pre>',
       '<p>x</p><pre><code>line 1\n  line 2</code></pre><p>y</p>',
       '<pre><code>has ``` inside</code></pre>',
+      // Inline code holding an entity: a code span is literal to markdown, so
+      // an undecoded `&lt;` was read as four characters and gained an `&amp;`
+      // on every save.
+      '<p>x <code>&lt;b&gt; &amp;</code> y</p>',
+      '<p><code>a &amp;&amp; b</code> <code>c</code></p>',
+      '<p><code>`&lt;`</code></p>',
     ];
 
     for (final stored in corpus) {
@@ -241,6 +247,24 @@ void main() {
         expect(once, isNot(contains('\n')));
       });
     }
+  });
+
+  test('inline code keeps its text, entities and all, across a save', () {
+    expect(
+      cycle('<p>x <code>&lt;b&gt; &amp;</code> y</p>'),
+      '<p>x <code>&lt;b&gt; &amp;</code> y</p>',
+    );
+    expect(
+      cycle('<p><code>a &amp;&amp; b</code> <code>c</code></p>'),
+      '<p><code>a &amp;&amp; b</code> <code>c</code></p>',
+    );
+    // Backticks in the code: a longer fence, padded, so none is lost.
+    expect(cycle('<p><code>`&lt;`</code></p>'), '<p><code>`&lt;`</code></p>');
+    // A tag written as code stays code, not markup.
+    expect(
+      cycle('<p><code>&lt;div&gt;</code></p>'),
+      '<p><code>&lt;div&gt;</code></p>',
+    );
   });
 
   group('open-and-save keeps the format menu blocks', () {
